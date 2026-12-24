@@ -2,7 +2,7 @@
 @using ExGrid.Docs.Examples.Chart
 
 <DocsPage Product="ExChart" Title="Tooltip and Chart Filters"
-          Lead="The tooltip shows every series of a panel at one position, read with a mouse, the arrow keys or a finger. A drag across the plot narrows the range, Ctrl with the wheel and two fingers zoom it, and a drag with Shift held selects points; a click on a bar can go into what is under it. Charts of one page can be read and narrowed together. The chart raises what the user changed and keeps none of it.">
+          Lead="The tooltip shows every series of a panel at one position, read with a mouse, the arrow keys or a finger. A drag across the plot narrows the range, Ctrl with the wheel and two fingers zoom it, a button shows the last three months, and a drag with Shift held selects points; a click on a bar can go into what is under it. Charts of one page can be read and narrowed together. The chart raises what the user changed and keeps none of it.">
 
     <DocsSection Title="The tooltip">
         <p>
@@ -89,6 +89,31 @@
             scrolled past. <code>Zoom="ChartZoom.Wheel"</code> takes the plain wheel too, for a chart that is the whole page, and
             <code>ChartZoom.None</code> leaves the wheel and two fingers to the browser; the keys and the handle stay. In TypeScript the option is
             <code>zoom</code>: <code>'withCtrl'</code>, <code>'wheel'</code> or <code>'none'</code>. Circles have no axis, and are not zoomed.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Periods">
+        <p>
+            Over dates a chart can offer a button for each period its readers ask for: <code>Periods</code> of the axis lists them, and they stand first in the
+            toolbar (ADR-0939). A press shows the stretch counted back from the last day there is. One the data are too short for cannot be pressed: here
+            <em>5Y</em>, over four years, would show four under a button that says five.
+        </p>
+        <DocsExample Builtin="typeof(PeriodButtons)" Mud="typeof(PeriodButtonsMud)" Files="@(["Examples/Chart/IndexCloses.cs"])" CodeOpen="true" />
+        <p>
+            <strong>The range says the period, not two dates.</strong> <code>OnRangeChanged</code> raises
+            <code>Range.Period</code>, a <code>ChartPeriod</code> whose text is <code>3 months</code>, with <code>From</code> beside it for a page that asks a
+            server. Keep it and hand it back, and the chart shows the last three months tomorrow too: press a period above and then
+            <em>Next trading day</em>. A page opens at one with <code>Range="@@ChartRange.Last(ChartPeriod.Months(3))"</code>. Once the user drags,
+            zooms or types from there, the range is two ends again and no button is on.
+        </p>
+        <p>
+            <strong>A period is counted by the calendar</strong>, and what stands exactly one period before the last position is outside of it: three months of
+            monthly bars are three bars. There are <code>Minutes</code>, <code>Hours</code>, <code>Days</code>, <code>Weeks</code>, <code>Months</code>,
+            <code>Quarters</code>, <code>Years</code>, <code>YearToDate</code>, which begins on 1 January of the last day's year, and <code>All</code>. Days
+            are of time, not rows: five of them over a weekend hold three trading days. Charts
+            <a href="exchart/tooltip#charts-read-together">read together</a> count from the latest day any of them has. In TypeScript the axis says
+            <code>periods: ['3 months', 'year to date', 'all']</code> and a range <code>{ period: '3 months' }</code>, and a
+            <a href="exchart/spec#the-period-a-chart-opens-at">Chart Spec</a> writes the same texts.
         </p>
     </DocsSection>
 

@@ -165,6 +165,7 @@ public sealed record ChartDefinition
         ChartCodes.CheckAxis(Axis, Moments.ClockOf(Series));
         Axis.CheckGroups();
         Axis.CheckOpens();
+        Axis.CheckPeriods();
         if (Bins.Refusal(Axis, Series) is { } binned)
             throw new ChartRefusedException(binned);
         foreach (var s in Series)

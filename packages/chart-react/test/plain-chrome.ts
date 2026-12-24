@@ -1,7 +1,7 @@
 // A Chrome of plain controls (ADR-0390 section 7): what a Consumer's own design system writes, with nothing of a
 // Wrapper's. The contracts run against it here, and each Wrapper runs the same contracts against its own components.
 import { createElement, type ReactElement } from 'react';
-import type { ChartFiltersSlotContext, ChartMenuSlotContext, ChartToolbarSlotContext } from '@ex-grid/chart';
+import type { ChartCommand, ChartFiltersSlotContext, ChartMenuSlotContext, ChartToolbarSlotContext } from '@ex-grid/chart';
 import { useChartFilterText } from '../src/chart-filter-text';
 import type { ExChartChrome } from '../src/ex-chart';
 
@@ -27,12 +27,20 @@ function PlainFilters({ context, filters }: { readonly context: ChartToolbarSlot
         filters.error === null ? null : createElement('span', { role: 'alert' }, filters.error));
 }
 
+// The periods over a chart of dates (ADR-0939), one group.
+const isPeriod = ({ id }: ChartCommand): boolean => id.startsWith('exchart.period.');
+
+const button = (command: ChartCommand): ReactElement => createElement('button', {
+    key: command.id, type: 'button', disabled: !command.enabled, 'aria-expanded': command.expanded, 'aria-pressed': command.pressed, onClick: command.invoke,
+}, command.label);
+
 function PlainToolbar({ context }: { readonly context: ChartToolbarSlotContext }): ReactElement {
     const { filters } = context;
+    const [periods, others] = [context.commands.filter(isPeriod), context.commands.filter(command => !isPeriod(command))];
     return createElement('div', null,
-        createElement('div', { role: 'toolbar', 'aria-label': context.name }, ...context.commands.map(command => createElement('button', {
-            key: command.id, type: 'button', disabled: !command.enabled, 'aria-expanded': command.expanded, 'aria-pressed': command.pressed, onClick: command.invoke,
-        }, command.label))),
+        createElement('div', { role: 'toolbar', 'aria-label': context.name },
+            periods.length === 0 ? null : createElement('span', { role: 'group', 'aria-label': context.label('exchart.periods') }, ...periods.map(button)),
+            ...others.map(button)),
         filters === undefined ? null : createElement(PlainFilters, { context, filters }));
 }
 

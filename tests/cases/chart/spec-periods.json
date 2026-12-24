@@ -1,0 +1,618 @@
+{
+  "about": "A Chart Spec's periods (ADR-0939): the buttons over a chart of dates, the one it opens at, what the tool says of them, and a period read through a Chart Source.",
+  "kind": "chart",
+  "tables": {
+    "nav": {
+      "day": [
+        {
+          "date": "2026-06-30"
+        },
+        {
+          "date": "2026-07-31"
+        },
+        {
+          "date": "2026-08-31"
+        },
+        {
+          "date": "2026-09-30"
+        },
+        {
+          "date": "2026-10-30"
+        },
+        {
+          "date": "2026-11-30"
+        },
+        {
+          "date": "2026-12-24"
+        }
+      ],
+      "value": [
+        100,
+        101,
+        103,
+        102,
+        104,
+        105,
+        107
+      ]
+    },
+    "ticks": {
+      "at": [
+        {
+          "dateTime": "2026-06-11T09:30:00"
+        },
+        {
+          "dateTime": "2026-06-11T10:30:00"
+        },
+        {
+          "dateTime": "2026-06-11T11:30:00"
+        },
+        {
+          "dateTime": "2026-06-11T12:30:00"
+        },
+        {
+          "dateTime": "2026-06-11T13:30:00"
+        },
+        {
+          "dateTime": "2026-06-11T14:30:00"
+        },
+        {
+          "dateTime": "2026-06-11T15:30:00"
+        }
+      ],
+      "value": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    "none": {
+      "day": [],
+      "value": []
+    }
+  },
+  "cases": [
+    {
+      "name": "ADR-0939: the axis' buttons are the definition's, and the period it opens at is the reading's alone",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "dates",
+          "periods": [
+            "1 month",
+            "3 months",
+            "year to date",
+            "all"
+          ],
+          "shows": "3 months"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "nav",
+            "x": "day",
+            "y": "value"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.periods",
+          "is": [
+            "1 month",
+            "3 months",
+            "year to date",
+            "all"
+          ]
+        },
+        {
+          "at": "shows",
+          "is": "3 months"
+        },
+        {
+          "at": "definition.series.0.points",
+          "count": true,
+          "is": 7
+        },
+        {
+          "at": "answer.text",
+          "has": "It opens at \"3 months\", 2026-09-25 to 2026-12-24; what is said here is of the whole."
+        },
+        {
+          "at": "answer.text",
+          "has": "It has buttons for \"1 month\", \"3 months\", \"year to date\", \"all\"."
+        },
+        {
+          "at": "answer.text",
+          "has": "The data are too short for \"year to date\", which cannot be pressed."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0939: a chart that says neither has no button and opens at the whole",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "nav",
+            "x": "day",
+            "y": "value"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.periods",
+          "empty": true
+        },
+        {
+          "at": "shows",
+          "is": null
+        }
+      ]
+    },
+    {
+      "name": "ADR-0939: opening at all is opening at the whole",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "dates",
+          "shows": "all"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "nav",
+            "x": "day",
+            "y": "value"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "shows",
+          "is": null
+        }
+      ]
+    },
+    {
+      "name": "ADR-0939: a period longer than the data is said to leave nothing out",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "dates",
+          "shows": "5 years"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "nav",
+            "x": "day",
+            "y": "value"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "shows",
+          "is": "5 years"
+        },
+        {
+          "at": "answer.text",
+          "has": "It opens at \"5 years\", which leaves nothing out."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0939: hours of a day are said to the minute",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "dates",
+          "shows": "4 hours"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "ticks",
+            "x": "at",
+            "y": "value"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "answer.text",
+          "has": "It opens at \"4 hours\", 2026-06-11 11:30 to 2026-06-11 15:30;"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0939: over no rows there is nothing to count from, and nothing to press",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "dates",
+          "periods": [
+            "1 month",
+            "all"
+          ],
+          "shows": "1 month"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "none",
+            "x": "day",
+            "y": "value"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "shows",
+          "is": "1 month"
+        },
+        {
+          "at": "answer.accepted",
+          "is": true
+        }
+      ]
+    },
+    {
+      "name": "ADR-0939: a period written as a chart's toolbar writes it is refused, saying how it is written",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "dates",
+          "periods": [
+            "1M"
+          ]
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "nav",
+            "x": "day",
+            "y": "value"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.periods[0]",
+        "message": "axis.periods[0] \"1M\" is no period. One is written '1 month', '3 months', '5 days' or 'year to date': a number, then minute, hour, day, week, month, quarter or year, in the plural for any number but 1; \"all\" is everything."
+      }
+    },
+    {
+      "name": "ADR-0939: one is singular and more are plural",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "dates",
+          "shows": "3 month"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "nav",
+            "x": "day",
+            "y": "value"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.shows",
+        "message": "axis.shows \"3 month\" is no period. One is written '1 month', '3 months', '5 days' or 'year to date': a number, then minute, hour, day, week, month, quarter or year, in the plural for any number but 1; \"all\" is everything."
+      }
+    },
+    {
+      "name": "ADR-0939: a period is a text",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "dates",
+          "shows": 3
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "nav",
+            "x": "day",
+            "y": "value"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.shows",
+        "message": "axis.shows 3 is no period. One is written '1 month', '3 months', '5 days' or 'year to date': a number, then minute, hour, day, week, month, quarter or year, in the plural for any number but 1; \"all\" is everything."
+      }
+    },
+    {
+      "name": "ADR-0939: one listed twice is refused where it stands",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "dates",
+          "periods": [
+            "1 month",
+            "all",
+            "1 month"
+          ]
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "nav",
+            "x": "day",
+            "y": "value"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.periods[2]",
+        "message": "axis.periods[2] \"1 month\" is listed twice: each button shows a period of its own."
+      }
+    },
+    {
+      "name": "ADR-0939: a list of none is refused",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "dates",
+          "periods": []
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "nav",
+            "x": "day",
+            "y": "value"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.periods",
+        "message": "axis.periods is a list of the periods the chart has buttons for, such as [\"1 month\", \"3 months\", \"year to date\", \"all\"]."
+      }
+    },
+    {
+      "name": "ADR-0939: names have no end to count back from",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "labels",
+          "periods": [
+            "1 month"
+          ]
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "nav",
+            "x": "value",
+            "y": "value"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.periods",
+        "message": "axis.periods: the axis places labels, and a period is counted back over dates: only a dates axis takes one."
+      }
+    },
+    {
+      "name": "ADR-0939: numbers have none either",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "numbers",
+          "shows": "1 month"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "nav",
+            "x": "value",
+            "y": "value"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.shows",
+        "message": "axis.shows: the axis places numbers, and a period is counted back over dates: only a dates axis takes one."
+      }
+    },
+    {
+      "name": "ADR-0939: a period read through a source asks for the whole, and then again from where it begins",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "nav",
+            "x": "day",
+            "y": "value"
+          }
+        ]
+      },
+      "sources": {
+        "pixels": 100,
+        "period": "3 months",
+        "versions": {
+          "nav": [
+            4,
+            5
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "asked",
+          "count": true,
+          "is": 2
+        },
+        {
+          "at": "asked.0.from",
+          "is": null
+        },
+        {
+          "at": "asked.0.to",
+          "is": null
+        },
+        {
+          "at": "asked.1.from",
+          "is": 739883
+        },
+        {
+          "at": "asked.1.to",
+          "is": null
+        },
+        {
+          "at": "definition.series.0.points",
+          "map": "y",
+          "is": [
+            102,
+            104,
+            105,
+            107
+          ]
+        },
+        {
+          "at": "versions",
+          "is": {
+            "nav": 5
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0939: a period that leaves nothing out asks once",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "nav",
+            "x": "day",
+            "y": "value"
+          }
+        ]
+      },
+      "sources": {
+        "pixels": 100,
+        "period": "5 years",
+        "versions": {
+          "nav": [
+            4
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "asked",
+          "count": true,
+          "is": 1
+        },
+        {
+          "at": "definition.series.0.points",
+          "count": true,
+          "is": 7
+        }
+      ]
+    },
+    {
+      "name": "ADR-0939: a source that holds nothing is asked once",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "none",
+            "x": "day",
+            "y": "value"
+          }
+        ]
+      },
+      "sources": {
+        "pixels": 100,
+        "period": "3 months",
+        "versions": {
+          "none": [
+            1
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "asked",
+          "count": true,
+          "is": 1
+        }
+      ]
+    }
+  ]
+}

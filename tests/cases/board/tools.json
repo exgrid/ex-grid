@@ -305,7 +305,7 @@
               },
               "sync": {
                 "type": "array",
-                "description": "Charts, by their views' ids, read together, a list for each that belong together: what the reader points at in one is shown in the others at the same date, number or name, and a range narrowed in one narrows the others. Say it wherever two charts lie along the same axis, such as a P&L and a volatility by day. Their axes hold the same values, and none is drawn round.",
+                "description": "Charts, by their views' ids, read together, a list for each that belong together: what the reader points at in one is shown in the others at the same date, number or name, and a range narrowed in one narrows the others. Say it wherever two charts lie along the same axis, such as a P&L and a volatility by day. Their axes hold the same values and say the same shows, and none is drawn round.",
                 "items": {
                   "type": "array",
                   "minItems": 2,
@@ -534,7 +534,14 @@
                 "minItems": 1,
                 "items": { "type": "string" },
                 "description": "Columns a click on a bar goes into, in turn, such as [\"desk\", \"trader\"] with x \"region\": the chart opens on x, a click on a region's bar shows its desks, and names above the plot lead back. Each bar is the sum of the rows under it, so hand in the rows and add nothing up yourself. For amounts alone: a rate or a VaR does not add up. Not beside groups, a target, referenceLines or eventMarks."
-              }
+              },
+              "periods": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string" },
+                "description": "Buttons over a chart of dates that show its last stretch, counted back from the end of the data: a number and minute, hour, day, week, month, quarter or year, or \"year to date\", or \"all\", such as [\"1 month\", \"3 months\", \"year to date\", \"all\"]. Hand in all the rows, and cut none yourself."
+              },
+              "shows": { "type": "string", "description": "The period the chart opens at, written as in periods, such as \"3 months\"; the whole without it." }
             }
           },
           "series": {

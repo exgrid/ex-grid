@@ -292,6 +292,12 @@ thing handed over, never a name two charts happen to share
 ([ADR-0932](./docs/adr/0932-charts-that-share-a-chart-sync-are-read-and-narrowed-together.md)).
 _Avoid_: chart group, syncId, linked charts (a Board's link narrows by values)
 
+**Chart Period**:
+A stretch of time counted back from the end of a chart's data, such as `3 months` or `year to date`. As a
+range it moves on with the data, where two dates stay; over dates a chart may offer a button for each
+([ADR-0939](./docs/adr/0939-a-range-may-be-a-period-counted-back-from-the-end-of-the-data-and-an-axis-of-dates-offers-buttons-for-it.md)).
+_Avoid_: date preset, range selector, time window
+
 **Chart Spec**:
 A chart said in JSON, as an AI writes it: the Data Handles and columns it reads, each series' Series
 Kind, and its Notes, against a published schema with a version. It holds no data; a Reference Line's value

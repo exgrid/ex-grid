@@ -95,6 +95,30 @@ export const chartWordIds = Object.freeze({
     openByTap: 'exchart.tooltip.open.tap',
     /** Where the keyboard is on it: `Press Enter to open`. */
     openByKey: 'exchart.tooltip.open.key',
+    /** The name of the buttons that show a stretch at the end of the data (ADR-0939): `Period`. */
+    periods: 'exchart.periods',
+    /** A button of so many minutes, `{0}` the count: `{0}min`. */
+    periodMinutes: 'exchart.periods.minute',
+    /** Of so many hours: `{0}h`. */
+    periodHours: 'exchart.periods.hour',
+    /** Of so many days: `{0}D`. */
+    periodDays: 'exchart.periods.day',
+    /** Of so many weeks: `{0}W`. */
+    periodWeeks: 'exchart.periods.week',
+    /** Of so many months: `{0}M`. */
+    periodMonths: 'exchart.periods.month',
+    /** Of so many quarters: `{0}Q`. */
+    periodQuarters: 'exchart.periods.quarter',
+    /** Of so many years: `{0}Y`. */
+    periodYears: 'exchart.periods.year',
+    /** From 1 January of the last position's year: `YTD`. */
+    periodYearToDate: 'exchart.periods.year-to-date',
+    /** Everything there is: `All`. */
+    periodAll: 'exchart.periods.all',
+    /** A button's title, the first and the last position it would show: `{0} to {1}`. */
+    periodDates: 'exchart.periods.dates',
+    /** Why one cannot be pressed: `The data do not reach back that far.` */
+    periodTooLong: 'exchart.periods.too-long',
     /** What a Change's hollow bar is, beside the legend (ADR-0751): `Increase`. */
     increase: 'exchart.legend.increase',
     /** Its half filled bar: `Decrease`. */
@@ -175,6 +199,18 @@ const english: Readonly<Record<string, string>> = {
     'exchart.tooltip.open.click': 'Click to open',
     'exchart.tooltip.open.tap': 'Tap again to open',
     'exchart.tooltip.open.key': 'Press Enter to open',
+    'exchart.periods': 'Period',
+    'exchart.periods.minute': '{0}min',
+    'exchart.periods.hour': '{0}h',
+    'exchart.periods.day': '{0}D',
+    'exchart.periods.week': '{0}W',
+    'exchart.periods.month': '{0}M',
+    'exchart.periods.quarter': '{0}Q',
+    'exchart.periods.year': '{0}Y',
+    'exchart.periods.year-to-date': 'YTD',
+    'exchart.periods.all': 'All',
+    'exchart.periods.dates': '{0} to {1}',
+    'exchart.periods.too-long': 'The data do not reach back that far.',
     'exchart.legend.increase': 'Increase',
     'exchart.legend.decrease': 'Decrease',
     'exchart.legend.total': 'Total',
@@ -240,6 +276,18 @@ const japanese: Readonly<Record<string, string>> = {
     'exchart.tooltip.open.click': 'クリックで内訳を表示',
     'exchart.tooltip.open.tap': 'もう一度タップで内訳を表示',
     'exchart.tooltip.open.key': 'Enter で内訳を表示',
+    'exchart.periods': '期間',
+    'exchart.periods.minute': '{0}分',
+    'exchart.periods.hour': '{0}時間',
+    'exchart.periods.day': '{0}日',
+    'exchart.periods.week': '{0}週',
+    'exchart.periods.month': '{0}か月',
+    'exchart.periods.quarter': '{0}四半期',
+    'exchart.periods.year': '{0}年',
+    'exchart.periods.year-to-date': '年初来',
+    'exchart.periods.all': 'すべて',
+    'exchart.periods.dates': '{0} から {1}',
+    'exchart.periods.too-long': 'データがそこまでさかのぼりません。',
     'exchart.legend.increase': '増加',
     'exchart.legend.decrease': '減少',
     'exchart.legend.total': '合計',

@@ -74,7 +74,7 @@ internal static class ChartRazorSlot
             CommandsOf(json),
             filters,
             new ChartToolbarWords(Word("from"), Word("to"), Word("apply"), Word("axis"), Word("proportional"), Word("categories"),
-                Word("downloads"), Word("filters")));
+                Word("downloads"), Word("filters")) { Periods = Word("periods") });
     }
 
     private static EquatableList<ChartCommandView> CommandsOf(JsonElement json) =>

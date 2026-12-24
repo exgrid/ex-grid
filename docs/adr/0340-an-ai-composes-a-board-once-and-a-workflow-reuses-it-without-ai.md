@@ -48,6 +48,8 @@ next step.
   pivot's layout JSON, the chart's raised changes ([ADR-0272](0272-a-chart-holds-no-view-state-it-raises-what-the-user-changed.md)). The host may keep it per user and
   lay it over the Board next time (spine rule 2). A part that no longer fits, a column gone, is dropped
   by name and the rest applies. Making it the default is the host or the AI writing a new Board.
+  *(2026-12-24, [ADR-0939](0939-a-range-may-be-a-period-counted-back-from-the-end-of-the-data-and-an-axis-of-dates-offers-buttons-for-it.md).)* A chart may open at a period, its spec's
+  `axis.shows`; its part of the Diff then says an empty range where the user returned it to the whole, and nothing where it stands as the Board opens it.
 - **Where it lives** (Q8). An input's declaration and its check are `ExGrid.Data`'s, beside the
   Snapshot, since every product uses them. Each product reads its own view: the grid in `ExGrid`
   ([ADR-0342](0342-a-grid-builds-its-columns-at-run-time-from-a-sources-shape.md)), the pivot in `ExPivot.Engine`, the chart in `ExChart.Engine`, so each can still be

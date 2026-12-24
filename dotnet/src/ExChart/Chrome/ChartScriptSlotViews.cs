@@ -97,7 +97,11 @@ public sealed record ChartFiltersView(AxisValues Values, EquatableList<string> L
 /// <param name="Categories">An axis of categories.</param>
 /// <param name="Downloads">The downloads' group.</param>
 /// <param name="Filters">Chart Filters' own name.</param>
-public sealed record ChartToolbarWords(string From, string To, string Apply, string Axis, string Proportional, string Categories, string Downloads, string Filters);
+public sealed record ChartToolbarWords(string From, string To, string Apply, string Axis, string Proportional, string Categories, string Downloads, string Filters)
+{
+    /// <summary>The group of the buttons that show a stretch at the end of the data (ADR-0939).</summary>
+    public string Periods { get; init; } = "Period";
+}
 
 /// <summary>What a Chrome draws the context menu's content from over the Script Core (ADR-0281, ADR-0410). The frame
 /// around it, where it opens and what closes it are the chart's.</summary>

@@ -18,13 +18,14 @@ import { standsBeside } from '../bars';
 import { edgesOf } from '../bin-edges';
 import { ChartDefinition } from '../definition';
 import { resolveMetrics, type Box, type ChartMetrics, type ChartView } from '../metrics';
-import type { AxisScale, AxisValues, ChartAxis } from '../model';
+import type { AxisScale, AxisValues, ChartAxis, ChartPeriod, ChartPeriodChoice, ChartPeriodUnit } from '../model';
 import { defined, elementAt } from '../must';
 import { roundHalfToEven, roundToDigits } from '../numbers';
 import { chartCsvWide, chartTable, type ChartTable } from '../csv';
 import { eventMarkAt, type EventStrip } from '../event-marks';
 import { linesAt, linesTaken, readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfMark, readingOfSlice, type ChartReading } from '../reading';
 import { cellAt, type PlacedHeatMap } from '../heat-map';
+import { extentOf, isBeforePeriod, isPeriod, periodsAreWritten, periodStart, readPeriod } from '../periods';
 import { firstPlace, heightAt, namePlace, placeAt, placeNamed, placesBeside, readingText, stepFrom, stripPanel, type NamedPlace, type ReadPlace, type ReadStep } from '../places';
 import { pointedAt, pointedSlices, sliceAt } from '../round';
 import {
@@ -64,6 +65,11 @@ export interface ChartRange {
     readonly yFrom?: number;
     /** The highest; absent for the data's. */
     readonly yTo?: number;
+    /**
+     * A stretch at the end of the data, such as `3 months` (ADR-0939), on an axis of dates: the chart then shows from where that begins to where the data end,
+     * and counts it again as they change. `from` beside it says what it came to when it was raised, and is read again from the period. On any other axis it says nothing.
+     */
+    readonly period?: ChartPeriod;
 }
 
 /** A series the user hid or showed from the legend (ADR-0271, ADR-0272). */
@@ -242,8 +248,16 @@ interface Command {
     readonly title?: string;
 }
 
+// Two that say one period are the same range, whatever it came to when each was raised (ADR-0939).
 const sameRange = (a: ChartRange | null, b: ChartRange | null): boolean =>
-    a === b || (a !== null && b !== null && a.from === b.from && a.to === b.to && a.yFrom === b.yFrom && a.yTo === b.yTo);
+    a === b || (a !== null && b !== null && a.period === b.period && (a.period !== undefined || (a.from === b.from && a.to === b.to)) && a.yFrom === b.yFrom && a.yTo === b.yTo);
+
+// What the id of a period's command begins with, and the word on its button by what it is counted in (ADR-0939).
+const periodCommand = 'exchart.period.';
+const periodWords: Readonly<Record<ChartPeriodUnit, string>> = {
+    minute: chartWordIds.periodMinutes, hour: chartWordIds.periodHours, day: chartWordIds.periodDays, week: chartWordIds.periodWeeks,
+    month: chartWordIds.periodMonths, quarter: chartWordIds.periodQuarters, year: chartWordIds.periodYears,
+};
 
 const sameSelected = (a: readonly SelectedPoint[], b: readonly SelectedPoint[]): boolean => a === b || (a.length === b.length && a.every((p, i) => {
     const q = b[i];
@@ -367,6 +381,7 @@ export class ChartElement {
     #sync: SyncGroup | null = null;
     readonly #synced: SyncedChart = {
         follow: (values, reading) => { this.#follow(values, reading); }, narrowWith: (range, told) => { this.#narrowWith(range, told); }, settle: () => { this.#settle(); },
+        lastDate: () => this.#dates.last, recount: () => { this.#recountWith(); },
     };
     // Zoomed and moved (ADR-0933): the range the page last heard or handed, which the one shown is ahead of while a gesture lasts; how far the gesture has
     // come, which the range, with its ends on positions, does not say; the axes it goes along, while what they are made from stands; and how far the chart
@@ -376,6 +391,9 @@ export class ChartElement {
     #zoomAxesFrom: { readonly from: readonly unknown[]; readonly axes: ZoomAxes | null } | null = null;
     #seen: Stretch | null = null;
     #reach: { readonly definition: ChartDefinition; readonly from: number; readonly to: number } | null = null;
+    // The first and the last position it held with nothing narrowed, and where each button's period begins, kept while what they are counted from stands (ADR-0939).
+    #seenHeld: Stretch | null = null;
+    #periodsFrom: { readonly from: readonly unknown[]; readonly starts: ReadonlyMap<ChartPeriodChoice, number | null> } | null = null;
     // A wheel that has not rested yet, and what is heard meanwhile; the fingers down on the plots, and what two of them do; and a drag along the names.
     #stopWheel: (() => void) | null = null;
     readonly #fingers = new Map<number, Pixel>();
@@ -535,6 +553,9 @@ export class ChartElement {
         this.#rebuild();
         this.#takeSync();
         this.#paint();
+        if (definition !== this.#options.definition) {
+            this.#sync?.recount(this.#synced);
+        }
         if (moved) {
             this.raiseSelection();
         }
@@ -625,11 +646,11 @@ export class ChartElement {
 
     static #checked(options: ChartOptions): ChartOptions {
         // An untyped caller's options are checked here, at the boundary (CONVENTIONS.md).
-        const { definition, width, height, onSeriesVisibilityChanged, onRangeChanged, onScaleChanged, onPointClick, onSelectionChanged, onOpenedChanged, selected, opened, label, chrome, sync, zoom }: {
+        const { definition, width, height, onSeriesVisibilityChanged, onRangeChanged, onScaleChanged, onPointClick, onSelectionChanged, onOpenedChanged, selected, opened, label, chrome, sync, zoom, range }: {
             readonly definition?: unknown; readonly width?: unknown; readonly height?: unknown; readonly onSeriesVisibilityChanged?: unknown;
             readonly onRangeChanged?: unknown; readonly onScaleChanged?: unknown; readonly onPointClick?: unknown; readonly onSelectionChanged?: unknown;
             readonly onOpenedChanged?: unknown; readonly selected?: unknown; readonly opened?: unknown; readonly label?: unknown; readonly chrome?: unknown; readonly sync?: unknown;
-            readonly zoom?: unknown;
+            readonly zoom?: unknown; readonly range?: unknown;
         } = options;
         checkedChartChrome(chrome);
         if (!(definition instanceof ChartDefinition)) {
@@ -651,6 +672,10 @@ export class ChartElement {
         }
         if (zoom !== undefined && zoom !== 'withCtrl' && zoom !== 'wheel' && zoom !== 'none') {
             throw new RangeError('An ExChart\'s zoom is \'withCtrl\', \'wheel\' or \'none\' (ADR-0933).');
+        }
+        const { period }: { readonly period?: unknown } = typeof range === 'object' && range !== null ? range : {};
+        if (period !== undefined && !(typeof period === 'string' && isPeriod(period))) {
+            throw new RangeError(`An ExChart's range says a period as ${periodsAreWritten} (ADR-0939). (period: ${typeof period === 'string' ? `'${period}'` : `a ${typeof period}`})`);
         }
         if (selected !== undefined && !(Array.isArray(selected) && selected.every(isSelectedPoint))) {
             throw new TypeError('An ExChart\'s selected is a list of the points chosen, each its seriesId, a text, and its position, a finite number (ADR-0935).');
@@ -677,6 +702,12 @@ export class ChartElement {
             this.#endGesture();
             this.#range = range;
             this.#told = range;
+        }
+        // A period is counted from where the data of the definition handed end (ADR-0939).
+        if (this.#range?.period !== undefined) {
+            const isTold = sameRange(this.#range, this.#told);
+            this.#range = this.#counted(this.#range);
+            this.#told = isTold ? this.#range : this.#told;
         }
         if (taken === undefined || taken.scale !== options.scale) {
             this.#scale = options.scale;
@@ -1188,6 +1219,7 @@ export class ChartElement {
             this.#clearPointer();
         }
         group?.join(this.#synced);
+        this.#recount();
         const shared = this.#pointerIndex === null ? this.#readElsewhere : null;
         if (shared !== null) {
             this.#setHeldBy('sync');
@@ -1246,7 +1278,10 @@ export class ChartElement {
     // Another chart was narrowed there, or returned to the whole. What a scatter's rectangle narrowed of its axis up is its own. While that chart's gesture
     // lasts this one shows it, and tells its page when that one does (ADR-0933).
     #narrowWith(range: SharedRange | null, told: boolean): void {
-        const own = range === null ? null : rangeHere(range, this.#options.definition.axis);
+        const { axis } = this.#options.definition;
+        // A period is each chart's own to count, from the end they have together (ADR-0939).
+        const own: ChartRange | null | undefined = range === null ? null
+            : range.period !== undefined && axis.values === 'dates' ? this.#counted({ period: range.period }) : rangeHere(range, axis);
         if (own === undefined || this.#scene.round !== null) {
             return;
         }
@@ -1953,7 +1988,136 @@ export class ChartElement {
         const range = this.#range;
         return this.#scene.round !== null ? undefined : range === null ? null : {
             axis: this.#options.definition.axis, ...(range.from === undefined ? {} : { from: range.from }), ...(range.to === undefined ? {} : { to: range.to }),
+            ...(range.period === undefined ? {} : { period: range.period }),
         };
+    }
+
+    // ---- A period at the end of the data (ADR-0939) ----
+
+    // The first and the last position the definition holds; the wrong way round where it holds none.
+    get #extent(): Stretch {
+        const { definition } = this.#options;
+        if (this.#reach === null || this.#reach.definition !== definition) {
+            const { from, to } = { from: Infinity, to: -Infinity, ...extentOf(definition) };
+            this.#reach = { definition, from, to };
+        }
+        return this.#reach;
+    }
+
+    // Whether what it holds may be the range's positions alone, as what a Chart Source answers for it is (ADR-0344).
+    get #isCut(): boolean {
+        const [range, { from, to }] = [this.#range, this.#extent];
+        return range !== null && (range.from === undefined || from >= range.from) && (range.to === undefined || to <= range.to);
+    }
+
+    // The first and the last day or moment there is, `null` where nobody has said: a range open at an end holds the data's own.
+    get #dates(): { readonly first: number | null; readonly last: number | null } {
+        const [{ axis }, { from, to }, range] = [this.#options.definition, this.#extent, this.#range];
+        if (axis.values !== 'dates' || from > to) {
+            return { first: null, last: null };
+        }
+        if (range === null || !this.#isCut) {
+            return { first: from, last: to };
+        }
+        const seen = this.#seenHeld;
+        return {
+            first: range.from === undefined ? from : seen === null ? null : Math.min(seen.from, from),
+            last: range.to === undefined ? to : seen === null ? null : Math.max(seen.to, to),
+        };
+    }
+
+    // Where a period ends: with the data, or with the latest of those it is read together with.
+    get #lastDate(): number | null {
+        const [own, theirs] = [this.#dates.last, this.#sync === null ? null : this.#sync.lastDate];
+        return own === null ? theirs : theirs === null ? own : Math.max(own, theirs);
+    }
+
+    // Where a period begins: at the first position in it, or, where what stands before that is not known, as early as one may.
+    #startOf(period: ChartPeriod, end: number, isKnown: boolean): number {
+        const { definition } = this.#options;
+        const start = periodStart(period, end, definition.axis.clock);
+        if (!isKnown) {
+            return start;
+        }
+        const first = definition.series.flatMap(({ points, sampler }) => [
+            ...points.map(p => p.x), ...(sampler === undefined || sampler.to < start ? [] : [Math.max(sampler.from, start)]),
+        ]).reduce((least, x) => (x >= start && x < least ? x : least), Infinity);
+        return first === Infinity ? start : first;
+    }
+
+    // A range that says a period, with where that begins now; any other as it is. The `from` it came with is where it began when the data ended no later, so
+    // whatever stands before it is outside of it now too.
+    #counted(range: ChartRange | null): ChartRange | null {
+        if (range === null || range.period === undefined) {
+            return range;
+        }
+        const { to: _, from, ...said } = range;
+        const { period } = range;
+        const end = this.#lastDate;
+        if (this.#options.definition.axis.values !== 'dates') {
+            return null;
+        }
+        return end === null ? { ...said, ...(from === undefined ? {} : { from }) } : { ...said, from: this.#startOf(period, end, from !== undefined || !this.#isCut) };
+    }
+
+    // The data end elsewhere, here or on a chart it is read together with: a period begins elsewhere too. The user changed nothing, so nothing is raised.
+    #recount(): void {
+        const counted = this.#counted(this.#range);
+        if (!alike(counted, this.#range)) {
+            this.#showRange(counted);
+        }
+    }
+
+    // The data of a chart it is read together with changed, or one came or went: the dates its buttons name are counted from there too.
+    #recountWith(): void {
+        const range = this.#range;
+        this.#recount();
+        if (range === this.#range && this.#options.definition.axis.periods.length > 0) {
+            this.#paint();
+        }
+    }
+
+    // Where the period of each button would begin, `null` for one that leaves nothing out; none where it is not known where the data end.
+    get #periodStarts(): ReadonlyMap<ChartPeriodChoice, number | null> {
+        const { definition } = this.#options;
+        const [{ first }, end, isKnown] = [this.#dates, this.#lastDate, !this.#isCut];
+        const from = [definition, first, end, isKnown];
+        if (this.#periodsFrom === null || !from.every((v, i) => v === this.#periodsFrom?.from[i])) {
+            this.#periodsFrom = {
+                from,
+                starts: new Map(end === null ? [] : definition.axis.periods.flatMap(period =>
+                    (period === 'all' ? [] : [[period, first !== null && !isBeforePeriod(period, end, first) ? null : this.#startOf(period, end, isKnown)] as const]))),
+            };
+        }
+        return this.#periodsFrom.starts;
+    }
+
+    #periodCommands(): readonly Command[] {
+        const { axis } = this.#options.definition;
+        const [starts, end, range] = [this.#periodStarts, this.#lastDate, this.#range];
+        return axis.periods.map(period => {
+            const id = `${periodCommand}${period.replaceAll(' ', '-')}`;
+            if (period === 'all') {
+                return { id, label: this.#word(chartWordIds.periodAll), enabled: true, pressed: range === null, run: () => { this.#resetRange(); } };
+            }
+            const counted = readPeriod(period);
+            const start = starts.get(period);
+            return {
+                id,
+                label: counted === undefined || counted === 'year to date' ? this.#word(chartWordIds.periodYearToDate) : this.#word(periodWords[counted.unit], String(counted.count)),
+                enabled: start !== null && this.#extent.from <= this.#extent.to,
+                pressed: range !== null && range.period === period,
+                ...(start === null ? { title: this.#word(chartWordIds.periodTooLong) }
+                    : start === undefined || end === null ? {} : { title: this.#word(chartWordIds.periodDates, writeEnd(axis, start), writeEnd(axis, end)) }),
+                run: () => { this.#showPeriod(period); },
+            };
+        });
+    }
+
+    #showPeriod(period: ChartPeriod): void {
+        if (this.#range?.period !== period) {
+            this.#setRange(this.#counted({ period }));
+        }
     }
 
     // ---- Zoomed and moved (ADR-0933) ----
@@ -1975,16 +2139,7 @@ export class ChartElement {
 
     // How far the chart was seen to reach, where the definition holds the range's positions alone, as one read through a Chart Source for it does (ADR-0344).
     get #seenHere(): Stretch | null {
-        const [range, { definition }] = [this.#range, this.#options];
-        if (range === null || definition.axis.values === 'labels') {
-            return null;
-        }
-        if (this.#reach === null || this.#reach.definition !== definition) {
-            const xs = definition.series.flatMap(s => s.points.map(p => p.x));
-            this.#reach = { definition, from: xs.reduce((a, b) => Math.min(a, b), Infinity), to: xs.reduce((a, b) => Math.max(a, b), -Infinity) };
-        }
-        const { from, to } = this.#reach;
-        return (range.from === undefined || from >= range.from) && (range.to === undefined || to <= range.to) ? this.#seen : null;
+        return this.#options.definition.axis.values !== 'labels' && this.#isCut ? this.#seen : null;
     }
 
     // Remembers how far the chart reaches while nothing is narrowed.
@@ -1992,6 +2147,8 @@ export class ChartElement {
         if (this.#range === null) {
             const { xFrom, xTo } = this.#scene;
             this.#seen = { from: xFrom, to: xTo };
+            const { from, to } = this.#extent;
+            this.#seenHeld = from > to ? null : { from, to };
         }
     }
 
@@ -2565,6 +2722,7 @@ export class ChartElement {
 
     #toolbarCommands(): readonly Command[] {
         return [
+            ...this.#periodCommands(),
             { id: chartWordIds.filters, label: this.#word(chartWordIds.filters), enabled: true, expanded: this.#filtersOpen, run: () => { this.#toggleFilters(); } },
             { id: chartWordIds.resetRange, label: this.#word(chartWordIds.resetRange), enabled: this.#range !== null, run: () => { this.#resetRange(); } },
             ...this.#selectionCommands(chartWordIds.select),
@@ -2651,18 +2809,21 @@ export class ChartElement {
         if (toolbar.getAttribute('data-ex-commands') !== ids) {
             toolbar.replaceChildren();
             toolbar.setAttribute('data-ex-commands', ids);
-            const downloads = document.createElement('span');
-            downloads.className = 'ex-chart-downloads';
-            downloads.setAttribute('role', 'group');
+            // The periods first and the downloads last, each as one group.
+            const [periods, downloads] = [toolbarGroup('ex-chart-periods'), toolbarGroup('ex-chart-downloads')];
             for (const command of this.#toolbarCommands()) {
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.className = `ex-chart-button ${toolbarClass(command.id)}`;
-                (command.id.startsWith('exchart.download.') ? downloads : toolbar).append(button);
+                (command.id.startsWith('exchart.download.') ? downloads : command.id.startsWith(periodCommand) ? periods : toolbar).append(button);
             }
             toolbar.append(downloads);
+            if (periods.hasChildNodes()) {
+                toolbar.prepend(periods);
+            }
         }
         toolbar.querySelector('.ex-chart-downloads')?.setAttribute('aria-label', this.#word(chartWordIds.downloads));
+        toolbar.querySelector('.ex-chart-periods')?.setAttribute('aria-label', this.#word(chartWordIds.periods));
         for (const command of this.#toolbarCommands()) {
             const button = found(toolbar.querySelector<HTMLButtonElement>(`.${toolbarClass(command.id)}`), `the ${command.id} button`);
             setText(button, command.label);
@@ -2674,10 +2835,10 @@ export class ChartElement {
             } else if (command.pressed !== undefined) {
                 button.setAttribute('aria-pressed', command.pressed ? 'true' : 'false');
             }
-            if (command.id === chartWordIds.downloadCsv && this.#thinnedAtSource) {
-                button.title = this.#word(chartWordIds.thinnedAtSource);
-            } else {
+            if (command.title === undefined) {
                 button.removeAttribute('title');
+            } else {
+                button.title = command.title;
             }
         }
     }
@@ -2708,7 +2869,7 @@ export class ChartElement {
         const commands = this.#toolbarCommands();
         const filters = this.#filtersView();
         const words = [chartWordIds.from, chartWordIds.to, chartWordIds.apply, chartWordIds.axis, chartWordIds.proportional, chartWordIds.categories,
-            chartWordIds.downloads, chartWordIds.filters].map(id => this.#word(id));
+            chartWordIds.downloads, chartWordIds.filters, chartWordIds.periods].map(id => this.#word(id));
         const key = JSON.stringify([this.#name, commandShape(commands), words, filters]);
         slot.show(mount, key, standing => Object.freeze({
             name: this.#name,
@@ -3406,8 +3567,19 @@ function tableContent(table: ChartTable, caption: string): TableContent {
     };
 }
 
+/** Buttons of the built-in toolbar that belong together. */
+function toolbarGroup(kind: string): HTMLSpanElement {
+    const group = document.createElement('span');
+    group.className = kind;
+    group.setAttribute('role', 'group');
+    return group;
+}
+
 /** The class the built-in toolbar's button for a command carries, which the DOM contract and layer 3 name. */
 function toolbarClass(id: string): string {
+    if (id.startsWith(periodCommand)) {
+        return `ex-chart-period-${id.slice(periodCommand.length)}`;
+    }
     switch (id) {
         case chartWordIds.filters: return 'ex-chart-filters-toggle';
         case chartWordIds.resetRange: return 'ex-chart-reset';

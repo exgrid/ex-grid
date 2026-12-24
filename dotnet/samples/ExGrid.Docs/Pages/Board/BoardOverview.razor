@@ -283,10 +283,15 @@
             day on one and the other shows it too, and a range dragged across either narrows both. It is no link. It filters no
             rows and goes both ways, and each chart's range is one of the user's changes as it was.
         </p>
+        <p>
+            Both open at their last month, which each chart's <code>"shows": "1 month"</code>
+            <MudLink Href="exchart/spec#the-period-a-chart-opens-at">says</MudLink>, and the first offers the buttons (ADR-0939). What the user chose
+            instead is kept as the period, <code>{"range": {"period": "2 weeks"}}</code>, so a Board kept today shows the last two weeks of next month's data too.
+        </p>
         <DocsExample Builtin="typeof(SyncedBoardBuiltin)" Mud="typeof(SyncedBoardMud)" Files="@(["Examples/Board/SyncedBoard.cs"])" />
         <p>
             Reading refuses, by its path, a list of fewer than two, a view that stands in two lists or twice in one, one that is
-            no chart, one drawn as circles or as a surface, a pivot's chart, and charts whose axes hold other values, such as dates beside names.
+            no chart, one drawn as circles or as a surface, a pivot's chart, charts whose axes hold other values, such as dates beside names, and charts that would open at different periods.
         </p>
     </DocsSection>
 

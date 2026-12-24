@@ -73,6 +73,37 @@ public sealed record ChartSpecReading
     /// </summary>
     public IReadOnlyList<ChartPointRows> RowsOpened { get; init; } = [];
 
+    /// <summary>
+    /// The Chart Period the chart opens at, the axis' <c>shows</c> (ADR-0939); null for the whole. It is what a reader is shown first and not what the data are,
+    /// so the definition does not say it: a page hands it on as the range the chart starts with, <c>ChartRange.Last(reading.Shows)</c>.
+    /// </summary>
+    public ChartPeriod? Shows { get; init; }
+
+    /// <summary>
+    /// The period the chart opens at and the buttons over it (ADR-0939), said to whoever wrote the spec: the days the period comes to, and which buttons the data
+    /// are too short for. None where the axis says neither.
+    /// </summary>
+    /// <param name="cut">Whether it was read over a part of the data, which cannot say either.</param>
+    public IReadOnlyList<string> PeriodsInWords(bool cut = false)
+    {
+        if (_definition is not { Axis: var axis } definition) return [];
+        var said = new List<string>();
+        if (Shows is { } shows)
+            said.Add(cut ? $"It opens at \"{shows}\"."
+                : shows.In(definition) is { } stretch
+                    ? $"It opens at \"{shows}\", {Moments.Text(stretch.From, axis.Clock)} to {Moments.Text(stretch.To, axis.Clock)}; what is said here is of the whole."
+                    : $"It opens at \"{shows}\", which leaves nothing out.");
+        if (axis.Periods.Count > 0)
+        {
+            said.Add($"It has buttons for {Quoted(axis.Periods)}.");
+            if (!cut && axis.Periods.Where(p => p != ChartPeriod.All && p.In(definition) is null).ToList() is { Count: > 0 } idle)
+                said.Add($"The data are too short for {Quoted(idle)}, which cannot be pressed.");
+        }
+        return said;
+
+        static string Quoted(IEnumerable<ChartPeriod> periods) => string.Join(", ", periods.Select(p => $"\"{p}\""));
+    }
+
     // What answers RowsAt: the reader's own, over the tables it read.
     internal Func<string, double, object?, ChartPointRows>? Rows { get; init; }
 
@@ -102,7 +133,7 @@ public sealed record ChartSpecReading
     public ChartSpecReading WithLooksOf(ChartSpecReading whole)
     {
         ArgumentNullException.ThrowIfNull(whole);
-        return new ChartSpecReading(Title, Definition with { FirstKeys = [.. whole.Definition.Series.Select(s => s.EffectiveKeys)] }) { Remarks = Remarks, Opened = Opened, OpensInto = OpensInto, RowsOpened = RowsOpened, Rows = Rows };
+        return new ChartSpecReading(Title, Definition with { FirstKeys = [.. whole.Definition.Series.Select(s => s.EffectiveKeys)] }) { Remarks = Remarks, Opened = Opened, OpensInto = OpensInto, RowsOpened = RowsOpened, Shows = Shows, Rows = Rows };
     }
 
     // Printed from what it holds: the generated one would read Definition, which throws for a surface.
@@ -149,7 +180,7 @@ public static class ChartSpec
         ["data", "x", "y", "z", "xTitle", "yTitle", "zTitle", "xScale", "yScale", "zScale", "centre", "method", "interpolated", "key", "triangles",
          "xFormat", "yFormat", "zFormat"];
     internal static readonly string[] TriangleKeys = ["data", "a", "b", "c"];
-    internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed", "down", "format", "groups", "bins", "order", "drill"];
+    internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed", "down", "format", "groups", "bins", "order", "drill", "periods", "shows"];
     internal static readonly string[] BinKeys = ["width", "count"];
     internal static readonly string[] OrderKeys = ["by", "first", "most"];
     internal static readonly string[] SeriesKeys =
@@ -257,6 +288,7 @@ public static class ChartSpec
         // Where a click leads is no part of what is drawn, and is said to be checked all the same (ADR-0937).
         if (reading.OpensInto.Count > 0)
             parts.Add($"A click on a bar opens it into {string.Join(", then ", reading.OpensInto)}.");
+        parts.AddRange(reading.PeriodsInWords());
         // The spec's own notes are the AI's words; what the reading found to say is not (ADR-0812).
         parts.AddRange(scene.Notes.Except(reading.Definition.Notes.Except(reading.Remarks)));
         return new ChartSpecAnswer(true, string.Join(" ", parts), reading);
@@ -305,16 +337,36 @@ public static class ChartSpec
     /// </summary>
     /// <exception cref="ChartSpecRefusedException">The spec cannot be drawn from Chart Sources, or the
     /// answers for one Data Handle name different versions of its data; the message says where and why.</exception>
-    public static async Task<ChartSourceReading> ReadAsync(string json, Func<string, IChartSource?> sources, int pixels,
+    public static Task<ChartSourceReading> ReadAsync(string json, Func<string, IChartSource?> sources, int pixels,
         double? from = null, double? to = null, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(json);
-        ArgumentNullException.ThrowIfNull(sources);
-        ArgumentOutOfRangeException.ThrowIfLessThan(pixels, 1);
         if (from is { } f && !double.IsFinite(f))
             throw new ArgumentOutOfRangeException(nameof(from), from, "A chart is read through its sources over a range of finite positions.");
         if (to is { } t && !double.IsFinite(t))
             throw new ArgumentOutOfRangeException(nameof(to), to, "A chart is read through its sources over a range of finite positions.");
+        return ReadThroughAsync(json, sources, pixels, from, to, null, cancellationToken);
+    }
+
+    /// <summary>
+    /// Reads <paramref name="json"/> through Chart Sources over the last <paramref name="period"/> of the data (ADR-0939): the whole is asked for first, which
+    /// says where the data end, and then again from where the period begins, unless it leaves nothing out. On an axis of numbers it says nothing.
+    /// </summary>
+    /// <exception cref="ChartSpecRefusedException">The spec cannot be drawn from Chart Sources, or the
+    /// answers for one Data Handle name different versions of its data; the message says where and why.</exception>
+    /// <exception cref="ArgumentException"><paramref name="period"/> is <see cref="ChartPeriod.All"/>, which is no range.</exception>
+    public static Task<ChartSourceReading> ReadAsync(string json, Func<string, IChartSource?> sources, int pixels, ChartPeriod period, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(period);
+        if (period == ChartPeriod.All) throw new ArgumentException("Everything there is is read with no range at all.", nameof(period));
+        return ReadThroughAsync(json, sources, pixels, null, null, period, cancellationToken);
+    }
+
+    private static async Task<ChartSourceReading> ReadThroughAsync(string json, Func<string, IChartSource?> sources, int pixels, double? from, double? to, ChartPeriod? period,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        ArgumentNullException.ThrowIfNull(sources);
+        ArgumentOutOfRangeException.ThrowIfLessThan(pixels, 1);
         JsonDocument document;
         try
         {
@@ -327,30 +379,32 @@ public static class ChartSpec
         using (document)
         {
             var (values, asked) = ChartSource.Asked(document.RootElement);
-            var answers = new ChartSourceAnswer[asked.Count];
-            if (asked.Count > 0)
+            // Every source is found before any is asked, so a Data Handle no source answers for leaves no question in flight.
+            var found = new IChartSource[asked.Count];
+            for (var i = 0; i < asked.Count; i++)
+                found[i] = sources(asked[i].Data) ?? throw new ChartSpecRefusedException($"series[{i}].data", $"series[{i}].data \"{asked[i].Data}\" is not known: name a Data Handle a capability returned.");
+            var whole = await Between(from, to).ConfigureAwait(false);
+            return period is null || whole.Reading.Surface is not null || period.In(whole.Reading.Definition) is not { } stretch ? whole : await Between(stretch.From, null).ConfigureAwait(false);
+
+            // The spec read from what its sources answer to one question a series.
+            async Task<ChartSourceReading> Between(double? first, double? last)
             {
-                // Every source is found before any is asked, so a Data Handle no source answers for leaves no question in flight.
-                var found = new IChartSource[asked.Count];
-                for (var i = 0; i < asked.Count; i++)
-                    found[i] = sources(asked[i].Data) ?? throw new ChartSpecRefusedException($"series[{i}].data", $"series[{i}].data \"{asked[i].Data}\" is not known: name a Data Handle a capability returned.");
                 var asks = new Task<ChartSourceAnswer>[asked.Count];
                 for (var i = 0; i < asked.Count; i++)
                 {
                     var (data, x, y) = asked[i];
-                    asks[i] = found[i].ThinAsync(new ChartSourceQuery(data, x, y, values, from, to, pixels), cancellationToken).AsTask();
+                    asks[i] = found[i].ThinAsync(new ChartSourceQuery(data, x, y, values, first, last, pixels), cancellationToken).AsTask();
                 }
-                answers = await Task.WhenAll(asks).ConfigureAwait(false);
+                var answers = await Task.WhenAll(asks).ConfigureAwait(false);
+                var versions = new Dictionary<string, long>(StringComparer.Ordinal);
+                for (var i = 0; i < asked.Count; i++)
+                {
+                    if (versions.TryGetValue(asked[i].Data, out var seen) && seen != answers[i].Version)
+                        throw new ChartSpecRefusedException($"series[{i}].data", $"series[{i}].data \"{asked[i].Data}\" answered version {answers[i].Version}, and an earlier series of it version {seen}: one chart is never drawn from two moments of its data.");
+                    versions[asked[i].Data] = answers[i].Version;
+                }
+                return new ChartSourceReading(new Reader(_ => null, asked.Count == 0 ? null : answers).Read(document.RootElement), versions);
             }
-            var versions = new Dictionary<string, long>(StringComparer.Ordinal);
-            for (var i = 0; i < asked.Count; i++)
-            {
-                if (versions.TryGetValue(asked[i].Data, out var seen) && seen != answers[i].Version)
-                    throw new ChartSpecRefusedException($"series[{i}].data", $"series[{i}].data \"{asked[i].Data}\" answered version {answers[i].Version}, and an earlier series of it version {seen}: one chart is never drawn from two moments of its data.");
-                versions[asked[i].Data] = answers[i].Version;
-            }
-            var reading = new Reader(_ => null, asked.Count == 0 ? null : answers).Read(document.RootElement);
-            return new ChartSourceReading(reading, versions);
         }
     }
 
@@ -428,7 +482,9 @@ public static class ChartSpec
                 "groups": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Columns that say which groups the labels stand in, outermost first, such as [\"Region\"] with x \"Country\": each group's positions stand together, its name said once under them; a change's rows keep their own order. Not x itself. Every series' table holds them, and a position is then named whole as \"Europe / Italy\"." },
                 "bins": { "type": "object", "additionalProperties": false, "maxProperties": 1, "description": "Divides an axis of numbers into bins of one width, for how values spread, a histogram: an amount then names x and no y, and is how many of its rows each bin holds. {} takes the width the values ask for, which the answer says.", "properties": { "width": { "type": "number", "exclusiveMinimum": 0 }, "count": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "About how many bins; their width is round." } } },
                 "order": { "type": "object", "additionalProperties": false, "description": "Stands the names of a labels axis in the order of a value, for the largest or the smallest few, and beside an amount's cumulative a Pareto chart: {} puts the largest first. Name it instead of sorting or cutting the rows yourself.", "properties": { "by": { "type": "string", "description": "The id of the series whose value it is; needed where there are several." }, "first": { "enum": ["largest", "smallest"] }, "most": { "type": "integer", "minimum": 1, "description": "How many names are kept, from the first; the answer says how many are left out and what they come to." } } },
-                "drill": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Columns a click on a bar goes into, in turn, such as [\"desk\", \"trader\"] with x \"region\": the chart opens on x, a click on a region's bar shows its desks, and names above the plot lead back. Each bar is the sum of the rows under it, so hand in the rows and add nothing up yourself. For amounts alone: a rate or a VaR does not add up. Not beside groups, a target, referenceLines or eventMarks." }
+                "drill": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Columns a click on a bar goes into, in turn, such as [\"desk\", \"trader\"] with x \"region\": the chart opens on x, a click on a region's bar shows its desks, and names above the plot lead back. Each bar is the sum of the rows under it, so hand in the rows and add nothing up yourself. For amounts alone: a rate or a VaR does not add up. Not beside groups, a target, referenceLines or eventMarks." },
+                "periods": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Buttons over a chart of dates that show its last stretch, counted back from the end of the data: a number and minute, hour, day, week, month, quarter or year, or \"year to date\", or \"all\", such as [\"1 month\", \"3 months\", \"year to date\", \"all\"]. Hand in all the rows, and cut none yourself." },
+                "shows": { "type": "string", "description": "The period the chart opens at, written as in periods, such as \"3 months\"; the whole without it." }
               }
             },
             "series": {
@@ -802,6 +858,7 @@ public static class ChartSpec
                 CheckRound(Round.Name(shape), root, axisElement, values, seriesArray);
             var heatMap = root.TryGetProperty("heatMap", out var heatElement) ? HeatMapOf(heatElement, root, axisElement, scale, seriesArray) : null;
             _groupColumns = GroupColumns(axisElement, values);
+            var (periods, shows) = PeriodsOfAxis(axisElement, values);
             var rule = BinsOfAxis(axisElement, values, scale, seriesArray);
             var order = OrderOfAxis(axisElement, values, seriesArray);
             _drill = DrillOf(root, axisElement, values, seriesArray);
@@ -828,6 +885,7 @@ public static class ChartSpec
                 BinWidth = bins?.Width,
                 Opens = _opened.Count < _drill.Count ? [.. _labels.Labels.Select((_, i) => i)] : [],
                 FormatCode = String(axisElement, "format", "axis"),
+                Periods = periods,
             };
             // A format code is refused at its own path (ADR-0810).
             Defined("axis.format", () => ChartCodes.CheckAxis(axis, Moments.ClockOf(placed.Select(p => p.Series))));
@@ -862,6 +920,7 @@ public static class ChartSpec
                 Opened = _opened,
                 OpensInto = _drill[_opened.Count..],
                 RowsOpened = [.. _rowsOpened.Values],
+                Shows = shows,
                 Rows = RowsUnder(placed, bins, values),
             };
         }
@@ -2109,6 +2168,33 @@ public static class ChartSpec
             }
             return columns;
         }
+
+        // The buttons over a chart of dates, and the period it opens at (ADR-0939): null where it opens at the whole, which `all` says too.
+        private static (List<ChartPeriod> Periods, ChartPeriod? Shows) PeriodsOfAxis(JsonElement axis, AxisValues values)
+        {
+            foreach (var key in new[] { "periods", "shows" })
+                if (axis.TryGetProperty(key, out _) && values != AxisValues.Dates)
+                    throw Refuse($"axis.{key}", $"axis.{key}: the axis places {(values == AxisValues.Labels ? "labels" : "numbers")}, and a period is counted back over dates: only a dates axis takes one.");
+            var periods = new List<ChartPeriod>();
+            if (axis.TryGetProperty("periods", out var list))
+            {
+                if (list.ValueKind != JsonValueKind.Array || list.GetArrayLength() == 0)
+                    throw Refuse("axis.periods", "axis.periods is a list of the periods the chart has buttons for, such as [\"1 month\", \"3 months\", \"year to date\", \"all\"].");
+                foreach (var element in list.EnumerateArray())
+                {
+                    var at = $"axis.periods[{periods.Count}]";
+                    var period = PeriodOf(element, at);
+                    if (periods.Contains(period)) throw Refuse(at, $"{at} \"{period}\" is listed twice: each button shows a period of its own.");
+                    periods.Add(period);
+                }
+            }
+            var shows = axis.TryGetProperty("shows", out var opening) ? PeriodOf(opening, "axis.shows") : ChartPeriod.All;
+            return (periods, shows == ChartPeriod.All ? null : shows);
+        }
+
+        private static ChartPeriod PeriodOf(JsonElement said, string at) =>
+            said.ValueKind == JsonValueKind.String && ChartPeriod.TryParse(said.GetString(), out var period) ? period
+                : throw Refuse(at, $"{at} {(said.ValueKind == JsonValueKind.String ? $"\"{said.GetString()}\"" : said.GetRawText())} is no period. One is written {ChartPeriod.Written}; \"all\" is everything.");
 
         // What is said of single rows, or of the first level's positions, and not beside bars that add rows up and open (ADR-0937).
         private static readonly (string Key, string Why)[] DrillRefuses =

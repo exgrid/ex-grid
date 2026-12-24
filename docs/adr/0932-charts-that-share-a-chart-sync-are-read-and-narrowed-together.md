@@ -28,6 +28,7 @@ one, remembered a date and looked for it on the other. A range narrowed on one l
 between them hears the same range from each.
 
 - *(2026-12-24, [ADR-0933](0933-a-chart-is-zoomed-about-the-pointer-and-moved-along-its-axis.md))* A range zoomed or moved is followed as it moves, and each chart raises its own once, when the gesture is over.
+- *(2026-12-24, [ADR-0939](0939-a-range-may-be-a-period-counted-back-from-the-end-of-the-data-and-an-axis-of-dates-offers-buttons-for-it.md))* **A period is taken as a period**, and counted by every chart from the latest end among them.
 - A chart whose data end before the range begins shows nothing in it, and says so: it is the same window.
 - **A range of days is the whole of each of those days on a chart of moments**, and a range of moments the days they lie in.
 - **On an axis of names the names are what is narrowed to**, and a chart that does not hold those names one after the other, in that order, keeps its range. There is no range of it that would be the same.

@@ -90,13 +90,14 @@ public sealed record BoardPivotView : BoardView
 /// ADR-0340), kept as written and read against its inputs' data when the Board is drawn.</summary>
 public sealed record BoardChartView : BoardView
 {
-    internal BoardChartView(string id, string title, string spec, IReadOnlyList<string> data, IReadOnlyList<BoardChartSeries> series, AxisValues? axis)
+    internal BoardChartView(string id, string title, string spec, IReadOnlyList<string> data, IReadOnlyList<BoardChartSeries> series, AxisValues? axis, ChartPeriod? shows)
         : base(id, title)
     {
         Spec = spec;
         Data = data;
         Series = series;
         Axis = axis;
+        Shows = shows;
     }
 
     /// <summary>The Chart Spec, as JSON.</summary>
@@ -110,6 +111,9 @@ public sealed record BoardChartView : BoardView
 
     /// <summary>What the positions of its axis are: what charts read together share (ADR-0932). Null for one drawn as circles, which is read along no axis.</summary>
     public AxisValues? Axis { get; }
+
+    /// <summary>The Chart Period it opens at, its axis' <c>shows</c> (ADR-0939); null for the whole.</summary>
+    public ChartPeriod? Shows { get; }
 }
 
 /// <summary>A Figure View (ADR-0760): one Aggregation of one column, large, with what it is compared with.</summary>
@@ -421,11 +425,15 @@ public static partial class BoardSpec
                 first ??= chart;
                 if (chart.Axis != first.Axis)
                     throw new BoardRefusedException(at, $"View '{id}' is along {Along(chart)} and view '{first.Id}' along {Along(first)}; charts read together have axes that hold the same.");
+                if (chart.Shows != first.Shows)
+                    throw new BoardRefusedException(at, $"View '{id}' opens at {OpensAt(chart)} and view '{first.Id}' at {OpensAt(first)}; charts read together show one range, so each says the same 'axis.shows'.");
             }
             sync.Add(ids);
         }
         return sync;
     }
+
+    private static string OpensAt(BoardChartView chart) => chart.Shows is { } shows ? $"\"{shows}\"" : "the whole";
 
     private static string Along(BoardChartView chart) => chart.Axis switch
     {
@@ -828,9 +836,10 @@ public static partial class BoardSpec
         // input does not declare, or a spec its reader refuses, is refused now, by path, with the rest of
         // the Board, not when data is first bound (ADR-0320 as rewritten by ADR-0340, Q4).
         var raw = spec.GetRawText();
+        ChartPeriod? shows;
         try
         {
-            ChartSpec.Read(raw, name => shape(name) is { } declared ? new DeclaredColumns(declared) : null);
+            shows = ChartSpec.Read(raw, name => shape(name) is { } declared ? new DeclaredColumns(declared) : null).Shows;
         }
         catch (ChartSpecRefusedException e)
         {
@@ -847,7 +856,7 @@ public static partial class BoardSpec
             "labels" => AxisValues.Labels,
             var other => throw new InvalidOperationException($"Internal: a chart read along '{other}'."),
         };
-        return new BoardChartView(id, title, raw, data, reads.AsReadOnly(), axis);
+        return new BoardChartView(id, title, raw, data, reads.AsReadOnly(), axis, shows);
     }
 
     // An input's declared columns as a table of no rows.

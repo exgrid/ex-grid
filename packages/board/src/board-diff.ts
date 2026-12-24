@@ -2,7 +2,7 @@
 // against a Board with what no longer fits dropped by name. The shared cases of tests/cases/board/diff.json hold the two
 // to one another.
 
-import type { AxisScale, ChartRange } from '@ex-grid/chart';
+import { isPeriod, type AxisScale, type ChartPeriod, type ChartRange } from '@ex-grid/chart';
 import {
     foldCase, GridViewState, GridViewStateJsonError, readGridViewStateJson, sameGridFilter, writeGridViewStateJson,
     type ColumnViewState, type FilterSpec, type GridFilter, type SortSpec,
@@ -36,7 +36,8 @@ const groupKeys = ['by', 'openLevels', 'toggled'];
 const pivotKeys = ['layout', 'kinds'];
 const chartKeys = ['hidden', 'range', 'scale', 'opened'];
 const sheetKeys = ['written', 'workbook', 'moved'];
-const rangeKeys = ['from', 'to', 'yFrom', 'yTo'] as const;
+const endKeys = ['from', 'to', 'yFrom', 'yTo'] as const;
+const rangeKeys = ['period', ...endKeys];
 const scales: readonly AxisScale[] = Object.freeze(['proportional', 'categories', 'logarithmic']);
 
 /** The kinds a part depends on, by column. */
@@ -123,7 +124,10 @@ export class BoardPivotChange {
 export class BoardChartChange {
     /** The keys of the series hidden, in order. */
     readonly hiddenSeries: readonly string[];
-    /** The range shown, or undefined for the whole. */
+    /**
+     * The range the user made of the chart's, or undefined while it stands where the Board opens it: at the whole, or at the period its axis `shows` (ADR-0939). An
+     * empty range is the whole, of a chart that opens at a period. One that says a period says no ends beside it: they are counted from the data it is laid over.
+     */
     readonly range: ChartRange | undefined;
     /** The axis the user switched to, or undefined for the declared one. */
     readonly scale: AxisScale | undefined;
@@ -133,7 +137,7 @@ export class BoardChartChange {
     /** A chart's part: the series hidden, the range narrowed to, the axis switched to and the names gone into. */
     constructor(hiddenSeries: Iterable<string>, range?: ChartRange, scale?: AxisScale, opened: readonly string[] = []) {
         this.hiddenSeries = Object.freeze(ordinal(new Set(hiddenSeries)));
-        this.range = range === undefined ? undefined : Object.freeze({ ...range });
+        this.range = range === undefined ? undefined : periodAlone(range);
         this.scale = scale;
         this.opened = Object.freeze([...opened]);
         Object.freeze(this);
@@ -223,6 +227,26 @@ export class BoardEnteredChange {
         }));
         Object.freeze(this);
     }
+}
+
+/** @internal A range that says a period, without where that began in the data it was raised over (ADR-0939); any other as it is. */
+export function periodAlone(range: ChartRange): ChartRange {
+    return Object.freeze(range.period === undefined ? { ...range } : Object.fromEntries(Object.entries(range).filter(([key]) => key !== 'from' && key !== 'to')));
+}
+
+const isWhole = (range: ChartRange | undefined): boolean => range === undefined || rangeKeys.every(key => !Object.hasOwn(range, key));
+
+/** @internal What a chart's part says of the range shown, where the chart opens at `shows`: nothing where it stands there, and an empty one for the whole of a chart
+ * that opens at a period (ADR-0939). */
+export function rangeSaid(range: ChartRange | undefined, shows: ChartPeriod | undefined): ChartRange | undefined {
+    if (range === undefined || isWhole(range)) return shows === undefined ? undefined : {};
+    return shows !== undefined && range.period === shows && range.yFrom === undefined && range.yTo === undefined ? undefined : range;
+}
+
+/** @internal The range a chart that opens at `shows` is drawn at under a part that says `said`; undefined for the whole. */
+export function rangeShown(said: ChartRange | undefined, shows: ChartPeriod | undefined): ChartRange | undefined {
+    if (said === undefined) return shows === undefined ? undefined : Object.freeze({ period: shows });
+    return isWhole(said) ? undefined : said;
 }
 
 /** The parts of a Board Diff, each keyed by its view's id; a view has one part at most. */
@@ -336,11 +360,11 @@ export class BoardDiff {
         const written = [`"hidden":${strings(chart.hiddenSeries)}`];
         const { range } = chart;
         if (range !== undefined) {
-            const ends = rangeKeys.flatMap(key => {
+            const ends = endKeys.flatMap(key => {
                 const end = range[key];
                 return end === undefined ? [] : [`${jsonStringText(key)}:${jsonDoubleText(end)}`];
             });
-            written.push(`"range":{${ends.join(',')}}`);
+            written.push(`"range":{${[...(range.period === undefined ? [] : [`"period":${jsonStringText(range.period)}`]), ...ends].join(',')}}`);
         }
         if (chart.scale !== undefined) written.push(`"scale":${jsonStringText(chart.scale)}`);
         if (chart.opened.length > 0) written.push(`"opened":${strings(chart.opened)}`);
@@ -453,7 +477,12 @@ export class BoardDiff {
             const fits = change.opened.length <= length;
             if (!fits) dropped.push(`views.${id}.chart.opened: the chart opens into ${count(length, 'column')}, and the user had gone into ${change.opened.join(' › ')}.`);
             // The range is of the positions that stood there (ADR-0937), so it goes with them.
-            const fitted = fits ? change : new BoardChartChange(change.hiddenSeries, undefined, change.scale);
+            let range = fits ? change.range : undefined;
+            if (range?.period !== undefined && view.axis !== 'dates') {
+                dropped.push(`views.${id}.chart.range: the chart's axis places no dates, and the user's range, ${range.period}, is counted back over them.`);
+                range = undefined;
+            }
+            const fitted = new BoardChartChange(change.hiddenSeries, range === undefined ? undefined : rangeSaid(range, view.shows), change.scale, fits ? change.opened : []);
             if (!fitted.isNone) charts.set(id, fitted);
         }
         for (const [id, change] of this.sheets) {
@@ -1034,15 +1063,23 @@ function readChart(node: JsonValue | undefined, path: string): BoardChartChange 
     if (rangeNode !== undefined && rangeNode !== null) {
         if (!isJsonObject(rangeNode)) throw new BoardRefusedError(`${path}.range`, "A chart's range is an object.");
         members(rangeNode, rangeKeys, `${path}.range`, "A chart's range");
-        const ends: Partial<Record<(typeof rangeKeys)[number], number>> = {};
-        for (const key of rangeKeys) {
+        const ends: Partial<Record<(typeof endKeys)[number], number>> = {};
+        for (const key of endKeys) {
             const end = jsonMember(rangeNode, key);
             if (end === undefined || end === null) continue;
             const value = end instanceof JsonNumber ? Number(end.raw) : Number.NaN;
             if (!Number.isFinite(value)) throw new BoardRefusedError(`${path}.range.${key}`, "An end of a range is a number in the axis' values.");
             ends[key] = value;
         }
-        range = ends;
+        const period = jsonMember(rangeNode, 'period');
+        if (period === undefined || period === null) range = ends;
+        else {
+            if (typeof period !== 'string' || !isPeriod(period)) throw new BoardRefusedError(`${path}.range.period`, "A range's period is a text such as '3 months' or 'year to date'.");
+            for (const key of ['from', 'to'] as const) {
+                if (ends[key] !== undefined) throw new BoardRefusedError(`${path}.range.${key}`, "A range that says a period says no 'from' and no 'to': it is counted back from the end of the data.");
+            }
+            range = { period, ...ends };
+        }
     }
     let scale: AxisScale | undefined;
     const scaleNode = jsonMember(node, 'scale');

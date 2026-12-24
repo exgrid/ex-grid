@@ -19,7 +19,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
 {
     private static readonly string[] Operations =
         ["scene", "drawing", "thin", "through", "tenor", "nice", "steps", "decades", "logSteps", "fit", "horizontal", "candles", "legendMembers", "format", "appearance", "mesh", "slice", "slicePath",
-         "reading", "summary", "figures", "csv", "surfaceSummary", "curve", "interpolate", "sourceThin", "bins", "ranking", "cumulative", "distribution"];
+         "reading", "summary", "figures", "csv", "surfaceSummary", "curve", "interpolate", "sourceThin", "bins", "ranking", "cumulative", "distribution", "periodStart"];
 
     // What a scene is laid out with, which the tooltip and the summary read their scene by.
     private static readonly string[] SceneKeys = ["metrics", "view", "style", "independentScales", "legend"];
@@ -202,6 +202,13 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                 IEnumerable<ChartValue?> Values(string key) => args.GetProperty(key).EnumerateArray().Select(Value);
                 var made = Bins.Of(Values("values"), args.TryGetProperty("width", out var width) ? Number(width) : null, args.TryGetProperty("count", out var count) ? count.GetInt32() : null);
                 return new { Bins = made, Counts = made.Count(Values(args.TryGetProperty("counted", out _) ? "counted" : "values")) };
+            }
+            case "periodStart":
+            {
+                // Where a period of data that end at `last` begins (ADR-0939), written as the axis writes it.
+                Allow(args, "periodStart", "period", "last", "clock");
+                var clock = args.TryGetProperty("clock", out var on) ? Enum<AxisClock>(on) : AxisClock.Day;
+                return Moments.Text(ChartPeriod.Parse(args.GetProperty("period").GetString()!).StartOf(Position(args.GetProperty("last")), clock), clock);
             }
             case "distribution":
                 return Boxes(args);
@@ -573,7 +580,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
 
     private static ChartAxis Axis(JsonElement e)
     {
-        Allow(e, "an axis", "values", "title", "scale", "labels", "groups", "named", "daysPerYear", "packed", "down", "binWidth", "opens", "formatCode");
+        Allow(e, "an axis", "values", "title", "scale", "labels", "groups", "named", "daysPerYear", "packed", "down", "binWidth", "opens", "periods", "formatCode");
         var axis = new ChartAxis { Values = Enum<AxisValues>(e.GetProperty("values")) };
         if (e.TryGetProperty("title", out var title)) axis = axis with { Title = title.GetString()! };
         if (e.TryGetProperty("scale", out var scale)) axis = axis with { Scale = Enum<AxisScale>(scale) };
@@ -584,6 +591,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         if (e.TryGetProperty("packed", out var packed)) axis = axis with { Packed = packed.GetBoolean() };
         if (e.TryGetProperty("down", out var down)) axis = axis with { Down = down.GetBoolean() };
         if (e.TryGetProperty("binWidth", out var bin)) axis = axis with { BinWidth = Number(bin) };
+        if (e.TryGetProperty("periods", out var periods)) axis = axis with { Periods = [.. periods.EnumerateArray().Select(p => ChartPeriod.Parse(p.GetString()!))] };
         if (e.TryGetProperty("opens", out var opens)) axis = axis with { Opens = [.. opens.EnumerateArray().Select(at => at.GetInt32())] };
         if (e.TryGetProperty("formatCode", out var code)) axis = axis with { FormatCode = code.GetString()! };
         return axis;
@@ -1025,6 +1033,8 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                 return null;
             case string s:
                 return JsonValue.Create(s);
+            case ChartPeriod period:
+                return JsonValue.Create(period.ToString());
             case bool b:
                 return JsonValue.Create(b);
             case double d:
@@ -1436,7 +1446,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         {
             ["title"] = reading.Title, ["definition"] = definition, ["surface"] = Serialise(reading.Surface), ["remarks"] = Serialise(reading.Remarks),
             ["answer"] = new JsonObject { ["accepted"] = told.Accepted, ["text"] = told.Text },
-            ["opened"] = Serialise(reading.Opened), ["opensInto"] = Serialise(reading.OpensInto),
+            ["opened"] = Serialise(reading.Opened), ["opensInto"] = Serialise(reading.OpensInto), ["shows"] = Serialise(reading.Shows),
             ["rows"] = entry.TryGetProperty("points", out var points) ? new JsonArray([.. points.EnumerateArray().Select(p => RowsAt(reading, p))]) : null,
         };
         Assert.True(checks.GetArrayLength() > 0, $"\"{Name}\" checks nothing.");
@@ -1543,7 +1553,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         Allow(entry, "the sources case", ThroughCaseKeys);
         var text = entry.GetProperty("spec").GetRawText();
         var through = entry.GetProperty("sources");
-        Allow(through, "sources", "pixels", "from", "to", "versions");
+        Allow(through, "sources", "pixels", "from", "to", "period", "versions");
         var tables = SpecTables();
         var versions = through.GetProperty("versions");
         Allow(versions, "versions", [.. tables.Keys]);
@@ -1553,8 +1563,9 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             sources[listed.Name] = new Answering(tables[listed.Name], new Queue<long>(listed.Value.EnumerateArray().Select(v => v.GetInt64())), asked, Name, listed.Name);
         double? from = through.TryGetProperty("from", out var f) ? Number(f) : null;
         double? to = through.TryGetProperty("to", out var t) ? Number(t) : null;
-        Task<ChartSourceReading> Read() => ChartSpec.ReadAsync(text, h => sources.GetValueOrDefault(h), through.GetProperty("pixels").GetInt32(), from, to,
-            TestContext.Current.CancellationToken);
+        Task<ChartSourceReading> Read() => through.TryGetProperty("period", out var period)
+            ? ChartSpec.ReadAsync(text, h => sources.GetValueOrDefault(h), through.GetProperty("pixels").GetInt32(), ChartPeriod.Parse(period.GetString()!), TestContext.Current.CancellationToken)
+            : ChartSpec.ReadAsync(text, h => sources.GetValueOrDefault(h), through.GetProperty("pixels").GetInt32(), from, to, TestContext.Current.CancellationToken);
         if (entry.TryGetProperty("refused", out var refused) == entry.TryGetProperty("expect", out var checks))
             throw new InvalidOperationException($"\"{Name}\" is either refused or expects a reading.");
         if (entry.TryGetProperty("refused", out _))

@@ -5,7 +5,7 @@ namespace ExChart;
 /// <summary>
 /// The range of the horizontal axis the user narrowed the chart to (ADR-0273), in the axis' own
 /// values — a date's day number, a number, a category's index — never in pixels (ADR-0272). A null
-/// end is the data's own.
+/// end is the data's own. Two that say one <see cref="Period"/> are equal, whatever it came to when each was raised.
 /// </summary>
 /// <param name="From">The first position shown, or null for the data's first.</param>
 /// <param name="To">The last position shown, or null for the data's last.</param>
@@ -13,12 +13,34 @@ namespace ExChart;
 /// <param name="YTo">The highest, or null for the data's.</param>
 public sealed record ChartRange(double? From, double? To, double? YFrom = null, double? YTo = null)
 {
+    /// <summary>
+    /// A stretch at the end of the data, such as <c>ChartPeriod.Months(3)</c> (ADR-0939), on an axis of dates: the chart then shows from where that begins to
+    /// where the data end, and counts it again as they change. <see cref="From"/> beside it says what it came to when it was raised, and is read again from the
+    /// period. On any other axis it says nothing. Null, the default, for a range of two ends.
+    /// </summary>
+    /// <exception cref="ArgumentException">Set to <see cref="ChartPeriod.All"/>: a range that shows everything is null.</exception>
+    public ChartPeriod? Period
+    {
+        get;
+        init => field = value != ChartPeriod.All ? value : throw new ArgumentException("A range that shows everything there is is null, and says no period (ADR-0939).", nameof(value));
+    }
+
+    /// <summary>The last stretch of the data, such as three months, wherever they end.</summary>
+    public static ChartRange Last(ChartPeriod period) => new(null, null) { Period = period };
+
     /// <summary>A range of dates.</summary>
     public static ChartRange Dates(DateOnly? from, DateOnly? to) => new(from?.DayNumber, to?.DayNumber);
 
     /// <summary>A range of dates and times (ADR-0816), on the clock the chart's positions are on.</summary>
     public static ChartRange Times(DateTime? from, DateTime? to) =>
         new(from is { } start ? ChartAxis.PositionOf(start) : null, to is { } end ? ChartAxis.PositionOf(end) : null);
+
+    /// <summary>Whether <paramref name="other"/> is the same range: the same ends, or the same <see cref="Period"/>.</summary>
+    public bool Equals(ChartRange? other) =>
+        other is not null && Period == other.Period && (Period is not null || (From == other.From && To == other.To)) && YFrom == other.YFrom && YTo == other.YTo;
+
+    /// <inheritdoc />
+    public override int GetHashCode() => Period is { } period ? HashCode.Combine(period, YFrom, YTo) : HashCode.Combine(From, To, YFrom, YTo);
 }
 
 /// <summary>A series the user hid or showed from the legend (ADR-0271, ADR-0272).</summary>

@@ -12,6 +12,9 @@ import { MantineSizeContext } from '@ex-grid/mantine';
 
 const downloads: ReadonlySet<string> = new Set([chartWordIds.downloadCsv, chartWordIds.downloadSvg, chartWordIds.downloadPng]);
 
+// The periods a chart of dates offers (ADR-0939), one group before the others.
+const isPeriod = ({ id }: ChartCommand): boolean => id.startsWith('exchart.period.');
+
 /** One of the toolbar's commands: Mantine's subtle button, lit while what it opens is open, or its mode is on. */
 function commandButton(command: ChartCommand, variant: 'subtle' | 'default', size: string): ReactElement {
     return createElement(Button<'button'>, {
@@ -63,13 +66,16 @@ function scaleOf(value: string): AxisScale {
     throw new RangeError(`'${value}' is not a scale the axis switch offers (ADR-0251).`);
 }
 
-/** The toolbar: the chart's commands in its order, the downloads as one group, then Chart Filters while it is open. */
+/** The toolbar: the periods as one group, the chart's commands in its order, the downloads as one group, then Chart Filters while it is open. */
 function MantineChartToolbar({ context }: { readonly context: ChartToolbarSlotContext }): ReactElement {
     const size = useContext(MantineSizeContext);
     const { filters } = context;
+    const periods = context.commands.filter(isPeriod);
     return createElement('div', { className: 'mantine-ex-chart-chrome' },
         createElement('div', { className: 'mantine-ex-chart-toolbar', role: 'toolbar', 'aria-label': context.name },
-            ...context.commands.filter(command => !downloads.has(command.id)).map(command => commandButton(command, 'subtle', size)),
+            periods.length === 0 ? null : createElement('div', { role: 'group', 'aria-label': context.label(chartWordIds.periods), className: 'mantine-ex-chart-periods' },
+                createElement(Button.Group, null, ...periods.map(command => commandButton(command, 'default', size)))),
+            ...context.commands.filter(command => !downloads.has(command.id) && !isPeriod(command)).map(command => commandButton(command, 'subtle', size)),
             createElement('div', { role: 'group', 'aria-label': context.label(chartWordIds.downloads), className: 'mantine-ex-chart-downloads' },
                 createElement(Button.Group, null,
                     ...context.commands.filter(command => downloads.has(command.id)).map(command => commandButton(command, 'default', size))))),

@@ -14,7 +14,7 @@
  * @packageDocumentation
  */
 export type {
-    AppearanceKeys, AxisClock, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxis, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeries,
+    AppearanceKeys, AxisClock, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxis, ChartAxisOptions, ChartEdge, ChartPeriod, ChartPeriodChoice, ChartPeriodUnit, ChartPoint, ChartSeries,
     ChartSeriesOptions, ChartSpan, ChartValue, Distribution, DistributionBox, EventMark, ForecastPart, HeatMap, IntervalBound, IntervalStyle, LabelAt, LabelText, MarkerShape, NamedPosition, PixelSummary,
     PointColour, PointDetail, PointLabels, PointSize, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, SeriesLook, SeriesSampler, SeriesTarget, SpanEnds, StepSide, TargetValue, WalkPart,
 } from './model';
@@ -75,6 +75,7 @@ export type { InterpolatedSurfaceOptions, Interpolant1DOptions, Interpolant2DOpt
 export { createChart } from './dom/create-chart';
 export type { ChartHandle } from './dom/create-chart';
 export type { ChartOptions, ChartPointClick, ChartRange, SeriesVisibility } from './dom/chart-element';
+export { isPeriod, periodStart } from './periods';
 export type { ChartZoom } from './dom/chart-gestures';
 export { ChartSync } from './dom/chart-sync';
 export type { SelectedPoint } from './selected-points';

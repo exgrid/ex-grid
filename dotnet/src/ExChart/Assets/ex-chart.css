@@ -154,7 +154,8 @@
 
 .ex-chart-stage { position: relative; }
 .ex-chart-svg { display: block; overflow: visible; }
-.ex-chart-downloads { display: inline-flex; gap: 0.25em; }
+.ex-chart-downloads,
+.ex-chart-periods { display: inline-flex; flex-wrap: wrap; gap: 0.25em; }
 /* A saved file's own background (ADR-0282): it has no page behind it. */
 .ex-chart-file-background { fill: var(--_ex-chart-background); }
 .ex-chart-file-note { fill: var(--_ex-chart-muted); }
