@@ -76,6 +76,7 @@ jobs:
       layer3: ${{ steps.which.outputs.layer3 }}
       desktops: ${{ steps.which.outputs.desktops }}
       floor: ${{ steps.which.outputs.floor }}
+      browsers: ${{ steps.browsers.outputs.browsers }}
       specs: ${{ steps.specs.outputs.specs }}
     steps:
       # A pull request's history and the names in it, and no file's content but this one's: about a second. Written
@@ -149,6 +150,26 @@ jobs:
             echo "layer3=true" >> "$GITHUB_OUTPUT"
             printf 'Outside the documents:\n%s\n' "${others}"
           fi
+
+      # A pull request, the queue's group and main's push are judged in Chrome; Edge takes every test ten times a day
+      # in the hunt, and once in the weekly run, a dispatch and a release (ADR-0920 section 7). A pull request that
+      # changes how layer 3 itself runs is judged in both, so that Edge's run is proved before a release first needs
+      # it. The specs a push changes are repeated in both browsers whatever this says.
+      - name: Which browsers layer 3 runs in
+        id: browsers
+        env:
+          EVERY_CHANGE: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+        run: |
+          browsers='["chrome","msedge"]'
+          if [ "${EVERY_CHANGE}" = true ]; then
+            harness=
+            if [ "${GITHUB_EVENT_NAME}" = pull_request ]; then
+              harness=$(git diff --name-only --no-renames HEAD^1 HEAD | grep -E '^(tests/browser/(playwright\.config\.mjs|hosting\.mjs|lanes\.sh|counted-run\.sh)|\.github/workflows/ci\.yml)$' || true)
+            fi
+            if [ -z "${harness}" ]; then browsers='["chrome"]'; fi
+          fi
+          echo "browsers=${browsers}" >> "$GITHUB_OUTPUT"
+          echo "Layer 3 runs in ${browsers}."
 
       # The spec files the pull request adds or changes against its base (its merge commit is
       # HEAD here) that this push changed. A merge of the base brings the base's changes, which
@@ -492,7 +513,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Layer 3, on the three hosts and in both browsers. The React host runs the behaviour specs (ADR-0350 section 13,
+  # Layer 3, on the three hosts, in the browsers the changes job names. The React host runs the behaviour specs (ADR-0350 section 13,
   # ADR-0370 section 11): the Script Core under the built-in Chrome, with data the page holds, judged once for
   # every adapter, and the React Wrappers' own specs. Both Blazor hosts run the Blazor specs: the WebAssembly
   # DemoHost, and the Server host (ADR-0019, Definition of Done SRV-2), every page served over a circuit,
@@ -503,9 +524,9 @@ jobs:
   # runner takes, and a shard is a set of whole spec files, but for the two whose tests are dealt out one by one
   # (ADR-0056, ADR-0920). Each runner drives four lanes, a worker in each with a host, a clipboard and records'
   # turn of its own (lanes.sh, ADR-0920): a test mostly waits for the browser or a circuit, and one at a time
-  # left three of a runner's four cores idle. Each Blazor host takes two runners a browser, the Server host for its
-  # round trips and WebAssembly for its start. The first shard holds the differential test, whose tests are the
-  # longest, so `weights` (PWTEST_SHARD_WEIGHTS) gives it fewer of the tests, which is half of the time.
+  # left three of a runner's four cores idle. The Server host takes three runners a browser, for its round trips, and
+  # the others two. A Blazor host's first shard holds the differential test, whose tests are the longest, so `weights`
+  # (PWTEST_SHARD_WEIGHTS) gives it fewer of the tests, which take the same time as the others'.
   browser:
     name: Layer 3 against the ${{ matrix.part.host }} host on ${{ matrix.browser }}, shard ${{ matrix.part.shard }}/${{ matrix.part.shards }} (Linux, headed)
     needs: [changes, hosts]
@@ -514,13 +535,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [chrome, msedge]
+        browser: ${{ fromJSON(needs.changes.outputs.browsers) }}
         part:
-          - { host: react, shard: 1, shards: 1, weights: '' }
+          - { host: react, shard: 1, shards: 2, weights: '50:50' }
+          - { host: react, shard: 2, shards: 2, weights: '50:50' }
           - { host: wasm, shard: 1, shards: 2, weights: '43:57' }
           - { host: wasm, shard: 2, shards: 2, weights: '43:57' }
-          - { host: server, shard: 1, shards: 2, weights: '34:66' }
-          - { host: server, shard: 2, shards: 2, weights: '34:66' }
+          - { host: server, shard: 1, shards: 3, weights: '18:36:46' }
+          - { host: server, shard: 2, shards: 3, weights: '18:36:46' }
+          - { host: server, shard: 3, shards: 3, weights: '18:36:46' }
     steps:
       # Every file but the filed records, six times the rest together: what stands under verification/ when the
       # run ends is then the run's own.
@@ -858,14 +881,14 @@ jobs:
 
   mudblazor-floor:
     name: WR-10, layer 3 at the MudBlazor floor against ${{ matrix.hosting }} on ${{ matrix.browser }} (Linux, headed)
-    needs: mudblazor-floor-hosts
+    needs: [changes, mudblazor-floor-hosts]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         hosting: [wasm, server]
-        browser: [chrome, msedge]
+        browser: ${{ fromJSON(needs.changes.outputs.browsers) }}
     env:
       # The tests that run under a Wrapper: those whose file, describe or title names MudBlazor or mud
       # (the ?chrome=mud variants among them), and, by name, those that open a page under a Wrapper

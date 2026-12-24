@@ -3,8 +3,9 @@
 *Asked for by the user on 2026-12-24: there were too many open pull requests, CI was so slow that it held
 development back, the merge queue and stacked pull requests had not helped, and the browser tests themselves
 might need rethinking ("PRがめっちゃある。。。CIが遅すぎて開発に支障をきたしてる。… E2Eテストも見直す必要があるかしら？",
-"マージキューやスタックPRを使うと効率良くなるかもと思ったのに全然なってなくてストレスフルだからさ"). Sections 1 to 5
-drop no test and judge everything that reaches `main` as before.*
+"マージキューやスタックPRを使うと効率良くなるかもと思ったのに全然なってなくてストレスフルだからさ"). Sections 1 to 6
+drop no test and judge everything that reaches `main` as before; section 7 moves Edge's run from every change to every
+day.*
 
 ## Context
 
@@ -127,6 +128,31 @@ for every pull request in it. The tables stay as the record and take no new row.
 lines, and ten pairs conflicted in the grid's. Both branches' lines are kept, and one kept by mistake or twice fails the
 build (RS0017, RS0025). GitHub's own merges do not read the attribute.
 
+### 7. Every change is judged in Chrome, and Edge every day
+
+*(Put to the user on 2026-12-24 with the figures below; merging this section is their decision.)*
+
+**A pull request, the queue's group and `main`'s push run layer 3 in Chrome**, `chrome-150` beside it. **Edge runs every
+test ten times a day in the hunt, and once more widened; and once in the weekly run, a dispatch and a release**, so
+nothing is published that Edge has not judged. Layer 3 is then seven jobs for a change, none of them much over six
+minutes: the runners Edge had are spent on finer shards, two for the React host and for WebAssembly and three for the
+Server host, so a run that has its runners is done in about ten minutes.
+
+- **What Edge found alone.** From 2026-11-20 to 2026-12-24, 265 runs of CI finished, 35 of them red, and none for a test
+  that failed in Edge and passed in Chrome. Two runs had a red job in Edge alone: every test had passed, and GitHub refused
+  the job's artifact. In the thirty-one hunts that finished, one test failed in Edge on nights it passed in Chrome, and
+  on another night it failed in Chrome (ADR-0451, ExPivot's called-off questions). Edge took 42% of a run's machine time.
+- **What it costs.** A defect only Edge shows is met by the next hunt, up to a day after it reached `main`, and is then
+  `main`'s, under [ADR-0451](./0451-layer-three-reds-are-fixed-by-their-cause-and-the-cause-is-guarded.md). The hunt's
+  reds have to be read each morning for that (its section 4). The scheduled task that did so last ran on 2026-11-10;
+  since then a red was read when somebody came upon it, and two stood for weeks. The morning's reading is taken up
+  again with this section.
+- **The specs a push changes are still repeated in both browsers**, so a new test never meets Edge first in the hunt.
+- **A pull request that changes how layer 3 runs is judged in both**: this workflow, the Playwright config, the hosts'
+  start, the lanes. Edge's run is then proved before a release needs it.
+- [ADR-0017](./0017-target-chromium-browsers-only.md)'s requirement stands: passing in one browser does not satisfy a
+  criterion of the Definition of Done, and the sign-off reads both browsers' runs.
+
 ## What it came to
 
 Measured on this decision's own pull request ([run 51648252069](https://github.com/exgrid/ex-grid/actions/runs/51648252069)),
@@ -142,11 +168,12 @@ That run still gave WebAssembly one runner a browser, whose 11.1 and 12.6 minute
 
 ## Rejected
 
+- **Edge in the queue alone.** A pull request's own run would then never be the whole of what the queue asks, so section
+  2 would never apply, and each stack would be judged again in full.
 - **Playwright's shards alone, over more runners.** Runners are what there is none of.
 - **Every test dealt out singly (`fullyParallel`).** Each worker would boot the app of nearly every file, four
   boots a file for one.
-- **Fewer tests.** Nothing here needs it. What a pull request must run before it merges, and what may run once a
-  day, is the user's to say, and is put to them beside this.
+- **Fewer tests.** Nothing here needs it.
 - **The merge queue's runs replaced by one for a stack.** The queue starts them itself. Judging only the top of a
   stack would let a lower pull request into `main` unjudged whenever the top falls out of the queue.
 

@@ -290,7 +290,7 @@ nix develop .#browser -c bash -c 'npm ci && npm test'           # layers 1 and 2
     on one host it runs on, `--project=chrome`, `--repeat-each=3`. Its first run is never CI's.
     The rest of its file, the other host and Edge are CI's: `browser-repeat` runs every spec file
     the push changed three times, on each host its tests' tags name, in both browsers, and the full
-    run takes the rest.
+    run takes the rest, in Chrome.
     *(Decided with the user, 2026-10-06: the first CI run of #64 failed seventeen specs that had
     never run anywhere, on causes one local run shows at once — a page that threw on render, a
     click on a cell that does not take presses. Narrowed with the user, 2026-10-17: running whole
@@ -301,11 +301,12 @@ nix develop .#browser -c bash -c 'npm ci && npm test'           # layers 1 and 2
     worktree, another pair in the next; `hosting.mjs` derives the rest — because a runner reuses a
     host already on its port, and would test the other checkout's code and pass. Run headless on a
     Mac (`EXGRID_HEADLESS=1`).
-  - **The full run, every host and both browsers, is CI's.** A test runs on the hosts its title's
+  - **The full run, every host, is CI's**: in Chrome for a pull request, the queue and `main`, and in Edge
+    too in the daily hunt, the weekly run and a release (ADR-0920 section 7). A test runs on the hosts its title's
     tag names: `@behaviour` on the React host, `@blazor` on both Blazor hosts (ADR-0370 section 11,
     `tests/browser/README.md`), and a new test names one. CI runs it on Linux, four tests at once on
     each runner ([ADR-0920](docs/adr/0920-layer-three-runs-in-lanes-and-a-tree-judged-green-is-not-judged-again.md)),
-    in about twelve minutes. One host on a Mac takes about twenty-five, and the worktree cannot be
+    in about ten minutes. One host on a Mac takes about twenty-five, and the worktree cannot be
     rebuilt meanwhile, because a rebuild under a running DemoHost breaks it.
   - **CI is also the judge of a failure seen only locally.** A Mac has failures of its own, so a
     local failure in a spec the change does not touch is left to CI, not settled by a full run
@@ -378,8 +379,8 @@ author first, and the reviewer after, see that the screen is right.
 ## Tests
 
 **Three layers, and all three gate in CI (`.github/workflows/ci.yml`, ADR-0041): layers 1 and
-2 on every push and pull request, layer 3 on Linux with the installed Chrome and Edge, headed
-under xvfb. Performance never gates, and neither does coverage, which is measured on `main` and reported.**
+2 on every push and pull request, layer 3 on Linux with the installed Chrome, headed
+under xvfb, and with Edge every day and before a release. Performance never gates, and neither does coverage, which is measured on `main` and reported.**
 
 | Layer | Where | Tool | Covers |
 |---|---|---|---|

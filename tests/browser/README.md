@@ -62,9 +62,11 @@ npx playwright test --project=chrome --project=chrome-150   # where Edge is abse
 ```
 
 **CI runs this suite on every push and every pull request that changes more than documents** (ADR-0041): Linux, the runner's
-installed Chrome and Edge, headed under `xvfb-run`, with this directory's own config
-unchanged — for each browser, a runner for the React host and two for each Blazor host, whose runs are the
-longest (`--shard=1/2` and `2/2`), and `chrome-150` beside Chrome's. Each runner drives four lanes at once (next
+installed Chrome, headed under `xvfb-run`, with this directory's own config
+unchanged — two runners for the React host and for WebAssembly, three for the Server host, whose run is the longest
+(`--shard=1/3` to `3/3`), and `chrome-150` beside Chrome's. **Edge's run is the daily hunt's, the weekly run's, a
+dispatch's and a release's** (ADR-0920 section 7); a pull request that changes how the suite is run, `lanes.sh` or the
+config, say, is judged in both. Each runner drives four lanes at once (next
 section). One job, `verdict`, passes only when every job of the run did, and a failure in any turns the run
 red. Each job keeps `console.json`, `metrics.json`
 and any failure's trace as an artifact of its own. The weekly run, or a dispatch asking for the
