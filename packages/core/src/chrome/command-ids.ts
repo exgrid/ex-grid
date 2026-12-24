@@ -66,6 +66,12 @@ export const gridCommandIds = Object.freeze({
     /** Clears the Selection's contents, as Delete does (ADR-0054, ADR-0700 section 14). Shown while touch is the input, on
      * a grid that hears a clear. */
     clear: 'clear',
+    /** Adds rows above the ones selected, on a grid that takes them (ADR-0858). */
+    insertRowsAbove: 'insert-rows-above',
+    /** Adds rows below the ones selected. */
+    insertRowsBelow: 'insert-rows-below',
+    /** Deletes the rows selected, on a grid that takes it. */
+    deleteRows: 'delete-rows',
 } as const);
 
 /**

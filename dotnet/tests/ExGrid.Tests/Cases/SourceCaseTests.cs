@@ -306,6 +306,27 @@ public class SourceCaseTests
                     held[row.Position] = replacement;
                 Hand(replacement);
             }
+            else if (step.TryGetProperty("insertRows", out var inserted))
+            {
+                var rows = inserted.EnumerateArray().Select(each => each.ValueKind == JsonValueKind.Array ? EntryOf(each) : Named(each)).ToArray();
+                if (step.TryGetProperty("before", out var before))
+                    source.InsertRowsBefore(rows, Named(before));
+                else if (step.TryGetProperty("after", out var after))
+                    source.InsertRowsAfter(rows, Named(after));
+                else
+                    source.InsertRows(rows);
+                foreach (var row in rows)
+                    Hand(row);
+            }
+            else if (step.TryGetProperty("deleteRows", out var deleted))
+            {
+                source.DeleteRows(deleted.EnumerateArray().Select(Named).ToArray());
+            }
+            else if (step.TryGetProperty("ownRowsAt", out var positions))
+            {
+                var rows = source.OwnRowsAt(positions.EnumerateArray().Select(RangeOf).ToArray(), VersionOf(step));
+                Assert.Equal(step.GetProperty("is").EnumerateArray().Select(QueryCaseTests.Value), rows.Select(row => row.Values[0]));
+            }
             else if (step.TryGetProperty("apply", out var batch))
             {
                 IReadOnlyList<Row> Rows(string name) => batch.TryGetProperty(name, out var rows) ? rows.EnumerateArray().Select(EntryOf).ToArray() : [];

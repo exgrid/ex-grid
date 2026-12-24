@@ -308,4 +308,24 @@ public class RowTreeTests
             answer.Changes.Select(change => (change.Before.Id, change.Before.Amount, change.After.Name, change.After.Amount)));
         Assert.Equal(41m, RowOf(source, "A").Amount);
     }
+
+    [Fact] // ADR-0858, ADR-0861: a parent shown with its figures stands for the row held
+    public void Rows_go_beside_a_parent_shown_and_it_is_deleted_with_the_rows_under_it()
+    {
+        var rows = Accounts();
+        var source = SourceOf(Totalled(), rows);
+        var cash = RowOf(source, "C");
+        source.InsertRowsBefore([new("N", "A", "New", 1)], cash);
+        Assert.Equal("ANCYDLIF", Ids(source));
+        var branch = source.OwnRowsAt([new RowRange(2, 3)], source.RowSequenceVersion);
+        Assert.Equal([rows[2], rows[4], rows[6]], branch);
+        Assert.Same(rows[2], branch[0]);
+        // A parent without the rows under it would leave no tree, and the row held beside the row shown is one row twice.
+        Assert.Contains("ADR-0861", Assert.Throws<ArgumentException>(() => source.DeleteRows([cash])).Message, StringComparison.Ordinal);
+        Assert.Contains("deleted twice", Assert.Throws<ArgumentException>(() => source.DeleteRows([cash, .. branch])).Message, StringComparison.Ordinal);
+        Assert.Equal("ANCYDLIF", Ids(source));
+        source.DeleteRows([RowOf(source, "C"), RowOf(source, "Y"), RowOf(source, "D")]);
+        Assert.Equal("ANLIF", Ids(source));
+        Assert.Equal(6, RowOf(source, "A").Amount);
+    }
 }

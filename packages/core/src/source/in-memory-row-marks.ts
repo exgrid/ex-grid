@@ -38,10 +38,10 @@ export class InMemoryRowMarks<Row> implements RowMarks<Row> {
     // the same object (-1 ends the chain). One object handed over twice is one row by identity (ADR-0003),
     // so its positions share a mark; the chain is what lets a replacement at one of them take the mark with it
     // and leave the other its own.
-    readonly #rows: Row[];
+    #rows: Row[];
     readonly #slots = new Map<Row, number>();
-    readonly #nextSame: number[];
-    readonly #marked: boolean[];
+    #nextSame: number[];
+    #marked: boolean[];
 
     // Under a Row Key: the key, and the keys marked.
     readonly #rowKey: RowKeyOf<Row> | undefined;
@@ -153,6 +153,21 @@ export class InMemoryRowMarks<Row> implements RowMarks<Row> {
         this.#link(replacement, index);
         this.#set(defined(this.#slots.get(replacement), 'the replacement linked just above'), marked);
         this.#counts = undefined;
+    }
+
+    /** Without a key, the source's rows are these now, some added or taken out by the user (ADR-0858): every mark stays
+     * with its row, and one whose row is gone goes with it, and is heard.
+     * @internal */
+    rearranged(rows: readonly Row[]): void {
+        if (this.#rowKey !== undefined) return;
+        const marked = new Set(this.#rows.filter((_, i) => itemAt(this.#marked, i)));
+        this.#rows = [...rows];
+        this.#marked = this.#rows.map(row => marked.has(row));
+        this.#nextSame = this.#rows.map(() => -1);
+        this.#slots.clear();
+        for (let i = this.#rows.length - 1; i >= 0; i--) this.#link(itemAt(this.#rows, i), i);
+        this.#counts = undefined;
+        if (marked.size > 0 && this.#marked.filter(Boolean).length !== marked.size) this.#announce();
     }
 
     #announce(): void {

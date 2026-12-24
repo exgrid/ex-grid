@@ -29,7 +29,7 @@ export type HeardKind =
     | 'selectionChanged' | 'edit' | 'paste' | 'fill' | 'clear' | 'undo' | 'redo' | 'refused' | 'columnWidthChanged' | 'computedColumnChanged' | 'columnOrderChanged' | 'groupedByChanged' | 'columnsChosen'
     | 'columnHidden' | 'pinnedCountChanged' | 'pinnedTrailingCountChanged' | 'headerGroupToggled' | 'rowToggled' | 'editingChanged' | 'editDiscarded' | 'editNotOpened' | 'cellDoubleClick' | 'leave' | 'overwriteNotice'
     | 'action' | 'nameBoxEntered' | 'referenceKeyColoursChanged' | 'declaredKey' | 'selectionSummaryChanged' | 'summaryFiguresChanged'
-    | 'replace' | 'mark' | 'parentWithoutHeight' | 'fontProblem';
+    | 'replace' | 'mark' | 'parentWithoutHeight' | 'fontProblem' | 'insertRows' | 'deleteRows';
 
 /** The component's parameters, as the core's options are spelt. .NET sends only what the Consumer set, and the
  * core's own default stands for the rest, so a default is written once, in the core. */
@@ -725,7 +725,7 @@ export function parsed<T>(json: string): T {
 type Handlers = Required<Pick<GridOptions<BlazorRow>,
     | 'onSelectionChanged' | 'onEdit' | 'onPaste' | 'onFill' | 'onClear' | 'onUndo' | 'onRedo' | 'onRefused' | 'onColumnWidthChanged' | 'onComputedColumnChanged' | 'onColumnOrderChanged' | 'onGroupedByChanged' | 'onColumnsChosen'
     | 'onColumnHidden' | 'onPinnedCountChanged' | 'onPinnedTrailingCountChanged' | 'onHeaderGroupToggled' | 'onRowToggled' | 'onEditingChanged' | 'onEditDiscarded' | 'onEditNotOpened' | 'onCellDoubleClick' | 'onLeave'
-    | 'onOverwriteNotice' | 'onAction' | 'onNameBoxEntered' | 'onReferenceKeyColoursChanged' | 'onParentWithoutHeight' | 'onFontProblem'>>;
+    | 'onOverwriteNotice' | 'onInsertRows' | 'onDeleteRows' | 'onAction' | 'onNameBoxEntered' | 'onReferenceKeyColoursChanged' | 'onParentWithoutHeight' | 'onFontProblem'>>;
 
 type Asking = <T>(signal: AbortSignal, ask: (number: number) => Promise<T>) => Promise<T>;
 
@@ -799,6 +799,22 @@ function handlers(dotnet: DotNetHandle, numbers: InputNumbers, write: Write, ask
             });
         },
         onClear: intent => { inTurn(() => write('clear', { targets: intent.targets, rowSequenceVersion: intent.rowSequenceVersion })); },
+        // .NET answers what its Consumer said it did, by position: its source holds the rows, and has sent them before it
+        // answers (ADR-0858). A call lost on the way did nothing, which the grid has said (ADR-0240 section 11).
+        onInsertRows: async intent => {
+            const answered = await write('insertRows', {
+                side: intent.side, beside: intent.beside === undefined ? null : intent.beside.id, position: intent.position, count: intent.count,
+                rowSequenceVersion: intent.rowSequenceVersion,
+            });
+            if (answered === null || answered instanceof LostCall) return;
+            const { position, count, hidden } = rowsAnswer<{ readonly position: number | null; readonly count: number; readonly hidden: boolean }>(answered);
+            intent.addedAt(position === null ? undefined : position, { count, hidden });
+        },
+        onDeleteRows: async intent => {
+            const answered = await write('deleteRows', { ranges: intent.ranges, rowSequenceVersion: intent.rowSequenceVersion });
+            if (answered === null || answered instanceof LostCall) return;
+            intent.deleted(rowsAnswer<{ readonly count: number }>(answered).count);
+        },
         onUndo: () => { carry('undo', null); },
         onRedo: () => { carry('redo', null); },
         onRefused: (refusal: GridRefusal<BlazorRow>) => { send('refused', wireRefusal(refusal)); },
@@ -838,6 +854,13 @@ function writeOutcomeOf(answer: unknown, signal: AbortSignal): { readonly kind: 
     // Only a cancel the user made answers a write as cancelled.
     if (!signal.aborted) throw new Error('Internal: .NET answered a write as cancelled that the user never cancelled.');
     throw signal.reason;
+}
+
+/** What .NET answered rows added or deleted, where its Consumer said they were. */
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- the caller names the shape .NET wrote
+function rowsAnswer<T>(answer: unknown): T {
+    if (typeof answer !== 'string') throw new TypeError('Internal: .NET answered rows added or deleted with something other than JSON text.');
+    return parsed<T>(answer);
 }
 
 /** .NET's Edit Verdict, as `ExGrid.Components` writes it. */
@@ -1133,6 +1156,8 @@ function gridOptions(
         ...(hears.has('paste') ? { onPaste: heard.onPaste } : {}),
         ...(hears.has('fill') ? { onFill: heard.onFill } : {}),
         ...(hears.has('clear') ? { onClear: heard.onClear } : {}),
+        ...(hears.has('insertRows') ? { onInsertRows: heard.onInsertRows } : {}),
+        ...(hears.has('deleteRows') ? { onDeleteRows: heard.onDeleteRows } : {}),
         ...(hears.has('undo') ? { onUndo: heard.onUndo } : {}),
         ...(hears.has('redo') ? { onRedo: heard.onRedo } : {}),
         ...(hears.has('refused') ? { onRefused: heard.onRefused } : {}),
@@ -1290,7 +1315,8 @@ function wireRefusal(refusal: GridRefusal<BlazorRow>): unknown {
         case 'commit':
         case 'find':
         case 'mark':
-        case 'placement': return refusal;
+        case 'placement':
+        case 'rows': return refusal;
         // ExGrid's Blazor component declares no Cell Button (ADR-0734 section 8), so none of its presses is refused.
         case 'cellButton': throw new Error('Internal: a Cell Button refused on a grid that declares none.');
         default: throw new Error(`Internal: a refusal of the kind ${String((refusal as { readonly kind: unknown }).kind)}.`);

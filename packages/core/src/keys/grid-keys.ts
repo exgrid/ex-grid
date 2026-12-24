@@ -280,6 +280,22 @@ export function headerGroupKeyOf(press: KeyPress): 'expand' | 'collapse' | undef
 }
 
 /**
+ * The keys that add and delete rows (ADR-0858), Excel's: Ctrl+Shift+Plus, or Ctrl and the number pad's Plus, and
+ * Ctrl+Minus. Outside the table: each is the core's only on a grid given its handler, and a grid without it leaves them to
+ * the page, whose browser zooms by them, or to a Consumer that declares them.
+ */
+export const insertRowsKeys: readonly string[] = Object.freeze(['Control+Shift++', 'Control++']);
+
+/** The key that deletes rows (ADR-0858). */
+export const deleteRowsKeys: readonly string[] = Object.freeze(['Control+-']);
+
+/** What a key asks of the rows selected (ADR-0858): `'insert'`, `'delete'`, or `undefined` for any other key. */
+export function rowEditKeyOf(press: KeyPress): 'insert' | 'delete' | undefined {
+    const canonical = canonicalKey(press);
+    return insertRowsKeys.includes(canonical) ? 'insert' : deleteRowsKeys.includes(canonical) ? 'delete' : undefined;
+}
+
+/**
  * Copy with headers' key (ADR-0005, decided with the user 2026-10-28): Ctrl+Shift+C, Command+Shift+C on a Mac, the key
  * SQL Server Management Studio's results grid copies with headers by. Both cases, for CapsLock. Outside the table: it is
  * the core's only on a grid that offers Copy with headers, and a grid that hides it leaves the key to the page, whose

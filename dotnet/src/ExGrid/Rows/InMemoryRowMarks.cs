@@ -18,14 +18,14 @@ namespace ExGrid.Rows;
 public sealed class InMemoryRowMarks<TRow> : IRowMarks<TRow>
 {
     private readonly InMemoryGridSource<TRow> _source;
-    private readonly IReadOnlyList<TRow> _rows;
+    private IReadOnlyList<TRow> _rows;
     // An instance's first position in the base, and each position's next one holding the
     // same instance (-1 ends the chain). One instance handed over twice is one row by
     // identity (ADR-0003), so its positions share a mark; the chain is what lets a
     // replacement at one of them take the mark with it and leave the other its own.
     private readonly Dictionary<object, int> _slots;
-    private readonly int[] _nextSame;
-    private readonly bool[] _marked;
+    private int[] _nextSame;
+    private bool[] _marked;
     private Func<TRow, RowKind>? _rowKind;
 
     // Under a Row Key: the keys marked. Null for a source without one.
@@ -221,6 +221,40 @@ public sealed class InMemoryRowMarks<TRow> : IRowMarks<TRow>
         Link(replacement, index);
         Set(_slots[replacement], marked);
         _countsStale = true;
+    }
+
+    /// <summary>Without a Row Key, the source's rows are these now, some added or taken out by the user (ADR-0858): every
+    /// mark stays with its row, and one whose row is gone goes with it, and is announced as a removal.</summary>
+    internal void Rearranged(IReadOnlyList<TRow> rows)
+    {
+        if (_markedKeys is not null)
+            return;
+        var marked = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        for (var i = 0; i < _rows.Count; i++)
+        {
+            if (_marked[i] && _rows[i] is { } row)
+                marked.Add(row);
+        }
+        _rows = rows;
+        _marked = new bool[rows.Count];
+        _nextSame = new int[rows.Count];
+        _slots.Clear();
+        var kept = 0;
+        for (var i = rows.Count - 1; i >= 0; i--)
+        {
+            _nextSame[i] = -1;
+            if (rows[i] is not { } row)
+                continue;
+            Link(row, i);
+            if (marked.Contains(row))
+            {
+                _marked[i] = true;
+                kept++;
+            }
+        }
+        _countsStale = true;
+        if (kept != marked.Count)
+            _removalsUnheard = true;
     }
 
     private bool MarkOne(TRow row, bool marked)

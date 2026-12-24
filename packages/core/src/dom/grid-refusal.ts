@@ -1,6 +1,7 @@
 import type { CommitRefusalReason } from '../cells/edit-intent';
 import type { CopyRefusalReason, PasteRefusalReason } from '../clipboard/clipboard-rules';
 import type { MarkRefusalReason } from '../rows/row-marks';
+import type { RowsRefusalReason } from '../rows/row-intents';
 import type { CellPosition } from '../selection/cell';
 
 /**
@@ -64,4 +65,6 @@ export type GridRefusal<Row = unknown> =
     | { readonly kind: 'mark'; readonly reason: MarkRefusalReason }
     /** A Consumer's `placeSelection` that placed nothing, because its positions no longer name the rows they were
      * written for (ADR-0050 item 4, ADR-0011). */
-    | { readonly kind: 'placement'; readonly reason: PlacementRefusalReason };
+    | { readonly kind: 'placement'; readonly reason: PlacementRefusalReason }
+    /** Rows neither added nor deleted, with nothing raised (ADR-0858): the Selection names no rows. */
+    | { readonly kind: 'rows'; readonly reason: RowsRefusalReason };

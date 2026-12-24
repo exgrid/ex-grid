@@ -359,6 +359,54 @@ rules.evaluate(trades, columns);   // after each apply, over the whole collectio
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="Adding and deleting rows">
+        <p>
+            Give the grid <code>OnInsertRows</code> and the user adds rows with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>+</kbd>
+            (or <kbd>Ctrl</kbd> and the number pad's <kbd>+</kbd>), above the selection and as many as it has rows, as in
+            Excel. The right-click menu gains <em>Insert rows above</em> and <em>Insert rows below</em>. Give it
+            <code>OnDeleteRows</code> and <kbd>Ctrl</kbd>+<kbd>-</kbd> and <em>Delete rows</em> ask for every row the
+            selection touches to go. Without a handler its key is the page's and its commands are not there.
+        </p>
+        <p>
+            The rows are yours, so the grid only asks. <code>GridSource.From</code> does the rest:
+            <code>InsertRowsBefore</code> and <code>InsertRowsAfter</code> put yours beside a row, <code>OwnRowsAt</code> reads the rows an intent names, and
+            <code>DeleteRows</code> takes them out. Say what you did with <code>intent.Added(rows)</code> or
+            <code>intent.Deleted()</code>, and the grid goes to the first new row, or to the row that took a deleted one's
+            place, and says how many aloud. Say nothing where you did nothing: a user you asked, who said no, stays where
+            they were.
+        </p>
+        <ul>
+            <li>
+                <strong>A sort and a filter still hold.</strong> A new row stands where its values put it, and the grid
+                goes there. Where the filter leaves it out, the grid says so rather than leave the user looking.
+            </li>
+            <li>
+                <strong>The handler can wait for a server.</strong> The keys pressed meanwhile wait too, so what is typed
+                next goes into the new row. A source that fetches says where the row stands with
+                <code>intent.AddedAt(position)</code>.
+            </li>
+            <li>
+                <strong>Make the new row's key yourself</strong>, as here, or with a UUID: a row needs one before a server
+                has given it any.
+            </li>
+            <li>
+                <strong>Whole columns name no rows</strong>: with some selected, both are refused, and the grid says why.
+                Group rows, subtotals and <code>trailingRows</code> are never deleted.
+            </li>
+        </ul>
+        <p>
+            In ExGrid for React these are <code>onInsertRows</code> and <code>onDeleteRows</code>, whose handler may return
+            a promise, and the source's <code>insertRows(rows, { before })</code>, <code>ownRowsAt</code> and
+            <code>deleteRows</code>.
+        </p>
+        <DocsExample Title="Orders added and deleted" Builtin="typeof(AddingRows)" Mud="typeof(AddingRowsMud)"
+                     Files="@(["Examples/Grid/Order.cs"])">
+            Select a cell, press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>+</kbd> and type: the entry goes into the new order.
+            Select three rows and press it again for three. <kbd>Ctrl</kbd>+<kbd>-</kbd> takes them out, and a right click
+            offers the same.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="A column that asks the row">
         <p>
             Some cells of an editable column take no write: a settled record's kind, a total row's amount, a

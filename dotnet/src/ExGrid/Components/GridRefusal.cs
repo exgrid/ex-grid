@@ -50,6 +50,10 @@ public abstract record GridRefusal<TRow>
     /// <param name="Reason">Why the press marked nothing.</param>
     public sealed record Mark(MarkRefusalReason Reason) : GridRefusal<TRow>;
 
+    /// <summary>Rows neither added nor deleted, with nothing raised (ADR-0858): the Selection names no rows.</summary>
+    /// <param name="Reason">Why it names none.</param>
+    public sealed record Rows(RowsRefusalReason Reason) : GridRefusal<TRow>;
+
     /// <summary>A Selection placed by the Consumer that placed nothing, because its positions no longer name the
     /// rows they were written for (ADR-0050 item 4, ADR-0011).</summary>
     /// <param name="Reason">What moved since the positions were written.</param>

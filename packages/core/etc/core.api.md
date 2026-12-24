@@ -1208,6 +1208,9 @@ export const gridCommandIds: Readonly<{
     readonly fill: 'fill';
     readonly edit: 'edit';
     readonly clear: 'clear';
+    readonly insertRowsAbove: 'insert-rows-above';
+    readonly insertRowsBelow: 'insert-rows-below';
+    readonly deleteRows: 'delete-rows';
 }>;
 
 // @public
@@ -1252,6 +1255,18 @@ export interface GridDeclaredKeyPress {
     readonly key: string;
     readonly rowSequenceVersion: number;
     readonly selection: GridSelection;
+}
+
+// @public
+export class GridDeleteRowsIntent {
+    // @internal
+    constructor(ranges: readonly RowRange[], rowSequenceVersion: number);
+    get count(): number;
+    deleted(count?: number): void;
+    readonly ranges: readonly RowRange[];
+    readonly rowSequenceVersion: number;
+    // @internal
+    get said(): number | undefined;
 }
 
 // @public
@@ -1576,6 +1591,24 @@ export function gridHeaderRequiredPx(label: string, options: GridTextOptions & {
 export function gridInputRoot(root: HTMLElement): HTMLElement;
 
 // @public
+export class GridInsertRowsIntent<Row> {
+    // @internal
+    constructor(side: 'above' | 'below', beside: Row | undefined, position: number, count: number, rowSequenceVersion: number);
+    added(rows: readonly Row[]): void;
+    addedAt(position: number | undefined, input?: {
+        readonly count?: number;
+        readonly hidden?: boolean;
+    }): void;
+    readonly beside: Row | undefined;
+    readonly count: number;
+    readonly position: number;
+    readonly rowSequenceVersion: number;
+    // @internal
+    get said(): RowsAdded<Row> | undefined;
+    readonly side: 'above' | 'below';
+}
+
+// @public
 export const gridLabelIds: Readonly<{
     readonly grid: 'grid';
     readonly nameBox: 'name-box';
@@ -1738,6 +1771,7 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly onColumnWidthChanged?: (change: GridColumnWidthChange) => void;
     readonly onComputedColumnChanged?: (change: ComputedColumnChange) => void;
     readonly onDeclaredKey?: (press: GridDeclaredKeyPress) => void | PromiseLike<void>;
+    readonly onDeleteRows?: (intent: GridDeleteRowsIntent) => void | PromiseLike<void>;
     readonly onEdit?: (intent: GridEditIntent<Row>) => void | PromiseLike<void>;
     readonly onEditDiscarded?: (reason: EditDiscardReason) => void;
     readonly onEditingChanged?: (open: boolean) => void;
@@ -1746,6 +1780,7 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly onFontProblem?: (problem: FontProblem) => void;
     readonly onHeaderButtonPress?: (press: GridHeaderButtonPress) => void;
     readonly onHeaderGroupToggled?: (toggle: HeaderGroupToggle) => void;
+    readonly onInsertRows?: (intent: GridInsertRowsIntent<Row>) => void | PromiseLike<void>;
     readonly onLeave?: () => void;
     readonly onOverwriteNotice?: (notice: GridOverwriteNotice) => void;
     readonly onParentWithoutHeight?: () => void;
@@ -2027,6 +2062,11 @@ export type GridRefusal<Row = unknown> =
 | {
     readonly kind: 'placement';
     readonly reason: PlacementRefusalReason;
+}
+/** Rows neither added nor deleted, with nothing raised (ADR-0858): the Selection names no rows. */
+| {
+    readonly kind: 'rows';
+    readonly reason: RowsRefusalReason;
 };
 
 // @public
@@ -2094,6 +2134,12 @@ export interface GridRowGrouping<Row> {
     readonly openLevels?: number;
     readonly orderValue?: (group: GridRowGroup<Row>, column: string) => number | undefined;
     readonly subtotalRow?: (group: GridRowGroup<Row>) => Row | undefined;
+}
+
+// @public
+export interface GridRowPlace<Row> {
+    readonly after?: Row | undefined;
+    readonly before?: Row | undefined;
 }
 
 // @public
@@ -2381,6 +2427,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
     get cellChangedAt(): CellChangedAt<Row> | undefined;
     get changeTimesKeptFor(): number;
     set changeTimesKeptFor(milliseconds: number);
+    deleteRows(rows: readonly Row[]): void;
     distinctValues(column: string, signal: AbortSignal): Promise<DistinctValues>;
     find(request: GridFindRequest, signal: AbortSignal): Promise<GridFindResult>;
     findAll(request: GridFindAllRequest, signal: AbortSignal): Promise<GridFindAllPage>;
@@ -2388,8 +2435,10 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
     get gatherInterval(): number;
     set gatherInterval(milliseconds: number);
     get groups(): RowGroups<Row> | undefined;
+    insertRows(rows: readonly Row[], place?: GridRowPlace<Row>): void;
     get marks(): InMemoryRowMarks<Row>;
     needRange(range: RowRange): Promise<void>;
+    ownRowsAt(ranges: readonly RowRange[], rowSequenceVersion: number): readonly Row[];
     publishGathered(): void;
     replace(request: GridReplaceRequest, write: (row: Row, column: string, text: string) => GridReplaceWrite<Row>, entryOf?: (row: Row, column: string) => string | undefined, editableColumns?: readonly EditableDeclaration<Row>[]): GridReplaceAnswer<Row>;
     replaceAll(rows: readonly Row[]): void;
@@ -2417,6 +2466,8 @@ export class InMemoryRowMarks<Row> implements RowMarks<Row> {
     onMarkIntent(intent: RowMarkIntent<Row>): Promise<void>;
     // @internal
     published(removed: readonly RowKey[]): void;
+    // @internal
+    rearranged(rows: readonly Row[]): void;
     // @internal
     replaced(index: number, row: Row, replacement: Row): void;
     setRowKind(rowKind: ((row: Row) => RowKind) | undefined): void;
@@ -2663,6 +2714,13 @@ export type RowKeyOf<Row> = (row: Row) => RowKey;
 export type RowKind = 'detail' | 'group' | 'total';
 
 // @public
+export const rowLabelIds: Readonly<{
+    readonly added: 'rows-added';
+    readonly addedHidden: 'rows-added-hidden';
+    readonly deleted: 'rows-deleted';
+}>;
+
+// @public
 export interface RowMarkAdapter<Row> {
     readonly belongsTo: (row: Row, snapshot: RowMarkSnapshot) => boolean;
     readonly count: (state: RowMarkState, filter: GridFilter | undefined, signal: AbortSignal) => Promise<RowMarkCounts>;
@@ -2741,6 +2799,25 @@ export interface RowRange {
     readonly count: number;
     readonly start: number;
 }
+
+// @public
+export type RowsAdded<Row> = {
+    readonly rows: readonly Row[];
+} | {
+    readonly position: number | undefined;
+    readonly count: number;
+    readonly hidden: boolean;
+};
+
+// @public
+export const rowsRefusalLabelIds: Readonly<Record<RowsRefusalReason, string>>;
+
+// @public
+export type RowsRefusalReason =
+/** Nothing is selected, so no row is named. */
+'emptySelection'
+/** Whole columns are selected, and not whole rows: every row would be named by a gesture that names columns. */
+| 'wholeColumns';
 
 // @public
 export interface RowTree<Row> {

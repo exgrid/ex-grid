@@ -156,6 +156,24 @@ describe('a parent\'s figures', () => {
         expect(source.tree.nodeOf(account('Z', null, ''))).toBeUndefined();
     });
 
+    it('ADR-0858, ADR-0861: a parent shown with its figures stands for the row held, so rows go beside it and it is taken out with the rows under it', () => {
+        const rows = accounts();
+        const source = sourceOf({ parentRow: rolledUp }, rows);
+        const cash = rowOf(source, 'C');
+        source.insertRows([account('N', 'A', 'New', 1)], { before: cash });
+        expect(ids(source)).toBe('ANCYDLIF');
+        const branch = source.ownRowsAt([{ start: 2, count: 3 }], version(source));
+        expect(branch).toEqual([rows[2], rows[4], rows[6]]);
+        expect(branch[0]).toBe(rows[2]);
+        // A parent without the rows under it would leave no tree, and the row held beside the row shown is one row twice.
+        expect(() => { source.deleteRows([cash]); }).toThrow(/ADR-0861/u);
+        expect(() => { source.deleteRows([cash, ...branch]); }).toThrow(/deleted twice/u);
+        expect(ids(source)).toBe('ANCYDLIF');
+        source.deleteRows([rowOf(source, 'C'), rowOf(source, 'Y'), rowOf(source, 'D')]);
+        expect(ids(source)).toBe('ANLIF');
+        expect(rowOf(source, 'A').amount).toBe(6);
+    });
+
     it('ADR-0861: what parentRow answers is a new row under the same key, or is refused by name', () => {
         expect(() => sourceOf({ parentRow: node => ({ ...node.row, id: 'other' }) })).toThrow(/keeps its key/);
         const one = account('A', null, 'once');

@@ -36,6 +36,11 @@ interface Step {
     readonly setSorts?: readonly SortSpec[];
     readonly setFilter?: GridFilter | null;
     readonly replaceRow?: Named;
+    readonly insertRows?: readonly (readonly unknown[] | Named)[];
+    readonly before?: Named;
+    readonly after?: Named;
+    readonly deleteRows?: readonly Named[];
+    readonly ownRowsAt?: readonly RowRange[];
     readonly markRow?: Named;
     readonly marked?: boolean;
     readonly markAll?: boolean;
@@ -369,6 +374,18 @@ for (const file of caseFiles<SourceCase>('source', 'source')) {
                         source.replaceRow(target, replacement);
                         if (target.position >= 0) held[target.position] = replacement;
                         hand(replacement);
+                    } else if (step.insertRows !== undefined) {
+                        const rows = step.insertRows.map(each => Array.isArray(each) ? entryOf(each) : named(each as Named));
+                        source.insertRows(rows, {
+                            before: step.before === undefined ? undefined : named(step.before), after: step.after === undefined ? undefined : named(step.after),
+                        });
+                        for (const row of rows) hand(row);
+                    } else if (step.deleteRows !== undefined) {
+                        source.deleteRows(step.deleteRows.map(named));
+                    } else if (step.ownRowsAt !== undefined) {
+                        const { rowSequenceVersion } = source.snapshot();
+                        const rows = source.ownRowsAt(step.ownRowsAt, step.version === undefined ? rowSequenceVersion : step.version);
+                        expect(rows.map(row => row.values[0]), 'ownRowsAt').toEqual(step.is);
                     } else if (step.apply !== undefined) {
                         applyBatch(step.apply);
                     } else if (step.replaceAll !== undefined) {

@@ -211,6 +211,9 @@ public sealed class MudGridChrome : IGridChrome
     {
         GridCommandIds.SortAscending => Icons.Material.Filled.ArrowUpward,
         GridCommandIds.SortDescending => Icons.Material.Filled.ArrowDownward,
+        GridCommandIds.InsertRowsAbove => Icons.Material.Filled.VerticalAlignTop,
+        GridCommandIds.InsertRowsBelow => Icons.Material.Filled.VerticalAlignBottom,
+        GridCommandIds.DeleteRows => Icons.Material.Filled.DeleteOutline,
         GridCommandIds.ClearFilter => Icons.Material.Filled.FilterListOff,
         GridCommandIds.Hide => Icons.Material.Filled.VisibilityOff,
         GridCommandIds.Pin => Icons.Material.Filled.PushPin,

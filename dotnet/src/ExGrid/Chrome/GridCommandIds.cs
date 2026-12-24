@@ -101,4 +101,13 @@ public static class GridCommandIds
     /// <summary>Clears the Selection's contents, as Delete does (ADR-0054, ADR-0700 section 14). Shown while touch is the
     /// input, on a grid that hears a clear.</summary>
     public const string Clear = "clear";
+
+    /// <summary>Adds rows above the ones selected, on a grid that takes them (ADR-0858).</summary>
+    public const string InsertRowsAbove = "insert-rows-above";
+
+    /// <summary>Adds rows below the ones selected.</summary>
+    public const string InsertRowsBelow = "insert-rows-below";
+
+    /// <summary>Deletes the rows selected, on a grid that takes it.</summary>
+    public const string DeleteRows = "delete-rows";
 }

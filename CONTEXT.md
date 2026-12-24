@@ -898,6 +898,12 @@ column the two mean different things
 ([ADR-0054](./docs/adr/0054-delete-raises-a-clear-intent-not-a-paste-of-nothing.md)).
 _Avoid_: delete (that is the key, and suggests removing rows), erase, empty paste
 
+**Insert Rows Intent** / **Delete Rows Intent**:
+The notifications that the user asked for new rows beside the Selection, or for the rows it touches to go. The grid adds and
+deletes nothing: the Consumer writes its data and says what it did, and the grid moves the Focus to it
+([ADR-0858](./docs/adr/0858-rows-are-added-and-deleted-by-the-consumer-and-the-grid-goes-to-them.md)).
+_Avoid_: insert or delete of cells (nothing shifts), Clear Intent (that empties cells and keeps the rows)
+
 **Edit Verdict**:
 The Consumer's judgement on one commit, asked by the grid at the moment of committing —
 **Accept** / **Flag** (applied, painted as Error with a message) / **Reject** (the editor stays
