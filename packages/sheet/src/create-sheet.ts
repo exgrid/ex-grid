@@ -26,7 +26,7 @@ import { elementAt, unreachable } from './must';
 import { browserTimeZone, checkTimeZone, dayOf, momentIn, sameDay, untilTheDayIsReadAgainMs, untilTheMinuteTurnsMs } from './sheet-moment';
 import { exactNumberFor, isTooNarrowToShow, refusedIn, typedFor } from './sheet-clipboard';
 import { sheetCopyAnswer, type SheetOwnCopy } from './sheet-copy';
-import { appearanceLookup, charactersOfColumn, indexOf, SheetColumns, sheetCellPaint } from './sheet-columns';
+import { appearanceLookup, charactersOfColumn, indexOf, SheetColumns, sheetCellPaint, unreadMessage, unreadState } from './sheet-columns';
 import { SheetHistory, type SheetOperationStepped } from './sheet-history';
 import { SheetRow, shownTextOf } from './sheet-row';
 import { planSheetReplace, planWorkbookReplace, positionsOf, sheetCellMatches, sheetFindStep, sheetFindStepWorkbook, SheetWorkbookMatches } from './sheet-find';
@@ -877,6 +877,9 @@ class SheetView {
     #historyRaised: SheetHistoryState = Object.freeze({ canUndo: false, canRedo: false });
     #options: SheetOptions;
     #words: SheetWords;
+    #unreadMessage: ReturnType<typeof unreadMessage>;
+    #marksUnread = false;
+    #marksHanded: { readonly board: CellMarks | undefined; readonly why: CellMarks['cellMessage']; readonly marks: CellMarks } | undefined;
     #workbook: Workbook;
     #document: SheetDocument | WorkbookDocument | undefined;
     readonly #source: SheetSource;
@@ -907,7 +910,7 @@ class SheetView {
     // The marks of its cells with a Note or a Comment Thread, told in its words (ADR-0776).
     #annotationMarks: SheetMarks;
     // The cells a Board marks (ADR-0890), and none, which asks no cell.
-    #marks: BoardMarks | undefined;
+    #marks: CellMarks | undefined;
     #grid: GridHandle<SheetRow> | undefined;
     // Whether the notice stands through the move that completes the gesture that told it (a commit's Enter).
     #noticeOutlivesMove = false;
@@ -967,7 +970,7 @@ class SheetView {
     // The marks and messages the grid was last handed, by what they are read from: new functions as any of it changes.
     #validationMarks: {
         readonly validations: readonly DataValidation[]; readonly annotations: readonly AnnotatedCell[]; readonly reading: number | undefined; readonly words: SheetWords;
-        readonly zone: string | undefined; readonly marks: BoardMarks | undefined; readonly options: ValidationOptions;
+        readonly zone: string | undefined; readonly marks: CellMarks | undefined; readonly options: ValidationOptions;
     } | undefined;
     // Counts the changes under circled data: each may move what a cell breaks.
     #circleReading = 0;
@@ -1019,6 +1022,7 @@ class SheetView {
         this.#element = element;
         this.#options = SheetView.#checked(options);
         this.#words = new SheetWords({ japanese: this.#options.japanese, label: this.#options.label });
+        this.#unreadMessage = unreadMessage(this.#words);
         this.#commandLabel = SheetView.#commandLabelOf(this.#words, this.#options.commandLabel);
         this.#document = this.#options.document;
         this.#chosenSeed = chooseSeed();
@@ -1149,6 +1153,7 @@ class SheetView {
             // A cell's icon and its mark are told in the Sheet's words, so every painted row is read again where one may stand.
             const { conditionalFormats, annotations } = this.#source.sheet;
             if (annotations.length > 0 || conditionalFormats.some(({ condition }) => condition.kind === 'iconSet')) this.#appearance = this.#appearanceFor(++this.#reading);
+            this.#unreadMessage = unreadMessage(this.#words);
         }
         if (wordsMoved || next.commandLabel !== this.#options.commandLabel) {
             this.#commandLabel = SheetView.#commandLabelOf(this.#words, next.commandLabel);
@@ -1698,6 +1703,7 @@ class SheetView {
         if (refusal.reason === 'sortRangeEmpty') return this.#words.sortNothing;
         if (refusal.reason === 'sortCutsArray') return this.#words.sortCutsArray;
         if (refusal.reason === 'tableKeepsRows') return this.#words.tableKeepsRows;
+        if (refusal.reason === 'sortMovesUnread' && refusal.cell !== undefined) return this.#words.sortMovesUnread(refusal.cell);
         return this.#words.refused(refusal);
     }
 
@@ -2244,7 +2250,7 @@ class SheetView {
             onRefused: this.#onRefused,
             // The AutoFilter's buttons in its header cells, and their presses (ADR-0733 section 4, ADR-0734).
             cellButton: this.#cellButtons(),
-            // The Input Message of the cell the Focus stands on, the marks of invalid data (ADR-0773 sections 4 and 5), and a Board's (ADR-0890).
+            // The Input Message of the cell the Focus stands on, the marks of invalid data (ADR-0773 sections 4 and 5), and those of #cellMarks.
             ...this.#validationOptions(),
             onCellButtonPress: this.#onCellButtonPress,
             onEditDiscarded: this.#onEditDiscarded,
@@ -2252,6 +2258,29 @@ class SheetView {
             onOverwriteNotice: this.#onOverwriteNotice,
             ...this.#gridChrome(),
         };
+    }
+
+    // The marks of cells the grid is handed beside its validations' and Annotations': a Board's (ADR-0890), and those over what a
+    // file held that the engine does not read, with why (ADR-0835). On a cell with both, a Value that does not follow its
+    // Formula is what the mark says, and the message says both. The second are not given while the
+    // Workbook has held nothing of the kind: with a message to ask for, the grid settles only once the Focus has stood on
+    // its cell for a while, and every other Sheet would wait for nothing.
+    #cellMarks(): CellMarks | undefined {
+        const board = this.#marks;
+        this.#marksUnread = this.#workbook.hasHeldUnread;
+        if (!this.#marksUnread) return board;
+        const why = this.#unreadMessage;
+        const handed = this.#marksHanded;
+        if (handed !== undefined && handed.board === board && handed.why === why) return handed.marks;
+        const marks: CellMarks = board === undefined ? { cellState: unreadState, cellMessage: why } : {
+            cellState: (row, column) => {
+                const state = unreadState(row, column);
+                return state === 'normal' ? board.cellState(row, column) : state;
+            },
+            cellMessage: (row, column) => joined([why(row, column), board.cellMessage(row, column)]),
+        };
+        this.#marksHanded = { board, why, marks };
+        return marks;
     }
 
     // The figures the summary shows: those chosen in its menu, else the Consumer's, else the grid's own.
@@ -2538,7 +2567,7 @@ class SheetView {
         const positions = positionsOf(request.columns);
         const places = this.#source.places;
         const plan = planSheetReplace(sheet, request, request.replacement, positions, request.scope, (address, text) => {
-            const verdict = new SheetRow(sheet, address.row).judge(text, error => this.#words.formulaUnreadable(error));
+            const verdict = new SheetRow(sheet, address.row).judge(text, address.column, error => this.#words.formulaUnreadable(error));
             return verdict.kind === 'reject' ? verdict.message : undefined;
         }, places);
         // A refused cell is named where the grid shows it: the plan walks only the rows it shows (ADR-0731).
@@ -3320,7 +3349,7 @@ class SheetView {
     // breaks its cell's Data Validation is held, or asked about, as its Error Alert says. Only typing is judged so: a Replace
     // asks too, with no edit open.
     readonly #judge = (row: SheetRow, column: number, typed: string, signal: AbortSignal): EditVerdict | Promise<EditVerdict> => {
-        const read = row.judge(typed, error => this.#words.formulaUnreadable(error));
+        const read = row.judge(typed, column, error => this.#words.formulaUnreadable(error));
         const { sheet } = row;
         const grid = this.#grid;
         // A Sheet deleted under its open edit refuses the entry itself, in onEdit.
@@ -3371,7 +3400,7 @@ class SheetView {
     #validationOptions(): ValidationOptions {
         const { sheet } = this.#source;
         const { dataValidations: validations, annotations } = sheet;
-        const marks = this.#marks;
+        const marks = this.#cellMarks();
         if (validations.length === 0 && annotations.length === 0) return marks === undefined ? {} : marks;
         const words = this.#words;
         const zone = this.#zoneOf(this.#options);
@@ -3396,9 +3425,7 @@ class SheetView {
             cellMessage: (row, column) => {
                 if (row.sheet !== sheet) return undefined;
                 const annotation = sheet.annotationAt(addressOf(row, column));
-                const said = [ofValidation(row, column), annotation === undefined ? undefined : annotationMessage(annotation, words, momentOf), marks?.cellMessage(row, column)]
-                    .filter(each => each !== undefined);
-                return said.length === 0 ? undefined : said.join('\n\n');
+                return joined([ofValidation(row, column), annotation === undefined ? undefined : annotationMessage(annotation, words, momentOf), marks?.cellMessage(row, column)]);
             },
         };
         this.#validationMarks = { validations, annotations, reading, words, zone, marks, options };
@@ -4433,7 +4460,7 @@ class SheetView {
         }
         const pattern: GridFindPattern = { text: view.text, matchCase: view.matchCase, wholeCell: view.wholeCell };
         const plan = planWorkbookReplace(this.#shownSheets, pattern, view.replaceText, (sheet, address, text) => {
-            const verdict = new SheetRow(sheet, address.row).judge(text, error => this.#words.formulaUnreadable(error));
+            const verdict = new SheetRow(sheet, address.row).judge(text, address.column, error => this.#words.formulaUnreadable(error));
             return verdict.kind === 'reject' ? verdict.message : undefined;
         });
         if (plan.refused.length > 0) {
@@ -5170,6 +5197,7 @@ class SheetView {
         // An insertion or a deletion above the split moved it (ADR-0730 section 2).
         const panes = this.#panes();
         if (panes.rows !== this.#panesGiven.rows || panes.columns !== this.#panesGiven.columns) options = true;
+        if (this.#marksUnread !== this.#workbook.hasHeldUnread) options = true;
         // The Name Box names a Defined Name's place (ADR-0832).
         if (this.#namesLabelled !== this.#workbook.heldNames) options = true;
         if (options) this.#grid?.update(this.#gridOptions());
@@ -5456,9 +5484,15 @@ type SheetDialogPanel = SheetRuleForm | SheetRulesManager | SheetValidationPanel
 // What the grid is told of a Sheet's Data Validations and Annotations.
 type ValidationOptions = Pick<GridOptions<SheetRow>, 'cellState' | 'cellMessage'>;
 
-/** What the grid is given for the cells a Board marks (ADR-0890). */
-interface BoardMarks extends Required<ValidationOptions> {
+/** What the grid is given for the cells that wear a mark: a Board's (ADR-0890), or an Unread Cell's (ADR-0835). */
+interface CellMarks extends Required<ValidationOptions> {
     readonly cellMessage: (row: SheetRow, column: GridColumn<SheetRow>) => string | undefined;
+}
+
+// The messages said of one cell, one under the other; none where there is none.
+function joined(messages: readonly (string | undefined)[]): string | undefined {
+    const said = messages.filter(each => each !== undefined);
+    return said.length === 0 ? undefined : said.join('\n\n');
 }
 
 // A cell as a panel or a menu read it: what is said about it, and its Entry.

@@ -685,6 +685,7 @@ export class Entry {
     static fromErrorText(text: string): Entry | undefined;
     // @internal
     static fromFormula(formula: string): Entry;
+    static fromUnread(formula: string, unread: UnreadFormula): Entry;
     static fromValue(constant: Value): Entry;
     get isFormula(): boolean;
     // @internal
@@ -709,6 +710,7 @@ export class Entry {
     toString(): string;
     get unboundNames(): readonly string[];
     get undeclaredFunctions(): readonly string[];
+    readonly unread: UnreadFormula | undefined;
     withImplicitIntersection(nameOf: (name: string, sheetName: string | undefined) => Entry | undefined): Entry;
     withoutImplicitIntersection(nameOf: (name: string, sheetName: string | undefined) => Entry | undefined): Entry | undefined;
     withTable(table: string | undefined): Entry;
@@ -922,6 +924,13 @@ export function lookupText(table: string, keyColumns: readonly string[], keys: r
 export function moveReference(reference: string, range: CellRange, size?: SheetSize): string;
 
 // @public
+export function namesInUnread(text: string): {
+    readonly names: readonly string[];
+    readonly tables: readonly string[];
+    readonly readsOtherWorkbook: boolean;
+};
+
+// @public
 export class NumberFormat {
     static builtInCurrency(culture: Culture): NumberFormat;
     get code(): string;
@@ -940,6 +949,7 @@ export class NumberFormat {
     get isDateOnly(): boolean;
     get isGeneral(): boolean;
     get isPercent(): boolean;
+    readonly isUnread: boolean;
     localCode(culture: Culture): string;
     // @internal
     openedIn(culture: Culture): NumberFormat;
@@ -954,6 +964,7 @@ export class NumberFormat {
     static tryParse(given: string): NumberFormatReading;
     static tryParseAsWritten(code: string): NumberFormatReading;
     static tryParseLocal(code: string, culture: Culture): NumberFormatReading;
+    static unread(code: string): NumberFormat;
 }
 
 // @public
@@ -1438,6 +1449,7 @@ export class Sheet {
     undoRename(rename: SheetRename): SheetChange;
     // @internal
     unlockedColumns(): ReadonlySet<number>;
+    unreadMark(address: CellAddress): UnreadMark | undefined;
     // @internal
     unregisterAllRemote(): void;
     // @internal
@@ -1755,7 +1767,7 @@ export class SheetRefusal {
 }
 
 // @public
-export type SheetRefusalReason = 'entriesWouldLeaveSheet' | 'blockWouldLeaveSheet' | 'waitingForData' | 'fillPatternNotSupported' | 'fillShapeNotSupported' | 'editIsOpen' | 'sheetNameTaken' | 'lastSheet' | 'sheetNotNamed' | 'selectionMoved' | 'focusFormatChanged' | 'cellLocked' | 'sheetProtected' | 'sortRangeEmpty' | 'sortCutsArray' | 'nameCannotBeDefined' | 'nameNotDefined' | 'tableCannotBeDefined' | 'tableNotDefined' | 'tableKeepsRows';
+export type SheetRefusalReason = 'entriesWouldLeaveSheet' | 'blockWouldLeaveSheet' | 'waitingForData' | 'fillPatternNotSupported' | 'fillShapeNotSupported' | 'editIsOpen' | 'sheetNameTaken' | 'lastSheet' | 'sheetNotNamed' | 'selectionMoved' | 'focusFormatChanged' | 'cellLocked' | 'sheetProtected' | 'sortRangeEmpty' | 'sortCutsArray' | 'sortMovesUnread' | 'nameCannotBeDefined' | 'nameNotDefined' | 'tableCannotBeDefined' | 'tableNotDefined' | 'tableKeepsRows';
 
 // @public
 export class SheetRefusedError extends Error {
@@ -1858,6 +1870,53 @@ export interface TableReference {
 
 // @public
 export type TypedCell = readonly [CellAddress, string];
+
+// @public
+export type UnreadEntered = 'cell' | 'array' | 'dynamicArray';
+
+// @public
+export class UnreadFormula {
+    constructor(reason: UnreadReason, values: readonly (readonly (Value | undefined)[])[], entered?: UnreadEntered);
+    readonly entered: UnreadEntered;
+    equals(other: UnreadFormula): boolean;
+    readonly reason: UnreadReason;
+    readonly values: readonly (readonly (Value | undefined)[])[];
+    // @internal
+    get withoutValues(): UnreadFormula;
+}
+
+// @public
+export type UnreadMark =
+/** The cell is an Unread Cell, or one its Values fill: it shows what the file saved, for `reason`. */
+    {
+    readonly kind: 'formula';
+    readonly reason: UnreadReason;
+    readonly anchor: string;
+}
+/** The cell's Formula is computed, from the Value of an Unread Cell, directly or through others. */
+| {
+    readonly kind: 'dependent';
+}
+/** The cell's Number Format is one the engine does not read, and its Value is shown in General. */
+| {
+    readonly kind: 'numberFormat';
+    readonly code: string;
+};
+
+// @public
+export type UnreadReason =
+/** Its text is one the engine cannot read. */
+'formula'
+/** It reads a defined name that is not carried. */
+| 'definedName'
+/** It reads another workbook. */
+| 'otherWorkbook'
+/** It reads an Excel Table that is not carried. */
+| 'excelTable'
+/** An array formula (Ctrl+Shift+Enter) that ExSheet's spilling Formula would answer otherwise. */
+| 'arrayFormula'
+/** Part of a What-If data table. */
+| 'dataTable';
 
 // @public
 export interface ValidationAlert extends ValidationMessage {
@@ -2016,6 +2075,8 @@ export class Workbook {
     // @internal
     forgetLooks(): void;
     freezePanes(sheet: string, rows: number, columns: number): boolean;
+    // @internal
+    hasHeldUnread: boolean;
     get hasVolatileFormulas(): boolean;
     // Warning: (ae-forgotten-export) The symbol "HeldNames" needs to be exported by the entry point index.d.ts
     //
@@ -2203,6 +2264,6 @@ export function writeRepeatedKey(error: RepeatedKeyError): string;
 
 // Warnings were encountered during analysis:
 //
-// temp/types/workbook.d.ts:161:9 - (ae-forgotten-export) The symbol "TablesFollowed" needs to be exported by the entry point index.d.ts
+// temp/types/workbook.d.ts:166:9 - (ae-forgotten-export) The symbol "TablesFollowed" needs to be exported by the entry point index.d.ts
 
 ```

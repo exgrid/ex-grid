@@ -70,7 +70,8 @@ of a range. The `@` says so.
 - **An array formula entered with Ctrl+Shift+Enter opens where ExSheet's spilling Formula gives the same**: over one
   cell, as it stands where it gives one Value (`{=SUM(A1:A3*B1:B3)}`) and with `@` around it where it gives an array,
   whose first Value the cell shows; over several cells, where its text shows that it fills exactly them. **Any other
-  refuses the file**, as every one did: it would spill over other cells, or leave some blank.
+  refuses the file**, as every one did: it would spill over other cells, or leave some blank. *(The same day: it
+  opens marked, [ADR-0835](./0835-a-cell-of-a-file-that-cannot-be-read-is-marked-and-shows-what-the-file-saved.md).)*
 - `_xlfn.SINGLE(x)`, which is how a file stores `@x`, is read as `@x` and written back.
 - **On saving, a Formula with `@` is stored as Excel stores it**: plainly, without the `@` and without the dynamic
   array's mark, where that is read back as the same Formula, so that Excel 2019 and LibreOffice, which do not know

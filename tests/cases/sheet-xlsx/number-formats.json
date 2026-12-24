@@ -337,6 +337,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -379,6 +382,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -423,6 +429,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -465,6 +474,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -1403,6 +1415,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -1445,6 +1460,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -1489,6 +1507,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -1531,6 +1552,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -1575,6 +1599,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -1617,6 +1644,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -1661,6 +1691,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -1703,6 +1736,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -1747,6 +1783,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -1789,6 +1828,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -1833,6 +1875,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -1875,6 +1920,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -1919,6 +1967,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -1961,6 +2012,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -2322,6 +2376,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -2421,6 +2478,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -2766,6 +2826,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -2808,6 +2871,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -2852,6 +2918,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -2894,6 +2963,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -2938,6 +3010,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -2980,6 +3055,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -3024,6 +3102,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -3066,6 +3147,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -3110,6 +3194,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -3152,6 +3239,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -3196,6 +3286,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -3238,6 +3331,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -3282,6 +3378,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -3324,6 +3423,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -3368,6 +3470,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -3410,6 +3515,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -3454,6 +3562,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -3496,6 +3607,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -3540,6 +3654,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -3582,6 +3699,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -3626,6 +3746,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -3668,6 +3791,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -3712,6 +3838,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -3754,6 +3883,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -3798,6 +3930,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -3840,6 +3975,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -3884,6 +4022,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -3926,6 +4067,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -3970,6 +4114,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -4012,6 +4159,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -4056,6 +4206,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -4098,6 +4251,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -4142,6 +4298,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -4184,6 +4343,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -4228,6 +4390,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -4270,6 +4435,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -4314,6 +4482,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -4356,6 +4527,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -4400,6 +4574,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -4442,6 +4619,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -4486,6 +4666,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -4528,6 +4711,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -4572,6 +4758,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -4614,6 +4803,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -4658,6 +4850,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -4700,6 +4895,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -4744,6 +4942,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -4786,6 +4987,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -4830,6 +5034,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -4872,6 +5079,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -4916,6 +5126,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -4958,6 +5171,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -5002,6 +5218,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -5044,6 +5263,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -5088,6 +5310,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -5130,6 +5355,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -5174,6 +5402,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -5216,6 +5447,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -5260,6 +5494,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -5302,6 +5539,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -5346,6 +5586,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -5388,6 +5631,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -5432,6 +5678,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -5474,6 +5723,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -5518,6 +5770,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -5560,6 +5815,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -5604,6 +5862,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -5646,6 +5907,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -5690,6 +5954,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -5732,6 +5999,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -5776,6 +6046,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -5818,6 +6091,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -5862,6 +6138,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -5904,6 +6183,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -5948,6 +6230,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -5990,6 +6275,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -6034,6 +6322,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -6076,6 +6367,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -6120,6 +6414,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -6162,6 +6459,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -6206,6 +6506,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -6248,6 +6551,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -6292,6 +6598,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -6334,6 +6643,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -6378,6 +6690,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -6420,6 +6735,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -6464,6 +6782,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -6506,6 +6827,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -6550,6 +6874,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -6592,6 +6919,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -6636,6 +6966,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -6678,6 +7011,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -6722,6 +7058,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -6764,6 +7103,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -6808,6 +7150,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -6850,6 +7195,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -6894,6 +7242,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -6936,6 +7287,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -6980,6 +7334,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -7022,6 +7379,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -7066,6 +7426,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -7108,6 +7471,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -7152,6 +7518,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -7194,6 +7563,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -7238,6 +7610,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -7280,6 +7655,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -7324,6 +7702,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -7366,6 +7747,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -7410,6 +7794,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -7452,6 +7839,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -7496,6 +7886,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -7538,6 +7931,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -7582,6 +7978,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -7624,6 +8023,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -8641,6 +9043,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -9098,6 +9503,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -9861,6 +10269,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -9903,6 +10314,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -9947,6 +10361,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -9989,6 +10406,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {
@@ -10169,6 +10589,9 @@
               }
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "numberFormat",
@@ -10212,6 +10635,9 @@
                 ]
               }
             }
+          },
+          "options": {
+            "unreadCells": "refuse"
           },
           "expect": {
             "refused": {

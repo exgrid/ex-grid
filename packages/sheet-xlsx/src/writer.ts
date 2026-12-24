@@ -1,6 +1,6 @@
 import {
-    CellAddress, Culture, Entry, Sheet,
-    type DefinedName, type LinkedTable, type SheetDocument, type SheetTable, type Value, type Workbook,
+    CellAddress, Culture, Entry, namesInUnread, Sheet,
+    type DefinedName, type LinkedTable, type SheetDocument, type SheetTable, type UnreadFormula, type Value, type Workbook,
 } from '@ex-grid/sheet-engine';
 import {
     createXlsxWriter, defaultMaxCells, defaultMaxUncompressedBytes, formatCell, isValidTableName, maxColumns, maxRows, rgbColor, XlsxError,
@@ -71,12 +71,13 @@ export async function saveXlsxWorkbook(workbook: Workbook, options: XlsxSaveOpti
     const maxCells = options.maxCells === undefined ? defaultMaxCells : options.maxCells;
     if (typeof maxCells !== 'number' || Number.isNaN(maxCells)) throw new RangeError(`MaxCells is a number of elements, not ${String(maxCells)}.`);
 
+    const asValues = options.unreadFormulas === 'values';
     // Everything the file says is taken here, synchronously, before the write first yields; the rest reads only this.
     const snapshot = snapshotOf(workbook);
     const pacer = new SavePacer(options);
     let writer: XlsxWriter | undefined;
     try {
-        writer = await build(snapshot, maxCells, maxBytes, options.linkedTableFormat, pacer);
+        writer = await build(snapshot, maxCells, maxBytes, options.linkedTableFormat, asValues, pacer);
         // The parts written last are written here; a write cancelled meanwhile returns nothing.
         const file = await writer.complete();
         options.signal?.throwIfAborted();
@@ -184,7 +185,7 @@ interface PlannedTable {
  * The snapshot written into a package held in memory, every part but those written on completion: first every element
  * counted against the limit, then written, yielding between slices.
  */
-async function build(snapshot: Snapshot, maxCells: number, maxBytes: number, formatOf: XlsxSaveOptions['linkedTableFormat'], pacer: SavePacer): Promise<XlsxWriter> {
+async function build(snapshot: Snapshot, maxCells: number, maxBytes: number, formatOf: XlsxSaveOptions['linkedTableFormat'], asValues: boolean, pacer: SavePacer): Promise<XlsxWriter> {
     pacer.sheets = snapshot.sheets.length + snapshot.tables.length;
     const tables = await tablesOf(snapshot, pacer);
     const planned: Planned[] = [];
@@ -242,7 +243,8 @@ async function build(snapshot: Snapshot, maxCells: number, maxBytes: number, for
     }
     const own = new Map<string, SheetTable>();
     for (const { document } of snapshot.sheets) for (const table of document.tables) own.set(foldCase(table.name), table);
-    const written: WrittenTables = { columnsOf: name => declared.get(foldCase(name)), sheetTable: name => own.get(foldCase(name)), standsFor: nameReading(snapshot.names) };
+    const written: WrittenTables = { columnsOf: name => declared.get(foldCase(name)), sheetTable: name => own.get(foldCase(name)), standsFor: nameReading(snapshot.names), unreadAsValues: asValues,
+        holdsName: name => snapshot.names.some(n => foldCase(n.name) === foldCase(name)) || own.has(foldCase(name)) || declared.has(foldCase(name)) };
     const hasSheet = (name: string): boolean => snapshot.sheetNames.has(foldCase(name));
     const writer = createXlsxWriter({
         styles: styles.build(),
@@ -424,6 +426,10 @@ interface WrittenTables {
     readonly sheetTable: (name: string) => SheetTable | undefined;
     /** What a Defined Name read from `sheet` stands for: that Sheet's own before the Workbook's, or that of the Sheet written before it. */
     readonly standsFor: (name: string, sheetName: string | undefined, sheet: string) => Entry | undefined;
+    /** Whether the file holds a defined name, or an Excel Table, of this name. */
+    readonly holdsName: (name: string) => boolean;
+    /** Whether an Unread Cell whose Formula the file cannot hold is written as the Value it shows (`XlsxSaveOptions.unreadFormulas`). */
+    readonly unreadAsValues: boolean;
 }
 
 function nameReading(names: readonly DefinedName[]): WrittenTables['standsFor'] {
@@ -473,7 +479,7 @@ function sheetTablesOf(sheet: SheetSnapshot, culture: Culture, spills: ReadonlyM
             const at = new CellAddress(data.first, range.first.column + i);
             const entry = entries.get(at.key);
             // One Formula in every row and the same text in each is what the file can say once: a relative Reference is not.
-            if (entry?.formula === undefined || !entry.movedBy(1, 1).equals(entry)) return null;
+            if (entry?.formula === undefined || entry.unread !== undefined || !entry.movedBy(1, 1).equals(entry)) return null;
             for (let row = data.first + 1; row <= data.last; row++) if (!entry.equals(entries.get(new CellAddress(row, at.column).key))) return null;
             const plain = entry.withoutImplicitIntersection((n, on) => tables.standsFor(n, on, sheet.name));
             if (plain !== undefined) return { text: stored(at, plain), isArray: false };
@@ -482,7 +488,7 @@ function sheetTablesOf(sheet: SheetSnapshot, culture: Culture, spills: ReadonlyM
         const totals = !table.hasTotals ? undefined : columns.map((column, i): XlsxTableTotal | null => {
             const at = new CellAddress(range.last.row, range.first.column + i);
             const entry = entries.get(at.key);
-            if (entry === undefined) return null;
+            if (entry === undefined || entry.unread !== undefined) return null;
             const { constant } = entry;
             if (constant !== undefined) return constant.kind === 'text' ? { kind: 'label', text: constant.text } : { kind: 'formula', text: constant.kind === 'number' ? roundTrip(constant.number) : constant.toString() };
             const text = stored(at, entry);
@@ -616,6 +622,7 @@ function cellOf(
     }
     const value = sheet.values.get(at.key);
     const formula = entry?.formula;
+    if (entry?.unread !== undefined && formula !== undefined) return unreadCellOf(sheet, at, entry.unread, formula, value, empty, tables);
     if (entry !== undefined && formula !== undefined) {
         const plain = entry.withoutImplicitIntersection((name, on) => tables.standsFor(name, on, sheet.name));
         // An array's first Value is an array formula of one cell, which versions of Excel before SINGLE read too (ADR-0836).
@@ -627,6 +634,36 @@ function cellOf(
         return { ...(value === undefined ? empty : valued(sheet, at, value, empty, formula)), formula: written };
     }
     return value === undefined ? empty : valued(sheet, at, value, empty, undefined);
+}
+
+/**
+ * An Unread Cell (ADR-0835): its Formula as the file it came from spells it, entered as it was there, with the Value it shows; or
+ * where this file does not hold what the Formula reads, that Value alone, or the refusal.
+ */
+function unreadCellOf(sheet: SheetSnapshot, at: CellAddress, unread: UnreadFormula, formula: string, value: Value | undefined, empty: XlsxCellInput,
+    tables: WrittenTables): XlsxCellInput {
+    const rows = unread.values.length;
+    const columns = elementAt(unread.values, 0).length;
+    const last = new CellAddress(at.row + rows - 1, at.column + columns - 1);
+    const { names, tables: read, readsOtherWorkbook } = namesInUnread(formula);
+    const name = names.find(n => !tables.holdsName(n));
+    const table = read.find(t => !tables.holdsName(t));
+    const why = unread.reason === 'dataTable' ? 'is part of a What-If data table, whose input cells ExSheet does not keep'
+        : readsOtherWorkbook ? 'reads another workbook, and the file would hold no link to it'
+        : name !== undefined ? `reads '${name}', a defined name the Workbook does not have`
+        : table !== undefined ? `reads '${table}', an Excel Table the Workbook does not have`
+        : unread.entered === 'array' && rows * columns > 1 && value?.isError === true && value.error === '#SPILL!' ? 'fills cells that now hold something else'
+        : undefined;
+    const saved = unread.values.some(row => row.includes(undefined));
+    if (why === undefined) {
+        const written = unread.entered === 'cell' ? { text: formula.slice(1) }
+            : { text: formula.slice(1), kind: 'array' as const, reference: rows * columns === 1 ? at.toString() : `${at.toString()}:${last.toString()}`, isDynamicArray: unread.entered === 'dynamicArray' };
+        return { ...(value === undefined ? empty : valued(sheet, at, value, empty, formula)), formula: written };
+    }
+    if (tables.unreadAsValues && !saved && value !== undefined) return valued(sheet, at, value, empty, undefined);
+    throw new XlsxSaveError('unreadFormula',
+        `The Formula, which ExSheet keeps and does not compute, ${why}.${saved ? ' The file saved no Value for it either.' : ' Asked to save unread Formulas as Values, the save writes the Value it shows in its place.'}`,
+        { sheet: sheet.name, cell: at.toString(), held: formula });
 }
 
 /**

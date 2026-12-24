@@ -95,6 +95,9 @@ public enum SheetRefusalReason
 
     /// <summary>Rows deleted that would leave a Sheet Table without its header row or a row of data (ADR-0833).</summary>
     TableKeepsRows,
+
+    /// <summary>A sort of a range that holds an Unread Cell: the Value the file saved for it is for its place alone (ADR-0835).</summary>
+    SortMovesUnread,
 }
 
 /// <summary>An operation a Sheet refused, and why. Nothing was changed.</summary>
@@ -102,7 +105,7 @@ public enum SheetRefusalReason
 /// <param name="Message">The refusal in words, naming what caused it.</param>
 public sealed record SheetRefusal(SheetRefusalReason Reason, string Message)
 {
-    /// <summary>The first Locked cell a refused write covers (<see cref="SheetRefusalReason.CellLocked"/>; ADR-0650); <see langword="null"/> for every other refusal.</summary>
+    /// <summary>The first Locked cell a refused write covers (<see cref="SheetRefusalReason.CellLocked"/>; ADR-0650), and the first Unread Cell a refused sort would move (<see cref="SheetRefusalReason.SortMovesUnread"/>; ADR-0835); <see langword="null"/> for every other refusal.</summary>
     public CellAddress? Cell { get; init; }
 }
 

@@ -56,6 +56,9 @@ export class XlsxOpenError extends Error {
      * cell. */
     readonly held: string | undefined;
 
+    /** Why, as a sentence that names no place. @internal */
+    readonly why: string;
+
     /**
      * A refusal naming what it met.
      * @param reason - Why the workbook is refused.
@@ -66,6 +69,7 @@ export class XlsxOpenError extends Error {
     constructor(reason: XlsxOpenRefusal, message: string, where: XlsxOpenPlace = {}, options?: ErrorOptions) {
         super(formatted(where.sheet, where.cell, where.held, message), options);
         this.name = 'XlsxOpenError';
+        this.why = message;
         this.reason = reason;
         this.sheet = where.sheet;
         this.cell = where.cell;

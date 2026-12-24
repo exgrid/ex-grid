@@ -1139,7 +1139,7 @@ internal sealed class Run(CultureInfo culture)
         return new SheetBlock(source, [.. rows.SelectMany(r => r!.AsArray()).Select(c => c!.AsObject()).Select(cell => new CellState(
             cell.ContainsKey("entry") ? Entry(cell["entry"]) : null,
             null,
-            cell["numberFormat"] is { } code ? NumberFormat.Parse((string)code!) : null,
+            cell["numberFormat"] is { } code ? code is JsonObject unread ? NumberFormat.Unread((string)unread["unread"]!) : NumberFormat.Parse((string)code!) : null,
             cell["alignment"] is { } alignment ? SheetCases.Enum<HorizontalAlignment>(alignment) : null,
             cell["font"] is JsonObject font
                 ? new CellFont(SheetCases.ColourOf(font["colour"]!), (bool)font["bold"]!, (bool)font["italic"]!, (bool)font["underline"]!, (bool)font["strikethrough"]!)
@@ -1164,6 +1164,9 @@ internal sealed class Run(CultureInfo culture)
     private Entry? Entry(JsonNode? node) => node switch
     {
         null => null,
+        JsonObject o when o["unread"] is JsonObject unread => ExSheet.Engine.Entry.FromUnread((string)o["formula"]!, new UnreadFormula(
+            SheetCases.Enum<UnreadReason>(unread["reason"]!), [.. unread["values"]!.AsArray().Select(r => (IReadOnlyList<Value?>)[.. r!.AsArray().Select(SheetCases.Decode)])],
+            SheetCases.Enum<UnreadEntered>(unread["entered"]!))),
         JsonObject o when o["formula"] is { } formula => ExSheet.Engine.Entry.FromFormula((string)formula!),
         JsonObject o when o.ContainsKey("constant") => ExSheet.Engine.Entry.FromValue(SheetCases.Decode(o["constant"]) ?? throw new InvalidDataException("A constant is not blank.")),
         _ => throw new InvalidDataException($"{node.ToJsonString()} is no Entry."),
@@ -1300,6 +1303,18 @@ internal sealed class Run(CultureInfo culture)
                 break;
             case "spilledFrom":
                 actual = PerCell(expected, a => sheet.SpilledFrom(a)?.ToString());
+                break;
+            case "unreadMarks":
+                // The mark of each cell that shows what the engine did not compute, or null (ADR-0835).
+                actual = PerCell(expected, a =>
+                {
+                    if (sheet.UnreadMark(a) is not { } mark) return null;
+                    var said = new JsonObject { ["kind"] = SheetCases.Camel(mark.Kind) };
+                    if (mark.Reason is { } reason) said["reason"] = SheetCases.Camel(reason);
+                    if (mark.Anchor is { } anchor) said["anchor"] = anchor.ToString();
+                    if (mark.Code is { } code) said["code"] = code;
+                    return said;
+                });
                 break;
             case "completions":
                 actual = CompletionsOf(sheet, expected!.AsObject(), null);

@@ -94,6 +94,7 @@ export class StyleReading {
         if (read.format !== undefined) {
             numberFormat = read.format;
         } else {
+            numberFormat = NumberFormat.unread(read.held);
             refusal = read.reason;
             held = read.held;
         }

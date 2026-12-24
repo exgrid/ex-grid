@@ -9,10 +9,11 @@ namespace ExSheet.Xlsx;
 /// </summary>
 public sealed class OpenReport
 {
-    internal OpenReport(IReadOnlyList<NotCarried> notCarried, IReadOnlyList<UnsupportedFunctionCell> unsupportedFunctions)
+    internal OpenReport(IReadOnlyList<NotCarried> notCarried, IReadOnlyList<UnsupportedFunctionCell> unsupportedFunctions, IReadOnlyList<UnreadCellRead> unreadCells)
     {
         NotCarried = notCarried;
         UnsupportedFunctions = unsupportedFunctions;
+        UnreadCells = unreadCells;
     }
 
     /// <summary>
@@ -28,8 +29,11 @@ public sealed class OpenReport
     /// </summary>
     public IReadOnlyList<UnsupportedFunctionCell> UnsupportedFunctions { get; }
 
-    /// <summary>Whether the file was carried whole: nothing left behind, and every function it names supported.</summary>
-    public bool IsEmpty => NotCarried.Count == 0 && UnsupportedFunctions.Count == 0;
+    /// <summary>The Unread Cells, in Sheet order and then row by row (ADR-0835).</summary>
+    public IReadOnlyList<UnreadCellRead> UnreadCells { get; }
+
+    /// <summary>Whether the file was carried whole: nothing left behind, every function it names supported, and no cell unread.</summary>
+    public bool IsEmpty => NotCarried.Count == 0 && UnsupportedFunctions.Count == 0 && UnreadCells.Count == 0;
 }
 
 /// <summary>What kind of thing an <see cref="OpenReport"/> says was not carried (ADR-0330 §4).</summary>
@@ -46,7 +50,7 @@ public enum NotCarriedKind
     ChartSheet,
 
     /// <summary>
-    /// A defined name that is not carried, which no Formula carried reads (ADR-0832); <see cref="NotCarried.Detail"/> is its name, and
+    /// A defined name that is not carried (ADR-0832); <see cref="NotCarried.Detail"/> is its name, and
     /// <see cref="NotCarried.Sheet"/> the sheet it is local to, or null for a name of the whole workbook.
     /// </summary>
     DefinedName,
@@ -132,7 +136,7 @@ public enum NotCarriedKind
     /// <summary>A PivotTable: the cells it shows are carried as constants, the PivotTable is not.</summary>
     PivotTables,
 
-    /// <summary>Links to other workbooks that no Formula carried reads.</summary>
+    /// <summary>Links to other workbooks; a Formula that reads one is an Unread Cell (ADR-0835).</summary>
     ExternalLinks,
 
     /// <summary>Connections to outside data, and the queries that read through them.</summary>
@@ -193,6 +197,13 @@ public enum NotCarriedKind
     /// are formatted (ADR-0833).
     /// </summary>
     TableStyles,
+
+    /// <summary>
+    /// A Number Format the engine does not read: its cells open in General, marked, and saving writes the format back
+    /// (ADR-0835). <see cref="NotCarried.Detail"/> is its code as the file spells it, or <c>Number Format N</c>, naming the id of
+    /// a built-in whose code the file does not spell out.
+    /// </summary>
+    NumberFormat,
 }
 
 /// <summary>One thing the file held that was not carried (ADR-0330 §4).</summary>
@@ -213,7 +224,27 @@ public sealed record NotCarried(NotCarriedKind Kind, string? Sheet, string? Deta
 /// <param name="Functions">The functions it names that are not supported, in the Formula's order.</param>
 public sealed record UnsupportedFunctionCell(string Sheet, string Cell, IReadOnlyList<string> Functions);
 
+/// <summary>
+/// An Unread Cell (ADR-0835): a cell whose Formula ExSheet does not compute, which opens marked, showing the Value the file saved.
+/// </summary>
+/// <param name="Sheet">The Sheet's name.</param>
+/// <param name="Cell">The cell, as <c>B7</c>: the first of those an array formula or a What-If data table fills.</param>
+/// <param name="Reason">Why ExSheet does not compute it.</param>
+/// <param name="Formula">The Formula as the file spells it, with its <c>=</c>.</param>
+/// <param name="Description">One sentence an application can show as it stands.</param>
+public sealed record UnreadCellRead(string Sheet, string Cell, UnreadReason Reason, string Formula, string Description);
+
+/// <summary>What becomes of a cell ExSheet does not read as a workbook opens (ADR-0835).</summary>
+public enum XlsxUnreadCells
+{
+    /// <summary>The workbook opens with that cell marked, showing the Value the file saved, or its Value in General.</summary>
+    Mark,
+
+    /// <summary>The whole file is refused by name (<see cref="XlsxOpenException"/>), and nothing opens.</summary>
+    Refuse,
+}
+
 /// <summary>A Workbook Document read from an <c>.xlsx</c>, and its Open Report (ADR-0330 §5).</summary>
 /// <param name="Document">The Workbook Document: every worksheet a Sheet, in the file's order, the one shown shown.</param>
-/// <param name="Report">What was not carried, and the cells naming functions ExSheet does not support.</param>
+/// <param name="Report">What was not carried, the cells naming functions ExSheet does not support, and the Unread Cells.</param>
 public sealed record XlsxOpenResult(WorkbookDocument Document, OpenReport Report);

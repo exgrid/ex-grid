@@ -1,0 +1,594 @@
+{
+  "kind": "sheet",
+  "culture": "en-US",
+  "about": "Cells of a file the engine does not read (ADR-0835): an Unread Cell's Formula kept as its file spells it with the Values the file saved, the marks it gives and what stands on it, and a Number Format kept unread. No Excel answer is involved: Excel computes these Formulas.",
+  "cases": [
+    {
+      "name": "ADR-0835 §1 (SH-237): an Unread Cell shows the Value its file saved, marked, and a Formula that reads it, directly or through others, is computed from it and marked too",
+      "steps": [
+        {
+          "reopen": {
+            "sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"number\":2},{\"at\":\"B1\",\"formula\":\"=[1]Rates!B2*A1\",\"unread\":{\"reason\":\"otherWorkbook\",\"values\":[[{\"number\":10}]]}},{\"at\":\"C1\",\"formula\":\"=B1+1\"},{\"at\":\"D1\",\"formula\":\"=C1*2\"},{\"at\":\"E1\",\"formula\":\"=A1*2\"},{\"at\":\"F1\",\"formula\":\"=SUM(A:C)\"}]}"
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "values": {
+              "B1": 10,
+              "C1": 11,
+              "D1": 22,
+              "E1": 4,
+              "F1": 23
+            },
+            "entryTexts": {
+              "B1": "=[1]Rates!B2*A1"
+            },
+            "unreadMarks": {
+              "A1": null,
+              "B1": {
+                "kind": "formula",
+                "reason": "otherWorkbook",
+                "anchor": "B1"
+              },
+              "C1": {
+                "kind": "dependent"
+              },
+              "D1": {
+                "kind": "dependent"
+              },
+              "E1": null,
+              "F1": {
+                "kind": "dependent"
+              },
+              "G1": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0835 §1 (SH-237): it does not follow a change of what it reads, and stays marked; typed over, it and every mark it gave are gone, and the undo brings them back",
+      "steps": [
+        {
+          "reopen": {
+            "sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"number\":2},{\"at\":\"B1\",\"formula\":\"=[1]Rates!B2*A1\",\"unread\":{\"reason\":\"otherWorkbook\",\"values\":[[{\"number\":10}]]}},{\"at\":\"C1\",\"formula\":\"=B1+1\"}]}"
+          }
+        },
+        {
+          "do": {
+            "enter": {
+              "A1": "3"
+            }
+          },
+          "expect": {
+            "values": {
+              "B1": 10,
+              "C1": 11
+            },
+            "unreadMarks": {
+              "B1": {
+                "kind": "formula",
+                "reason": "otherWorkbook",
+                "anchor": "B1"
+              },
+              "C1": {
+                "kind": "dependent"
+              }
+            }
+          }
+        },
+        {
+          "do": {
+            "enter": {
+              "B1": "10"
+            }
+          },
+          "expect": {
+            "values": {
+              "B1": 10,
+              "C1": 11
+            },
+            "unreadMarks": {
+              "B1": null,
+              "C1": null
+            },
+            "entryTexts": {
+              "B1": "10"
+            }
+          }
+        },
+        {
+          "undo": "last",
+          "expect": {
+            "values": {
+              "B1": 10,
+              "C1": 11
+            },
+            "unreadMarks": {
+              "B1": {
+                "kind": "formula",
+                "reason": "otherWorkbook",
+                "anchor": "B1"
+              },
+              "C1": {
+                "kind": "dependent"
+              }
+            },
+            "entryTexts": {
+              "B1": "=[1]Rates!B2*A1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0835 §1 (SH-237): its own text given back leaves it as it is, and another text the engine cannot read is refused as any is",
+      "steps": [
+        {
+          "reopen": {
+            "sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"B1\",\"formula\":\"=[1]Rates!B2*A1\",\"unread\":{\"reason\":\"otherWorkbook\",\"values\":[[{\"number\":10}]]}}]}"
+          }
+        },
+        {
+          "enter": {
+            "B1": "=[1]Rates!B2*A1"
+          },
+          "expect": {
+            "values": {
+              "B1": 10
+            },
+            "unreadMarks": {
+              "B1": {
+                "kind": "formula",
+                "reason": "otherWorkbook",
+                "anchor": "B1"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0835 §1 (SH-237): the mark follows a Formula on another Sheet, an array and a function that looks a cell up",
+      "steps": [
+        {
+          "reopen": {
+            "sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"formula\":\"=TABLEAU(\",\"unread\":{\"reason\":\"formula\",\"values\":[[{\"text\":\"x\"}]]}},{\"at\":\"B1\",\"number\":1},{\"at\":\"A2\",\"text\":\"y\"},{\"at\":\"B2\",\"number\":2},{\"at\":\"D1\",\"formula\":\"=VLOOKUP(\\\"y\\\",A1:B2,2,FALSE)\"},{\"at\":\"E1\",\"formula\":\"=A1:A2\"},{\"at\":\"F1\",\"formula\":\"=E1#\"},{\"at\":\"G1\",\"formula\":\"=INDEX(B1:B2,2)\"}]}"
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "values": {
+              "D1": 2,
+              "E1": "x",
+              "E2": "y",
+              "F2": "y",
+              "G1": 2
+            },
+            "unreadMarks": {
+              "D1": {
+                "kind": "dependent"
+              },
+              "E1": {
+                "kind": "dependent"
+              },
+              "E2": {
+                "kind": "dependent"
+              },
+              "F2": {
+                "kind": "dependent"
+              },
+              "G1": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0835 §2 (SH-238): one its file saved no Value for shows a refusal, and what reads it is refused, never computed from nothing",
+      "steps": [
+        {
+          "reopen": {
+            "sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"B1\",\"formula\":\"=[1]Rates!B2*A1\",\"unread\":{\"reason\":\"otherWorkbook\",\"values\":[[{}]]}},{\"at\":\"C1\",\"formula\":\"=IFERROR(B1,0)\"}]}"
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "values": {
+              "B1": {
+                "error": "#VALUE!",
+                "refused": true
+              },
+              "C1": {
+                "error": "#VALUE!",
+                "refused": true
+              }
+            },
+            "unreadMarks": {
+              "B1": {
+                "kind": "formula",
+                "reason": "otherWorkbook",
+                "anchor": "B1"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0835 §2 (SH-238): an Error Value the file saved is that Error Value, which a Formula may catch",
+      "steps": [
+        {
+          "reopen": {
+            "sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"B1\",\"formula\":\"=[1]Rates!B2*A1\",\"unread\":{\"reason\":\"otherWorkbook\",\"values\":[[{\"error\":\"#REF!\"}]]}},{\"at\":\"C1\",\"formula\":\"=IFERROR(B1,0)\"}]}"
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "values": {
+              "B1": {
+                "error": "#REF!"
+              },
+              "C1": 0
+            },
+            "unreadMarks": {
+              "C1": {
+                "kind": "dependent"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0835 §3 (SH-239): an array formula's saved Values fill its cells, each marked with the first cell's reason, and a cell typed into one blocks them as any array's",
+      "steps": [
+        {
+          "reopen": {
+            "sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"B1\",\"formula\":\"=[1]Rates!A1:A3\",\"unread\":{\"reason\":\"otherWorkbook\",\"entered\":\"array\",\"values\":[[{\"number\":1}],[{\"number\":2}],[{\"number\":3}]]}},{\"at\":\"D1\",\"formula\":\"=SUM(B1:B3)\"}]}"
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "values": {
+              "B1": 1,
+              "B2": 2,
+              "B3": 3,
+              "D1": 6
+            },
+            "spilledFrom": {
+              "B2": "B1"
+            },
+            "unreadMarks": {
+              "B1": {
+                "kind": "formula",
+                "reason": "otherWorkbook",
+                "anchor": "B1"
+              },
+              "B3": {
+                "kind": "formula",
+                "reason": "otherWorkbook",
+                "anchor": "B1"
+              },
+              "D1": {
+                "kind": "dependent"
+              }
+            }
+          }
+        },
+        {
+          "do": {
+            "enter": {
+              "B2": "9"
+            }
+          },
+          "expect": {
+            "values": {
+              "B1": {
+                "error": "#SPILL!"
+              },
+              "B3": null
+            }
+          }
+        },
+        {
+          "undo": "last",
+          "expect": {
+            "values": {
+              "B1": 1,
+              "B2": 2,
+              "B3": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0835 §4 (SH-240): an insertion moves the References of its text as a read Formula's, outside quotation marks, other workbooks, columns' names, functions and longer words",
+      "steps": [
+        {
+          "reopen": {
+            "sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"D1\",\"formula\":\"=[1]Rates!A2+B5*Sheet1!$C$7+SUM(B4:B9,A:A,3:3)+LOG10(B5)&\\\"B5\\\"+'It''s'!B5+[1]!Rate+Sales[B5]+B5x\",\"unread\":{\"reason\":\"otherWorkbook\",\"values\":[[{\"number\":1}]]}}]}"
+          }
+        },
+        {
+          "do": {
+            "insertRows": [
+              2
+            ]
+          },
+          "expect": {
+            "entryTexts": {
+              "D1": "=[1]Rates!A2+B6*Sheet1!$C$8+SUM(B5:B10,A:A,4:4)+LOG10(B6)&\"B5\"+'It''s'!B5+[1]!Rate+Sales[B5]+B5x"
+            },
+            "values": {
+              "D1": 1
+            }
+          }
+        },
+        {
+          "undo": "last",
+          "expect": {
+            "entryTexts": {
+              "D1": "=[1]Rates!A2+B5*Sheet1!$C$7+SUM(B4:B9,A:A,3:3)+LOG10(B5)&\"B5\"+'It''s'!B5+[1]!Rate+Sales[B5]+B5x"
+            }
+          }
+        },
+        {
+          "do": {
+            "deleteRows": [
+              4
+            ]
+          },
+          "expect": {
+            "entryTexts": {
+              "D1": "=[1]Rates!A2+#REF!*Sheet1!$C$6+SUM(B4:B8,A:A,3:3)+LOG10(#REF!)&\"B5\"+'It''s'!B5+[1]!Rate+Sales[B5]+B5x"
+            }
+          }
+        },
+        {
+          "undo": "last"
+        },
+        {
+          "do": {
+            "rename": "Trades"
+          },
+          "expect": {
+            "entryTexts": {
+              "D1": "=[1]Rates!A2+B5*Trades!$C$7+SUM(B4:B9,A:A,3:3)+LOG10(B5)&\"B5\"+'It''s'!B5+[1]!Rate+Sales[B5]+B5x"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0835 §4 (SH-240): a row inserted above it moves it with its Value and its marks",
+      "steps": [
+        {
+          "reopen": {
+            "sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"number\":2},{\"at\":\"B1\",\"formula\":\"=[1]Rates!B2*A1\",\"unread\":{\"reason\":\"otherWorkbook\",\"values\":[[{\"number\":10}]]}},{\"at\":\"C1\",\"formula\":\"=B1+1\"}]}"
+          }
+        },
+        {
+          "do": {
+            "insertRows": [
+              0
+            ]
+          },
+          "expect": {
+            "values": {
+              "B2": 10,
+              "C2": 11
+            },
+            "entryTexts": {
+              "B2": "=[1]Rates!B2*A2"
+            },
+            "unreadMarks": {
+              "B2": {
+                "kind": "formula",
+                "reason": "otherWorkbook",
+                "anchor": "B2"
+              },
+              "C2": {
+                "kind": "dependent"
+              },
+              "B1": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0835 §4 (SH-240): a copy moves its References and has no Value, which the file saved for the first cell alone; one pasted where it stood keeps it",
+      "steps": [
+        {
+          "reopen": {
+            "sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"number\":2},{\"at\":\"B1\",\"formula\":\"=[1]Rates!B2*A1\",\"unread\":{\"reason\":\"otherWorkbook\",\"values\":[[{\"number\":10}]]}}]}"
+          }
+        },
+        {
+          "copy": {
+            "range": "B1",
+            "as": "one"
+          }
+        },
+        {
+          "do": {
+            "paste": {
+              "copy": "one",
+              "at": "B2"
+            }
+          },
+          "expect": {
+            "entryTexts": {
+              "B2": "=[1]Rates!B3*A2"
+            },
+            "values": {
+              "B1": 10,
+              "B2": {
+                "error": "#VALUE!",
+                "refused": true
+              }
+            },
+            "unreadMarks": {
+              "B2": {
+                "kind": "formula",
+                "reason": "otherWorkbook",
+                "anchor": "B2"
+              }
+            }
+          }
+        },
+        {
+          "do": {
+            "fill": {
+              "source": "B1",
+              "target": "B1:B3",
+              "direction": "down"
+            }
+          },
+          "expect": {
+            "entryTexts": {
+              "B3": "=[1]Rates!B4*A3"
+            },
+            "values": {
+              "B3": {
+                "error": "#VALUE!",
+                "refused": true
+              }
+            }
+          }
+        },
+        {
+          "do": {
+            "paste": {
+              "copy": "one",
+              "at": "B1"
+            }
+          },
+          "expect": {
+            "values": {
+              "B1": 10
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0835 §4 (SH-240): a sort that would move one is refused, naming it",
+      "steps": [
+        {
+          "reopen": {
+            "sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"number\":2},{\"at\":\"B1\",\"formula\":\"=[1]Rates!B2*A1\",\"unread\":{\"reason\":\"otherWorkbook\",\"values\":[[{\"number\":10}]]}},{\"at\":\"A2\",\"number\":1}]}"
+          }
+        },
+        {
+          "check": {
+            "sort": {
+              "range": "A1:B2",
+              "levels": [
+                {
+                  "column": "A",
+                  "descending": false
+                }
+              ]
+            }
+          },
+          "expect": {
+            "refusal": {
+              "reason": "sortMovesUnread",
+              "saying": "B1 holds a Formula ExSheet cannot compute, and the Value the file saved for it is for its place alone.",
+              "cell": "B1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0835 §5 (SH-241): a Number Format the engine does not read shows its cell's number in General, marked, and marks no text",
+      "steps": [
+        {
+          "reopen": {
+            "sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"number\":45000.5,\"unreadFormat\":\"[Color10]0\"},{\"at\":\"A2\",\"text\":\"x\",\"unreadFormat\":\"[Color10]0\"},{\"at\":\"B1\",\"formula\":\"=A1\"},{\"at\":\"A3\",\"number\":1}],\"columns\":[{\"at\":\"C:C\",\"unreadFormat\":\"Number Format 44\"}]}"
+          }
+        },
+        {
+          "enter": {
+            "C4": "12.5"
+          },
+          "expect": {
+            "texts": {
+              "A1": "45000.5",
+              "C4": "12.5"
+            },
+            "numberFormats": {
+              "A1": "[Color10]0",
+              "C4": "Number Format 44"
+            },
+            "unreadMarks": {
+              "A1": {
+                "kind": "numberFormat",
+                "code": "[Color10]0"
+              },
+              "A2": null,
+              "A3": null,
+              "B1": null,
+              "C4": {
+                "kind": "numberFormat",
+                "code": "Number Format 44"
+              }
+            }
+          }
+        },
+        {
+          "do": {
+            "setNumberFormat": {
+              "at": "A1",
+              "format": "0.00"
+            }
+          },
+          "expect": {
+            "texts": {
+              "A1": "45000.50"
+            },
+            "unreadMarks": {
+              "A1": null
+            }
+          }
+        },
+        {
+          "undo": "last",
+          "expect": {
+            "unreadMarks": {
+              "A1": {
+                "kind": "numberFormat",
+                "code": "[Color10]0"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0835 §6 (SH-242): a Sheet Document records what the file saved for an Unread Cell, and a Number Format it does not read, and opens again the same",
+      "steps": [
+        {
+          "reopen": {
+            "sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"number\":2},{\"at\":\"B1\",\"formula\":\"=[1]Rates!B2*A1\",\"unread\":{\"reason\":\"otherWorkbook\",\"values\":[[{\"number\":10}]]}},{\"at\":\"C1\",\"formula\":\"=[1]Rates!A1:B2\",\"unread\":{\"reason\":\"otherWorkbook\",\"entered\":\"dynamicArray\",\"values\":[[{\"number\":1},{\"text\":\"x\"}],[{\"boolean\":true},{\"error\":\"#N/A\"}]]}},{\"at\":\"F1\",\"number\":3,\"unreadFormat\":\"[Color10]0\"}]}"
+          }
+        },
+        {
+          "read": true,
+          "expect": {
+            "documentJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"number\":2},{\"at\":\"B1\",\"formula\":\"=[1]Rates!B2*A1\",\"unread\":{\"reason\":\"otherWorkbook\",\"values\":[[{\"number\":10}]]}},{\"at\":\"C1\",\"formula\":\"=[1]Rates!A1:B2\",\"unread\":{\"reason\":\"otherWorkbook\",\"entered\":\"dynamicArray\",\"values\":[[{\"number\":1},{\"text\":\"x\"}],[{\"boolean\":true},{\"error\":\"#N/A\"}]]}},{\"at\":\"F1\",\"number\":3,\"unreadFormat\":\"[Color10]0\"}]}"
+          }
+        }
+      ]
+    }
+  ]
+}

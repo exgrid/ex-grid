@@ -11,8 +11,8 @@
 import type { CellIconDrawing, CommitRefusalReason, CopyRefusalReason, EditDiscardReason, PasteRefusalReason, PlacementRefusalReason } from '@ex-grid/core';
 import {
     SheetSize, type AutoFilterOperator, type BorderLineStyle, type CellAddress, type ConditionOperator, type ConditionPeriod, type ConditionTextOperator,
-    type Culture, type DataBarAxis, type DataBarDirection, type DataBarEnd, type FormulaSyntaxError, type HorizontalAlignment, type IconSetName, type SheetRefusal,
-    type ValidationAlertStyle, type ValidationNumberKind,
+    type Culture, type DataBarAxis, type DataBarDirection, type DataBarEnd, type FormulaSyntaxError, type HorizontalAlignment, type IconSetName, type SheetRefusal, type UnreadMark,
+    type UnreadReason, type ValidationAlertStyle, type ValidationNumberKind,
 } from '@ex-grid/sheet-engine';
 import type {
     BorderEdge, BorderPreset, ColourTarget, DisabledNumberFormatCategory, FontStyle, FormatCellsTab, NumberFormatCategory,
@@ -175,7 +175,7 @@ export type SheetWordId =
     | 'openingNothingToCancel' | 'editDiscardedByOpening' | 'formatKeyWhileEditing'
     | 'structureKeyWhileEditing.insert' | 'structureKeyWhileEditing.delete' | 'hidingWhileEditing' | 'hideEveryRow' | 'hideEveryColumn'
     | 'goToHiddenRow' | 'goToHiddenColumn' | 'goToHiddenSheet' | 'fillFromHidden'
-    | `sort.${SheetSortChoice}` | 'sortWhileEditing' | 'sortMultipleSelections' | 'sortNothing' | 'sortCutsArray' | 'tableKeepsRows' | 'sortProtected' | 'sortWarning.title'
+    | `sort.${SheetSortChoice}` | 'sortWhileEditing' | 'sortMultipleSelections' | 'sortNothing' | 'sortCutsArray' | 'tableKeepsRows' | 'sortMovesUnread' | 'sortProtected' | 'sortWarning.title'
     | 'sortWarning.said' | 'sortWarning.expand' | 'sortWarning.continue' | `sortDialog.${SheetSortDialogWord}` | 'sortDialog.columnName'
     | 'sortDialog.sameColumnTwice' | `filterPanel.${SheetFilterWord}` | 'filterPanel.clearFrom' | 'filterPanel.showRowsWhere'
     | `filterOperator.${AutoFilterOperator}` | 'filterButton' | 'filterRecords' | 'filterWhileEditing' | 'filterNothing' | 'filterProtected'
@@ -191,6 +191,7 @@ export type SheetWordId =
     | `toolbar.border.${SheetToolbarBorder}` | 'toolbar.moreNumberFormats' | `freeze.${SheetFreezeChoice}` | 'nothingToFreeze' | 'panesFixed' | 'sheetTabsName' | 'editSheetGone'
     | 'sheetSwitchWhileEditing' | 'sheetOperationWhileEditing' | 'sheetAdded'
     | 'sheetRenamed' | 'sheetDeleted' | 'sheetMoved' | 'sheetCopied'
+    | `unreadCell.${UnreadReason}` | 'unreadCell.savedValue' | 'unreadCell.noSavedValue' | 'unreadCell.dependent' | 'unreadCell.numberFormat'
     | 'cellLocked' | 'sheetProtected' | 'writeCoversLocked' | 'sheetNowProtected' | 'sheetNowUnprotected' | 'protectedSheetTabName'
     | 'sheetNotRenamed' | 'newSheetName' | 'sheetNameField' | 'sheetMenuName' | `tabCommand.${SheetTabCommand}`
     | 'onlySheet' | 'sheetGone' | 'sheetNotChanged' | 'firstSheet'
@@ -511,6 +512,24 @@ export class SheetWords {
     /** Rows not deleted because a Sheet Table would lose its header row or its last row of data (ADR-0833). */
     get tableKeepsRows(): string {
         return this.word('tableKeepsRows');
+    }
+
+    /** A sort refused because it would move the Unread Cell `cell` (ADR-0835). */
+    sortMovesUnread(cell: CellAddress): string {
+        return this.#say('sortMovesUnread', cell.toString());
+    }
+
+    /**
+     * Why a cell shows what the engine did not compute, or could not show as its file does (ADR-0835): shown at the cell
+     * the Focus or the pointer rests on. `lacksValue` where the file saved no Value for its Formula.
+     */
+    unreadMark(mark: UnreadMark, lacksValue: boolean): string {
+        switch (mark.kind) {
+            case 'formula': return this.#say(lacksValue ? 'unreadCell.noSavedValue' : 'unreadCell.savedValue', this.word(`unreadCell.${mark.reason}`));
+            case 'dependent': return this.word('unreadCell.dependent');
+            case 'numberFormat': return this.#say('unreadCell.numberFormat', mark.code);
+            default: return unreachable(mark);
+        }
     }
 
     /** A sort refused because `sheet` is protected (ADR-0732 section 4, ADR-0650). */

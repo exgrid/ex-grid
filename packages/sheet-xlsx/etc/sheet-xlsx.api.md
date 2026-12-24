@@ -6,6 +6,7 @@
 
 import { Culture } from '@ex-grid/sheet-engine';
 import type { NumberFormat } from '@ex-grid/sheet-engine';
+import type { UnreadReason } from '@ex-grid/sheet-engine';
 import { Workbook } from '@ex-grid/sheet-engine';
 import type { WorkbookDocument } from '@ex-grid/sheet-engine';
 import { XlsxError } from '@ex-grid/data-xlsx';
@@ -37,7 +38,7 @@ export type NotCarriedKind =
 'hiddenSheet'
 /** A sheet that is not a worksheet — a chart sheet, a dialog or macro sheet — which holds no cells. */
 | 'chartSheet'
-/** A defined name that is not carried, which no Formula carried reads (ADR-0832); `detail` is its name, and `sheet` the sheet it is local to, or `null`
+/** A defined name that is not carried (ADR-0832); `detail` is its name, and `sheet` the sheet it is local to, or `null`
 * for a name of the whole workbook. */
 | 'definedName'
 /** Rows given heights of their own. */
@@ -94,7 +95,7 @@ export type NotCarriedKind =
 | 'richText'
 /** A PivotTable: the cells it shows are carried as constants, the PivotTable is not. */
 | 'pivotTables'
-/** Links to other workbooks that no Formula carried reads. */
+/** Links to other workbooks; a Formula that reads one is an Unread Cell (ADR-0835). */
 | 'externalLinks'
 /** Connections to outside data, and the queries that read through them. */
 | 'dataConnections'
@@ -129,14 +130,19 @@ export type NotCarriedKind =
 | 'hiddenFormulas'
 /** The look of a Sheet's Excel Tables (header colours, banded rows): the Tables open as Sheet Tables, drawn as their cells are
 * formatted (ADR-0833). */
-| 'tableStyles';
+| 'tableStyles'
+/** A Number Format the engine does not read: its cells open in General, marked, and saving writes the format back (ADR-0835).
+* `detail` is its code as the file spells it, or `Number Format N`, naming the id of a built-in whose code the file does not
+* spell out. */
+| 'numberFormat';
 
 // @public
 export class OpenReport {
     // @internal
-    constructor(notCarried: readonly NotCarried[], unsupportedFunctions: readonly UnsupportedFunctionCell[]);
+    constructor(notCarried: readonly NotCarried[], unsupportedFunctions: readonly UnsupportedFunctionCell[], unreadCells: readonly UnreadCellRead[]);
     get isEmpty(): boolean;
     readonly notCarried: readonly NotCarried[];
+    readonly unreadCells: readonly UnreadCellRead[];
     readonly unsupportedFunctions: readonly UnsupportedFunctionCell[];
 }
 
@@ -145,6 +151,15 @@ export function openXlsxWorkbook(file: Uint8Array | ArrayBuffer | Blob, culture:
 
 // @public
 export function saveXlsxWorkbook(workbook: Workbook, options?: XlsxSaveOptions): Promise<Blob>;
+
+// @public
+export interface UnreadCellRead {
+    readonly cell: string;
+    readonly description: string;
+    readonly formula: string;
+    readonly reason: UnreadReason;
+    readonly sheet: string;
+}
 
 // @public
 export interface UnsupportedFunctionCell {
@@ -163,11 +178,14 @@ export class XlsxOpenError extends Error {
     readonly held: string | undefined;
     readonly reason: XlsxOpenRefusal;
     readonly sheet: string | undefined;
+    // @internal
+    readonly why: string;
 }
 
 // @public
 export interface XlsxOpenOptions extends XlsxReadOptions {
     readonly customFunctions?: readonly string[];
+    readonly unreadCells?: 'mark' | 'refuse';
 }
 
 // @public
@@ -227,6 +245,7 @@ export interface XlsxSaveOptions {
     readonly onProgress?: (progress: XlsxSaveProgress) => void;
     readonly signal?: AbortSignal;
     readonly sliceBudgetMs?: number;
+    readonly unreadFormulas?: 'refuse' | 'values';
     readonly yield?: () => Promise<void>;
 }
 
@@ -279,6 +298,12 @@ export type XlsxSaveRefusal =
 * back as the Formula it is.
 */
 | 'formula'
+/**
+* An Unread Cell's Formula (ADR-0835) reads what the file will not hold: another workbook, an Excel Table or a defined name
+* the Workbook does not have, or the input cells of a What-If data table; or its Values no longer fill its cells. `unreadFormulas`
+* can have the Value the cell shows written in its place.
+*/
+| 'unreadFormula'
 /**
 * A cell's text is longer than the 32,767 characters a cell of Excel holds, or holds half of a surrogate pair, which a file
 * cannot carry; or a Sheet's name holds a character a worksheet's name cannot carry in a file: a control character below

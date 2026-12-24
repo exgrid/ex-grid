@@ -80,7 +80,9 @@ hidden through a file and a document, and are offered nowhere. Defining one agai
 - **An `.xlsx` carries them both ways** (ADR-0330 sections 4 and 6). A name the engine does not hold is left out and listed
   in the Open Report with why: it stands for another workbook, an Excel Table, a relative Reference, itself, a name left
   out, or text the engine cannot read. **A Formula that reads or calls one left out refuses the file**, naming the reason, and a rule
-  that does is left out and said, as ADR-0770 section 6 says of any it cannot read. A name whose Formula a file cannot hold refuses the save, as a cell's does. A `LAMBDA` a name holds is carried, and the
+  that does is left out and said, as ADR-0770 section 6 says of any it cannot read.
+  *(The same day: such a Formula's cell opens marked, [ADR-0835](./0835-a-cell-of-a-file-that-cannot-be-read-is-marked-and-shows-what-the-file-saved.md).)*
+  A name whose Formula a file cannot hold refuses the save, as a cell's does. A `LAMBDA` a name holds is carried, and the
   Formulas that call it.
 
 ## Consequences

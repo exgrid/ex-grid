@@ -31,8 +31,9 @@ public sealed partial class NumberFormat : IEquatable<NumberFormat>
 {
     private readonly Section[] _sections;
 
-    private NumberFormat(string code, Section[] sections)
+    private NumberFormat(string code, Section[] sections, bool isUnread = false)
     {
+        IsUnread = isUnread;
         Code = code;
         _sections = sections;
     }
@@ -40,11 +41,22 @@ public sealed partial class NumberFormat : IEquatable<NumberFormat>
     /// <summary>Excel's <c>General</c>: at most 15 significant digits, the culture's decimal separator.</summary>
     public static NumberFormat General { get; } = new("General", []);
 
+    /// <summary>
+    /// A code the engine does not read, kept as an <c>.xlsx</c> file spells it (ADR-0835): a Value takes General in its place,
+    /// and the cell is marked. Of a built-in format whose code the file does not spell out, <c>Number Format 44</c> names its id.
+    /// </summary>
+    /// <exception cref="ArgumentException">The engine reads the code.</exception>
+    public static NumberFormat Unread(string code) =>
+        TryParse(code, out _, out _) ? throw new ArgumentException($"The engine reads the Number Format '{code}'.", nameof(code)) : new(code, [], isUnread: true);
+
+    /// <summary>Whether the code is one the engine does not read, kept as a file spells it (<see cref="Unread"/>; ADR-0835).</summary>
+    public bool IsUnread { get; }
+
     /// <summary>The code as given, such as <c>#,##0.00</c>.</summary>
     public string Code { get; }
 
     /// <summary>Whether this is <c>General</c>.</summary>
-    public bool IsGeneral => _sections.Length == 0;
+    public bool IsGeneral => _sections.Length == 0 && !IsUnread;
 
     /// <summary>Whether a number shows as a date or time: its first section holds date or time codes.</summary>
     public bool IsDate => _sections.Length > 0 && _sections[0].Kind == SectionKind.Date;

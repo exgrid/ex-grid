@@ -506,6 +506,9 @@
               ]
             }
           },
+          "options": {
+            "unreadCells": "refuse"
+          },
           "expect": {
             "refused": {
               "reason": "definedName",

@@ -3,13 +3,14 @@
 // them would move what the References name. Their widths are the Sheet's, in Excel's characters, converted to
 // the grid's pixels as the painted text converts them (ADR-0047, third round).
 
-import type { CellAlign, CellAppearance, CellTextMeasure, ColumnType, EditVerdict, FilledText, GridColumn } from '@ex-grid/core';
+import type { CellAlign, CellAppearance, CellState, CellTextMeasure, ColumnType, EditVerdict, FilledText, GridColumn } from '@ex-grid/core';
 import { CellAddress, Sheet, type CellRange } from '@ex-grid/sheet-engine';
 import { charactersIn, type SheetCellText, type SheetRow } from './sheet-row';
 import { elementAt } from './must';
 import type { SheetMarks } from './sheet-annotations';
 import type { SheetIcons } from './sheet-icons';
 import { SheetPlaces } from './sheet-places';
+import type { SheetWords } from './sheet-words';
 
 /** The narrowest a drag makes a column, as the grid's own default is, unless the Sheet's is narrower. */
 const defaultMinWidthPx = 40;
@@ -66,6 +67,20 @@ export const sheetCellPaint = Object.freeze({
     // A cell an array spills into holds no Entry: the bar shows its Anchor's Formula, dimmed (ADR-0125).
     formulaBarBorrowedText: (row: SheetRow, column: GridColumn<SheetRow>): string | undefined => row.spilledFormulaAt(indexOf(column)),
 });
+
+/** The Cell State of a Sheet's cells (ADR-0835), given to the grid once its Workbook has held something unread. */
+export function unreadState(row: SheetRow, column: GridColumn<SheetRow>): CellState {
+    return row.stateAt(indexOf(column));
+}
+
+/** Why a cell wears the state `unreadState` answers, in `words` (ADR-0835, ADR-0034). */
+export function unreadMessage(words: SheetWords): (row: SheetRow, column: GridColumn<SheetRow>) => string | undefined {
+    return (row, column) => {
+        const index = indexOf(column);
+        const mark = row.unreadMarkAt(index);
+        return mark === undefined ? undefined : words.unreadMark(mark, row.lacksSavedValueAt(index));
+    };
+}
 
 /** The appearance lookup for one reading of the Sheet's formatting: a new function, so every row is asked again,
  * when a change reaches cells the engine names no row of (ADR-0071). */

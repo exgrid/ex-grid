@@ -132,6 +132,7 @@ public sealed partial class Sheet
         _randomReaders.Clear();
         _subtotalReaders.Clear();
         _nameReaders.Clear();
+        _unreadCells.Clear();
         _bound.Clear();
         foreach (var cell in _cells.Values)
         {

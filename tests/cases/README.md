@@ -802,7 +802,7 @@ row, and the list of Excel's newer functions against the engine's declared ones.
 Workbook starts with. A case is a list of steps on a Workbook, each one of these, or any step of a `sheet` case, which the engine's
 runner takes on the Workbook as it stands:
 
-- `{"open": file}` reads a file, under the step's `culture` and with its `options` (`maxCells`, `maxUncompressedBytes`), and opens
+- `{"open": file}` reads a file, under the step's `culture` and with its `options` (`maxCells`, `maxUncompressedBytes`, `unreadCells`), and opens
   the document it answers. The file is `"saved"`, the bytes the last `save` wrote; a `file` of the `xlsxRead` cases; or
   `{"pages": [...], "options": {...}, "edits": [...]}`, a workbook the file layer's writer writes. A page is `{name, cells}` with
   any of `columns`, `rows` (each `[row, style]`) and `visibility`, its cells and rows written in the sheet's order; a cell is a
@@ -811,9 +811,10 @@ runner takes on the Workbook as it stands:
   new], ...]}` replaces every occurrence, `{part, regex: [[pattern, replacement], ...]}` every match, and `{add: part, text}` adds
   a part; each must change something. Its answer is `{document, report}`, the Workbook Document's JSON read back as an object
   (`"document": false` leaves it out) and the report's `isEmpty`, `notCarried` (each `{kind, sheet, detail, description}`) and
-  `unsupportedFunctions` (each `{sheet, cell, functions}`), or `{"refused": {reason, sheet, cell, held, message, fileRefusal}}`.
-- `{"save": options}` writes the Workbook (`maxCells`, `maxUncompressedBytes`, and `linkedTableFormats`, a Number Format's code by
-  `Table.Column`, ADR-0891); its answer is `{partNames}` with `parts` when the
+  `unsupportedFunctions` (each `{sheet, cell, functions}`) and, where it has any, `unreadCells` (each `{sheet, cell, reason,
+  formula, description}`), or `{"refused": {reason, sheet, cell, held, message, fileRefusal}}`.
+- `{"save": options}` writes the Workbook (`maxCells`, `maxUncompressedBytes`, `unreadFormulas`, and `linkedTableFormats`, a Number
+  Format's code by `Table.Column`, ADR-0891); its answer is `{partNames}` with `parts` when the
   step asks for them (`true`, or a list of names) and `file`, the `xlsxRead` aspects of the bytes read back; or
   `{"refused": {reason, sheet, cell, held, message}}`, after which nothing reached the stream; or `{"outOfRange": message}`.
 - `{"workbook": document}` opens a Workbook Document written as JSON; `{"entries": {cell: text | {"formula": text}}}` sets
@@ -1194,7 +1195,8 @@ An expectation names readings: per cell, `values` (a string is text, a number a 
 Boolean, `null` a Blank, `{"error": "#N/A"}` an Error Value, which compares in full, so that one written without
 `"refused": true` is never a refusal; a Value a case gives written so is a refusal as a Consumer holds one read from a
 refused cell), `displays`, `texts`, `formulas`, `entryTexts`,
-`entries`, `numberFormats`, `alignments`, `fonts`, `fills`, `borders`, `widthOnEntry`, `spilledFrom`, `looks` (the
+`entries`, `numberFormats`, `alignments`, `fonts`, `fills`, `borders`, `widthOnEntry`, `unreadMarks` (each `{kind, reason, anchor, code}`
+of what it has, or `null`), `spilledFrom`, `looks` (the
 Conditional Look its rules show on it, the parts it sets with the rest `null`, or `null` for none; ADR-0770) and
 `shownFormats` (its Cell Format with that look over it, as painted), `choices` (what its Data Validation's drop-down offers, each
 `[text, value, format]`, or `null` for no list; ADR-0773) and `entryBreaks` (per text typed there, whether it would break the cell's

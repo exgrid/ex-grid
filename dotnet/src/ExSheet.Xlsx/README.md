@@ -13,10 +13,14 @@ is read and written by `ExGrid.Data.Xlsx`.
   opening the document computes every Value again.
 - **A workbook on the 1904 date system** has its date serials moved to 1900's, which changes no
   date.
-- **Anything that would change a Value is refused by name**, naming the Sheet, the cell and what it
-  held, and nothing opens: a Formula the engine cannot read, a reference to a defined name that is not carried, to
-  another workbook or to an Excel Table that is not carried, an array formula (Ctrl+Shift+Enter) that a spilling Formula
-  would not fill the same cells as, and every file the file layer refuses.
+- **A cell ExSheet cannot read is marked, and the rest opens**: a Formula the engine cannot read, a reference to a
+  defined name that is not carried, to another workbook or to an Excel Table that is not carried, an array formula
+  (Ctrl+Shift+Enter) that a spilling Formula would not fill the same cells as, a What-If data table. The cell keeps its
+  Formula, shows the Value the file saved, and is marked (`Sheet.UnreadMark`), as is every cell computed from it. A
+  Number Format the engine does not read is kept, its number shown in General. `XlsxUnreadCells.Refuse` refuses the
+  whole file by name instead.
+- **What no mark can carry is refused by name**, and nothing opens: a constant that is no Value a cell holds, and every
+  file the file layer refuses.
 - **A Formula the file does not mark as a dynamic array** takes one Value of a range, and opens with the `@` Excel 365
   shows: `=A1:A3*2` as `=@A1:A3*2`.
 - **An Excel Table opens as a Sheet Table**, and a Formula reads it in every form a file stores
@@ -77,11 +81,12 @@ try
     foreach (var item in report.NotCarried) Console.WriteLine(item.Description);
     foreach (var cell in report.UnsupportedFunctions)
         Console.WriteLine($"{cell.Sheet}!{cell.Cell} names {string.Join(", ", cell.Functions)}, and shows #NAME?");
+    foreach (var cell in report.UnreadCells) Console.WriteLine(cell.Description);
     var workbook = Workbook.Open(document);
 }
 catch (XlsxOpenException refused)
 {
-    Console.WriteLine(refused.Message);   // Sheet 'Trades', cell B7 (=Rate*A7): The Formula reads the defined name …
+    Console.WriteLine(refused.Message);   // The file is an encrypted workbook. Remove its password in Excel …
 }
 ```
 

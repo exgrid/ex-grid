@@ -1,4 +1,4 @@
-import type { WorkbookDocument } from '@ex-grid/sheet-engine';
+import type { UnreadReason, WorkbookDocument } from '@ex-grid/sheet-engine';
 
 // What reading an .xlsx returns beside the Workbook Document (CONTEXT.md, ADR-0330 §5), as ExSheet.Xlsx's OpenReport says
 // it: what the file held that ExSheet did not carry, and the cells whose Formulas name a function ExSheet does not support,
@@ -12,7 +12,7 @@ export type NotCarriedKind =
     | 'hiddenSheet'
     /** A sheet that is not a worksheet — a chart sheet, a dialog or macro sheet — which holds no cells. */
     | 'chartSheet'
-    /** A defined name that is not carried, which no Formula carried reads (ADR-0832); `detail` is its name, and `sheet` the sheet it is local to, or `null`
+    /** A defined name that is not carried (ADR-0832); `detail` is its name, and `sheet` the sheet it is local to, or `null`
      * for a name of the whole workbook. */
     | 'definedName'
     /** Rows given heights of their own. */
@@ -69,7 +69,7 @@ export type NotCarriedKind =
     | 'richText'
     /** A PivotTable: the cells it shows are carried as constants, the PivotTable is not. */
     | 'pivotTables'
-    /** Links to other workbooks that no Formula carried reads. */
+    /** Links to other workbooks; a Formula that reads one is an Unread Cell (ADR-0835). */
     | 'externalLinks'
     /** Connections to outside data, and the queries that read through them. */
     | 'dataConnections'
@@ -104,7 +104,11 @@ export type NotCarriedKind =
     | 'hiddenFormulas'
     /** The look of a Sheet's Excel Tables (header colours, banded rows): the Tables open as Sheet Tables, drawn as their cells are
      * formatted (ADR-0833). */
-    | 'tableStyles';
+    | 'tableStyles'
+    /** A Number Format the engine does not read: its cells open in General, marked, and saving writes the format back (ADR-0835).
+     * `detail` is its code as the file spells it, or `Number Format N`, naming the id of a built-in whose code the file does not
+     * spell out. */
+    | 'numberFormat';
 
 /** One thing the file held that was not carried (ADR-0330 §4). */
 export interface NotCarried {
@@ -130,6 +134,20 @@ export interface UnsupportedFunctionCell {
     readonly functions: readonly string[];
 }
 
+/** An Unread Cell (ADR-0835): a cell whose Formula ExSheet does not compute, which opens marked, showing the Value the file saved. */
+export interface UnreadCellRead {
+    /** The Sheet's name. */
+    readonly sheet: string;
+    /** The cell, as `B7`: the first of those an array formula or a What-If data table fills. */
+    readonly cell: string;
+    /** Why ExSheet does not compute it. */
+    readonly reason: UnreadReason;
+    /** The Formula as the file spells it, with its `=`. */
+    readonly formula: string;
+    /** One sentence an application can show as it stands. */
+    readonly description: string;
+}
+
 /** What reading an .xlsx returns beside the Workbook Document (ADR-0330 §5). */
 export class OpenReport {
     /**
@@ -145,16 +163,20 @@ export class OpenReport {
      */
     readonly unsupportedFunctions: readonly UnsupportedFunctionCell[];
 
+    /** The Unread Cells, in Sheet order and then row by row (ADR-0835). */
+    readonly unreadCells: readonly UnreadCellRead[];
+
     /** @internal */
-    constructor(notCarried: readonly NotCarried[], unsupportedFunctions: readonly UnsupportedFunctionCell[]) {
+    constructor(notCarried: readonly NotCarried[], unsupportedFunctions: readonly UnsupportedFunctionCell[], unreadCells: readonly UnreadCellRead[]) {
         this.notCarried = Object.freeze(notCarried.map(n => Object.freeze({ ...n })));
         this.unsupportedFunctions = Object.freeze(unsupportedFunctions.map(u => Object.freeze({ ...u, functions: Object.freeze([...u.functions]) })));
+        this.unreadCells = Object.freeze(unreadCells.map(u => Object.freeze({ ...u })));
         Object.freeze(this);
     }
 
-    /** Whether the file was carried whole: nothing left behind, and every function it names supported. */
+    /** Whether the file was carried whole: nothing left behind, every function it names supported, and no cell unread. */
     get isEmpty(): boolean {
-        return this.notCarried.length === 0 && this.unsupportedFunctions.length === 0;
+        return this.notCarried.length === 0 && this.unsupportedFunctions.length === 0 && this.unreadCells.length === 0;
     }
 }
 

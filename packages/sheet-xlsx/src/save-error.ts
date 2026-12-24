@@ -43,6 +43,12 @@ export type XlsxSaveRefusal =
      */
     | 'formula'
     /**
+     * An Unread Cell's Formula (ADR-0835) reads what the file will not hold: another workbook, an Excel Table or a defined name
+     * the Workbook does not have, or the input cells of a What-If data table; or its Values no longer fill its cells. `unreadFormulas`
+     * can have the Value the cell shows written in its place.
+     */
+    | 'unreadFormula'
+    /**
      * A cell's text is longer than the 32,767 characters a cell of Excel holds, or holds half of a surrogate pair, which a file
      * cannot carry; or a Sheet's name holds a character a worksheet's name cannot carry in a file: a control character below
      * U+0020, U+FFFE or U+FFFF, or half of a surrogate pair. The refusal then names the Sheet and no cell.
@@ -129,6 +135,12 @@ export interface XlsxSaveOptions {
      * that what is written opens again. Beyond it the write is refused by name (`tooManyCells`) before anything is written.
      */
     readonly maxCells?: number;
+    /**
+     * What is written for an Unread Cell whose Formula the file cannot hold (ADR-0835): `refuse`, which it is when left out,
+     * refuses the write by name (`unreadFormula`); `values` writes the Values the cell shows, as constants, and no Formula. An
+     * application asks its user first: the file's own copy still holds the Formulas.
+     */
+    readonly unreadFormulas?: 'refuse' | 'values';
     /**
      * The uncompressed bytes the file's parts may hold together: 1 to `defaultMaxUncompressedBytes`, which it is when left
      * out, the most a file is read with by default. Beyond it the write is refused by name (`tooLarge`).

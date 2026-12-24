@@ -678,23 +678,54 @@ public sealed class SheetDocument
                 if (entry.Formula is { } formula)
                 {
                     json.WriteString("formula", formula);
+                    if (entry.Unread is { } unread) WriteUnread(json, unread);
                 }
                 else
                 {
-                    var constant = entry.Constant!.Value;
-                    switch (constant.Kind)
-                    {
-                        case ValueKind.Number: json.WriteNumber("number", constant.Number); break;
-                        case ValueKind.Text: json.WriteString("text", constant.Text); break;
-                        case ValueKind.Boolean: json.WriteBoolean("boolean", constant.Boolean); break;
-                        default: json.WriteString("error", constant.Error.ToText()); break;
-                    }
+                    WriteConstant(json, entry.Constant!.Value);
                 }
             }
             WriteCellFormat(json, cell.NumberFormat, cell.Alignment, cell.Font, cell.Fill, cell.Borders, cell.Locked);
             json.WriteEndObject();
         }
         json.WriteEndArray();
+    }
+
+    /// <summary>
+    /// What the file saved for an Unread Cell (version 19; ADR-0835): why, how it is entered unless in its cell alone, and its
+    /// Values, each as a cell's constant is written.
+    /// </summary>
+    private static void WriteUnread(Utf8JsonWriter json, UnreadFormula unread)
+    {
+        json.WriteStartObject("unread");
+        json.WriteString("reason", SheetWire.Camel(unread.Reason));
+        if (unread.Entered != UnreadEntered.Cell) json.WriteString("entered", SheetWire.Camel(unread.Entered));
+        json.WriteStartArray("values");
+        foreach (var row in unread.Values)
+        {
+            json.WriteStartArray();
+            foreach (var value in row)
+            {
+                json.WriteStartObject();
+                if (value is { } saved) WriteConstant(json, saved);
+                json.WriteEndObject();
+            }
+            json.WriteEndArray();
+        }
+        json.WriteEndArray();
+        json.WriteEndObject();
+    }
+
+    /// <summary>A constant as the one property that says its kind.</summary>
+    private static void WriteConstant(Utf8JsonWriter json, Value constant)
+    {
+        switch (constant.Kind)
+        {
+            case ValueKind.Number: json.WriteNumber("number", constant.Number); break;
+            case ValueKind.Text: json.WriteString("text", constant.Text); break;
+            case ValueKind.Boolean: json.WriteBoolean("boolean", constant.Boolean); break;
+            default: json.WriteString("error", constant.Error.ToText()); break;
+        }
     }
 
     private static void WriteAxis(Utf8JsonWriter json, string name, IReadOnlyList<SheetDocumentAxisFormat> runs, Func<SheetDocumentAxisFormat, string> at)
@@ -722,7 +753,7 @@ public sealed class SheetDocument
     /// </summary>
     private static void WriteCellFormat(Utf8JsonWriter json, NumberFormat? format, HorizontalAlignment? alignment, CellFont? font, CellFill? fill, CellBorders? borders, bool? locked)
     {
-        if (format is not null) json.WriteString("format", format.Code);
+        if (format is not null) json.WriteString(format.IsUnread ? "unreadFormat" : "format", format.Code);
         if (alignment is { } a) json.WriteString("align", AlignmentName(a));
         if (font is { } f)
         {
@@ -1361,6 +1392,9 @@ public sealed class SheetDocument
                     case "format":
                         format = ReadFormat(property.Value);
                         break;
+                    case "unreadFormat" when version >= 19:
+                        format = ReadUnreadFormat(property.Value);
+                        break;
                     case "align":
                         alignment = ReadAlignment(property.Value, allowGeneral: true);
                         break;
@@ -1450,6 +1484,95 @@ public sealed class SheetDocument
         "setByUser" => SheetColumnWidthKind.SetByUser,
         "widenedByEntry" => SheetColumnWidthKind.WidenedByEntry,
         _ => null,
+    };
+
+    /// <summary>A Number Format of a file the engine does not read, by its code (version 19; ADR-0835).</summary>
+    private static NumberFormat ReadUnreadFormat(JsonElement value) =>
+        value.ValueKind == JsonValueKind.String && !NumberFormat.TryParse(value.GetString()!, out _, out _)
+            ? NumberFormat.Unread(value.GetString()!)
+            : throw new SheetDocumentException($"'{value}' is not a number format this version does not read.");
+
+    /// <summary>What a file saved for an Unread Cell of <paramref name="formula"/> (version 19; ADR-0835).</summary>
+    private static Entry ReadUnread(string formula, JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Object) throw Refusal("it is no object");
+        UnreadReason? reason = null;
+        var entered = UnreadEntered.Cell;
+        List<IReadOnlyList<Value?>>? values = null;
+        foreach (var property in element.EnumerateObject())
+        {
+            var value = property.Value;
+            switch (property.Name)
+            {
+                case "reason":
+                    reason = Known<UnreadReason>(value) ?? throw Refusal("its reason is not one this version knows");
+                    break;
+                case "entered":
+                    entered = Known<UnreadEntered>(value) ?? throw Refusal("it is entered in no way this version knows");
+                    break;
+                case "values" when value.ValueKind == JsonValueKind.Array:
+                    values = [.. value.EnumerateArray().Select(ReadRow)];
+                    break;
+                default:
+                    throw Refusal($"it has no '{property.Name}'");
+            }
+        }
+        if (reason is not { } why || values is null) throw Refusal("it says no reason or no values");
+        if (!formula.StartsWith('=')) throw Refusal($"'{formula}' is no Formula");
+        try
+        {
+            return Entry.FromUnread(formula, new UnreadFormula(why, values, entered));
+        }
+        catch (ArgumentException e)
+        {
+            throw new SheetDocumentException(e.Message, e);
+        }
+
+        SheetDocumentException Refusal(string what) => new($"'{element}' is not what a file saved for a Formula: {what}.");
+
+        IReadOnlyList<Value?> ReadRow(JsonElement row)
+        {
+            if (row.ValueKind != JsonValueKind.Array) throw Refusal("its values are not rows");
+            var read = new List<Value?>();
+            foreach (var cell in row.EnumerateArray())
+            {
+                if (cell.ValueKind != JsonValueKind.Object) throw Refusal("a value of it is none a cell holds");
+                Value? held = null;
+                foreach (var property in cell.EnumerateObject())
+                {
+                    if (held is not null) throw Refusal("a value of it is none a cell holds");
+                    held = ReadConstant(property.Name, property.Value);
+                }
+                read.Add(held);
+            }
+            return read;
+        }
+
+        static T? Known<T>(JsonElement value) where T : struct, Enum
+        {
+            foreach (var each in Enum.GetValues<T>())
+            {
+                if (value.ValueKind == JsonValueKind.String && string.Equals(SheetWire.Camel(each), value.GetString(), StringComparison.Ordinal)) return each;
+            }
+            return null;
+        }
+    }
+
+    /// <summary>A constant from the one property that says its kind.</summary>
+    private static Value ReadConstant(string kind, JsonElement value) => kind switch
+    {
+        "number" => value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var n) && double.IsFinite(n)
+            ? Value.FromNumber(n)
+            : throw new SheetDocumentException($"'{value}' is not a number."),
+        "text" => value.ValueKind == JsonValueKind.String
+            ? Value.FromText(value.GetString()!)
+            : throw new SheetDocumentException($"'{value}' is not text."),
+        "boolean" => value.ValueKind is JsonValueKind.True or JsonValueKind.False
+            ? Value.FromBoolean(value.GetBoolean())
+            : throw new SheetDocumentException($"'{value}' is not a boolean."),
+        _ => kind == "error" && value.ValueKind == JsonValueKind.String && ErrorValues.TryParseTyped(value.GetString(), out var error)
+            ? Value.FromError(error)
+            : throw new SheetDocumentException($"'{value}' is not an Error Value a cell can hold."),
     };
 
     private static CellFont ReadFont(JsonElement value)
@@ -1576,28 +1699,16 @@ public sealed class SheetDocument
                     }
                     address = at;
                     break;
-                case "number":
-                    entry = Single(entry, value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var n) && double.IsFinite(n)
-                        ? Entry.FromValue(Value.FromNumber(n))
-                        : throw new SheetDocumentException($"'{value}' is not a number."));
-                    break;
-                case "text":
-                    entry = Single(entry, value.ValueKind == JsonValueKind.String
-                        ? Entry.FromValue(Value.FromText(value.GetString()!))
-                        : throw new SheetDocumentException($"'{value}' is not text."));
-                    break;
-                case "boolean":
-                    entry = Single(entry, value.ValueKind is JsonValueKind.True or JsonValueKind.False
-                        ? Entry.FromValue(Value.FromBoolean(value.GetBoolean()))
-                        : throw new SheetDocumentException($"'{value}' is not a boolean."));
-                    break;
-                case "error":
-                    entry = Single(entry, value.ValueKind == JsonValueKind.String && ErrorValues.TryParseTyped(value.GetString(), out var error)
-                        ? Entry.FromValue(Value.FromError(error))
-                        : throw new SheetDocumentException($"'{value}' is not an Error Value a cell can hold."));
+                case "number" or "text" or "boolean" or "error":
+                    entry = Single(entry, Entry.FromValue(ReadConstant(property.Name, value)));
                     break;
                 case "formula":
                     if (value.ValueKind != JsonValueKind.String) throw new SheetDocumentException($"'{value}' is not a Formula.");
+                    if (version >= 19 && element.TryGetProperty("unread", out var unread))
+                    {
+                        entry = Single(entry, ReadUnread(value.GetString()!, unread));
+                        break;
+                    }
                     try
                     {
                         entry = Single(entry, Entry.FromFormula(value.GetString()!));
@@ -1612,6 +1723,11 @@ public sealed class SheetDocument
                     // Before version 3 a cell's General was no format of its own: no level could show through it.
                     if (version < 3 && format.IsGeneral) format = null;
                     break;
+                case "unreadFormat" when version >= 19:
+                    format = ReadUnreadFormat(value);
+                    break;
+                case "unread" when version >= 19 && element.TryGetProperty("formula", out _):
+                    break; // Read with its Formula.
                 case "align":
                     alignment = ReadAlignment(value, allowGeneral: version >= 3);
                     break;

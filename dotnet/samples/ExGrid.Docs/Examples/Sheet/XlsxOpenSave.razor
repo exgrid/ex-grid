@@ -63,11 +63,13 @@
         }
     }
 
-    // What the file held that was not carried, and the cells naming functions ExSheet does not support.
+    // What the file held that was not carried, the cells naming functions ExSheet does not support, and those it opened
+    // marked, showing the Value the file saved.
     private static List<string> ReportLines(OpenReport report) =>
     [
         .. report.NotCarried.Select(item => item.Description),
         .. report.UnsupportedFunctions.Select(cell => $"{cell.Sheet}!{cell.Cell} names {string.Join(", ", cell.Functions)}, and shows #NAME?."),
+        .. report.UnreadCells.Select(cell => cell.Description),
     ];
 
     // Written from the Workbook as the inputs before the save left it, each Formula with its Value. A browser

@@ -69,6 +69,13 @@ public enum XlsxSaveRefusal
     /// Excel's own cannot be. The refusal names the Sheet and the table.
     /// </summary>
     SheetTable,
+
+    /// <summary>
+    /// An Unread Cell's Formula (ADR-0835) reads what the file will not hold: another workbook, an Excel Table or a defined name
+    /// the Workbook does not have, or the input cells of a What-If data table; or its Values no longer fill its cells.
+    /// <see cref="XlsxSaveOptions.UnreadFormulas"/> can have the Value the cell shows written in its place.
+    /// </summary>
+    UnreadFormula,
 }
 
 /// <summary>
@@ -138,6 +145,12 @@ public sealed class XlsxSaveOptions
     public long MaxCells { get; init; } = XlsxReadOptions.DefaultMaxCells;
 
     /// <summary>
+    /// What is written for an Unread Cell whose Formula the file cannot hold (ADR-0835). An application asks its user before it
+    /// has the Values written: the file's own copy still holds the Formulas.
+    /// </summary>
+    public XlsxUnreadFormulas UnreadFormulas { get; init; }
+
+    /// <summary>
     /// The uncompressed bytes the file's parts may hold together. The default is
     /// <see cref="XlsxReadOptions.DefaultMaxUncompressedBytes"/>, the most a file is read with by default, and also the most
     /// it may be: the file is held in memory, compressed, until it is handed to the stream. Beyond it the write is refused by
@@ -171,6 +184,16 @@ public sealed class XlsxSaveOptions
     /// page a turn of its event loop to paint in.
     /// </summary>
     public Func<ValueTask>? Yield { get; init; }
+}
+
+/// <summary>What is written for an Unread Cell whose Formula the file cannot hold (ADR-0835).</summary>
+public enum XlsxUnreadFormulas
+{
+    /// <summary>The write is refused by name (<see cref="XlsxSaveRefusal.UnreadFormula"/>).</summary>
+    Refuse,
+
+    /// <summary>The Values the cell shows are written, as constants, and no Formula.</summary>
+    Values,
 }
 
 /// <summary>How far a write has come (<see cref="XlsxSaveOptions.Progress"/>): the Workbook's snapshot being planned, then

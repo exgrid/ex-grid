@@ -20,6 +20,7 @@ import { SheetBlock, type EntryOfCell, type FillDirection, type TypedCell } from
 import type { RepeatedKeyError, SheetChange } from './sheet-change';
 import { SheetDocumentError } from './sheet-document-parts';
 import { SheetEdit } from './sheet-edit';
+import { unreadEntered, UnreadFormula, unreadReasons } from './unread-formula';
 import { parseWrittenError, Value } from './value';
 import type { Workbook } from './workbook';
 
@@ -70,7 +71,7 @@ export function writeCustomFunctionResults(workbook: Workbook): string {
 /** A Cell Format as JSON: its Number Format's code, its alignment, its whole Font, its Fill, its four Borders and whether it is Locked. */
 export function writeCellFormat(format: CellFormat): string {
     return JSON.stringify({
-        numberFormat: format.numberFormat.code,
+        numberFormat: format.numberFormat.isUnread ? { unread: format.numberFormat.code } : format.numberFormat.code,
         alignment: format.alignment,
         font: fontJson(format.font),
         fill: fillText(format.fill),
@@ -119,7 +120,7 @@ function editOf(element: JsonElement): SheetEdit {
         case 'setNumberFormat': {
             const args = object(argument, name);
             const code = member(args, 'format');
-            const format = code.kind === 'null' ? undefined : NumberFormat.parse(text(code, 'format'));
+            const format = code.kind === 'null' ? undefined : numberFormatOf(code, 'format');
             const at = member(args, 'at');
             return at.kind === 'array'
                 ? SheetEdit.setNumberFormatOf(at.items.map(addressOf), format)
@@ -286,7 +287,7 @@ function changeOf(element: JsonElement): CellFormatChange {
         return given === undefined ? undefined : flag(given, key);
     };
     return new CellFormatChange({
-        numberFormat: numberFormat === undefined ? undefined : NumberFormat.parse(text(numberFormat, 'numberFormat')),
+        numberFormat: numberFormat === undefined ? undefined : numberFormatOf(numberFormat, 'numberFormat'),
         alignment: alignment === undefined ? undefined : oneOf(alignments, text(alignment, 'alignment'), 'an alignment'),
         fontColour: fontColour === undefined ? undefined : colourOf(fontColour),
         bold: emphasis('bold'),
@@ -371,12 +372,17 @@ function stateOf(element: JsonElement): CellState {
     return new CellState(
         entry === undefined ? undefined : entryOf(entry),
         undefined,
-        numberFormat === undefined ? undefined : NumberFormat.parse(text(numberFormat, 'numberFormat')),
+        numberFormat === undefined ? undefined : numberFormatOf(numberFormat, 'numberFormat'),
         alignment === undefined ? undefined : oneOf(alignments, text(alignment, 'alignment'), 'an alignment'),
         font === undefined ? undefined : fontOf(font),
         fill === undefined ? undefined : fillOf(fill),
         borders === undefined ? undefined : bordersOf(borders),
         locked === undefined ? undefined : flag(locked, 'locked'));
+}
+
+/** A Number Format: its code, or `{"unread": code}` for one the engine does not read (ADR-0835). */
+function numberFormatOf(element: JsonElement, name: string): NumberFormat {
+    return element.kind === 'object' ? NumberFormat.unread(text(member(element, 'unread'), 'unread')) : NumberFormat.parse(text(element, name));
 }
 
 function fontOf(element: JsonElement): CellFont {
@@ -433,6 +439,8 @@ function entryOf(element: JsonElement): Entry {
     const entry = object(element, 'an Entry');
     const formula = optional(entry, 'formula');
     if (formula !== undefined && entry.properties.length === 1) return Entry.fromFormula(text(formula, 'formula'));
+    const unread = optional(entry, 'unread');
+    if (formula !== undefined && unread !== undefined && entry.properties.length === 2) return unreadOf(text(formula, 'formula'), unread);
     const constant = optional(entry, 'constant');
     if (constant !== undefined && entry.properties.length === 1) {
         const value = valueOf(constant);
@@ -440,6 +448,15 @@ function entryOf(element: JsonElement): Entry {
         return Entry.fromValue(value);
     }
     throw new FormatError(`${entry.raw} is no Entry: {"formula": text} or {"constant": value}.`);
+}
+
+/** An Unread Cell's Entry: why, how the file enters it, and the Values it saved, `null` where it saved none (ADR-0835). */
+function unreadOf(formula: string, element: JsonElement): Entry {
+    const unread = object(element, 'an Unread Cell');
+    return Entry.fromUnread(formula, new UnreadFormula(
+        oneOf(unreadReasons, text(member(unread, 'reason'), 'reason'), 'a reason'),
+        items(member(unread, 'values'), 'the values').map(row => items(row, 'a row of values').map(valueOf)),
+        oneOf(unreadEntered, text(member(unread, 'entered'), 'entered'), 'a way to enter a Formula')));
 }
 
 function valueOf(element: JsonElement): Value | undefined {

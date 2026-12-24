@@ -81,7 +81,7 @@ public sealed partial class Sheet
     {
         html.Append("<td");
         if (value is { Kind: ValueKind.Number }) html.Append(" x:num=\"").Append(raw).Append('"');
-        if (!format.IsGeneral) html.Append(" style='mso-number-format:\"").Append(CssFormatCode(format.Code)).Append("\"'");
+        if (!format.IsGeneral && !format.IsUnread) html.Append(" style='mso-number-format:\"").Append(CssFormatCode(format.Code)).Append("\"'");
         html.Append('>').Append(EscapeHtml(raw)).Append("</td>");
     }
 

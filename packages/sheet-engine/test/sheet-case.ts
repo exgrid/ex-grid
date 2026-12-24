@@ -928,6 +928,13 @@ export class Run {
             case 'spilledFrom':
                 actual = perCell(a => orNull(sheet.spilledFrom(a)?.toString()));
                 break;
+            case 'unreadMarks':
+                // The mark of each cell that shows what the engine did not compute, or null (ADR-0835).
+                actual = perCell(a => {
+                    const mark = sheet.unreadMark(a);
+                    return mark === undefined ? null : { ...mark };
+                });
+                break;
             case 'completions':
                 actual = completionsOf(sheet, object(expected, key), undefined);
                 break;

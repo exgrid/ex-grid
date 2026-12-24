@@ -213,7 +213,9 @@ public static partial class XlsxWorkbookWriter
         pacer.Sheet = 0;
         var declared = snapshot.Tables.ToDictionary(t => t.Table.Name, t => t.Table.Columns, StringComparer.OrdinalIgnoreCase);
         var sheetTables = snapshot.Sheets.SelectMany(s => s.Document.Tables).ToDictionary(t => t.Name, StringComparer.OrdinalIgnoreCase);
-        var written = new WrittenTables(declared.GetValueOrDefault, sheetTables.GetValueOrDefault, NameReading(snapshot.Names));
+        var written = new WrittenTables(declared.GetValueOrDefault, sheetTables.GetValueOrDefault, NameReading(snapshot.Names),
+            name => snapshot.Names.Any(n => n.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) || sheetTables.ContainsKey(name) || declared.ContainsKey(name),
+            options.UnreadFormulas == XlsxUnreadFormulas.Values);
         var writer = XlsxWriter.Create(stream, new XlsxWriteOptions
         {
             Styles = styles.Build(),
@@ -359,7 +361,10 @@ public static partial class XlsxWorkbookWriter
     /// <param name="ColumnsOf">The columns of the Linked Table of a name; null for none.</param>
     /// <param name="SheetTable">The Sheet Table of a name; null for none.</param>
     /// <param name="StandsFor">What a Defined Name read from a Sheet, the last argument, stands for: that Sheet's own before the Workbook's, or that of the Sheet written before it.</param>
-    private sealed record WrittenTables(Func<string, IReadOnlyList<string>?> ColumnsOf, Func<string, SheetTable?> SheetTable, Func<string, string?, string, Entry?> StandsFor);
+    /// <param name="HoldsName">Whether the file holds a defined name, or an Excel Table, of this name.</param>
+    /// <param name="UnreadAsValues">Whether an Unread Cell whose Formula the file cannot hold is written as the Value it shows (<see cref="XlsxSaveOptions.UnreadFormulas"/>).</param>
+    private sealed record WrittenTables(Func<string, IReadOnlyList<string>?> ColumnsOf, Func<string, SheetTable?> SheetTable, Func<string, string?, string, Entry?> StandsFor,
+        Func<string, bool> HoldsName, bool UnreadAsValues);
 
     private static Func<string, string?, string, Entry?> NameReading(IReadOnlyList<DefinedName> names)
     {
@@ -409,7 +414,7 @@ public static partial class XlsxWorkbookWriter
             {
                 var at = new CellAddress(firstData, range.First.Column + i);
                 // One Formula in every row and the same text in each is what the file can say once: a relative Reference is not.
-                if (entries.GetValueOrDefault(at) is not { IsFormula: true } entry || !entry.MovedBy(1, 1).Equals(entry)) return null;
+                if (entries.GetValueOrDefault(at) is not { IsFormula: true, Unread: null } entry || !entry.MovedBy(1, 1).Equals(entry)) return null;
                 for (var row = firstData + 1; row <= lastData; row++)
                 {
                     if (!entry.Equals(entries.GetValueOrDefault(new CellAddress(row, at.Column)))) return null;
@@ -421,7 +426,7 @@ public static partial class XlsxWorkbookWriter
             var totals = !table.HasTotals ? null : table.Columns.Select((column, i) =>
             {
                 var at = new CellAddress(range.Last.Row, range.First.Column + i);
-                return entries.GetValueOrDefault(at) is { } entry ? TotalOf(entry, table.Name, column, () => TextOf(at, entry)) : null;
+                return entries.GetValueOrDefault(at) is { Unread: null } entry ? TotalOf(entry, table.Name, column, () => TextOf(at, entry)) : null;
             }).ToList();
             written.Add(new XlsxTable(table.Name, range.First.Row, range.First.Column, table.Columns, lastData - firstData + 1)
             {
@@ -611,6 +616,11 @@ public static partial class XlsxWorkbookWriter
             return;
         }
         var value = sheet.ValueAt(at);
+        if (cell.Entry is { Unread: { } unread, Formula: { } text })
+        {
+            writer.Write(UnreadCell(sheet, at, unread, text, value, empty, tables));
+            return;
+        }
         if (cell.Entry is { Formula: { } formula } entry)
         {
             var plain = entry.WithoutImplicitIntersection((name, on) => tables.StandsFor(name, on, sheet.Name));
@@ -693,6 +703,35 @@ public static partial class XlsxWorkbookWriter
         var stored = StoredFormula.NameText(Stored(entry, snapshot, tables, $"The Defined Name '{name.Name}'", name.Sheet, null, out _));
         int? local = name.Sheet is null ? null : snapshot.Sheets.ToList().FindIndex(s => s.Name.Equals(name.Sheet, StringComparison.OrdinalIgnoreCase));
         return new XlsxDefinedName(name.Name, stored, local, name.IsHidden);
+    }
+
+    /// <summary>
+    /// An Unread Cell (ADR-0835): its Formula as the file it came from spells it, entered as it was there, with the Value it
+    /// shows; or where this file does not hold what the Formula reads, that Value alone, or the refusal.
+    /// </summary>
+    private static XlsxCell UnreadCell(SheetSnapshot sheet, CellAddress at, UnreadFormula unread, string formula, Value? value, XlsxCell empty, WrittenTables tables)
+    {
+        var (rows, columns) = (unread.Values.Count, unread.Values[0].Count);
+        var (names, read, readsOtherWorkbook) = Entry.NamesInUnread(formula);
+        var why = unread.Reason == UnreadReason.DataTable ? "is part of a What-If data table, whose input cells ExSheet does not keep"
+            : readsOtherWorkbook ? "reads another workbook, and the file would hold no link to it"
+            : names.FirstOrDefault(n => !tables.HoldsName(n)) is { } name ? $"reads '{name}', a defined name the Workbook does not have"
+            : read.FirstOrDefault(t => !tables.HoldsName(t)) is { } table ? $"reads '{table}', an Excel Table the Workbook does not have"
+            : unread.Entered == UnreadEntered.Array && rows * columns > 1 && value is { IsError: true, Error: ErrorValue.Spill } ? "fills cells that now hold something else"
+            : null;
+        var savedNone = unread.Values.Any(row => row.Any(v => v is null));
+        if (why is null)
+        {
+            var range = rows * columns == 1 ? at.ToString() : $"{at}:{new CellAddress(at.Row + rows - 1, at.Column + columns - 1)}";
+            var written = unread.Entered == UnreadEntered.Cell
+                ? new XlsxFormula(formula[1..])
+                : new XlsxFormula(formula[1..], XlsxFormulaKind.Array, range, IsDynamicArray: unread.Entered == UnreadEntered.DynamicArray);
+            return (value is { } shown ? Valued(sheet, at, shown, empty, formula) : empty) with { Formula = written };
+        }
+        if (tables.UnreadAsValues && !savedNone && value is { } constant) return Valued(sheet, at, constant, empty, null);
+        throw new XlsxSaveException(XlsxSaveRefusal.UnreadFormula,
+            $"The Formula, which ExSheet keeps and does not compute, {why}.{(savedNone ? " The file saved no Value for it either." : " Asked to save unread Formulas as Values, the save writes the Value it shows in its place.")}",
+            sheet.Name, at.ToString(), formula);
     }
 
     /// <summary>A cell holding <paramref name="value"/>: a number, a boolean or an Error Value in the cell, text in the cell as a Formula's result.</summary>

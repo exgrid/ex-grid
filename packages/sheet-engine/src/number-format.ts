@@ -981,13 +981,27 @@ export class NumberFormat {
     readonly #code: string;
     readonly #sections: readonly Section[];
 
-    private constructor(code: string, sections: readonly Section[]) {
+    /** Whether the code is one the engine does not read, kept as a file spells it (`NumberFormat.unread`; ADR-0835). */
+    readonly isUnread: boolean;
+
+    private constructor(code: string, sections: readonly Section[], isUnread = false) {
+        this.isUnread = isUnread;
         this.#code = code;
         this.#sections = sections;
     }
 
     /** Excel's `General`: at most 15 significant digits, the culture's decimal separator. */
     static readonly general: NumberFormat = new NumberFormat('General', []);
+
+    /**
+     * A code the engine does not read, kept as an `.xlsx` file spells it (ADR-0835): a Value takes General in its place, and the
+     * cell is marked. Of a built-in format whose code the file does not spell out, `Number Format 44` names its id. Throws a
+     * `RangeError` for a code the engine reads.
+     */
+    static unread(code: string): NumberFormat {
+        if (NumberFormat.tryParse(code).format !== undefined) throw new RangeError(`The engine reads the Number Format '${code}'.`);
+        return new NumberFormat(code, [], true);
+    }
 
     /** The code as given, such as `#,##0.00`. */
     get code(): string {
@@ -996,7 +1010,7 @@ export class NumberFormat {
 
     /** Whether this is `General`. */
     get isGeneral(): boolean {
-        return this.#sections.length === 0;
+        return this.#sections.length === 0 && !this.isUnread;
     }
 
     /** Whether a number shows as a date or time: its first section holds date or time codes. */

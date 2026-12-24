@@ -1,0 +1,35 @@
+@using ExSheet
+@using ExSheet.Components
+@using ExSheet.Engine
+@using ExSheet.Xlsx
+
+<div class="d-flex gap-2 mb-3 align-center flex-wrap">
+    <button type="button" @onclick="() => SaveAsync(XlsxUnreadFormulas.Refuse)">Save as .xlsx</button>
+    <button type="button" @onclick="() => SaveAsync(XlsxUnreadFormulas.Values)">Save with the values shown</button>
+    <span>@_said</span>
+</div>
+
+<ExSheet @ref="_sheet" @bind-Workbook="_workbook" ViewportHeight="280" ViewportWidth="ViewportSize.Stretch" />
+
+@code {
+    private ExSheet? _sheet;
+
+    private WorkbookDocument? _workbook = QuoteFile.Workbook();
+    private string _said = "";
+
+    // A Formula that reads another workbook cannot be written: a save is refused, naming the cell, unless it may write
+    // the Value the cell shows in the Formula's place.
+    private async Task SaveAsync(XlsxUnreadFormulas unread)
+    {
+        using var file = new MemoryStream();
+        try
+        {
+            await _sheet!.SaveAsync(workbook => XlsxWorkbookWriter.WriteAsync(workbook, file, new XlsxSaveOptions { UnreadFormulas = unread }).AsTask());
+            _said = $"Saved {file.Length:N0} bytes, with the rates as values.";
+        }
+        catch (Exception refused) when (refused is SheetRefusedException or XlsxSaveException)
+        {
+            _said = refused.Message;
+        }
+    }
+}

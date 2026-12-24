@@ -76,6 +76,12 @@ const copyNumber = / \([0-9]+\)$/u;
  * Changed and read by one caller at a time.
  */
 export class Workbook {
+    /**
+     * Whether an Unread Cell, or a Number Format the engine does not read, has been held on any of its Sheets (ADR-0835):
+     * until one has, no cell has an `unreadMark`, and nothing asks for them. It never goes back. @internal
+     */
+    hasHeldUnread = false;
+
     readonly #sheets: Sheet[] = [];
 
     /** What a Workbook operation under way has changed on the Sheets it did not start on; `undefined` when none is under way. */

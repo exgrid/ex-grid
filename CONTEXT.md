@@ -1800,6 +1800,14 @@ ExSheet does not support, each with its Sheet and place. The application tells t
 ([ADR-0330](./docs/adr/0330-exsheet-opens-and-saves-xlsx-with-a-reader-and-writer-of-its-own.md)).
 _Avoid_: warnings, import log, lossy report
 
+**Unread Cell**:
+A cell opened from a file whose Formula ExSheet does not compute, because it reads another workbook, say. It keeps
+the Formula as the file spells it and shows the Value the file saved, which follows no change. It is marked, and so is
+every cell computed from it ([ADR-0835](./docs/adr/0835-a-cell-of-a-file-that-cannot-be-read-is-marked-and-shows-what-the-file-saved.md)).
+**Not a Refused Formula**, which ExSheet read and will not answer, and which shows no Value; an Unread Cell its file
+saved no Value for shows a refusal all the same.
+_Avoid_: broken cell, stale cell (Stale is the Cell State it wears), external cell
+
 **Workbook Document**:
 The serialisable form of a Workbook: its Sheets in order, the Sheet shown, its culture and its
 Linked Tables, holding Entries and never Values, as a Sheet Document does. A Sheet Document opens as

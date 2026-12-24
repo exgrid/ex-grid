@@ -1808,7 +1808,7 @@
                   "kind": "externalLinks",
                   "sheet": null,
                   "detail": null,
-                  "description": "The workbook holds links to other workbooks, which no Formula carried reads; they are not carried."
+                  "description": "The workbook holds links to other workbooks, which are not carried."
                 },
                 {
                   "kind": "dataConnections",

@@ -180,7 +180,7 @@ public sealed partial class Sheet
                 }
                 entry = mapped;
             }
-            var movedCell = new Cell(to) { Entry = entry, Value = entry is null ? null : cell.Value };
+            var movedCell = new Cell(to) { Entry = entry, Value = entry is null ? null : cell.Value, ReadsUnread = cell.ReadsUnread };
             if (cell.Array is not null) dirty.Add(to);
             movedCell.TakeFormatOf(cell);
             moved.Add(movedCell);

@@ -7,11 +7,13 @@ import { expenses } from './Expenses';
 // The culture typing is read in from here on, and Values are shown in: yours to declare, never the file's.
 const culture = 'en-US';
 
-// What the file held that was not carried, and the cells naming functions ExSheet does not support.
+// What the file held that was not carried, the cells naming functions ExSheet does not support, and those it opened
+// marked, showing the Value the file saved.
 function reportLines(report: OpenReport): string[] {
     return [
         ...report.notCarried.map(item => item.description),
         ...report.unsupportedFunctions.map(cell => `${cell.sheet}!${cell.cell} names ${cell.functions.join(', ')}, and shows #NAME?.`),
+        ...report.unreadCells.map(cell => cell.description),
     ];
 }
 

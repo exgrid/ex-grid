@@ -25,6 +25,7 @@ import { OutlineLevels, type OutlineRun } from './outline-levels';
 import { autoFilterOperators, SheetAutoFilter, type AutoFilterCondition, type AutoFilterCriterion, type AutoFilterOperator } from './auto-filter';
 import type { SheetColumnWidthKind } from './sheet-change';
 import { SheetDocumentAxisFormat, SheetDocumentCell, SheetDocumentColumnWidth, SheetDocumentError, SheetDocumentTable } from './sheet-document-parts';
+import { unreadEntered, UnreadFormula, unreadReasons, type UnreadEntered, type UnreadReason } from './unread-formula';
 import { parseTypedError, Value } from './value';
 import { overlaps, whyNotASheetTableName, whyNotATable, type SheetTable, type SheetTableStyle } from './sheet-table';
 import type { DefinedName } from './workbook';
@@ -483,20 +484,45 @@ function writeCell(json: JsonWriter, cell: SheetDocumentCell): void {
     if (entry !== undefined) {
         if (entry.formula !== undefined) {
             json.string('formula', entry.formula);
+            if (entry.unread !== undefined) writeUnread(json, entry.unread);
         } else {
             const constant = entry.constant;
             if (constant === undefined) throw new Error('Internal: an Entry holds neither a Formula nor a constant.');
-            switch (constant.kind) {
-                case 'number': json.number('number', constant.number); break;
-                case 'text': json.string('text', constant.text); break;
-                case 'boolean': json.boolean('boolean', constant.boolean); break;
-                case 'error': json.string('error', constant.error); break;
-                default: throw new Error(`Internal: ${String(constant.kind satisfies never)} is not a constant's kind.`);
-            }
+            writeConstant(json, constant);
         }
     }
     writeCellFormat(json, cell.numberFormat, cell.alignment, cell.font, cell.fill, cell.borders, cell.locked);
     json.endObject();
+}
+
+/** What the file saved for an Unread Cell (version 19; ADR-0835): why, how it is entered unless in its cell alone, and its Values, each as a cell's constant is written. */
+function writeUnread(json: JsonWriter, unread: UnreadFormula): void {
+    json.startObject('unread');
+    json.string('reason', unread.reason);
+    if (unread.entered !== 'cell') json.string('entered', unread.entered);
+    json.startArray('values');
+    for (const row of unread.values) {
+        json.startArray();
+        for (const value of row) {
+            json.startObject();
+            if (value !== undefined) writeConstant(json, value);
+            json.endObject();
+        }
+        json.endArray();
+    }
+    json.endArray();
+    json.endObject();
+}
+
+/** A constant as the one property that says its kind. */
+function writeConstant(json: JsonWriter, constant: Value): void {
+    switch (constant.kind) {
+        case 'number': json.number('number', constant.number); break;
+        case 'text': json.string('text', constant.text); break;
+        case 'boolean': json.boolean('boolean', constant.boolean); break;
+        case 'error': json.string('error', constant.error); break;
+        default: throw new Error(`Internal: ${String(constant.kind satisfies never)} is not a constant's kind.`);
+    }
 }
 
 function writeAxis(json: JsonWriter, name: string, runs: readonly SheetDocumentAxisFormat[], at: (run: SheetDocumentAxisFormat) => string): void {
@@ -521,7 +547,7 @@ function writeCellFormat(
     json: JsonWriter, format: NumberFormat | undefined, alignment: HorizontalAlignment | undefined, font: CellFont | undefined,
     fill: CellFill | undefined, borders: CellBorders | undefined, locked: boolean | undefined,
 ): void {
-    if (format !== undefined) json.string('format', format.code);
+    if (format !== undefined) json.string(format.isUnread ? 'unreadFormat' : 'format', format.code);
     if (alignment !== undefined) json.string('align', alignment);
     if (font !== undefined) {
         json.startObject('font');
@@ -1082,6 +1108,8 @@ function readAxis(
                 if (at === undefined) throw new SheetDocumentError(`'${jsonText(value)}' is not a ${what} or a run of them.`);
             } else if (key === 'format') {
                 format = readFormat(value);
+            } else if (key === 'unreadFormat' && version >= 19) {
+                format = readUnreadFormat(value);
             } else if (key === 'align') {
                 alignment = readAlignment(value, true);
             } else if (key === 'font' && version >= 8) {
@@ -1151,6 +1179,71 @@ function readWidths(array: JsonElement, version: number): SheetDocumentColumnWid
     }
     runs.sort((a, b) => a.first - b.first);
     return runs;
+}
+
+/** A Number Format of a file the engine does not read, by its code (version 19; ADR-0835). */
+function readUnreadFormat(value: JsonElement): NumberFormat {
+    if (value.kind !== 'string' || NumberFormat.tryParse(value.value).format !== undefined) throw new SheetDocumentError(`'${jsonText(value)}' is not a number format this version does not read.`);
+    return NumberFormat.unread(value.value);
+}
+
+/** What a file saved for an Unread Cell of `formula` (version 19; ADR-0835). */
+function readUnread(formula: string, element: JsonElement): Entry {
+    const refusal = (why: string): SheetDocumentError => new SheetDocumentError(`'${jsonText(element)}' is not what a file saved for a Formula: ${why}.`);
+    if (element.kind !== 'object') throw refusal('it is no object');
+    let reason: UnreadReason | undefined;
+    let entered: UnreadEntered = 'cell';
+    let values: (Value | undefined)[][] | undefined;
+    for (const [key, value] of element.properties) {
+        const known = value.kind === 'string' ? value.value : undefined;
+        if (key === 'reason') {
+            reason = unreadReasons.find(r => r === known);
+            if (reason === undefined) throw refusal('its reason is not one this version knows');
+        } else if (key === 'entered') {
+            const found = unreadEntered.find(r => r === known);
+            if (found === undefined) throw refusal('it is entered in no way this version knows');
+            entered = found;
+        } else if (key === 'values' && value.kind === 'array') {
+            values = value.items.map(row => {
+                if (row.kind !== 'array') throw refusal('its values are not rows');
+                return row.items.map(cell => {
+                    if (cell.kind !== 'object' || cell.properties.length > 1) throw refusal('a value of it is none a cell holds');
+                    const [held] = cell.properties;
+                    return held === undefined ? undefined : readConstant(held[0], held[1]);
+                });
+            });
+        } else {
+            throw refusal(`it has no '${key}'`);
+        }
+    }
+    if (reason === undefined || values === undefined) throw refusal('it says no reason or no values');
+    if (!formula.startsWith('=')) throw refusal(`'${formula}' is no Formula`);
+    try {
+        return Entry.fromUnread(formula, new UnreadFormula(reason, values, entered));
+    } catch (e) {
+        if (e instanceof RangeError) throw new SheetDocumentError(e.message, { cause: e });
+        throw e;
+    }
+}
+
+/** A constant from the one property that says its kind. */
+function readConstant(kind: string, value: JsonElement): Value {
+    if (kind === 'number') {
+        const n = jsonDouble(value);
+        if (n === undefined) throw new SheetDocumentError(`'${jsonText(value)}' is not a number.`);
+        return Value.fromNumber(n);
+    }
+    if (kind === 'text') {
+        if (value.kind !== 'string') throw new SheetDocumentError(`'${jsonText(value)}' is not text.`);
+        return Value.fromText(value.value);
+    }
+    if (kind === 'boolean') {
+        if (value.kind !== 'true' && value.kind !== 'false') throw new SheetDocumentError(`'${jsonText(value)}' is not a boolean.`);
+        return Value.fromBoolean(value.kind === 'true');
+    }
+    const error = kind === 'error' && value.kind === 'string' ? parseTypedError(value.value) : undefined;
+    if (error === undefined) throw new SheetDocumentError(`'${jsonText(value)}' is not an Error Value a cell can hold.`);
+    return Value.fromError(error);
 }
 
 function readFormat(value: JsonElement): NumberFormat {
@@ -1289,28 +1382,19 @@ function readCell(element: JsonElement, version: number): SheetDocumentCell {
                 address = at;
                 break;
             }
-            case 'number': {
-                const n = jsonDouble(value);
-                if (n === undefined) throw new SheetDocumentError(`'${jsonText(value)}' is not a number.`);
-                entry = single(Entry.fromValue(Value.fromNumber(n)));
-                break;
-            }
+            case 'number':
             case 'text':
-                if (value.kind !== 'string') throw new SheetDocumentError(`'${jsonText(value)}' is not text.`);
-                entry = single(Entry.fromValue(Value.fromText(value.value)));
-                break;
             case 'boolean':
-                if (value.kind !== 'true' && value.kind !== 'false') throw new SheetDocumentError(`'${jsonText(value)}' is not a boolean.`);
-                entry = single(Entry.fromValue(Value.fromBoolean(value.kind === 'true')));
+            case 'error':
+                entry = single(Entry.fromValue(readConstant(key, value)));
                 break;
-            case 'error': {
-                const error = value.kind === 'string' ? parseTypedError(value.value) : undefined;
-                if (error === undefined) throw new SheetDocumentError(`'${jsonText(value)}' is not an Error Value a cell can hold.`);
-                entry = single(Entry.fromValue(Value.fromError(error)));
-                break;
-            }
             case 'formula': {
                 if (value.kind !== 'string') throw new SheetDocumentError(`'${jsonText(value)}' is not a Formula.`);
+                const unread = version >= 19 ? property(element, 'unread') : undefined;
+                if (unread !== undefined) {
+                    entry = single(readUnread(value.value, unread));
+                    break;
+                }
                 let formula: Entry;
                 try {
                     formula = Entry.fromFormula(value.value);
@@ -1334,6 +1418,8 @@ function readCell(element: JsonElement, version: number): SheetDocumentCell {
                 else if (key === 'fill' && version >= 8) fill = readFill(value);
                 else if (key === 'borders' && version >= 8) borders = readBorders(value);
                 else if (key === 'locked' && version >= 10) locked = readLocked(value);
+                else if (key === 'unreadFormat' && version >= 19) format = readUnreadFormat(value);
+                else if (key === 'unread' && version >= 19 && property(element, 'formula') !== undefined) continue; // Read with its Formula.
                 else throw new SheetDocumentError(`'${key}' is not part of a version ${String(version)} cell.`);
         }
     }

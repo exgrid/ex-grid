@@ -151,7 +151,7 @@ public class SheetXlsxCaseTests
             ? saved ?? throw new InvalidOperationException("The case opens what it saved before it saves.")
             : await FileOf(Must(step, "open").AsObject());
         var given = step["options"]?.AsObject() ?? [];
-        Known(given, "maxUncompressedBytes", "maxCells");
+        Known(given, "maxUncompressedBytes", "maxCells", "unreadCells");
         var options = new XlsxReadOptions
         {
             MaxUncompressedBytes = given["maxUncompressedBytes"] is { } limit ? (long)limit : XlsxReadOptions.DefaultMaxUncompressedBytes,
@@ -160,7 +160,8 @@ public class SheetXlsxCaseTests
         var opening = step["culture"] is { } other ? SheetCases.Culture((string)other!) : culture;
         try
         {
-            var (document, report) = await XlsxWorkbookReader.ReadAsync(new MemoryStream(bytes, writable: false), opening, options, Token);
+            var (document, report) = await XlsxWorkbookReader.ReadAsync(new MemoryStream(bytes, writable: false), opening,
+                [], given["unreadCells"] is { } unread ? Enum.Parse<XlsxUnreadCells>((string)unread!, ignoreCase: true) : XlsxUnreadCells.Mark, options, Token);
             run.Workbook = Workbook.Open(document);
             var answer = new JsonObject();
             if ((bool?)step["document"] ?? true)
@@ -182,6 +183,17 @@ public class SheetXlsxCaseTests
                     ["functions"] = new JsonArray([.. u.Functions.Select(f => (JsonNode)f)]),
                 })]),
             };
+            if (report.UnreadCells.Count > 0)
+            {
+                answer["report"]!["unreadCells"] = new JsonArray([.. report.UnreadCells.Select(u => (JsonNode)new JsonObject
+                {
+                    ["sheet"] = u.Sheet,
+                    ["cell"] = u.Cell,
+                    ["reason"] = SheetCases.Camel(u.Reason),
+                    ["formula"] = u.Formula,
+                    ["description"] = u.Description,
+                })]);
+            }
             return answer;
         }
         catch (XlsxOpenException e)
@@ -336,13 +348,14 @@ public class SheetXlsxCaseTests
     private static async Task<(JsonNode Answer, byte[]? Saved)> Save(JsonObject step, Workbook workbook, byte[]? saved)
     {
         var given = step["save"]?.AsObject() ?? [];
-        Known(given, "maxUncompressedBytes", "maxCells", "linkedTableFormats");
+        Known(given, "maxUncompressedBytes", "maxCells", "linkedTableFormats", "unreadFormulas");
         var formats = given["linkedTableFormats"]?.AsObject();
         var options = new XlsxSaveOptions
         {
             MaxUncompressedBytes = given["maxUncompressedBytes"] is { } limit ? (long)limit : XlsxReadOptions.DefaultMaxUncompressedBytes,
             MaxCells = given["maxCells"] is { } cells ? (long)cells : XlsxReadOptions.DefaultMaxCells,
             LinkedTableFormat = (table, column) => (string?)formats?[$"{table}[{column}]"] is { } code ? NumberFormat.Parse(code) : null,
+            UnreadFormulas = given["unreadFormulas"] is { } written ? Enum.Parse<XlsxUnreadFormulas>((string)written!, ignoreCase: true) : XlsxUnreadFormulas.Refuse,
         };
         using var stream = new MemoryStream();
         try
