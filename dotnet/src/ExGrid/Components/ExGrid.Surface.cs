@@ -173,7 +173,7 @@ public sealed partial class ExGrid<TRow>
     /// words, the commands' (<see cref="GridCommandIds"/>), its fields' names (<see cref="GridLabelIds"/>), its
     /// refusals (<see cref="RefusalLabelIds"/>, <see cref="KeyRefusalLabelIds"/>), its summary
     /// (<see cref="SummaryLabelIds"/>), its find panel's (<see cref="FindPanelLabelIds"/>), its Column width form's
-    /// (<see cref="ColumnWidthLabelIds"/>) and its reload notice
+    /// (<see cref="ColumnWidthLabelIds"/>), its Computed Column form's (<see cref="ComputedColumnLabelIds"/>) and its reload notice
     /// (<see cref="ReloadNoticeLabelIds"/>), as the grid is made and whenever another function is set, and the browser
     /// words the grid from what it answered (ADR-0440 section 4). Pass a method or a function held in a field: a lambda
     /// that captures a local is another function on every render, and every id is asked again. The commands
@@ -189,7 +189,7 @@ public sealed partial class ExGrid<TRow>
         {
             IdsOf(typeof(GridCommandIds)), IdsOf(typeof(GridLabelIds)), IdsOf(typeof(RefusalLabelIds)), IdsOf(typeof(KeyRefusalLabelIds)),
             IdsOf(typeof(SummaryLabelIds)), IdsOf(typeof(FindPanelLabelIds)), IdsOf(typeof(ReloadNoticeLabelIds)),
-            IdsOf(typeof(ColumnWidthLabelIds)),
+            IdsOf(typeof(ColumnWidthLabelIds)), IdsOf(typeof(ComputedColumnLabelIds)),
         }.SelectMany(ids => ids).Where(id => !id.StartsWith('{')).Distinct(),
     ];
 

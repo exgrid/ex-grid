@@ -1,0 +1,46 @@
+@using System.Globalization
+@using System.Text.Json
+@using ExGrid.Columns
+
+<ExGrid TRow="Position" Source="_source" Columns="_made.Columns" OnComputedColumnChanged="OnChanged"
+        ViewportHeight="420" ViewportWidth="ViewportSize.Stretch" />
+
+@foreach (var (definition, reason) in _made.Refused)
+{
+    <p>@definition.Header is not shown: @reason.</p>
+}
+<pre style="margin-top: 12px; font-size: 12px; white-space: pre-wrap">@JsonSerializer.Serialize(_definitions)</pre>
+
+@code {
+    private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+
+    private static readonly GridColumn<Position>[] Own =
+    [
+        new("Instrument", ColumnType.Text, p => p.Instrument, width: Fixed(120)),
+        new("Desk", ColumnType.Text, p => p.Desk, width: Fixed(100)),
+        new("Quantity", ColumnType.Number, p => p.Quantity, width: Fixed(110), format: v => ((int)v).ToString("N0", Invariant)),
+        new("Cost", ColumnType.Number, p => p.Cost, width: Fixed(90), format: v => ((decimal)v).ToString("N2", Invariant)),
+        new("Price", ColumnType.Number, p => p.Price, width: Fixed(90), format: v => ((decimal)v).ToString("N2", Invariant)),
+    ];
+
+    private readonly InMemoryGridSource<Position> _source = GridSource.From(Position.Sample());
+
+    // The user's columns are yours to hold: keep them as JSON wherever you keep the rest of a view.
+    private IReadOnlyList<ComputedColumnDefinition> _definitions =
+        [new("computed-1", "Gain", "=([@Price]-[@Cost])*[@Quantity]", "#,##0", After: "Price")];
+
+    // Made again only when the definitions change: another list is what tells the grid.
+    private ColumnsWithComputed<Position> _made = null!;
+
+    protected override void OnInitialized() => Make();
+
+    private void OnChanged(ComputedColumnChange change)
+    {
+        _definitions = ComputedColumns.After(_definitions, change);
+        Make();
+    }
+
+    private void Make() => _made = ComputedColumns.With(Own, _definitions, culture: Invariant);
+
+    private static ColumnWidthSpec Fixed(double px) => new(ColumnWidth.Fixed(px));
+}

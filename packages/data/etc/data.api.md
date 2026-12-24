@@ -361,6 +361,20 @@ export function finishExtremes(extremes: AggregateExtremes): void;
 export function finishSum(sum: AggregateSum): void;
 
 // @public
+export type FormulaRefusal = {
+    readonly reason: 'not-a-formula' | 'no-column' | 'zero-divisor' | 'open-parenthesis';
+} | {
+    readonly reason: 'function';
+    readonly name: string;
+} | {
+    readonly reason: 'whole-column';
+    readonly name: string;
+} | {
+    readonly reason: 'unread';
+    readonly at: number;
+};
+
+// @public
 export function heldCulture(locale: string): HeldCultureConventions | undefined;
 
 // @public
@@ -519,6 +533,32 @@ export function readCsvSnapshot(schema: CsvSchema, file: Uint8Array | ArrayBuffe
 export function readJsonText(text: string): JsonValue;
 
 // @public
+export class RowFormula {
+    over(valueOf: (name: string) => SnapshotDecimal | null): SnapshotDecimal | null;
+    static read(text: string, columnOf: (name: string) => RowFormulaColumn): RowFormulaReading;
+    readonly reads: readonly string[];
+    static renamed(text: string, nameOf: (name: string) => string): string;
+    readonly text: string;
+}
+
+// @public
+export type RowFormulaColumn = 'number' | 'other' | undefined;
+
+// @public
+export type RowFormulaReading = {
+    readonly formula: RowFormula;
+} | {
+    readonly refusal: RowFormulaRefusal;
+    readonly says: string;
+};
+
+// @public
+export type RowFormulaRefusal = FormulaRefusal | {
+    readonly reason: 'unknown-column' | 'not-a-number';
+    readonly name: string;
+};
+
+// @public
 export function shapeColumn(shape: DataShape, name: string): DataShapeColumn | undefined;
 
 // @public
@@ -657,6 +697,9 @@ export function ticksOfTemporal(value: object): bigint | undefined;
 
 // @public
 export function ticksText(ticks: bigint): string;
+
+// @public
+export function toFifteenDigits(value: SnapshotDecimal): SnapshotDecimal;
 
 // @public
 export function writeArrowSnapshot(snapshot: Snapshot): Uint8Array;

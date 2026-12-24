@@ -40,7 +40,7 @@ One directory per area, one file per group of cases. Each file is an object:
 | Key | Meaning |
 |---|---|
 | `about` | What the file covers, and where its cases came from |
-| `kind` | Which runner reads it: `selection`, `scriptSelection`, `range`, `edgeBand`, `held`, `calls`, `clipboard`, `query`, `source`, `fetch`, `displayText`, `operand`, `find`, `replace`, `summary`, `aggregation`, `decimalArithmetic`, `arrowRead`, `arrowShape`, `arrowWrite`, `changeBatch`, `csvRead`, `csvSuggest`, `listSeparator`, `heldCultures`, `xlsxRead`, `xlsxWrite`, `xlsxReference`, `xlsxEscape`, `xlsxColor`, `sheetXlsx`, `sheetXlsxCall`, `pivotXlsx`, `pivotXlsxFormat`, `boardInput`, `computedColumn`, `boardSpec`, `boardDiff`, `boardCall`, `dataDescription`, `boardTools`, `boardSheetReading`, `chart`, `wireValue`, `documentChanges`, `mcpCalls` and `mcpTools` (the MCP servers', below), ExPivot's (`pivot/`), `scriptCalls`, read as `calls` by the Script Core's runner alone (a behaviour new to the Script Core), `sheetKeys`, no runner's: the keys ExSheet takes, which `@ex-grid/sheet` and the Docs Site's Keyboard page are both held to (`sheet/sheet-keys.json`), and `keyboardReference`, no runner's either: the keys the Script Core's table takes and answers, which the Docs Site's Keyboard page is held to (`keys/keyboard-reference.json`) |
+| `kind` | Which runner reads it: `selection`, `scriptSelection`, `range`, `edgeBand`, `held`, `calls`, `clipboard`, `query`, `source`, `fetch`, `displayText`, `operand`, `find`, `replace`, `summary`, `aggregation`, `decimalArithmetic`, `arrowRead`, `arrowShape`, `arrowWrite`, `changeBatch`, `csvRead`, `csvSuggest`, `listSeparator`, `heldCultures`, `xlsxRead`, `xlsxWrite`, `xlsxReference`, `xlsxEscape`, `xlsxColor`, `sheetXlsx`, `sheetXlsxCall`, `pivotXlsx`, `pivotXlsxFormat`, `boardInput`, `computedColumn`, `rowFormula`, `gridComputedColumn`, `boardSpec`, `boardDiff`, `boardCall`, `dataDescription`, `boardTools`, `boardSheetReading`, `chart`, `wireValue`, `documentChanges`, `mcpCalls` and `mcpTools` (the MCP servers', below), ExPivot's (`pivot/`), `scriptCalls`, read as `calls` by the Script Core's runner alone (a behaviour new to the Script Core), `sheetKeys`, no runner's: the keys ExSheet takes, which `@ex-grid/sheet` and the Docs Site's Keyboard page are both held to (`sheet/sheet-keys.json`), and `keyboardReference`, no runner's either: the keys the Script Core's table takes and answers, which the Docs Site's Keyboard page is held to (`keys/keyboard-reference.json`) |
 | `extent` | `[rows, columns]`, the grid every case of the file runs against unless it names its own |
 | `cases` | The cases. Each has a `name`, which starts with the ADR it holds to (CLAUDE.md, "Put the ADR number in the test name") |
 
@@ -834,6 +834,24 @@ Computed Column's `name`, `kind` and `values`, written as a `boardInput` case wr
 rows are Blank for a `missingValue`, for a `zeroDivisor` and as `notFinite`; and `ratioOfSums`, each a `column`, the `rows`
 read, from 0, and what it `is`. A case gives only the keys it is about. A refusal is `refused`, its `path` and its `message`
 whole.
+
+## `rowFormula`
+
+A formula over one row
+([ADR-0894](../../docs/adr/0894-a-user-adds-a-computed-column-to-a-grid-and-the-consumer-holds-it.md)), under `data/`: xUnit runs them
+against ExGrid.Data (`dotnet/tests/ExGrid.Data.Tests/Cases/RowFormulaCaseTests.cs`) and Vitest against `@ex-grid/data`
+(`packages/data/test/row-formula-cases.test.ts`). `text` is the formula, over the columns `about` names. One that reads has `reads`,
+the columns it names, and `rows`, each the row's values as decimals' text and the answer, `null` a Blank; one refused has `says`,
+the sentence, and `refusal`, the reason the grid's form words, which the Script Core alone is asked. A case with `rename` writes a
+formula's columns by other `names`, and is `renamed`.
+
+## `gridComputedColumn`
+
+A grid's Computed Columns (ADR-0894), under `columns/`: xUnit runs them against ExGrid
+(`dotnet/tests/ExGrid.Tests/Cases/ComputedColumnCaseTests.cs`) and Vitest against `@ex-grid/core`
+(`packages/core/test/computed-columns.test.ts`). `definitions` are what the Consumer holds. A case with `change` says what they are
+after it, `changed`. Every other says the names of the `columns` they make, in order, the `refused` ones with why, and for each of its
+`rows` what the computed columns show, `null` a Blank.
 
 ## `boardSpec`
 

@@ -1,5 +1,6 @@
 import { gridCommandIds, gridLabelIds, reloadNoticeLabelIds } from './command-ids';
 import { columnWidthWords } from './column-width-words';
+import { computedColumnWords } from './computed-column-words';
 import { errorCountWords } from './error-count-words';
 import { filterPanelWords } from './filter-panel-words';
 import { findPanelWords } from './find-panel-labels';
@@ -26,6 +27,9 @@ const words: ReadonlyMap<string, string> = new Map([
     [gridCommandIds.columnWidth, 'Column width…'],
     [gridCommandIds.groupBy, 'Group by this column'],
     [gridCommandIds.ungroup, 'Stop grouping by this column'],
+    [gridCommandIds.addComputedColumn, 'Add computed column…'],
+    [gridCommandIds.editComputedColumn, 'Edit computed column…'],
+    [gridCommandIds.removeComputedColumn, 'Remove computed column'],
     [gridCommandIds.selectColumn, 'Select column'],
     [gridCommandIds.resizeColumn, 'Resize by dragging'],
     [gridCommandIds.moveColumn, 'Move by dragging'],
@@ -71,6 +75,7 @@ const words: ReadonlyMap<string, string> = new Map([
     ...summaryWords,
     ...errorCountWords,
     ...columnWidthWords,
+    ...computedColumnWords,
 ]);
 
 /**

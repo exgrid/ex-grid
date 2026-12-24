@@ -39,6 +39,9 @@ export { BoardInput, boardKindNames, shapeColumn } from './board-input';
 export { BoardRefusedError } from './board-refused-error';
 export type { EnteredColumn, EnteredColumnInput } from './entered-column';
 export type { ComputedBlanks, ComputedColumn, ComputedColumnInput, ComputedSnapshot } from './computed-column';
+export type { FormulaRefusal } from './computed-formula';
+export { RowFormula } from './row-formula';
+export type { RowFormulaColumn, RowFormulaReading, RowFormulaRefusal } from './row-formula';
 export type {
     Aggregation, AggregateCounts, AggregateErrorKind, AggregateExtremes, AggregateResult, AggregateSum, AggregateVariance,
 } from './aggregates/aggregation';
@@ -48,5 +51,5 @@ export {
     readAggregate, sumToInexact,
 } from './aggregates/aggregation';
 export {
-    decimalAdd, decimalCanonical, decimalCompare, decimalDivide, decimalMultiply, decimalOfWhole, decimalQuotient, decimalToNumber, decimalZero,
+    decimalAdd, decimalCanonical, decimalCompare, decimalDivide, decimalMultiply, decimalOfWhole, decimalQuotient, decimalToNumber, decimalZero, toFifteenDigits,
 } from './aggregates/decimal-arithmetic';

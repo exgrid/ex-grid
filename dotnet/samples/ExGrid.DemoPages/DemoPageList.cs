@@ -26,6 +26,8 @@ public static class DemoPageList
             "Rows and 100 columns virtualised on both axes, with pinned columns; compare with horizontal virtualisation off (ADR-0004)."),
         new("pinned-rows", "Pinned Rows", "Rows and data",
             "The result's first rows held under the header and its last rows, a totals line the source puts after the result, held at the bottom edge while the rest scroll between them (ADR-0600)."),
+        new("computed-columns", "Computed columns", "Rows and data",
+            "A column a user computes from the others by a formula, added, changed and removed from the column menu; the grid reports it and the page holds it (ADR-0894)."),
         new("row-groups", "Row groups", "Rows and data",
             "Rows the source gathers by desk and book, with a subtotal after each desk. The grid draws a row's toggle and says what was asked; the page's source opens and closes (ADR-0710)."),
         new("fetch", "Fetching source", "Rows and data",

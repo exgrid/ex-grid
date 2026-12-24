@@ -353,6 +353,21 @@ public sealed record GridColumn<TRow>
     /// <see cref="MarkColumn"/>.</summary>
     public bool IsMarkColumn { get; }
 
+    /// <summary>What a Computed Column was made from (ADR-0894), given by <see cref="ComputedColumns.With{TRow}"/>, or null:
+    /// its menu edits and removes it, where <c>OnComputedColumnChanged</c> is heard. The grid computes nothing by it:
+    /// <see cref="Value"/> does.</summary>
+    /// <exception cref="ArgumentException">Set on a column of another name, or one that is no Number column.</exception>
+    public ComputedColumnDefinition? Computed
+    {
+        get;
+        init
+        {
+            if (value is not null && (value.Name != Name || Type != ColumnType.Number))
+                throw new ArgumentException($"Column '{Name}': Computed is the definition the Number column of its name was made from (ADR-0894).", nameof(Computed));
+            field = value;
+        }
+    }
+
     /// <summary>What the Consumer paints in this column's cells, or null (ADR-0020) — handed
     /// the row and the core's focus request for the cell (ADR-0037).</summary>
     public RenderFragment<TemplateCellContext<TRow>>? Template { get; }

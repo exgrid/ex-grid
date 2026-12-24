@@ -266,6 +266,52 @@
                      Files="@(["Examples/Grid/Position.cs", "Examples/Grid/ColumnOrder.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="Columns your users compute">
+        <p>
+            Wire <code>OnComputedColumnChanged</code> and every column's menu gains <em>Add computed column…</em>: a form
+            that takes a name, a formula and a number format. A user who wants revenue less cost beside the two writes
+            <code>=[@@Revenue]-[@@Cost]</code>, pressing each column's button in the form rather than typing its name. A computed
+            column's own menu edits and removes it.
+        </p>
+        <ul>
+            <li>
+                <strong>You hold the columns.</strong> The grid reports what was asked. <code>ComputedColumns.After</code> applies
+                it to your list of <code>ComputedColumnDefinition</code>, which is plain JSON to store, and
+                <code>ComputedColumns.With</code> makes the grid's columns from your own and those. The result is ordinary columns:
+                <code>GridSource.From</code> sorts, filters and finds by them, and a copy or an export holds them.
+            </li>
+            <li>
+                <strong>The arithmetic is decimal.</strong> A <code>double</code> is read by its fifteen digits, as the grid compares it, so
+                <code>=100*[@@Rate]-115</code> over 1.15 is 0 and not a loss of 0.000000000000014.
+            </li>
+            <li>
+                <strong>A row with no answer is empty</strong>: one that is missing a value the formula reads, divides by 0, or comes to
+                more than a decimal holds.
+            </li>
+            <li>
+                <strong>A formula takes <code>+ - * /</code>, parentheses, numbers and columns</strong>, other computed columns included. It
+                stores columns by name and shows them by header, so you may reword a header. A formula the form cannot read is
+                refused there, with the reason. For Excel's functions, use <a href="exsheet">ExSheet</a>.
+            </li>
+            <li>
+                <strong>A definition that no longer holds is left out</strong>, when a column it reads is gone, say, and the answer names it and why, as
+                the Example shows under its grid.
+            </li>
+            <li>
+                <strong>Over a source that fetches</strong>, pass <code>queryable: false</code>: your server does not know the column, so the grid
+                shows it and neither sorts nor filters by it.
+            </li>
+        </ul>
+        <p>
+            In ExGrid for React these are <code>onComputedColumnChanged</code>, <code>changeComputedColumns</code> and
+            <code>withComputedColumns</code>. The form's words are <code>ComputedColumnLabelIds</code>
+            (<code>computedColumnLabelIds</code>), asked of <code>CommandLabel</code> as the commands' are. A saved view (below)
+            names columns, so make the computed ones before you restore it.
+        </p>
+        <DocsExample Title="A gain the user can change, and columns to add beside it" Builtin="typeof(UserColumns)" Mud="typeof(UserColumnsMud)"
+                     Files="@(["Examples/Grid/Position.cs"])" />
+    </DocsSection>
+
     <DocsSection Title="Keeping a view">
         <p>
             The columns a user shows, their order, their widths, how many are pinned, the sort and the filter are

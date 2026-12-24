@@ -1569,10 +1569,27 @@
 /* Column width… (ADR-0581): a field, the refusal under it when a width is refused, then OK and
    Cancel. The field is the width a few digits take; the message wraps under it. */
 .ex-width-form { display: flex; flex-direction: column; gap: 4px; max-width: 16em; }
-.ex-width-form-field { font: inherit; width: 8em; }
+.ex-width-form-field {
+    font: inherit;
+    width: 8em;
+    /* Said here, since a page's reset takes a native field's border away. */
+    padding: 2px 4px;
+    border: 1px solid var(--ex-header-rule-color, rgba(128, 128, 128, 0.45));
+}
 .ex-width-form-message { margin: 0; color: var(--ex-state-error-color, #b3261e); }
 .ex-width-form-actions { display: flex; gap: 4px; justify-content: flex-end; }
 .ex-popover .ex-width-form-actions button { text-align: center; }
+/* The form of a Computed Column (ADR-0894): the width form, wider, its fields the whole of it, and a button for each column
+   a formula may read, in as many lines as they take, up to a few. */
+.ex-computed-form { width: 22em; max-width: 100%; }
+.ex-computed-form .ex-width-form-field { box-sizing: border-box; width: 100%; }
+.ex-computed-form-columns { display: flex; flex-wrap: wrap; gap: 4px; max-height: 7em; overflow-y: auto; }
+.ex-popover .ex-computed-form-columns button {
+    width: auto;
+    padding: 1px 8px;
+    border: 1px solid var(--ex-header-rule-color, rgba(128, 128, 128, 0.45));
+    border-radius: 999px;
+}
 /* The find panel (ADR-0055): its contents a column like the other popovers'. The outcome line
    keeps its height when empty, so the panel does not jump when a step says "no match". */
 .ex-popover-find-body { display: flex; flex-direction: column; gap: 4px; min-height: 0; }

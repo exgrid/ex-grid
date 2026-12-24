@@ -242,10 +242,39 @@
     border-top: var(--ex-rule-width, 1px) solid var(--mui-palette-divider);
 }
 
+/* The grid's own forms, Column width (ADR-0581) and a Computed Column's (ADR-0894), in the theme's fields and buttons. */
+.mui-ex-grid .ex-width-form { padding: 4px; }
+.mui-ex-grid .ex-width-form-label { font-size: 0.85em; color: var(--mui-palette-text-secondary); }
+.mui-ex-grid .ex-width-form-field {
+    padding: 5px 8px;
+    color: inherit;
+    background-color: var(--mui-palette-background-paper);
+    border: 1px solid var(--mui-palette-divider);
+    border-radius: var(--mui-shape-borderRadius);
+}
+.mui-ex-grid .ex-width-form-field:focus-visible { outline: 2px solid var(--mui-ex-strong); outline-offset: -1px; }
+.mui-ex-grid .ex-width-form-field[aria-invalid='true'] { border-color: var(--mui-palette-error-main); }
+.mui-ex-grid .ex-width-form-message { font-size: 0.85em; color: var(--mui-palette-error-main); }
+.mui-ex-grid .ex-width-form-actions button {
+    padding: 5px 10px;
+    font: inherit;
+    font-weight: 500;
+    color: var(--mui-ex-strong);
+    background: none;
+    border: 0;
+    border-radius: var(--mui-shape-borderRadius);
+    cursor: pointer;
+}
+.mui-ex-grid .ex-width-form-actions button:hover { background-color: color-mix(in srgb, var(--mui-ex-strong) 10%, transparent); }
+.mui-ex-grid .ex-popover .ex-computed-form-columns button { font: inherit; font-size: 0.85em; color: inherit; background: none; border-color: var(--mui-palette-divider); cursor: pointer; }
+.mui-ex-grid .ex-popover .ex-computed-form-columns button:hover { background-color: color-mix(in srgb, var(--mui-ex-strong) 10%, transparent); }
+
 /* Forced colours (ADR-0583): MUI marks the menu item under the keyboard or the pointer, and the chosen completion
    candidate, by a translucent ground, which forced colours discard, so each is outlined in the system's Highlight
    instead, as the core's own items are (ADR-0582). The rest is MUI's components, which keep their own borders. */
 @media (forced-colors: active) {
+    .mui-ex-grid .ex-width-form-actions button { border: 1px solid ButtonBorder; }
+    .mui-ex-grid .ex-width-form-field[aria-invalid='true'] { border: 1px dashed LinkText; }
     .mui-ex-grid-menu .mui-ex-grid-menu-item:is(.Mui-focusVisible, :hover):not(.Mui-disabled),
     .mui-ex-grid .mui-ex-grid-completion-item[aria-selected='true'] {
         outline: 2px solid Highlight;
