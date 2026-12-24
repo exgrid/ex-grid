@@ -80,6 +80,11 @@ given an array where it wants one Value, as `=LEN(A1:A3)` — nothing spills, an
 cover read as blank: a Known limitation of `0.1.0` (ADR-0202). Where something stands in the way of the
 known shape, the Anchor is `#SPILL!`, as Excel's array of that shape would be.)*
 
+*(2026-12-24: **functions are lifted**, by one pass in the evaluator rather than one for each function:
+[ADR-0836](./0836-a-function-given-an-array-where-it-wants-one-value-is-applied-to-each.md).
+What the two notes above say of a function given an array holds where that ADR still refuses, and `=LEN(A1:A3)`
+is now a shape the text settles.)*
+
 ## What becomes Excel's answer
 
 The ADR-0047 refusals that this replaces become Excel's answers, and their corpus cases change
@@ -134,7 +139,7 @@ neither a key they search nor what they return. Where a function's reading of it
 `CHOOSE`, `IFERROR` or `IFNA` given it, another of the five — the Formula is `#VALUE!`. The refusal is the Formula's,
 not an Error Value the call returns, so `IFERROR` cannot catch it and `COUNTA` cannot count it, as a Formula that
 meets `#CIRC!` is `#CIRC!` (ADR-0047); SORT-034, 035, 038, 039, UNIQUE-021 to 023, FILTER-014 and TRANSPOSE-007 ask.
-`LEN` is not yet lifted (above), so UNIQUE-019 stays `#VALUE!` where Excel gives 2.)*
+`LEN` is not yet lifted (above), so UNIQUE-019 stays `#VALUE!` where Excel gives 2 (2 here too since 2026-12-24, ADR-0836).)*
 
 *(2026-10-14, after run 18a: **the kept blank is read as a blank cell's by the aggregates, `COUNTA`, `IF` and
 `SORT`.** Excel's `AVERAGE` and `MIN` passed over the blank `FILTER`, `TRANSPOSE` and `UNIQUE` kept (FILTER-014,

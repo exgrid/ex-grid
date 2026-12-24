@@ -1,0 +1,625 @@
+{
+  "about": "A function given an array or a range where it wants one Value (ADR-0836): applied to each, the arrays paired as an operator pairs them. The answers were compared with LibreOffice's for the same Formulas entered as array formulas; where Excel differs from it (an empty cell IF hands on is 0; a Value past an array's end is #N/A, not #VALUE!; the Analysis ToolPak's functions refuse a range), Excel's is the rule. ExcelCases hold what Excel answered.",
+  "kind": "sheet",
+  "culture": "en-US",
+  "setups": {
+    "sales": [
+      {"enter": {"A1": "Tokyo", "A2": "Osaka", "A3": "Tokyo", "A4": "Nagoya", "A5": "Osaka", "B1": "10", "B2": "20", "B3": "30", "B5": "50", "C1": "1/31/2026", "C2": "2/28/2026", "C3": "3/15/2026", "D1": "Osaka", "D2": "Kobe", "E1": "1", "E2": "2", "E3": "3", "F1": "10", "F2": "20", "F3": "30", "G1": "100", "G2": "200", "G3": "300"}}
+    ]
+  },
+  "cases": [
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =LEN(A1:A5)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=LEN(A1:A5)"}, "expect": {"values": {"J1": 5, "J2": 5, "J3": 5, "J4": 6, "J5": 5}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §2 (SH-232): what a function hands on takes the array's shape, and an empty cell handed on is 0: =IF(B1:B5>15,\"big\",\"small\")",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=IF(B1:B5>15,\"big\",\"small\")"}, "expect": {"values": {"J1": "small", "J2": "big", "J3": "big", "J4": "small", "J5": "big"}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §2 (SH-232): what a function hands on takes the array's shape, and an empty cell handed on is 0: =IF(B1:B3>15,F1:F3,G1:G3)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=IF(B1:B3>15,F1:F3,G1:G3)"}, "expect": {"values": {"J1": 100, "J2": 20, "J3": 30}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §2 (SH-232): what a function hands on takes the array's shape, and an empty cell handed on is 0: =IF({1,0},A1:A3,B1:B3)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=IF({1,0},A1:A3,B1:B3)"}, "expect": {"values": {"J1": "Tokyo", "K1": 10, "J2": "Osaka", "K2": 20, "J3": "Tokyo", "K3": 30}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §2 (SH-232): what a function hands on takes the array's shape, and an empty cell handed on is 0: =IF(B1:B3>15,F1:F3)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=IF(B1:B3>15,F1:F3)"}, "expect": {"values": {"J1": false, "J2": 20, "J3": 30}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §2 (SH-232): what a function hands on takes the array's shape, and an empty cell handed on is 0: =SUM(IF(A1:A5=\"Osaka\",B1:B5))",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=SUM(IF(A1:A5=\"Osaka\",B1:B5))"}, "expect": {"values": {"J1": 70}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §2 (SH-232): what a function hands on takes the array's shape, and an empty cell handed on is 0: =MAX(IF(B1:B5>15,B1:B5))",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=MAX(IF(B1:B5>15,B1:B5))"}, "expect": {"values": {"J1": 50}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §2 (SH-232): what a function hands on takes the array's shape, and an empty cell handed on is 0: =MIN(IF(A1:A5<>\"Tokyo\",B1:B5))",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=MIN(IF(A1:A5<>\"Tokyo\",B1:B5))"}, "expect": {"values": {"J1": 0}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §2 (SH-232): what a function hands on takes the array's shape, and an empty cell handed on is 0: =AVERAGE(IF(A1:A5=\"Osaka\",B1:B5))",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=AVERAGE(IF(A1:A5=\"Osaka\",B1:B5))"}, "expect": {"values": {"J1": 35}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =SUM(SUMIF(A1:A5,{\"Tokyo\",\"Osaka\"},B1:B5))",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=SUM(SUMIF(A1:A5,{\"Tokyo\",\"Osaka\"},B1:B5))"}, "expect": {"values": {"J1": 110}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =SUMIF(A1:A5,A1:A5,B1:B5)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=SUMIF(A1:A5,A1:A5,B1:B5)"}, "expect": {"values": {"J1": 40, "J2": 70, "J3": 40, "J4": 0, "J5": 70}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =COUNTIF(A1:A5,A1:A5)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=COUNTIF(A1:A5,A1:A5)"}, "expect": {"values": {"J1": 2, "J2": 2, "J3": 2, "J4": 1, "J5": 2}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =SUM(1/COUNTIF(A1:A5,A1:A5))",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=SUM(1/COUNTIF(A1:A5,A1:A5))"}, "expect": {"values": {"J1": 3}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =SUMIFS(B1:B5,A1:A5,{\"Tokyo\",\"Osaka\"},B1:B5,{\">5\";\">20\"})",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=SUMIFS(B1:B5,A1:A5,{\"Tokyo\",\"Osaka\"},B1:B5,{\">5\";\">20\"})"}, "expect": {"values": {"J1": 40, "K1": 70, "J2": 30, "K2": 50}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =SUM(LARGE(F1:F3,{1,2}))",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=SUM(LARGE(F1:F3,{1,2}))"}, "expect": {"values": {"J1": 50}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =SMALL(F1:F3,E1:E3)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=SMALL(F1:F3,E1:E3)"}, "expect": {"values": {"J1": 10, "J2": 20, "J3": 30}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =VLOOKUP(E1:E3,E1:G3,{2,3},FALSE)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=VLOOKUP(E1:E3,E1:G3,{2,3},FALSE)"}, "expect": {"values": {"J1": 10, "K1": 100, "J2": 20, "K2": 200, "J3": 30, "K3": 300}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §2 (SH-232): what a function hands on takes the array's shape, and an empty cell handed on is 0: =VLOOKUP(D1,IF({1,0},A1:A5,B1:B5),2,FALSE)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=VLOOKUP(D1,IF({1,0},A1:A5,B1:B5),2,FALSE)"}, "expect": {"values": {"J1": 20}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §2 (SH-232): what a function hands on takes the array's shape, and an empty cell handed on is 0: =VLOOKUP(\"Osaka\",CHOOSE({1,2},A1:A5,B1:B5),2,FALSE)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=VLOOKUP(\"Osaka\",CHOOSE({1,2},A1:A5,B1:B5),2,FALSE)"}, "expect": {"values": {"J1": 20}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =MATCH(D1:D2,A1:A5,0)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=MATCH(D1:D2,A1:A5,0)"}, "expect": {"values": {"J1": 2, "J2": {"error": "#N/A"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =ISNUMBER(MATCH(A1:A5,D1:D2,0))",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=ISNUMBER(MATCH(A1:A5,D1:D2,0))"}, "expect": {"values": {"J1": false, "J2": true, "J3": false, "J4": false, "J5": true}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =XLOOKUP(E1:E2,E1:E3,G1:G3)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=XLOOKUP(E1:E2,E1:E3,G1:G3)"}, "expect": {"values": {"J1": 100, "J2": 200}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =INDEX(F1:F3,{3;1})",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=INDEX(F1:F3,{3;1})"}, "expect": {"values": {"J1": 30, "J2": 10}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =INDEX(E1:G3,{1;3},{1,3})",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=INDEX(E1:G3,{1;3},{1,3})"}, "expect": {"values": {"J1": 1, "K1": 100, "J2": 3, "K2": 300}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §2 (SH-232): what a function hands on takes the array's shape, and an empty cell handed on is 0: =CHOOSE({2,1},F1:F3,G1:G3)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=CHOOSE({2,1},F1:F3,G1:G3)"}, "expect": {"values": {"J1": 100, "K1": 10, "J2": 200, "K2": 20, "J3": 300, "K3": 30}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §2 (SH-232): what a function hands on takes the array's shape, and an empty cell handed on is 0: =IFERROR(F1:F3/{1;0;2},\"none\")",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=IFERROR(F1:F3/{1;0;2},\"none\")"}, "expect": {"values": {"J1": 10, "J2": "none", "J3": 15}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §2 (SH-232): what a function hands on takes the array's shape, and an empty cell handed on is 0: =IFERROR(B1:B5,\"\")",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=IFERROR(B1:B5,\"\")"}, "expect": {"values": {"J1": 10, "J2": 20, "J3": 30, "J4": 0, "J5": 50}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =ISBLANK(B1:B5)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=ISBLANK(B1:B5)"}, "expect": {"values": {"J1": false, "J2": false, "J3": false, "J4": true, "J5": false}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =SUM(--ISBLANK(B1:B5))",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=SUM(--ISBLANK(B1:B5))"}, "expect": {"values": {"J1": 1}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =SUMPRODUCT(--(MONTH(C1:C3)=2),F1:F3)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=SUMPRODUCT(--(MONTH(C1:C3)=2),F1:F3)"}, "expect": {"values": {"J1": 20}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =SUMPRODUCT(--ISNUMBER(SEARCH(\"o\",A1:A5)))",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=SUMPRODUCT(--ISNUMBER(SEARCH(\"o\",A1:A5)))"}, "expect": {"values": {"J1": 5}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =TEXT(F1:F3,\"0.0\")",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=TEXT(F1:F3,\"0.0\")"}, "expect": {"values": {"J1": "10.0", "J2": "20.0", "J3": "30.0"}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =LEFT(A1:A3,{1,2})",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=LEFT(A1:A3,{1,2})"}, "expect": {"values": {"J1": "T", "K1": "To", "J2": "O", "K2": "Os", "J3": "T", "K3": "To"}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =ROUND(F1:F3/7,{0,1})",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=ROUND(F1:F3/7,{0,1})"}, "expect": {"values": {"J1": 1, "K1": 1.4, "J2": 3, "K2": 2.9, "J3": 4, "K3": 4.3}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =DATE(2026,{1,2,3},1)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=DATE(2026,{1,2,3},1)"}, "expect": {"values": {"J1": 46023, "K1": 46054, "L1": 46082}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =YEAR(C1:C3)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=YEAR(C1:C3)"}, "expect": {"values": {"J1": 2026, "J2": 2026, "J3": 2026}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §2 (SH-232): what a function hands on takes the array's shape, and an empty cell handed on is 0: =TEXTJOIN(\",\",TRUE,IF(A1:A5=\"Osaka\",B1:B5,\"\"))",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=TEXTJOIN(\",\",TRUE,IF(A1:A5=\"Osaka\",B1:B5,\"\"))"}, "expect": {"values": {"J1": "20,50"}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =MOD(F1:F2,{3;7;8})",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=MOD(F1:F2,{3;7;8})"}, "expect": {"values": {"J1": 1, "J2": 6, "J3": {"error": "#N/A"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =ROUND(F1:F2,E1:E3)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=ROUND(F1:F2,E1:E3)"}, "expect": {"values": {"J1": 10, "J2": 20, "J3": {"error": "#N/A"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §3 (SH-234): the Analysis ToolPak's functions are applied to an array's Values, never to a range's: =EOMONTH(+C1:C3,0)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=EOMONTH(+C1:C3,0)"}, "expect": {"values": {"J1": 46053, "J2": 46081, "J3": 46112}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §3 (SH-234): the Analysis ToolPak's functions are applied to an array's Values, never to a range's: =EDATE({46053,46081},1)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=EDATE({46053,46081},1)"}, "expect": {"values": {"J1": 46081, "K1": 46109}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =AGGREGATE(14,6,F1:F3/(E1:E3>1),{1,2})",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=AGGREGATE(14,6,F1:F3/(E1:E3>1),{1,2})"}, "expect": {"values": {"J1": 30, "K1": 20}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =SUMPRODUCT((A1:A5=\"Osaka\")*IF(B1:B5>30,1,0))",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=SUMPRODUCT((A1:A5=\"Osaka\")*IF(B1:B5>30,1,0))"}, "expect": {"values": {"J1": 1}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =NOT(E1:E3>1)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=NOT(E1:E3>1)"}, "expect": {"values": {"J1": true, "J2": false, "J3": false}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =UPPER(A1:A2)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=UPPER(A1:A2)"}, "expect": {"values": {"J1": "TOKYO", "J2": "OSAKA"}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §2 (SH-232): what a function hands on takes the array's shape, and an empty cell handed on is 0: =IFS(E1:E3=1,\"one\",E1:E3=2,\"two\",TRUE,\"many\")",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=IFS(E1:E3=1,\"one\",E1:E3=2,\"two\",TRUE,\"many\")"}, "expect": {"values": {"J1": "one", "J2": "two", "J3": "many"}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §2 (SH-232): what a function hands on takes the array's shape, and an empty cell handed on is 0: =SWITCH(E1:E3,1,\"one\",2,\"two\",\"many\")",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=SWITCH(E1:E3,1,\"one\",2,\"two\",\"many\")"}, "expect": {"values": {"J1": "one", "J2": "two", "J3": "many"}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =SUBTOTAL({1,9},F1:F3)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=SUBTOTAL({1,9},F1:F3)"}, "expect": {"values": {"J1": 20, "K1": 60}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §2 (SH-232): what a function hands on takes the array's shape, and an empty cell handed on is 0: =IFNA(MATCH(A1:A5,D1:D2,0),0)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=IFNA(MATCH(A1:A5,D1:D2,0),0)"}, "expect": {"values": {"J1": 0, "J2": 1, "J3": 0, "J4": 0, "J5": 1}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §4 (SH-233): what the engine does not apply to each Value is refused: =XLOOKUP(E1:E2,E1:E3,F1:G3)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=XLOOKUP(E1:E2,E1:E3,F1:G3)"}, "expect": {"values": {"J1": {"error": "#VALUE!", "refused": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §4 (SH-233): what the engine does not apply to each Value is refused: =INDEX(E1:G3,{1;2},0)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=INDEX(E1:G3,{1;2},0)"}, "expect": {"values": {"J1": {"error": "#VALUE!", "refused": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §4 (SH-233): what the engine does not apply to each Value is refused: =SEQUENCE({1,2})",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=SEQUENCE({1,2})"}, "expect": {"values": {"J1": {"error": "#VALUE!", "refused": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §4 (SH-233): what the engine does not apply to each Value is refused: =OFFSET(F1,{0;1},0)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=OFFSET(F1,{0;1},0)"}, "expect": {"values": {"J1": {"error": "#VALUE!", "refused": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §4 (SH-233): what the engine does not apply to each Value is refused: =INDIRECT({\"F1\",\"F2\"})",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=INDIRECT({\"F1\",\"F2\"})"}, "expect": {"values": {"J1": {"error": "#VALUE!", "refused": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =XMATCH(E1:E2,E1:E3)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=XMATCH(E1:E2,E1:E3)"}, "expect": {"values": {"J1": 1, "J2": 2}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §2 (SH-232): what a function hands on takes the array's shape, and an empty cell handed on is 0: =IF(TRUE,F1:F3)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=IF(TRUE,F1:F3)"}, "expect": {"values": {"J1": 10, "J2": 20, "J3": 30}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =HLOOKUP(10,F1:G3,{2;3},FALSE)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=HLOOKUP(10,F1:G3,{2;3},FALSE)"}, "expect": {"values": {"J1": 20, "J2": 30}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =LET(x,LEN(A1:A5),MAX(x))",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=LET(x,LEN(A1:A5),MAX(x))"}, "expect": {"values": {"J1": 6}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =ABS({-1,2})",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=ABS({-1,2})"}, "expect": {"values": {"J1": 1, "K1": 2}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =ABS({-5})",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=ABS({-5})"}, "expect": {"values": {"J1": 5}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §3 (SH-234): the Analysis ToolPak's functions are applied to an array's Values, never to a range's: =NETWORKDAYS({46053,46081},46100)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=NETWORKDAYS({46053,46081},46100)"}, "expect": {"values": {"J1": 34, "K1": 14}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =COUNTIFS(A1:A5,A1:A2,B1:B5,\">5\")",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=COUNTIFS(A1:A5,A1:A2,B1:B5,\">5\")"}, "expect": {"values": {"J1": 2, "J2": 2}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =PMT({0.01,0.02},12,-1000)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=PMT({0.01,0.02},12,-1000)"}, "expect": {"values": {"J1": 88.8487886783417, "K1": 94.55959662295149}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function given an array where it wants one Value is applied to each: =CONCATENATE(A1:A2,\"-\",E1:E2)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=CONCATENATE(A1:A2,\"-\",E1:E2)"}, "expect": {"values": {"J1": "Tokyo-1", "J2": "Osaka-2"}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §3 (SH-234): the Analysis ToolPak's functions are applied to an array's Values, never to a range's: =EOMONTH(C1:C3,0)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=EOMONTH(C1:C3,0)"}, "expect": {"values": {"J1": {"error": "#VALUE!", "refused": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §3 (SH-234): the Analysis ToolPak's functions are applied to an array's Values, never to a range's: =EDATE(C1:C3,{1})",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=EDATE(C1:C3,{1})"}, "expect": {"values": {"J1": {"error": "#VALUE!", "refused": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §3 (SH-234): the Analysis ToolPak's functions are applied to an array's Values, never to a range's: =NETWORKDAYS(C1:C3,46100)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=NETWORKDAYS(C1:C3,46100)"}, "expect": {"values": {"J1": {"error": "#VALUE!", "refused": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §3 (SH-234): the Analysis ToolPak's functions are applied to an array's Values, never to a range's: =IFERROR(EOMONTH(C1:C3,0),0)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=IFERROR(EOMONTH(C1:C3,0),0)"}, "expect": {"values": {"J1": {"error": "#VALUE!", "refused": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §4 (SH-233): what the engine does not apply to each Value is refused: =RANDBETWEEN({1,2},9)",
+      "setup": "sales",
+      "steps": [
+        {"setSeed": 20261224},
+        {"enter": {"J1": "=RANDBETWEEN({1,2},9)"}, "expect": {"values": {"J1": {"error": "#VALUE!", "refused": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §4 (SH-233): what the engine does not apply to each Value is refused: =IFERROR(TEXTJOIN({\"-\",\"+\"},TRUE,A1:A2),\"\")",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=IFERROR(TEXTJOIN({\"-\",\"+\"},TRUE,A1:A2),\"\")"}, "expect": {"values": {"J1": {"error": "#VALUE!", "refused": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §4 (SH-233): what the engine does not apply to each Value is refused: =IF(E1:E3>1,1,TEXTJOIN({\"-\",\"+\"},TRUE,A1:A2))",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=IF(E1:E3>1,1,TEXTJOIN({\"-\",\"+\"},TRUE,A1:A2))"}, "expect": {"values": {"J1": {"error": "#VALUE!", "refused": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §2 (SH-232): an argument no element needs is not computed for one Value, and is never the Formula's refusal then",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=IFERROR(1,TEXTJOIN({\"-\",\"+\"},TRUE,A1:A2))", "J2": "=IFERROR(A1,LEN(TEXTJOIN({\"-\",\"+\"},TRUE,A1:A2)))", "J3": "=IF(TRUE,1,LEN(TEXTJOIN({\"-\",\"+\"},TRUE,A1:A2)))"}, "expect": {"values": {"J1": 1, "J2": "Tokyo", "J3": 1}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §2 (SH-232): IFERROR and IFNA hand on an array or a range given as the fallback",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=IFERROR(1/0,F1:F3)", "L1": "=IFNA(NA(),{\"none\",\"-\"})", "J5": "=IFERROR(1,{1,2})", "L5": "=XLOOKUP(\"x\",A1:A5,B1:B5,{\"none\",\"-\"})"}, "expect": {"values": {"J1": 10, "J2": 20, "J3": 30, "L1": "none", "M1": "-", "J5": 1, "K5": null, "L5": "none", "M5": "-"}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): an element that is an Error Value is that element's answer alone",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=LEN({#N/A,\"ab\"})", "J2": "=ISERROR({#N/A,\"ab\"})", "J3": "=ROUND({1.26,\"x\"},1)"}, "expect": {"values": {"J1": {"error": "#N/A"}, "K1": 2, "J2": true, "K2": false, "J3": 1.3, "K3": {"error": "#VALUE!"}}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): one Value in braces, a Spill Range and a Sheet's cells are read alike",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=SEQUENCE(3)", "K1": "=ROUND(J1#/2,0)", "L1": "=LEN({\"abc\"})", "M1": "=SUM(COUNTIF(A1:A5,{\"Osaka\"}))"}, "expect": {"values": {"K1": 1, "K2": 1, "K3": 2, "L1": 3, "L2": null, "M1": 2}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): the answers follow the cells they are read from",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=IF(B1:B3>15,F1:F3,G1:G3)", "L1": "=SUM(J1#)"}, "expect": {"values": {"J1": 100, "J2": 20, "J3": 30, "L1": 150}}},
+        {"enter": {"B1": "16", "G2": "7"}, "expect": {"values": {"J1": 10, "L1": 60}}},
+        {"enter": {"B2": "1"}, "expect": {"values": {"J2": 7, "L1": 47}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §5 (SH-235): a refused Anchor whose shape the text settles through a function spills refusals over it",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"B2": "=MROUND(6.05,0.1)", "J1": "=LEN(B1:B3)", "L1": "=IFERROR(J3,0)", "M1": "=SUM(IF(B1:B3>5,1))"}, "expect": {"values": {"J1": {"error": "#VALUE!", "refused": true}, "J2": {"error": "#VALUE!", "refused": true}, "J3": {"error": "#VALUE!", "refused": true}, "L1": {"error": "#VALUE!", "refused": true}, "M1": {"error": "#VALUE!", "refused": true}, "M2": null}, "spilledFrom": {"J2": "J1", "J3": "J1"}}},
+        {"enter": {"B2": "20"}, "expect": {"values": {"J1": 2, "J2": 2, "J3": 2, "L1": 2, "M1": 3}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function of ADR-0840 is applied to each Value too: =TEXTBEFORE(A1:A2,\"k\")",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=TEXTBEFORE(A1:A2,\"k\")"}, "expect": {"values": {"J1": "To", "J2": "Osa"}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a function of ADR-0840 is applied to each Value too: =PERCENTILE.EXC(E1:E3,{0.25,0.5})",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=PERCENTILE.EXC(E1:E3,{0.25,0.5})"}, "expect": {"values": {"J1": 1, "K1": 2}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §3 (SH-234): a function that came from the Analysis ToolPak is applied to an array's Values: =ISEVEN({1,2,3})",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=ISEVEN({1,2,3})"}, "expect": {"values": {"J1": false, "K1": true, "L1": false}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §3 (SH-234): a function that came from the Analysis ToolPak is applied to an array's Values: =ISEVEN(+E1:E3)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=ISEVEN(+E1:E3)"}, "expect": {"values": {"J1": false, "J2": true, "J3": false}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §3 (SH-234): and refuses a range's: =ISEVEN(E1:E3)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=ISEVEN(E1:E3)"}, "expect": {"values": {"J1": {"error": "#VALUE!", "refused": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §3 (SH-234): and refuses a range's: =NETWORKDAYS.INTL(C1:C3,C3)",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=NETWORKDAYS.INTL(C1:C3,C3)"}, "expect": {"values": {"J1": {"error": "#VALUE!", "refused": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §4 (SH-233): what the engine does not apply to each Value is refused: =TAKE(E1:G3,{1,2})",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=TAKE(E1:G3,{1,2})"}, "expect": {"values": {"J1": {"error": "#VALUE!", "refused": true}}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 Consequences (SH-233): TYPE says that an array is one: =TYPE({1,2})",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=TYPE({1,2})"}, "expect": {"values": {"J1": 64}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §1 (SH-231): a LAMBDA is given an array whole, and a function inside it is applied to each Value: =LAMBDA(x,ROUND(x,0))({1.4,2.6})",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=LAMBDA(x,ROUND(x,0))({1.4,2.6})"}, "expect": {"values": {"J1": 1, "K1": 3}}}
+      ]
+    },
+    {
+      "name": "ADR-0836 §2 (SH-232): a LAMBDA that calls itself ends, because what IF hands on is computed only where it is read: =LET(f,LAMBDA(me,n,IF(n<=1,1,n*me(me,n-1))),f(f,5))",
+      "setup": "sales",
+      "steps": [
+        {"enter": {"J1": "=LET(f,LAMBDA(me,n,IF(n<=1,1,n*me(me,n-1))),f(f,5))"}, "expect": {"values": {"J1": 120}}}
+      ]
+    }
+  ]
+}

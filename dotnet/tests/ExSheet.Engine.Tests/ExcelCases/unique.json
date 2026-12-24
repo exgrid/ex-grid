@@ -162,12 +162,10 @@
     {
       "id": "UNIQUE-019",
       "source": "observed",
-      "description": "Refused: LEN given UNIQUE's array, which Excel applies to each Value and the engine does not yet; Excel reads the blank's length as 0",
+      "description": "LEN given UNIQUE's array is applied to each Value, the blank's length 0 (ADR-0836)",
       "cells": {"A1": "a", "A3": "b", "ZZ1000": "=SUM(--(LEN(UNIQUE(A1:A3))>0))"},
       "check": "ZZ1000",
-      "expect": {"value2": "#VALUE!"},
-      "engineDiffersByDecision": "ADR-0125: a function is not yet applied to each Value of an array where it wants one, and the array refuses the Formula there",
-      "excelExpect": {"value2": 2}
+      "expect": {"value2": 2}
     },
     {
       "id": "UNIQUE-020",

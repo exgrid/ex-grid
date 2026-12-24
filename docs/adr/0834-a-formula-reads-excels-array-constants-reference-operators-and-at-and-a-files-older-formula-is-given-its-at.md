@@ -90,7 +90,9 @@ computed range are outlined (ADR-0057).
 
 - **A file that opened before may open with an `@` it did not show.** Its figure is now the one Excel showed.
 - A Formula with an array constant where a function takes one Value (`SUM(SUMIF(A:A,{"a","b"},B:B))`) is read, and is
-  `#VALUE!` until functions are lifted over arrays (ADR-0125, "Not yet"), which is the next step of this work.
+  `#VALUE!` until functions are lifted over arrays (ADR-0125, "Not yet"), which is the next step of this work. *(Done the
+  same day: [ADR-0836](./0836-a-function-given-an-array-where-it-wants-one-value-is-applied-to-each.md), which also saves an
+  array's first Value, `=@(…)`, as an array formula of one cell.)*
 - Sheet Documents hold the new syntax as Formula text. An ExSheet from before this refuses such a document by the
   Formula it cannot read; no version is added.
 - **None of this was run on Excel.** It follows Microsoft's documentation of the operators, of array formulas and of

@@ -223,27 +223,6 @@
       "steps": [
         {"enter": {"A1": "1", "A2": "=D1", "D1": "=MATCH(1,A1:A2,0)"}, "expect": {"values": {"D1": {"error": "#CIRC!"}}}}
       ]
-    },
-    {
-      "name": "ADR-0125: a lookup does not silently intersect an array key: =VLOOKUP(A1:A2,A1:B4,2,FALSE)",
-      "setup": "ascending",
-      "steps": [
-        {"enter": {"ZZ1000": "=VLOOKUP(A1:A2,A1:B4,2,FALSE)"}, "expect": {"values": {"ZZ1000": {"error": "#VALUE!", "refused": true}}}}
-      ]
-    },
-    {
-      "name": "ADR-0125: a lookup does not silently intersect an array key: =HLOOKUP(A1:A2,TRANSPOSE(A1:B4),2,FALSE)",
-      "setup": "ascending",
-      "steps": [
-        {"enter": {"ZZ1000": "=HLOOKUP(A1:A2,TRANSPOSE(A1:B4),2,FALSE)"}, "expect": {"values": {"ZZ1000": {"error": "#VALUE!", "refused": true}}}}
-      ]
-    },
-    {
-      "name": "ADR-0125: a lookup does not silently intersect an array key: =MATCH(A1:A2,A1:A4,0)",
-      "setup": "ascending",
-      "steps": [
-        {"enter": {"ZZ1000": "=MATCH(A1:A2,A1:A4,0)"}, "expect": {"values": {"ZZ1000": {"error": "#VALUE!", "refused": true}}}}
-      ]
     }
   ]
 }

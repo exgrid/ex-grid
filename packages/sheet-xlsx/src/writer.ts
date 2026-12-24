@@ -618,10 +618,12 @@ function cellOf(
     const formula = entry?.formula;
     if (entry !== undefined && formula !== undefined) {
         const plain = entry.withoutImplicitIntersection((name, on) => tables.standsFor(name, on, sheet.name));
-        const { text: stored } = storedFormula(plain === undefined ? entry : plain, { sheet: sheet.name, cell: at.toString() }, 'The Formula', hasSheet, tables);
+        // An array's first Value is an array formula of one cell, which versions of Excel before SINGLE read too (ADR-0836).
+        const array = plain === undefined ? entry.asArrayFormula((name, on) => tables.standsFor(name, on, sheet.name)) : undefined;
+        const { text: stored } = storedFormula(plain ?? array ?? entry, { sheet: sheet.name, cell: at.toString() }, 'The Formula', hasSheet, tables);
         const last = spills.get(at.key);
         const range = last === undefined ? at.toString() : `${at.toString()}:${last.toString()}`;
-        const written = plain === undefined ? { text: stored, kind: 'array' as const, reference: range, isDynamicArray: true } : { text: stored };
+        const written = plain === undefined ? { text: stored, kind: 'array' as const, reference: range, isDynamicArray: array === undefined } : { text: stored };
         return { ...(value === undefined ? empty : valued(sheet, at, value, empty, formula)), formula: written };
     }
     return value === undefined ? empty : valued(sheet, at, value, empty, undefined);

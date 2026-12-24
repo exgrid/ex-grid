@@ -1,0 +1,9 @@
+@using ExSheet
+@using ExSheet.Components
+@using ExSheet.Engine
+
+<ExSheet @bind-Workbook="_workbook" ViewportHeight="360" ViewportWidth="ViewportSize.Stretch" />
+
+@code {
+    private WorkbookDocument? _workbook = RegionUnits.Workbook();
+}

@@ -163,8 +163,7 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
     /// refused in turn, whatever it does with it (2026-10-12, decided with the user: a refusal is never
     /// caught, anywhere). Every function and operator refuses so, and never with a plain <c>#VALUE!</c>,
     /// where the readings of its evaluation part or no run has settled the answer: where it is given an
-    /// array and wants one Value, which it is not yet applied to each Value of (ADR-0125, "Not yet:
-    /// functions lifted over arrays"; IFERROR-009); where it would read a kept blank, and no run has
+    /// array and wants one Value, and is not applied to each Value of it (ADR-0836); where it would read a kept blank, and no run has
     /// settled how (ADR-0125, <see cref="FunctionCall.Operand"/>); and at every argument value "admitted
     /// with some argument values refused" keeps out (ADR-0047). A <c>#VALUE!</c> that is Excel's own
     /// answer, such as <c>=1+"a"</c>'s, is an Error Value like any other.
@@ -306,10 +305,153 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
         : f.Function is null && Cells.CustomFunction(f.Name) is { } custom ? FunctionLibrary.CallCustom(new FunctionCall(this, f.Arguments) { ThreeD = UnaskedThreeD }, custom)
         : f.Function is null ? ExcelFunctionNames.Undeclared(f.Name) ? RefuseName() : Formulas.Operand.Of(ErrorValue.Name)
         : SpanWhereOneSheetIsAsked(f) ? Formulas.Operand.Of(ErrorValue.Value)
+        : MayBeApplied(f, f.Function) ? Applied(f, f.Function)
         : f.Function.Invoke(new FunctionCall(this, f.Arguments) { Place = f.Place, ThreeD = f.Function.ThreeD });
 
     /// <summary>Excel has no Custom Function of ExSheet's to say what a 3D Reference is to it: the Formula is refused (ADR-0843).</summary>
     private static ThreeDArgument UnaskedThreeD(int index, int count) => ThreeDArgument.Unasked;
+
+    /// <summary>Whether an argument that wants one Value may hold several, by the call's text. Only such a one is computed before the function asks for it.</summary>
+    private static bool MayBeApplied(FunctionNode f, FunctionDefinition function)
+    {
+        for (var i = 0; i < f.Arguments.Count; i++)
+        {
+            if (Lifting.LiftedAs(function, i, f.Arguments.Count) is Lifted.Each or Lifted.EachOfArray && !Lifting.IsSurelyOne(f.Arguments[i])) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// A call that may be given an array where it wants one Value (ADR-0836). Given one, the function is applied to each Value, the
+    /// arrays paired as an operator pairs them, and its answers are an array. An element is an ordinary call: a range's Value is
+    /// given as its cell, so a blank or a number in it is read as it would be alone. An empty cell handed on is 0 in the array, as in
+    /// Excel's <c>MIN(IF(…))</c>. Refused where an element would itself be several Values, which Excel's arrays do not hold either.
+    /// </summary>
+    private Operand Applied(FunctionNode f, FunctionDefinition function)
+    {
+        var count = f.Arguments.Count;
+        var arguments = new CallArguments(this, f.Arguments);
+        var isOver = false;
+        for (var i = 0; i < count && !isOver; i++)
+        {
+            var lifted = Lifting.LiftedAs(function, i, count);
+            if (lifted is not (Lifted.Each or Lifted.EachOfArray) || Lifting.IsSurelyOne(f.Arguments[i])) continue;
+            var given = arguments.Compute(i);
+            isOver = HoldsSeveral(given) && (lifted == Lifted.Each || given is { Kind: OperandKind.Array, IsSpillRange: false });
+        }
+        if (!isOver) return function.Invoke(new FunctionCall(this, f.Arguments) { Place = f.Place, ThreeD = function.ThreeD, Computed = arguments.Read });
+
+        var shape = (Rows: 1, Columns: 1);
+        var over = new Operand?[count];
+        for (var i = 0; i < count; i++)
+        {
+            var lifted = Lifting.LiftedAs(function, i, count);
+            if (lifted == Lifted.Whole) continue;
+            var given = arguments.Read(i);
+            // Not computed for one element and left for another: a refusal in it is the Formula's.
+            if (_refusal is { } refusal) return Formulas.Operand.Of(refusal);
+            if (lifted == Lifted.EachOfArray && (given.Kind == OperandKind.Area || given.IsSpillRange)) continue;
+            if (!HoldsSeveral(given)) continue;
+            if (KnownShape.Paired(shape, ExtentOf(given)) is not { } both) return Formulas.Operand.Of(ErrorValue.Num);
+            shape = both;
+            over[i] = given;
+        }
+        var result = new ValueArray(shape.Rows, shape.Columns);
+        for (var r = 0; r < shape.Rows; r++)
+        {
+            for (var c = 0; c < shape.Columns; c++)
+            {
+                var (row, column) = (r, c);
+                var answer = function.Invoke(new FunctionCall(this, f.Arguments)
+                {
+                    Place = f.Place,
+                    ThreeD = function.ThreeD,
+                    Computed = i => over[i] is { } given ? ElementOf(given, row, column) : arguments.Read(i),
+                });
+                if (HoldsSeveral(answer) || answer.KeptBlank) return Refuse();
+                var value = ScalarOf(answer);
+                if (_refusal is { } refusal) return Formulas.Operand.Of(refusal);
+                result[r, c] = value ?? Value.FromNumber(0);
+            }
+        }
+        return Formulas.Operand.Of(result);
+    }
+
+    /// <summary>
+    /// The arguments of one call, each computed at most once, for every element the call is applied to (ADR-0836). The refusal
+    /// computing one was is the Formula's only once it is read.
+    /// </summary>
+    private sealed class CallArguments(Evaluator evaluator, IReadOnlyList<Node> nodes)
+    {
+        private readonly (Operand Operand, Value? Refusal)?[] _computed = new (Operand, Value?)?[nodes.Count];
+
+        /// <summary>Argument <paramref name="index"/>, computed and not yet read.</summary>
+        public Operand Compute(int index) => Computed(index).Operand;
+
+        public Operand Read(int index)
+        {
+            var (operand, refusal) = Computed(index);
+            if (refusal == Value.Refusal) evaluator._refusal = refusal;
+            else evaluator._refusal ??= refusal;
+            return operand;
+        }
+
+        private (Operand Operand, Value? Refusal) Computed(int index)
+        {
+            if (_computed[index] is { } known) return known;
+            var before = evaluator._refusal;
+            evaluator._refusal = null;
+            try
+            {
+                var operand = evaluator.Operand(nodes[index]);
+                var computed = (operand, evaluator._refusal);
+                _computed[index] = computed;
+                return computed;
+            }
+            finally
+            {
+                evaluator._refusal = before;
+            }
+        }
+    }
+
+    /// <summary>Whether an operand is more than one Value, or a Spill Range, whatever its size; one Value in braces is that Value.</summary>
+    private static bool HoldsSeveral(Operand operand) => IsMulti(operand) && (operand.Kind != OperandKind.Array || operand.IsSpillRange || !operand.Array!.IsSingle);
+
+    private static (int Rows, int Columns) ExtentOf(Operand operand) => operand.Kind switch
+    {
+        OperandKind.Area => (operand.Area.Rows, operand.Area.Columns),
+        OperandKind.Column => (Math.Max(1, operand.Column!.Count), 1),
+        OperandKind.Array => (operand.Array!.Rows, operand.Array.Columns),
+        _ => throw new InvalidOperationException($"A {operand.Kind} holds no elements."),
+    };
+
+    /// <summary>The element of what a call is applied over, paired as <see cref="ValueArray.Broadcast"/> pairs: a range's is its cell.</summary>
+    private static Operand ElementOf(Operand operand, int row, int column)
+    {
+        switch (operand.Kind)
+        {
+            case OperandKind.Area:
+                var area = operand.Area;
+                var r = area.Rows == 1 ? 0 : row;
+                var c = area.Columns == 1 ? 0 : column;
+                if (r >= area.Rows || c >= area.Columns) return Formulas.Operand.Of(ErrorValue.NA);
+                return Formulas.Operand.Of(new Area(area.Row1 + r, area.Column1 + c, area.Row1 + r, area.Column1 + c), operand.Cells!);
+            case OperandKind.Column:
+                var values = operand.Column!;
+                // A column of no rows is #VALUE!, as an operator reads it.
+                if (values.Count == 0) return Formulas.Operand.Of(ErrorValue.Value);
+                var at = values.Count == 1 ? 0 : row;
+                return at >= values.Count ? Formulas.Operand.Of(ErrorValue.NA) : OfOne(values[at]);
+            case OperandKind.Array:
+                var one = OfOne(operand.Array!.Broadcast(row, column));
+                return operand.KeptBlank ? one.WithKeptBlank() : one;
+            default:
+                throw new InvalidOperationException($"A {operand.Kind} holds no elements.");
+        }
+
+        static Operand OfOne(Value? value) => value is { } given ? Formulas.Operand.Of(given) : Formulas.Operand.Blank;
+    }
 
     /// <summary>
     /// Whether a 3D Reference is written as an argument where the function asks for a range of one Sheet
@@ -421,8 +563,8 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
 
     /// <summary>
     /// An operand used as one Value: a single cell is read; a rectangle of more than one cell refuses
-    /// the Formula (<see cref="Refused"/>), because Excel 365 applies what wants one Value to each Value
-    /// of it, which ExSheet does not yet (ADR-0125), and ExSheet will not pick one cell of it silently.
+    /// the Formula (<see cref="Refused"/>): what wants one Value is applied to each Value of it before this
+    /// (ADR-0836), and where it is not, ExSheet will not pick one cell of it silently.
     /// An empty argument is blank. A 3D Reference is <c>#REF!</c> where it is written, and <c>#VALUE!</c>
     /// where a function handed it on (<see cref="Operand.HandedOn"/>), as Excel answered (ADR-0331 §7).
     /// </summary>

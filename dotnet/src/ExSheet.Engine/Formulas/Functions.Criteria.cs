@@ -37,7 +37,7 @@ internal static partial class FunctionLibrary
             if (operand.IsError) return operand;
             if (CriteriaRange.From(operand) is not { } range) return Operand.Of(ErrorValue.Value);
             var criterionOperand = call.Operand(i + 1);
-            if (Evaluator.IsMulti(criterionOperand)) return Unlifted(call);
+            if (IsArray(criterionOperand)) return Unlifted(call);
             var criterion = Criterion.Parse(call.Evaluator.ScalarOf(criterionOperand), call.Evaluator.Culture);
             // A criterion outside the domain the runs settled is refused (ADR-0047): the Formula's.
             if (criterion is null) return call.Evaluator.Refuse();

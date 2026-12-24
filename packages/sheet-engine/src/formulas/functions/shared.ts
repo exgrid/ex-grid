@@ -14,9 +14,9 @@ export type FunctionBody = (call: FunctionCall) => Operand;
 /**
  * Whether an argument where one Value is wanted holds several: a range of several cells, a Linked Table's
  * column of several, an array, or a 3D Reference that reached a function reading it across its span
- * (`TEXTJOIN`'s delimiter, which Excel cycles through, as through a range's). Excel 365 applies the function
- * to each Value and spills the results; the engine does not yet (ADR-0125, "Not yet: functions lifted over
- * arrays"), so the function refuses the Formula (`unlifted`).
+ * (`TEXTJOIN`'s delimiter, which Excel cycles through, as through a range's). The evaluator applies a function to each
+ * Value before it is asked (ADR-0836), so one that still arrives here is one it does not apply it over
+ * (`liftedAs`), and the function refuses the Formula (`unlifted`).
  */
 export function isArray(operand: Operand): boolean {
     return (operand.kind === 'area' && !operand.area.isSingleCell)

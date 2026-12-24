@@ -2,8 +2,8 @@ namespace ExSheet.Engine.Formulas;
 
 /// <summary>
 /// How the functions admitted after ADR-0047's first list read an argument that takes one Value.
-/// A range of more than one cell, or an array, refuses the Formula with <c>#VALUE!</c>, as long as the
-/// function is not applied to each Value of one (ADR-0125; <see cref="Unlifted"/>); an Error Value is
+/// A range of more than one cell, or an array, refuses the Formula with <c>#VALUE!</c>, where the
+/// function is not applied to each Value of one (ADR-0836; <see cref="Unlifted"/>); an Error Value is
 /// the function's result.
 /// </summary>
 internal static partial class FunctionLibrary

@@ -614,9 +614,11 @@ public static partial class XlsxWorkbookWriter
         if (cell.Entry is { Formula: { } formula } entry)
         {
             var plain = entry.WithoutImplicitIntersection((name, on) => tables.StandsFor(name, on, sheet.Name));
-            var stored = Stored(plain ?? entry, snapshot, tables, "The Formula", sheet.Name, at.ToString(), out _);
+            // An array's first Value is an array formula of one cell, which versions of Excel before SINGLE read too (ADR-0836).
+            var array = plain is null ? entry.AsArrayFormula((name, on) => tables.StandsFor(name, on, sheet.Name)) : null;
+            var stored = Stored(plain ?? array ?? entry, snapshot, tables, "The Formula", sheet.Name, at.ToString(), out _);
             var range = spills.TryGetValue(at, out var last) ? $"{at}:{last}" : at.ToString();
-            var written = plain is null ? new XlsxFormula(stored, XlsxFormulaKind.Array, range, IsDynamicArray: true) : new XlsxFormula(stored);
+            var written = plain is null ? new XlsxFormula(stored, XlsxFormulaKind.Array, range, IsDynamicArray: array is null) : new XlsxFormula(stored);
             writer.Write(value is { } v ? Valued(sheet, at, v, empty, formula) with { Formula = written } : empty with { Formula = written });
             return;
         }

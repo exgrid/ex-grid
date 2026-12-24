@@ -76,6 +76,12 @@ export class FunctionDefinition {
     }
 }
 
+/** The arguments of a call that are computed at most once, whoever reads them (ADR-0836). */
+export interface ComputedArguments {
+    /** Argument `index`, evaluated, as the function reads it. */
+    read(index: number): Operand;
+}
+
 /** One call of a function: its argument nodes, evaluated only when the function asks (so `IF` is lazy, as in Excel). */
 export class FunctionCall {
     readonly evaluator: Evaluator;
@@ -84,12 +90,15 @@ export class FunctionCall {
     readonly place: number;
     /** What a 3D Reference is to the function called, by argument. */
     readonly threeD: ((index: number, count: number) => ThreeDArgument) | undefined;
+    /** The arguments computed before the function asks for them, or kept for the call's other elements (ADR-0836); `undefined` where none are. */
+    readonly #computed: ComputedArguments | undefined;
 
-    constructor(evaluator: Evaluator, args: readonly Node[], place = 0, threeD?: (index: number, count: number) => ThreeDArgument) {
+    constructor(evaluator: Evaluator, args: readonly Node[], place = 0, threeD?: (index: number, count: number) => ThreeDArgument, computed?: ComputedArguments) {
         this.evaluator = evaluator;
         this.#arguments = args;
         this.place = place;
         this.threeD = threeD;
+        this.#computed = computed;
     }
 
     get count(): number {
@@ -101,13 +110,17 @@ export class FunctionCall {
      * this function reads it as is a reading no run has settled (ADR-0125).
      */
     operand(index: number): Operand {
-        const operand = this.#admitted(index, this.evaluator.operand(this.argument(index)));
+        const operand = this.#admitted(index, this.#evaluated(index));
         return operand.keptBlank ? this.evaluator.refuse() : operand;
     }
 
     /** Argument `index`, evaluated, a kept blank included (ADR-0125), for the functions that read it the one way. */
     keepingBlanks(index: number): Operand {
-        return this.#admitted(index, this.evaluator.operand(this.argument(index)));
+        return this.#admitted(index, this.#evaluated(index));
+    }
+
+    #evaluated(index: number): Operand {
+        return this.#computed === undefined ? this.evaluator.operand(this.argument(index)) : this.#computed.read(index);
     }
 
     /**
@@ -143,7 +156,7 @@ export class FunctionCall {
      * Value is read as a blank cell's (ADR-0125). An array that holds one refuses the Formula.
      */
     oneValue(index: number): Operand {
-        const operand = this.#admitted(index, this.evaluator.operand(this.argument(index)));
+        const operand = this.#admitted(index, this.#evaluated(index));
         return operand.keptBlank && operand.kind === 'array' ? this.evaluator.refuse() : operand;
     }
 
@@ -159,7 +172,7 @@ export class FunctionCall {
      * kept blank is counted in the extent, never refused.
      */
     measured(index: number): Operand {
-        return this.#admitted(index, this.evaluator.operand(this.argument(index)));
+        return this.#admitted(index, this.#evaluated(index));
     }
 
     /** Argument `index` as a function to call with `count` arguments (`Evaluator.functionOf`), or the failure (ADR-0845). */

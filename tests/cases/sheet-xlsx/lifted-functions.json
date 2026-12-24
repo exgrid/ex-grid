@@ -1,0 +1,921 @@
+{
+  "kind": "sheetXlsx",
+  "note": "Functions given an array where they want one Value, through a file (ADR-0836).",
+  "culture": "en-US",
+  "cases": [
+    {
+      "name": "ADR-0836 §6 (SH-236): an array formula that gives a function an array opens and answers as Excel stored it",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Data",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "number",
+                    "value": "10"
+                  },
+                  {
+                    "at": "C1",
+                    "type": "number",
+                    "value": "100"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "number",
+                    "value": "2"
+                  },
+                  {
+                    "at": "B2",
+                    "type": "number",
+                    "value": "20"
+                  },
+                  {
+                    "at": "C2",
+                    "type": "number",
+                    "value": "200"
+                  },
+                  {
+                    "at": "A3",
+                    "type": "number",
+                    "value": "3"
+                  },
+                  {
+                    "at": "B3",
+                    "type": "number",
+                    "value": "30"
+                  },
+                  {
+                    "at": "C3",
+                    "type": "number",
+                    "value": "300"
+                  },
+                  {
+                    "at": "E1",
+                    "type": "number",
+                    "value": "30",
+                    "formula": {
+                      "text": "MAX(IF(A1:A3>1,B1:B3))",
+                      "kind": "array",
+                      "ref": "E1"
+                    }
+                  },
+                  {
+                    "at": "E2",
+                    "type": "number",
+                    "value": "20",
+                    "formula": {
+                      "text": "INDEX(B1:B3,SMALL(IF(A1:A3>1,ROW(A1:A3)-ROW(A1)+1),1))",
+                      "kind": "array",
+                      "ref": "E2"
+                    }
+                  },
+                  {
+                    "at": "E3",
+                    "type": "number",
+                    "value": "0",
+                    "formula": {
+                      "text": "IFERROR(INDEX(B1:B3,SMALL(IF(A1:A3>9,ROW(A1:A3)),1)),0)",
+                      "kind": "array",
+                      "ref": "E3"
+                    }
+                  },
+                  {
+                    "at": "E4",
+                    "type": "number",
+                    "value": "10",
+                    "formula": {
+                      "text": "IF(A1:A3>0,B1:B3)",
+                      "kind": "array",
+                      "ref": "E4"
+                    }
+                  },
+                  {
+                    "at": "E5",
+                    "type": "number",
+                    "value": "3",
+                    "formula": {
+                      "text": "SUM(1/COUNTIF(A1:A3,A1:A3))",
+                      "kind": "array",
+                      "ref": "E5"
+                    }
+                  },
+                  {
+                    "at": "E6",
+                    "type": "number",
+                    "value": "200",
+                    "formula": {
+                      "text": "INDEX(B1:C3,MATCH(1,(A1:A3=2)*(B1:B3=20),0),2)",
+                      "kind": "array",
+                      "ref": "E6"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Data",
+              "sheets": [
+                {
+                  "name": "Data",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    },
+                    {
+                      "at": "B1",
+                      "number": 10
+                    },
+                    {
+                      "at": "C1",
+                      "number": 100
+                    },
+                    {
+                      "at": "E1",
+                      "formula": "=MAX(IF(A1:A3>1,B1:B3))"
+                    },
+                    {
+                      "at": "A2",
+                      "number": 2
+                    },
+                    {
+                      "at": "B2",
+                      "number": 20
+                    },
+                    {
+                      "at": "C2",
+                      "number": 200
+                    },
+                    {
+                      "at": "E2",
+                      "formula": "=INDEX(B1:B3,SMALL(IF(A1:A3>1,ROW(A1:A3)-ROW(A1)+1),1))"
+                    },
+                    {
+                      "at": "A3",
+                      "number": 3
+                    },
+                    {
+                      "at": "B3",
+                      "number": 30
+                    },
+                    {
+                      "at": "C3",
+                      "number": 300
+                    },
+                    {
+                      "at": "E3",
+                      "formula": "=IFERROR(INDEX(B1:B3,SMALL(IF(A1:A3>9,ROW(A1:A3)),1)),0)"
+                    },
+                    {
+                      "at": "E4",
+                      "formula": "=@(IF(A1:A3>0,B1:B3))"
+                    },
+                    {
+                      "at": "E5",
+                      "formula": "=SUM(1/COUNTIF(A1:A3,A1:A3))"
+                    },
+                    {
+                      "at": "E6",
+                      "formula": "=INDEX(B1:C3,MATCH(1,(A1:A3=2)*(B1:B3=20),0),2)"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "on": "Data",
+          "expect": {
+            "formulas": {
+              "E1": "=MAX(IF(A1:A3>1,B1:B3))",
+              "E2": "=INDEX(B1:B3,SMALL(IF(A1:A3>1,ROW(A1:A3)-ROW(A1)+1),1))",
+              "E4": "=@(IF(A1:A3>0,B1:B3))"
+            },
+            "values": {
+              "E1": 30,
+              "E2": 20,
+              "E3": 0,
+              "E4": 10,
+              "E5": 3,
+              "E6": 200
+            }
+          }
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/worksheets/sheet1.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/styles.xml",
+              "xl/metadata.xml",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c><c r=\"B1\"><v>10</v></c><c r=\"C1\"><v>100</v></c><c r=\"E1\" cm=\"1\"><f t=\"array\" ref=\"E1\">MAX(IF(A1:A3&gt;1,B1:B3))</f><v>30</v></c></row><row r=\"2\"><c r=\"A2\"><v>2</v></c><c r=\"B2\"><v>20</v></c><c r=\"C2\"><v>200</v></c><c r=\"E2\" cm=\"1\"><f t=\"array\" ref=\"E2\">INDEX(B1:B3,SMALL(IF(A1:A3&gt;1,ROW(A1:A3)-ROW(A1)+1),1))</f><v>20</v></c></row><row r=\"3\"><c r=\"A3\"><v>3</v></c><c r=\"B3\"><v>30</v></c><c r=\"C3\"><v>300</v></c><c r=\"E3\" cm=\"1\"><f t=\"array\" ref=\"E3\">IFERROR(INDEX(B1:B3,SMALL(IF(A1:A3&gt;9,ROW(A1:A3)),1)),0)</f><v>0</v></c></row><row r=\"4\"><c r=\"E4\"><f t=\"array\" ref=\"E4\">IF(A1:A3&gt;0,B1:B3)</f><v>10</v></c></row><row r=\"5\"><c r=\"E5\" cm=\"1\"><f t=\"array\" ref=\"E5\">SUM(1/COUNTIF(A1:A3,A1:A3))</f><v>3</v></c></row><row r=\"6\"><c r=\"E6\" cm=\"1\"><f t=\"array\" ref=\"E6\">INDEX(B1:C3,MATCH(1,(A1:A3=2)*(B1:B3=20),0),2)</f><v>200</v></c></row></sheetData></worksheet>"
+              ]
+            ]
+          }
+        },
+        {
+          "open": "saved",
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Data",
+              "sheets": [
+                {
+                  "name": "Data",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    },
+                    {
+                      "at": "B1",
+                      "number": 10
+                    },
+                    {
+                      "at": "C1",
+                      "number": 100
+                    },
+                    {
+                      "at": "E1",
+                      "formula": "=MAX(IF(A1:A3>1,B1:B3))"
+                    },
+                    {
+                      "at": "A2",
+                      "number": 2
+                    },
+                    {
+                      "at": "B2",
+                      "number": 20
+                    },
+                    {
+                      "at": "C2",
+                      "number": 200
+                    },
+                    {
+                      "at": "E2",
+                      "formula": "=INDEX(B1:B3,SMALL(IF(A1:A3>1,ROW(A1:A3)-ROW(A1)+1),1))"
+                    },
+                    {
+                      "at": "A3",
+                      "number": 3
+                    },
+                    {
+                      "at": "B3",
+                      "number": 30
+                    },
+                    {
+                      "at": "C3",
+                      "number": 300
+                    },
+                    {
+                      "at": "E3",
+                      "formula": "=IFERROR(INDEX(B1:B3,SMALL(IF(A1:A3>9,ROW(A1:A3)),1)),0)"
+                    },
+                    {
+                      "at": "E4",
+                      "formula": "=@(IF(A1:A3>0,B1:B3))"
+                    },
+                    {
+                      "at": "E5",
+                      "formula": "=SUM(1/COUNTIF(A1:A3,A1:A3))"
+                    },
+                    {
+                      "at": "E6",
+                      "formula": "=INDEX(B1:C3,MATCH(1,(A1:A3=2)*(B1:B3=20),0),2)"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0836 §6 (SH-236): an array formula over just the cells its function's array fills opens",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Data",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "number",
+                    "value": "10"
+                  },
+                  {
+                    "at": "C1",
+                    "type": "number",
+                    "value": "100"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "number",
+                    "value": "2"
+                  },
+                  {
+                    "at": "B2",
+                    "type": "number",
+                    "value": "20"
+                  },
+                  {
+                    "at": "C2",
+                    "type": "number",
+                    "value": "200"
+                  },
+                  {
+                    "at": "A3",
+                    "type": "number",
+                    "value": "3"
+                  },
+                  {
+                    "at": "B3",
+                    "type": "number",
+                    "value": "30"
+                  },
+                  {
+                    "at": "C3",
+                    "type": "number",
+                    "value": "300"
+                  },
+                  {
+                    "at": "E1",
+                    "type": "number",
+                    "value": "0",
+                    "formula": {
+                      "text": "IF(A1:A3>1,B1:B3,0)",
+                      "kind": "array",
+                      "ref": "E1:E3"
+                    }
+                  },
+                  {
+                    "at": "E2",
+                    "type": "number",
+                    "value": "20"
+                  },
+                  {
+                    "at": "E3",
+                    "type": "number",
+                    "value": "30"
+                  }
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Data",
+              "sheets": [
+                {
+                  "name": "Data",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    },
+                    {
+                      "at": "B1",
+                      "number": 10
+                    },
+                    {
+                      "at": "C1",
+                      "number": 100
+                    },
+                    {
+                      "at": "E1",
+                      "formula": "=IF(A1:A3>1,B1:B3,0)"
+                    },
+                    {
+                      "at": "A2",
+                      "number": 2
+                    },
+                    {
+                      "at": "B2",
+                      "number": 20
+                    },
+                    {
+                      "at": "C2",
+                      "number": 200
+                    },
+                    {
+                      "at": "A3",
+                      "number": 3
+                    },
+                    {
+                      "at": "B3",
+                      "number": 30
+                    },
+                    {
+                      "at": "C3",
+                      "number": 300
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "on": "Data",
+          "expect": {
+            "formulas": {
+              "E1": "=IF(A1:A3>1,B1:B3,0)"
+            },
+            "values": {
+              "E1": 0,
+              "E2": 20,
+              "E3": 30
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0836 §6 (SH-236): a Formula of a file from before arrays spilled gives a function an array constant as it did, and takes one Value of a range",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Data",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "number",
+                    "value": "10"
+                  },
+                  {
+                    "at": "C1",
+                    "type": "number",
+                    "value": "100"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "number",
+                    "value": "2"
+                  },
+                  {
+                    "at": "B2",
+                    "type": "number",
+                    "value": "20"
+                  },
+                  {
+                    "at": "C2",
+                    "type": "number",
+                    "value": "200"
+                  },
+                  {
+                    "at": "A3",
+                    "type": "number",
+                    "value": "3"
+                  },
+                  {
+                    "at": "B3",
+                    "type": "number",
+                    "value": "30"
+                  },
+                  {
+                    "at": "C3",
+                    "type": "number",
+                    "value": "300"
+                  },
+                  {
+                    "at": "E1",
+                    "type": "number",
+                    "value": "40",
+                    "formula": {
+                      "text": "SUM(SUMIF(A1:A3,{1,3},B1:B3))"
+                    }
+                  },
+                  {
+                    "at": "E2",
+                    "type": "number",
+                    "value": "50",
+                    "formula": {
+                      "text": "SUM(LARGE(B1:B3,{1,2}))"
+                    }
+                  },
+                  {
+                    "at": "E3",
+                    "type": "number",
+                    "value": "30",
+                    "formula": {
+                      "text": "SUM(IF(A1:A3>1,B1:B3))"
+                    }
+                  },
+                  {
+                    "at": "E4",
+                    "type": "number",
+                    "value": "200",
+                    "formula": {
+                      "text": "VLOOKUP(2,A1:C3,{3,2},FALSE)"
+                    }
+                  },
+                  {
+                    "at": "E5",
+                    "type": "number",
+                    "value": "3",
+                    "formula": {
+                      "text": "SUMPRODUCT(LEN(A1:A3))"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Data",
+              "sheets": [
+                {
+                  "name": "Data",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    },
+                    {
+                      "at": "B1",
+                      "number": 10
+                    },
+                    {
+                      "at": "C1",
+                      "number": 100
+                    },
+                    {
+                      "at": "E1",
+                      "formula": "=SUM(SUMIF(A1:A3,{1,3},B1:B3))"
+                    },
+                    {
+                      "at": "A2",
+                      "number": 2
+                    },
+                    {
+                      "at": "B2",
+                      "number": 20
+                    },
+                    {
+                      "at": "C2",
+                      "number": 200
+                    },
+                    {
+                      "at": "E2",
+                      "formula": "=SUM(LARGE(B1:B3,{1,2}))"
+                    },
+                    {
+                      "at": "A3",
+                      "number": 3
+                    },
+                    {
+                      "at": "B3",
+                      "number": 30
+                    },
+                    {
+                      "at": "C3",
+                      "number": 300
+                    },
+                    {
+                      "at": "E3",
+                      "formula": "=SUM(IF(@A1:A3>1,B1:B3))"
+                    },
+                    {
+                      "at": "E4",
+                      "formula": "=@(VLOOKUP(2,A1:C3,{3,2},FALSE))"
+                    },
+                    {
+                      "at": "E5",
+                      "formula": "=SUMPRODUCT(LEN(A1:A3))"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "on": "Data",
+          "expect": {
+            "formulas": {
+              "E1": "=SUM(SUMIF(A1:A3,{1,3},B1:B3))",
+              "E2": "=SUM(LARGE(B1:B3,{1,2}))",
+              "E3": "=SUM(IF(@A1:A3>1,B1:B3))",
+              "E4": "=@(VLOOKUP(2,A1:C3,{3,2},FALSE))",
+              "E5": "=SUMPRODUCT(LEN(A1:A3))"
+            },
+            "values": {
+              "E1": 40,
+              "E2": 50,
+              "E3": 60,
+              "E4": 200,
+              "E5": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0836 §6 (SH-236): a Formula that gives a function an array is saved as the dynamic array it is, and read back the same",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Data",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  },
+                  {
+                    "at": "B1",
+                    "type": "number",
+                    "value": "10"
+                  },
+                  {
+                    "at": "C1",
+                    "type": "number",
+                    "value": "100"
+                  },
+                  {
+                    "at": "A2",
+                    "type": "number",
+                    "value": "2"
+                  },
+                  {
+                    "at": "B2",
+                    "type": "number",
+                    "value": "20"
+                  },
+                  {
+                    "at": "C2",
+                    "type": "number",
+                    "value": "200"
+                  },
+                  {
+                    "at": "A3",
+                    "type": "number",
+                    "value": "3"
+                  },
+                  {
+                    "at": "B3",
+                    "type": "number",
+                    "value": "30"
+                  },
+                  {
+                    "at": "C3",
+                    "type": "number",
+                    "value": "300"
+                  }
+                ]
+              }
+            ]
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Data",
+              "sheets": [
+                {
+                  "name": "Data",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    },
+                    {
+                      "at": "B1",
+                      "number": 10
+                    },
+                    {
+                      "at": "C1",
+                      "number": 100
+                    },
+                    {
+                      "at": "A2",
+                      "number": 2
+                    },
+                    {
+                      "at": "B2",
+                      "number": 20
+                    },
+                    {
+                      "at": "C2",
+                      "number": 200
+                    },
+                    {
+                      "at": "A3",
+                      "number": 3
+                    },
+                    {
+                      "at": "B3",
+                      "number": 30
+                    },
+                    {
+                      "at": "C3",
+                      "number": 300
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "do": {
+            "enter": {
+              "E1": "=LEN(A1:A3)",
+              "F1": "=SUM(IF(A1:A3>1,B1:B3))",
+              "F2": "=SUM(SUMIF(A1:A3,{1,3},B1:B3))",
+              "F3": "=ROUND(B1/3,0)"
+            }
+          },
+          "on": "Data"
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/worksheets/sheet1.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/styles.xml",
+              "xl/metadata.xml",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c><c r=\"B1\"><v>10</v></c><c r=\"C1\"><v>100</v></c><c r=\"E1\" cm=\"1\"><f t=\"array\" ref=\"E1:E3\">LEN(A1:A3)</f><v>1</v></c><c r=\"F1\" cm=\"1\"><f t=\"array\" ref=\"F1\">SUM(IF(A1:A3&gt;1,B1:B3))</f><v>50</v></c></row><row r=\"2\"><c r=\"A2\"><v>2</v></c><c r=\"B2\"><v>20</v></c><c r=\"C2\"><v>200</v></c><c r=\"E2\"><v>1</v></c><c r=\"F2\" cm=\"1\"><f t=\"array\" ref=\"F2\">SUM(SUMIF(A1:A3,{1,3},B1:B3))</f><v>40</v></c></row><row r=\"3\"><c r=\"A3\"><v>3</v></c><c r=\"B3\"><v>30</v></c><c r=\"C3\"><v>300</v></c><c r=\"E3\"><v>1</v></c><c r=\"F3\" cm=\"1\"><f t=\"array\" ref=\"F3\">ROUND(B1/3,0)</f><v>3</v></c></row></sheetData></worksheet>"
+              ]
+            ]
+          }
+        },
+        {
+          "open": "saved",
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Data",
+              "sheets": [
+                {
+                  "name": "Data",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    },
+                    {
+                      "at": "B1",
+                      "number": 10
+                    },
+                    {
+                      "at": "C1",
+                      "number": 100
+                    },
+                    {
+                      "at": "E1",
+                      "formula": "=LEN(A1:A3)"
+                    },
+                    {
+                      "at": "F1",
+                      "formula": "=SUM(IF(A1:A3>1,B1:B3))"
+                    },
+                    {
+                      "at": "A2",
+                      "number": 2
+                    },
+                    {
+                      "at": "B2",
+                      "number": 20
+                    },
+                    {
+                      "at": "C2",
+                      "number": 200
+                    },
+                    {
+                      "at": "F2",
+                      "formula": "=SUM(SUMIF(A1:A3,{1,3},B1:B3))"
+                    },
+                    {
+                      "at": "A3",
+                      "number": 3
+                    },
+                    {
+                      "at": "B3",
+                      "number": 30
+                    },
+                    {
+                      "at": "C3",
+                      "number": 300
+                    },
+                    {
+                      "at": "F3",
+                      "formula": "=ROUND(B1/3,0)"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "read": true,
+          "on": "Data",
+          "expect": {
+            "formulas": {
+              "E1": "=LEN(A1:A3)",
+              "F1": "=SUM(IF(A1:A3>1,B1:B3))"
+            },
+            "values": {
+              "E3": 1,
+              "F1": 50,
+              "F2": 40,
+              "F3": 3
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

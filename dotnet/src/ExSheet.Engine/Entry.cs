@@ -150,6 +150,19 @@ public sealed class Entry : IEquatable<Entry>
     }
 
     /// <summary>
+    /// The Formula that shows the same Value entered with Ctrl+Shift+Enter in one cell, where this one is an array's first Value,
+    /// <c>=@(…)</c> (ADR-0836): the text between the parentheses, where <see cref="AsEnteredOver"/> gives this one back;
+    /// <see langword="null"/> for any other.
+    /// </summary>
+    /// <param name="nameOf">What a Defined Name stands for, given the Sheet written before it; <see langword="null"/> where there is none.</param>
+    public Entry? AsArrayFormula(Func<string, string?, Entry?> nameOf)
+    {
+        if (Formula is not { } formula || Parsed is not SingleNode { Operand: ParenthesesNode }) return null;
+        var inner = FromFormula($"={formula[(formula.IndexOf('(', StringComparison.Ordinal) + 1)..formula.LastIndexOf(')')]}");
+        return string.Equals(inner.AsEnteredOver(1, 1, nameOf)?.Formula, formula, StringComparison.Ordinal) ? inner : null;
+    }
+
+    /// <summary>
     /// The Formula's text as an <c>.xlsx</c> file spells it, but for the prefixes of newer functions: the row it stands in
     /// spelled out in each structured reference (ADR-0833), and <c>@</c> written as a call of <c>SINGLE</c> (ADR-0834);
     /// <see langword="null"/> for a constant.

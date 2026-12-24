@@ -9,9 +9,11 @@ import type { CellReader } from './cell-reader';
 import { namesRead } from './defined-name';
 import { nthOf } from './draws';
 import { isUndeclaredExcelFunction } from './excel-function-names';
-import { FunctionCall, type ThreeDArgument } from './function-definition';
+import { FunctionCall, type ComputedArguments, type FunctionDefinition, type ThreeDArgument } from './function-definition';
 import { callCustom } from './functions/custom';
+import { paired, type Shape } from './known-shape';
 import { namedFunction, type BindingSlot, type Lambda } from './lambda';
+import { isSurelyOne, liftedAs, type Lifted } from './lifting';
 import { ErrorNode, FunctionNode, LambdaNode, LetBinding, MissingNode, NameNode, sharedArea, type InvokeNode, type LetNode, type Node } from './nodes';
 import { Operand } from './operand';
 import { Area } from './reference';
@@ -348,7 +350,80 @@ export class Evaluator {
             return isUndeclaredExcelFunction(f.name) ? this.refuseName() : Operand.ofError('#NAME?');
         }
         if (spanWhereOneSheetIsAsked(f)) return Operand.ofError('#VALUE!');
-        return definition.invoke(new FunctionCall(this, f.arguments, f.place, definition.threeD));
+        // Only an argument that may hold several Values is computed before the function asks for it.
+        const count = f.arguments.length;
+        const lifting = f.arguments.map((_, i) => liftedAs(definition, i, count));
+        if (f.arguments.every((a, i) => !isApplied(lifting[i]) || isSurelyOne(a))) return definition.invoke(new FunctionCall(this, f.arguments, f.place, definition.threeD));
+        const computed = new CallArguments(this, f.arguments);
+        const over = f.arguments.some((a, i) => {
+            if (!isApplied(lifting[i]) || isSurelyOne(a)) return false;
+            const given = computed.compute(i);
+            return holdsSeveral(given) && (lifting[i] === 'each' || (given.kind === 'array' && !given.isSpillRange));
+        });
+        return over ? this.#lifted(f, definition, lifting, computed)
+            : definition.invoke(new FunctionCall(this, f.arguments, f.place, definition.threeD, computed));
+    }
+
+    /**
+     * A call given an array where it wants one Value (ADR-0836): the function applied to each Value, the arrays paired as an
+     * operator pairs them, and its answers an array. An element is an ordinary call: a range's Value is given as its cell, so
+     * a blank or a number in it is read as it would be alone. An empty cell handed on is 0 in the array, as in Excel's
+     * `MIN(IF(…))`. Refused where an element would itself be several Values, which Excel's arrays do not hold either.
+     */
+    #lifted(f: FunctionNode, definition: FunctionDefinition, lifting: readonly Lifted[], computed: CallArguments): Operand {
+        let shape: Shape = { rows: 1, columns: 1 };
+        const over = new Map<number, Operand>();
+        for (const [i, as] of lifting.entries()) {
+            if (as === 'whole') continue;
+            const given = computed.read(i);
+            // Not computed for one element and left for another: a refusal in it is the Formula's.
+            if (this.#refusalSoFar() !== undefined) return this.#refusalAgain();
+            if (as === 'eachOfArray' && (given.kind === 'area' || given.isSpillRange)) continue;
+            if (!holdsSeveral(given)) continue;
+            const extent = extentOf(given);
+            const both = paired(shape, extent);
+            if (extent === undefined || both === undefined || both.rows * both.columns > ValueArray.mostCells) return Operand.ofError('#NUM!');
+            shape = both;
+            over.set(i, given);
+        }
+        const result = new ValueArray(shape.rows, shape.columns);
+        for (let r = 0; r < shape.rows; r++) {
+            for (let c = 0; c < shape.columns; c++) {
+                const element = new Map<number, Operand>();
+                for (const [i, given] of over) element.set(i, elementOf(given, r, c));
+                const answer = definition.invoke(new FunctionCall(this, f.arguments, f.place, definition.threeD, computed.at(element)));
+                if (holdsSeveral(answer) || answer.keptBlank) return this.refuse();
+                const value = this.scalarOf(answer);
+                if (this.#refusalSoFar() !== undefined) return this.#refusalAgain();
+                result.set(r, c, value === undefined ? Value.fromNumber(0) : value);
+            }
+        }
+        return Operand.ofArray(result);
+    }
+
+    #refusalAgain(): Operand {
+        const refusal = this.#refusal;
+        if (refusal === undefined) throw new Error('Internal: nothing refused the Formula.');
+        return Operand.of(refusal);
+    }
+
+    /** A node evaluated before anything asks for it, and the refusal that computing it was: the Formula's only once it is read. */
+    ahead(node: Node): Ahead {
+        const before = this.#refusal;
+        this.#refusal = undefined;
+        try {
+            const operand = this.operand(node);
+            return { operand, refusal: this.#refusalSoFar() };
+        } finally {
+            this.#refusal = before;
+        }
+    }
+
+    /** What `ahead` computed, now read: its refusal is the Formula's. */
+    readAhead(ahead: Ahead): Operand {
+        if (ahead.refusal === Value.refusal) this.#refusal = ahead.refusal;
+        else if (ahead.refusal !== undefined) this.#refusal ??= ahead.refusal;
+        return ahead.operand;
     }
 
     /** A node that holds no other to compute: a constant, a Reference, a Linked Table's column, or a name nothing binds. */
@@ -479,8 +554,8 @@ export class Evaluator {
 
     /**
      * An operand used as one Value: a single cell is read; a rectangle of more than one cell refuses the Formula
-     * (`refused`), because Excel 365 applies what wants one Value to each Value of it, which ExSheet does not yet
-     * (ADR-0125). An empty argument is blank. A 3D Reference is `#REF!` where it is written, and `#VALUE!` where a
+     * (`refused`): what wants one Value is applied to each Value of it before this (ADR-0836), and where it is not,
+     * ExSheet will not pick one cell of it silently. An empty argument is blank. A 3D Reference is `#REF!` where it is written, and `#VALUE!` where a
      * function handed it on, as Excel answered (ADR-0331 §7).
      */
     scalarOf(operand: Operand): Value | undefined {
@@ -808,6 +883,100 @@ export class Evaluator {
             case 'error': return value.error;
             default: throw new Error(`Internal: ${String(value.kind)} is no kind of Value.`);
         }
+    }
+}
+
+/** An argument computed before the function asks for it (`Evaluator.ahead`). */
+interface Ahead { readonly operand: Operand; readonly refusal: Value | undefined }
+
+/** The arguments of one call, each computed at most once, for every element the call is applied to (ADR-0836). */
+class CallArguments implements ComputedArguments {
+    readonly #evaluator: Evaluator;
+    readonly #nodes: readonly Node[];
+    readonly #ahead: (Ahead | undefined)[] = [];
+
+    constructor(evaluator: Evaluator, nodes: readonly Node[]) {
+        this.#evaluator = evaluator;
+        this.#nodes = nodes;
+    }
+
+    /** Argument `index`, computed and not yet read. */
+    compute(index: number): Operand {
+        return this.#computed(index).operand;
+    }
+
+    read(index: number): Operand {
+        return this.#evaluator.readAhead(this.#computed(index));
+    }
+
+    /** These arguments with `element` in place of the arrays the call is applied over. */
+    at(element: ReadonlyMap<number, Operand>): ComputedArguments {
+        return { read: index => element.get(index) ?? this.read(index) };
+    }
+
+    #computed(index: number): Ahead {
+        const known = this.#ahead[index];
+        if (known !== undefined) return known;
+        const node = this.#nodes[index];
+        if (node === undefined) throw new Error(`Internal: argument ${String(index)} of ${String(this.#nodes.length)} is read.`);
+        const ahead = this.#evaluator.ahead(node);
+        this.#ahead[index] = ahead;
+        return ahead;
+    }
+}
+
+function isApplied(lifted: Lifted | undefined): boolean {
+    return lifted === 'each' || lifted === 'eachOfArray';
+}
+
+/** Whether an operand is more than one Value, or a Spill Range or a Linked Table's column, whatever its size; one Value in braces is that Value. */
+function holdsSeveral(operand: Operand): boolean {
+    return isMulti(operand) && (operand.kind !== 'array' || operand.isSpillRange || !operand.arrayOf().isSingle);
+}
+
+function extentOf(operand: Operand): Shape | undefined {
+    switch (operand.kind) {
+        case 'area': return { rows: operand.area.rows, columns: operand.area.columns };
+        case 'column': return { rows: Math.max(1, operand.columnOf().length), columns: 1 };
+        case 'array': return { rows: operand.arrayOf().rows, columns: operand.arrayOf().columns };
+        case 'scalar':
+        case 'missing':
+        case 'threeD':
+        case 'union':
+        case 'lambda':
+            return undefined;
+        default: throw new Error('Internal: no kind of operand.');
+    }
+}
+
+/** The element at `row`, `column` of what a call is applied over, paired as `ValueArray.broadcast` pairs: a range's is its cell. */
+function elementOf(operand: Operand, row: number, column: number): Operand {
+    switch (operand.kind) {
+        case 'area': {
+            const area = operand.area;
+            const r = area.rows === 1 ? 0 : row;
+            const c = area.columns === 1 ? 0 : column;
+            if (r >= area.rows || c >= area.columns) return Operand.ofError('#N/A');
+            return operand.sameSheet(new Area(area.row1 + r, area.column1 + c, area.row1 + r, area.column1 + c));
+        }
+        case 'column': {
+            const values = operand.columnOf();
+            // A column of no rows is #VALUE!, as an operator reads it.
+            if (values.length === 0) return Operand.ofError('#VALUE!');
+            const r = values.length === 1 ? 0 : row;
+            return r < values.length ? Operand.ofScalar(values[r]) : Operand.ofError('#N/A');
+        }
+        case 'array': {
+            const value = Operand.ofScalar(operand.arrayOf().broadcast(row, column));
+            return operand.keptBlank ? value.withKeptBlank() : value;
+        }
+        case 'scalar':
+        case 'missing':
+        case 'threeD':
+        case 'union':
+        case 'lambda':
+            throw new Error(`Internal: a ${operand.kind} holds no elements.`);
+        default: throw new Error('Internal: no kind of operand.');
     }
 }
 
