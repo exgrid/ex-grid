@@ -17,12 +17,13 @@ const kinds = new Set(['level', 'rateOverInterval', 'amountPerPeriod', 'observat
 
 /** The horizontal axis with its defaults applied. */
 export function chartAxis(options: ChartAxisOptions): ChartAxis {
-    const { values, title = '', labels = [], named = [], daysPerYear = 365.25, packed = false, down = false } = options;
+    const { values, title = '', labels = [], groups = [], named = [], daysPerYear = 365.25, packed = false, down = false } = options;
     const effectiveScale = options.scale === undefined ? (values === 'labels' ? 'categories' : 'proportional') : options.scale;
     return Object.freeze({
         values, title,
         ...(options.scale === undefined ? {} : { scale: options.scale }),
         labels: Object.freeze([...labels]),
+        groups: Object.freeze(groups.map(names => Object.freeze([...names]))),
         named: Object.freeze(named.map(n => Object.freeze([n[0], n[1]] as const))),
         daysPerYear, packed, down,
         ...(options.format === undefined ? {} : { format: options.format }),
@@ -245,6 +246,22 @@ function checkAxisCode(axis: ChartAxis): void {
     }
 }
 
+// Refuses groups that do not say where each label stands (ADR-0755).
+function checkGroups(axis: ChartAxis): void {
+    const { length } = axis.groups;
+    if (length === 0) {
+        return;
+    }
+    if (axis.values !== 'labels') {
+        throw new ChartRefusedError(`The axis places ${axis.values}, which stand in no groups: only a labels axis takes them.`);
+    }
+    if (length !== axis.labels.length) {
+        throw new ChartRefusedError(`The axis has ${counted(axis.labels.length, 'label')} and groups for ${String(length)}: each label needs the names of its own groups, an empty list where it stands in none.`);
+    }
+}
+
+const counted = (count: number, what: string): string => `${String(count)} ${what}${count === 1 ? '' : 's'}`;
+
 // Refuses a series' code it cannot write with, naming the series (ADR-0420), as C#'s `ChartCodes.CheckSeries`.
 function checkSeriesCode(s: ChartSeries): void {
     const code = s.formatCode;
@@ -293,6 +310,7 @@ function validate(axis: ChartAxis, series: readonly ChartSeries[]): void {
         throw new ChartRefusedError('Only a number axis can be logarithmic.');
     }
     checkAxisCode(axis);
+    checkGroups(axis);
     for (const s of series) {
         if (ids.has(s.id)) {
             throw new ChartRefusedError(`Two series are named '${s.id}'; each series needs an identity of its own.`);

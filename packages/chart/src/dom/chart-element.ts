@@ -25,6 +25,7 @@ import { readingAt, readingOfEdge, readingOfMark, type ChartReading } from '../r
 import { buildScene, legendMembers, positionAt, valueAt, type ChangeWords, type ChartScene, type LegendPlacement } from '../scene';
 import { chartSummary } from '../summary';
 import type { AxisStyle } from '../ticks';
+import { labelName } from '../values';
 import { ChartSlot, checkedChartChrome, type ChartChrome, type ChartCommand, type ChartFiltersSlotContext, type ChartMenuSlotContext, type ChartToolbarSlotContext } from './chart-chrome';
 import { bandMarkup, drawingParts, guideMarkup, tooltipMarkup, type DrawingPart, type GuideDot, type TooltipPlace } from './chart-drawing';
 import { fileName, mediaType, paintPng, save, screenTheme, svgFile, type ChartFileFormat } from './chart-files';
@@ -1342,7 +1343,7 @@ export class ChartElement {
         const axis = this.#options.definition.axis;
         return {
             values: axis.values,
-            labels: axis.values === 'labels' ? Object.freeze([...axis.labels]) : Object.freeze([]),
+            labels: axis.values === 'labels' ? Object.freeze(axis.labels.map((_, i) => labelName(axis, i))) : Object.freeze([]),
             from: this.#fromText,
             to: this.#toText,
             hint: this.#word(axis.values === 'dates' ? chartWordIds.dateHint : axis.values === 'labels' ? chartWordIds.categoryHint : chartWordIds.numberHint),

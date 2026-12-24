@@ -2,6 +2,7 @@
 // horizontal axis under the last, and the Notes. The port of the C# engine's `ChartScene.Build`, held to it
 // by the shared cases under tests/cases/chart/ (ADR-0370).
 import { appearanceOf } from './appearance';
+import { groupsOf, levelsOf, placeGroups, shareRoom, type PlacedGroup } from './axis-groups';
 import { barsOf, isBars, narrowestGap, placesOf, stackedAt, stacksOf, type BarRole, type DrawnBar } from './bars';
 import type { ChartDefinition } from './definition';
 import { packedSessions } from './definition';
@@ -333,6 +334,8 @@ export interface ChartScene {
     readonly xTitle: string;
     /** The angle the horizontal axis' labels are written at: the one asked for, or the one at which the names under bars fit (ADR-0750). */
     readonly xAngle: number;
+    /** The groups the positions of a labels axis stand in, laid out: the outermost level first (ADR-0755). */
+    readonly xGroups: readonly PlacedGroup[];
     /** How far the first and the last position stand inside the plot's edges, in pixels, so the bars there are whole (ADR-0750); 0 where there are none. */
     readonly xInset: number;
 }
@@ -391,6 +394,18 @@ const widestBar = 4;
 
 // The most of a down axis' chart its names may take across; one that would take more is cut (ADR-0753).
 const widestNames = 0.4;
+
+// And with the groups they stand in (ADR-0755).
+const widestGrouped = 0.5;
+
+// How far apart two levels of axis groups stand under the plot, in lines of text: a line, and the name under it (ADR-0755).
+const groupLevel = 1.5;
+
+// What a level of groups takes beside a down axis' names besides its name, in lines of text: the space on each side of its line.
+const besideGroup = 0.75;
+
+// The space a group's name keeps from the next one's.
+const groupGap = 4;
 
 // How many round steps an axis of values takes, about.
 const usualSteps = 5;
@@ -530,10 +545,15 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
         return i < sessions.length ? map(elementAt(sessions, i)) : NaN;
     };
     const named = axis.values === 'labels';
+    const groups = groupsOf(axis, named ? [...slots.keys()] : []);
+    const levels = levelsOf(groups);
     const xTicks = lain !== undefined ? besideTicks(axis, style, from, to, points, slots, forward, m.textWidth, lh, lain.names)
         : named ? nameTicks([...slots.keys()].map(i => [i, elementAt(axis.labels, i)] as const), asked, map, m.textWidth, lh, { width: m.width, depth: m.height / 3 })
         : horizontalTicks(axis, style, from, to, points, tickMap, m.textWidth, lh);
-    const ticksBand = xTicks.depth + lh / 2;
+    const xGroups = placeGroups(groups, plotLeft, plotWidth / Math.max(1, slots.size), m.textWidth, lain === undefined
+        ? (level, length) => ({ away: xTicks.depth + lh / 2 + (levels - 1 - level) * groupLevel * lh, widest: Math.max(0, length - groupGap) })
+        : (level, length) => ({ away: elementAt(lain.groups, level).away, widest: length < lh ? undefined : elementAt(lain.groups, level).widest }));
+    const ticksBand = xTicks.depth + lh / 2 + levels * groupLevel * lh;
 
     const rows = rowsWithin(lain === undefined ? plotWidth : lain.width);
     const band = (i: number): number => bandOf(elementAt(rows, i).length);
@@ -570,8 +590,10 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
     if (axis.packed) {
         notes.push('Dates are packed: the days nobody traded are left out, so the spacing is sessions, not calendar time.');
     }
-    if (named && xTicks.labelled < xTicks.ticks.length) {
-        notes.push(`${grouped(xTicks.ticks.length - xTicks.labelled)} of ${grouped(xTicks.ticks.length)} names do not fit ${lain === undefined ? 'under' : 'beside'} the plot; the tooltip says each.`);
+    const allNames = xTicks.ticks.length + xGroups.length;
+    const unwritten = allNames - xTicks.labelled - xGroups.filter(group => group.label !== null).length;
+    if (named && unwritten > 0) {
+        notes.push(`${grouped(unwritten)} of ${grouped(allNames)} names do not fit ${lain === undefined ? 'under' : 'beside'} the plot; the tooltip says each.`);
     }
 
     const visibleIds = new Set(visible.map(s => s.id));
@@ -702,7 +724,7 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
         colourKeys: Object.freeze(colourKeys),
         sizeKeys: Object.freeze(sizeKeys),
         xTitle: titleOf(axis, [...merged].map(([id, mg]) => [mg.period, defined(visible.find(s => s.id === id), id).mergeTo !== undefined] as const)),
-        xAngle: xTicks.angle,
+        xAngle: xTicks.angle, xGroups,
         xInset: inset,
     });
 }
@@ -1110,6 +1132,8 @@ interface LaidDown {
     readonly gap: number;
     // The widest a name may be.
     readonly names: number;
+    // For each level of groups, how far its line stands from the plot and the widest its names may be (ADR-0755).
+    readonly groups: readonly { readonly away: number; readonly widest: number }[];
 }
 
 function layDown(framed: Frame, slots: ReadonlyMap<number, number>, points: ReadonlySet<number>, style: AxisStyle, m: ChartMetricsResolved, plots: number,
@@ -1118,19 +1142,33 @@ function layDown(framed: Frame, slots: ReadonlyMap<number, number>, points: Read
     const lh = m.lineHeight;
     const pad = m.padding;
     const label = yAxisWidth(m);
-    const names = m.width * widestNames;
+    const groups = groupsOf(axis, axis.values === 'labels' ? [...slots.keys()] : []);
+    const levels = levelsOf(groups);
+    const room = m.width * (levels === 0 ? widestNames : widestGrouped) - levels * besideGroup * lh;
     // As many ticks as the chart's whole height would take: the plot is lower, and takes no wider ones.
     const tall = positionMap(axis, slots, from, to, 0, m.height, 0);
     const written = axis.values === 'labels' ? [...slots.keys()].map(i => elementAt(axis.labels, i))
-        : besideTicks(axis, style, from, to, points, slots, tall, m.textWidth, lh, names).ticks.flatMap(t => (t.label === null ? [] : [t.label]));
-    const widest = greatest([0, ...written.map(t => m.textWidth(cut(t, names, m.textWidth)))]);
+        : besideTicks(axis, style, from, to, points, slots, tall, m.textWidth, lh, room).ticks.flatMap(t => (t.label === null ? [] : [t.label]));
+    // The names and each level's, the innermost first, each as wide as its widest and no more than its share.
+    const wide = [greatest([0, ...written.map(m.textWidth)]),
+        ...Array.from({ length: levels }, (_, i) => greatest([0, ...groups.filter(g => g.level === levels - 1 - i).map(g => m.textWidth(g.name))]))];
+    const widest = shareRoom(wide, Math.max(0, room));
+    const names = elementAt(widest, 0);
+    // A cut name is a little narrower than its share.
+    let reach = greatest([0, ...written.map(t => m.textWidth(cut(t, names, m.textWidth)))]) + lh / 2;
+    const beside: { readonly away: number; readonly widest: number }[] = [];
+    for (const share of widest.slice(1)) {
+        reach += lh / 2;
+        beside.unshift({ away: reach, widest: share });
+        reach += lh / 4 + share;
+    }
     // A value label stands centred at the plot's edge, so half of one is kept clear at each end.
-    const left = pad + column.left + Math.max(widest + lh / 2, label / 2);
+    const left = pad + column.left + Math.max(reach, label / 2);
     const gap = Math.max(m.panelGap, label);
     const width = Math.max(1, (m.width - pad - column.right - label / 2 - left - gap * (plots - 1)) / Math.max(1, plots));
     const bands = legendBands(width);
     const top = pad + bands.above + (visible.some(s => s.axis === 'right') ? lh * 1.5 : 0);
-    return { left, top, width, height: Math.max(1, m.height - pad - lh * 1.5 - bands.below - top), gap, names };
+    return { left, top, width, height: Math.max(1, m.height - pad - lh * 1.5 - bands.below - top), gap, names, groups: beside };
 }
 
 // The ticks of a down axis (ADR-0753): a line of text each, one below the other. Every category is named, and any other

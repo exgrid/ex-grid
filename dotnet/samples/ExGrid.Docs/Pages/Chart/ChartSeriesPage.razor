@@ -150,6 +150,24 @@
         </p>
     </DocsSection>
 
+    <DocsSection Title="Names in groups">
+        <p>
+            Months stand in quarters and quarters in years, books in desks, countries in regions. Say so with
+            <code>Groups</code> (<code>groups</code> in TypeScript): for each label, the names of the groups it stands in,
+            outermost first. Neighbours that share a name have it said once, under a line as long as they are, or beside them
+            on an axis that runs down. The names under the bars stay short, so fewer need a slant and none is cut for its
+            group's sake.
+        </p>
+        <p>
+            Wherever a position is named alone, it is named whole: the tooltip, View as table, the CSV and Chart Filters say
+            <code>2026 / Q4 / Oct</code>, so October of one year is never taken for the other's. The order is yours: a group
+            whose positions you place apart is written where each part stands. A label may stand in fewer groups than its
+            neighbours, or in none. A group's name wider than its positions is cut with "…", and one with no room at all is
+            counted in the note under the chart. An <a href="expivot/chart">ExPivot chart</a> groups its names by itself.
+        </p>
+        <DocsExample Builtin="typeof(GroupedNames)" Mud="typeof(GroupedNamesMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
+    </DocsSection>
+
     <DocsSection Title="Format codes">
         <p>
             An axis and a series take an Excel number format code, <code>FormatCode</code>, in the invariant

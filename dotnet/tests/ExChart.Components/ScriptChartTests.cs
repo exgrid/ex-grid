@@ -336,6 +336,16 @@ public class ScriptChartTests : BunitContext
         Assert.False(Down(across));
     }
 
+    [Fact] // ADR-0755: the groups each label stands in cross with it, and none as none
+    public void The_groups_of_an_axis_cross_with_its_labels()
+    {
+        var amounts = ChartSeries.Of("pnl", "P&L", SeriesKind.Amount, [P(0, 1), P(1, -2)]);
+        var axis = ChartAxis.Categories(["Credit", "Asia"], "Region / Desk");
+        string Groups(ChartAxis of) => Parsed(ChartWire.Definition(new ChartDefinition(of, [amounts])).Json).GetProperty("axis").GetProperty("groups").GetRawText();
+        Assert.Equal("""[["Americas","New York"],[]]""", Groups(axis with { Groups = [["Americas", "New York"], []] }));
+        Assert.Equal("[]", Groups(axis));
+    }
+
     [Fact] // ADR-0751 / ADR-0420, spine rule 1: a walk crosses with what each point is; its Format would be asked to write where it stands, a value the browser computes, and is refused by name
     public void A_walk_crosses_with_its_totals_and_its_Format_is_refused()
     {

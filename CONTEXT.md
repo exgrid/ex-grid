@@ -99,6 +99,13 @@ across and each name stands beside its bar; the panels then stand side by side
 ([ADR-0753](./docs/adr/0753-a-charts-positions-run-down-its-side-and-its-bars-lie-across.md)).
 _Avoid_: horizontal chart, inverted, transposed
 
+**Axis group**:
+Neighbouring positions of a chart's labels axis that share an outer name, as the countries of one region do. The name is
+said once, under a line as long as they are, or beside it on a Down axis; anywhere a position is named alone it is named with
+its groups, `North America / Canada`
+([ADR-0755](./docs/adr/0755-a-position-may-stand-in-groups-whose-names-are-said-once-under-them.md)).
+_Avoid_: tier, multi-level category (Excel's), parent label; Row Group (a grid's)
+
 **Fitted line**:
 A Level series the Consumer computed from an Observation series by a named method, drawn over the
 fitted points' range only, whose method and coefficients are a line of the Notes. ExChart fits

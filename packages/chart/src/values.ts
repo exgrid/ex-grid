@@ -97,6 +97,12 @@ export function writeObject(value: unknown): string {
     return JSON.stringify(value);
 }
 
+/** A labels axis' position named alone, with the groups it stands in before it: `North America / Canada` (ADR-0755). */
+export function labelName(axis: ChartAxis, index: number): string {
+    const label = elementAt(axis.labels, index);
+    return axis.groups.length === 0 ? label : [...elementAt(axis.groups, index), label].join(' / ');
+}
+
 /** A position written as the axis writes it (ADR-0250). */
 export function writePosition(axis: ChartAxis, position: number): string {
     if (axis.format !== undefined) {
@@ -110,7 +116,7 @@ export function writePosition(axis: ChartAxis, position: number): string {
             return isoDate(dateOf(wholeDay(position)));
         case 'labels':
             return position >= 0 && position < axis.labels.length && position === Math.floor(position)
-                ? elementAt(axis.labels, position)
+                ? labelName(axis, position)
                 : roundTrip(position);
         case 'numbers': {
             const named = axis.named.find(n => n[0] === position);

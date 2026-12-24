@@ -33,6 +33,7 @@ export type {
     ChangeKeyEntry, ChangeWords, ChartEdgeMark, ChartMark, ChartScene, HorizontalTick, LegendAlign, LegendEntry, LegendPlacement, LegendPosition, PanelScene,
     PlacedBar, PlacedCandle, PlacedJoin, PlacedTotal, PlacedVolume, PointerPosition, SceneOptions, SeriesPiece, VerticalAxis, VerticalTick,
 } from './scene';
+export type { PlacedGroup } from './axis-groups';
 export { readingAt, readingOfEdge, readingOfMark } from './reading';
 export type { ChartReading, ReadingLine, ReadingTotal } from './reading';
 export { chartSummary } from './summary';

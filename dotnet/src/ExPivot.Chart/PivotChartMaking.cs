@@ -179,8 +179,13 @@ internal sealed class PivotChartMaking(PivotReportMetadata metadata, IReadOnlyLi
             if (note is not null)
                 _notes.Add(note);
             var grandTotal = PivotWords.Resolve(PivotWords.GrandTotal, word => metadata.Settings.Words.GetValueOrDefault(word));
-            return (ChartAxis.Categories([.. places.Select(place => place.Path.Count == 0 ? grandTotal : place.Name)], title) with { Down = options.Down },
-                [.. places.Select((_, i) => (double?)i)]);
+            var axis = ChartAxis.Categories([.. places.Select(place => place.Path.Count == 0 ? grandTotal : place.Names[^1])], title) with
+            {
+                Down = options.Down,
+                // The names of the outer Items stand once, under the inner ones' (ADR-0755).
+                Groups = places.Any(place => place.Path.Count > 1) ? [.. places.Select(place => (IReadOnlyList<string>)[.. place.Names.SkipLast(1)])] : [],
+            };
+            return (axis, [.. places.Select((_, i) => (double?)i)]);
         }
 
         if (options.Across == PivotChartAcross.Names)

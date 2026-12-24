@@ -125,6 +125,9 @@
 .ex-chart-zero { stroke: var(--_ex-chart-axis); stroke-width: 1; }
 .ex-chart-break { fill: none; stroke: var(--_ex-chart-text); stroke-width: 1.25; }
 .ex-chart-tick { fill: var(--_ex-chart-muted); }
+/* The groups the names stand in (ADR-0755): a line as long as their positions, and the name in the text's own colour. */
+.ex-chart-tick-group { fill: var(--_ex-chart-text); }
+.ex-chart-group-lines { fill: none; stroke: var(--_ex-chart-axis); stroke-width: 1; }
 
 .ex-chart-path { fill: none; stroke: currentColor; stroke-width: var(--_ex-chart-stroke); stroke-linejoin: round; }
 .ex-chart-line-1 .ex-chart-path { stroke-dasharray: var(--_ex-chart-dash-1); }

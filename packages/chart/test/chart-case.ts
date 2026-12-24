@@ -985,12 +985,13 @@ function run(given: Json | undefined, what: string): number[] {
 }
 
 function axis(given: Json | undefined): ChartAxisOptions {
-    const e = allow(given, 'an axis', ['values', 'title', 'scale', 'labels', 'named', 'daysPerYear', 'packed', 'down', 'formatCode']);
+    const e = allow(given, 'an axis', ['values', 'title', 'scale', 'labels', 'groups', 'named', 'daysPerYear', 'packed', 'down', 'formatCode']);
     return {
         values: oneOf(e['values'], ['dates', 'numbers', 'labels'], 'AxisValues'),
         ...optionalPart('title', optional(e, 'title', v => string(v, 'title'))),
         ...optionalPart('scale', optional(e, 'scale', v => oneOf(v, ['proportional', 'categories', 'logarithmic'], 'AxisScale'))),
         ...optionalPart('labels', optional(e, 'labels', v => list(v, 'labels').map(l => string(l, 'a label')))),
+        ...optionalPart('groups', optional(e, 'groups', v => list(v, 'groups').map(names => list(names, 'the groups of a label').map(g => string(g, 'a group'))))),
         ...optionalPart('named', optional(e, 'named', v => list(v, 'named').map(n => {
             const pair = list(n, 'a named position');
             return [position(pair[0]), string(pair[1], 'a label')] as const;

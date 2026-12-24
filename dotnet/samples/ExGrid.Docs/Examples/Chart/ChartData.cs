@@ -136,6 +136,36 @@ public static class ChartData
         "Granite Infrastructure Partners", "Tidewater Utilities", "Orchard Food Holdings", "Willow Real Estate Trust",
     ];
 
+    /// <summary>Five quarters of months: each month's own name, and the year and the quarter it stands in.</summary>
+    public static readonly (string Year, string Quarter, string Month)[] Months =
+    [
+        ("2025", "Q4", "Oct"), ("2025", "Q4", "Nov"), ("2025", "Q4", "Dec"),
+        ("2026", "Q1", "Jan"), ("2026", "Q1", "Feb"), ("2026", "Q1", "Mar"),
+        ("2026", "Q2", "Apr"), ("2026", "Q2", "May"), ("2026", "Q2", "Jun"),
+        ("2026", "Q3", "Jul"), ("2026", "Q3", "Aug"), ("2026", "Q3", "Sep"),
+        ("2026", "Q4", "Oct"), ("2026", "Q4", "Nov"), ("2026", "Q4", "Dec"),
+    ];
+
+    /// <summary>One amount a month, in USD millions.</summary>
+    public static IReadOnlyList<ChartSeries> PnlByMonth() =>
+        [Amounts("pnl", "P&L", [6.1m, 3.3m, 1.2m, 2.9m, 4.8m, 5.5m, -3.1m, -0.9m, 2.4m, 3.7m, 4.9m, 1.8m, 0.4m, 5.2m, 6.6m])];
+
+    /// <summary>The books, and the desk each belongs to: Treasury is a book of no desk.</summary>
+    public static readonly (string? Desk, string Book)[] Books =
+    [
+        ("Rates", "USD Swaps"), ("Rates", "EUR Swaps"), ("Rates", "Inflation"),
+        ("Credit", "Investment Grade"), ("Credit", "High Yield"), ("Credit", "Emerging Markets"),
+        ("FX", "Spot and Forwards"), ("FX", "Options"),
+        (null, "Treasury"),
+    ];
+
+    /// <summary>One amount a book beside its budget, in USD millions.</summary>
+    public static IReadOnlyList<ChartSeries> PnlByBook() =>
+    [
+        Amounts("actual", "Actual", [9.8m, 6.4m, 2.2m, 3.1m, -8.2m, -1.2m, 5.6m, 3.6m, 1.4m]),
+        Amounts("budget", "Budget", [7.0m, 6.0m, 2.0m, 2.5m, 1.5m, 1.0m, 6.0m, 4.0m, 1.0m]),
+    ];
+
     /// <summary>What each counterparty owes beside the collateral held against it, in USD millions.</summary>
     public static IReadOnlyList<ChartSeries> ExposureAndCollateral() =>
     [

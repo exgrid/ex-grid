@@ -197,6 +197,14 @@ internal static class ChartWire
         else
             w.WriteNull("scale");
         WriteStrings(w, "labels", axis.Labels);
+        w.WriteStartArray("groups");
+        foreach (var names in axis.Groups)
+        {
+            w.WriteStartArray();
+            foreach (var name in names) w.WriteStringValue(name);
+            w.WriteEndArray();
+        }
+        w.WriteEndArray();
         w.WriteStartArray("named");
         foreach (var (position, label) in axis.Named)
         {

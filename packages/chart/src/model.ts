@@ -192,6 +192,12 @@ export interface ChartAxisOptions {
     readonly scale?: AxisScale;
     /** The categories' labels in their order, for `labels`; position i is label i. */
     readonly labels?: readonly string[];
+    /**
+     * For each label, the names of the groups its position stands in, outermost first (ADR-0755). Neighbours that share a
+     * name have it said once under them, or beside them on a Down axis, and a position named alone is named with its
+     * groups, `North America / Canada`. A list for every label, empty for one in no group.
+     */
+    readonly groups?: readonly (readonly string[])[];
     /** Labels for declared positions, shown in place of the number. */
     readonly named?: readonly NamedPosition[];
     /** How many days a year has when an Amount per period on a Dates axis is drawn per year; 365.25 by default. */
@@ -223,6 +229,8 @@ export interface ChartAxis {
     readonly scale?: AxisScale;
     /** The categories' labels. */
     readonly labels: readonly string[];
+    /** For each label, the names of the groups its position stands in, outermost first (ADR-0755); empty where none is in any. */
+    readonly groups: readonly (readonly string[])[];
     /** The declared positions' labels. */
     readonly named: readonly NamedPosition[];
     /** Days in a year, for an Amount per period on dates. */

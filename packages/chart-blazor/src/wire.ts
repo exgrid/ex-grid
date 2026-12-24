@@ -38,6 +38,8 @@ export interface WireAxis {
     readonly title: string;
     readonly scale: AxisScale | null;
     readonly labels: readonly string[];
+    /** For each label, the names of the groups its position stands in, outermost first; empty where none is in any (ADR-0755). */
+    readonly groups: readonly (readonly string[])[];
     readonly named: readonly (readonly [position: WireNumber, label: string])[];
     readonly daysPerYear: number;
     readonly packed: boolean;
@@ -386,6 +388,7 @@ export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScri
             title: wire.axis.title,
             ...(wire.axis.scale === null ? {} : { scale: wire.axis.scale }),
             labels: wire.axis.labels,
+            groups: wire.axis.groups,
             named,
             daysPerYear: wire.axis.daysPerYear,
             packed: wire.axis.packed,

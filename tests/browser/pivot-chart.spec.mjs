@@ -9,6 +9,7 @@ test.use({ viewport: { width: 1400, height: 1100 } });
 
 const report = (page) => page.locator('.ex-pivot-sheet > .ex-grid');
 const names = (page) => page.locator('.ex-chart .ex-chart-tick-x');
+const groups = (page) => page.locator('.ex-chart .ex-chart-tick-group');
 const legend = (page) => page.locator('.ex-chart .ex-chart-legend-name');
 const stripped = (text) => text.replace(/^[^\p{L}]+/u, '');
 
@@ -37,11 +38,13 @@ test('ADR-0752, CH-28: a press on a closed region\'s bar opens it in the table a
     expect(await rowLabels(page)).toEqual(['Americas', 'APAC', 'EMEA']);
 
     await pressBar(page, '0/text:BOND', 0);
-    await expect(names(page)).toHaveText(['Americas / Credit', 'Americas / FX', 'Americas / Rates', 'APAC', 'EMEA']);
+    await expect(names(page)).toHaveText(['Credit', 'FX', 'Rates', 'APAC', 'EMEA']);
+    await expect(groups(page)).toHaveText(['Americas']);
     expect(await rowLabels(page)).toEqual(['Americas', 'Credit', 'FX', 'Rates', 'APAC', 'EMEA']);
 
     await pressBar(page, '0/text:BOND', 1);
     await expect(names(page)).toHaveText(['Americas', 'APAC', 'EMEA']);
+    await expect(groups(page)).toHaveCount(0);
     expect(await rowLabels(page)).toEqual(['Americas', 'APAC', 'EMEA']);
 });
 
