@@ -10,6 +10,7 @@ import { pivotFoldedText, PivotFormatError, PivotVersionError, readPivotLayoutJs
 import { readChartView } from './chart-view';
 import { figureInputs, readFigureSpec, type FigureSpecReading } from './figure-spec';
 import { readGridViewSpec, type GridViewSpecReading } from './grid-view-spec';
+import { whereAsFilter } from './grid-where';
 import { members, optionalText } from './json-members';
 import { defined, elementAt } from './must';
 import { readSheetViewSpec, type SheetViewSpecReading } from './sheet-view-spec';
@@ -431,7 +432,7 @@ function readView(view: JsonValue, path: string, shape: Shapes): BoardView {
     const spec = member(view, kind);
     switch (kind) {
         case 'grid': {
-            const grid = readGridViewSpec(spec, shape, at);
+            const grid = readGridViewSpec(whereAsFilter(spec, shape, at), shape, at);
             return Object.freeze({ kind, id, title, grid, data: Object.freeze([grid.data]) });
         }
         case 'pivot': return readPivot(id, title, spec, at, shape);

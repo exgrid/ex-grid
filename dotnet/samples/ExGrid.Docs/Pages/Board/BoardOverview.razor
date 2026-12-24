@@ -239,7 +239,7 @@
             series with what each series kind means (the Chart Spec's own definitions, word for word), a pivot's layout,
             its fields' sorts, Hidden Items, Label and Value Filters and its values' Aggregations, a figure with each of
             its parts, and a sheet's cells, formats and formulas. A model given <code>draw_board</code> alone has what it needs to write any of the five. It costs about
-            28,700 characters, some 7,200 tokens, on each turn that offers the tool, the same on every turn, which a provider's prompt cache holds.
+            28,900 characters, some 7,200 tokens, on each turn that offers the tool, the same on every turn, which a provider's prompt cache holds.
             <code>@@ex-grid/board</code>'s <code>boardSpecTool</code> is the same definition, word for word.
         </p>
         <p>
@@ -320,6 +320,20 @@
             Open a trader with the toggle beside the name. Select a desk: the pivot below shows that desk's products. Press
             <em>Send to review</em> with only a trader's row selected, then with the row and every trade under it. In the
             call, change <code>"openLevels"</code> to 0, or a figure's <code>"aggregation"</code>, and leave the field.
+        </DocsExample>
+        <p>
+            "Only December, for Rates and FX" is a grid's <code>where</code>, written as a figure's is: a list of values, or a range
+            with both ends in it, <code>"where": {"day": {"from": "2026-12-01", "to": "2026-12-31"}, "desk": ["Rates", "FX"]}</code>.
+            The grid opens filtered on those columns, and the filter is the user's from there: the header shows it, and the column
+            menu changes it or lifts it, as one they had set themselves. So the grid must show each column it is kept by, and a call
+            that leaves one out is refused with the reason. The answer names the columns and says how many rows are left. Under
+            <code>filter</code> a grid takes the filter of a saved View State instead; a grid with both is refused.
+        </p>
+        <DocsExample Title="December's trades, of two desks" Builtin="typeof(WhereBoardBuiltin)" Mud="typeof(WhereBoardMud)"
+                     Files="@(["Examples/Board/WhereBoard.cs"])">
+            Lift the filter on <em>Desk</em> from its column menu: Credit's trades come in, and the figure above, which the model
+            drew for the two desks, stays. In the call, take <code>{"column": "day", "header": "Day"}</code> out of the grid's
+            columns and leave the field, to read what the model is told.
         </DocsExample>
         <p>
             "Show the variance against budget, and the margin" asks for two columns the table does not have. The model writes them
