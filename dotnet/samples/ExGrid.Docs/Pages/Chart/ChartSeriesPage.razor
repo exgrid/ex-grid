@@ -31,7 +31,8 @@
             stack: a level or a rate added to another is no quantity, and is refused by name, as are a stack across the
             two vertical axes and one whose series are written by different format codes. In Blazor, write a stacked
             series with a <code>FormatCode</code>, not a <code>Format</code>: the total is a value your function was
-            never handed.
+            never handed. A click on a bar, stacked or not, raises <code>OnPointClick</code> with that bar's series and
+            position.
         </p>
         <p>
             A missing value draws no bar, where a value of zero draws a line on the axis, and the tooltip says

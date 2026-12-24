@@ -51,3 +51,15 @@ for (const [section, angle, slant] of [['#notionals', 45, 'at a slant'], ['#narr
         }
     });
 }
+
+test('ADR-0750: a click low on a bar names that bar, not the one beside it whose end is nearer @behaviour', async ({ page }) => {
+    const chart = page.locator('#by-desk .ex-chart');
+    // FX: Actual is 9.2 and Budget beside it is 10, so near the axis both ends are far, and Actual's is the nearer.
+    const { x, y } = await chart.locator('g.ex-chart-series[data-series="budget"] .ex-chart-bars').evaluate((bars) => {
+        const [, left, top, right, foot] = /^M([\d.]+),([\d.]+)H([\d.]+)V([\d.]+)/.exec(bars.getAttribute('d').split('Z')[1]).map(Number);
+        const svg = bars.ownerSVGElement.getBoundingClientRect();
+        return { x: svg.x + (left + right) / 2, y: svg.y + foot - (foot - top) / 5 };
+    });
+    await page.mouse.click(x, y);
+    await expect(page.locator('#clicked')).toHaveText('Clicked budget at FX.');
+});

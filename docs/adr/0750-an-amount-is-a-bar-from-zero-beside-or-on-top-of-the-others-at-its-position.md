@@ -53,6 +53,10 @@ redraws another (CH-2), and leaving a hole where the hidden series was would rea
 
 A line, a step or a mark of the same panel is drawn over the bars, at the middle of the group.
 
+**A click on a bar names that bar's series**, wherever on the bar it falls: the nearest value at the pointer's height,
+which a click names on a line chart ([ADR-0258](0258-the-selection-bridge-follows-the-rows-it-was-made-from.md)),
+would often be the end of the bar beside it. A line drawn over the bars is named within reach of its marker.
+
 ### On top: a Stack is named, and adds up only Amounts
 
 Amounts of one panel that name the same **Stack** (`stack: 'Desks'`) share one place, on top of one another in the

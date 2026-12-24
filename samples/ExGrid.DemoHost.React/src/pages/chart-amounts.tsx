@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { ChartDefinition, type ChartSeriesOptions } from '@ex-grid/chart';
 import { ExChart } from '@ex-grid/chart-react';
 import { DemoNav } from '../demo-nav';
@@ -58,6 +58,7 @@ const flows = new ChartDefinition({
 /** The page /chart-amounts, React's alone (ADR-0750): two amounts a desk side by side, a stack of both signs with one
  * value missing, sixteen counterparties whose names do not fit side by side, wide and narrow, and a swap's cash flows on their dates. */
 export function ChartAmounts(): ReactElement {
+    const [clicked, setClicked] = useState('No bar clicked yet.');
     return (
         <>
             <DemoNav route="chart-amounts" />
@@ -68,7 +69,9 @@ export function ChartAmounts(): ReactElement {
             </p>
             <section id="by-desk">
                 <h2>P&amp;L by desk, actual beside budget</h2>
-                <ExChart definition={byDesk} title="P&L by desk" width={720} height={280} />
+                <ExChart definition={byDesk} title="P&L by desk" width={720} height={280}
+                    onPointClick={click => { setClicked(`Clicked ${click.seriesId} at ${String(desks[click.position])}.`); }} />
+                <p id="clicked">{clicked}</p>
             </section>
             <section id="explained">
                 <h2>What the P&amp;L came from</h2>
