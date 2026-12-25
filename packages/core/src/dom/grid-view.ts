@@ -46,11 +46,11 @@ import {
     keyDefault, selectionOf, typedField, typeText, type HeldInput, type PendingCommit, type GridTurn,
 } from './pending-commit';
 import { HeldTextCommit } from './held-text-commit';
-import { EditHistory, isHistoryInput, type EditState } from './edit-history';
+import { EditHistory, isHistoryInput } from './edit-history';
 import type { GridMetrics, GridHeaderDisplay } from '../grid-metrics';
 import type { CellAppearance, FilledText, CellTextMeasure } from '../cells/cell-appearance';
 import { frozenList } from '../frozen-list';
-import { defined, elementAt, itemAt, unreachable } from '../must';
+import { defined, itemAt, unreachable } from '../must';
 import { isThenable } from '../thenable';
 import { editingKeysByMode } from '../keys/editing-keys';
 import {
@@ -73,7 +73,7 @@ import {
 } from '../selection/range';
 import { fillHandleRange, type FillHandleCorner } from '../selection/fill-rules';
 import { selectionHandleAt, selectionHandleMove, touchFillHandleAt, type SelectionHandleCorner } from '../selection/selection-handle';
-import { gripResizes, gripCursor, type ReadableEdge, type ReferenceGripKind } from '../paint/selection-styles';
+import type { ReadableEdge } from '../paint/selection-styles';
 import { Selection } from '../selection/selection';
 import { nextSort } from '../query/sort';
 import type { GridSource, GridSourceState } from '../source/grid-source';
@@ -83,7 +83,6 @@ import type { SummaryFigure } from '../summary/summary-accumulator';
 import { distinctKeyOf, refuseRepeatedRow, refuseRepeatedRows } from '../source/distinct-rows';
 import { keyOf, type RowKey, type RowKeyOf } from '../source/row-key';
 import { rowRange, type RowRange } from '../viewport/row-range';
-import { clamp } from '../viewport/checks';
 import { ViewportBox } from '../viewport/viewport-box';
 import { PageGeometry } from '../viewport/page-geometry';
 import { GroupSpanIndex } from '../viewport/group-spans';
@@ -103,7 +102,7 @@ import { cellBox, editorAway, keyFieldBox, opensAnEdit } from './cell-editing';
 import {
     boundaryLeftPx, columnsResizedWith, dragThresholdPx, dropBoundaries, grabbedAt, guideLeftPx, nearestBoundary, type ColumnGesture,
 } from './column-gestures';
-import { fieldLines, fieldText, handOver, hasLines, oneLine, writeField, type EditorField } from './editor-lines';
+import { fieldLines, fieldText, handOver, hasLines, oneLine, builtInEditor, type EditorField } from './editor-lines';
 import { declaredWidthPxOf, isFirstOf, mergedClasses, mergedRowOf, type MergedPiece } from './merged-paint';
 import { noRepeats, RepeatedValues, type RepeatedCell, type RepeatedRow } from './repeated-values';
 import { ColumnPlaces, overhangsOf, type OverhangPiece } from './overhang';
@@ -129,10 +128,7 @@ import {
     headerOf, type GridAction, type GridColumn, type GridTemplate, type GridTemplateCell, type HeadingGap, type ResolvedColumn,
 } from './grid-column';
 import { moveByKey, movingKinds, type KeyReveal } from './key-moves';
-import {
-    selectionLayers, type CellButtonPaint, type FillPaint, type GripPaint, type LayerGrip, type LayerPiece, type PointPaint,
-    type SelectionLayers,
-} from './selection-layers';
+import { selectionLayers, type CellButtonPaint, type FillPaint, type LayerPiece, type SelectionLayers } from './selection-layers';
 import { SummaryMenu, toggledFigures } from './summary-menu';
 import { rowsMovedUnder, selectsTwoCells, summaryFiguresShown, SummaryBox, SummaryQuestions, type SummaryAnswerer } from './selection-summary';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
@@ -168,11 +164,10 @@ import { monthAfter, type CalendarMonth } from '../query/iso-days';
 import { isBlank } from '../query/query-engine';
 import { browserDay, periodCondition } from '../chrome/period-condition';
 import { checkedCompletion, CompletionBox, completionKey, completionPlace, type CompletionPlace } from './completion';
-import { checkedRewrite, pointArrowOf, pointStep, type GridPointState, type PointOptions } from './point-mode';
-import { acceptCandidate, EditorCompletion, EditorHint, replaceSpan } from '../cells/editor-text';
+import { acceptCandidate, EditorCompletion, EditorHint } from '../cells/editor-text';
 import { ReferenceOutlines, withinExtent } from './reference-outlines';
 import { OwnStyleSheet, writeStyle, writeAttribute } from './own-styles';
-import { ReferenceHighlights, ReferenceTextLayer, type ColouredStretch, type PointedSpan } from './reference-text';
+import { ReferenceHighlights, ReferenceTextLayer, type ColouredStretch } from './reference-text';
 import type { ReferenceColouring } from '../cells/reference-colouring';
 import { isImeKey } from './ime-key';
 import type { ViewportSize, GridDeclaredKeyPress, GridViewRead, ViewPlace, GridOptions } from './grid-options';
@@ -193,17 +188,12 @@ import { ErrorStep } from './error-step';
 import { Copies } from './copies';
 import { Pastes } from './pastes';
 import { LiveRegion } from './live-region';
+import { EditText } from './edit-text';
+import { Pointing } from './pointing';
+import { ReferenceDrag } from './reference-drag';
 
 /** Where the fill handle stands: the range it fills from and the corner it is drawn at (ADR-0050, item 5). */
 type FillHandleAt = { readonly range: SelectionRange; readonly corner: FillHandleCorner };
-
-// A grip as it was drawn (ADR-0480): in the pinned layer or the scrolling one, and in a band of Pinned Rows, whose
-// rows it stands over, or among the scrolling rows (ADR-0600).
-interface DrawnGrip {
-    readonly grip: LayerGrip;
-    readonly pinned: boolean;
-    readonly band?: RowRange;
-}
 
 // The Selection Handle as its layer drew it (ADR-0700): its box's top-left in the layer, and the layer.
 interface DrawnSelectionHandle {
@@ -398,11 +388,6 @@ const pointHeights = Object.freeze({
  */
 const tallestProbePx = 33_554_432;
 const lowerProbesPx: readonly number[] = Object.freeze([16_777_216, 8_388_608, 4_194_304]);
-
-// What the writes of one pointing join in the edit's undo history: the References written as the outline moves, by
-// press, drag or key, are one step, as is text written from outside and taken back (ADR-0380 section 3's note of
-// 2026-11-07).
-const pointingWrites: object = Object.freeze({});
 
 /** How long the Focus must stand on a cell, or the pointer rest over it, before its message opens (ADR-0034): the
  * intent to read, which is not the stillness the settle measures, so a number of its own. */
@@ -727,63 +712,6 @@ interface ReferenceTextLayers {
     readonly style: OwnStyleSheet;
     readonly cell: ReferenceTextLayer;
     readonly bar: ReferenceTextLayer;
-}
-
-/**
- * A Reference Outline's grip drag (ADR-0480): the edit it was pressed in, the Reference's span in the text as it now
- * stands and the text last written, the range drawn when it was pressed and the one reached since, what the drag
- * holds still (the cell pressed, for a move; the opposite corner, for a resize), and the edit as it was, which Escape
- * puts back.
- */
-interface GripDrag {
-    readonly edit: object;
-    readonly resizes: boolean;
-    readonly from: SelectionRange;
-    readonly held: CellPosition;
-    readonly start: number;
-    length: number;
-    written: string;
-    reached: SelectionRange;
-    readonly before: GripBefore;
-}
-
-/** The edit as a grip drag found it (ADR-0480, section 6). */
-interface GripBefore {
-    readonly text: string;
-    readonly selectionStart: number;
-    readonly selectionEnd: number;
-    readonly mode: 'overwrite' | 'caret' | 'point';
-    readonly pointer: Selection | undefined;
-    readonly pointStart: number;
-    readonly pointLength: number;
-    readonly pointWritten: string | undefined;
-}
-
-// The corner of `range` across from the square `kind` names: what a resize holds still (ADR-0480).
-function oppositeCorner(range: SelectionRange, kind: ReferenceGripKind): CellPosition {
-    const top = kind === 'bottomLeft' || kind === 'bottomRight';
-    const left = kind === 'topRight' || kind === 'bottomRight';
-    return cellPosition(top ? range.topRow : bottomRow(range), left ? range.leftColumn : rightColumn(range));
-}
-
-// The cell of `range` nearest a press at `at` on the edge `kind` names: what a move holds (ADR-0480). Across the edge
-// it is the edge's own row or column, whatever `at` says there, as half the edge's strip lies outside the range.
-function edgeCellOf(range: SelectionRange, kind: ReferenceGripKind, at: CellPosition): CellPosition {
-    const row = kind === 'top' ? range.topRow : kind === 'bottom' ? bottomRow(range) : clamp(at.row, range.topRow, bottomRow(range));
-    const column = kind === 'left' ? range.leftColumn : kind === 'right' ? rightColumn(range) : clamp(at.column, range.leftColumn, rightColumn(range));
-    return cellPosition(row, column);
-}
-
-/** An open edit's Point as it stood before a write from outside: what taking the write back returns it to. */
-interface PointBefore {
-    readonly text: string;
-    readonly caret: number;
-    readonly mode: 'overwrite' | 'caret' | 'point';
-    readonly pointer: Selection | undefined;
-    readonly start: number;
-    readonly length: number;
-    readonly written: string | undefined;
-    readonly fromOutside: boolean;
 }
 
 // Work of the Consumer's in the Input Order (ADR-0240 sections 6 and 12, ADR-0330 section 10), from the place it took
@@ -1414,27 +1342,6 @@ export class GridView<Row> {
     #layerInputs: Readonly<Record<string, unknown>> | undefined;
     // The References coloured and outlined (ADR-0057): the colouring, the columns and the key colours.
     readonly #referenceOutlines = new ReferenceOutlines();
-    // Point (ADR-0051): the pointing outline as a Focus and an Extent of its own, a one-range selection moved by the
-    // transitions the Selection's own use; the span of the text its Reference occupies, and the text as the core last
-    // wrote it. Pointing stands only while the editor's text is still that text and its caret stands after it: anything
-    // typed ends it, as a caret moved does.
-    #pointer: Selection | undefined;
-    #pointStart = 0;
-    #pointLength = 0;
-    #pointWritten: string | undefined;
-    #pointDragging = false;
-    // A Reference Outline's grip drag (ADR-0480): what it was pressed on and against, and what it has reached. The
-    // grips as last drawn, each element with what it is, so a press on one is read without the layout.
-    #gripDrag: GripDrag | undefined;
-    readonly #gripElements = new WeakMap<Element, DrawnGrip>();
-    // Whether what Point wrote was handed in from outside (ADR-0058): no outline stands over this grid's cells for
-    // it, and F4 and the arrows change nothing while it stands. With it, the edit as it was before that write.
-    #pointedFromOutside = false;
-    #pointBefore: PointBefore | undefined;
-    // Whether what Point wrote stands with no outline, which stood over rows another set has replaced (#takeRowSet):
-    // the next arrow or press points afresh, from where pointing starts among the rows shown, and writes in its place.
-    #pointAside = false;
-    #pointStateTold: GridPointState = 'none';
     // Completion (ADR-0051): the answer shown and the candidate chosen in it, the number of the last question asked (an
     // answer to any other is stale and dropped, DC-18), and the text and caret the core last saw, so a caret the field
     // reports moved asks again and one that stayed does not. The caret is -1 while not known.
@@ -1448,9 +1355,6 @@ export class GridView<Row> {
     #referenceText: ReferenceTextLayers | undefined;
     // The editor surface an IME composes in, which its layer never shows over.
     #composingIn: EditorField | undefined;
-    // Options handed over while an edit is open: the next pass tells the Point state as they left it, when it is not
-    // what the Consumer last heard, through whichever handler it now hands.
-    #pointStateOwed = false;
     #shadeHolds = false;
 
     // The Settled Mark (ADR-0220).
@@ -1481,6 +1385,11 @@ export class GridView<Row> {
             get columnNames() { return view.#columnNames; },
             get visible() { return view.#visible; },
             get editing() { return view.#edit !== undefined; },
+            get openEdit() { return view.#edit; },
+            away: edit => view.#away(edit),
+            get editText() { return view.#editText; },
+            get point() { return view.#point; },
+            get referenceOutlines() { return view.#referenceOutlines; },
             rowAt: row => view.#rowAt(row),
             rowNumberOf: index => view.#rowNumberOf(index),
             rowNumbered: index => view.#rowNumbered(index),
@@ -1489,11 +1398,13 @@ export class GridView<Row> {
             get header() { return view.#header; },
             get headerPx() { return view.#headerPx; },
             get styles() { return view.#styles; },
+            get bar() { return view.#bar; },
             get geometry() { return view.#geometry; },
             get scrollLeftPx() { return view.#scrollLeftPx; },
             cellUnder: event => view.#cellUnder(event),
             pointOf: event => view.#pointOf(event),
             readableEdge: (visible, geometry) => view.#readableEdge(visible, geometry),
+            bandRowAt: (band, px) => view.#bandRowAt(band, px),
             inRowHeadings: event => view.#inRowHeadings(event),
             columnUnderHeader: event => view.#columnUnderHeader(event),
             onGridKeyboard: target => view.#onGridKeyboard(target),
@@ -1512,12 +1423,17 @@ export class GridView<Row> {
             focusAt: target => { view.#focusAt(target); },
             revealAndFollow: focus => { view.#revealAndFollow(focus); },
             revealColumns: (first, last) => { view.#revealColumns(first, last); },
+            revealReached: (target, extending) => { view.#revealReached(target, extending); },
             labelOf: id => view.#labelOf(id),
             sayRefusal: words => { view.#live.sayRefusal(words); },
             refuse: (refusal, column, row) => { view.#live.refuse(refusal, column, row); },
             say: sentence => { view.#live.say(sentence); },
             invalidate: () => { view.#invalidate(); },
             askSummaryAgain: () => { view.#askSummaryAgain(); },
+            afterTyping: edit => { view.#afterTyping(edit); },
+            askReferences: () => { view.#askReferences(); },
+            requestCompletion: (edit, listed, caret) => { view.#requestCompletion(edit, listed, caret); },
+            closeCompletion: () => { view.#closeCompletion(); },
             get findPlace() { return view.#findPlace; },
             standFindPlace: panel => { view.#standFindPlace(panel); },
             closePopover: giveBack => { view.#closePopover(giveBack); },
@@ -1531,6 +1447,7 @@ export class GridView<Row> {
             stepInTurn: step => view.#stepInTurn(step),
             pendStep: (landed, stepping, cancelled) => { view.#pendStep(landed, stepping, cancelled); },
             pend: (answer, pending, retake, answered, failed) => { view.#pend(answer, pending, retake, answered, failed); },
+            get answerOut() { return view.#answerOut; },
             get pendingUnderWay() { return view.#pendingUnderWay; },
             inOrder: handling => view.inOrder(handling),
             placeWork: work => { view.#placeOwnWork(work); },
@@ -1574,6 +1491,12 @@ export class GridView<Row> {
     readonly #copies = new Copies<Row>(this.#host);
     // Pastes into the grid (ADR-0014, ADR-0035).
     readonly #pastes = new Pastes<Row>(this.#host);
+    // The open edit's text, over both the surfaces it is typed in (ADR-0051).
+    readonly #editText = new EditText<Row>(this.#host);
+    // Point (ADR-0051): the outline an open edit's Reference is written by.
+    readonly #point = new Pointing<Row>(this.#host);
+    // A Reference dragged by its outline (ADR-0480).
+    readonly #referenceDrag = new ReferenceDrag<Row>(this.#host);
 
     constructor(root: HTMLElement, options: GridOptions<Row>, reports: BrowserReports) {
         this.#root = root;
@@ -1718,7 +1641,7 @@ export class GridView<Row> {
         // heard on the band whichever field stands in it.
         this.#bar.band.addEventListener('keyup', this.#onBarCaret);
         this.#bar.band.addEventListener('mouseup', this.#onBarCaret);
-        this.#bar.band.addEventListener('compositionend', this.#onEditComposed);
+        this.#bar.band.addEventListener('compositionend', this.#editText.onComposed);
         this.#hearSurface(this.#bar.band);
         this.#filterRow = new FilterRow(doc, `${this.#ids}filters`, reports.clock, {
             ask: (name, spec) => {
@@ -2166,8 +2089,8 @@ export class GridView<Row> {
         this.#edit?.slot?.dispose();
         this.#edit = undefined;
         this.#tellEditing();
-        this.#endPointing();
-        this.#tellPointState();
+        this.#point.end();
+        this.#point.tell();
         // A declaration this grid answered for is answered no more: its steps find no grid.
         this.#pointed.bind(undefined);
         // The keys go with the edit: a Consumer outlining a table's column for them hears that none is read (ADR-0057).
@@ -2387,15 +2310,7 @@ export class GridView<Row> {
         // A Placeholder wears its position's heading, and is painted again with new labels.
         if (taken.rowHeadings !== was?.rowHeadings || taken.rowHeadingGaps !== was?.rowHeadingGaps) this.#placeholders = new Map();
         if (taken.summaryFigures !== was?.summaryFigures) this.#summaryChoice = undefined;
-        const pointWithdrawn = taken.point.pointAt === undefined || taken.point.referenceText === undefined;
-        const pointed = this.#edit;
-        if (pointed !== undefined && pointWithdrawn && pointed.mode === 'point') {
-            // Pointing taken away mid-edit: what it wrote stays, and the edit goes on as typing leaves it.
-            this.#endPointing();
-            this.#setDragging(false);
-            pointed.mode = this.#modeAfterPointing(pointed);
-        }
-        this.#pointStateOwed = pointed !== undefined;
+        this.#point.review();
         if (taken.completeEditorText === undefined && was?.completeEditorText !== undefined) this.#closeCompletion();
         this.#pointed.bind(taken.pointedAt);
         this.#find.reviewPanel();
@@ -2655,10 +2570,7 @@ export class GridView<Row> {
         this.#lookForFocusRow();
         this.#raiseSelection();
         this.#referenceOutlines.tellKeys(this.#colouring(), this.#options.referenceOutlines.onReferenceKeyColoursChanged);
-        if (this.#pointStateOwed) {
-            this.#pointStateOwed = false;
-            this.#tellPointState();
-        }
+        this.#point.tellOwed();
         void this.#summary.settle(() => this.#summaryAnswerer, this.#options.onSelectionSummaryChanged);
         void this.#errorCount.settle(this.#options.countErrors);
         this.#lookSettled();
@@ -3437,7 +3349,7 @@ export class GridView<Row> {
             // keyboard: its root, its Keyboard Field, or an editor surface.
             const edit = this.#edit;
             const held = this.#onGridKeyboard(event.target)
-                || (edit !== undefined && (this.#inEditor(edit, event.target) || event.target === this.#bar.text));
+                || (edit !== undefined && (this.#editText.holds(edit, event.target) || event.target === this.#bar.text));
             if (event.key === 'Alt' && held) this.#raiseDeclaredKey(event, press);
             return;
         }
@@ -3465,7 +3377,7 @@ export class GridView<Row> {
             return;
         }
         // A grip drag is the innermost layer Escape peels: the Reference goes back, and the edit stays (ADR-0480, section 6).
-        if (escape && !event.repeat && this.#gripDrag !== undefined && this.#cancelGripDrag()) {
+        if (escape && !event.repeat && this.#referenceDrag.dragging && this.#referenceDrag.cancel()) {
             this.#taken(event);
             return;
         }
@@ -3502,7 +3414,7 @@ export class GridView<Row> {
         }
         const edit = this.#edit;
         // The Formula Bar's text is the editor's second surface, and its keys are the editor's (ADR-0051).
-        if (edit !== undefined && (this.#inEditor(edit, event.target) || event.target === this.#bar.text)) {
+        if (edit !== undefined && (this.#editText.holds(edit, event.target) || event.target === this.#bar.text)) {
             if (this.#raiseDeclaredKey(event, press)) return;
             this.#onEditorKey(event, press, edit);
             return;
@@ -4451,14 +4363,14 @@ export class GridView<Row> {
                 : this.#rowGripPoint(event);
         // A Reference Outline's grip (ADR-0480) takes the pointer of its own, for its cursor: where it was drawn says
         // where on the rows the press is.
-        const grip = event.button === 0 && isA(event.target, 'Element') ? this.#gripElements.get(event.target) : undefined;
+        const grip = event.button === 0 ? this.#referenceDrag.gripAt(event.target) : undefined;
         // Otherwise only a press on the rows' own box, whose cells take no pointer events: its offsets are the
         // Viewport's, which the arithmetic reads (ADR-0012). Or on the scroll content where the rows' box had not been
         // painted yet when the browser aimed the press (#pointOf).
         if (event.button === 0 && !secondary && this.#beginRowResize(event)) return;
         if (event.button !== 0 || (grip === undefined && event.target !== this.#viewport && event.target !== this.#spacer)) return;
         const modified = event.shiftKey || event.ctrlKey || event.metaKey || event.altKey;
-        if (grip !== undefined && !modified && this.#pressGrip(grip.grip, this.#cellAtGrip(event, grip, true))) {
+        if (grip !== undefined && !modified && this.#referenceDrag.press(grip.grip, this.#referenceDrag.cellAt(event, grip, true))) {
             this.#answered += 1;
             event.preventDefault();
             this.#invalidate();
@@ -4469,7 +4381,7 @@ export class GridView<Row> {
         const grabbed = grip !== undefined || event.shiftKey || event.ctrlKey || event.metaKey ? undefined : this.#fillHandle.under(event);
         this.#reconcileSelection();
         // With a modifier, a press on a grip is the press on the cell beneath it (ADR-0480, section 3).
-        const at = grip === undefined ? this.#cellUnder(event) : this.#cellAtGrip(event, grip);
+        const at = grip === undefined ? this.#cellUnder(event) : this.#referenceDrag.cellAt(event, grip);
         if (at === undefined) return;
         if (grip === undefined && this.#inRowHeadings(event)) {
             this.#pressRowHeading(event, at.row);
@@ -4478,11 +4390,11 @@ export class GridView<Row> {
         this.#answered += 1;
         // A press on a cell while editing may point, and then commits nothing: the keyboard stays in the editor
         // (ADR-0051).
-        if (this.#pointPress(event, at)) {
+        if (this.#point.press(event, at)) {
             event.preventDefault();
             // The press is the user's own way back to the edit: a keyboard that had gone to a control on the page
             // comes back with it, to the surface the edit is typed in, its selection what Point wrote (ADR-0058, SH-35).
-            const surface = this.#edit === undefined ? undefined : this.#surfaceOf(this.#edit);
+            const surface = this.#edit === undefined ? undefined : this.#editText.surface(this.#edit);
             if (surface !== undefined && this.#root.ownerDocument.activeElement !== surface) surface.focus({ preventScroll: true });
             return;
         }
@@ -4532,14 +4444,14 @@ export class GridView<Row> {
         const at = this.#cellUnder(event);
         if (at === undefined) return;
         // A grip drag (ADR-0480) scrolls at the edge as a selecting drag does (section 7).
-        if (this.#gripDrag !== undefined) {
-            this.#moveGripDrag(at);
+        if (this.#referenceDrag.dragging) {
+            this.#referenceDrag.move(at);
             const gripY = this.#viewportYOf(event);
             if (gripY !== undefined) this.#updateEdgeBand(event.offsetX - this.#scrollLeftPx, gripY);
             return;
         }
-        if (this.#pointDragging) {
-            this.#pointDrag(at);
+        if (this.#point.dragging) {
+            this.#point.drag(at);
             return;
         }
         if (this.#fillHandle.dragging ? this.#fillHandle.move(at) : this.#apply(this.#held.selection.extendTo(at, this.#extent))) this.#invalidate();
@@ -4565,9 +4477,9 @@ export class GridView<Row> {
         // a move between (ADR-0050, item 1; ADR-0012).
         if (this.#headingDrag && this.#headingHears(event)) this.#moveHeadingDrag(event);
         // A grip drag's release counts as a move: a fast one reaches its cell with no move between (ADR-0480, section 8).
-        if (this.#gripDrag !== undefined && event.target === this.#viewport) {
+        if (this.#referenceDrag.dragging && event.target === this.#viewport) {
             const at = this.#cellUnder(event);
-            if (at !== undefined) this.#moveGripDrag(at);
+            if (at !== undefined) this.#referenceDrag.move(at);
         }
         // A fill-handle drag is raised where it is released, and over no cell where it was last reached.
         if (this.#fillHandle.dragging) {
@@ -4963,7 +4875,7 @@ export class GridView<Row> {
                 choices.listed = checkedChoices(later, column.name);
                 const edit = this.#edit;
                 if (this.#destroyed || edit?.choices !== choices) return;
-                this.#showChoices(edit, this.#editorText(edit));
+                this.#showChoices(edit, this.#editText.of(edit));
                 this.#invalidate();
             }),
         };
@@ -4974,7 +4886,7 @@ export class GridView<Row> {
     // names, else the first where nothing else may be written. An empty text marks none, so Enter over it writes a
     // Blank; and the text the edit opened on narrows nothing, so the list opens whole.
     #showChoices(edit: OpenEdit<Row>, text: string): void {
-        this.#completionSeen = { text, caret: this.#caretOf(edit) };
+        this.#completionSeen = { text, caret: this.#editText.caret(edit) };
         this.#completion = undefined;
         this.#completionAsked += 1;
         this.#invalidate();
@@ -5013,11 +4925,11 @@ export class GridView<Row> {
             return false;
         }
         const shown = this.#completionListOpen() ? this.#completion : undefined;
-        const text = this.#editorText(edit);
+        const text = this.#editText.of(edit);
         const marked = shown === undefined || shown.selected === -1 ? undefined : itemAt(shown.answer.candidates, shown.selected).insert;
         const editor = itemAt(this.#options.columns, edit.cell.column).editor;
         const chosen = marked ?? (editor?.kind === 'choice' && editor.allowOther !== true ? choiceNamed(choices.listed, text) : undefined);
-        if (chosen !== undefined && chosen !== text) this.#writeEditText(edit, chosen, chosen.length, chosen.length);
+        if (chosen !== undefined && chosen !== text) this.#editText.write(edit, chosen, chosen.length, chosen.length);
         this.#closeCompletion();
         return true;
     }
@@ -5026,9 +4938,9 @@ export class GridView<Row> {
     #stepNumber(edit: OpenEdit<Row>, up: boolean): boolean {
         const { editor } = itemAt(this.#options.columns, edit.cell.column);
         if (editor?.kind !== 'number' || editor.step === undefined) return false;
-        const text = this.#editorText(edit);
+        const text = this.#editText.of(edit);
         const stepped = steppedText(editor, text, up, this.#options.culture);
-        if (stepped !== undefined && stepped !== text) this.#writeEditText(edit, stepped, stepped.length, stepped.length);
+        if (stepped !== undefined && stepped !== text) this.#editText.write(edit, stepped, stepped.length, stepped.length);
         return true;
     }
 
@@ -5041,7 +4953,7 @@ export class GridView<Row> {
         const { calendar } = edit;
         const { editor, column } = itemAt(this.#options.columns, edit.cell.column);
         if (calendar === undefined || editor?.kind !== 'date') return false;
-        const text = this.#editorText(edit);
+        const text = this.#editText.of(edit);
         const context = this.#entryContext(undefined);
         const read = dayOfEntry(column, text, context);
         if (canonical === 'Alt+ArrowDown') {
@@ -5055,7 +4967,7 @@ export class GridView<Row> {
             const { choosing } = calendar;
             calendar.open = false;
             calendar.choosing = undefined;
-            if (choosing !== undefined && choosing.from !== text) this.#writeEditText(edit, choosing.from, choosing.from.length, choosing.from.length);
+            if (choosing !== undefined && choosing.from !== text) this.#editText.write(edit, choosing.from, choosing.from.length, choosing.from.length);
             this.#invalidate();
             return true;
         }
@@ -5069,9 +4981,9 @@ export class GridView<Row> {
     // Writes a day into the editor, the time its text held kept.
     #writeDay(edit: OpenEdit<Row>, day: IsoDay): void {
         const { column } = itemAt(this.#options.columns, edit.cell.column);
-        const text = this.#editorText(edit);
+        const text = this.#editText.of(edit);
         const next = entryOfDay(column, text, day, this.#entryContext(undefined));
-        if (next !== text) this.#writeEditText(edit, next, next.length, next.length);
+        if (next !== text) this.#editText.write(edit, next, next.length, next.length);
         this.#completionSeen = { text: next, caret: next.length };
         this.#invalidate();
     }
@@ -5097,7 +5009,7 @@ export class GridView<Row> {
     }
 
     #calendarMonth(edit: OpenEdit<Row>, calendar: EditCalendar): CalendarMonth {
-        const { year, month } = calendar.month ?? dayOfEntry(itemAt(this.#options.columns, edit.cell.column).column, this.#editorText(edit), this.#entryContext(undefined)) ?? calendar.today;
+        const { year, month } = calendar.month ?? dayOfEntry(itemAt(this.#options.columns, edit.cell.column).column, this.#editText.of(edit), this.#entryContext(undefined)) ?? calendar.today;
         return { year, month };
     }
 
@@ -5111,7 +5023,7 @@ export class GridView<Row> {
             box.element.remove();
             return;
         }
-        const chosen = dayOfEntry(column, this.#editorText(edit), this.#entryContext(undefined));
+        const chosen = dayOfEntry(column, this.#editText.of(edit), this.#entryContext(undefined));
         const { min, max } = editor;
         box.paint({
             month: this.#calendarMonth(edit, edit.calendar), chosen: chosen !== undefined && dayAllowed(chosen, editor) ? chosen : undefined, today: edit.calendar.today,
@@ -5119,7 +5031,7 @@ export class GridView<Row> {
             previousLabel: this.#labelOf(columnEditorLabelIds.previousMonth), nextLabel: this.#labelOf(columnEditorLabelIds.nextMonth),
         });
         this.#standUnderEditor(box.element, edit, place);
-        const field = this.#surfaceOf(edit);
+        const field = this.#editText.surface(edit);
         if (field === undefined) return;
         writeAttribute(field, 'aria-controls', box.gridId);
         if (edit.calendar.choosing !== undefined && chosen !== undefined) writeAttribute(field, 'aria-activedescendant', box.dayId(chosen));
@@ -5352,7 +5264,7 @@ export class GridView<Row> {
             this.#closeCompletion();
             this.#completionSeen = { text, caret: surface === 'bar' ? -1 : text.length };
         }
-        this.#tellPointState();
+        this.#point.tell();
     }
 
     // The editor's own events, heard on the core's field or on the box a Chrome draws its field in.
@@ -5368,7 +5280,7 @@ export class GridView<Row> {
         element.addEventListener('keyup', this.#onEditorCaret);
         element.addEventListener('mouseup', this.#onEditorCaret);
         // A composition ended in either surface is a step of the edit's history of its own.
-        element.addEventListener('compositionend', this.#onEditComposed);
+        element.addEventListener('compositionend', this.#editText.onComposed);
         // The coloured text is laid over the core's own field only, whose text it is measured to match (ADR-0057).
         if (slot === undefined) this.#hearSurface(builtInEditor(element));
     }
@@ -5382,15 +5294,15 @@ export class GridView<Row> {
             if (edit.slot === undefined) this.#takeLines(edit);
             this.#bar.takeLines();
         }
-        const field = this.#surfaceOf(edit);
+        const field = this.#editText.surface(edit);
         if (isA(field, 'HTMLTextAreaElement')) {
             typeText(field, '\n', 'insertLineBreak');
             return;
         }
         // A Chrome that has drawn an `input` shows the break as a space until it draws a text area, if it does: the text is
         // the core's, and holds the break whatever is typed meanwhile.
-        const { text, start, end } = this.#editState(edit);
-        this.#writeEditText(edit, `${text.slice(0, start)}\n${text.slice(end)}`, start + 1, start + 1);
+        const { text, start, end } = this.#editText.state(edit);
+        this.#editText.write(edit, `${text.slice(0, start)}\n${text.slice(end)}`, start + 1, start + 1);
         edit.slot?.review();
         this.#afterTyping(edit);
         this.#invalidate();
@@ -5483,11 +5395,11 @@ export class GridView<Row> {
     #onEditorKey(event: KeyboardEvent, press: KeyPress, edit: OpenEdit<Row>): void {
         const canonical = canonicalKey(press);
         // A caret the field moved since Point wrote ends pointing before the key is decided (ADR-0051).
-        this.#settlePointCaret(edit);
+        this.#point.settleCaret(edit);
         // F4 is taken while an edit is open where the Consumer rewrites References, and only then (ADR-0051).
         if (canonical === 'F4' && this.#options.point.cycleReference !== undefined) {
             this.#taken(event);
-            this.#cycleReferenceKey(edit, this.#options.point.cycleReference);
+            this.#point.cycle(edit, this.#options.point.cycleReference);
             return;
         }
         // Ctrl+Z and Ctrl+Y walk the edit's own history, whatever a list or Point shows (ADR-0380 section 3's note of
@@ -5496,13 +5408,13 @@ export class GridView<Row> {
         const step = resolveKey(press).kind;
         if (step === 'undo' || step === 'redo') {
             this.#taken(event);
-            this.#walkHistory(edit, step === 'redo');
+            this.#editText.walk(edit, step === 'redo');
             return;
         }
         // Alt+↓ shows a list of choices closed by Escape again, and ↑ and ↓ step a number in Caret (ADR-0850).
         if (edit.choices !== undefined && canonical === 'Alt+ArrowDown') {
             this.#taken(event);
-            this.#showChoices(edit, this.#editorText(edit));
+            this.#showChoices(edit, this.#editText.of(edit));
             return;
         }
         if (this.#calendarKey(edit, canonical)) {
@@ -5526,7 +5438,7 @@ export class GridView<Row> {
             return;
         }
         const keys = listed ? overPoint ? 'completionOverPoint' : 'completion'
-            : edit.mode === 'caret' ? 'editing' : edit.mode === 'overwrite' ? 'overwrite' : this.#pointedFromOutside ? 'pointed' : 'point';
+            : edit.mode === 'caret' ? 'editing' : edit.mode === 'overwrite' ? 'overwrite' : this.#point.fromOutside ? 'pointed' : 'point';
         if (!editingKeysByMode[keys].includes(canonical)) {
             this.#scrollingKeyInField(event, canonical);
             return;
@@ -5536,7 +5448,7 @@ export class GridView<Row> {
             this.#invalidate();
             return;
         }
-        if (this.#pointKey(canonical, edit)) {
+        if (this.#point.key(canonical, edit)) {
             this.#taken(event);
             this.#invalidate();
             return;
@@ -5548,7 +5460,7 @@ export class GridView<Row> {
                 this.#endEdit(undefined);
                 return;
             case 'F2':
-                this.#f2(edit);
+                this.#point.f2(edit);
                 // The key's one effect is the mode, which nothing on screen but the field's look says: the live region
                 // says it, once per press (ADR-0580).
                 this.#live.sayMode(edit.mode);
@@ -5651,7 +5563,7 @@ export class GridView<Row> {
             edit.calendar.open = false;
             edit.calendar.choosing = undefined;
         }
-        const text = this.#committedText(edit);
+        const text = this.#editText.committed(edit);
         const entry = this.#entryReading(edit, column, text);
         if (entry?.kind === 'refused') {
             this.#holdEdit(edit, entry.message);
@@ -5761,7 +5673,7 @@ export class GridView<Row> {
             : this.#retaking ?? (input !== undefined && input.eventPhase !== Event.NONE ? heldEvent(input) : undefined);
         // The field that holds the keyboard takes no input of its own either, so no IME starts in it meanwhile.
         const holder = typedField(this.#keyboardHolder());
-        const stilled = holder === undefined || (pending.edit !== undefined && this.#inEditor(pending.edit, holder)) ? undefined : holder;
+        const stilled = holder === undefined || (pending.edit !== undefined && this.#editText.holds(pending.edit, holder)) ? undefined : holder;
         this.#pendingStamps += 1;
         const out: PendingCommit<Row> = { ...pending, stamp: this.#pendingStamps, trigger, held: [], stilled };
         this.#pending = out;
@@ -5830,7 +5742,7 @@ export class GridView<Row> {
         if (out.stilled !== undefined) out.stilled.readOnly = pending || (out.stilled === this.#keyField && !this.#keyFieldTakesText());
         const edit = out.edit;
         if (edit === undefined) return;
-        const field = this.#editorField(edit);
+        const field = this.#editText.field(edit);
         if (field !== undefined) field.readOnly = pending;
         if (pending) edit.element.setAttribute('aria-busy', 'true');
         else edit.element.removeAttribute('aria-busy');
@@ -5877,7 +5789,7 @@ export class GridView<Row> {
         const put = input.kind === 'event' && input.event.type === 'beforeinput' && isA(input.event.target, 'Element') && input.event.target.isConnected
             ? input.event.target : holder;
         const edit = this.#edit;
-        const own = put === this.#keyField || (edit !== undefined && edit.slot === undefined && put === this.#editorField(edit));
+        const own = put === this.#keyField || (edit !== undefined && edit.slot === undefined && put === this.#editText.field(edit));
         const field = own ? undefined : typedField(put);
         const before = field?.value;
         // Text put into the field that holds the keyboard goes through the browser's own editing, which commits it itself.
@@ -5932,7 +5844,7 @@ export class GridView<Row> {
             const target = typedField(isA(event.target, 'Element') && event.target.isConnected ? event.target : holder);
             // An undo or a redo asked by the browser's menu, in an open edit: its history's (ADR-0380 section 3's note
             // of 2026-11-07).
-            const walk = target === undefined ? undefined : this.#historyOf(target);
+            const walk = target === undefined ? undefined : this.#editText.historyOf(target);
             if (walk !== undefined && isHistoryInput(event.inputType)) {
                 walk(event.inputType === 'historyRedo');
                 return true;
@@ -5948,7 +5860,7 @@ export class GridView<Row> {
             if (event.type === 'keydown' && isImeKey(event)) return false;
             this.#heldText.handOn(holder, event, () => holder.dispatchEvent(again));
             if (event.type !== 'keydown' || again.defaultPrevented) return true;
-            const done = field === undefined ? 'none' : keyDefault(field, event, this.#metaIsPrimary, this.#historyOf(field));
+            const done = field === undefined ? 'none' : keyDefault(field, event, this.#metaIsPrimary, this.#editText.historyOf(field));
             return (done === 'none' ? elementDefault(holder, event) : done) !== 'lost';
         }
         // A press lands where it was made. A pass may have painted that control anew since: it lands then on what stands
@@ -6000,7 +5912,7 @@ export class GridView<Row> {
         if (waiting !== undefined && active === waiting.control && waiting.from !== null && waiting.from.isConnected) active = waiting.from;
         if (isA(active, 'HTMLElement') && (this.#root.contains(active) || this.#inProductSurface(active))) return active;
         const edit = this.#edit;
-        if (edit !== undefined && edit.element.isConnected) return this.#editorField(edit) ?? edit.element;
+        if (edit !== undefined && edit.element.isConnected) return this.#editText.field(edit) ?? edit.element;
         return this.#keyField.isConnected ? this.#keyField : this.#root;
     }
 
@@ -6548,11 +6460,7 @@ export class GridView<Row> {
             edit.leftInOrder = edit.key !== undefined || inOrder;
             edit.awayRow = left === undefined ? undefined : this.#editedRowAmong(edit, left, inOrder);
         }
-        // An outline over the rows left goes, whether or not it still stood: what it wrote stays for the next point.
-        if (this.#pointer !== undefined) {
-            this.#pointAside = this.#pointingContinues(edit);
-            this.#pointer = undefined;
-        }
+        this.#point.setAside(edit);
     }
 
     // The row the open edit was opened on among the rows of `state`: under its key wherever it stands, met once; or,
@@ -6625,7 +6533,7 @@ export class GridView<Row> {
     // Whether the field the edit is typed in still holds the committed text it opened on and is not composing.
     #untouched(edit: OpenEdit<Row>): boolean {
         if (edit.untypedText === undefined) return false;
-        const field = this.#surfaceOf(edit);
+        const field = this.#editText.surface(edit);
         return field !== undefined && this.#composingIn !== field && fieldText(field, edit.untypedText) === edit.untypedText;
     }
 
@@ -6679,7 +6587,7 @@ export class GridView<Row> {
             if (this.#edit === edit) this.#commitFill(edit, judged, true);
             return false;
         })) return;
-        const text = this.#committedText(edit);
+        const text = this.#editText.committed(edit);
         // Read by the column the text was typed in, as the verdict is asked of it (ADR-0850): the other cells are the
         // Consumer's to read.
         const entry = this.#entryReading(edit, column, text);
@@ -6727,6 +6635,11 @@ export class GridView<Row> {
         else this.#gate.pend(answer, intent, controller, written, landed);
     }
 
+    // Whether an answer is out that a commit waits for, the inputs made meanwhile held behind it (ADR-0380 section 3).
+    get #answerOut(): boolean {
+        return this.#pending !== undefined;
+    }
+
     // Whether what is pending is painted and said as under way: a paste or a fill the Consumer still writes.
     get #pendingUnderWay(): boolean {
         return this.#pending?.underWay === true;
@@ -6743,11 +6656,11 @@ export class GridView<Row> {
         this.#edit = undefined;
         this.#calendarBox.element.remove();
         this.#live.editEnded();
-        if (this.#endPointing() || this.#gripDrag !== undefined) this.#setDragging(false);
+        if (this.#point.end() || this.#referenceDrag.dragging) this.#setDragging(false);
         // The list and the hint answer the edit, and go with it, as the outline does (ADR-0051).
         this.#closeCompletion();
         this.#completionSeen = undefined;
-        this.#tellPointState();
+        this.#point.tell();
         // An editor taken away under its verdict's answer, its rows or columns gone (ADR-0011): nothing is to be
         // written, the answer is not taken, and the inputs held behind it are taken once the end has been told, the
         // gesture with them, as a discard at once lets it keep its meaning.
@@ -6763,7 +6676,7 @@ export class GridView<Row> {
         const doc = this.#root.ownerDocument;
         // Handed back before the editor goes, so DOM focus never falls to the page between the two; from the
         // Formula Bar too, whose text then reads the Focus cell's again (ADR-0051).
-        if (this.#inEditor(edit, doc.activeElement) || doc.activeElement === this.#bar.text) this.#takeKeyboard();
+        if (this.#editText.holds(edit, doc.activeElement) || doc.activeElement === this.#bar.text) this.#takeKeyboard();
         element.remove();
         edit.slot?.dispose();
         if (edit.dialog !== undefined) {
@@ -6780,81 +6693,15 @@ export class GridView<Row> {
         this.#tellEditing();
     }
 
-
-    // ---- Point (ADR-0051) -------------------------------------------------------------------------------------
-
-    // The field the edit is typed in: the cell's editor, or the Formula Bar's text. None while a Chrome's cellEditor
-    // slot has drawn no field yet (ADR-0390).
-    #surfaceOf(edit: OpenEdit<Row>): EditorField | undefined {
-        return edit.surface === 'bar' ? this.#bar.text : this.#editorField(edit);
-    }
-
-    // The caret in the surface the edit is typed in, or -1 where the field holds none, or none stands yet.
-    #caretOf(edit: OpenEdit<Row>): number {
-        return this.#surfaceOf(edit)?.selectionStart ?? -1; // oxlint-disable-line ex-grid/no-stand-in-default -- ADR-0051: a caret not known is never guessed at, and -1 points nowhere
-    }
-
-    // Writes the edit's text into both surfaces and places the selection in the one typed in (ADR-0051): no input
-    // event is fired, so it is not typing.
-    #writeEditText(edit: OpenEdit<Row>, text: string, start: number, end: number, join?: object | 'history'): void {
-        this.#writeEditorText(edit, text);
-        if (this.#options.formulaBar.shown) this.#bar.showText(text);
-        const surface = this.#surfaceOf(edit);
-        if (surface !== undefined) {
-            surface.setSelectionRange(start, end);
-            showCaret(surface, end);
-        }
-        // Written by the grid, a step of the edit's own, or of the gesture it joins; one its history asked for is that
-        // history's.
-        if (join !== 'history') edit.history.written({ text, start, end }, join);
-    }
-
-    // The edit as its history keeps it now: its text, and the selection in the surface it is typed in, `from` where
-    // the input came from a field of its own. A Chrome's field not yet drawn takes the caret at the text's end once it
-    // is (#focusEditor).
-    #editState(edit: OpenEdit<Row>, from?: EventTarget | null): EditState {
-        const field = isA(from, 'HTMLInputElement') || isA(from, 'HTMLTextAreaElement') ? from : this.#surfaceOf(edit);
-        const text = this.#editorText(edit);
-        if (field === undefined || field.selectionStart === null || field.selectionEnd === null) return { text, start: text.length, end: text.length };
-        return { text, start: field.selectionStart, end: field.selectionEnd };
-    }
-
-    // Undo or redo in an open edit, Ctrl+Z or Ctrl+Y, typed or asked by the browser's menu: the edit's own history is
-    // walked, never the field's, whose runs any change elsewhere in the page splits (ADR-0380 section 3's note of
-    // 2026-11-07). The field and the bar show what it gives back, as typing would.
-    #walkHistory(edit: OpenEdit<Row>, redo: boolean): void {
-        const state = redo ? edit.history.redo() : edit.history.undo();
-        if (state === undefined) return;
-        this.#writeEditText(edit, state.text, state.start, state.end, 'history');
-        const surface = this.#surfaceOf(edit);
-        // Told as typing is, so whatever hears the field, a Chrome's contents among them, hears the text it shows.
-        if (surface === undefined) this.#afterTyping(edit);
-        else surface.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: redo ? 'historyRedo' : 'historyUndo' }));
-    }
-
-    // The open edit's history walk, where `field` is one of the edit's surfaces, the cell's field or the bar's text.
-    #historyOf(field: HTMLInputElement | HTMLTextAreaElement): ((redo: boolean) => void) | undefined {
-        const edit = this.#edit;
-        if (edit === undefined || (field !== this.#editorField(edit) && field !== this.#bar.text)) return undefined;
-        return redo => { this.#walkHistory(edit, redo); };
-    }
-
-    // A composition ended in one of the edit's surfaces: the next is a step of its own (ADR-0380 section 3's note of
-    // 2026-11-07).
-    readonly #onEditComposed = (event: Event): void => {
-        const edit = this.#edit;
-        if (edit !== undefined && (this.#inEditor(edit, event.target) || event.target === this.#bar.text)) edit.history.compositionEnded();
-    };
-
     // An input about to be made in the cell's editor: an undo or a redo there is the edit's history's. Whatever it
     // types, its cell is brought clear first (#revealEditedCell).
     readonly #onEditorInputAsked = (event: Event): void => {
         const edit = this.#edit;
-        if (edit === undefined || !this.#inEditor(edit, event.target)) return;
+        if (edit === undefined || !this.#editText.holds(edit, event.target)) return;
         this.#revealEditedCell(edit);
         if (!isA(event, 'InputEvent') || !isHistoryInput(event.inputType)) return;
         event.preventDefault();
-        this.#walkHistory(edit, event.inputType === 'historyRedo');
+        this.#editText.walk(edit, event.inputType === 'historyRedo');
     };
 
     // A key typed in the Cell Editor after a wheel or the scrollbar left its cell partly under the header band or the
@@ -6870,62 +6717,6 @@ export class GridView<Row> {
         this.#invalidate();
     }
 
-    // Whether what Point wrote stands, its outline over this grid's cells or text written from outside, the
-    // editor's text is still the text it was written into, and the caret still stands after it.
-    #pointingContinues(edit: OpenEdit<Row>): boolean {
-        return (this.#pointer !== undefined || this.#pointedFromOutside || this.#pointAside) && this.#editorText(edit) === this.#pointWritten
-            && this.#caretOf(edit) === this.#pointStart + this.#pointLength;
-    }
-
-    // The outline goes; the text written stays. Whether anything stood.
-    #endPointing(): boolean {
-        const stood = this.#pointer !== undefined || this.#pointedFromOutside || this.#pointWritten !== undefined;
-        this.#pointer = undefined;
-        this.#pointAside = false;
-        this.#pointWritten = undefined;
-        this.#pointDragging = false;
-        this.#pointedFromOutside = false;
-        this.#pointBefore = undefined;
-        return stood;
-    }
-
-    // Typing ends pointing: the outline goes, and Point gives way to Overwrite, whose arrows point again wherever
-    // the Consumer says a Reference can go, or to Caret in the Formula Bar, which is never in Overwrite (ADR-0051,
-    // 2026-09-30; ED-29).
-    #typed(edit: OpenEdit<Row>): void {
-        const stood = this.#endPointing();
-        if (edit.mode === 'point') edit.mode = this.#modeAfterPointing(edit);
-        // An editor of lines grows with what is typed in it (ADR-0879).
-        if (stood || edit.lines) this.#invalidate();
-        this.#tellPointState();
-    }
-
-    // What Point gives way to when typing or a rewrite ends it: Overwrite, or Caret in the Formula Bar.
-    #modeAfterPointing(edit: OpenEdit<Row>): 'caret' | 'overwrite' {
-        return edit.surface === 'bar' ? 'caret' : 'overwrite';
-    }
-
-    // A caret moved away from what Point wrote ends pointing, as typing ends it, and the edit is in Caret: the user
-    // has taken the caret into the text (ADR-0051's third round).
-    // In Point that has written nothing yet, as F2 leaves it, the caret moved from where it stood ends Point so too.
-    #settlePointCaret(edit: OpenEdit<Row>): void {
-        if (this.#pointWritten === undefined) {
-            if (edit.mode === 'point' && this.#caretOf(edit) !== this.#pointStart) {
-                edit.mode = 'caret';
-                this.#invalidate();
-            }
-            return;
-        }
-        if (this.#pointingContinues(edit)) return;
-        if (this.#editorText(edit) !== this.#pointWritten) {
-            this.#typed(edit);
-            return;
-        }
-        this.#endPointing();
-        if (edit.mode === 'point') edit.mode = 'caret';
-        this.#invalidate();
-    }
-
     // The field's own keys or a press inside its text may have moved its caret.
     // A caret moved in the bar's text field, heard on its band: the Name Box beside it is no surface of the edit.
     readonly #onBarCaret = (event: Event): void => {
@@ -6936,142 +6727,12 @@ export class GridView<Row> {
         const edit = this.#edit;
         if (edit === undefined) return;
         // A caret moved between two inputs ends the run of the edit's history open before it.
-        edit.history.moved(this.#editState(edit, event.target));
-        this.#settlePointCaret(edit);
+        edit.history.moved(this.#editText.state(edit, event.target));
+        this.#point.settleCaret(edit);
         // Completion acts at the caret where it now stands (ADR-0051's second round).
         if (this.#options.completeEditorText !== undefined && this.#completionMoved(edit)) this.#requestCompletion(edit);
-        this.#tellPointState();
+        this.#point.tell();
     };
-
-    // Where the open edit stands with respect to Point (ADR-0058).
-    #currentPointState(): GridPointState {
-        const edit = this.#edit;
-        const { pointAt } = this.#options.point;
-        if (edit === undefined || pointAt === undefined) return 'none';
-        if (this.#pointingContinues(edit)) return this.#pointedFromOutside ? 'writtenFromOutside' : 'inPoint';
-        const text = this.#editorText(edit);
-        const caret = this.#caretOf(edit);
-        return caret >= 0 && caret <= text.length && pointAt(text, caret) ? 'inPoint' : 'none';
-    }
-
-    // Tells the Consumer the Point state when it is not what the Consumer last heard.
-    #tellPointState(): void {
-        // A Chrome's cell editor hears the mode where it changed, Point's steps among them (ADR-0390).
-        this.#edit?.slot?.review();
-        // Select cells is offered where a Reference can go at the caret (ADR-0700 section 12).
-        const point = this.#edit?.dialog?.point;
-        if (point !== undefined) point.disabled = this.#currentPointState() === 'none';
-        const told = this.#options.point.onPointStateChanged;
-        if (told === undefined) return;
-        const state = this.#currentPointState();
-        if (state === this.#pointStateTold) return;
-        this.#pointStateTold = state;
-        told(state);
-    }
-
-    // Where pointing starts: the edited cell, or, while the edit is away, the Focus of the rows shown, the first cell
-    // where they have none, as Excel points from the active cell of the Sheet shown (ADR-0331 §5).
-    #pointOrigin(edit: OpenEdit<Row>): CellPosition {
-        if (!this.#away(edit)) return edit.cell;
-        return this.#held.selection.focus ?? cellPosition(0, 0);
-    }
-
-    /**
-     * A key Point may take while editing (ADR-0051): while an outline stands over unchanged text it moves or extends
-     * it, the Primary Modifier's to the data edge the Consumer answers, and Shift+Home extends it to the row's first
-     * column. Otherwise, in Overwrite or Point, it starts pointing from the edited cell where the Consumer says a
-     * Reference can go at the caret, and End there is taken and does nothing (ADR-0058, Q53). What a press outside the
-     * grid wrote has no cell here to move from: its keys are taken and move nothing. Whether the key was Point's.
-     */
-    #pointKey(canonical: string, edit: OpenEdit<Row>): boolean {
-        const { pointAt, referenceText } = this.#options.point;
-        const step = pointStep(canonical);
-        if (pointAt === undefined || referenceText === undefined || step === undefined) return false;
-        const continues = this.#pointingContinues(edit);
-        if (continues && this.#pointedFromOutside) {
-            // The text stands for a cell of another instance: the Consumer that wrote it moves it there (ADR-0058).
-            // Home, End, and the arrows where no Consumer hears them, are taken and move nothing, as the C# core's.
-            const arrow = pointArrowOf(canonical);
-            const heard = this.#options.point.onPointArrowFromOutside;
-            if (arrow !== undefined && heard !== undefined) heard(arrow);
-            return true;
-        }
-        const extent = this.#extent;
-        if (extent.rowCount <= 0 || extent.columnCount <= 0) return false;
-        let pointer = continues ? this.#pointer : undefined;
-        if (!continues) {
-            this.#endPointing();
-            const caret = this.#caretOf(edit);
-            // Caret's arrows are the field's.
-            if (edit.mode === 'caret' || caret < 0 || !pointAt(this.#editorText(edit), caret)) return false;
-            // End turns on an End Mode in Excel, which the grid does not have: it writes nothing and commits nothing.
-            if (canonical === 'End') return true;
-            pointer = Selection.empty.click(this.#pointOrigin(edit), extent);
-            this.#pointStart = caret;
-            this.#pointLength = 0;
-        } else if (pointer === undefined) {
-            // Set aside with the rows it stood over: the arrow points afresh from among the rows shown, over what was
-            // written (ADR-0331 §5).
-            pointer = Selection.empty.click(this.#pointOrigin(edit), extent);
-            this.#pointAside = false;
-        }
-        const { direction, move } = step;
-        const edge = this.#options.dataEdge;
-        switch (move) {
-            case 'move': this.#pointer = pointer.move(direction, extent); break;
-            case 'extend': this.#pointer = pointer.extend(direction, extent); break;
-            case 'edge': this.#pointer = pointer.moveToEdge(direction, extent); break;
-            case 'extendToEdge': this.#pointer = pointer.extendToEdge(direction, extent); break;
-            case 'dataEdge': this.#pointer = pointer.moveToEdge(direction, extent, edge); break;
-            case 'extendToDataEdge': this.#pointer = pointer.extendToEdge(direction, extent, edge); break;
-            default: return unreachable(move);
-        }
-        this.#writePointedReference(edit, true);
-        return true;
-    }
-
-    /**
-     * A press on a cell while editing (ADR-0051): it points, at that cell, or with Shift from the outline's Focus or
-     * the edited cell, where an outline stands over unchanged text or the Consumer says a Reference can go at the
-     * caret. The press does not commit, and the drag it starts extends the outline. Whether it pointed.
-     */
-    #pointPress(event: MouseEvent, at: CellPosition): boolean {
-        const edit = this.#edit;
-        const { pointAt, referenceText } = this.#options.point;
-        if (edit === undefined || pointAt === undefined || referenceText === undefined) return false;
-        const extent = this.#extent;
-        const continues = this.#pointingContinues(edit);
-        // What a press outside the grid wrote is replaced by this cell's Reference, in the same place (ADR-0058):
-        // there is no outline here to move, so Shift reaches from the edited cell.
-        const from = continues ? this.#pointer : undefined;
-        if (!continues) {
-            this.#endPointing();
-            const caret = this.#caretOf(edit);
-            // A caret not known is not guessed at: the Reference would land somewhere else.
-            if (caret < 0 || !pointAt(this.#editorText(edit), caret)) return false;
-            this.#pointStart = caret;
-            this.#pointLength = 0;
-        }
-        // What was pointed among rows since replaced is replaced in the same place, and Shift reaches from where
-        // pointing starts, as it does before anything is pointed (ADR-0331 §5).
-        this.#pointAside = false;
-        this.#pointer = event.shiftKey ? (from ?? Selection.empty.click(this.#pointOrigin(edit), extent)).extendTo(at, extent) : Selection.empty.click(at, extent);
-        this.#writePointedReference(edit, false);
-        this.#setDragging(true);
-        this.#pointDragging = true;
-        return true;
-    }
-
-    // The pointing drag moved onto `at`: the outline extends to it.
-    #pointDrag(at: CellPosition): void {
-        const edit = this.#edit;
-        const pointer = this.#pointer;
-        if (edit === undefined || pointer === undefined || !this.#pointingContinues(edit)) return;
-        const reached = pointer.extent;
-        if (reached !== undefined && sameCell(reached, at)) return;
-        this.#pointer = pointer.extendTo(at, this.#extent);
-        this.#writePointedReference(edit, false);
-    }
 
     // ---- Choosing a Reference by touch (ADR-0045 Q14/Q21, ADR-0700 section 12) -------------------------------------
 
@@ -7081,10 +6742,10 @@ export class GridView<Row> {
     #enterReferenceStage(): void {
         const edit = this.#edit;
         const dialog = edit?.dialog;
-        if (edit === undefined || dialog === undefined || dialog.stage !== undefined || this.#currentPointState() === 'none') return;
-        const surface = this.#surfaceOf(edit);
+        if (edit === undefined || dialog === undefined || dialog.stage !== undefined || this.#point.state() === 'none') return;
+        const surface = this.#editText.surface(edit);
         if (surface === undefined) return;
-        dialog.stage = { entry: this.#editState(edit), mode: edit.mode, surface, inputMode: surface.getAttribute('inputmode') };
+        dialog.stage = { entry: this.#editText.state(edit), mode: edit.mode, surface, inputMode: surface.getAttribute('inputmode') };
         // The field keeps the keyboard, so no composition or caret is lost; it only asks for no software keyboard.
         surface.setAttribute('inputmode', 'none');
         dialog.frame.setAttribute('data-ex-stage', 'point');
@@ -7110,310 +6771,16 @@ export class GridView<Row> {
         dialog.title.textContent = dialog.name;
         dialog.actions.replaceChildren(...dialog.ordinary);
         if (!keep) {
-            const stood = this.#endPointing();
+            const stood = this.#point.end();
             edit.mode = stage.mode;
             const { text, start, end } = stage.entry;
-            if (stood || this.#editorText(edit) !== text) this.#writeEditText(edit, text, start, end);
-            else this.#surfaceOf(edit)?.setSelectionRange(start, end);
+            if (stood || this.#editText.of(edit) !== text) this.#editText.write(edit, text, start, end);
+            else this.#editText.surface(edit)?.setSelectionRange(start, end);
             this.#askReferences();
         }
         if (this.#root.ownerDocument.activeElement !== stage.surface) stage.surface.focus({ preventScroll: true });
         this.#placeEditDialog();
-        this.#tellPointState();
-        this.#invalidate();
-    }
-
-    // The outline's handle reached `at`: the outline extends to it from its Focus, as a Selection's handle extends a
-    // Selection, and the Reference written for it is written again.
-    #movePointHandle(edit: OpenEdit<Row>, at: CellPosition): boolean {
-        const pointer = this.#pointer;
-        if (pointer === undefined || !this.#pointingContinues(edit)) {
-            this.#setDragging(false);
-            return false;
-        }
-        const next = selectionHandleMove(pointer, at, this.#extent);
-        if (next === undefined) return false;
-        const [was, now] = [elementAt(pointer.ranges, 0), elementAt(next.ranges, 0)];
-        if (sameSelectionRange(was, now)) return false;
-        this.#pointer = next;
-        this.#writePointedReference(edit, false);
-        return true;
-    }
-
-    // ---- Dragging a Reference Outline (ADR-0480) ---------------------------------------------------------------
-
-    // Whether the open edit's outlines carry grips: a Reference can be dragged while an edit is open whose References
-    // the Consumer answers and rewrites, its commit not waiting on a verdict, and pointed at from outside by no one.
-    #gripsShown(): boolean {
-        const { referencesIn, moveReference } = this.#options.referenceOutlines;
-        // While cells are chosen for a Reference by touch, the outline's own handle extends it, and no grip stands over
-        // that handle (ADR-0700 section 12).
-        return this.#edit !== undefined && referencesIn !== undefined && moveReference !== undefined && this.#pending === undefined
-            && !this.#pointed.now() && this.#edit.dialog?.stage === undefined;
-    }
-
-    // The outlines that carry grips, by their place among the colouring's outlines, as they are drawn on the grid.
-    #gripPaint(colouring: ReferenceColouring, rowCount: number, columnCount: number): GripPaint | undefined {
-        const visible = this.#visible;
-        const geometry = this.#geometry;
-        if (visible === undefined || geometry === undefined) return undefined;
-        const outlines = colouring.outlines.flatMap(([range, colour], outline) => {
-            const drawn = withinExtent(range, { rowCount, columnCount });
-            return drawn === undefined ? [] : [{ outline, range: drawn, named: range, colour }];
-        });
-        if (outlines.length === 0) return undefined;
-        const readable = this.#readableEdge(visible, geometry);
-        return {
-            outlines, gripPx: this.#options.metrics.referenceGripPx, squarePx: this.#options.metrics.referenceHandleSizePx,
-            pinnedLeftPx: this.#styles.geometry.leadWidthPx, scrollableLeftPx: readable.leftPx,
-        };
-    }
-
-    // The cell under a press on a grip, from where the grip was drawn and the press's offset inside it: a pinned
-    // layer's coordinates are the Viewport's less the scroll offset, as it is held against the Viewport's left edge.
-    // `along` reads an edge's strip only along its edge: across it, half the strip lies outside the range, past the
-    // last row or column where the range ends there, and the drag holds the edge's own row or column (edgeCellOf),
-    // so the axis across is not read and is answered as 0.
-    #cellAtGrip(event: MouseEvent, drawn: DrawnGrip, along = false): CellPosition | undefined {
-        const geometry = this.#geometry;
-        const visible = this.#visible;
-        if (geometry === undefined || visible === undefined) return undefined;
-        const x = drawn.grip.leftPx + event.offsetX + (drawn.pinned ? this.#scrollLeftPx : 0);
-        // A band's grip stands over the band's rows, its top counted from the band's first row (ADR-0600).
-        const band = drawn.band;
-        const row = band === undefined
-            ? geometry.rowAt(drawn.grip.topPx + event.offsetY + geometry.offsetPxOf(visible.start))
-            : this.#bandRowAt(band, drawn.grip.topPx + event.offsetY);
-        const column = this.#styles.geometry.columnAt(x, this.#scrollLeftPx);
-        const { kind } = drawn.grip;
-        if (along && (kind === 'left' || kind === 'right')) return row === undefined ? undefined : cellPosition(row, 0);
-        if (along && (kind === 'top' || kind === 'bottom')) return column === undefined ? undefined : cellPosition(0, column);
-        return row === undefined || column === undefined ? undefined : cellPosition(row, column);
-    }
-
-    /**
-     * A press on a grip (ADR-0480, section 3): an edge holds the cell of the range nearest the press, a square the
-     * opposite corner, and the drag begins; the text is not touched until the range reached changes. Taken against
-     * the colouring the grips were drawn for: an outline gone, or text changed since, refuses the press, which does
-     * nothing. Whether the press was the grip's.
-     */
-    #pressGrip(grip: LayerGrip, at: CellPosition | undefined): boolean {
-        const edit = this.#edit;
-        const moveReference = this.#options.referenceOutlines.moveReference;
-        if (edit === undefined || moveReference === undefined || !this.#gripsShown()) return false;
-        const text = this.#editorText(edit);
-        const colouring = this.#referenceOutlines.asked;
-        const named = colouring.references.filter(reference => reference.range !== undefined)[grip.outline];
-        // The range as the Reference names it, never cut to the grid's extent: a move or a resize of a Reference that
-        // reaches past the grid keeps what lies there (the spine's first rule).
-        const from = colouring.outlines[grip.outline]?.[0];
-        const resizes = gripResizes(grip.kind);
-        if (this.#referenceOutlines.askedFor !== text || named === undefined || from === undefined
-            || withinExtent(from, this.#extent) === undefined || (!resizes && at === undefined)) return true;
-        const surface = this.#surfaceOf(edit);
-        const held = resizes ? oppositeCorner(from, grip.kind) : edgeCellOf(from, grip.kind, defined(at, 'the cell an edge was pressed on'));
-        this.#gripDrag = {
-            edit, resizes, from, held, start: named.start, length: named.length, written: text, reached: from,
-            before: {
-                text, selectionStart: surface?.selectionStart ?? -1, selectionEnd: surface?.selectionEnd ?? -1, // oxlint-disable-line ex-grid/no-stand-in-default -- ADR-0480: a caret not known is put back as not known
-                mode: edit.mode, pointer: this.#pointer, pointStart: this.#pointStart, pointLength: this.#pointLength, pointWritten: this.#pointWritten,
-            },
-        };
-        this.#root.setAttribute('data-ex-reference-drag', gripCursor(grip.kind));
-        this.#setDragging(true);
-        // The keyboard stays in the edit, and comes back to its surface from a control it had gone to (ADR-0058, SH-35).
-        if (surface !== undefined && this.#root.ownerDocument.activeElement !== surface) surface.focus({ preventScroll: true });
-        return true;
-    }
-
-    /**
-     * The drag reached `at` (ADR-0480, section 3): a move takes the range by as many rows and columns as `at` lies
-     * from the cell held, kept inside the grid, or where it reached past the grid when pressed, no further past it
-     * than it was; a resize spans the held corner and `at`. Where the range reached
-     * changed, the Reference is rewritten in place by the Consumer's answer, the caret and Point's span moved with the
-     * text around them. Text changed meanwhile by anything but the drag ends it: the span it holds is no longer the
-     * Reference's. Whether anything changed.
-     */
-    #moveGripDrag(at: CellPosition): boolean {
-        const drag = this.#gripDrag;
-        const edit = this.#edit;
-        const moveReference = this.#options.referenceOutlines.moveReference;
-        if (drag === undefined) return false;
-        if (edit === undefined || edit !== drag.edit || moveReference === undefined || this.#editorText(edit) !== drag.written) {
-            this.#setDragging(false);
-            return false;
-        }
-        const extent = this.#extent;
-        const { from, held } = drag;
-        const reached = drag.resizes ? fromCorners(held, at) : selectionRange(
-            clamp(from.topRow + at.row - held.row, 0, Math.max(extent.rowCount - from.rowCount, from.topRow)),
-            clamp(from.leftColumn + at.column - held.column, 0, Math.max(extent.columnCount - from.columnCount, from.leftColumn)),
-            from.rowCount, from.columnCount);
-        if (sameSelectionRange(reached, drag.reached)) return false;
-        const answer: unknown = moveReference(drag.written.slice(drag.start, drag.start + drag.length), reached);
-        if (typeof answer !== 'string' || answer === '') {
-            throw new TypeError('moveReference answered no text for a dragged Reference: a Reference is a non-empty string (ADR-0480).');
-        }
-        const [text] = replaceSpan(drag.written, drag.start, drag.length, answer);
-        const end = drag.start + drag.length;
-        const delta = answer.length - drag.length;
-        // Text after the Reference moves with it; a place inside it goes to its end (ADR-0480, section 3).
-        const moved = (place: number): number => (place < 0 || place <= drag.start ? place : place >= end ? place + delta : drag.start + answer.length);
-        const surface = this.#surfaceOf(edit);
-        const selectionStart = moved(surface?.selectionStart ?? -1); // oxlint-disable-line ex-grid/no-stand-in-default -- ADR-0480: a caret not known stays not known
-        const selectionEnd = moved(surface?.selectionEnd ?? -1); // oxlint-disable-line ex-grid/no-stand-in-default -- ADR-0480: as above
-        // Pointing goes on: over the moved range where it is the Reference Point writes, its span moved otherwise.
-        if (this.#pointWritten !== undefined && this.#pointingContinues(edit)) {
-            if (this.#pointStart === drag.start && this.#pointer !== undefined) {
-                this.#pointLength = answer.length;
-                this.#pointer = Selection.empty.click(cellPosition(reached.topRow, reached.leftColumn), extent)
-                    .extendTo(cellPosition(bottomRow(reached), rightColumn(reached)), extent);
-            } else if (this.#pointStart >= end) {
-                this.#pointStart += delta;
-            }
-            this.#pointWritten = text;
-        }
-        this.#writeEditorText(edit, text);
-        if (this.#options.formulaBar.shown) this.#bar.showText(text);
-        if (surface !== undefined && selectionStart >= 0) surface.setSelectionRange(selectionStart, Math.max(selectionStart, selectionEnd));
-        // The drag, press to release, is one step of the edit's history.
-        edit.history.written(this.#editState(edit), drag);
-        drag.length = answer.length;
-        drag.written = text;
-        drag.reached = reached;
-        this.#closeCompletion();
-        this.#askReferences();
-        this.#tellPointState();
-        this.#invalidate();
-        return true;
-    }
-
-    // Escape mid-drag (ADR-0480, section 6): the edit as the press found it, its text, caret, mode and pointing, and
-    // the drag over. The edit stays open. Text typed since the drag last wrote has ended the drag already, as the
-    // next move would find (#moveGripDrag): the drag is over, nothing is put back, and the Escape is not the drag's.
-    // Whether the Escape was the drag's.
-    #cancelGripDrag(): boolean {
-        const drag = this.#gripDrag;
-        const edit = this.#edit;
-        this.#setDragging(false);
-        if (drag === undefined || edit === undefined || edit !== drag.edit || this.#editorText(edit) !== drag.written) return false;
-        const { before } = drag;
-        if (this.#editorText(edit) !== before.text) {
-            this.#writeEditorText(edit, before.text);
-            if (this.#options.formulaBar.shown) this.#bar.showText(before.text);
-            const surface = this.#surfaceOf(edit);
-            if (surface !== undefined && before.selectionStart >= 0) surface.setSelectionRange(before.selectionStart, before.selectionEnd);
-            // The drag's step taken back with it: nothing is left to undo of a drag cancelled.
-            edit.history.written(this.#editState(edit), drag);
-        }
-        edit.mode = before.mode;
-        if (before.pointWritten !== undefined) {
-            this.#pointer = before.pointer;
-            this.#pointStart = before.pointStart;
-            this.#pointLength = before.pointLength;
-            this.#pointWritten = before.pointWritten;
-        }
-        this.#askReferences();
-        this.#tellPointState();
-        this.#invalidate();
-        return true;
-    }
-
-    // The drag is over, wherever it reached: the root's cursor and the grips' pointer events come back.
-    #endGripDrag(): void {
-        if (this.#gripDrag === undefined) return;
-        this.#gripDrag = undefined;
-        this.#root.removeAttribute('data-ex-reference-drag');
-    }
-
-    // F2 moves between the states (ADR-0010), and where pointing is declared between Caret and Point: from Caret it
-    // points where the Consumer says a Reference can go at the caret, and from Point it moves the caret again, the
-    // outline gone and its Reference left written (ADR-0051).
-    #f2(edit: OpenEdit<Row>): void {
-        const { pointAt, referenceText } = this.#options.point;
-        const caret = this.#caretOf(edit);
-        const points = pointAt !== undefined && referenceText !== undefined && caret >= 0 && pointAt(this.#editorText(edit), caret);
-        edit.mode = edit.mode === 'point' ? 'caret' : edit.mode === 'caret' ? (points ? 'point' : 'overwrite') : 'caret';
-        if (this.#endPointing()) this.#invalidate();
-        // Point here has written nothing: it stands at this caret until the caret moves.
-        if (edit.mode === 'point') {
-            this.#pointStart = caret;
-            this.#pointLength = 0;
-        }
-        this.#tellPointState();
-    }
-
-    /**
-     * Writes the Consumer's Reference text for the outline in place of the one written for it before, or the first
-     * time at the caret, and leaves the caret after it (ADR-0051). The edit is now in Point. Its moving end is kept on
-     * screen as the Extent is (ADR-0052): the pointed cell when the outline moves, the far end when Shift extends it.
-     */
-    #writePointedReference(edit: OpenEdit<Row>, reveal: boolean): void {
-        const pointer = defined(this.#pointer, 'the outline a Reference is written for');
-        const referenceText = defined(this.#options.point.referenceText, 'the Reference text pointing writes');
-        const range = elementAt(pointer.ranges, 0);
-        const reference: unknown = referenceText(range);
-        if (typeof reference !== 'string' || reference === '') {
-            throw new TypeError('referenceText answered no text for a pointed range: a Reference is a non-empty string (ADR-0051).');
-        }
-        const [text, caret] = replaceSpan(this.#editorText(edit), this.#pointStart, this.#pointLength, reference);
-        this.#pointLength = reference.length;
-        this.#writeEditText(edit, text, caret, caret, pointingWrites);
-        this.#pointWritten = text;
-        edit.mode = 'point';
-        this.#pointAside = false;
-        // This grid's own cell replaces whatever a press outside it wrote.
-        this.#pointedFromOutside = false;
-        this.#pointBefore = undefined;
-        if (reveal) {
-            const target = defined(pointer.extent, 'the outline\'s moving end');
-            this.#revealOwed = { target, extending: pointer.focusRange, rowStart: false, stepRows: 0 };
-        }
-        this.#closeCompletion();
-        this.#tellPointState();
-        this.#askReferences();
-        this.#invalidate();
-    }
-
-    /**
-     * F4 while an edit is open (ADR-0051, 2026-09-29): the Consumer's rewrite of the text at the selection in the
-     * surface typed in, written back and its selection placed: as a selection where the key found one or a caret
-     * before the text's end, and as a caret at the selection's end where the caret stood at the text's end (the
-     * seventeenth Windows run, Part C; R1 (iv) and (v); run 18a). While pointing it is the whole Reference the outline
-     * wrote, so both ends of a pointed range cycle together (R1 (vi)), and pointing goes on over what it became, the
-     * caret at its end. After a press outside the grid, F4 changes nothing (ADR-0058).
-     */
-    #cycleReferenceKey(edit: OpenEdit<Row>, cycle: NonNullable<PointOptions['cycleReference']>): void {
-        const pointing = this.#pointingContinues(edit);
-        if (pointing && this.#pointedFromOutside) return;
-        const text = this.#editorText(edit);
-        const start = pointing ? this.#pointStart : this.#caretOf(edit);
-        let end = pointing ? this.#pointStart + this.#pointLength : this.#surfaceOf(edit)?.selectionEnd ?? start;
-        if (start < 0 || start > text.length) return;
-        if (end < start || end > text.length) end = start;
-        const answer: unknown = cycle(text, start, end);
-        if (answer === undefined) return;
-        const { text: rewritten, selectionStart, selectionEnd } = checkedRewrite(answer);
-        // The outline's Reference is what lies between the text before it and the text after it, both unchanged; a
-        // rewrite that touched either has rewritten more than the outline's Reference, and pointing ends as typing ends it.
-        const before = this.#pointStart;
-        const after = text.length - this.#pointStart - this.#pointLength;
-        const keeps = pointing && rewritten.length >= before + after && rewritten.startsWith(text.slice(0, before))
-            && rewritten.endsWith(text.slice(text.length - after));
-        const selects = !keeps && (start !== end || start < text.length);
-        if (keeps) {
-            this.#pointLength = rewritten.length - before - after;
-            this.#pointWritten = rewritten;
-        } else {
-            this.#endPointing();
-            if (edit.mode === 'point') edit.mode = this.#modeAfterPointing(edit);
-        }
-        this.#writeEditText(edit, rewritten, selects ? selectionStart : selectionEnd, selectionEnd);
-        // What pointing goes on over takes no list; text rewritten otherwise is asked about at its new caret.
-        if (keeps) this.#closeCompletion();
-        else this.#requestCompletion(edit);
-        this.#tellPointState();
-        this.#askReferences();
+        this.#point.tell();
         this.#invalidate();
     }
 
@@ -7422,62 +6789,12 @@ export class GridView<Row> {
      * (ADR-0058). See the handle's `writePointedText`.
      */
     writePointedText(text: string): boolean {
-        const given: unknown = text;
-        if (typeof given !== 'string' || given === '') throw new TypeError('A text written from outside is a non-empty string (ADR-0058).');
-        const edit = this.#edit;
-        // A commit waiting on its verdict keeps the text that verdict judges (ADR-0380).
-        if (this.#destroyed || edit === undefined || this.#pending !== undefined || this.#currentPointState() === 'none') return false;
-        if (!this.#pointingContinues(edit)) {
-            // Nothing this Point wrote stands: the text goes in at the caret.
-            this.#endPointing();
-            this.#pointStart = this.#caretOf(edit);
-            this.#pointLength = 0;
-        }
-        const before: PointBefore = {
-            text: this.#editorText(edit), caret: this.#caretOf(edit), mode: edit.mode, pointer: this.#pointer, start: this.#pointStart,
-            length: this.#pointLength, written: this.#pointWritten, fromOutside: this.#pointedFromOutside,
-        };
-        const [written, caret] = replaceSpan(this.#editorText(edit), this.#pointStart, this.#pointLength, text);
-        this.#pointer = undefined;
-        this.#setDragging(false);
-        this.#pointLength = text.length;
-        this.#writeEditText(edit, written, caret, caret, pointingWrites);
-        this.#pointWritten = written;
-        this.#pointedFromOutside = true;
-        this.#pointBefore = before;
-        edit.mode = 'point';
-        this.#closeCompletion();
-        this.#tellPointState();
-        this.#askReferences();
-        this.#invalidate();
-        return true;
+        return this.#point.writeFromOutside(text);
     }
 
     /** Takes back the text `writePointedText` wrote last, while it still stands (ADR-0058). See the handle's. */
     takeBackPointedText(): boolean {
-        const edit = this.#edit;
-        const before = this.#pointBefore;
-        if (this.#destroyed || edit === undefined || this.#pending !== undefined || before === undefined || !this.#pointedFromOutside
-            || !this.#pointingContinues(edit)) return false;
-        this.#pointBefore = undefined;
-        this.#setDragging(false);
-        // A write is taken only where a caret stood (#currentPointState), so the one before it is known.
-        if (before.caret < 0) throw new Error('A text written from outside was taken where no caret stood (ADR-0058).');
-        this.#writeEditText(edit, before.text, before.caret, before.caret, pointingWrites);
-        edit.mode = before.mode;
-        this.#pointer = before.pointer;
-        this.#pointStart = before.start;
-        this.#pointLength = before.length;
-        this.#pointWritten = before.written;
-        this.#pointedFromOutside = before.fromOutside;
-        // What Point wrote before stands again, and takes no list; text that was only waiting for a Reference is
-        // asked about again, as it was before the press.
-        if (this.#pointingContinues(edit)) this.#closeCompletion();
-        else this.#requestCompletion(edit);
-        this.#tellPointState();
-        this.#askReferences();
-        this.#invalidate();
-        return true;
+        return this.#point.takeBackFromOutside();
     }
 
     // ---- Completion (ADR-0051) --------------------------------------------------------------------------------
@@ -7493,17 +6810,13 @@ export class GridView<Row> {
     // Consumer says a Reference can go, outside Caret, whose arrows are the editor's. ←, →, Home, End and the
     // Shift+arrows then point, as they would without the list, where in a list of names they are the editor's.
     #completionOverPoint(edit: OpenEdit<Row>): boolean {
-        const { pointAt, referenceText } = this.#options.point;
-        if (edit.mode === 'caret' || pointAt === undefined || referenceText === undefined) return false;
-        const text = this.#editorText(edit);
-        const caret = this.#caretOf(edit);
-        return caret >= 0 && caret <= text.length && pointAt(text, caret);
+        return edit.mode !== 'caret' && this.#point.canPoint(edit);
     }
 
     // Whether the field's text or caret is not the one the core last saw.
     #completionMoved(edit: OpenEdit<Row>): boolean {
         const seen = this.#completionSeen;
-        return seen === undefined || seen.text !== this.#editorText(edit) || seen.caret !== this.#caretOf(edit);
+        return seen === undefined || seen.text !== this.#editText.of(edit) || seen.caret !== this.#editText.caret(edit);
     }
 
     /**
@@ -7513,10 +6826,10 @@ export class GridView<Row> {
      * name just accepted as a rule, whose list would come back on it and keep Tab from moving on (ADR-0058, the tenth
      * Windows run).
      */
-    #requestCompletion(edit: OpenEdit<Row>, listed = true, caret = this.#caretOf(edit)): void {
+    #requestCompletion(edit: OpenEdit<Row>, listed = true, caret = this.#editText.caret(edit)): void {
         // A date typed is followed by its calendar, and ends the choosing by key (ADR-0851); a caret moved is not typing.
         if (edit.calendar !== undefined) {
-            const text = this.#editorText(edit);
+            const text = this.#editText.of(edit);
             if (this.#completionSeen?.text !== text) {
                 edit.calendar.open = true;
                 edit.calendar.month = undefined;
@@ -7528,7 +6841,7 @@ export class GridView<Row> {
         }
         // A column's choices answer the text alone, whatever the caret does in it (ADR-0850).
         if (edit.choices !== undefined) {
-            const text = this.#editorText(edit);
+            const text = this.#editText.of(edit);
             if (this.#completionSeen?.text === text) this.#completionSeen = { text, caret };
             else this.#showChoices(edit, text);
             return;
@@ -7539,7 +6852,7 @@ export class GridView<Row> {
         }
         this.#completionAsked += 1;
         const asked = this.#completionAsked;
-        const text = this.#editorText(edit);
+        const text = this.#editText.of(edit);
         this.#completionSeen = { text, caret };
         const complete = this.#options.completeEditorText;
         // A caret not known is waited for, never guessed: a list for the wrong caret would replace the wrong span.
@@ -7558,7 +6871,7 @@ export class GridView<Row> {
     #showCompletion(asked: number, text: string, given: unknown, listed: boolean): void {
         const checked = checkedCompletion(given);
         const edit = this.#edit;
-        if (this.#destroyed || asked !== this.#completionAsked || edit === undefined || this.#editorText(edit) !== text || checked === undefined) return;
+        if (this.#destroyed || asked !== this.#completionAsked || edit === undefined || this.#editText.of(edit) !== text || checked === undefined) return;
         const answer = listed || checked.candidates.length === 0 ? checked
             : checked.hint === undefined ? EditorCompletion.none : new EditorCompletion({ candidates: [], hint: checked.hint });
         if (answer.isEmpty) return;
@@ -7573,7 +6886,7 @@ export class GridView<Row> {
         this.#completion = undefined;
         this.#completionAsked += 1;
         const edit = this.#edit;
-        if (edit !== undefined) this.#completionSeen = { text: this.#editorText(edit), caret: this.#caretOf(edit) };
+        if (edit !== undefined) this.#completionSeen = { text: this.#editText.of(edit), caret: this.#editText.caret(edit) };
     }
 
     // A key typed while a list is open (ADR-0051): whether it was the list's. Closed over Point by ←, →, Home, End
@@ -7614,11 +6927,11 @@ export class GridView<Row> {
             this.#invalidate();
             return;
         }
-        const [text, caret] = acceptCandidate(this.#editorText(edit), candidate);
-        this.#writeEditText(edit, text, caret, caret);
+        const [text, caret] = acceptCandidate(this.#editText.of(edit), candidate);
+        this.#editText.write(edit, text, caret, caret);
         this.#askReferences();
         this.#gateReferenceTexts();
-        this.#tellPointState();
+        this.#point.tell();
         this.#invalidate();
         // Last: a Consumer's completion that throws leaves the References asked and the Point state told.
         this.#requestCompletion(edit, false, caret);
@@ -7670,9 +6983,9 @@ export class GridView<Row> {
             this.#standUnderEditor(box.element, defined(edit, 'the edit a list stands under'), place);
         }
         const listed = place !== undefined && this.#completionListOpen() ? shown : undefined;
-        const typedIn = edit === undefined ? undefined : this.#surfaceOf(edit);
+        const typedIn = edit === undefined ? undefined : this.#editText.surface(edit);
         const autocomplete = this.#options.completeEditorText === undefined && edit?.choices === undefined ? undefined : 'list';
-        const cellField = edit === undefined ? undefined : this.#editorField(edit);
+        const cellField = edit === undefined ? undefined : this.#editText.field(edit);
         for (const surface of [cellField, this.#bar.text]) {
             if (surface === undefined) continue;
             const controls = surface === typedIn ? listed : undefined;
@@ -7737,8 +7050,8 @@ export class GridView<Row> {
         if (layers === undefined) return;
         const edit = this.#edit;
         const outlines = this.#referenceOutlines;
-        const text = edit === undefined ? '' : this.#editorText(edit);
-        const stretches = edit === undefined || outlines.askedFor !== text ? [] : layers.highlights.coloursOf(outlines.asked, this.#pointedSpan(edit));
+        const text = edit === undefined ? '' : this.#editText.of(edit);
+        const stretches = edit === undefined || outlines.askedFor !== text ? [] : layers.highlights.coloursOf(outlines.asked, this.#point.span(edit));
         // The core's own field only: a Chrome's field is drawn in a look the layer is not measured against (ADR-0057).
         const cellField = edit === undefined || edit.slot !== undefined ? undefined : builtInEditor(edit.element);
         this.#gateReferenceText(layers, layers.cell, cellField, text, stretches);
@@ -7762,12 +7075,6 @@ export class GridView<Row> {
         }
         if (shown) layer.colour(layers.highlights);
         else layer.uncolour();
-    }
-
-    // Where what Point wrote stands, shown selected (ADR-0051, ADR-0058): the Reference Point is writing, or the text a
-    // press outside the grid wrote, while pointing; none otherwise. A look only: the field's text is never selected.
-    #pointedSpan(edit: OpenEdit<Row>): PointedSpan | undefined {
-        return this.#pointingContinues(edit) ? { start: this.#pointStart, length: this.#pointLength } : undefined;
     }
 
     // An editor surface's own events the coloured text follows: the keyboard leaving it, a composition, and its text
@@ -7869,7 +7176,7 @@ export class GridView<Row> {
     readEditText(): string | undefined {
         if (this.#destroyed) throw new Error('This grid was destroyed.');
         const edit = this.#edit;
-        return edit === undefined ? undefined : this.#editorText(edit);
+        return edit === undefined ? undefined : this.#editText.of(edit);
     }
 
     /** Hands the keyboard to the grid: to the field an open edit is typed in, else to where the grid takes keys
@@ -7944,7 +7251,7 @@ export class GridView<Row> {
     // cell's editor.
     #editSurface(edit: OpenEdit<Row>): HTMLElement {
         const bar = edit.surface === 'bar' ? this.#bar.text : undefined;
-        return bar?.isConnected === true ? bar : this.#editorField(edit) ?? edit.element;
+        return bar?.isConnected === true ? bar : this.#editText.field(edit) ?? edit.element;
     }
 
     // DOM focus on the Formula Bar's text, the Name Box or the Search Box, the fields of the grid's own beside the rows that hold
@@ -7966,8 +7273,8 @@ export class GridView<Row> {
                 edit.mode = 'caret';
                 edit.slot?.review();
                 // The outline goes with the move, and its Reference stays written (ADR-0051).
-                if (this.#endPointing()) this.#invalidate();
-                this.#tellPointState();
+                if (this.#point.end()) this.#invalidate();
+                this.#point.tell();
             }
             return;
         }
@@ -7994,15 +7301,15 @@ export class GridView<Row> {
         // A paste of lines, which a text area takes, is typed in one line where the cell's own field takes one (ADR-0879).
         // A Chrome's `input` shows its breaks as spaces, and they are kept.
         const field = this.#bar.text;
-        const text = !edit.lines ? oneLine(typed) : field === undefined ? typed : fieldText(field, this.#editorText(edit));
+        const text = !edit.lines ? oneLine(typed) : field === undefined ? typed : fieldText(field, this.#editText.of(edit));
         if (text !== typed && field !== undefined) {
             const { selectionStart, selectionEnd } = field;
             this.#bar.showText(text);
             field.setSelectionRange(selectionStart, selectionEnd);
         }
-        this.#writeEditorText(edit, text);
+        this.#editText.put(edit, text);
         // Typed in the bar, a step of the edit's history as typing in the cell is; an undo there is the history's own.
-        if (!isHistoryInput(inputType)) edit.history.typed(inputType, this.#editState(edit, this.#bar.text));
+        if (!isHistoryInput(inputType)) edit.history.typed(inputType, this.#editText.state(edit, this.#bar.text));
         this.#afterTyping(edit);
     };
 
@@ -8011,14 +7318,14 @@ export class GridView<Row> {
     #onBarInputAsked(inputType: string): boolean {
         const edit = this.#edit;
         if (!isHistoryInput(inputType) || edit === undefined) return false;
-        this.#walkHistory(edit, inputType === 'historyRedo');
+        this.#editText.walk(edit, inputType === 'historyRedo');
         return true;
     }
 
     // What follows the edit's text typed or given back by its history: Point ends, the References are asked again,
     // and the completion with them (ADR-0051, ADR-0057).
     #afterTyping(edit: OpenEdit<Row>): void {
-        this.#typed(edit);
+        this.#point.typed(edit);
         this.#askReferences();
         this.#gateReferenceTexts();
         // Last: a Consumer's completion that throws leaves the References asked and the gate told.
@@ -8029,11 +7336,11 @@ export class GridView<Row> {
     // `event` is the field's input, none where the core typed the text itself (#carryKeyFieldText).
     readonly #onEditorTyped = (event?: Event): void => {
         const edit = this.#edit;
-        if (edit !== undefined && this.#options.formulaBar.shown) this.#bar.showText(this.#editorText(edit));
+        if (edit !== undefined && this.#options.formulaBar.shown) this.#bar.showText(this.#editText.of(edit));
         if (edit === undefined) return;
         // A step of the edit's history; an undo or a redo given back by the history is its own.
         const inputType = isA(event, 'InputEvent') ? event.inputType : 'insertText';
-        if (!isHistoryInput(inputType)) edit.history.typed(inputType, this.#editState(edit, event?.target));
+        if (!isHistoryInput(inputType)) edit.history.typed(inputType, this.#editText.state(edit, event?.target));
         this.#afterTyping(edit);
     };
 
@@ -8082,7 +7389,7 @@ export class GridView<Row> {
                 const edit = this.#edit;
                 if (edit !== undefined) {
                     edit.surface = 'cell';
-                    (this.#editorField(edit) ?? edit.element).focus({ preventScroll: true });
+                    (this.#editText.field(edit) ?? edit.element).focus({ preventScroll: true });
                 } else {
                     this.#takeKeyboard();
                 }
@@ -8105,7 +7412,7 @@ export class GridView<Row> {
             widthPx: this.#options.width === 'stretch' ? undefined : this.#options.width,
             nameBoxWidthPx: this.#options.metrics.nameBoxWidthPx,
             nameBox: this.#nameBoxText(read.named),
-            text: edit === undefined ? read.text : this.#editorText(edit),
+            text: edit === undefined ? read.text : this.#editText.of(edit),
             borrowed: edit === undefined && read.borrowed,
             editable: edit !== undefined || read.editable,
             lines: edit === undefined ? read.lines : edit.lines,
@@ -8389,9 +7696,9 @@ export class GridView<Row> {
     #nameBoxText(named: string): string {
         const declared = this.#options.formulaBar;
         if (this.#edit !== undefined) {
-            if (this.#pointedFromOutside) return '';
-            const pointer = this.#pointer?.focus;
-            if (pointer !== undefined) return this.#nameBoxWords(declared.nameBoxLabel?.(pointer), 'nameBoxLabel');
+            if (this.#point.fromOutside) return '';
+            const pointed = this.#point.outline?.focus;
+            if (pointed !== undefined) return this.#nameBoxWords(declared.nameBoxLabel?.(pointed), 'nameBoxLabel');
         }
         // A drag across Headings shows its size in the Size Tip instead, and the Name Box is empty while the tip shows;
         // over one column or row it names the Focus (ADR-0052, 2026-09-29).
@@ -8399,7 +7706,7 @@ export class GridView<Row> {
         const range = this.#held.selection.focusRange;
         const sizeLabel = declared.nameBoxSizeLabel;
         if (sizeLabel === undefined || range === undefined || !this.#dragging || this.#fillHandle.dragging
-            || this.#pointDragging || rangeCellCount(range) <= 1) {
+            || this.#point.dragging || rangeCellCount(range) <= 1) {
             return named;
         }
         const size: unknown = sizeLabel(range);
@@ -8761,7 +8068,7 @@ export class GridView<Row> {
         if (drag === undefined) return false;
         if (this.#fillHandle.preview !== undefined) return this.#fillHandle.movePreview(drag.version, at);
         const edit = this.#edit;
-        if (edit?.dialog?.stage !== undefined) return this.#movePointHandle(edit, at);
+        if (edit?.dialog?.stage !== undefined) return this.#point.moveHandle(edit, at);
         if (this.#sequence() !== drag.version || this.#pointed.tookPress()) {
             this.#setDragging(false);
             return false;
@@ -9958,10 +9265,10 @@ export class GridView<Row> {
         this.#carried = field.value.length;
         const edit = this.#edit;
         if (edit !== undefined) {
-            const editor = this.#editorField(edit);
+            const editor = this.#editText.field(edit);
             if (editor === undefined) {
                 // Typed before a Chrome drew the field: the field is handed it once drawn.
-                this.#writeEditorText(edit, this.#editorText(edit) + text);
+                this.#editText.put(edit, this.#editText.of(edit) + text);
             } else {
                 const start = editor.selectionStart ?? editor.value.length;
                 // oxlint-disable-next-line ex-grid/no-script-edit -- the Keyboard Field holds the keyboard here, not the editor, so the browser's editing cannot reach it
@@ -10022,9 +9329,9 @@ export class GridView<Row> {
         if (!dragging) {
             this.#forgetHeadingDrag();
             this.#fillHandle.endDrag();
-            this.#endGripDrag();
+            this.#referenceDrag.endDrag();
             this.#endSelectionDrag();
-            this.#pointDragging = false;
+            this.#point.endDrag();
             this.#pointed.endDrag();
         }
         if (dragging === this.#dragging) return;
@@ -10086,8 +9393,8 @@ export class GridView<Row> {
         // While cells are chosen for a Reference, on the outline pointed, which it extends (ADR-0700 section 12).
         const edit = this.#edit;
         if (edit?.dialog?.stage !== undefined) {
-            const pointer = this.#pointer;
-            return pointer === undefined || !this.#pointingContinues(edit) ? undefined : selectionHandleAt(pointer, this.#extent);
+            const pointer = this.#point.outline;
+            return pointer === undefined || !this.#point.continues(edit) ? undefined : selectionHandleAt(pointer, this.#extent);
         }
         return !this.#touchHandles || this.#edit !== undefined ? undefined : selectionHandleAt(this.#held.selection, this.#extent);
     }
@@ -10814,7 +10121,7 @@ export class GridView<Row> {
         if (row !== undefined && column !== undefined) {
             const extent = this.#extent;
             const current = this.#held.selection;
-            changed = this.#gripDrag !== undefined ? this.#moveGripDrag(cellPosition(row, column))
+            changed = this.#referenceDrag.dragging ? this.#referenceDrag.move(cellPosition(row, column))
                 : this.#fillHandle.dragging ? this.#fillHandle.move(cellPosition(row, column))
                 : this.#selectionDrag !== undefined ? this.#moveSelectionHandle(cellPosition(row, column))
                 : this.#apply(!this.#headingDrag ? current.extendTo(cellPosition(row, column), extent)
@@ -10906,6 +10213,12 @@ export class GridView<Row> {
     // cell is shown to be edited (ADR-0877).
     #reveal(target: CellPosition, toEdit = false): void {
         this.#revealOwed = { target, extending: undefined, rowStart: false, stepRows: 0, ...(toEdit ? { toEdit } : {}) };
+    }
+
+    // The next pass brings into view the end that moved of a range being extended, which may be larger than the Viewport
+    // (ADR-0052).
+    #revealReached(target: CellPosition, extending: SelectionRange | undefined): void {
+        this.#revealOwed = { target, extending, rowStart: false, stepRows: 0 };
     }
 
     // The next pass brings a run of columns into view across only, the rows left where they are.
@@ -11175,7 +10488,7 @@ export class GridView<Row> {
     // The colours of the References in the open edit's text (ADR-0057), asked of the Consumer only when the text or
     // the function changed since it was last asked; none while no edit is open.
     #colouring(): ReferenceColouring {
-        return this.#referenceOutlines.colouring(this.#edit === undefined ? undefined : this.#editorText(this.#edit), this.#options.referenceOutlines.referencesIn);
+        return this.#referenceOutlines.colouring(this.#edit === undefined ? undefined : this.#editText.of(this.#edit), this.#options.referenceOutlines.referencesIn);
     }
 
     // The References asked again of the editor's text as it now stands, where it changed (ADR-0057): an answer refused
@@ -11190,15 +10503,6 @@ export class GridView<Row> {
             // A refused answer is held as none: the outlines of the text before it go too.
             if (!ReferenceOutlines.same(was, this.#referenceOutlines.asked)) this.#invalidate();
         }
-    }
-
-    // Point's outline (ADR-0051, ADR-0057): dashes in the Focus outline's colour. Where the text names the range it
-    // points at, that range has its Reference Outline, and the dashes lie just inside its line; where it does not, or
-    // where no References function is given, the dashes are Point's own look.
-    #pointPaint(pointer: Selection | undefined, colouring: ReferenceColouring): PointPaint | undefined {
-        const range = pointer?.ranges[0];
-        if (range === undefined) return undefined;
-        return { range, className: colouring.colourOf(range) === undefined ? 'ex-point' : 'ex-point ex-point-on-reference' };
     }
 
     // The selection layers' rectangles over the painted rows, written only when they changed. The layers
@@ -11264,11 +10568,11 @@ export class GridView<Row> {
             focusColumn: this.#options.highlightFocusColumn,
             // Each held, so a pass that changed neither text nor columns finds them the same.
             colouring: this.#colouring(), extentRows: this.#totalRows, extentColumns: this.#options.columns.length,
-            pointer: this.#edit === undefined ? undefined : this.#pointer,
+            pointer: this.#point.outline,
             outlinedColumns: this.#referenceOutlines.columns(this.#pointed.outlinedColumns(), this.#columnNames, this.#totalRows),
             pointDashes: this.#pointed.dashes(),
             // The grips (ADR-0480): drawn while a Reference can be dragged, held at the edges of what covers them.
-            grips: this.#gripsShown(), pinnedWidthPx: this.#styles.geometry.pinnedWidthPx, leadWidthPx: this.#styles.geometry.leadWidthPx,
+            grips: this.#referenceDrag.gripsShown(), pinnedWidthPx: this.#styles.geometry.pinnedWidthPx, leadWidthPx: this.#styles.geometry.leadWidthPx,
             // The Cell Button beside the Focus (ADR-0774): the row and what it declares; the Focus is the Selection's.
             buttonRow: button?.row, buttonLabel: button?.declared.label, buttonFiltered: button?.declared.filtered, buttonSorted: button?.declared.sorted,
             buttonSizePx: this.#options.metrics.menuButtonWidthPx,
@@ -11293,9 +10597,9 @@ export class GridView<Row> {
                     return drawn === undefined ? [] : [[drawn, colour] as const];
                 }),
                 columns: this.#referenceOutlines.columns(this.#pointed.outlinedColumns(), this.#columnNames, extentRows),
-                point: this.#pointPaint(this.#edit === undefined ? undefined : this.#pointer, colouring),
+                point: this.#point.paint(colouring),
                 pointDashes: this.#pointed.dashes(),
-                grips: this.#gripsShown() ? this.#gripPaint(colouring, extentRows, extentColumns) : undefined,
+                grips: this.#referenceDrag.gripsShown() ? this.#referenceDrag.paint(colouring, extentRows, extentColumns) : undefined,
             }, this.#cellButtonPaint());
     }
 
@@ -11322,7 +10626,7 @@ export class GridView<Row> {
                 writeStyle(made, style);
                 if (grip !== undefined) {
                     made.setAttribute('data-ex-grip', grip.kind);
-                    this.#gripElements.set(made, band === undefined ? { grip, pinned } : { grip, pinned, band });
+                    this.#referenceDrag.noteDrawn(made, band === undefined ? { grip, pinned } : { grip, pinned, band });
                 }
                 if (selectionHandle !== undefined) {
                     this.#selectionHandleElements.set(made, band === undefined ? { ...selectionHandle, pinned } : { ...selectionHandle, pinned, band });
@@ -12240,7 +11544,7 @@ export class GridView<Row> {
         // which takes DOM focus off it, so it is given back once the rows stand (ADR-0020).
         const active = doc.activeElement;
         const edit = this.#edit;
-        const slotHeld = isA(active, 'HTMLElement') && active !== this.#keyField && (edit === undefined || !this.#inEditor(edit, active))
+        const slotHeld = isA(active, 'HTMLElement') && active !== this.#keyField && (edit === undefined || !this.#editText.holds(edit, active))
             && (viewport.contains(active) || this.#bandTop.element.contains(active) || this.#bandBottom.element.contains(active)
                 || this.#heldBands.some(band => band.element.contains(active))) ? active : undefined;
         // The Template slots this pass paints; every other is taken away after it (ADR-0020).
@@ -12465,7 +11769,7 @@ export class GridView<Row> {
         }
         // Moving a focused field blurs it: the editor taken into or out of the pinned anchor keeps the keyboard.
         const editing = this.#edit;
-        const editorHeld = editing !== undefined && isA(doc.activeElement, 'HTMLElement') && this.#inEditor(editing, doc.activeElement)
+        const editorHeld = editing !== undefined && isA(doc.activeElement, 'HTMLElement') && this.#editText.holds(editing, doc.activeElement)
             ? doc.activeElement : undefined;
         if (!editor.includes(this.#editorPinned)) this.#editorPinned.remove();
         for (const band of [this.#bandTop, this.#bandBottom, ...this.#heldBands]) if (!editor.includes(band.editorPinned)) band.editorPinned.remove();
@@ -12834,7 +12138,7 @@ export class GridView<Row> {
         // A Reject or a refusal is said at the editor's field, which the message describes (ADR-0034). The field is
         // named by the cell it edits, which it stands outside the rows of, and described by its mode (ADR-0580): a
         // Chrome's field as the core's own, the Chrome's words resolved by id.
-        const field = this.#editorField(edit);
+        const field = this.#editText.field(edit);
         if (field !== undefined) {
             writeAttribute(field, 'aria-invalid', edit.error === undefined ? undefined : 'true');
             writeAttribute(field, 'aria-describedby', edit.error === undefined ? undefined : this.#message.id);
@@ -12937,7 +12241,7 @@ export class GridView<Row> {
         const row = this.#rowAt(edit.cell.row)?.row ?? edit.openedOn;
         const layout = this.#options.cellPaint.layoutOf(row, column);
         const indentPx = this.#editorIndentPx(row, column, layout, widthPx);
-        const count = lineCount(this.#editorText(edit), lineMetrics.contentWidthPx(widthPx) - indentPx - edgePx, lineMetrics, Number.POSITIVE_INFINITY);
+        const count = lineCount(this.#editText.of(edit), lineMetrics.contentWidthPx(widthPx) - indentPx - edgePx, lineMetrics, Number.POSITIVE_INFINITY);
         const neededPx = lines.heightPxFor(count);
         const { heightPx, style } = this.#editorHeight(edit, neededPx, grows);
         // Where its cell's lines stand (ADR-0873), and at the top where there is no room for all of them.
@@ -13113,37 +12417,11 @@ export class GridView<Row> {
             if (this.#root.ownerDocument.activeElement !== bar) bar.focus({ preventScroll: true });
             return;
         }
-        const element = this.#editorField(edit);
+        const element = this.#editText.field(edit);
         if (element === undefined || this.#root.ownerDocument.activeElement === element) return;
         element.focus({ preventScroll: true });
         element.setSelectionRange(element.value.length, element.value.length);
         showCaret(element, element.value.length);
-    }
-
-    // Whether `target` is the editor's: its own field, or anything in the box a Chrome draws it in.
-    #inEditor(edit: OpenEdit<Row>, target: EventTarget | null): boolean {
-        return isA(target, 'Node') && edit.element.contains(target);
-    }
-
-    // The field an edit's text is typed in: the core's own, or the one a Chrome drew, once it has.
-    #editorField(edit: OpenEdit<Row>): EditorField | undefined {
-        return edit.slot === undefined ? builtInEditor(edit.element) : edit.slot.field();
-    }
-
-    // The edit's uncommitted text (ADR-0010).
-    #editorText(edit: OpenEdit<Row>): string {
-        return edit.slot === undefined ? builtInEditor(edit.element).value : edit.slot.text;
-    }
-
-    // The text a commit writes: the field's, which a Chrome must have drawn (ADR-0390).
-    #committedText(edit: OpenEdit<Row>): string {
-        return edit.slot === undefined ? builtInEditor(edit.element).value : edit.slot.committed();
-    }
-
-    // Writes the edit's uncommitted text, as typing in the Formula Bar does (ADR-0051).
-    #writeEditorText(edit: OpenEdit<Row>, text: string): void {
-        if (edit.slot === undefined) writeField(builtInEditor(edit.element), text);
-        else edit.slot.text = text;
     }
 
     // Whether the row at this position in the whole result wears a stripe: the second, the fourth, …, counted in the
@@ -14024,10 +13302,4 @@ function innerPopupOpen(popover: OpenPopover): boolean {
 /** A painted cell's Match Mark as a row's record of its marks writes it: nothing for none. */
 function markKey(column: number, mark: MatchMark): string {
     return mark === 'none' ? '' : mark === 'current' ? `${column}*,` : `${column},`;
-}
-
-// The core's own editor, the field its edit's box is (ADR-0010): a text area where its text stands on lines (ADR-0879).
-function builtInEditor(element: HTMLElement): EditorField {
-    if (!isA(element, 'HTMLInputElement') && !isA(element, 'HTMLTextAreaElement')) throw new Error('Internal: the built-in Cell Editor is an input or a text area.');
-    return element;
 }

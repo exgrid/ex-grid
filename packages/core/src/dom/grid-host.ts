@@ -19,11 +19,15 @@ import type { VisualRect } from './menu-popover';
 import type { FindPlace } from './find-panel';
 import type { WordedRefusal } from './grid-refusal';
 import type { ResolvedColumn } from './grid-column';
+import type { FormulaBar } from './formula-bar';
 import type { EntryContext } from './column-editor';
+import type { ReferenceOutlines } from './reference-outlines';
 import type { TakenOptions } from './taken-options';
 import type { HeaderBand } from './header-band';
 import type { UserWrite } from './user-writes';
 import type { OpenEdit } from './open-edit';
+import type { EditText } from './edit-text';
+import type { Pointing } from './pointing';
 import type { GridFillIntent } from '../selection/fill-intent';
 
 /** What a commit under way says of itself as it is placed (ADR-0380 section 3). */
@@ -65,6 +69,16 @@ export interface GridHost<Row> {
     readonly visible: RowRange | undefined;
     /** Whether an edit is open. */
     readonly editing: boolean;
+    /** The edit that is open, or none. */
+    readonly openEdit: OpenEdit<Row> | undefined;
+    /** Whether an edit is away: opened among rows another set has replaced (ADR-0331 §5). */
+    away(edit: OpenEdit<Row>): boolean;
+    /** The open edit's text, over both the surfaces it is typed in (ADR-0051). */
+    readonly editText: EditText<Row>;
+    /** Point (ADR-0051): the outline an open edit's Reference is written by. */
+    readonly point: Pointing<Row>;
+    /** The References of the open edit's text, coloured and outlined (ADR-0057). */
+    readonly referenceOutlines: ReferenceOutlines;
     /** The row at a position, where the Window holds it or the source hands it as a Pinned Row, or none. */
     rowAt(row: number): { readonly row: Row } | undefined;
     /** The number the grid's words name a row by (ADR-0731): the Consumer's, else its place in the order, from 1. */
@@ -81,6 +95,8 @@ export interface GridHost<Row> {
     readonly headerPx: number;
     /** The columns' geometry, and what places a cell by it. */
     readonly styles: ColumnStyles;
+    /** The Formula Bar's band and its fields (ADR-0051). */
+    readonly bar: FormulaBar;
     /** Where the rows stand, or none before the first pass. */
     readonly geometry: ViewportGeometry | undefined;
     /** How far the grid is scrolled across. */
@@ -91,6 +107,8 @@ export interface GridHost<Row> {
     pointOf(event: MouseEvent): { readonly x: number; readonly y: number } | undefined;
     /** Where the readable area begins over the painted rows, for a handle held at its edge. */
     readableEdge(visible: RowRange, geometry: ViewportGeometry): ReadableEdge;
+    /** The row at `px` down from the top of a band of Pinned Rows, or none past its rows (ADR-0600). */
+    bandRowAt(band: RowRange, px: number): number | undefined;
     /** Whether a pointer on the rows or the header is over the Row Headings' strip, which names no column (ADR-0050). */
     inRowHeadings(event: MouseEvent): boolean;
     /** The column under a pointer on the header, whatever tier it is in: none in the corner, or past the last column. */
@@ -132,6 +150,9 @@ export interface GridHost<Row> {
     revealAndFollow(focus: CellPosition): void;
     /** The next pass brings a run of columns into view across only, the rows left where they are. */
     revealColumns(first: number, last: number): void;
+    /** The next pass brings into view the end that moved of a range being extended, which may be larger than the
+     * Viewport (ADR-0052). */
+    revealReached(target: CellPosition, extending: SelectionRange | undefined): void;
 
     // What the grid says and shows.
 
@@ -148,6 +169,15 @@ export interface GridHost<Row> {
     invalidate(): void;
     /** The values summed may have moved: the next pass clears the Selection Summary and asks again (ADR-0130). */
     askSummaryAgain(): void;
+    /** What follows an edit's text typed, or given back by its history: pointing ends, and the References and the
+     * completion are asked again (ADR-0051, ADR-0057). */
+    afterTyping(edit: OpenEdit<Row>): void;
+    /** The References are asked again of the edit's text as it now stands, where it changed (ADR-0057). */
+    askReferences(): void;
+    /** Hands the edit's text and caret to the Consumer for its list and its hint (ADR-0051). */
+    requestCompletion(edit: OpenEdit<Row>, listed?: boolean, caret?: number): void;
+    /** Takes the list and the hint down, and any answer still on its way with them. */
+    closeCompletion(): void;
     /** The find panel, while it is the popover that stands. */
     readonly findPlace: FindPlace | undefined;
     /** Stands a find panel as the popover, where none stands. */
@@ -181,6 +211,8 @@ export interface GridHost<Row> {
      * the rows as they stand then, and says whether the commit landed; its gesture is then taken again where `retake`
      * allows. `failed` takes back what an answer that failed leaves. */
     pend<T>(answer: PromiseLike<T>, pending: PendingDetails<Row>, retake: boolean, answered: (value: T) => boolean, failed?: () => void): void;
+    /** Whether an answer is out that a commit waits for (ADR-0380 section 3). */
+    readonly answerOut: boolean;
     /** Whether what is pending is painted and said as under way: a paste or a fill the Consumer still writes. */
     readonly pendingUnderWay: boolean;
     /** Runs work that no input of the grid's made in its place in the Input Order (ADR-0240 section 6). */

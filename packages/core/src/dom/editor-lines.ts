@@ -56,3 +56,9 @@ export function handOver(from: EditorField, to: EditorField): void {
     if (from.ownerDocument.activeElement === from) to.focus({ preventScroll: true });
     to.setSelectionRange(selectionStart, selectionEnd);
 }
+
+// The core's own editor, the field its edit's box is (ADR-0010): a text area where its text stands on lines (ADR-0879).
+export function builtInEditor(element: HTMLElement): EditorField {
+    if (!isA(element, 'HTMLInputElement') && !isA(element, 'HTMLTextAreaElement')) throw new Error('Internal: the built-in Cell Editor is an input or a text area.');
+    return element;
+}
