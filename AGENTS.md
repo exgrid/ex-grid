@@ -147,7 +147,8 @@ nix develop .#browser -c npx playwright test   # layer 3, from tests/browser
   `nix develop .#browser -c bash -c 'npm ci && npm run minify -w tools/assets'` and commit what
   it writes. A minified file older than its source fails `ShippedAssetTests`
 - **The Script Core is the npm workspace's `packages/`** (ADR-0350), run from the repository's root:
-  `nix develop .#browser -c bash -c 'npm ci && npm run typecheck && npm run lint && npm run build && npm test'`.
+  `nix develop .#browser -c bash -c 'npm ci && npm run typecheck && npm run lint && npm run compat && npm run build && npm test'`.
+  `compat` refuses what Safari 26, the oldest supported (ADR-0017), does not have, in a script or a stylesheet that ships.
   How its TypeScript is written, and what the lint refuses, is `packages/CONVENTIONS.md`. A package's public surface is its `etc/<name>.api.md`, which API Extractor holds the build to, as
   RS0016 holds a NuGet package to `PublicAPI.Unshipped.txt`: `npm run api` writes it, and you read
   the diff. Layer 1's cases are JSON under `tests/cases/`, run by Vitest there and by xUnit against

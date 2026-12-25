@@ -7,6 +7,7 @@
 import { isA } from './any-window';
 import { showCaret } from './caret-shown';
 import { ownStepInputs } from './edit-history';
+import { isImeKey } from './ime-key';
 
 /** The input events the root holds while a commit is pending. A key, a press, a drag and what follows a press, typed
  * text and a composition, and the clipboard's three commands. A move with no button down is the hover's, and passes. */
@@ -60,7 +61,7 @@ export function heldInputOf(event: Event): HeldInput {
  * (ADR-0380 section 3, ADR-0240 section 12). */
 export function cancelsPending(event: Event): boolean {
     if (!isA(event, 'KeyboardEvent') || event.type !== 'keydown') return false;
-    return event.key === 'Escape' && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && !event.isComposing;
+    return event.key === 'Escape' && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && !isImeKey(event);
 }
 
 /**

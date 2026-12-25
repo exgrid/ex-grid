@@ -26,4 +26,4 @@ the others: upgrade them together. The rest of the family, a sheet with formulas
 added a package at a time, as [Installation for React](https://ex-grid.com/getting-started/react)
 says.
 
-Chrome and Edge are the supported browsers.
+Chrome, Edge, and Safari 26 or later on a Mac are the supported browsers.

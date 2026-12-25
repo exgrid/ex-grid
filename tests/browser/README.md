@@ -17,7 +17,20 @@ verification**: VZ-10's real clause is about platforms whose scrollbars take spa
 A machine without Edge fails the `msedge` project by name — the honest outcome
 (ADR-0017 requires both browsers; passing on one does not satisfy it).
 
-A third project, `chrome-150`, runs at a real 150% the tests its `grep` in `playwright.config.mjs`
+**Safari's engine is the `webkit` project** (ADR-0017, "Desktop Safari"), headless, in Playwright's own build:
+
+```sh
+npx playwright install webkit
+EXGRID_HOSTING=react npx playwright test --project=webkit
+```
+
+CI runs it once a day on the React and the WebAssembly host (`.github/workflows/engines.yml`), and it gates nothing. A
+test that opens a DevTools session is skipped there by the call that opens it (`newContext` in `fixtures.mjs`), since
+only Chromium has one. A test of something Safari does not have, or that reads it in a way WebKit answers otherwise,
+says so itself: `test.skip(({ browserName }) => browserName === 'webkit', '<what, and why it is not a defect>')`. A
+test that fails in WebKit for any other reason has found a defect.
+
+A fourth project, `chrome-150`, runs at a real 150% the tests its `grep` in `playwright.config.mjs`
 names. They are these, by file:
 
 - **What the Layout Ceiling broke (ADR-0053, VZ-15).** `virtualisation.spec.mjs`'s BIG-1, BIG-5
@@ -708,7 +721,7 @@ nobody had asked for. What that means when writing a test:
   and a loading grid (`ex-loading`), which it meets on the way into a page but does not require.
   The Copied Range (`ex-copied-range`) is reached only in a browser with the `clipboardchange`
   event — the installed Chrome and Edge from 143. In a browser without it, Playwright's own
-  Chromium among them, the walk says so in an annotation and goes on.
+  Chromium and WebKit among them, the walk says so in an annotation and goes on.
 - `virtualisation.spec.mjs` — the large-data criteria at the Definition of Done's own
   scenario, `/wide` at 10⁶ rows × 100 columns (§12): the far corner reached and painted
   (BIG-1), the same element count at 10³, 10⁵ and 10⁶ rows (VZ-1, BIG-2, DOM-1 —

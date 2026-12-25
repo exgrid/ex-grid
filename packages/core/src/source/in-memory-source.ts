@@ -14,6 +14,7 @@
 // Without a key it is the source it always was.
 
 import { entryFor, textFor, textOf } from '../cells/display-text';
+import { frozenList } from '../frozen-list';
 import { defined, itemAt } from '../must';
 import type { QueryColumn } from '../query/columns';
 import { dateIdentity } from '../query/dates';
@@ -252,7 +253,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
             // row, or one object handed twice, is refused here, and no Window this source hands over holds a row
             // twice (ADR-0003, ADR-0141).
             refuseRepeatedRows(rows, 0, undefined);
-            this.#rows = Object.freeze([...rows]);
+            this.#rows = frozenList([...rows]);
             this.#live = undefined;
             window = this.#rows;
         } else {
@@ -265,10 +266,10 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
                 gatherer: new ChangeGatherer(clock, () => { this.#gatherDue(); }),
                 times: new CellChangeTimes(rowKey, clock),
                 pending: new Map(),
-                ordinals: Object.freeze(held.ordinals),
+                ordinals: frozenList(held.ordinals),
                 reordered: false,
             };
-            window = Object.freeze(held.rows);
+            window = frozenList(held.rows);
         }
         this.#unsaved = trackUnsaved === false ? undefined : this.#tracking(trackUnsaved === true ? undefined : trackUnsaved.rebase);
         this.#marks = new InMemoryRowMarks({
@@ -443,7 +444,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         const moved = next.length !== window.length
             || next.some((each, at) => each !== window[at] && !(each === replacement && window[at] === row));
         const arranged = this.#arranged(next, columns, this.#state.sorts);
-        this.#rows = Object.freeze(rows);
+        this.#rows = frozenList(rows);
         this.#marks.replaced(index, row, replacement);
         this.#show(next, this.#state.rowSequenceVersion + (moved ? 1 : 0), { arranged, stoodFor: new Map([[replacement, row]]) });
         this.#notify();
@@ -626,7 +627,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
             const at = new Map(this.#rows.map((row, index) => [row, index]));
             for (const { before, after } of changes) this.#marks.replaced(defined(at.get(before), 'the place of a row held'), before, after);
         }
-        this.#rows = Object.freeze([...rows]);
+        this.#rows = frozenList([...rows]);
         this.#marks.rearranged(rows);
         if (restored !== undefined) this.#restored = this.#whereFrom(restored);
         // Rows none of which the Query shows change no figure the grid reads, and nobody is told.
@@ -762,7 +763,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
     async rows(range: RowRange, signal: AbortSignal): Promise<readonly Row[]> {
         checked(range);
         signal.throwIfAborted();
-        return Object.freeze(this.#state.window.slice(range.start, range.start + range.count));
+        return frozenList(this.#state.window.slice(range.start, range.start + range.count));
     }
 
     /** The reference semantics of the value list (ADR-0009): the column's distinct values under every
@@ -959,7 +960,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
             const was = stoodFor.get(row);
             return (was === undefined ? row : was) !== window[i];
         });
-        this.#rows = Object.freeze(rows);
+        this.#rows = frozenList(rows);
         if (restored !== undefined) this.#restored = this.#whereFrom(restored);
         this.#show(next, this.#state.rowSequenceVersion + (moved ? 1 : 0), { arranged, stoodFor });
         this.#saysRestored();
@@ -1160,7 +1161,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         else this.#dropPending(live);
         // A tree answers for the arrangement made last, which a publication just before this one is.
         const arranged = live.times.wanted && this.#arranging?.tree !== undefined ? this.#arranged(next, pushed.columns, pushed.sorts) : made;
-        live.ordinals = Object.freeze(positions.map(at => itemAt(ordinals, at)));
+        live.ordinals = frozenList(positions.map(at => itemAt(ordinals, at)));
         this.#columns = query.columns;
         const sequenceMoved = !this.#sameKeys(result, next);
         const windowChanged = !sameRows(result, next);
@@ -1395,7 +1396,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         if (outcome !== undefined) this.#recordChanges(live.times, changes, gathered, outcome);
         this.#dropPending(live);
         if (outcome === undefined) return false;
-        live.ordinals = Object.freeze(outcome.ordinals);
+        live.ordinals = frozenList(outcome.ordinals);
         // A row a tree shows over one that matched is not in the result, so what changed is only known once it is arranged.
         const tree = this.#arranging?.tree;
         let shown = tree !== undefined || outcome.result !== window || outcome.moved;
@@ -1509,7 +1510,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
     #show(result: readonly Row[], version: number, { query = this.#state, before = this.#state, arranged, stoodFor }: ShowOptions<Row> = {}): boolean {
         const { window: was } = this.#state;
         const trailed = was.length - this.#result.length;
-        this.#result = Object.isFrozen(result) ? result : Object.freeze([...result]);
+        this.#result = frozenList(result);
         if (this.#arranging !== undefined) {
             const window = defined(arranged, 'the groups of the result shown');
             const same = sameRows(window, before.window);
@@ -1649,7 +1650,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         if (this.#arranging === undefined) return this.#withTrailing(result);
         const { rows, madeFor, spans, left, signs } = this.#arranging.arrange(result, base, columns, sorts);
         const trailing = this.#trailingOf(left);
-        const window = Object.freeze([...rows, ...trailing]);
+        const window = frozenList([...rows, ...trailing]);
         refuseRepeatedRows(window, 0, this.#rowKey);
         for (const row of trailing) if (typeof row === 'object' && row !== null) this.#trailed.add(row);
         this.#arranging.madeFor.set(window, madeFor);
@@ -1669,7 +1670,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
     #withTrailing(result: readonly Row[]): readonly Row[] {
         const after = this.#trailingOf(result);
         if (after.length === 0) return result;
-        const window = Object.freeze([...result, ...after]);
+        const window = frozenList([...result, ...after]);
         refuseRepeatedRows(window, 0, this.#rowKey);
         return window;
     }

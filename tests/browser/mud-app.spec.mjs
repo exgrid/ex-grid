@@ -124,6 +124,9 @@ function expectFocusReadable(measured, where) {
     expect(focus.bottom, `${where}: the Focus is behind the horizontal scrollbar or cut off`).toBeLessThanOrEqual(client.bottom + 1);
 }
 
+/** Why the two tests that need a gutter skip in WebKit. */
+const THIN_BARS = 'MudBlazor asks for thin scrollbars, which WebKit lays over the content: there is no gutter to keep clear of';
+
 /**
  * A scrollbar that takes no space makes every readable-area assertion trivially true
  * (AGENTS.md: the gutter trap; scrollbar.spec.mjs guards the same way), so the tests
@@ -135,7 +138,8 @@ function expectScrollbarsOccupyLayout(measured) {
     expect(measured.gutter.height, message).toBeGreaterThan(0);
 }
 
-test('WR-7: a grid in a tab that was hidden paints correctly once its tab is shown (ADR-0028) @blazor', async ({ page }) => {
+test('WR-7: a grid in a tab that was hidden paints correctly once its tab is shown (ADR-0028) @blazor', async ({ page, browserName }) => {
+    test.skip(browserName === 'webkit', THIN_BARS);
     await open(page);
 
     // The premise: the History grid was mounted while its tab was hidden — its box had
@@ -189,7 +193,8 @@ test('WR-7: a grid in a tab that was hidden paints correctly once its tab is sho
     expectFocusReadable(await geometry(history(page), 2), 'after Ctrl+End');
 });
 
-test('WR-7: a Drawer toggle resizes the Stretch grid and its geometry follows (ADR-0028) @blazor', async ({ page }) => {
+test('WR-7: a Drawer toggle resizes the Stretch grid and its geometry follows (ADR-0028) @blazor', async ({ page, browserName }) => {
+    test.skip(browserName === 'webkit', THIN_BARS);
     await open(page);
     await expect(page.locator('#drawer-status')).toHaveText('Drawer: open');
     // The widths below are the baseline every later one is checked against, so they are taken

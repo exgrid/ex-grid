@@ -13,6 +13,7 @@ import { detailCellType, DetailsSheet, type DetailsProblem, type PivotDetailsVie
 import { element } from './dom';
 import { checkedName, keyboardIsThePivots, swap, type PartElements } from './parts';
 import type { PivotScreenWords } from './words';
+import { isImeKey } from './ime-key';
 
 /** Draws a grid into an element: ExGrid's `createGrid`, or a layer-2 test's own. */
 export type MountGrid = <Row>(element: HTMLElement, options: GridOptions<Row>) => GridHandle<Row>;
@@ -508,7 +509,7 @@ export class DetailsSheets {
         frame.tabIndex = -1;
         frame.setAttribute('data-ex-claims', '');
         frame.addEventListener('keydown', event => {
-            if (event.key !== 'Escape' || event.defaultPrevented) return;
+            if (event.key !== 'Escape' || isImeKey(event) || event.defaultPrevented) return;
             event.preventDefault();
             this.closeDialog();
         });

@@ -6,6 +6,7 @@
 // stylesheet lays out both. What a choice means is the Sheet's: this draws, and reports what was chosen.
 
 import { setAttr } from './dom-attributes';
+import { isImeKey } from './ime-key';
 
 /** One choice of a Toolbar Item's list. */
 export interface SheetToolbarChoice {
@@ -147,7 +148,7 @@ export class SheetChoicesPanel {
     }
 
     readonly #onKey = (event: KeyboardEvent): void => {
-        if (event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
+        if (isImeKey(event) || event.ctrlKey || event.altKey || event.metaKey) return;
         if ((event.key === 'Enter' || event.key === ' ') && !event.shiftKey) {
             event.preventDefault();
             this.#choose(this.#focused);

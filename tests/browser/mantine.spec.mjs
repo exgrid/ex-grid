@@ -50,7 +50,7 @@ test('UX-3 / ADR-0027: under Mantine\'s styles the painted geometry is what the 
         const at = await measured();
         expect([at.row, at.pitch, at.header, at.padding], `${density}: ${JSON.stringify(at)}`)
             .toEqual([at.declared.row, at.declared.row, at.declared.header, at.declared.padding]);
-        expect(at.font).toMatch(/^-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto/u);
+        expect(at.font).toMatch(/^-apple-system, BlinkMacSystemFont, "?Segoe UI"?, Roboto/u);
     }
 });
 

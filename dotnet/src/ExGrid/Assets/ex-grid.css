@@ -56,8 +56,10 @@
    container with a non-visible overflow on one axis computes `auto` on the other (CSS
    Overflow 3), becomes the scrollport itself, and the sticky offsets then measure
    against the wrong box. Width and height both come from C#, where the geometry's truth
-   lives (ADR-0013). */
-.ex-scroller { overflow: auto; position: relative; box-sizing: border-box; }
+   lives (ADR-0013).
+   Nothing in it is a scroll anchor: rows leave and arrive at every scroll, and Safari 27 takes one for the page's
+   own anchor and moves the page after it, to its top on a page down. */
+.ex-scroller { overflow: auto; overflow-anchor: none; position: relative; box-sizing: border-box; }
 /* Total columns wide by header + total rows tall — the scrollbars are as long as the
    whole result on both axes, whatever fraction of it the Window holds (ADR-0013). */
 .ex-spacer { position: relative; min-width: 100%; }
@@ -239,8 +241,10 @@
 /* A #### run (ADR-0016, 2026-10-02) is longer than its cell, and may break between any two #: the
    cell is one line tall, so the line it shows is exactly the # that fit in the face and weight it is
    painted in, and the rest fall to a line the cell hides. No # is cut and no ellipsis is drawn, and
-   nothing is measured. A shown number keeps the cell's nowrap, so it never wraps out of sight. */
-.ex-hashes { white-space: normal; word-break: break-all; }
+   nothing is measured. A shown number keeps the cell's nowrap, so it never wraps out of sight. The
+   break is line-break's: WebKit breaks no run of # for word-break: break-all, so in Safari the run
+   stayed on one line and ended in an ellipsis. */
+.ex-hashes { white-space: normal; line-break: anywhere; }
 /* The header is the delegated click target the way .ex-viewport is for the rows: its
    cells and gap spacer are transparent to the mouse, so the sort click's offsets are
    measured from the header's own left edge and the column is read from the geometry
@@ -641,7 +645,13 @@
     --ex-tint: linear-gradient(var(--ex-state-missing-background, rgba(128, 128, 128, 0.10)), var(--ex-state-missing-background, rgba(128, 128, 128, 0.10)));
 }
 .ex-cell.ex-state-missing:not(.ex-lined) { background-image: var(--ex-tint), var(--ex-row-rule, none), var(--ex-split, none); }
-.ex-cell.ex-state-error { color: var(--ex-state-error-color, #b3261e); text-decoration: var(--ex-state-error-decoration, underline wavy); text-decoration-skip-ink: none; }
+/* The prefix is how Safari has a wave before 26.2: without it an Error is told by its colour alone. */
+.ex-cell.ex-state-error {
+    color: var(--ex-state-error-color, #b3261e);
+    -webkit-text-decoration: var(--ex-state-error-decoration, underline wavy);
+    text-decoration: var(--ex-state-error-decoration, underline wavy);
+    text-decoration-skip-ink: none;
+}
 /* A corner mark rather than a fill: the value has been overridden, and the number itself
    is what the reader is here for. A triangle in the top right corner, where Excel marks a
    cell that carries a note: the cell's ::after, out of flow, so it costs no element in the
@@ -1928,7 +1938,9 @@ select.ex-filter-field { padding: 0; }
    the keyboard leaves it for the editor the composition opened. Its own focus ring is never drawn:
    the root's says the grid holds the keyboard (above). */
 .ex-key-field-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 3; pointer-events: none; }
-.ex-key-field-layer.ex-key-field-held { position: sticky; }
+/* Held at the Viewport's left edge alone: with a `top` it would stick downwards too, and in a grid scrolled down
+   it stood a Viewport's height below its cell (ADR-0080's note of 2026-12-25). */
+.ex-key-field-layer.ex-key-field-held { position: sticky; top: auto; }
 .ex-key-field { opacity: 0; caret-color: transparent; outline: none; pointer-events: none; }
 .ex-key-field.ex-key-field-composing {
     opacity: 1;
@@ -1974,6 +1986,9 @@ select.ex-filter-field { padding: 0; }
     text-align: left;
     white-space: pre;
     pointer-events: none;
+    /* Against the root's none, though nothing selects it: WebKit paints no custom highlight over text that
+       cannot be selected, so in Safari the References below were drawn uncoloured. */
+    user-select: text;
     visibility: hidden;
 }
 .ex-reference-text-line { height: 100%; overflow: hidden; }

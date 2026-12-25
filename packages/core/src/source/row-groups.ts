@@ -8,6 +8,7 @@
 // largest desk first.
 
 import { AggregateAccumulator, aggregatePartsOf, type Aggregation, type AggregateResult } from '@ex-grid/data';
+import { frozenList } from '../frozen-list';
 import { itemAt } from '../must';
 import type { QueryColumn } from '../query/columns';
 import { numberRefusal } from '../query/numbers';
@@ -267,7 +268,7 @@ export class RowGroupArranger<Row> {
         walk(result, 0, [], '');
         // Taken in only once every row was made: a groupRow that throws leaves what was kept as it was.
         this.#kept = kept;
-        return { rows, madeFor, spans: this.#holds ? Object.freeze({ levels: this.#by.length, spans: Object.freeze(spans) }) : undefined };
+        return { rows, madeFor, spans: this.#holds ? Object.freeze({ levels: this.#by.length, spans: frozenList(spans) }) : undefined };
     }
 
     #standing(row: Row): { readonly id: string; readonly group: GridRowGroup<Row>; readonly heads: boolean } | undefined {
@@ -283,7 +284,7 @@ export class RowGroupArranger<Row> {
         const was = this.#kept.get(id);
         if (was !== undefined && was.group.open === open && Object.is(was.group.value, value) && sameItems(was.group.rows, rows)) return was;
         const group: GridRowGroup<Row> = Object.freeze({
-            level, value, path: Object.freeze([...above, value]), rows: Object.freeze(rows), open,
+            level, value, path: Object.freeze([...above, value]), rows: frozenList(rows), open,
             aggregate: (aggregation: Aggregation, read: (row: Row) => unknown) => {
                 const accumulator = new AggregateAccumulator(aggregatePartsOf(aggregation));
                 for (const row of rows) foldValue(accumulator, read(row));

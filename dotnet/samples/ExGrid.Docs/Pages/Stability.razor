@@ -81,11 +81,14 @@
             <tbody>
                 <tr>
                     <td>Browsers</td>
-                    <td>Chrome and Edge, desktop</td>
-                    <td>Both are tested in their current stable versions, on Linux on every change and on Windows in
-                        a longer run; no older version is promised. The stylesheet uses <code>light-dark()</code>, which Chrome and
-                        Edge have from 123. Safari and Firefox are not supported. Android Chrome and Safari on iPhone
-                        and iPad are being designed for, and are not supported yet.</td>
+                    <td>Chrome, Edge, and Safari 26 or later on a Mac</td>
+                    <td>Chrome is tested in its current stable version on every change, on Linux, and Edge every day; both
+                        on Windows in a longer run, and no older version of either is promised. The stylesheet uses
+                        <code>light-dark()</code>, which they have from 123. For Safari, every change is refused that uses
+                        what Safari 26 does not have, and the browser tests run every day in WebKit, Safari's engine, on
+                        Linux. <MudLink Href="stability#safari">What Safari does otherwise</MudLink> is below. Firefox is not
+                        supported. Android Chrome and Safari on iPhone and iPad are being designed for, and are not
+                        supported yet.</td>
                 </tr>
                 <tr>
                     <td>.NET</td>
@@ -132,6 +135,30 @@
             lowest and newest version and each upstream's next major version, so a break in a new upstream release
             is known before a range is moved to it. The <MudLink Href="features">Feature matrix</MudLink> says what
             each product draws under each Chrome.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Safari">
+        <p>
+            Every product works in Safari 26 and later on a Mac as it does in Chrome and Edge, but for this:
+        </p>
+        <ul>
+            <li><b>A copy draws no dashed outline.</b> The outline stands while the clipboard still holds the copy, and
+                Safari does not tell a page when the clipboard changes. The copy itself is the same.</li>
+            <li><b>A React page brings its own Temporal for a date column's filter before Safari 27.3</b>, which is the
+                first Safari that has one: hand the grid a polyfill, such as <code>temporal-polyfill</code>. Blazor needs
+                nothing.</li>
+            <li><b>A web font that fails to load is not told to <code>OnFontProblem</code>.</b> The grid keeps the
+                fallback's widths, which is the font it is painted in. One that loads late is measured again, as in any
+                browser.</li>
+            <li><b>A timeline in ExPivot opens at its first date</b>, where Chrome and Edge open it at the first date the
+                report shows. It scrolls and filters the same.</li>
+            <li><b>Under a strict Content Security Policy, Safari 27 reports a style of its own on every drop-down list
+                as refused.</b> Nothing is drawn otherwise, and any page with a <code>&lt;select&gt;</code> sees it.</li>
+        </ul>
+        <p>
+            The daily tests run in Safari's engine on Linux, which is not Safari on a Mac: its Japanese input, its own
+            scroll bars and its question before a page reads the clipboard can be checked only on a Mac, by hand.
         </p>
     </DocsSection>
 

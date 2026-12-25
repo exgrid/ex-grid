@@ -486,6 +486,8 @@ const permission = (page, name) => page.evaluate(async (n) => (await navigator.p
 async function grantsTakenBack(page, context) {
     await page.evaluate(() => navigator.clipboard.writeText('SENTINEL'));
     await context.clearPermissions();
+    // Safari keeps no such state and answers the question with a TypeError: it asks a user as the page reads.
+    if (context.browser().browserType().name() === 'webkit') return;
     expect(await permission(page, 'clipboard-read'), 'the test\'s grants are taken back before the copy').toBe('prompt');
 }
 
@@ -557,7 +559,7 @@ async function selectTextWithMouse(page, paragraph) {
 }
 
 for (const way of ['a press on the grid that edits', 'a press on the display-only grid', 'Tab back to the display-only grid']) {
-    test(`CP-10 / ADR-0005: text selected with the mouse, then ${way}: Ctrl+C copies the grid's cell, not the text @behaviour`, async ({ page }) => {
+    test(`CP-10 / ADR-0005: text selected with the mouse, then ${way}: Ctrl+C copies the grid's cell, not the text @behaviour`, async ({ page, browserName }) => {
         const second = way !== 'a press on the grid that edits';
         const target = second ? page.locator('.ex-grid').nth(1) : grid(page);
         const cell = target.locator("[id$='r0c1']");
@@ -572,8 +574,9 @@ for (const way of ['a press on the grid that edits', 'a press on the display-onl
             const selected = await selectTextWithMouse(page, page.locator('h2 + p'));
             await page.keyboard.press('Tab');
             await expectKeyboardOn(target);
-            // The page's selection still stands as Ctrl+C arrives: it is the grid's to drop.
-            expect(await page.evaluate(() => document.getSelection().toString())).toBe(selected);
+            // The page's selection still stands as Ctrl+C arrives: it is the grid's to drop. WebKit has dropped it
+            // already, as the keyboard went into the grid's text field.
+            expect(await page.evaluate(() => document.getSelection().toString())).toBe(browserName === 'webkit' ? '' : selected);
         } else {
             await selectTextWithMouse(page, page.locator('h2 + p'));
             await cell.click({ force: true });

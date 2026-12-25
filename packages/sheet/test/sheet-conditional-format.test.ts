@@ -200,6 +200,23 @@ describe('the Conditional Formatting item (ADR-0770 section 5)', () => {
         await vi.waitFor(() => { expect([1, 2, 3, 4].map(row => groundAt(element, row, 1))).toEqual(['', '', '#FFC7CE', '#FFC7CE']); });
     });
 
+    it('SH-116 / ADR-0080: Enter is OK in the dialog, and the Enter that confirms an IME\'s conversion is not, told after the composition as Safari tells it', async () => {
+        const { element, sheet } = await sheetOf({ document: workbookOf() });
+        select(sheet);
+        choose(element, 'New Rule…');
+        const enter = (init: KeyboardEventInit): void => {
+            dialog(element).querySelector('input')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...init }));
+        };
+        pick(element, 'Rule type', 'Use a formula to determine which cells to format');
+        type(element, 'Applies to', 'B2:B5');
+        type(element, 'Where this formula is true', 'A2>3');
+        enter({ isComposing: true, keyCode: 229 });
+        enter({ isComposing: false, keyCode: 229 });
+        expect(rulesOf(sheet)).toEqual([]);
+        enter({ keyCode: 13 });
+        expect(rulesOf(sheet)).toEqual(['B2:B5 Formula: =A2>3']);
+    });
+
     it('SH-116: a colour scale is set from its list at once, and Clear Rules takes the Selection out of the rules, or every rule away', async () => {
         const { element, sheet } = await sheetOf({ document: workbookOf() });
         select(sheet);

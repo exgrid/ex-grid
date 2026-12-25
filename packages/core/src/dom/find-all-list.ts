@@ -5,6 +5,7 @@
 // the user did.
 
 import { isA } from './any-window';
+import { isImeKey } from './ime-key';
 
 /** One line of a Find All's list: where the match is, and the text it displays. */
 export interface GridFindAllLine {
@@ -112,7 +113,7 @@ export class FindAllList {
             model.choose(index);
         });
         element.addEventListener('keydown', event => {
-            if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
+            if (event.ctrlKey || event.altKey || event.metaKey || isImeKey(event)) return;
             const target = this.#keyTarget(event.key);
             if (target === undefined) return;
             event.preventDefault();

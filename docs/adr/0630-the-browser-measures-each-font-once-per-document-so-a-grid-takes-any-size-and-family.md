@@ -155,6 +155,18 @@ and the measurement is the fallback's.
 - **Each grid listens for itself**, on its document's `FontFaceSet`, only while it has a `font`, and answers
   only reports about its own Font Key (ADR-0018, ADR-0350 section 6's note of 2026-11-01).
 
+*(2026-12-25, with Safari joining the target, ADR-0017.)* **Safari fires neither event.** It has the
+`onloadingdone` property and no `FontFaceSetLoadEvent` ([WebKit bug 304091](https://webkit.org/b/304091)), so a
+grid drawn before its web font arrived kept the fallback's widths, and an amount too wide for its cell in the face
+painted was cut where `####` was owed. Where the window has no such event, a hidden line set in the Font Key,
+regular and bold, is laid out once per document and Font Key, and a `ResizeObserver` tells its width when it
+changes, which is what a face arriving does to it. The line itself is never measured: the font's one reading takes the
+same line beside its glyphs, and the observer's first report is held to that, so a face that arrives between the two is
+told as well. The report goes through the same path, one cause for every grid of the key. Two things it does not give: a face that failed to load
+is not told, so `onFontProblem` does not say so in Safari, where the grid stays on the fallback it paints; and a
+face of exactly the fallback's width is not told, which moves no width. Rejected: `document.fonts.ready`, which
+the browser replaces at every load, so whoever waits on one is told once, and polling.
+
 ### 5. Consistency still refuses
 
 ADR-0028 has presets so that the numbers are consistent with each other. With a size free, a grid given a

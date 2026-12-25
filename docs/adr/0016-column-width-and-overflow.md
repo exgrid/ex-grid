@@ -564,6 +564,9 @@ differ.
   break between any two `#`, and a cell is one line tall, so what does not fit falls to a second line
   that the cell hides. So the line shown is exactly as many `#` as fit, in the face and the weight the
   cell is painted in, and never a cut `#` and never an ellipsis.
+  *(2026-12-25: the break is asked for with `line-break: anywhere`. It was `word-break: break-all`, for
+  which WebKit breaks no run of `#`: in Safari the run stayed on one line and ended in an
+  ellipsis. Measured in WebKit 26.4 and 27.2.)*
 - **No measurement.** The browser lays out the run as it lays out any text. Nothing reads its width,
   and no script is involved (ADR-0021's "text measurement for overflow" stays out).
 - **Whether a number fits is decided exactly as before.** Only the fill's length changes. A number

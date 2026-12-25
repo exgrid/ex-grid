@@ -20,6 +20,7 @@
 import type { SheetToolbarChoice } from './sheet-choices';
 import { preventDefault, setAttr, setStyle } from './dom-attributes';
 import { SlottedToolbarItem, type SheetToolbarContent, type SheetToolbarIcon, type SheetToolbarItemKind, type SheetToolbarItemShown, type SheetToolbarItemSlot } from './sheet-toolbar-slot';
+import { isImeKey } from './ime-key';
 
 export type { SheetToolbarIcon } from './sheet-toolbar-slot';
 
@@ -594,7 +595,7 @@ export class SheetToolbar {
     }
 
     readonly #onKey = (event: KeyboardEvent): void => {
-        if (event.isComposing || event.target !== this.band) return;
+        if (isImeKey(event) || event.target !== this.band) return;
         if (this.#keyTips !== undefined) {
             event.preventDefault();
             event.stopPropagation();

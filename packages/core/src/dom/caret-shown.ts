@@ -5,7 +5,12 @@
 // is left where the browser shows it: no place for it can be set without the width of the text before it (ADR-0058,
 // decided 2026-10-01). The layer that colours the field follows the offset through the field's scroll event, as it
 // does when the user types (ADR-0057).
+
+/** An offset past the end of any text. It is the largest a 32-bit integer holds, because WebKit takes a larger one as 0:
+ * in Safari a long text was then shown from its start, with the caret at its end out of sight. */
+const pastTheEnd = 2 ** 31 - 1;
+
 export function showCaret(field: HTMLInputElement | HTMLTextAreaElement, at: number): void {
     if (at <= 0) field.scrollLeft = 0;
-    else if (at >= field.value.length) field.scrollLeft = Number.MAX_SAFE_INTEGER;
+    else if (at >= field.value.length) field.scrollLeft = pastTheEnd;
 }

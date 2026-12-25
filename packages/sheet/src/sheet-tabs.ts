@@ -10,6 +10,7 @@ import type { Sheet } from '@ex-grid/sheet-engine';
 import { mountedSlot, type SheetTabAddSlot, type SheetTabSlot } from './sheet-chrome-slots';
 import { preventDefault, setAttr, setStyle } from './dom-attributes';
 import type { SheetTabCommand } from './sheet-words';
+import { isImeKey } from './ime-key';
 
 /** What the tabs tell the Sheet they hear. */
 export interface SheetTabsHooks {
@@ -138,7 +139,7 @@ export class SheetTabs {
         this.#list.className = 'ex-sheet-tabs';
         this.#list.setAttribute('role', 'tablist');
         this.#list.addEventListener('keydown', event => {
-            if (event.isComposing) return;
+            if (isImeKey(event)) return;
             if (hooks.listKey(event)) event.preventDefault();
         });
         this.#add = doc.createElement('button');
@@ -254,7 +255,7 @@ export class SheetTabs {
         field.addEventListener('keydown', event => {
             // An IME's keys are its own while it composes: its Enter confirms a candidate and its Escape cancels the
             // composition, and neither ends the name's edit (ADR-0010, ADR-0080).
-            if (event.isComposing || event.key === 'Process' || (event.key !== 'Enter' && event.key !== 'Escape')) return;
+            if (isImeKey(event) || (event.key !== 'Enter' && event.key !== 'Escape')) return;
             event.preventDefault();
             event.stopPropagation();
             this.#hooks.renameKey(event.key);
@@ -307,7 +308,7 @@ export class SheetTabs {
             element.setAttribute('data-ex-claims', 'keydown click');
             const session = ++this.#session;
             element.addEventListener('keydown', event => {
-                if (event.isComposing) return;
+                if (isImeKey(event)) return;
                 if (this.#hooks.menuKey(event)) event.preventDefault();
             });
             element.addEventListener('mousedown', preventDefault);

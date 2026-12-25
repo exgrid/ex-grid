@@ -73,6 +73,7 @@ import { FormatCellsPanel } from './format-cells-panel';
 import { linkedColumnsOf, sameLinkedColumns, sheetCompletion, sheetCycleReference, sheetMoveReference, sheetPointAt, sheetReferences, sheetReferenceTextOn } from './sheet-formula-aids';
 import { PointingScope, type LinkedColumnColour, type PointingSheet } from './pointing-scope';
 import type { PointingRefusal } from './pointing-refusal';
+import { isImeKey } from './ime-key';
 
 /**
  * A Consumer's own action on the Sheet Toolbar (ADR-0100), a Toolbar Item like ExSheet's: it stands in a row of its own
@@ -3970,7 +3971,7 @@ class SheetView {
     // Shift+F11 adds a Sheet before it. Claimed from the browser wherever in the Sheet the keyboard is.
     readonly #onSheetKey = (event: KeyboardEvent): void => {
         const grid = this.#grid;
-        if (event.isComposing || grid === undefined) return;
+        if (isImeKey(event) || grid === undefined) return;
         if (this.#toolbarKey(event)) return;
         const key = grid.keyName(event);
         const step = sheetTabStepOf(key);

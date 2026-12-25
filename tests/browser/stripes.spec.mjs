@@ -255,7 +255,8 @@ test('a Cell State ground and the overlays paint over the stripe (UX-16) @behavi
     expect(selected, 'the selection over a stripe').not.toBe(unselected);
 });
 
-test('under forced colours no stripe is painted (UX-16) @behaviour', async ({ page }) => {
+test('under forced colours no stripe is painted (UX-16) @behaviour', async ({ page, browserName }) => {
+    test.skip(browserName === 'webkit', 'Safari has no forced colours: Playwright answers the media query there, and nothing discards a ground');
     await page.emulateMedia({ forcedColors: 'active' });
     // The class stays — it is the grid's statement about the row — but nothing paints it.
     expect(await isStriped(page, 9)).toBe(true);

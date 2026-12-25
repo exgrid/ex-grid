@@ -14,7 +14,10 @@ import { SERVER, API_URL } from './hosting.mjs';
 // Access checks, which then take the Server host's circuit socket to localhost for a public page reaching a local
 // one: refused headless, held behind a prompt headed, until the handshake times out. A Consumer's page, served by its
 // own server, is not in that position, so the context grants the access and the policy alone is judged.
-test.use({ freshDocument: true, permissions: ['local-network-access'] });
+test.use({
+    freshDocument: true, permissions: ['local-network-access'],
+    expectedErrors: async ({ browserName }, use) => { await use(browserName === 'webkit' ? [/^Refused to apply a stylesheet because its hash/] : []); },
+});
 
 // The policy a strict Consumer serves, less what each host needs of its own (CSP-1, CSP-2). No 'unsafe-inline'
 // anywhere, no 'unsafe-eval'.
@@ -39,12 +42,15 @@ async function underPolicy(page, policy) {
     await page.addInitScript(() => {
         window.__exViolations = [];
         document.addEventListener('securitypolicyviolation', (event) => {
-            window.__exViolations.push(`${event.violatedDirective} at ${event.sourceFile}:${event.lineNumber}: ${event.sample}`);
+            window.__exViolations.push(`${event.violatedDirective} at ${event.sourceFile}:${event.lineNumber}: ${event.sample} on ${event.target.nodeName}`);
         });
     });
 }
 
-const violations = (page) => page.evaluate(() => window.__exViolations);
+/** Every violation reported but those WebKit 27 makes of itself: every `<select>`, on a page with nothing else on it too,
+ * is refused an inline style of the engine's own, reported on the select and in the console. The filter's panel has one. */
+const violations = async (page, browserName) => (await page.evaluate(() => window.__exViolations))
+    .filter((violation) => !(browserName === 'webkit' && violation.endsWith(' on SELECT')));
 
 /** The script-src a Blazor host needs beyond 'self': its import map, an inline script the framework writes, by the
  * hash of the body served, and on WebAssembly the runtime's 'wasm-unsafe-eval' (Microsoft's Blazor CSP guidance). */
@@ -98,7 +104,7 @@ async function gesturesStand(page, grid) {
     await expect(menu).toBeHidden();
 }
 
-test('CSP-1 / ADR-0590: the grid paints, takes a press and places its menu under a policy with no inline style or script, and the browser refuses nothing @behaviour', async ({ page }) => {
+test('CSP-1 / ADR-0590: the grid paints, takes a press and places its menu under a policy with no inline style or script, and the browser refuses nothing @behaviour', async ({ page, browserName }) => {
     // The React host's own files are all scripts and stylesheets of its origin; Trusted Types is required too, which
     // the grid's script meets by writing no markup into the page.
     await underPolicy(page, () => [...STRICT, "script-src 'self'", "connect-src 'self'", "require-trusted-types-for 'script'"].join('; '));
@@ -116,10 +122,10 @@ test('CSP-1 / ADR-0590: the grid paints, takes a press and places its menu under
     await settled(filled);
     expect(await filled.evaluate((cell) => getComputedStyle(cell).backgroundColor), 'the yellow Fill applied').toBe('rgb(255, 255, 0)');
 
-    expect(await violations(page), 'nothing the browser refused').toEqual([]);
+    expect(await violations(page, browserName), 'nothing the browser refused').toEqual([]);
 });
 
-test('CSP-2 / ADR-0590: the Blazor grid paints, takes a press and places its menu under a policy with no inline style, and the browser refuses nothing @blazor', async ({ page }) => {
+test('CSP-2 / ADR-0590: the Blazor grid paints, takes a press and places its menu under a policy with no inline style, and the browser refuses nothing @blazor', async ({ page, browserName }) => {
     // Blazor needs its import map's hash, 'wasm-unsafe-eval' on WebAssembly, and its circuit's socket on the Server
     // host, which 'self' allows; the demo pages call the DemoApi beside the host. Not Trusted Types: Blazor's renderer
     // writes a component's markup with innerHTML.
@@ -131,5 +137,5 @@ test('CSP-2 / ADR-0590: the Blazor grid paints, takes a press and places its men
     await geometryStands(grid);
     await gesturesStand(page, grid);
 
-    expect(await violations(page), 'nothing the browser refused').toEqual([]);
+    expect(await violations(page, browserName), 'nothing the browser refused').toEqual([]);
 });

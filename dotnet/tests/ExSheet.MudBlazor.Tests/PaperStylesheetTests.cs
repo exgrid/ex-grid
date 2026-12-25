@@ -59,12 +59,13 @@ public class PaperStylesheetTests
             .Select(rule => (Selectors: rule.Groups["selectors"].Value.Split(',').Select(selector => selector.Trim()).ToArray(), Body: rule.Groups["body"].Value))
             .ToList();
 
-        // What multiplies: the pinned shade layer itself, whose children are plain, and in the
-        // scrollable layer each tint and each band.
+        // What multiplies: the pinned shade layer itself and each wash in it, without which WebKit
+        // does not blend the layer (the note of 2026-12-25), and in the scrollable layer each tint
+        // and each band.
         var blended = rules.Where(rule => rule.Body.Contains("mix-blend-mode: multiply", StringComparison.Ordinal))
             .SelectMany(rule => rule.Selectors).Order(StringComparer.Ordinal).ToArray();
         Assert.Equal(
-            [".ex-sheet .ex-selection > .ex-focus-row", ".ex-sheet .ex-selection > .ex-hover-row", ".ex-sheet .ex-selection > .ex-range-tint", ".ex-sheet .ex-shade-pinned"],
+            [".ex-sheet .ex-selection > .ex-focus-row", ".ex-sheet .ex-selection > .ex-hover-row", ".ex-sheet .ex-selection > .ex-range-tint", ".ex-sheet .ex-shade-pinned", ".ex-sheet .ex-shade-pinned > *"],
             blended);
         // For a scrollable tint's blend to reach the rows, its layer is no group of its own on the
         // Paper; the shade layer keeps its own, since the layer is what blends.

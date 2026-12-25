@@ -202,6 +202,11 @@ export default defineConfig({
         // page down, after its assertions had passed. The hub is the browser's own window furniture,
         // not the page's behaviour, so it is turned off; the download itself still runs.
         { name: 'msedge', use: { channel: 'msedge', launchOptions: { args: ['--disable-features=msDownloadsHub'] } } },
+        // Safari's engine (ADR-0017, "Desktop Safari"), which the daily run drives (engines.yml). Safari itself is a
+        // Mac's, and Playwright drives its own build of WebKit instead, so this one browser is not the installed
+        // one: `npx playwright install webkit` brings it, and a machine without it fails this project by name.
+        // Headless, because on Linux the headed build is GTK's, with scroll bars and menus no Safari has.
+        { name: 'webkit', use: { browserName: 'webkit', headless: true } },
         // The Layout Ceiling at 150% (ADR-0053, VZ-15): Chrome with the display scale set
         // the way the OS sets it, on the command line, and the viewport left to the window.
         // Playwright's deviceScaleFactor does NOT reproduce this — it raises

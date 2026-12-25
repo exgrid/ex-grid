@@ -56,7 +56,8 @@ longer suppresses anything. A reviewer reads every one.
   with a doc comment on every member (`README.md`). It is read-only data and interfaces that read;
   transitions stay inside the package.
 - **Immutable base plus a thin diff** (spine 2): fields are `readonly`, data handed out is frozen, and an
-  operation returns a new value rather than changing one. `Array#sort` and the other mutating methods
+  operation returns a new value rather than changing one. A list as long as the data is frozen with `frozenList`,
+  which leaves one of more than 1,000 as it is: Safari freezes it item by item (ADR-0350 section 16). `Array#sort` and the other mutating methods
   are refused **(lint)** in favour of `toSorted` and its kin.
 - **A value with an invariant is a class** with `#private` readonly fields, made only through what checks
   what it is given: a public constructor taking an options object (`new ViewportGeometry({ … })`) where
@@ -74,6 +75,11 @@ longer suppresses anything. A reviewer reads every one.
 - **Comments say why, and cite the ADR**, as the C# does. A comment that restates the line is removed.
 - **A library does not talk**: no `console` **(lint)**, no globals, nothing at module load but
   declarations (`sideEffects: false`).
+- **A keydown asks `isImeKey(event)`, never `event.isComposing` alone**: Safari tells the key that ends a composition
+  no longer composing (ADR-0080).
+- **Nothing Safari 26 lacks** **(compat)**: `npm run compat` looks up what every script and stylesheet asks of the
+  browser in MDN's data. Write it another way, or, where a browser without it is still right, allow it by name in
+  `tools/compat/check.mjs` with the reason (ADR-0017).
 - **Formatting follows the code around it**: four spaces, single quotes, semicolons, lines up to about
   120 columns. No formatter is wired in yet.
 

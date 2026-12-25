@@ -4,6 +4,7 @@
 
 import { annotationTextLimit, type CellComment, type CommentThread } from '@ex-grid/sheet-engine';
 import type { SheetWords } from './sheet-words';
+import { isImeKey } from './ime-key';
 
 /** What the Note's panel tells the Sheet. */
 export interface SheetNotePanelHooks {
@@ -112,7 +113,7 @@ export class SheetThreadPanel {
         this.element.append(this.#list, this.#resolved, this.#reply, foot);
         this.element.addEventListener('input', () => { refusal.textContent = ''; });
         this.element.addEventListener('keydown', event => {
-            if (event.key === 'Escape' && !event.isComposing && this.#changing !== undefined) {
+            if (event.key === 'Escape' && !isImeKey(event) && this.#changing !== undefined) {
                 event.preventDefault();
                 event.stopPropagation();
                 this.#leaveChange();
@@ -234,7 +235,7 @@ export class SheetThreadPanel {
 }
 
 const isControlEnter = (event: KeyboardEvent): boolean =>
-    event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && !event.isComposing;
+    event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && !isImeKey(event);
 
 function part(doc: Document, tag: string, className: string): HTMLElement {
     const made = doc.createElement(tag);

@@ -153,3 +153,25 @@ describe('handKeyboardTo (DC-61)', () => {
         expect(document.activeElement).toBe(close);
     });
 });
+
+describe('the Keyboard Field\'s caret (ADR-0080)', () => {
+    // In Safari the caret, left in the field the keyboard had gone from, took what was typed next into it.
+    it('ADR-0080: the keyboard going to a control takes the caret out of the Keyboard Field; a selection of the page\'s own stays', async () => {
+        const { root } = await grid();
+        const box = beside('<button>Elsewhere</button><p>Text of the page</p>');
+        const caret = document.getSelection();
+        if (caret === null) throw new Error('The document has a selection.');
+        const layer = q(root, '.ex-key-field-layer');
+
+        keyField(root).focus();
+        caret.collapse(layer, 0);
+        q(box, 'button').focus();
+        const left = caret.rangeCount;
+
+        keyField(root).focus();
+        caret.selectAllChildren(q(box, 'p'));
+        q(box, 'button').focus();
+
+        expect([left, caret.toString()]).toEqual([0, 'Text of the page']);
+    });
+});
