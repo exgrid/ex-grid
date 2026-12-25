@@ -208,6 +208,16 @@ describe('createBoard (ADR-0340)', () => {
         expect(only(mounts.charts).options).toMatchObject({ width: 1000, height: 200, title: '' });
     });
 
+    it('ADR-0963, CH-145: hands its charts no motion, on new values either, so each says what the Board now holds at once', () => {
+        const { mounts } = draw({ board: linked });
+        const chart = only(mounts.charts);
+        const points = () => chart.options.definition.series.map(series => series.points.length);
+
+        expect([points(), chart.options.motion]).toEqual([[3], undefined]);
+        call(only(mounts.grids).options.onSelectionChanged, rows(1));
+        expect([points(), chart.options.motion]).toEqual([[1], undefined]);
+    });
+
     it('draws nothing of a Board that does not bind but the refusal, naming its path (spine rule 1)', () => {
         const reading = board();
         const { element, mounts, view } = draw({ board: reading, data: {} });

@@ -569,7 +569,12 @@ export interface SceneOptions {
     readonly legend?: LegendPlacement;
     /** The words of a Change's key (ADR-0751); `Increase`, `Decrease` and `Total` by default. */
     readonly changeWords?: ChangeWords;
+    /** @internal The chart this one is on its way to, laid out: it is drawn on that one's scales and in the same room (ADR-0963). */
+    readonly towards?: { readonly definition: ChartDefinition; readonly scene: ChartScene };
 }
+
+// What each chart laid out along an axis took beside its plots, for one that is on its way to it.
+const rooms = new WeakMap<ChartScene, AxisRoom>();
 
 const englishChangeWords: ChangeWords = Object.freeze({ rise: 'Increase', fall: 'Decrease', total: 'Total' });
 
@@ -755,6 +760,9 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
     if (definition.tasks !== undefined) {
         return taskScene(definition, definition.tasks, m, options);
     }
+    if (options.towards !== undefined) {
+        return layOut(definition, m, options, defined(rooms.get(options.towards.scene), 'the room beside the plots of the chart this one is on its way to')).scene;
+    }
     const usual = usualRoom(m);
     const { scene, end } = layOut(definition, m, options, usual);
     // Laid out once more where a label did not fit beside the plot (ADR-0810). A narrower plot changes no tick's
@@ -765,7 +773,10 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
     })]) + m.padding;
     // The last values written at the plot's right take their room the same way (ADR-0813), and the last tick's label (ADR-0816).
     const room = { left: Math.max(usual.left, widest(p => p.left)), right: Math.max(usual.right, widest(p => p.right)), end };
-    return room.left > usual.left || room.right > usual.right || room.end > usual.end ? layOut(definition, m, options, room).scene : scene;
+    const isWider = room.left > usual.left || room.right > usual.right || room.end > usual.end;
+    const laid = isWider ? layOut(definition, m, options, room).scene : scene;
+    rooms.set(laid, isWider ? room : usual);
+    return laid;
 }
 
 function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: SceneOptions, beside: AxisRoom): LaidOut {
@@ -963,6 +974,8 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
     let eventStrip: EventStrip | null = null;
     const labelled = new Set<ReferenceLine>();
     const atRight = rightRoom(visible, beside);
+    // The panel of that name in the chart this one is on its way to, whose scales it takes.
+    const scaledAs = (name: string): PanelScene | undefined => options.towards?.scene.panels.find(p => p.name === name);
     let end = 0;
     let y = pad;
     for (let pi = 0; pi < specs.length; pi++) {
@@ -1025,7 +1038,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         };
         if (volumeOf !== null) {
             const across = onPositions.filter(u => u.line.panel === undefined).map(u => positionPiece(u, plot, false, axis.down));
-            panels.push(volumePanel(name, volumeOf, lookOf(volumeOf), mergedOf(volumeOf).candles, acrossOf(volumeOf), plot, lh, across, happenedIn(null, null, []).eventStems));
+            panels.push(volumePanel(name, volumeOf, lookOf(volumeOf), mergedOf(volumeOf).candles, acrossOf(volumeOf), plot, lh, across, happenedIn(null, null, []).eventStems, scaledAs(name)?.left));
             continue;
         }
         const members = visible.filter(s => s.panel === name);
@@ -1063,7 +1076,9 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
             axis.down, axis.binWidth !== undefined, count, side => sharedCode(definition.series, name, side), headroom,
             side => definition.referenceLines.filter(l => l.axis === side && l.panel === name && l.reach !== false).flatMap(valuesOf),
             { asked: side => definition.axisBreaks.filter(b => b.axis === side && b.panel === name), gap: lh * 1.25 });
-        const { left, right, independent, unbroken } = lain === undefined ? withSteps(axes, a => [a.left, a.right], lh) : lyingAxes(axes, m.textWidth, lh);
+        const held = scaledAs(name);
+        const { left, right, independent, unbroken } = held !== undefined ? { left: held.left, right: held.right, independent: false, unbroken: [] }
+            : lain === undefined ? withSteps(axes, a => [a.left, a.right], lh) : lyingAxes(axes, m.textWidth, lh);
         if (independent) {
             const apart = axis.down ? 'places' : 'heights';
             notes.push(panelNames.length > 1 && name.length > 0
@@ -1365,7 +1380,9 @@ function roundScene(definition: ChartDefinition, shape: RoundShape, m: ChartMetr
             }),
         };
     });
-    const { circles, labels, counts, thin: slivers, unnamed } = placeCircles(all === undefined ? '' : all.name, asked, shape, plot, lh, m.textWidth);
+    const { circles: placed, labels, counts, thin: slivers, unnamed } = placeCircles(all === undefined ? '' : all.name, asked, shape, plot, lh, m.textWidth);
+    // On its way to another chart its slices are in that one's circles, whose size its own labels do not say.
+    const circles = options.towards === undefined ? placed : options.towards.scene.circles.map((c, i) => Object.freeze({ ...c, slices: elementAt(asked, i).slices }));
     if (all !== undefined && stack !== undefined) {
         notes.push(...shareNotes(stack, defined(all.shares, 'the shares of a round chart'), from, to));
         if (slivers > 0) {
@@ -1542,7 +1559,9 @@ function flowScene(definition: ChartDefinition, drawing: Required<FlowDrawing>, 
 function stageScene(definition: ChartDefinition, drawing: Required<StageDrawing>, m: ChartMetricsResolved, options: SceneOptions): ChartScene {
     const { view = {} } = options;
     const { visible, lookOf, coloursRepeat, from, to, box, legendOf } = framedPieces(definition, m, options);
-    const { stages, notes: said } = layStages({ axis: definition.axis, drawing, visible, box, metrics: m });
+    const { stages, notes: said } = layStages({
+        axis: definition.axis, drawing, visible, box, metrics: m, partedAs: options.towards?.definition.series.filter(s => visible.some(v => v.id === s.id)),
+    });
     const none = Object.freeze([]);
     return Object.freeze({
         down: false, rises: false, round: null, circles: none, heatMap: null, profiles: null, parts: null, flows: null, stages, nodes: null, gauge: null, polar: null, map: null, tasks: null,
@@ -1561,7 +1580,9 @@ function stageScene(definition: ChartDefinition, drawing: Required<StageDrawing>
 function gaugeScene(definition: ChartDefinition, drawing: GaugeAsked, m: ChartMetricsResolved, options: SceneOptions): ChartScene {
     const { view = {} } = options;
     const { visible, lookOf, coloursRepeat, from, to, box, legendOf } = framedPieces(definition, m, options);
-    const { gauge, notes: said } = layGauge({ axis: definition.axis, drawing, series: visible[0], lines: definition.referenceLines, box, metrics: m });
+    const { gauge, notes: said } = layGauge({
+        axis: definition.axis, drawing, series: visible[0], lines: definition.referenceLines, box, metrics: m, scaledAs: options.towards?.definition.series.find(s => s.id === visible[0]?.id),
+    });
     const none = Object.freeze([]);
     return Object.freeze({
         down: false, rises: false, round: null, circles: none, heatMap: null, profiles: null, parts: null, flows: null, stages: null, nodes: null, gauge, polar: null, map: null, tasks: null,
@@ -1583,7 +1604,9 @@ function polarScene(definition: ChartDefinition, drawing: PolarDrawing, m: Chart
     const { view = {} } = options;
     const { axis, series, referenceLines } = definition;
     const { visible, lookOf, coloursRepeat, from, to, box, legendOf } = framedPieces(definition, m, options);
-    const { polar, notes: said } = layPolar({ axis, drawing, all: series, visible, lines: referenceLines, box, metrics: m });
+    const { polar, notes: said } = layPolar({
+        axis, drawing, all: series, visible, lines: referenceLines, box, metrics: m, scaledAs: options.towards?.definition.series.filter(s => visible.some(v => v.id === s.id)),
+    });
     const none = Object.freeze([]);
     return Object.freeze({
         down: false, rises: false, round: null, circles: none, heatMap: null, profiles: null, parts: null, flows: null, stages: null, nodes: null, gauge: null, polar, map: null, tasks: null,
@@ -3814,11 +3837,11 @@ function mergeCandles(s: ChartSeries, from: number, to: number, devicePixels: nu
 }
 
 function volumePanel(name: string, s: ChartSeries, look: SeriesLook, candles: readonly DrawnCandle[], acrossOf: Across, plot: Box, lineHeight: number,
-    across: readonly ReferencePiece[], eventStems: readonly EventStem[]): PanelScene {
+    across: readonly ReferencePiece[], eventStems: readonly EventStem[], scaledAs: VerticalAxis | null | undefined): PanelScene {
     // A candle with no volume raises no bar, so it does not raise the axis either.
     const max = candles.length === 0 ? 1 : candles.reduce((most, c) => (c.volume === null ? most : Math.max(most, c.volume)), 0);
     // Its series' code is its prices', not its volume's (ADR-0810).
-    const axis = withSteps(count => {
+    const axis = scaledAs ?? withSteps(count => {
         const n = orItsEnds(nice)(0, max === 0 ? 1 : max, count);
         return linearAxis('left', { lo: n.min, hi: n.max, step: n.step, zero: true, shares: false, lengths: false }, plot, false, undefined);
     }, made => [made], lineHeight);
@@ -3828,7 +3851,7 @@ function volumePanel(name: string, s: ChartSeries, look: SeriesLook, candles: re
         }
         const [x, half] = acrossOf(c);
         return [Object.freeze({
-            x, halfWidth: half, topY: yOf(axis, c.volume, plot), baseY: yOf(axis, 0, plot), rising: c.rising, unchanged: c.unchanged, rows: c.rows, from: c.from, to: c.to,
+            x, halfWidth: half, topY: yOf(axis, Math.min(c.volume, axis.max), plot), baseY: yOf(axis, 0, plot), rising: c.rising, unchanged: c.unchanged, rows: c.rows, from: c.from, to: c.to,
         })];
     });
     const p = pieceOf(s, look, name, false, { volumes });

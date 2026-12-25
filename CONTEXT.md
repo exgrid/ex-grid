@@ -450,6 +450,12 @@ chart changes again
 ([ADR-0938](./docs/adr/0938-a-chart-takes-what-came-since-and-marks-it-until-the-next.md)).
 _Avoid_: flash, blink, highlight
 
+**Motion** (of a chart):
+The marks of a chart on their way from the values they had to those they have, where the page asks for it. Each frame
+is a chart of values between the two on the axes the chart now has, and everything written is already what it now says
+([ADR-0963](./docs/adr/0963-a-chart-moves-from-what-it-said-to-what-it-says-only-where-the-page-asks-and-nothing-written-moves.md)).
+_Avoid_: transition, tween, animation effect
+
 **Navigator**:
 The strip under a chart's plots that shows the whole of it drawn small, with a frame round the range the plots
 show. The frame is moved and stretched to change that range

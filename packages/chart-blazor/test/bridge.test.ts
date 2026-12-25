@@ -4,7 +4,7 @@
 // text .NET sent and every other as the Script Core writes it, that a surface axis' writing reaches its ticks as C#
 // writes them, that a click carries back the Row Key and the definition it was taken on, and that nothing crosses
 // once the component has let go.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { attachChart, attachSurface, type DotNetHandle, type WireChart, type WireChartOptions } from '../src/blazor-chart';
 import { datePosition, interpolateNaturalCubicSpline } from '@ex-grid/chart';
 import { ScriptFunctionError, type ScriptCalls, type WireScript } from '../src/scripts';
@@ -58,8 +58,11 @@ function navigated(x: readonly number[], formatScript: WireScript | null = null)
 
 const options: WireChartOptions = {
     width: 800, height: 400, density: 'standard', title: null, description: null, legend: null, axisStyle: null, independentScales: null,
-    colourSlots: 10, hiddenSeries: null, range: null, rangeHeard: 0, zoom: 'withCtrl', scale: null, yScale: null, selected: null, selectionHeard: 0, sketches: [], sketchesHeard: 0, opened: [], sync: null, followsSeries: true, followedSeries: null, marksUpdates: true, fileName: null, sanitizeFormulas: false, hears: ['pointClick'], razorSlots: null,
+    colourSlots: 10, hiddenSeries: null, range: null, rangeHeard: 0, zoom: 'withCtrl', scale: null, yScale: null, selected: null, selectionHeard: 0, sketches: [], sketchesHeard: 0, opened: [], sync: null, followsSeries: true, followedSeries: null, marksUpdates: true, motion: null, fileName: null, sanitizeFormulas: false, hears: ['pointClick'], razorSlots: null,
 };
+
+// A line whose first value is `y` (ADR-0963).
+const beginningAt = (y: number): WireDefinition => definition(series({ kind: 'level', x: [1, 2], y: [y, 6], names: null, rows: null }));
 
 // A chart whose page hears its selection (ADR-0935).
 const selecting = (change: Partial<WireChartOptions>): WireChart => ({ circuit: false, options: { ...options, hears: ['selectionChanged'], ...change } });
@@ -1146,6 +1149,20 @@ describe('a chart .NET sends what came alone (ADR-0938)', () => {
         await chart.updateBy(JSON.stringify({ circuit: false, options: { ...options, marksUpdates: false }, updates: only(came(4, 6)), generation: 3 } satisfies WireChart));
         expect(element.querySelector('.ex-chart-updated-mark')).toBeNull();
         chart.dispose();
+    });
+
+    it('ADR-0963: the chart moves as .NET says, and not where it says nothing', async () => {
+        vi.stubGlobal('matchMedia', () => ({ matches: false }));
+        const element = root();
+        const isMoving = (): boolean => element.querySelector('.ex-chart-moving') !== null || element.classList.contains('ex-chart-moving');
+        const chart = await attachChart(element, new FakeDotNet(), JSON.stringify({ circuit: false, options, definition: beginningAt(5), generation: 1 } satisfies WireChart));
+        await chart.update(JSON.stringify({ circuit: false, options, definition: beginningAt(7), generation: 2 } satisfies WireChart));
+        expect(isMoving()).toBe(false);
+        const moved = { ...options, motion: { duration: 250, opening: false } };
+        await chart.update(JSON.stringify({ circuit: false, options: moved, definition: beginningAt(9), generation: 3 } satisfies WireChart));
+        expect(isMoving()).toBe(true);
+        chart.dispose();
+        vi.unstubAllGlobals();
     });
 
     it('ADR-0938, ADR-0420: where a script was refused in the chart\'s place there is nothing to update, and .NET is told to send it whole', async () => {

@@ -222,6 +222,8 @@ export class ChartDefinition {
     // @internal
     withFirstKeys(firstKeys: readonly AppearanceKeys[]): ChartDefinition;
     // @internal
+    withSeries(series: readonly ChartSeriesOptions[]): ChartDefinition;
+    // @internal
     withWhole(whole: ChartDefinition): ChartDefinition;
 }
 
@@ -332,6 +334,12 @@ export interface ChartMetrics {
 }
 
 // @public
+export interface ChartMotion {
+    readonly duration?: number;
+    readonly opening?: boolean;
+}
+
+// @public
 export interface ChartNode {
     readonly detail?: string;
     readonly name: string;
@@ -356,6 +364,7 @@ export interface ChartOptions {
     readonly label?: ChartLabel;
     readonly legend?: LegendPlacement;
     readonly marksUpdates?: boolean;
+    readonly motion?: ChartMotion;
     readonly onFollowedSeriesChanged?: (series: string | null) => void;
     readonly onOpenedChanged?: (opened: readonly string[]) => void;
     readonly onPointClick?: (click: ChartPointClick) => void;
@@ -2522,6 +2531,11 @@ export interface SceneOptions {
     readonly independentScales?: ReadonlySet<string> | readonly string[];
     readonly legend?: LegendPlacement;
     readonly style?: AxisStyle;
+    // @internal
+    readonly towards?: {
+        readonly definition: ChartDefinition;
+        readonly scene: ChartScene;
+    };
     readonly view?: ChartView;
 }
 

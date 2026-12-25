@@ -22,6 +22,7 @@ export type { LeftOut } from './axis-breaks';
 export type { BarRole } from './bars';
 export { ChartDefinition, meanLine, medianLine } from './definition';
 export type { ChartDefinitionOptions } from './definition';
+export type { ChartMotion } from './motion';
 export { ChartRefusedError } from './values';
 export type { Box, ChartMetrics, ChartView } from './metrics';
 export { datePosition } from './date-position';

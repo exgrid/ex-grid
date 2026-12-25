@@ -147,10 +147,12 @@ export interface PolarRoom {
     readonly lines: readonly ReferenceLine[];
     readonly box: Box;
     readonly metrics: Pick<ChartMetricsResolved, 'lineHeight' | 'textWidth'>;
+    /** The series on whose scale they are drawn, where that is not their own: those they are on their way to (ADR-0963). */
+    readonly scaledAs?: readonly ChartSeries[] | undefined;
 }
 
 /** Lays the names of a chart out around a middle, and what its series are at them. */
-export function layPolar({ axis, drawing, all, visible, lines, box, metrics: { lineHeight: lh, textWidth } }: PolarRoom): { readonly polar: PlacedPolar; readonly notes: readonly string[] } {
+export function layPolar({ axis, drawing, all, visible, lines, box, metrics: { lineHeight: lh, textWidth }, scaledAs }: PolarRoom): { readonly polar: PlacedPolar; readonly notes: readonly string[] } {
     const as: PolarShape = all.some(s => s.kind === 'amount') ? 'bars' : 'shapes';
     const count = axis.labels.length;
     const centre: StageCorner = Object.freeze({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
@@ -162,6 +164,7 @@ export function layPolar({ axis, drawing, all, visible, lines, box, metrics: { l
         return { polar: nothing, notes: none };
     }
     const readings = polarReadings(axis, visible, all);
+    const scaling = scaledAs === undefined ? readings : polarReadings(axis, scaledAs, all);
     const spokes = axis.labels.map((_, i) => i / count);
     const names = axis.labels.map((name, i) => ({ turn: elementAt(spokes, i), weight: 1, ...nameLines(name, box.width, textWidth) }));
     const radius = radiusWithin(names, box, lh, nameGap * lh);
@@ -169,7 +172,7 @@ export function layPolar({ axis, drawing, all, visible, lines, box, metrics: { l
     const lanes = lanesOf(visible, count, radius, hole);
     const awayOn = ({ from, to }: BareScale, value: number): number => hole + (value - from) / (to - from) * (radius - hole);
     // In as many steps as leave room for a number at each ring.
-    const scaleIn = (steps: number): BareScale => polarScale(axis, all, readings, drawing, lines, steps);
+    const scaleIn = (steps: number): BareScale => polarScale(axis, all, scaling, drawing, lines, steps);
     // A ring's number stands beside the first spoke, on which the first of every shape's corners stands, or between the bars of the last name and of the first, that of the ring they stand on
     // clear of their feet; inside the chart.
     const numbersOf = (own: BareScale): readonly PolarText[] => own.ticks.map(({ value, text }, i) => {
@@ -187,7 +190,8 @@ export function layPolar({ axis, drawing, all, visible, lines, box, metrics: { l
     }
     const scale = scaleIn(steps);
     const { ticks } = scale;
-    const awayAt = (value: number): number => awayOn(scale, value);
+    // On their own scale every value has a place, and on another's one beyond it is at its end.
+    const awayAt = (value: number): number => awayOn(scale, scaledAs === undefined ? value : Math.min(Math.max(value, scale.from), scale.to));
     const said = [...polarNotes(axis, visible, as, readings, scale), ...scale.notes];
     const ends = [elementAt(ticks, 0).text, elementAt(ticks, ticks.length - 1).text] as const;
     if (radius < 2 * lh || (as === 'bars' && lanes.width < narrowest)) {

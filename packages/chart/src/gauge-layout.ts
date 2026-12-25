@@ -170,6 +170,8 @@ export interface GaugeRoom {
     readonly lines: readonly ReferenceLine[];
     readonly box: Box;
     readonly metrics: ChartMetricsResolved;
+    /** The series on whose scale it is read, where that is not its own: the one it is on its way to (ADR-0963). */
+    readonly scaledAs?: ChartSeries | undefined;
 }
 
 /** A gauge laid out, with what the Notes say of it. */
@@ -200,15 +202,17 @@ interface Laid {
 }
 
 /** Lays a gauge out as it is asked for. */
-export function layGauge({ axis, drawing, series: s, lines, box, metrics: { lineHeight: lh, textWidth } }: GaugeRoom): LaidGauge {
+export function layGauge({ axis, drawing, series: s, lines, box, metrics: { lineHeight: lh, textWidth }, scaledAs }: GaugeRoom): LaidGauge {
     const { as } = drawing;
     const [begins, ends] = reach[as];
     const none = Object.freeze([]);
     if (s === undefined || axis.labels.length === 0) {
         return { gauge: Object.freeze({ as, begins, ends, zero: null, whole: null, ticks: none, lines: none, dials: none, readings: none }), notes: none };
     }
-    const readings = gaugeReadings(axis, s);
-    const scale = gaugeScale(axis, s, drawing, readings, lines);
+    const own = gaugeReadings(axis, s);
+    const scale = gaugeScale(axis, s, drawing, scaledAs === undefined ? own : gaugeReadings(axis, scaledAs), lines);
+    // On its own scale every value has a place, and on another's one beyond it is at its end.
+    const readings = scaledAs === undefined ? own : own.map(r => (r.at === null ? r : Object.freeze({ ...r, at: Math.min(Math.max(r.at, scale.from), scale.to) })));
     const turnOf = (value: number): number => begins + (value - scale.from) / (scale.to - scale.from) * (ends - begins);
     const placed = scale.lines.map(({ line: { tone = null, at }, says, from, to }): PlacedGaugeLine => Object.freeze({ says, tone, band: at === undefined, from: turnOf(from), to: turnOf(to) }));
     const beside = placed.some(l => l.band) ? bandGap + bandLines * lh : 0;

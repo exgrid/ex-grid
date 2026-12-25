@@ -1184,6 +1184,36 @@
       }
     },
     {
+      "name": "ADR-0963: a spec does not ask for motion, which is the page's to give",
+      "spec": {
+        "version": 1,
+        "title": "Policy rate",
+        "axis": {
+          "values": "dates",
+          "title": "Date"
+        },
+        "series": [
+          {
+            "id": "rate",
+            "name": "Rate",
+            "kind": "level",
+            "data": "rates",
+            "x": "date",
+            "y": "rate",
+            "fromZero": false
+          }
+        ],
+        "notes": [
+          "Source: the central bank."
+        ],
+        "motion": {}
+      },
+      "refused": {
+        "path": "motion",
+        "message": "motion is not part of a Chart Spec: a spec takes version, title, axis, series, referenceLines, axisBreaks, eventMarks, stackLabels, round, heatMap, matrix, parts, flows, stages, nodes, directed, across, gauge, polar, map, surface, notes."
+      }
+    },
+    {
       "name": "ADR-0320: a definition's refusal names the series by its index",
       "spec": {
         "version": 1,
