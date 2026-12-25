@@ -29,11 +29,11 @@ export function labelIds(): readonly string[] {
 /** The options .NET sets as they are, with no function or object of the browser's in them. */
 type PassedOption =
     | 'showFieldList' | 'fieldListWidth' | 'viewportHeight' | 'viewportWidth' | 'rowHeight' | 'density' | 'maxLeaves' | 'maxRows' | 'maxColumns'
-    | 'redrawInterval' | 'changeHighlightDuration' | 'today' | 'detailsView' | 'showSelectionSummary' | 'showHeaderDropdowns' | 'summaryFigures' | 'slicing' | 'ariaLabel' | 'font' | 'customAggregations' | 'fieldFolders';
+    | 'redrawInterval' | 'changeHighlightDuration' | 'today' | 'detailsView' | 'showSelectionSummary' | 'showHeaderDropdowns' | 'showCalculatedFields' | 'summaryFigures' | 'slicing' | 'ariaLabel' | 'font' | 'customAggregations' | 'fieldFolders';
 
 const passedOptions: readonly PassedOption[] = Object.freeze([
     'showFieldList', 'fieldListWidth', 'viewportHeight', 'viewportWidth', 'rowHeight', 'density', 'maxLeaves', 'maxRows', 'maxColumns',
-    'redrawInterval', 'changeHighlightDuration', 'today', 'detailsView', 'showSelectionSummary', 'showHeaderDropdowns', 'summaryFigures', 'slicing', 'ariaLabel', 'font', 'customAggregations', 'fieldFolders',
+    'redrawInterval', 'changeHighlightDuration', 'today', 'detailsView', 'showSelectionSummary', 'showHeaderDropdowns', 'showCalculatedFields', 'summaryFigures', 'slicing', 'ariaLabel', 'font', 'customAggregations', 'fieldFolders',
 ]);
 
 /** The component's parameters, as the Script Core's options are spelt. .NET sends only what the Consumer set, and

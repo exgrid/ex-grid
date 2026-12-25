@@ -8,7 +8,7 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode
 import type {
     PivotDetailsDialogSlotContext, PivotDetailsTabsSlotContext,
     PivotChrome, PivotFieldListSlotContext, PivotFieldSettingsSlotContext, PivotItemFilterSlotContext, PivotMenuSlotContext, PivotMenuView, PivotPanelSlotContext, PivotReportFiltersSlotContext,
-    PivotConditionalFormatsSlotContext, PivotStaleReportSlotContext, PivotStandingSlotContext, PivotToolbarSlotContext, PivotValueFieldSettingsSlotContext, PivotEmptyCellsSlotContext, PivotSaveReportSlotContext, PivotGroupSlotContext, PivotLabelFilterSlotContext,
+    PivotCalculatedFieldSlotContext, PivotConditionalFormatsSlotContext, PivotStaleReportSlotContext, PivotStandingSlotContext, PivotToolbarSlotContext, PivotValueFieldSettingsSlotContext, PivotEmptyCellsSlotContext, PivotSaveReportSlotContext, PivotGroupSlotContext, PivotLabelFilterSlotContext,
     PivotValueFilterSlotContext,
 } from '@ex-grid/pivot';
 import { chromeMounts, type ChromeMountsMade, type ExGridChrome, type GridPortals } from '@ex-grid/react';
@@ -41,6 +41,8 @@ export interface ExPivotChrome {
     readonly emptyCells?: (context: PivotEmptyCellsSlotContext) => ReactNode;
     /** Conditional Formatting…, drawn with {@link usePivotPanel}. */
     readonly conditionalFormats?: (context: PivotConditionalFormatsSlotContext) => ReactNode;
+    /** Calculated Field…, drawn with {@link usePivotPanel}. */
+    readonly calculatedField?: (context: PivotCalculatedFieldSlotContext) => ReactNode;
     /** Save Report As…, drawn with {@link usePivotPanel}. */
     readonly saveReport?: (context: PivotSaveReportSlotContext) => ReactNode;
     /** The Pivot Toolbar, drawn with {@link usePivotPart}. */
@@ -86,7 +88,7 @@ export interface PivotMountsMade {
     gridChrome?: { readonly given: unknown; readonly mounts: PivotChrome['grid'] };
 }
 
-const pivotSlots: readonly string[] = ['menu', 'itemFilter', 'fieldSettings', 'valueFieldSettings', 'labelFilter', 'valueFilter', 'group', 'emptyCells', 'conditionalFormats', 'saveReport', 'toolbar', 'reportFilters', 'staleReport', 'fieldList',
+const pivotSlots: readonly string[] = ['menu', 'itemFilter', 'fieldSettings', 'valueFieldSettings', 'labelFilter', 'valueFilter', 'group', 'emptyCells', 'conditionalFormats', 'calculatedField', 'saveReport', 'toolbar', 'reportFilters', 'staleReport', 'fieldList',
     'detailsTabs', 'detailsDialog'];
 
 /** The ExPivot's Chrome as the pivot takes it: each slot's render function as a mount function rendering it through

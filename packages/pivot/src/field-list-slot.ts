@@ -24,6 +24,9 @@ export function entryKey(entry: PivotEntry): string {
     return `entry:${entry.area}:${entry.index}`;
 }
 
+/** The name Calculated Field… and the anchor around it are handed in by (ADR-0914). */
+export const calculatedKey = 'calculated-field';
+
 /** The name a field's tick box is handed in by. */
 export function fieldKey(field: string): string {
     return `field:${field}`;
@@ -95,6 +98,7 @@ export class SlottedFieldList {
                 this.#tell();
             }),
             openMenu: input((entry: PivotEntry) => { if (this.#stands(entry)) this.#handlers.menu(entry); }),
+            toggleCalculatedField: input(() => { if (this.#current.calculated !== undefined) this.#handlers.calculated(); }),
             close: input(() => { this.#handlers.close(); }),
             startDrag: input((event: DragEvent, subject: PivotDragSubject) => { this.#startDrag(event, subject); }),
             dragOver: input((event: DragEvent) => {
@@ -142,7 +146,13 @@ export class SlottedFieldList {
         this.#model = model;
         if (this.#drag !== undefined && this.#drag.layout !== model.layout) this.#endDrag();
         if (model.popup !== undefined) this.#parts.place(entryKey(model.popup.entry), model.popup.frame);
+        if (model.calculated?.frame !== undefined) this.#parts.place(calculatedKey, model.calculated.frame);
         this.#tell();
+    }
+
+    /** Gives the keyboard to Calculated Field…. */
+    focusCalculated(): void {
+        this.#parts.focus(calculatedKey);
     }
 
     /** Gives the keyboard to the button of the entry drawn at `entry`. */
@@ -271,6 +281,7 @@ export class SlottedFieldList {
             search: this.#searchText,
             fields: Object.freeze(fields),
             rows: Object.freeze(rows),
+            ...(model.calculated === undefined ? {} : { calculatedField: Object.freeze({ label: words.word('calculated-field'), open: model.calculated.frame !== undefined }) }),
             dragCaption: words.word('drag-fields'),
             areas: Object.freeze(areas),
             dropRemoves: this.removable,

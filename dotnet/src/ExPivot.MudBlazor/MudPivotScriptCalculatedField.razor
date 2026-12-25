@@ -1,0 +1,62 @@
+@* Written in each component, not in an _Imports.razor, whose class Razor makes public (ADR-0201).
+   This project's root namespace is ExPivot.MudBlazor, where a bare "MudBlazor" resolves to this
+   namespace and MudBlazor's Color and Typo vanish: every product using is written with global::. *@
+@using Microsoft.AspNetCore.Components
+@using global::ExPivot.Chrome
+@using global::MudBlazor
+@* Not the contract (ADR-0201): MudPivotChrome draws this part, and no Consumer places it. It is
+   public only because Razor makes every component public, is hidden from a Consumer's editor, and
+   may change in any version. *@
+@attribute [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+@* Calculated Field… when the Script Core draws the pivot (ADR-0914, ADR-0410): the calculated fields there are, the name, the
+   formula, a button per field that puts it into the formula, and Add, Modify and Delete, each marked for the adapter's script,
+   which hands the change to the pivot in the browser. A button that would do nothing is marked aria-disabled, never disabled, so
+   the press that made it so leaves the keyboard on it. The text fields open with the texts the script sends as the panel is
+   first drawn and are never written by a render after, which arrives a round trip behind the typing (SRV-7). *@
+<div class="mud-ex-pivot-panel mud-ex-pivot-calculated-panel">
+    <MudText Typo="Typo.subtitle2" Class="mud-ex-pivot-panel-title">@View.Title</MudText>
+    <div class="mud-ex-pivot-format-rules" role="group" aria-label="@View.FieldsLabel">
+        @if (View.Fields.Count == 0)
+        {
+            <MudText Typo="Typo.body2" Class="mud-ex-pivot-note">@View.None</MudText>
+        }
+        @foreach (var field in View.Fields)
+        {
+            <MudButton @key="field.Name" Variant="@(field.Selected ? Variant.Filled : Variant.Text)" Color="@(field.Selected ? Color.Primary : Color.Default)" Size="Size.Small"
+                       DropShadow="false" Ripple="false" Class="mud-ex-pivot-format-rule"
+                       UserAttributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Press, $"select:{field.Name}").With("aria-pressed", field.Selected ? "true" : "false")"><span>@field.Name <span class="mud-ex-pivot-calculated-says">@field.Formula</span></span></MudButton>
+        }
+    </div>
+    <MudTextField T="string" Value="@View.Name" Label="@View.NameLabel" Variant="Variant.Outlined" Margin="Margin.Dense"
+                  UserAttributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Text, "name", PivotScriptSlotAttributes.First, "")" />
+    <MudTextField T="string" Value="@View.Formula" Label="@View.FormulaLabel" Variant="Variant.Outlined" Margin="Margin.Dense" Lines="2"
+                  UserAttributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Text, "formula").With("spellcheck", "false")" />
+    <div>
+        <span class="mud-ex-pivot-native-label">@View.InsertLabel</span>
+        <div class="mud-ex-pivot-calculated-inserts" role="group" aria-label="@View.InsertLabel">
+            @foreach (var field in View.Insertable)
+            {
+                <MudButton @key="field.Name" Variant="Variant.Outlined" Size="Size.Small" Ripple="false" Class="mud-ex-pivot-calculated-insert"
+                           UserAttributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Press, $"insert:{field.Name}").With("aria-label", field.InsertLabel)">@field.Label</MudButton>
+            }
+        </div>
+    </div>
+    <MudText Typo="Typo.caption" Class="mud-ex-pivot-note">@View.Note</MudText>
+    <div class="mud-ex-pivot-calculated-commands">
+        @foreach (var command in View.Commands)
+        {
+            <MudButton @key="command.Id" Variant="Variant.Outlined" Size="Size.Small" Ripple="false"
+                       UserAttributes="@PivotSlotMarkup.Marked(PivotScriptSlotAttributes.Press, command.Id).With("aria-disabled", command.Enabled ? null : "true")">@command.Label</MudButton>
+        }
+    </div>
+    @if (View.Refusal is { } refusal)
+    {
+        <MudText Typo="Typo.body2" Color="Color.Error" Class="mud-ex-pivot-refusal" role="alert">@refusal</MudText>
+    }
+    <MudPivotScriptActions Ok="@View.OkLabel" Cancel="@View.CancelLabel" CanApply="true" />
+</div>
+
+@code {
+    /// <summary>Calculated Field…'s view, as the Script Core hands it (ADR-0914, ADR-0410).</summary>
+    [Parameter, EditorRequired] public PivotCalculatedFieldView View { get; set; } = default!;
+}

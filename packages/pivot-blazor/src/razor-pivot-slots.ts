@@ -8,7 +8,7 @@ import { drawnVersionAttribute, gridRazorSlotKinds, isGridRazorSlotName, RazorSl
 import type { GridChrome, GridHandle } from '@ex-grid/core';
 import type {
     PivotChoice, PivotChrome, PivotFieldSettingsSlotContext, PivotFieldSettingsView, PivotItemFilterSlotContext, PivotItemFilterView, PivotLabelFilterSlotContext,
-    PivotConditionalFormatsSlotContext, PivotConditionalFormatsView, PivotEmptyCellsSlotContext, PivotEmptyCellsView, PivotSaveReportSlotContext, PivotSaveReportView, PivotGroupSlotContext, PivotGroupView, PivotLabelFilterView, PivotMenuSlotContext, PivotValueFilterSlotContext, PivotValueFilterView,
+    PivotCalculatedFieldSlotContext, PivotCalculatedFieldView, PivotConditionalFormatsSlotContext, PivotConditionalFormatsView, PivotEmptyCellsSlotContext, PivotEmptyCellsView, PivotSaveReportSlotContext, PivotSaveReportView, PivotGroupSlotContext, PivotGroupView, PivotLabelFilterView, PivotMenuSlotContext, PivotValueFilterSlotContext, PivotValueFilterView,
     PivotMenuView, PivotPanelSlotContext, PivotPartRef, PivotReportFiltersSlotContext, PivotReportFiltersView, PivotStaleReportSlotContext,
     PivotStaleReportView, PivotToolbarSlotContext, PivotToolbarView, PivotValueFieldSettingsSlotContext, PivotValueFieldSettingsView,
     PivotDetailsDialogSlotContext, PivotDetailsDialogView, PivotDetailsTabsSlotContext, PivotDetailsTabsView, PivotFieldListEntryView,
@@ -61,7 +61,7 @@ export const pivotSlotAttributes = Object.freeze({
 });
 
 /** The pivot's slots a Razor Chrome fills, as the pivot names them. */
-export type PivotRazorSlotName = 'menu' | 'toolbar' | 'staleReport' | 'reportFilters' | 'fieldSettings' | 'valueFieldSettings' | 'labelFilter' | 'valueFilter' | 'group' | 'emptyCells' | 'conditionalFormats' | 'saveReport'
+export type PivotRazorSlotName = 'menu' | 'toolbar' | 'staleReport' | 'reportFilters' | 'fieldSettings' | 'valueFieldSettings' | 'labelFilter' | 'valueFilter' | 'group' | 'emptyCells' | 'conditionalFormats' | 'calculatedField' | 'saveReport'
     | 'itemFilter' | 'fieldList' | 'detailsTabs' | 'detailsDialog';
 
 /** A menu's kind: its commands as data, each control taking its command's role and running the command drawn under its
@@ -434,6 +434,57 @@ const conditionalFormatsKind: RazorSlotKind<PivotConditionalFormatsSlotContext, 
     },
 };
 
+/** Calculated Field…'s kind (ADR-0914): the draft as data; the name and the formula typed in the browser, a calculated field
+ * pressed as `select:` and its name, a field put into the formula as `insert:` and its name, where the keyboard stands in it. */
+const calculatedFieldKind: RazorSlotKind<PivotCalculatedFieldSlotContext, PivotCalculatedFieldView, PanelOpens> = {
+    takesKeyboard: true,
+    data: (panel, before) => {
+        const view = panel.view();
+        const opens = before ?? { name: view.name, formula: view.formula };
+        return {
+            json: JSON.stringify({
+                title: view.title, fieldsLabel: view.fieldsLabel, fields: view.fields, none: view.none, nameLabel: view.nameLabel, name: opens['name'],
+                formulaLabel: view.formulaLabel, formula: opens['formula'], insertLabel: view.insertLabel, insertable: view.insertable, note: view.note, commands: view.commands,
+                refusal: view.refusal === undefined ? null : view.refusal,
+                words: wordsOf(panel, { label: 'calculated-field-title', ok: 'ok', cancel: 'cancel' }),
+            }),
+            drawn: view,
+            memo: opens,
+        };
+    },
+    subscribe: (panel, again) => panel.subscribe(again),
+    wire: (contents, panel, answered, drawn, later) => {
+        const view = drawn();
+        const insert = (name: string): void => {
+            const formula = textFields(contents).find(([, field]) => field === 'formula')?.[0];
+            if (formula === undefined) throw new Error('Calculated Field… is drawn with no text field \'formula\'.');
+            const { selectionStart: start, selectionEnd: end } = formula;
+            if (start === null || end === null) panel.insert(name);
+            else panel.insert(name, start, end);
+            const { caret } = panel.view();
+            if (caret === undefined) return;
+            formula.focus();
+            formula.setSelectionRange(caret, caret);
+        };
+        return wirePanel(contents, panel, answered, later, {
+            presses: {
+                ...Object.fromEntries(view.commands.map(command => [command.id, () => { panel.press(command.id); }])),
+                ...Object.fromEntries(view.fields.map(({ name }) => [`select:${name}`, () => { panel.select(name); }])),
+                ...Object.fromEntries(view.insertable.map(({ name }) => [`insert:${name}`, () => { insert(name); }])),
+            },
+            text: (name, value) => {
+                if (name === 'name') panel.setName(value);
+                else if (name === 'formula') panel.setFormula(value);
+                else throw new RangeError(`Calculated Field… has no text field '${name}'.`);
+            },
+            texts: () => {
+                const { name, formula } = panel.view();
+                return { name, formula };
+            },
+        });
+    },
+};
+
 /** Filter…' kind: the Items as data, the search typed and each Item ticked in the browser, against the Items the
  * contents were drawn with. */
 const itemFilterKind: RazorSlotKind<PivotItemFilterSlotContext, PivotItemFilterView, PanelOpens> = {
@@ -493,6 +544,7 @@ const fieldListKind: RazorSlotKind<PivotFieldListSlotContext, PivotFieldListView
                     level: level === undefined ? null : level, field: field === undefined ? null : field.name,
                     folder: folder === undefined ? null : { key: folder.key, name: folder.name, open: folder.open, toggles: folder.toggles, inUse: folder.inUse, used: folder.used, usedLabel: folder.usedLabel },
                 })),
+                calculatedField: view.calculatedField === undefined ? null : view.calculatedField,
                 dragCaption: view.dragCaption,
                 areas: view.areas.map(area => ({
                     area: area.area, title: area.title, dropTarget: area.dropTarget, overCap: area.overCap === undefined ? null : area.overCap,
@@ -558,7 +610,7 @@ const detailsDialogKind: RazorSlotKind<PivotDetailsDialogSlotContext, PivotDetai
 // Every pivot slot a Razor Chrome fills has its kind: a name added to PivotRazorSlotName without one does not compile.
 const pivotKindsByName = {
     menu: menuKind, toolbar: toolbarKind, staleReport: staleReportKind, reportFilters: reportFiltersKind,
-    fieldSettings: fieldSettingsKind, valueFieldSettings: valueFieldSettingsKind, labelFilter: labelFilterKind, valueFilter: valueFilterKind, group: groupKind, emptyCells: emptyCellsKind, conditionalFormats: conditionalFormatsKind, saveReport: saveReportKind,
+    fieldSettings: fieldSettingsKind, valueFieldSettings: valueFieldSettingsKind, labelFilter: labelFilterKind, valueFilter: valueFilterKind, group: groupKind, emptyCells: emptyCellsKind, conditionalFormats: conditionalFormatsKind, calculatedField: calculatedFieldKind, saveReport: saveReportKind,
     itemFilter: itemFilterKind, fieldList: fieldListKind, detailsTabs: detailsTabsKind, detailsDialog: detailsDialogKind,
 } satisfies Record<PivotRazorSlotName, HostedSlotKind>;
 
@@ -800,7 +852,7 @@ function wireFieldList(contents: HTMLElement, list: PivotFieldListSlotContext, d
     const asDrawn = (): boolean => entriesOf(list.view()) === entriesOf(drawn());
     // Whether the place `key` names holds now the field it was drawn with.
     const standsAsDrawn = (key: string): boolean => entryNamed(list.view(), key) === entryNamed(drawn(), key);
-    const presses: Record<string, () => void> = { close: list.close, update: list.update };
+    const presses: Record<string, () => void> = { close: list.close, update: list.update, 'calculated-field': list.toggleCalculatedField };
     for (const area of drawn().areas) {
         for (const { key } of area.entries) {
             if (Object.hasOwn(presses, key)) throw new Error(`Internal: the Field List's entry '${key}' takes a press's name.`);
@@ -1016,11 +1068,7 @@ function wirePanel(contents: HTMLElement, panel: PivotPanelSlotContext, answered
     for (const attribute of [pivotSlotAttributes.text, pivotSlotAttributes.choice, pivotSlotAttributes.item, pivotSlotAttributes.all]) {
         for (const [element] of marked(contents, attribute)) element.setAttribute('data-ex-claims', '');
     }
-    const fields = (): (readonly [HTMLInputElement | HTMLTextAreaElement, string])[] => marked(contents, pivotSlotAttributes.text).map(([element, name]) => {
-        const field = element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement ? element : element.querySelector('input, textarea');
-        if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) throw new Error(`The panel's text field '${name}' is drawn with no field to type in.`);
-        return [field, name] as const;
-    });
+    const fields = (): readonly (readonly [HTMLInputElement | HTMLTextAreaElement, string])[] => textFields(contents);
     const input = (event: Event): void => {
         const field = event.target;
         if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return;
@@ -1077,6 +1125,15 @@ function wirePanel(contents: HTMLElement, panel: PivotPanelSlotContext, answered
         contents.removeEventListener('input', input);
         contents.removeEventListener('change', change);
     };
+}
+
+// The text fields a panel's contents mark, each with its name.
+function textFields(contents: HTMLElement): readonly (readonly [HTMLInputElement | HTMLTextAreaElement, string])[] {
+    return marked(contents, pivotSlotAttributes.text).map(([element, name]) => {
+        const field = element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement ? element : element.querySelector('input, textarea');
+        if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) throw new Error(`The panel's text field '${name}' is drawn with no field to type in.`);
+        return [field, name] as const;
+    });
 }
 
 // A panel's handler of a control marked `attribute`, refused by name where the panel has none.

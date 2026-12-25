@@ -8,8 +8,9 @@ import { describe, expect, it } from 'vitest';
 import { cubeParts, readCell, type AxisNode, type PivotCube } from '../src/cube/cube';
 import { sortedSteps } from '../src/source/slicing';
 import {
+    pivotCalculatedFieldReads,
     aggregatePivot, computePivot, pivotCube, pivotCubeAsync, pivotReport, pivotReportAsync, queryForLayout, RecordPivotSource, SnapshotPivotSource,
-    createPivotLayout, type PivotAnswer, type PivotField, type PivotLayout, type PivotLayoutInput, type PivotQuery, type PivotReport, type PivotSlicing,
+    createPivotLayout, type PivotAnswer, type PivotField, type PivotLayout, type PivotLayoutInput, type PivotQuery, type PivotReport, type PivotSlicing, type PivotValueField,
 } from '../src/index';
 import { array, caseFiles, dataSet, isFiltered, judgedLayout, layoutOf, must, object, optionsOf, refusalOf, text, type DataSet, type Json, type JsonObject } from './cases';
 import { everyReading, read } from './readings';
@@ -83,7 +84,9 @@ function cubeJson(cube: PivotCube, layout: PivotLayout): Json {
         rows: rows.map(named),
         columns: columns.map(named),
         included: cube.includedRecordCount,
-        cells: layout.values.map(value => rows.flatMap(row => columns.map(column =>
+        // A calculated field reads the sums of others (ADR-0914).
+        cells: layout.values.flatMap((value): readonly Pick<PivotValueField, 'field' | 'aggregation'>[] => (layout.calculatedFields?.some(({ name }) => name === value.field) === true
+            ? pivotCalculatedFieldReads(layout.calculatedFields, value.field).map(field => ({ field, aggregation: 'sum' as const })) : [value])).map(value => rows.flatMap(row => columns.map(column =>
             written(readCell(parts, row, column, parts.sources.indexOf(value.field), value.aggregation))))),
     };
 }

@@ -6,14 +6,14 @@
 // Dialog and Select, which position, dismiss or answer keys themselves, are not used; a select is MUI's native one,
 // whose list is the browser's and opens no popup of the page's own.
 
-import { createElement, useContext, useId, type DragEvent, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
+import { createElement, useContext, useId, useLayoutEffect, useRef, type DragEvent, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 import {
     Alert, Button, ButtonBase, Checkbox, CircularProgress, FormControlLabel, IconButton, ListItemButton, Paper, Radio, RadioGroup, Tab, Tabs, TextField, Typography,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { MuiSizeContext, refuseThemeWithoutVariables, type MuiExGridSize } from '@ex-grid/mui';
 import type {
-    PivotDetailsDialogSlotContext, PivotDetailsTabsSlotContext, PivotFieldListSlotContext, PivotFieldSettingsSlotContext, PivotConditionalFormatsSlotContext, PivotEmptyCellsSlotContext, PivotFormatControl, PivotGroupSlotContext, PivotItemFilterSlotContext, PivotSaveReportSlotContext,
+    PivotDetailsDialogSlotContext, PivotDetailsTabsSlotContext, PivotFieldListSlotContext, PivotFieldSettingsSlotContext, PivotCalculatedFieldSlotContext, PivotConditionalFormatsSlotContext, PivotEmptyCellsSlotContext, PivotFormatControl, PivotGroupSlotContext, PivotItemFilterSlotContext, PivotSaveReportSlotContext,
     PivotLabelFilterSlotContext, PivotValueFilterSlotContext, PivotMenuSlotContext, PivotPanelSlotContext, PivotReportFiltersSlotContext, PivotStaleReportSlotContext, PivotToolbarSlotContext,
     PivotValueFieldSettingsSlotContext,
 } from '@ex-grid/pivot';
@@ -259,6 +259,53 @@ function MuiConditionalFormats({ context }: { readonly context: PivotConditional
         panelActions(context, size));
 }
 
+/** Calculated Field… (ADR-0914): the calculated fields there are, the name, which takes the keyboard, the formula, the fields a press puts
+ * into it where the keyboard stands, Add, Modify and Delete, and the pivot's refusal. */
+function MuiCalculatedField({ context }: { readonly context: PivotCalculatedFieldSlotContext }): ReactElement {
+    const { view, first } = usePivotPanel(context);
+    const { size } = useMuiSize();
+    const formula = useRef<HTMLTextAreaElement>(null);
+    // After a field was put in, the keyboard goes on behind it.
+    useLayoutEffect(() => {
+        const box = formula.current;
+        if (view.caret === undefined || box === null) return;
+        box.focus();
+        box.setSelectionRange(view.caret, view.caret);
+    }, [view]);
+    return createElement('div', { className: 'mui-ex-pivot-panel' },
+        createElement(Typography<'div'>, { component: 'div', variant: textVariant(size), className: 'mui-ex-pivot-strong' }, view.title),
+        createElement('div', { role: 'group', 'aria-label': view.fieldsLabel, className: 'mui-ex-pivot-format-rules' },
+            view.fields.length === 0 ? createElement(Typography<'div'>, { component: 'div', variant: textVariant(size), color: 'textSecondary' }, view.none) : null,
+            ...view.fields.map(field => createElement(Button, {
+                key: field.name, type: 'button', size, variant: field.selected ? 'contained' : 'text', disableElevation: true, 'aria-pressed': field.selected,
+                className: 'mui-ex-pivot-format-rule', onClick: () => { context.select(field.name); }, ...claimsClick,
+            }, createElement('span', null, field.name, ' ', createElement('span', { className: 'mui-ex-pivot-calculated-says' }, field.formula))))),
+        createElement(TextField, {
+            size, inputRef: first, label: view.nameLabel, value: view.name, fullWidth: true, ...claimsNothing, slotProps: { inputLabel: { shrink: true } },
+            onChange: event => { context.setName(event.target.value); },
+        }),
+        createElement(TextField, {
+            size, inputRef: formula, label: view.formulaLabel, value: view.formula, multiline: true, rows: 2, fullWidth: true, ...claimsNothing,
+            slotProps: { inputLabel: { shrink: true }, htmlInput: { spellCheck: false } }, onChange: event => { context.setFormula(event.target.value); },
+        }),
+        createElement('div', null,
+            createElement(Typography<'div'>, { component: 'div', variant: textVariant(size), gutterBottom: true }, view.insertLabel),
+            createElement('div', { role: 'group', 'aria-label': view.insertLabel, className: 'mui-ex-pivot-calculated-inserts' }, ...view.insertable.map(field => createElement(Button, {
+                key: field.name, type: 'button', size, variant: 'outlined', 'aria-label': field.insertLabel, className: 'mui-ex-pivot-calculated-insert', ...claimsClick,
+                onClick: () => {
+                    const box = formula.current;
+                    if (box === null) context.insert(field.name);
+                    else context.insert(field.name, box.selectionStart, box.selectionEnd);
+                },
+            }, field.label)))),
+        createElement(Typography<'div'>, { component: 'div', variant: textVariant(size), color: 'textSecondary' }, view.note),
+        createElement('div', { className: 'mui-ex-pivot-calculated-commands' }, ...view.commands.map(command => createElement(Button, {
+            key: command.id, type: 'button', size, variant: 'outlined', 'aria-disabled': !command.enabled, onClick: () => { context.press(command.id); }, ...claimsClick,
+        }, command.label))),
+        view.refusal === undefined ? null : createElement(Alert, { severity: 'error' }, view.refusal),
+        panelActions(context, size));
+}
+
 /** Value Field Settings…: the caption, which takes the keyboard, the Aggregation, Show Values As and the number
  * format, its sample, and the pivot's refusal. */
 function MuiValueFieldSettings({ context }: { readonly context: PivotValueFieldSettingsSlotContext }): ReactElement {
@@ -483,6 +530,10 @@ function MuiFieldList({ context }: { readonly context: PivotFieldListSlotContext
                 onDragOver: (event: DragEvent<HTMLElement>) => { context.dragOver(event.nativeEvent); },
                 onDrop: (event: DragEvent<HTMLElement>) => { context.dropOnList(event.nativeEvent); },
             }, ...rows),
+            view.calculatedField === undefined ? null : createElement('div', { ref: context.anchor('calculated-field') }, createElement(Button, {
+                ref: context.control('calculated-field'), type: 'button', size, variant: 'outlined', fullWidth: true, 'aria-haspopup': 'dialog',
+                'aria-expanded': view.calculatedField.open, className: 'mui-ex-pivot-calculated-button', onClick: context.toggleCalculatedField, ...claimsClick,
+            }, view.calculatedField.label)),
             createElement(Typography<'div'>, { component: 'div', variant, color: 'textSecondary' }, view.dragCaption),
             createElement('div', { className: 'mui-ex-pivot-areas' }, ...areas)),
         createElement('div', { className: 'mui-ex-pivot-defer' },
@@ -556,6 +607,7 @@ export const muiPivotChrome: Omit<ExPivotChrome, 'grid'> = Object.freeze({
     valueFilter: (context: PivotValueFilterSlotContext) => createElement(MuiValueFilter, { context }),
     group: (context: PivotGroupSlotContext) => createElement(MuiGroup, { context }),
     emptyCells: (context: PivotEmptyCellsSlotContext) => createElement(MuiEmptyCells, { context }),
+    calculatedField: (context: PivotCalculatedFieldSlotContext) => createElement(MuiCalculatedField, { context }),
     conditionalFormats: (context: PivotConditionalFormatsSlotContext) => createElement(MuiConditionalFormats, { context }),
     saveReport: (context: PivotSaveReportSlotContext) => createElement(MuiSaveReport, { context }),
     valueFieldSettings: (context: PivotValueFieldSettingsSlotContext) => createElement(MuiValueFieldSettings, { context }),

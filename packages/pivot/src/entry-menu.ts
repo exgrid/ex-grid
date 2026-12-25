@@ -98,7 +98,7 @@ export function entryMenuCommands(model: EntryMenuModel, entry: PivotEntry): rea
     }
 
     const name = fieldOf(layout, entry);
-    const field = defined(pivotFieldsUnder(fields, layout.groups).find(f => f.name === name), `the field '${name}'`);
+    const field = defined(pivotFieldsUnder(fields, layout.groups, layout.calculatedFields).find(f => f.name === name), `the field '${name}'`);
     // Moved to another Area, the entry stands last among the fields there, where a field already in that Area is moved to
     // (moveEntry).
     const to = (area: PivotArea): EntryMenuEdit => {
@@ -111,9 +111,11 @@ export function entryMenuCommands(model: EntryMenuModel, entry: PivotEntry): rea
         const index = entry.area === 'values' ? (place > at ? place - 1 : place) : placementsIn(next, entry.area).findIndex(placement => placement.field === name);
         return edit(next, { area: entry.area, index }, { field: name, area: entry.area });
     });
-    add('move-to-filters', entry.area !== 'filters', () => to('filters'));
-    add('move-to-rows', entry.area !== 'rows', () => to('rows'));
-    add('move-to-columns', entry.area !== 'columns', () => to('columns'));
+    // A calculated field stands in Values alone (ADR-0914).
+    const values = field.calculated !== undefined;
+    add('move-to-filters', entry.area !== 'filters' && !values, () => to('filters'));
+    add('move-to-rows', entry.area !== 'rows' && !values, () => to('rows'));
+    add('move-to-columns', entry.area !== 'columns' && !values, () => to('columns'));
     add('move-to-values', entry.area !== 'values', () => to('values'));
     // Removed from one Area, a field may still stand in another: Values beside Rows.
     add('remove-field', true, () => {

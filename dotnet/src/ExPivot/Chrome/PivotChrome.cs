@@ -98,6 +98,11 @@ public interface IPivotChrome
     /// <see cref="PivotScriptSlotAttributes"/>, and no handler of its own.</summary>
     RenderFragment? ConditionalFormats(PivotConditionalFormatsView view) => null;
 
+    /// <summary>Calculated Field… when the Script Core draws the pivot (ADR-0914, ADR-0410), for a Chrome that names
+    /// <see cref="PivotScriptSlots.CalculatedField"/>: its controls marked with <see cref="PivotScriptSlotAttributes"/>, and
+    /// no handler of its own.</summary>
+    RenderFragment? CalculatedField(PivotCalculatedFieldView view) => null;
+
     /// <summary>Save Report As… when the Script Core draws the pivot (ADR-0887, ADR-0410), for a Chrome that names
     /// <see cref="PivotScriptSlots.SaveReport"/>: its controls marked with <see cref="PivotScriptSlotAttributes"/>, and
     /// no handler of its own.</summary>

@@ -31,6 +31,7 @@ internal static class PivotRazorSlot
         (PivotScriptSlots.EmptyCells, "emptyCells"),
         (PivotScriptSlots.SaveReport, "saveReport"),
         (PivotScriptSlots.ConditionalFormats, "conditionalFormats"),
+        (PivotScriptSlots.CalculatedField, "calculatedField"),
         (PivotScriptSlots.FieldList, "fieldList"),
         (PivotScriptSlots.DetailsTabs, "detailsTabs"),
         (PivotScriptSlots.DetailsDialog, "detailsDialog"),
@@ -99,6 +100,7 @@ internal static class PivotRazorSlot
             PivotScriptSlots.EmptyCells => EmptyCellsViewOf(json),
             PivotScriptSlots.SaveReport => SaveReportViewOf(json),
             PivotScriptSlots.ConditionalFormats => ConditionalFormatsViewOf(json),
+            PivotScriptSlots.CalculatedField => CalculatedFieldViewOf(json),
             PivotScriptSlots.FieldList => FieldListViewOf(json),
             PivotScriptSlots.DetailsTabs => new PivotDetailsTabsView(
                 ScriptJson.Text(json, "name"),
@@ -160,6 +162,8 @@ internal static class PivotRazorSlot
                 row.GetProperty("level") is { ValueKind: JsonValueKind.Number } level ? level.GetInt32() : null,
                 row.GetProperty("folder") is { ValueKind: JsonValueKind.Object } folder ? FolderViewOf(folder) : null,
                 TextOrNull(row, "field") is { } field ? byName[field] : null))],
+            CalculatedField = json.GetProperty("calculatedField") is { ValueKind: JsonValueKind.Object } calculated
+                ? new PivotCalculatedFieldButtonView(ScriptJson.Text(calculated, "label"), calculated.GetProperty("open").GetBoolean()) : null,
         };
     }
 
@@ -290,6 +294,31 @@ internal static class PivotRazorSlot
                 ScriptJson.Text(command, "id"), ScriptJson.Text(command, "label"), command.GetProperty("enabled").GetBoolean()))],
             [.. json.GetProperty("rows").EnumerateArray().Select(row => new PivotFormatRowView(
                 ScriptJson.Text(row, "id"), ScriptJson.Text(row, "label"), [.. row.GetProperty("controls").EnumerateArray().Select(FormatControlOf)]))],
+            TextOrNull(json, "refusal"),
+            ScriptJson.Text(words, "label"),
+            ScriptJson.Text(words, "ok"),
+            ScriptJson.Text(words, "cancel"));
+    }
+
+    private static PivotCalculatedFieldView CalculatedFieldViewOf(JsonElement json)
+    {
+        var words = json.GetProperty("words");
+        return new PivotCalculatedFieldView(
+            ScriptJson.Text(json, "title"),
+            ScriptJson.Text(json, "fieldsLabel"),
+            [.. json.GetProperty("fields").EnumerateArray().Select(field => new PivotCalculatedFieldItemView(
+                ScriptJson.Text(field, "name"), ScriptJson.Text(field, "formula"), field.GetProperty("selected").GetBoolean()))],
+            ScriptJson.Text(json, "none"),
+            ScriptJson.Text(json, "nameLabel"),
+            ScriptJson.Text(json, "name"),
+            ScriptJson.Text(json, "formulaLabel"),
+            ScriptJson.Text(json, "formula"),
+            ScriptJson.Text(json, "insertLabel"),
+            [.. json.GetProperty("insertable").EnumerateArray().Select(field => new PivotCalculatedFieldInsertView(
+                ScriptJson.Text(field, "name"), ScriptJson.Text(field, "label"), ScriptJson.Text(field, "insertLabel")))],
+            ScriptJson.Text(json, "note"),
+            [.. json.GetProperty("commands").EnumerateArray().Select(command => new PivotCalculatedFieldCommandView(
+                ScriptJson.Text(command, "id"), ScriptJson.Text(command, "label"), command.GetProperty("enabled").GetBoolean()))],
             TextOrNull(json, "refusal"),
             ScriptJson.Text(words, "label"),
             ScriptJson.Text(words, "ok"),
@@ -437,6 +466,7 @@ internal static class PivotRazorSlot
             (PivotScriptSlots.Group, PivotGroupView group) => chrome.Group(group),
             (PivotScriptSlots.EmptyCells, PivotEmptyCellsView empty) => chrome.EmptyCells(empty),
             (PivotScriptSlots.SaveReport, PivotSaveReportView save) => chrome.SaveReport(save),
+            (PivotScriptSlots.CalculatedField, PivotCalculatedFieldView calculated) => chrome.CalculatedField(calculated),
             (PivotScriptSlots.ConditionalFormats, PivotConditionalFormatsView formats) => chrome.ConditionalFormats(formats),
             (PivotScriptSlots.FieldList, PivotFieldListView list) => chrome.FieldList(list),
             (PivotScriptSlots.DetailsTabs, PivotDetailsTabsView tabs) => chrome.DetailsTabs(tabs),

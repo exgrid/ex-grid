@@ -64,6 +64,10 @@ public enum PivotScriptSlots
     /// <summary>Conditional Formatting…, through <see cref="IPivotChrome.ConditionalFormats(PivotConditionalFormatsView)"/>
     /// (ADR-0913).</summary>
     ConditionalFormats = 32768,
+
+    /// <summary>Calculated Field… of the Field List, through
+    /// <see cref="IPivotChrome.CalculatedField(PivotCalculatedFieldView)"/> (ADR-0914).</summary>
+    CalculatedField = 65536,
 }
 
 /// <summary>
@@ -99,7 +103,7 @@ public static class PivotScriptSlotAttributes
 
     /// <summary>On a panel's text field, or an element holding it: Filter…'s <c>search</c>, Value Field
     /// Settings…' <c>caption</c> and <c>number-format</c>, and Group…'s <c>start</c>, <c>end</c>, <c>width</c> and
-    /// <c>days</c>, Empty Cells…'s <c>text</c>, Save Report As…'s <c>name</c>, and Conditional
+    /// <c>days</c>, Empty Cells…'s <c>text</c>, Save Report As…'s <c>name</c>, Calculated Field…'s <c>name</c> and <c>formula</c>, and Conditional
     /// Formatting…'s numbers and colours by their ids. The script reads its text as it is typed, and writes the
     /// draft into it where the two differ, so draw it with the text its view opens with and no value bound after: a
     /// render arrives a round trip behind the typing.</summary>
@@ -626,6 +630,74 @@ public sealed record PivotConditionalFormatsView(
     string OkLabel,
     string CancelLabel);
 
+/// <summary>A calculated field in Calculated Field…'s list (ADR-0914).</summary>
+/// <param name="Name">Its name: its button is marked <see cref="PivotScriptSlotAttributes.Press"/> with <c>select:</c> and
+/// this.</param>
+/// <param name="Formula">Its formula, in the fields' captions.</param>
+/// <param name="Selected">Whether it is the one the name names.</param>
+public sealed record PivotCalculatedFieldItemView(string Name, string Formula, bool Selected);
+
+/// <summary>A field Calculated Field… puts into the formula with a press (ADR-0914).</summary>
+/// <param name="Name">The field's name: its button is marked <see cref="PivotScriptSlotAttributes.Press"/> with
+/// <c>insert:</c> and this.</param>
+/// <param name="Label">What it is called.</param>
+/// <param name="InsertLabel">The button's accessible name: <c>Insert Revenue</c>.</param>
+public sealed record PivotCalculatedFieldInsertView(string Name, string Label, string InsertLabel);
+
+/// <summary>A button of Calculated Field… (ADR-0914).</summary>
+/// <param name="Id">What it does, <c>add</c>, <c>modify</c> or <c>delete</c>: it is marked
+/// <see cref="PivotScriptSlotAttributes.Press"/> with this.</param>
+/// <param name="Label">What it is called.</param>
+/// <param name="Enabled">Whether it can be pressed. One that cannot be is marked <c>aria-disabled</c> and never disabled, so
+/// that the press that made it so leaves the keyboard on it.</param>
+public sealed record PivotCalculatedFieldCommandView(string Id, string Label, bool Enabled);
+
+/// <summary>
+/// Calculated Field… when the Script Core draws the pivot (ADR-0914, ADR-0410): the draft as data, drawn again at each
+/// change. The Razor draws the calculated fields' buttons; the name's field, marked <see cref="PivotScriptSlotAttributes.Text"/>
+/// <c>name</c> and <see cref="PivotScriptSlotAttributes.First"/>; the formula's, marked <c>formula</c>; the fields a press puts
+/// into it; the note; Add, Modify and Delete; the refusal; and OK and Cancel, marked
+/// <see cref="PivotScriptSlotAttributes.Press"/>.
+/// </summary>
+/// <param name="Title">The panel's title: <c>Calculated Field</c>.</param>
+/// <param name="FieldsLabel">The list's accessible name: <c>Calculated fields</c>.</param>
+/// <param name="Fields">The calculated fields of the draft.</param>
+/// <param name="None">What stands in place of an empty list.</param>
+/// <param name="NameLabel">The name's words.</param>
+/// <param name="Name">The text the name's field opens with; the script writes the draft's after.</param>
+/// <param name="FormulaLabel">The formula's words.</param>
+/// <param name="Formula">The text the formula's field opens with; the script writes the draft's after.</param>
+/// <param name="InsertLabel">The words before the fields a press puts into the formula.</param>
+/// <param name="Insertable">Those fields.</param>
+/// <param name="Note">What a field in the formula stands for, a sentence.</param>
+/// <param name="Commands">Add, Modify and Delete, in order.</param>
+/// <param name="Refusal">Why the last press was refused, in words, or <see langword="null"/>.</param>
+/// <param name="FrameLabel">The panel's name: <c>Calculated Field</c>.</param>
+/// <param name="OkLabel">OK's words.</param>
+/// <param name="CancelLabel">Cancel's words.</param>
+public sealed record PivotCalculatedFieldView(
+    string Title,
+    string FieldsLabel,
+    IReadOnlyList<PivotCalculatedFieldItemView> Fields,
+    string None,
+    string NameLabel,
+    string Name,
+    string FormulaLabel,
+    string Formula,
+    string InsertLabel,
+    IReadOnlyList<PivotCalculatedFieldInsertView> Insertable,
+    string Note,
+    IReadOnlyList<PivotCalculatedFieldCommandView> Commands,
+    string? Refusal,
+    string FrameLabel,
+    string OkLabel,
+    string CancelLabel);
+
+/// <summary>Calculated Field…'s button in the Field List (ADR-0914).</summary>
+/// <param name="Label">Its words.</param>
+/// <param name="Open">Whether its panel stands under it.</param>
+public sealed record PivotCalculatedFieldButtonView(string Label, bool Open);
+
 /// <summary>One Item as Filter… lists it (ADR-0061).</summary>
 /// <param name="Key">A text naming the Item, the same while the panel stands wherever the Item comes in the list: a
 /// Chrome keys the Item's checkbox by it, so a box keeps its Item as the list moves.</param>
@@ -773,6 +845,11 @@ public sealed record PivotFieldListView(
     /// <summary>The rows to draw: the folders and, of the open ones and outside every folder, the fields (ADR-0910). Where the
     /// list has no folders, a row for each of <see cref="Fields"/>.</summary>
     public IReadOnlyList<PivotFieldListRowView> Rows { get; init; } = [.. Fields.Select(field => new PivotFieldListRowView(null, null, field))];
+
+    /// <summary>Calculated Field…'s button, under the fields (ADR-0914): marked <see cref="PivotScriptSlotAttributes.Press"/> and
+    /// <see cref="PivotScriptSlotAttributes.Control"/> <c>calculated-field</c>, with an empty anchor of that name under it, where its
+    /// panel opens. <see langword="null"/> where the Consumer offers none, and then nothing is drawn.</summary>
+    public PivotCalculatedFieldButtonView? CalculatedField { get; init; }
 }
 
 /// <summary>A sheet tab at the report's foot (ADR-0059): the report's own, first, or a Show Details sheet's.</summary>
