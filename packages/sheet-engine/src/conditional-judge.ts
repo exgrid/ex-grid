@@ -3,12 +3,14 @@
 import { CellAddress } from './cell-address';
 import { CellColour, CellFill } from './cell-format';
 import type { CellRange } from './cell-range';
-import { ConditionalLook, type ColourScalePoint, type ConditionalFormat, type FormatCondition } from './conditional-format';
+import { ConditionalLook, placesOf, type ColourScalePoint, type ConditionalFormat, type FormatCondition } from './conditional-format';
 import { parseNumber } from './constant-parser';
 import type { Culture } from './culture';
+import { placedBar, type DataBar, type ShownDataBar } from './data-bar';
 import { approximatelyEqual, atFifteenDigits } from './formulas/arithmetic';
 import type { Node } from './formulas/nodes';
 import { textEqualityKey } from './formulas/text-order';
+import type { IconSet, SetIcon } from './icon-set';
 import { defined, elementAt, unreachable } from './must';
 import type { Value } from './value';
 
@@ -30,21 +32,37 @@ export interface JudgedSheet {
     ruleAnswer(formula: Node, at: CellAddress, rows: number, columns: number): Value | undefined;
 }
 
-/** A colour scale's points with where each stands, in the order of the points; `undefined` where one stands nowhere. */
-type Scale = readonly { readonly at: number; readonly colour: CellColour }[] | undefined;
+/** What a Sheet's Conditional Formats draw in a cell besides its text (ADR-0772 section 4). */
+export interface ShownDrawing {
+    /** The bar of the first Data Bar that shows one on the cell, or `undefined`. */
+    readonly bar: ShownDataBar | undefined;
+    /** The icon of the first Icon Set that decides the cell, or `undefined`, which that Icon Set may say too. */
+    readonly icon: SetIcon | undefined;
+    /** Whether the cell's number is shown: not where the Data Bar or the Icon Set that decides hides it. */
+    readonly showsValue: boolean;
+}
+
+/** What the rules show on one cell. */
+interface Shown {
+    readonly look: ConditionalLook;
+    readonly drawing: ShownDrawing | undefined;
+}
+
+const nothing: Shown = { look: ConditionalLook.none, drawing: undefined };
 
 /** What a rule that reads its ranges has gathered from them. */
 type Gathered =
     | { readonly kind: 'counts'; readonly counts: ReadonlyMap<string, number> }
     | { readonly kind: 'threshold'; readonly threshold: number | undefined }
     | { readonly kind: 'average'; readonly average: number | undefined }
-    | { readonly kind: 'scale'; readonly scale: Scale };
+    // Where each place its condition names stands, in their order; `undefined` where one stands nowhere.
+    | { readonly kind: 'places'; readonly places: readonly number[] | undefined };
 
 /** Judges the Conditional Formats of one Sheet as it stands: a Sheet that has changed is judged by a new one. @internal */
 export class ConditionalJudge {
     readonly #sheet: JudgedSheet;
     readonly #rules: readonly ConditionalFormat[];
-    readonly #looks = new Map<number, ConditionalLook>();
+    readonly #shown = new Map<number, Shown>();
     readonly #gathered = new Map<ConditionalFormat, Gathered>();
 
     constructor(sheet: JudgedSheet, rules: readonly ConditionalFormat[]) {
@@ -54,29 +72,78 @@ export class ConditionalJudge {
 
     /** What the rules show on the cell at `address`: each part from the first rule that holds and sets it, down to one that stops. */
     lookAt(address: CellAddress): ConditionalLook {
-        const known = this.#looks.get(address.key);
+        return this.#shownAt(address).look;
+    }
+
+    /** What the rules draw in the cell at `address`, or `undefined` for nothing: the first Data Bar's and the first Icon Set's, down to a rule that stops. */
+    drawingAt(address: CellAddress): ShownDrawing | undefined {
+        return this.#shownAt(address).drawing;
+    }
+
+    #shownAt(address: CellAddress): Shown {
+        const known = this.#shown.get(address.key);
         if (known !== undefined) return known;
         let look = ConditionalLook.none;
+        let bar: { readonly shown: ShownDataBar; readonly showsValue: boolean } | undefined;
+        let icon: { readonly shown: SetIcon | undefined; readonly showsValue: boolean } | undefined;
         for (const rule of this.#rules) {
             if (!rule.covers(address)) continue;
-            const shown = this.#shown(rule, address);
+            const { condition } = rule;
+            if (condition.kind === 'dataBar') {
+                const shown = bar === undefined ? this.#barOn(rule, condition.bar, address) : undefined;
+                if (shown !== undefined) bar = { shown, showsValue: condition.bar.showsValue };
+                continue;
+            }
+            if (condition.kind === 'iconSet') {
+                const step = icon === undefined ? this.#stepOn(rule, condition.icons, address) : undefined;
+                if (step !== undefined) icon = { shown: condition.icons.iconAt(step), showsValue: condition.icons.showsValue };
+                continue;
+            }
+            const shown = this.#lookOf(rule, address);
             if (shown === undefined) continue;
             look = look.isEmpty ? shown : look.before(shown);
             if (rule.stopIfTrue) break;
         }
-        this.#looks.set(address.key, look);
-        return look;
+        const drawing = bar === undefined && icon === undefined ? undefined
+            : Object.freeze({ bar: bar?.shown, icon: icon?.shown, showsValue: bar?.showsValue !== false && icon?.showsValue !== false });
+        const shown = look.isEmpty && drawing === undefined ? nothing : { look, drawing };
+        this.#shown.set(address.key, shown);
+        return shown;
     }
 
-    /** What one rule shows on a cell it covers, or `undefined` where its condition does not hold. */
-    #shown(rule: ConditionalFormat, address: CellAddress): ConditionalLook | undefined {
+    /** The bar of a cell a Data Bar covers, or `undefined` for a cell of no number, or ends that place none. */
+    #barOn(rule: ConditionalFormat, bar: DataBar, address: CellAddress): ShownDataBar | undefined {
+        const value = this.#sheet.getValue(address);
+        if (value?.kind !== 'number') return undefined;
+        const { places } = this.#gather(rule, 'places');
+        return places === undefined ? undefined : placedBar(bar, value.number, elementAt(places, 0), elementAt(places, 1));
+    }
+
+    /** The last step the number of a cell an Icon Set covers has reached, 0 for none; `undefined` for a cell of no number, or a step that stands nowhere. */
+    #stepOn(rule: ConditionalFormat, icons: IconSet, address: CellAddress): number | undefined {
+        const value = this.#sheet.getValue(address);
+        if (value?.kind !== 'number') return undefined;
+        const { number } = value;
+        const { places } = this.#gather(rule, 'places');
+        if (places === undefined) return undefined;
+        return 1 + icons.steps.findLastIndex((step, i) => {
+            const place = elementAt(places, i);
+            return approximatelyEqual(number, place) ? step.orEqual !== false : number > place;
+        });
+    }
+
+    /** What a rule that sets a look shows on a cell it covers, or `undefined` where its condition does not hold. */
+    #lookOf(rule: ConditionalFormat, address: CellAddress): ConditionalLook | undefined {
         const { condition } = rule;
         switch (condition.kind) {
+            case 'dataBar':
+            case 'iconSet':
+                throw new Error(`Internal: a '${condition.kind}' condition sets no look.`);
             case 'colourScale': {
                 const value = this.#sheet.getValue(address);
                 if (value?.kind !== 'number') return undefined;
-                const { scale } = this.#gather(rule, 'scale');
-                return scale === undefined ? undefined : new ConditionalLook({ fill: CellFill.solid(colourOn(scale, value.number)) });
+                const { places } = this.#gather(rule, 'places');
+                return places === undefined ? undefined : new ConditionalLook({ fill: CellFill.solid(colourOn(condition.points, places, value.number)) });
             }
             case 'duplicate':
             case 'unique': {
@@ -157,7 +224,10 @@ export class ConditionalJudge {
                 const rank = condition.percent ? Math.max(1, Math.floor((sorted.length * condition.rank) / 100)) : condition.rank;
                 return { kind: 'threshold', threshold: sorted[Math.min(rank, sorted.length) - 1] };
             }
-            case 'colourScale': return { kind: 'scale', scale: this.#scaleOf(rule, condition.points, numbers.toSorted((a, b) => a - b)) };
+            case 'colourScale':
+            case 'dataBar':
+            case 'iconSet':
+                return { kind: 'places', places: this.#placesOf(rule, numbers.toSorted((a, b) => a - b)) };
             case 'cell':
             case 'text':
             case 'date':
@@ -171,30 +241,31 @@ export class ConditionalJudge {
         }
     }
 
-    // Where each point stands among the numbers, ascending. A Formula that answers no number places no point, and the scale shows nothing.
-    #scaleOf(rule: ConditionalFormat, points: readonly ColourScalePoint[], numbers: readonly number[]): Scale {
+    // Where each place the rule's condition names stands among the numbers, ascending. A Formula that answers no number
+    // stands nowhere, and the rule shows nothing.
+    #placesOf(rule: ConditionalFormat, numbers: readonly number[]): readonly number[] | undefined {
         const lowest = elementAt(numbers, 0);
         const highest = elementAt(numbers, numbers.length - 1);
-        const scale: { at: number; colour: CellColour }[] = [];
-        for (const point of points) {
-            let at: number;
-            switch (point.at) {
-                case 'min': at = lowest; break;
-                case 'max': at = highest; break;
-                case 'number': at = point.value; break;
-                case 'percent': at = lowest + ((highest - lowest) * point.value) / 100; break;
-                case 'percentile': at = percentile(numbers, point.value); break;
+        const places: number[] = [];
+        for (const place of placesOf(rule.condition)) {
+            switch (place.at) {
+                // Only a Data Bar has one: its first end is the low one.
+                case 'auto': places.push(places.length === 0 ? Math.min(0, lowest) : Math.max(0, highest)); break;
+                case 'min': places.push(lowest); break;
+                case 'max': places.push(highest); break;
+                case 'number': places.push(place.value); break;
+                case 'percent': places.push(lowest + ((highest - lowest) * place.value) / 100); break;
+                case 'percentile': places.push(percentile(numbers, place.value)); break;
                 case 'formula': {
-                    const answer = this.#sheet.ruleAnswer(rule.nodeOf(point.formula), rule.corner, 0, 0);
+                    const answer = this.#sheet.ruleAnswer(rule.nodeOf(place.formula), rule.corner, 0, 0);
                     if (answer?.kind !== 'number') return undefined;
-                    at = answer.number;
+                    places.push(answer.number);
                     break;
                 }
-                default: return unreachable(point);
+                default: return unreachable(place);
             }
-            scale.push({ at, colour: point.colour });
         }
-        return scale;
+        return places;
     }
 
     // What makes two Values the same to COUNTIF: numbers at Excel's fifteen digits, text without regard to case and as the
@@ -230,23 +301,24 @@ function percentile(numbers: readonly number[], percent: number): number {
     return below + 1 < numbers.length ? low + (elementAt(numbers, below + 1) - low) * (rank - below) : low;
 }
 
-// The colour of a number on a scale: the first point's at it or below it, the last's at it or above it, and between two
-// points as far between their colours as the number is between them.
-function colourOn(scale: NonNullable<Scale>, number: number): CellColour {
-    const first = elementAt(scale, 0);
-    const last = elementAt(scale, scale.length - 1);
-    if (number <= first.at) return first.colour;
-    if (number >= last.at) return last.colour;
-    for (let i = 1; i < scale.length; i++) {
-        const from = elementAt(scale, i - 1);
-        const to = elementAt(scale, i);
-        if (number > to.at && i < scale.length - 1) continue;
-        if (to.at <= from.at) return to.colour;
-        const share = Math.min(1, Math.max(0, (number - from.at) / (to.at - from.at)));
+// The colour of a number on a scale whose points stand at `places`: the first point's at it or below it, the last's at it
+// or above it, and between two points as far between their colours as the number is between them.
+function colourOn(points: readonly ColourScalePoint[], places: readonly number[], number: number): CellColour {
+    const last = points.length - 1;
+    if (number <= elementAt(places, 0)) return elementAt(points, 0).colour;
+    if (number >= elementAt(places, last)) return elementAt(points, last).colour;
+    for (let i = 1; i <= last; i++) {
+        const low = elementAt(places, i - 1);
+        const high = elementAt(places, i);
+        if (number > high && i < last) continue;
+        const { colour: from } = elementAt(points, i - 1);
+        const { colour: to } = elementAt(points, i);
+        if (high <= low) return to;
+        const share = Math.min(1, Math.max(0, (number - low) / (high - low)));
         const part = (shift: number): number => {
-            const low = (from.colour.rgb >> shift) & 0xFF;
-            const high = (to.colour.rgb >> shift) & 0xFF;
-            return Math.floor(low + (high - low) * share + 0.5);
+            const start = (from.rgb >> shift) & 0xFF;
+            const end = (to.rgb >> shift) & 0xFF;
+            return Math.floor(start + (end - start) * share + 0.5);
         };
         return CellColour.fromParts(part(16), part(8), part(0));
     }

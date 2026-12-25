@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures.mjs';
+import { exactColour, onDevicePixels, painted, paints } from './pixels.mjs';
 import { sheet, cell, pressAt } from './sheet-helpers.mjs';
 
 // Conditional formatting with real presses and keys and the browser's own form (ADR-0770), on /workbook?rules=1, whose
@@ -48,9 +49,9 @@ test('SH-116/SH-117: a rule chosen, written and moved by the keys paints the cel
     }
     await expect(cell(grid, 'D4')).toHaveCSS('background-color', noFill);
 
-    // A colour scale over the same cells, the sixth list row's first choice: added first, its Fill wins and the first
-    // rule's Font colour stays.
-    await choose(page, 2);
+    // A colour scale over the same cells, the first of its list: added first, its Fill wins and the first rule's Font
+    // colour stays.
+    await choose(page, 3);
     await expect(popover(page).getByRole('menuitemradio', { name: 'Green - Yellow - Red', exact: true })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(cell(grid, 'D2')).toHaveCSS('background-color', 'rgb(99, 190, 123)');
@@ -58,7 +59,7 @@ test('SH-116/SH-117: a rule chosen, written and moved by the keys paints the cel
     await expect(cell(grid, 'D4')).toHaveCSS('background-color', 'rgb(248, 105, 107)');
 
     // Manage Rules…: ↓ goes to the second rule, Move Up puts it first, and nothing is painted again before OK.
-    await choose(page, 6);
+    await choose(page, 8);
     const rows = popover(page).getByRole('option');
     await expect(rows).toHaveCount(2);
     await expect(rows.first()).toBeFocused();
@@ -83,4 +84,77 @@ test('SH-116/SH-117: a rule chosen, written and moved by the keys paints the cel
     for (let i = 0; i < 4; i++) await page.keyboard.press('Control+Z');
     await expect(cell(grid, 'D4')).toHaveText('344.25');
     for (const at of ['D2', 'D3', 'D4']) await expect(cell(grid, at)).toHaveCSS('background-color', noFill);
+});
+
+/** Where the cell's text is painted, in page pixels: the glyphs' box and not the cell's. */
+function textBox(target) {
+    return target.evaluate((element) => {
+        const range = document.createRange();
+        const text = [...element.childNodes].find((node) => node.nodeType === Node.TEXT_NODE);
+        if (text === undefined) throw new Error('The cell paints no text.');
+        range.selectNodeContents(text);
+        const { left, right } = range.getBoundingClientRect();
+        return { left, right };
+    });
+}
+
+test('SH-125/DC-70/DC-71: a Data Bar and an Icon Set chosen by the keys are painted behind and beside the numbers, and follow an edit (ADR-0771, ADR-0772) @behaviour', async ({ page }) => {
+    await page.goto('/workbook?rules=1');
+    const grid = sheet(page);
+    await expect(cell(grid, 'D2')).toHaveText('2480');
+    await pressAt(cell(grid, 'D2'));
+    await page.keyboard.press('Shift+ArrowDown');
+    await page.keyboard.press('Shift+ArrowDown');
+
+    // Data Bars, the seventh of its list, the first of the solid ones: 0 to 2480 is the width inside the inset.
+    await choose(page, 2);
+    await expect(popover(page).getByRole('menuitemradio', { name: 'Blue Data Bar', exact: true }).first()).toBeFocused();
+    for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(popover(page)).toHaveCount(0);
+    await pressAt(cell(grid, 'A1'));
+
+    // Read along the row beneath the digits, where nothing but the bar and the cell's ground is painted.
+    const blue = await exactColour(page, 'rgb(99, 142, 198)');
+    const barShare = async (at) => {
+        const box = await onDevicePixels(page, cell(grid, at));
+        const picture = await painted(page, box);
+        const line = picture.across(box.y + box.height - 4, box.x + 2, box.x + box.width - 3);
+        const covered = line.filter((pixel) => paints(pixel, blue)).length;
+        expect(line.slice(0, covered).every((pixel) => paints(pixel, blue)), 'the bar is one run from the cell\'s left').toBe(true);
+        return covered / line.length;
+    };
+    expect(await barShare('D2')).toBeCloseTo(1, 1);
+    expect(await barShare('D3')).toBeCloseTo(1737 / 2480, 1);
+    expect(await barShare('D4')).toBeCloseTo(344.25 / 2480, 1);
+
+    // The number is over its bar and not under it: ink of the text's black stands in the bar's box.
+    const over = await onDevicePixels(page, cell(grid, 'D2'));
+    const middle = (await painted(page, over)).across(over.y + (over.height / 2), over.x + 4, over.x + over.width - 4);
+    expect(middle.some((pixel) => pixel.every((channel) => channel < 90)), 'the digits are painted over the bar').toBe(true);
+
+    // Icon Sets, the first of its list: 3 Arrows, beside the number and clear of it, told with it.
+    await pressAt(cell(grid, 'D2'));
+    await page.keyboard.press('Shift+ArrowDown');
+    await page.keyboard.press('Shift+ArrowDown');
+    await choose(page, 4);
+    await page.keyboard.press('Enter');
+    await expect(popover(page)).toHaveCount(0);
+    await expect(cell(grid, 'D2')).toHaveAccessibleName('2480, green up arrow');
+    await expect(cell(grid, 'D3')).toHaveAccessibleName('1737, yellow side arrow');
+    await expect(cell(grid, 'D4')).toHaveAccessibleName('344.25, red down arrow');
+    for (const at of ['D2', 'D3', 'D4']) {
+        const icon = await cell(grid, at).locator('.ex-cell-icon').boundingBox();
+        const text = await textBox(cell(grid, at));
+        expect(icon.x + icon.width, `${at}'s icon ends before its number begins`).toBeLessThanOrEqual(text.left);
+    }
+
+    // An edit moves every bar and icon of the rules: D4 is 3442.5, the longest, and D3 falls to the lowest step.
+    await pressAt(cell(grid, 'B4'));
+    await page.keyboard.type('90');
+    await page.keyboard.press('Enter');
+    await expect(cell(grid, 'D4')).toHaveAccessibleName('3442.5, green up arrow');
+    await expect(cell(grid, 'D3')).toHaveAccessibleName('1737, red down arrow');
+    expect(await barShare('D4')).toBeCloseTo(1, 1);
+    expect(await barShare('D3')).toBeCloseTo(1737 / 3442.5, 1);
 });

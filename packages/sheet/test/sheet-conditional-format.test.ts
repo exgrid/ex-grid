@@ -213,6 +213,21 @@ describe('the Conditional Formatting item (ADR-0770 section 5)', () => {
         expect(rulesOf(sheet)).toEqual(['A1:A5 Graded Colour Scale']);
     });
 
+    it('SH-116: before a cell is selected the rules are managed and all cleared, and a rule for a Selection says that it needs one', async () => {
+        const { element, sheet } = await sheetOf({ document: workbookOf([over('A1:A5', { kind: 'cell', operator: 'greaterThan', first: '=3' })]) });
+        choose(element, 'Colour Scales', 'Green - Yellow - Red');
+        expect(noticeOf(element)).toBe('Select the cells the rule is for, then try again.');
+        choose(element, 'New Rule…');
+        expect(element.querySelector('.ex-popover')).toBeNull();
+        expect(noticeOf(element)).toBe('Select the cells the rule is for, then try again.');
+        choose(element, 'Manage Rules…');
+        expect(listed(element)).toEqual(['Cell Value > 3']);
+        key('Escape');
+        await vi.waitFor(() => { expect(element.querySelector('.ex-popover')).toBeNull(); });
+        choose(element, 'Clear Rules from Entire Sheet');
+        expect(rulesOf(sheet)).toEqual([]);
+    });
+
     it('SH-116: a Protected Sheet opens nothing and says why', async () => {
         const { element, sheet } = await sheetOf({ document: workbookOf([], true) });
         select(sheet);

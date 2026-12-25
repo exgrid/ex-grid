@@ -251,9 +251,11 @@ export interface XlsxConditionalFormat {
     readonly aboveAverage?: boolean;
     readonly bottom?: boolean;
     readonly colorScale?: readonly XlsxColorScalePoint[];
+    readonly dataBar?: XlsxDataBar;
     readonly equalAverage?: boolean;
     readonly format?: XlsxDifferentialFormat;
     readonly formulas?: readonly string[];
+    readonly iconSet?: XlsxIconSet;
     readonly isExtension?: boolean;
     readonly operator?: XlsxConditionalOperator;
     readonly percent?: boolean;
@@ -281,6 +283,10 @@ export type XlsxConditionalFormatType =
 | 'expression'
 /** A colour between the points of `colorScale`. */
 | 'colorScale'
+/** A bar as long as the value is large, by `dataBar`. */
+| 'dataBar'
+/** The icon of the step the value has reached, by `iconSet`. */
+| 'iconSet'
 /** The top (or `bottom`) `rank` values, or as many `percent` of them. */
 | 'top10'
 /** Above (or not `aboveAverage`) the average, or `stdDev` standard deviations from it. */
@@ -312,10 +318,43 @@ export type XlsxConditionalFormatType =
 export type XlsxConditionalOperator = 'lessThan' | 'lessThanOrEqual' | 'equal' | 'notEqual' | 'greaterThanOrEqual' | 'greaterThan' | 'between' | 'notBetween';
 
 // @public
+export interface XlsxConditionalValue {
+    readonly greaterOrEqual?: boolean;
+    readonly type: XlsxConditionalValueType;
+    readonly value?: string;
+}
+
+// @public
+export type XlsxConditionalValueType = XlsxColorScalePointType | 'autoMin' | 'autoMax';
+
+// @public
 export interface XlsxCustomFilter {
     readonly operator: XlsxFilterOperator;
     readonly value: string;
 }
+
+// @public
+export interface XlsxDataBar {
+    readonly axisColor?: XlsxColor;
+    readonly axisPosition?: XlsxDataBarAxisPosition;
+    readonly borderColor?: XlsxColor;
+    readonly color: XlsxColor;
+    readonly direction?: XlsxDataBarDirection;
+    readonly gradient?: boolean;
+    readonly max: XlsxConditionalValue;
+    readonly maxLength?: number;
+    readonly min: XlsxConditionalValue;
+    readonly minLength?: number;
+    readonly negativeBorderColor?: XlsxColor;
+    readonly negativeColor?: XlsxColor;
+    readonly showValue?: boolean;
+}
+
+// @public
+export type XlsxDataBarAxisPosition = 'automatic' | 'middle' | 'none';
+
+// @public
+export type XlsxDataBarDirection = 'context' | 'leftToRight' | 'rightToLeft';
 
 // @public
 export interface XlsxDefinedName {
@@ -442,6 +481,24 @@ export interface XlsxFrozenPanes {
 
 // @public
 export type XlsxHorizontalAlignment = 'general' | 'left' | 'center' | 'right' | 'fill' | 'justify' | 'centerContinuous' | 'distributed';
+
+// @public
+export interface XlsxIcon {
+    readonly index: number;
+    readonly set: XlsxIconSetType;
+}
+
+// @public
+export interface XlsxIconSet {
+    readonly icons?: readonly (XlsxIcon | null)[];
+    readonly reverse?: boolean;
+    readonly set: XlsxIconSetType;
+    readonly showValue?: boolean;
+    readonly values: readonly XlsxConditionalValue[];
+}
+
+// @public
+export type XlsxIconSetType = '3Arrows' | '3ArrowsGray' | '3Flags' | '3TrafficLights1' | '3TrafficLights2' | '3Signs' | '3Symbols' | '3Symbols2' | '4Arrows' | '4ArrowsGray' | '4RedToBlack' | '4Rating' | '4TrafficLights' | '5Arrows' | '5ArrowsGray' | '5Rating' | '5Quarters' | '3Stars' | '3Triangles' | '5Boxes';
 
 // @public
 export interface XlsxPlace {

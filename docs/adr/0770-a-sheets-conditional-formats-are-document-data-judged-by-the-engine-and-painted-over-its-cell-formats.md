@@ -3,10 +3,12 @@
 *Decided with the user on 2026-12-24, who chose all five items of the comparison with competitors (conditional
 formatting, then data validation, then notes and comments are its third) and then, on a decision card, **every kind
 of Excel's conditional formatting**, colour scales, data bars and icon sets included, over the rules that colour a
-cell alone. It is built in two pull requests: this ADR is the first, the rules that change a cell's look and colour
-scales; data bars and icon sets, which need a paint of their own in the grid's cell, follow in the second, with their
-own record here or in an ADR of this branch's block. Everything below that frame is this ADR's own, and each Question
-to Excel is asked as ADR-0208 rules.*
+cell alone. This ADR is the rules that change a cell's look and colour scales. Data bars and icon sets, which need a
+paint of their own in the grid's cell, are
+[ADR-0772](./0772-a-data-bar-and-an-icon-set-are-conditional-formats-the-engine-places-and-the-grid-draws.md)'s, and
+that paint is
+[ADR-0771](./0771-a-consumer-declares-a-bar-and-an-icon-in-a-cells-appearance-and-the-grid-draws-them.md)'s.
+Everything below that frame is this ADR's own, and each Question to Excel is asked as ADR-0208 rules.*
 
 ## Context
 
@@ -131,6 +133,9 @@ Rules, Color Scales, New Rule, Clear Rules from Selected Cells, Clear Rules from
 first three open lists of their own: a rule of the first two is then written in the dialog, and a colour scale chosen
 is set at once over the Selection.
 
+Before a cell is selected, which Excel never shows, Manage Rules and Clear Rules from Entire Sheet do their work, since they
+are of the Sheet; a rule for the Selection is not made, and the notice asks for one.
+
 A rule is written in one dialog: the ranges ("Applies to"), the kind of condition, its operator and operands, the look,
 from Excel's six presets (Light Red Fill with Dark Red Text and the rest) or chosen part by part, with a preview, and
 Stop If True. Operands are typed as into a cell, under the Sheet's culture; `=` begins a Formula, and one typed without it
@@ -158,7 +163,7 @@ cannot read, is left out and said in the Open Report as `conditionalFormatting`,
 
 | `detail` | Left behind |
 |---|---|
-| `dataBar`, `iconSet` | a rule of that kind |
+| `dataBar`, `iconSet` | a rule of that kind that cannot be read (ADR-0772 section 6) |
 | `stdDev` | an average rule by standard deviations |
 | `formula` | a rule whose Formula ExSheet cannot read, or that reads another workbook, an Excel Table, a defined name or a function ExSheet does not have |
 | `rule` | any other rule it has no place for: an unknown type, a rank or a percent out of Excel's limits, a colour scale with a point of no colour |

@@ -7,12 +7,13 @@
 // safe because an instance is retired the moment the Sheet reports a change on its row: while it is current,
 // what it would read has not changed since it was made.
 
-import type { CellAlign, CellAppearance, CellBorder, CellTextMeasure, EditVerdict } from '@ex-grid/core';
+import type { CellAlign, CellAppearance, CellBar, CellBorder, CellTextMeasure, EditVerdict } from '@ex-grid/core';
 import {
     CellAddress, Entry, FormulaSyntaxError, numberFormatColourRgb, Sheet,
-    type BorderLine, type CellColour, type CellDisplay, type CellFormat, type HorizontalAlignment, type NumberFormatColour, type Value,
+    type BorderLine, type CellColour, type CellDisplay, type CellFormat, type HorizontalAlignment, type NumberFormatColour, type ShownDataBar, type Value,
 } from '@ex-grid/sheet-engine';
 import { unreachable } from './must';
+import type { SheetIcons } from './sheet-icons';
 
 /**
  * What a number shows when it cannot be shown in its format at any width: a run of `#` no column is wide enough
@@ -79,7 +80,7 @@ export class SheetRow {
     readonly #sheet: Sheet;
     readonly #index: number;
     readonly #cells = new Map<number, SheetCellText | undefined>();
-    readonly #painted = new Map<number, { readonly widthPx: number; readonly metrics: CellTextMeasure; readonly text: string | undefined; readonly general: boolean }>();
+    readonly #painted = new Map<number, { readonly widthPx: number; readonly metrics: CellTextMeasure; readonly text: string | undefined; readonly general: boolean; readonly hidden: boolean }>();
     #appearances = new Map<number, CellAppearance>();
     #appearancesRead = -1;
 
@@ -109,14 +110,15 @@ export class SheetRow {
 
     /**
      * Whether a cell it has answered for would show another text now: a Conditional Format's Number Format come or gone
-     * on a row the change does not name (ADR-0770 section 3).
+     * on a row the change does not name (ADR-0770 section 3), or a number a Data Bar or an Icon Set shows alone
+     * (ADR-0772).
      */
     get showsAnotherText(): boolean {
         for (const [column, was] of this.#cells) {
             const now = this.#read(column);
             if (was?.text !== now?.text || was?.isNumber !== now?.isNumber || was?.align !== now?.align || was?.colour !== now?.colour) return true;
         }
-        for (const [column, was] of this.#painted) if (was.general !== this.#isGeneral(column)) return true;
+        for (const [column, was] of this.#painted) if (was.general !== this.#isGeneral(column) || was.hidden !== this.#isHidden(column)) return true;
         return false;
     }
 
@@ -126,11 +128,17 @@ export class SheetRow {
         return (this.#sheet.getLook(address).numberFormat ?? this.#sheet.getNumberFormat(address)).isGeneral;
     }
 
+    // Whether a Data Bar or an Icon Set stands on the cell without its number (ADR-0772 section 4).
+    #isHidden(column: number): boolean {
+        return this.#sheet.getShownDrawing(new CellAddress(this.#index, column))?.showsValue === false;
+    }
+
     /**
      * What the cell paints in a column whose content is `contentWidthPx` wide (ADR-0047, third round; ADR-0050 item
      * 11; ticket 91): for a number in General, the widest text the engine fits to a width in characters that
      * `metrics` charge no wider than the content, so `=1/3` reads `0.333333` in a default column; or the run of `#`
-     * that becomes `####` where not even the shortest form fits. Undefined where the cell paints its value's own text.
+     * that becomes `####` where not even the shortest form fits. Nothing where a Data Bar or an Icon Set stands without
+     * its number (ADR-0772). Undefined where the cell paints its value's own text.
      */
     paintedAt(column: number, contentWidthPx: number, metrics: CellTextMeasure): string | undefined {
         const shown = this.at(column);
@@ -139,11 +147,13 @@ export class SheetRow {
         if (cached?.widthPx === contentWidthPx && cached.metrics === metrics) return cached.text;
         let painted: string | undefined;
         const general = this.#isGeneral(column);
-        if (general) {
+        const hidden = this.#isHidden(column);
+        if (hidden) painted = '';
+        else if (general) {
             const text = this.#fittedGeneral(new CellAddress(this.#index, column), contentWidthPx, metrics);
             painted = text === shown.text ? undefined : text;
         }
-        this.#painted.set(column, { widthPx: contentWidthPx, metrics, text: painted, general });
+        this.#painted.set(column, { widthPx: contentWidthPx, metrics, text: painted, general, hidden });
         return painted;
     }
 
@@ -162,17 +172,24 @@ export class SheetRow {
 
     /**
      * The cell's Font, Fill and Borders as the core paints them (ADR-0050 item 15, ADR-0071), its Conditional Formats'
-     * looks over them (ADR-0770), for one `reading` of the Sheet's formatting. Within a reading the answer is kept: a change the engine names retires the row, and
+     * looks over them (ADR-0770) and the Data Bar and the icon they show (ADR-0772), for one `reading` of the Sheet's formatting. Within a reading the answer is kept: a change the engine names retires the row, and
      * a change that reaches rows the engine does not name starts a new reading.
      */
-    appearanceAt(column: number, reading: number): CellAppearance {
+    appearanceAt(column: number, reading: number, icons: SheetIcons): CellAppearance {
         if (this.#appearancesRead !== reading) {
             this.#appearances = new Map();
             this.#appearancesRead = reading;
         }
         const cached = this.#appearances.get(column);
         if (cached !== undefined) return cached;
-        const appearance = appearanceOf(this.#sheet.getShownFormat(new CellAddress(this.#index, column)), this.at(column)?.colour);
+        const address = new CellAddress(this.#index, column);
+        const looks = appearanceOf(this.#sheet.getShownFormat(address), this.at(column)?.colour);
+        const drawing = this.#sheet.getShownDrawing(address);
+        const appearance = drawing === undefined ? looks : Object.freeze({
+            ...looks,
+            ...(drawing.bar === undefined ? {} : { bar: barOf(drawing.bar) }),
+            ...(drawing.icon === undefined ? {} : { icon: icons.of(drawing.icon) }),
+        });
         this.#appearances.set(column, appearance);
         return appearance;
     }
@@ -232,6 +249,16 @@ function appearanceOf({ font, fill: { colour: fill }, borders }: CellFormat, num
         ...sideOf('bottom', borders.bottom),
         ...sideOf('left', borders.left),
     });
+}
+
+/** A Data Bar on one cell as the core draws it: a Cell Bar (ADR-0771). */
+function barOf({ from, to, colour, fade, borderColour, axis }: ShownDataBar): CellBar {
+    return {
+        from, to, colour: colour.rgb,
+        ...(fade === undefined ? {} : { fade }),
+        ...(borderColour === undefined ? {} : { borderColour: borderColour.rgb }),
+        ...(axis === undefined ? {} : { axis: { at: axis.at, colour: axis.colour.rgb } }),
+    };
 }
 
 /** A recorded colour as the core paints it; undefined for Automatic. */

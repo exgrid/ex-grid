@@ -53,6 +53,8 @@ const bareLengths = new Map<string, string>([
     ['.ex-cell-button | border-radius | 2px', 'a Cell Button\'s painted corner, inside the box the menu button\'s Geometry Tokens give it (ADR-0734)'],
     ['.ex-cell-button | box-shadow | 1px', 'a Cell Button\'s painted edge, an inset shadow that moves no box (ADR-0734)'],
     ['.ex-cell-button::after | inset | 2px', mark],
+    ['.ex-cell-bar, .ex-cell-bar-axis | --ex-cell-bar-inset | 2px', 'a Cell Bar\'s painted inset in its cell, absolutely placed: it moves no box and takes no room from the text (ADR-0771)'],
+    ['.ex-cell-icon-alone > .ex-cell-icon | top | 0.5ex', 'half the height of the text a Cell Icon stands in place of, which it is centred on: it moves the drawing and no box (ADR-0771)'],
     ['.ex-menu-button::before | left | 24px', 'WCAG 2.5.8\'s minimum target: the band a press on the ▾ takes, inside the header cell\'s padding, which no arithmetic reads (ADR-0583)'],
     ['.ex-grid:has(> .ex-scroller > .ex-spacer > .ex-table:focus-visible), .ex-grid[data-ex-focus-visible] | outline-offset | 1px', outline],
     ['.ex-formula-bar > .ex-editor:focus, .ex-formula-bar > .ex-editor:focus-within | outline-offset | -2px', outline],

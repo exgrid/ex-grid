@@ -92,8 +92,14 @@ public abstract record FormatCondition
     /// <summary>Its name in a Sheet Document, and in the TypeScript engine.</summary>
     internal abstract string Kind { get; }
 
-    /// <summary>Whether it reads all the ranges the rule applies to: duplicates, top and bottom, the average, a colour scale.</summary>
+    /// <summary>Whether it reads all the ranges the rule applies to: duplicates, top and bottom, the average, and one that shows every number.</summary>
     internal virtual bool ReadsItsRanges => false;
+
+    /// <summary>
+    /// The places among the numbers of its ranges it names, in order: a scale's points, a bar's ends, an Icon Set's steps;
+    /// <see langword="null"/> for a condition that does not show something of its own on every number (ADR-0770, ADR-0772).
+    /// </summary>
+    internal virtual IEnumerable<ScalePlace>? Places => null;
 
     /// <summary>The Formula Excel judges it by for <paramref name="cell"/>, or <see langword="null"/> where it reads all the rule's ranges.</summary>
     internal virtual string? JudgedBy(string cell) => null;
@@ -284,10 +290,12 @@ public sealed record ColourScaleCondition(IReadOnlyList<ColourScalePoint> Points
 
     internal override bool ReadsItsRanges => true;
 
+    internal override IEnumerable<ScalePlace> Places => Points.Select(point => point.Place);
+
     internal override FormatCondition MapFormulas(Func<string, string> map)
     {
-        var points = Points.Select(point => point.Formula is { } formula && map(formula) is var mapped && mapped != formula ? point.WithFormula(mapped) : point).ToList();
-        return points.SequenceEqual(Points) ? this : new ColourScaleCondition(points);
+        List<ColourScalePoint> points = [.. Points.Select(point => point.MapFormula(map))];
+        return points.SequenceEqual(Points, ReferenceEqualityComparer.Instance) ? this : new ColourScaleCondition(points);
     }
 
     internal override FormatCondition Checked()
@@ -310,73 +318,48 @@ public sealed record ColourScaleCondition(IReadOnlyList<ColourScalePoint> Points
     }
 }
 
-/// <summary>Where a <see cref="ColourScalePoint"/> stands among the numbers of the rule's ranges (ADR-0770).</summary>
-public enum ColourScalePosition
-{
-    /// <summary>At the lowest number.</summary>
-    Min,
-
-    /// <summary>At the highest number.</summary>
-    Max,
-
-    /// <summary>At a number.</summary>
-    Number,
-
-    /// <summary>A percent of the way from the lowest number to the highest.</summary>
-    Percent,
-
-    /// <summary>At a percentile of the numbers, as <c>PERCENTILE.INC</c> answers it.</summary>
-    Percentile,
-
-    /// <summary>At what a Formula answers.</summary>
-    Formula,
-}
-
 /// <summary>A point of a colour scale (ADR-0770): where it stands, and the colour of a number there.</summary>
 public sealed record ColourScalePoint
 {
-    private ColourScalePoint(ColourScalePosition at, CellColour colour, double value = 0, string? formula = null)
+    private ColourScalePoint(ScalePlace place, CellColour colour)
     {
-        At = at;
+        Place = place;
         Colour = colour.IsAutomatic ? throw new ArgumentException("A colour scale's point has a colour of its own.", nameof(colour)) : colour;
-        Value = value;
-        Formula = formula;
     }
 
     /// <summary>The point at the lowest number.</summary>
-    public static ColourScalePoint Min(CellColour colour) => new(ColourScalePosition.Min, colour);
+    public static ColourScalePoint Min(CellColour colour) => new(ScalePlace.Min, colour);
 
     /// <summary>The point at the highest number.</summary>
-    public static ColourScalePoint Max(CellColour colour) => new(ColourScalePosition.Max, colour);
+    public static ColourScalePoint Max(CellColour colour) => new(ScalePlace.Max, colour);
 
     /// <summary>The point at <paramref name="value"/>.</summary>
-    public static ColourScalePoint Number(double value, CellColour colour) =>
-        double.IsFinite(value) ? new(ColourScalePosition.Number, colour, value) : throw new ArgumentOutOfRangeException(nameof(value), value, "A colour scale's point stands at a finite number.");
+    public static ColourScalePoint Number(double value, CellColour colour) => new(ScalePlace.Number(value), colour);
 
     /// <summary>The point <paramref name="value"/> percent of the way from the lowest number to the highest, 0 to 100.</summary>
-    public static ColourScalePoint Percent(double value, CellColour colour) => new(ColourScalePosition.Percent, colour, Share(value));
+    public static ColourScalePoint Percent(double value, CellColour colour) => new(ScalePlace.Percent(value), colour);
 
     /// <summary>The point at a percentile of the numbers, 0 to 100.</summary>
-    public static ColourScalePoint Percentile(double value, CellColour colour) => new(ColourScalePosition.Percentile, colour, Share(value));
+    public static ColourScalePoint Percentile(double value, CellColour colour) => new(ScalePlace.Percentile(value), colour);
 
     /// <summary>The point at what <paramref name="formula"/> answers, a Formula in invariant syntax beginning with <c>=</c>.</summary>
-    public static ColourScalePoint AtFormula(string formula, CellColour colour) =>
-        new(ColourScalePosition.Formula, colour, formula: formula ?? throw new ArgumentNullException(nameof(formula)));
+    public static ColourScalePoint AtFormula(string formula, CellColour colour) => new(ScalePlace.AtFormula(formula), colour);
+
+    /// <summary>Where it stands; never <see cref="ScalePlace.Auto"/>.</summary>
+    internal ScalePlace Place { get; }
 
     /// <summary>Where it stands.</summary>
-    public ColourScalePosition At { get; }
+    public ScalePosition At => Place.At;
 
     /// <summary>The colour of a number there.</summary>
     public CellColour Colour { get; }
 
     /// <summary>The number, the percent or the percentile it stands at; 0 for a point that stands at none of them.</summary>
-    public double Value { get; }
+    public double Value => Place.Value;
 
     /// <summary>The Formula it stands at, or <see langword="null"/> for a point of any other kind.</summary>
-    public string? Formula { get; }
+    public string? Formula => Place.Formula;
 
-    internal ColourScalePoint WithFormula(string formula) => new(At, Colour, formula: formula);
-
-    private static double Share(double value) =>
-        value is >= 0 and <= 100 ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "A colour scale's percent and its percentile are from 0 to 100.");
+    /// <summary>It with the Formula it stands at mapped; the same instance where that did not change.</summary>
+    internal ColourScalePoint MapFormula(Func<string, string> map) => Place.MapFormula(map) is var place && ReferenceEquals(place, Place) ? this : new(place, Colour);
 }

@@ -83,10 +83,12 @@ export type CellAlign = 'auto' | 'left' | 'center' | 'right';
 
 // @public
 export interface CellAppearance {
+    readonly bar?: CellBar;
     readonly bold?: boolean;
     readonly bottom?: CellBorder;
     readonly fill?: number;
     readonly fontColour?: number;
+    readonly icon?: CellIcon;
     readonly italic?: boolean;
     readonly left?: CellBorder;
     readonly lowerRightFill?: number;
@@ -94,6 +96,22 @@ export interface CellAppearance {
     readonly strikethrough?: boolean;
     readonly top?: CellBorder;
     readonly underline?: boolean;
+}
+
+// @public
+export interface CellBar {
+    readonly axis?: CellBarAxis;
+    readonly borderColour?: number;
+    readonly colour: number;
+    readonly fade?: 'left' | 'right';
+    readonly from: number;
+    readonly to: number;
+}
+
+// @public
+export interface CellBarAxis {
+    readonly at: number;
+    readonly colour: number;
 }
 
 // @public
@@ -110,6 +128,20 @@ export interface CellEditorView {
     readonly error: string | undefined;
     readonly mode: 'overwrite' | 'caret' | 'point';
     readonly pending: boolean;
+}
+
+// @public
+export interface CellIcon {
+    readonly label: string;
+    readonly paths: readonly CellIconPath[];
+}
+
+// @public
+export interface CellIconPath {
+    readonly d: string;
+    readonly fill?: number;
+    readonly stroke?: number;
+    readonly strokeWidth?: number;
 }
 
 // @public
@@ -1328,6 +1360,8 @@ export class GridMetrics {
     get actionButtonChromePx(): number;
     readonly actionGapPx: number;
     readonly actionPaddingXPx: number;
+    get cellIconRoomPx(): number;
+    get cellIconSizePx(): number;
     readonly cellMetrics: CellTextMetrics;
     get cellPaddingXPx(): number;
     readonly columnGuideWidthPx: number;

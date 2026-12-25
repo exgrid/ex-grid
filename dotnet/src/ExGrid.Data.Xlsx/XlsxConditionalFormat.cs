@@ -1,7 +1,6 @@
 namespace ExGrid.Data.Xlsx;
 
-/// <summary>What a conditional format's rule judges by (ECMA-376 <c>ST_CfType</c>), of the types the file layer reads: every one
-/// but data bars and icon sets.</summary>
+/// <summary>What a conditional format's rule judges by (ECMA-376 <c>ST_CfType</c>).</summary>
 public enum XlsxConditionalFormatType
 {
     /// <summary>The cell's value against one operand, or two, by <see cref="XlsxConditionalFormat.Operator"/>.</summary>
@@ -10,6 +9,10 @@ public enum XlsxConditionalFormatType
     Expression,
     /// <summary>A colour between the points of <see cref="XlsxConditionalFormat.ColorScale"/>.</summary>
     ColorScale,
+    /// <summary>A bar as long as the value is large, by <see cref="XlsxConditionalFormat.DataBar"/>.</summary>
+    DataBar,
+    /// <summary>The icon of the step the value has reached, by <see cref="XlsxConditionalFormat.IconSet"/>.</summary>
+    IconSet,
     /// <summary>The top (or <see cref="XlsxConditionalFormat.Bottom"/>) <see cref="XlsxConditionalFormat.Rank"/> values, or as many
     /// <see cref="XlsxConditionalFormat.Percent"/> of them.</summary>
     Top10,
@@ -183,12 +186,21 @@ public sealed record XlsxConditionalFormat(string Reference, XlsxConditionalForm
     /// <summary>A <see cref="XlsxConditionalFormatType.ColorScale"/> rule's points, two or three, from the lowest; empty for any other.</summary>
     public IReadOnlyList<XlsxColorScalePoint> ColorScale { get; init; } = [];
 
+    /// <summary>A <see cref="XlsxConditionalFormatType.DataBar"/> rule's data bar; null for any other.</summary>
+    public XlsxDataBar? DataBar { get; init; }
+
+    /// <summary>An <see cref="XlsxConditionalFormatType.IconSet"/> rule's icon set; null for any other.</summary>
+    public XlsxIconSet? IconSet { get; init; }
+
     /// <summary>What it paints a cell with where it holds; null for a rule that only stops the ones after it.</summary>
     public XlsxDifferentialFormat? Format { get; init; }
 
     /// <summary>Whether it stands in the worksheet's extension list (<c>extLst</c>), where Excel writes a rule whose Formula reads
     /// another sheet.</summary>
     public bool IsExtension { get; init; }
+
+    /// <summary>Whether it is written in the worksheet's extension list: one marked so, and an icon set Excel 2007 does not have.</summary>
+    internal bool StandsInExtension => IsExtension || IconSet is { IsExtension: true };
 
     /// <summary>
     /// How the rule's shape is wrong for its type, or null where it is right: an operator and one operand, or two, for
@@ -215,6 +227,10 @@ public sealed record XlsxConditionalFormat(string Reference, XlsxConditionalForm
                     return "has not two points or three";
                 return ColorScale.All(p => Enum.IsDefined(p.Type) && (p.Type is XlsxColorScalePointType.Min or XlsxColorScalePointType.Max || p.Value is not null))
                     ? null : "has a point that stands nowhere";
+            case XlsxConditionalFormatType.DataBar:
+                return DataBar is null ? "has no data bar" : DataBar.WhyNotOne();
+            case XlsxConditionalFormatType.IconSet:
+                return IconSet is null ? "has no icon set" : IconSet.WhyNotOne();
             case XlsxConditionalFormatType.Top10:
                 return Rank >= 1 ? null : "has no rank from 1";
             case XlsxConditionalFormatType.AboveAverage:
@@ -244,8 +260,8 @@ public sealed record XlsxConditionalFormat(string Reference, XlsxConditionalForm
 
 /// <summary>
 /// A worksheet's conditional formats as read (<see cref="XlsxSheetReader.ConditionalFormats"/>): the rules the model holds, in the
-/// file's order, and the names of what else the file holds, each once: <c>dataBar</c> and <c>iconSet</c> (a rule of that type),
-/// <c>dxf</c> (a rule whose differential format the styles do not hold, or hold a part of that cannot be read), and <c>cfRule</c> (a
+/// file's order, and the names of what else the file holds, each once: <c>dataBar</c> and <c>iconSet</c> (a rule of that type
+/// whose ends, steps, colours or lengths are not ones the model has), <c>dxf</c> (a rule whose differential format the styles do not hold, or hold a part of that cannot be read), and <c>cfRule</c> (a
 /// rule whose type, ranges, priority, operands or points are not ones the model has).
 /// </summary>
 /// <param name="Formats">The rules, in the file's order, those of the extension list last.</param>

@@ -129,11 +129,12 @@ import { handle as paintedHandle, handleCell, handleCentrePx, type ReadableEdge 
 import { SummaryMenu, toggledFigures } from './summary-menu';
 import { rowsMovedUnder, selectsTwoCells, summaryFiguresShown, SummaryBox, SummaryQuestions, type SelectionSummary, type SummaryAnswerer } from './selection-summary';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
+import { barElements, iconElement } from './cell-drawing';
 import { CellPaint, type CellPaintOptions, type GridCellButton } from './cell-paint';
 import { GroupPanel, groupPanelDeclarations, groupedWith, type GroupPanelDeclarations, type GroupPanelOptions } from './group-panel';
 import { FormulaBar, formulaBarDeclarations, type FormulaBarDeclarations, type FormulaBarHooks, type FormulaBarOptions } from './formula-bar';
 import type { ColumnType } from '../query/columns';
-import { checkedAppearance, RowAppearances, type RowAppearance } from '../paint/row-appearances';
+import { checkedAppearance, RowAppearances, type CellDrawing, type RowAppearance } from '../paint/row-appearances';
 import { hashesWhenOverflowing } from '../columns/overflow-rules';
 import { ConsumerPopoverFrame, type GridPopoverContext } from './consumer-popover';
 import { ColumnWidthForm } from './column-width-form';
@@ -4294,7 +4295,7 @@ export class GridView<Row> {
                 if (!spec.width.isAuto || !paintsValue) return;
                 const text = textFor(column, column.value(row));
                 widths[c] = itemAt(widths, c).observe(this.#metrics.cellMetrics.for(column.type).estimatePx(text) + this.#toggleRoomPx(column.name, row)
-                    + this.#cellButtonRoomPx(row, itemAt(this.#columns, c)));
+                    + this.#cellButtonRoomPx(row, itemAt(this.#columns, c)) + this.#cellIconRoomPx(row, column));
             });
         }
         this.#autoWidths = widths;
@@ -5330,6 +5331,11 @@ export class GridView<Row> {
     // The room a Cell Button takes from its cell's text (ADR-0734 section 2): the column menu's band.
     #cellButtonRoomPx(row: Row, resolved: ResolvedColumn<Row>): number {
         return this.#cellButtonOf(row, resolved) === undefined ? 0 : this.#metrics.menuButtonBandPx;
+    }
+
+    // The room a Cell Icon takes from its cell's text (ADR-0771 section 3).
+    #cellIconRoomPx(row: Row, column: GridColumn<Row>): number {
+        return this.#cellPaint.cellAppearance?.(row, column).icon === undefined ? 0 : this.#metrics.cellIconRoomPx;
     }
 
     // A pointer's press on a painted button, answered. A toggle's puts the Focus in its cell, so it brings the keyboard
@@ -12839,7 +12845,7 @@ export class GridView<Row> {
         let required = this.#headerNeedPx(index);
         for (const row of this.#state.window) {
             required = Math.max(required, metrics.estimatePx(textFor(column, column.value(row))) + this.#toggleRoomPx(column.name, row)
-                + this.#cellButtonRoomPx(row, itemAt(this.#columns, index)));
+                + this.#cellButtonRoomPx(row, itemAt(this.#columns, index)) + this.#cellIconRoomPx(row, column));
         }
         return spec.sizeToFit(required).fixedPx;
     }
@@ -13951,7 +13957,8 @@ export class GridView<Row> {
             + `--ex-action-gap: ${metrics.actionGapPx}px; --ex-menu-button-width: ${metrics.menuButtonWidthPx}px; `
             + `--ex-menu-button-inset: ${metrics.menuButtonInsetPx}px; --ex-sort-mark-width: ${metrics.sortMarkWidthPx}px; `
             + `--ex-resize-grip-width: ${metrics.resizeGripWidthPx}px; --ex-column-guide-width: ${metrics.columnGuideWidthPx}px; `
-            + `--ex-header-group-toggle-width: ${metrics.headerGroupToggleWidthPx}px`
+            + `--ex-header-group-toggle-width: ${metrics.headerGroupToggleWidthPx}px; `
+            + `--ex-cell-icon-size: ${metrics.cellIconSizePx}px; --ex-cell-icon-room: ${metrics.cellIconRoomPx}px`
             + stretchRootStyle(this.#width, this.#height)
             // The room at the root's top the Formula Bar stands in: the scroller starts below it (ADR-0051).
             + (this.#barPx === 0 ? '' : `; padding-top: ${this.#barPx}px; box-sizing: border-box`)
@@ -15625,10 +15632,11 @@ export class GridView<Row> {
         // widest estimate, and rounding it must not hash the value it grew for (ADR-0090).
         // Less the place a toggle keeps in its column's cells (ADR-0710).
         const toggles = this.#rowToggle?.column === column.name;
-        // Less the band a Cell Button stands in (ADR-0734 section 2).
+        // Less the band a Cell Button stands in (ADR-0734 section 2), and the room a Cell Icon takes (ADR-0771 section 3).
+        const drawing = appearance?.drawingOf(c);
         const button = this.#cellButtonOf(row, itemAt(this.#columns, c));
         const widthPx = this.#styles.geometry.declaredWidthPxOf(c) - (toggles ? this.#toggleRoomPx(column.name, row) : 0)
-            - (button === undefined ? 0 : this.#metrics.menuButtonBandPx);
+            - (button === undefined ? 0 : this.#metrics.menuButtonBandPx) - (drawing?.icon === undefined ? 0 : this.#metrics.cellIconRoomPx);
         const painted = cellPaint.paintedText?.(row, column, metrics.contentWidthPx(widthPx), metrics) ?? text;
         const decision = decideOverflow(type, painted, widthPx, metrics);
         const cell = this.#root.ownerDocument.createElement('div');
@@ -15671,7 +15679,23 @@ export class GridView<Row> {
             cell.setAttribute('aria-label', text);
             cell.append(this.#cellButtonElement(itemAt(this.#columns, c), button, this.#cellButtonOpenAt(row, column.name)));
         }
+        if (drawing !== undefined) this.#draw(cell, drawing, text, decision.displayText);
         return { element: cell, mark };
+    }
+
+    // A cell's bar and icon (ADR-0771): the bar beneath the text, the icon at its left, or where the text would stand when
+    // none is painted. A cell with an icon is named by its value and the icon's words, since a reader is told no drawing.
+    #draw(cell: HTMLElement, { bar, icon }: CellDrawing, text: string, shown: string): void {
+        const document = this.#root.ownerDocument;
+        if (bar !== undefined) {
+            cell.classList.add('ex-cell-bar-cell');
+            cell.append(...barElements(document, bar));
+        }
+        if (icon !== undefined) {
+            cell.classList.add(shown === '' ? 'ex-cell-icon-alone' : 'ex-cell-icon-cell');
+            cell.setAttribute('aria-label', text === '' ? icon.label : `${text}, ${icon.label}`);
+            cell.append(iconElement(document, icon));
+        }
     }
 
     // Whether a value cell wears the Change Highlight at the pass's time (ADR-0068): one question to the Consumer per

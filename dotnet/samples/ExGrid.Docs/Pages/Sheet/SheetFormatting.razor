@@ -247,7 +247,8 @@
                 text it contains, begins or ends with; a date (yesterday, today, last week, next month…); blank or not, an
                 error or not; duplicate or unique Values; the top or bottom N, or N percent; above or below the average; or
                 a Formula of your own. A <b>colour scale</b> of two or three colours fills each number by where it stands
-                among the others. Data bars and icon sets are not drawn yet.
+                among the others, and <a href="exsheet/formatting#data-bars-and-icon-sets">data bars and icon sets</a> draw in
+                its cell.
             </li>
             <li>
                 <b>What a rule can set.</b> The Fill, the Font's colour, bold, italic, underline and strikethrough, and, from
@@ -258,7 +259,7 @@
             <li>
                 <b>The user writes rules from the toolbar.</b> <code>ConditionalFormatItem</code>
                 (<code>'conditionalFormat'</code> on a React toolbar) opens Excel's menu: Highlight Cells Rules, Top/Bottom
-                Rules, Colour Scales, New Rule…, Clear Rules and Manage Rules…. A rule is written in one dialog over the
+                Rules, Data Bars, Colour Scales, Icon Sets, New Rule…, Clear Rules and Manage Rules…. A rule is written in one dialog over the
                 Selection, with Excel's six preset looks or parts of your own and a preview. Manage Rules lists the Sheet's
                 rules in their order, to add, edit, delete and reorder them. Each OK is one undo step.
             </li>
@@ -281,6 +282,52 @@
             Press the first button: the three largest Amounts turn blue, because the rule added is first and decides
             their Fill before the colour scale. Then open Conditional Formatting, Manage Rules…, move it down, press OK
             and see the scale win.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="Data bars and icon sets">
+        <p>
+            Two conditions draw in the cell instead of changing its look, as Excel's do. A <b>Data Bar</b> puts a bar behind
+            each number, as long as the number is large beside the others of its rule. An <b>Icon Set</b> puts one of
+            three to five icons at each number's left, by the step it has reached. Both are Conditional Formats: they stand
+            in the same list, move, undo and paste as the others do, and an <code>.xlsx</code>
+            <a href="exsheet/xlsx">carries them both ways</a>.
+        </p>
+        <ul>
+            <li>
+                <b>From the menu</b>, Data Bars offers Excel's six colours, each as a gradient and solid, and Icon Sets its
+                twenty sets under Directional, Shapes, Indicators and Ratings. One chosen is set over the Selection at
+                once. The icons are ExSheet's own drawings in Excel's shapes and colours.
+            </li>
+            <li>
+                <b>From the dialog</b>, New Rule… or Manage Rules, every part is yours. For a Data Bar: what its shortest and
+                longest stand for (automatic, the lowest or highest number, a number, a percent, a percentile or a
+                Formula), its fill and outline, the colours of a negative number, where the axis stands and which way the
+                bars run. For an Icon Set: where each icon begins, <code>&gt;=</code> or <code>&gt;</code>, the order
+                reversed, and any one icon exchanged for one of another set or for none.
+            </li>
+            <li>
+                <b>Automatic ends hold 0</b>, so a bar twice as long is a number twice as large. Where numbers of both signs
+                stand together, an axis is drawn where 0 is among them and the negative ones grow to its left.
+            </li>
+            <li>
+                <b>The number may be hidden</b>, "Show bar only" and "Show icon only" in the dialog. The cell keeps its
+                Value: a copy, a Formula, Find and a screen reader still have it, and an icon is told in words after it
+                ("4.6, green traffic light").
+            </li>
+            <li>
+                <b>From code</b>, the condition is a <code>DataBarCondition</code> or an <code>IconSetCondition</code>
+                (<code>&#123; kind: 'dataBar', bar: new DataBar(…) &#125;</code> and
+                <code>&#123; kind: 'iconSet', icons: new IconSet(…) &#125;</code> under React). Only the bar's colour and the
+                set's name are needed; the rest starts as Excel starts it. Of two bars, or two icon sets, on one cell
+                the first rule's shows.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(DataBarsAndIcons)" Mud="typeof(DataBarsAndIconsMud)" CodeOpen="true"
+                     Files="@(["Examples/Sheet/BranchResults.cs"])">
+            Type 90000 over one of the Sales: every bar of the column is measured again. Type a negative change over a
+            positive one and its bar turns to the other side of the axis. Press the button: the stars take the place of
+            the traffic lights, because the rule added is first, and Ctrl+Z brings the lights back.
         </DocsExample>
     </DocsSection>
 

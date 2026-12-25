@@ -1,0 +1,41 @@
+@using ExSheet
+@using ExSheet.Components
+@using ExSheet.Engine
+@using ExSheet.MudBlazor
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3">
+    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="StarsAlone">Stars in place of the Ratings, from code</MudButton>
+    <MudText Typo="Typo.body2">@Said</MudText>
+</MudStack>
+
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExSheet @ref="_sheet" Document="_document" DocumentChanged="Changed" ShowToolbar="true" Chrome="MudSheetChrome.Default"
+             ViewportHeight="380" ViewportWidth="ViewportSize.Stretch">
+        <ToolbarContent>
+            <DefaultToolbarRow />
+            <ToolbarRow Label="Format" KeyTip="M">
+                <ConditionalFormatItem />
+            </ToolbarRow>
+        </ToolbarContent>
+    </ExSheet>
+</MudExGridPaper>
+
+@code {
+    private ExSheet? _sheet;
+
+    // A month's results by branch: bars over the Sales and the change on last year, icons beside the Ratings and Delivered.
+    private SheetDocument _document = BranchResults.Document();
+
+    // The document records the rules, the first one first.
+    private string Said => BranchResults.DrawingsSaid(_document);
+
+    // Raised when the user changes a rule or a cell, or your code does.
+    private void Changed(SheetDocument document) => _document = document;
+
+    // Empty, half and full stars, without their numbers. Added first, it decides the Ratings' icon before the traffic lights.
+    private static readonly ConditionalFormat Stars = new(
+        [BranchResults.Ratings], new IconSetCondition(IconSetName.ThreeStars) { ShowsValue = false });
+
+    // One step on the undo stack, as a choice of the menu is.
+    private Task StarsAlone() => _sheet!.DoAsync(SheetEdit.AddConditionalFormat(Stars));
+}

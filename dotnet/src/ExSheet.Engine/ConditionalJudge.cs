@@ -9,33 +9,68 @@ namespace ExSheet.Engine;
 /// </summary>
 internal sealed class ConditionalJudge(Sheet sheet, IReadOnlyList<ConditionalFormat> rules)
 {
-    private readonly Dictionary<CellAddress, ConditionalLook> _looks = [];
+    private readonly Dictionary<CellAddress, (ConditionalLook Look, ShownDrawing? Drawing)> _shown = [];
     private readonly Dictionary<ConditionalFormat, Dictionary<string, int>> _counts = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<ConditionalFormat, double?> _marks = new(ReferenceEqualityComparer.Instance);
-    private readonly Dictionary<ConditionalFormat, IReadOnlyList<(double At, CellColour Colour)>?> _scales = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<ConditionalFormat, IReadOnlyList<double>?> _places = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>What the rules show on the cell at <paramref name="address"/>: each part from the first rule that holds and sets it, down to one that stops.</summary>
-    public ConditionalLook LookAt(CellAddress address)
+    public ConditionalLook LookAt(CellAddress address) => ShownAt(address).Look;
+
+    /// <summary>What the rules draw in the cell at <paramref name="address"/>, or <see langword="null"/> for nothing: the first Data Bar's and the first Icon Set's, down to a rule that stops.</summary>
+    public ShownDrawing? DrawingAt(CellAddress address) => ShownAt(address).Drawing;
+
+    private (ConditionalLook Look, ShownDrawing? Drawing) ShownAt(CellAddress address)
     {
-        if (_looks.TryGetValue(address, out var known)) return known;
+        if (_shown.TryGetValue(address, out var known)) return known;
         var look = ConditionalLook.None;
+        (ShownDataBar Shown, bool ShowsValue)? bar = null;
+        (SetIcon? Shown, bool ShowsValue)? icon = null;
         foreach (var rule in rules)
         {
-            if (!rule.Covers(address) || Shown(rule, address) is not { } shown) continue;
+            if (!rule.Covers(address)) continue;
+            if (rule.Condition is DataBarCondition bars)
+            {
+                if (bar is null && BarOn(rule, bars, address) is { } placed) bar = (placed, bars.ShowsValue);
+                continue;
+            }
+            if (rule.Condition is IconSetCondition icons)
+            {
+                if (icon is null && StepOn(rule, icons, address) is { } step) icon = (icons.IconAt(step), icons.ShowsValue);
+                continue;
+            }
+            if (LookOf(rule, address) is not { } shown) continue;
             look = look.IsEmpty ? shown : look.Before(shown);
             if (rule.StopIfTrue) break;
         }
-        return _looks[address] = look;
+        var drawing = bar is null && icon is null ? null : new ShownDrawing(bar?.Shown, icon?.Shown, bar is not { ShowsValue: false } && icon is not { ShowsValue: false });
+        return _shown[address] = (look, drawing);
     }
 
-    /// <summary>What one rule shows on a cell it covers, or <see langword="null"/> where its condition does not hold.</summary>
-    private ConditionalLook? Shown(ConditionalFormat rule, CellAddress address)
+    /// <summary>The bar of a cell a Data Bar covers, or <see langword="null"/> for a cell of no number, or ends that place none.</summary>
+    private ShownDataBar? BarOn(ConditionalFormat rule, DataBarCondition bars, CellAddress address) =>
+        sheet.GetValue(address) is { Kind: ValueKind.Number } value && PlacesOf(rule) is { } places ? bars.Placed(value.Number, places[0], places[1]) : null;
+
+    /// <summary>The last step the number of a cell an Icon Set covers has reached, 0 for none; <see langword="null"/> for a cell of no number, or a step that stands nowhere.</summary>
+    private int? StepOn(ConditionalFormat rule, IconSetCondition icons, CellAddress address)
+    {
+        if (sheet.GetValue(address) is not { Kind: ValueKind.Number } value || PlacesOf(rule) is not { } places) return null;
+        for (var step = places.Count; step > 0; step--)
+        {
+            var place = places[step - 1];
+            if (Arithmetic.ApproximatelyEqual(value.Number, place) ? icons.Steps[step - 1].OrEqual : value.Number > place) return step;
+        }
+        return 0;
+    }
+
+    /// <summary>What a rule that sets a look shows on a cell it covers, or <see langword="null"/> where its condition does not hold.</summary>
+    private ConditionalLook? LookOf(ConditionalFormat rule, CellAddress address)
     {
         switch (rule.Condition)
         {
             case ColourScaleCondition scale:
-                return sheet.GetValue(address) is { Kind: ValueKind.Number } scaled && ScaleOf(rule, scale) is { } points
-                    ? new ConditionalLook { Fill = CellFill.Solid(ColourOn(points, scaled.Number)) } : null;
+                return sheet.GetValue(address) is { Kind: ValueKind.Number } scaled && PlacesOf(rule) is { } points
+                    ? new ConditionalLook { Fill = CellFill.Solid(ColourOn(scale.Points, points, scaled.Number)) } : null;
             case DuplicateCondition duplicate:
                 return KeyOf(sheet.GetValue(address)) is { } key && duplicate.Unique == (CountsOf(rule)[key] == 1) ? rule.Look : null;
             case TopCondition top:
@@ -128,32 +163,35 @@ internal sealed class ConditionalJudge(Sheet sheet, IReadOnlyList<ConditionalFor
         return "n" + (rounded == 0 ? 0.0 : rounded).ToString("R", System.Globalization.CultureInfo.InvariantCulture);
     }
 
-    /// <summary>A colour scale's points with where each stands; <see langword="null"/> where a Formula answers no number, and the scale shows nothing.</summary>
-    private IReadOnlyList<(double At, CellColour Colour)>? ScaleOf(ConditionalFormat rule, ColourScaleCondition scale)
+    /// <summary>
+    /// Where each place the rule's condition names stands among the numbers of its ranges, one of them at least;
+    /// <see langword="null"/> where a Formula answers no number, and the rule shows nothing.
+    /// </summary>
+    private IReadOnlyList<double>? PlacesOf(ConditionalFormat rule)
     {
-        if (_scales.TryGetValue(rule, out var known)) return known;
+        if (_places.TryGetValue(rule, out var known)) return known;
         var numbers = NumbersOf(rule);
         numbers.Sort();
         var (lowest, highest) = (numbers[0], numbers[^1]);
-        List<(double, CellColour)>? points = [];
-        foreach (var point in scale.Points)
+        List<double> places = [];
+        foreach (var place in rule.Condition.Places!)
         {
-            double at;
-            switch (point.At)
+            switch (place.At)
             {
-                case ColourScalePosition.Min: at = lowest; break;
-                case ColourScalePosition.Max: at = highest; break;
-                case ColourScalePosition.Number: at = point.Value; break;
-                case ColourScalePosition.Percent: at = lowest + ((highest - lowest) * point.Value / 100); break;
-                case ColourScalePosition.Percentile: at = Percentile(numbers, point.Value); break;
+                // Only a Data Bar has one: its first end is the low one.
+                case ScalePosition.Auto: places.Add(places.Count == 0 ? Math.Min(0, lowest) : Math.Max(0, highest)); break;
+                case ScalePosition.Min: places.Add(lowest); break;
+                case ScalePosition.Max: places.Add(highest); break;
+                case ScalePosition.Number: places.Add(place.Value); break;
+                case ScalePosition.Percent: places.Add(lowest + ((highest - lowest) * place.Value / 100)); break;
+                case ScalePosition.Percentile: places.Add(Percentile(numbers, place.Value)); break;
                 default:
-                    if (sheet.RuleAnswer(rule.NodeOf(point.Formula!), rule.Corner, 0, 0) is not { Kind: ValueKind.Number } answer) return _scales[rule] = null;
-                    at = answer.Number;
+                    if (sheet.RuleAnswer(rule.NodeOf(place.Formula!), rule.Corner, 0, 0) is not { Kind: ValueKind.Number } answer) return _places[rule] = null;
+                    places.Add(answer.Number);
                     break;
             }
-            points.Add((at, point.Colour));
         }
-        return _scales[rule] = points;
+        return _places[rule] = places;
     }
 
     /// <summary><c>PERCENTILE.INC</c> over ascending numbers, one of them at least.</summary>
@@ -166,26 +204,28 @@ internal sealed class ConditionalJudge(Sheet sheet, IReadOnlyList<ConditionalFor
     }
 
     /// <summary>
-    /// The colour of a number on a scale: the first point's at it or below it, the last's at it or above it, and between two
-    /// points as far between their colours as the number is between them, each of red, green and blue rounded.
+    /// The colour of a number on a scale whose points stand at <paramref name="places"/>: the first point's at it or below it,
+    /// the last's at it or above it, and between two points as far between their colours as the number is between them, each of
+    /// red, green and blue rounded.
     /// </summary>
-    private static CellColour ColourOn(IReadOnlyList<(double At, CellColour Colour)> scale, double number)
+    private static CellColour ColourOn(IReadOnlyList<ColourScalePoint> points, IReadOnlyList<double> places, double number)
     {
-        if (number <= scale[0].At) return scale[0].Colour;
-        if (number >= scale[^1].At) return scale[^1].Colour;
-        for (var i = 1; i < scale.Count; i++)
+        if (number <= places[0]) return points[0].Colour;
+        if (number >= places[^1]) return points[^1].Colour;
+        for (var i = 1; i < places.Count; i++)
         {
-            var (from, to) = (scale[i - 1], scale[i]);
-            if (number > to.At && i < scale.Count - 1) continue;
-            if (to.At <= from.At) return to.Colour;
-            var share = Math.Clamp((number - from.At) / (to.At - from.At), 0, 1);
+            var (low, high) = (places[i - 1], places[i]);
+            if (number > high && i < places.Count - 1) continue;
+            var (from, to) = (points[i - 1].Colour, points[i].Colour);
+            if (high <= low) return to;
+            var share = Math.Clamp((number - low) / (high - low), 0, 1);
             return CellColour.FromRgb(Part(16), Part(8), Part(0));
 
             byte Part(int shift)
             {
-                var low = (from.Colour.Rgb >> shift) & 0xFF;
-                var high = (to.Colour.Rgb >> shift) & 0xFF;
-                return (byte)Math.Floor(low + ((high - low) * share) + 0.5);
+                var start = (from.Rgb >> shift) & 0xFF;
+                var end = (to.Rgb >> shift) & 0xFF;
+                return (byte)Math.Floor(start + ((end - start) * share) + 0.5);
             }
         }
         throw new InvalidOperationException("Internal: a number between a scale's points is between two of them.");

@@ -86,15 +86,68 @@ internal static class ConditionalFormatJson
                 foreach (var point in scale.Points)
                 {
                     json.WriteStartObject();
-                    json.WriteString("at", SheetWire.Camel(point.At));
-                    if (point.Formula is { } at) json.WriteString("formula", at);
-                    else if (point.At is not (ColourScalePosition.Min or ColourScalePosition.Max)) json.WriteNumber("value", point.Value);
+                    WritePlace(json, point.Place);
                     json.WriteString("color", CellFormatJson.ColourText(point.Colour));
                     json.WriteEndObject();
                 }
                 json.WriteEndArray();
                 break;
+            case DataBarCondition bar:
+                foreach (var (name, end) in new[] { ("min", bar.Min), ("max", bar.Max) })
+                {
+                    json.WriteStartObject(name);
+                    WritePlace(json, end);
+                    json.WriteEndObject();
+                }
+                json.WriteString("color", CellFormatJson.ColourText(bar.Colour));
+                json.WriteBoolean("gradient", bar.Gradient);
+                if (bar.BorderColour is { } border) json.WriteString("borderColor", CellFormatJson.ColourText(border));
+                if (bar.NegativeColour is { } negative) json.WriteString("negativeColor", CellFormatJson.ColourText(negative));
+                if (bar.NegativeBorderColour is { } outline) json.WriteString("negativeBorderColor", CellFormatJson.ColourText(outline));
+                json.WriteString("axis", SheetWire.Camel(bar.Axis));
+                json.WriteString("axisColor", CellFormatJson.ColourText(bar.AxisColour));
+                json.WriteString("direction", SheetWire.Camel(bar.Direction));
+                json.WriteBoolean("showsValue", bar.ShowsValue);
+                json.WriteNumber("minLength", bar.MinLength);
+                json.WriteNumber("maxLength", bar.MaxLength);
+                break;
+            case IconSetCondition icons:
+                json.WriteString("set", IconSetCondition.NameOf(icons.Set));
+                json.WriteStartArray("steps");
+                foreach (var step in icons.Steps)
+                {
+                    json.WriteStartObject();
+                    WritePlace(json, step.Place);
+                    json.WriteBoolean("orEqual", step.OrEqual);
+                    json.WriteEndObject();
+                }
+                json.WriteEndArray();
+                json.WriteBoolean("reversed", icons.Reversed);
+                json.WriteBoolean("showsValue", icons.ShowsValue);
+                if (icons.Icons is null) break;
+                // An icon exchanged for none is an object that names none.
+                json.WriteStartArray("icons");
+                foreach (var icon in icons.Icons)
+                {
+                    json.WriteStartObject();
+                    if (icon is { } shown)
+                    {
+                        json.WriteString("set", IconSetCondition.NameOf(shown.Set));
+                        json.WriteNumber("index", shown.Index);
+                    }
+                    json.WriteEndObject();
+                }
+                json.WriteEndArray();
+                break;
         }
+    }
+
+    /// <summary>Writes where a point, an end or a step stands into the object being written.</summary>
+    private static void WritePlace(Utf8JsonWriter json, ScalePlace place)
+    {
+        json.WriteString("at", SheetWire.Camel(place.At));
+        if (place.Formula is { } formula) json.WriteString("formula", formula);
+        else if (place.At is ScalePosition.Number or ScalePosition.Percent or ScalePosition.Percentile) json.WriteNumber("value", place.Value);
     }
 
     /// <summary>Reads what <see cref="Write(Utf8JsonWriter, string, IEnumerable{ConditionalFormat})"/> writes.</summary>
@@ -143,6 +196,19 @@ internal static class ConditionalFormatJson
             "average" => new AverageCondition(parts.Flag("below"), parts.Flag("orEqual")),
             "formula" => new FormulaCondition(parts.Text("formula")),
             "colourScale" => new ColourScaleCondition([.. parts.Items("points").Select(ReadPoint)]),
+            "dataBar" => new DataBarCondition(CellFormatJson.ReadColour(parts.Required("color")))
+            {
+                Min = ReadEnd(parts.Required("min")), Max = ReadEnd(parts.Required("max")), Gradient = parts.Flag("gradient"),
+                BorderColour = ReadColourIfGiven(parts, "borderColor"), NegativeColour = ReadColourIfGiven(parts, "negativeColor"),
+                NegativeBorderColour = ReadColourIfGiven(parts, "negativeBorderColor"), Axis = parts.OneOf<DataBarAxis>("axis"),
+                AxisColour = CellFormatJson.ReadColour(parts.Required("axisColor")), Direction = parts.OneOf<DataBarDirection>("direction"),
+                ShowsValue = parts.Flag("showsValue"), MinLength = parts.Whole("minLength"), MaxLength = parts.Whole("maxLength"),
+            },
+            "iconSet" => new IconSetCondition(ReadIconSet(parts))
+            {
+                Steps = [.. parts.Items("steps").Select(ReadStep)], Reversed = parts.Flag("reversed"), ShowsValue = parts.Flag("showsValue"),
+                Icons = parts.Optional("icons") is null ? null : [.. parts.Items("icons").Select(ReadIcon)],
+            },
             _ => throw new SheetDocumentException($"'{kind}' is not a kind of Conditional Format this version reads."),
         };
     }
@@ -151,18 +217,66 @@ internal static class ConditionalFormatJson
     {
         var parts = new Parts(element, "a colour scale's point");
         var colour = CellFormatJson.ReadColour(parts.Required("color"));
-        var point = parts.OneOf<ColourScalePosition>("at") switch
+        var point = ReadPlace(parts) switch
         {
-            ColourScalePosition.Min => ColourScalePoint.Min(colour),
-            ColourScalePosition.Max => ColourScalePoint.Max(colour),
-            ColourScalePosition.Number => ColourScalePoint.Number(parts.Number("value"), colour),
-            ColourScalePosition.Percent => ColourScalePoint.Percent(parts.Number("value"), colour),
-            ColourScalePosition.Percentile => ColourScalePoint.Percentile(parts.Number("value"), colour),
-            _ => ColourScalePoint.AtFormula(parts.Text("formula"), colour),
+            { At: ScalePosition.Auto } => throw new SheetDocumentException("A colour scale's point does not stand at 'auto'."),
+            { At: ScalePosition.Min } => ColourScalePoint.Min(colour),
+            { At: ScalePosition.Max } => ColourScalePoint.Max(colour),
+            { At: ScalePosition.Number } number => ColourScalePoint.Number(number.Value, colour),
+            { At: ScalePosition.Percent } percent => ColourScalePoint.Percent(percent.Value, colour),
+            { At: ScalePosition.Percentile } percentile => ColourScalePoint.Percentile(percentile.Value, colour),
+            var formula => ColourScalePoint.AtFormula(formula.Formula!, colour),
         };
         parts.End();
         return point;
     }
+
+    private static ScalePlace ReadPlace(Parts parts) => parts.OneOf<ScalePosition>("at") switch
+    {
+        ScalePosition.Auto => ScalePlace.Auto,
+        ScalePosition.Min => ScalePlace.Min,
+        ScalePosition.Max => ScalePlace.Max,
+        ScalePosition.Number => ScalePlace.Number(parts.Number("value")),
+        ScalePosition.Percent => ScalePlace.Percent(parts.Number("value")),
+        ScalePosition.Percentile => ScalePlace.Percentile(parts.Number("value")),
+        _ => ScalePlace.AtFormula(parts.Text("formula")),
+    };
+
+    private static ScalePlace ReadEnd(JsonElement element)
+    {
+        var parts = new Parts(element, "an end of a Data Bar");
+        var place = ReadPlace(parts);
+        parts.End();
+        return place;
+    }
+
+    private static IconStep ReadStep(JsonElement element)
+    {
+        var parts = new Parts(element, "a step of an Icon Set");
+        var step = new IconStep(ReadPlace(parts), parts.Flag("orEqual"));
+        parts.End();
+        return step;
+    }
+
+    private static SetIcon? ReadIcon(JsonElement element)
+    {
+        var parts = new Parts(element, "an icon of an Icon Set");
+        SetIcon? icon = element.EnumerateObject().Any() ? new SetIcon(ReadIconSet(parts), parts.Whole("index")) : null;
+        parts.End();
+        return icon;
+    }
+
+    private static IconSetName ReadIconSet(Parts parts)
+    {
+        var name = parts.Text("set");
+        foreach (var set in Enum.GetValues<IconSetName>())
+        {
+            if (IconSetCondition.NameOf(set) == name) return set;
+        }
+        throw new SheetDocumentException($"'{name}' is no icon set.");
+    }
+
+    private static CellColour? ReadColourIfGiven(Parts parts, string name) => parts.Optional(name) is { } colour ? CellFormatJson.ReadColour(colour) : null;
 
     private static ConditionalLook ReadLook(Parts parts)
     {

@@ -10,6 +10,7 @@ import { BorderChange, CellFormatChange } from '../src/cell-format-change';
 import { CellRange } from '../src/cell-range';
 import type { AutoFilterCriterion } from '../src/auto-filter';
 import type { ConditionalLook } from '../src/conditional-format';
+import type { ShownDrawing } from '../src/conditional-judge';
 import { Culture } from '../src/culture';
 import { formatRoundTrip } from '../src/dotnet';
 import { Entry } from '../src/entry';
@@ -181,6 +182,22 @@ function lookJson(of: ConditionalLook): Json {
         numberFormat: orNull(of.numberFormat?.code), fontColour: orNull(of.fontColour?.toString()), bold: orNull(of.bold), italic: orNull(of.italic),
         underline: orNull(of.underline), strikethrough: orNull(of.strikethrough), fill: of.fill === undefined ? null : fill(of.fill),
         top: lineOrNull(of.top), bottom: lineOrNull(of.bottom), left: lineOrNull(of.left), right: lineOrNull(of.right),
+    };
+}
+
+// The shares to twelve digits: a third of a cell has no end.
+const share = (value: number): number => Math.round(value * 1e12) / 1e12;
+
+function drawingJson(of: ShownDrawing | undefined): Json {
+    if (of === undefined) return null;
+    const { bar, icon } = of;
+    return {
+        bar: bar === undefined ? null : {
+            from: share(bar.from), to: share(bar.to), color: bar.colour.toString(), fade: orNull(bar.fade), border: orNull(bar.borderColour?.toString()),
+            axis: bar.axis === undefined ? null : { at: share(bar.axis.at), color: bar.axis.colour.toString() },
+        },
+        icon: icon === undefined ? null : { set: icon.set, index: icon.index },
+        value: of.showsValue,
     };
 }
 
@@ -999,6 +1016,10 @@ export class Run {
             case 'looked':
                 // The cells of each range a Conditional Format shows something on (ADR-0770).
                 actual = perRange(r => addresses([...r.cells()].filter(a => !sheet.getLook(a).isEmpty)));
+                break;
+            case 'drawings':
+                // What the Conditional Formats draw in each cell beside its text, or null for nothing (ADR-0772).
+                actual = perCell(a => drawingJson(sheet.getShownDrawing(a)));
                 break;
             case 'shownFormats':
                 // The Cell Format each cell is painted with, its Conditional Formats' looks over it (ADR-0770).

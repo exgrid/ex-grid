@@ -9,6 +9,7 @@
 // same, so a new instance repaints its own row, and its neighbours only where a line they share has moved.
 
 import type { CellAppearance, CellBorder, EdgeBorderOf } from '../cells/cell-appearance';
+import { checkBar, checkIcon, drawingKey, type CellBar, type CellIcon } from '../cells/cell-drawing';
 import { itemAt } from '../must';
 import type { ColumnRange } from '../columns/column-geometry';
 import { AppearanceStyles, lineShare, noShare, reachesPast, type Share } from './appearance-styles';
@@ -16,18 +17,29 @@ import { AppearanceStyles, lineShare, noShare, reachesPast, type Share } from '.
 const none: CellAppearance = Object.freeze({});
 const noLine: CellBorder = Object.freeze({ style: 'none' });
 
-/** What one row paints of its cells' appearance: the appearance class of each painted cell, and which are bold. */
+/** What a cell has drawn beside its text (ADR-0771), and the text that is the same for two cells drawn alike. */
+export interface CellDrawing {
+    readonly bar: CellBar | undefined;
+    readonly icon: CellIcon | undefined;
+    readonly key: string;
+}
+
+/** What one row paints of its cells' appearance: the appearance class of each painted cell, which are bold, and what each has
+ * drawn beside its text. */
 export class RowAppearance {
     readonly #pinned: number;
     readonly #scrollStart: number;
     readonly #classes: readonly (string | undefined)[];
     readonly #bold: readonly boolean[];
+    readonly #drawings: readonly (CellDrawing | undefined)[];
 
-    constructor(pinned: number, scrollStart: number, classes: readonly (string | undefined)[], bold: readonly boolean[]) {
+    constructor(pinned: number, scrollStart: number, classes: readonly (string | undefined)[], bold: readonly boolean[],
+        drawings: readonly (CellDrawing | undefined)[]) {
         this.#pinned = pinned;
         this.#scrollStart = scrollStart;
         this.#classes = classes;
         this.#bold = bold;
+        this.#drawings = drawings;
     }
 
     /** The cell's appearance classes, or undefined for none. */
@@ -42,13 +54,19 @@ export class RowAppearance {
         return slot >= 0 && this.#bold[slot] === true;
     }
 
+    /** The cell's bar and icon (ADR-0771), or undefined for neither. */
+    drawingOf(column: number): CellDrawing | undefined {
+        const slot = this.#slot(column);
+        return slot < 0 ? undefined : this.#drawings[slot];
+    }
+
     /** Whether `other` paints exactly what this does, for the same painted columns. The classes are interned, so
      * comparing them is comparing what they paint. */
     sameAs(other: RowAppearance): boolean {
         if (this.#pinned !== other.#pinned || this.#scrollStart !== other.#scrollStart || this.#classes.length !== other.#classes.length) {
             return false;
         }
-        return this.#classes.every((name, i) => name === other.#classes[i] && this.#bold[i] === other.#bold[i]);
+        return this.#classes.every((name, i) => name === other.#classes[i] && this.#bold[i] === other.#bold[i] && this.#drawings[i]?.key === other.#drawings[i]?.key);
     }
 
     // The painted cells in order: the Pinned Columns, then the scrollable ones on screen.
@@ -153,12 +171,14 @@ export class RowAppearances<Row> {
         const painted = this.#pinned + (this.#scrollable === undefined ? 0 : this.#scrollable.count);
         const classes: (string | undefined)[] = [];
         const bold: boolean[] = [];
+        const drawings: (CellDrawing | undefined)[] = [];
         let any = false;
         for (let slot = 0; slot < painted; slot++) {
             const c = slot < this.#pinned ? slot : scrollStart + slot - this.#pinned;
             if (c >= this.#columnCount) {
                 classes.push(undefined);
                 bold.push(false);
+                drawings.push(undefined);
                 continue;
             }
             const cell = this.#at(own, c);
@@ -183,9 +203,12 @@ export class RowAppearances<Row> {
             const name = this.styles.classFor(cell, top, share(rightLine), share(bottomLine), leftShare, rightCover, bottomCover);
             classes.push(name);
             bold.push(cell.bold === true);
-            any ||= name !== undefined || cell.bold === true;
+            const { bar, icon } = cell;
+            const key = drawingKey(bar, icon);
+            drawings.push(key === undefined ? undefined : Object.freeze({ bar, icon, key }));
+            any ||= name !== undefined || cell.bold === true || key !== undefined;
         }
-        return any ? new RowAppearance(this.#pinned, scrollStart, classes, bold) : undefined;
+        return any ? new RowAppearance(this.#pinned, scrollStart, classes, bold, drawings) : undefined;
     }
 
     /** The line drawn on an edge: the one recorded, where one cell records it; the Consumer's answer where both
@@ -253,6 +276,8 @@ export function checkedAppearance(appearance: CellAppearance): CellAppearance {
     for (const side of [appearance.top, appearance.right, appearance.bottom, appearance.left]) {
         if (side !== undefined) checkedBorder(side);
     }
+    if (appearance.bar !== undefined) checkBar(appearance.bar);
+    if (appearance.icon !== undefined) checkIcon(appearance.icon);
     return appearance;
 }
 

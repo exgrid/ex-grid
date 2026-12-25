@@ -328,6 +328,17 @@ export class GridMetrics {
         return this.menuButtonWidthPx + this.menuButtonInsetPx;
     }
 
+    /** How wide and tall a Cell Icon is (ADR-0771): as tall as the text's line, 16px at the comfortable density's 14px font, and
+     * never taller than its row less a Device Pixel or two at each edge. */
+    get cellIconSizePx(): number {
+        return Math.max(0, Math.min(Math.round(this.fontSizePx * 8 / 7), this.rowHeightPx - 4));
+    }
+
+    /** What a Cell Icon takes off its cell's text (ADR-0771): its size and half the cell's padding between the two. */
+    get cellIconRoomPx(): number {
+        return this.cellIconSizePx + (this.cellPaddingXPx / 2);
+    }
+
     /**
      * What the Header Box takes off a compact header's label, past the cell's own right padding (ADR-0500): the
      * box stands inside that padding, so only what the menu button's band is wider than it is charged.

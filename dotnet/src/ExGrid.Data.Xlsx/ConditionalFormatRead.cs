@@ -15,8 +15,36 @@ internal sealed class ConditionalFormatRead(IReadOnlyList<DifferentialFormatRead
     private readonly List<XlsxConditionalFormat> formats = [];
     private readonly List<string> notRead = [];
 
+    /// <summary>The identifier a data bar of the worksheet's own is joined by to its part of the extension list, beside each rule.</summary>
+    private readonly List<string?> joins = [];
+
+    /// <summary>What the extension list says of a data bar whose rule is the worksheet's own, by its identifier; null where it cannot be read.</summary>
+    private readonly Dictionary<string, (XlsxDataBar Bar, bool NamesColor)?> extended = new(StringComparer.Ordinal);
+
     /// <summary>What is read so far.</summary>
-    public XlsxConditionalFormatsRead Read => new(formats, notRead);
+    public XlsxConditionalFormatsRead Read
+    {
+        get
+        {
+            var read = new List<XlsxConditionalFormat>();
+            List<string> skipped = [.. notRead];
+            for (var i = 0; i < formats.Count; i++)
+            {
+                if (joins[i] is not { } id || formats[i].DataBar is not { } own || !extended.TryGetValue(id, out var part))
+                {
+                    read.Add(formats[i]);
+                    continue;
+                }
+                // The extension's part decides, and leaves the colour to the worksheet's.
+                var joined = part is not { } added ? null : formats[i] with { DataBar = added.NamesColor ? added.Bar : added.Bar with { Color = own.Color } };
+                if (joined?.WhyNotOne() is null && joined is not null)
+                    read.Add(joined);
+                else if (!skipped.Contains("dataBar"))
+                    skipped.Add("dataBar");
+            }
+            return new(read, skipped);
+        }
+    }
 
     /// <summary>A <c>&lt;conditionalFormatting&gt;</c> of the worksheet's own.</summary>
     public void Formatting(WholeElement element)
@@ -51,10 +79,9 @@ internal sealed class ConditionalFormatRead(IReadOnlyList<DifferentialFormatRead
         var written = Attribute("type");
         // What the extension list holds of a data bar whose rule is the worksheet's own: it has no priority, and is no rule.
         if (isExtension && Attribute("priority") is null)
-            return;
-        if (written is "dataBar" or "iconSet")
         {
-            Skip(written);
+            if (written == "dataBar" && Attribute("id") is { } id)
+                extended[id] = ExtendedDataBar(Child(element, "dataBar"));
             return;
         }
         if (Named<XlsxConditionalFormatType>(written) is not { } type || Count("priority") is not { } priority || sqref is null)
@@ -76,13 +103,18 @@ internal sealed class ConditionalFormatRead(IReadOnlyList<DifferentialFormatRead
             EqualAverage = XlsxReader.Bool(Attribute("equalAverage")),
             StdDev = Count("stdDev"),
             ColorScale = Points(Child(element, "colorScale")),
+            DataBar = type == XlsxConditionalFormatType.DataBar ? DataBar(Child(element, "dataBar"), isExtension) : null,
+            IconSet = type == XlsxConditionalFormatType.IconSet ? IconSet(Child(element, "iconSet")) : null,
             Format = Format(element, isExtension),
             IsExtension = isExtension,
         };
-        if (read.WhyNotOne() is null)
-            formats.Add(read);
-        else
-            Skip("cfRule");
+        if (read.WhyNotOne() is not null)
+        {
+            Skip(type is XlsxConditionalFormatType.DataBar or XlsxConditionalFormatType.IconSet ? written! : "cfRule");
+            return;
+        }
+        formats.Add(read);
+        joins.Add(type == XlsxConditionalFormatType.DataBar && !isExtension ? ExtensionId(element) : null);
     }
 
     /// <summary>The differential format a rule paints with: the styles' own, by its index, or the one an extension's rule holds.</summary>
@@ -120,6 +152,129 @@ internal sealed class ConditionalFormatRead(IReadOnlyList<DifferentialFormatRead
             points.Add(new XlsxColorScalePoint(type, color, value is null ? null : XString.Decode(value)));
         }
         return points;
+    }
+
+    /// <summary>The identifier a rule's own extension list gives it (<c>&lt;x14:id&gt;</c>), or null for none.</summary>
+    private static string? ExtensionId(WholeElement rule) =>
+        Child(rule, "extLst")?.Children.SelectMany(extension => extension.Children).FirstOrDefault(c => c.Name == "id")?.Text;
+
+    /// <summary>Where a <c>&lt;cfvo&gt;</c> stands, or null for a type no file knows.</summary>
+    private static XlsxConditionalValue? Value(WholeElement stand)
+    {
+        if (Named<XlsxConditionalValueType>(stand.Attributes.GetValueOrDefault("type")) is not { } type)
+            return null;
+        // The worksheet's own writes what it stands at as an attribute, the extension list's as a Formula inside it.
+        var written = type is XlsxConditionalValueType.Min or XlsxConditionalValueType.Max or XlsxConditionalValueType.AutoMin or XlsxConditionalValueType.AutoMax ? null
+            : stand.Attributes.GetValueOrDefault("val") ?? Child(stand, "f")?.Text;
+        return new XlsxConditionalValue(type, written is null ? null : XString.Decode(written),
+            stand.Attributes.GetValueOrDefault("gte") is not { } gte || XlsxReader.Bool(gte));
+    }
+
+    /// <summary>A rule's data bar: as Excel 2007 wrote it, which shows no axis, or whole in the extension list.</summary>
+    private static XlsxDataBar? DataBar(WholeElement? element, bool isExtension)
+    {
+        if (element is null)
+            return null;
+        if (isExtension)
+            return ExtendedDataBar(element) is { NamesColor: true } whole ? whole.Bar : null;
+        return Ends(element) is { } ends && Lengths(element) is { } lengths && Child(element, "color") is { } written && TryColor(written) is { } color
+            ? new XlsxDataBar(ends.Min, ends.Max, color)
+            {
+                MinLength = lengths.Min, MaxLength = lengths.Max, ShowValue = IsShown(element), AxisPosition = XlsxDataBarAxisPosition.None,
+            }
+            : null;
+    }
+
+    /// <summary>What the extension list says of a data bar, and whether it names the colour, which is the worksheet's where it does not.</summary>
+    private static (XlsxDataBar Bar, bool NamesColor)? ExtendedDataBar(WholeElement? element)
+    {
+        if (element is null)
+            return null;
+        string? Attribute(string name) => element.Attributes.GetValueOrDefault(name);
+        var isReadable = true;
+        XlsxColor? Colored(string name)
+        {
+            // A colour the file writes and that cannot be read is not one it leaves out.
+            if (Child(element, name) is not { } written)
+                return null;
+            var color = TryColor(written);
+            isReadable &= color is not null;
+            return color;
+        }
+        var (color, border, negative, negativeBorder, axisColor) =
+            (Colored("fillColor"), Colored("borderColor"), Colored("negativeFillColor"), Colored("negativeBorderColor"), Colored("axisColor"));
+        var axis = Attribute("axisPosition") is { } position ? Named<XlsxDataBarAxisPosition>(position) : XlsxDataBarAxisPosition.Automatic;
+        var direction = Attribute("direction") is { } way ? Named<XlsxDataBarDirection>(way) : XlsxDataBarDirection.Context;
+        if (!isReadable || axis is null || direction is null || Ends(element) is not { } ends || Lengths(element) is not { } lengths)
+            return null;
+        if (!XlsxReader.Bool(Attribute("border")))
+            border = null;
+        var isBorderAlike = Attribute("negativeBarBorderColorSameAsPositive") is not { } alike || XlsxReader.Bool(alike);
+        return (new XlsxDataBar(ends.Min, ends.Max, color ?? XlsxColor.Automatic)
+        {
+            MinLength = lengths.Min,
+            MaxLength = lengths.Max,
+            ShowValue = IsShown(element),
+            Gradient = Attribute("gradient") is not { } gradient || XlsxReader.Bool(gradient),
+            BorderColor = border,
+            NegativeColor = XlsxReader.Bool(Attribute("negativeBarColorSameAsPositive")) ? null : negative,
+            NegativeBorderColor = border is null || isBorderAlike ? null : negativeBorder,
+            AxisPosition = axis.Value,
+            AxisColor = axis == XlsxDataBarAxisPosition.None ? null : axisColor,
+            Direction = direction.Value,
+        }, color is not null);
+    }
+
+    private static (XlsxConditionalValue Min, XlsxConditionalValue Max)? Ends(WholeElement element) =>
+        element.Children.Where(c => c.Name == "cfvo").Select(Value).ToList() is [{ } min, { } max] ? (min, max) : null;
+
+    /// <summary>The shortest and the longest length, 10 and 90 where the file names none; null for one that is no number.</summary>
+    private static (int Min, int Max)? Lengths(WholeElement element)
+    {
+        var min = element.Attributes.TryGetValue("minLength", out var shortest) ? Digits(shortest) : 10;
+        var max = element.Attributes.TryGetValue("maxLength", out var longest) ? Digits(longest) : 90;
+        return min is { } from && max is { } to ? (from, to) : null;
+    }
+
+    private static bool IsShown(WholeElement element) => element.Attributes.GetValueOrDefault("showValue") is not { } written || XlsxReader.Bool(written);
+
+    private static XlsxIconSet? IconSet(WholeElement? element)
+    {
+        if (element is null)
+            return null;
+        var set = element.Attributes.TryGetValue("iconSet", out var written) ? IconSetNamed(written) : XlsxIconSetType.ThreeTrafficLights1;
+        var values = element.Children.Where(c => c.Name == "cfvo").Select(Value).ToList();
+        if (set is null || values.Contains(null))
+            return null;
+        // A set with icons of its own is in their order, whatever the file says of reversing it.
+        var isCustom = XlsxReader.Bool(element.Attributes.GetValueOrDefault("custom"));
+        var icons = new List<XlsxIcon?>();
+        foreach (var icon in isCustom ? element.Children.Where(c => c.Name == "cfIcon") : [])
+        {
+            var name = icon.Attributes.GetValueOrDefault("iconSet");
+            if (name == "NoIcons")
+                icons.Add(null);
+            else if (IconSetNamed(name) is { } of && Digits(icon.Attributes.GetValueOrDefault("iconId")) is { } index)
+                icons.Add(new XlsxIcon(of, index));
+            else
+                return null;
+        }
+        return new XlsxIconSet(set.Value, [.. values.OfType<XlsxConditionalValue>()])
+        {
+            Reverse = !isCustom && XlsxReader.Bool(element.Attributes.GetValueOrDefault("reverse")),
+            ShowValue = IsShown(element),
+            Icons = isCustom ? icons : null,
+        };
+    }
+
+    private static XlsxIconSetType? IconSetNamed(string? written)
+    {
+        foreach (var set in Enum.GetValues<XlsxIconSetType>())
+        {
+            if (XlsxIconSet.NameOf(set) == written)
+                return set;
+        }
+        return null;
     }
 
     /// <summary>A differential format (<c>&lt;dxf&gt;</c>), and whether every part of it was read.</summary>

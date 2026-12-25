@@ -7,7 +7,7 @@ import {
     type XlsxColumn, type XlsxColumnInput, type XlsxElement, type XlsxFormulaInput, type XlsxFormulaKind, type XlsxHorizontalAlignment,
     type XlsxAutoFilter, type XlsxAutoFilterRead, type XlsxFilterColumn, type XlsxFilterOperator, type XlsxReadOptions, type XlsxStyles, type XlsxTable, type XlsxTheme, type XlsxUnderline, type XlsxVerticalAlignment,
     type XlsxBorder, type XlsxColorScalePoint, type XlsxColorScalePointType, type XlsxConditionalFormat, type XlsxConditionalFormatsRead, type XlsxConditionalFormatType,
-    type XlsxDifferentialFont, type XlsxDifferentialFormat, type XlsxFill,
+    type XlsxDataBar, type XlsxDifferentialFont, type XlsxDifferentialFormat, type XlsxFill, type XlsxIconSet,
     type XlsxWriteOptions,
 } from '../src/index';
 import { byteSource, dataOffset, readCentralDirectory } from '../src/zip-read';
@@ -309,13 +309,37 @@ function conditionalFormatsAnswer({ formats, notRead }: XlsxConditionalFormatsRe
     return { formats: formats.map(conditionalFormatAnswer), notRead: [...notRead] };
 }
 
-function conditionalFormatAnswer({ formulas, colorScale, format, ...rest }: XlsxConditionalFormat): Json {
+function conditionalFormatAnswer({ formulas, colorScale, dataBar, iconSet, format, ...rest }: XlsxConditionalFormat): Json {
     return {
         ...rest,
+        ...(dataBar === undefined ? {} : { dataBar: dataBarAnswer(dataBar) }),
+        ...(iconSet === undefined ? {} : { iconSet: iconSetAnswer(iconSet) }),
         ...(formulas === undefined ? {} : { formulas: [...formulas] }),
         ...(colorScale === undefined ? {} : { colorScale: colorScale.map(point => ({ ...point, color: colorAnswer(point.color) })) }),
         ...(format === undefined ? {} : { format: differentialAnswer(format) }),
     };
+}
+
+function iconSetAnswer({ values, icons, ...rest }: XlsxIconSet): Json {
+    return {
+        ...rest, values: values.map(value => ({ ...value })), ...(icons === undefined ? {} : { icons: icons.map(icon => (icon === null ? null : { ...icon })) }),
+    };
+}
+
+const dataBarColors = ['color', 'borderColor', 'negativeColor', 'negativeBorderColor', 'axisColor'] as const;
+
+function dataBarAnswer(bar: XlsxDataBar): Json {
+    return {
+        ...(bar as unknown as JsonObject), min: { ...bar.min }, max: { ...bar.max },
+        ...Object.fromEntries(dataBarColors.flatMap(name => (bar[name] === undefined ? [] : [[name, colorAnswer(bar[name])]]))),
+    };
+}
+
+function dataBarInput(bar: JsonObject): XlsxDataBar {
+    known(bar, 'min', 'max', 'minLength', 'maxLength', 'showValue', 'gradient', 'axisPosition', 'direction', ...dataBarColors);
+    return {
+        ...bar, ...Object.fromEntries(dataBarColors.flatMap(name => (bar[name] === undefined ? [] : [[name, colorInput(bar[name])]]))),
+    } as unknown as XlsxDataBar;
 }
 
 function differentialAnswer({ numberFormat, font, fill, border }: XlsxDifferentialFormat): Json {
@@ -352,10 +376,12 @@ function fontInput({ color, ...parts }: JsonObject): XlsxDifferentialFont {
 export function conditionalFormatInput(value: Json): XlsxConditionalFormat {
     const rule = object(value);
     known(rule, 'reference', 'type', 'priority', 'stopIfTrue', 'operator', 'formulas', 'text', 'timePeriod', 'rank', 'percent', 'bottom',
-        'aboveAverage', 'equalAverage', 'stdDev', 'colorScale', 'format', 'isExtension');
-    const { reference, type, priority, formulas, text: sought, colorScale, format, ...rest } = rule;
+        'aboveAverage', 'equalAverage', 'stdDev', 'colorScale', 'dataBar', 'iconSet', 'format', 'isExtension');
+    const { reference, type, priority, formulas, text: sought, colorScale, dataBar, iconSet, format, ...rest } = rule;
     return {
         ...rest,
+        ...(dataBar === undefined ? {} : { dataBar: dataBarInput(object(dataBar)) }),
+        ...(iconSet === undefined ? {} : { iconSet: object(iconSet) as unknown as XlsxIconSet }),
         reference: text(must(reference)), type: string(must(type)) as XlsxConditionalFormatType, priority: number(must(priority)),
         ...(formulas === undefined ? {} : { formulas: list(formulas).map(text) }),
         ...(sought === undefined ? {} : { text: text(sought) }),

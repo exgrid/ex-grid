@@ -1168,7 +1168,7 @@ class SheetWriter implements XlsxSheetWriter {
             xml.end();
         }
         if (filter !== undefined) writeAutoFilter(xml, filter);
-        writeConditionalFormats(xml, this.#conditional);
+        writeConditionalFormats(xml, this.#index, this.#conditional);
         if (this.#tables.length > 0) {
             xml.start('tableParts');
             xml.attribute('count', String(this.#tables.length));

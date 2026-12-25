@@ -3,24 +3,65 @@
 // as into a cell, under the Sheet's culture, and held by the engine as a Formula in invariant syntax (`=5`, `="late"`).
 
 import {
-    BorderLine, CellAddress, CellColour, CellFill, CellRange, columnCount, ConditionalFormat, ConditionalLook, constantText, Entry, FormulaSyntaxError, rowCount, Value,
-    type ColourScalePoint, type ConditionalLookParts, type ConditionOperator, type ConditionPeriod, type ConditionTextOperator, type Culture, type FormatCondition,
+    BorderLine, CellAddress, CellColour, CellFill, CellRange, columnCount, ConditionalFormat, ConditionalLook, constantText, DataBar, Entry, FormulaSyntaxError, IconSet, rowCount, Value,
+    type ColourScalePoint, type ConditionalLookParts, type ConditionOperator, type ConditionPeriod, type ConditionTextOperator, type Culture, type DataBarAxis, type DataBarDirection,
+    type DataBarEnd, type FormatCondition, type IconSetName, type IconStep, type SetIcon,
 } from '@ex-grid/sheet-engine';
-import { defined, unreachable } from './must';
+import { defined, elementAt, unreachable } from './must';
 import { readNameBoxRange } from './name-box-text';
+import { iconName, iconsOf } from './sheet-icons';
 import type {
-    SheetColourScaleName, SheetRuleAverage, SheetRuleLabel, SheetRuleLook, SheetRulePreset, SheetRuleSubject, SheetRuleType, SheetWords,
+    SheetColourScaleName, SheetDataBarFill, SheetDataBarName, SheetRuleAverage, SheetRuleLook, SheetRulePreset, SheetRuleSubject, SheetRuleType, SheetWords,
 } from './sheet-words';
 
-/** A point of a colour scale as the dialog holds it: where it stands, what is typed for it, and its colour as `#RRGGBB`. */
-export interface SheetRulePoint {
-    readonly at: ColourScalePoint['at'];
+/** A place among a rule's numbers as the dialog holds it: how it stands, and what is typed for it. */
+export interface SheetRulePlace {
+    readonly at: DataBarEnd['at'];
     readonly typed: string;
+}
+
+/** A point of a colour scale as the dialog holds it: where it stands, what is typed for it, and its colour as `#RRGGBB`. */
+export interface SheetRulePoint extends SheetRulePlace {
+    readonly at: ColourScalePoint['at'];
     readonly colour: string;
 }
 
+/** A Data Bar as the dialog holds it (ADR-0772), its colours as `#RRGGBB`; a colour that is not its own is kept while the box beside it is clear. */
+export interface SheetRuleBar {
+    readonly minimum: SheetRulePlace;
+    readonly maximum: SheetRulePlace;
+    readonly fill: SheetDataBarFill;
+    readonly colour: string;
+    readonly hasBorder: boolean;
+    readonly borderColour: string;
+    /** Whether a negative number's bar has a colour of its own. */
+    readonly hasNegativeColour: boolean;
+    readonly negativeColour: string;
+    /** Whether a negative number's outline has a colour of its own, where the bar has an outline. */
+    readonly hasNegativeBorder: boolean;
+    readonly negativeBorderColour: string;
+    readonly axis: DataBarAxis;
+    readonly axisColour: string;
+    readonly direction: DataBarDirection;
+    readonly barOnly: boolean;
+    /** The shortest and the longest length, which the dialog has no control for, as Excel's has none: a file's stay with the rule. */
+    readonly lengths: readonly [number, number];
+}
+
+/** A step of an Icon Set as the dialog holds it. */
+export interface SheetRuleStep extends SheetRulePlace {
+    readonly at: IconStep['at'];
+    readonly orEqual: boolean;
+}
+
+/** The step fields of the dialog, the second lowest icon's first. */
+export type SheetRuleStepField = 'step1' | 'step2' | 'step3' | 'step4';
+
 /** The field of the dialog a refusal is about, where the keyboard goes. */
-export type SheetRuleField = 'appliesTo' | 'first' | 'second' | 'text' | 'rank' | 'formula' | 'minimum' | 'midpoint' | 'maximum';
+export type SheetRuleField = 'appliesTo' | 'first' | 'second' | 'text' | 'rank' | 'formula' | 'minimum' | 'midpoint' | 'maximum' | SheetRuleStepField;
+
+/** The step fields in order. */
+export const stepFields: readonly SheetRuleStepField[] = Object.freeze(['step1', 'step2', 'step3', 'step4']);
 
 /** What OK makes of a draft: the rule, or why it makes none and at which field. */
 export type SheetRuleTaken =
@@ -90,6 +131,22 @@ export function scaleCondition(colours: readonly number[]): FormatCondition {
         kind: 'colourScale',
         points: third === undefined ? [{ at: 'min', colour: next }, top] : [{ at: 'min', colour: third }, { at: 'percentile', value: 50, colour: next }, top],
     };
+}
+
+const negativeRed = CellColour.fromRgb(0xFF_00_00);
+
+const readyBarColours: readonly (readonly [SheetDataBarName, CellColour])[] = Object.freeze([
+    ['blue', CellColour.fromRgb(0x63_8E_C6)], ['green', CellColour.fromRgb(0x63_C3_84)], ['red', CellColour.fromRgb(0xFF_55_5A)],
+    ['orange', CellColour.fromRgb(0xFF_B6_28)], ['lightBlue', CellColour.fromRgb(0x00_8A_EF)], ['purple', CellColour.fromRgb(0xD6_00_7B)],
+]);
+
+/**
+ * Excel's ready Data Bars under a heading of its list, in its order (ADR-0772 section 5): a gradient with an outline of its
+ * own colour, or one solid colour, and red for a negative number.
+ */
+export function readyBars(fill: SheetDataBarFill): readonly (readonly [SheetDataBarName, DataBar])[] {
+    return readyBarColours.map(([name, colour]) => [name, new DataBar(fill === 'solid' ? { colour, gradient: false, negativeColour: negativeRed }
+        : { colour, borderColour: colour, negativeColour: negativeRed, negativeBorderColour: negativeRed })] as const);
 }
 
 /** Whether two ranges share a cell. */
@@ -180,6 +237,14 @@ export class SheetRuleDraft {
     minimum: SheetRulePoint = { at: 'min', typed: '', colour: newScale.two[0].toString() };
     midpoint: SheetRulePoint = { at: 'percentile', typed: '50', colour: newScale.three[1].toString() };
     maximum: SheetRulePoint = { at: 'max', typed: '', colour: newScale.two[1].toString() };
+    bar: SheetRuleBar;
+    /** The icon set the icons are chosen from; its steps are `steps`, however many icons are exchanged. */
+    iconSet: IconSetName = '3TrafficLights1';
+    /** The icons, the lowest numbers' first, `undefined` for none. */
+    icons: readonly (SetIcon | undefined)[] = iconsOf('3TrafficLights1');
+    /** Where each icon after the first begins. */
+    steps: readonly SheetRuleStep[];
+    iconOnly = false;
     look: ConditionalLook = readyLook('lightRedFillDarkRedText');
     stopIfTrue = false;
 
@@ -188,6 +253,9 @@ export class SheetRuleDraft {
     private constructor(ranges: readonly CellRange[], culture: Culture) {
         this.appliesTo = rangesText(ranges);
         this.#culture = culture;
+        // What Excel's New Rule starts them on: its solid blue, and the traffic lights at 33 and 67 percent.
+        this.bar = barDraft(new DataBar({ colour: CellColour.fromRgb(0x63_8E_C6), gradient: false, negativeColour: negativeRed }), culture);
+        this.steps = stepsDraft(new IconSet({ set: this.iconSet }), culture);
     }
 
     /** A new rule over `ranges`, on the fields a ready choice opens the dialog on; `moreRules` opens it as New Rule does. */
@@ -265,6 +333,21 @@ export class SheetRuleDraft {
                 if (middle !== undefined) draft.midpoint = middle;
                 return draft;
             }
+            case 'dataBar':
+                draft.type = 'dataBar';
+                draft.look = readyLook('lightRedFillDarkRedText');
+                draft.bar = barDraft(condition.bar, culture);
+                return draft;
+            case 'iconSet': {
+                const { icons } = condition;
+                draft.type = 'iconSet';
+                draft.look = readyLook('lightRedFillDarkRedText');
+                draft.iconSet = icons.set;
+                draft.icons = iconsOf(icons.set).map((_, step) => icons.iconAt(step));
+                draft.steps = stepsDraft(icons, culture);
+                draft.iconOnly = !icons.showsValue;
+                return draft;
+            }
             default: return unreachable(condition);
         }
     }
@@ -277,6 +360,20 @@ export class SheetRuleDraft {
         this.minimum = { at: 'min', typed: '', colour: low.toString() };
         this.midpoint = { at: 'percentile', typed: '50', colour: newScale.three[1].toString() };
         this.maximum = { at: 'max', typed: '', colour: high.toString() };
+    }
+
+    /** Gives the Icon Set the icons of `set`, and Excel's own steps where it has another number of icons. */
+    chooseIconSet(set: IconSetName): void {
+        const chosen = new IconSet({ set });
+        this.iconSet = set;
+        this.icons = iconsOf(set);
+        if (chosen.steps.length !== this.steps.length) this.steps = stepsDraft(chosen, this.#culture);
+    }
+
+    /** Whether an icon has been exchanged, the set's own standing in neither of its two orders. */
+    get isIconExchanged(): boolean {
+        const own = iconsOf(this.iconSet);
+        return !sameIcons(this.icons, own) && !sameIcons(this.icons, own.toReversed());
     }
 
     /** The cell a relative Reference typed here is written for: the corner of the ranges typed; `undefined` where they cannot be read. */
@@ -293,7 +390,7 @@ export class SheetRuleDraft {
         const condition = this.#condition(words);
         if ('refused' in condition) return condition;
         return {
-            rule: condition.kind === 'colourScale'
+            rule: condition.kind === 'colourScale' || condition.kind === 'dataBar' || condition.kind === 'iconSet'
                 ? ConditionalFormat.of(read.ranges, condition)
                 : ConditionalFormat.of(read.ranges, condition, { look: this.look, stopIfTrue: this.stopIfTrue }),
         };
@@ -315,10 +412,12 @@ export class SheetRuleDraft {
             case 'formula': {
                 // The field takes a Formula alone, so one typed without its `=` is given it, where Excel would take the text itself.
                 const typed = this.formula.trim();
-                const formula = this.#formula(typed === '' || typed.startsWith('=') ? typed : `=${typed}`, 'formula', 'formula', words);
+                const formula = this.#formula(typed === '' || typed.startsWith('=') ? typed : `=${typed}`, 'formula', words.rule('label.formula'), words);
                 return typeof formula === 'string' ? { kind: 'formula', formula } : formula;
             }
             case 'colourScale': return this.#scale(words);
+            case 'dataBar': return this.#dataBar(words);
+            case 'iconSet': return this.#iconSet(words);
             default: return unreachable(this.type);
         }
     }
@@ -327,10 +426,10 @@ export class SheetRuleDraft {
         switch (this.subject) {
             case 'value': {
                 const two = this.operator === 'between' || this.operator === 'notBetween';
-                const first = this.#formula(this.first, 'first', two ? 'from' : 'value', words);
+                const first = this.#formula(this.first, 'first', words.rule(two ? 'label.from' : 'label.value'), words);
                 if (typeof first !== 'string') return first;
                 if (!two) return { kind: 'cell', operator: this.operator, first };
-                const second = this.#formula(this.second, 'second', 'to', words);
+                const second = this.#formula(this.second, 'second', words.rule('label.to'), words);
                 return typeof second === 'string' ? { kind: 'cell', operator: this.operator, first, second } : second;
             }
             case 'text':
@@ -352,27 +451,69 @@ export class SheetRuleDraft {
     }
 
     #point({ at, typed, colour: hex }: SheetRulePoint, field: 'minimum' | 'midpoint' | 'maximum', words: SheetWords): ColourScalePoint | Refused {
-        const colour = defined(CellColour.fromHex(hex), `the colour ${hex}`);
-        switch (at) {
-            case 'min': case 'max': return { at, colour };
-            case 'formula': {
-                const formula = this.#formula(typed, field, field, words);
-                return typeof formula === 'string' ? { at, formula, colour } : formula;
-            }
-            case 'number': case 'percent': case 'percentile': {
-                const constant = typed.trim() === '' || typed.trim().startsWith('=') ? undefined : Entry.parse(typed, this.#culture)?.constant;
-                const value = constant?.kind === 'number' ? constant.number : undefined;
-                if (value === undefined) return { refused: words.ruleRefused('number', words.rule(`label.${field}`)), at: field };
-                if (at !== 'number' && (value < 0 || value > mostPercent)) return { refused: words.ruleRefused('percent', words.rule(`label.${field}`)), at: field };
-                return { at, value, colour };
-            }
-            default: return unreachable(at);
+        const colour = colourOf(hex);
+        if (at === 'min' || at === 'max') return { at, colour };
+        const place = this.#place(at, typed, field, words.rule(`label.${field}`), words);
+        return 'refused' in place ? place : { ...place, colour };
+    }
+
+    /** The Data Bar as its colours, its axis and its direction stand, its ends automatic: what the dialog's preview shows. */
+    get dataBarShown(): DataBar {
+        const { bar } = this;
+        const [minLength, maxLength] = bar.lengths;
+        return new DataBar({
+            colour: colourOf(bar.colour), gradient: bar.fill === 'gradient', axis: bar.axis, axisColour: colourOf(bar.axisColour), direction: bar.direction,
+            showsValue: !bar.barOnly, minLength, maxLength,
+            borderColour: bar.hasBorder ? colourOf(bar.borderColour) : undefined,
+            negativeColour: bar.hasNegativeColour ? colourOf(bar.negativeColour) : undefined,
+            negativeBorderColour: bar.hasBorder && bar.hasNegativeBorder ? colourOf(bar.negativeBorderColour) : undefined,
+        });
+    }
+
+    #dataBar(words: SheetWords): FormatCondition | Refused {
+        const { bar } = this;
+        const end = (field: 'minimum' | 'maximum'): DataBarEnd | Refused => {
+            const { at, typed } = bar[field];
+            return at === 'auto' || at === 'min' || at === 'max' ? { at } : this.#place(at, typed, field, words.rule(`label.${field}`), words);
+        };
+        const min = end('minimum');
+        if ('refused' in min) return min;
+        const max = end('maximum');
+        if ('refused' in max) return max;
+        return { kind: 'dataBar', bar: this.dataBarShown.with({ min, max }) };
+    }
+
+    #iconSet(words: SheetWords): FormatCondition | Refused {
+        const steps: IconStep[] = [];
+        for (const [i, { at, typed, orEqual }] of this.steps.entries()) {
+            const icon = this.icons[i + 1];
+            const place = this.#place(at, typed, elementAt(stepFields, i), icon === undefined ? words.rule('label.noIcon') : words.iconName(iconName(icon)), words);
+            if ('refused' in place) return place;
+            steps.push({ ...place, orEqual });
         }
+        const isReversed = sameIcons(this.icons, iconsOf(this.iconSet).toReversed());
+        return {
+            kind: 'iconSet',
+            icons: new IconSet({ set: this.iconSet, steps, showsValue: !this.iconOnly, reversed: isReversed, ...(this.isIconExchanged ? { icons: this.icons } : {}) }),
+        };
+    }
+
+    // A place typed: a Formula, or a number, held to 0 and 100 where it is a share. `label` is what a refusal calls it.
+    #place(at: IconStep['at'], typed: string, field: SheetRuleField, label: string, words: SheetWords): TypedPlace | Refused {
+        if (at === 'formula') {
+            const formula = this.#formula(typed, field, label, words);
+            return typeof formula === 'string' ? { at, formula } : formula;
+        }
+        const constant = typed.trim() === '' || typed.trim().startsWith('=') ? undefined : Entry.parse(typed, this.#culture)?.constant;
+        const value = constant?.kind === 'number' ? constant.number : undefined;
+        if (value === undefined) return { refused: words.ruleRefused('number', label), at: field };
+        if (at !== 'number' && (value < 0 || value > mostPercent)) return { refused: words.ruleRefused('percent', label), at: field };
+        return { at, value };
     }
 
     // The Formula of what is typed in a field, or why there is none: nothing typed, one that cannot be read, or one that
     // names a Linked Table, which a rule cannot read (ADR-0770 section 2).
-    #formula(typed: string, at: SheetRuleField, label: SheetRuleLabel, words: SheetWords): string | Refused {
+    #formula(typed: string, at: SheetRuleField, label: string, words: SheetWords): string | Refused {
         let formula: string | undefined;
         try {
             formula = operandFormula(typed, this.#culture);
@@ -380,7 +521,7 @@ export class SheetRuleDraft {
             if (error instanceof FormulaSyntaxError) return { refused: words.formulaUnreadable(error), at };
             throw error;
         }
-        if (formula === undefined) return { refused: words.ruleRefused('missing', words.rule(`label.${label}`)), at };
+        if (formula === undefined) return { refused: words.ruleRefused('missing', label), at };
         for (const { table } of Entry.fromFormula(formula).parsed?.structuredReferences() ?? []) return { refused: words.ruleRefused('linkedTable', table), at }; // oxlint-disable-line ex-grid/no-stand-in-default -- a constant names no Linked Table
         return formula;
     }
@@ -390,6 +531,15 @@ export class SheetRuleDraft {
 interface Refused {
     readonly refused: string;
     readonly at: SheetRuleField;
+}
+
+/** A place typed for a number, a share or a Formula. */
+type TypedPlace = { readonly at: 'number' | 'percent' | 'percentile'; readonly value: number } | { readonly at: 'formula'; readonly formula: string };
+
+const colourOf = (hex: string): CellColour => defined(CellColour.fromHex(hex), `the colour ${hex}`);
+
+function sameIcons(a: readonly (SetIcon | undefined)[], b: readonly SetIcon[]): boolean {
+    return a.length === b.length && b.every(({ set, index }, i) => a[i]?.set === set && a[i].index === index);
 }
 
 /** The look of a ready name. */
@@ -403,14 +553,36 @@ function averageOf({ below, orEqual }: { readonly below: boolean; readonly orEqu
 }
 
 function pointDraft(point: ColourScalePoint, culture: Culture): SheetRulePoint {
-    const colour = point.colour.toString();
-    switch (point.at) {
-        case 'min': case 'max': return { at: point.at, typed: '', colour };
-        case 'number': case 'percent': case 'percentile':
-            return { at: point.at, typed: operandText(`=${defined(constantText(Value.fromNumber(point.value)), 'a number\'s text')}`, culture), colour };
-        case 'formula': return { at: point.at, typed: point.formula, colour };
-        default: return unreachable(point);
+    return { at: point.at, typed: placeText(point, culture), colour: point.colour.toString() };
+}
+
+// What is typed for a place: nothing for one that takes no value.
+function placeText(place: DataBarEnd, culture: Culture): string {
+    switch (place.at) {
+        case 'auto': case 'min': case 'max': return '';
+        case 'number': case 'percent': case 'percentile': return operandText(`=${defined(constantText(Value.fromNumber(place.value)), 'a number\'s text')}`, culture);
+        case 'formula': return place.formula;
+        default: return unreachable(place);
     }
+}
+
+// A colour the bar does not give stands ready beside its box, clear: Excel's red for a negative number, the bar's own for its outline.
+function barDraft(bar: DataBar, culture: Culture): SheetRuleBar {
+    const { borderColour, negativeColour, negativeBorderColour } = bar;
+    return {
+        minimum: { at: bar.min.at, typed: placeText(bar.min, culture) },
+        maximum: { at: bar.max.at, typed: placeText(bar.max, culture) },
+        fill: bar.gradient ? 'gradient' : 'solid',
+        colour: bar.colour.toString(),
+        hasBorder: borderColour !== undefined, borderColour: (borderColour ?? bar.colour).toString(),
+        hasNegativeColour: negativeColour !== undefined, negativeColour: (negativeColour ?? negativeRed).toString(),
+        hasNegativeBorder: negativeBorderColour !== undefined, negativeBorderColour: (negativeBorderColour ?? negativeRed).toString(),
+        axis: bar.axis, axisColour: bar.axisColour.toString(), direction: bar.direction, barOnly: !bar.showsValue, lengths: [bar.minLength, bar.maxLength],
+    };
+}
+
+function stepsDraft({ steps }: IconSet, culture: Culture): readonly SheetRuleStep[] {
+    return steps.map(step => ({ at: step.at, typed: placeText(step, culture), orEqual: step.orEqual !== false }));
 }
 
 /** What a rule asks, as the Rules Manager lists it, its operands as they are typed: `Cell Value > 5`. */
@@ -421,7 +593,7 @@ export function ruleDescription({ condition }: ConditionalFormat, words: SheetWo
                 ...(condition.second === undefined ? [] : [operandText(condition.second, culture)]));
         case 'text': return words.ruleSays(condition.operator, condition.text);
         case 'date': return words.ruleSays('date', words.rule(`period.${condition.period}`));
-        case 'blank': case 'notBlank': case 'error': case 'notError': case 'duplicate': case 'unique': case 'colourScale': return words.ruleSays(condition.kind);
+        case 'blank': case 'notBlank': case 'error': case 'notError': case 'duplicate': case 'unique': case 'colourScale': case 'dataBar': case 'iconSet': return words.ruleSays(condition.kind);
         case 'top': {
             const rank = String(condition.rank);
             if (condition.percent) return words.ruleSays(condition.bottom ? 'bottomPercent' : 'topPercent', rank);

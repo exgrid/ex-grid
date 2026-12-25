@@ -95,6 +95,54 @@ internal sealed record RowPaint<TRow>(
         WriteBorder(json, "right", appearance.Right);
         WriteBorder(json, "bottom", appearance.Bottom);
         WriteBorder(json, "left", appearance.Left);
+        WriteBar(json, appearance.Bar);
+        WriteIcon(json, appearance.Icon);
+        json.WriteEndObject();
+    }
+
+    private static void WriteBar(Utf8JsonWriter json, CellBar? bar)
+    {
+        if (bar is null)
+            return;
+        json.WriteStartObject("bar");
+        json.WriteNumber("from", bar.From);
+        json.WriteNumber("to", bar.To);
+        json.WriteNumber("colour", bar.Colour.Rgb);
+        if (bar.Fade != CellBarFade.None)
+            json.WriteString("fade", ScriptJson.Camel(bar.Fade));
+        if (bar.BorderColour is { } border)
+            json.WriteNumber("borderColour", border.Rgb);
+        if (bar.Axis is { } axis)
+        {
+            json.WriteStartObject("axis");
+            json.WriteNumber("at", axis.At);
+            json.WriteNumber("colour", axis.Colour.Rgb);
+            json.WriteEndObject();
+        }
+        json.WriteEndObject();
+    }
+
+    private static void WriteIcon(Utf8JsonWriter json, CellIcon? icon)
+    {
+        if (icon is null)
+            return;
+        json.WriteStartObject("icon");
+        json.WriteString("label", icon.Label);
+        json.WriteStartArray("paths");
+        foreach (var path in icon.Paths)
+        {
+            json.WriteStartObject();
+            json.WriteString("d", path.Data);
+            if (path.Fill is { } fill)
+                json.WriteNumber("fill", fill.Rgb);
+            if (path.Stroke is { } stroke)
+            {
+                json.WriteNumber("stroke", stroke.Rgb);
+                json.WriteNumber("strokeWidth", path.StrokeWidth);
+            }
+            json.WriteEndObject();
+        }
+        json.WriteEndArray();
         json.WriteEndObject();
     }
 

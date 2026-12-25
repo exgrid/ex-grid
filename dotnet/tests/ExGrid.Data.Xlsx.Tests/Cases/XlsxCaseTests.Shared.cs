@@ -231,6 +231,67 @@ public partial class XlsxCaseTests
         ["notRead"] = new JsonArray([.. read.NotRead.Select(name => (JsonNode)name)]),
     };
 
+    private static JsonObject ValueAnswer(XlsxConditionalValue value)
+    {
+        var stands = new JsonObject { ["type"] = Name(value.Type) };
+        if (value.Value is { } at) stands["value"] = at;
+        if (!value.GreaterOrEqual) stands["greaterOrEqual"] = false;
+        return stands;
+    }
+
+    private static JsonObject DataBarAnswer(XlsxDataBar bar)
+    {
+        var shown = new JsonObject { ["min"] = ValueAnswer(bar.Min), ["max"] = ValueAnswer(bar.Max), ["color"] = ColorAnswer(bar.Color) };
+        if (bar.MinLength != 0) shown["minLength"] = bar.MinLength;
+        if (bar.MaxLength != 100) shown["maxLength"] = bar.MaxLength;
+        if (!bar.ShowValue) shown["showValue"] = false;
+        if (!bar.Gradient) shown["gradient"] = false;
+        if (bar.BorderColor is { } border) shown["borderColor"] = ColorAnswer(border);
+        if (bar.NegativeColor is { } negative) shown["negativeColor"] = ColorAnswer(negative);
+        if (bar.NegativeBorderColor is { } outline) shown["negativeBorderColor"] = ColorAnswer(outline);
+        if (bar.AxisPosition != XlsxDataBarAxisPosition.Automatic) shown["axisPosition"] = Name(bar.AxisPosition);
+        if (bar.AxisColor is { } axis) shown["axisColor"] = ColorAnswer(axis);
+        if (bar.Direction != XlsxDataBarDirection.Context) shown["direction"] = Name(bar.Direction);
+        return shown;
+    }
+
+    private static XlsxConditionalValue ValueInput(JsonNode? value) =>
+        new(Enum.Parse<XlsxConditionalValueType>((string)value!["type"]!, ignoreCase: true), OptionalText(value["value"]), (bool?)value["greaterOrEqual"] ?? true);
+
+    /// <summary>An icon set's name in a file: <c>3Arrows</c>.</summary>
+    private static string IconSetText(XlsxIconSetType set) => set.ToString()
+        .Replace("Three", "3", StringComparison.Ordinal).Replace("Four", "4", StringComparison.Ordinal).Replace("Five", "5", StringComparison.Ordinal);
+
+    private static XlsxIconSetType IconSetInput(JsonNode? name) => Enum.GetValues<XlsxIconSetType>().Single(set => IconSetText(set) == (string?)name);
+
+    private static XlsxDataBar DataBarInput(JsonObject bar)
+    {
+        Known(bar, "min", "max", "minLength", "maxLength", "showValue", "gradient", "axisPosition", "direction", "color", "borderColor", "negativeColor",
+            "negativeBorderColor", "axisColor");
+        return new XlsxDataBar(ValueInput(bar["min"]), ValueInput(bar["max"]), ColorInput(bar["color"])!.Value)
+        {
+            MinLength = (int?)bar["minLength"] ?? 0,
+            MaxLength = (int?)bar["maxLength"] ?? 100,
+            ShowValue = (bool?)bar["showValue"] ?? true,
+            Gradient = (bool?)bar["gradient"] ?? true,
+            BorderColor = ColorInput(bar["borderColor"]),
+            NegativeColor = ColorInput(bar["negativeColor"]),
+            NegativeBorderColor = ColorInput(bar["negativeBorderColor"]),
+            AxisPosition = bar["axisPosition"] is { } axis ? Enum.Parse<XlsxDataBarAxisPosition>((string)axis!, ignoreCase: true) : XlsxDataBarAxisPosition.Automatic,
+            AxisColor = ColorInput(bar["axisColor"]),
+            Direction = bar["direction"] is { } way ? Enum.Parse<XlsxDataBarDirection>((string)way!, ignoreCase: true) : XlsxDataBarDirection.Context,
+        };
+    }
+
+    private static XlsxIconSet IconsInput(JsonObject set) => new(IconSetInput(Must(set, "set")), [.. Must(set, "values").AsArray().Select(ValueInput)])
+    {
+        Reverse = (bool?)set["reverse"] ?? false,
+        ShowValue = (bool?)set["showValue"] ?? true,
+        Icons = set["icons"] is JsonArray icons
+            ? [.. icons.Select(icon => icon is null ? (XlsxIcon?)null : new XlsxIcon(IconSetInput(icon["set"]), (int)icon["index"]!))]
+            : null,
+    };
+
     private static JsonObject ConditionalFormatAnswer(XlsxConditionalFormat rule)
     {
         var shown = new JsonObject { ["reference"] = rule.Reference, ["type"] = Name(rule.Type), ["priority"] = rule.Priority };
@@ -254,6 +315,16 @@ public partial class XlsxCaseTests
                 stands["color"] = ColorAnswer(point.Color);
                 return (JsonNode)stands;
             })]);
+        }
+        if (rule.DataBar is { } bar) shown["dataBar"] = DataBarAnswer(bar);
+        if (rule.IconSet is { } set)
+        {
+            var icons = new JsonObject { ["set"] = IconSetText(set.Set), ["values"] = new JsonArray([.. set.Values.Select(v => (JsonNode)ValueAnswer(v))]) };
+            if (set.Reverse) icons["reverse"] = true;
+            if (!set.ShowValue) icons["showValue"] = false;
+            if (set.Icons is { } own)
+                icons["icons"] = new JsonArray([.. own.Select(icon => icon is { } known ? new JsonObject { ["set"] = IconSetText(known.Set), ["index"] = known.Index } : null)]);
+            shown["iconSet"] = icons;
         }
         if (rule.Format is { } format) shown["format"] = DifferentialAnswer(format);
         if (rule.IsExtension) shown["isExtension"] = true;
@@ -306,7 +377,7 @@ public partial class XlsxCaseTests
     internal static XlsxConditionalFormat ConditionalFormatInput(JsonObject rule)
     {
         Known(rule, "reference", "type", "priority", "stopIfTrue", "operator", "formulas", "text", "timePeriod", "rank", "percent", "bottom",
-            "aboveAverage", "equalAverage", "stdDev", "colorScale", "format", "isExtension");
+            "aboveAverage", "equalAverage", "stdDev", "colorScale", "dataBar", "iconSet", "format", "isExtension");
         return new XlsxConditionalFormat(Text(Must(rule, "reference")), Enum.Parse<XlsxConditionalFormatType>((string)Must(rule, "type")!, ignoreCase: true), (int)Must(rule, "priority"))
         {
             StopIfTrue = (bool?)rule["stopIfTrue"] ?? false,
@@ -323,6 +394,8 @@ public partial class XlsxCaseTests
             ColorScale = rule["colorScale"] is JsonArray points
                 ? [.. points.Select(p => new XlsxColorScalePoint(Enum.Parse<XlsxColorScalePointType>((string)p!["type"]!, ignoreCase: true), ColorInput(p["color"])!.Value, OptionalText(p["value"])))]
                 : [],
+            DataBar = rule["dataBar"] is JsonObject bar ? DataBarInput(bar) : null,
+            IconSet = rule["iconSet"] is JsonObject set ? IconsInput(set) : null,
             Format = rule["format"] is JsonObject format ? DifferentialInput(format) : null,
             IsExtension = (bool?)rule["isExtension"] ?? false,
         };

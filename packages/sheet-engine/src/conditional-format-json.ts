@@ -6,7 +6,9 @@ import { CellRange } from './cell-range';
 import {
     ConditionalFormat, ConditionalLook, conditionOperators, conditionPeriods, conditionTextOperators, type ColourScalePoint, type FormatCondition,
 } from './conditional-format';
+import { DataBar, dataBarAxes, dataBarDirections, type DataBarEnd } from './data-bar';
 import { FormulaSyntaxError } from './formula-syntax-error';
+import { IconSet, iconSetNames, type IconStep, type SetIcon } from './icon-set';
 import { jsonDouble, jsonInt32, jsonText, type JsonElement, type JsonWriter } from './json-element';
 import { unreachable } from './must';
 import { NumberFormat } from './number-format';
@@ -86,14 +88,59 @@ function writeCondition(json: JsonWriter, condition: FormatCondition): void {
             json.startArray('points');
             for (const point of condition.points) {
                 json.startObject();
-                json.string('at', point.at);
-                if ('formula' in point) json.string('formula', point.formula);
-                if ('value' in point) json.number('value', point.value);
+                writePlace(json, point);
                 json.string('color', colourText(point.colour));
                 json.endObject();
             }
             json.endArray();
             return;
+        case 'dataBar': {
+            const { bar } = condition;
+            for (const [name, end] of [['min', bar.min], ['max', bar.max]] as const) {
+                json.startObject(name);
+                writePlace(json, end);
+                json.endObject();
+            }
+            json.string('color', colourText(bar.colour));
+            json.boolean('gradient', bar.gradient);
+            if (bar.borderColour !== undefined) json.string('borderColor', colourText(bar.borderColour));
+            if (bar.negativeColour !== undefined) json.string('negativeColor', colourText(bar.negativeColour));
+            if (bar.negativeBorderColour !== undefined) json.string('negativeBorderColor', colourText(bar.negativeBorderColour));
+            json.string('axis', bar.axis);
+            json.string('axisColor', colourText(bar.axisColour));
+            json.string('direction', bar.direction);
+            json.boolean('showsValue', bar.showsValue);
+            json.number('minLength', bar.minLength);
+            json.number('maxLength', bar.maxLength);
+            return;
+        }
+        case 'iconSet': {
+            const { icons } = condition;
+            json.string('set', icons.set);
+            json.startArray('steps');
+            for (const step of icons.steps) {
+                json.startObject();
+                writePlace(json, step);
+                json.boolean('orEqual', step.orEqual !== false);
+                json.endObject();
+            }
+            json.endArray();
+            json.boolean('reversed', icons.reversed);
+            json.boolean('showsValue', icons.showsValue);
+            if (icons.icons === undefined) return;
+            // An icon exchanged for none is an object that names none.
+            json.startArray('icons');
+            for (const icon of icons.icons) {
+                json.startObject();
+                if (icon !== undefined) {
+                    json.string('set', icon.set);
+                    json.number('index', icon.index);
+                }
+                json.endObject();
+            }
+            json.endArray();
+            return;
+        }
         case 'blank':
         case 'notBlank':
         case 'error':
@@ -104,6 +151,13 @@ function writeCondition(json: JsonWriter, condition: FormatCondition): void {
         default:
             unreachable(condition);
     }
+}
+
+/** Writes where a point, an end or a step stands into the object being written. */
+function writePlace(json: JsonWriter, place: DataBarEnd): void {
+    json.string('at', place.at);
+    if ('formula' in place) json.string('formula', place.formula);
+    if ('value' in place) json.number('value', place.value);
 }
 
 /** Reads what `writeConditionalFormats` writes. Throws a SheetDocumentError for anything it does not. @internal */
@@ -125,10 +179,14 @@ export function readConditionalFormat(element: JsonElement): ConditionalFormat {
     const look = lookGiven === undefined ? undefined : readLook(new Parts(lookGiven, 'a Conditional Format\'s look'));
     const stopIfTrue = parts.flag('stop', false);
     parts.end();
+    return made(() => ConditionalFormat.of(ranges, condition, { look, stopIfTrue }));
+}
+
+// What `make` makes of the document's parts; a rule that is not one is the document's fault, said as one.
+function made<T>(make: () => T): T {
     try {
-        return ConditionalFormat.of(ranges, condition, { look, stopIfTrue });
+        return make();
     } catch (e) {
-        // A rule that is not one is the document's fault, said as one.
         if (e instanceof RangeError || e instanceof FormulaSyntaxError || e instanceof TypeError) throw new SheetDocumentError(e.message, { cause: e });
         throw e;
     }
@@ -163,6 +221,32 @@ function conditionOf(kind: string, parts: Parts): FormatCondition {
         case 'average': return { kind, below: parts.flag('below'), orEqual: parts.flag('orEqual') };
         case 'formula': return { kind, formula: parts.text('formula') };
         case 'colourScale': return { kind, points: parts.items('points').map(readPoint) };
+        case 'dataBar': {
+            const colour = (name: string): ReturnType<typeof readColour> | undefined => {
+                const given = parts.optional(name);
+                return given === undefined ? undefined : readColour(given);
+            };
+            return {
+                kind,
+                bar: made(() => new DataBar({
+                    min: readEnd(parts.required('min')), max: readEnd(parts.required('max')), colour: readColour(parts.required('color')),
+                    gradient: parts.flag('gradient'), borderColour: colour('borderColor'), negativeColour: colour('negativeColor'),
+                    negativeBorderColour: colour('negativeBorderColor'), axis: parts.oneOf('axis', dataBarAxes),
+                    axisColour: readColour(parts.required('axisColor')), direction: parts.oneOf('direction', dataBarDirections),
+                    showsValue: parts.flag('showsValue'), minLength: parts.whole('minLength'), maxLength: parts.whole('maxLength'),
+                })),
+            };
+        }
+        case 'iconSet': {
+            const exchanged = parts.optional('icons');
+            return {
+                kind,
+                icons: made(() => new IconSet({
+                    set: parts.oneOf('set', iconSetNames), steps: parts.items('steps').map(readStep), reversed: parts.flag('reversed'),
+                    showsValue: parts.flag('showsValue'), icons: exchanged === undefined ? undefined : parts.items('icons').map(readIcon),
+                })),
+            };
+        }
         default: throw new SheetDocumentError(`'${kind}' is not a kind of Conditional Format this version reads.`);
     }
 }
@@ -176,6 +260,32 @@ function readPoint(element: JsonElement): ColourScalePoint {
         : { at, value: parts.number('value'), colour };
     parts.end();
     return point;
+}
+
+function readEnd(element: JsonElement): DataBarEnd {
+    const parts = new Parts(element, 'an end of a Data Bar');
+    const at = parts.oneOf('at', ['auto', 'min', 'max', 'number', 'percent', 'percentile', 'formula'] as const);
+    const end: DataBarEnd = at === 'formula' ? { at, formula: parts.text('formula') }
+        : at === 'auto' || at === 'min' || at === 'max' ? { at }
+        : { at, value: parts.number('value') };
+    parts.end();
+    return end;
+}
+
+function readStep(element: JsonElement): IconStep {
+    const parts = new Parts(element, 'a step of an Icon Set');
+    const at = parts.oneOf('at', ['number', 'percent', 'percentile', 'formula'] as const);
+    const orEqual = parts.flag('orEqual');
+    const step: IconStep = at === 'formula' ? { at, formula: parts.text('formula'), orEqual } : { at, value: parts.number('value'), orEqual };
+    parts.end();
+    return step;
+}
+
+function readIcon(element: JsonElement): SetIcon | undefined {
+    const parts = new Parts(element, 'an icon of an Icon Set');
+    const icon = element.kind === 'object' && element.properties.length === 0 ? undefined : { set: parts.oneOf('set', iconSetNames), index: parts.whole('index') };
+    parts.end();
+    return icon;
 }
 
 function readLook(parts: Parts): ConditionalLook {

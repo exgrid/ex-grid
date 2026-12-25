@@ -5,4 +5,4 @@
 export const stylesheetName = 'ex-sheet.css';
 
 /** The SHA-256 of that stylesheet's source: the stamp its own notice rule hides the notice for. */
-export const stylesheetStamp = 'ec83bb5d1bcb81c40ae2e05bda54dafd1002838239a2a1b0c9beebcd0cbda228';
+export const stylesheetStamp = '40cd455c341ae941458d3809fc5c447ac14bdb9fcc7fab7b3298472361e158e1';

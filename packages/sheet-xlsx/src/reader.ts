@@ -652,8 +652,8 @@ function rangeOf(text: string): CellRange | undefined {
 /** What of a worksheet's conditional formatting is not carried (ADR-0770 section 6); its other rules are. */
 function describeConditional(sheet: string, detail: string | undefined): string {
     switch (detail) {
-        case 'dataBar': return `'${sheet}' has data bars, which are not carried.`;
-        case 'iconSet': return `'${sheet}' has icon sets, which are not carried.`;
+        case 'dataBar': return `'${sheet}' has data bars ExSheet has no place for, which are not carried.`;
+        case 'iconSet': return `'${sheet}' has icon sets ExSheet has no place for, which are not carried.`;
         case 'stdDev': return `Conditional formatting of '${sheet}' marks cells by standard deviations from the average, which is not carried.`;
         case 'formula': return `Conditional formatting of '${sheet}' judges by a Formula ExSheet does not read, or that names what it does not have, which is not carried.`;
         case 'look': return `Conditional formatting of '${sheet}' shows a part of its format ExSheet has no place for (a pattern or gradient fill, a diagonal border, a double underline, an automatic colour or the like); its rules are carried without it.`;

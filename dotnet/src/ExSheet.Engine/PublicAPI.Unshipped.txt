@@ -131,18 +131,11 @@ ExSheet.Engine.ColourScaleCondition.Points.get -> System.Collections.Generic.IRe
 ExSheet.Engine.ColourScaleCondition.Points.init -> void
 ExSheet.Engine.ColourScalePoint
 ExSheet.Engine.ColourScalePoint.<Clone>$() -> ExSheet.Engine.ColourScalePoint!
-ExSheet.Engine.ColourScalePoint.At.get -> ExSheet.Engine.ColourScalePosition
+ExSheet.Engine.ColourScalePoint.At.get -> ExSheet.Engine.ScalePosition
 ExSheet.Engine.ColourScalePoint.Colour.get -> ExSheet.Engine.CellColour
 ExSheet.Engine.ColourScalePoint.Equals(ExSheet.Engine.ColourScalePoint? other) -> bool
 ExSheet.Engine.ColourScalePoint.Formula.get -> string?
 ExSheet.Engine.ColourScalePoint.Value.get -> double
-ExSheet.Engine.ColourScalePosition
-ExSheet.Engine.ColourScalePosition.Formula = 5 -> ExSheet.Engine.ColourScalePosition
-ExSheet.Engine.ColourScalePosition.Max = 1 -> ExSheet.Engine.ColourScalePosition
-ExSheet.Engine.ColourScalePosition.Min = 0 -> ExSheet.Engine.ColourScalePosition
-ExSheet.Engine.ColourScalePosition.Number = 2 -> ExSheet.Engine.ColourScalePosition
-ExSheet.Engine.ColourScalePosition.Percent = 3 -> ExSheet.Engine.ColourScalePosition
-ExSheet.Engine.ColourScalePosition.Percentile = 4 -> ExSheet.Engine.ColourScalePosition
 ExSheet.Engine.ConditionalFormat
 ExSheet.Engine.ConditionalFormat.Condition.get -> ExSheet.Engine.FormatCondition!
 ExSheet.Engine.ConditionalFormat.ConditionalFormat(System.Collections.Generic.IEnumerable<ExSheet.Engine.CellRange>! ranges, ExSheet.Engine.FormatCondition! condition, ExSheet.Engine.ConditionalLook? look = null, bool stopIfTrue = false) -> void
@@ -206,6 +199,48 @@ ExSheet.Engine.ConditionTextOperator.BeginsWith = 2 -> ExSheet.Engine.ConditionT
 ExSheet.Engine.ConditionTextOperator.Contains = 0 -> ExSheet.Engine.ConditionTextOperator
 ExSheet.Engine.ConditionTextOperator.EndsWith = 3 -> ExSheet.Engine.ConditionTextOperator
 ExSheet.Engine.ConditionTextOperator.NotContains = 1 -> ExSheet.Engine.ConditionTextOperator
+ExSheet.Engine.DataBarAxis
+ExSheet.Engine.DataBarAxis.Automatic = 0 -> ExSheet.Engine.DataBarAxis
+ExSheet.Engine.DataBarAxis.Middle = 1 -> ExSheet.Engine.DataBarAxis
+ExSheet.Engine.DataBarAxis.None = 2 -> ExSheet.Engine.DataBarAxis
+ExSheet.Engine.DataBarCondition
+ExSheet.Engine.DataBarCondition.Axis.get -> ExSheet.Engine.DataBarAxis
+ExSheet.Engine.DataBarCondition.Axis.init -> void
+ExSheet.Engine.DataBarCondition.AxisColour.get -> ExSheet.Engine.CellColour
+ExSheet.Engine.DataBarCondition.AxisColour.init -> void
+ExSheet.Engine.DataBarCondition.BorderColour.get -> ExSheet.Engine.CellColour?
+ExSheet.Engine.DataBarCondition.BorderColour.init -> void
+ExSheet.Engine.DataBarCondition.Colour.get -> ExSheet.Engine.CellColour
+ExSheet.Engine.DataBarCondition.Colour.init -> void
+ExSheet.Engine.DataBarCondition.DataBarCondition(ExSheet.Engine.CellColour Colour) -> void
+ExSheet.Engine.DataBarCondition.Deconstruct(out ExSheet.Engine.CellColour Colour) -> void
+ExSheet.Engine.DataBarCondition.Direction.get -> ExSheet.Engine.DataBarDirection
+ExSheet.Engine.DataBarCondition.Direction.init -> void
+ExSheet.Engine.DataBarCondition.Equals(ExSheet.Engine.DataBarCondition? other) -> bool
+ExSheet.Engine.DataBarCondition.Gradient.get -> bool
+ExSheet.Engine.DataBarCondition.Gradient.init -> void
+ExSheet.Engine.DataBarCondition.Max.get -> ExSheet.Engine.ScalePlace!
+ExSheet.Engine.DataBarCondition.Max.init -> void
+ExSheet.Engine.DataBarCondition.MaxLength.get -> int
+ExSheet.Engine.DataBarCondition.MaxLength.init -> void
+ExSheet.Engine.DataBarCondition.Min.get -> ExSheet.Engine.ScalePlace!
+ExSheet.Engine.DataBarCondition.Min.init -> void
+ExSheet.Engine.DataBarCondition.MinLength.get -> int
+ExSheet.Engine.DataBarCondition.MinLength.init -> void
+ExSheet.Engine.DataBarCondition.NegativeBorderColour.get -> ExSheet.Engine.CellColour?
+ExSheet.Engine.DataBarCondition.NegativeBorderColour.init -> void
+ExSheet.Engine.DataBarCondition.NegativeColour.get -> ExSheet.Engine.CellColour?
+ExSheet.Engine.DataBarCondition.NegativeColour.init -> void
+ExSheet.Engine.DataBarCondition.ShowsValue.get -> bool
+ExSheet.Engine.DataBarCondition.ShowsValue.init -> void
+ExSheet.Engine.DataBarDirection
+ExSheet.Engine.DataBarDirection.Context = 0 -> ExSheet.Engine.DataBarDirection
+ExSheet.Engine.DataBarDirection.LeftToRight = 1 -> ExSheet.Engine.DataBarDirection
+ExSheet.Engine.DataBarDirection.RightToLeft = 2 -> ExSheet.Engine.DataBarDirection
+ExSheet.Engine.DataBarFade
+ExSheet.Engine.DataBarFade.Left = 1 -> ExSheet.Engine.DataBarFade
+ExSheet.Engine.DataBarFade.None = 0 -> ExSheet.Engine.DataBarFade
+ExSheet.Engine.DataBarFade.Right = 2 -> ExSheet.Engine.DataBarFade
 ExSheet.Engine.DateCondition
 ExSheet.Engine.DateCondition.DateCondition(ExSheet.Engine.ConditionPeriod Period) -> void
 ExSheet.Engine.DateCondition.Deconstruct(out ExSheet.Engine.ConditionPeriod Period) -> void
@@ -252,12 +287,81 @@ ExSheet.Engine.HiddenRun.HiddenRun() -> void
 ExSheet.Engine.HiddenRun.HiddenRun(int First, int Last) -> void
 ExSheet.Engine.HiddenRun.Last.get -> int
 ExSheet.Engine.HiddenRun.Last.init -> void
+ExSheet.Engine.IconSetCondition
+ExSheet.Engine.IconSetCondition.Deconstruct(out ExSheet.Engine.IconSetName Set) -> void
+ExSheet.Engine.IconSetCondition.Equals(ExSheet.Engine.IconSetCondition? other) -> bool
+ExSheet.Engine.IconSetCondition.IconAt(int step) -> ExSheet.Engine.SetIcon?
+ExSheet.Engine.IconSetCondition.Icons.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.SetIcon?>?
+ExSheet.Engine.IconSetCondition.Icons.init -> void
+ExSheet.Engine.IconSetCondition.IconSetCondition(ExSheet.Engine.IconSetName Set) -> void
+ExSheet.Engine.IconSetCondition.Reversed.get -> bool
+ExSheet.Engine.IconSetCondition.Reversed.init -> void
+ExSheet.Engine.IconSetCondition.Set.get -> ExSheet.Engine.IconSetName
+ExSheet.Engine.IconSetCondition.Set.init -> void
+ExSheet.Engine.IconSetCondition.ShowsValue.get -> bool
+ExSheet.Engine.IconSetCondition.ShowsValue.init -> void
+ExSheet.Engine.IconSetCondition.Steps.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.IconStep!>!
+ExSheet.Engine.IconSetCondition.Steps.init -> void
+ExSheet.Engine.IconSetName
+ExSheet.Engine.IconSetName.FiveArrows = 13 -> ExSheet.Engine.IconSetName
+ExSheet.Engine.IconSetName.FiveArrowsGray = 14 -> ExSheet.Engine.IconSetName
+ExSheet.Engine.IconSetName.FiveBoxes = 19 -> ExSheet.Engine.IconSetName
+ExSheet.Engine.IconSetName.FiveQuarters = 16 -> ExSheet.Engine.IconSetName
+ExSheet.Engine.IconSetName.FiveRating = 15 -> ExSheet.Engine.IconSetName
+ExSheet.Engine.IconSetName.FourArrows = 8 -> ExSheet.Engine.IconSetName
+ExSheet.Engine.IconSetName.FourArrowsGray = 9 -> ExSheet.Engine.IconSetName
+ExSheet.Engine.IconSetName.FourRating = 11 -> ExSheet.Engine.IconSetName
+ExSheet.Engine.IconSetName.FourRedToBlack = 10 -> ExSheet.Engine.IconSetName
+ExSheet.Engine.IconSetName.FourTrafficLights = 12 -> ExSheet.Engine.IconSetName
+ExSheet.Engine.IconSetName.ThreeArrows = 0 -> ExSheet.Engine.IconSetName
+ExSheet.Engine.IconSetName.ThreeArrowsGray = 1 -> ExSheet.Engine.IconSetName
+ExSheet.Engine.IconSetName.ThreeFlags = 2 -> ExSheet.Engine.IconSetName
+ExSheet.Engine.IconSetName.ThreeSigns = 5 -> ExSheet.Engine.IconSetName
+ExSheet.Engine.IconSetName.ThreeStars = 17 -> ExSheet.Engine.IconSetName
+ExSheet.Engine.IconSetName.ThreeSymbols = 6 -> ExSheet.Engine.IconSetName
+ExSheet.Engine.IconSetName.ThreeSymbols2 = 7 -> ExSheet.Engine.IconSetName
+ExSheet.Engine.IconSetName.ThreeTrafficLights1 = 3 -> ExSheet.Engine.IconSetName
+ExSheet.Engine.IconSetName.ThreeTrafficLights2 = 4 -> ExSheet.Engine.IconSetName
+ExSheet.Engine.IconSetName.ThreeTriangles = 18 -> ExSheet.Engine.IconSetName
+ExSheet.Engine.IconStep
+ExSheet.Engine.IconStep.<Clone>$() -> ExSheet.Engine.IconStep!
+ExSheet.Engine.IconStep.Deconstruct(out ExSheet.Engine.ScalePlace! Place, out bool OrEqual) -> void
+ExSheet.Engine.IconStep.Equals(ExSheet.Engine.IconStep? other) -> bool
+ExSheet.Engine.IconStep.IconStep(ExSheet.Engine.ScalePlace! Place, bool OrEqual = true) -> void
+ExSheet.Engine.IconStep.OrEqual.get -> bool
+ExSheet.Engine.IconStep.OrEqual.init -> void
+ExSheet.Engine.IconStep.Place.get -> ExSheet.Engine.ScalePlace!
+ExSheet.Engine.IconStep.Place.init -> void
+ExSheet.Engine.ScalePlace
+ExSheet.Engine.ScalePlace.<Clone>$() -> ExSheet.Engine.ScalePlace!
+ExSheet.Engine.ScalePlace.At.get -> ExSheet.Engine.ScalePosition
+ExSheet.Engine.ScalePlace.Equals(ExSheet.Engine.ScalePlace? other) -> bool
+ExSheet.Engine.ScalePlace.Formula.get -> string?
+ExSheet.Engine.ScalePlace.Value.get -> double
+ExSheet.Engine.ScalePosition
+ExSheet.Engine.ScalePosition.Auto = 0 -> ExSheet.Engine.ScalePosition
+ExSheet.Engine.ScalePosition.Formula = 6 -> ExSheet.Engine.ScalePosition
+ExSheet.Engine.ScalePosition.Max = 2 -> ExSheet.Engine.ScalePosition
+ExSheet.Engine.ScalePosition.Min = 1 -> ExSheet.Engine.ScalePosition
+ExSheet.Engine.ScalePosition.Number = 3 -> ExSheet.Engine.ScalePosition
+ExSheet.Engine.ScalePosition.Percent = 4 -> ExSheet.Engine.ScalePosition
+ExSheet.Engine.ScalePosition.Percentile = 5 -> ExSheet.Engine.ScalePosition
+ExSheet.Engine.SetIcon
+ExSheet.Engine.SetIcon.Deconstruct(out ExSheet.Engine.IconSetName Set, out int Index) -> void
+ExSheet.Engine.SetIcon.Equals(ExSheet.Engine.SetIcon other) -> bool
+ExSheet.Engine.SetIcon.Index.get -> int
+ExSheet.Engine.SetIcon.Index.init -> void
+ExSheet.Engine.SetIcon.Set.get -> ExSheet.Engine.IconSetName
+ExSheet.Engine.SetIcon.Set.init -> void
+ExSheet.Engine.SetIcon.SetIcon() -> void
+ExSheet.Engine.SetIcon.SetIcon(ExSheet.Engine.IconSetName Set, int Index) -> void
 ExSheet.Engine.Sheet.AutoFilter.get -> ExSheet.Engine.SheetAutoFilter?
 ExSheet.Engine.Sheet.ConditionalFormats.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.ConditionalFormat!>!
 ExSheet.Engine.Sheet.FilteredRows.get -> ExSheet.Engine.HiddenPositions!
 ExSheet.Engine.Sheet.FrozenColumns.get -> int
 ExSheet.Engine.Sheet.FrozenRows.get -> int
 ExSheet.Engine.Sheet.GetLook(ExSheet.Engine.CellAddress address) -> ExSheet.Engine.ConditionalLook!
+ExSheet.Engine.Sheet.GetShownDrawing(ExSheet.Engine.CellAddress address) -> ExSheet.Engine.ShownDrawing?
 ExSheet.Engine.Sheet.GetShownFormat(ExSheet.Engine.CellAddress address) -> ExSheet.Engine.CellFormat!
 ExSheet.Engine.Sheet.HiddenColumns.get -> ExSheet.Engine.HiddenPositions!
 ExSheet.Engine.Sheet.HiddenRows.get -> ExSheet.Engine.HiddenPositions!
@@ -292,6 +396,36 @@ ExSheet.Engine.SheetDocument.TabColour.get -> string?
 ExSheet.Engine.SheetDocument.TabColour.init -> void
 ExSheet.Engine.SheetRefusalReason.SortCutsArray = 14 -> ExSheet.Engine.SheetRefusalReason
 ExSheet.Engine.SheetRefusalReason.SortRangeEmpty = 13 -> ExSheet.Engine.SheetRefusalReason
+ExSheet.Engine.ShownDataBar
+ExSheet.Engine.ShownDataBar.<Clone>$() -> ExSheet.Engine.ShownDataBar!
+ExSheet.Engine.ShownDataBar.Axis.get -> double?
+ExSheet.Engine.ShownDataBar.Axis.init -> void
+ExSheet.Engine.ShownDataBar.AxisColour.get -> ExSheet.Engine.CellColour
+ExSheet.Engine.ShownDataBar.AxisColour.init -> void
+ExSheet.Engine.ShownDataBar.BorderColour.get -> ExSheet.Engine.CellColour?
+ExSheet.Engine.ShownDataBar.BorderColour.init -> void
+ExSheet.Engine.ShownDataBar.Colour.get -> ExSheet.Engine.CellColour
+ExSheet.Engine.ShownDataBar.Colour.init -> void
+ExSheet.Engine.ShownDataBar.Deconstruct(out double From, out double To, out ExSheet.Engine.CellColour Colour, out ExSheet.Engine.DataBarFade Fade, out ExSheet.Engine.CellColour? BorderColour, out double? Axis, out ExSheet.Engine.CellColour AxisColour) -> void
+ExSheet.Engine.ShownDataBar.Equals(ExSheet.Engine.ShownDataBar? other) -> bool
+ExSheet.Engine.ShownDataBar.Fade.get -> ExSheet.Engine.DataBarFade
+ExSheet.Engine.ShownDataBar.Fade.init -> void
+ExSheet.Engine.ShownDataBar.From.get -> double
+ExSheet.Engine.ShownDataBar.From.init -> void
+ExSheet.Engine.ShownDataBar.ShownDataBar(double From, double To, ExSheet.Engine.CellColour Colour, ExSheet.Engine.DataBarFade Fade, ExSheet.Engine.CellColour? BorderColour, double? Axis, ExSheet.Engine.CellColour AxisColour) -> void
+ExSheet.Engine.ShownDataBar.To.get -> double
+ExSheet.Engine.ShownDataBar.To.init -> void
+ExSheet.Engine.ShownDrawing
+ExSheet.Engine.ShownDrawing.<Clone>$() -> ExSheet.Engine.ShownDrawing!
+ExSheet.Engine.ShownDrawing.Bar.get -> ExSheet.Engine.ShownDataBar?
+ExSheet.Engine.ShownDrawing.Bar.init -> void
+ExSheet.Engine.ShownDrawing.Deconstruct(out ExSheet.Engine.ShownDataBar? Bar, out ExSheet.Engine.SetIcon? Icon, out bool ShowsValue) -> void
+ExSheet.Engine.ShownDrawing.Equals(ExSheet.Engine.ShownDrawing? other) -> bool
+ExSheet.Engine.ShownDrawing.Icon.get -> ExSheet.Engine.SetIcon?
+ExSheet.Engine.ShownDrawing.Icon.init -> void
+ExSheet.Engine.ShownDrawing.ShownDrawing(ExSheet.Engine.ShownDataBar? Bar, ExSheet.Engine.SetIcon? Icon, bool ShowsValue) -> void
+ExSheet.Engine.ShownDrawing.ShowsValue.get -> bool
+ExSheet.Engine.ShownDrawing.ShowsValue.init -> void
 ExSheet.Engine.SortLevel
 ExSheet.Engine.SortLevel.<Clone>$() -> ExSheet.Engine.SortLevel!
 ExSheet.Engine.SortLevel.Column.get -> int
@@ -382,6 +516,10 @@ override ExSheet.Engine.ConditionalFormat.GetHashCode() -> int
 override ExSheet.Engine.ConditionalLook.Equals(object? obj) -> bool
 override ExSheet.Engine.ConditionalLook.GetHashCode() -> int
 override ExSheet.Engine.ConditionalLook.ToString() -> string!
+override ExSheet.Engine.DataBarCondition.<Clone>$() -> ExSheet.Engine.DataBarCondition!
+override ExSheet.Engine.DataBarCondition.Equals(object? obj) -> bool
+override ExSheet.Engine.DataBarCondition.GetHashCode() -> int
+override ExSheet.Engine.DataBarCondition.ToString() -> string!
 override ExSheet.Engine.DateCondition.<Clone>$() -> ExSheet.Engine.DateCondition!
 override ExSheet.Engine.DateCondition.Equals(object? obj) -> bool
 override ExSheet.Engine.DateCondition.GetHashCode() -> int
@@ -404,8 +542,25 @@ override ExSheet.Engine.FormulaCondition.ToString() -> string!
 override ExSheet.Engine.HiddenPositions.Equals(object? obj) -> bool
 override ExSheet.Engine.HiddenPositions.GetHashCode() -> int
 override ExSheet.Engine.HiddenRun.GetHashCode() -> int
+override ExSheet.Engine.IconSetCondition.<Clone>$() -> ExSheet.Engine.IconSetCondition!
+override ExSheet.Engine.IconSetCondition.Equals(object? obj) -> bool
+override ExSheet.Engine.IconSetCondition.GetHashCode() -> int
+override ExSheet.Engine.IconSetCondition.ToString() -> string!
+override ExSheet.Engine.IconStep.Equals(object? obj) -> bool
+override ExSheet.Engine.IconStep.GetHashCode() -> int
+override ExSheet.Engine.IconStep.ToString() -> string!
+override ExSheet.Engine.ScalePlace.Equals(object? obj) -> bool
+override ExSheet.Engine.ScalePlace.GetHashCode() -> int
+override ExSheet.Engine.ScalePlace.ToString() -> string!
+override ExSheet.Engine.SetIcon.GetHashCode() -> int
 override ExSheet.Engine.SheetAutoFilter.Equals(object? obj) -> bool
 override ExSheet.Engine.SheetAutoFilter.GetHashCode() -> int
+override ExSheet.Engine.ShownDataBar.Equals(object? obj) -> bool
+override ExSheet.Engine.ShownDataBar.GetHashCode() -> int
+override ExSheet.Engine.ShownDataBar.ToString() -> string!
+override ExSheet.Engine.ShownDrawing.Equals(object? obj) -> bool
+override ExSheet.Engine.ShownDrawing.GetHashCode() -> int
+override ExSheet.Engine.ShownDrawing.ToString() -> string!
 override ExSheet.Engine.SortLevel.Equals(object? obj) -> bool
 override ExSheet.Engine.SortLevel.GetHashCode() -> int
 override ExSheet.Engine.SortLevel.ToString() -> string!
@@ -424,10 +579,12 @@ override sealed ExSheet.Engine.AverageCondition.Equals(ExSheet.Engine.FormatCond
 override sealed ExSheet.Engine.BlankCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
 override sealed ExSheet.Engine.CellCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
 override sealed ExSheet.Engine.ColourScaleCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
+override sealed ExSheet.Engine.DataBarCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
 override sealed ExSheet.Engine.DateCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
 override sealed ExSheet.Engine.DuplicateCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
 override sealed ExSheet.Engine.ErrorCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
 override sealed ExSheet.Engine.FormulaCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
+override sealed ExSheet.Engine.IconSetCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
 override sealed ExSheet.Engine.TextCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
 override sealed ExSheet.Engine.TopCondition.Equals(ExSheet.Engine.FormatCondition? other) -> bool
 static ExSheet.Engine.AutoFilterChoices.operator !=(ExSheet.Engine.AutoFilterChoices? left, ExSheet.Engine.AutoFilterChoices? right) -> bool
@@ -466,6 +623,8 @@ static ExSheet.Engine.ColourScalePoint.Percentile(double value, ExSheet.Engine.C
 static ExSheet.Engine.ConditionalLook.None.get -> ExSheet.Engine.ConditionalLook!
 static ExSheet.Engine.ConditionalLook.operator !=(ExSheet.Engine.ConditionalLook? left, ExSheet.Engine.ConditionalLook? right) -> bool
 static ExSheet.Engine.ConditionalLook.operator ==(ExSheet.Engine.ConditionalLook? left, ExSheet.Engine.ConditionalLook? right) -> bool
+static ExSheet.Engine.DataBarCondition.operator !=(ExSheet.Engine.DataBarCondition? left, ExSheet.Engine.DataBarCondition? right) -> bool
+static ExSheet.Engine.DataBarCondition.operator ==(ExSheet.Engine.DataBarCondition? left, ExSheet.Engine.DataBarCondition? right) -> bool
 static ExSheet.Engine.DateCondition.operator !=(ExSheet.Engine.DateCondition? left, ExSheet.Engine.DateCondition? right) -> bool
 static ExSheet.Engine.DateCondition.operator ==(ExSheet.Engine.DateCondition? left, ExSheet.Engine.DateCondition? right) -> bool
 static ExSheet.Engine.DuplicateCondition.operator !=(ExSheet.Engine.DuplicateCondition? left, ExSheet.Engine.DuplicateCondition? right) -> bool
@@ -480,6 +639,22 @@ static ExSheet.Engine.HiddenPositions.None.get -> ExSheet.Engine.HiddenPositions
 static ExSheet.Engine.HiddenPositions.Of(System.Collections.Generic.IEnumerable<ExSheet.Engine.HiddenRun>! runs) -> ExSheet.Engine.HiddenPositions!
 static ExSheet.Engine.HiddenRun.operator !=(ExSheet.Engine.HiddenRun left, ExSheet.Engine.HiddenRun right) -> bool
 static ExSheet.Engine.HiddenRun.operator ==(ExSheet.Engine.HiddenRun left, ExSheet.Engine.HiddenRun right) -> bool
+static ExSheet.Engine.IconSetCondition.CountOf(ExSheet.Engine.IconSetName set) -> int
+static ExSheet.Engine.IconSetCondition.operator !=(ExSheet.Engine.IconSetCondition? left, ExSheet.Engine.IconSetCondition? right) -> bool
+static ExSheet.Engine.IconSetCondition.operator ==(ExSheet.Engine.IconSetCondition? left, ExSheet.Engine.IconSetCondition? right) -> bool
+static ExSheet.Engine.IconStep.operator !=(ExSheet.Engine.IconStep? left, ExSheet.Engine.IconStep? right) -> bool
+static ExSheet.Engine.IconStep.operator ==(ExSheet.Engine.IconStep? left, ExSheet.Engine.IconStep? right) -> bool
+static ExSheet.Engine.ScalePlace.AtFormula(string! formula) -> ExSheet.Engine.ScalePlace!
+static ExSheet.Engine.ScalePlace.Auto.get -> ExSheet.Engine.ScalePlace!
+static ExSheet.Engine.ScalePlace.Max.get -> ExSheet.Engine.ScalePlace!
+static ExSheet.Engine.ScalePlace.Min.get -> ExSheet.Engine.ScalePlace!
+static ExSheet.Engine.ScalePlace.Number(double value) -> ExSheet.Engine.ScalePlace!
+static ExSheet.Engine.ScalePlace.operator !=(ExSheet.Engine.ScalePlace? left, ExSheet.Engine.ScalePlace? right) -> bool
+static ExSheet.Engine.ScalePlace.operator ==(ExSheet.Engine.ScalePlace? left, ExSheet.Engine.ScalePlace? right) -> bool
+static ExSheet.Engine.ScalePlace.Percent(double value) -> ExSheet.Engine.ScalePlace!
+static ExSheet.Engine.ScalePlace.Percentile(double value) -> ExSheet.Engine.ScalePlace!
+static ExSheet.Engine.SetIcon.operator !=(ExSheet.Engine.SetIcon left, ExSheet.Engine.SetIcon right) -> bool
+static ExSheet.Engine.SetIcon.operator ==(ExSheet.Engine.SetIcon left, ExSheet.Engine.SetIcon right) -> bool
 static ExSheet.Engine.SheetAutoFilter.Of(ExSheet.Engine.CellRange range, System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<int, ExSheet.Engine.AutoFilterCriterion!>>? criteria = null) -> ExSheet.Engine.SheetAutoFilter!
 static ExSheet.Engine.SheetAutoFilter.OperandNumber(string! operand, System.Globalization.CultureInfo! culture) -> double?
 static ExSheet.Engine.SheetAutoFilter.OperandText(double number, System.Globalization.CultureInfo! culture) -> string!
@@ -488,6 +663,10 @@ static ExSheet.Engine.SheetEdit.ClearConditionalFormats(System.Collections.Gener
 static ExSheet.Engine.SheetEdit.SetConditionalFormats(System.Collections.Generic.IEnumerable<ExSheet.Engine.ConditionalFormat!>! rules) -> ExSheet.Engine.SheetEdit!
 static ExSheet.Engine.SheetEdit.Sort(ExSheet.Engine.CellRange range, System.Collections.Generic.IReadOnlyList<ExSheet.Engine.SortLevel!>! levels, ExSheet.Engine.SortOptions? options = null) -> ExSheet.Engine.SheetEdit!
 static ExSheet.Engine.SheetWire.ReadCustomFunctionResults(string! json) -> System.Collections.Generic.IReadOnlyList<(string! Sheet, ExSheet.Engine.CellAddress Cell, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<ExSheet.Engine.Value?>!>! Rows)>!
+static ExSheet.Engine.ShownDataBar.operator !=(ExSheet.Engine.ShownDataBar? left, ExSheet.Engine.ShownDataBar? right) -> bool
+static ExSheet.Engine.ShownDataBar.operator ==(ExSheet.Engine.ShownDataBar? left, ExSheet.Engine.ShownDataBar? right) -> bool
+static ExSheet.Engine.ShownDrawing.operator !=(ExSheet.Engine.ShownDrawing? left, ExSheet.Engine.ShownDrawing? right) -> bool
+static ExSheet.Engine.ShownDrawing.operator ==(ExSheet.Engine.ShownDrawing? left, ExSheet.Engine.ShownDrawing? right) -> bool
 static ExSheet.Engine.SortLevel.operator !=(ExSheet.Engine.SortLevel? left, ExSheet.Engine.SortLevel? right) -> bool
 static ExSheet.Engine.SortLevel.operator ==(ExSheet.Engine.SortLevel? left, ExSheet.Engine.SortLevel? right) -> bool
 static ExSheet.Engine.SortOptions.operator !=(ExSheet.Engine.SortOptions? left, ExSheet.Engine.SortOptions? right) -> bool
@@ -501,3 +680,5 @@ virtual ExSheet.Engine.FormatCondition.Equals(ExSheet.Engine.FormatCondition? ot
 virtual ExSheet.Engine.FormatCondition.PrintMembers(System.Text.StringBuilder! builder) -> bool
 ~override ExSheet.Engine.HiddenRun.Equals(object obj) -> bool
 ~override ExSheet.Engine.HiddenRun.ToString() -> string
+~override ExSheet.Engine.SetIcon.Equals(object obj) -> bool
+~override ExSheet.Engine.SetIcon.ToString() -> string

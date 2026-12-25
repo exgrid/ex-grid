@@ -224,6 +224,19 @@ internal static class SheetCases
         ["right"] = look.Right is { } right ? Line(right) : null,
     };
 
+    /// <summary>What a cell draws beside its text, the shares to twelve digits: a third of a cell has no end.</summary>
+    internal static JsonObject? Drawing(ShownDrawing? drawing) => drawing is null ? null : new()
+    {
+        ["bar"] = drawing.Bar is not { } bar ? null : new JsonObject
+        {
+            ["from"] = Math.Round(bar.From, 12), ["to"] = Math.Round(bar.To, 12), ["color"] = Colour(bar.Colour),
+            ["fade"] = bar.Fade == DataBarFade.None ? null : Camel(bar.Fade), ["border"] = bar.BorderColour is { } border ? Colour(border) : null,
+            ["axis"] = bar.Axis is { } axis ? new JsonObject { ["at"] = Math.Round(axis, 12), ["color"] = Colour(bar.AxisColour) } : null,
+        },
+        ["icon"] = drawing.Icon is { } icon ? new JsonObject { ["set"] = IconSetCondition.NameOf(icon.Set), ["index"] = icon.Index } : null,
+        ["value"] = drawing.ShowsValue,
+    };
+
     internal static JsonObject CellFormatJson(CellFormat format) => new()
     {
         ["numberFormat"] = format.NumberFormat.Code,
@@ -1321,6 +1334,10 @@ internal sealed class Run(CultureInfo culture)
             case "looked":
                 // The cells of each range a Conditional Format shows something on (ADR-0770).
                 actual = PerRange(expected, r => SheetCases.Addresses(r.Cells().Where(a => !sheet.GetLook(a).IsEmpty)));
+                break;
+            case "drawings":
+                // What the Conditional Formats draw in each cell beside its text, or null for nothing (ADR-0772).
+                actual = PerCell(expected, a => SheetCases.Drawing(sheet.GetShownDrawing(a)));
                 break;
             case "shownFormats":
                 // The Cell Format each cell is painted with, its Conditional Formats' looks over it (ADR-0770).

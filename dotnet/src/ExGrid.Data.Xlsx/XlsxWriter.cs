@@ -1294,7 +1294,7 @@ public sealed class XlsxSheetWriter
         }
         if (autoFilter is not null)
             WriteAutoFilter(xml, autoFilter);
-        ConditionalFormatWrite.Write(xml, conditional);
+        ConditionalFormatWrite.Write(xml, index, conditional);
         if (tables.Count > 0)
         {
             xml.WriteStartElement("tableParts");
