@@ -26,7 +26,8 @@ public sealed record GridViewState
 {
     /// <summary>A View State of <paramref name="columns"/>, in display order, under
     /// <paramref name="sorts"/> and <paramref name="filter"/>. The lists are copied.</summary>
-    /// <param name="columns">The columns shown, in display order, the pinned ones leading.</param>
+    /// <param name="columns">The columns shown, in display order: those pinned at the leading edge first, those pinned
+    /// at the trailing one last.</param>
     /// <param name="sorts">The sort, outermost first; empty for none.</param>
     /// <param name="filter">The filter in force, or null for none.</param>
     public GridViewState(IReadOnlyList<ColumnViewState> columns, IReadOnlyList<SortSpec> sorts, GridFilter? filter)
@@ -35,6 +36,7 @@ public sealed record GridViewState
         ArgumentNullException.ThrowIfNull(sorts);
         var named = new HashSet<string>(StringComparer.Ordinal);
         var pinned = 0;
+        var pinnedTrailing = 0;
         for (var i = 0; i < columns.Count; i++)
         {
             var column = columns[i] ?? throw new ArgumentException($"The View State's column {i + 1} is null.", nameof(columns));
@@ -48,6 +50,16 @@ public sealed record GridViewState
             }
             if (column.Pinned)
                 pinned++;
+            if (column.Pinned && column.PinnedTrailing)
+                throw new ArgumentException($"Column '{column.Column}' is pinned at both edges; a column stands in one place (ADR-0857).", nameof(columns));
+            if (!column.PinnedTrailing && pinnedTrailing > 0)
+            {
+                throw new ArgumentException(
+                    $"Column '{column.Column}' is not pinned and stands after one pinned at the trailing edge; those are the last ones (ADR-0857).",
+                    nameof(columns));
+            }
+            if (column.PinnedTrailing)
+                pinnedTrailing++;
         }
         for (var i = 0; i < sorts.Count; i++)
         {
@@ -58,6 +70,7 @@ public sealed record GridViewState
         Sorts = [.. sorts];
         Filter = filter;
         PinnedColumnCount = pinned;
+        PinnedTrailingColumnCount = pinnedTrailing;
     }
 
     /// <summary>The View State a grid is shown under: the <paramref name="columns"/> handed to its
@@ -89,8 +102,23 @@ public sealed record GridViewState
         return new GridViewState(shown, sorts ?? [], filter);
     }
 
-    /// <summary>The columns shown, in display order, the pinned ones leading. A hidden column is
-    /// one this leaves out.</summary>
+    /// <summary>This View State with its last <paramref name="count"/> columns pinned at the trailing edge, what the
+    /// grid's <c>PinnedTrailingColumnCount</c> holds, and no other (ADR-0857).</summary>
+    /// <param name="count">How many of the last columns are pinned; refused where it reaches past the columns not
+    /// pinned at the leading edge, as the grid refuses it.</param>
+    public GridViewState WithPinnedTrailing(int count)
+    {
+        var first = Columns.Count - count;
+        if (count < 0 || first < PinnedColumnCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(count), count,
+                $"The trailing Pinned Columns are the last N of the {Columns.Count} columns, past the {PinnedColumnCount} pinned at the leading edge; there are not that many (ADR-0857).");
+        }
+        return new GridViewState([.. Columns.Select((column, i) => column with { PinnedTrailing = i >= first })], Sorts, Filter);
+    }
+
+    /// <summary>The columns shown, in display order: those pinned at the leading edge first, those pinned at the
+    /// trailing one last. A hidden column is one this leaves out.</summary>
     public IReadOnlyList<ColumnViewState> Columns { get; }
 
     /// <summary>The sort, outermost first; empty for none (ADR-0001).</summary>
@@ -102,6 +130,10 @@ public sealed record GridViewState
     /// <summary>How many leading columns are pinned: what the grid's <c>PinnedColumnCount</c>
     /// takes.</summary>
     public int PinnedColumnCount { get; }
+
+    /// <summary>How many of the last columns are pinned at the trailing edge: what the grid's
+    /// <c>PinnedTrailingColumnCount</c> takes (ADR-0857).</summary>
+    public int PinnedTrailingColumnCount { get; }
 
     /// <summary>
     /// Whether <paramref name="other"/> is the same View State, by what it holds rather than by which
@@ -168,4 +200,8 @@ public sealed record ColumnViewState
     /// <summary>Whether the column is pinned: held against the Viewport's leading edge with the
     /// columns pinned before it (ADR-0004).</summary>
     public bool Pinned { get; }
+
+    /// <summary>Whether the column is pinned at the Viewport's trailing edge, with the columns pinned after it
+    /// (ADR-0857). Never together with <see cref="Pinned"/>.</summary>
+    public bool PinnedTrailing { get; init; }
 }

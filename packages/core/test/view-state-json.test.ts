@@ -75,7 +75,10 @@ function view(built: Built): GridViewState {
         if (column === null) return null as unknown as ColumnViewState;
         const c = column as Built;
         const width = member(c, 'width');
-        return { column: text(c, 'column'), width: (width === 'Auto' ? { auto: true } : { px: width }) as ColumnViewStateWidth, pinned: member(c, 'pinned') as boolean };
+        return {
+            column: text(c, 'column'), width: (width === 'Auto' ? { auto: true } : { px: width }) as ColumnViewStateWidth, pinned: member(c, 'pinned') as boolean,
+            ...(Object.hasOwn(c, 'pinnedTrailing') ? { pinnedTrailing: member(c, 'pinnedTrailing') as boolean } : {}),
+        };
     });
     const sorts = list(built, 'sorts').map(sort);
     return Object.hasOwn(built, 'filter') ? new GridViewState({ columns, sorts, filter: filter(member(built, 'filter') as Built) }) : new GridViewState({ columns, sorts });

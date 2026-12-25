@@ -218,6 +218,22 @@ describe('a Cell Button', () => {
         expect(nth(root, 0).style.left).toBe(`${160 + 110 - 16}px`);
     });
 
+    it('ADR-0774, ADR-0857: beside a trailing Pinned Column it is held inside its own cell, and in one it stands where the column is held', async () => {
+        const { root, view, told } = gridOf({
+            columns: [desk, amount, { ...amount, name: 'Pinned', width: 100 }], pinnedTrailingColumnCount: 1, viewportWidth: 160 + Number(amount.width) + 60,
+            cellButton: () => ({ label: 'Pick', atFocus: true }),
+        });
+        const amountPx = Number(amount.width);
+        told.viewport({ contentWidthPx: 160 + amountPx + 60 });
+        await painted();
+        view.placeSelection({ topRow: 0, leftColumn: 1, rowCount: 1, columnCount: 1 }, cell(0, 1), 0);
+        await painted();
+        expect(nth(root, 0).style.left).toBe(`${160 + amountPx - 16}px`);
+        view.placeSelection({ topRow: 0, leftColumn: 2, rowCount: 1, columnCount: 1 }, cell(0, 2), 0);
+        await painted();
+        expect(nth(root, 0).style.left).toBe(`${160 + amountPx + 60 - 16}px`);
+    });
+
     it('ADR-0774: Alt+↓ asks what the cell declares, before the button is painted; and an edit takes the button away', async () => {
         const { root, view, heard } = gridOf({
             hideColumnMenu: true, onEdit: () => { /* the edit is what is asked about */ }, columns: [desk, { ...amount, editable: true }], cellButton: () => ({ label: 'Pick', atFocus: true }),

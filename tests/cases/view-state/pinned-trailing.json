@@ -1,0 +1,116 @@
+{
+  "about": "Columns pinned at the trailing edge (ADR-0857), as a View State's JSON carries them: in version 2, which is written only for a view that pins one there or whose filter needs it.",
+  "kind": "viewStateJson",
+  "columns": [
+    "Notional",
+    "Book"
+  ],
+  "cases": [
+    {
+      "name": "ADR-0857: a view that pins a column at the trailing edge is written as version 2",
+      "write": {
+        "columns": [
+          {
+            "column": "Notional",
+            "width": "Auto",
+            "pinned": false
+          },
+          {
+            "column": "Book",
+            "width": "Auto",
+            "pinned": false,
+            "pinnedTrailing": true
+          }
+        ],
+        "sorts": []
+      },
+      "writes": "{\"version\":2,\"columns\":[{\"column\":\"Notional\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"Book\",\"width\":\"Auto\",\"pinned\":false,\"pinnedTrailing\":true}],\"sorts\":[]}"
+    },
+    {
+      "name": "ADR-0857: one that pins none there keeps version 1",
+      "write": {
+        "columns": [
+          {
+            "column": "Notional",
+            "width": "Auto",
+            "pinned": true
+          },
+          {
+            "column": "Book",
+            "width": "Auto",
+            "pinned": false,
+            "pinnedTrailing": false
+          }
+        ],
+        "sorts": []
+      },
+      "writes": "{\"version\":1,\"columns\":[{\"column\":\"Notional\",\"width\":\"Auto\",\"pinned\":true},{\"column\":\"Book\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[]}"
+    },
+    {
+      "name": "ADR-0857: read back, it is written the same",
+      "read": "{\"version\":2,\"columns\":[{\"column\":\"Notional\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"Book\",\"width\":\"Auto\",\"pinned\":false,\"pinnedTrailing\":true}],\"sorts\":[]}",
+      "writes": "{\"version\":2,\"columns\":[{\"column\":\"Notional\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"Book\",\"width\":\"Auto\",\"pinned\":false,\"pinnedTrailing\":true}],\"sorts\":[]}"
+    },
+    {
+      "name": "ADR-0857: version 1 has no such member",
+      "read": "{\"version\":1,\"columns\":[{\"column\":\"Notional\",\"width\":\"Auto\",\"pinned\":false},{\"column\":\"Book\",\"width\":\"Auto\",\"pinned\":false,\"pinnedTrailing\":true}],\"sorts\":[]}",
+      "refused": {
+        "path": "$.columns[1]",
+        "says": "A View State cannot be read at $.columns[1]: it has no member 'pinnedTrailing' in version 1 (ADR-0207)."
+      }
+    },
+    {
+      "name": "ADR-0857: a column after one pinned at the trailing edge is pinned there too",
+      "read": "{\"version\":2,\"columns\":[{\"column\":\"Book\",\"width\":\"Auto\",\"pinned\":false,\"pinnedTrailing\":true},{\"column\":\"Notional\",\"width\":\"Auto\",\"pinned\":false}],\"sorts\":[]}",
+      "refused": {
+        "path": null,
+        "says": "Column 'Notional' is not pinned and stands after one pinned at the trailing edge; those are the last ones (ADR-0857)."
+      }
+    },
+    {
+      "name": "ADR-0857: a column is pinned at one edge",
+      "read": "{\"version\":2,\"columns\":[{\"column\":\"Book\",\"width\":\"Auto\",\"pinned\":true,\"pinnedTrailing\":true}],\"sorts\":[]}",
+      "refused": {
+        "path": null,
+        "says": "Column 'Book' is pinned at both edges; a column stands in one place (ADR-0857)."
+      }
+    },
+    {
+      "name": "ADR-0857: two views that differ in it are two views",
+      "equal": [
+        {
+          "columns": [
+            {
+              "column": "Notional",
+              "width": "Auto",
+              "pinned": false
+            },
+            {
+              "column": "Book",
+              "width": "Auto",
+              "pinned": false,
+              "pinnedTrailing": true
+            }
+          ],
+          "sorts": []
+        },
+        {
+          "columns": [
+            {
+              "column": "Notional",
+              "width": "Auto",
+              "pinned": false
+            },
+            {
+              "column": "Book",
+              "width": "Auto",
+              "pinned": false
+            }
+          ],
+          "sorts": []
+        }
+      ],
+      "is": false
+    }
+  ]
+}

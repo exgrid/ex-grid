@@ -14,7 +14,9 @@ export const gridCommandIds = Object.freeze({
     hide: 'hide',
     /** Pins the columns up to this one. */
     pin: 'pin',
-    /** Unpins all columns. */
+    /** Pins this column and those after it at the right edge (ADR-0857). */
+    pinTrailing: 'pin-trailing',
+    /** Unpins all columns, at both edges. */
     unpin: 'unpin',
     /** Sizes the column to fit what the Window holds (ADR-0016). */
     sizeToFit: 'size-to-fit',

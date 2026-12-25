@@ -27,7 +27,7 @@ import { WriteGate } from './write-gate';
  * handler can behave otherwise than one without (a grid without `onEdit` edits nothing). */
 export type HeardKind =
     | 'selectionChanged' | 'edit' | 'paste' | 'fill' | 'clear' | 'undo' | 'redo' | 'refused' | 'columnWidthChanged' | 'computedColumnChanged' | 'columnOrderChanged' | 'groupedByChanged' | 'columnsChosen'
-    | 'columnHidden' | 'pinnedCountChanged' | 'headerGroupToggled' | 'rowToggled' | 'editingChanged' | 'editDiscarded' | 'editNotOpened' | 'cellDoubleClick' | 'leave' | 'overwriteNotice'
+    | 'columnHidden' | 'pinnedCountChanged' | 'pinnedTrailingCountChanged' | 'headerGroupToggled' | 'rowToggled' | 'editingChanged' | 'editDiscarded' | 'editNotOpened' | 'cellDoubleClick' | 'leave' | 'overwriteNotice'
     | 'action' | 'nameBoxEntered' | 'referenceKeyColoursChanged' | 'declaredKey' | 'selectionSummaryChanged' | 'summaryFiguresChanged'
     | 'replace' | 'mark' | 'parentWithoutHeight' | 'fontProblem';
 
@@ -117,13 +117,13 @@ export interface WirePointedAt {
 
 /** The options .NET sets as they are, with no function or object of the browser's in them. */
 type PassedOption =
-    | 'density' | 'rowHeight' | 'headerHeight' | 'viewportHeight' | 'viewportWidth' | 'pinnedColumnCount' | 'pinnedRowCount' | 'pinnedTrailingRowCount' | 'virtualiseColumns' | 'stripeRows'
+    | 'density' | 'rowHeight' | 'headerHeight' | 'viewportHeight' | 'viewportWidth' | 'pinnedColumnCount' | 'pinnedTrailingColumnCount' | 'pinnedRowCount' | 'pinnedTrailingRowCount' | 'virtualiseColumns' | 'stripeRows'
     | 'highlightFocusRow' | 'highlightFocusColumn' | 'highlightHoverRow' | 'hideColumnMenu' | 'headerDisplay' | 'hideCopyWithHeaders' | 'ariaLabel' | 'headerClickSelects' | 'pasteMaySpill' | 'findsHeaders'
     | 'showSelectionSummary' | 'copyCellCap' | 'pasteByteCap' | 'headerGroups' | 'showFillHandle' | 'showFormulaBar' | 'showGroupPanel' | 'groupedBy' | 'showSearchBox' | 'showFilterRow' | 'showFilterBuilder' | 'columnChoices' | 'outlinedColumns'
     | 'pageSize' | 'rangeRequestMargin' | 'rowHeadingWidth' | 'hideHeader' | 'summaryFigures' | 'declaredKeys' | 'changeHighlightDuration' | 'font';
 
 const passedOptions: readonly PassedOption[] = Object.freeze([
-    'density', 'rowHeight', 'headerHeight', 'viewportHeight', 'viewportWidth', 'pinnedColumnCount', 'pinnedRowCount', 'pinnedTrailingRowCount', 'virtualiseColumns', 'stripeRows',
+    'density', 'rowHeight', 'headerHeight', 'viewportHeight', 'viewportWidth', 'pinnedColumnCount', 'pinnedTrailingColumnCount', 'pinnedRowCount', 'pinnedTrailingRowCount', 'virtualiseColumns', 'stripeRows',
     'highlightFocusRow', 'highlightFocusColumn', 'highlightHoverRow', 'hideColumnMenu', 'headerDisplay', 'hideCopyWithHeaders', 'ariaLabel', 'headerClickSelects', 'pasteMaySpill', 'findsHeaders',
     'showSelectionSummary', 'copyCellCap', 'pasteByteCap', 'headerGroups', 'showFillHandle', 'showFormulaBar', 'showGroupPanel', 'groupedBy', 'showSearchBox', 'showFilterRow', 'showFilterBuilder', 'columnChoices', 'outlinedColumns',
     'pageSize', 'rangeRequestMargin', 'rowHeadingWidth', 'hideHeader', 'summaryFigures', 'declaredKeys', 'changeHighlightDuration', 'font',
@@ -724,7 +724,7 @@ export function parsed<T>(json: string): T {
 
 type Handlers = Required<Pick<GridOptions<BlazorRow>,
     | 'onSelectionChanged' | 'onEdit' | 'onPaste' | 'onFill' | 'onClear' | 'onUndo' | 'onRedo' | 'onRefused' | 'onColumnWidthChanged' | 'onComputedColumnChanged' | 'onColumnOrderChanged' | 'onGroupedByChanged' | 'onColumnsChosen'
-    | 'onColumnHidden' | 'onPinnedCountChanged' | 'onHeaderGroupToggled' | 'onRowToggled' | 'onEditingChanged' | 'onEditDiscarded' | 'onEditNotOpened' | 'onCellDoubleClick' | 'onLeave'
+    | 'onColumnHidden' | 'onPinnedCountChanged' | 'onPinnedTrailingCountChanged' | 'onHeaderGroupToggled' | 'onRowToggled' | 'onEditingChanged' | 'onEditDiscarded' | 'onEditNotOpened' | 'onCellDoubleClick' | 'onLeave'
     | 'onOverwriteNotice' | 'onAction' | 'onNameBoxEntered' | 'onReferenceKeyColoursChanged' | 'onParentWithoutHeight' | 'onFontProblem'>>;
 
 type Asking = <T>(signal: AbortSignal, ask: (number: number) => Promise<T>) => Promise<T>;
@@ -809,6 +809,7 @@ function handlers(dotnet: DotNetHandle, numbers: InputNumbers, write: Write, ask
         onColumnsChosen: chosen => { send('columnsChosen', chosen); },
         onColumnHidden: column => { send('columnHidden', column); },
         onPinnedCountChanged: count => { send('pinnedCountChanged', count); },
+        onPinnedTrailingCountChanged: count => { send('pinnedTrailingCountChanged', count); },
         onHeaderGroupToggled: toggle => { send('headerGroupToggled', toggle); },
         onRowToggled: toggle => { carry('rowToggled', { row: toggle.row.id, open: toggle.open }); },
         onEditingChanged: open => { send('editingChanged', open); },
@@ -1142,6 +1143,7 @@ function gridOptions(
         ...(hears.has('columnsChosen') ? { onColumnsChosen: heard.onColumnsChosen } : {}),
         ...(hears.has('columnHidden') ? { onColumnHidden: heard.onColumnHidden } : {}),
         ...(hears.has('pinnedCountChanged') ? { onPinnedCountChanged: heard.onPinnedCountChanged } : {}),
+        ...(hears.has('pinnedTrailingCountChanged') ? { onPinnedTrailingCountChanged: heard.onPinnedTrailingCountChanged } : {}),
         ...(hears.has('headerGroupToggled') ? { onHeaderGroupToggled: heard.onHeaderGroupToggled } : {}),
         ...(hears.has('editingChanged') ? { onEditingChanged: heard.onEditingChanged } : {}),
         ...(hears.has('editDiscarded') ? { onEditDiscarded: heard.onEditDiscarded } : {}),

@@ -1124,7 +1124,8 @@ public sealed class BoardGridChange
     /// leaves out; <paramref name="kinds"/> are the kinds of the columns its filter reads, as the input
     /// declared them when it was set, so a filter on a column declared another kind since is dropped,
     /// not laid over it. Null where they are not known, which checks nothing.</summary>
-    /// <exception cref="ArgumentException">A column is both shown and hidden.</exception>
+    /// <exception cref="ArgumentException">A column is both shown and hidden, or is pinned at the trailing edge, which a
+    /// Board's view does not hold (ADR-0857).</exception>
     public BoardGridChange(GridViewState viewState, IEnumerable<string> hidden, IReadOnlyDictionary<string, SnapshotKind>? kinds = null)
         : this(viewState, hidden, kinds, null)
     {
@@ -1149,6 +1150,8 @@ public sealed class BoardGridChange
         if (groups?.By.FirstOrDefault(column => !Kinds.ContainsKey(column)) is { } unknown)
             throw new ArgumentException($"The groups are by column '{unknown}', whose kind is not given.", nameof(kinds));
         Groups = groups;
+        if (viewState.PinnedTrailingColumnCount > 0)
+            throw new ArgumentException("A Board's grid pins no column at the trailing edge (ADR-0857).", nameof(viewState));
     }
 
     /// <summary>The columns shown, their order, widths and pinning, and the sort and the filter.</summary>

@@ -1,4 +1,8 @@
-import type { ColumnGeometry } from '../columns/column-geometry';
+import type { ColumnGeometry, ColumnRange } from '../columns/column-geometry';
+
+/** What the trailing block's first cell names, and the stylesheet draws: the rule on the edge the scrolling
+ * columns pass beneath, so a figure cut there is seen to be cut (ADR-0857). */
+export const trailingEdge = '--ex-edge-rule: var(--ex-trailing-edge)';
 
 /**
  * The inline styles a column's cells are placed with, made once per column geometry (ADR-0027 P5): every
@@ -22,9 +26,23 @@ export class ColumnStyles {
     }
 
     /** A pinned cell's width and its own offset: a sticky cell still occupies its place in the flow, so it
-     * sticks exactly where it would otherwise have been. */
+     * sticks exactly where it would otherwise have been. A trailing one is held from the right edge, as far
+     * from it as the content's right edge is from the cell's (ADR-0857). */
     pinnedCell(column: number): string {
-        return this.#pinnedCells[column] ??= `width: ${this.geometry.widthPxOf(column)}px; left: ${this.geometry.offsetPxOf(column)}px`;
+        return this.#pinnedCells[column] ??= `width: ${this.geometry.widthPxOf(column)}px; ${this.geometry.bandOf(column) === 'trailing'
+            ? `right: ${this.geometry.totalWidthPx - this.geometry.offsetPxOf(column + 1)}px${column === this.geometry.firstTrailing ? `; ${trailingEdge}` : ''}`
+            : `left: ${this.geometry.offsetPxOf(column)}px`}`;
+    }
+
+    /** The spacer standing for the scrollable columns virtualised away to the right, ahead of the trailing Pinned
+     * Columns, so each of those has its own place in the flow to stick from (ADR-0857); `undefined` where nothing
+     * is left out. `painted` is the slice painted, or `undefined` where none is. */
+    gapBeforeTrailing(painted: ColumnRange | undefined): string | undefined {
+        const { geometry } = this;
+        if (geometry.pinnedTrailingCount === 0) return undefined;
+        const endPx = geometry.offsetPxOf(painted === undefined ? geometry.pinnedCount : painted.start + painted.count);
+        const widthPx = geometry.offsetPxOf(geometry.firstTrailing) - endPx;
+        return widthPx > 0 ? `width: ${widthPx}px` : undefined;
     }
 
     /** The spacer standing for the scrollable columns virtualised away to the left (ADR-0004). The pinned

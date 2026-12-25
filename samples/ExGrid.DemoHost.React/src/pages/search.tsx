@@ -37,6 +37,10 @@ export function Search(): ReactElement {
         columns: view.columns.map(declared), pinnedColumnCount: view.pinnedCount, onColumnsChosen: setView,
         columnChoices: view.order.map((name): ColumnChoice => ({ name, required: name === 'Id' })),
     }), [view]);
+    // `/search?edges` pins Id at the left and Notional at the right in a box too narrow for the four (ADR-0857).
+    const edged = new URLSearchParams(window.location.search).has('edges');
+    const [trailing, setTrailing] = useState(1);
+    const edges = { columns, pinnedColumnCount: 1, pinnedTrailingColumnCount: trailing, onPinnedTrailingCountChanged: setTrailing };
     const [source] = useState(() => GridSource.from(trades));
     // `/search?conditions` shows the Filter Builder too, whose button stands between the box and the grid (ADR-0855).
     const conditions = new URLSearchParams(window.location.search).has('conditions');
@@ -45,8 +49,8 @@ export function Search(): ReactElement {
             <DemoNav route="search" />
             <h1>Search</h1>
             <p>One field above the header narrows the rows to those that hold every word typed, in any column shown (ADR-0852), and one under each header holds its column's condition (ADR-0853).</p>
-            <ExGrid source={source} showSearchBox showFilterRow showFilterBuilder={conditions} rowHeight={28} viewportHeight={360} viewportWidth={560}
-                {...(choosing ? chosen : { columns })} />
+            <ExGrid source={source} showSearchBox showFilterRow showFilterBuilder={conditions} rowHeight={28} viewportHeight={360} viewportWidth={edged ? 360 : 560}
+                {...(choosing ? chosen : edged ? edges : { columns })} />
         </>
     );
 }

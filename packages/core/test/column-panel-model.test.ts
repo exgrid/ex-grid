@@ -9,8 +9,9 @@ const choices: readonly ColumnChoice[] = [
     { name: 'Pnl', header: 'P&L', groups: ['Valuation', 'Risk'] }, { name: 'Limit', groups: ['Valuation', 'Risk'] },
     { name: 'Booked' },
 ];
-const rows = (shown: readonly string[], pinned = 0): string =>
-    columnPanelEntries(choices, shown, pinned).map(entry => `${entry.pinned ? '|' : ''}${entry.shown ? '' : '-'}${entry.name}`).join(' ');
+const marks = { leading: '|', scrollable: '', trailing: '>' } as const;
+const rows = (shown: readonly string[], pinned = 0, trailing = 0): string =>
+    columnPanelEntries(choices, shown, pinned, trailing).map(entry => `${marks[entry.band]}${entry.shown ? '' : '-'}${entry.name}`).join(' ');
 const names = (moved: readonly { readonly name: string }[] | undefined): string | undefined => moved?.map(entry => entry.name).join(' ');
 
 describe('The Column Panel\'s rows (ADR-0856)', () => {
@@ -30,7 +31,7 @@ describe('The Column Panel\'s rows (ADR-0856)', () => {
     });
 
     it('a move passes one neighbour inside its own group and on its own side of the pinned boundary', () => {
-        const entries = columnPanelEntries(choices, choices.map(choice => choice.name), 1);
+        const entries = columnPanelEntries(choices, choices.map(choice => choice.name), 1, 0);
         expect(peersOf(entries, 0, 0), 'the one Pinned Column has nowhere to go').toHaveLength(1);
         expect(peersOf(entries, 1, 0), 'Desk, Trader, the Valuation group and Booked').toEqual([{ first: 1, count: 1 }, { first: 2, count: 1 }, { first: 3, count: 4 }, { first: 7, count: 1 }]);
         expect(names(movedTo(entries, 2, 0, 2)), 'Trader passes the group whole').toBe('Id Desk Cost Price Pnl Limit Trader Booked');
@@ -40,8 +41,15 @@ describe('The Column Panel\'s rows (ADR-0856)', () => {
         expect([movedTo(entries, 3, 2, 2), movedTo(entries, 3, 2, -1), movedTo(entries, 3, 2, 0)], 'and no further').toEqual([undefined, undefined, undefined]);
     });
 
+    it('ADR-0857: the columns pinned at the right edge are a band of their own, and the answer counts them', () => {
+        expect(rows(['Id', 'Desk', 'Trader', 'Booked'], 1, 1)).toBe('|Id Desk Trader -Cost -Price -Pnl -Limit >Booked');
+        const entries = columnPanelEntries(choices, ['Id', 'Desk', 'Trader', 'Booked'], 1, 1);
+        expect(peersOf(entries, 7, 0), 'the one pinned there has nowhere to go').toHaveLength(1);
+        expect(columnsChosen(entries)).toMatchObject({ pinnedCount: 1, pinnedTrailingCount: 1 });
+    });
+
     it('the answer counts the Pinned Columns still shown, and orders the hidden too', () => {
-        const entries = columnPanelEntries(choices, ['Id', 'Desk', 'Booked'], 2);
+        const entries = columnPanelEntries(choices, ['Id', 'Desk', 'Booked'], 2, 0);
         for (const entry of entries) if (entry.name === 'Desk') entry.shown = false;
         expect(columnsChosen(entries)).toEqual({ columns: ['Id', 'Booked'], order: choices.map(choice => choice.name), pinnedCount: 1 });
     });

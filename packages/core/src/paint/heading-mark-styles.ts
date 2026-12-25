@@ -9,22 +9,23 @@
 // the Row Headings in the painted slice's coordinates, as the selection layers do, and is cut to the
 // painted rows, one row beyond each end (ADR-0053).
 
-import type { ColumnGeometry, ColumnRange } from '../columns/column-geometry';
+import type { ColumnBand, ColumnGeometry, ColumnRange } from '../columns/column-geometry';
 import type { RowRange } from '../viewport/row-range';
 
 /**
- * A run of marked columns in one layer of the header band: its part on the layer's side of the pinned
- * boundary, cut at the boundary, or `undefined` when the layer holds none of it. `topPx` and `heightPx`
+ * A run of marked columns in one layer of the header band: its part in `band`,
+ * cut at the band's edges, or `undefined` when the layer holds none of it. `topPx` and `heightPx`
  * are the band's last tier.
  */
-export function columnMark(run: ColumnRange, columns: ColumnGeometry, pinnedLayer: boolean, topPx: number, heightPx: number): string | undefined {
+export function columnMark(run: ColumnRange, columns: ColumnGeometry, band: ColumnBand, topPx: number, heightPx: number): string | undefined {
     let last = run.start + run.count - 1;
     if (last >= columns.count) return undefined;
-    const first = pinnedLayer ? run.start : Math.max(run.start, columns.pinnedCount);
-    last = pinnedLayer ? Math.min(last, columns.pinnedCount - 1) : last;
+    let first = run.start;
+    if (band !== 'leading') first = Math.max(first, band === 'scrollable' ? columns.pinnedCount : columns.firstTrailing);
+    if (band !== 'trailing') last = Math.min(last, (band === 'scrollable' ? columns.firstTrailing : columns.pinnedCount) - 1);
     if (first > last) return undefined;
     const leftPx = columns.offsetPxOf(first);
-    return `left: ${leftPx}px; top: ${topPx}px; width: ${columns.offsetPxOf(last + 1) - leftPx}px; height: ${heightPx}px`;
+    return `left: ${leftPx + columns.heldOriginPx(band)}px; top: ${topPx}px; width: ${columns.offsetPxOf(last + 1) - leftPx}px; height: ${heightPx}px`;
 }
 
 /**

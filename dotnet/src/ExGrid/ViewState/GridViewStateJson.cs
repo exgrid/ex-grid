@@ -71,7 +71,8 @@ public static class GridViewStateJson
     /// <see cref="GridSearch"/> (ADR-0852), a period (ADR-0854) or conditions across columns (ADR-0855) is version 2. Both are read.</summary>
     public const int Version = 1;
 
-    // A document whose filter holds a Search, a period or conditions across columns, which a release that knows only version 1 refuses by its version
+    // A document whose filter holds a Search, a period or conditions across columns, or that pins a column at the
+    // trailing edge (ADR-0857), which a release that knows only version 1 refuses by its version
     // rather than read without it.
     private const int LaterVersion = 2;
     private static readonly string VersionsRead = $"this reader reads versions {Version} and {LaterVersion}";
@@ -105,12 +106,13 @@ public static class GridViewStateJson
         ArgumentNullException.ThrowIfNull(viewState);
         var document = new ViewStateDocument
         {
-            Version = VersionOf(viewState.Filter),
+            Version = viewState.PinnedTrailingColumnCount > 0 ? LaterVersion : VersionOf(viewState.Filter),
             Columns = [.. viewState.Columns.Select(column => new ColumnDocument
             {
                 Column = column.Column,
                 Width = WidthElement(column.Width),
                 Pinned = column.Pinned,
+                PinnedTrailing = column.PinnedTrailing ? true : null,
             })],
             Sorts = WriteSorts(viewState.Sorts, nameof(viewState)),
             Filter = WriteFilter(viewState.Filter, nameof(viewState)),
@@ -317,6 +319,7 @@ public static class GridViewStateJson
         var shown = new List<ColumnViewState>(document.Columns.Count);
         var named = new HashSet<string>(StringComparer.Ordinal);
         var leading = true;
+        var trailing = false;
         for (var i = 0; i < document.Columns.Count; i++)
         {
             var column = document.Columns[i] ?? throw Refused($"The View State's column {i + 1} is null.");
@@ -326,7 +329,13 @@ public static class GridViewStateJson
             if (column.Pinned && !leading)
                 throw Refused($"Column '{name}' is pinned after a column that is not; the pinned columns are the leading ones (ADR-0004).");
             leading &= column.Pinned;
-            shown.Add(new ColumnViewState(name, ReadWidth(column.Width, name), column.Pinned));
+            var pinnedTrailing = column.PinnedTrailing == true;
+            if (column.Pinned && pinnedTrailing)
+                throw Refused($"Column '{name}' is pinned at both edges; a column stands in one place (ADR-0857).");
+            if (trailing && !pinnedTrailing)
+                throw Refused($"Column '{name}' is not pinned and stands after one pinned at the trailing edge; those are the last ones (ADR-0857).");
+            trailing = pinnedTrailing;
+            shown.Add(new ColumnViewState(name, ReadWidth(column.Width, name), column.Pinned) { PinnedTrailing = pinnedTrailing });
         }
         return new GridViewState(shown, ReadSorts(document.Sorts, known), ReadFilter(document.Filter, known));
     }
@@ -574,6 +583,16 @@ public static class GridViewStateJson
                     throw Misshapen(what, $"$.filter.columns['{column.Name}']", $"it has no member 'period' in version {Version}");
             }
         }
+        if (number == Version && root.TryGetProperty("columns", out var listed) && listed.ValueKind == JsonValueKind.Array)
+        {
+            var at = 0;
+            foreach (var column in listed.EnumerateArray())
+            {
+                if (column.ValueKind == JsonValueKind.Object && column.TryGetProperty("pinnedTrailing", out _))
+                    throw Misshapen(what, $"$.columns[{at}]", $"it has no member 'pinnedTrailing' in version {Version}");
+                at++;
+            }
+        }
         CheckShape(root, typeInfo, "$", "the document", what, number);
         try
         {
@@ -645,7 +664,7 @@ public static class GridViewStateJson
             }
             default:
                 var fits = type.Type == typeof(string) ? element.ValueKind == JsonValueKind.String
-                    : type.Type == typeof(bool) ? element.ValueKind is JsonValueKind.True or JsonValueKind.False
+                    : (Nullable.GetUnderlyingType(type.Type) ?? type.Type) == typeof(bool) ? element.ValueKind is JsonValueKind.True or JsonValueKind.False
                     : type.Type == typeof(int) ? element.ValueKind == JsonValueKind.Number && element.TryGetInt32(out _)
                     : type.Type == typeof(JsonElement);
                 if (!fits)
@@ -687,7 +706,7 @@ public static class GridViewStateJson
         JsonTypeInfoKind.Object or JsonTypeInfoKind.Dictionary => "an object",
         JsonTypeInfoKind.Enumerable => "an array",
         _ when type.Type == typeof(string) => "a string",
-        _ when type.Type == typeof(bool) => "true or false",
+        _ when (Nullable.GetUnderlyingType(type.Type) ?? type.Type) == typeof(bool) => "true or false",
         _ when type.Type == typeof(int) => "a whole number",
         _ => "a value of this form",
     };

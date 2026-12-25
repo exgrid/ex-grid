@@ -248,6 +248,7 @@ const ExGrid.Chrome.ColumnPanelLabelIds.MoveUp = "column-panel-move-up" -> strin
 const ExGrid.Chrome.ColumnPanelLabelIds.NoneFound = "column-panel-none-found" -> string!
 const ExGrid.Chrome.ColumnPanelLabelIds.NoneShown = "column-panel-none-shown" -> string!
 const ExGrid.Chrome.ColumnPanelLabelIds.Pinned = "column-panel-pinned" -> string!
+const ExGrid.Chrome.ColumnPanelLabelIds.PinnedTrailing = "column-panel-pinned-trailing" -> string!
 const ExGrid.Chrome.ColumnPanelLabelIds.Scrolling = "column-panel-scrolling" -> string!
 const ExGrid.Chrome.ColumnPanelLabelIds.Search = "column-panel-search" -> string!
 const ExGrid.Chrome.ColumnPanelLabelIds.Title = "column-panel-title" -> string!
@@ -268,6 +269,7 @@ const ExGrid.Chrome.FilterBuilderLabelIds.Title = "filter-builder-title" -> stri
 const ExGrid.Chrome.FilterBuilderLabelIds.Value = "filter-builder-value" -> string!
 const ExGrid.Chrome.FilterBuilderLabelIds.ValueMissing = "filter-builder-value-missing" -> string!
 const ExGrid.Chrome.GridCommandIds.Columns = "columns" -> string!
+const ExGrid.Chrome.GridCommandIds.PinTrailing = "pin-trailing" -> string!
 const ExGrid.Chrome.GridLabelIds.FilterRowField = "filter-row-field" -> string!
 const ExGrid.Chrome.GridLabelIds.SearchBox = "search-box" -> string!
 const ExGrid.Chrome.GridLabelIds.SearchBoxClear = "search-box-clear" -> string!
@@ -318,21 +320,34 @@ ExGrid.ColumnCondition.Spec.get -> ExGrid.FilterSpec!
 ExGrid.ColumnCondition.Spec.init -> void
 ExGrid.ColumnEditor<TRow>
 ExGrid.ColumnsChosen
+static ExGrid.ColumnsChosen.operator ==(ExGrid.ColumnsChosen? left, ExGrid.ColumnsChosen? right) -> bool
+static ExGrid.ColumnsChosen.operator !=(ExGrid.ColumnsChosen? left, ExGrid.ColumnsChosen? right) -> bool
+override ExGrid.ColumnsChosen.ToString() -> string!
+override ExGrid.ColumnsChosen.GetHashCode() -> int
+override ExGrid.ColumnsChosen.Equals(object? obj) -> bool
+ExGrid.ColumnsChosen.Equals(ExGrid.ColumnsChosen? other) -> bool
 ExGrid.ColumnsChosen.<Clone>$() -> ExGrid.ColumnsChosen!
 ExGrid.ColumnsChosen.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>!
 ExGrid.ColumnsChosen.Columns.init -> void
-ExGrid.ColumnsChosen.ColumnsChosen(System.Collections.Generic.IReadOnlyList<string!>! Columns, System.Collections.Generic.IReadOnlyList<string!>! Order, int PinnedCount) -> void
-ExGrid.ColumnsChosen.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>! Columns, out System.Collections.Generic.IReadOnlyList<string!>! Order, out int PinnedCount) -> void
-ExGrid.ColumnsChosen.Equals(ExGrid.ColumnsChosen? other) -> bool
+ExGrid.ColumnsChosen.ColumnsChosen(System.Collections.Generic.IReadOnlyList<string!>! Columns, System.Collections.Generic.IReadOnlyList<string!>! Order, int PinnedCount, int PinnedTrailingCount = 0) -> void
+ExGrid.ColumnsChosen.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>! Columns, out System.Collections.Generic.IReadOnlyList<string!>! Order, out int PinnedCount, out int PinnedTrailingCount) -> void
 ExGrid.ColumnsChosen.Order.get -> System.Collections.Generic.IReadOnlyList<string!>!
 ExGrid.ColumnsChosen.Order.init -> void
 ExGrid.ColumnsChosen.PinnedCount.get -> int
 ExGrid.ColumnsChosen.PinnedCount.init -> void
+ExGrid.ColumnsChosen.PinnedTrailingCount.get -> int
+ExGrid.ColumnsChosen.PinnedTrailingCount.init -> void
+ExGrid.ColumnViewState.PinnedTrailing.get -> bool
+ExGrid.ColumnViewState.PinnedTrailing.init -> void
 ExGrid.Components.ExGrid<TRow>.ColumnChoices.get -> System.Collections.Generic.IReadOnlyList<ExGrid.ColumnChoice!>?
 ExGrid.Components.ExGrid<TRow>.ColumnChoices.set -> void
 ExGrid.Components.ExGrid<TRow>.OnColumnsChosen.get -> Microsoft.AspNetCore.Components.EventCallback<ExGrid.ColumnsChosen!>
 ExGrid.Components.ExGrid<TRow>.OnColumnsChosen.set -> void
+ExGrid.Components.ExGrid<TRow>.OnPinnedTrailingCountChanged.get -> Microsoft.AspNetCore.Components.EventCallback<int>
+ExGrid.Components.ExGrid<TRow>.OnPinnedTrailingCountChanged.set -> void
 ExGrid.Components.ExGrid<TRow>.OpenColumnPanelAsync() -> System.Threading.Tasks.Task<bool>!
+ExGrid.Components.ExGrid<TRow>.PinnedTrailingColumnCount.get -> int
+ExGrid.Components.ExGrid<TRow>.PinnedTrailingColumnCount.set -> void
 ExGrid.Components.ExGrid<TRow>.SearchAsync(string! text) -> System.Threading.Tasks.Task!
 ExGrid.Components.ExGrid<TRow>.ShowFilterBuilder.get -> bool
 ExGrid.Components.ExGrid<TRow>.ShowFilterBuilder.set -> void
@@ -392,6 +407,8 @@ ExGrid.GridSearch.GridSearch(string! Text, System.Collections.Generic.IReadOnlyL
 ExGrid.GridSearch.Text.get -> string!
 ExGrid.GridSearch.Text.init -> void
 ExGrid.GridSearch.Words.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExGrid.GridViewState.PinnedTrailingColumnCount.get -> int
+ExGrid.GridViewState.WithPinnedTrailing(int count) -> ExGrid.GridViewState!
 ExGrid.ShapedColumn.Tone.get -> ExGrid.ShapedTone?
 ExGrid.ShapedColumn.Tone.init -> void
 ExGrid.ShapedFigure
@@ -493,9 +510,6 @@ override ExGrid.ColumnCondition.<Clone>$() -> ExGrid.ColumnCondition!
 override ExGrid.ColumnCondition.Equals(object? obj) -> bool
 override ExGrid.ColumnCondition.GetHashCode() -> int
 override ExGrid.ColumnCondition.ToString() -> string!
-override ExGrid.ColumnsChosen.Equals(object? obj) -> bool
-override ExGrid.ColumnsChosen.GetHashCode() -> int
-override ExGrid.ColumnsChosen.ToString() -> string!
 override ExGrid.FilterCondition.Equals(object? obj) -> bool
 override ExGrid.FilterCondition.GetHashCode() -> int
 override ExGrid.FilterCondition.ToString() -> string!
@@ -519,8 +533,6 @@ static ExGrid.ColumnEditor<TRow>.Choice(System.Collections.Generic.IReadOnlyList
 static ExGrid.ColumnEditor<TRow>.Choice(System.Func<TRow, System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<string!>!>>! choices, bool allowOther = false) -> ExGrid.ColumnEditor<TRow>!
 static ExGrid.ColumnEditor<TRow>.Date(System.DateOnly? min = null, System.DateOnly? max = null) -> ExGrid.ColumnEditor<TRow>!
 static ExGrid.ColumnEditor<TRow>.Number(decimal? min = null, decimal? max = null, decimal? step = null) -> ExGrid.ColumnEditor<TRow>!
-static ExGrid.ColumnsChosen.operator !=(ExGrid.ColumnsChosen? left, ExGrid.ColumnsChosen? right) -> bool
-static ExGrid.ColumnsChosen.operator ==(ExGrid.ColumnsChosen? left, ExGrid.ColumnsChosen? right) -> bool
 static ExGrid.FilterCondition.operator !=(ExGrid.FilterCondition? left, ExGrid.FilterCondition? right) -> bool
 static ExGrid.FilterCondition.operator ==(ExGrid.FilterCondition? left, ExGrid.FilterCondition? right) -> bool
 static ExGrid.FilterGroup.operator !=(ExGrid.FilterGroup? left, ExGrid.FilterGroup? right) -> bool

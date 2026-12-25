@@ -68,6 +68,14 @@
         {"static": "allowedBoundaries", "args": {"layout": {"new": "HeaderGroupLayout", "via": "empty"}, "columnCount": 4, "unitFirst": 1, "unitCount": 1, "pinnedCount": -1}, "throws": "outOfRange"},
         {"static": "allowedBoundaries", "args": {"layout": {"new": "HeaderGroupLayout", "via": "empty"}, "columnCount": 4, "unitFirst": 1, "unitCount": 1, "pinnedCount": 4}, "is": [0, 1, 2, 3, 4]}
       ]
+    },
+    {
+      "name": "ADR-0857: nor the trailing one, from either side",
+      "expect": [
+        {"static": "allowedBoundaries", "args": {"layout": {"new": "HeaderGroupLayout", "via": "empty"}, "columnCount": 6, "pinnedCount": 1, "pinnedTrailingCount": 2, "unitFirst": 0, "unitCount": 1}, "is": [0, 1]},
+        {"static": "allowedBoundaries", "args": {"layout": {"new": "HeaderGroupLayout", "via": "empty"}, "columnCount": 6, "pinnedCount": 1, "pinnedTrailingCount": 2, "unitFirst": 2, "unitCount": 1}, "is": [1, 2, 3, 4]},
+        {"static": "allowedBoundaries", "args": {"layout": {"new": "HeaderGroupLayout", "via": "empty"}, "columnCount": 6, "pinnedCount": 1, "pinnedTrailingCount": 2, "unitFirst": 4, "unitCount": 1}, "is": [4, 5, 6]}
+      ]
     }
   ]
 }

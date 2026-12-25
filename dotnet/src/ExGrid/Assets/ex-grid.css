@@ -601,6 +601,8 @@
 .ex-grid {
     --ex-dp: 1px;
     --ex-rule-dp: max(min(var(--ex-rule-width, 1px), var(--ex-dp)), round(down, var(--ex-rule-width, 1px), var(--ex-dp)));
+    /* The rule at the trailing Pinned Columns' edge (ADR-0857), which the block's first cell names in --ex-edge-rule. */
+    --ex-trailing-edge: inset var(--ex-rule-dp, 1px) 0 var(--ex-pinned-trailing-rule-color, var(--ex-header-rule-color, rgba(128, 128, 128, 0.45)));
 }
 @media (min-resolution: 1.1dppx) { .ex-grid { --ex-dp: calc(1px / 1.1); } }
 @media (min-resolution: 1.25dppx) { .ex-grid { --ex-dp: 0.8px; } }
@@ -798,6 +800,10 @@
    the ground underneath; the tints layer on top, and a cell's lines on top of them. */
 .ex-pinned { position: sticky; z-index: 2; background-color: var(--ex-pinned-background, Canvas); }
 .ex-header .ex-pinned { z-index: 5; background-color: var(--ex-header-background, Canvas); }
+/* The rule on the edge the trailing Pinned Columns meet the scrolling ones at (ADR-0857), as a band of
+   Pinned Rows has one: a right-aligned figure cut there keeps its first digits, and must be seen to be cut.
+   The block's first cell, header, filter and group name it inline; an inset shadow, never a border. */
+.ex-header .ex-pinned, .ex-header-group { box-shadow: var(--ex-edge-rule, 0 0 transparent); }
 /* The Row Headings and their corner (ADR-0050): first in each row's flow and in the
    header's, held at the Viewport's left edge over everything that scrolls or is pinned —
    a selection passing sideways goes under them, as it goes under a Pinned Column. Their
@@ -2137,7 +2143,7 @@ select.ex-filter-field { padding: 0; }
 /* The column rule, transparent by default (ADR-0029): an inset shadow on the cell's
    right edge — painted, never a border. A Modified cell's mark is its ::after, so it
    takes nothing from the rule and the rule nothing from it (ADR-0006). */
-.ex-cell { box-shadow: inset calc(0px - var(--ex-rule-dp, 1px)) 0 var(--ex-column-rule-color, transparent); }
+.ex-cell { box-shadow: inset calc(0px - var(--ex-rule-dp, 1px)) 0 var(--ex-column-rule-color, transparent), var(--ex-edge-rule, 0 0 transparent); }
 /* Alignment is a closed enum painted as interned classes (ADR-0016/0029). Last in the
    file, so an explicit alignment beats the numeric derivation and a Header Group's
    centred default at equal specificity. */

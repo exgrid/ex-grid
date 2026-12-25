@@ -11,6 +11,8 @@ export const columnPanelLabelIds = Object.freeze({
     pinned: 'column-panel-pinned',
     /** The heading over the columns that scroll, while some are pinned. */
     scrolling: 'column-panel-scrolling',
+    /** The heading over the columns pinned at the right edge (ADR-0857). */
+    pinnedTrailing: 'column-panel-pinned-trailing',
     /** The name of a row's button that moves it up, the column's header or the group's label at `{column}`. */
     moveUp: 'column-panel-move-up',
     /** The name of a row's button that moves it down, the column's header or the group's label at `{column}`. */
@@ -35,6 +37,7 @@ export const columnPanelWords: readonly (readonly [string, string])[] = Object.f
     [columnPanelLabelIds.all, 'All columns'],
     [columnPanelLabelIds.pinned, 'Pinned'],
     [columnPanelLabelIds.scrolling, 'Not pinned'],
+    [columnPanelLabelIds.pinnedTrailing, 'Pinned at the right'],
     [columnPanelLabelIds.moveUp, 'Move {column} up'],
     [columnPanelLabelIds.moveDown, 'Move {column} down'],
     [columnPanelLabelIds.moved, '{column}: {position} of {count}'],

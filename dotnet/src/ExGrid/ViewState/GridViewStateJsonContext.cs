@@ -50,6 +50,7 @@ internal sealed class ColumnDocument
     public required string Column { get; init; }
     public required JsonElement Width { get; init; }
     public required bool Pinned { get; init; }
+    public bool? PinnedTrailing { get; init; }
 }
 
 internal sealed class SortDocument

@@ -304,6 +304,7 @@ export const columnPanelLabelIds: Readonly<{
     readonly all: 'column-panel-all';
     readonly pinned: 'column-panel-pinned';
     readonly scrolling: 'column-panel-scrolling';
+    readonly pinnedTrailing: 'column-panel-pinned-trailing';
     readonly moveUp: 'column-panel-move-up';
     readonly moveDown: 'column-panel-move-down';
     readonly moved: 'column-panel-moved';
@@ -324,6 +325,7 @@ export interface ColumnsChosen {
     readonly columns: readonly string[];
     readonly order: readonly string[];
     readonly pinnedCount: number;
+    readonly pinnedTrailingCount?: number;
 }
 
 // @public
@@ -339,6 +341,7 @@ export type ColumnType = 'text' | 'number' | 'date' | 'boolean';
 export interface ColumnViewState {
     readonly column: string;
     readonly pinned: boolean;
+    readonly pinnedTrailing?: boolean;
     readonly width: ColumnViewStateWidth;
 }
 
@@ -1184,6 +1187,7 @@ export const gridCommandIds: Readonly<{
     readonly clearFilter: 'clear-filter';
     readonly hide: 'hide';
     readonly pin: 'pin';
+    readonly pinTrailing: 'pin-trailing';
     readonly unpin: 'unpin';
     readonly sizeToFit: 'size-to-fit';
     readonly moveLeft: 'move-left';
@@ -1747,6 +1751,7 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly onParentWithoutHeight?: () => void;
     readonly onPaste?: (intent: GridPasteIntent) => void | PromiseLike<void>;
     readonly onPinnedCountChanged?: (count: number) => void;
+    readonly onPinnedTrailingCountChanged?: (count: number) => void;
     readonly onPointArrowFromOutside?: (arrow: GridPointArrow) => void;
     readonly onPointStateChanged?: (state: GridPointState) => void;
     readonly onRedo?: () => void;
@@ -1765,6 +1770,7 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly pasteMaySpill?: boolean;
     readonly pinnedColumnCount?: number;
     readonly pinnedRowCount?: number;
+    readonly pinnedTrailingColumnCount?: number;
     readonly pinnedTrailingRowCount?: number;
     readonly pointAt?: (text: string, caret: number) => boolean;
     readonly pointedAt?: GridPointedAt<Row>;
@@ -2292,7 +2298,9 @@ export class GridViewState {
     get filter(): GridFilter | undefined;
     static of(columns: readonly ViewStateColumnSource[], pinnedColumnCount: number, sorts?: readonly SortSpec[], filter?: GridFilter): GridViewState;
     get pinnedColumnCount(): number;
+    get pinnedTrailingColumnCount(): number;
     get sorts(): readonly SortSpec[];
+    withPinnedTrailing(count: number): GridViewState;
 }
 
 // @public

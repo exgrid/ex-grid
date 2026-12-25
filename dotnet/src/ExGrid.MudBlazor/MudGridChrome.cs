@@ -214,6 +214,7 @@ public sealed class MudGridChrome : IGridChrome
         GridCommandIds.ClearFilter => Icons.Material.Filled.FilterListOff,
         GridCommandIds.Hide => Icons.Material.Filled.VisibilityOff,
         GridCommandIds.Pin => Icons.Material.Filled.PushPin,
+        GridCommandIds.PinTrailing => Icons.Material.Filled.PushPin,
         GridCommandIds.Unpin => Icons.Material.Outlined.PushPin,
         GridCommandIds.SizeToFit => Icons.Material.Filled.FitScreen,
         GridCommandIds.MoveLeft => Icons.Material.Filled.KeyboardArrowLeft,

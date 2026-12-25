@@ -38,7 +38,7 @@ import type { TemporalLike } from '../chrome/operand-reading';
 import { filterOperatorsFor, searchWords, type FilterSpec, type GridFilter } from '../query/filter';
 import { parseClipboardBlock, type ClipboardBlock } from '../clipboard/clipboard-parse';
 import { GridPasteIntent } from '../clipboard/paste-intent';
-import { ColumnGeometry, type ColumnRange } from '../columns/column-geometry';
+import { ColumnGeometry, type ColumnBand, type ColumnRange } from '../columns/column-geometry';
 import { HeaderGroup, HeaderGroupLayout, type HeaderGroupToggle, type HiddenMark, type ResolvedHeaderGroup } from '../columns/header-groups';
 import { reorderColumns } from '../columns/header-reorder';
 import { decideOverflow } from '../columns/overflow-rules';
@@ -100,7 +100,7 @@ import { FontLedger } from './font-ledger';
 import { checkedGridFont, familyNames, fontKeyText, type FontKey, type FontReading, type GridFont, type MeasuredFont } from '../columns/measured-font';
 import { gridFontKey } from '../text-geometry';
 import { ClipboardLedger, type LedgerWrite } from './clipboard-ledger';
-import { ColumnStyles } from './column-styles';
+import { ColumnStyles, trailingEdge } from './column-styles';
 import { cellBox, editorAway, keyFieldBox, opensAnEdit } from './cell-editing';
 import {
     boundaryLeftPx, columnsResizedWith, dragThresholdPx, dropBoundaries, grabbedAt, guideLeftPx, nearestBoundary, type ColumnGesture, type GridColumnWidthChange,
@@ -486,6 +486,10 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly viewportHeight?: ViewportSize;
     /** How many columns from the left stay in place while the rest scroll (ADR-0004); none unless given. */
     readonly pinnedColumnCount?: number;
+    /** How many of the last columns stay at the right edge while the rest scroll (ADR-0857); none unless given. View State,
+     * as `pinnedColumnCount` is. In a Viewport too narrow to leave the scrolling columns 40 pixels between the two pinned
+     * blocks, neither is held until it widens. */
+    readonly pinnedTrailingColumnCount?: number;
     /** How many leading rows of the result stay under the header while the rest scroll (ADR-0600); none unless given.
      * Which rows they are is the order the source answers, and they stay rows of the result: selected, copied and
      * edited as any other. View State, as the pinned column count is. Refused under a pager, and over a source that
@@ -851,6 +855,10 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
      * and "Unpin all columns". The grid changes nothing until the Consumer hands back `pinnedColumnCount`.
      * Without it both commands are shown disabled. */
     readonly onPinnedCountChanged?: (count: number) => void;
+    /** Hears how many of the last columns the column menu asks to pin at the right edge (ADR-0857): "Pin from this column to
+     * the right", and "Unpin all columns", which asks for none at either edge. The grid changes nothing until the Consumer
+     * hands back `pinnedTrailingColumnCount`. Without it the command is left out. */
+    readonly onPinnedTrailingCountChanged?: (count: number) => void;
     /**
      * Hears that a `'stretch'` height has a parent that gives it none (ADR-0028, "A parent with no height is
      * named"): the browser reports the Viewport as tall as its header band, so no row can be painted. Heard once,
@@ -1367,6 +1375,7 @@ interface Taken<Row> {
     readonly width: ViewportSize;
     readonly height: ViewportSize;
     readonly pinnedCount: number;
+    readonly pinnedTrailingCount: number;
     readonly pinnedRows: PinnedRowCounts;
     readonly virtualiseColumns: boolean;
     readonly headerGroups: readonly HeaderGroup[];
@@ -1419,6 +1428,7 @@ interface Taken<Row> {
     readonly headerDisplay: GridHeaderDisplay;
     readonly onColumnHidden: ((column: string) => void) | undefined;
     readonly onPinnedCountChanged: ((count: number) => void) | undefined;
+    readonly onPinnedTrailingCountChanged: ((count: number) => void) | undefined;
     readonly onParentWithoutHeight: (() => void) | undefined;
     readonly onHeaderGroupToggled: ((toggle: HeaderGroupToggle) => void) | undefined;
     readonly rowToggle: RowToggles<Row> | undefined;
@@ -2284,6 +2294,7 @@ export class GridView<Row> {
     #width: ViewportSize = defaultViewportWidthPx;
     #height: ViewportSize = defaultViewportHeightPx;
     #pinnedCount = 0;
+    #pinnedTrailingCount = 0;
     // The Pinned Rows asked for (ADR-0600), and the source last told them.
     #pinnedRows: PinnedRowCounts = noPinnedRows;
     #pinnedRowsToldTo: GridSource<Row> | undefined;
@@ -2666,6 +2677,7 @@ export class GridView<Row> {
     #rowToggle: RowToggles<Row> | undefined;
     #rowToggleFocus: RowToggleFocus<Row> | undefined;
     #onPinnedCountChanged: ((count: number) => void) | undefined;
+    #onPinnedTrailingCountChanged: ((count: number) => void) | undefined;
     // The key an open edit follows, and the source it was told to (ADR-0440 section 5).
     #heldEditKey: { readonly source: GridSource<Row>; readonly key: RowKey } | undefined;
     // Who hears a stretched height with no parent height, and whether it has heard this one (ADR-0028).
@@ -3527,7 +3539,7 @@ export class GridView<Row> {
             source = options.source;
         }
 
-        const { pinnedColumnCount = 0, virtualiseColumns = true } = options;
+        const { pinnedColumnCount = 0, pinnedTrailingColumnCount = 0, virtualiseColumns = true } = options;
         const { cellMetrics, presentationDefaults: defaults }: { readonly cellMetrics?: unknown; readonly presentationDefaults?: unknown } = options;
         if (cellMetrics !== undefined && !(cellMetrics instanceof CellTextMetrics)) {
             throw new TypeError('cellMetrics is a CellTextMetrics: the widths the grid charges each glyph (ADR-0016).');
@@ -3596,10 +3608,17 @@ export class GridView<Row> {
         if (!Number.isSafeInteger(pinnedColumnCount) || pinnedColumnCount < 0) {
             throw new RangeError(`pinnedColumnCount is a whole number of at least 0, not ${pinnedColumnCount}.`);
         }
+        if (!Number.isSafeInteger(pinnedTrailingColumnCount) || pinnedTrailingColumnCount < 0) {
+            throw new RangeError(`pinnedTrailingColumnCount is a whole number of at least 0, not ${pinnedTrailingColumnCount}.`);
+        }
+        if (pinnedTrailingColumnCount > 0 && pinnedColumnCount + pinnedTrailingColumnCount > options.columns.length) {
+            throw new RangeError(`pinnedTrailingColumnCount is ${pinnedTrailingColumnCount} beside a pinnedColumnCount of ${pinnedColumnCount}: more than the `
+                + `${options.columns.length} columns there are, and a column is pinned at one edge (ADR-0857).`);
+        }
         const {
             onSelectionChanged, onRefused, onAction, onCellButtonPress, headerButton, onHeaderButtonPress, onPaste, pasteMaySpill, onClear, onUndo, onRedo, onEdit, onEditingChanged,
             onEditDiscarded, onEditNotOpened, onOverwriteNotice, onCellDoubleClick, onLeave, onColumnWidthChanged, onComputedColumnChanged, onColumnOrderChanged, contextCommands, commandLabel, hideCopyWithHeaders,
-            hideColumnMenu, onColumnHidden, onPinnedCountChanged, onParentWithoutHeight,
+            hideColumnMenu, onColumnHidden, onPinnedCountChanged, onPinnedTrailingCountChanged, onParentWithoutHeight,
         }: {
             readonly onSelectionChanged?: unknown; readonly onRefused?: unknown; readonly onAction?: unknown; readonly onCellButtonPress?: unknown; readonly onPaste?: unknown; readonly headerButton?: unknown; readonly onHeaderButtonPress?: unknown;
             readonly pasteMaySpill?: unknown;
@@ -3608,7 +3627,7 @@ export class GridView<Row> {
             readonly onOverwriteNotice?: unknown; readonly onCellDoubleClick?: unknown; readonly onLeave?: unknown;
             readonly onColumnWidthChanged?: unknown; readonly onComputedColumnChanged?: unknown; readonly onColumnOrderChanged?: unknown;
             readonly contextCommands?: unknown; readonly commandLabel?: unknown; readonly hideCopyWithHeaders?: unknown;
-            readonly hideColumnMenu?: unknown; readonly onColumnHidden?: unknown; readonly onPinnedCountChanged?: unknown;
+            readonly hideColumnMenu?: unknown; readonly onColumnHidden?: unknown; readonly onPinnedCountChanged?: unknown; readonly onPinnedTrailingCountChanged?: unknown;
             readonly onParentWithoutHeight?: unknown;
         } = options;
         if (onSelectionChanged !== undefined && typeof onSelectionChanged !== 'function') {
@@ -3770,6 +3789,9 @@ export class GridView<Row> {
         if (onPinnedCountChanged !== undefined && typeof onPinnedCountChanged !== 'function') {
             throw new TypeError('onPinnedCountChanged is a function of the Pinned Columns\' count.');
         }
+        if (onPinnedTrailingCountChanged !== undefined && typeof onPinnedTrailingCountChanged !== 'function') {
+            throw new TypeError('onPinnedTrailingCountChanged is a function of how many of the last columns are pinned (ADR-0857).');
+        }
         if (onParentWithoutHeight !== undefined && typeof onParentWithoutHeight !== 'function') {
             throw new TypeError('onParentWithoutHeight is a function of nothing.');
         }
@@ -3832,7 +3854,7 @@ export class GridView<Row> {
             throw new RangeError(`pasteByteCap is a whole number of at least one byte, not ${pasteByteCap}: the cap may be raised, `
                 + 'not used to switch pasting off (ADR-0005).');
         }
-        const { headerGroups, headerLayout } = this.#layoutOf(options.headerGroups, columns, pinnedColumnCount, columnsChanged,
+        const { headerGroups, headerLayout } = this.#layoutOf(options.headerGroups, columns, { leading: pinnedColumnCount, trailing: pinnedTrailingColumnCount }, columnsChanged,
             options.onHeaderGroupToggled !== undefined);
         // The band comes off the scroll budget, and the refusal names the band (ADR-0032): a Viewport that
         // cannot hold it and one row shows headers and no data, which reads as an empty result.
@@ -3870,7 +3892,7 @@ export class GridView<Row> {
         }
         return {
             source, own, rows: options.rows, metrics, declared: Object.freeze([...options.columns]), columns, autoWidths, columnsChanged,
-            width, height, pinnedCount: pinnedColumnCount, pinnedRows: checkedPinnedRows(options, source), virtualiseColumns, headerGroups, headerLayout,
+            width, height, pinnedCount: pinnedColumnCount, pinnedTrailingCount: pinnedTrailingColumnCount, pinnedRows: checkedPinnedRows(options, source), virtualiseColumns, headerGroups, headerLayout,
             onSelectionChanged: options.onSelectionChanged, copyCellCap, copyAnswer: options.copyAnswer, copyAnswerAsync: options.copyAnswerAsync, onRefused: options.onRefused, onAction: options.onAction,
             onCellButtonPress: options.onCellButtonPress, headerButton: options.headerButton, onHeaderButtonPress: options.onHeaderButtonPress,
             marks,
@@ -3890,7 +3912,7 @@ export class GridView<Row> {
             onColumnWidthChanged: options.onColumnWidthChanged, onComputedColumnChanged: options.onComputedColumnChanged, onColumnOrderChanged: options.onColumnOrderChanged,
             contextCommands: options.contextCommands, commandLabel: options.commandLabel, ariaLabel: options.ariaLabel, hideCopyWithHeaders: options.hideCopyWithHeaders === true,
             chrome: checkedChrome<Row>(options.chrome), hideColumnMenu: options.hideColumnMenu === true, headerDisplay, onColumnHidden: options.onColumnHidden,
-            onPinnedCountChanged: options.onPinnedCountChanged, onParentWithoutHeight: options.onParentWithoutHeight, onHeaderGroupToggled: options.onHeaderGroupToggled, rowToggle, culture, temporal,
+            onPinnedCountChanged: options.onPinnedCountChanged, onPinnedTrailingCountChanged: options.onPinnedTrailingCountChanged, onParentWithoutHeight: options.onParentWithoutHeight, onHeaderGroupToggled: options.onHeaderGroupToggled, rowToggle, culture, temporal,
             fontKey, onFontProblem: options.onFontProblem,
             onReplace: options.onReplace, findMatch: options.findMatch, findError: options.findError, countErrors: options.countErrors, findsHeaders: options.findsHeaders !== false,
             cellPaint: CellPaint.take(options, this.#cellPaint), headerClickSelects: headerClickSelects === true, formulaBar, grouping, showSearchBox: showSearchBox === true, showFilterBuilder: showFilterBuilder === true, columnPanel: columnPanelDeclaration(options, columns.map(({ column: { name } }) => name)), showFilterRow: filterPx > 0,
@@ -3975,8 +3997,8 @@ export class GridView<Row> {
 
     // The Header Groups taken and resolved against the columns' order and the pinned count (ADR-0032): the
     // layout in force kept while none of the three changed, so the header is not built again.
-    #layoutOf(groups: readonly GridHeaderGroup[] | undefined, columns: readonly ResolvedColumn<Row>[], pinnedCount: number,
-        columnsChanged: boolean, toggleHeard: boolean): { readonly headerGroups: readonly HeaderGroup[]; readonly headerLayout: HeaderGroupLayout } {
+    #layoutOf(groups: readonly GridHeaderGroup[] | undefined, columns: readonly ResolvedColumn<Row>[],
+        pinned: { readonly leading: number; readonly trailing: number }, columnsChanged: boolean, toggleHeard: boolean): { readonly headerGroups: readonly HeaderGroup[]; readonly headerLayout: HeaderGroupLayout } {
         if (groups === undefined) return { headerGroups: [], headerLayout: HeaderGroupLayout.empty };
         const given: unknown = groups;
         if (!Array.isArray(given)) throw new TypeError(`headerGroups is a list of Header Groups, not ${String(given)} (ADR-0032).`);
@@ -3988,7 +4010,7 @@ export class GridView<Row> {
             return new HeaderGroup(group);
         });
         if (headerGroups.length === 0) return { headerGroups, headerLayout: HeaderGroupLayout.empty };
-        if (!columnsChanged && pinnedCount === this.#pinnedCount && sameGroups(headerGroups, this.#headerGroups)) {
+        if (!columnsChanged && pinned.leading === this.#pinnedCount && pinned.trailing === this.#pinnedTrailingCount && sameGroups(headerGroups, this.#headerGroups)) {
             // A toggle stops being heard with no change to the groups: its refusal is asked whatever is kept (ADR-0400).
             // A layout resolved afresh asks it in resolve.
             HeaderGroupLayout.refuseToggles(headerGroups, toggleHeard);
@@ -3997,7 +4019,8 @@ export class GridView<Row> {
         const headerLayout = HeaderGroupLayout.resolve({
             groups: headerGroups,
             columnNames: columns.map(({ column }) => column.name),
-            pinnedCount,
+            pinnedCount: pinned.leading,
+            pinnedTrailingCount: pinned.trailing,
             toggleHeard,
         });
         return { headerGroups, headerLayout };
@@ -4074,6 +4097,7 @@ export class GridView<Row> {
         this.#width = taken.width;
         this.#height = taken.height;
         this.#pinnedCount = taken.pinnedCount;
+        this.#pinnedTrailingCount = taken.pinnedTrailingCount;
         // The source is told the counts whenever they or the source change, so it hands the Pinned Rows wherever the
         // Viewport stands (ADR-0600, section 6).
         const rowsMoved = taken.pinnedRows.leading !== this.#pinnedRows.leading || taken.pinnedRows.trailing !== this.#pinnedRows.trailing;
@@ -4202,6 +4226,7 @@ export class GridView<Row> {
         this.#headerDisplay = taken.headerDisplay;
         this.#onColumnHidden = taken.onColumnHidden;
         this.#onPinnedCountChanged = taken.onPinnedCountChanged;
+        this.#onPinnedTrailingCountChanged = taken.onPinnedTrailingCountChanged;
         this.#onParentWithoutHeight = taken.onParentWithoutHeight;
         this.#onHeaderGroupToggled = taken.onHeaderGroupToggled;
         this.#onFontProblem = taken.onFontProblem;
@@ -4684,7 +4709,7 @@ export class GridView<Row> {
         const geometry = this.#styles.geometry;
         const width = Math.max(1, viewportWidthPx);
         const leadPx = this.#resolveRowHeadingWidth();
-        if (geometry.count === widths.length && geometry.requestedPinnedCount === this.#pinnedCount
+        if (geometry.count === widths.length && geometry.requestedPinnedCount === this.#pinnedCount && geometry.requestedPinnedTrailingCount === this.#pinnedTrailingCount
             && geometry.viewportWidthPx === width && geometry.devicePixelRatio === this.#devicePixelRatio && this.#leadPx === leadPx
             && widths.every((px, c) => geometry.declaredWidthPxOf(c) === px)) {
             return;
@@ -4693,6 +4718,7 @@ export class GridView<Row> {
         this.#styles = new ColumnStyles(new ColumnGeometry({
             widthsPx: widths,
             pinnedCount: this.#pinnedCount,
+            pinnedTrailingCount: this.#pinnedTrailingCount,
             viewportWidthPx: width,
             leadWidthPx: leadPx,
             ...(this.#devicePixelRatio === undefined ? {} : { devicePixelRatio: this.#devicePixelRatio }),
@@ -9935,7 +9961,7 @@ export class GridView<Row> {
         const stands = geometry.count === this.#columns.length;
         const field = (c: number): FilterRowField => {
             const { column, header } = itemAt(this.#columns, c);
-            const pinned = c < geometry.pinnedCount;
+            const pinned = geometry.isHeld(c);
             return {
                 name: column.name, index: c, pinned, style: pinned ? this.#styles.pinnedCell(c) : this.#styles.cell(c),
                 awayStyle: `position: absolute; left: ${geometry.offsetPxOf(c)}px; width: ${geometry.widthPxOf(c)}px`,
@@ -9946,11 +9972,12 @@ export class GridView<Row> {
             };
         };
         const scrollable = this.#scrollable;
-        const painted = Array.from({ length: geometry.pinnedCount }, (_, c) => c)
-            .concat(scrollable === undefined ? [] : Array.from({ length: scrollable.count }, (_, i) => scrollable.start + i));
+        const slice = scrollable === undefined ? [] : Array.from({ length: scrollable.count }, (_, i) => scrollable.start + i);
+        const painted = [...geometry.heldColumns, ...slice].toSorted((a, b) => a - b);
         row.paint({
             topPx: this.#headerPx, heightPx: this.#metrics.headerHeightPx, rowIndex: headerRowsOf(this.#headerLayout) + 1,
             lead: this.#rowHeadingStyle, gap: scrollable !== undefined && this.#styles.hasGap(scrollable.start) ? this.#styles.gap(scrollable.start) : undefined,
+            trailing: { first: geometry.firstTrailing, gap: this.#styles.gapBeforeTrailing(scrollable) },
             fields: stands ? painted.map(field) : [],
             fieldOf: name => {
                 const c = stands ? this.#columnNamed(name) : undefined;
@@ -10028,7 +10055,8 @@ export class GridView<Row> {
 
     // The declarations a Column Panel is opened on, as text to compare: the choices, the columns in their order and the pinned count.
     #columnPanelSubject(): string {
-        return JSON.stringify([this.#columnPanel?.choices, this.#columns.map(({ column: { name } }) => name), this.#styles.geometry.requestedPinnedCount]);
+        return JSON.stringify([this.#columnPanel?.choices, this.#columns.map(({ column: { name } }) => name), this.#styles.geometry.requestedPinnedCount,
+            this.#styles.geometry.requestedPinnedTrailingCount]);
     }
 
     // The Column Panel that stands, and what it was opened on; none once its frame is no longer the popover.
@@ -10050,7 +10078,8 @@ export class GridView<Row> {
         if (this.#pointedAtNow() || !this.#commitEdit()) return false;
         const panel = new ColumnPanel(this.#root.ownerDocument, {
             id: `${this.#ids}columns`,
-            entries: columnPanelEntries(declared.choices, this.#columns.map(({ column: { name } }) => name), this.#styles.geometry.requestedPinnedCount),
+            entries: columnPanelEntries(declared.choices, this.#columns.map(({ column: { name } }) => name), this.#styles.geometry.requestedPinnedCount,
+                this.#styles.geometry.requestedPinnedTrailingCount),
             words: id => this.#labelOf(id),
             apply: chosen => {
                 this.#closePopover(true);
@@ -10822,7 +10851,7 @@ export class GridView<Row> {
     // Column's stands still, any other's moves with the scroll.
     #cellLeftPx(column: number): number {
         const columns = this.#styles.geometry;
-        return columns.offsetPxOf(column) - (column < columns.pinnedCount ? 0 : this.#scrollLeftPx);
+        return columns.offsetPxOf(column) + columns.heldShiftPx(column, this.#scrollLeftPx) - this.#scrollLeftPx;
     }
 
     // Opens the Context Menu on `cell`, at (leftPx, topPx) in the Viewport's readable box: the core's commands,
@@ -11391,6 +11420,9 @@ export class GridView<Row> {
         const geometry = this.#styles.geometry;
         const hidden = this.#onColumnHidden;
         const pinned = this.#onPinnedCountChanged;
+        const pinnedTrailing = this.#onPinnedTrailingCountChanged;
+        const { requestedPinnedCount: leading, requestedPinnedTrailingCount: trailing } = geometry;
+        const last = this.#columns.length - column;
         const widths = this.#onColumnWidthChanged;
         const filter = this.#state.filter;
         const filtered = filter !== undefined && Object.hasOwn(filter.columns, name);
@@ -11401,9 +11433,15 @@ export class GridView<Row> {
             coreCommand(gridCommandIds.hide, hidden !== undefined, () => { hidden?.(name); }),
             // Never a pin the grid would refuse: a boundary through a Header Group cannot be drawn honestly
             // (ADR-0032).
-            coreCommand(gridCommandIds.pin, pinned !== undefined && geometry.requestedPinnedCount !== column + 1
+            coreCommand(gridCommandIds.pin, pinned !== undefined && leading !== column + 1 && column < this.#columns.length - trailing
                 && this.#headerLayout.allowsPinnedCount(column + 1), () => { pinned?.(column + 1); }),
-            coreCommand(gridCommandIds.unpin, pinned !== undefined && geometry.requestedPinnedCount > 0, () => { pinned?.(0); }),
+            // The columns from this one on, at the right edge (ADR-0857): the boundary before it is the one asked about.
+            ...(pinnedTrailing === undefined ? [] : [coreCommand(gridCommandIds.pinTrailing,
+                trailing !== last && column >= leading && this.#headerLayout.allowsPinnedCount(column), () => { pinnedTrailing(last); })]),
+            coreCommand(gridCommandIds.unpin, (pinned !== undefined && leading > 0) || (pinnedTrailing !== undefined && trailing > 0), () => {
+                if (leading > 0) pinned?.(0);
+                if (trailing > 0) pinnedTrailing?.(0);
+            }),
             coreCommand(gridCommandIds.sizeToFit, widths !== undefined && itemAt(this.#columns, column).paintsValue, () => {
                 widths?.({ column: name, widthPx: this.#fittedPx(column) });
             }),
@@ -11502,7 +11540,7 @@ export class GridView<Row> {
             return;
         }
         const geometry = this.#styles.geometry;
-        const rides = column < geometry.pinnedCount ? this.#scrollLeftPx : 0;
+        const rides = geometry.heldShiftPx(column, this.#scrollLeftPx);
         const leftPx = handle.dragLeftPx ?? (handle.kind === 'resize'
             ? guideLeftPx(geometry, column, geometry.declaredWidthPxOf(column), this.#scrollLeftPx)
             : rides + geometry.offsetPxOf(column) + (geometry.widthPxOf(column) / 2));
@@ -11531,7 +11569,7 @@ export class GridView<Row> {
             this.#beginColumnGesture({ kind: 'resize', name: handle.name, startClientX: event.clientX, startWidthPx }, true);
             this.#showGestureLine('ex-resize-guide', guideLeftPx(geometry, column, startWidthPx, this.#scrollLeftPx));
         } else {
-            const rides = column < geometry.pinnedCount ? this.#scrollLeftPx : 0;
+            const rides = geometry.heldShiftPx(column, this.#scrollLeftPx);
             this.#beginColumnGesture({
                 kind: 'reorder', names: this.#columns.map(({ column: { name } }) => name), unitFirst: column, unitCount: 1,
                 startClientX: event.clientX, startContentX: rides + geometry.offsetPxOf(column) + (geometry.widthPxOf(column) / 2),
@@ -13478,7 +13516,7 @@ export class GridView<Row> {
 
     // The range whose fill handle a press lands on, or `undefined`: arithmetic, as every other press on the rows is
     // (ADR-0008), at the place the handle is painted, with a grab box twice its side about its centre. A handle
-    // not painted, or scrolled under the Pinned Columns or the Row Headings, cannot be grabbed, as it cannot be
+    // not painted, or scrolled under the Pinned Columns at either edge or the Row Headings, cannot be grabbed, as it cannot be
     // seen; and a press on a Row Heading is the Heading's, though a whole row's handle stands beside it.
     #fillHandleUnder(event: MouseEvent): SelectionRange | undefined {
         const handle = this.#fillHandle();
@@ -13491,14 +13529,16 @@ export class GridView<Row> {
         const size = this.#metrics.fillHandleSizePx;
         const rowHeight = this.#metrics.rowHeightPx;
         const readable = this.#readableEdge(visible, geometry);
-        const pinnedCorner = handleCell(handle.range, handle.corner).column < columns.pinnedCount;
+        const cornerBand = columns.bandOf(handleCell(handle.range, handle.corner).column);
         // Grabbed only where it is painted: the same judgement the layer makes.
-        if (paintedHandle(handle.range, handle.corner, columns, rowHeight, visible, size, pinnedCorner, readable) === undefined) return undefined;
+        if (paintedHandle(handle.range, handle.corner, columns, rowHeight, visible, size, cornerBand, readable) === undefined) return undefined;
         const [x, y] = handleCentrePx(handle.range, handle.corner, columns, rowHeight, visible.start, size, readable);
         const scrollLeft = readable.leftPx - columns.pinnedWidthPx;
         // The pinned layer stays put as the content pans, and the press is read in the content's coordinates.
-        if (!pinnedCorner && x - scrollLeft < columns.pinnedWidthPx) return undefined;
-        const centreX = pinnedCorner ? x + scrollLeft : x;
+        const held = cornerBand !== 'scrollable';
+        if (!held && (x - scrollLeft < columns.pinnedWidthPx
+            || (columns.pinnedTrailingCount > 0 && x - scrollLeft > columns.viewportWidthPx - columns.pinnedTrailingWidthPx))) return undefined;
+        const centreX = held ? x + scrollLeft : x;
         return Math.abs(point.x - centreX) <= size && Math.abs(point.y - y) <= size ? handle.range : undefined;
     }
 
@@ -14398,7 +14438,7 @@ export class GridView<Row> {
 
     #cellIsPainted(position: CellPosition): boolean {
         if (!this.#rowIsPainted(position.row)) return false;
-        if (position.column < this.#styles.geometry.pinnedCount) return true;
+        if (this.#styles.geometry.isHeld(position.column)) return true;
         const columns = this.#scrollable;
         return !this.#placeholderMode && columns !== undefined
             && position.column >= columns.start && position.column < columns.start + columns.count;
@@ -14745,9 +14785,12 @@ export class GridView<Row> {
         const button = this.#buttonBesideFocus();
         if (button === undefined) return undefined;
         const { geometry } = this.#styles;
+        const { focus } = this.#held.selection;
+        // The trailing Pinned Columns stand over the readable area's right end (ADR-0857).
+        const readablePx = geometry.viewportWidthPx - geometry.pinnedTrailingWidthPx;
         return {
-            declared: button.declared, sizePx: this.#metrics.menuButtonWidthPx, pinnedRightPx: geometry.viewportWidthPx,
-            scrollableRightPx: Math.min(Math.max(this.#scrollLeftPx, 0), geometry.maxScrollLeftPx) + geometry.viewportWidthPx,
+            declared: button.declared, sizePx: this.#metrics.menuButtonWidthPx, pinnedRightPx: focus !== undefined && geometry.bandOf(focus.column) === 'trailing' ? geometry.viewportWidthPx : readablePx,
+            scrollableRightPx: Math.min(Math.max(this.#scrollLeftPx, 0), geometry.maxScrollLeftPx) + readablePx,
         };
     }
 
@@ -15340,12 +15383,12 @@ export class GridView<Row> {
     #selectionInView(ranges: readonly SelectionRange[]): boolean {
         const visible = this.#visible;
         if (visible === undefined) return true;
-        const pinned = this.#styles.geometry.pinnedCount;
+        const { pinnedCount, pinnedTrailingCount, firstTrailing } = this.#styles.geometry;
         const scrollable = this.#scrollable;
         // The rows of the bands of Pinned Rows are painted wherever the others stand (ADR-0600).
         const painted = [visible, this.#bandRows(this.#bandTop), this.#bandRows(this.#bandBottom), ...this.#heldRows.map(row => rowRange(row, 1))].flatMap(rows => (rows === undefined ? [] : [rows]));
         return ranges.some(range => painted.some(rows => range.topRow < rows.start + rows.count && bottomRow(range) >= rows.start)
-            && (range.leftColumn < pinned
+            && (range.leftColumn < pinnedCount || (pinnedTrailingCount > 0 && rightColumn(range) >= firstTrailing)
                 || (scrollable !== undefined && range.leftColumn < scrollable.start + scrollable.count && rightColumn(range) >= scrollable.start)));
     }
 
@@ -15543,7 +15586,8 @@ export class GridView<Row> {
         const top = this.#bandHeightPx + (held || geometry === undefined ? 0
             : geometry.leadingBandPx + (at === undefined ? 0 : geometry.groupRowsClearancePx(at.row)));
         const bottom = held || geometry === undefined ? 0 : geometry.trailingBandPx;
-        return `${top}px 0px ${bottom}px ${pinnedColumn ? 0 : this.#styles.geometry.pinnedWidthPx}px`;
+        const { pinnedWidthPx, pinnedTrailingWidthPx } = this.#styles.geometry;
+        return `${top}px ${pinnedColumn ? 0 : pinnedTrailingWidthPx}px ${bottom}px ${pinnedColumn ? 0 : pinnedWidthPx}px`;
     }
 
     // The scroller declares it as its scroll padding only while the Cell Editor stands, which is when a caret is
@@ -15552,7 +15596,7 @@ export class GridView<Row> {
     // With no edit open the Keyboard Field carries its own, as a scroll margin (#paintKeyField).
     #scrollPadding(): string {
         const edit = this.#edit;
-        return edit === undefined ? '' : `; scroll-padding: ${this.#scrollClearance(edit.cell, edit.cell.column < this.#styles.geometry.pinnedCount)}`;
+        return edit === undefined ? '' : `; scroll-padding: ${this.#scrollClearance(edit.cell, this.#styles.geometry.isHeld(edit.cell.column))}`;
     }
 
     #paintHeader(): void {
@@ -15692,6 +15736,8 @@ export class GridView<Row> {
             if (this.#styles.hasGap(scrollable.start)) cells.push(this.#gap(scrollable.start));
             for (let c = scrollable.start; c < scrollable.start + scrollable.count; c++) headerCell(c, false);
         }
+        cells.push(...this.#gapBeforeTrailing(scrollable));
+        for (let c = this.#styles.geometry.firstTrailing; c < this.#columns.length; c++) headerCell(c, true);
         if (tiered) {
             let tiers = this.#paintedTiers;
             if (tiers === undefined || tiers.styles !== this.#styles || tiers.columns !== this.#columns || tiers.layout !== layout
@@ -15746,7 +15792,7 @@ export class GridView<Row> {
         // Until the column geometry stands for these columns, as under a stretched axis not yet reported,
         // the band paints no rectangles, as the rows paint nothing (ADR-0028).
         if (geometry.count !== this.#columns.length) return row;
-        const held = (group: ResolvedHeaderGroup): boolean => group.pinned && !geometry.isPinningSuspended;
+        const held = (group: ResolvedHeaderGroup): boolean => geometry.isHeld(group.firstColumn);
         const groupElement = (group: ResolvedHeaderGroup): HTMLElement => {
             const element = this.#groupElement(group);
             painted.push({ element, id: groupHeaderId(group) });
@@ -15774,13 +15820,15 @@ export class GridView<Row> {
         const geometry = this.#styles.geometry;
         const tierPx = this.#metrics.headerHeightPx;
         const last = group.firstColumn + group.memberCount - 1;
-        const leftPx = geometry.offsetPxOf(group.firstColumn);
-        const widthPx = geometry.offsetPxOf(last) + geometry.widthPxOf(last) - leftPx;
+        const contentLeftPx = geometry.offsetPxOf(group.firstColumn);
+        const leftPx = contentLeftPx + geometry.heldOriginPx(geometry.bandOf(group.firstColumn));
+        const widthPx = geometry.offsetPxOf(last) + geometry.widthPxOf(last) - contentLeftPx;
         const topPx = (this.#headerLayout.tierCount - group.topTier) * tierPx;
         const heightPx = group.tierSpan * tierPx;
         const element = this.#root.ownerDocument.createElement('div');
         element.className = 'ex-header-group';
-        writeStyle(element, `left: ${leftPx}px; top: ${topPx}px; width: ${widthPx}px; height: ${heightPx}px; line-height: ${heightPx}px`);
+        writeStyle(element, `left: ${leftPx}px; top: ${topPx}px; width: ${widthPx}px; height: ${heightPx}px; line-height: ${heightPx}px`
+            + (geometry.pinnedTrailingCount > 0 && group.firstColumn === geometry.firstTrailing ? `; ${trailingEdge}` : ''));
         element.setAttribute('role', 'columnheader');
         element.setAttribute('aria-colindex', String(group.firstColumn + 1));
         element.setAttribute('aria-colspan', String(group.memberCount));
@@ -15873,10 +15921,10 @@ export class GridView<Row> {
         }
 
         const geometry = this.#styles.geometry;
-        const stylesIn = (pinnedLayer: boolean): readonly string[] =>
-            marks.columns.flatMap(run => present(columnMark(run, geometry, pinnedLayer, topPx, heightPx)));
-        const pinnedStyles = stylesIn(true);
-        const scrollableStyles = stylesIn(false);
+        const stylesIn = (band: ColumnBand): readonly string[] =>
+            marks.columns.flatMap(run => present(columnMark(run, geometry, band, topPx, heightPx)));
+        const pinnedStyles = geometry.pinnedTrailingCount === 0 ? stylesIn('leading') : [...stylesIn('leading'), ...stylesIn('trailing')];
+        const scrollableStyles = stylesIn('scrollable');
         let elements: { readonly pinned: HTMLElement | undefined; readonly scrollable: readonly HTMLElement[] };
         if (painted !== undefined && sameItems(painted.pinnedStyles, pinnedStyles) && sameItems(painted.scrollableStyles, scrollableStyles)) {
             // The same rectangles: a header rebuilt by a scroll or a Sort takes the marks it had back,
@@ -15928,9 +15976,19 @@ export class GridView<Row> {
     }
 
     #gap(firstScrollable: number): HTMLElement {
+        return this.#gapOf(this.#styles.gap(firstScrollable));
+    }
+
+    // The gap ahead of the trailing Pinned Columns, or none where every scrollable column up to them is painted (ADR-0857).
+    #gapBeforeTrailing(painted: ColumnRange | undefined): readonly HTMLElement[] {
+        const style = this.#styles.gapBeforeTrailing(painted);
+        return style === undefined ? [] : [this.#gapOf(style)];
+    }
+
+    #gapOf(style: string): HTMLElement {
         const gap = this.#root.ownerDocument.createElement('div');
         gap.className = 'ex-gap';
-        writeStyle(gap, this.#styles.gap(firstScrollable));
+        writeStyle(gap, style);
         gap.setAttribute('aria-hidden', 'true');
         return gap;
     }
@@ -16032,7 +16090,7 @@ export class GridView<Row> {
             if (lookup !== undefined) {
                 const columns = this.#columns;
                 this.#appearances.begin((row, c) => lookup(row, itemAt(columns, c).column), lookup, paint.edgeBorder, columns,
-                    columns.length, this.#styles.geometry.pinnedCount, scrollableNow);
+                    columns.length, this.#styles.geometry.pinnedCount, scrollableNow, this.#styles.geometry.pinnedTrailingCount);
             }
             // A hidden marker after every painted row while the Row Headings stand, which the stylesheet paints that
             // row's heading from (ADR-0008, 2026-10-13): no row learns the Selection, and the markers' count never
@@ -16423,7 +16481,7 @@ export class GridView<Row> {
         }
         edit.slot?.review();
         if (edit.dialog !== undefined) return [];
-        if (edit.cell.column < this.#styles.geometry.pinnedCount) {
+        if (this.#styles.geometry.isHeld(edit.cell.column)) {
             const anchor = band === undefined ? this.#editorPinned : band.editorPinned;
             if (element.parentNode !== anchor) anchor.append(element);
             if (layer !== undefined && layer.nextSibling !== element) anchor.insertBefore(layer, element);
@@ -16678,7 +16736,7 @@ export class GridView<Row> {
     }
 
     // A row: the Pinned Columns, then one gap for what is virtualised away to the left, then the scrollable
-    // columns on screen (ADR-0004). Mid-fling only the pinned cells are painted, and the row says it is busy.
+    // columns on screen (ADR-0004), then a gap for those to the right and the trailing Pinned Columns (ADR-0857). Mid-fling only the pinned cells are painted, and the row says it is busy.
     #rowElement(row: Row, index: number, scrollable: ColumnRange | undefined, marks: MatchMarks<Row> | undefined,
         current: number, paint: RowPaint<Row>, stripe: boolean): { readonly element: HTMLElement; readonly matched: string } {
         const element = this.#root.ownerDocument.createElement('div');
@@ -16704,6 +16762,8 @@ export class GridView<Row> {
             if (this.#styles.hasGap(scrollable.start)) element.append(this.#gap(scrollable.start));
             for (let c = scrollable.start; c < scrollable.start + scrollable.count; c++) element.append(cell(c, false));
         }
+        element.append(...this.#gapBeforeTrailing(scrollable));
+        for (let c = this.#styles.geometry.firstTrailing; c < this.#styles.geometry.count; c++) element.append(cell(c, true));
         return { element, matched };
     }
 
@@ -16726,6 +16786,7 @@ export class GridView<Row> {
         if (scrollable !== undefined) {
             for (let c = scrollable.start; c < scrollable.start + scrollable.count; c++) matched += markKey(c, this.#markOf(row, c, marks, current));
         }
+        for (let c = this.#styles.geometry.firstTrailing; c < this.#styles.geometry.count; c++) matched += markKey(c, this.#markOf(row, c, marks, current));
         return matched;
     }
 

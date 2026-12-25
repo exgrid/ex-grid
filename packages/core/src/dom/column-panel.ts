@@ -5,8 +5,14 @@ import {
     columnsChosen, movedTo, peersOf, placeAmong, unitAt, type ColumnPanelEntry,
 } from '../chrome/column-panel-model';
 import { columnPanelLabelIds } from '../chrome/column-panel-words';
+import type { ColumnBand } from '../columns/column-geometry';
 import { isA } from './any-window';
 import type { ColumnsChosen } from './column-choice';
+
+/** The heading over each band's columns, while any is pinned. */
+const headOf: Readonly<Record<ColumnBand, string>> = Object.freeze({
+    leading: columnPanelLabelIds.pinned, scrollable: columnPanelLabelIds.scrolling, trailing: columnPanelLabelIds.pinnedTrailing,
+});
 
 /** What the panel needs of the grid. */
 export interface ColumnPanelHooks {
@@ -134,17 +140,17 @@ export class ColumnPanel {
         const listed = this.#listed();
         this.#rows.clear();
         const parts: HTMLElement[] = [];
-        const heads = listed.some(entry => entry.pinned);
+        const heads = listed.some(entry => entry.band !== 'scrollable');
         let open: readonly string[] = [];
-        let pinned: boolean | undefined;
+        let band: ColumnBand | undefined;
         listed.forEach((entry, index) => {
-            if (heads && entry.pinned !== pinned) {
+            if (heads && entry.band !== band) {
                 const head = this.#made('div', 'ex-column-panel-head', {});
-                head.textContent = words(entry.pinned ? columnPanelLabelIds.pinned : columnPanelLabelIds.scrolling);
+                head.textContent = words(headOf[entry.band]);
                 parts.push(head);
                 open = [];
             }
-            pinned = entry.pinned;
+            band = entry.band;
             entry.groups.forEach((label, depth) => {
                 if (entry.groups.slice(0, depth + 1).every((each, i) => open[i] === each)) return;
                 const { first, count } = unitAt(listed, index, depth);

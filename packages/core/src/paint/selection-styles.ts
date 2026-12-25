@@ -13,9 +13,11 @@
 //
 // A range spanning the pinned boundary is painted in two layers (ADR-0004): its pinned part travels with
 // the Pinned Columns while the rest pans underneath. The fill handle stands in whichever layer its corner
-// does (ADR-0050, item 5).
+// does (ADR-0050, item 5). The layer held with the Pinned Columns paints both blocks, a rectangle for each it
+// reaches: the trailing block's stand where the furthest scroll would put them (ADR-0857), so its `band` is
+// named here and never which element paints it.
 
-import type { ColumnGeometry } from '../columns/column-geometry';
+import type { ColumnBand, ColumnGeometry } from '../columns/column-geometry';
 import { itemAt, unreachable } from '../must';
 import type { CellPosition } from '../selection/cell';
 import type { FillHandleCorner } from '../selection/fill-rules';
@@ -58,7 +60,7 @@ const outlineSideStyles: readonly string[] = Object.freeze(Array.from({ length: 
 // with it.
 const flushPx = 0.01;
 
-/** The columns of a rectangle on one side of the pinned boundary. */
+/** The columns of a rectangle in one band. */
 interface Side {
     readonly first: number;
     readonly last: number;
@@ -85,13 +87,13 @@ export function cellRange(cell: CellPosition): SelectionRange {
  */
 export function box(
     range: SelectionRange, focus: CellPosition, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange,
-    pinnedLayer: boolean, cover: OutlineCover,
+    band: ColumnBand, cover: OutlineCover,
 ): string | undefined {
     if (rangeCellCount(range) === 1 && rangeContains(range, focus)) return undefined;
-    const style = whole(range, columns, rowHeightPx, painted, pinnedLayer, rowHeightPx);
-    const side = sideOf(range, columns, pinnedLayer);
+    const style = whole(range, columns, rowHeightPx, painted, band, rowHeightPx);
+    const side = sideOf(range, columns, band);
     if (style === undefined || side === undefined) return undefined;
-    return style + outlineSides(range.topRow, side.first, columns, pinnedLayer, cover, true);
+    return style + outlineSides(range.topRow, side.first, columns, band, cover, true);
 }
 
 /**
@@ -103,15 +105,15 @@ export function box(
  */
 export function tint(
     range: SelectionRange, focus: CellPosition, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange,
-    pinnedLayer: boolean,
+    band: ColumnBand,
 ): string | undefined {
-    const side = sideOf(range, columns, pinnedLayer);
+    const side = sideOf(range, columns, band);
     if (side === undefined || focusAlone(range, side, focus)) return undefined;
     const rows = clip(range, painted);
     if (rows === undefined) return undefined;
     const leftPx = columns.offsetPxOf(side.first);
-    let style = rect(leftPx, columns.offsetPxOf(side.last + 1) - leftPx, rows, rowHeightPx, painted.start);
-    if (rangeContains(range, focus) && sideOf(cellRange(focus), columns, pinnedLayer) !== undefined
+    let style = rect(leftPx + columns.heldOriginPx(band), columns.offsetPxOf(side.last + 1) - leftPx, rows, rowHeightPx, painted.start);
+    if (rangeContains(range, focus) && sideOf(cellRange(focus), columns, band) !== undefined
         && focus.row >= rows.top && focus.row < rows.top + rows.count) {
         const holeLeftPx = columns.offsetPxOf(focus.column) - leftPx;
         const holeRightPx = columns.offsetPxOf(focus.column + 1) - leftPx;
@@ -126,60 +128,61 @@ export function tint(
 
 /** Whether one layer paints a tint for a selected range, exactly when {@link tint} answers one: what
  * decides whether the pinned shade layer is emitted at all (ADR-0206). */
-export function tinted(range: SelectionRange, focus: CellPosition, columns: ColumnGeometry, painted: RowRange, pinnedLayer: boolean): boolean {
-    const side = sideOf(range, columns, pinnedLayer);
+export function tinted(range: SelectionRange, focus: CellPosition, columns: ColumnGeometry, painted: RowRange, band: ColumnBand): boolean {
+    const side = sideOf(range, columns, band);
     return side !== undefined && !focusAlone(range, side, focus) && clip(range, painted) !== undefined;
 }
 
 /** Whether a rectangle has a part in one layer among the painted rows. */
-export function reaches(range: SelectionRange, columns: ColumnGeometry, painted: RowRange, pinnedLayer: boolean): boolean {
-    return sideOf(range, columns, pinnedLayer) !== undefined && clip(range, painted) !== undefined;
+export function reaches(range: SelectionRange, columns: ColumnGeometry, painted: RowRange, band: ColumnBand): boolean {
+    return sideOf(range, columns, band) !== undefined && clip(range, painted) !== undefined;
 }
 
 /**
  * A rectangle painted whole in one layer and clipped to that layer's side of the pinned boundary, or
  * `undefined` when the layer holds no part of it: how a selected range's box is painted, and how a
  * Reference Outline is (ADR-0057). The clip lets what is drawn past the edges show for `outsidePx` on
- * every side but the boundary: zero for what is drawn inside the edge.
+ * every side but a boundary it crosses: zero for what is drawn inside the edge.
  */
 export function whole(
-    range: SelectionRange, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange, pinnedLayer: boolean,
+    range: SelectionRange, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange, band: ColumnBand,
     outsidePx = 0,
 ): string | undefined {
     const rows = clip(range, painted);
-    if (sideOf(range, columns, pinnedLayer) === undefined || rows === undefined) return undefined;
+    if (sideOf(range, columns, band) === undefined || rows === undefined) return undefined;
     const leftPx = columns.offsetPxOf(range.leftColumn);
     const rightPx = columns.offsetPxOf(rightColumn(range) + 1);
-    let style = rect(leftPx, rightPx - leftPx, rows, rowHeightPx, painted.start);
-    if (sideOf(range, columns, !pinnedLayer) !== undefined) {
-        const boundaryPx = columns.offsetPxOf(columns.pinnedCount);
-        const o = outsidePx > 0 ? `${-outsidePx}px` : '0';
-        style += pinnedLayer
-            ? `; clip-path: inset(${o} ${rightPx - boundaryPx}px ${o} ${o})`
-            : `; clip-path: inset(${o} ${o} ${o} ${boundaryPx - leftPx}px)`;
-    }
-    return style;
+    const style = rect(leftPx + columns.heldOriginPx(band), rightPx - leftPx, rows, rowHeightPx, painted.start);
+    // Cut at each edge of the band the range runs on past, and open by `outsidePx` at the others.
+    const [firstOfBand, endOfBand] = extentOf(columns, band);
+    const cutLeft = range.leftColumn < firstOfBand;
+    const cutRight = rightColumn(range) >= endOfBand;
+    if (!cutLeft && !cutRight) return style;
+    const open = outsidePx > 0 ? `${-outsidePx}px` : '0';
+    const right = cutRight ? `${rightPx - columns.offsetPxOf(endOfBand)}px` : open;
+    const left = cutLeft ? `${columns.offsetPxOf(firstOfBand) - leftPx}px` : open;
+    return `${style}; clip-path: inset(${open} ${right} ${open} ${left})`;
 }
 
 /** A rectangle of the Copied Range as one layer paints it (ADR-0170): whole and clipped to the layer's
  * side, as a selected range is, with covered sides kept inside so the dashes stay visible. */
 export function copied(
-    range: SelectionRange, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange, pinnedLayer: boolean, cover: OutlineCover,
+    range: SelectionRange, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange, band: ColumnBand, cover: OutlineCover,
 ): string | undefined {
-    const style = whole(range, columns, rowHeightPx, painted, pinnedLayer, rowHeightPx);
-    const side = sideOf(range, columns, pinnedLayer);
+    const style = whole(range, columns, rowHeightPx, painted, band, rowHeightPx);
+    const side = sideOf(range, columns, band);
     if (style === undefined || side === undefined) return undefined;
-    return style + outlineSides(range.topRow, side.first, columns, pinnedLayer, cover, false);
+    return style + outlineSides(range.topRow, side.first, columns, band, cover, false);
 }
 
 /** The Focus as one layer paints it: its cell, cut to the layer's side, with the sides of its outline that
  * stay inside the cell; `undefined` when the layer holds no part of it. */
 export function focusStyle(
-    focus: CellPosition, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange, pinnedLayer: boolean, cover: OutlineCover,
+    focus: CellPosition, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange, band: ColumnBand, cover: OutlineCover,
 ): string | undefined {
-    const style = part(cellRange(focus), columns, rowHeightPx, painted, pinnedLayer);
+    const style = part(cellRange(focus), columns, rowHeightPx, painted, band);
     if (style === undefined) return undefined;
-    return style + outlineSides(focus.row, focus.column, columns, pinnedLayer, cover, true);
+    return style + outlineSides(focus.row, focus.column, columns, band, cover, true);
 }
 
 /** Where a Reference Outline is grabbed (ADR-0480): an edge, which moves the Reference, or a corner square, which
@@ -222,26 +225,27 @@ export function gripCursor(kind: ReferenceGripKind): 'move' | 'nwse' | 'nesw' {
  * squares come last, so a corner is a corner's.
  */
 export function referenceGrips(
-    range: SelectionRange, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange, pinnedLayer: boolean,
+    range: SelectionRange, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange, band: ColumnBand,
     gripPx: number, squarePx: number, readableLeftPx: number, named: SelectionRange = range,
 ): readonly ReferenceGripBox[] {
-    const side = sideOf(range, columns, pinnedLayer);
+    const side = sideOf(range, columns, band);
     const rows = clip(range, painted);
     if (side === undefined || rows === undefined) return [];
     const rowPainted = (row: number): boolean => row >= painted.start - 1 && row <= painted.start + painted.count;
-    const hasLeft = sideOf(cellRange({ row: range.topRow, column: range.leftColumn }), columns, pinnedLayer) !== undefined
+    const hasLeft = sideOf(cellRange({ row: range.topRow, column: range.leftColumn }), columns, band) !== undefined
         && range.leftColumn === named.leftColumn;
-    const hasRight = sideOf(cellRange({ row: range.topRow, column: rightColumn(range) }), columns, pinnedLayer) !== undefined
+    const hasRight = sideOf(cellRange({ row: range.topRow, column: rightColumn(range) }), columns, band) !== undefined
         && rightColumn(range) === rightColumn(named);
     // An edge where the grid's extent cut the range, the Reference naming cells past it, is no edge of the Reference.
     const hasTop = rowPainted(range.topRow) && range.topRow === named.topRow;
     const hasBottom = rowPainted(bottomRow(range)) && bottomRow(range) === bottomRow(named);
-    const leftX = columns.offsetPxOf(range.leftColumn);
-    const rightX = columns.offsetPxOf(rightColumn(range) + 1);
+    const originPx = columns.heldOriginPx(band);
+    const leftX = columns.offsetPxOf(range.leftColumn) + originPx;
+    const rightX = columns.offsetPxOf(rightColumn(range) + 1) + originPx;
     const topY = (range.topRow - painted.start) * rowHeightPx;
     const bottomY = (bottomRow(range) + 1 - painted.start) * rowHeightPx;
-    const spanLeft = Math.max(columns.offsetPxOf(side.first), readableLeftPx);
-    const spanRight = columns.offsetPxOf(side.last + 1);
+    const spanLeft = Math.max(columns.offsetPxOf(side.first) + originPx, readableLeftPx);
+    const spanRight = columns.offsetPxOf(side.last + 1) + originPx;
     const spanTop = (rows.top - painted.start) * rowHeightPx;
     const spanBottom = spanTop + (rows.count * rowHeightPx);
     const half = gripPx / 2;
@@ -268,16 +272,6 @@ export function referenceGrips(
     return grips;
 }
 
-/** The part of a range that pans with the content, or `undefined` when it lies under the Pinned Columns. */
-export function scrollable(range: SelectionRange, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange): string | undefined {
-    return part(range, columns, rowHeightPx, painted, false);
-}
-
-/** The part of a range held against the Viewport's left edge, or `undefined` when it reaches no Pinned Column. */
-export function pinned(range: SelectionRange, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange): string | undefined {
-    return part(range, columns, rowHeightPx, painted, true);
-}
-
 /**
  * The fill handle (ADR-0050, item 5): a square of `sizePx` at the `corner` of the range `fillHandleCorner`
  * chose, in the layer that corner's cell belongs to, the pinned one when its column is pinned, the scrollable
@@ -288,10 +282,10 @@ export function pinned(range: SelectionRange, columns: ColumnGeometry, rowHeight
  */
 export function handle(
     range: SelectionRange, corner: FillHandleCorner, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange,
-    sizePx: number, pinnedLayer: boolean, readable: ReadableEdge,
+    sizePx: number, band: ColumnBand, readable: ReadableEdge,
 ): string | undefined {
     const cell = handleCell(range, corner);
-    if (sideOf(cellRange(cell), columns, pinnedLayer) === undefined) return undefined;
+    if (sideOf(cellRange(cell), columns, band) === undefined) return undefined;
     const heldAtTheTop = corner === 'topRight';
     if ((!heldAtTheTop && cell.row < painted.start - 1) || cell.row > painted.start + painted.count) return undefined;
     const [leftPx, topPx] = handleCentrePx(range, corner, columns, rowHeightPx, painted.start, sizePx, readable);
@@ -324,18 +318,17 @@ export function handleCentrePx(
     sizePx: number, readable: ReadableEdge,
 ): readonly [number, number] {
     const half = sizePx / 2;
+    const [leftEdgePx, rightEdgePx] = heldEdgesPx(range, columns, readable);
     switch (corner) {
         case 'topRight':
-            return [columns.offsetPxOf(rightColumn(range) + 1), Math.max((range.topRow - firstPaintedRow) * rowHeightPx, readable.topPx) + half];
+            return [rightEdgePx, Math.max((range.topRow - firstPaintedRow) * rowHeightPx, readable.topPx) + half];
         case 'bottomLeft':
             return [
-                (range.leftColumn < columns.pinnedCount
-                    ? columns.offsetPxOf(range.leftColumn)
-                    : Math.max(columns.offsetPxOf(range.leftColumn), readable.leftPx)) + half,
+                leftEdgePx + half,
                 (bottomRow(range) + 1 - firstPaintedRow) * rowHeightPx,
             ];
         case 'bottomRight':
-            return [columns.offsetPxOf(rightColumn(range) + 1), (bottomRow(range) + 1 - firstPaintedRow) * rowHeightPx];
+            return [rightEdgePx, (bottomRow(range) + 1 - firstPaintedRow) * rowHeightPx];
         default:
             return unreachable(corner);
     }
@@ -351,10 +344,10 @@ export function handleCentrePx(
  */
 export function selectionHandle(
     range: SelectionRange, corner: SelectionHandleCorner, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange,
-    grabPx: number, dotPx: number, pinnedLayer: boolean, readable: ReadableEdge,
+    grabPx: number, dotPx: number, band: ColumnBand, readable: ReadableEdge,
 ): { readonly style: string; readonly leftPx: number; readonly topPx: number } | undefined {
     const cell = selectionHandleCell(range, corner);
-    if (sideOf(cellRange(cell), columns, pinnedLayer) === undefined) return undefined;
+    if (sideOf(cellRange(cell), columns, band) === undefined) return undefined;
     if ((!corner.wholeColumns && cell.row < painted.start - 1) || cell.row > painted.start + painted.count) return undefined;
     const [centreX, centreY] = selectionHandleCentrePx(range, corner, columns, rowHeightPx, painted.start, dotPx, readable);
     const leftPx = centreX - (grabPx / 2);
@@ -377,18 +370,20 @@ export function selectionHandle(
  */
 export function selectionActions(
     range: SelectionRange, corner: SelectionHandleCorner, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange,
-    grabPx: number, pinnedLayer: boolean, readable: ReadableEdge,
+    grabPx: number, band: ColumnBand, readable: ReadableEdge,
 ): { readonly style: string; readonly leftPx: number; readonly topPx: number } | undefined {
     if (corner.wholeColumns || corner.wholeRows) return undefined;
     const onLeft = corner.horizontal === 'right';
     const column = onLeft ? range.leftColumn : rightColumn(range);
-    if (sideOf(cellRange({ row: range.topRow, column }), columns, pinnedLayer) === undefined) return undefined;
+    if (sideOf(cellRange({ row: range.topRow, column }), columns, band) === undefined) return undefined;
     const aboveTopPx = ((range.topRow - painted.start) * rowHeightPx) - grabPx;
     const above = corner.vertical === 'bottom' && aboveTopPx >= readable.topPx;
     const row = above ? range.topRow : bottomRow(range);
     if (row < painted.start - 1 || row > painted.start + painted.count) return undefined;
-    const firstLeftPx = column < columns.pinnedCount ? columns.offsetPxOf(0) : readable.leftPx;
-    const leftPx = onLeft ? Math.max(columns.offsetPxOf(range.leftColumn) - grabPx, firstLeftPx) : columns.offsetPxOf(rightColumn(range) + 1);
+    const firstLeftPx = band === 'scrollable' ? readable.leftPx : columns.offsetPxOf(0);
+    const originPx = columns.heldOriginPx(band);
+    const leftPx = onLeft ? Math.max(columns.offsetPxOf(range.leftColumn) + originPx - grabPx, firstLeftPx)
+        : columns.offsetPxOf(rightColumn(range) + 1) + originPx;
     const topPx = above ? aboveTopPx : (bottomRow(range) + 1 - painted.start) * rowHeightPx;
     return Object.freeze({
         style: `left: ${String(leftPx)}px; top: ${String(topPx)}px; width: ${String(grabPx)}px; height: ${String(grabPx)}px`,
@@ -399,17 +394,18 @@ export function selectionActions(
 /**
  * The place of a Cell Button that stands beside the Focus (ADR-0774): a square of `sizePx`, down the middle of the cell's
  * row, its left at the cell's right edge, over the next cell's left end, as Excel's drop-down stands. `rightPx` is where
- * the readable area ends in the layer's coordinates: past it, or past the last column, the button is held inside, over
- * its own cell. In the layer of the cell's column; `undefined` for the other layer and while the cell's row is not painted.
+ * the readable area ends in the layer's coordinates: past it, past the last column, or where the trailing Pinned Columns
+ * begin (ADR-0857), the button is held inside, over its own cell. In the layer of the cell's column; `undefined` for the other layer and while the cell's row is not painted.
  */
 export function buttonBesideCell(
-    cell: CellPosition, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange, sizePx: number, pinnedLayer: boolean, rightPx: number,
+    cell: CellPosition, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange, sizePx: number, band: ColumnBand, rightPx: number,
 ): string | undefined {
-    if (sideOf(cellRange(cell), columns, pinnedLayer) === undefined) return undefined;
+    if (sideOf(cellRange(cell), columns, band) === undefined) return undefined;
     if (cell.row < painted.start || cell.row >= painted.start + painted.count) return undefined;
-    const besidePx = columns.offsetPxOf(cell.column + 1);
-    const endPx = cell.column === columns.count - 1 ? besidePx : rightPx;
-    const leftPx = Math.max(Math.min(besidePx, endPx - sizePx), columns.offsetPxOf(cell.column));
+    const originPx = columns.heldOriginPx(band);
+    const besidePx = columns.offsetPxOf(cell.column + 1) + originPx;
+    const endPx = cell.column === columns.count - 1 || cell.column === columns.firstTrailing - 1 ? besidePx : rightPx;
+    const leftPx = Math.max(Math.min(besidePx, endPx - sizePx), columns.offsetPxOf(cell.column) + originPx);
     return `left: ${String(leftPx)}px; top: ${String(((cell.row - painted.start) * rowHeightPx) + ((rowHeightPx - sizePx) / 2))}px`;
 }
 
@@ -419,25 +415,38 @@ export function selectionHandleCentrePx(
     dotPx: number, readable: ReadableEdge,
 ): readonly [number, number] {
     const half = dotPx / 2;
-    const left = corner.wholeRows
-        ? (range.leftColumn < columns.pinnedCount ? columns.offsetPxOf(range.leftColumn) : Math.max(columns.offsetPxOf(range.leftColumn), readable.leftPx)) + half
-        : columns.offsetPxOf(corner.horizontal === 'left' ? range.leftColumn : rightColumn(range) + 1);
+    const [leftEdgePx, rightEdgePx] = heldEdgesPx(range, columns, readable);
+    const leftCornerPx = columns.offsetPxOf(range.leftColumn) + columns.heldOriginPx(columns.bandOf(range.leftColumn));
+    const cornerPx = corner.horizontal === 'left' ? leftCornerPx : rightEdgePx;
+    const left = corner.wholeRows ? leftEdgePx + half : cornerPx;
     const top = corner.wholeColumns
         ? Math.max((range.topRow - firstPaintedRow) * rowHeightPx, readable.topPx) + half
         : ((corner.vertical === 'top' ? range.topRow : bottomRow(range) + 1) - firstPaintedRow) * rowHeightPx;
     return [left, top];
 }
 
+// A range's left and right edges, each in the coordinates of the layer its own column is painted in, the left one
+// held clear of what covers the scrollable columns.
+function heldEdgesPx(range: SelectionRange, columns: ColumnGeometry, readable: ReadableEdge): readonly [number, number] {
+    const leftBand = columns.bandOf(range.leftColumn);
+    const leftPx = columns.offsetPxOf(range.leftColumn) + columns.heldOriginPx(leftBand);
+    return [
+        leftBand === 'scrollable' ? Math.max(leftPx, readable.leftPx) : leftPx,
+        columns.offsetPxOf(rightColumn(range) + 1) + columns.heldOriginPx(columns.bandOf(rightColumn(range))),
+    ];
+}
+
 // The sides that need their outline inside (ADR-0008, D2, 2026-10-14). A Heading Mark replaces the side
 // hidden beneath a header or Row Headings; a pinned block's boundary and an unheaded grid edge have no
 // replacing mark, so their outline stays inside. Copied Range dashes have no replacing mark.
-function outlineSides(topRow: number, firstColumn: number, columns: ColumnGeometry, pinnedLayer: boolean, cover: OutlineCover, headingMark: boolean): string {
+function outlineSides(topRow: number, firstColumn: number, columns: ColumnGeometry, band: ColumnBand, cover: OutlineCover, headingMark: boolean): string {
     const top = topRow < cover.firstOpenRow;
-    const left = pinnedLayer
+    // The trailing block lies over the scrollable columns, so its own left side is never covered (ADR-0857).
+    const left = band !== 'trailing' && (band === 'leading'
         ? columns.offsetPxOf(firstColumn) <= columns.leadWidthPx + flushPx
-        : columns.offsetPxOf(firstColumn) - cover.scrollLeftPx <= columns.pinnedWidthPx + flushPx;
+        : columns.offsetPxOf(firstColumn) - cover.scrollLeftPx <= columns.pinnedWidthPx + flushPx);
     const headingTop = top && headingMark && cover.hasHeader;
-    const headingLeft = left && headingMark && columns.leadWidthPx > 0 && (pinnedLayer || columns.pinnedCount === 0);
+    const headingLeft = left && headingMark && columns.leadWidthPx > 0 && (band === 'leading' || columns.pinnedCount === 0);
     const flags = (top && !headingTop ? 1 : 0) | (left && !headingLeft ? 2 : 0) | (headingTop ? 4 : 0) | (headingLeft ? 8 : 0);
     return itemAt(outlineSideStyles, flags);
 }
@@ -447,19 +456,30 @@ function focusAlone(range: SelectionRange, side: Side, focus: CellPosition): boo
     return range.rowCount === 1 && side.first === side.last && focus.row === range.topRow && focus.column === side.first;
 }
 
-// A rectangle's part on one side of the pinned boundary, cut at it.
-function part(range: SelectionRange, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange, pinnedLayer: boolean): string | undefined {
-    const side = sideOf(range, columns, pinnedLayer);
+/** A rectangle's part in one band, cut at the band's edges, or `undefined` where it has none among the painted
+ * rows. */
+export function part(range: SelectionRange, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange, band: ColumnBand): string | undefined {
+    const side = sideOf(range, columns, band);
     const rows = clip(range, painted);
     if (side === undefined || rows === undefined) return undefined;
-    return rect(columns.offsetPxOf(side.first), columns.offsetPxOf(side.last + 1) - columns.offsetPxOf(side.first), rows, rowHeightPx, painted.start);
+    return rect(columns.offsetPxOf(side.first) + columns.heldOriginPx(band), columns.offsetPxOf(side.last + 1) - columns.offsetPxOf(side.first), rows, rowHeightPx, painted.start);
 }
 
-// The columns of a rectangle on one side of the pinned boundary, or none there: the one place the split
-// is decided.
-function sideOf(range: SelectionRange, columns: ColumnGeometry, pinnedLayer: boolean): Side | undefined {
-    const first = pinnedLayer ? range.leftColumn : Math.max(range.leftColumn, columns.pinnedCount);
-    const last = pinnedLayer ? Math.min(rightColumn(range), columns.pinnedCount - 1) : rightColumn(range);
+// The columns a band holds: its first, and the one past its last.
+function extentOf(columns: ColumnGeometry, band: ColumnBand): readonly [number, number] {
+    switch (band) {
+        case 'leading': return [0, columns.pinnedCount];
+        case 'scrollable': return [columns.pinnedCount, columns.firstTrailing];
+        case 'trailing': return [columns.firstTrailing, columns.count];
+        default: return unreachable(band);
+    }
+}
+
+// The columns of a rectangle in one band, or none there: the one place the split is decided.
+function sideOf(range: SelectionRange, columns: ColumnGeometry, band: ColumnBand): Side | undefined {
+    const [start, end] = extentOf(columns, band);
+    const first = Math.max(range.leftColumn, start);
+    const last = Math.min(rightColumn(range), end - 1);
     return first > last ? undefined : { first, last };
 }
 

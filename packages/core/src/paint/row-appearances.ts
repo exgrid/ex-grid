@@ -30,14 +30,19 @@ export interface CellDrawing {
 export class RowAppearance {
     readonly #pinned: number;
     readonly #scrollStart: number;
+    readonly #firstTrailing: number;
+    readonly #trailingSlot: number;
     readonly #classes: readonly (string | undefined)[];
     readonly #bold: readonly boolean[];
     readonly #drawings: readonly (CellDrawing | undefined)[];
 
-    constructor(pinned: number, scrollStart: number, classes: readonly (string | undefined)[], bold: readonly boolean[],
+    constructor(pinned: number, scrollStart: number, trailing: { readonly first: number; readonly slot: number },
+        classes: readonly (string | undefined)[], bold: readonly boolean[],
         drawings: readonly (CellDrawing | undefined)[]) {
         this.#pinned = pinned;
         this.#scrollStart = scrollStart;
+        this.#firstTrailing = trailing.first;
+        this.#trailingSlot = trailing.slot;
         this.#classes = classes;
         this.#bold = bold;
         this.#drawings = drawings;
@@ -64,16 +69,23 @@ export class RowAppearance {
     /** Whether `other` paints exactly what this does, for the same painted columns. The classes are interned, so
      * comparing them is comparing what they paint. */
     sameAs(other: RowAppearance): boolean {
-        if (this.#pinned !== other.#pinned || this.#scrollStart !== other.#scrollStart || this.#classes.length !== other.#classes.length) {
+        if (this.#pinned !== other.#pinned || this.#scrollStart !== other.#scrollStart || this.#firstTrailing !== other.#firstTrailing
+            || this.#trailingSlot !== other.#trailingSlot || this.#classes.length !== other.#classes.length) {
             return false;
         }
         return this.#classes.every((name, i) => name === other.#classes[i] && this.#bold[i] === other.#bold[i] && this.#drawings[i]?.key === other.#drawings[i]?.key);
     }
 
-    // The painted cells in order: the Pinned Columns, then the scrollable ones on screen.
+    // The painted cells in order: the Pinned Columns, then the scrollable ones on screen, then the trailing Pinned
+    // Columns (ADR-0857).
     #slot(column: number): number {
-        const slot = column < this.#pinned ? column : this.#pinned + column - this.#scrollStart;
-        return slot >= 0 && slot < this.#classes.length && (column < this.#pinned || column >= this.#scrollStart) ? slot : -1;
+        if (column < this.#pinned) return column < 0 ? -1 : column;
+        if (column >= this.#firstTrailing) {
+            const slot = this.#trailingSlot + column - this.#firstTrailing;
+            return slot < this.#classes.length ? slot : -1;
+        }
+        const slot = this.#pinned + column - this.#scrollStart;
+        return column >= this.#scrollStart && slot < this.#trailingSlot ? slot : -1;
     }
 }
 
@@ -99,7 +111,9 @@ export class RowAppearances<Row> {
     #scrollable: ColumnRange | undefined;
     #context = 0;
     // The columns asked about: the Pinned Columns and the one after them, then the scrollable columns on screen
-    // and one either side, every painted cell's neighbours.
+    // and one either side, then the trailing Pinned Columns and the one before them: every painted cell's neighbours.
+    #firstTrailing = 0;
+    #trailingFrom = 0;
     #pinnedEnd = 0;
     #scrollFrom = 0;
     #scrollTo = 0;
@@ -110,8 +124,8 @@ export class RowAppearances<Row> {
      * cells resolve the same keeps its instance.
      */
     begin(lookup: (row: Row, column: number) => CellAppearance, lookupIdentity: unknown, edge: EdgeBorderOf | undefined,
-        columnsIdentity: unknown, columnCount: number, pinned: number, scrollable: ColumnRange | undefined): void {
-        const key = [lookupIdentity, edge, columnsIdentity, pinned, scrollable?.start, scrollable?.count];
+        columnsIdentity: unknown, columnCount: number, pinned: number, scrollable: ColumnRange | undefined, trailing = 0): void {
+        const key = [lookupIdentity, edge, columnsIdentity, pinned, scrollable?.start, scrollable?.count, trailing];
         if (!sameKey(key, this.#key)) {
             this.#key = key;
             this.#lookup = lookup;
@@ -123,6 +137,8 @@ export class RowAppearances<Row> {
             this.#pinnedEnd = Math.min(this.#pinned + 1, columnCount);
             this.#scrollFrom = scrollable === undefined ? 0 : Math.max(scrollable.start - 1, 0);
             this.#scrollTo = scrollable === undefined ? 0 : Math.min(scrollable.start + scrollable.count + 1, columnCount);
+            this.#firstTrailing = columnCount - trailing;
+            this.#trailingFrom = trailing === 0 ? columnCount : Math.max(this.#firstTrailing - 1, 0);
             this.#asked = new Map();
         }
         this.#passAsked = new Map();
@@ -169,13 +185,15 @@ export class RowAppearances<Row> {
         const up = above === undefined ? undefined : this.#ask(above);
         const down = below === undefined ? undefined : this.#ask(below);
         const scrollStart = this.#scrollable === undefined ? 0 : this.#scrollable.start;
-        const painted = this.#pinned + (this.#scrollable === undefined ? 0 : this.#scrollable.count);
+        const trailingSlot = this.#pinned + (this.#scrollable === undefined ? 0 : this.#scrollable.count);
+        const painted = trailingSlot + this.#columnCount - this.#firstTrailing;
         const classes: (string | undefined)[] = [];
         const bold: boolean[] = [];
         const drawings: (CellDrawing | undefined)[] = [];
         let any = false;
         for (let slot = 0; slot < painted; slot++) {
-            const c = slot < this.#pinned ? slot : scrollStart + slot - this.#pinned;
+            const c = slot >= trailingSlot ? this.#firstTrailing + slot - trailingSlot
+                : slot < this.#pinned ? slot : scrollStart + slot - this.#pinned;
             if (c >= this.#columnCount) {
                 classes.push(undefined);
                 bold.push(false);
@@ -209,7 +227,7 @@ export class RowAppearances<Row> {
             drawings.push(key === undefined ? undefined : Object.freeze({ bar, icon, mark, key }));
             any ||= name !== undefined || cell.bold === true || key !== undefined;
         }
-        return any ? new RowAppearance(this.#pinned, scrollStart, classes, bold, drawings) : undefined;
+        return any ? new RowAppearance(this.#pinned, scrollStart, { first: this.#firstTrailing, slot: trailingSlot }, classes, bold, drawings) : undefined;
     }
 
     /** The line drawn on an edge: the one recorded, where one cell records it; the Consumer's answer where both
@@ -231,6 +249,9 @@ export class RowAppearances<Row> {
         const cells: CellAppearance[] = [];
         for (let c = 0; c < this.#pinnedEnd; c++) cells.push(checkedAppearance(lookup(row, c)));
         for (let c = this.#scrollFrom; c < this.#scrollTo; c++) cells.push(c < this.#pinnedEnd ? itemAt(cells, c) : checkedAppearance(lookup(row, c)));
+        for (let c = this.#trailingFrom; c < this.#columnCount; c++) {
+            cells.push(c >= this.#pinnedEnd && (c < this.#scrollFrom || c >= this.#scrollTo) ? checkedAppearance(lookup(row, c)) : this.#at(cells, c));
+        }
         const frozen = Object.freeze(cells);
         this.#passAsked.set(row, frozen);
         return frozen;
@@ -240,6 +261,7 @@ export class RowAppearances<Row> {
         if (cells === undefined || column < 0 || column >= this.#columnCount) return none;
         if (column < this.#pinnedEnd) return itemAt(cells, column);
         if (column >= this.#scrollFrom && column < this.#scrollTo) return itemAt(cells, this.#pinnedEnd + column - this.#scrollFrom);
+        if (column >= this.#trailingFrom) return itemAt(cells, this.#pinnedEnd + this.#scrollTo - this.#scrollFrom + column - this.#trailingFrom);
         return none;
     }
 }

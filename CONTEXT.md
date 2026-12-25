@@ -1149,7 +1149,8 @@ panning sideways, and it **costs directly**: pin enough columns and the resident
 back where virtualisation found it
 ([ADR-0004](./docs/adr/0004-cap-the-cells-touched-per-frame.md)). Which columns are pinned is
 **View State**, not a property of the Column — combined with the column order the Consumer owns,
-"the leading N" expresses it.
+"the leading N" expresses it, and "the trailing N" the ones held at the other edge
+([ADR-0857](./docs/adr/0857-the-last-columns-can-be-pinned-at-the-viewports-right-edge.md)).
 _Avoid_: frozen, sticky, locked (those name the mechanism or Excel's wording, not the state)
 
 **Pinned Row**:
