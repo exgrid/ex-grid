@@ -159,6 +159,7 @@ function layoutOver(shape: Shape, itemsOf: (field: string) => readonly Json[]): 
     const layout: Record<string, Json> = { rows: area(3), columns: area(2), filters: area(1), values };
     if (chance(0.5)) layout['form'] = pick(['compact', 'outline', 'tabular']);
     if (values.length > 1 && chance(0.3)) layout['valuesAxis'] = 'rows';
+    if (values.length > 1 && chance(0.4)) layout['valuesPosition'] = int(3);
     if (chance(0.2)) layout['subtotalsAtTop'] = false;
     if (chance(0.15)) layout['grandTotalRow'] = false;
     if (chance(0.15)) layout['grandTotalColumn'] = false;

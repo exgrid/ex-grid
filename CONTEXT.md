@@ -1650,8 +1650,10 @@ _Avoid_: function (that is a Formula's), rollup, reduce
 
 **Σ Values**:
 The pseudo-field that says where the Value Fields' captions stand when there are two or more — in
-Columns, where Excel puts it, or in Rows. In the first version it is always innermost
-([ADR-0060](./docs/adr/0060-the-pivot-engine-answers-as-excels-pivottable-and-is-the-reference.md)).
+Columns, where Excel puts it, or in Rows, innermost or at any place among the fields there. Above others, it
+divides the report into one block for each Value Field, and the fields below it are laid out in each
+([ADR-0060](./docs/adr/0060-the-pivot-engine-answers-as-excels-pivottable-and-is-the-reference.md),
+[ADR-0782](./docs/adr/0782-the-values-pseudo-field-stands-at-any-position-of-its-area.md)).
 _Avoid_: data field, measures dimension
 
 **Pivot Report**:

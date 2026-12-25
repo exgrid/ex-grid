@@ -9,6 +9,7 @@ import {
     type PivotDisplayRow, type PivotFieldItem, type PivotFieldPlacement, type PivotLayout, type PivotReportMetadata, type PivotSort,
 } from '@ex-grid/pivot-engine';
 import { defined, elementAt } from './must';
+import { valuesPlaceOn } from './values-place';
 
 /** What the menu was opened over. */
 export interface ReportMenuModel {
@@ -62,6 +63,14 @@ function innermostFieldOf(row: PivotDisplayRow): string | undefined {
     return row.rowPath.at(-1)?.field;
 }
 
+// Whether the label of a row stands for the row's own Item: one with a Value Field shows the Value Field's caption, unless
+// it is an Item's row inside that Value Field's block, whose one label is the Item's in the compact form (ADR-0782).
+function showsOwnItem(layout: PivotLayout, row: PivotDisplayRow): boolean {
+    if (row.valueField < 0) return true;
+    const place = valuesPlaceOn(layout, 'rows');
+    return layout.form === 'compact' && place !== undefined && row.rowPath.length > place;
+}
+
 // The Value Field a value cell shows: its row's, its column's, or the one Value Field.
 export function valueFieldAt(metadata: PivotReportMetadata, row: PivotDisplayRow, valueColumn: number): number {
     if (row.valueField >= 0) return row.valueField;
@@ -99,7 +108,7 @@ export function reportMenuCommands(model: ReportMenuModel, actions: ReportMenuAc
     }
 
     const field = labelColumn >= 0
-        ? elementAt(metadata.labelColumns, labelColumn).field ?? (row.valueField < 0 ? innermostFieldOf(row) : undefined)
+        ? elementAt(metadata.labelColumns, labelColumn).field ?? (showsOwnItem(metadata.layout, row) ? innermostFieldOf(row) : undefined)
         : innermostFieldOf(row);
     // A sort by a Value Field is by the one the cell shows, while the layout holds it at the same place.
     const sortBy = (sortField: string, sort: PivotSort, holds: (now: PivotLayout) => boolean): void => {

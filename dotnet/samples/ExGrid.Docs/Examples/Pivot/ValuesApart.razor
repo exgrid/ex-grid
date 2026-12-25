@@ -1,0 +1,21 @@
+@using ExPivot.Components
+@using ExPivot.Engine
+
+<ExPivot Source="_source" @bind-Layout="_layout" ViewportHeight="480" />
+
+@code {
+    private readonly PivotSource _source = PivotSource.From(Sales.Sample(), Sales.Fields);
+
+    // Every year's Revenue, then every year's Units: Σ Values stands over Year.
+    private PivotLayout _layout = new()
+    {
+        Rows = [new PivotFieldPlacement("Category"), new PivotFieldPlacement("Product")],
+        Columns = [new PivotFieldPlacement("Year")],
+        Values =
+        [
+            new PivotValueField("Revenue", PivotAggregation.Sum) { NumberFormat = "#,##0" },
+            new PivotValueField("Units", PivotAggregation.Sum) { NumberFormat = "#,##0" },
+        ],
+        ValuesPosition = 0,
+    };
+}

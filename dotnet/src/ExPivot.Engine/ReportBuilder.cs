@@ -37,6 +37,13 @@ internal sealed class ReportBuilder
     private readonly CollapseState[] _columnCollapse;
     private readonly bool _valuesOnRows;
     private readonly bool _valuesOnColumns;
+
+    // How many fields stand above the Value Fields' blocks on each axis, where Σ Values stands there above
+    // its innermost field (ADR-0782); null where there are no blocks. A node of a level below it is laid out
+    // once in each block, so the walks name a place by its node and its block: the Value Field, or −1 above
+    // the blocks.
+    private readonly int? _rowBlocksAt;
+    private readonly int? _columnBlocksAt;
     private readonly int _labelColumnCount;
     private readonly AxisNode?[] _pending;
 
@@ -69,9 +76,41 @@ internal sealed class ReportBuilder
         _reader = new CellReader(cube, _values, OrderedAtOnce);
         _valuesOnRows = _values.Length >= 2 && layout.ValuesAxis == PivotAxis.Rows;
         _valuesOnColumns = _values.Length >= 2 && layout.ValuesAxis == PivotAxis.Columns;
+        _rowBlocksAt = layout.ValuesPlace(PivotAxis.Rows) is { } row && row < _rowPlacements.Length ? row : null;
+        _columnBlocksAt = layout.ValuesPlace(PivotAxis.Columns) is { } column && column < _columnPlacements.Length ? column : null;
         _labelColumnCount = LabelColumnCount();
-        _pending = new AxisNode?[_rowPlacements.Length];
+        _pending = new AxisNode?[_rowPlacements.Length + 1];
     }
+
+    /// <summary>How many blocks a row node below Σ Values is laid out in, one a Value Field; 0 where
+    /// Σ Values stands in Columns, or innermost, and each node is laid out once (ADR-0782).</summary>
+    internal int RowBlocks => _rowBlocksAt is null ? 0 : ValueCount;
+
+    /// <summary>The first level whose nodes stand in the blocks of <see cref="RowBlocks"/>, or null
+    /// where there are none.</summary>
+    internal int? RowBlocksAt => _rowBlocksAt;
+
+    /// <summary>Whether what stands under a place of the rows is the blocks of its node, one a Value
+    /// Field, and not its Items.</summary>
+    internal bool HasRowBlocks(AxisNode node, int block) => Divides(node, block, rows: true);
+
+    /// <summary>How deep a place of the rows stands, Σ Values counted as a level where it divides them
+    /// into blocks (ADR-0782): a node's level, one more inside a block, and a block's own just below the
+    /// node it is of.</summary>
+    internal static int RowDepth(AxisNode node, int block) => block < 0 ? node.Level : node.Level + 1;
+
+    // Whether what stands under a place is the blocks of its node: a node just above Σ Values, not yet in a
+    // block.
+    private bool Divides(AxisNode node, int block, bool rows)
+        => block < 0 && node.Level + 1 == (rows ? _rowBlocksAt : _columnBlocksAt);
+
+    // Whether a place is a Value Field's block itself: the node just above Σ Values, with the Value Field.
+    private bool IsBlock(AxisNode node, int block, bool rows)
+        => block >= 0 && node.Level + 1 == (rows ? _rowBlocksAt : _columnBlocksAt);
+
+    // The level of the Items at a depth of the rows, Σ Values' depth being the level just above it: the node a
+    // block is of.
+    private int LevelAt(int depth) => _rowBlocksAt is null || depth < _rowBlocksAt ? depth : depth - 1;
 
     /// <summary>The cube it lays out.</summary>
     internal PivotCube Cube => _cube;
@@ -105,7 +144,7 @@ internal sealed class ReportBuilder
     public ValueTask<PivotReport> BuildAsync(Slicer slicer) => LayOutAsync(null, slicer);
 
     /// <summary>The report around <paramref name="rows"/>, which this builder made node by node
-    /// (<see cref="RowsOf(AxisNode, int)"/>) for a computation's structure (ADR-0153): the value columns and their
+    /// (<see cref="RowsOf(AxisNode, int, int)"/>) for a computation's structure (ADR-0153): the value columns and their
     /// spans laid out as <see cref="BuildAsync"/> lays them out.</summary>
     internal ValueTask<PivotReport> BuildAroundAsync(IReadOnlyList<PivotReportRow> rows, Slicer slicer) => LayOutAsync(rows, slicer);
 
@@ -128,33 +167,34 @@ internal sealed class ReportBuilder
     private PivotReportRow NewRow(PivotRowRole role, AxisNode node, int valueField, bool carriesValues, PivotRowLabel[] labels)
         => new(role, node, valueField, carriesValues, labels, _lineage);
 
-    // The same layout rules used by a complete walk, applied to one affected axis node.
-    // Tabular pending labels always form a suffix of the ancestor path: a later sibling
-    // starts a new suffix, while a first child inherits its parent's pending ancestors.
-    internal (PivotReportRow[] Before, PivotReportRow[] After, bool Descend) RowsOf(AxisNode node, int pendingFrom)
+    // The same layout rules used by a complete walk, applied to one affected place: an axis node and
+    // the block it stands in, −1 above the blocks; a node just above Σ Values with a block is that
+    // block (ADR-0782). Tabular pending labels always form a suffix of the path down to it, by depth:
+    // a later sibling starts a new suffix, while a first child inherits its parent's pending ancestors.
+    internal (PivotReportRow[] Before, PivotReportRow[] After, bool Descend) RowsOf(AxisNode node, int block, int pendingFrom)
     {
         // One node's few rows, collected in lists this builder reuses: a structure is laid out
         // node by node, hundreds of thousands of them.
         _before.Clear();
         _after.Clear();
-        var descend = LayOut(node, pendingFrom, _before, _after);
+        var descend = LayOut(node, block, pendingFrom, _before, _after);
         return ([.. _before], [.. _after], descend);
     }
 
-    /// <summary>As <see cref="RowsOf(AxisNode, int)"/>, the node's rows before its children's
+    /// <summary>As <see cref="RowsOf(AxisNode, int, int)"/>, the place's rows before its children's
     /// appended to <paramref name="rows"/>; answers its rows after them, for the caller to append
     /// once the children are laid out.</summary>
-    internal PivotReportRow[] RowsInto(AxisNode node, int pendingFrom, List<PivotReportRow> rows, out bool descend)
+    internal PivotReportRow[] RowsInto(AxisNode node, int block, int pendingFrom, List<PivotReportRow> rows, out bool descend)
     {
         _after.Clear();
-        descend = LayOut(node, pendingFrom, rows, _after);
+        descend = LayOut(node, block, pendingFrom, rows, _after);
         return _after.Count == 0 ? [] : [.. _after];
     }
 
-    private bool LayOut(AxisNode node, int pendingFrom, List<PivotReportRow> before, List<PivotReportRow> after)
+    private bool LayOut(AxisNode node, int block, int pendingFrom, List<PivotReportRow> before, List<PivotReportRow> after)
     {
         if (Empty) return false;
-        if (node.Item is null)
+        if (node.Item is null && block < 0)
         {
             if (RowLevels == 0)
             {
@@ -167,15 +207,15 @@ internal sealed class ReportBuilder
             return true;
         }
         Array.Clear(_pending);
-        for (var level = pendingFrom; level < node.Level; level++)
-            _pending[level] = AncestorAt(node, level);
+        for (var depth = pendingFrom; depth < RowDepth(node, block); depth++)
+            _pending[depth] = AncestorAt(node, LevelAt(depth));
         var tabular = _layout.Form == PivotReportForm.Tabular;
-        var descend = (tabular ? EnterTabular(node, before) : EnterGrouped(node, before)) >= 0;
+        var descend = (tabular ? EnterTabular(node, block, before) : EnterGrouped(node, block, before)) >= 0;
         Array.Clear(_pending);
         if (descend)
         {
-            if (tabular) LeaveTabular(node, after);
-            else LeaveGrouped(node, after);
+            if (tabular) LeaveTabular(node, block, after);
+            else LeaveGrouped(node, block, after);
         }
         return descend;
     }
@@ -183,8 +223,12 @@ internal sealed class ReportBuilder
     private readonly List<PivotReportRow> _before = [];
     private readonly List<PivotReportRow> _after = [];
 
-    internal async ValueTask<List<AxisNode>> OrderedChildrenAsync(AxisNode node, Slicer slicer)
+    // The nodes of the places under one, in their order: its node once for each of its blocks, or its
+    // node's children.
+    internal async ValueTask<List<AxisNode>> OrderedChildrenAsync(AxisNode node, int block, Slicer slicer)
     {
+        if (HasRowBlocks(node, block))
+            return [.. Enumerable.Repeat(node, ValueCount)];
         var order = Order(node, rows: true);
         while (true)
         {
@@ -236,7 +280,7 @@ internal sealed class ReportBuilder
         for (var i = 0; i < RowLevels; i++)
             columns.Add(new PivotLabelColumn("row:" + _rowPlacements[i].Field, _rowMeta[i].Info.Caption, _rowPlacements[i].Field));
         if (_valuesOnRows)
-            columns.Add(new PivotLabelColumn("row:#values", Word(PivotWords.Values), null));
+            columns.Insert(CaptionColumn, new PivotLabelColumn("row:#values", Word(PivotWords.Values), null));
         return columns;
     }
 
@@ -247,10 +291,11 @@ internal sealed class ReportBuilder
     /// entered (<paramref name="enter"/>, which answers −1 when its children are not walked, or a
     /// mark it is left with), its children walked, then left (<paramref name="leave"/>). The root is
     /// entered and left too. It stops after a step whenever the slice is spent, and goes on from
-    /// there once the thread was yielded.
+    /// there once the thread was yielded. A node just above Σ Values has its blocks for children, each
+    /// the same node with its Value Field, and each block the node's children (ADR-0782).
     /// </summary>
     private async ValueTask WalkAsync(
-        AxisNode root, bool rows, Func<AxisNode, int> enter, Action<AxisNode, int> leave, Func<int> emitted, int unitsEach, Slicer slicer)
+        AxisNode root, bool rows, Func<AxisNode, int, int> enter, Action<AxisNode, int, int> leave, Func<int> emitted, int unitsEach, Slicer slicer)
     {
         var walk = new Walk(this, root, rows, enter, leave, emitted, unitsEach);
         while (!walk.Run(slicer))
@@ -258,9 +303,9 @@ internal sealed class ReportBuilder
     }
 
     private sealed class Walk(
-        ReportBuilder builder, AxisNode root, bool rows, Func<AxisNode, int> enter, Action<AxisNode, int> leave, Func<int> emitted, int unitsEach)
+        ReportBuilder builder, AxisNode root, bool rows, Func<AxisNode, int, int> enter, Action<AxisNode, int, int> leave, Func<int> emitted, int unitsEach)
     {
-        private Frame[] _frames = [new Frame { Node = root }];
+        private Frame[] _frames = [new Frame { Node = root, Block = -1 }];
         private int _depth = 1;
 
         /// <summary>Walks on until the tree is done — true — or the slice is spent after a step —
@@ -272,14 +317,24 @@ internal sealed class ReportBuilder
                 ref var top = ref _frames[_depth - 1];
                 var before = emitted();
                 var units = 1;
-                if (top.Children is not null)
+                if (top.Divided)
+                {
+                    if (top.Next < builder.ValueCount)
+                    {
+                        Push(top.Node, top.Next++);
+                        continue;
+                    }
+                    leave(top.Node, top.Mark, top.Block);
+                    _depth--;
+                }
+                else if (top.Children is not null)
                 {
                     if (top.Next < top.Children.Count)
                     {
-                        Push(top.Children[top.Next++]);
+                        Push(top.Children[top.Next++], top.Block);
                         continue;
                     }
-                    leave(top.Node, top.Mark);
+                    leave(top.Node, top.Mark, top.Block);
                     _depth--;
                 }
                 else if (top.Ordering is { } ordering)
@@ -294,13 +349,16 @@ internal sealed class ReportBuilder
                 }
                 else
                 {
-                    var mark = enter(top.Node);
+                    var mark = enter(top.Node, top.Block);
                     if (mark < 0)
                         _depth--;
                     else
                     {
                         top.Mark = mark;
-                        top.Ordering = builder.Order(top.Node, rows);
+                        if (builder.Divides(top.Node, top.Block, rows))
+                            top.Divided = true;
+                        else
+                            top.Ordering = builder.Order(top.Node, rows);
                     }
                 }
                 if (slicer.Done(units + ((emitted() - before) * unitsEach)))
@@ -309,17 +367,20 @@ internal sealed class ReportBuilder
             return true;
         }
 
-        private void Push(AxisNode node)
+        private void Push(AxisNode node, int block)
         {
             if (_depth == _frames.Length)
                 Array.Resize(ref _frames, _frames.Length * 2);
-            _frames[_depth++] = new Frame { Node = node };
+            _frames[_depth++] = new Frame { Node = node, Block = block };
         }
 
         private struct Frame
         {
             public AxisNode Node;
+            public int Block;
             public int Mark;
+            // Whether its children are its node's blocks.
+            public bool Divided;
             public ChildOrder? Ordering;
             public List<AxisNode>? Children;
             public int Next;
@@ -328,7 +389,14 @@ internal sealed class ReportBuilder
 
     // ---- Columns -------------------------------------------------------------------------
 
-    private int TierOf(int level) => _valuesOnColumns ? ColumnLevels - level : ColumnLevels - 1 - level;
+    // The tier of a level of Items: one is taken by Σ Values, above the levels it stands above.
+    private int TierOf(int level) => ColumnLevels - 1 - level + (_valuesOnColumns && level < ValuesLevel ? 1 : 0);
+
+    // How many column fields stand above Σ Values, and the tier it takes: 0, the leaf, where it is
+    // innermost.
+    private int ValuesLevel => _columnBlocksAt ?? ColumnLevels;
+
+    private int ValuesTier => ColumnLevels - ValuesLevel;
 
     private async ValueTask EmitColumnsAsync(List<PivotReportColumn> columns, List<PivotHeaderSpan> spans, Slicer slicer)
     {
@@ -353,20 +421,23 @@ internal sealed class ReportBuilder
         }
 
         await WalkAsync(root, rows: false,
-            node => EnterColumn(node, columns, spans),
-            (node, start) => LeaveColumn(node, start, columns, spans),
+            (node, block) => EnterColumn(node, block, columns, spans),
+            (node, start, block) => LeaveColumn(node, block, start, columns, spans),
             () => columns.Count + spans.Count, ColumnUnits, slicer).ConfigureAwait(false);
 
         if (_layout.GrandTotalColumn && ValueCount > 0)
         {
             var label = Word(PivotWords.GrandTotal);
-            if (_valuesOnColumns)
+            if (_valuesOnColumns && ValuesLevel == 0)
             {
-                var first = columns.Count;
+                // Σ Values is outermost: no tier is left for a rectangle over the captions, and each
+                // says its total.
                 for (var vf = 0; vf < ValueCount; vf++)
-                    columns.Add(Column(PivotColumnRole.GrandTotal, root, vf, _values[vf].Caption));
-                var top = TierOf(0);
-                spans.Add(new PivotHeaderSpan(label, first, ValueCount, top, top));
+                    columns.Add(Column(PivotColumnRole.GrandTotal, root, vf, PivotWords.Fill(Word(PivotWords.TotalOf), _values[vf].Caption)));
+            }
+            else if (_valuesOnColumns)
+            {
+                EachValueField(PivotColumnRole.GrandTotal, root, label, TierOf(0), columns, spans);
             }
             else
             {
@@ -375,10 +446,23 @@ internal sealed class ReportBuilder
         }
     }
 
-    // A column Item: an innermost or collapsed one emits its columns, and its children are not
-    // walked; any other is left with the first column under it. The root's children are walked.
-    private int EnterColumn(AxisNode node, List<PivotReportColumn> columns, List<PivotHeaderSpan> spans)
+    // One column a Value Field under a rectangle with `label`, which reaches from `tier` down to the
+    // captions at Σ Values' own tier.
+    private void EachValueField(PivotColumnRole role, AxisNode node, string label, int tier, List<PivotReportColumn> columns, List<PivotHeaderSpan> spans)
     {
+        var first = columns.Count;
+        for (var vf = 0; vf < ValueCount; vf++)
+            columns.Add(Column(role, node, vf, _values[vf].Caption));
+        spans.Add(new PivotHeaderSpan(label, first, ValueCount, tier, tier - ValuesTier));
+    }
+
+    // A column Item: an innermost or collapsed one emits its columns, and its children are not
+    // walked; any other is left with the first column under it, and so is a Value Field's block. The
+    // root's children are walked.
+    private int EnterColumn(AxisNode node, int block, List<PivotReportColumn> columns, List<PivotHeaderSpan> spans)
+    {
+        if (IsBlock(node, block, rows: false))
+            return columns.Count;
         if (node.Item is null)
             return 0;
         var level = node.Level;
@@ -387,21 +471,17 @@ internal sealed class ReportBuilder
         if (!innermost && !collapsed)
             return columns.Count;
         var label = Label(node, _columnMeta[level]);
-        var tier = TierOf(level);
-        if (_valuesOnColumns)
+        if (_valuesOnColumns && block < 0)
         {
-            var first = columns.Count;
-            for (var vf = 0; vf < ValueCount; vf++)
-                columns.Add(Column(PivotColumnRole.Item, node, vf, _values[vf].Caption));
             // The Item over its Value Fields' captions: one tier for an innermost Item, and
             // down to the captions for a collapsed one, which has no levels below it.
-            spans.Add(new PivotHeaderSpan(label, first, ValueCount, tier, tier));
+            EachValueField(PivotColumnRole.Item, node, label, TierOf(level), columns, spans);
         }
         else
         {
             // Its own leaf header; for a collapsed Item it stretches up to its parent's
             // rectangle (ADR-0032). A number Item's header carries its number for a copy.
-            columns.Add(new(ColumnName(PivotColumnRole.Item, node, -1), label, PivotColumnRole.Item, -1, node)
+            columns.Add(new(ColumnName(PivotColumnRole.Item, node, block), label, PivotColumnRole.Item, block, node)
             {
                 HeaderNumber = global::ExPivot.Engine.ItemLabels.NumberOf(node.Item, _columnMeta[level]),
             });
@@ -409,9 +489,15 @@ internal sealed class ReportBuilder
         return -1;
     }
 
-    // An outer column Item, its children walked: its rectangle over them, then its subtotal.
-    private void LeaveColumn(AxisNode node, int start, List<PivotReportColumn> columns, List<PivotHeaderSpan> spans)
+    // An outer column Item, its children walked: its rectangle over them, then its subtotal. A Value
+    // Field's block: its caption over its columns.
+    private void LeaveColumn(AxisNode node, int block, int start, List<PivotReportColumn> columns, List<PivotHeaderSpan> spans)
     {
+        if (IsBlock(node, block, rows: false))
+        {
+            spans.Add(new PivotHeaderSpan(_values[block].Caption, start, columns.Count - start, ValuesTier, 1));
+            return;
+        }
         if (node.Item is null)
             return;
         var level = node.Level;
@@ -422,17 +508,10 @@ internal sealed class ReportBuilder
         if (_columnPlacements[level].Subtotals && ValueCount > 0)
         {
             var total = PivotWords.Fill(Word(PivotWords.ItemTotal), label);
-            if (_valuesOnColumns)
-            {
-                var first = columns.Count;
-                for (var vf = 0; vf < ValueCount; vf++)
-                    columns.Add(Column(PivotColumnRole.Subtotal, node, vf, _values[vf].Caption));
-                spans.Add(new PivotHeaderSpan(total, first, ValueCount, tier, tier));
-            }
+            if (_valuesOnColumns && block < 0)
+                EachValueField(PivotColumnRole.Subtotal, node, total, tier, columns, spans);
             else
-            {
-                columns.Add(Column(PivotColumnRole.Subtotal, node, -1, total));
-            }
+                columns.Add(Column(PivotColumnRole.Subtotal, node, block, total));
         }
     }
 
@@ -490,9 +569,9 @@ internal sealed class ReportBuilder
         }
 
         if (_layout.Form == PivotReportForm.Tabular)
-            await WalkAsync(root, rows: true, node => EnterTabular(node, rows), (node, _) => LeaveTabular(node, rows), () => rows.Count, RowUnits, slicer).ConfigureAwait(false);
+            await WalkAsync(root, rows: true, (node, block) => EnterTabular(node, block, rows), (node, _, block) => LeaveTabular(node, block, rows), () => rows.Count, RowUnits, slicer).ConfigureAwait(false);
         else
-            await WalkAsync(root, rows: true, node => EnterGrouped(node, rows), (node, _) => LeaveGrouped(node, rows), () => rows.Count, RowUnits, slicer).ConfigureAwait(false);
+            await WalkAsync(root, rows: true, (node, block) => EnterGrouped(node, block, rows), (node, _, block) => LeaveGrouped(node, block, rows), () => rows.Count, RowUnits, slicer).ConfigureAwait(false);
 
         if (_layout.GrandTotalRow && ValueCount > 0)
         {
@@ -515,6 +594,10 @@ internal sealed class ReportBuilder
         return labels;
     }
 
+    // The label column of the Value Fields' captions in the Outline and Tabular forms: where Σ Values
+    // stands among them.
+    private int CaptionColumn => _rowBlocksAt ?? RowLevels;
+
     private PivotRowLabel[] GrandTotalLabels(int vf)
     {
         var labels = NewLabels();
@@ -525,9 +608,15 @@ internal sealed class ReportBuilder
                 : PivotWords.Fill(Word(PivotWords.TotalOf), _values[vf].Caption));
             return labels;
         }
+        if (vf >= 0 && CaptionColumn == 0)
+        {
+            // Σ Values is outermost: its column is the first, and says both.
+            labels[0] = new PivotRowLabel(PivotWords.Fill(Word(PivotWords.TotalOf), _values[vf].Caption));
+            return labels;
+        }
         labels[0] = new PivotRowLabel(Word(PivotWords.GrandTotal));
         if (vf >= 0)
-            labels[_labelColumnCount - 1] = new PivotRowLabel(_values[vf].Caption);
+            labels[CaptionColumn] = new PivotRowLabel(_values[vf].Caption);
         return labels;
     }
 
@@ -550,9 +639,15 @@ internal sealed class ReportBuilder
 
     // The Compact and Outline forms: a group row heads each outer Item's block (ADR-0060). An
     // innermost or collapsed Item is its rows, and its children are not walked; an outer one is
-    // its group row, then its children, then — when they stand at the bottom — its subtotals.
-    private int EnterGrouped(AxisNode node, List<PivotReportRow> rows)
+    // its group row, then its children, then — when they stand at the bottom — its subtotals. A
+    // Value Field's block is headed by its caption's row.
+    private int EnterGrouped(AxisNode node, int block, List<PivotReportRow> rows)
     {
+        if (IsBlock(node, block, rows: true))
+        {
+            rows.Add(NewRow(PivotRowRole.Group, node, block, carriesValues: false, CaptionLabels(node, block)));
+            return 0;
+        }
         if (node.Item is null)
             return 0;
         var level = node.Level;
@@ -560,63 +655,65 @@ internal sealed class ReportBuilder
         var collapsed = !innermost && _rowCollapse[level].IsCollapsed(node.Item.Key);
         if (innermost || collapsed)
         {
-            if (_valuesOnRows)
+            if (_valuesOnRows && block < 0)
             {
-                rows.Add(NewRow(PivotRowRole.Group, node, -1, carriesValues: false, ItemLabels(node)));
+                rows.Add(NewRow(PivotRowRole.Group, node, -1, carriesValues: false, ItemLabels(node, block)));
                 for (var vf = 0; vf < ValueCount; vf++)
                     rows.Add(NewRow(PivotRowRole.Item, node, vf, carriesValues: true, CaptionLabels(node, vf)));
             }
             else
             {
-                rows.Add(NewRow(innermost ? PivotRowRole.Item : PivotRowRole.Group, node, -1,
-                    carriesValues: true, ItemLabels(node)));
+                rows.Add(NewRow(innermost ? PivotRowRole.Item : PivotRowRole.Group, node, block,
+                    carriesValues: true, ItemLabels(node, block)));
             }
             return -1;
         }
 
-        var (_, atTop) = SubtotalsOf(level);
-        rows.Add(NewRow(PivotRowRole.Group, node, -1, carriesValues: atTop, ItemLabels(node)));
+        var (_, atTop) = SubtotalsOf(level, block);
+        rows.Add(NewRow(PivotRowRole.Group, node, block, carriesValues: atTop, ItemLabels(node, block)));
         return 0;
     }
 
-    private void LeaveGrouped(AxisNode node, List<PivotReportRow> rows)
+    private void LeaveGrouped(AxisNode node, int block, List<PivotReportRow> rows)
     {
-        if (node.Item is null)
+        if (node.Item is null || IsBlock(node, block, rows: true))
             return;
-        var (subtotals, atTop) = SubtotalsOf(node.Level);
+        var (subtotals, atTop) = SubtotalsOf(node.Level, block);
         if (!subtotals || atTop)
             return;
-        if (_valuesOnRows)
+        if (_valuesOnRows && block < 0)
         {
             for (var vf = 0; vf < ValueCount; vf++)
-                rows.Add(NewRow(PivotRowRole.Subtotal, node, vf, carriesValues: true, SubtotalLabels(node, vf)));
+                rows.Add(NewRow(PivotRowRole.Subtotal, node, vf, carriesValues: true, SubtotalLabels(node, block, vf)));
         }
         else
         {
-            rows.Add(NewRow(PivotRowRole.Subtotal, node, -1, carriesValues: true, SubtotalLabels(node, -1)));
+            rows.Add(NewRow(PivotRowRole.Subtotal, node, block, carriesValues: true, SubtotalLabels(node, block, -1)));
         }
     }
 
-    // Whether an outer Item of a level has subtotals, and whether they stand on its group row.
-    private (bool Subtotals, bool AtTop) SubtotalsOf(int level)
+    // Whether an outer Item of a level has subtotals, and whether they stand on its group row: one
+    // group row cannot carry a subtotal for each Value Field, so one that splits stands at the bottom.
+    private (bool Subtotals, bool AtTop) SubtotalsOf(int level, int block)
     {
         var subtotals = _rowPlacements[level].Subtotals && ValueCount > 0;
-        return (subtotals, subtotals && _layout.SubtotalsAtTop && !_valuesOnRows);
+        return (subtotals, subtotals && _layout.SubtotalsAtTop && (!_valuesOnRows || block >= 0));
     }
 
     // An Item's own row: its label where its form puts it, the button beside an outer one, and
     // its outer Items' labels too when they are repeated.
-    private PivotRowLabel[] ItemLabels(AxisNode node)
+    private PivotRowLabel[] ItemLabels(AxisNode node, int block)
     {
         var labels = NewLabels();
         var level = node.Level;
+        var depth = RowDepth(node, block);
         if (_layout.Form == PivotReportForm.Compact)
         {
-            labels[0] = ItemLabel(node, level, level, ToggleOf(node));
+            labels[0] = ItemLabel(node, level, depth, ToggleOf(node));
             return labels;
         }
-        labels[level] = ItemLabel(node, level, 0, ToggleOf(node));
-        RepeatOuter(labels, node, level - 1);
+        labels[depth] = ItemLabel(node, level, 0, ToggleOf(node));
+        RepeatOuter(labels, node, block, depth - 1);
         return labels;
     }
 
@@ -628,102 +725,116 @@ internal sealed class ReportBuilder
             labels[0] = new PivotRowLabel(_values[vf].Caption, node.Level + 1);
             return labels;
         }
-        labels[_labelColumnCount - 1] = new PivotRowLabel(_values[vf].Caption);
-        RepeatOuter(labels, node, node.Level);
+        labels[CaptionColumn] = new PivotRowLabel(_values[vf].Caption);
+        RepeatOuter(labels, node, -1, node.Level);
         return labels;
     }
 
-    private PivotRowLabel[] SubtotalLabels(AxisNode node, int vf)
+    private PivotRowLabel[] SubtotalLabels(AxisNode node, int block, int vf)
     {
         var labels = NewLabels();
-        var level = node.Level;
-        var label = Label(node, _rowMeta[level]);
+        var depth = RowDepth(node, block);
+        var label = Label(node, _rowMeta[node.Level]);
         if (_layout.Form == PivotReportForm.Compact)
         {
             labels[0] = new PivotRowLabel(vf < 0
                 ? PivotWords.Fill(Word(PivotWords.ItemTotal), label)
-                : PivotWords.Fill(Word(PivotWords.ItemValue), label, _values[vf].Caption), level);
+                : PivotWords.Fill(Word(PivotWords.ItemValue), label, _values[vf].Caption), depth);
             return labels;
         }
-        labels[level] = new PivotRowLabel(PivotWords.Fill(Word(PivotWords.ItemTotal), label));
+        labels[depth] = new PivotRowLabel(PivotWords.Fill(Word(PivotWords.ItemTotal), label));
         if (vf >= 0)
-            labels[_labelColumnCount - 1] = new PivotRowLabel(_values[vf].Caption);
-        RepeatOuter(labels, node, level - 1);
+            labels[CaptionColumn] = new PivotRowLabel(_values[vf].Caption);
+        RepeatOuter(labels, node, block, depth - 1);
         return labels;
     }
 
-    private void RepeatOuter(PivotRowLabel[] labels, AxisNode node, int upToLevel)
+    private void RepeatOuter(PivotRowLabel[] labels, AxisNode node, int block, int upToDepth)
     {
         if (!_layout.RepeatItemLabels)
             return;
-        for (var level = 0; level <= upToLevel; level++)
-        {
-            var ancestor = AncestorAt(node, level);
-            labels[level] = ItemLabel(ancestor, level);
-        }
+        for (var depth = 0; depth <= upToDepth; depth++)
+            labels[depth] = OuterLabel(node, block, depth, toggles: false);
+    }
+
+    // The label at a depth above a place: its ancestor's, or its block's caption at Σ Values' depth.
+    private PivotRowLabel OuterLabel(AxisNode node, int block, int depth, bool toggles)
+    {
+        if (block >= 0 && depth == _rowBlocksAt)
+            return new PivotRowLabel(_values[block].Caption);
+        var level = LevelAt(depth);
+        var ancestor = AncestorAt(node, level);
+        return ItemLabel(ancestor, level, 0, toggles ? ToggleOf(ancestor) : null);
     }
 
     // The Tabular form: no group rows — an outer Item's label stands on the first row of its
     // block, and its subtotal at the bottom (ADR-0060).
-    private int EnterTabular(AxisNode node, List<PivotReportRow> rows)
+    private int EnterTabular(AxisNode node, int block, List<PivotReportRow> rows)
     {
+        var depth = RowDepth(node, block);
+        if (IsBlock(node, block, rows: true))
+        {
+            _pending[depth] = _cube.NodeOf(node, rows: true);
+            return 0;
+        }
         if (node.Item is null)
             return 0;
         var level = node.Level;
-        _pending[level] = node;
+        _pending[depth] = node;
         var innermost = level == RowLevels - 1;
         var collapsed = !innermost && _rowCollapse[level].IsCollapsed(node.Item.Key);
         if (!innermost && !collapsed)
             return 0;
         var role = innermost ? PivotRowRole.Item : PivotRowRole.Group;
-        if (_valuesOnRows)
+        if (_valuesOnRows && block < 0)
         {
             for (var vf = 0; vf < ValueCount; vf++)
             {
-                var labels = TabularLabels(node, level);
-                labels[_labelColumnCount - 1] = new PivotRowLabel(_values[vf].Caption);
+                var labels = TabularLabels(node, block, depth);
+                labels[CaptionColumn] = new PivotRowLabel(_values[vf].Caption);
                 rows.Add(NewRow(role, node, vf, carriesValues: true, labels));
             }
         }
         else
         {
-            rows.Add(NewRow(role, node, -1, carriesValues: true, TabularLabels(node, level)));
+            rows.Add(NewRow(role, node, block, carriesValues: true, TabularLabels(node, block, depth)));
         }
         return -1;
     }
 
-    private void LeaveTabular(AxisNode node, List<PivotReportRow> rows)
+    private void LeaveTabular(AxisNode node, int block, List<PivotReportRow> rows)
     {
-        if (node.Item is null)
+        if (node.Item is null || IsBlock(node, block, rows: true))
             return;
         var level = node.Level;
+        var depth = RowDepth(node, block);
         if (!_rowPlacements[level].Subtotals || ValueCount == 0)
             return;
         var total = PivotWords.Fill(Word(PivotWords.ItemTotal), Label(node, _rowMeta[level]));
-        for (var vf = _valuesOnRows ? 0 : -1; vf < (_valuesOnRows ? ValueCount : 0); vf++)
+        var splits = _valuesOnRows && block < 0;
+        for (var vf = splits ? 0 : block; vf < (splits ? ValueCount : block + 1); vf++)
         {
-            var labels = TabularLabels(node, level - 1);
-            labels[level] = new PivotRowLabel(total);
-            if (vf >= 0)
-                labels[_labelColumnCount - 1] = new PivotRowLabel(_values[vf].Caption);
+            var labels = TabularLabels(node, block, depth - 1);
+            labels[depth] = new PivotRowLabel(total);
+            if (splits)
+                labels[CaptionColumn] = new PivotRowLabel(_values[vf].Caption);
             rows.Add(NewRow(PivotRowRole.Subtotal, node, vf, carriesValues: true, labels));
         }
     }
 
-    private PivotRowLabel[] TabularLabels(AxisNode node, int upToLevel)
+    private PivotRowLabel[] TabularLabels(AxisNode node, int block, int upToDepth)
     {
         var labels = NewLabels();
-        for (var level = 0; level <= upToLevel; level++)
+        for (var depth = 0; depth <= upToDepth; depth++)
         {
-            var ancestor = AncestorAt(node, level);
-            if (ReferenceEquals(_pending[level], ancestor))
+            if (ReferenceEquals(_pending[depth], AncestorAt(node, LevelAt(depth))))
             {
-                labels[level] = ItemLabel(ancestor, level, 0, ToggleOf(ancestor));
-                _pending[level] = null;
+                labels[depth] = OuterLabel(node, block, depth, toggles: true);
+                _pending[depth] = null;
             }
             else if (_layout.RepeatItemLabels)
             {
-                labels[level] = ItemLabel(ancestor, level);
+                labels[depth] = OuterLabel(node, block, depth, toggles: false);
             }
         }
         return labels;

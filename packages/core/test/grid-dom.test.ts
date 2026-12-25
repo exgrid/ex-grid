@@ -128,6 +128,23 @@ describe('createGrid', () => {
             .toEqual(surviving.map(row => Number(row.getAttribute('aria-rowindex')) % 2 === 1));
     });
 
+    it.each([[24 * 40, 'down'], [24 * 20, 'up']])('ADR-0003: a row that stays as the Viewport moves (to %dpx, %s) is never taken out of the page, so a press begun on it still ends as a click', async top => {
+        const { root } = mount({ columns, rows: trades(1000), rowHeight: 24, viewportHeight: 480 });
+        await painted();
+        await scrollTo(root, 24 * 30);
+        const before = rowsOf(root);
+        const removed: Node[] = [];
+        const observer = new MutationObserver(records => { for (const record of records) removed.push(...record.removedNodes); });
+        observer.observe(root, { subtree: true, childList: true });
+        await scrollTo(root, top);
+        for (const record of observer.takeRecords()) removed.push(...record.removedNodes);
+        observer.disconnect();
+        const staying = rowsOf(root).filter(row => before.includes(row));
+        expect(staying).toHaveLength(10);
+        // A row moved is taken out and put in again: the browser then drops the click of a press that began on it.
+        expect(staying.filter(row => removed.includes(row))).toEqual([]);
+    });
+
     it('ADR-0018 MEM-4: destroying the grid removes every listener on its root and its Input Root, and stops every report it asked for', async () => {
         const inputRoot = document.createElement('div');
         inputRoot.setAttribute('data-ex-input-root', '');

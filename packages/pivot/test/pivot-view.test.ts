@@ -9,7 +9,7 @@ import type {
 } from '@ex-grid/core';
 import {
     FetchingPivotSource, PivotDetailPage, PivotItemPage, PivotRowKey, PivotSourceFeatures, RecordPivotSource, createPivotLayout, japanesePivotWords, pivotRecordField, setLabelFilter, setValueFilter,
-    type PivotDetailRecord, type PivotDisplayRow, type PivotLayout, type PivotReportCopyQuery, type PivotReportCopyResult, type PivotReportMetadata, type PivotReportRange, type PivotReportRefusal,
+    type PivotDetailRecord, type PivotDisplayRow, type PivotLayout, type PivotReportCopyQuery, type PivotReportCopyResult, type PivotReportMetadata, type PivotReportRange, type PivotReportRefusal, type PivotValueFieldInput,
     type PivotReportSource, type PivotSlicing,
     type PivotServerNotice, type PivotSource,
 } from '@ex-grid/pivot-engine';
@@ -296,6 +296,9 @@ async function refusedDrop(root: HTMLElement): Promise<HTMLElement> {
     return notice;
 }
 
+// Two Value Fields, which bring Σ Values.
+const twoValues: readonly PivotValueFieldInput[] = [{ field: 'Amount' }, { field: 'Amount', aggregation: 'count' }];
+
 const byRegion: PivotLayout = createPivotLayout({ rows: ['Region'], values: ['Amount'] });
 
 function field(root: HTMLElement, name: string): HTMLElement {
@@ -308,6 +311,11 @@ function area(root: HTMLElement, name: string): HTMLElement {
     const box = root.querySelector<HTMLElement>(`.ex-pivot-area[data-ex-area="${name}"]`);
     if (box === null) throw new Error(`The Field List shows no Area '${name}'.`);
     return box;
+}
+
+/** The captions of an Area's entries, in the order the pane shows them. */
+function entries(root: HTMLElement, name: string): readonly (string | null)[] {
+    return [...area(root, name).querySelectorAll('.ex-pivot-entry-caption')].map(caption => caption.textContent);
 }
 
 function drag(target: Element, type: string): void {
@@ -415,6 +423,44 @@ describe('ExPivot\'s report', () => {
         expect(columnHeads(grid)).toEqual({
             groups: ['+EU/2', 'FX/2', 'Rates/2', '\u2212US/4', 'US Total/2', 'Grand Total/2'],
             leaves: Array.from({ length: 5 }, () => ['Sum of Amount', 'Count of Amount']).flat(),
+        });
+    });
+
+    it('ADR-0782: Σ Values over the column fields heads each Value Field\'s block with its caption, which draws no toggle, and an Item toggled in one collapses in all', async () => {
+        const { grid } = mount({ source: local(), layout: createPivotLayout({ columns: ['Region', 'Desk'], valuesPosition: 0, values: twoValues }) });
+        await settled();
+        const block = ['Credit', 'Rates', 'EU Total', 'FX', 'Rates', 'US Total'];
+        expect(columnHeads(grid)).toEqual({
+            groups: ['\u2212EU/2', '\u2212US/2', 'Sum of Amount/6', '\u2212EU/2', '\u2212US/2', 'Count of Amount/6'],
+            leaves: [...block, ...block, 'Total Sum of Amount', 'Total Count of Amount'],
+        });
+        const ids = (): readonly string[] => defined(grid.current.headerGroups, 'the Header Groups').flatMap(group => (group.id === undefined ? [] : [group.id]));
+        expect(new Set(ids()).size).toBe(4);
+        const names = grid.current.columns.map(column => column.name);
+        expect(new Set(names).size).toBe(names.length);
+
+        toggleColumnItem(grid, 'EU');
+        await settled();
+        expect(columnHeads(grid)).toEqual({
+            groups: ['\u2212US/2', 'Sum of Amount/4', '\u2212US/2', 'Count of Amount/4', '+EU/1', '+EU/1'],
+            leaves: ['', 'FX', 'Rates', 'US Total', '', 'FX', 'Rates', 'US Total', 'Total Sum of Amount', 'Total Count of Amount'],
+        });
+        expect(new Set(ids()).size).toBe(4);
+    });
+
+    it('ADR-0782: an Item above Σ Values collapses to a column for each Value Field, and its field\'s toggle is found under the tier Σ Values takes', async () => {
+        const { grid } = mount({ source: local(), layout: createPivotLayout({ columns: ['Region', 'Desk'], valuesPosition: 1, values: twoValues }) });
+        await settled();
+        const captions = ['Sum of Amount', 'Count of Amount'];
+        expect(columnHeads(grid)).toEqual({
+            groups: ['Sum of Amount/2', 'Count of Amount/2', '\u2212EU/4', 'EU Total/2', 'Sum of Amount/2', 'Count of Amount/2', '\u2212US/4', 'US Total/2', 'Grand Total/2'],
+            leaves: ['Credit', 'Rates', 'Credit', 'Rates', ...captions, 'FX', 'Rates', 'FX', 'Rates', ...captions, ...captions],
+        });
+        toggleColumnItem(grid, 'EU');
+        await settled();
+        expect(columnHeads(grid)).toEqual({
+            groups: ['+EU/2', 'Sum of Amount/2', 'Count of Amount/2', '\u2212US/4', 'US Total/2', 'Grand Total/2'],
+            leaves: [...captions, 'FX', 'Rates', 'FX', 'Rates', ...captions, ...captions],
         });
     });
 
@@ -634,6 +680,21 @@ describe('ExPivot\'s report', () => {
         await grid.current.source?.needRange({ start: 0, count: 10 });
         expect((await grid.texts()).map(row => row[0])).toEqual(['EU', 'Rates', 'US', 'FX', 'B4', 'Rates', 'Grand Total']);
         expect(grid.placed.map(placed => placed.focus)).toEqual([{ row: 5, column: 0 }]);
+    });
+
+    it('ADR-0782, ADR-0050: an Item toggled in one Value Field\'s block collapses in all, and keeps the Focus in the block it was toggled in', async () => {
+        const { grid } = mount({ source: local(), layout: createPivotLayout({ rows: ['Region', 'Desk'], valuesAxis: 'rows', valuesPosition: 0, values: twoValues }) });
+        await settled();
+        const block = ['EU', 'Credit', 'Rates', 'US', 'FX', 'Rates'];
+        expect((await grid.texts()).map(row => row[0]))
+            .toEqual(['Sum of Amount', ...block, 'Count of Amount', ...block, 'Total Sum of Amount', 'Total Count of Amount']);
+        (await grid.paint(8, 0)).button().click();
+        await settled();
+        await grid.current.source?.needRange({ start: 0, count: 20 });
+        const collapsed = ['EU', 'US', 'FX', 'Rates'];
+        expect((await grid.texts()).map(row => row[0]))
+            .toEqual(['Sum of Amount', ...collapsed, 'Count of Amount', ...collapsed, 'Total Sum of Amount', 'Total Count of Amount']);
+        expect(grid.placed.map(placed => placed.focus)).toEqual([{ row: 6, column: 0 }]);
     });
 
     const gestures: readonly (readonly [string, () => Event])[] = [
@@ -1352,6 +1413,39 @@ describe('ExPivot\'s Field List', () => {
         expect(changed[0]?.rows.map(p => p.field)).toEqual(['Region']);
     });
 
+    it('ADR-0782: a drop past Σ Values goes inside its blocks, one on it goes before it, and Σ Values itself is dropped anywhere in its Area', async () => {
+        const changed: PivotLayout[] = [];
+        const { root, grid } = mount({ source: local(), layout: createPivotLayout({ rows: ['Region'], valuesAxis: 'rows', values: twoValues }), onLayoutChanged: event => changed.push(event.layout) });
+        await settled();
+        const items = (): NodeListOf<HTMLElement> => area(root, 'rows').querySelectorAll<HTMLElement>('.ex-pivot-entry');
+        drag(field(root, 'Desk'), 'dragstart');
+        drag(area(root, 'rows'), 'dragenter');
+        // Nothing stands after the end: no entry is marked as the one it goes before.
+        expect(area(root, 'rows').querySelector('.ex-pivot-drop-before')).toBeNull();
+        drag(area(root, 'rows'), 'drop');
+        await settled();
+        expect(entries(root, 'rows')).toEqual(['Region', 'Σ Values', 'Desk']);
+        expect(changed.at(-1)?.valuesPosition).toBe(1);
+        expect((await grid.texts()).map(row => row[0]).slice(0, 9))
+            .toEqual(['EU', 'Sum of Amount', 'Credit', 'Rates', 'Count of Amount', 'Credit', 'Rates', 'EU Sum of Amount', 'EU Count of Amount']);
+
+        const desk = defined(items()[2], 'Desk\'s entry');
+        const values = defined(items()[1], 'Σ Values\' entry');
+        drag(desk, 'dragstart');
+        drag(values, 'dragenter');
+        expect(values.classList.contains('ex-pivot-drop-before')).toBe(true);
+        drag(values, 'drop');
+        await settled();
+        expect(entries(root, 'rows')).toEqual(['Region', 'Desk', 'Σ Values']);
+
+        drag(defined(items()[2], 'Σ Values\' entry'), 'dragstart');
+        drag(defined(items()[0], 'Region\'s entry'), 'dragenter');
+        drag(defined(items()[0], 'Region\'s entry'), 'drop');
+        await settled();
+        expect(entries(root, 'rows')).toEqual(['Σ Values', 'Region', 'Desk']);
+        expect(changed.at(-1)?.valuesPosition).toBe(0);
+    });
+
     it('ADR-0061: what a drag starts on stays in the page while the pane marks the drag, or the browser ends the drag at once', async () => {
         const { root } = mount({ source: server(), layout: byRegion });
         const desk = field(root, 'Desk');
@@ -1804,13 +1898,57 @@ describe('ExPivot\'s menus (ADR-0061)', () => {
         expect(heard).toBe(0);
     });
 
-    it('ADR-0061: Σ Values moves only between Rows and Columns', async () => {
-        const { root } = mount({ source: local(), layout: createPivotLayout({ rows: ['Region'], values: ['Amount', { field: 'Amount', aggregation: 'count' }] }) });
+    it('ADR-0061, ADR-0782: Σ Values moves among the fields of its Area and between Rows and Columns, never to another', async () => {
+        const changed: PivotLayout[] = [];
+        const { root } = mount({ source: local(), layout: createPivotLayout({ rows: ['Region', 'Desk'], valuesAxis: 'rows', values: twoValues }), onLayoutChanged: event => changed.push(event.layout) });
         await settled();
-        const values = root.querySelector<HTMLButtonElement>('.ex-pivot-entry-values .ex-pivot-entry-button');
-        values?.click();
-        const labels = [...menu(root).querySelectorAll<HTMLButtonElement>('.ex-pivot-menu-item')].map(item => [item.textContent, item.disabled]);
-        expect(labels).toEqual([['Move to Row Labels', false], ['Move to Column Labels', true]]);
+        const open = (): void => { entryButton(root, 'rows', entries(root, 'rows').indexOf('Σ Values')).click(); };
+        const offered = (): readonly (string | null)[] => [...menu(root).querySelectorAll<HTMLButtonElement>('.ex-pivot-menu-item')].filter(item => !item.disabled).map(item => item.textContent);
+        open();
+        expect([...menu(root).querySelectorAll('.ex-pivot-menu-item')].map(item => item.textContent))
+            .toEqual(['Move Up', 'Move Down', 'Move to Beginning', 'Move to End', 'Move to Row Labels', 'Move to Column Labels']);
+        expect(offered()).toEqual(['Move Up', 'Move to Beginning', 'Move to Column Labels']);
+
+        command(root, 'Move Up').click();
+        await settled();
+        expect(entries(root, 'rows')).toEqual(['Region', 'Σ Values', 'Desk']);
+        expect(changed.at(-1)?.valuesPosition).toBe(1);
+        // The keyboard follows it to where it went.
+        expect(document.activeElement).toBe(entryButton(root, 'rows', 1));
+
+        open();
+        expect(offered()).toEqual(['Move Up', 'Move Down', 'Move to Beginning', 'Move to End', 'Move to Column Labels']);
+        command(root, 'Move to Beginning').click();
+        await settled();
+        expect(entries(root, 'rows')).toEqual(['Σ Values', 'Region', 'Desk']);
+
+        open();
+        command(root, 'Move to End').click();
+        await settled();
+        expect(entries(root, 'rows')).toEqual(['Region', 'Desk', 'Σ Values']);
+        expect(changed.at(-1)?.valuesPosition).toBeUndefined();
+    });
+
+    it('ADR-0782: a field\'s menu counts Σ Values among its Area\'s entries, and a move between Areas leaves an innermost one innermost', async () => {
+        const changed: PivotLayout[] = [];
+        const { root } = mount({ source: local(), layout: createPivotLayout({ rows: ['Region'], columns: ['Desk'], valuesAxis: 'rows', values: twoValues }), onLayoutChanged: event => changed.push(event.layout) });
+        await settled();
+        entryButton(root, 'columns', 0).click();
+        command(root, 'Move to Row Labels').click();
+        await settled();
+        expect(entries(root, 'rows')).toEqual(['Region', 'Desk', 'Σ Values']);
+        expect(changed.at(-1)?.valuesPosition).toBeUndefined();
+
+        // Down from just above it is into its blocks.
+        entryButton(root, 'rows', 1).click();
+        command(root, 'Move Down').click();
+        await settled();
+        expect(entries(root, 'rows')).toEqual(['Region', 'Σ Values', 'Desk']);
+        expect(document.activeElement).toBe(entryButton(root, 'rows', 2));
+        entryButton(root, 'rows', 2).click();
+        expect([command(root, 'Move Up').disabled, command(root, 'Move Down').disabled]).toEqual([false, true]);
+        // Region has Items under it still, and Desk, inside the blocks, has none.
+        expect(command(root, 'Collapse Entire Field').disabled).toBe(true);
     });
 });
 

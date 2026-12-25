@@ -1,6 +1,10 @@
 // A computation's report structure (ADR-0153). Only the working index is mutable: a published part and its
 // children's sequence reach immutable rows and parts, never this index or an earlier report.
 //
+// What is laid out is a place of the rows: a node, or a node in one Value Field's block where Σ Values stands above it,
+// or that block itself (ADR-0782). Its slot, a dense number, stands for it in the working index; with no blocks a node
+// has one place, and its slot is its id.
+//
 // The first report of a layout is laid out as one array of rows, node by node as the walk lays it out: its
 // structure is the base, an entry a node saying where its rows lie. An update lays a node out again only where
 // the data asks it to; the node is then split out of the part it lies in — its own rows, and a part for each
@@ -10,15 +14,16 @@
 import { cubeParts, type AxisNode, type PivotCube } from '../cube/cube';
 import type { PivotLayout } from '../layout/pivot-layout';
 import { defined, elementAt } from '../must';
-import { ReportBuilder, rowLabelsAlike, type PivotReport, type PivotReportRow, type PivotRowKey, type PivotRowLabel } from '../report/report';
+import { ReportBuilder, rowDepth, rowLabelsAlike, type PivotReport, type PivotReportRow, type PivotRowKey, type PivotRowLabel } from '../report/report';
 import { inPieces } from '../source/slicing';
 import { Pace, type ComputationCube } from './cube';
 
-// A node laid out.
+// A place laid out.
 interface Laid {
     readonly pendingFrom: number;
+    // The slots of its children, in their order.
     readonly order: readonly number[];
-    // Where the node stands among its parent's children, as the parent last ordered them.
+    // Where the place stands among its parent's children, as the parent last ordered them.
     position: number;
     // Its subtree's rows: its own before its children's, then its own after them, and all of them.
     readonly before: number;
@@ -107,7 +112,7 @@ class Children {
 
 /** One layout's report, kept up to date with its computation's cube. */
 export class ComputationReport {
-    // By node id, which the cube hands out densely.
+    // By slot, which is dense as the cube's node ids are.
     readonly #nodes: (Laid | undefined)[] = [];
     readonly #dirtyChildren = new Map<number, Set<number>>();
     readonly #reorder = new Set<number>();
@@ -157,6 +162,38 @@ export class ComputationReport {
         return cubeParts(this.#made.cube).rows.node(id);
     }
 
+    // A place's slot, and the place a slot is of: a node's slots lie together, the one above the blocks first.
+    #slot(node: AxisNode, block: number): number {
+        return (node.id * (this.#made.rowBlocks + 1)) + block + 1;
+    }
+
+    #placeOf(slot: number): { readonly node: AxisNode; readonly block: number } {
+        const places = this.#made.rowBlocks + 1;
+        return { node: this.#rowNode(Math.floor(slot / places)), block: (slot % places) - 1 };
+    }
+
+    // The blocks a node of `level` stands in: each Value Field's below Σ Values, else none, which is −1.
+    #blocksOf(level: number): readonly number[] {
+        const at = this.#made.rowBlocksAt;
+        return at === undefined || level < at ? [-1] : Array.from({ length: this.#made.rowBlocks }, (_, block) => block);
+    }
+
+    // The slots a node's children stand under: its own places, or its blocks where it stands just above Σ Values.
+    #slotsAbove(node: AxisNode): readonly number[] {
+        return this.#blocksOf(node.level + 1).map(block => this.#slot(node, block));
+    }
+
+    // The slot a place stands under, none for the root's.
+    #slotOver(node: AxisNode, block: number): number | undefined {
+        if (block >= 0 && node.level + 1 === this.#made.rowBlocksAt) return this.#slot(node, -1);
+        return node.parent === undefined ? undefined : this.#slot(node.parent, block);
+    }
+
+    // The places under one, in their order: its blocks, or its node's children in the same block.
+    *#under(node: AxisNode, block: number): Generator<void, readonly AxisNode[]> {
+        return this.#made.hasRowBlocks(node, block) ? this.#blocksOf(node.level + 1).map(() => node) : yield* this.#made.orderedChildren(node);
+    }
+
     /**
      * Lays out the first report of a layout, and the structure its updates follow, in one walk of the row tree:
      * each node's own rows and its children in their order — the rows a node lays out when an update lays it out
@@ -166,44 +203,62 @@ export class ComputationReport {
         this.#prepare(builder);
         const rows: PivotReportRow[] = [];
         const root = cubeParts(builder.cube).rows.root;
-        yield* this.#layOut(root, 0, 0, rows);
+        yield* this.#layOut(root, -1, 0, 0, rows);
         const first = new FirstLayout(rows);
-        defined(this.#nodes[root.id], 'the root laid out').published = first;
+        defined(this.#nodes[this.#slot(root, -1)], 'the root laid out').published = first;
         this.#rowSequenceChanged = true;
         return yield* builder.buildAround(rows);
     }
 
-    // A node's subtree as first laid out, appended to `rows`: its own rows before its children's, its children in
+    // A place's subtree as first laid out, appended to `rows`: its own rows before its children's, its children in
     // their order, then its own rows after them.
-    *#layOut(node: AxisNode, position: number, pendingFrom: number, rows: PivotReportRow[]): Generator<void, void> {
+    *#layOut(node: AxisNode, block: number, position: number, pendingFrom: number, rows: PivotReportRow[]): Generator<void, void> {
         const start = rows.length;
-        const own = yield* this.#made.rowsOf(node, pendingFrom);
+        const own = yield* this.#made.rowsOf(node, block, pendingFrom);
         yield* appended(rows, own.before);
         let order: readonly number[] = [];
         if (own.descend) {
-            const ordered = yield* this.#made.orderedChildren(node);
-            order = ordered.map(child => child.id);
+            const ordered = yield* this.#under(node, block);
+            const divides = this.#made.hasRowBlocks(node, block);
+            order = ordered.map((child, i) => this.#slot(child, divides ? i : block));
             for (let i = 0; i < ordered.length; i++) {
-                yield* this.#layOut(elementAt(ordered, i), i, this.#made.childPendingFrom(node, i, pendingFrom), rows);
+                yield* this.#layOut(elementAt(ordered, i), divides ? i : block, i, this.#made.childPendingFrom(node, block, i, pendingFrom), rows);
                 if (this.#pace.spent(1)) yield;
             }
         }
         yield* appended(rows, own.after);
-        this.#nodes[node.id] = {
+        this.#nodes[this.#slot(node, block)] = {
             pendingFrom, order, position, before: own.before.length, after: own.after.length, rows: rows.length - start, published: undefined,
         };
         if (this.#pace.spent(1 + own.before.length + own.after.length)) yield;
     }
 
-    #dirty(node: AxisNode): void {
-        for (let current = node; current.parent !== undefined; current = current.parent) {
-            let children = this.#dirtyChildren.get(current.parent.id);
-            if (children === undefined) {
-                children = new Set();
-                this.#dirtyChildren.set(current.parent.id, children);
+    // Every place from the root down to each of `slots` is laid out again.
+    #dirty(slots: readonly number[]): void {
+        for (const slot of slots) {
+            let at = slot;
+            for (let over = this.#overSlot(at); over !== undefined; over = this.#overSlot(at)) {
+                let children = this.#dirtyChildren.get(over);
+                if (children === undefined) {
+                    children = new Set();
+                    this.#dirtyChildren.set(over, children);
+                }
+                children.add(at);
+                at = over;
             }
-            children.add(current.id);
         }
+    }
+
+    #overSlot(slot: number): number | undefined {
+        const { node, block } = this.#placeOf(slot);
+        return this.#slotOver(node, block);
+    }
+
+    // The children of `node` take their order anew wherever they stand.
+    #orderAgain(node: AxisNode): void {
+        const slots = this.#slotsAbove(node);
+        for (const slot of slots) this.#reorder.add(slot);
+        this.#dirty(slots);
     }
 
     /** The report of `cube`, which the computation updated from `previous`'s: only the nodes the update touched
@@ -213,33 +268,27 @@ export class ComputationReport {
         const layout = this.#layout;
         for (const id of computation.changedRowNodes) {
             const node = this.#rowNode(id);
-            this.#relabel.add(id);
-            this.#reorder.add(id);
-            if (node.parent !== undefined) this.#reorder.add(node.parent.id);
-            this.#dirty(node);
+            for (const block of this.#blocksOf(node.level)) this.#relabel.add(this.#slot(node, block));
+            this.#orderAgain(node);
+            if (node.parent !== undefined) this.#orderAgain(node.parent);
         }
         // A value sort follows the number shown. Percentages of the column or the grand total may move every
         // sibling order; otherwise only the ancestors of a leaf changed need an order.
         for (const id of computation.valueRows) {
             const node = this.#rowNode(id);
-            if (node.parent !== undefined && elementAt(layout.rows, node.level).sort.byValue !== undefined) {
-                this.#reorder.add(node.parent.id);
-                this.#dirty(this.#rowNode(node.parent.id));
-            }
+            if (node.parent !== undefined && elementAt(layout.rows, node.level).sort.byValue !== undefined) this.#orderAgain(node.parent);
         }
         if (computation.valueRows.size > 0 && layout.rows.some(p => p.sort.byValue !== undefined)
             && layout.values.some(v => v.showValuesAs === 'percentOfGrandTotal' || v.showValuesAs === 'percentOfColumnTotal')) {
-            for (let id = 0; id < this.#nodes.length; id++) {
-                if (this.#nodes[id] === undefined) continue;
-                const node = this.#rowNode(id);
-                const next = layout.rows[node.level + 1];
-                if (next?.sort.byValue !== undefined) {
-                    this.#reorder.add(id);
-                    this.#dirty(node);
-                }
+            for (let slot = 0; slot < this.#nodes.length; slot++) {
+                if (this.#nodes[slot] === undefined) continue;
+                const { node, block } = this.#placeOf(slot);
+                if (this.#made.hasRowBlocks(node, block) || layout.rows[node.level + 1]?.sort.byValue === undefined) continue;
+                this.#reorder.add(slot);
+                this.#dirty([slot]);
             }
         }
-        const root = yield* this.#updateNode(cubeParts(cube).rows.root, 0, 0, false);
+        const root = yield* this.#updateNode(cubeParts(cube).rows.root, -1, 0, 0, false);
         const columnsChanged = computation.changedColumnNodes.size > 0 || computation.removedColumnNodes.size > 0
             || (computation.valueColumns.size > 0 && layout.columns.some(p => p.sort.byValue !== undefined));
         const rows: PivotReportRow[] = [];
@@ -247,31 +296,33 @@ export class ComputationReport {
         return yield* this.#made.withRows(previous, rows, columnsChanged);
     }
 
-    *#updateNode(node: AxisNode, position: number, pendingFrom: number, ancestorLabelChanged: boolean): Generator<void, Part> {
+    *#updateNode(node: AxisNode, block: number, position: number, pendingFrom: number, ancestorLabelChanged: boolean): Generator<void, Part> {
         const layout = this.#layout;
-        const held = this.#nodes[node.id];
+        const slot = this.#slot(node, block);
+        const held = this.#nodes[slot];
         const tabular = layout.form === 'tabular';
         const boundary = held !== undefined && held.pendingFrom !== pendingFrom && tabular;
-        const relabelled = this.#relabel.has(node.id);
+        const relabelled = this.#relabel.has(slot);
         const labelsChanged = held === undefined || boundary || relabelled || ancestorLabelChanged;
-        const needsOrder = held === undefined || this.#reorder.has(node.id);
-        const dirtyChildren = this.#dirtyChildren.get(node.id);
+        const needsOrder = held === undefined || this.#reorder.has(slot);
+        const dirtyChildren = this.#dirtyChildren.get(slot);
         if (held !== undefined && !labelsChanged && !needsOrder && dirtyChildren === undefined) {
             held.position = position;
             return defined(held.published, 'a node\'s rows as published');
         }
         // Laid out again: split out of the part it was first laid out in.
-        const branch = held === undefined ? undefined : this.#split(node.id);
-        const own = yield* this.#made.rowsOf(node, pendingFrom);
+        const branch = held === undefined ? undefined : this.#split(slot);
+        const own = yield* this.#made.rowsOf(node, block, pendingFrom);
         const before = this.#keep(own.before, branch?.before);
         const after = this.#keep(own.after, branch?.after);
         const forceChildren = (ancestorLabelChanged || relabelled) && layout.repeatItemLabels;
-        const firstLabelChanged = (ancestorLabelChanged || relabelled) && tabular && pendingFrom <= node.level;
+        const firstLabelChanged = (ancestorLabelChanged || relabelled) && tabular && pendingFrom <= rowDepth(node, block);
         let children = branch?.children;
         let order: readonly number[] = held === undefined ? [] : held.order;
         if (own.descend) {
-            const ordered = needsOrder ? yield* this.#made.orderedChildren(node) : undefined;
-            const next = ordered === undefined ? order : ordered.map(child => child.id);
+            const divides = this.#made.hasRowBlocks(node, block);
+            const ordered = needsOrder ? yield* this.#under(node, block) : undefined;
+            const next = ordered === undefined ? order : ordered.map((child, i) => this.#slot(child, divides ? i : block));
             const reordered = order.length !== next.length || order.some((id, i) => id !== next[i]);
             if (held === undefined || reordered) {
                 this.#rowSequenceChanged = true;
@@ -283,7 +334,7 @@ export class ComputationReport {
                 const parts: Part[] = [];
                 for (let i = 0; i < orderedChildren.length; i++) {
                     // The children as ordered: each the node the cube holds now.
-                    parts.push(yield* this.#updateNode(elementAt(orderedChildren, i), i, this.#made.childPendingFrom(node, i, pendingFrom),
+                    parts.push(yield* this.#updateNode(elementAt(orderedChildren, i), divides ? i : block, i, this.#made.childPendingFrom(node, block, i, pendingFrom),
                         forceChildren || (i === 0 && firstLabelChanged)));
                     if (this.#pace.spent(1)) yield;
                 }
@@ -298,7 +349,8 @@ export class ComputationReport {
                     const child = this.#nodes[id];
                     if (child === undefined || child.position >= order.length || order[child.position] !== id) continue;
                     const at = child.position;
-                    const made = yield* this.#updateNode(this.#rowNode(id), at, this.#made.childPendingFrom(node, at, pendingFrom),
+                    const place = this.#placeOf(id);
+                    const made = yield* this.#updateNode(place.node, place.block, at, this.#made.childPendingFrom(node, block, at, pendingFrom),
                         forceChildren || (at === 0 && firstLabelChanged));
                     children = defined(children, 'a node\'s children as laid out').set(at, made);
                 }
@@ -311,7 +363,7 @@ export class ComputationReport {
         }
         const published = branch !== undefined && before === branch.before && after === branch.after && children === branch.children
             ? branch : new Branch(before, children, after);
-        this.#nodes[node.id] = {
+        this.#nodes[slot] = {
             pendingFrom, order, position, before: before.length, after: after.length, rows: published.count, published,
         };
         if (this.#pace.spent(1 + before.length + after.length)) yield;

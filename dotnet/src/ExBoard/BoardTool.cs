@@ -1273,9 +1273,10 @@ public static partial class BoardSpec
               "required": ["version"],
               "description": "A pivot layout, its fields named by the input's columns. Every member left out takes Excel's default.",
               "properties": {
-                "version": { "enum": [1, 2], "description": "2 where a field has a labelFilter or a valueFilter; else 1." },
+                "version": { "enum": [1, 2, 3], "description": "3 with a valuesPosition; else 2 where a field has a labelFilter or a valueFilter; else 1." },
                 "form": { "enum": ["compact", "outline", "tabular"], "description": "How row labels are set out; by default compact." },
                 "valuesAxis": { "enum": ["columns", "rows"], "description": "Where two or more values stand; by default across the columns." },
+                "valuesPosition": { "type": "integer", "minimum": 0, "description": "How many of the valuesAxis' fields the values stand under: 0 divides the whole report into one block for each value. By default all of them, so the values stand side by side under each item." },
                 "subtotalsAtTop": { "type": "boolean" },
                 "grandTotalRow": { "type": "boolean" },
                 "grandTotalColumn": { "type": "boolean" },

@@ -218,7 +218,7 @@ All of these are recorded in the ADRs; they are summarised here.
 
 ADR-0059's "Later" column:
 
-- Σ Values at any position but the innermost;
+- Σ Values at any position but the innermost (built 2026-12-24, ADR-0782);
 - collapsing one column Item;
 - Excel's Group… command;
 - label filters, value filters and Top 10;

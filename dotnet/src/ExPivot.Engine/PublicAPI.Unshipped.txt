@@ -7,10 +7,14 @@ ExPivot.Engine.PivotAnswer.Merged(ExPivot.Engine.PivotQuery! query, System.Colle
 ExPivot.Engine.PivotLeafTotal
 ExPivot.Engine.PivotLeafTotal.Read(int value, ExPivot.Engine.PivotAggregation aggregation) -> ExGrid.Data.AggregateResult
 ExPivot.Engine.PivotLeafTotal.RecordCount.get -> long
+*REMOVED*const ExPivot.Engine.PivotLayoutJson.NewestVersion = 2 -> int
+const ExPivot.Engine.PivotLayoutJson.NewestVersion = 3 -> int
 ExPivot.Engine.PivotBaseItem
 ExPivot.Engine.PivotBaseItem.<Clone>$() -> ExPivot.Engine.PivotBaseItem!
 ExPivot.Engine.PivotBaseItem.Equals(ExPivot.Engine.PivotBaseItem? other) -> bool
 ExPivot.Engine.PivotBaseItem.Item.get -> ExPivot.Engine.PivotItemKey?
+ExPivot.Engine.PivotLayout.ValuesPosition.get -> int?
+ExPivot.Engine.PivotLayout.ValuesPosition.init -> void
 ExPivot.Engine.PivotShowValuesAs.DifferenceFrom = 8 -> ExPivot.Engine.PivotShowValuesAs
 ExPivot.Engine.PivotShowValuesAs.Index = 14 -> ExPivot.Engine.PivotShowValuesAs
 ExPivot.Engine.PivotShowValuesAs.PercentDifferenceFrom = 9 -> ExPivot.Engine.PivotShowValuesAs
@@ -35,6 +39,7 @@ static ExPivot.Engine.PivotBaseItem.Of(ExPivot.Engine.PivotItemKey! item) -> ExP
 static ExPivot.Engine.PivotBaseItem.operator !=(ExPivot.Engine.PivotBaseItem? left, ExPivot.Engine.PivotBaseItem? right) -> bool
 static ExPivot.Engine.PivotBaseItem.operator ==(ExPivot.Engine.PivotBaseItem? left, ExPivot.Engine.PivotBaseItem? right) -> bool
 static ExPivot.Engine.PivotBaseItem.Previous.get -> ExPivot.Engine.PivotBaseItem!
+static ExPivot.Engine.PivotLayoutEdits.EntriesIn(ExPivot.Engine.PivotLayout! layout, ExPivot.Engine.PivotArea area) -> System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotEntry>!
 static ExPivot.Engine.PivotShowValuesAsExtensions.IsPercentage(this ExPivot.Engine.PivotShowValuesAs showAs) -> bool
 static ExPivot.Engine.PivotShowValuesAsExtensions.TakesBaseField(this ExPivot.Engine.PivotShowValuesAs showAs) -> bool
 static ExPivot.Engine.PivotShowValuesAsExtensions.TakesBaseItem(this ExPivot.Engine.PivotShowValuesAs showAs) -> bool

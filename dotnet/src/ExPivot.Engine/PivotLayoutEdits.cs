@@ -1,9 +1,9 @@
 namespace ExPivot.Engine;
 
 /// <summary>A placed entry of an Area, as the Field List shows it (ADR-0061): a field in
-/// Filters, Rows or Columns, a Value Field, or Σ Values, which stands last in its Area.</summary>
+/// Filters, Rows or Columns, a Value Field, or Σ Values, wherever it stands among them.</summary>
 /// <param name="Area">The Area it stands in.</param>
-/// <param name="Index">Its index in that Area's list; −1 for Σ Values.</param>
+/// <param name="Index">Its index in that Area's list of the layout; −1 for Σ Values.</param>
 public readonly record struct PivotEntry(PivotArea Area, int Index)
 {
     /// <summary>Σ Values, standing in the Area its axis names.</summary>
@@ -100,12 +100,25 @@ public enum PivotLayoutChoice
 /// What each Field List gesture means (ADR-0061), as pure functions from a layout to the next.
 /// The component, a substituted Chrome and a server apply the same rules: a field stands at most
 /// once across Filters, Rows and Columns and its settings travel with it; it may stand in Values
-/// any number of times; Σ Values moves between Rows and Columns only and always stands last;
-/// and an index is where the entry is inserted in the Area as it stands, the Area's count being
-/// its end.
+/// any number of times; Σ Values stands in Rows or Columns only, at any place among their fields
+/// (ADR-0782); and an index is where the entry is inserted among the Area's entries as they stand
+/// (<see cref="EntriesIn"/>), Σ Values counted where it stands, the entries' count being the end.
 /// </summary>
 public static class PivotLayoutEdits
 {
+    /// <summary>An Area's entries in the order the Field List shows them, Σ Values among them where it
+    /// stands (ADR-0782): the entries the indexes of <see cref="Place"/> and <see cref="Move"/>
+    /// count.</summary>
+    public static IReadOnlyList<PivotEntry> EntriesIn(PivotLayout layout, PivotArea area)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        var count = area == PivotArea.Values ? layout.Values.Count : layout.PlacementsIn(area).Count;
+        var entries = Enumerable.Range(0, count).Select(index => new PivotEntry(area, index)).ToList();
+        if (PlaceIn(layout, area) is { } place)
+            entries.Insert(place, PivotEntry.ValuesPseudoField(layout.ValuesAxis));
+        return entries;
+    }
+
     /// <summary>The Aggregation a new Value Field of a field takes: Sum for a field declared
     /// Number, Count for any other (ADR-0060).</summary>
     public static PivotAggregation DefaultAggregation(PivotFieldInfo field)
@@ -115,8 +128,8 @@ public static class PivotLayoutEdits
     }
 
     /// <summary>Ticking a field (ADR-0061): one standing nowhere goes to the end of Values when it
-    /// is declared Number, and to the end of Rows otherwise. A field already standing somewhere
-    /// is left where it is.</summary>
+    /// is declared Number, and last among the fields of Rows otherwise, before Σ Values where that is
+    /// innermost (ADR-0782). A field already standing somewhere is left where it is.</summary>
     public static PivotLayout Tick(PivotLayout layout, PivotFieldInfo field)
     {
         ArgumentNullException.ThrowIfNull(layout);
@@ -125,7 +138,15 @@ public static class PivotLayoutEdits
             return layout;
         return field.Type == PivotFieldType.Number
             ? layout with { Values = [.. layout.Values, new PivotValueField(field.Name, DefaultAggregation(field))] }
-            : layout with { Rows = [.. layout.Rows, new PivotFieldPlacement(field.Name)] };
+            : Insert(layout, PivotArea.Rows, new PivotFieldPlacement(field.Name), LastFieldIndex(layout, PivotArea.Rows));
+    }
+
+    // The index that puts a field last among an Area's fields and leaves an innermost Σ Values innermost
+    // (ADR-0782): where an edit that names no place puts one.
+    private static int LastFieldIndex(PivotLayout layout, PivotArea area)
+    {
+        var entries = EntriesIn(layout, area);
+        return entries.Count > 0 && entries[^1].IsValuesPseudoField ? entries.Count - 1 : entries.Count;
     }
 
     /// <summary>Unticking a field: it leaves every Area it stands in, each of its Value Fields
@@ -134,12 +155,9 @@ public static class PivotLayoutEdits
     {
         ArgumentNullException.ThrowIfNull(layout);
         ArgumentNullException.ThrowIfNull(field);
-        var result = layout with
-        {
-            Filters = layout.Filters.Where(p => p.Field != field).ToArray(),
-            Rows = layout.Rows.Where(p => p.Field != field).ToArray(),
-            Columns = layout.Columns.Where(p => p.Field != field).ToArray(),
-        };
+        var result = layout;
+        while (result.PlacementOf(field) is { } at)
+            result = RemovePlacement(result, at.Area, at.Index);
         for (var i = result.Values.Count - 1; i >= 0; i--)
         {
             if (result.Values[i].Field == field)
@@ -168,14 +186,14 @@ public static class PivotLayoutEdits
     /// A placed entry dropped on an Area at <paramref name="index"/> (ADR-0061). Within its own
     /// Area it is a reorder. A field moving between Filters, Rows and Columns keeps its settings;
     /// one moving to Values leaves its Area and becomes a Value Field; a Value Field moving to
-    /// another Area leaves Values and its field is placed there. Σ Values moves between Rows and
-    /// Columns only — anywhere else it stays — and always stands last.
+    /// another Area leaves Values and its field is placed there. Σ Values moves within and between
+    /// Rows and Columns only (ADR-0782); anywhere else it stays.
     /// </summary>
     /// <param name="layout">The layout as it stands.</param>
     /// <param name="entry">What was dragged.</param>
     /// <param name="area">Where it was dropped.</param>
-    /// <param name="index">Where in that Area, before the entry at this index as the Area stands;
-    /// its count for the end.</param>
+    /// <param name="index">Where in that Area, before the entry at this index of
+    /// <see cref="EntriesIn"/>; their count for the end.</param>
     /// <param name="field">The dragged entry's field — its declared type decides a new Value
     /// Field's Aggregation. Not read for Σ Values.</param>
     public static PivotLayout Move(PivotLayout layout, PivotEntry entry, PivotArea area, int index, PivotFieldInfo? field)
@@ -185,8 +203,8 @@ public static class PivotLayoutEdits
         {
             return area switch
             {
-                PivotArea.Rows => layout.ValuesAxis == PivotAxis.Rows ? layout : layout with { ValuesAxis = PivotAxis.Rows },
-                PivotArea.Columns => layout.ValuesAxis == PivotAxis.Columns ? layout : layout with { ValuesAxis = PivotAxis.Columns },
+                PivotArea.Rows => MoveValuesPseudoField(layout, PivotAxis.Rows, index),
+                PivotArea.Columns => MoveValuesPseudoField(layout, PivotAxis.Columns, index),
                 _ => layout,
             };
         }
@@ -201,9 +219,11 @@ public static class PivotLayoutEdits
             if (area == PivotArea.Values)
                 return MoveValue(layout, entry.Index, index);
             var withoutValue = RemoveValue(layout, entry.Index);
+            // Σ Values, which the index counts, may have left with the Value Field.
+            var to = PlaceIn(layout, area) is { } values && index > values && PlaceIn(withoutValue, area) is null ? index - 1 : index;
             if (withoutValue.PlacementOf(value.Field) is { } placed)
-                return Move(withoutValue, new PivotEntry(placed.Area, placed.Index), area, index, field);
-            return Insert(withoutValue, area, new PivotFieldPlacement(value.Field), index);
+                return Move(withoutValue, new PivotEntry(placed.Area, placed.Index), area, to, field);
+            return Insert(withoutValue, area, new PivotFieldPlacement(value.Field), to);
         }
 
         CheckArea(entry.Area);
@@ -214,21 +234,19 @@ public static class PivotLayoutEdits
             throw new ArgumentException($"The dragged field is '{placement.Field}', not '{field.Name}'.", nameof(field));
         if (area == PivotArea.Values)
         {
-            var without = Replace(layout, entry.Area, from.Where((_, i) => i != entry.Index).ToArray());
+            var without = RemovePlacement(layout, entry.Area, entry.Index);
             return InsertValue(without, new PivotValueField(placement.Field, DefaultAggregation(field)), index);
         }
         CheckArea(area);
         if (area == entry.Area)
         {
-            var target = Math.Clamp(index, 0, from.Count);
-            if (target == entry.Index || target == entry.Index + 1)
+            var at = PlaceIn(layout, area) is { } values && values <= entry.Index ? entry.Index + 1 : entry.Index;
+            var target = Math.Clamp(index, 0, EntriesIn(layout, area).Count);
+            if (target == at || target == at + 1)
                 return layout;
-            var reordered = from.ToList();
-            reordered.RemoveAt(entry.Index);
-            reordered.Insert(target > entry.Index ? target - 1 : target, placement);
-            return Replace(layout, area, reordered);
+            return Insert(RemovePlacement(layout, area, entry.Index), area, placement, target > at ? target - 1 : target);
         }
-        var removed = Replace(layout, entry.Area, from.Where((_, i) => i != entry.Index).ToArray());
+        var removed = RemovePlacement(layout, entry.Area, entry.Index);
         // A field in Filters carries no Label or Value Filter (ADR-0641): one moving there leaves it behind.
         var moved = area == PivotArea.Filters && (placement.LabelFilter is not null || placement.ValueFilter is not null)
             ? placement with { LabelFilter = null, ValueFilter = null }
@@ -250,9 +268,8 @@ public static class PivotLayoutEdits
             return RemoveValue(layout, entry.Index);
         }
         CheckArea(entry.Area);
-        var from = layout.PlacementsIn(entry.Area);
-        CheckIndex(from.Count, entry.Index);
-        return Replace(layout, entry.Area, from.Where((_, i) => i != entry.Index).ToArray());
+        CheckIndex(layout.PlacementsIn(entry.Area).Count, entry.Index);
+        return RemovePlacement(layout, entry.Area, entry.Index);
     }
 
     /// <summary>
@@ -503,11 +520,46 @@ public static class PivotLayoutEdits
 
     // ---- The parts ------------------------------------------------------------------------
 
+    // Where Σ Values stands among an Area's fields, or null where it stands in another or nowhere.
+    private static int? PlaceIn(PivotLayout layout, PivotArea area) => area switch
+    {
+        PivotArea.Rows => layout.ValuesPlace(PivotAxis.Rows),
+        PivotArea.Columns => layout.ValuesPlace(PivotAxis.Columns),
+        _ => null,
+    };
+
+    // The layout with Σ Values after `place` of its axis' fields: innermost, which the layout says by naming
+    // no position, where that is all of them.
+    private static PivotLayout WithValuesPlace(PivotLayout layout, int place)
+        => layout with { ValuesPosition = place >= (layout.ValuesAxis == PivotAxis.Rows ? layout.Rows : layout.Columns).Count ? null : place };
+
+    // `index` counts the Area's entries, Σ Values among them: a field dropped before it moves it one along,
+    // and one dropped after it stands inside its blocks.
     private static PivotLayout Insert(PivotLayout layout, PivotArea area, PivotFieldPlacement placement, int index)
     {
         var list = layout.PlacementsIn(area).ToList();
-        list.Insert(Math.Clamp(index, 0, list.Count), placement);
-        return Replace(layout, area, list);
+        var values = PlaceIn(layout, area);
+        var at = Math.Clamp(index, 0, list.Count + (values is null ? 0 : 1));
+        var after = at > values;
+        list.Insert(after ? at - 1 : at, placement);
+        var inserted = Replace(layout, area, list);
+        return values is { } place ? WithValuesPlace(inserted, after ? place : place + 1) : inserted;
+    }
+
+    private static PivotLayout RemovePlacement(PivotLayout layout, PivotArea area, int index)
+    {
+        var values = PlaceIn(layout, area);
+        var removed = Replace(layout, area, layout.PlacementsIn(area).Where((_, i) => i != index).ToArray());
+        return values is { } place ? WithValuesPlace(removed, index < place ? place - 1 : place) : removed;
+    }
+
+    private static PivotLayout MoveValuesPseudoField(PivotLayout layout, PivotAxis axis, int index)
+    {
+        var fields = (axis == PivotAxis.Rows ? layout.Rows : layout.Columns).Count;
+        if (layout.ValuesPlace(axis) is not { } at)
+            return layout.ValuesAxis == axis ? layout : WithValuesPlace(layout with { ValuesAxis = axis }, Math.Clamp(index, 0, fields));
+        var target = Math.Clamp(index, 0, fields + 1);
+        return target == at || target == at + 1 ? layout : WithValuesPlace(layout, target > at ? target - 1 : target);
     }
 
     private static PivotLayout InsertValue(PivotLayout layout, PivotValueField value, int index)
@@ -544,8 +596,10 @@ public static class PivotLayoutEdits
     private static PivotLayout RemoveValue(PivotLayout layout, int index)
     {
         var values = layout.Values.Where((_, i) => i != index).ToArray();
+        // Σ Values leaves with the second-to-last Value Field, and stands innermost when it comes back (ADR-0782).
+        var removed = layout with { Values = values, ValuesPosition = values.Length < 2 ? null : layout.ValuesPosition };
         // An order by the removed Value Field falls back to its label, in the same direction.
-        return Remap(layout with { Values = values }, old => old == index ? null : old > index ? old - 1 : old);
+        return Remap(removed, old => old == index ? null : old > index ? old - 1 : old);
     }
 
     private static PivotLayout Remap(PivotLayout layout, Func<int, int?> map)

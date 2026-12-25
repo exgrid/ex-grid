@@ -321,9 +321,24 @@ public sealed record PivotLayout
         init => _values = value ?? throw new ArgumentNullException(nameof(Values));
     }
 
-    /// <summary>Where Σ Values stands when there are two or more Value Fields: innermost in
-    /// Columns (the default, as Excel's) or in Rows (ADR-0060).</summary>
+    /// <summary>Where Σ Values stands when there are two or more Value Fields: in Columns (the
+    /// default, as Excel's) or in Rows (ADR-0060), at <see cref="ValuesPosition"/> among their
+    /// fields.</summary>
     public PivotAxis ValuesAxis { get; init; } = PivotAxis.Columns;
+
+    /// <summary>How many fields of its axis stand before Σ Values (ADR-0782): 0 for outermost, and
+    /// null, or at least as many as there are, for innermost.</summary>
+    public int? ValuesPosition { get; init; }
+
+    // How many fields of `axis` stand before Σ Values, all of them where it is innermost; null where it does
+    // not stand on that axis, or fewer than two Value Fields leave none to stand (ADR-0782).
+    internal int? ValuesPlace(PivotAxis axis)
+    {
+        if (ValuesAxis != axis || Values.Count < 2)
+            return null;
+        var fields = (axis == PivotAxis.Rows ? Rows : Columns).Count;
+        return ValuesPosition is { } position ? Math.Min(position, fields) : fields;
+    }
 
     /// <summary>How the row labels are set out.</summary>
     public PivotReportForm Form { get; init; } = PivotReportForm.Compact;

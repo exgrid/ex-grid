@@ -47,7 +47,9 @@ and a server all apply the same ones
   remain.
   - It moves between Rows and Columns only.
   - In the first version, it always stands innermost in its Area (ADR-0060), so a drop anywhere in
-    the other Area moves it there, last.
+    the other Area moves it there, last. *(Note, 2026-12-24: it stands where it is dropped, and its menu moves it
+    among its Area's fields; a field dropped below it stands inside its blocks,
+    [ADR-0782](./0782-the-values-pseudo-field-stands-at-any-position-of-its-area.md) section 3.)*
 - **Some edits are refused**: hiding every Item of a field, and giving a Value Field a caption that
   another already carries (ADR-0060).
 

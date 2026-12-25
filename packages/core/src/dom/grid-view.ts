@@ -15257,9 +15257,20 @@ export class GridView<Row> {
         for (const band of [this.#bandTop, this.#bandBottom, ...this.#heldBands]) if (!editor.includes(band.editorPinned)) band.editorPinned.remove();
         // The Keyboard Field moved into or out of a band keeps the keyboard, as the editor does (ADR-0600, ADR-0080).
         const fieldHeld = doc.activeElement === this.#keyField;
+        // Takes a node out of its container, and answers what followed it.
+        const takeOut = (leaving: ChildNode): ChildNode | null => {
+            const after = leaving.nextSibling;
+            leaving.remove();
+            if (!isLayer(leaving)) repaint.owed = true;
+            return after;
+        };
         const arrange = (container: HTMLElement, children: readonly HTMLElement[]): void => {
             let at: ChildNode | null = container.firstChild;
+            const stays = (node: ChildNode): boolean => children.some(child => child === node);
             for (const row of children) {
+                // What leaves goes before a row is put in front of it: a row that stays would be moved past it instead,
+                // and the browser drops the click of a press that began on a row since moved.
+                while (at !== null && at !== row && !stays(at)) at = takeOut(at);
                 if (at === row) {
                     at = at.nextSibling;
                 } else {
@@ -15267,12 +15278,7 @@ export class GridView<Row> {
                     if (!isLayer(row)) repaint.owed = true;
                 }
             }
-            while (at !== null) {
-                const after: ChildNode | null = at.nextSibling;
-                at.remove();
-                if (!isLayer(at)) repaint.owed = true;
-                at = after;
-            }
+            while (at !== null) at = takeOut(at);
         };
         // A row leaving a band for the scrolling rows, or the other way, is taken out of the one before it is put in
         // the other, so each container is arranged once.

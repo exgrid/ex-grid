@@ -5,14 +5,14 @@
 // the entries and the Areas' boxes; the pivot places an entry's menu or panel in its anchor and gives the keyboard to
 // the control it means.
 
-import { formatPivotCount, isValuesPseudoField, placementOf, placementsIn, placesField, valuesPseudoField, type PivotArea, type PivotEntry } from '@ex-grid/pivot-engine';
+import { entriesIn, formatPivotCount, isValuesPseudoField, placementOf, placementsIn, placesField, type PivotArea, type PivotEntry } from '@ex-grid/pivot-engine';
 import type {
     PivotChromeSlot, PivotDragSubject, PivotFieldListAreaView, PivotFieldListEntryView, PivotFieldListFieldView, PivotFieldListSlotContext, PivotFieldListView,
     PivotPartRef, PivotStandingSlotContext,
 } from './chrome';
 import { StandingSlot } from './chrome';
 import {
-    acceptsDrag, areaOrder, dropEdit, dropOverCap, endOf, isFilteredPlacement, listDropEdit, lowered, removesOnDrop, sameEntry, startDragData, tickEdit, type Drag, type DropAt,
+    acceptsDrag, areaOrder, dropEdit, dropOverCap, endOf, entryShown, isFilteredPlacement, listDropEdit, lowered, removesOnDrop, sameEntry, startDragData, tickEdit, type Drag, type DropAt,
     type FieldListHandlers, type FieldListModel,
 } from './field-list';
 import { defined, elementAt } from './must';
@@ -183,9 +183,7 @@ export class SlottedFieldList {
 
     // Whether `entry` stands in the pane's layout now: a press on an entry the pane has since left asks nothing.
     #stands(entry: PivotEntry): boolean {
-        const layout = this.#current.layout;
-        if (isValuesPseudoField(entry)) return layout.values.length >= 2 && sameEntry(entry, valuesPseudoField(layout.valuesAxis));
-        return entry.index >= 0 && entry.index < endOf(layout, entry.area);
+        return entriesIn(this.#current.layout, entry.area).some(placed => sameEntry(placed, entry));
     }
 
     #startDrag(event: DragEvent, subject: PivotDragSubject): void {
@@ -265,9 +263,8 @@ export class SlottedFieldList {
         const { layout, words, popup } = model;
         const drag = this.#drag;
         const at = this.#dropAt;
-        const end = endOf(layout, area);
-        const entry = (placed: PivotEntry, caption: string, filtered: boolean): PivotFieldListEntryView => {
-            const index = isValuesPseudoField(placed) ? end : placed.index;
+        return entriesIn(layout, area).map((placed, index): PivotFieldListEntryView => {
+            const { caption, filtered } = entryShown(model, placed);
             return Object.freeze({
                 entry: placed,
                 key: entryKey(placed),
@@ -280,16 +277,7 @@ export class SlottedFieldList {
                 dropBefore: drag !== undefined && at !== undefined && acceptsDrag(drag, at.area) && at.area === area && at.index === index,
                 dropIndex: index,
             });
-        };
-        if (area === 'values') return layout.values.map((_, i) => entry({ area, index: i }, elementAt(model.valueCaptions, i), false));
-        const entries = placementsIn(layout, area).map((placement, i) => {
-            const field = defined(model.fields.find(f => f.name === placement.field), `the field '${placement.field}'`);
-            return entry({ area, index: i }, field.caption, isFilteredPlacement(placement));
         });
-        if (layout.values.length >= 2 && area === (layout.valuesAxis === 'rows' ? 'rows' : 'columns')) {
-            entries.push(entry(valuesPseudoField(layout.valuesAxis), words.word('values-pseudo-field'), false));
-        }
-        return entries;
     }
 }
 

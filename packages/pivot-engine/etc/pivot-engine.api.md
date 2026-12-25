@@ -62,6 +62,9 @@ export const defaultMaxLeaves = 200000;
 export const emptyPivotLayout: PivotLayout;
 
 // @public
+export function entriesIn(layout: PivotLayout, area: PivotArea): readonly PivotEntry[];
+
+// @public
 export const errorItemKey: PivotItemKey;
 
 // @public
@@ -599,6 +602,7 @@ export interface PivotLayout {
     readonly subtotalsAtTop: boolean;
     readonly values: readonly PivotValueField[];
     readonly valuesAxis: PivotAxis;
+    readonly valuesPosition?: number;
 }
 
 // @public
@@ -619,10 +623,11 @@ export interface PivotLayoutInput {
     readonly subtotalsAtTop?: boolean;
     readonly values?: readonly (string | PivotValueFieldInput)[];
     readonly valuesAxis?: PivotAxis;
+    readonly valuesPosition?: number;
 }
 
 // @public
-export const pivotLayoutJsonNewestVersion = 2;
+export const pivotLayoutJsonNewestVersion = 3;
 
 // @public
 export const pivotLayoutJsonVersion = 1;

@@ -104,6 +104,12 @@ describe('ADR-0370: a report laid out from Sibling Windows', () => {
         ]).toEqual([0, 1]);
     });
 
+    it('ADR-0782: a field below Σ Values, whose Items stand once in each block, is asked for whole, never as a window', () => {
+        const onRows = (valuesPosition: number): readonly boolean[] | undefined => ordered({ valuesAxis: 'rows', valuesPosition });
+        expect([onRows(0), onRows(1), onRows(2)]).toEqual([[false, false], [false, false], [false, true]]);
+        expect(ordered({ valuesAxis: 'columns', columns: ['Region'], rows: [{ field: 'Book', sort: { direction: 'descending', byValue: 0 } }], valuesPosition: 0 })).toEqual([true]);
+    });
+
     it('ADR-0370: a Pending Row is read by none of the report\'s readings, each refusal naming its parent', async () => {
         const source = new RecordPivotSource(books, fields);
         const layout = layoutOf();

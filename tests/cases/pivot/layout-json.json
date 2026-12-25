@@ -14,10 +14,10 @@
     },
     {
       "name": "ADR-0059: a document of another version is refused, never half-read",
-      "read": "{\"version\":3}",
+      "read": "{\"version\":4}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 3 cannot be read; this reader reads versions 1 and 2."
+        "saying": "A Pivot Layout of version 4 cannot be read; this reader reads versions 1 to 3."
       }
     },
     {
@@ -30,7 +30,7 @@
       "read": "{\"version\":1.0}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 1.0 cannot be read; this reader reads versions 1 and 2."
+        "saying": "A Pivot Layout of version 1.0 cannot be read; this reader reads versions 1 to 3."
       }
     },
     {
@@ -38,7 +38,7 @@
       "read": "{\"version\":1e0}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 1e0 cannot be read; this reader reads versions 1 and 2."
+        "saying": "A Pivot Layout of version 1e0 cannot be read; this reader reads versions 1 to 3."
       }
     },
     {
@@ -46,7 +46,7 @@
       "read": "{\"version\":-0}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version -0 cannot be read; this reader reads versions 1 and 2."
+        "saying": "A Pivot Layout of version -0 cannot be read; this reader reads versions 1 to 3."
       }
     },
     {
@@ -54,15 +54,15 @@
       "read": "{\"version\":12345678901234567890}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 12345678901234567890 cannot be read; this reader reads versions 1 and 2."
+        "saying": "A Pivot Layout of version 12345678901234567890 cannot be read; this reader reads versions 1 to 3."
       }
     },
     {
-      "name": "ADR-0059: a number is read from its spelling, as an integer or not at all: {\"version\":1,\"version\":3}",
-      "read": "{\"version\":1,\"version\":3}",
+      "name": "ADR-0059: a number is read from its spelling, as an integer or not at all: {\"version\":1,\"version\":4}",
+      "read": "{\"version\":1,\"version\":4}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 3 cannot be read; this reader reads versions 1 and 2."
+        "saying": "A Pivot Layout of version 4 cannot be read; this reader reads versions 1 to 3."
       }
     },
     {
@@ -171,11 +171,11 @@
       "expect": {"refusal": "format", "saying": "A field has 'hiddenItems' or a 'labelFilter', not both."}
     },
     {
-      "name": "ADR-0641: version 3 is refused",
-      "read": "{\"version\":3}",
+      "name": "ADR-0782: version 4 is refused",
+      "read": "{\"version\":4}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 3 cannot be read; this reader reads versions 1 and 2."
+        "saying": "A Pivot Layout of version 4 cannot be read; this reader reads versions 1 to 3."
       }
     },
     {
@@ -231,6 +231,31 @@
       "name": "ADR-0780: a Show Values As this reader does not know is refused by name",
       "read": "{\"version\":1,\"values\":[{\"field\":\"Amount\",\"showValuesAs\":\"moving\"}]}",
       "expect": {"refusal": "format", "saying": "'moving' is not a showValuesAs this reader knows."}
+    },
+    {
+      "name": "ADR-0782: a layout that places Σ Values is written as version 3 and read back as the same layout",
+      "read": "{\"version\":3,\"valuesPosition\":1,\"valuesAxis\":\"rows\",\"rows\":[{\"field\":\"Region\"},{\"field\":\"Product\"}],\"values\":[{\"field\":\"Amount\"},{\"field\":\"Quantity\"}]}",
+      "expect": "{\"version\":3,\"form\":\"compact\",\"valuesAxis\":\"rows\",\"valuesPosition\":1,\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[{\"field\":\"Region\"},{\"field\":\"Product\"}],\"columns\":[],\"values\":[{\"field\":\"Amount\",\"aggregation\":\"sum\"},{\"field\":\"Quantity\",\"aggregation\":\"sum\"}]}"
+    },
+    {
+      "name": "ADR-0782: a layout whose Σ Values is innermost is written as it was before, whatever version it was read from",
+      "read": "{\"version\":3,\"valuesAxis\":\"rows\",\"rows\":[{\"field\":\"Region\"},{\"field\":\"Product\"}],\"values\":[{\"field\":\"Amount\"},{\"field\":\"Quantity\"}]}",
+      "expect": "{\"version\":1,\"form\":\"compact\",\"valuesAxis\":\"rows\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[{\"field\":\"Region\"},{\"field\":\"Product\"}],\"columns\":[],\"values\":[{\"field\":\"Amount\",\"aggregation\":\"sum\"},{\"field\":\"Quantity\",\"aggregation\":\"sum\"}]}"
+    },
+    {
+      "name": "ADR-0782: a version that has no position refuses a document that says one",
+      "read": "{\"version\":2,\"valuesPosition\":0,\"valuesAxis\":\"rows\",\"rows\":[{\"field\":\"Region\"},{\"field\":\"Product\"}],\"values\":[{\"field\":\"Amount\"},{\"field\":\"Quantity\"}]}",
+      "expect": {"refusal": "format", "saying": "A Pivot Layout of version 2 has no 'valuesPosition'."}
+    },
+    {
+      "name": "ADR-0782: a position below 0 is refused",
+      "read": "{\"version\":3,\"valuesPosition\":-1,\"valuesAxis\":\"rows\",\"rows\":[{\"field\":\"Region\"},{\"field\":\"Product\"}],\"values\":[{\"field\":\"Amount\"},{\"field\":\"Quantity\"}]}",
+      "expect": {"refusal": "format", "saying": "'valuesPosition' is a whole number from 0."}
+    },
+    {
+      "name": "ADR-0782: a position that is not a whole number is refused",
+      "read": "{\"version\":3,\"valuesPosition\":0.5,\"valuesAxis\":\"rows\",\"rows\":[{\"field\":\"Region\"},{\"field\":\"Product\"}],\"values\":[{\"field\":\"Amount\"},{\"field\":\"Quantity\"}]}",
+      "expect": {"refusal": "format", "saying": "'valuesPosition' is a whole number from 0."}
     }
   ]
 }
