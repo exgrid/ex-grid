@@ -129,6 +129,12 @@ public class PivotField
     /// makes (<see cref="PivotLayout.FieldsOf"/>), and by no declaration.</summary>
     public PivotFieldGroup? Group { get; private init; }
 
+    /// <summary>The calculated field of a layout this stands for (ADR-0914), or null: set by the engine, and by no
+    /// declaration.</summary>
+    public PivotCalculatedField? Calculated { get; private init; }
+
+    internal static PivotField Of(PivotCalculatedField field) => new(field.Name, PivotFieldType.Number) { Calculated = field };
+
     /// <summary>The field as one of its groups makes it (ADR-0783): named and captioned as the group is, under the field's
     /// own caption where the group has its name. The format, the declared order and the Order Key are of the field's own
     /// Items, and stay behind.</summary>

@@ -1,0 +1,208 @@
+{
+  "about": "A layout with calculated fields read and written back (ADR-0914), and every reason a formula cannot be read. The answers are written by the C# engine.",
+  "kind": "pivotLayoutJson",
+  "cases": [
+    {
+      "name": "ADR-0914: a layout with a calculated field is version 9, its formula as it was written",
+      "read": "{\"version\":9,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"calculatedFields\":[{\"name\":\"Margin\",\"formula\":\"= Profit / Revenue\"}],\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"Margin\",\"aggregation\":\"sum\"}]}",
+      "expect": "{\"version\":9,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"calculatedFields\":[{\"name\":\"Margin\",\"formula\":\"= Profit / Revenue\"}],\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"Margin\",\"aggregation\":\"sum\"}]}"
+    },
+    {
+      "name": "ADR-0914: an operation calculated fields brought makes a Custom Aggregation version 9",
+      "read": "{\"version\":9,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"customAggregation\":{\"name\":\"R\",\"expression\":{\"round\":[\"sum\",0]}}}]}",
+      "expect": "{\"version\":9,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"customAggregation\":{\"name\":\"R\",\"expression\":{\"round\":[\"sum\",0]}}}]}"
+    },
+    {
+      "name": "ADR-0914: version 8 has no calculated fields",
+      "read": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"calculatedFields\":[{\"name\":\"Margin\",\"formula\":\"=A\"}],\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "A Pivot Layout of version 8 has no 'calculatedFields'."
+      }
+    },
+    {
+      "name": "ADR-0914: version 8 has no operation they brought",
+      "read": "{\"version\":8,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"A\",\"customAggregation\":{\"name\":\"R\",\"expression\":{\"round\":[\"sum\",0]}}}]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "A Pivot Layout of version 8 has a 'customAggregation' whose operations came with version 9."
+      }
+    },
+    {
+      "name": "ADR-0914: two of one name are refused, whatever the case",
+      "read": "{\"version\":9,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"calculatedFields\":[{\"name\":\"M\",\"formula\":\"=A\"},{\"name\":\"m\",\"formula\":\"=A\"}],\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "'calculatedFields' cannot be: Two calculated fields are named 'm' (ADR-0914)."
+      }
+    },
+    {
+      "name": "ADR-0914: one without a name is refused",
+      "read": "{\"version\":9,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"calculatedFields\":[{\"name\":\" \",\"formula\":\"=A\"}],\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "'calculatedFields' cannot be: A calculated field has a name, on one line (ADR-0914)."
+      }
+    },
+    {
+      "name": "ADR-0914: a formula that cannot be read is refused by its place: Amount/2",
+      "read": "{\"version\":9,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"calculatedFields\":[{\"name\":\"M\",\"formula\":\"Amount/2\"}],\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "'calculatedFields' cannot be: The formula of the calculated field 'M' is refused: it is written as a formula, beginning with '=' (ADR-0914)."
+      }
+    },
+    {
+      "name": "ADR-0914: a formula that cannot be read is refused by its place: =",
+      "read": "{\"version\":9,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"calculatedFields\":[{\"name\":\"M\",\"formula\":\"=\"}],\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "'calculatedFields' cannot be: The formula of the calculated field 'M' is refused: it cannot be read at character 2: it ends there (ADR-0914)."
+      }
+    },
+    {
+      "name": "ADR-0914: a formula that cannot be read is refused by its place: =Amount+",
+      "read": "{\"version\":9,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"calculatedFields\":[{\"name\":\"M\",\"formula\":\"=Amount+\"}],\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "'calculatedFields' cannot be: The formula of the calculated field 'M' is refused: it cannot be read at character 9: it ends there (ADR-0914)."
+      }
+    },
+    {
+      "name": "ADR-0914: a formula that cannot be read is refused by its place: =1+2",
+      "read": "{\"version\":9,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"calculatedFields\":[{\"name\":\"M\",\"formula\":\"=1+2\"}],\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "'calculatedFields' cannot be: The formula of the calculated field 'M' is refused: it reads no field (ADR-0914)."
+      }
+    },
+    {
+      "name": "ADR-0914: a formula that cannot be read is refused by its place: =VLOOKUP(Amount,1)",
+      "read": "{\"version\":9,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"calculatedFields\":[{\"name\":\"M\",\"formula\":\"=VLOOKUP(Amount,1)\"}],\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "'calculatedFields' cannot be: The formula of the calculated field 'M' is refused: it calls VLOOKUP, which a calculated field does not have; it has IF, AND, OR, NOT, IFERROR, ROUND, ROUNDUP, ROUNDDOWN, INT, ABS, MIN, MAX, SUM, SQRT, POWER, LN, EXP (ADR-0914)."
+      }
+    },
+    {
+      "name": "ADR-0914: a formula that cannot be read is refused by its place: =IF(Amount)",
+      "read": "{\"version\":9,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"calculatedFields\":[{\"name\":\"M\",\"formula\":\"=IF(Amount)\"}],\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "'calculatedFields' cannot be: The formula of the calculated field 'M' is refused: it gives IF 1 argument, and IF takes 2 or 3 (ADR-0914)."
+      }
+    },
+    {
+      "name": "ADR-0914: a formula that cannot be read is refused by its place: =ROUND(Amount,1,2)",
+      "read": "{\"version\":9,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"calculatedFields\":[{\"name\":\"M\",\"formula\":\"=ROUND(Amount,1,2)\"}],\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "'calculatedFields' cannot be: The formula of the calculated field 'M' is refused: it gives ROUND 3 arguments, and ROUND takes 2 (ADR-0914)."
+      }
+    },
+    {
+      "name": "ADR-0914: a formula that cannot be read is refused by its place: =(Amount",
+      "read": "{\"version\":9,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"calculatedFields\":[{\"name\":\"M\",\"formula\":\"=(Amount\"}],\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "'calculatedFields' cannot be: The formula of the calculated field 'M' is refused: it has a parenthesis that is not closed (ADR-0914)."
+      }
+    },
+    {
+      "name": "ADR-0914: a formula that cannot be read is refused by its place: ='Amount",
+      "read": "{\"version\":9,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"calculatedFields\":[{\"name\":\"M\",\"formula\":\"='Amount\"}],\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "'calculatedFields' cannot be: The formula of the calculated field 'M' is refused: it has a quote that is not closed (ADR-0914)."
+      }
+    },
+    {
+      "name": "ADR-0914: a formula that cannot be read is refused by its place: =Amount+A$1",
+      "read": "{\"version\":9,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"calculatedFields\":[{\"name\":\"M\",\"formula\":\"=Amount+A$1\"}],\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "'calculatedFields' cannot be: The formula of the calculated field 'M' is refused: it cannot be read at character 10: '$' (ADR-0914)."
+      }
+    },
+    {
+      "name": "ADR-0914: a formula that cannot be read is refused by its place: =Amount&\"x\"",
+      "read": "{\"version\":9,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"calculatedFields\":[{\"name\":\"M\",\"formula\":\"=Amount&\\\"x\\\"\"}],\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "'calculatedFields' cannot be: The formula of the calculated field 'M' is refused: it cannot be read at character 8: '&' (ADR-0914)."
+      }
+    },
+    {
+      "name": "ADR-0914: a formula that cannot be read is refused by its place: =Amount Quantity",
+      "read": "{\"version\":9,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"calculatedFields\":[{\"name\":\"M\",\"formula\":\"=Amount Quantity\"}],\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "'calculatedFields' cannot be: The formula of the calculated field 'M' is refused: it cannot be read at character 9: 'Quantity' (ADR-0914)."
+      }
+    },
+    {
+      "name": "ADR-0914: a formula that cannot be read is refused by its place: =''+1",
+      "read": "{\"version\":9,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"calculatedFields\":[{\"name\":\"M\",\"formula\":\"=''+1\"}],\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "'calculatedFields' cannot be: The formula of the calculated field 'M' is refused: it cannot be read at character 2: ''' (ADR-0914)."
+      }
+    },
+    {
+      "name": "ADR-0914: a formula that cannot be read is refused by its place: =1234567890123456*Amount",
+      "read": "{\"version\":9,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"calculatedFields\":[{\"name\":\"M\",\"formula\":\"=1234567890123456*Amount\"}],\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "'calculatedFields' cannot be: The formula of the calculated field 'M' is refused: it cannot be read at character 2: '1234567890123456' (ADR-0914)."
+      }
+    },
+    {
+      "name": "ADR-0914: a formula that cannot be read is refused by its place: =Amount*1e3",
+      "read": "{\"version\":9,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"calculatedFields\":[{\"name\":\"M\",\"formula\":\"=Amount*1e3\"}],\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "'calculatedFields' cannot be: The formula of the calculated field 'M' is refused: it cannot be read at character 10: 'e3' (ADR-0914)."
+      }
+    },
+    {
+      "name": "ADR-0914: a formula that cannot be read is refused by its place: =Amount,2",
+      "read": "{\"version\":9,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"calculatedFields\":[{\"name\":\"M\",\"formula\":\"=Amount,2\"}],\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "'calculatedFields' cannot be: The formula of the calculated field 'M' is refused: it cannot be read at character 8: ',' (ADR-0914)."
+      }
+    },
+    {
+      "name": "ADR-0914: a formula that cannot be read is refused by its place: =(((((((((((…",
+      "read": "{\"version\":9,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"calculatedFields\":[{\"name\":\"M\",\"formula\":\"=(((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((Amount)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))\"}],\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "'calculatedFields' cannot be: The formula of the calculated field 'M' is refused: it nests over 32 deep (ADR-0914)."
+      }
+    },
+    {
+      "name": "ADR-0914: a formula that cannot be read is refused by its place: =-(-(-(-(-(-…",
+      "read": "{\"version\":9,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"calculatedFields\":[{\"name\":\"M\",\"formula\":\"=-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(-(Amount)))))))))))))))))))))))))))))))))\"}],\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "'calculatedFields' cannot be: The formula of the calculated field 'M' is refused: it nests over 32 deep (ADR-0914)."
+      }
+    },
+    {
+      "name": "ADR-0914: a formula that cannot be read is refused by its place: =SUM()",
+      "read": "{\"version\":9,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"calculatedFields\":[{\"name\":\"M\",\"formula\":\"=SUM()\"}],\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "'calculatedFields' cannot be: The formula of the calculated field 'M' is refused: it gives SUM 0 arguments, and SUM takes one or more (ADR-0914)."
+      }
+    },
+    {
+      "name": "ADR-0914: a formula that cannot be read is refused by its place: =\uD83D\uDE00+Amount",
+      "read": "{\"version\":9,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"calculatedFields\":[{\"name\":\"M\",\"formula\":\"=\uD83D\uDE00+Amount\"}],\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[]}",
+      "expect": {
+        "refusal": "format",
+        "saying": "'calculatedFields' cannot be: The formula of the calculated field 'M' is refused: it cannot be read at character 2: '\uD83D\uDE00' (ADR-0914)."
+      }
+    }
+  ]
+}

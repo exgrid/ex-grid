@@ -8,6 +8,7 @@ import { PivotFormatError } from '../errors';
 import { itemKeyOfValue, readRecordValue } from '../items/record-value';
 import { keyIdOf } from '../items/item-key';
 import type { FieldGrouping } from '../groups/grouping';
+import type { PivotCalculatedField } from '../layout/calculated-field';
 import type { PivotFieldGroup } from '../layout/field-group';
 import type { PivotDatePart, PivotFieldType } from '../layout/pivot-enums';
 import { formatDate } from '../text/date-text';
@@ -48,6 +49,8 @@ export interface PivotField {
     /** The Field Group the field is in a layout (ADR-0783): set by ExPivot on the field a group makes, and by no
      * declaration. */
     readonly group?: PivotFieldGroup;
+    /** The calculated field of a layout this stands for (ADR-0914): set by ExPivot, and by no declaration. */
+    readonly calculated?: PivotCalculatedField;
 }
 
 /** A Pivot Field over records in memory: a field and how it is read from one record. */

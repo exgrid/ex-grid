@@ -6,6 +6,7 @@
 
 import { conditionalFormatsEqual, pivotConditionalFormat, type PivotConditionalFormat, type PivotConditionalFormatInput } from './conditional-format';
 import { customAggregationsEqual, pivotCustomAggregation, type PivotCustomAggregation } from '../aggregates/expression';
+import { pivotCalculatedFields, type PivotCalculatedField } from './calculated-field';
 import { itemKeysEqual, pivotItemKey, type PivotItemKey } from '../items/item-key';
 import {
     pivotDateComparisons, pivotDateOperands, pivotSlicers, pivotTakesBaseField, pivotTakesBaseItem, showValuesAsTitle, type PivotAggregation, type PivotArea, type PivotAxis, type PivotDateComparison, type PivotLabelComparison,
@@ -158,6 +159,9 @@ export interface PivotLayout {
     /** What a value cell with no value shows: Excel's "For empty cells show" (ADR-0885). Text, a `0` included, which no total
      * and no sort reads. Absent for an empty cell. */
     readonly emptyCells?: string;
+    /** The calculated fields (ADR-0914): each a formula the user wrote over the sums of fields, placed in Values by its name.
+     * Absent for none. */
+    readonly calculatedFields?: readonly PivotCalculatedField[];
 }
 
 /** A placement's settings, each its default when left out: by label ascending, nothing hidden, subtotals
@@ -242,6 +246,8 @@ export interface PivotLayoutInput {
     readonly multipleFilters?: boolean;
     /** What a value cell with no value shows; nothing when left out or empty (ADR-0885). */
     readonly emptyCells?: string;
+    /** The calculated fields; none when left out (ADR-0914). */
+    readonly calculatedFields?: readonly PivotCalculatedField[];
 }
 
 const ascending: PivotSort = Object.freeze({ direction: 'ascending' });
@@ -445,7 +451,7 @@ function emptyCellsText(text: string): string {
  * {@link createPivotFieldPlacement} and {@link createPivotValueField}. */
 export function createPivotLayout({
     filters = [], rows = [], columns = [], values = [], valuesAxis = 'columns', valuesPosition, form = 'compact', subtotalsAtTop = true,
-    grandTotalRow = true, grandTotalColumn = true, repeatItemLabels = false, groups = [], multipleFilters = false, emptyCells = '',
+    grandTotalRow = true, grandTotalColumn = true, repeatItemLabels = false, groups = [], multipleFilters = false, emptyCells = '', calculatedFields = [],
 }: PivotLayoutInput = {}): PivotLayout {
     return Object.freeze({
         filters: Object.freeze(filters.map(createPivotFieldPlacement)),
@@ -462,6 +468,7 @@ export function createPivotLayout({
         ...(groups.length === 0 ? {} : { groups: pivotFieldGroups(groups) }),
         ...(multipleFilters ? { multipleFilters } : {}),
         ...(emptyCells === '' ? {} : { emptyCells: emptyCellsText(emptyCells) }),
+        ...(calculatedFields.length === 0 ? {} : { calculatedFields: pivotCalculatedFields(calculatedFields) }),
     });
 }
 

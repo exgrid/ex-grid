@@ -67,6 +67,7 @@ internal static class PivotValueFilters
         var layout = new PivotLayout
         {
             Groups = working.Groups,
+            CalculatedFields = working.CalculatedFields,
             Rows = step.Axis == PivotAxis.Rows ? own : across,
             Columns = step.Axis == PivotAxis.Rows ? across : own,
             Filters = filters,
@@ -83,11 +84,12 @@ internal static class PivotValueFilters
         var placement = On(working, step.Axis)[step.Level];
         var filter = placement.ValueFilter ?? throw new InvalidOperationException($"Internal: '{placement.Field}' carries no Value Filter to judge.");
         var valueField = working.Values[filter.Value];
+        var computed = PivotCalculatedFields.ComputedBy(working, valueField);
         var root = step.Axis == PivotAxis.Rows ? cube.RowRoot : cube.ColumnRoot;
         var otherRoot = step.Axis == PivotAxis.Rows ? cube.ColumnRoot : cube.RowRoot;
         double? Figure(AxisNode node)
         {
-            var read = step.Axis == PivotAxis.Rows ? cube.Read(node, otherRoot, valueField) : cube.Read(otherRoot, node, valueField);
+            var read = step.Axis == PivotAxis.Rows ? cube.Read(node, otherRoot, valueField, computed) : cube.Read(otherRoot, node, valueField, computed);
             return read.IsEmpty || read.IsError ? null : read.Number;
         }
         var failing = new List<IReadOnlyList<PivotItemKey>>();

@@ -299,7 +299,8 @@ internal static class PivotCases
         // A layout that groups a field is written as version 4 (ADR-0783), one that places Σ Values as version 3
         // (ADR-0782), and one with a Label or Value Filter as version 2 (ADR-0641), as the engine writes them.
         var text = written.ToJsonString();
-        json.Insert(0, "version", text.Contains("\"conditionalFormats\"", StringComparison.Ordinal) ? 8
+        json.Insert(0, "version", text.Contains("\"calculatedFields\"", StringComparison.Ordinal) || text.Contains("\"if\"", StringComparison.Ordinal) ? 9
+            : text.Contains("\"conditionalFormats\"", StringComparison.Ordinal) ? 8
             : text.Contains("\"customAggregation\"", StringComparison.Ordinal) ? 7
             : text.Contains("\"emptyCells\"", StringComparison.Ordinal) || text.Contains("\"showItemsWithNoData\"", StringComparison.Ordinal) ? 6
             : text.Contains("\"dateFilter\"", StringComparison.Ordinal) || text.Contains("\"multipleFilters\"", StringComparison.Ordinal) ? 5

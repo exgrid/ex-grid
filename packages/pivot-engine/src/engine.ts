@@ -6,6 +6,8 @@ import { expressionReads } from './aggregates/expression';
 import type { Snapshot } from '@ex-grid/data';
 import { PivotRefusals, type PivotAnswer } from './cube/answer';
 import { groupedField, groupedMeta, metasUnder } from './fields/grouped-fields';
+import { calculatedNamed, calculatedProblem, calculatedReads } from './layout/calculated-field';
+import { foldedText } from './text/casing';
 import { groupNamed, pivotFieldGroups, type PivotFieldGroup } from './layout/field-group';
 import type { FieldItems } from './source/aggregation-pass';
 import { buildCube, buildCubeSteps, cubeHoldsFields, cubeHoldsWindows, cubeParts, ItemRef, unfilledCube, type PivotCube } from './cube/cube';
@@ -59,11 +61,16 @@ export function validateLayout(layout: PivotLayout, declared: ReadonlyMap<string
             throw new Error(`The layout groups '${group.field}' as '${group.name}', which is the name of a Pivot Field; a group takes the name of its own field, or one no field has (ADR-0783).`);
         }
     }
+    const calculated = layout.calculatedFields;
+    checkCalculated(layout, groups, declared);
     const placeable = (field: string): boolean => declared.has(field) || groupNamed(groups, field) !== undefined;
     const standing = new Set<string>();
     for (const area of ['filters', 'columns', 'rows'] as const) {
         for (const placement of placementsIn(layout, area)) {
             if (!placeable(placement.field)) {
+                if (calculatedNamed(calculated, placement.field) !== undefined) {
+                    throw new Error(`The layout places the calculated field '${placement.field}' in ${areaTitles[area]}; one stands in Values only (ADR-0914).`);
+                }
                 throw new Error(`The layout places '${placement.field}' in ${areaTitles[area]}, and no Pivot Field of that name is declared (ADR-0060).`);
             }
             if (standing.has(placement.field)) {
@@ -106,7 +113,11 @@ export function validateLayout(layout: PivotLayout, declared: ReadonlyMap<string
         if (!declared.has(value.field) && groupNamed(groups, value.field) !== undefined) {
             throw new Error(`The layout places '${value.field}' in Values, and it is a group of a field; a Value Field summarises a field of the source (ADR-0783).`);
         }
-        if (!declared.has(value.field)) {
+        const formula = calculatedNamed(calculated, value.field) !== undefined;
+        if (formula && (value.aggregation !== 'sum' || value.customAggregation !== undefined)) {
+            throw new Error(`The Value Field of the calculated field '${value.field}' is summarised by ${value.customAggregation?.name ?? value.aggregation}; a calculated field is summarised by sum alone (ADR-0914).`);
+        }
+        if (!formula && !declared.has(value.field)) {
             throw new Error(`The layout places '${value.field}' in Values, and no Pivot Field of that name is declared (ADR-0060).`);
         }
         if (!pivotAggregations.includes(value.aggregation)) {
@@ -137,6 +148,21 @@ export function validateLayout(layout: PivotLayout, declared: ReadonlyMap<string
         throw new Error(`Σ Values stands after a whole number of fields from 0, not ${layout.valuesPosition} (ADR-0782).`);
     }
     if (!forms.includes(layout.form)) throw new Error(`Unknown report form (${layout.form}).`);
+}
+
+// The calculated fields of a layout (ADR-0914): each named as no field is, and reading fields that are declared, no ring
+// among them.
+function checkCalculated(layout: PivotLayout, groups: readonly PivotFieldGroup[], declared: ReadonlyMap<string, PivotField | { readonly field: PivotField }>): void {
+    const { calculatedFields } = layout;
+    if (calculatedFields === undefined) return;
+    const taken = new Set([...declared.entries()].flatMap(([name, field]) => [name, ('field' in field ? field.field : field).caption]).concat(groups.map(group => group.name)).map(foldedText));
+    for (const { name } of calculatedFields) {
+        if (taken.has(foldedText(name))) throw new Error(`The calculated field '${name}' has the name of a Pivot Field, its caption or its group (ADR-0914).`);
+        const problem = calculatedProblem(calculatedFields, name);
+        if (problem !== undefined) throw new Error(problem);
+        const unknown = calculatedReads(calculatedFields, name).find(field => !declared.has(field));
+        if (unknown !== undefined) throw new Error(`The calculated field '${name}' reads '${unknown}', and no Pivot Field of that name is declared (ADR-0914).`);
+    }
 }
 
 /**

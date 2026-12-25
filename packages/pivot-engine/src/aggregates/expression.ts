@@ -13,7 +13,8 @@ import { divideByZeroValue, doubleValue, emptyValue, exactValue, numberErrorValu
 export type PivotFieldAggregate = { [K in PivotAggregation]: { readonly [P in K]: string } }[PivotAggregation];
 
 /** Arithmetic over other expressions: `subtract`, `divide` and `power` take two, `add`, `multiply`, `largest` and
- * `smallest` two or more, and `abs`, `sqrt`, `ln` and `exp` one. */
+ * `smallest` two or more, and `abs`, `sqrt`, `ln` and `exp` one. A comparison of two, `and`, `or` and `not` answer 1 or 0,
+ * and take any number but 0 as true; `if` takes three, `ifError` two, and a rounding a number and its places (ADR-0914). */
 export type PivotExpressionCall =
     | { readonly add: readonly PivotExpression[] }
     | { readonly subtract: readonly [PivotExpression, PivotExpression] }
@@ -25,7 +26,22 @@ export type PivotExpressionCall =
     | { readonly abs: PivotExpression }
     | { readonly sqrt: PivotExpression }
     | { readonly ln: PivotExpression }
-    | { readonly exp: PivotExpression };
+    | { readonly exp: PivotExpression }
+    | { readonly equal: readonly [PivotExpression, PivotExpression] }
+    | { readonly notEqual: readonly [PivotExpression, PivotExpression] }
+    | { readonly less: readonly [PivotExpression, PivotExpression] }
+    | { readonly lessOrEqual: readonly [PivotExpression, PivotExpression] }
+    | { readonly greater: readonly [PivotExpression, PivotExpression] }
+    | { readonly greaterOrEqual: readonly [PivotExpression, PivotExpression] }
+    | { readonly and: readonly PivotExpression[] }
+    | { readonly or: readonly PivotExpression[] }
+    | { readonly not: PivotExpression }
+    | { readonly if: readonly [PivotExpression, PivotExpression, PivotExpression] }
+    | { readonly ifError: readonly [PivotExpression, PivotExpression] }
+    | { readonly round: readonly [PivotExpression, PivotExpression] }
+    | { readonly roundUp: readonly [PivotExpression, PivotExpression] }
+    | { readonly roundDown: readonly [PivotExpression, PivotExpression] }
+    | { readonly int: PivotExpression };
 
 /**
  * What a Custom Aggregation computes (ADR-0888): a number; an Aggregation of the Value Field's own field, by its name
@@ -43,10 +59,14 @@ export interface PivotCustomAggregation {
     readonly expression: PivotExpression;
 }
 
-const pairs = ['subtract', 'divide', 'power'] as const;
-const lists = ['add', 'multiply', 'largest', 'smallest'] as const;
-const singles = ['abs', 'sqrt', 'ln', 'exp'] as const;
-type Operation = (typeof pairs)[number] | (typeof lists)[number] | (typeof singles)[number];
+const pairs = ['subtract', 'divide', 'power', 'equal', 'notEqual', 'less', 'lessOrEqual', 'greater', 'greaterOrEqual', 'ifError', 'round', 'roundUp', 'roundDown'] as const;
+const lists = ['add', 'multiply', 'largest', 'smallest', 'and', 'or'] as const;
+const singles = ['abs', 'sqrt', 'ln', 'exp', 'not', 'int'] as const;
+const triples = ['if'] as const;
+type Operation = (typeof pairs)[number] | (typeof lists)[number] | (typeof singles)[number] | (typeof triples)[number];
+
+// Those ADR-0888 had before a formula could be written (ADR-0914): a reader of the layout before that knows no other.
+const firstOperations: readonly Operation[] = ['subtract', 'divide', 'power', 'add', 'multiply', 'largest', 'smallest', 'abs', 'sqrt', 'ln', 'exp'];
 
 /** The deepest an expression nests: a guard on the reader's stack, never on what is computed. */
 const deepest = 32;
@@ -86,10 +106,12 @@ function readExpression(expression: unknown): Read {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- each operand is read in its turn, which refuses what is none
     if (single !== undefined) return { kind: 'call', operation: single, operands: [value as PivotExpression] };
     const pair = pairs.find(operation => operation === name);
-    const operation = pair ?? lists.find(known => known === name);
+    const triple = triples.find(operation => operation === name);
+    const operation = pair ?? triple ?? lists.find(known => known === name);
     if (operation === undefined) throw new TypeError(`'${name}' is not an operation an expression knows (ADR-0888).`);
-    if (!Array.isArray(value) || value.length < 2 || (pair !== undefined && value.length !== 2)) {
-        throw new TypeError(`An expression's '${name}' takes ${pair === undefined ? 'two operands or more' : 'two operands'} (ADR-0888).`);
+    const taken = pair === undefined ? triple === undefined ? undefined : 3 : 2;
+    if (!Array.isArray(value) || value.length < 2 || (taken !== undefined && value.length !== taken)) {
+        throw new TypeError(`An expression's '${name}' takes ${taken === undefined ? 'two operands or more' : taken === 2 ? 'two operands' : 'three operands'} (ADR-0888).`);
     }
     return { kind: 'call', operation, operands: value as readonly PivotExpression[] };
 }
@@ -136,6 +158,34 @@ export function pivotCustomAggregation(input: PivotCustomAggregation): PivotCust
     return Object.freeze({ name, expression: checked });
 }
 
+/** An expression, checked whole and frozen; not part of the public surface. */
+export function checkedExpression(expression: PivotExpression): PivotExpression {
+    return frozen(expression, 1);
+}
+
+/** Whether the expression uses an operation ADR-0888 did not have, which a layout of an earlier version cannot say. */
+export function usesLaterOperations(expression: PivotExpression): boolean {
+    const read = readExpression(expression);
+    return read.kind === 'call' && (!firstOperations.includes(read.operation) || read.operands.some(usesLaterOperations));
+}
+
+/** How many parts an expression is made of. */
+export function expressionSize(expression: PivotExpression): number {
+    const read = readExpression(expression);
+    return read.kind === 'call' ? read.operands.reduce<number>((count, operand) => count + expressionSize(operand), 1) : 1;
+}
+
+/** The expression with each Aggregation of a named field answered by `of`, which gives it back where it stays. */
+export function withReads(expression: PivotExpression, of: (read: PivotFieldAggregate, field: string) => PivotExpression): PivotExpression {
+    const read = readExpression(expression);
+    if (read.kind === 'number') return expression;
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an Aggregation that names its field
+    if (read.kind === 'aggregate') return read.field === undefined ? expression : of(expression as PivotFieldAggregate, read.field);
+    const operands = read.operands.map(operand => withReads(operand, of));
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the operation as it was read, holding as many operands
+    return { [read.operation]: singles.some(single => single === read.operation) ? elementAt(operands, 0) : operands } as unknown as PivotExpressionCall;
+}
+
 /** Whether two Custom Aggregations are one: the same name, and the same expression as it is written. */
 export function customAggregationsEqual(a: PivotCustomAggregation | undefined, b: PivotCustomAggregation | undefined): boolean {
     if (a === undefined || b === undefined) return a === b;
@@ -167,6 +217,7 @@ export function readsOwnField(expression: PivotExpression): boolean {
 }
 
 const zero = exactValue(decimalOfWhole(0n));
+const one = exactValue(decimalOfWhole(1n));
 
 /**
  * The expression over one cell's Aggregations, which `read` answers for a field (ADR-0888). A cell in which every
@@ -184,11 +235,19 @@ export function evaluateExpression(expression: PivotExpression, own: string, rea
             return value;
         }
         const operands = form.operands.map(valueOf);
+        // Every operand is read, so that whether the cell is empty does not turn on the one taken.
+        if (form.operation === 'ifError') return elementAt(operands, 0).kind === 'error' ? elementAt(operands, 1) : elementAt(operands, 0);
+        if (form.operation === 'if') {
+            const when = elementAt(operands, 0);
+            return when.kind === 'error' ? when : elementAt(operands, numberOf(when).number === 0 ? 2 : 1);
+        }
         const error = operands.find(operand => operand.kind === 'error');
         return error ?? computed(form.operation, operands);
     };
     const value = valueOf(expression);
-    return met.value ? value : emptyValue;
+    if (!met.value) return emptyValue;
+    // An empty branch of an `if` is 0 beside a figure that is there, as every other empty operand is.
+    return value.kind === 'empty' ? zero : value;
 }
 
 type NumberValue = Extract<AggregateValue, { readonly kind: 'number' }>;
@@ -199,7 +258,7 @@ function numberOf(value: AggregateValue): NumberValue {
     return read;
 }
 
-function computed(operation: Operation, operands: readonly AggregateValue[]): AggregateValue {
+function computed(operation: Exclude<Operation, 'if' | 'ifError'>, operands: readonly AggregateValue[]): AggregateValue {
     if (operation === 'largest' || operation === 'smallest') {
         const held = operands.filter(operand => operand.kind === 'number');
         if (held.length === 0) return emptyValue;
@@ -223,6 +282,19 @@ function computed(operation: Operation, operands: readonly AggregateValue[]): Ag
         case 'sqrt': return finite(Math.sqrt(first.number));
         case 'ln': return finite(Math.log(first.number));
         case 'exp': return finite(Math.exp(first.number));
+        case 'equal': return truth(compared(first, elementAt(numbers, 1)) === 0);
+        case 'notEqual': return truth(compared(first, elementAt(numbers, 1)) !== 0);
+        case 'less': return truth(compared(first, elementAt(numbers, 1)) < 0);
+        case 'lessOrEqual': return truth(compared(first, elementAt(numbers, 1)) <= 0);
+        case 'greater': return truth(compared(first, elementAt(numbers, 1)) > 0);
+        case 'greaterOrEqual': return truth(compared(first, elementAt(numbers, 1)) >= 0);
+        case 'and': return truth(numbers.every(each => each.number !== 0));
+        case 'or': return truth(numbers.some(each => each.number !== 0));
+        case 'not': return truth(first.number === 0);
+        case 'round': return rounded(first, elementAt(numbers, 1).number, 'nearest');
+        case 'roundUp': return rounded(first, elementAt(numbers, 1).number, 'up');
+        case 'roundDown': return rounded(first, elementAt(numbers, 1).number, 'down');
+        case 'int': return rounded(first, 0, 'floor');
         default: throw new Error(`Internal: '${String(operation satisfies never)}' is no operation.`);
     }
 }
@@ -252,6 +324,62 @@ function product(a: SnapshotDecimal, b: SnapshotDecimal): SnapshotDecimal | unde
     const { mantissa, scale } = decimalCanonical({ mantissa: a.mantissa * b.mantissa, scale: a.scale + b.scale });
     const magnitude = mantissa < 0n ? -mantissa : mantissa;
     return scale > 28 || magnitude >= 1n << 96n ? undefined : { mantissa, scale };
+}
+
+function truth(value: boolean): AggregateValue {
+    return value ? one : zero;
+}
+
+/** The most places a rounding takes either side of the point: a decimal's. */
+const mostPlaces = 28;
+
+// A number at `places` decimal places (ADR-0914): a decimal exactly, a double from the fifteen digits Excel holds of it.
+function rounded(value: NumberValue, given: number, way: 'nearest' | 'up' | 'down' | 'floor'): AggregateValue {
+    const places = Math.trunc(given);
+    if (Math.abs(places) > mostPlaces) return numberErrorValue;
+    // A double of sixteen whole digits has no decimal places to lose.
+    if (value.exact === undefined && Math.abs(value.number) >= 1e15 && places >= 0) return value;
+    const { mantissa, scale } = value.exact ?? fifteenDigits(value.number);
+    const dropped = scale - places;
+    if (dropped <= 0) return inTens(mantissa, scale);
+    const unit = 10n ** BigInt(dropped);
+    const magnitude = mantissa < 0n ? -mantissa : mantissa;
+    const rest = magnitude % unit;
+    const away = way === 'nearest' ? rest * 2n >= unit : way === 'up' ? rest > 0n : way === 'floor' && mantissa < 0n && rest > 0n;
+    const kept = magnitude / unit + (away ? 1n : 0n);
+    return inTens(mantissa < 0n ? -kept : kept, places);
+}
+
+// A finite double's fifteen significant digits, a half away from 0, from the shortest text that reads back as it: the one
+// text both engines' languages write.
+function fifteenDigits(value: number): { mantissa: bigint; scale: number } {
+    const [digits = '', power = ''] = Math.abs(value).toExponential().split('e');
+    const [whole = '', places = ''] = digits.split('.');
+    let mantissa = BigInt(whole + places);
+    let scale = places.length - Number(power);
+    const over = whole.length + places.length - 15;
+    if (over > 0) {
+        const unit = 10n ** BigInt(over);
+        mantissa = mantissa / unit + (mantissa % unit * 2n >= unit ? 1n : 0n);
+        scale -= over;
+    }
+    return { mantissa: value < 0 ? -mantissa : mantissa, scale };
+}
+
+// A whole number of 10^-scale as a decimal where one holds it, and the nearest double where none does.
+function inTens(mantissa: bigint, scale: number): AggregateValue {
+    let digits = mantissa;
+    let places = scale;
+    while (places > 0 && digits % 10n === 0n) {
+        digits /= 10n;
+        places--;
+    }
+    if (digits === 0n) return zero;
+    const whole = places < 0 && places >= -mostPlaces ? digits * 10n ** BigInt(-places) : digits;
+    if (places >= -mostPlaces && places <= mostPlaces && (whole < 0n ? -whole : whole) < 1n << 96n) {
+        return exactValue({ mantissa: whole, scale: Math.max(places, 0) });
+    }
+    return finite(Number(`${digits}e${-places}`));
 }
 
 function numbered(value: AggregateValue): NumberValue {

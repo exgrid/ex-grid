@@ -68,10 +68,10 @@ internal sealed class ReportBuilder
         _rowCollapse = _rowPlacements.Select(p => new CollapseState(p)).ToArray();
         _columnCollapse = _columnPlacements.Select(p => new CollapseState(p)).ToArray();
 
-        var captions = ValueCaptions.Resolve(layout.Values, cube.Meta.ToDictionary(p => p.Key, p => p.Value.Info), options);
+        var captions = ValueCaptions.Resolve(layout.Values, PivotCalculatedFields.With(cube.Meta.ToDictionary(p => p.Key, p => p.Value.Info), layout), options);
         _values = layout.Values
             .Select((value, i) => new ValueFieldPlan(
-                value, captions[i], value.ShowValuesAs, value.NumberFormat,
+                value, PivotCalculatedFields.ComputedBy(layout, value), captions[i], value.ShowValuesAs, value.NumberFormat,
                 value.TakenBaseField is { } field ? BasePlace.Of(layout, field) : null, value.TakenBaseItem))
             .ToArray();
         _reader = new CellReader(cube, _values, OrderedAtOnce);

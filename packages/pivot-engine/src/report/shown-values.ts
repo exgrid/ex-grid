@@ -9,6 +9,7 @@ import { decimalAdd, decimalCompare } from '../aggregates/exact-decimal';
 import {
     divideByZeroValue, doubleValue, emptyValue, exactValue, notAvailableValue, nullValue, numberErrorValue, type AggregateValue,
 } from '../aggregates/parts';
+import type { PivotExpression } from '../aggregates/expression';
 import { cubeParts, readValueField, type AxisNode, type PivotCube } from '../cube/cube';
 import { fromPublicKey, keyIdOf } from '../items/item-key';
 import type { PivotShowValuesAs } from '../layout/pivot-enums';
@@ -35,6 +36,8 @@ export function basePlaceOf(layout: PivotLayout, value: PivotValueField): BasePl
 /** A Value Field as the report reads it. */
 export interface ValueFieldPlan {
     readonly value: PivotValueField;
+    /** What it computes in place of its Aggregation: a Custom Aggregation's expression, or a calculated field's. */
+    readonly computed: PivotExpression | undefined;
     readonly caption: string;
     readonly showValuesAs: PivotShowValuesAs;
     readonly numberFormat: string | undefined;
@@ -101,7 +104,7 @@ export class CellReader {
     /** The value as it is computed, before any Show Values As. */
     read(row: AxisNode, column: AxisNode, vf: number): AggregateValue {
         const plan = elementAt(this.values, vf);
-        return readValueField(cubeParts(this.#cube), row, column, plan.value);
+        return readValueField(cubeParts(this.#cube), row, column, plan.value, plan.computed);
     }
 
     /** The value an Item is ordered by. */

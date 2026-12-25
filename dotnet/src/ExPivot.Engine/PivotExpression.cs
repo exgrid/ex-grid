@@ -17,11 +17,13 @@ namespace ExPivot.Engine;
 public sealed class PivotExpression : IEquatable<PivotExpression>
 {
     // The deepest an expression nests: a guard on the reader's stack, never on what is computed.
-    private const int Deepest = 32;
+    internal const int Deepest = 32;
 
-    private enum Operation
+    // Those after Exp came with calculated fields (ADR-0914): a reader of the layout before that knows none of them.
+    internal enum Operation
     {
         Add, Subtract, Multiply, Divide, Power, Largest, Smallest, Abs, Sqrt, Ln, Exp,
+        Equal, NotEqual, Less, LessOrEqual, Greater, GreaterOrEqual, And, Or, Not, If, IfError, Round, RoundUp, RoundDown, Int,
     }
 
     private static readonly (Operation Value, string Name, int Operands)[] Operations =
@@ -31,6 +33,11 @@ public sealed class PivotExpression : IEquatable<PivotExpression>
         (Operation.Divide, "divide", 2), (Operation.Power, "power", 2), (Operation.Largest, "largest", 0),
         (Operation.Smallest, "smallest", 0), (Operation.Abs, "abs", 1), (Operation.Sqrt, "sqrt", 1),
         (Operation.Ln, "ln", 1), (Operation.Exp, "exp", 1),
+        (Operation.Equal, "equal", 2), (Operation.NotEqual, "notEqual", 2), (Operation.Less, "less", 2),
+        (Operation.LessOrEqual, "lessOrEqual", 2), (Operation.Greater, "greater", 2), (Operation.GreaterOrEqual, "greaterOrEqual", 2),
+        (Operation.And, "and", 0), (Operation.Or, "or", 0), (Operation.Not, "not", 1), (Operation.If, "if", 3),
+        (Operation.IfError, "ifError", 2), (Operation.Round, "round", 2), (Operation.RoundUp, "roundUp", 2),
+        (Operation.RoundDown, "roundDown", 2), (Operation.Int, "int", 1),
     ];
 
     private readonly double? _number;
@@ -55,16 +62,41 @@ public sealed class PivotExpression : IEquatable<PivotExpression>
         _field = field;
     }
 
-    private PivotExpression(Operation operation, params PivotExpression[] operands)
+    private PivotExpression(Operation operation, params PivotExpression[] operands) : this(operands, operation)
+    {
+        if (_depth > Deepest)
+            throw new ArgumentException($"An expression nests {Deepest} deep at most (ADR-0888).");
+    }
+
+    private PivotExpression(PivotExpression[] operands, Operation operation)
     {
         foreach (var operand in operands)
             ArgumentNullException.ThrowIfNull(operand, nameof(operands));
         _operation = operation;
         _operands = [.. operands];
         _depth = 1 + operands.Max(operand => operand._depth);
-        if (_depth > Deepest)
-            throw new ArgumentException($"An expression nests {Deepest} deep at most (ADR-0888).");
     }
+
+    // An expression whose depth the caller judges, which a formula's reader does once it has read the whole (ADR-0914).
+    internal static PivotExpression Unchecked(Operation operation, params PivotExpression[] operands) => new(operands, operation);
+
+    internal int Depth => _depth;
+
+    internal double? AsNumber => _number;
+
+    // What an addition adds, or the expression alone.
+    internal IEnumerable<PivotExpression> Terms => _operands.Length > 0 && _operation == Operation.Add ? _operands : [this];
+
+    // How many parts it is made of.
+    internal int Size => 1 + _operands.Sum(operand => operand.Size);
+
+    internal bool UsesLaterOperations => _operands.Length > 0 && (_operation > Operation.Exp || _operands.Any(operand => operand.UsesLaterOperations));
+
+    // The expression with each Aggregation of a named field in the place of which `of` gives another expression.
+    internal PivotExpression WithReads(Func<string, PivotExpression?> of)
+        => _aggregation is not null ? _field is { } field && of(field) is { } other ? other : this
+            : _operands.Length == 0 ? this
+            : Unchecked(_operation, Array.ConvertAll(_operands, operand => operand.WithReads(of)));
 
     /// <summary>A number.</summary>
     public static PivotExpression Number(double value) => new(value);
@@ -114,6 +146,53 @@ public sealed class PivotExpression : IEquatable<PivotExpression>
     /// <summary>e to the power <paramref name="value"/>.</summary>
     public static PivotExpression Exp(PivotExpression value) => new(Operation.Exp, value);
 
+    /// <summary>1 where the two are equal, and 0 where they are not.</summary>
+    public static PivotExpression Equal(PivotExpression left, PivotExpression right) => new(Operation.Equal, left, right);
+
+    /// <summary>1 where the two are not equal, and 0 where they are.</summary>
+    public static PivotExpression NotEqual(PivotExpression left, PivotExpression right) => new(Operation.NotEqual, left, right);
+
+    /// <summary>1 where the first is below the second, and 0 elsewhere.</summary>
+    public static PivotExpression operator <(PivotExpression left, PivotExpression right) => new(Operation.Less, left, right);
+
+    /// <summary>1 where the first is above the second, and 0 elsewhere.</summary>
+    public static PivotExpression operator >(PivotExpression left, PivotExpression right) => new(Operation.Greater, left, right);
+
+    /// <summary>1 where the first is at most the second, and 0 elsewhere.</summary>
+    public static PivotExpression operator <=(PivotExpression left, PivotExpression right) => new(Operation.LessOrEqual, left, right);
+
+    /// <summary>1 where the first is at least the second, and 0 elsewhere.</summary>
+    public static PivotExpression operator >=(PivotExpression left, PivotExpression right) => new(Operation.GreaterOrEqual, left, right);
+
+    /// <summary>1 where every one is true, any number but 0, and 0 elsewhere.</summary>
+    public static PivotExpression And(params PivotExpression[] of) => Several(Operation.And, of);
+
+    /// <summary>1 where one of them is true, any number but 0, and 0 elsewhere.</summary>
+    public static PivotExpression Or(params PivotExpression[] of) => Several(Operation.Or, of);
+
+    /// <summary>1 where it is 0, and 0 elsewhere.</summary>
+    public static PivotExpression Not(PivotExpression value) => new(Operation.Not, value);
+
+    /// <summary><paramref name="then"/> where <paramref name="condition"/> is any number but 0, and
+    /// <paramref name="otherwise"/> where it is 0. An error in the one not taken is not the answer.</summary>
+    public static PivotExpression If(PivotExpression condition, PivotExpression then, PivotExpression otherwise) => new(Operation.If, condition, then, otherwise);
+
+    /// <summary><paramref name="otherwise"/> where <paramref name="value"/> is an error.</summary>
+    public static PivotExpression IfError(PivotExpression value, PivotExpression otherwise) => new(Operation.IfError, value, otherwise);
+
+    /// <summary>At so many decimal places, a half away from 0; before the point where they are below 0. From -28 to 28:
+    /// <c>#NUM!</c> beyond.</summary>
+    public static PivotExpression Round(PivotExpression value, PivotExpression places) => new(Operation.Round, value, places);
+
+    /// <summary>At so many decimal places, away from 0.</summary>
+    public static PivotExpression RoundUp(PivotExpression value, PivotExpression places) => new(Operation.RoundUp, value, places);
+
+    /// <summary>At so many decimal places, toward 0.</summary>
+    public static PivotExpression RoundDown(PivotExpression value, PivotExpression places) => new(Operation.RoundDown, value, places);
+
+    /// <summary>The whole number at or below it.</summary>
+    public static PivotExpression Int(PivotExpression value) => new(Operation.Int, value);
+
     /// <summary>A number stands where an expression does.</summary>
     public static implicit operator PivotExpression(double value) => new(value);
 
@@ -158,7 +237,8 @@ public sealed class PivotExpression : IEquatable<PivotExpression>
     {
         var any = false;
         var value = Value(this);
-        return any ? value : AggregateValue.Empty;
+        // An empty branch of an If is 0 beside a figure that is there, as every other empty operand is.
+        return !any ? AggregateValue.Empty : value.IsEmpty ? AggregateValue.Of(0m) : value;
 
         AggregateValue Value(PivotExpression each)
         {
@@ -171,6 +251,11 @@ public sealed class PivotExpression : IEquatable<PivotExpression>
                 return answer;
             }
             var operands = Array.ConvertAll(each._operands, Value);
+            // Every operand is read, so that whether the cell is empty does not turn on the one taken.
+            if (each._operation == Operation.IfError)
+                return operands[0].IsError ? operands[1] : operands[0];
+            if (each._operation == Operation.If)
+                return operands[0].IsError ? operands[0] : IsTrue(operands[0]) ? operands[1] : operands[2];
             foreach (var operand in operands)
             {
                 if (operand.IsError)
@@ -208,6 +293,17 @@ public sealed class PivotExpression : IEquatable<PivotExpression>
             Operation.Sqrt => Finite(Math.Sqrt(first.Number)),
             Operation.Ln => Finite(Math.Log(first.Number)),
             Operation.Exp => Finite(Math.Exp(first.Number)),
+            Operation.Equal => Truth(Compared(first, numbers[1]) == 0),
+            Operation.NotEqual => Truth(Compared(first, numbers[1]) != 0),
+            Operation.Less => Truth(Compared(first, numbers[1]) < 0),
+            Operation.LessOrEqual => Truth(Compared(first, numbers[1]) <= 0),
+            Operation.Greater => Truth(Compared(first, numbers[1]) > 0),
+            Operation.GreaterOrEqual => Truth(Compared(first, numbers[1]) >= 0),
+            Operation.And => Truth(Array.TrueForAll(numbers, IsTrue)),
+            Operation.Or => Truth(Array.Exists(numbers, IsTrue)),
+            Operation.Not => Truth(!IsTrue(first)),
+            Operation.Round or Operation.RoundUp or Operation.RoundDown => Rounded(first, numbers[1].Number, operation),
+            Operation.Int => Rounded(first, 0, operation),
             _ => throw new InvalidOperationException($"Internal: '{operation}' is no operation."),
         };
     }
@@ -249,12 +345,90 @@ public sealed class PivotExpression : IEquatable<PivotExpression>
             scale--;
         }
         var magnitude = BigInteger.Abs(product);
-        if (scale > 28 || magnitude >= BigInteger.One << 96)
-            return null;
+        return scale > 28 || magnitude >= BigInteger.One << 96 ? null : Decimal(product, scale);
+    }
+
+    private static bool IsTrue(AggregateValue value) => !value.IsEmpty && value.Number != 0;
+
+    private static AggregateValue Truth(bool value) => AggregateValue.Of(value ? 1m : 0m);
+
+    // The most places a rounding takes either side of the point: a decimal's.
+    private const int MostPlaces = 28;
+
+    // A number at `given` decimal places (ADR-0914): a decimal exactly, a double from the fifteen digits Excel holds of it.
+    private static AggregateValue Rounded(AggregateValue value, double given, Operation way)
+    {
+        var places = Math.Truncate(given);
+        if (Math.Abs(places) > MostPlaces)
+            return AggregateValue.NumberError;
+        // A double of sixteen whole digits has no decimal places to lose.
+        if (value.Exact is null && Math.Abs(value.Number) >= 1e15 && places >= 0)
+            return value;
+        var (mantissa, scale) = value.Exact is { } exact ? (Unscaled(exact), exact.Scale) : FifteenDigits(value.Number);
+        var dropped = scale - (int)places;
+        if (dropped <= 0)
+            return InTens(mantissa, scale);
+        var unit = BigInteger.Pow(10, dropped);
+        var kept = BigInteger.DivRem(BigInteger.Abs(mantissa), unit, out var rest);
+        var away = way switch
+        {
+            Operation.Round => rest * 2 >= unit,
+            Operation.RoundUp => !rest.IsZero,
+            Operation.Int => mantissa.Sign < 0 && !rest.IsZero,
+            _ => false,
+        };
+        if (away)
+            kept++;
+        return InTens(mantissa.Sign < 0 ? -kept : kept, (int)places);
+    }
+
+    // A finite double's fifteen significant digits, a half away from 0, from the shortest text that reads back as it: the one
+    // text both engines' languages write.
+    private static (BigInteger Mantissa, int Scale) FifteenDigits(double value)
+    {
+        var text = Math.Abs(value).ToString("R", CultureInfo.InvariantCulture);
+        var power = text.IndexOf('E', StringComparison.Ordinal);
+        var digits = power < 0 ? text : text[..power];
+        var point = digits.IndexOf('.', StringComparison.Ordinal);
+        var scale = (point < 0 ? 0 : digits.Length - point - 1) - (power < 0 ? 0 : int.Parse(text.AsSpan(power + 1), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture));
+        var significant = digits.Replace(".", "", StringComparison.Ordinal).TrimStart('0');
+        var mantissa = significant.Length == 0 ? BigInteger.Zero : BigInteger.Parse(significant, CultureInfo.InvariantCulture);
+        var over = significant.Length - 15;
+        if (over > 0)
+        {
+            var unit = BigInteger.Pow(10, over);
+            mantissa = BigInteger.DivRem(mantissa, unit, out var rest);
+            if (rest * 2 >= unit)
+                mantissa++;
+            scale -= over;
+        }
+        return (value < 0 ? -mantissa : mantissa, scale);
+    }
+
+    // A whole number of 10^-scale as a decimal where one holds it, and the nearest double where none does.
+    private static AggregateValue InTens(BigInteger digits, int places)
+    {
+        while (places > 0 && digits % 10 == 0)
+        {
+            digits /= 10;
+            places--;
+        }
+        if (digits.IsZero)
+            return AggregateValue.Of(0m);
+        var whole = places is < 0 and >= -MostPlaces ? digits * BigInteger.Pow(10, -places) : digits;
+        return places is >= -MostPlaces and <= MostPlaces && BigInteger.Abs(whole) < BigInteger.One << 96
+            ? AggregateValue.Of(Decimal(whole, Math.Max(places, 0)))
+            : Finite(double.Parse($"{digits.ToString(CultureInfo.InvariantCulture)}E{(-places).ToString(CultureInfo.InvariantCulture)}", NumberStyles.Float, CultureInfo.InvariantCulture));
+    }
+
+    // A magnitude below 2^96 at a decimal's scale.
+    private static decimal Decimal(BigInteger digits, int scale)
+    {
+        var magnitude = BigInteger.Abs(digits);
         var mask = (BigInteger.One << 32) - 1;
         return new decimal(
             unchecked((int)(uint)(magnitude & mask)), unchecked((int)(uint)((magnitude >> 32) & mask)), unchecked((int)(uint)(magnitude >> 64)),
-            product.Sign < 0, (byte)scale);
+            digits.Sign < 0, (byte)scale);
     }
 
     private static BigInteger Unscaled(decimal value)
@@ -338,8 +512,8 @@ public sealed class PivotExpression : IEquatable<PivotExpression>
                 continue;
             if (count == 1)
                 return new(operation, Read(value, depth + 1));
-            if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() < 2 || (count == 2 && value.GetArrayLength() != 2))
-                throw new FormatException($"An expression's '{name}' takes {(count == 2 ? "two operands" : "two operands or more")} (ADR-0888).");
+            if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() < 2 || (count > 0 && value.GetArrayLength() != count))
+                throw new FormatException($"An expression's '{name}' takes {(count == 2 ? "two operands" : count == 3 ? "three operands" : "two operands or more")} (ADR-0888).");
             return new(operation, [.. value.EnumerateArray().Select(operand => Read(operand, depth + 1))]);
         }
         throw new FormatException($"'{name}' is not an operation an expression knows (ADR-0888).");

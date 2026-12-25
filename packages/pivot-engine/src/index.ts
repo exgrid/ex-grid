@@ -11,6 +11,14 @@ export {
     customAggregationsEqual as pivotCustomAggregationsEqual, expressionReads as pivotExpressionReads, pivotCustomAggregation, readsOwnField as pivotReadsOwnField,
     type ExpressionRead as PivotExpressionRead, type PivotCustomAggregation, type PivotExpression, type PivotExpressionCall, type PivotFieldAggregate,
 } from './aggregates/expression';
+export {
+    pivotFormulaFunctions, pivotFormulaName, readPivotFormula, renamePivotFormula, type PivotFormulaReading, type PivotFormulaRefusal,
+} from './aggregates/formula';
+export {
+    calculatedFieldsEqual as pivotCalculatedFieldsEqual, calculatedReading as pivotCalculatedFieldsReading, calculatedReads as pivotCalculatedFieldReads,
+    pivotCalculatedField, type PivotCalculatedField,
+} from './layout/calculated-field';
+export { calculatedFieldProblem as pivotCalculatedFieldProblem, removeCalculatedField, setCalculatedField, type PivotCalculatedFieldProblem } from './layout/layout-edits';
 export type { PivotLabel } from './words/pivot-words';
 export {
     aggregationNameId as pivotAggregationNameId, captionId as pivotCaptionId, fillWord as fillPivotWord, japanesePivotWords, pivotWordIdList,

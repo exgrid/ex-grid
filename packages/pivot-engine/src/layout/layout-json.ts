@@ -9,6 +9,7 @@ import { pivotConditionalFormat, type PivotConditionalFormat, type PivotConditio
 import { isObject, JsonNumber, member, readJson, type Json, type JsonObject } from '../json/json-text';
 import { pivotItemKey, type PivotItemKey } from '../items/item-key';
 import { messageOf } from '../must';
+import { pivotCalculatedFields, saysCalculated, type PivotCalculatedField } from './calculated-field';
 import { pivotFieldGroups } from './field-group';
 import { fieldGroupJson, readFieldGroup } from './field-group-json';
 import {
@@ -23,9 +24,12 @@ import {
 /** The version this writer writes for a layout that says nothing a later version added, which every reader reads. */
 export const pivotLayoutJsonVersion = 1;
 
-/** The newest version this reader reads, and the one this writer writes for a layout with Conditional Formats (ADR-0913): a
- * reader of an earlier version refuses it, where it would otherwise show every figure alike. */
-export const pivotLayoutJsonNewestVersion = 8;
+/** The newest version this reader reads, and the one this writer writes for a layout with a calculated field (ADR-0914): a
+ * reader of an earlier version refuses it, where it would otherwise look for a field no source has. */
+export const pivotLayoutJsonNewestVersion = 9;
+
+// Conditional Formats (ADR-0913): a reader of an earlier version would show every figure alike.
+const conditionalFormatsVersion = 8;
 
 // A Custom Aggregation (ADR-0888): a reader of an earlier version would show the sum.
 const customAggregationVersion = 7;
@@ -51,7 +55,8 @@ const valuesPositionVersion = 3;
 const filtersVersion = 2;
 
 function versionOf(layout: PivotLayout): number {
-    if (layout.values.some(value => value.conditionalFormats !== undefined)) return pivotLayoutJsonNewestVersion;
+    if (saysCalculated(layout)) return pivotLayoutJsonNewestVersion;
+    if (layout.values.some(value => value.conditionalFormats !== undefined)) return conditionalFormatsVersion;
     if (layout.values.some(value => value.customAggregation !== undefined)) return customAggregationVersion;
     if (layout.emptyCells !== undefined || [...layout.filters, ...layout.rows, ...layout.columns].some(placement => placement.showItemsWithNoData === true)) {
         return emptyCellsVersion;
@@ -79,6 +84,7 @@ export function writePivotLayoutJson(layout: PivotLayout): string {
         ...(layout.multipleFilters === true ? { multipleFilters: true } : {}),
         ...(layout.emptyCells === undefined ? {} : { emptyCells: layout.emptyCells }),
         ...(layout.groups === undefined ? {} : { groups: layout.groups.map(group => JSON.parse(fieldGroupJson(group)) as unknown) }),
+        ...(layout.calculatedFields === undefined ? {} : { calculatedFields: layout.calculatedFields.map(({ name, formula }) => ({ name, formula })) }),
         filters: layout.filters.map(placementJson),
         rows: layout.rows.map(placementJson),
         columns: layout.columns.map(placementJson),
@@ -183,8 +189,12 @@ export function readPivotLayoutJson(json: string): PivotLayout {
     if (read < customAggregationVersion && array(parsed, 'values').some(value => member(value, 'customAggregation') !== undefined)) {
         throw new PivotFormatError(`A Pivot Layout of version ${read} has no 'customAggregation'.`);
     }
-    if (read < pivotLayoutJsonNewestVersion && array(parsed, 'values').some(value => member(value, 'conditionalFormats') !== undefined)) {
+    if (read < conditionalFormatsVersion && array(parsed, 'values').some(value => member(value, 'conditionalFormats') !== undefined)) {
         throw new PivotFormatError(`A Pivot Layout of version ${read} has no 'conditionalFormats'.`);
+    }
+    const calculatedFields = readCalculatedFields(parsed);
+    if (read < pivotLayoutJsonNewestVersion && member(parsed, 'calculatedFields') !== undefined) {
+        throw new PivotFormatError(`A Pivot Layout of version ${read} has no 'calculatedFields'.`);
     }
     const emptyCells = optionalString(parsed, 'emptyCells');
     if (emptyCells !== undefined && /[\r\n\t]/u.test(emptyCells)) throw new PivotFormatError("'emptyCells' is one line of text, without a tab.");
@@ -202,7 +212,7 @@ export function readPivotLayoutJson(json: string): PivotLayout {
     } catch (error) {
         throw new PivotFormatError(`A Pivot Layout's 'groups' cannot be: ${messageOf(error)}`, { cause: error });
     }
-    return createPivotLayout({
+    const layout = createPivotLayout({
         groups,
         form: parse(parsed, 'form', 'form', ['compact', 'outline', 'tabular'], 'compact'),
         valuesAxis: parse(parsed, 'valuesAxis', 'valuesAxis', ['columns', 'rows'], 'columns'),
@@ -217,7 +227,22 @@ export function readPivotLayoutJson(json: string): PivotLayout {
         rows: readPlacements(parsed, 'rows', multipleFilters),
         columns: readPlacements(parsed, 'columns', multipleFilters),
         values: array(parsed, 'values').map(readValue),
+        calculatedFields,
     });
+    if (read < pivotLayoutJsonNewestVersion && saysCalculated(layout)) {
+        throw new PivotFormatError(`A Pivot Layout of version ${read} has a 'customAggregation' whose operations came with version ${pivotLayoutJsonNewestVersion}.`);
+    }
+    return layout;
+}
+
+// The calculated fields (ADR-0914): one whose formula cannot be read whole is refused, and says why.
+function readCalculatedFields(root: JsonObject): readonly PivotCalculatedField[] {
+    const fields = array(root, 'calculatedFields').map(element => ({ name: string(element, 'name'), formula: string(element, 'formula') }));
+    try {
+        return pivotCalculatedFields(fields);
+    } catch (error) {
+        throw new PivotFormatError(`'calculatedFields' cannot be: ${messageOf(error)}`, { cause: error });
+    }
 }
 
 function readPlacements(root: JsonObject, name: string, several: boolean): PivotFieldPlacement[] {

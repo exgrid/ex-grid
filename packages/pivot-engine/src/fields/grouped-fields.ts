@@ -3,6 +3,7 @@
 
 import { FieldGrouping } from '../groups/grouping';
 import type { PivotFieldGroup } from '../layout/field-group';
+import type { PivotCalculatedField } from '../layout/calculated-field';
 import type { FieldMeta, PivotField } from './pivot-field';
 
 /** A field as one of its groups makes it: named and captioned as the group is, under the field's own caption where the
@@ -21,9 +22,17 @@ export function groupedField(field: PivotField, group: PivotFieldGroup): PivotFi
 /**
  * The fields a layout with these groups can place: `fields` in their order, a grouped one in its groups, and each group
  * with a name of its own after the field it groups. What the Field List lists. A group of a field that is not among them
- * makes none.
+ * makes none. The layout's calculated fields come last, in their order (ADR-0914).
  */
-export function pivotFieldsUnder(fields: readonly PivotField[], groups: readonly PivotFieldGroup[] | undefined): readonly PivotField[] {
+export function pivotFieldsUnder(fields: readonly PivotField[], groups: readonly PivotFieldGroup[] | undefined, calculated?: readonly PivotCalculatedField[]): readonly PivotField[] {
+    const sources = groupedUnder(fields, groups);
+    if (calculated === undefined || calculated.length === 0) return sources;
+    return Object.freeze([...sources, ...calculated.map(field => Object.freeze({
+        name: field.name, caption: field.name, type: 'number' as const, itemOrder: Object.freeze([]), calculated: field,
+    }))]);
+}
+
+function groupedUnder(fields: readonly PivotField[], groups: readonly PivotFieldGroup[] | undefined): readonly PivotField[] {
     if (groups === undefined || groups.length === 0) return fields;
     return Object.freeze(fields.flatMap(field => {
         const its = groups.filter(group => group.field === field.name);

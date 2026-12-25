@@ -10,8 +10,10 @@ import { itemKeysEqual, publicKeyId, type PivotItemKey } from '../items/item-key
 import { elementAt } from '../must';
 import { resolveOptions, type PivotOptions } from '../report/labels';
 import { valueCaptions } from '../report/report';
-import { compareOrdinalIgnoringCase, isWhiteSpaceOnly } from '../text/casing';
+import { compareOrdinalIgnoringCase, foldedText, isWhiteSpaceOnly } from '../text/casing';
 import { fillWord } from '../words/pivot-words';
+import { readPivotFormula, type PivotFormulaRefusal } from '../aggregates/formula';
+import { calculatedNamed, calculatedProblem, calculatedReading, pivotCalculatedFields, type PivotCalculatedField } from './calculated-field';
 import {
     endsBeforeStart, fieldGroupsEqual, groupNamed, noRoomForDays, pivotDateUnits, pivotFieldGroups, sameGroupOf, tooManyRanges, type PivotDateUnit, type PivotFieldGroup,
 } from './field-group';
@@ -141,8 +143,9 @@ export function untickField(layout: PivotLayout, field: string): PivotLayout {
 /** A field dropped from the list of fields on an Area at `index` (ADR-0061): in Values it is a new Value
  * Field, whatever else it stands in; in Filters, Rows or Columns it is placed there, moving out of
  * whichever of them it stood in, with its settings. A group with a name of its own takes no place in Values, where a
- * field is the source's (ADR-0783): the layout is the one given. */
+ * field is the source's (ADR-0783), and a calculated field none anywhere else (ADR-0914): the layout is the one given. */
 export function placeField(layout: PivotLayout, field: PivotFieldInfo, area: PivotArea, index: number): PivotLayout {
+    if (area !== 'values' && isCalculated(layout, field.name)) return layout;
     if (area === 'values') return isOwnGroup(layout, field.name) ? layout : insertValue(layout, newValue(field.name, defaultAggregation(field)), index);
     checkArea(area);
     const at = placementOf(layout, field.name);
@@ -166,6 +169,7 @@ export function moveEntry(layout: PivotLayout, entry: PivotEntry, area: PivotAre
         const value = elementAt(layout.values, entry.index);
         if (field.name !== value.field) throw new TypeError(`The dragged Value Field is '${value.field}', not '${field.name}'.`);
         if (area === 'values') return moveValue(layout, entry.index, index);
+        if (isCalculated(layout, value.field)) return layout;
         const withoutValue = removeValue(layout, entry.index);
         // Σ Values, which the index counts, may have left with the Value Field.
         const values = placeIn(layout, area);
@@ -229,6 +233,73 @@ export function setHiddenItems(layout: PivotLayout, field: string, hidden: Itera
     }
     if (items.length > 0 && items.every(item => ids.has(publicKeyId(item)))) return refused(layout, 'hidesEveryItem');
     return made(update(layout, field, p => createPivotFieldPlacement({ ...besideOthers(layout, p), hiddenItems: set })));
+}
+
+function isCalculated(layout: PivotLayout, field: string): boolean {
+    return calculatedNamed(layout.calculatedFields, field) !== undefined;
+}
+
+/** Why a calculated field is not added or changed (ADR-0914), for a sentence in the user's language. */
+export type PivotCalculatedFieldProblem =
+    | { readonly reason: 'name-empty' }
+    | { readonly reason: 'name-taken'; readonly name: string }
+    | { readonly reason: 'unknown-field'; readonly name: string }
+    | { readonly reason: 'reads-itself' }
+    | { readonly reason: 'too-large' }
+    | PivotFormulaRefusal;
+
+/** Why `field` cannot be a calculated field of the layout over these fields, in place of the one of its name where there is
+ * one, or `undefined` where it can. */
+export function calculatedFieldProblem(layout: PivotLayout, field: PivotCalculatedField, fields: readonly PivotField[]): PivotCalculatedFieldProblem | undefined {
+    const { name, formula } = field;
+    if (name.trim() === '' || /[\r\n\t]/u.test(name)) return { reason: 'name-empty' };
+    const folded = foldedText(name);
+    const others = (layout.calculatedFields ?? []).filter(other => other.name !== name); // oxlint-disable-line ex-grid/no-stand-in-default -- a layout with none has no other
+    const names = [...fields.flatMap(each => [each.name, each.caption]), ...(layout.groups ?? []).map(group => group.name), ...others.map(other => other.name)]; // oxlint-disable-line ex-grid/no-stand-in-default -- a layout with no groups names none
+    if (names.some(taken => foldedText(taken) === folded)) return { reason: 'name-taken', name };
+    const reading = readPivotFormula(formula);
+    if ('refusal' in reading) return reading.refusal;
+    if (reading.fields.includes(name)) return { reason: 'reads-itself' };
+    const unknown = reading.fields.find(read => !fields.some(each => each.name === read) && !others.some(other => other.name === read));
+    if (unknown !== undefined) return { reason: 'unknown-field', name: unknown };
+    const changed = pivotCalculatedFields([...others, field]);
+    if (ringsBack(changed, name)) return { reason: 'reads-itself' };
+    return changed.some(each => calculatedProblem(changed, each.name) !== undefined) ? { reason: 'too-large' } : undefined;
+}
+
+function ringsBack(fields: readonly PivotCalculatedField[], name: string): boolean {
+    const met = new Set<string>();
+    const pending = [name];
+    for (let at = pending.pop(); at !== undefined; at = pending.pop()) {
+        for (const reader of calculatedReading(fields, at)) {
+            if (reader.name === name) return true;
+            if (met.has(reader.name)) continue;
+            met.add(reader.name);
+            pending.push(reader.name);
+        }
+    }
+    return false;
+}
+
+/** The layout with the calculated field, in the place of the one of its name where there is one: a Value Field of it then
+ * computes the new formula. Refused by name where {@link calculatedFieldProblem} finds a problem is the caller's to ask. */
+export function setCalculatedField(layout: PivotLayout, field: PivotCalculatedField): PivotLayout {
+    const held = layout.calculatedFields ?? []; // oxlint-disable-line ex-grid/no-stand-in-default -- a layout with none has none to keep
+    const at = held.findIndex(each => each.name === field.name);
+    if (at >= 0 && elementAt(held, at).formula === field.formula) return layout;
+    return withLayout(layout, { calculatedFields: pivotCalculatedFields(at < 0 ? [...held, field] : held.with(at, field)) });
+}
+
+/** The layout without the calculated field and every Value Field of it.
+ * @throws Error Another calculated field reads it. */
+export function removeCalculatedField(layout: PivotLayout, name: string): PivotLayout {
+    const held = layout.calculatedFields;
+    if (held === undefined || calculatedNamed(held, name) === undefined) return layout;
+    const reader = calculatedReading(held, name).find(field => field.name !== name);
+    if (reader !== undefined) throw new Error(`The calculated field '${name}' is read by '${reader.name}' (ADR-0914).`);
+    const { calculatedFields: _held, ...rest } = untickField(layout, name);
+    const left = held.filter(field => field.name !== name);
+    return Object.freeze(left.length === 0 ? rest : { ...rest, calculatedFields: Object.freeze(left) });
 }
 
 function isFiltered(placement: PivotFieldPlacement): boolean {
@@ -411,9 +482,10 @@ export function setValueField(layout: PivotLayout, index: number, value: PivotVa
     if (caption !== undefined) {
         if (isWhiteSpaceOnly(caption)) return refused(layout, 'captionEmpty');
         const others = layout.values.filter((_, i) => i !== index);
-        const otherCaptions = valueCaptions(others, fieldMetas(fields), resolveOptions(options));
+        const otherCaptions = valueCaptions(others, fieldMetas(fields), resolveOptions(options), layout.calculatedFields);
         if (otherCaptions.some(c => compareOrdinalIgnoringCase(c, caption) === 0)
-            || fields.some(f => compareOrdinalIgnoringCase(f.caption, caption) === 0)) {
+            || fields.some(f => compareOrdinalIgnoringCase(f.caption, caption) === 0)
+            || layout.calculatedFields?.some(f => compareOrdinalIgnoringCase(f.name, caption) === 0) === true) {
             return refused(layout, 'captionTaken');
         }
     }
@@ -429,7 +501,7 @@ export function setValueField(layout: PivotLayout, index: number, value: PivotVa
  * not yet answered is captioned as the report will caption it.
  */
 export function pivotValueCaptions(layout: PivotLayout, fields: readonly PivotField[], options?: PivotOptions): readonly string[] {
-    return valueCaptions(layout.values, fieldMetas(fields), resolveOptions(options));
+    return valueCaptions(layout.values, fieldMetas(fields), resolveOptions(options), layout.calculatedFields);
 }
 
 // ---- Group… and Ungroup (ADR-0783) --------------------------------------------------------------
@@ -542,7 +614,7 @@ function groupsMade(layout: PivotLayout, source: PivotField, grouping: PivotGrou
     const units = pivotDateUnits.filter(unit => grouping.units.includes(unit));
     if (units.length === 0) throw new TypeError(`'${field}' is grouped by at least one unit of dates (ADR-0783).`);
     const words = resolveOptions(options);
-    const taken = new Set([...fields.map(each => each.name), ...(layout.groups ?? []).map(group => group.name)]); // oxlint-disable-line ex-grid/no-stand-in-default -- a layout with no groups holds none
+    const taken = new Set([...fields.map(each => each.name), ...(layout.groups ?? []).map(group => group.name), ...(layout.calculatedFields ?? []).map(calculated => calculated.name)]); // oxlint-disable-line ex-grid/no-stand-in-default -- a layout with none holds none
     return pivotFieldGroups(units.map((unit, i) => {
         const held = before.find(group => group.kind === 'date' && group.unit === unit);
         const last = i === units.length - 1;

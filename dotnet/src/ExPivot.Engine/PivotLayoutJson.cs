@@ -17,9 +17,12 @@ public static class PivotLayoutJson
     public const int Version = 1;
 
     /// <summary>The newest version this reader reads, and the one this writer writes for a layout
-    /// with Conditional Formats (ADR-0913): a reader of an earlier version refuses it, where it would
-    /// otherwise show every figure alike.</summary>
-    public const int NewestVersion = 8;
+    /// with a calculated field (ADR-0914): a reader of an earlier version refuses it, where it would
+    /// otherwise look for a field no source has.</summary>
+    public const int NewestVersion = 9;
+
+    // Conditional Formats (ADR-0913): a reader of an earlier version would show every figure alike.
+    private const int ConditionalFormatsVersion = 8;
 
     // A Custom Aggregation (ADR-0888): a reader of an earlier version would show the sum.
     private const int CustomAggregationVersion = 7;
@@ -47,7 +50,8 @@ public static class PivotLayoutJson
     private const int FiltersVersion = 2;
 
     private static int VersionOf(PivotLayout layout)
-        => layout.Values.Any(value => value.ConditionalFormats.Count > 0) ? NewestVersion
+        => PivotCalculatedFields.Says(layout) ? NewestVersion
+            : layout.Values.Any(value => value.ConditionalFormats.Count > 0) ? ConditionalFormatsVersion
             : layout.Values.Any(value => value.CustomAggregation is not null) ? CustomAggregationVersion
             : layout.EmptyCells is not null || layout.Filters.Concat(layout.Rows).Concat(layout.Columns).Any(p => p.ShowItemsWithNoData) ? EmptyCellsVersion
             : layout.MultipleFilters || layout.Filters.Concat(layout.Rows).Concat(layout.Columns).Any(p => p.DateFilter is not null) ? DateFiltersVersion
@@ -78,6 +82,18 @@ public static class PivotLayoutJson
             if (layout.EmptyCells is not null)
                 json.WriteString("emptyCells", layout.EmptyCells);
             PivotFieldGroupJson.WriteGroups(json, layout.Groups);
+            if (layout.CalculatedFields.Count > 0)
+            {
+                json.WriteStartArray("calculatedFields");
+                foreach (var field in layout.CalculatedFields)
+                {
+                    json.WriteStartObject();
+                    json.WriteString("name", field.Name);
+                    json.WriteString("formula", field.Formula);
+                    json.WriteEndObject();
+                }
+                json.WriteEndArray();
+            }
             WritePlacements(json, "filters", layout.Filters);
             WritePlacements(json, "rows", layout.Rows);
             WritePlacements(json, "columns", layout.Columns);
@@ -159,12 +175,15 @@ public static class PivotLayoutJson
             throw new FormatException($"A Pivot Layout of version {number} has no 'multipleFilters'.");
         if (number < CustomAggregationVersion && Array(root, "values").Any(value => value.TryGetProperty("customAggregation", out _)))
             throw new FormatException($"A Pivot Layout of version {number} has no 'customAggregation'.");
-        if (number < NewestVersion && Array(root, "values").Any(value => value.TryGetProperty("conditionalFormats", out _)))
+        if (number < ConditionalFormatsVersion && Array(root, "values").Any(value => value.TryGetProperty("conditionalFormats", out _)))
             throw new FormatException($"A Pivot Layout of version {number} has no 'conditionalFormats'.");
         if (number < EmptyCellsVersion && root.TryGetProperty("emptyCells", out _))
             throw new FormatException($"A Pivot Layout of version {number} has no 'emptyCells'.");
         if (number < EmptyCellsVersion && new[] { "filters", "rows", "columns" }.Any(area => Array(root, area).Any(p => p.TryGetProperty("showItemsWithNoData", out _))))
             throw new FormatException($"A Pivot Layout of version {number} has no 'showItemsWithNoData'.");
+        var calculatedFields = ReadCalculatedFields(root);
+        if (number < NewestVersion && root.TryGetProperty("calculatedFields", out _))
+            throw new FormatException($"A Pivot Layout of version {number} has no 'calculatedFields'.");
         var emptyCells = OptionalString(root, "emptyCells");
         if (emptyCells?.AsSpan().IndexOfAny('\r', '\n', '\t') >= 0)
             throw new FormatException("'emptyCells' is one line of text, without a tab.");
@@ -213,8 +232,25 @@ public static class PivotLayoutJson
             Rows = ReadPlacements(root, "rows", several),
             Columns = ReadPlacements(root, "columns", several),
             Values = Array(root, "values").Select(ReadValue).ToArray(),
+            CalculatedFields = calculatedFields,
         };
-        return layout;
+        return number < NewestVersion && PivotCalculatedFields.Says(layout)
+            ? throw new FormatException($"A Pivot Layout of version {number} has a 'customAggregation' whose operations came with version {NewestVersion}.")
+            : layout;
+    }
+
+    // The calculated fields (ADR-0914): one whose formula cannot be read whole is refused, and says why.
+    private static IReadOnlyList<PivotCalculatedField> ReadCalculatedFields(JsonElement root)
+    {
+        var fields = Array(root, "calculatedFields").Select(element => (Name: String(element, "name"), Formula: String(element, "formula"))).ToArray();
+        try
+        {
+            return PivotCalculatedFields.Checked([.. fields.Select(field => new PivotCalculatedField(field.Name, field.Formula))]);
+        }
+        catch (ArgumentException error)
+        {
+            throw new FormatException($"'calculatedFields' cannot be: {error.Message}", error);
+        }
     }
 
     private static void WritePlacements(Utf8JsonWriter json, string name, IReadOnlyList<PivotFieldPlacement> placements)
