@@ -92,6 +92,7 @@ export interface CellAppearance {
     readonly italic?: boolean;
     readonly left?: CellBorder;
     readonly lowerRightFill?: number;
+    readonly mark?: CellMark;
     readonly right?: CellBorder;
     readonly strikethrough?: boolean;
     readonly top?: CellBorder;
@@ -142,6 +143,12 @@ export interface CellIconPath {
     readonly fill?: number;
     readonly stroke?: number;
     readonly strokeWidth?: number;
+}
+
+// @public
+export interface CellMark {
+    readonly colour: number;
+    readonly label: string;
 }
 
 // @public
@@ -1269,7 +1276,7 @@ export interface GridHandle<Row> {
     holdSettled(): () => void;
     inOrder(handling: (turn: GridTurn) => void | PromiseLike<void>): Promise<void>;
     keyName(event: KeyboardEvent): string;
-    openPopover(content: (context: GridPopoverContext) => HTMLElement, label: string, closed?: () => void): boolean;
+    openPopover(content: (context: GridPopoverContext) => HTMLElement, label: string, closed?: () => void, place?: GridPopoverPlace): boolean;
     placeMatch(cell: CellPosition, rowSequenceVersion: number): boolean;
     placeSelection(ranges: SelectionRange | readonly SelectionRange[], focus: CellPosition, rowSequenceVersion: number): boolean;
     readEditText(): string | undefined;
@@ -1627,6 +1634,9 @@ export interface GridPopoverContext {
     readonly close: () => void;
     readonly innerPopupChanged: (open: boolean) => void;
 }
+
+// @public
+export type GridPopoverPlace = 'grid' | 'besideFocus';
 
 // @public
 export class GridPresentationDefaults {
