@@ -13,7 +13,7 @@ import type { ColourKey, SizeKey } from '../point-scales';
 import type { PlacedGroup } from '../axis-groups';
 import { isInkTurned, type HeatKey, type PlacedHeatMap } from '../heat-map';
 import { onCircle, type PlacedCircle, type PlacedSlice } from '../round';
-import { beyondRadius, endRadius, yOf, type ChangeKeyEntry, type ChartScene, type HorizontalTick, type LegendEntry, type PanelScene, type PlacedBrick, type PlacedTotal, type SeriesPiece, type VerticalAxis } from '../scene';
+import { beyondRadius, dotRadius, endRadius, yOf, type ChangeKeyEntry, type ChartScene, type HorizontalTick, type LegendEntry, type PanelScene, type PlacedBrick, type PlacedTotal, type SeriesPiece, type VerticalAxis } from '../scene';
 import type { DrawnWhisker } from '../series-drawing';
 import type { SeriesKind, ReferenceTone, SeriesLook } from '../model';
 import { elementAt } from '../must';
@@ -305,27 +305,40 @@ function spansMarkup(piece: SeriesPiece, lineHeight: number, at: Place): string 
         : path('ex-chart-span', bodies) + path('ex-chart-span-end', froms + tos);
 }
 
-// A Distribution's boxes (ADR-0907), however many in five paths (CH-3): the boxes, their whiskers, the medians, the means and the values beyond.
+// A Distribution's boxes (ADR-0907), however many in eight paths (CH-3): the outlines of the values (ADR-0947), the values themselves, the whiskers, the boxes, the medians,
+// the means, and the values beyond the whiskers. A box that stands over its own values is open, so that they are seen in it.
 function boxesMarkup(piece: SeriesPiece, lineHeight: number, at: Place): string {
-    let [bodies, whiskers, medians, means, beyond] = ['', '', '', '', ''];
+    let [bodies, open, whiskers, medians, means, beyond, outlines, dots] = ['', '', '', '', '', '', '', ''];
     const r = beyondRadius(lineHeight);
+    const circle = (x: number, y: number, radius: number): string => (at === lying ? markerPath('circle', y, x, radius) : markerPath('circle', x, y, radius));
     for (const b of piece.boxes) {
-        const [left, right] = [b.x - b.halfWidth, b.x + b.halfWidth];
+        const [left, right] = [b.x - b.bodyHalfWidth, b.x + b.bodyHalfWidth];
+        outlines += b.outline.length === 0 ? '' : `M${b.outline.map(p => at(p.x, p.y)).join('L')}Z`;
         if (b.body !== null) {
             const [lower, upper] = b.body;
-            bodies += `M${at(left, lower)}L${at(right, lower)}L${at(right, upper)}L${at(left, upper)}Z`;
+            const body = `M${at(left, lower)}L${at(right, lower)}L${at(right, upper)}L${at(left, upper)}Z`;
+            if (b.dots.length > 0 && b.bodyHalfWidth === b.halfWidth) {
+                open += body;
+            } else {
+                bodies += body;
+            }
         }
         whiskers += b.whiskers.map(([from, to]) => `M${at(b.x, from)}L${at(b.x, to)}`).join('')
-            + b.caps.map(y => `M${at(b.x - b.halfWidth / 2, y)}L${at(b.x + b.halfWidth / 2, y)}`).join('');
+            + b.caps.map(y => `M${at(b.x - b.bodyHalfWidth / 2, y)}L${at(b.x + b.bodyHalfWidth / 2, y)}`).join('');
         medians += b.medianY === null ? '' : `M${at(left, b.medianY)}L${at(right, b.medianY)}`;
         if (b.meanY !== null) {
-            const arm = Math.min(r, b.halfWidth);
+            const arm = Math.min(r, b.bodyHalfWidth);
             means += `M${at(b.x - arm, b.meanY - arm)}L${at(b.x + arm, b.meanY + arm)}M${at(b.x - arm, b.meanY + arm)}L${at(b.x + arm, b.meanY - arm)}`;
         }
-        beyond += b.beyondY.map(y => (at === lying ? markerPath('circle', y, b.x, r) : markerPath('circle', b.x, y, r))).join('');
+        if (b.dots.length === 0) {
+            beyond += b.beyondY.map(y => circle(b.x, y, r)).join('');
+        } else {
+            dots += b.dots.filter(dot => !dot.beyond).map(dot => circle(dot.x, dot.y, dotRadius(lineHeight))).join('');
+            beyond += b.dots.filter(dot => dot.beyond).map(dot => circle(dot.x, dot.y, dotRadius(lineHeight))).join('');
+        }
     }
-    return path('ex-chart-whiskers', whiskers) + path('ex-chart-boxes', bodies) + path('ex-chart-box-medians', medians) + path('ex-chart-box-means', means)
-        + path('ex-chart-box-beyond', beyond);
+    return path('ex-chart-box-outlines', outlines) + path('ex-chart-box-dots', dots) + path('ex-chart-whiskers', whiskers) + path('ex-chart-boxes', bodies)
+        + path('ex-chart-boxes ex-chart-boxes-open', open) + path('ex-chart-box-medians', medians) + path('ex-chart-box-means', means) + path('ex-chart-box-beyond', beyond);
 }
 
 // The lines a Change's walk goes along, under the bars of every series beside it (ADR-0751).
@@ -882,7 +895,7 @@ export function navigatorMarkup(scene: ChartScene, lineHeight: number): string {
     const panel = elementAt(scene.panels, 0);
     const { plot, series } = panel;
     const drawn = (piece: SeriesPiece): string => seriesMarkup({
-        ...piece, markers: [], extrapolated: [], bricks: columnsAsBars(piece.bricks), boxes: piece.boxes.map(b => ({ ...b, meanY: null, beyondY: [] })),
+        ...piece, markers: [], extrapolated: [], bricks: columnsAsBars(piece.bricks), boxes: piece.boxes.map(b => ({ ...b, meanY: null, beyondY: [], dots: [] })),
         spans: piece.spans.map(s => (s.paired ? { ...s, fromY: null, toY: null } : s)),
     }, plot, lineHeight, scene.down) + (piece.markers.length === 0 ? '' : element('g', [['class', lookClasses(piece.look)]], dotsMarkup(piece)));
     const [beside, lines] = [series.filter(standsBeside), series.filter(p => !standsBeside(p))];

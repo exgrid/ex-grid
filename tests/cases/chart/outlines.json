@@ -1,0 +1,6496 @@
+{
+ "about": "What is drawn about the boxes of a Distribution (ADR-0947): the outline the helper estimates of how densely their values lie, its places on the plot and its widths, the values themselves as dots, where each stands aside, what is cut, crowded and said, and what is refused.",
+ "kind": "chart",
+ "cases": [
+  {
+   "name": "ADR-0947: an outline is the mean of a Gaussian about each value, from the lowest to the highest",
+   "distribution": {
+    "of": [
+     [
+      0,
+      [
+       1,
+       2,
+       2,
+       3,
+       3,
+       3,
+       4,
+       4,
+       5,
+       9
+      ]
+     ]
+    ],
+    "outline": {
+     "bandwidth": 0.5
+    }
+   },
+   "expect": [
+    {
+     "at": "boxes.0.outline.0.value",
+     "is": 1
+    },
+    {
+     "at": "boxes.0.outline",
+     "count": true,
+     "is": 65
+    },
+    {
+     "at": "boxes.0.outline.64.value",
+     "is": 9
+    },
+    {
+     "at": "boxes.0.outline.0.density",
+     "is": 0.10146514325137486,
+     "near": 1e-06
+    },
+    {
+     "at": "boxes.0.outline.16.density",
+     "is": 0.282611673541716,
+     "near": 1e-06
+    },
+    {
+     "at": "boxes.0.outline.32.density",
+     "is": 0.10146514325137587,
+     "near": 1e-06
+    },
+    {
+     "at": "boxes.0.outline.64.density",
+     "is": 0.07978845608028756,
+     "near": 1e-06
+    },
+    {
+     "at": "density",
+     "is": "a Gaussian kernel of bandwidth 0.5 where there are 10 values or more"
+    },
+    {
+     "at": "widths",
+     "is": "each"
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: left out, the bandwidth is Silverman's, of the lesser of the deviation and the quartiles' distance",
+   "distribution": {
+    "of": [
+     [
+      0,
+      [
+       1,
+       2,
+       2,
+       3,
+       3,
+       3,
+       4,
+       4,
+       5,
+       9
+      ]
+     ]
+    ],
+    "outline": true
+   },
+   "expect": [
+    {
+     "at": "density",
+     "is": "a Gaussian kernel of Silverman's bandwidth where there are 10 values or more"
+    },
+    {
+     "at": "boxes.0.outline.0.density",
+     "is": 0.10142094048764212,
+     "near": 1e-06
+    },
+    {
+     "at": "boxes.0.outline.8.density",
+     "is": 0.19712827629016189,
+     "near": 1e-06
+    },
+    {
+     "at": "boxes.0.outline.24.density",
+     "is": 0.1971282762974043,
+     "near": 1e-06
+    },
+    {
+     "at": "boxes.0.outline.64.density",
+     "is": 0.053794831799333455,
+     "near": 1e-06
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: where the quartiles are one the bandwidth is of the deviation alone",
+   "distribution": {
+    "of": [
+     [
+      0,
+      [
+       5,
+       5,
+       5,
+       5,
+       5,
+       5,
+       5,
+       5,
+       5,
+       8
+      ]
+     ]
+    ],
+    "outline": true
+   },
+   "expect": [
+    {
+     "at": "boxes.0.outline.0.density",
+     "is": 0.6665083714758097,
+     "near": 1e-06
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: nine values have no outline",
+   "distribution": {
+    "of": [
+     [
+      0,
+      [
+       1,
+       2,
+       2,
+       3,
+       3,
+       3,
+       4,
+       4,
+       5
+      ]
+     ]
+    ],
+    "outline": true
+   },
+   "expect": [
+    {
+     "at": "boxes.0.outline",
+     "count": true,
+     "is": 0
+    },
+    {
+     "at": "density",
+     "is": "a Gaussian kernel of Silverman's bandwidth where there are 10 values or more"
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: nor have ten alike, whatever the bandwidth",
+   "distribution": {
+    "of": [
+     [
+      0,
+      [
+       4,
+       4,
+       4,
+       4,
+       4,
+       4,
+       4,
+       4,
+       4,
+       4
+      ]
+     ]
+    ],
+    "outline": {
+     "bandwidth": 2
+    }
+   },
+   "expect": [
+    {
+     "at": "boxes.0.outline",
+     "count": true,
+     "is": 0
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: nor a position of none",
+   "distribution": {
+    "of": [
+     [
+      0,
+      [
+       null
+      ]
+     ]
+    ],
+    "outline": true,
+    "dots": true
+   },
+   "expect": [
+    {
+     "at": "boxes.0.median",
+     "is": null
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: its places are a quarter of a bandwidth apart, and a thousand steps at the most",
+   "distribution": {
+    "of": [
+     [
+      0,
+      [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       1000000.0
+      ]
+     ]
+    ],
+    "outline": true
+   },
+   "expect": [
+    {
+     "at": "boxes.0.outline",
+     "count": true,
+     "is": 1001
+    },
+    {
+     "at": "boxes.0.outline.500.density",
+     "is": 0
+    },
+    {
+     "at": "boxes.0.outline.1000.value",
+     "is": 1000000
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: dots keep every value, those beyond the whiskers too",
+   "distribution": {
+    "of": [
+     [
+      0,
+      [
+       3,
+       1,
+       4,
+       1,
+       5,
+       9,
+       2,
+       6,
+       5,
+       35
+      ]
+     ]
+    ],
+    "dots": true
+   },
+   "expect": [
+    {
+     "at": "boxes.0.values",
+     "is": [
+      1,
+      1,
+      2,
+      3,
+      4,
+      5,
+      5,
+      6,
+      9,
+      35
+     ]
+    },
+    {
+     "at": "boxes.0.beyond",
+     "is": [
+      35
+     ]
+    },
+    {
+     "at": "whiskers",
+     "is": "the last value within 1.5 times the box's length"
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: they go with whiskers of any reach",
+   "distribution": {
+    "of": [
+     [
+      0,
+      [
+       3,
+       1,
+       4,
+       1,
+       5,
+       9,
+       2,
+       6,
+       5,
+       35
+      ]
+     ]
+    ],
+    "dots": true,
+    "percentiles": [
+     5,
+     95
+    ]
+   },
+   "expect": [
+    {
+     "at": "whiskers",
+     "is": "percentiles 5 and 95"
+    },
+    {
+     "at": "boxes.0.values",
+     "count": true,
+     "is": 10
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: and one width may be one density",
+   "distribution": {
+    "of": [
+     [
+      0,
+      [
+       1,
+       2,
+       2,
+       3,
+       3,
+       3,
+       4,
+       4,
+       5,
+       9
+      ]
+     ]
+    ],
+    "outline": {
+     "widths": "shared"
+    },
+    "whiskers": "extremes"
+   },
+   "expect": [
+    {
+     "at": "widths",
+     "is": "shared"
+    },
+    {
+     "at": "whiskers",
+     "is": "the lowest and the highest value"
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: an outline goes up one side of its box and down the other, as wide at its densest as there is room",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "Rates",
+      "Credit",
+      "FX"
+     ]
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "boxes": [
+        [
+         0,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ]
+         }
+        ]
+       ],
+       "density": "counting by hand"
+      }
+     }
+    ]
+   },
+   "scene": {
+    "metrics": {
+     "width": 600,
+     "height": 300
+    }
+   },
+   "expect": [
+    {
+     "at": "panels.0.series.0.boxes.0.outline",
+     "is": [
+      {
+       "x": 191.18,
+       "y": 271.0
+      },
+      {
+       "x": 239.72,
+       "y": 209.75
+      },
+      {
+       "x": 207.36,
+       "y": 148.5
+      },
+      {
+       "x": 175.0,
+       "y": 26.0
+      },
+      {
+       "x": 175.0,
+       "y": 26.0
+      },
+      {
+       "x": 142.64,
+       "y": 148.5
+      },
+      {
+       "x": 110.28,
+       "y": 209.75
+      },
+      {
+       "x": 158.82,
+       "y": 271.0
+      }
+     ],
+     "near": 1e-06
+    },
+    {
+     "at": "panels.0.series.0.boxes.0.halfWidth",
+     "is": 64.72,
+     "near": 1e-06
+    },
+    {
+     "at": "panels.0.series.0.boxes.0.bodyHalfWidth",
+     "is": 4.666666666666667,
+     "near": 1e-06
+    },
+    {
+     "at": "panels.0.series.0.boxes.0.body",
+     "is": [
+      209.75,
+      148.5
+     ],
+     "near": 1e-06
+    },
+    {
+     "at": "panels.0.series.0.boxes.0.dots",
+     "is": []
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: each has a scale of its own",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "Rates",
+      "Credit",
+      "FX"
+     ]
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "boxes": [
+        [
+         0,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ]
+         }
+        ],
+        [
+         1,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            2
+           ],
+           [
+            4,
+            8
+           ],
+           [
+            8,
+            2
+           ]
+          ]
+         }
+        ]
+       ],
+       "density": "counting by hand"
+      }
+     }
+    ]
+   },
+   "scene": {
+    "metrics": {
+     "width": 600,
+     "height": 300
+    }
+   },
+   "expect": [
+    {
+     "at": "panels.0.series.0.boxes.0.outline",
+     "map": "x",
+     "is": [
+      191.18,
+      239.72,
+      207.36,
+      175.0,
+      175.0,
+      142.64,
+      110.28,
+      158.82
+     ],
+     "near": 1e-06
+    },
+    {
+     "at": "panels.0.series.0.boxes.1.outline.1.x",
+     "is": 406.52,
+     "near": 1e-06
+    },
+    {
+     "at": "panels.0.series.0.boxes.1.outline.0.x",
+     "is": 357.98,
+     "near": 1e-06
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: or all of them one, where they share their widths",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "Rates",
+      "Credit",
+      "FX"
+     ]
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "boxes": [
+        [
+         0,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ]
+         }
+        ],
+        [
+         1,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            2
+           ],
+           [
+            4,
+            8
+           ],
+           [
+            8,
+            2
+           ]
+          ]
+         }
+        ]
+       ],
+       "density": "counting by hand",
+       "widths": "shared"
+      }
+     }
+    ]
+   },
+   "scene": {
+    "metrics": {
+     "width": 600,
+     "height": 300
+    }
+   },
+   "expect": [
+    {
+     "at": "panels.0.series.0.boxes.0.outline.1.x",
+     "is": 207.36,
+     "near": 1e-06
+    },
+    {
+     "at": "panels.0.series.0.boxes.1.outline.1.x",
+     "is": 406.52,
+     "near": 1e-06
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: dots stand at their own heights, and aside from the middle where they would touch",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "Rates",
+      "Credit",
+      "FX"
+     ]
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "boxes": [
+        [
+         0,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ]
+       ]
+      }
+     }
+    ]
+   },
+   "scene": {
+    "metrics": {
+     "width": 600,
+     "height": 300
+    }
+   },
+   "expect": [
+    {
+     "at": "panels.0.series.0.boxes.0.dots",
+     "map": "x",
+     "is": [
+      175.0,
+      175.0,
+      175.0,
+      178.61111111111111,
+      171.38888888888889,
+      182.22222222222223,
+      175.0,
+      175.0
+     ],
+     "near": 1e-06
+    },
+    {
+     "at": "panels.0.series.0.boxes.0.dots",
+     "map": "y",
+     "is": [
+      271.0,
+      209.75,
+      179.125,
+      179.125,
+      179.125,
+      179.125,
+      148.5,
+      26.0
+     ],
+     "near": 1e-06
+    },
+    {
+     "at": "panels.0.series.0.boxes.0.bodyHalfWidth",
+     "is": 64.72,
+     "near": 1e-06
+    },
+    {
+     "at": "panels.0.series.0.boxes.0.outline",
+     "is": []
+    },
+    {
+     "at": "panels.0.series.0.boxes.0.crowded",
+     "is": false
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: in any order they stand the same",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "Rates",
+      "Credit",
+      "FX"
+     ]
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "boxes": [
+        [
+         0,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "values": [
+           8,
+           3,
+           0,
+           3,
+           4,
+           3,
+           2,
+           3
+          ]
+         }
+        ]
+       ]
+      }
+     }
+    ]
+   },
+   "scene": {
+    "metrics": {
+     "width": 600,
+     "height": 300
+    }
+   },
+   "expect": [
+    {
+     "at": "panels.0.series.0.boxes.0.dots",
+     "map": "x",
+     "is": [
+      175.0,
+      175.0,
+      175.0,
+      178.61111111111111,
+      171.38888888888889,
+      182.22222222222223,
+      175.0,
+      175.0
+     ],
+     "near": 1e-06
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: a lane is free again a dot past the one that stands in it",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "Rates",
+      "Credit",
+      "FX"
+     ]
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "boxes": [
+        [
+         0,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "values": [
+           0,
+           3,
+           3.05,
+           3.1,
+           3.15,
+           3.2,
+           8
+          ]
+         }
+        ]
+       ]
+      }
+     }
+    ]
+   },
+   "scene": {
+    "metrics": {
+     "width": 600,
+     "height": 300
+    }
+   },
+   "expect": [
+    {
+     "at": "panels.0.series.0.boxes.0.dots",
+     "map": "x",
+     "is": [
+      175.0,
+      175.0,
+      178.61111111111111,
+      171.38888888888889,
+      175.0,
+      178.61111111111111,
+      175.0
+     ],
+     "near": 1e-06
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: with both the outline stands before the box and the dots after it",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "Rates",
+      "Credit",
+      "FX"
+     ]
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "boxes": [
+        [
+         0,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ]
+       ],
+       "density": "counting by hand"
+      }
+     }
+    ]
+   },
+   "scene": {
+    "metrics": {
+     "width": 600,
+     "height": 300
+    }
+   },
+   "expect": [
+    {
+     "at": "panels.0.series.0.boxes.0.outline",
+     "is": [
+      {
+       "x": 153.82000000000002,
+       "y": 271.0
+      },
+      {
+       "x": 110.28,
+       "y": 209.75
+      },
+      {
+       "x": 139.30666666666667,
+       "y": 148.5
+      },
+      {
+       "x": 168.33333333333334,
+       "y": 26.0
+      },
+      {
+       "x": 168.33333333333334,
+       "y": 26.0
+      },
+      {
+       "x": 168.33333333333334,
+       "y": 271.0
+      }
+     ],
+     "near": 1e-06
+    },
+    {
+     "at": "panels.0.series.0.boxes.0.dots",
+     "map": "x",
+     "is": [
+      183.2222222222222,
+      183.2222222222222,
+      183.2222222222222,
+      186.83333333333331,
+      190.44444444444443,
+      194.05555555555554,
+      183.2222222222222,
+      183.2222222222222
+     ],
+     "near": 1e-06
+    },
+    {
+     "at": "panels.0.series.0.boxes.0.bodyHalfWidth",
+     "is": 4.666666666666667,
+     "near": 1e-06
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: a value beyond the whiskers is an open dot in its place among them",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "Rates",
+      "Credit",
+      "FX"
+     ]
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the last value within 1.5 times the box's length",
+       "boxes": [
+        [
+         0,
+         0,
+         2,
+         3,
+         4,
+         5,
+         {
+          "values": [
+           0,
+           2,
+           3,
+           4,
+           5,
+           8
+          ],
+          "beyond": [
+           8
+          ]
+         }
+        ]
+       ]
+      }
+     }
+    ]
+   },
+   "scene": {
+    "metrics": {
+     "width": 600,
+     "height": 300
+    }
+   },
+   "expect": [
+    {
+     "at": "panels.0.series.0.boxes.0.dots",
+     "map": "beyond",
+     "is": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+     ]
+    },
+    {
+     "at": "panels.0.series.0.boxes.0.beyondY",
+     "count": true,
+     "is": 1
+    },
+    {
+     "at": "notes.1",
+     "is": "Daily P&L: each dot is a value at its own height, an open one beyond the whiskers, and stands aside where it would touch another."
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: where they need more lanes than there is room for they stand closer, all alike, and a note says so",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "Rates",
+      "Credit",
+      "FX"
+     ]
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "boxes": [
+        [
+         0,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "values": [
+           0,
+           2,
+           4,
+           8,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3
+          ]
+         }
+        ]
+       ]
+      }
+     }
+    ]
+   },
+   "scene": {
+    "metrics": {
+     "width": 600,
+     "height": 300
+    }
+   },
+   "expect": [
+    {
+     "at": "panels.0.series.0.boxes.0.crowded",
+     "is": true
+    },
+    {
+     "at": "panels.0.series.0.boxes.0.dots.3.x",
+     "is": 176.2632888888889,
+     "near": 1e-06
+    },
+    {
+     "at": "panels.0.series.0.boxes.0.dots.2.x",
+     "is": 175,
+     "near": 1e-06
+    },
+    {
+     "at": "notes.2",
+     "is": "Daily P&L: the dots of 1 box lie over one another, for want of room."
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: two of them are said as two",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "Rates",
+      "Credit",
+      "FX"
+     ]
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "boxes": [
+        [
+         0,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "values": [
+           0,
+           2,
+           4,
+           8,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3
+          ]
+         }
+        ],
+        [
+         1,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "values": [
+           0,
+           2,
+           4,
+           8,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3
+          ]
+         }
+        ]
+       ]
+      }
+     }
+    ]
+   },
+   "scene": {
+    "metrics": {
+     "width": 600,
+     "height": 300
+    }
+   },
+   "expect": [
+    {
+     "at": "notes.2",
+     "is": "Daily P&L: the dots of 2 boxes lie over one another, for want of room."
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: on one device pixel two are one",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "Rates",
+      "Credit",
+      "FX"
+     ]
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "boxes": [
+        [
+         0,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "values": [
+           0,
+           2,
+           4,
+           8,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3,
+           3
+          ]
+         }
+        ]
+       ]
+      }
+     }
+    ]
+   },
+   "scene": {
+    "metrics": {
+     "width": 600,
+     "height": 300
+    }
+   },
+   "expect": [
+    {
+     "at": "panels.0.series.0.boxes.0.dots",
+     "count": true,
+     "is": 132
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: where the boxes lie the outline is above and the dots below",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "Rates",
+      "Credit",
+      "FX"
+     ],
+     "down": true
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "boxes": [
+        [
+         0,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            8,
+            1
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ]
+       ],
+       "density": "counting by hand"
+      }
+     }
+    ]
+   },
+   "scene": {
+    "metrics": {
+     "width": 600,
+     "height": 300
+    }
+   },
+   "expect": [
+    {
+     "at": "panels.0.series.0.boxes.0.outline",
+     "count": true,
+     "is": 4
+    },
+    {
+     "at": "panels.0.series.0.boxes.0.dots",
+     "count": true,
+     "is": 8
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: an axis narrowed cuts the outline where it ends, straight between its places, and drops the dots past it",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "Rates",
+      "Credit",
+      "FX"
+     ]
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "boxes": [
+        [
+         0,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ]
+       ],
+       "density": "counting by hand"
+      }
+     }
+    ]
+   },
+   "scene": {
+    "metrics": {
+     "width": 600,
+     "height": 300
+    },
+    "view": {
+     "yFrom": 1,
+     "yTo": 5
+    }
+   },
+   "expect": [
+    {
+     "at": "panels.0.series.0.boxes.0.outline.0.y",
+     "is": 271,
+     "near": 1e-06
+    },
+    {
+     "at": "panels.0.series.0.boxes.0.outline.0.x",
+     "is": 132.05,
+     "near": 1e-06
+    },
+    {
+     "at": "panels.0.series.0.boxes.0.outline.3.y",
+     "is": 26,
+     "near": 1e-06
+    },
+    {
+     "at": "panels.0.series.0.boxes.0.outline.3.x",
+     "is": 146.56333333333333,
+     "near": 1e-06
+    },
+    {
+     "at": "panels.0.series.0.boxes.0.dots",
+     "count": true,
+     "is": 6
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: the axis reaches an outline that goes past the values",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "Rates",
+      "Credit",
+      "FX"
+     ]
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "boxes": [
+        [
+         0,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            -5,
+            0
+           ],
+           [
+            3,
+            1
+           ],
+           [
+            12,
+            0
+           ]
+          ]
+         }
+        ]
+       ],
+       "density": "counting by hand"
+      }
+     }
+    ]
+   },
+   "scene": {
+    "metrics": {
+     "width": 600,
+     "height": 300
+    }
+   },
+   "expect": [
+    {
+     "at": "panels.0.left.min",
+     "is": -5
+    },
+    {
+     "at": "panels.0.left.max",
+     "is": 15
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: two series with outlines stand side by side, and take most of their place",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "Rates",
+      "Credit",
+      "FX"
+     ]
+    },
+    "series": [
+     {
+      "id": "a",
+      "name": "a",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "density": "counting by hand",
+       "boxes": [
+        [
+         0,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ]
+         }
+        ]
+       ]
+      }
+     },
+     {
+      "id": "b",
+      "name": "b",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "density": "counting by hand",
+       "boxes": [
+        [
+         0,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ]
+         }
+        ]
+       ]
+      }
+     }
+    ]
+   },
+   "scene": {
+    "metrics": {
+     "width": 600,
+     "height": 300
+    }
+   },
+   "expect": [
+    {
+     "at": "panels.0.series.0.boxes.0.halfWidth",
+     "is": 35.06666666666667,
+     "near": 1e-06
+    },
+    {
+     "at": "notes.1",
+     "is": "a, b: an outline is wider where the values lie closer together, estimated with counting by hand; each has a scale of its own, so widths compare within one and not between two."
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: with no room about them the boxes are drawn alone, and a note says so",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "D0",
+      "D1",
+      "D2",
+      "D3",
+      "D4",
+      "D5",
+      "D6",
+      "D7",
+      "D8",
+      "D9",
+      "D10",
+      "D11",
+      "D12",
+      "D13",
+      "D14",
+      "D15",
+      "D16",
+      "D17",
+      "D18",
+      "D19",
+      "D20",
+      "D21",
+      "D22",
+      "D23",
+      "D24",
+      "D25",
+      "D26",
+      "D27",
+      "D28",
+      "D29",
+      "D30",
+      "D31",
+      "D32",
+      "D33",
+      "D34",
+      "D35",
+      "D36",
+      "D37",
+      "D38",
+      "D39"
+     ]
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "boxes": [
+        [
+         0,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         1,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         2,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         3,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         4,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         5,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         6,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         7,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         8,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         9,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         10,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         11,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         12,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         13,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         14,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         15,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         16,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         17,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         18,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         19,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         20,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         21,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         22,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         23,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         24,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         25,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         26,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         27,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         28,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         29,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         30,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         31,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         32,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         33,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         34,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         35,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         36,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         37,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         38,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ],
+        [
+         39,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ]
+       ],
+       "density": "counting by hand"
+      }
+     }
+    ]
+   },
+   "scene": {
+    "metrics": {
+     "width": 600,
+     "height": 300
+    }
+   },
+   "expect": [
+    {
+     "at": "panels.0.series.0.boxes.0.outline",
+     "is": []
+    },
+    {
+     "at": "panels.0.series.0.boxes.0.dots",
+     "is": []
+    },
+    {
+     "at": "notes.2",
+     "is": "Daily P&L: the boxes have no room about them, and are drawn alone."
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: the notes say how the outlines were estimated, and that they share their widths",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "Rates",
+      "Credit",
+      "FX"
+     ]
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "boxes": [
+        [
+         0,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ]
+         }
+        ]
+       ],
+       "density": "counting by hand",
+       "widths": "shared"
+      }
+     }
+    ]
+   },
+   "scene": {
+    "metrics": {
+     "width": 600,
+     "height": 300
+    }
+   },
+   "expect": [
+    {
+     "at": "notes.1",
+     "is": "Daily P&L: an outline is wider where the values lie closer together, estimated with counting by hand; one width is one density in all of them."
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: a box without one is counted where others have one",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "Rates",
+      "Credit",
+      "FX"
+     ]
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "boxes": [
+        [
+         0,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ]
+         }
+        ],
+        [
+         1,
+         0,
+         2,
+         3,
+         4,
+         8
+        ],
+        [
+         2,
+         0,
+         2,
+         3,
+         4,
+         8
+        ]
+       ],
+       "density": "counting by hand"
+      }
+     }
+    ]
+   },
+   "scene": {
+    "metrics": {
+     "width": 600,
+     "height": 300
+    }
+   },
+   "expect": [
+    {
+     "at": "notes.2",
+     "is": "Daily P&L: 2 boxes have no outline."
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: and one is said as one",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "Rates",
+      "Credit",
+      "FX"
+     ]
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "boxes": [
+        [
+         0,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ]
+         }
+        ],
+        [
+         1,
+         0,
+         2,
+         3,
+         4,
+         8
+        ]
+       ],
+       "density": "counting by hand"
+      }
+     }
+    ]
+   },
+   "scene": {
+    "metrics": {
+     "width": 600,
+     "height": 300
+    }
+   },
+   "expect": [
+    {
+     "at": "notes.2",
+     "is": "Daily P&L: 1 box has no outline."
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: a logarithmic value axis stays proportional, since a density is one a unit of it",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "Rates",
+      "Credit",
+      "FX"
+     ]
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "boxes": [
+        [
+         0,
+         1,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            1,
+            1
+           ],
+           [
+            8,
+            1
+           ]
+          ]
+         }
+        ]
+       ],
+       "density": "counting by hand"
+      }
+     }
+    ]
+   },
+   "scene": {
+    "metrics": {
+     "width": 600,
+     "height": 300
+    },
+    "view": {
+     "yScale": "logarithmic"
+    }
+   },
+   "expect": [
+    {
+     "at": "panels.0.left.logarithmic",
+     "is": false
+    },
+    {
+     "at": "notes",
+     "has": "The vertical axis stays proportional: 'Daily P&L' has outlines, whose widths are densities a unit of the axis, and a logarithmic axis has no one unit."
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: and takes dots alone",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "Rates",
+      "Credit",
+      "FX"
+     ]
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "boxes": [
+        [
+         0,
+         1,
+         2,
+         3,
+         4,
+         8,
+         {
+          "values": [
+           1,
+           2,
+           3,
+           4,
+           8
+          ]
+         }
+        ]
+       ]
+      }
+     }
+    ]
+   },
+   "scene": {
+    "metrics": {
+     "width": 600,
+     "height": 300
+    },
+    "view": {
+     "yScale": "logarithmic"
+    }
+   },
+   "expect": [
+    {
+     "at": "panels.0.left.logarithmic",
+     "is": true
+    },
+    {
+     "at": "panels.0.series.0.boxes.0.dots",
+     "count": true,
+     "is": 5
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: an Event Mark about them frames the whole place",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "Rates",
+      "Credit",
+      "FX"
+     ]
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "boxes": [
+        [
+         0,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ],
+          "values": [
+           0,
+           2,
+           3,
+           3,
+           3,
+           3,
+           4,
+           8
+          ]
+         }
+        ]
+       ],
+       "density": "counting by hand"
+      }
+     }
+    ],
+    "eventMarks": [
+     {
+      "at": 0,
+      "name": "Limit cut",
+      "series": "p"
+     }
+    ]
+   },
+   "scene": {
+    "metrics": {
+     "width": 600,
+     "height": 300
+    }
+   },
+   "expect": [
+    {
+     "at": "panels.0.eventFrames.0.box.width",
+     "is": 133.44,
+     "near": 1e-06
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: outlines that do not say how they were estimated are refused",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "Rates",
+      "Credit",
+      "FX"
+     ]
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "boxes": [
+        [
+         0,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            0,
+            1
+           ],
+           [
+            2,
+            4
+           ],
+           [
+            4,
+            2
+           ],
+           [
+            8,
+            0
+           ]
+          ]
+         }
+        ]
+       ]
+      }
+     }
+    ]
+   },
+   "throws": "chartRefused",
+   "saying": "'Daily P&L' does not say how its outlines were estimated: name it in density (\"a Gaussian kernel of bandwidth 5\")."
+  },
+  {
+   "name": "ADR-0947: an outline of one place is refused",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "Rates",
+      "Credit",
+      "FX"
+     ]
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "boxes": [
+        [
+         0,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            3,
+            1
+           ]
+          ]
+         }
+        ]
+       ],
+       "density": "counting by hand"
+      }
+     }
+    ]
+   },
+   "throws": "chartRefused",
+   "saying": "'Daily P&L' at Rates: its outline has one place, and a shape goes from one to another."
+  },
+  {
+   "name": "ADR-0947: one whose places do not rise is refused",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "Rates",
+      "Credit",
+      "FX"
+     ]
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "boxes": [
+        [
+         0,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            3,
+            1
+           ],
+           [
+            3,
+            2
+           ]
+          ]
+         }
+        ]
+       ],
+       "density": "counting by hand"
+      }
+     }
+    ]
+   },
+   "throws": "chartRefused",
+   "saying": "'Daily P&L' at Rates: its outline goes from 3 to 3: its places rise."
+  },
+  {
+   "name": "ADR-0947: a density below zero is refused",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "Rates",
+      "Credit",
+      "FX"
+     ]
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "boxes": [
+        [
+         0,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            3,
+            1
+           ],
+           [
+            4,
+            -0.5
+           ]
+          ]
+         }
+        ]
+       ],
+       "density": "counting by hand"
+      }
+     }
+    ]
+   },
+   "throws": "chartRefused",
+   "saying": "'Daily P&L' at Rates: its outline has a density of -0.5 at 4: one is zero or above."
+  },
+  {
+   "name": "ADR-0947: an outline of no density is refused",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "Rates",
+      "Credit",
+      "FX"
+     ]
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "boxes": [
+        [
+         0,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "outline": [
+           [
+            3,
+            0
+           ],
+           [
+            4,
+            0
+           ]
+          ]
+         }
+        ]
+       ],
+       "density": "counting by hand"
+      }
+     }
+    ]
+   },
+   "throws": "chartRefused",
+   "saying": "'Daily P&L' at Rates: its outline is of no density anywhere."
+  },
+  {
+   "name": "ADR-0947: values that are not as many as the box says are refused",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "Rates",
+      "Credit",
+      "FX"
+     ]
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "boxes": [
+        [
+         0,
+         0,
+         2,
+         3,
+         4,
+         8,
+         {
+          "values": [
+           0,
+           2,
+           3,
+           4,
+           8
+          ],
+          "count": 6
+         }
+        ]
+       ]
+      }
+     }
+    ]
+   },
+   "throws": "chartRefused",
+   "saying": "'Daily P&L' at Rates: it holds 5 values, and says it stands for 6."
+  },
+  {
+   "name": "ADR-0947: values beyond the whiskers that are not said to be are refused",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "Rates",
+      "Credit",
+      "FX"
+     ]
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "boxes": [
+        [
+         0,
+         0,
+         2,
+         3,
+         4,
+         5,
+         {
+          "values": [
+           0,
+           2,
+           3,
+           4,
+           5,
+           8
+          ]
+         }
+        ]
+       ]
+      }
+     }
+    ]
+   },
+   "throws": "chartRefused",
+   "saying": "'Daily P&L' at Rates: 1 of the values it holds lies beyond the whiskers, and 0 are given as beyond."
+  },
+  {
+   "name": "ADR-0947: nor may others be said to be",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "Rates",
+      "Credit",
+      "FX"
+     ]
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "boxes": [
+        [
+         0,
+         0,
+         2,
+         3,
+         4,
+         5,
+         {
+          "values": [
+           0,
+           2,
+           3,
+           4,
+           8,
+           9
+          ],
+          "beyond": [
+           8,
+           10
+          ]
+         }
+        ]
+       ]
+      }
+     }
+    ]
+   },
+   "throws": "chartRefused",
+   "saying": "'Daily P&L' at Rates: 2 of the values it holds lie beyond the whiskers, and others are given as beyond."
+  },
+  {
+   "name": "ADR-0947: values of a box that lacks a figure are refused",
+   "definition": {
+    "axis": {
+     "values": "labels",
+     "title": "Desk",
+     "labels": [
+      "Rates",
+      "Credit",
+      "FX"
+     ]
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "distribution": {
+       "whiskers": "the lowest and the highest value",
+       "boxes": [
+        [
+         0,
+         null,
+         2,
+         3,
+         4,
+         8,
+         {
+          "values": [
+           0,
+           2
+          ]
+         }
+        ]
+       ]
+      }
+     }
+    ]
+   },
+   "throws": "chartRefused",
+   "saying": "'Daily P&L' at Rates: it holds its values, and lacks a figure of them."
+  }
+ ]
+}

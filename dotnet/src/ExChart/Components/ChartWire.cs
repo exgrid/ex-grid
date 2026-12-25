@@ -821,7 +821,7 @@ internal static class ChartWire
             w.WriteNull("ends");
     }
 
-    // A Distribution's boxes and what they say (ADR-0907), each box as its position, its five figures, its mean, its count and the values beyond its whiskers.
+    // A Distribution's boxes and what they say (ADR-0907), each box as its position, its five figures, its mean, its count, the values beyond its whiskers, its outline and its values.
     private static void WriteDistribution(Utf8JsonWriter w, Distribution? distribution)
     {
         if (distribution is null)
@@ -833,6 +833,8 @@ internal static class ChartWire
         w.WriteString("whiskers", distribution.Whiskers);
         w.WriteString("quartiles", distribution.Quartiles);
         w.WriteNumber("missing", distribution.Missing);
+        w.WriteString("density", distribution.Density);
+        w.WriteString("widths", distribution.Widths == OutlineWidths.Shared ? "shared" : "each");
         w.WriteStartArray("boxes");
         foreach (var b in distribution.Boxes)
         {
@@ -846,6 +848,20 @@ internal static class ChartWire
                 w.WriteNullValue();
             w.WriteStartArray();
             foreach (var v in b.Beyond)
+                WriteValue(w, v);
+            w.WriteEndArray();
+            // Its outline and its values (ADR-0947), each empty for a box without.
+            w.WriteStartArray();
+            foreach (var o in b.Outline)
+            {
+                w.WriteStartArray();
+                WriteValue(w, o.Value);
+                w.WriteNumberValue(o.Density);
+                w.WriteEndArray();
+            }
+            w.WriteEndArray();
+            w.WriteStartArray();
+            foreach (var v in b.Values)
                 WriteValue(w, v);
             w.WriteEndArray();
             w.WriteEndArray();

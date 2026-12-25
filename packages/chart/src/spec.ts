@@ -21,7 +21,7 @@ import { indicatorOf, indicatorRecipes, indicatorRefusal, numbersOf, type Indica
 import { grouped, roundTrip } from './invariant-text';
 import type {
     AxisBreak, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxisOptions, ChartEdge, ChartPeriod, ChartPeriodChoice, ChartPoint, ChartSeriesOptions, ChartSpan, ChartValue, EventMark, ForecastPart, HeatMap, IntervalBound,
-    IntervalStyle, LabelAt, LabelText, PointColour, PointDetail, PointLabels, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, SeriesInterval, SeriesKind,
+    IntervalStyle, LabelAt, LabelText, OutlineWidths, PointColour, PointDetail, PointLabels, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, SeriesInterval, SeriesKind,
     SeriesTarget, SpanEnds, StepSide,
 } from './model';
 import { LabelPositions, gathered } from './label-positions';
@@ -276,7 +276,7 @@ const binKeys = ['width', 'count'];
 const orderKeys = ['by', 'first', 'most'];
 const seriesKeys = [
     'id', 'name', 'kind', 'data', 'x', 'y', 'open', 'high', 'low', 'close', 'volume', 'mergeTo', 'label', 'panel', 'stack', 'share', 'total', 'sum', 'axis', 'fromZero', 'step', 'held', 'colour',
-    'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval', 'format', 'split', 'line', 'marker', 'colourAs', 'forecast', 'pointLabels', 'cumulative', 'indicators', 'form', 'depth', 'noRow', 'whiskers',
+    'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval', 'format', 'split', 'line', 'marker', 'colourAs', 'forecast', 'pointLabels', 'cumulative', 'indicators', 'form', 'depth', 'noRow', 'whiskers', 'outline', 'dots',
     'from', 'to', 'ends', 'target',
 ];
 const formKeys = ['kind', 'box', 'reversal', 'read'];
@@ -487,7 +487,7 @@ function askedOf(root: JsonValue): { readonly values: AxisValues; readonly serie
         if (!isJsonObject(s)) throw refuse(path, `${path} is not an object: each series names its id, name, kind, data, x and y.`);
         for (const name of jsonMemberNames(s)) {
             // What a distribution's whiskers reach, and what a span lies between, are refused with their kinds, below, or by the reader where they are said of another.
-            if (!sourcedSeriesKeys.includes(name) && seriesKeys.includes(name) && !['whiskers', 'from', 'to', 'ends'].includes(name)) {
+            if (!sourcedSeriesKeys.includes(name) && seriesKeys.includes(name) && !['whiskers', 'outline', 'dots', 'from', 'to', 'ends'].includes(name)) {
                 throw refuse(`${path}.${name}`, name === 'stack'
                     ? `${path}.stack adds up the values its series hold at one position, and a Chart Source keeps other rows of each in a pixel.`
                     : name === 'noRow' ? `${path}.noRow says what a row that is not there means, and a Chart Source leaves out rows that are.`
@@ -1710,8 +1710,12 @@ class Reader {
                     throw refuse(`${path}.${other}`, `${path}.${other} ${why}.`);
                 }
             }
-        } else if (jsonMember(s, 'whiskers') !== undefined) {
-            throw refuse(`${path}.whiskers`, `${path}.whiskers belongs to a distribution, whose boxes have them; a series of kind "${kindText}" has none.`);
+        } else {
+            for (const [own, whose] of boxesOwn) {
+                if (jsonMember(s, own) !== undefined) {
+                    throw refuse(`${path}.${own}`, `${path}.${own} belongs to a distribution, ${whose}; a series of kind "${kindText}" has none.`);
+                }
+            }
         }
         if (kind === 'span') {
             for (const [other, why] of spanRefuses) {
@@ -1800,7 +1804,7 @@ class Reader {
             const { total, sum: added } = walkOf(s, path, kindText, values, handle, table);
             sum = added;
             if (kind === 'distribution' && y !== undefined) {
-                spread = { values: columnValues(table, y, `${path}.y`, handle), rule: whiskersOf(s, path) };
+                spread = { values: columnValues(table, y, `${path}.y`, handle), rule: { ...whiskersOf(s, path), ...shapesOf(s, path) } };
             }
             if (asked !== undefined && x !== undefined && y !== undefined) {
                 depth = {
@@ -2360,6 +2364,41 @@ const boxRefuses: readonly (readonly [key: string, why: string])[] = [
     ['tooltip', 'is read a row at a time, and a box stands for every row at its position: its tooltip gives its five figures'],
     ['pointLabels', 'writes one value beside a point, and a box has five'],
 ];
+
+// What only a distribution says, and whose it is.
+const boxesOwn = [
+    ['whiskers', 'whose boxes have them'], ['outline', 'whose boxes may have one about them'], ['dots', 'whose boxes may show their values so'],
+] as const;
+
+const widthsChoices: ReadonlyMap<string, OutlineWidths> = new Map([['each', 'each'], ['shared', 'shared']]);
+
+// What is drawn about a distribution's boxes, as the spec asks for it (ADR-0947): the outline of how densely the values lie, and the values.
+function shapesOf(s: JsonObject, path: string): DistributionRule {
+    const dots = optionalBool(s, 'dots', path) === true;
+    const said = jsonMember(s, 'outline');
+    const at = `${path}.outline`;
+    if (said === undefined || said === null || said === false) {
+        return { dots };
+    }
+    if (said === true) {
+        return { dots, outline: true };
+    }
+    if (!isJsonObject(said)) {
+        throw refuse(at, `${at} is true, or a JSON object that says how it is estimated, such as {"bandwidth": 500}.`);
+    }
+    known(said, at, ['bandwidth', 'widths']);
+    const asked = jsonMember(said, 'bandwidth');
+    const bandwidth = asked instanceof JsonNumber ? asked.double : undefined;
+    if (asked !== undefined && (bandwidth === undefined || !(Number.isFinite(bandwidth) && bandwidth > 0))) {
+        throw refuse(`${at}.bandwidth`, `${at}.bandwidth is a number above zero, in the values' units: how far a value counts to either side of itself. Left out, each box has its own, by Silverman's rule.`);
+    }
+    return {
+        dots, outline: {
+            ...(bandwidth === undefined ? {} : { bandwidth }),
+            ...(jsonMember(said, 'widths') === undefined ? {} : { widths: choice(said, 'widths', at, widthsChoices, 'what the outlines\' widths compare') }),
+        },
+    };
+}
 
 // What the whiskers of a distribution's boxes reach, as the spec asks for them (ADR-0907).
 function whiskersOf(s: JsonObject, path: string): DistributionRule {
@@ -3624,8 +3663,8 @@ function known(o: JsonObject, path: string, keys: readonly string[]): void {
             const at = path === '' ? name : `${path}.${name}`;
             const value = jsonMember(o, name);
             // A Reference Line's, an axis break's (ADR-0945) and an Event Mark's own places take what the spec writes (ADR-0814, ADR-0815), the bins their width (ADR-0903), a target its values (ADR-0909), an indicator
-            // what it is computed over (ADR-0940), a form its box (ADR-0943) and an order how many names it keeps (ADR-0904), so there the sentence would send an AI the wrong way.
-            const numbers = !path.startsWith('referenceLines[') && !path.startsWith('axisBreaks[') && !path.startsWith('eventMarks[') && path !== 'axis.bins' && path !== 'axis.order' && !path.includes('.target') && !path.includes('.indicators[') && !path.endsWith('.form') && (value instanceof JsonNumber || isJsonArray(value)) ? ' a spec holds no values of the data, only the columns they are read from;' : '';
+            // what it is computed over (ADR-0940), a form its box (ADR-0943), an outline its bandwidth (ADR-0947) and an order how many names it keeps (ADR-0904), so there the sentence would send an AI the wrong way.
+            const numbers = !path.startsWith('referenceLines[') && !path.startsWith('axisBreaks[') && !path.startsWith('eventMarks[') && path !== 'axis.bins' && path !== 'axis.order' && !path.includes('.target') && !path.includes('.indicators[') && !path.endsWith('.form') && !path.endsWith('.outline') && (value instanceof JsonNumber || isJsonArray(value)) ? ' a spec holds no values of the data, only the columns they are read from;' : '';
             throw refuse(at, `${at} is not part of a Chart Spec:${numbers} ${path === '' ? 'a spec' : path} takes ${keys.join(', ')}.`);
         }
     }

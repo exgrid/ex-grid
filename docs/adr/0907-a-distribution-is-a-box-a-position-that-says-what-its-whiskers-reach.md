@@ -86,9 +86,10 @@ heat map.
 - **A box plot as an option on a Level**: the values at a position are many, and a Level has one.
 - **`whiskers` with a default**, or a Note only the helper writes: a Consumer's own boxes are the ones nobody can check.
 - **The width by the count of values**, a notch for the median's confidence: two more things to explain, and the count is said in words.
-- **The values themselves over the box, scattered at random**: a dot's place across would mean nothing, and would differ at each paint.
+- **The values themselves over the box, scattered at random**: a dot's place across would mean nothing, and would differ at each paint. *(2026-12-25: a box may hold its values since [ADR-0947](0947-a-distribution-may-show-how-its-values-lie-as-an-outline-or-one-by-one.md), drawn as dots
+  that stand aside only where they would touch, the same on every paint. Scattered at random stays rejected.)*
 - **Drawing one line from the lowest to the highest where a box does not fit**: it looks like an Interval, and says nothing of the middle.
 
 ## Later
 
-Boxes from ready-made columns in a Chart Spec, names in the order of their medians, a violin's outline beside the box, and labels for the median.
+Boxes from ready-made columns in a Chart Spec, names in the order of their medians, and labels for the median. *(A violin's outline was built on 2026-12-25, [ADR-0947](0947-a-distribution-may-show-how-its-values-lie-as-an-outline-or-one-by-one.md).)*

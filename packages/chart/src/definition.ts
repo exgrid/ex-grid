@@ -288,18 +288,21 @@ function checkedTarget({ name, values }: SeriesTarget, where: string): SeriesTar
 
 function checkedDistribution(distribution: Distribution, where: string): Distribution {
     const figure = (value: ChartValue | null, what: string): ChartValue | null => checkedValue(value, () => `${where}'s ${what}`);
+    const held = (value: ChartValue, what: string, among: string): ChartValue => {
+        const checked = figure(value, what);
+        if (checked === null) {
+            throw new TypeError(`${where} has a missing value ${among}; one that is missing is left out.`);
+        }
+        return checked;
+    };
     return Object.freeze({
         ...distribution,
-        boxes: Object.freeze(distribution.boxes.map(({ x, low, lowerQuartile, median, upperQuartile, high, mean = null, beyond = [], count = null }) => Object.freeze({
+        boxes: Object.freeze(distribution.boxes.map(({ x, low, lowerQuartile, median, upperQuartile, high, mean = null, beyond = [], count = null, outline = [], values = [] }) => Object.freeze({
             x, low: figure(low, 'low'), lowerQuartile: figure(lowerQuartile, 'lower quartile'), median: figure(median, 'median'), upperQuartile: figure(upperQuartile, 'upper quartile'),
             high: figure(high, 'high'), mean: figure(mean, 'mean'), count,
-            beyond: Object.freeze(beyond.map(v => {
-                const held = figure(v, 'value beyond the whiskers');
-                if (held === null) {
-                    throw new TypeError(`${where} has a missing value beyond its whiskers; one that is missing is left out.`);
-                }
-                return held;
-            })),
+            beyond: Object.freeze(beyond.map(v => held(v, 'value beyond the whiskers', 'beyond its whiskers'))),
+            outline: Object.freeze(outline.map(({ value, density }) => Object.freeze({ value: held(value, 'outline', 'in an outline'), density }))),
+            values: Object.freeze(values.map(v => held(v, 'value', 'among those of a box'))),
         }))),
     });
 }

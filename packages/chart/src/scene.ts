@@ -28,7 +28,8 @@ import {
     type LabelToPlace, type PlacedLabel, type Rect,
 } from './point-labels';
 import { bandCount, barWidth, keyColumnWidth, keyGap, maxRadius, pointKeys, pointScaleNotes, type ColourKey, type SizeKey } from './point-scales';
-import { boxesOf, distributionNotes, reachOf, type DrawnBox } from './distributions';
+import { boxesOf, distributionNotes, isDotted, isOutlined, reachOf, type DrawnBox, type DrawnOutlinePlace } from './distributions';
+import { lanesOf } from './swarm';
 import { candlePeriods, candlesOf, countCandles, makes, periodName, rowsApart, type DrawnCandle } from './price-ranges';
 import {
     endsOf, placeReferences, referenceNotes, sayPosition, sayReference, unlabelled, writeReference, type PlacedReferenceLine, type ReferencePiece, type ReferenceStroke,
@@ -233,8 +234,10 @@ export interface PlacedBar {
 export interface PlacedBox {
     /** Its centre across. */
     readonly x: number;
-    /** Half its width. */
+    /** Half its width, with what is drawn about the box. */
     readonly halfWidth: number;
+    /** Half the width of the box itself, which is narrow inside its outline (ADR-0947). */
+    readonly bodyHalfWidth: number;
     /** The position it stands at. */
     readonly position: number;
     /** The index of the series' box it is. */
@@ -251,6 +254,22 @@ export interface PlacedBox {
     readonly meanY: number | null;
     /** The heights of the values beyond the whiskers, one a device pixel. */
     readonly beyondY: readonly number[];
+    /** The corners of its outline, closed from the last to the first; empty where it has none (ADR-0947). */
+    readonly outline: readonly DrawnPoint[];
+    /** Its values as dots, the lowest first, one a device pixel; empty where it does not hold them (ADR-0947). Those beyond the whiskers are open, and stand here in place of `beyondY`. */
+    readonly dots: readonly PlacedDot[];
+    /** Whether dots lie over one another, for want of room (ADR-0947). */
+    readonly crowded: boolean;
+}
+
+/** One value of a Distribution's box in pixels (ADR-0947). */
+export interface PlacedDot {
+    /** Its centre across. */
+    readonly x: number;
+    /** Its height. */
+    readonly y: number;
+    /** Whether it lies beyond the whiskers. */
+    readonly beyond: boolean;
 }
 
 /** A Span in pixels (ADR-0908), cut at the plot's edges where its axis was narrowed. */
@@ -585,6 +604,9 @@ const leastParted = 4;
 
 // A bar's widest, in lines of text (ADR-0750).
 const widestBar = 4;
+
+// The widest a box with an outline or its values is, in lines of text, and the part of a place that is left beside each group of them (ADR-0947).
+const [widestShape, besideShapes] = [12, 0.25];
 
 // The most of a down axis' chart its names may take across; one that would take more is cut (ADR-0753).
 const widestNames = 0.4;
@@ -992,7 +1014,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
             totalLines.push(...totalLinesOf(stack, defined(standing.get(stack.name), `the stack '${stack.name}'`), axisFor(elementAt(stack.members, 0), left, right), map, plot, from, to,
                 m.devicePixelRatio));
         }
-        const pieces = members.map(s => (s.kind === 'distribution' && laid !== undefined ? boxPiece(s, lookOf(s), drawingOf(s), axisFor(s, left, right), map, plot, from, to, laid)
+        const pieces = members.map(s => (s.kind === 'distribution' && laid !== undefined ? boxPiece(s, lookOf(s), drawingOf(s), axisFor(s, left, right), map, plot, from, to, laid, lh, densestShared(members, s.axis))
             : s.kind === 'span' && laid !== undefined ? spanPiece(s, lookOf(s), drawingOf(s), axisFor(s, left, right), map, plot, from, to, laid)
             : isBars(s) && laid !== undefined ? barPiece(s, lookOf(s), drawingOf(s), axisFor(s, left, right), map, plot, from, to, laid,
             s.kind === 'amount' && widthOfBars(s, laid) < narrowestOutlined ? 0 : forecastStyleOf(s))
@@ -1001,6 +1023,12 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
             : piece(s, lookOf(s), marked(s, visible), drawingOf(s),
             axisFor(s, left, right), map, plot, from, to, m.devicePixelRatio, devicePixels, acrossOf(s),
             maxRadius(lh), s.kind === 'priceRange' ? mergedOf(s).period : 'row', forecastStyleOf(s))));
+        for (const { name: of, boxes } of pieces) {
+            const crowded = boxes.filter(b => b.crowded).length;
+            if (crowded > 0) {
+                notes.push(`${where}${of}: the dots of ${crowded === 1 ? '1 box' : `${grouped(crowded)} boxes`} lie over one another, for want of room.`);
+            }
+        }
         const { eventStems, eventRings, eventFrames } = happenedIn(left, right, pieces);
         // A label stands clear of the ring around its own point (ADR-0815).
         const ringed = (px: number, py: number): number => (eventRings.some(r => Math.abs(r.x - px) < 0.5 && Math.abs(r.y - py) < 0.5) ? ringRadius(lh) : 0);
@@ -1487,6 +1515,9 @@ function logarithmicRefusal(visible: readonly ChartSeries[], axis: ChartAxis, fr
         }
         if (s.kind === 'change') {
             return `${upright} stays proportional: '${s.name}' is a Change, whose bars' lengths add up.`;
+        }
+        if (s.distribution?.boxes.some(isOutlined) === true) {
+            return `${upright} stays proportional: '${s.name}' has outlines, whose widths are densities a unit of the axis, and a logarithmic axis has no one unit.`;
         }
         const reaching = [...boxesOf(s).map(b => ({ x: b.x, lowest: reachOf(b)[0] })), ...spansOf(s).map(b => ({ x: b.x, lowest: reachOfSpan(b)[0] }))].find(b => !(b.lowest > 0));
         if (reaching !== undefined) {
@@ -2395,7 +2426,8 @@ function drawnColumns(pieces: readonly SeriesPiece[], plot: Box, zeroY: number |
 // What a drawing holds between the ends its axis reaches to: the open and the close of a candle, and the quartiles of a box. A break hides none of them (ADR-0945).
 const insideOf = ({ candles, boxes }: SeriesDrawing, inRange: (x: number) => boolean): number[] => [
     ...candles.flatMap(c => (c.open === null ? [c.close] : [c.open, c.close])),
-    ...boxes.filter(b => inRange(b.x)).flatMap(b => [b.low, b.lowerQuartile, b.median, b.upperQuartile, b.high, ...(b.mean === null ? [] : [b.mean]), ...b.beyond]),
+    ...boxes.filter(b => inRange(b.x)).flatMap(b => [b.low, b.lowerQuartile, b.median, b.upperQuartile, b.high, ...(b.mean === null ? [] : [b.mean]), ...b.beyond, ...b.values,
+        ...b.outline.filter(o => o.density > 0).map(o => o.value)]),
 ];
 
 // What a panel's Notes say of the breaks on its axis, and of those it does not draw (ADR-0945).
@@ -2796,7 +2828,9 @@ function barRoom(visible: readonly ChartSeries[], categories: number | undefined
         return undefined;
     }
     const groups = greatest([...new Set(amounts.map(s => s.panel))].map(panel => placesOf(amounts.filter(s => s.panel === panel)).count));
-    const of = (slot: number, inset: number): BarRoom => ({ width: Math.min(slot / (groups + 1), widestBar * lineHeight), fits: slot * dpr >= groups + 1, inset });
+    // Outlines and dots are read across as well as up, and take more of a place than a bar (ADR-0947).
+    const [widest, beside] = amounts.some(isShaped) ? [widestShape, besideShapes] : [widestBar, 1];
+    const of = (slot: number, inset: number): BarRoom => ({ width: Math.min(slot / (groups + beside), widest * lineHeight), fits: slot * dpr >= groups + 1, inset });
     if (categories !== undefined) {
         return of(plotWidth / Math.max(1, categories), 0);
     }
@@ -2926,10 +2960,13 @@ const narrowestBox = 3;
 const widestApart = 4;
 
 // A Distribution's boxes in their places (ADR-0907); none where they would be too narrow to read, since no two can be made one.
-function boxPiece(s: ChartSeries, look: SeriesLook, drawing: SeriesDrawing, axis: VerticalAxis, map: Map1, plot: Box, from: number, to: number, laid: BarLayout): SeriesPiece {
+function boxPiece(s: ChartSeries, look: SeriesLook, drawing: SeriesDrawing, axis: VerticalAxis, map: Map1, plot: Box, from: number, to: number, laid: BarLayout, lineHeight: number,
+    shared: number): SeriesPiece {
     if (!placeFits(laid)) {
         return pieceOf(s, look, s.name, false, {});
     }
+    const halfWidth = boxHalfWidth(laid);
+    const lanes = lanesAbout(s, halfWidth, lineHeight);
     const y = (v: number): number => yOf(axis, Math.min(Math.max(v, axis.min), axis.max), plot);
     const shown = (v: number): boolean => onAxis(axis, v);
     // Whether the axis shows any of what lies from one value up to another.
@@ -2937,8 +2974,14 @@ function boxPiece(s: ChartSeries, look: SeriesLook, drawing: SeriesDrawing, axis
     const placed = (b: DrawnBox): PlacedBox => {
         const whiskers = [[b.lowerQuartile, b.low], [b.upperQuartile, b.high]] as const;
         const pixels = new Set<number>();
+        const x = map(b.x) + laid.offset(s.id);
+        const densest = s.distribution?.widths === 'shared' ? shared : greatest([0, ...b.outline.map(o => o.density)]);
+        const swarm = lanes.dots === null ? { dots: [], crowded: false }
+            : swarmOf(b.values.filter(shown).map(v => ({ y: y(v), beyond: v < b.low || v > b.high })), x, lanes.dots, lineHeight, laid.dpr);
         return Object.freeze({
-            x: map(b.x) + laid.offset(s.id), halfWidth: boxHalfWidth(laid), position: b.x, point: b.point,
+            x, halfWidth, bodyHalfWidth: lanes.body, position: b.x, point: b.point,
+            outline: lanes.outline === null || b.outline.length === 0 ? Object.freeze([]) : outlineAbout(cutOutline(b.outline, axis.min, axis.max), x, lanes.outline, densest, y),
+            dots: Object.freeze(swarm.dots), crowded: swarm.crowded,
             body: seen(b.lowerQuartile, b.upperQuartile) ? Object.freeze([y(b.lowerQuartile), y(b.upperQuartile)] as const) : null,
             medianY: shown(b.median) ? y(b.median) : null,
             whiskers: Object.freeze(whiskers.filter(([box, end]) => box !== end && seen(Math.min(box, end), Math.max(box, end))).map(([box, end]) => Object.freeze([y(box), y(end)] as const))),
@@ -3018,13 +3061,91 @@ const between = ({ position, x, halfWidth }: PlacedBox | PlacedSpan, heights: re
 /** The boxes and the Spans of a series, each with the heights it is drawn between. */
 export function standingIn({ boxes, spans }: SeriesPiece): readonly StandingPiece[] {
     return [
-        ...boxes.map(b => between(b, [...(b.body === null ? [] : b.body), ...b.whiskers.flat(), ...(b.meanY === null ? [] : [b.meanY]), ...b.beyondY])),
+        ...boxes.map(b => between(b, [...(b.body === null ? [] : b.body), ...b.whiskers.flat(), ...(b.meanY === null ? [] : [b.meanY]), ...b.beyondY, ...b.outline.map(o => o.y)])),
         ...spans.map(b => between(b, [...(b.body === null ? [] : b.body), b.fromY, b.toY].filter(y => y !== null))),
     ];
 }
 
 // Whether what is drawn in a bar's place beside the bar itself can be told from it: a box, a Span, a target's line.
 const placeFits = (laid: BarLayout): boolean => laid.fits && laid.width >= narrowestBox;
+
+// Whether a Distribution draws more than its boxes: an outline, or its values (ADR-0947).
+const isShaped = ({ distribution }: ChartSeries): boolean => distribution !== undefined && distribution.boxes.some(b => isOutlined(b) || isDotted(b));
+
+// The narrowest half of a box there is room about for its outline and its dots, in pixels (ADR-0947).
+const narrowestShape = 6;
+
+// The room of an outline or of the dots about a box's middle: where it begins, how far it goes, and whether to one side or to both (ADR-0947).
+interface ShapeLane {
+    readonly from: number;
+    readonly room: number;
+    readonly sides: 'before' | 'after' | 'both';
+}
+
+// Where a series' boxes, their outlines and their dots stand about the middle of a place (ADR-0947). An outline alone goes to both sides of a narrow box, and dots alone over
+// one as wide as ever; both share the place, the outline before the box and the dots after it, or where the boxes lie above and below.
+function lanesAbout({ distribution }: ChartSeries, halfWidth: number, lineHeight: number): { readonly body: number; readonly outline: ShapeLane | null; readonly dots: ShapeLane | null } {
+    const boxes = distribution === undefined || halfWidth < narrowestShape ? [] : distribution.boxes;
+    const [outlined, dotted] = [boxes.some(isOutlined), boxes.some(isDotted)];
+    if (!outlined) {
+        return { body: halfWidth, outline: null, dots: dotted ? { from: 0, room: halfWidth, sides: 'both' } : null };
+    }
+    const body = Math.max(1.5, Math.min(halfWidth / 6, lineHeight / 3));
+    const beside = body + 2;
+    return dotted
+        ? { body, outline: { from: -beside, room: halfWidth - beside, sides: 'before' }, dots: { from: beside, room: halfWidth - beside, sides: 'after' } }
+        : { body, outline: { from: 0, room: halfWidth, sides: 'both' }, dots: null };
+}
+
+// The densest place of all the outlines of a vertical axis that share their widths (ADR-0947).
+const densestShared = (members: readonly ChartSeries[], side: AxisSide): number => greatest([0, ...members.filter(s => s.axis === side && s.distribution?.widths === 'shared')
+    .flatMap(s => boxesOf(s).flatMap(b => b.outline.map(o => o.density)))]);
+
+// An outline cut where its axis was narrowed, straight between two places.
+function cutOutline(outline: readonly DrawnOutlinePlace[], lo: number, hi: number): readonly DrawnOutlinePlace[] {
+    const at = (value: number): DrawnOutlinePlace[] => {
+        const i = outline.findIndex(o => o.value > value);
+        if (i < 1) {
+            return [];
+        }
+        const [a, b] = [elementAt(outline, i - 1), elementAt(outline, i)];
+        return [{ value, density: a.density + (b.density - a.density) * (value - a.value) / (b.value - a.value) }];
+    };
+    const inside = outline.filter(o => o.value > lo && o.value < hi);
+    const [first, last] = [elementAt(outline, 0), elementAt(outline, outline.length - 1)];
+    return [...(first.value >= lo ? outline.slice(0, first.value === lo ? 1 : 0) : at(lo)), ...inside, ...(last.value <= hi ? (last.value === hi ? [last] : []) : at(hi))];
+}
+
+// The corners of an outline about `x`: up its one side and down the other, or down the line it stands on.
+function outlineAbout(outline: readonly DrawnOutlinePlace[], x: number, { from, room, sides }: ShapeLane, densest: number, y: (v: number) => number): readonly DrawnPoint[] {
+    const sign = sides === 'before' ? -1 : 1;
+    const out = outline.map(({ value, density }) => ({ x: x + from + sign * room * density / densest, y: y(value) }));
+    const back = outline.length === 0 ? [] : sides === 'both' ? outline.map(({ value, density }) => ({ x: x + from - room * density / densest, y: y(value) }))
+        : [elementAt(outline, 0), elementAt(outline, outline.length - 1)].map(({ value }) => ({ x: x + from, y: y(value) }));
+    return Object.freeze([...out, ...back.toReversed()]);
+}
+
+/** The radius of the dot a value of a box is (ADR-0947). */
+export const dotRadius = (lineHeight: number): number => lineHeight / 9;
+
+// The values of a box as dots, each at its own height and in the nearest lane to the middle where it touches none (ADR-0947). Where they need more lanes than there is
+// room for, the lanes stand closer, all of them alike, so that the swarm keeps its form.
+function swarmOf(values: readonly { readonly y: number; readonly beyond: boolean }[], x: number, { from, room, sides }: ShapeLane, lineHeight: number, dpr: number): { readonly dots: readonly PlacedDot[]; readonly crowded: boolean } {
+    const r = dotRadius(lineHeight);
+    const apart = 2 * r + 0.5;
+    const lanes = lanesOf(values.map(v => v.y), apart);
+    // How many lanes from the first one a lane is: to one side, or 1, -1, 2, -2 to both.
+    const away = (lane: number): number => (sides === 'both' ? (lane % 2 === 1 ? (lane + 1) / 2 : -lane / 2) : lane);
+    const most = greatest([0, ...lanes.map(lane => Math.abs(away(lane)))]);
+    const free = Math.max(0, room - (sides === 'both' ? r : 2 * r));
+    const pitch = most * apart <= free ? apart : free / most;
+    const pixels = new Set<string>();
+    const dots = values.map(({ y, beyond }, i) => Object.freeze({ x: x + from + (sides === 'both' ? 0 : r) + pitch * away(elementAt(lanes, i)), y, beyond })).filter(dot => {
+        const pixel = `${String(Math.floor(dot.x * dpr))} ${String(Math.floor(dot.y * dpr))} ${String(dot.beyond)}`;
+        return pixels.has(pixel) ? false : pixels.add(pixel).has(pixel);
+    });
+    return { dots, crowded: pitch < apart };
+}
 
 // How wide the bars of a series are: all of their places, but for those a target's line runs across (ADR-0909).
 const widthOfBars = (s: ChartSeries, laid: BarLayout): number => (s.target === undefined || !placeFits(laid) ? laid.width : laid.width * measureShare);
@@ -3034,7 +3155,9 @@ const boxHalfWidth = (laid: BarLayout): number => (laid.width - Math.min(widestA
 // What a panel's Distributions and Spans say of themselves, or where those are too narrow to be drawn that they are (ADR-0907, ADR-0908).
 function boxNotes(members: readonly ChartSeries[], laid: BarLayout, from: number, to: number): string[] {
     if (placeFits(laid)) {
-        return [...distributionNotes(members, from, to), ...spanNotes(members, from, to)];
+        const roomy = boxHalfWidth(laid) >= narrowestShape;
+        const bare = roomy ? [] : members.filter(isShaped).map(s => `${s.name}: the boxes have no room about them, and are drawn alone.`);
+        return [...distributionNotes(members, from, to, roomy), ...bare, ...spanNotes(members, from, to)];
     }
     const held = (of: (s: ChartSeries) => readonly { readonly x: number }[]): number => members.reduce((sum, s) => sum + of(s).filter(b => b.x >= from && b.x <= to).length, 0);
     return ([[held(boxesOf), 'box', 'boxes'], [held(spansOf), 'span', 'spans']] as const).filter(([count]) => count > 0).map(([count, one, many]) =>

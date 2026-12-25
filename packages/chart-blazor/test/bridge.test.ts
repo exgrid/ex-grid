@@ -187,19 +187,28 @@ describe('a definition .NET wrote', () => {
     it('ADR-0907: a Distribution crosses as its boxes and what they say, a figure it has not as none, and any other series with none', () => {
         const wire = series({
             kind: 'distribution', x: [], y: [], names: null, rows: null, texts: [[3, '3.00'], [9, '9.00']],
-            distribution: { whiskers: 'percentiles 5 and 95', quartiles: 'QUARTILE.EXC', missing: 2, boxes: [[1, 1, 2, 3, 4, 5, 3.5, 40, [-2, 9]], [0, null, null, null, null, null, null, null, []]] },
+            distribution: { whiskers: 'percentiles 5 and 95', quartiles: 'QUARTILE.EXC', missing: 2, density: '', widths: 'each', boxes: [[1, 1, 2, 3, 4, 5, 3.5, 40, [-2, 9], [], []], [0, null, null, null, null, null, null, null, [], [], []]] },
         });
         const [read] = readDefinition(definition(wire)).series;
         expect(read?.distribution).toEqual({
-            whiskers: 'percentiles 5 and 95', quartiles: 'QUARTILE.EXC', missing: 2,
+            whiskers: 'percentiles 5 and 95', quartiles: 'QUARTILE.EXC', missing: 2, widths: 'each',
             boxes: [
-                { x: 1, low: 1, lowerQuartile: 2, median: 3, upperQuartile: 4, high: 5, mean: 3.5, count: 40, beyond: [-2, 9] },
-                { x: 0, low: null, lowerQuartile: null, median: null, upperQuartile: null, high: null, mean: null, count: null, beyond: [] },
+                { x: 1, low: 1, lowerQuartile: 2, median: 3, upperQuartile: 4, high: 5, mean: 3.5, count: 40, beyond: [-2, 9], outline: [], values: [] },
+                { x: 0, low: null, lowerQuartile: null, median: null, upperQuartile: null, high: null, mean: null, count: null, beyond: [], outline: [], values: [] },
             ],
         });
         expect(read?.points.map(p => [p.x, p.y])).toEqual([[1, 3], [0, null]]);
         expect([3, 9, 4].map(v => read?.format?.(v))).toEqual(['3.00', '9.00', '4']);
         expect(readDefinition(definition()).series[0]?.distribution).toBeUndefined();
+    });
+
+    it('ADR-0947: and with the outline of a box and its values, where it has them, and how the outline was estimated', () => {
+        const read = readDefinition(definition(series({
+            kind: 'distribution', x: [], y: [], names: null, rows: null,
+            distribution: { whiskers: 'the lowest and the highest value', quartiles: '', missing: 0, density: 'a Gaussian kernel of bandwidth 1', widths: 'shared', boxes: [[0, 1, 2, 3, 4, 5, null, 3, [], [[1, 0.1], [5, 0.2]], [3, 1, 5]]] },
+        }))).series[0]?.distribution;
+        expect([read?.density, read?.widths]).toEqual(['a Gaussian kernel of bandwidth 1', 'shared']);
+        expect(read?.boxes.map(b => [b.outline, b.values])).toEqual([[[{ value: 1, density: 0.1 }, { value: 5, density: 0.2 }], [3, 1, 5]]]);
     });
 
     it('ADR-0753: an axis that runs down crosses as one, and any other as one that runs across', () => {

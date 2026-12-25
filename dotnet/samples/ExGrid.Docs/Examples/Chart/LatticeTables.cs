@@ -42,6 +42,7 @@ public static class LatticeTables
         "exposures" => SettlementFails.ExposureTable,
         "earned" => DeskHeat.Table,
         "desk-days" => DeskSpread.Table,
+        "desk-half-year" => DeskShapes.Table,
         "desk-risk" => DeskRisk.Table,
         "desk-exposure" => DeskTargets.Exposures,
         "desk-limits" => DeskTargets.Limits,
@@ -416,6 +417,19 @@ public static class LatticeTables
               "split": "year", "whiskers": [5, 95], "format": "#,##0" }
           ],
           "referenceLines": [{ "name": "Daily loss limit", "at": -100, "tone": "negative" }]
+        }
+        """;
+
+    /// <summary>Half a year of days a desk, as a violin over its box and every day under it.</summary>
+    public const string ViolinSpec = """
+        {
+          "version": 1,
+          "title": "Daily P&L by desk, USD thousands",
+          "axis": { "values": "labels", "title": "Desk", "down": true },
+          "series": [
+            { "id": "pnl", "name": "Daily P&L", "kind": "distribution", "data": "desk-half-year", "x": "desk", "y": "pnl",
+              "outline": true, "dots": true, "format": "#,##0" }
+          ]
         }
         """;
 

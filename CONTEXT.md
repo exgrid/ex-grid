@@ -162,6 +162,16 @@ A Series Kind that holds many values at one position as five figures: the lower 
 ([ADR-0907](./docs/adr/0907-a-distribution-is-a-box-a-position-that-says-what-its-whiskers-reach.md)).
 _Avoid_: box plot in the API (a kind is the data's, not the drawing's), outlier (a judgement; the chart says only where the value lies), error bar
 
+**Outline** (of a box):
+How densely the values of a **Distribution**'s box lie, drawn as a shape that is wider where more of them are close together. It is an estimate: it says how it was made, and
+ends at the lowest and the highest value ([ADR-0947](./docs/adr/0947-a-distribution-may-show-how-its-values-lie-as-an-outline-or-one-by-one.md)).
+_Avoid_: violin in the API (the drawing's name, not the data's), KDE, curve, envelope
+
+**Dot** (of a box):
+One value of a **Distribution**'s box, drawn at its own height, and aside only where it would touch another. Never placed at random
+([ADR-0947](./docs/adr/0947-a-distribution-may-show-how-its-values-lie-as-an-outline-or-one-by-one.md)).
+_Avoid_: jitter, swarm in the API, point (a Series' value at a position), marker (an Observation's)
+
 **Span**:
 A Series Kind that holds two values at one position and draws what lies between them. Without names it is a **range**, from the lower value to
 the higher; where its two ends have names, one quantity at two moments or as planned and as it came, it is a **pair**, and either may be the larger

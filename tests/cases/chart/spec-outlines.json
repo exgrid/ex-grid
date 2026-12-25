@@ -1,0 +1,516 @@
+{
+ "about": "A Chart Spec that asks for the outlines of a Distribution's boxes and for its values as dots (ADR-0947), and what is refused, each in the data's words.",
+ "kind": "chart",
+ "tables": {
+  "daily": {
+   "desk": [
+    "Rates",
+    "Rates",
+    "Rates",
+    "Rates",
+    "Rates",
+    "Rates",
+    "Rates",
+    "Rates",
+    "Rates",
+    "Rates",
+    "FX",
+    "FX",
+    "FX"
+   ],
+   "usd": [
+    1,
+    2,
+    2,
+    3,
+    3,
+    3,
+    4,
+    4,
+    5,
+    9,
+    5,
+    7,
+    null
+   ],
+   "year": [
+    "2025",
+    "2026",
+    "2025",
+    "2026",
+    "2025",
+    "2026",
+    "2025",
+    "2026",
+    "2025",
+    "2026",
+    "2025",
+    "2026",
+    "2025"
+   ]
+  }
+ },
+ "cases": [
+  {
+   "name": "ADR-0947: a spec asks for the outline of each box of ten values or more",
+   "spec": {
+    "version": 1,
+    "title": "P&L",
+    "axis": {
+     "values": "labels"
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "data": "daily",
+      "x": "desk",
+      "y": "usd",
+      "outline": true
+     }
+    ]
+   },
+   "expect": [
+    {
+     "at": "definition.series.0.distribution.density",
+     "is": "a Gaussian kernel of Silverman's bandwidth where there are 10 values or more"
+    },
+    {
+     "at": "definition.series.0.distribution.widths",
+     "is": "each"
+    },
+    {
+     "at": "definition.series.0.distribution.boxes.0.outline",
+     "count": true,
+     "is": 65
+    },
+    {
+     "at": "definition.series.0.distribution.boxes.0.outline.64.value",
+     "is": 9
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: for a bandwidth of its own, and one scale",
+   "spec": {
+    "version": 1,
+    "title": "P&L",
+    "axis": {
+     "values": "labels"
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "data": "daily",
+      "x": "desk",
+      "y": "usd",
+      "outline": {
+       "bandwidth": 0.5,
+       "widths": "shared"
+      }
+     }
+    ]
+   },
+   "expect": [
+    {
+     "at": "definition.series.0.distribution.density",
+     "is": "a Gaussian kernel of bandwidth 0.5 where there are 10 values or more"
+    },
+    {
+     "at": "definition.series.0.distribution.widths",
+     "is": "shared"
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: an outline that says nothing more is the usual one",
+   "spec": {
+    "version": 1,
+    "title": "P&L",
+    "axis": {
+     "values": "labels"
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "data": "daily",
+      "x": "desk",
+      "y": "usd",
+      "outline": {}
+     }
+    ]
+   },
+   "expect": [
+    {
+     "at": "definition.series.0.distribution.density",
+     "is": "a Gaussian kernel of Silverman's bandwidth where there are 10 values or more"
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: for every value as a dot",
+   "spec": {
+    "version": 1,
+    "title": "P&L",
+    "axis": {
+     "values": "labels"
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "data": "daily",
+      "x": "desk",
+      "y": "usd",
+      "dots": true
+     }
+    ]
+   },
+   "expect": [
+    {
+     "at": "definition.series.0.distribution.boxes.0.values",
+     "is": [
+      1,
+      2,
+      2,
+      3,
+      3,
+      3,
+      4,
+      4,
+      5,
+      9
+     ]
+    },
+    {
+     "at": "definition.series.0.distribution.boxes.1.values",
+     "is": [
+      5,
+      7
+     ]
+    },
+    {
+     "at": "definition.series.0.distribution.missing",
+     "is": 1
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: for both, with whiskers of its own, in a split",
+   "spec": {
+    "version": 1,
+    "title": "P&L",
+    "axis": {
+     "values": "labels"
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "data": "daily",
+      "x": "desk",
+      "y": "usd",
+      "dots": true,
+      "outline": true,
+      "whiskers": "extremes",
+      "split": "year"
+     }
+    ]
+   },
+   "expect": [
+    {
+     "at": "definition.series",
+     "map": "name",
+     "is": [
+      "2025",
+      "2026"
+     ]
+    },
+    {
+     "at": "definition.series.0.distribution.boxes.0.values",
+     "is": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    },
+    {
+     "at": "definition.series.0.distribution.whiskers",
+     "is": "the lowest and the highest value"
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: and for neither",
+   "spec": {
+    "version": 1,
+    "title": "P&L",
+    "axis": {
+     "values": "labels"
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "data": "daily",
+      "x": "desk",
+      "y": "usd",
+      "dots": false,
+      "outline": false
+     }
+    ]
+   },
+   "expect": [
+    {
+     "at": "definition.series.0.distribution.whiskers",
+     "is": "the last value within 1.5 times the box's length"
+    }
+   ]
+  },
+  {
+   "name": "ADR-0947: an outline is true or an object",
+   "spec": {
+    "version": 1,
+    "title": "P&L",
+    "axis": {
+     "values": "labels"
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "data": "daily",
+      "x": "desk",
+      "y": "usd",
+      "outline": "violin"
+     }
+    ]
+   },
+   "refused": {
+    "path": "series[0].outline",
+    "message": "series[0].outline is true, or a JSON object that says how it is estimated, such as {\"bandwidth\": 500}."
+   }
+  },
+  {
+   "name": "ADR-0947: a bandwidth of 0 is refused",
+   "spec": {
+    "version": 1,
+    "title": "P&L",
+    "axis": {
+     "values": "labels"
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "data": "daily",
+      "x": "desk",
+      "y": "usd",
+      "outline": {
+       "bandwidth": 0
+      }
+     }
+    ]
+   },
+   "refused": {
+    "path": "series[0].outline.bandwidth",
+    "message": "series[0].outline.bandwidth is a number above zero, in the values' units: how far a value counts to either side of itself. Left out, each box has its own, by Silverman's rule."
+   }
+  },
+  {
+   "name": "ADR-0947: a bandwidth of -1 is refused",
+   "spec": {
+    "version": 1,
+    "title": "P&L",
+    "axis": {
+     "values": "labels"
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "data": "daily",
+      "x": "desk",
+      "y": "usd",
+      "outline": {
+       "bandwidth": -1
+      }
+     }
+    ]
+   },
+   "refused": {
+    "path": "series[0].outline.bandwidth",
+    "message": "series[0].outline.bandwidth is a number above zero, in the values' units: how far a value counts to either side of itself. Left out, each box has its own, by Silverman's rule."
+   }
+  },
+  {
+   "name": "ADR-0947: a bandwidth of wide is refused",
+   "spec": {
+    "version": 1,
+    "title": "P&L",
+    "axis": {
+     "values": "labels"
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "data": "daily",
+      "x": "desk",
+      "y": "usd",
+      "outline": {
+       "bandwidth": "wide"
+      }
+     }
+    ]
+   },
+   "refused": {
+    "path": "series[0].outline.bandwidth",
+    "message": "series[0].outline.bandwidth is a number above zero, in the values' units: how far a value counts to either side of itself. Left out, each box has its own, by Silverman's rule."
+   }
+  },
+  {
+   "name": "ADR-0947: widths it does not know are refused",
+   "spec": {
+    "version": 1,
+    "title": "P&L",
+    "axis": {
+     "values": "labels"
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "data": "daily",
+      "x": "desk",
+      "y": "usd",
+      "outline": {
+       "widths": "count"
+      }
+     }
+    ]
+   },
+   "refused": {
+    "path": "series[0].outline.widths",
+    "message": "series[0].outline.widths \"count\" is not known: it is one of each, shared."
+   }
+  },
+  {
+   "name": "ADR-0947: a key it does not know is refused",
+   "spec": {
+    "version": 1,
+    "title": "P&L",
+    "axis": {
+     "values": "labels"
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "data": "daily",
+      "x": "desk",
+      "y": "usd",
+      "outline": {
+       "kernel": 3
+      }
+     }
+    ]
+   },
+   "refused": {
+    "path": "series[0].outline.kernel",
+    "message": "series[0].outline.kernel is not part of a Chart Spec: series[0].outline takes bandwidth, widths."
+   }
+  },
+  {
+   "name": "ADR-0947: dots are true or false",
+   "spec": {
+    "version": 1,
+    "title": "P&L",
+    "axis": {
+     "values": "labels"
+    },
+    "series": [
+     {
+      "id": "p",
+      "name": "Daily P&L",
+      "kind": "distribution",
+      "data": "daily",
+      "x": "desk",
+      "y": "usd",
+      "dots": "all"
+     }
+    ]
+   },
+   "refused": {
+    "path": "series[0].dots",
+    "message": "series[0].dots is true or false."
+   }
+  },
+  {
+   "name": "ADR-0947: an outline of another kind is refused",
+   "spec": {
+    "version": 1,
+    "title": "P&L",
+    "axis": {
+     "values": "labels"
+    },
+    "series": [
+     {
+      "id": "l",
+      "name": "Limit",
+      "kind": "level",
+      "data": "daily",
+      "x": "desk",
+      "y": "usd",
+      "outline": true
+     }
+    ]
+   },
+   "refused": {
+    "path": "series[0].outline",
+    "message": "series[0].outline belongs to a distribution, whose boxes may have one about them; a series of kind \"level\" has none."
+   }
+  },
+  {
+   "name": "ADR-0947: and so are dots",
+   "spec": {
+    "version": 1,
+    "title": "P&L",
+    "axis": {
+     "values": "labels"
+    },
+    "series": [
+     {
+      "id": "l",
+      "name": "Limit",
+      "kind": "level",
+      "data": "daily",
+      "x": "desk",
+      "y": "usd",
+      "dots": true
+     }
+    ]
+   },
+   "refused": {
+    "path": "series[0].dots",
+    "message": "series[0].dots belongs to a distribution, whose boxes may show their values so; a series of kind \"level\" has none."
+   }
+  }
+ ]
+}

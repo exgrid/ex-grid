@@ -823,9 +823,11 @@ export interface DepthRow {
 // @public
 export interface Distribution {
     readonly boxes: readonly DistributionBox[];
+    readonly density?: string;
     readonly missing?: number;
     readonly quartiles?: string;
     readonly whiskers: string;
+    readonly widths?: OutlineWidths;
 }
 
 // @public
@@ -837,7 +839,9 @@ export interface DistributionBox {
     readonly lowerQuartile: ChartValue | null;
     readonly mean?: ChartValue | null;
     readonly median: ChartValue | null;
+    readonly outline?: readonly OutlinePlace[];
     readonly upperQuartile: ChartValue | null;
+    readonly values?: readonly ChartValue[];
     readonly x: number;
 }
 
@@ -852,6 +856,8 @@ export function distributionOf(groups: Iterable<DistributionGroup>, rule?: Distr
 
 // @public
 export interface DistributionRule {
+    readonly dots?: boolean;
+    readonly outline?: boolean | OutlineRule;
     readonly percentiles?: readonly [lower: number, upper: number];
     readonly whiskers?: 'fences' | 'extremes';
 }
@@ -1350,6 +1356,21 @@ export interface OrderBook {
 }
 
 // @public
+export interface OutlinePlace {
+    readonly density: number;
+    readonly value: ChartValue;
+}
+
+// @public
+export interface OutlineRule {
+    readonly bandwidth?: number;
+    readonly widths?: OutlineWidths;
+}
+
+// @public
+export type OutlineWidths = 'each' | 'shared';
+
+// @public
 export interface PanelScene {
     readonly changeKey: readonly ChangeKeyEntry[];
     readonly eventFrames: readonly EventFrame[];
@@ -1399,10 +1420,14 @@ export interface PlacedBar {
 export interface PlacedBox {
     readonly beyondY: readonly number[];
     readonly body: readonly [lower: number, upper: number] | null;
+    readonly bodyHalfWidth: number;
     readonly caps: readonly number[];
+    readonly crowded: boolean;
+    readonly dots: readonly PlacedDot[];
     readonly halfWidth: number;
     readonly meanY: number | null;
     readonly medianY: number | null;
+    readonly outline: readonly DrawnPoint[];
     readonly point: number;
     readonly position: number;
     readonly whiskers: readonly (readonly [from: number, to: number])[];
@@ -1444,6 +1469,13 @@ export interface PlacedCircle {
     readonly radius: number;
     readonly slices: readonly PlacedSlice[];
     readonly whole: boolean;
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
+export interface PlacedDot {
+    readonly beyond: boolean;
     readonly x: number;
     readonly y: number;
 }

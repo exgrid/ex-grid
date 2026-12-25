@@ -62,6 +62,8 @@ is lost is only what lies across it, which is what the Note says.
 `"axisBreaks": [{ "axis": "left" }]`, the same members. A model that has not seen the values asks for the break and the chart finds where. `from` and `to` may be written, as the user decided for a Reference Line
 on 2026-12-24: the Note says them whoever wrote them.
 
+*(2026-12-25: a Distribution's values and the places of its outline, [ADR-0947](0947-a-distribution-may-show-how-its-values-lie-as-an-outline-or-one-by-one.md), are among what a break never hides.)*
+
 ## Rejected
 
 - **Breaking an axis unasked**, however far one value lies. The first look at a chart must be one the reader can trust without reading its axis.

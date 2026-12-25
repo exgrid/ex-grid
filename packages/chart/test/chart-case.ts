@@ -14,7 +14,7 @@ import type {
 } from '../src/model';
 import { chartCsvLong, chartCsvWide, chartTable } from '../src/csv';
 import { binsOf } from '../src/bins';
-import { distributionOf } from '../src/distributions';
+import { distributionOf, type OutlineRule } from '../src/distributions';
 import { itemAt } from '../src/must';
 import { fitLeastSquares, fitPolynomial, fitTheilSen, type FitSpace, type FittedCurve } from '../src/fitting';
 import {
@@ -1346,30 +1346,44 @@ function byIndex(given: Json | undefined, i: number): ChartValue | null {
     }
 }
 
+const outlineRule = (given: Json): OutlineRule => {
+    const r = allow(given, 'an outline', ['bandwidth', 'widths']);
+    return {
+        ...optionalPart('bandwidth', optional(r, 'bandwidth', number)), ...optionalPart('widths', optional(r, 'widths', v => oneOf(v, ['each', 'shared'] as const, 'widths'))),
+    };
+};
+
 // A Distribution's boxes as they are, each `[x, low, lower quartile, median, upper quartile, high, what else it says]`, or of the values `of` holds at each
 // position, made by the helper a Consumer calls (ADR-0907).
 function distribution(given: Json | undefined): Distribution {
     if (isObject(given) && given['of'] !== undefined) {
-        const d = allow(given, 'the values of a distribution', ['of', 'whiskers', 'percentiles']);
+        const d = allow(given, 'the values of a distribution', ['of', 'whiskers', 'percentiles', 'outline', 'dots']);
+        const outline = d['outline'];
         const ends = optional(d, 'percentiles', v => list(v, 'percentiles').map(number));
         return distributionOf(list(d['of'], 'of').map(g => ({ x: position(list(g, 'a group')[0]), values: list(list(g, 'a group')[1], 'its values').map(chartValue) })), {
             ...optionalPart('whiskers', optional(d, 'whiskers', v => oneOf(v, ['fences', 'extremes'] as const, 'whiskers'))),
             ...(ends === undefined ? {} : { percentiles: [itemAt(ends, 0), itemAt(ends, 1)] as const }),
+            ...(outline === undefined ? {} : { outline: outline === true ? true : outlineRule(outline) }),
+            ...optionalPart('dots', optional(d, 'dots', v => boolean(v, 'dots'))),
         });
     }
-    const d = allow(given, 'a distribution', ['whiskers', 'quartiles', 'missing', 'boxes']);
+    const d = allow(given, 'a distribution', ['whiskers', 'quartiles', 'missing', 'density', 'widths', 'boxes']);
     return {
         whiskers: string(d['whiskers'], 'whiskers'),
         ...optionalPart('quartiles', optional(d, 'quartiles', v => string(v, 'quartiles'))),
         ...optionalPart('missing', optional(d, 'missing', v => whole(v, 'missing'))),
+        ...optionalPart('density', optional(d, 'density', v => string(v, 'density'))),
+        ...optionalPart('widths', optional(d, 'widths', v => oneOf(v, ['each', 'shared'] as const, 'widths'))),
         boxes: list(d['boxes'], 'boxes').map(b => {
             const [x, low, lowerQuartile, median, upperQuartile, high, says = {}] = list(b, 'a box');
-            const more = allow(says, 'what a box says', ['mean', 'beyond', 'count']);
+            const more = allow(says, 'what a box says', ['mean', 'beyond', 'count', 'outline', 'values']);
             return {
                 x: position(x), low: chartValue(low), lowerQuartile: chartValue(lowerQuartile), median: chartValue(median), upperQuartile: chartValue(upperQuartile), high: chartValue(high),
                 ...optionalPart('mean', optional(more, 'mean', chartValue)),
                 ...optionalPart('beyond', optional(more, 'beyond', v => list(v, 'beyond').map(number))),
                 ...optionalPart('count', optional(more, 'count', number)),
+                ...optionalPart('outline', optional(more, 'outline', v => list(v, 'an outline').map(o => ({ value: number(list(o, 'a place')[0]), density: number(list(o, 'a place')[1]) })))),
+                ...optionalPart('values', optional(more, 'values', v => list(v, 'the values of a box').map(number))),
             };
         }),
     };

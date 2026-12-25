@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { datePosition } from '../src/date-position';
 import { ChartDefinition, type ChartDefinitionOptions } from '../src/definition';
+import { distributionOf } from '../src/distributions';
 import type { ChartOptions, ChartRange } from '../src/dom/chart-element';
 import { ChartSync } from '../src/dom/chart-sync';
 import { japaneseChartWords } from '../src/dom/chart-words';
@@ -84,6 +85,19 @@ const press = (target: HTMLElement, key: string, init: KeyboardEventInit = {}): 
 };
 
 describe('the strip (ADR-0934)', () => {
+    it('ADR-0947, CH-95: draws the outlines of a Distribution and none of its dots, which have no room there', () => {
+        const { root } = mount(new ChartDefinition({
+            axis: { values: 'numbers', navigator: true },
+            series: [{
+                id: 'p', name: 'P&L', kind: 'distribution',
+                distribution: distributionOf(upTo(4).map(x => ({ x, values: upTo(40).map(i => 10 * x + (i * 7) % 20) })), { outline: true, dots: true }),
+            }],
+        }));
+        const paths = (within: string): number[] => ['outlines', 'dots'].map(part => root.querySelectorAll(`${within} .ex-chart-box-${part}`).length);
+        expect(paths('.ex-chart-stage')).toEqual([1, 1]);
+        expect(paths('.ex-chart-navigator')).toEqual([1, 0]);
+    });
+
     it('ADR-0934, CH-72: stands under the plots, named, with the whole on it however far the chart is narrowed, and its frame round what is shown', () => {
         const { root, chart, options } = mount(line(), { range: { from: 20, to: 40 } });
         const strip = found(root, '.ex-chart-navigator');
