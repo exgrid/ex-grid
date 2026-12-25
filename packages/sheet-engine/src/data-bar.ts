@@ -203,6 +203,8 @@ export interface ShownDataBar {
  */
 export function placedBar(bar: DataBar, number: number, low: number, high: number): ShownDataBar | undefined {
     if (low > high) return undefined;
+    // Ends too far apart for a number to say how far: half of each has the same shares.
+    if (high - low === Infinity) return placedBar(bar, number / 2, low / 2, high / 2);
     // Where the axis stands, which side of it the bar runs to, and the bar's share of that side.
     let axis = 0;
     let isLeft = false;
@@ -225,8 +227,9 @@ export function placedBar(bar: DataBar, number: number, low: number, high: numbe
     const isAxisDrawn = bar.axis === 'middle' || (bar.axis === 'automatic' && low < 0 && high > 0);
     const room = isLeft ? axis : 1 - axis;
     const length = (room * (bar.minLength + (bar.maxLength - bar.minLength) * share)) / 100;
-    const from = isLeft ? axis - length : axis;
-    const to = isLeft ? axis : axis + length;
+    // Rounding may end the longest bar a hair past the cell, which the grid refuses (ADR-0771): it ends at the edge.
+    const from = isLeft ? Math.max(0, axis - length) : axis;
+    const to = isLeft ? axis : Math.min(1, axis + length);
     const isMirrored = bar.direction === 'rightToLeft';
     const isNegative = number < 0;
     return Object.freeze({

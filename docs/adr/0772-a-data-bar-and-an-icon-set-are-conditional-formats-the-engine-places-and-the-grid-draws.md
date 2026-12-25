@@ -45,6 +45,9 @@ run left to right (`XlDataBarAxisPosition`); lengths are shares of the cell's wi
 - A share is held to 0 and 1, then lies between the shortest and the longest length. A number past an end has the end's
   bar. Where the ends are one number every number has the longest, and 0 the shortest, so an automatic range that holds
   only 0 shows no bar.
+- The bar's ends are held to the cell's edges too. The axis and the longest length can add up to a rounding past one: -31000 beside
+  42000 gave a left end of -5.6e-17. The grid refuses that ([ADR-0771](0771-a-consumer-declares-a-bar-and-an-icon-in-a-cells-appearance-and-the-grid-draws-them.md)), so the Sheet stopped painting and showed figures it no
+  longer held *(found and mended 2026-12-25)*.
 - Right to left mirrors the whole. By context is left to right, since the grid has no right-to-left sheet.
 - A cell of no number has no bar and no axis.
 

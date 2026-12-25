@@ -186,7 +186,11 @@ function lookJson(of: ConditionalLook): Json {
 }
 
 // The shares to twelve digits: a third of a cell has no end.
-const share = (value: number): number => Math.round(value * 1e12) / 1e12;
+const share = (value: number): number => {
+    // Read before it is rounded: the grid refuses a share past the cell's edge by any amount (ADR-0771).
+    if (!(value >= 0 && value <= 1)) throw new Error(`A bar's end or axis at ${String(value)} is no share of a cell, 0 to 1.`);
+    return Math.round(value * 1e12) / 1e12;
+};
 
 function drawingJson(of: ShownDrawing | undefined): Json {
     if (of === undefined) return null;
