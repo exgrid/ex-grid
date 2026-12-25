@@ -5,7 +5,8 @@
 // tab's menu and the handle switch protection, and that Format Cells sets Locked and stays shut on a Protected Sheet.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CellAddress, CellFormatChange, CellRange, Culture, SheetEdit, SheetRefusedError, Workbook, type WorkbookDocument } from '@ex-grid/sheet-engine';
-import { createSheet, type SheetHandle, type SheetOptions } from '../src/create-sheet';
+import { createSheet, type SheetHandle } from '../src/create-sheet';
+import type { SheetOptions } from '../src/sheet-options';
 
 const mounted: SheetHandle[] = [];
 

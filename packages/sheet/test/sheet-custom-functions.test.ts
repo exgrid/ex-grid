@@ -5,7 +5,8 @@
 // with the Sheet as it was.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CellAddress, CellColour, CellFill, CellRange, ConditionalFormat, ConditionalLook, Culture, SheetEdit, Workbook, type CustomFunction, type CustomFunctionFailure, type WorkbookDocument } from '@ex-grid/sheet-engine';
-import { createSheet, type SheetHandle, type SheetOptions } from '../src/create-sheet';
+import { createSheet, type SheetHandle } from '../src/create-sheet';
+import type { SheetOptions } from '../src/sheet-options';
 
 const mounted: SheetHandle[] = [];
 

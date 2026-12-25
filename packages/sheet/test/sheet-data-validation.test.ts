@@ -7,7 +7,8 @@ import {
     CellAddress, CellFormatChange, CellRange, Culture, DataValidation, Entry, NumberFormat, SheetEdit, Value, Workbook,
     type DataValidationOptions, type ValidationRule, type WorkbookDocument,
 } from '@ex-grid/sheet-engine';
-import { createSheet, type SheetHandle, type SheetOptions } from '../src/create-sheet';
+import { createSheet, type SheetHandle } from '../src/create-sheet';
+import type { SheetOptions } from '../src/sheet-options';
 import { SheetValidationDraft, validationsOver } from '../src/sheet-validation';
 import { sheetWords } from '../src/sheet-words';
 

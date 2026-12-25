@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     CellAddress, CellRange, Culture, DataValidation, SheetEdit, Workbook, type CellAnnotation, type CellComment, type CommentThread, type WorkbookDocument,
 } from '@ex-grid/sheet-engine';
-import { createSheet, type SheetHandle, type SheetOptions } from '../src/create-sheet';
+import { createSheet, type SheetHandle } from '../src/create-sheet';
+import type { SheetOptions } from '../src/sheet-options';
 import { annotationMessage, annotationStep, momentText } from '../src/sheet-annotations';
 import { sheetWords } from '../src/sheet-words';
 

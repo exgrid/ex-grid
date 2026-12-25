@@ -4,7 +4,7 @@
 // nothing is hidden it is the identity, and a Sheet reads as it always has. Where cells are merged, the place of any of them
 // is the Merged Cell's (ADR-0877): its address is the first cell's, and it stands where the part of it not hidden does.
 
-import { MergedRanges, type CellPosition, type HeadingGap, type SelectionRange } from '@ex-grid/core';
+import { MergedRanges, type CellPosition, type GridSelection, type HeadingGap, type SelectionRange } from '@ex-grid/core';
 import { CellAddress, CellRange, HiddenPositions, type FillDirection, type MergedCells, type Sheet } from '@ex-grid/sheet-engine';
 
 /** The grid's rows and columns of one Sheet as it stands: those it does not hide. */
@@ -226,4 +226,29 @@ function rowsNotShown(sheet: Sheet): HiddenPositions {
 function gapOf(before: boolean, after: boolean): HeadingGap | undefined {
     if (before) return after ? 'both' : 'before';
     return after ? 'after' : undefined;
+}
+
+/**
+ * The Selection read under `before` as the grid shows it under `after` (ADR-0731 section 3): each range by the Sheet's
+ * cells it covers, those of which no cell is shown left out; the Focus on its cell where that is shown and in a range
+ * kept, else on the first cell of the last range kept. Where none is kept, the cell the grid now shows at the Focus's
+ * place, as the arrows would land below the rows just hidden.
+ */
+export function mappedSelection(selection: GridSelection, before: SheetPlaces, after: SheetPlaces): { readonly ranges: readonly SelectionRange[]; readonly focus: CellPosition } {
+    const ranges = selection.ranges.flatMap(range => {
+        const shown = after.selection(before.range(range));
+        return shown === undefined ? [] : [shown];
+    });
+    const focus = selection.focus;
+    const focusAt = focus === undefined ? undefined : after.position(before.address(focus));
+    if (focusAt !== undefined && ranges.some(range => contains(range, focusAt))) return { ranges, focus: focusAt };
+    const last = ranges.at(-1);
+    if (last !== undefined) return { ranges, focus: { row: last.topRow, column: last.leftColumn } };
+    const row = Math.min(focus?.row ?? 0, after.rowCount - 1); // oxlint-disable-line ex-grid/no-stand-in-default -- a Selection with no Focus is placed from the first cell
+    const column = Math.min(focus?.column ?? 0, after.columnCount - 1); // oxlint-disable-line ex-grid/no-stand-in-default -- as above
+    return { ranges: [{ topRow: row, leftColumn: column, rowCount: 1, columnCount: 1 }], focus: { row, column } };
+}
+
+function contains(range: SelectionRange, at: CellPosition): boolean {
+    return at.row >= range.topRow && at.row < range.topRow + range.rowCount && at.column >= range.leftColumn && at.column < range.leftColumn + range.columnCount;
 }

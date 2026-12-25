@@ -28,6 +28,11 @@ export function inputMessageOf({ showsInputMessage, inputMessage: { title, text 
     return [title, text].filter(part => part !== '').join('\n');
 }
 
+/** Whether a cell under `validation` has a list to drop down. */
+export function hasDropDown(validation: DataValidation | undefined): boolean {
+    return validation?.dropDown === true && (validation.rule.kind === 'list' || validation.rule.kind === 'listFrom');
+}
+
 /** The validations the cells of `ranges` are under, in the Sheet's order, and whether a cell of them is under none. */
 export function validationsOver(sheet: Sheet, ranges: readonly CellRange[]): { readonly found: readonly DataValidation[]; readonly gaps: boolean } {
     let left = ranges;

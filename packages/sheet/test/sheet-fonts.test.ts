@@ -8,7 +8,8 @@ import {
     CellAddress, CellFormatChange, CellRange, Culture, NormalFont, NumberFormat, SheetEdit, Workbook, WorkbookDocument,
     type CellFormatChangeParts, type Sheet,
 } from '@ex-grid/sheet-engine';
-import { createSheet, type SheetHandle, type SheetOptions } from '../src/create-sheet';
+import { createSheet, type SheetHandle } from '../src/create-sheet';
+import type { SheetOptions } from '../src/sheet-options';
 import { fontSizeTyped, offeredFontNames } from '../src/font-choices';
 import { FormatCellsDraft, SheetWords } from '../src/index';
 import { SheetFonts } from '../src/sheet-fonts';

@@ -82,6 +82,11 @@ export function indexOf(column: GridColumn<SheetRow>): number {
     return index;
 }
 
+/** The Sheet's cell the grid asks about by its row and its column. */
+export function addressOf(row: SheetRow, column: GridColumn<SheetRow>): CellAddress {
+    return new CellAddress(row.index, indexOf(column));
+}
+
 const formatText = (value: unknown): string => {
     // The grid formats only what a column's `value` answered, which is a cell's text or a blank.
     if (typeof value !== 'object' || value === null || !('text' in value) || typeof value.text !== 'string') {

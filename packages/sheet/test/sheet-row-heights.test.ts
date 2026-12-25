@@ -7,7 +7,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CellAddress, CellFormatChange, CellRange, Culture, SheetEdit, Workbook, type WorkbookDocument } from '@ex-grid/sheet-engine';
 import { RowHeights } from '@ex-grid/core';
-import { createSheet, type SheetHandle, type SheetOptions } from '../src/create-sheet';
+import { createSheet, type SheetHandle } from '../src/create-sheet';
+import type { SheetOptions } from '../src/sheet-options';
 import { pastWhatScrolls, pointsOf, sheetRowsOf } from '../src/sheet-heights';
 import { SheetPlaces } from '../src/sheet-places';
 import { fontsLikeABrowser } from './fonts-like-a-browser';
