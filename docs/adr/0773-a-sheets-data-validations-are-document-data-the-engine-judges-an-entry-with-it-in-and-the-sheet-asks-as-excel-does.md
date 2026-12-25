@@ -66,6 +66,11 @@ against the Sheet as it was before would let through the very entry that breaks 
 - A rule that cannot be judged yet, because it or the entry waits for data, breaks nothing: a feed that is down does not
   stop the typing. A rule the engine refuses to compute, or that meets a cycle, is the same.
 - A rule's Formula may read another Sheet. It may not read a Linked Table by name, as a Conditional Format's may not.
+- A rule's Formula calls the application's Custom Functions
+  ([ADR-0843](0843-an-application-declares-functions-of-its-own-which-a-formula-calls-as-it-calls-excels.md)), as a check digit asks:
+  `=DESK.ISIN(B2)`. One that throws or waits for its data lets the entry in, and what it threw is told with the cell judged. While
+  an entry is only tried, a volatile one is called again only where the entry reaches it, so its answer does not move in a cell
+  the Sheet was told nothing of.
 
 Only typing is judged: a commit in the Cell Editor or the Formula Bar, and Ctrl+Enter, by the validation of the cell the
 editor stands on (ADR-0034's fill carve-out). A paste, a fill, Delete, Replace, undo and a Consumer's own `SheetEdit` are not,

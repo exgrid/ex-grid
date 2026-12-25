@@ -20,7 +20,7 @@ public sealed partial class Sheet
 
     /// <summary>The Formula cells of this Sheet that call a volatile function, a Custom Function declared so among them.</summary>
     private IEnumerable<SheetCell> VolatileCells() =>
-        _volatileFormulas.Select(cell => new SheetCell(this, cell)).Concat(Workbook.VolatileCustomFunctions.SelectMany(CustomCallers));
+        _volatileFormulas.Select(cell => new SheetCell(this, cell)).Concat(Workbook.CalledAtEveryChange.SelectMany(CustomCallers));
 
     /// <summary>Holds <paramref name="rows"/> as what the Formula of <paramref name="cell"/> answers, until <see cref="ForgetCustomResults"/>.</summary>
     internal SheetCell HoldCustomResult(CellAddress cell, IReadOnlyList<IReadOnlyList<Value?>> rows)

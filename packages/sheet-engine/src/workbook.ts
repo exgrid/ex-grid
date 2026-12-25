@@ -840,6 +840,11 @@ export class Workbook {
         return this.#volatileCustom;
     }
 
+    /** The ones a recalculation calls whatever changed: none while an entry is only tried, so that no answer moves unreported. @internal */
+    get calledAtEveryChange(): readonly string[] {
+        return this.#trying ? [] : this.#volatileCustom;
+    }
+
     /** Keeps the first failure of each function until `takeFunctionFailures`. @internal */
     customFailed(failure: CustomFunctionFailure): void {
         if (!this.#customFailures.has(failure.name)) this.#customFailures.set(failure.name, failure);

@@ -2602,7 +2602,7 @@ export class Sheet {
     #volatileCells(): SheetCell[] {
         return [
             ...[...this.#volatileFormulas].map(key => new SheetCell(this, CellAddress.fromKey(key))),
-            ...this.workbook.volatileCustomFunctions.flatMap(key => this.customCallers(key)),
+            ...this.workbook.calledAtEveryChange.flatMap(key => this.customCallers(key)),
         ];
     }
 

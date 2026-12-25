@@ -15,6 +15,9 @@ public sealed partial class Workbook
     /// <summary>The names of the Custom Functions declared volatile.</summary>
     internal IReadOnlyList<string> VolatileCustomFunctions { get; private set; } = [];
 
+    /// <summary>The ones a recalculation calls whatever changed: none while an entry is only tried, so that no answer moves unreported.</summary>
+    internal IReadOnlyList<string> CalledAtEveryChange => _trying ? [] : VolatileCustomFunctions;
+
     /// <summary>
     /// Declares the functions the application has for the Workbook's Formulas (CONTEXT.md, Custom Function; ADR-0843), in
     /// place of the ones declared before: the whole list, each call. The Formulas that call one declared, changed or taken
