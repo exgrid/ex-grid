@@ -177,7 +177,9 @@ other test was left out, because everything else is run on the whole tree. It is
 base says.)*
 
 - **On its own branch**, a pull request is judged by the highest of its stack whose branch holds its commit. One pushed
-  without those above it is held by none of them, and judges itself.
+  without those above it is held by none of them, and judges itself. So does one whose stack does not reach `main` yet when
+  it asks, some seconds after it is opened: all branches are pushed in one push, and the pull requests opened right after it
+  from the bottom up. (Of 31 opened from the top down on 2026-12-25, six asked before the lowest was there.)
 - **In the queue**, GitHub starts a run for every pull request of a stack, has five of them unfinished at a time, and
   merges none before those in front of it are green. So **the lowest waits for the run of the highest, and those between
   are green at once**, which lets the queue go on up the stack. One runner waits, however tall the stack is.

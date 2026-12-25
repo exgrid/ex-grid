@@ -328,8 +328,8 @@ nix develop .#browser -c bash -c 'npm ci && npm test'           # layers 1 and 2
   - **A stack is judged once, at its top**, on its branches and in the queue (ADR-0920 section 8). A pull request
     that another stands on judges nothing: its required check is skipped, which GitHub counts as passed, and its
     run's summary says which run to read. Push all of the stack's branches in one `git push --atomic`, because one
-    pushed alone is judged by itself. Then read the top's run: a red there is the stack's, and the fix goes into
-    the pull request it belongs to.
+    pushed alone is judged by itself, and open the new pull requests right after it, from the bottom up. Then read
+    the top's run: a red there is the stack's, and the fix goes into the pull request it belongs to.
   - **A background agent's brief carries the same scope.** An agent that writes or rewrites a spec
     runs it as above before it reports, under the one-at-a-time rule of "Working in parallel"; when
     agents work at once, the orchestrator runs their specs in turn before the push.
