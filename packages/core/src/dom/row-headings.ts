@@ -66,6 +66,21 @@ export class RowHeadings<Row> {
         return text;
     }
 
+    // The number the grid's words name the row at `index` by (ADR-0731): the Consumer's where it numbers its rows, refused
+    // where it is none, else its place in the order, from 1.
+    numberOf(index: number): number {
+        const number: unknown = this.#grid.options.rowNumber === undefined ? index + 1 : this.#grid.options.rowNumber(index);
+        if (typeof number !== 'number' || !Number.isSafeInteger(number) || number < 1) {
+            throw new TypeError(`rowNumber answers a row's number, a whole number from 1, not ${String(number)} (ADR-0731).`);
+        }
+        return number;
+    }
+
+    // That number as the words hold it.
+    numbered(index: number): string {
+        return String(this.numberOf(index));
+    }
+
     // A painted position's Heading Gap (ADR-0731), refused where the Consumer answers anything but one of the three.
     gapAt(index: number): HeadingGap | undefined {
         const gaps = this.#grid.options.rowHeadingGaps;

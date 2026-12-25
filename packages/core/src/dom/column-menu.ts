@@ -24,10 +24,9 @@ import type { GridHost } from './grid-host';
 
 /** What a column's menu asks of the grid. */
 export type ColumnMenuHost<Row> = Pick<GridHost<Row>,
-    'apply' | 'columnDrag' | 'columnNamed' | 'commits' | 'extent' | 'firstVisibleRow' | 'fittedPx' | 'grouping' | 'ids'
-    | 'inputOrder' | 'invalidate' | 'keyboard' | 'labelOf' | 'live' | 'openColumnPanel' | 'options' | 'pointed'
-    | 'popovers' | 'reconcileSelection' | 'root' | 'selection' | 'source' | 'state' | 'styles' | 'toggledFocus'
-    | 'touch'>;
+    'columnDrag' | 'columnNamed' | 'columnWidths' | 'commits' | 'extent' | 'firstVisibleRow' | 'grouping' | 'ids'
+    | 'inputOrder' | 'invalidate' | 'kept' | 'keyboard' | 'labelOf' | 'live' | 'openColumnPanel' | 'options' | 'pointed'
+    | 'popovers' | 'root' | 'selection' | 'source' | 'state' | 'styles' | 'toggledFocus' | 'touch'>;
 
 // The widest a typed width may be where a column's MaxWidth is less (ADR-0581): MaxWidth bounds what the grid
 // computes, not the user's width, so the form's bound is its own. 4,096 px is wider than any display the grid is
@@ -61,7 +60,7 @@ export class ColumnMenu<Row> {
 
     // Alt+↓ (ADR-0039): the Focus's column's menu, opened, never toggled shut. With no Focus it does nothing.
     openAtFocus(): void {
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         const focus = this.#grid.selection.focus;
         if (focus === undefined || focus.column >= this.#grid.options.columns.length) return;
         const popover = this.#grid.popovers.standing;
@@ -209,7 +208,7 @@ export class ColumnMenu<Row> {
                 if (trailing > 0) pinnedTrailing?.(0);
             }),
             coreCommand(gridCommandIds.sizeToFit, widths !== undefined && itemAt(this.#grid.options.columns, column).paintsValue, () => {
-                widths?.({ column: name, widthPx: this.#grid.fittedPx(column) });
+                widths?.({ column: name, widthPx: this.#grid.columnWidths.fittedPx(column) });
             }),
             // A path to the header's drags that needs no drag (ADR-0581, WCAG 2.1.1 and 2.5.7): one place left or
             // right among the places a drag could drop the column, and a width typed in a form.
@@ -256,7 +255,7 @@ export class ColumnMenu<Row> {
         if (boundary === undefined) return;
         // The Focus comes back on the moved column, on its row, once the order that answers the move is pushed, so a
         // second move, or anything else, starts where the user is (ADR-0581, as a toggle's does, ADR-0400 section 9).
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         this.#grid.toggledFocus.keepForColumns({ moved: name });
         heard(reorderColumns({ names: this.#grid.options.columns.map(({ column: { name: named } }) => named), unitFirst: column, unitCount: 1, insertAt: boundary }));
     }
@@ -267,8 +266,8 @@ export class ColumnMenu<Row> {
         const column = this.#grid.columnNamed(name);
         const extent = this.#grid.extent;
         if (column === undefined || extent.rowCount <= 0) return;
-        this.#grid.reconcileSelection();
-        if (this.#grid.apply(this.#grid.selection.selectColumn(column, extent, this.#grid.firstVisibleRow))) this.#grid.invalidate();
+        this.#grid.kept.reconcile();
+        if (this.#grid.kept.apply(this.#grid.selection.selectColumn(column, extent, this.#grid.firstVisibleRow))) this.#grid.invalidate();
     }
 
     // Column width… (ADR-0581): the grid's own form in the popover frame, its field holding the declared width,
@@ -333,7 +332,7 @@ export class ColumnMenu<Row> {
         const heard = this.#grid.options.onColumnWidthChanged;
         const column = this.#grid.columnNamed(name);
         if (heard === undefined || column === undefined) return;
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         const changes = columnsResizedWith(this.#grid.selection.wholeColumns(this.#grid.extent), column).map(each => {
             const { column: { name: named }, spec } = itemAt(this.#grid.options.columns, each);
             return { column: named, widthPx: Math.max(spec.minWidthPx, widthPx) };

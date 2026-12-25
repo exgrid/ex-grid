@@ -19,11 +19,11 @@ import type { TypingAim } from './dropped-aim';
 
 /** What the Cell Editor asks of the grid. */
 export type CellEditorHost<Row> = Pick<GridHost<Row>,
-    'aims' | 'apply' | 'askReferences' | 'bar' | 'colouredText' | 'colouring' | 'columnNames' | 'copies' | 'dialogs'
-    | 'editedRow' | 'editorPlace' | 'editText' | 'entries' | 'extent' | 'firstVisibleCell' | 'heldRowAt' | 'help'
-    | 'inputOrder' | 'invalidate' | 'keyboard' | 'live' | 'message' | 'options' | 'point' | 'presses'
-    | 'reconcileSelection' | 'referenceDrag' | 'reveals' | 'root' | 'rowFitting' | 'rowOf' | 'rows' | 'scroller'
-    | 'selection' | 'sequence' | 'source' | 'typing' | 'userWrites' | 'viewport' | 'visible' | 'visualViewport'>;
+    'aims' | 'askReferences' | 'bar' | 'colouredText' | 'colouring' | 'copies' | 'dialogs' | 'editedRow' | 'editorPlace'
+    | 'editText' | 'entries' | 'extent' | 'firstVisibleCell' | 'help' | 'inHand' | 'inputOrder' | 'invalidate' | 'kept'
+    | 'keyboard' | 'live' | 'message' | 'options' | 'point' | 'presses' | 'referenceDrag' | 'reveals' | 'root' | 'rows'
+    | 'scroller' | 'selection' | 'sequence' | 'source' | 'textFit' | 'typing' | 'userWrites' | 'viewport' | 'visible'
+    | 'visualViewport'>;
 
 /** The edit that is open, from the key or the press that opened it until it ends, and the field it is typed in. */
 export class CellEditor<Row> {
@@ -48,7 +48,7 @@ export class CellEditor<Row> {
     // holding `typed`, or the cell's text where none was typed. A cell that does not edit opens nothing.
     // Whether the key is answered: opened, or thrown away with the Selection it was aimed at.
     tryOpen(mode: OpenEdit<Row>['mode'], typed: string | undefined): boolean {
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         if (this.#grid.aims.discarded()) return true;
         const extent = this.#grid.extent;
         if (extent.rowCount <= 0 || extent.columnCount <= 0) return false;
@@ -61,7 +61,7 @@ export class CellEditor<Row> {
         const focus = defined(selection.focus, 'the Focus of a Selection that is not empty');
         if (this.#grid.aims.refused) return true;
         if (this.#grid.aims.waitsFor(focus) && this.#grid.entries.typesInto(focus)) {
-            this.#grid.apply(selection);
+            this.#grid.kept.apply(selection);
             this.#grid.aims.takeOnceRowHere(focus, () => { this.tryOpen(mode, typed); });
             return true;
         }
@@ -70,7 +70,7 @@ export class CellEditor<Row> {
             return false;
         }
         if (!this.#grid.entries.typesInto(focus)) return false;
-        this.#grid.apply(selection);
+        this.#grid.kept.apply(selection);
         if (typed === undefined) this.start(focus, mode, this.#grid.entries.openingTextAt(focus), 'cell', true);
         else this.start(focus, mode, typed);
         return true;
@@ -80,7 +80,7 @@ export class CellEditor<Row> {
     // dropped before it and not yet painted then, throws the text away (ADR-0142).
     openTyped(text: string, aim: TypingAim | undefined): void {
         this.#grid.inputOrder.count();
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         if (aim !== undefined) this.#grid.aims.takeUp(aim);
         this.tryOpen('overwrite', text);
         this.#grid.invalidate();
@@ -90,7 +90,7 @@ export class CellEditor<Row> {
     // where the text has a line break, which an input would drop. An entry its column reads (a choice, a day, a number of
     // ADR-0850) is one line, wrapped or not.
     editedOnLines(row: Row, { column, editor }: ResolvedColumn<Row>, text: string): boolean {
-        return hasLines(text) || (editor === undefined && this.#grid.rowFitting?.wrapsCell(row, column.name) === true);
+        return hasLines(text) || (editor === undefined && this.#grid.textFit.fitting?.wrapsCell(row, column.name) === true);
     }
 
     start(at: CellPosition, mode: OpenEdit<Row>['mode'], opening: string, surface: OpenEdit<Row>['surface'] = 'cell', onOwnText = false,
@@ -113,7 +113,7 @@ export class CellEditor<Row> {
         // A checkbox's write is typed by nobody: the core's own field stands in for it (ADR-0850).
         const checks = editor?.kind === 'checkbox';
         const declared = checks ? undefined : this.#grid.options.chrome?.cellEditor;
-        const held = defined(this.#grid.heldRowAt(at.row), 'the row an edit opens on');
+        const held = defined(this.#grid.inHand.heldAt(at.row), 'the row an edit opens on');
         const lines = this.editedOnLines(held.row, resolved, opening);
         const text = fieldLines(opening);
         // A Chrome's cellEditor draws the field in a box of the core's (ADR-0390); it hands the field over once
@@ -150,9 +150,9 @@ export class CellEditor<Row> {
         const dialog = framed ? this.#grid.dialogs.make(at) : undefined;
         const opened: OpenEdit<Row> = {
             dialog,
-            cell: at, mode, element, slot, lines, source: this.#grid.source, columnNames: this.#grid.columnNames, sequence: this.#grid.sequence(),
+            cell: at, mode, element, slot, lines, source: this.#grid.source, columnNames: this.#grid.kept.columnNames, sequence: this.#grid.sequence(),
             key: rowKey === undefined ? undefined : keyOf(rowKey, held.row, 'The row an edit opens on'),
-            seenText: this.#grid.entries.paintedTextAt(at), openedOn: held.row, openedBeyond: this.#grid.rowOf(at) === undefined, error: undefined,
+            seenText: this.#grid.entries.paintedTextAt(at), openedOn: held.row, openedBeyond: this.#grid.inHand.of(at) === undefined, error: undefined,
             awaits: this.#grid.userWrites.over(at), rebaseOwed: false, surface, untypedText: onOwnText ? text : undefined,
             set: this.#grid.editedRow.set, awayRow: undefined, leftInOrder: true,
             // Opened with the caret at the end of its text, where the editor puts it as it takes the keyboard.

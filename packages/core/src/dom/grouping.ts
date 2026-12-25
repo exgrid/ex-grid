@@ -10,8 +10,7 @@ import type { GridHost } from './grid-host';
 
 /** What the Group Panel asks of the grid. */
 export type GroupingHost<Row> = Pick<GridHost<Row>,
-    'columnDrag' | 'columnNamed' | 'commits' | 'formulaBarPx' | 'labelOf' | 'options' | 'reconcileSelection' | 'root'
-    | 'scroller'>;
+    'columnDrag' | 'columnNamed' | 'commits' | 'formulaBarPx' | 'kept' | 'labelOf' | 'options' | 'root' | 'scroller'>;
 
 /** Shows the columns the rows are grouped by as chips, and tells the Consumer what the user asks to group by. */
 export class Grouping<Row> {
@@ -70,7 +69,7 @@ export class Grouping<Row> {
     ask(by: readonly string[] | undefined): void {
         const grouping = this.#grid.options.grouping;
         if (grouping === undefined || by === undefined || sameItems(by, grouping.by)) return;
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         grouping.heard(Object.freeze([...by]));
     }
 }

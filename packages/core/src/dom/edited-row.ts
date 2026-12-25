@@ -16,8 +16,8 @@ import type { OpenEdit } from './open-edit';
 
 /** What following the edited row asks of the grid. */
 export type EditedRowHost<Row> = Pick<GridHost<Row>,
-    'apply' | 'colouredText' | 'editor' | 'editText' | 'entries' | 'extent' | 'heldRowAt' | 'inputOrder' | 'invalidate'
-    | 'openEdit' | 'options' | 'point' | 'rowOf' | 'selection' | 'sequence' | 'source' | 'state'>;
+    'colouredText' | 'editor' | 'editText' | 'entries' | 'extent' | 'inHand' | 'inputOrder' | 'invalidate' | 'kept'
+    | 'openEdit' | 'options' | 'point' | 'selection' | 'sequence' | 'source' | 'state'>;
 
 /** The row an open edit stands on, followed as the source hands over other rows, and where its commit lands. */
 export class EditedRow<Row> {
@@ -55,7 +55,7 @@ export class EditedRow<Row> {
         // Away, the cell is not painted: the reading stays owed until its own rows come back (ADR-0331 §5).
         if (this.away(edit)) return;
         edit.rebaseOwed = false;
-        const held = this.#grid.heldRowAt(edit.cell.row);
+        const held = this.#grid.inHand.heldAt(edit.cell.row);
         if (held === undefined) return;
         const rowKey = this.#grid.source.rowKey;
         const own = edit.key === undefined
@@ -82,10 +82,10 @@ export class EditedRow<Row> {
             const at = this.positionOfKey(edit.key, edit.cell.row);
             if (at === undefined) return { kind: 'refused', reason: 'rowLeftTheWindow' };
             const cell = cellPosition(at, edit.cell.column);
-            return { kind: 'row', row: defined(this.#grid.heldRowAt(at), 'the row a key was found at').row, cell };
+            return { kind: 'row', row: defined(this.#grid.inHand.heldAt(at), 'the row a key was found at').row, cell };
         }
         if (this.#grid.sequence() !== edit.sequence) return { kind: 'refused', reason: 'orderMoved' };
-        const held = this.#grid.heldRowAt(edit.cell.row);
+        const held = this.#grid.inHand.heldAt(edit.cell.row);
         return held === undefined ? { kind: 'discard', reason: 'rowLeftTheWindow' } : { kind: 'row', row: held.row, cell: edit.cell };
     }
 
@@ -190,7 +190,7 @@ export class EditedRow<Row> {
             if (at !== undefined) {
                 edit.cell = cellPosition(at, edit.cell.column);
                 const focus = this.#grid.selection.focus;
-                if (focus === undefined || !sameCell(focus, edit.cell)) this.#grid.apply(Selection.empty.click(edit.cell, this.#grid.extent));
+                if (focus === undefined || !sameCell(focus, edit.cell)) this.#grid.kept.apply(Selection.empty.click(edit.cell, this.#grid.extent));
             }
         }
         // An editor whose text is still the committed value it opened on holds a copy of committed data, not typing:
@@ -210,7 +210,7 @@ export class EditedRow<Row> {
         if (this.away(edit)) return true;
         if (edit.key !== undefined) return this.positionOfKey(edit.key, edit.cell.row) !== undefined;
         // Opened on a row the Window did not hold, it has none to lose: it stands while the source names the row.
-        return this.#grid.sequence() === edit.sequence && (edit.openedBeyond ? this.#grid.heldRowAt(edit.cell.row) : this.#grid.rowOf(edit.cell)) !== undefined;
+        return this.#grid.sequence() === edit.sequence && (edit.openedBeyond ? this.#grid.inHand.heldAt(edit.cell.row) : this.#grid.inHand.of(edit.cell)) !== undefined;
     }
 
     // Whether the field the edit is typed in still holds the committed text it opened on and is not composing.

@@ -9,9 +9,8 @@ import type { PressedRow } from './pressed-row';
 
 /** What a key on the Focus asks of the grid. */
 export type FocusKeysHost<Row> = Pick<GridHost<Row>,
-    'aims' | 'apply' | 'buttons' | 'editor' | 'entries' | 'extent' | 'firstVisibleCell' | 'geometry' | 'markPresses'
-    | 'options' | 'pager' | 'reconcileSelection' | 'reveals' | 'rowAt' | 'selection' | 'sequence' | 'source'
-    | 'templateCells'>;
+    'aims' | 'buttons' | 'editor' | 'entries' | 'extent' | 'firstVisibleCell' | 'geometry' | 'inHand' | 'kept'
+    | 'markPresses' | 'options' | 'pager' | 'reveals' | 'selection' | 'sequence' | 'source' | 'templateCells'>;
 
 /** What a key does from the Focus: moves it or the Extent, or engages with what its cell holds. */
 export class FocusKeys<Row> {
@@ -23,7 +22,7 @@ export class FocusKeys<Row> {
 
     // The Focus or the Extent moved by a key's action, `key` as it was pressed.
     move(action: GridKeyAction, key: string): void {
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         const geometry = this.#grid.geometry;
         // A key with nothing selected starts at the first cell on screen, and with nothing painted it has nothing to
         // start at; a key with a Focus moves from it whatever the box shows meanwhile, a box too small for a row
@@ -41,7 +40,7 @@ export class FocusKeys<Row> {
         const extent = this.#grid.extent;
         const move = moveByKey(action, this.#grid.selection, extent, start, viewportRows, edge, this.#grid.pager.selectAllContext(extent));
         if (move === undefined) return;
-        this.#grid.apply(move.selection);
+        this.#grid.kept.apply(move.selection);
         this.#grid.reveals.byKey(move.reveal, move.selection.focus);
     }
 
@@ -61,7 +60,7 @@ export class FocusKeys<Row> {
             this.#grid.markPresses.markSelected(focus.column);
             return;
         }
-        const held = this.#grid.rowAt(focus.row);
+        const held = this.#grid.inHand.at(focus.row);
         const { actions, template } = resolved;
         // Where Space writes, it waits for the row as a character does; an action, or a control in a cell, is not
         // reached for on a row nobody can see.

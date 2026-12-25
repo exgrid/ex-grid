@@ -8,7 +8,7 @@ import type { GridHost } from './grid-host';
 
 /** What a header's controls ask of the grid. */
 export type HeaderControlsHost<Row> = Pick<GridHost<Row>,
-    'cellLeftPx' | 'headerPx' | 'options' | 'pointed' | 'reconcileSelection' | 'selection' | 'styles' | 'toggledFocus'>;
+    'cellLeftPx' | 'headerPx' | 'kept' | 'options' | 'pointed' | 'selection' | 'styles' | 'toggledFocus'>;
 
 /** What the Consumer puts in a header: its Header Button and a Header Group's toggle, by a press or by a key. */
 export class HeaderControls<Row> {
@@ -22,7 +22,7 @@ export class HeaderControls<Row> {
     // the group shows now is notified, and the Focus remembered for the push that answers it. Nothing on screen changes.
     toggleGroup(group: HeaderGroup): void {
         const heard = defined(this.#grid.options.onHeaderGroupToggled, 'the toggle\'s onHeaderGroupToggled');
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         const { focus } = this.#grid.selection;
         const toggle = group.toggled(focus === undefined ? undefined : itemAt(this.#grid.options.columns, focus.column).column.name);
         this.#grid.toggledFocus.keepForColumns(toggle);
@@ -36,7 +36,7 @@ export class HeaderControls<Row> {
 
     // The header of the Focus's column, where it carries a Header Button; none while the header is hidden.
     placeAtFocus(): GridHeaderPlace | undefined {
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         const focus = this.#grid.selection.focus;
         if (this.#grid.options.hideHeader || focus === undefined || focus.column >= this.#grid.options.columns.length) return undefined;
         const place = { column: itemAt(this.#grid.options.columns, focus.column).column.name };

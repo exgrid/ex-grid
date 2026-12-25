@@ -21,8 +21,8 @@ import type { OrderTaken } from './order-taken';
 
 /** What what stands over the grid asks of the grid. */
 export type PopoversHost<Row> = Pick<GridHost<Row>,
-    'bandHeightPx' | 'buttons' | 'cellLeftPx' | 'columnMenu' | 'columnNames' | 'destroyed' | 'find' | 'inputOrder'
-    | 'invalidate' | 'keyboard' | 'keyField' | 'labelOf' | 'openEdit' | 'options' | 'root' | 'scroller' | 'stillUnder'
+    'bandHeightPx' | 'buttons' | 'cellLeftPx' | 'columnMenu' | 'destroyed' | 'find' | 'inputOrder' | 'invalidate'
+    | 'kept' | 'keyboard' | 'keyField' | 'labelOf' | 'openEdit' | 'options' | 'root' | 'scroller' | 'stillUnder'
     | 'underBar' | 'visibleHeightPx' | 'visibleWidthPx' | 'visualViewport' | 'works'>;
 
 /** The popover standing (ADR-0039, ADR-0040): its element and the commands it shows, and where it stands. The Context Menu
@@ -311,7 +311,7 @@ export class Popovers<Row> {
         if (popover === undefined || popover.kind === 'find') return;
         const goes = popover.kind === 'consumer' ? popover.stands.against !== undefined && !this.#grid.stillUnder(popover.stands.against)
             : popover.kind === 'context' ? columnsMoved || !this.#grid.stillUnder(popover.against)
-                : !this.#grid.columnNames.includes(popover.column) || this.#grid.options.hideColumnMenu;
+                : !this.#grid.kept.columnNames.includes(popover.column) || this.#grid.options.hideColumnMenu;
         if (goes) this.close(true);
     }
 

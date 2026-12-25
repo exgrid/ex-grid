@@ -19,9 +19,9 @@ import type { OpenEdit } from './open-edit';
 
 /** What committing an edit asks of the grid. */
 export type EditCommitsHost<Row> = Pick<GridHost<Row>,
-    'destroyed' | 'editedRow' | 'editor' | 'editText' | 'entries' | 'extent' | 'gate' | 'handedVersion' | 'heldRowAt'
-    | 'help' | 'inputOrder' | 'invalidate' | 'labelOf' | 'live' | 'openEdit' | 'options' | 'reconcileSelection'
-    | 'rowSetAhead' | 'selection' | 'sequence' | 'source' | 'userWrites' | 'writeKeys'>;
+    'destroyed' | 'editedRow' | 'editor' | 'editText' | 'entries' | 'extent' | 'gate' | 'handedVersion' | 'help'
+    | 'inHand' | 'inputOrder' | 'invalidate' | 'kept' | 'labelOf' | 'live' | 'openEdit' | 'options' | 'selection'
+    | 'sequence' | 'source' | 'userWrites' | 'writeKeys'>;
 
 /** Commits an open edit: into its cell, or over the Selection as Ctrl+Enter's fill. */
 export class EditCommits<Row> {
@@ -51,7 +51,7 @@ export class EditCommits<Row> {
         // Made on the newest rows the source holds: one that gathers live changes puts them out now
         // (ADR-0142 D5). What they did to the edit is answered here, by the row the commit goes to.
         this.#grid.source.publishGathered?.();
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         if (this.#grid.openEdit !== edit) return true;
         const column = itemAt(this.#grid.options.columns, edit.cell.column);
         const name = column.column.name;
@@ -157,7 +157,7 @@ export class EditCommits<Row> {
     #landed(edit: OpenEdit<Row>, intent: GridEditIntent<Row>, cell: CellPosition): boolean {
         const outlived = this.#grid.editedRow.outlivedBy(edit);
         const refusal = intent.refusalMessage;
-        const amongItsRows = !this.#grid.editedRow.away(edit) || this.#grid.rowSetAhead === edit.set;
+        const amongItsRows = !this.#grid.editedRow.away(edit) || this.#grid.kept.rowSetAhead === edit.set;
         if (refusal === undefined || outlived !== undefined) {
             this.#grid.editor.end(refusal === undefined ? undefined : outlived);
             if (refusal === undefined && outlived === undefined && amongItsRows) {
@@ -201,7 +201,7 @@ export class EditCommits<Row> {
     fill(edit: OpenEdit<Row>, judged?: { readonly verdict: EditVerdict; readonly controller: AbortController }, asked = false): void {
         if (this.#grid.inputOrder.answerOut) return;
         this.#grid.source.publishGathered?.();
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         if (this.#grid.openEdit !== edit) return;
         // A fill is positional: once the order has moved since the editor opened, the Selection it was aimed
         // with no longer names those rows (ADR-0142; ADR-0011's note of 2026-10-07). Away among another set's rows,
@@ -247,7 +247,7 @@ export class EditCommits<Row> {
         // most of them (ADR-0034's fill carve-out), and a fill is never left unjudged. The other rows are the
         // Consumer's to judge in onPaste (ADR-0380 section 4).
         const controller = judged?.controller ?? new AbortController();
-        const held = this.#grid.heldRowAt(edit.cell.row);
+        const held = this.#grid.inHand.heldAt(edit.cell.row);
         const verdict = judged?.verdict ?? this.verdictOf(column, held === undefined ? edit.openedOn : held.row, text, controller,
             { edit, cancelled: () => { this.cancelled(edit, name); } }, false, answered => {
                 if (this.#grid.openEdit === edit) this.fill(edit, { verdict: answered, controller }, true);

@@ -12,9 +12,9 @@ import type { GridHost } from './grid-host';
 
 /** What bringing a cell into view asks of the grid. */
 export type RevealsHost<Row> = Pick<GridHost<Row>,
-    'cellId' | 'cellIsPainted' | 'destroyed' | 'extent' | 'geometry' | 'hover' | 'keyboard' | 'lookSettled' | 'options'
-    | 'pager' | 'readScroll' | 'reports' | 'root' | 'rowIsPainted' | 'scroller' | 'scrollLeftPx' | 'scrollTopPx'
-    | 'selection' | 'state' | 'stepScroll' | 'styles' | 'totalRows' | 'visible'>;
+    'destroyed' | 'extent' | 'geometry' | 'hover' | 'keyboard' | 'options' | 'pager' | 'painted' | 'readScroll'
+    | 'reports' | 'root' | 'scroller' | 'scrollLeftPx' | 'scrollTopPx' | 'selection' | 'settled' | 'state'
+    | 'stepScroll' | 'styles' | 'totalRows' | 'visible'>;
 
 /** A reveal's repaint under way (ADR-0012, 2026-10-08): where the reveal left the scroller, and what stops
  * the frame it waits for. */
@@ -264,7 +264,7 @@ export class Reveals<Row> {
     #endRepaint(): void {
         this.#repaint = undefined;
         this.#grid.readScroll();
-        this.#grid.lookSettled();
+        this.#grid.settled.look();
     }
 
     // Numbers a page follow once the cell it brings in is painted (ADR-0204), and asks the browser after
@@ -277,7 +277,7 @@ export class Reveals<Row> {
             this.#armed = undefined;
             return;
         }
-        if (!this.#grid.cellIsPainted(follow.target)) {
+        if (!this.#grid.painted.hasCell(follow.target)) {
             // A target whose row is painted and whose column is not is one no later pass will paint on its own: the
             // reveal moved the axis the Selection grew on and left the other where the user had it, so the Extent of
             // whole rows is the last column, off to the right for ever (ADR-0052). Rows still on their way are the
@@ -285,7 +285,7 @@ export class Reveals<Row> {
             // other axis: the reveal left the rows where the user had them, so the Extent, the last row, is one no
             // later pass reaches either. Dropped rather than kept, or the Settled Mark would never come back
             // (ADR-0220).
-            if (follow.rowsKept === true || this.#grid.rowIsPainted(follow.target.row)) this.#armed = undefined;
+            if (follow.rowsKept === true || this.#grid.painted.hasRow(follow.target.row)) this.#armed = undefined;
             return;
         }
         this.#armed = undefined;
@@ -301,7 +301,7 @@ export class Reveals<Row> {
                     }
                     this.#cancelFollow = undefined;
                     this.#followNow(follow);
-                    this.#grid.lookSettled();
+                    this.#grid.settled.look();
                 }, 0);
             });
             this.#cancelFollow = () => {
@@ -318,7 +318,7 @@ export class Reveals<Row> {
     #followNow(follow: Follow): void {
         const focus = this.#grid.selection.focus;
         if (this.#grid.destroyed || focus === undefined || !sameCell(focus, follow.focus) || !this.#grid.keyboard.isHere()) return;
-        const element = this.#grid.root.querySelector(`#${CSS.escape(this.#grid.cellId(follow.target))}`);
+        const element = this.#grid.root.querySelector(`#${CSS.escape(this.#grid.painted.idOf(follow.target))}`);
         if (element === null) return;
         const scroller = this.#grid.scroller;
         const top = scroller.scrollTop;

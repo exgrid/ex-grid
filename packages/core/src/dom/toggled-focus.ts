@@ -12,7 +12,7 @@ import type { GridHost } from './grid-host';
 
 /** What the Focus a toggle remembers asks of the grid. */
 export type ToggledFocusHost<Row> = Pick<GridHost<Row>,
-    'bands' | 'editedRow' | 'options' | 'reveals' | 'rowAt' | 'selection' | 'sequence' | 'source' | 'totalRows'>;
+    'bands' | 'editedRow' | 'inHand' | 'options' | 'reveals' | 'selection' | 'sequence' | 'source' | 'totalRows'>;
 
 // The Focus a row's toggle remembers for the rows that answer it (ADR-0710): the row by its key, or by its position, and
 // the state asked for, which tells the answer from rows that moved for another reason.
@@ -118,7 +118,7 @@ export class ToggledFocus<Row> {
         }
         const column = this.#grid.options.columns.findIndex(each => each.column.name === toggled.column);
         const at = toggled.key === undefined ? toggled.row : this.#grid.editedRow.positionOfKey(toggled.key, toggled.row);
-        const found = at === undefined ? undefined : this.#grid.rowAt(at);
+        const found = at === undefined ? undefined : this.#grid.inHand.at(at);
         if (column === -1 || at === undefined || found === undefined || this.#grid.options.rowToggle?.isOpen(found.row) !== toggled.open) {
             this.#row = { ...toggled, selection: held };
             return undefined;
@@ -142,7 +142,7 @@ export class ToggledFocus<Row> {
             return;
         }
         const rowKey = this.#grid.source.rowKey;
-        const held = this.#grid.rowAt(focus.row);
+        const held = this.#grid.inHand.at(focus.row);
         this.#columns = {
             toggle, selection, source: this.#grid.source, sequence: this.#grid.sequence(), row: focus.row,
             key: rowKey === undefined || held === undefined ? undefined : keyOf(rowKey, held.row, 'The row a toggle kept the Focus on'),

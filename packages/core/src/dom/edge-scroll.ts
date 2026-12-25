@@ -7,7 +7,7 @@ import type { GridHost } from './grid-host';
 
 /** What scrolling at the edge asks of the grid. */
 export type EdgeScrollHost<Row> = Pick<GridHost<Row>,
-    'apply' | 'destroyed' | 'extent' | 'fillHandle' | 'geometry' | 'headings' | 'invalidate' | 'options' | 'presses'
+    'destroyed' | 'extent' | 'fillHandle' | 'geometry' | 'headings' | 'invalidate' | 'kept' | 'options' | 'presses'
     | 'referenceDrag' | 'reports' | 'scrollLeftPx' | 'scrollTopPx' | 'selection' | 'stepScroll' | 'styles' | 'touch'
     | 'visible' | 'visibleWidthPx'>;
 
@@ -72,7 +72,7 @@ export class EdgeScroll<Row> {
             changed = this.#grid.referenceDrag.dragging ? this.#grid.referenceDrag.move(at)
                 : this.#grid.fillHandle.dragging ? this.#grid.fillHandle.move(at)
                 : this.#grid.touch.handleDragged ? this.#grid.touch.moveHandle(at)
-                : this.#grid.headings.along === undefined ? this.#grid.apply(this.#grid.selection.extendTo(at, this.#grid.extent))
+                : this.#grid.headings.along === undefined ? this.#grid.kept.apply(this.#grid.selection.extendTo(at, this.#grid.extent))
                 : this.#grid.headings.extendTo(row, column);
         }
         if (moved || changed) this.#grid.invalidate();

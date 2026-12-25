@@ -16,8 +16,8 @@ import type { GridHost } from './grid-host';
 /** What the Formula Bar asks of the grid. */
 export type BarEditingHost<Row> = Pick<GridHost<Row>,
     'aims' | 'bar' | 'commits' | 'editor' | 'editText' | 'entries' | 'fillHandle' | 'formulaBarPx' | 'headings'
-    | 'heldRowAt' | 'inputOrder' | 'invalidate' | 'keyboard' | 'labelOf' | 'openEdit' | 'options' | 'placeholderMode'
-    | 'point' | 'popovers' | 'presses' | 'reconcileSelection' | 'root' | 'scroller' | 'selection'>;
+    | 'inHand' | 'inputOrder' | 'invalidate' | 'kept' | 'keyboard' | 'labelOf' | 'openEdit' | 'options'
+    | 'placeholderMode' | 'point' | 'popovers' | 'presses' | 'root' | 'scroller' | 'selection'>;
 
 // What the Formula Bar last read of the Focus, and what it was read through (ADR-0051).
 interface BarReading<Row> {
@@ -82,10 +82,10 @@ export class BarEditing<Row> {
         }
         // The bar holds the keyboard now: a menu standing closes without taking it back (ADR-0050, item 16).
         this.#grid.popovers.close(false);
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         if (this.#grid.aims.discarded()) return;
         const focus = this.#grid.selection.focus;
-        const held = focus === undefined ? undefined : this.#grid.heldRowAt(focus.row);
+        const held = focus === undefined ? undefined : this.#grid.inHand.heldAt(focus.row);
         if (focus === undefined || held === undefined || !this.#grid.entries.editsIn(focus.column, held.row) || !this.#grid.entries.typesInto(focus) || !this.#grid.bar.editable) return;
         this.#grid.editor.start(focus, 'caret', this.#grid.entries.openingTextAt(focus), 'bar', true);
     }
@@ -225,7 +225,7 @@ export class BarEditing<Row> {
     #reading(): BarReading<Row> {
         const declared = this.#grid.options.formulaBar;
         const focus = this.#grid.selection.focus;
-        const held = focus === undefined ? undefined : this.#grid.heldRowAt(focus.row);
+        const held = focus === undefined ? undefined : this.#grid.inHand.heldAt(focus.row);
         const range = this.#grid.selection.ranges.length === 1 ? this.#grid.selection.ranges[0] : undefined;
         const last = this.#read;
         if (last !== undefined && last.declared === declared && last.cellPaint === this.#grid.options.cellPaint && last.columns === this.#grid.options.columns

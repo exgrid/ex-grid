@@ -20,10 +20,9 @@ import type { OrderTaken } from './order-taken';
 
 /** What the status line asks of the grid. */
 export type StatusLineHost<Row> = Pick<GridHost<Row>,
-    'apply' | 'columnNames' | 'commits' | 'destroyed' | 'errorStep' | 'extent' | 'inputOrder' | 'invalidate'
-    | 'keyboard' | 'labelOf' | 'markPresses' | 'options' | 'orderNow' | 'pager' | 'popovers' | 'reconcileSelection'
-    | 'reveals' | 'root' | 'rowMarks' | 'selection' | 'selectionInView' | 'source' | 'standAtFoot' | 'state'
-    | 'totalRows'>;
+    'commits' | 'destroyed' | 'errorStep' | 'extent' | 'inputOrder' | 'invalidate' | 'kept' | 'keyboard' | 'labelOf'
+    | 'markPresses' | 'options' | 'orderNow' | 'pager' | 'popovers' | 'reveals' | 'root' | 'rowMarks' | 'selection'
+    | 'selectionInView' | 'source' | 'standAtFoot' | 'state' | 'totalRows'>;
 
 /** Draws the line after the rows, asks for the figures it shows, and takes its buttons' presses. */
 export class StatusLine<Row> {
@@ -210,10 +209,10 @@ export class StatusLine<Row> {
     // An open edit is committed first, as a press on the corner commits it, and a Reject keeps the Selection.
     readonly #onSelectWholeResult = (): void => {
         if (this.#grid.destroyed || !this.#grid.commits.commit()) return;
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         const extent = this.#grid.extent;
         if (extent.rowCount <= 0 || extent.columnCount <= 0) return;
-        this.#grid.apply(this.#grid.selection.selectAll(extent));
+        this.#grid.kept.apply(this.#grid.selection.selectAll(extent));
         this.#grid.keyboard.take();
         this.#grid.invalidate();
     };
@@ -282,7 +281,7 @@ export class StatusLine<Row> {
             && this.#grid.options.summaryFigures.length > 0 && selectsTwoCells(selection.ranges);
         this.#summary.review(asks ? {
             ranges: selection.ranges, focus: selection.focus, binding: this.#grid.source, rowSequenceVersion: this.#grid.state.rowSequenceVersion,
-            columns: this.#grid.columnNames, figures: this.#grid.options.summaryFigures, rowsStamp: this.#rowsStamp,
+            columns: this.#grid.kept.columnNames, figures: this.#grid.options.summaryFigures, rowsStamp: this.#rowsStamp,
         } : undefined);
     }
 

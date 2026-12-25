@@ -33,10 +33,9 @@ import type { HeaderMatches } from './header-band';
 
 /** What Find asks of the grid. */
 export type FindHost<Row> = Pick<GridHost<Row>,
-    'apply' | 'commits' | 'destroyed' | 'entries' | 'extent' | 'gate' | 'inputOrder' | 'invalidate' | 'keyboard'
-    | 'labelOf' | 'live' | 'options' | 'popovers' | 'reconcileSelection' | 'reveals' | 'root' | 'rowAt' | 'rowNumbered'
-    | 'rowNumberOf' | 'selection' | 'sequence' | 'slotsDrawn' | 'slotsOwed' | 'source' | 'state' | 'statusLine'
-    | 'totalRows' | 'userWrites' | 'works' | 'writeKeys'>;
+    'commits' | 'destroyed' | 'entries' | 'extent' | 'gate' | 'inHand' | 'inputOrder' | 'invalidate' | 'kept'
+    | 'keyboard' | 'labelOf' | 'live' | 'options' | 'popovers' | 'reveals' | 'root' | 'rowHeadings' | 'selection'
+    | 'sequence' | 'settled' | 'source' | 'state' | 'statusLine' | 'totalRows' | 'userWrites' | 'works' | 'writeKeys'>;
 
 // The names of columns, as a request carries them.
 function named<Row>(columns: readonly ResolvedColumn<Row>[]): readonly string[] {
@@ -282,11 +281,11 @@ export class FindAndReplace<Row> {
     // included, changes nothing.
     place(found: CellPosition): void {
         this.giveUpStep();
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         this.#current = { cell: found, version: this.#grid.sequence() };
         this.#currentHeader = undefined;
         this.#setOutcome({ kind: 'found' });
-        this.#grid.apply(this.#grid.selection.click(found, this.#grid.extent));
+        this.#grid.kept.apply(this.#grid.selection.click(found, this.#grid.extent));
         this.#grid.reveals.showAndFollow(found);
     }
 
@@ -324,7 +323,7 @@ export class FindAndReplace<Row> {
         const source = this.#grid.source;
         if (this.#grid.popovers.findPlace === undefined || this.#held.text === '' || source.find === undefined) return;
         this.giveUpStep();
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         const selection = this.#grid.selection;
         const scope = !selection.isEmpty && !selection.isOneCell ? selection.ranges : undefined;
         // The headers this step may stop on, read now and carried with it; a Selection as the scope searches
@@ -433,7 +432,7 @@ export class FindAndReplace<Row> {
             this.#refuse('orderChanged');
             return;
         }
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         const found = cellPosition(answer.row, column);
         this.#current = { cell: found, version: this.#grid.sequence() };
         this.#setOutcome({ kind: 'found' });
@@ -443,7 +442,7 @@ export class FindAndReplace<Row> {
         // is theirs, and either way the match is clicked onto.
         const held = this.#grid.selection;
         const within = request.scope !== undefined && held === selection && held.contains(found);
-        this.#grid.apply(within ? held.focusOn(found, this.#grid.extent) : held.click(found, this.#grid.extent));
+        this.#grid.kept.apply(within ? held.focusOn(found, this.#grid.extent) : held.click(found, this.#grid.extent));
         this.#grid.reveals.showAndFollow(found);
     }
 
@@ -573,10 +572,10 @@ export class FindAndReplace<Row> {
         if (panel?.replaceShown !== true || !this.#canReplace || held.text === '' || this.#replacing > 0) return;
         // Made on the newest rows the source holds, as every write is (ADR-0142 D5).
         this.#grid.source.publishGathered?.();
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         this.#forgetMatchOffFocus();
         const current = this.#current;
-        const holding = current === undefined ? undefined : this.#grid.rowAt(current.cell.row);
+        const holding = current === undefined ? undefined : this.#grid.inHand.at(current.cell.row);
         if (current === undefined || holding === undefined) {
             this.#step(false);
             return;
@@ -594,7 +593,7 @@ export class FindAndReplace<Row> {
         const resolved = itemAt(this.#grid.options.columns, cell.column);
         const name = resolved.column.name;
         const refused = (reason: string | undefined, byRow = false): void => {
-            this.#refuseReplace([{ rowNumber: this.#grid.rowNumberOf(cell.row), column: headerOf(resolved), reason, byRow }]);
+            this.#refuseReplace([{ rowNumber: this.#grid.rowHeadings.numberOf(cell.row), column: headerOf(resolved), reason, byRow }]);
         };
         // With nobody hearing the write, it is refused and said, never a step that looks like it wrote.
         const heard = this.#grid.options.onEdit;
@@ -681,7 +680,7 @@ export class FindAndReplace<Row> {
             this.#grid.source.publishGathered?.();
             if (this.#grid.source !== source) this.#refuse('sourceChanged');
             else if (this.#grid.sequence() !== sequence) this.#refuse('orderChanged');
-            else if (this.#grid.rowAt(cell.row)?.row !== holding.row || this.#grid.entries.openingTextAt(cell) !== opening) refused(this.#grid.labelOf(replaceCellChangedId));
+            else if (this.#grid.inHand.at(cell.row)?.row !== holding.row || this.#grid.entries.openingTextAt(cell) !== opening) refused(this.#grid.labelOf(replaceCellChangedId));
             else judged(answered);
             return true;
         });
@@ -700,7 +699,7 @@ export class FindAndReplace<Row> {
         const replace = this.#grid.options.onReplace;
         if (panel?.replaceShown !== true || !this.#canReplace || held.text === '' || replace === undefined || this.#replacing > 0) return;
         this.#grid.source.publishGathered?.();
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         // The write moves the Focus nowhere, and no match is current after it (ADR-0332 §4).
         this.#current = undefined;
         this.#dropHeader();
@@ -751,8 +750,8 @@ export class FindAndReplace<Row> {
             // page. Where the panel is a slot and a drawing is owed, it is given back once what is owed stands, and the
             // inputs made meanwhile wait for it, so a key lands where it would had the drawing come at once (spine rule
             // 6). What is owed is the grid's whole, which may wait on more than the panel: later, never elsewhere.
-            if (lentTo !== null && standing instanceof SlottedFindPanel && this.#grid.slotsOwed && !this.#grid.destroyed) {
-                void this.#grid.works.inOrder(async () => { await this.#grid.slotsDrawn(); giveBack(); });
+            if (lentTo !== null && standing instanceof SlottedFindPanel && this.#grid.settled.slotsOwed && !this.#grid.destroyed) {
+                void this.#grid.works.inOrder(async () => { await this.#grid.settled.slotsDrawn(); giveBack(); });
             } else {
                 giveBack();
             }
@@ -791,7 +790,7 @@ export class FindAndReplace<Row> {
                 }
                 const now = index < this.#grid.options.columns.length ? itemAt(this.#grid.options.columns, index) : undefined;
                 return {
-                    rowNumber: this.#grid.rowNumberOf(cell.row), column: now?.column.name === cell.column ? headerOf(now) : cell.column, reason: cell.message,
+                    rowNumber: this.#grid.rowHeadings.numberOf(cell.row), column: now?.column.name === cell.column ? headerOf(now) : cell.column, reason: cell.message,
                     // Refused with no words in a column that asks the row: it is the cell that takes no write (ADR-0520).
                     byRow: cell.message === undefined && request.rowEditableColumns?.includes(cell.column) === true,
                 };
@@ -833,7 +832,7 @@ export class FindAndReplace<Row> {
         const source = this.#grid.source;
         if (panel === undefined || this.#held.text === '' || !this.#canFindAll) return;
         this.#dropList();
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         const selection = this.#grid.selection;
         const scope = !selection.isEmpty && !selection.isOneCell ? selection.ranges : undefined;
         const pattern = this.#pattern();
@@ -923,7 +922,7 @@ export class FindAndReplace<Row> {
         const resolved = this.#grid.options.columns.find(({ column }) => column.name === match.column);
         const column = resolved === undefined ? match.column : headerOf(resolved);
         const where = match.rowLabel === undefined
-            ? filledWords(this.#grid.labelOf(findPanelLabelIds.findAllInRow), { row: this.#grid.rowNumbered(match.row), column })
+            ? filledWords(this.#grid.labelOf(findPanelLabelIds.findAllInRow), { row: this.#grid.rowHeadings.numbered(match.row), column })
             : filledWords(this.#grid.labelOf(findPanelLabelIds.findAllInLabelledRow), { row: match.rowLabel, column });
         return { where, text: match.text };
     }
@@ -1105,7 +1104,7 @@ export class FindAndReplace<Row> {
             return;
         }
         this.giveUpStep();
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         if (header !== undefined) {
             const now = this.#headers().find(({ id }) => id === header.id);
             if (now === undefined) {
@@ -1130,7 +1129,7 @@ export class FindAndReplace<Row> {
             // Within a selected scope the Selection stands and the Focus moves inside it, as a step's does.
             const held = this.#grid.selection;
             const within = list.request.scope !== undefined && !held.isOneCell && held.contains(found);
-            this.#grid.apply(within ? held.focusOn(found, this.#grid.extent) : held.click(found, this.#grid.extent));
+            this.#grid.kept.apply(within ? held.focusOn(found, this.#grid.extent) : held.click(found, this.#grid.extent));
             this.#grid.reveals.showAndFollow(found);
         }
         list.part?.refresh();

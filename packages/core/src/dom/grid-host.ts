@@ -2,26 +2,19 @@
 // GridView: it holds what is its own, and asks the grid for the rest here, naming the members it takes. A part never writes
 // a field of the grid's: what it brings about in the grid is a call the grid answers.
 
-import type { AutoWidth } from '../columns/auto-width';
 import type { ColumnRange } from '../columns/column-geometry';
-import type { CellAppearance } from '../cells/cell-appearance';
 import type { CellPosition, GridExtent } from '../selection/cell';
-import type { HeldSelection } from '../selection/held';
 import type { SelectionRange } from '../selection/range';
 import type { ReadableEdge } from '../paint/selection-styles';
-import type { Selection } from '../selection/selection';
 import type { GridSource, GridSourceState } from '../source/grid-source';
 import type { RowRange } from '../viewport/row-range';
-import type { RowHeights, RowPlacement } from '../viewport/row-heights';
+import type { RowPlacement } from '../viewport/row-heights';
 import type { ViewportGeometry } from '../viewport/viewport-geometry';
 import type { BrowserReports } from './browser-reports';
 import type { ColumnStyles } from './column-styles';
-import type { CellWidths } from './cell-widths';
-import type { RowFitting } from './row-fitting';
 import type { RowPanelSlots } from './row-panel-slots';
 import type { CellBoxPx } from './menu-popover';
 import type { GridMarks } from './grid-marks';
-import type { GridColumn } from './grid-column';
 import type { FormulaBar } from './formula-bar';
 import type { RowAppearances } from '../paint/row-appearances';
 import type { ReferenceOutlines } from './reference-outlines';
@@ -66,6 +59,7 @@ import type { Grouping } from './grouping';
 import type { RowBands } from './row-bands';
 import type { HoverBand } from './hover-band';
 import type { Reveals } from './reveals';
+import type { GridFonts } from './grid-fonts';
 import type { EditorPlace } from './editor-place';
 import type { KeyboardField } from './keyboard-field';
 import type { TemplateCells } from './template-cells';
@@ -74,6 +68,7 @@ import type { SelectionPainter } from './selection-painter';
 import type { HighlightTimer } from './highlight-timer';
 import type { RowHeadings } from './row-headings';
 import type { CellPainter } from './cell-painter';
+import type { RowPainter } from './row-painter';
 import type { PlacedWorks } from './placed-works';
 import type { HeldInputs } from './held-inputs';
 import type { RowsAsked } from './rows-asked';
@@ -92,9 +87,16 @@ import type { KeyboardPlace } from './keyboard-place';
 import type { HeaderControls } from './header-controls';
 import type { FocusKeys } from './focus-keys';
 import type { GridPresses } from './grid-presses';
-import type { OpenEdit } from './open-edit';
 import type { HeaderPresses } from './header-presses';
 import type { RootKeys } from './root-keys';
+import type { RowsInHand } from './rows-in-hand';
+import type { ColumnWidths } from './column-widths';
+import type { Selection } from '../selection/selection';
+import type { OpenEdit } from './open-edit';
+import type { PaintedCells } from './painted-cells';
+import type { TextFit } from './text-fit';
+import type { KeptSelection } from './kept-selection';
+import type { SettledMark } from './settled-mark';
 
 /** What the parts of a grid ask of it. */
 export interface GridHost<Row> {
@@ -119,17 +121,16 @@ export interface GridHost<Row> {
     readonly state: GridSourceState<Row>;
     /** The rows asked of the source (ADR-0001), and what waits for the Focus's among them. */
     readonly rowsAsked: RowsAsked<Row>;
-    /** The row an edit on a cell would be of: none while the rows fly past, but for a Pinned Row's (ADR-0004,
-     * ADR-0600). */
-    rowInHand(at: CellPosition): { readonly row: Row } | undefined;
+    /** The rows the grid has in hand, by their place in the result (ADR-0001, ADR-0600). */
+    readonly inHand: RowsInHand<Row>;
+    /** Which rows and cells are painted now, and the one that stands for the Focus (ADR-0033). */
+    readonly painted: PaintedCells<Row>;
     /** The order the grid's own gestures are judged under: the source's Row Sequence Version carried past every change of
      * source, so a gesture taken under one source is never taken as under the next. Never handed to a Consumer, who is
      * handed the source's own, `state.rowSequenceVersion` (ADR-0142). */
     sequence(state?: GridSourceState<Row>): number;
     /** The order and the source the rows stand in now, for something that names them by position to be taken against. */
     orderNow(): OrderTaken;
-    /** The set of rows a view handed back is about to show (ADR-0331), or none. */
-    readonly rowSetAhead: number | undefined;
     /** Whether the order something named a row under is still the order of the rows held now (ADR-0011). */
     stillUnder(given: OrderTaken): boolean;
     /** The Row Sequence Version every value handed to a Consumer carries. */
@@ -144,9 +145,6 @@ export interface GridHost<Row> {
     turnPageTo(row: number): void;
     /** The grid's rows and columns, and its Merged Cells. */
     readonly extent: GridExtent;
-    /** The names of the columns the grid last reconciled with. A handler may have handed over others since, which
-     * `options` holds. */
-    readonly columnNames: readonly string[];
     /** The rows the last pass resolved to paint, or none before the first. */
     readonly visible: RowRange | undefined;
     /** Whether the rows are painted as Placeholders, during a fling (ADR-0004). */
@@ -192,36 +190,12 @@ export interface GridHost<Row> {
     readonly referenceDrag: ReferenceDrag<Row>;
     /** The fill handle, and a Fill by touch. */
     readonly fillHandle: FillHandle<Row>;
-    /** The row at a position, where the Window holds it or the source hands it as a Pinned Row, or none. */
-    rowAt(row: number): { readonly row: Row } | undefined;
-    /** The row at a position of the result, in the Window or among the rows the source names beyond it (ADR-0440
-     * section 5): for the Formula Bar and an open edit, which may stand on a row not shown. */
-    heldRowAt(row: number): { readonly row: Row } | undefined;
-    /** Whether a row is among those painted now, its data in hand. */
-    rowIsPainted(row: number): boolean;
-    /** Whether a cell is in the DOM now: its row painted with its data, and its column pinned or in the horizontal
-     * slice, never mid-fling, when the scrollable cells are skipped (ADR-0004, ADR-0033). */
-    cellIsPainted(position: CellPosition): boolean;
-    /** The row in hand that answers for a cell: its own, or a Merged Cell's first row, held beyond the Window
-     * (ADR-0877). */
-    rowOf(at: CellPosition): { readonly row: Row } | undefined;
-    /** The cells the cell at a position takes: its own, or those of the Merged Cell it is part of (ADR-0877). */
-    spanOf(at: CellPosition): SelectionRange;
-    /** The number the grid's words name a row by (ADR-0731): the Consumer's, else its place in the order, from 1. */
-    rowNumberOf(index: number): number;
-    /** That number as the words hold it. */
-    rowNumbered(index: number): string;
     /** The Row Headings (ADR-0050): their width, what each says, and what the Selection marks them by. */
     readonly rowHeadings: RowHeadings<Row>;
     /** The rows as painted, and the row a press on one acts on now (ADR-0142). */
     readonly pressedRows: PressedRows<Row>;
     /** Where the column of a name stands, or none where the grid shows no such column. */
     columnNamed(name: string): number | undefined;
-    /** The id a painted cell carries, by which the Focus is announced (ADR-0033). */
-    cellId(position: CellPosition): string;
-    /** The painted cell that stands for the Focus to assistive technology: its own, or, on a Merged Cell whose first
-     * cell is scrolled away, the first of its cells on screen (ADR-0877 section 5). */
-    cellNaming(focus: CellPosition): CellPosition | undefined;
     /** The Row Marks (ADR-0043): who holds them, and the header's checkbox. */
     readonly rowMarks: GridMarks<Row>;
     /** Find and Replace: what is searched for, and the matches as painted (ADR-0332). */
@@ -233,11 +207,6 @@ export interface GridHost<Row> {
     /** The buttons in the rows' cells: actions, toggles, Cell Buttons and checkboxes (ADR-0020, ADR-0710, ADR-0734,
      * ADR-0850). */
     readonly buttons: RowButtons<Row>;
-    /** The room a cell's icon takes beside its text (ADR-0771), or none. */
-    cellIconRoomPx(row: Row, column: GridColumn<Row>): number;
-    /** The room a row's toggle takes in its column's cells (ADR-0710): kept in every one of them, as wide as a Header
-     * Group's, and as much again for each level its row stands in (ADR-0860). */
-    toggleRoomPx(column: string, row: Row): number;
     /** The box the rows are painted in, which a press on a cell is aimed at. */
     readonly viewport: HTMLElement;
     /** The Viewport's rows, apart from its layers, the Keyboard Field and the Cell Editor (ADR-0610). */
@@ -251,9 +220,6 @@ export interface GridHost<Row> {
     readonly rowPanels: RowPanelSlots<Row>;
     /** The keyboard's way into a Row Panel and back (ADR-0876 section 6). */
     readonly panelKeyboard: RowPanelKeyboard<Row>;
-    /** The heights of the Row Panels open now (ADR-0876). Their room is painted only where something fills it: a grid
-     * given no `rowPanel` would show the reader a gap that says nothing. */
-    rowPanelHeightsNow(): RowHeights | undefined;
     /** The Keyboard Field, where a key typed on a cell lands (ADR-0080). */
     readonly keyField: HTMLInputElement;
     /** What is typed with no edit open: the Keyboard Field, and what an IME composes in it (ADR-0080). */
@@ -288,22 +254,21 @@ export interface GridHost<Row> {
     readonly layers: SelectionPainter<Row>;
     /** What paints a cell: its text or the number it does not fit, its look, and what stands beside its text. */
     readonly cells: CellPainter<Row>;
+    /** The rows as painted, and what paints each again only where what it shows has changed (ADR-0003). */
+    readonly rowPainter: RowPainter<Row>;
     /** What takes the Change Highlights away once their time is up (ADR-0068). */
     readonly highlights: HighlightTimer<Row>;
     /** The columns' geometry, and what places a cell by it. */
     readonly styles: ColumnStyles;
+    /** How wide each column stands: what its cells and its header have needed so far (ADR-0016). */
+    readonly columnWidths: ColumnWidths<Row>;
+    /** How the cells' text fits: the widths it is judged by, the heights its lines ask of the rows, and what is cut
+     * (ADR-0016, ADR-0872). */
+    readonly textFit: TextFit<Row>;
     /** The Cell Appearances the Consumer declared, resolved to the classes a cell wears (ADR-0050). */
     readonly appearances: RowAppearances<Row>;
-    /** A cell's appearance as the Consumer answers it, checked, for a cell asked about by itself. */
-    appearanceOf(row: Row, column: GridColumn<Row>): CellAppearance | undefined;
-    /** The widths a cell's text is judged by, made as the grid took its options. */
-    readonly widths: CellWidths;
-    /** The same, for a row to be painted again when they are others (ADR-0003). */
-    readonly cellWidths: CellWidths | undefined;
-    /** The Auto widths as resolved, one for each column (ADR-0004). */
-    readonly autoWidths: readonly AutoWidth[];
-    /** A column's width as a double click on its grip fits it, from the rows painted (ADR-0016). */
-    fittedPx(index: number): number;
+    /** The fonts the grid and its cells are painted in, as the browser measured them (ADR-0630, ADR-0875). */
+    readonly fonts: GridFonts<Row>;
     /** How many Device Pixels a CSS pixel is, as the browser reports it (ADR-0090). */
     readonly devicePixelRatio: number | undefined;
     /** The Formula Bar's band and its fields (ADR-0051). */
@@ -328,21 +293,22 @@ export interface GridHost<Row> {
     readonly geometry: ViewportGeometry | undefined;
     /** How far apart the rows stand (ADR-0870): every one at the grid's row height while no geometry is resolved. */
     readonly placement: RowPlacement;
-    /** The heights the source names, kept to what a grid can scroll where they were counted from its text (ADR-0872,
-     * ADR-0870). */
-    rowHeightsNow(): RowHeights | undefined;
-    /** The wrapped columns laid out by the options in force (ADR-0872), or none while no column wraps. */
-    readonly rowFitting: RowFitting<Row> | undefined;
     /** How far the grid is scrolled across. */
     readonly scrollLeftPx: number;
     /** How far it is scrolled down, in the content's own coordinates. */
     readonly scrollTopPx: number;
     /** Reads the scroller's offsets once more, where a write of the grid's own may have been clamped or another stands. */
     readScroll(): void;
+    /** Takes the offsets a view handed back stood at, which the next resolve keeps inside the rows shown and the pass
+     * writes (ADR-0331). */
+    standAt(topPx: number, leftPx: number): void;
     /** How wide the Viewport shows its content, what a scrollbar takes left out. */
     readonly visibleWidthPx: number;
     /** How tall the Viewport shows its content, the header band counted in. */
     readonly visibleHeightPx: number;
+    /** Whether the box still owes a paint: the browser its sizes, its ceiling or the pass that takes it in, or a fling
+     * its settling. */
+    readonly boxOwed: boolean;
     /** The row under the pointer, painted as hovered (ADR-0029). */
     readonly hover: HoverBand<Row>;
     /** Where a pointer event is among the cells and the headers, read from its own offsets (ADR-0012). */
@@ -374,14 +340,12 @@ export interface GridHost<Row> {
     // The Selection, and what is brought into view.
 
     readonly selection: Selection;
+    /** The Selection, kept only while the positions it is written in stand (ADR-0011), and the views read of it
+     * (ADR-0331). */
+    readonly kept: KeptSelection<Row>;
     /** Whether any rectangle of a Selection meets the painted rows and, on them, a pinned column or the painted slice
      * of the others. Before the first pass nothing is known to be out of view. */
     selectionInView(ranges: readonly SelectionRange[]): boolean;
-    /** The Selection with the order its positions are written under. */
-    readonly held: HeldSelection;
-    /** Drops the Selection where the positions it is written in no longer mean what they meant (ADR-0011): read before a
-     * gesture starts from it. */
-    reconcileSelection(): void;
     /** The Focus a toggle remembers for the columns or the rows that answer it (ADR-0011, ADR-0710). */
     readonly toggledFocus: ToggledFocus<Row>;
     /** Where the first key places the Focus while nothing is selected (ADR-0012): the first cell in view, or none. */
@@ -392,10 +356,6 @@ export interface GridHost<Row> {
     /** The row the Focus lands on when a Column Heading is pressed: the first on screen, so the Viewport does not move
      * (KB-9). */
     readonly firstVisibleRow: number;
-    /** Takes a gesture's Selection; whether it changed anything. */
-    apply(next: Selection): boolean;
-    /** One cell selected and brought into view, where the rows it was found among have just been taken in. */
-    focusAt(target: CellPosition): void;
     /** Scrolls the model to these offsets, the slice resolved there, for the next pass to write with the rows it
      * paints. Whether it moved. */
     stepScroll(topPx: number, leftPx: number): boolean;
@@ -410,6 +370,8 @@ export interface GridHost<Row> {
     readonly message: CellMessage<Row>;
     /** What the grid says to an assistive technology (ADR-0033). */
     readonly live: LiveRegion<Row>;
+    /** The Settled Mark: on the page while the grid owes it nothing (ADR-0220). */
+    readonly settled: SettledMark<Row>;
     /** Another pass is owed: something it paints from has changed. */
     invalidate(): void;
     /** Writes an attribute only when it changed, so an unchanged pass touches nothing. */
@@ -433,10 +395,6 @@ export interface GridHost<Row> {
     /** Opens the Column Panel (ADR-0856): an open edit is committed first, and the panel does not open where it could
      * not be. */
     openColumnPanel(): boolean;
-    /** Whether a Framework Adapter still owes the page a slot's contents, drawn a round trip away (ADR-0410 section 5). */
-    readonly slotsOwed: boolean;
-    /** Answers once every slot's contents stand, or the grid goes. */
-    slotsDrawn(): Promise<void>;
 
     // The Input Order (ADR-0240): what waits behind an answer that is out, and in what turn.
 
@@ -450,16 +408,9 @@ export interface GridHost<Row> {
     readonly works: PlacedWorks<Row>;
     /** Undo and redo through the history a grid is given (ADR-0790). */
     readonly history: HistorySteps<Row>;
-    /** Shows or takes away the Settled Mark (ADR-0220). */
-    showSettled(settled: boolean): void;
-    /** Something the grid was not settled without has ended: whether it is settled now is looked at. */
-    lookSettled(): void;
 
     // What a write goes through, whichever gesture makes it.
 
-    /** The whole text of a cell painted cut or as `####`, or of a header whose label is cut, by the widths the grid
-     * decides both from: none where nothing is cut (ADR-0016, ADR-0859). */
-    cutText(target: CellPosition | { readonly header: number }): string | undefined;
     /** What a write goes through, whichever gesture raised it (ADR-0035, ADR-0380, ADR-0520, ADR-0790). */
     readonly gate: WriteGate<Row>;
     /** The user's own writes, which count as seen for the Overwrite Notice (ADR-0142, D1). */

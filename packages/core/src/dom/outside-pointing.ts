@@ -11,9 +11,8 @@ import type { GridHost } from './grid-host';
 
 /** What pointing at the grid from outside asks of the grid. */
 export type OutsidePointingHost<Row> = Pick<GridHost<Row>,
-    'columnNamed' | 'destroyed' | 'editing' | 'header' | 'headerPx' | 'inputOrder' | 'invalidate' | 'options'
-    | 'pointer' | 'presses' | 'reveals' | 'rowAt' | 'scrollLeftPx' | 'state' | 'styles' | 'totalRows' | 'viewport'
-    | 'visible'>;
+    'columnNamed' | 'destroyed' | 'editing' | 'header' | 'headerPx' | 'inHand' | 'inputOrder' | 'invalidate' | 'options'
+    | 'pointer' | 'presses' | 'reveals' | 'scrollLeftPx' | 'state' | 'styles' | 'totalRows' | 'viewport' | 'visible'>;
 
 // A press handed over whose button is still down (ADR-0058): where it was, on a header or not, and where the pointer
 // stood, to place a header drag by its client delta.
@@ -141,7 +140,7 @@ export class OutsidePointing<Row> {
         } else if (event.shiftKey) {
             press = { kind: 'severalCells' };
         } else {
-            press = { kind: 'cell', row: this.#grid.rowAt(at.row)?.row, column: itemAt(this.#grid.options.columns, at.column).column.name };
+            press = { kind: 'cell', row: this.#grid.inHand.at(at.row)?.row, column: itemAt(this.#grid.options.columns, at.column).column.name };
             this.#handOver(pointedAt, press);
             this.#grid.presses.setDragging(true);
             this.#drag = { from: at, fromHeader: false, x: event.offsetX, clientX: event.clientX };
@@ -235,7 +234,7 @@ export class OutsidePointing<Row> {
         const visible = this.#grid.visible;
         if (visible === undefined) return undefined;
         for (let row = visible.start; row < visible.start + visible.count; row += 1) {
-            const held = this.#grid.rowAt(row);
+            const held = this.#grid.inHand.at(row);
             if (held !== undefined && isRow(held.row)) return row;
         }
         return undefined;
@@ -270,11 +269,11 @@ export class OutsidePointing<Row> {
         if (direction === 'up' || direction === 'down') {
             const next = direction === 'up' ? row - 1 : row + 1;
             if (next < 0 || next >= this.#grid.totalRows) return { kind: 'edge' };
-            const held = this.#grid.rowAt(next);
+            const held = this.#grid.inHand.at(next);
             return held === undefined ? { kind: 'rowNotArrived', column } : { kind: 'cell', row: held.row, column };
         }
         const reached = this.#nearestColumn(from, direction, isColumn);
-        return reached === undefined ? { kind: 'edge' } : { kind: 'cell', row: this.#grid.rowAt(row)?.row, column: reached };
+        return reached === undefined ? { kind: 'edge' } : { kind: 'cell', row: this.#grid.inHand.at(row)?.row, column: reached };
     }
 
     // What one step from a whole column reaches (ADR-0058, "The keyboard"; DC-55): down, the column's first row in
@@ -287,7 +286,7 @@ export class OutsidePointing<Row> {
                 return { kind: 'edge' };
             case 'down': {
                 if (this.#grid.totalRows === 0) return { kind: 'edge' };
-                const first = this.#grid.rowAt(0);
+                const first = this.#grid.inHand.at(0);
                 return first === undefined ? { kind: 'rowNotArrived', column } : { kind: 'cell', row: first.row, column };
             }
             case 'left':

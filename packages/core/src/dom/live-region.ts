@@ -14,8 +14,7 @@ import { editorModeLabelIds } from './open-edit';
 
 /** What the live region asks of the grid. */
 export type LiveRegionHost<Row> = Pick<GridHost<Row>,
-    'destroyed' | 'editing' | 'labelOf' | 'lookSettled' | 'options' | 'reports' | 'root' | 'rowNumbered' | 'selection'
-    | 'showSettled'>;
+    'destroyed' | 'editing' | 'labelOf' | 'options' | 'reports' | 'root' | 'rowHeadings' | 'selection' | 'settled'>;
 
 /** What the grid says, and what it still owes saying. */
 export class LiveRegion<Row> {
@@ -73,7 +72,7 @@ export class LiveRegion<Row> {
             this.say(this.#describe(selection));
             this.#saysSelection = true;
         }
-        this.#grid.lookSettled();
+        this.#grid.settled.look();
     };
 
     // The extent in one sentence, naming the corners by index (ADR-0033), as the C# core words it.
@@ -102,19 +101,19 @@ export class LiveRegion<Row> {
         this.dropOwed();
         if (words !== '' && this.element.textContent === words) {
             this.say('');
-            this.#grid.showSettled(false);
+            this.#grid.settled.show(false);
             this.#cancelOwed = this.#grid.reports.nextFrame(this.#grid.root, () => {
                 this.#cancelOwed = undefined;
                 if (this.#grid.destroyed) return;
                 this.say(words);
-                this.#grid.lookSettled();
+                this.#grid.settled.look();
             });
             return;
         }
         if (words !== '') this.say(words);
         // A Selection's sentence that was owed is owed no longer, and no pass follows a refusal to look again: left
         // unread, the Settled Mark stayed off until something else repainted (ADR-0220).
-        this.#grid.lookSettled();
+        this.#grid.settled.look();
     }
 
     // A sentence a refusal or a held edit says (A11Y-15, A11Y-16). The Consumer's empty words silence it (ADR-0203): the
@@ -140,7 +139,7 @@ export class LiveRegion<Row> {
         const spills = refusal.kind === 'paste' && refusal.reason === 'shapeMismatch' && this.#grid.options.pasteMaySpill;
         const id = refusal.kind === 'copy' ? copyRefusalLabelIds[refusal.reason] : spills ? shapeMismatchMaySpillLabelId : pasteRefusalLabelIds[refusal.reason];
         const words = this.#grid.labelOf(id);
-        const numbered = row === undefined ? words : words.replaceAll(rowPlaceholder, this.#grid.rowNumbered(row));
+        const numbered = row === undefined ? words : words.replaceAll(rowPlaceholder, this.#grid.rowHeadings.numbered(row));
         if (column === undefined || !numbered.includes(columnPlaceholder)) return numbered;
         const refused = headerOf(itemAt(this.#grid.options.columns, column));
         // As text, never as a replacement pattern: a header may hold `$&`.

@@ -22,9 +22,9 @@ import type { DroppedAim } from './dropped-aim';
 
 /** What the buttons in the rows asks of the grid. */
 export type RowButtonsHost<Row> = Pick<GridHost<Row>,
-    'apply' | 'cellBoxPx' | 'commits' | 'editor' | 'entries' | 'extent' | 'gate' | 'invalidate' | 'keyboard' | 'labelOf'
-    | 'live' | 'openEdit' | 'options' | 'pointed' | 'popovers' | 'pressedRows' | 'reconcileSelection' | 'root' | 'rowAt'
-    | 'scroller' | 'selection' | 'sequence' | 'source' | 'toggledFocus'>;
+    'cellBoxPx' | 'commits' | 'editor' | 'entries' | 'extent' | 'gate' | 'inHand' | 'invalidate' | 'kept' | 'keyboard'
+    | 'labelOf' | 'live' | 'openEdit' | 'options' | 'pointed' | 'popovers' | 'pressedRows' | 'root' | 'scroller'
+    | 'selection' | 'sequence' | 'source' | 'toggledFocus'>;
 
 /** A press on an action's button, from its mousedown until its click (ADR-0142): what the button stood for
  * when it was pressed. */
@@ -129,7 +129,7 @@ export class RowButtons<Row> {
             // As a press on any other part of the cell places it (ADR-0012).
             const cell = cellPosition(row, at);
             const focus = this.#grid.selection.focus;
-            if (focus === undefined || !sameCell(focus, cell)) this.#grid.apply(Selection.empty.click(cell, this.#grid.extent));
+            if (focus === undefined || !sameCell(focus, cell)) this.#grid.kept.apply(Selection.empty.click(cell, this.#grid.extent));
             // Asked for what it already is, as a second press on what the first has changed: no answer will come.
             this.#grid.toggledFocus.keepOnRow(toggles.isOpen(now.row) === opens ? undefined : { column, index: row, row: now.row, open: opens });
         }
@@ -171,11 +171,11 @@ export class RowButtons<Row> {
 
     // The Focus's row, where its cell carries a Cell Button (ADR-0734 section 4): none over a row not in hand.
     atFocus(): { readonly pressed: PressedRow<Row>; readonly resolved: ResolvedColumn<Row> } | undefined {
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         const focus = this.#grid.selection.focus;
         if (focus === undefined || focus.column >= this.#grid.options.columns.length) return undefined;
         const resolved = itemAt(this.#grid.options.columns, focus.column);
-        const held = this.#grid.rowAt(focus.row);
+        const held = this.#grid.inHand.at(focus.row);
         if (held === undefined || this.cellButtonOf(held.row, resolved) === undefined) return undefined;
         return { pressed: { row: held.row, index: focus.row, sequence: this.#grid.sequence(), source: this.#grid.source }, resolved };
     }
@@ -207,7 +207,7 @@ export class RowButtons<Row> {
     besideFocus(): { readonly row: Row; readonly cell: CellPosition; readonly column: ResolvedColumn<Row>; readonly declared: GridCellButton } | undefined {
         const focus = this.#grid.selection.focus;
         if (this.#grid.options.cellPaint.cellButton === undefined || focus === undefined || this.#grid.openEdit !== undefined || focus.column >= this.#grid.options.columns.length) return undefined;
-        const held = this.#grid.rowAt(focus.row);
+        const held = this.#grid.inHand.at(focus.row);
         const column = itemAt(this.#grid.options.columns, focus.column);
         const declared = held === undefined ? undefined : this.cellButtonOf(held.row, column);
         return held === undefined || declared?.atFocus !== true ? undefined : { row: held.row, cell: focus, column, declared };
@@ -220,7 +220,7 @@ export class RowButtons<Row> {
         if (this.#grid.pointed.now()) return;
         const column = resolved.column.name;
         this.#grid.source.publishGathered?.();
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         const now = pressed.source !== this.#grid.source || left ? { refused: 'rowLeftTheWindow' as const } : this.#grid.pressedRows.now(pressed);
         const at = this.#grid.options.columns.findIndex(each => each.column.name === column);
         const row = 'refused' in now ? undefined : this.#grid.pressedRows.positionOf(now.row, pressed.index);
@@ -232,7 +232,7 @@ export class RowButtons<Row> {
         // As a press on any other part of the cell places it (ADR-0012).
         const cell = cellPosition(row, at);
         const focus = this.#grid.selection.focus;
-        if (focus === undefined || !sameCell(focus, cell)) this.#grid.apply(Selection.empty.click(cell, this.#grid.extent));
+        if (focus === undefined || !sameCell(focus, cell)) this.#grid.kept.apply(Selection.empty.click(cell, this.#grid.extent));
         if (!this.#grid.entries.isEditableCell(cell)) {
             this.#grid.entries.tellEditNotOpened(cell);
             this.#grid.live.sayRefusal(this.#grid.labelOf(rowCommandRefusalId));
@@ -273,7 +273,7 @@ export class RowButtons<Row> {
         if (actions.length <= 1 || interactive.action >= actions.length) return undefined;
         // A chosen action a new version of its row withholds is no choice: its button is gone, and Space would fire
         // what nobody can see (ADR-0020's note of 2026-12-10). A row not in hand paints no button to judge.
-        const held = resolved.withholds ? this.#grid.rowAt(interactive.cell.row) : undefined;
+        const held = resolved.withholds ? this.#grid.inHand.at(interactive.cell.row) : undefined;
         return held === undefined || resolved.offers(held.row, itemAt(actions, interactive.action)) ? interactive : undefined;
     }
 
@@ -330,7 +330,7 @@ export class RowButtons<Row> {
         const left = action.direction === 'left';
         if (!left && action.direction !== 'right') return undefined;
         if (action.kind !== 'move' && action.kind !== 'moveToEdge') return undefined;
-        const held = resolved.withholds ? this.#grid.rowAt(choice.cell.row) : undefined;
+        const held = resolved.withholds ? this.#grid.inHand.at(choice.cell.row) : undefined;
         const offered = resolved.actions.map((each, at) => (held === undefined || resolved.offers(held.row, each) ? at : -1)).filter(at => at !== -1);
         if (action.kind === 'moveToEdge') return defined(left ? offered[0] : offered.at(-1), 'the chosen action\'s cell carries an action');
         const next = left ? offered.findLast(at => at < choice.action) : offered.find(at => at > choice.action);

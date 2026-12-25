@@ -19,10 +19,10 @@ import { frameBox, frameButton } from './touch-frame';
 
 /** What the fill handle asks of the grid. */
 export type FillHandleHost<Row> = Pick<GridHost<Row>,
-    'apply' | 'destroyed' | 'editing' | 'extent' | 'gate' | 'geometry' | 'handedVersion' | 'ids' | 'inputOrder'
-    | 'invalidate' | 'labelOf' | 'live' | 'options' | 'pointer' | 'presses' | 'readableEdge' | 'reconcileSelection'
-    | 'root' | 'scroller' | 'scrollLeftPx' | 'selection' | 'sequence' | 'source' | 'styles' | 'touch' | 'visible'
-    | 'visualViewport' | 'writeKeys'>;
+    'destroyed' | 'editing' | 'extent' | 'gate' | 'geometry' | 'handedVersion' | 'ids' | 'inputOrder' | 'invalidate'
+    | 'kept' | 'labelOf' | 'live' | 'options' | 'pointer' | 'presses' | 'readableEdge' | 'root' | 'scroller'
+    | 'scrollLeftPx' | 'selection' | 'sequence' | 'source' | 'styles' | 'touch' | 'visible' | 'visualViewport'
+    | 'writeKeys'>;
 
 // A Fill by touch standing (ADR-0045 Q10, ADR-0700 section 11): the source, and the order and the source it was taken
 // under, as a fill-handle drag's are; the bar that applies or cancels it; and what the handle has reached, the cell and
@@ -169,7 +169,7 @@ export class FillHandle<Row> {
         // A release back inside the source raises nothing, under any order.
         if (decision === undefined) return;
         this.#grid.source.publishGathered?.();
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         if (drag.binding !== this.#grid.source) {
             this.#grid.live.refuse({ kind: 'paste', reason: 'sourceChanged' });
             return;
@@ -194,7 +194,7 @@ export class FillHandle<Row> {
     // Selection Handle stood, a drag of it previews the cells the Fill would write, and a bar across the bottom of the
     // visual viewport says so and holds Cancel and Apply. Nothing is written until Apply.
     enterPreview(): void {
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         const source = fillHandleRange(this.#grid.selection);
         if (this.#grid.destroyed || source === undefined || this.#grid.editing || this.#grid.options.onFill === undefined) return;
         this.cancelPreview();
@@ -299,7 +299,7 @@ export class FillHandle<Row> {
     // the source moved while the Consumer filled, or the Selection is no longer the source, nothing is placed
     // (ADR-0011).
     #selectFilled(source: SelectionRange, target: SelectionRange, sequence: number, binding: GridSource<Row>): void {
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         if (this.#grid.destroyed || sequence !== this.#grid.sequence() || binding !== this.#grid.source) return;
         const current = this.#grid.selection;
         const focus = current.focus;
@@ -309,6 +309,6 @@ export class FillHandle<Row> {
         const extent = this.#grid.extent;
         const filled = boundingRange(source, target);
         if (bottomRow(filled) >= extent.rowCount || rightColumn(filled) >= extent.columnCount) return;
-        if (this.#grid.apply(current.place(filled, focus, extent))) this.#grid.invalidate();
+        if (this.#grid.kept.apply(current.place(filled, focus, extent))) this.#grid.invalidate();
     }
 }

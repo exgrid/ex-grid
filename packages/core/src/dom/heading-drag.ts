@@ -9,9 +9,9 @@ import type { GridHost } from './grid-host';
 
 /** What a drag across the Headings asks of the grid. */
 export type HeadingDragHost<Row> = Pick<GridHost<Row>,
-    'apply' | 'bandHeightPx' | 'barPx' | 'cellLeftPx' | 'commits' | 'edgeScroll' | 'extent' | 'firstVisibleColumn'
-    | 'firstVisibleRow' | 'geometry' | 'header' | 'headerPresses' | 'inputOrder' | 'invalidate' | 'keyboard' | 'options'
-    | 'pointer' | 'presses' | 'root' | 'scroller' | 'scrollLeftPx' | 'scrollTopPx' | 'selection' | 'styles'
+    'bandHeightPx' | 'barPx' | 'cellLeftPx' | 'commits' | 'edgeScroll' | 'extent' | 'firstVisibleColumn'
+    | 'firstVisibleRow' | 'geometry' | 'header' | 'headerPresses' | 'inputOrder' | 'invalidate' | 'kept' | 'keyboard'
+    | 'options' | 'pointer' | 'presses' | 'root' | 'scroller' | 'scrollLeftPx' | 'scrollTopPx' | 'selection' | 'styles'
     | 'visibleHeightPx' | 'visibleWidthPx'>;
 
 /** Follows a press on a Column or a Row Heading: the whole columns or rows it selects as it is dragged, and the tip that says how many. */
@@ -83,7 +83,7 @@ export class HeadingDrag<Row> {
     // the grid's edge. Whether the Selection changed.
     extendTo(row: number, column: number): boolean {
         const current = this.#grid.selection;
-        return this.#grid.apply(this.#axis === 'rows' ? current.extendToRow(row, this.#grid.extent, this.#grid.firstVisibleColumn)
+        return this.#grid.kept.apply(this.#axis === 'rows' ? current.extendToRow(row, this.#grid.extent, this.#grid.firstVisibleColumn)
             : current.extendToColumn(column, this.#grid.extent, this.#grid.firstVisibleRow));
     }
 
@@ -123,11 +123,11 @@ export class HeadingDrag<Row> {
         const current = this.#grid.selection;
         const first = this.#grid.firstVisibleColumn;
         if (toggles && current.coversRow(row, extent)) {
-            this.#grid.apply(current.toggleRow(row, extent, first));
+            this.#grid.kept.apply(current.toggleRow(row, extent, first));
             this.#grid.presses.setDragging(false);
             return;
         }
-        this.#grid.apply(extendsSelection ? current.extendToRow(row, extent, first)
+        this.#grid.kept.apply(extendsSelection ? current.extendToRow(row, extent, first)
             : toggles ? current.toggleRow(row, extent, first)
                 : current.selectRow(row, extent, first));
         this.#pressed = undefined;
@@ -147,11 +147,11 @@ export class HeadingDrag<Row> {
         const current = this.#grid.selection;
         const first = this.#grid.firstVisibleRow;
         if (toggles && current.coversColumn(column, extent)) {
-            this.#grid.apply(current.toggleColumn(column, extent, first));
+            this.#grid.kept.apply(current.toggleColumn(column, extent, first));
             this.#grid.presses.setDragging(false);
             return;
         }
-        this.#grid.apply(extendsSelection ? current.extendToColumn(column, extent, first)
+        this.#grid.kept.apply(extendsSelection ? current.extendToColumn(column, extent, first)
             : toggles ? current.toggleColumn(column, extent, first)
                 : current.selectColumn(column, extent, first));
         this.#pressed = undefined;
@@ -174,7 +174,7 @@ export class HeadingDrag<Row> {
             const geometry = this.#grid.geometry;
             const row = geometry?.rowAt(geometry.contentOffsetAt(this.#grid.scrollTopPx) + y);
             if (row === undefined) return;
-            if (this.#grid.apply(this.#grid.selection.extendToRow(row, this.#grid.extent, this.#grid.firstVisibleColumn))) this.#grid.invalidate();
+            if (this.#grid.kept.apply(this.#grid.selection.extendToRow(row, this.#grid.extent, this.#grid.firstVisibleColumn))) this.#grid.invalidate();
             this.#grid.edgeScroll.pointerAt(x, y);
             return;
         }
@@ -188,7 +188,7 @@ export class HeadingDrag<Row> {
             this.#grid.invalidate();
             if (!this.#dragging) return;
         }
-        if (this.#grid.apply(this.#grid.selection.extendToColumn(column, this.#grid.extent, this.#grid.firstVisibleRow))) this.#grid.invalidate();
+        if (this.#grid.kept.apply(this.#grid.selection.extendToColumn(column, this.#grid.extent, this.#grid.firstVisibleRow))) this.#grid.invalidate();
         this.#grid.edgeScroll.pointerAt(x, y);
     }
 

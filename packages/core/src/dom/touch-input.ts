@@ -12,11 +12,10 @@ import type { ClientPoint } from './open-edit';
 
 /** What touch asks of the grid. */
 export type TouchInputHost<Row> = Pick<GridHost<Row>,
-    'apply' | 'bands' | 'cellLeftPx' | 'columnDrag' | 'commits' | 'contextMenu' | 'destroyed' | 'edgeScroll' | 'editor'
-    | 'entries' | 'extent' | 'fillHandle' | 'geometry' | 'inputOrder' | 'invalidate' | 'keyboard' | 'keyField'
-    | 'layers' | 'openEdit' | 'options' | 'point' | 'pointed' | 'pointer' | 'presses' | 'reconcileSelection' | 'reports'
-    | 'root' | 'rowPanels' | 'scrollLeftPx' | 'scrollTopPx' | 'selection' | 'sequence' | 'spacer' | 'styles'
-    | 'viewport' | 'visible'>;
+    'bands' | 'cellLeftPx' | 'columnDrag' | 'commits' | 'contextMenu' | 'destroyed' | 'edgeScroll' | 'editor'
+    | 'entries' | 'extent' | 'fillHandle' | 'geometry' | 'inputOrder' | 'invalidate' | 'kept' | 'keyboard' | 'keyField'
+    | 'layers' | 'openEdit' | 'options' | 'point' | 'pointed' | 'pointer' | 'presses' | 'reports' | 'root' | 'rowPanels'
+    | 'scrollLeftPx' | 'scrollTopPx' | 'selection' | 'sequence' | 'spacer' | 'styles' | 'viewport' | 'visible'>;
 
 // The Selection Handle as its layer drew it (ADR-0700): its box's top-left in the layer, and the layer.
 interface DrawnSelectionHandle {
@@ -293,10 +292,10 @@ export class TouchInput<Row> {
     #openMenu(at: CellPosition, leftPx: number, topPx: number, client: ClientPoint): void {
         this.#grid.inputOrder.answer();
         if (!this.#grid.commits.commit()) return;
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         this.#grid.keyboard.keepTab();
         const selection = this.#grid.selection;
-        if (!selection.contains(at)) this.#grid.apply(selection.click(at, this.#grid.extent));
+        if (!selection.contains(at)) this.#grid.kept.apply(selection.click(at, this.#grid.extent));
         this.#grid.contextMenu.open(at, leftPx, topPx, client);
     }
 
@@ -305,10 +304,10 @@ export class TouchInput<Row> {
      * software keyboard opens for it in this gesture (ADR-0261). */
     edit(at: CellPosition, client: ClientPoint | undefined): void {
         if (this.#grid.openEdit !== undefined) return;
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         this.#grid.inputOrder.answer();
         if (this.#grid.entries.isEditableCell(at)) {
-            this.#grid.apply(this.#grid.selection.click(at, this.#grid.extent));
+            this.#grid.kept.apply(this.#grid.selection.click(at, this.#grid.extent));
             if (!this.#grid.entries.typesInto(at)) return;
             this.#framedFrom = client;
             try {
@@ -423,7 +422,7 @@ export class TouchInput<Row> {
             return false;
         }
         const next = selectionHandleMove(this.#grid.selection, at, this.#grid.extent);
-        return next !== undefined && this.#grid.apply(next);
+        return next !== undefined && this.#grid.kept.apply(next);
     }
 
     // The finger lifted from the handle. One that never moved was a tap where the handle's box lies over the cells:
@@ -439,7 +438,7 @@ export class TouchInput<Row> {
         if (this.#grid.openEdit?.dialog?.stage !== undefined) return;
         if (drag === undefined || drag.moved || down === undefined || this.#grid.sequence() !== drag.version) return;
         this.#grid.inputOrder.answer();
-        if (!this.#grid.selection.contains(down)) this.#grid.apply(this.#grid.selection.click(down, this.#grid.extent));
+        if (!this.#grid.selection.contains(down)) this.#grid.kept.apply(this.#grid.selection.click(down, this.#grid.extent));
     }
 
     /** The grid's drag is over: the handle's ends with it. */

@@ -21,12 +21,13 @@ import { writeAttribute } from './own-styles';
 import type { GridHost } from './grid-host';
 import { editorModeLabelIds, type OpenEdit } from './open-edit';
 import type { RowBand } from './row-bands';
+import { spanOf } from '../selection/selection';
 
 /** What placing the Cell Editor asks of the grid. */
 export type EditorPlaceHost<Row> = Pick<GridHost<Row>,
-    'appearances' | 'autoWidths' | 'bandHeightPx' | 'bands' | 'colouredText' | 'editedRow' | 'editText' | 'entries'
-    | 'geometry' | 'labelOf' | 'message' | 'openEdit' | 'options' | 'pager' | 'placement' | 'root' | 'rowAt'
-    | 'rowNumbered' | 'scrollTopPx' | 'spanOf' | 'state' | 'styles' | 'visible' | 'visibleHeightPx' | 'widths'>;
+    'appearances' | 'bandHeightPx' | 'bands' | 'colouredText' | 'columnWidths' | 'editedRow' | 'editText' | 'entries'
+    | 'extent' | 'geometry' | 'inHand' | 'labelOf' | 'message' | 'openEdit' | 'options' | 'pager' | 'placement' | 'root'
+    | 'rowHeadings' | 'scrollTopPx' | 'state' | 'styles' | 'textFit' | 'visible' | 'visibleHeightPx'>;
 
 /** Lays the Cell Editor over its cell: its box, its text's place in it, its look, and what it is called. */
 export class EditorPlace<Row> {
@@ -58,7 +59,7 @@ export class EditorPlace<Row> {
         if (declared === undefined) return undefined;
         const { cell } = edit;
         // Away, the rows shown are another set's: the look is the edit's own row's (ADR-0331 §5).
-        const row = this.#grid.editedRow.away(edit) ? edit.awayRow ?? edit.openedOn : this.#grid.rowAt(cell.row)?.row ?? edit.openedOn;
+        const row = this.#grid.editedRow.away(edit) ? edit.awayRow ?? edit.openedOn : this.#grid.inHand.at(cell.row)?.row ?? edit.openedOn;
         return checkedAppearance(declared(row, itemAt(this.#grid.options.columns, cell.column).column));
     }
 
@@ -116,7 +117,7 @@ export class EditorPlace<Row> {
             writeAttribute(field, 'aria-invalid', edit.error === undefined ? undefined : 'true');
             writeAttribute(field, 'aria-describedby', edit.error === undefined ? undefined : this.#grid.message.element.id);
             writeAttribute(field, 'aria-label', this.#grid.labelOf(gridLabelIds.cellEditor)
-                .replaceAll('{column}', itemAt(this.#grid.options.columns, edit.cell.column).header).replaceAll('{row}', this.#grid.rowNumbered(edit.cell.row)));
+                .replaceAll('{column}', itemAt(this.#grid.options.columns, edit.cell.column).header).replaceAll('{row}', this.#grid.rowHeadings.numbered(edit.cell.row)));
             writeAttribute(field, 'aria-description', this.#grid.labelOf(editorModeLabelIds[edit.mode]));
         }
         edit.slot?.review();
@@ -147,14 +148,14 @@ export class EditorPlace<Row> {
     #lineStyle(edit: OpenEdit<Row>, grows: boolean): string {
         const linePx = this.#widthsOf(edit).lines.heightPxFor(1);
         const { heightPx, style } = this.#heightOf(edit, linePx, grows);
-        const row = this.#grid.rowAt(edit.cell.row)?.row ?? edit.openedOn;
+        const row = this.#grid.inHand.at(edit.cell.row)?.row ?? edit.openedOn;
         return (linePx > this.#grid.options.metrics.rowHeightPx ? `; line-height: ${Math.min(linePx, heightPx)}px` : '')
             + this.textStyle(row, itemAt(this.#grid.options.columns, edit.cell.column).column, heightPx, linePx, this.widthPxUnder(edit.cell)) + style;
     }
 
     // The widths the editor's text is laid out by: those of the font it is shown in, its cell's own where that has one.
     #widthsOf(edit: OpenEdit<Row>): TextWidths {
-        return this.#grid.widths.of(this.#appearanceOf(edit));
+        return this.#grid.textFit.widths.of(this.#appearanceOf(edit));
     }
 
     // How tall an editor whose text asks for `neededPx` stands: its cell's height, or that much where it grows over the rows
@@ -176,7 +177,7 @@ export class EditorPlace<Row> {
     // The cells a field over the cell `at` covers: its own, or its Merged Cell's (ADR-0877). One that runs on below the Pinned
     // Rows is covered in their band alone, which clips the field, so that what is typed never scrolls away from it.
     spanUnder(at: CellPosition): SelectionRange {
-        const span = this.#grid.spanOf(at);
+        const span = spanOf(at, this.#grid.extent);
         const band = this.#grid.bands.bandOf(at.row);
         const rows = band === undefined ? undefined : this.#grid.bands.rowsOf(band);
         if (rows === undefined) return span;
@@ -193,7 +194,7 @@ export class EditorPlace<Row> {
     // The width declared for the cell a field lies over, or for its Merged Cell (ADR-0877).
     widthPxUnder(at: CellPosition): number {
         const span = this.#grid.state.mergedCells?.at(at);
-        return span === undefined ? itemAt(this.#grid.options.columns, at.column).spec.resolveWidthPx(itemAt(this.#grid.autoWidths, at.column)) : declaredWidthPxOf(span, this.#grid.styles.geometry);
+        return span === undefined ? itemAt(this.#grid.options.columns, at.column).spec.resolveWidthPx(itemAt(this.#grid.columnWidths.autoWidths, at.column)) : declaredWidthPxOf(span, this.#grid.styles.geometry);
     }
 
     // The indent a field over a cell `widthPx` wide keeps at its left: its cell's, where the cell's text is aligned there.
@@ -211,7 +212,7 @@ export class EditorPlace<Row> {
         const { lines, lineMetrics } = this.#widthsOf(edit);
         const { column } = itemAt(this.#grid.options.columns, edit.cell.column);
         const widthPx = this.widthPxUnder(edit.cell);
-        const row = this.#grid.rowAt(edit.cell.row)?.row ?? edit.openedOn;
+        const row = this.#grid.inHand.at(edit.cell.row)?.row ?? edit.openedOn;
         const layout = this.#grid.options.cellPaint.layoutOf(row, column);
         const indentPx = this.#indentPxOf(row, column, layout, widthPx);
         const count = lineCount(this.#grid.editText.of(edit), lineMetrics.contentWidthPx(widthPx) - indentPx - edgePx, lineMetrics, Number.POSITIVE_INFINITY);

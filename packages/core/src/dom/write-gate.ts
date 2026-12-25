@@ -17,8 +17,8 @@ import type { OpenEdit } from './open-edit';
 
 /** What a write's way to the Consumer asks of the grid. */
 export type WriteGateHost<Row> = Pick<GridHost<Row>,
-    'aims' | 'apply' | 'extent' | 'firstVisibleCell' | 'inputOrder' | 'labelOf' | 'live' | 'options'
-    | 'reconcileSelection' | 'selection' | 'sequence' | 'source' | 'state' | 'userWrites'>;
+    'aims' | 'extent' | 'firstVisibleCell' | 'inputOrder' | 'kept' | 'labelOf' | 'live' | 'options' | 'selection'
+    | 'sequence' | 'source' | 'state' | 'userWrites'>;
 
 /** What every write the grid raises goes through, whichever gesture raised it. */
 export class WriteGate<Row> {
@@ -119,7 +119,7 @@ export class WriteGate<Row> {
     // does (ADR-0012). `undefined` once answered.
     target(): Selection | undefined {
         this.#grid.source.publishGathered?.();
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         const dropped = this.#grid.aims.dropped?.reason;
         if (dropped !== undefined) {
             this.#grid.live.refuse({ kind: 'paste', reason: dropped === 'sourceChanged' ? 'sourceChanged' : 'orderMoved' });
@@ -128,7 +128,7 @@ export class WriteGate<Row> {
         const selection = this.#grid.selection;
         if (!selection.isEmpty) return selection;
         const start = this.#grid.firstVisibleCell();
-        if (start !== undefined) this.#grid.apply(selection.click(start, this.#grid.extent));
+        if (start !== undefined) this.#grid.kept.apply(selection.click(start, this.#grid.extent));
         return undefined;
     }
 

@@ -18,11 +18,10 @@ import type { OrderTaken } from './order-taken';
 
 /** What the Context Menu asks of the grid. */
 export type ContextMenuHost<Row> = Pick<GridHost<Row>,
-    'apply' | 'cellLeftPx' | 'columnNames' | 'commits' | 'copies' | 'destroyed' | 'entries' | 'extent' | 'fillHandle'
-    | 'focusKeys' | 'gate' | 'geometry' | 'handedVersion' | 'inputOrder' | 'keyboard' | 'options' | 'orderNow'
-    | 'pastes' | 'pointed' | 'pointer' | 'popovers' | 'reconcileSelection' | 'root' | 'rowEdits' | 'rowResize'
-    | 'scrollLeftPx' | 'scrollTopPx' | 'selection' | 'state' | 'stillUnder' | 'totalRows' | 'touch' | 'turnPageTo'
-    | 'viewport' | 'works' | 'writeKeys'>;
+    'cellLeftPx' | 'commits' | 'copies' | 'destroyed' | 'entries' | 'extent' | 'fillHandle' | 'focusKeys' | 'gate'
+    | 'geometry' | 'handedVersion' | 'inputOrder' | 'kept' | 'keyboard' | 'options' | 'orderNow' | 'pastes' | 'pointed'
+    | 'pointer' | 'popovers' | 'root' | 'rowEdits' | 'rowResize' | 'scrollLeftPx' | 'scrollTopPx' | 'selection'
+    | 'state' | 'stillUnder' | 'totalRows' | 'touch' | 'turnPageTo' | 'viewport' | 'works' | 'writeKeys'>;
 
 /** The commands a Consumer's `contextCommands` answered, checked: a command the menu cannot show or run is the
  * Consumer's defect, refused by name rather than shown as a blank or a button that does nothing. */
@@ -75,7 +74,7 @@ export class ContextMenu<Row> {
         // a contextmenu with no press of its own reads the cell under it now.
         const pressed = this.#press ?? onGrip;
         this.#press = undefined;
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         const at = pressed === undefined ? this.#grid.pointer.cellUnder(event) : pressed.at;
         const topPx = pressed === undefined ? this.#grid.pointer.viewportYOf(event) : pressed.topPx;
         if (at === undefined || topPx === undefined) {
@@ -84,7 +83,7 @@ export class ContextMenu<Row> {
         }
         this.#grid.keyboard.keepTab();
         const selection = this.#grid.selection;
-        if (!selection.contains(at)) this.#grid.apply(selection.click(at, this.#grid.extent));
+        if (!selection.contains(at)) this.#grid.kept.apply(selection.click(at, this.#grid.extent));
         this.open(at, pressed === undefined ? event.offsetX - this.#grid.scrollLeftPx : pressed.leftPx, topPx);
     };
 
@@ -104,7 +103,7 @@ export class ContextMenu<Row> {
     // nothing about the Selection changes. It opens at the Focus cell's corner, where the user's attention
     // already is (ADR-0036).
     openAtFocus(): void {
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         const focus = this.#grid.selection.focus;
         if (focus === undefined || this.#grid.geometry === undefined) return;
         this.#grid.turnPageTo(focus.row);
@@ -136,13 +135,13 @@ export class ContextMenu<Row> {
         // A menu standing goes now, the keyboard back on the grid, so no press reaches its commands while the next
         // menu's are out, and what is typed meanwhile is held for the menu that stands.
         this.#grid.popovers.close(true);
-        const names = this.#grid.columnNames;
+        const names = this.#grid.kept.columnNames;
         // oxlint-disable-next-line ex-grid/no-catch -- an answer given up as an AbortError stands no menu; anything else is rethrown
         this.#grid.works.place(() => Promise.resolve(answer).then(extra => {
             // The Selection the commands act on went with an order, a source or columns that moved meanwhile, as an open
             // menu goes (ADR-0011, ADR-0036), or was placed elsewhere by the Consumer: no menu stands over another
             // Selection.
-            if (this.#grid.destroyed || !this.#grid.stillUnder(against) || !sameItems(this.#grid.columnNames, names)
+            if (this.#grid.destroyed || !this.#grid.stillUnder(against) || !sameItems(this.#grid.kept.columnNames, names)
                 || !sameRanges(this.#grid.selection.ranges, context.selection)) return;
             this.#stand(context, [...core, ...checkedCommands(extra)], against, leftPx, topPx, client);
         }, (error: unknown) => {

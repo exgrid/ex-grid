@@ -27,8 +27,8 @@ import { markKey, type RowPaint } from './row-paint';
 
 /** What painting a cell asks of the grid. */
 export type CellPainterHost<Row> = Pick<GridHost<Row>,
-    'appearanceOf' | 'appearances' | 'buttons' | 'ids' | 'labelOf' | 'markPresses' | 'options' | 'popovers' | 'root'
-    | 'rowFitting' | 'styles' | 'templateCells' | 'toggleRoomPx' | 'widths'>;
+    'appearances' | 'buttons' | 'columnWidths' | 'ids' | 'labelOf' | 'markPresses' | 'options' | 'popovers' | 'root'
+    | 'styles' | 'templateCells' | 'textFit'>;
 
 // The column a row's current match is judged at in the column `c`: a merge's is its first (ADR-0877), so that every cell of it
 // wears the mark.
@@ -124,10 +124,10 @@ export class CellPainter<Row> {
     // stylesheet paints, so that a cell that holds nothing holds no text, to a script or to a screen reader.
     #overhangElement(piece: OverhangPiece, own: boolean, row: Row, heightPx: number): HTMLElement {
         const element = this.#grid.root.ownerDocument.createElement('span');
-        const appearance = this.#grid.appearanceOf(row, itemAt(this.#grid.options.columns, piece.of).column);
+        const appearance = this.#grid.options.cellPaint.appearanceOf(row, itemAt(this.#grid.options.columns, piece.of).column);
         const font = appearance === undefined ? undefined : this.#grid.appearances.styles.overhangClassFor(appearance);
         element.className = font === undefined ? 'ex-overhang' : `ex-overhang ${font}`;
-        const linePx = this.#grid.widths.of(appearance).lines.heightPxFor(1);
+        const linePx = this.#grid.textFit.widths.of(appearance).lines.heightPxFor(1);
         const shiftPx = textShiftPx(piece.vertical, heightPx, linePx);
         writeStyle(element, `left: ${String(piece.leftPx)}px; width: ${String(piece.widthPx)}px; text-align: ${piece.align}${shiftPx === 0 ? '' : `; top: ${String(shiftPx)}px`}`
             + (linePx > this.#grid.options.metrics.rowHeightPx ? `; line-height: ${String(Math.min(linePx, heightPx))}px` : ''));
@@ -150,7 +150,7 @@ export class CellPainter<Row> {
         // and 7); a bold cell is judged by the bold widths (ADR-0016), and one in a font of its own by that font's (ADR-0875).
         const type = cellPaint.cellType === undefined ? column.type : checkedType(cellPaint.cellType(row, column));
         const numeric = cellPaint.cellType === undefined ? columnNumeric : hashesWhenOverflowing(type);
-        const widths = this.#grid.widths.of(appearance?.fontOf(c));
+        const widths = this.#grid.textFit.widths.of(appearance?.fontOf(c));
         const { measure } = widths;
         // The declared width, not the one put on Device Pixels: an Auto column is exactly as wide as its
         // widest estimate, and rounding it must not hash the value it grew for (ADR-0090).
@@ -159,7 +159,7 @@ export class CellPainter<Row> {
         const button = this.#grid.buttons.cellButtonOf(row, itemAt(this.#grid.options.columns, c));
         const layout = cellPaint.layoutOf(row, column);
         const beside = {
-            togglePx: toggles ? this.#grid.toggleRoomPx(column.name, row) : 0, buttonPx: button === undefined || button.atFocus === true ? 0 : this.#grid.options.metrics.menuButtonBandPx,
+            togglePx: toggles ? this.#grid.columnWidths.toggleRoomPx(column.name, row) : 0, buttonPx: button === undefined || button.atFocus === true ? 0 : this.#grid.options.metrics.menuButtonBandPx,
             iconPx: appearance?.drawingOf(c)?.icon === undefined ? 0 : this.#grid.options.metrics.cellIconRoomPx, indentPx: 0,
         };
         // A number is judged with its whole indent, and a text's gives way to its column (ADR-0873's note of 2026-12-25).
@@ -221,18 +221,18 @@ export class CellPainter<Row> {
         const repeated = merged === undefined ? paint.repeated.get(c) : undefined;
         const hides = repeated?.shows === false && state === 'normal' && mark === 'none' && !changed && drawing === undefined && !(toggles && open !== undefined);
         if (repeated !== undefined) cell.classList.add('ex-repeated', ...(repeated.runsOn ? ['ex-repeated-on'] : []));
-        const wrapped = piece === undefined ? this.#grid.rowFitting?.linesOf(row, column.name, heightPx, merged?.declaredWidthPx) : undefined;
+        const wrapped = piece === undefined ? this.#grid.textFit.fitting?.linesOf(row, column.name, heightPx, merged?.declaredWidthPx) : undefined;
         // Lines, and text placed anywhere but at the top, follow the row's height, so a row holding either paints again
         // when that alone changes. One lower than the others may hold lines it shows one of.
         const linePx = widths.lines.heightPxFor(1);
-        if (wrapped !== undefined || layout.vertical !== 'top' || piece !== undefined || linePx > rowHeightPx || (this.#grid.rowFitting !== undefined && paint.heightPx < rowHeightPx)) paint.followsHeight = true;
+        if (wrapped !== undefined || layout.vertical !== 'top' || piece !== undefined || linePx > rowHeightPx || (this.#grid.textFit.fitting !== undefined && paint.heightPx < rowHeightPx)) paint.followsHeight = true;
         const shown = wrapped === undefined ? decision.displayText : wrapped.lines.join('\n');
         // The accessible name is the value wherever what is painted is not (ADR-0016, ADR-0033).
         if (decision.isHashed || shown !== text || filled !== undefined || hides) cell.setAttribute('aria-label', text);
         if (merged !== undefined) {
             this.#paintMerged(cell, merged, index, c, {
                 shown, text, filled, isHashed: decision.isHashed, linePx, wrapped, indentPx, contentPx: widths.metrics.contentWidthPx(widthPx), metrics: widths.metrics, alignsRight: align === 'right' || (align === 'auto' && numeric),
-                shiftPx: textShiftPx(layout.vertical, heightPx, linePx), appearance: this.#grid.appearanceOf(row, column),
+                shiftPx: textShiftPx(layout.vertical, heightPx, linePx), appearance: this.#grid.options.cellPaint.appearanceOf(row, column),
                 iconRoomPx: drawing?.icon === undefined ? 0 : cellIconRoomPx,
             });
         } else if (wrapped !== undefined) {
@@ -303,7 +303,7 @@ export class CellPainter<Row> {
             this.#draw(cell, over ?? cell, drawing, text, decision.displayText);
         }
         this.#keepWidth(cell, c, {
-            leftPx: (toggles ? this.#grid.toggleRoomPx(column.name, row) : 0) + (merged === undefined && drawing?.icon !== undefined ? cellIconRoomPx : 0),
+            leftPx: (toggles ? this.#grid.columnWidths.toggleRoomPx(column.name, row) : 0) + (merged === undefined && drawing?.icon !== undefined ? cellIconRoomPx : 0),
             rightPx: button === undefined || button.atFocus === true ? 0 : menuButtonBandPx, indentPx: merged === undefined ? indentPx : 0,
         });
         return { element: cell, mark };

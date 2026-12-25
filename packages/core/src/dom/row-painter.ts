@@ -26,15 +26,15 @@ import type { MatchMarks } from './find-and-replace';
 import type { MountedTemplate } from './template-cells';
 import type { RowHeadingMarks } from './selection-painter';
 import { sameLook, markKey, type RowLook, type OverhungCell, type RowPaint } from './row-paint';
+import { spanOf } from '../selection/selection';
 
 /** What painting the rows asks of the grid. */
 export type RowPainterHost<Row> = Pick<GridHost<Row>,
-    'appearances' | 'bands' | 'buttons' | 'cellIconRoomPx' | 'cellId' | 'cellNaming' | 'cells' | 'cellWidths'
-    | 'editedRow' | 'editorPlace' | 'find' | 'geometry' | 'headerRowCount' | 'highlights' | 'labelOf' | 'layers'
-    | 'openEdit' | 'options' | 'pager' | 'panelKeyboard' | 'placeholderMode' | 'placement' | 'pressedRows' | 'reports'
-    | 'root' | 'rowAt' | 'rowFitting' | 'rowHeadings' | 'rowMarks' | 'rowPanelHeightsNow' | 'rowPanels' | 'rowResize'
-    | 'scrollable' | 'scrollTopPx' | 'selection' | 'source' | 'spanOf' | 'state' | 'styles' | 'viewport' | 'visible'
-    | 'widths'>;
+    'appearances' | 'bands' | 'buttons' | 'cells' | 'columnWidths' | 'editedRow' | 'editorPlace' | 'extent' | 'find'
+    | 'geometry' | 'headerRowCount' | 'highlights' | 'inHand' | 'labelOf' | 'layers' | 'openEdit' | 'options' | 'pager'
+    | 'painted' | 'panelKeyboard' | 'placeholderMode' | 'placement' | 'pressedRows' | 'reports' | 'root' | 'rowHeadings'
+    | 'rowMarks' | 'rowPanels' | 'rowResize' | 'scrollable' | 'scrollTopPx' | 'selection' | 'source' | 'state'
+    | 'styles' | 'textFit' | 'viewport' | 'visible'>;
 
 // The key a painted row is kept by, its Row Key or without one the row itself. The painted rows are checked whether
 // the Window was vouched for or not, so a broken promise is refused by name as soon as it reaches the screen
@@ -148,9 +148,9 @@ export class RowPainter<Row> {
         const marks = painting ? this.#grid.find.marks() : undefined;
         const found = painting ? this.#grid.find.currentCell : undefined;
         const repeats = painting ? this.#repeatsNow() : undefined;
-        const panels = painting ? this.#grid.rowPanelHeightsNow() : undefined;
+        const panels = painting ? this.#grid.textFit.panelHeights() : undefined;
         const pass: RowsPass<Row> = {
-            marks, found: marks === undefined || found === undefined ? undefined : this.#grid.spanOf(found),
+            marks, found: marks === undefined || found === undefined ? undefined : spanOf(found, this.#grid.extent),
             now: !painting || cellPaint.cellChangedAt === undefined ? undefined : this.#grid.reports.clock.now(),
             choice: this.#grid.buttons.choice(), headings: painting ? this.#grid.layers.headingMarks() : undefined, repeats, panels, panelPass: panels === undefined ? undefined : this.#rowPanelPass(),
             painted: new Map(), placeholders: new Map(), markers: new Map(), used: new Set(), earliestHighlight: undefined, changed: false,
@@ -221,7 +221,7 @@ export class RowPainter<Row> {
     // a Pinned Row painted before keeps its paint through one, and one not yet painted waits as the rows do. `top` is the first
     // row in sight where it stands.
     #paintRow(pass: RowsPass<Row>, index: number, into: HTMLElement[], held: boolean, top: number): void {
-        const handed = this.#grid.rowAt(index);
+        const handed = this.#grid.inHand.at(index);
         const heightPx = this.#grid.placement.throughPx(index, index);
         if (handed === undefined) {
             let placeholder = this.#placeholders.get(index);
@@ -305,7 +305,7 @@ export class RowPainter<Row> {
             rowKind: this.#grid.options.rowKind, stripe: this.#stripeAt(index), heading, headingStyle,
             headingGap: headingStyle === undefined ? undefined : this.#grid.rowHeadings.gapAt(index),
             headingGrip: headingStyle !== undefined && this.#grid.options.onRowHeightChanged !== undefined,
-            fitting: this.#grid.rowFitting, widths: this.#grid.cellWidths,
+            fitting: this.#grid.textFit.fitting, widths: this.#grid.textFit.widths,
         };
     }
 
@@ -330,7 +330,7 @@ export class RowPainter<Row> {
     #paintPanel({ panels, panelPass }: RowsPass<Row>, index: number, into: HTMLElement[], held: boolean): void {
         const heightPx = panels?.heightOf(index);
         if (panelPass === undefined || heightPx === undefined) return;
-        const row = this.#grid.rowAt(index)?.row;
+        const row = this.#grid.inHand.at(index)?.row;
         const key: unknown = row === undefined ? undefined : distinctKeyOf(row, index, this.#grid.source.rowKey);
         into.push(row === undefined || (this.#grid.placeholderMode && !held && index !== this.#grid.panelKeyboard.awaited && !this.#grid.rowPanels.isFilled(key))
             ? this.#grid.rowPanels.room(index, heightPx, panelPass) : this.#grid.rowPanels.paint(key, row, index, heightPx, panelPass));
@@ -384,7 +384,7 @@ export class RowPainter<Row> {
         const placement = this.#grid.placement;
         const { rowKey } = this.#grid.source;
         const kept = this.#grid.rowPanels.keep(active, this.#rowPanelEdges(), (key, was) => {
-            const held = this.#grid.rowAt(was)?.row;
+            const held = this.#grid.inHand.at(was)?.row;
             const index = held !== undefined && distinctKeyOf(held, was, rowKey) === key ? was
                 : rowKey === undefined ? undefined : this.#grid.editedRow.positionOfKey(key as RowKey, was); // oxlint-disable-line typescript/no-unsafe-type-assertion -- what a source with a Row Key keeps its rows by is that key
             const heightPx = index === undefined ? undefined : panels?.heightOf(index);
@@ -507,7 +507,7 @@ export class RowPainter<Row> {
         // In a tree only from a row at the same depth: a parent's value may be a figure of its children, and would join theirs.
         const depth = depthOf(this.#grid.options.rowToggle, row);
         const beside = (at: number, crossed: number): Row | undefined => {
-            const other = this.#runsAcross(crossed) ? this.#grid.rowAt(at)?.row : undefined;
+            const other = this.#runsAcross(crossed) ? this.#grid.inHand.at(at)?.row : undefined;
             return other === undefined || depthOf(this.#grid.options.rowToggle, other) !== depth ? undefined : other;
         };
         return repeats.of({ index, row, above: beside(index - 1, index - 1), below: beside(index + 1, index) }, top);
@@ -519,7 +519,7 @@ export class RowPainter<Row> {
         const geometry = defined(this.#grid.geometry, 'the geometry rows are painted by');
         const page = this.#grid.pager.rows();
         const next = index + 1;
-        return index >= 0 && this.#grid.rowPanelHeightsNow()?.heightOf(index) === undefined && next !== geometry.leadingPinnedCount
+        return index >= 0 && this.#grid.textFit.panelHeights()?.heightOf(index) === undefined && next !== geometry.leadingPinnedCount
             && (geometry.trailingPinnedCount === 0 || next !== geometry.firstTrailingRow) && next !== page?.start
             && (page === undefined || next !== page.start + page.count);
     }
@@ -545,10 +545,10 @@ export class RowPainter<Row> {
         const places = this.#columnPlaces?.isOf(columns) === true ? this.#columnPlaces : new ColumnPlaces(columns);
         this.#columnPlaces = places;
         return overhangsOf(row, scrollable, places, {
-            columns, geometry: this.#grid.styles.geometry, cellPaint, widths: this.#grid.widths,
+            columns, geometry: this.#grid.styles.geometry, cellPaint, widths: this.#grid.textFit.widths,
             staysIn: (at, resolved, column) => this.#grid.state.mergedCells?.at({ row: index, column }) !== undefined
-                || this.#grid.rowFitting?.wrapsCell(at, resolved.column.name) === true || this.#grid.options.rowToggle?.column === resolved.column.name
-                || this.#grid.buttons.roomPx(at, resolved) > 0 || this.#grid.cellIconRoomPx(at, resolved.column) > 0 || resolved.editor?.kind === 'checkbox'
+                || this.#grid.textFit.fitting?.wrapsCell(at, resolved.column.name) === true || this.#grid.options.rowToggle?.column === resolved.column.name
+                || this.#grid.buttons.roomPx(at, resolved) > 0 || this.#grid.columnWidths.cellIconRoomPx(at, resolved.column) > 0 || resolved.editor?.kind === 'checkbox'
                 || (cellPaint.cellState !== undefined && cellPaint.cellState(at, resolved.column) !== 'normal'),
         });
     }
@@ -557,9 +557,9 @@ export class RowPainter<Row> {
     // while the first is scrolled away (ADR-0877 section 5). Told as it stands: no row paints again for it (ADR-0003).
     #showMergeNaming(): void {
         const focus = this.#grid.selection.focus;
-        const at = focus === undefined ? undefined : this.#grid.cellNaming(focus);
+        const at = focus === undefined ? undefined : this.#grid.painted.naming(focus);
         const naming = focus === undefined || at === undefined || sameCell(at, focus) ? undefined
-            : this.at(at.row)?.element.querySelector<HTMLElement>(`#${CSS.escape(this.#grid.cellId(at))}`) ?? undefined; // oxlint-disable-line ex-grid/no-stand-in-default -- a querySelector's null is the absence itself
+            : this.at(at.row)?.element.querySelector<HTMLElement>(`#${CSS.escape(this.#grid.painted.idOf(at))}`) ?? undefined; // oxlint-disable-line ex-grid/no-stand-in-default -- a querySelector's null is the absence itself
         if (naming === this.#mergeNaming) return;
         this.#mergeNaming?.setAttribute('aria-hidden', 'true');
         naming?.removeAttribute('aria-hidden');
@@ -584,7 +584,7 @@ export class RowPainter<Row> {
 
     // The painted cells of the Merged Cell at `at` that a field over it does not cover (EditorPlace).
     #mergedBelowField(at: CellPosition): readonly HTMLElement[] {
-        const span = this.#grid.spanOf(at);
+        const span = spanOf(at, this.#grid.extent);
         const first = span.topRow + this.#grid.editorPlace.spanUnder(at).rowCount;
         if (first > bottomRow(span)) return [];
         return Array.from(this.#painted.values()).filter(({ look }) => look.index >= first && look.index <= bottomRow(span))

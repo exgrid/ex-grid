@@ -12,9 +12,9 @@ import type { RowBand } from './row-bands';
 
 /** What the Keyboard Field asks of the grid. */
 export type KeyboardFieldHost<Row> = Pick<GridHost<Row>,
-    'aims' | 'bands' | 'destroyed' | 'editor' | 'editorPlace' | 'editText' | 'entries' | 'firstVisibleCell'
-    | 'invalidate' | 'keyField' | 'keyFieldLayer' | 'openEdit' | 'options' | 'placement' | 'reconcileSelection'
-    | 'reveals' | 'root' | 'rowAt' | 'scrollClearance' | 'selection' | 'styles' | 'visible' | 'write'>;
+    'aims' | 'bands' | 'destroyed' | 'editor' | 'editorPlace' | 'editText' | 'entries' | 'firstVisibleCell' | 'inHand'
+    | 'invalidate' | 'kept' | 'keyField' | 'keyFieldLayer' | 'openEdit' | 'options' | 'placement' | 'reveals' | 'root'
+    | 'scrollClearance' | 'selection' | 'styles' | 'visible' | 'write'>;
 
 /** Stands the Keyboard Field over the Focus, and carries what an IME composes in it into the edit it opens. */
 export class KeyboardField<Row> {
@@ -100,7 +100,7 @@ export class KeyboardField<Row> {
         this.#composing = true;
         this.#grid.keyField.classList.add('ex-key-field-composing');
         if (this.#grid.openEdit !== undefined) return;
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         this.#aim = this.#grid.aims.now();
         // Whole, clear of the header band and the Pinned Columns, where a scroll left it partly under them too
         // (ADR-0204's section of 2026-12-12). A Focus wholly in view moves nothing.
@@ -172,7 +172,7 @@ export class KeyboardField<Row> {
         // into view as it takes the keyboard, brings the Focus in clear of the band and the Pinned Columns. Not
         // while an edit is open, when the scroller's padding says it: the two together would clear them twice.
         // It is in the grid's font whatever its cell's is: what an IME composes in it is the editor's at once.
-        const row = over === undefined ? undefined : this.#grid.rowAt(over.row)?.row;
+        const row = over === undefined ? undefined : this.#grid.inHand.at(over.row)?.row;
         const style = over === undefined || row === undefined || span === undefined ? box.style : box.style
             + this.#grid.editorPlace.textStyle(row, itemAt(this.#grid.options.columns, over.column).column, this.#grid.placement.throughPx(span.topRow, bottomRow(span)), this.#grid.options.metrics.rowHeightPx, this.#grid.editorPlace.widthPxUnder(over));
         this.#grid.write(this.#grid.keyField, 'keyField', 'style', this.#grid.openEdit === undefined ? `${style}; scroll-margin: ${this.#grid.scrollClearance(over, box.pinned)}` : style);

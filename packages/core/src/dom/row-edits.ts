@@ -18,8 +18,8 @@ import type { GridHost } from './grid-host';
 
 /** What adding and deleting rows asks of the grid. */
 export type RowEditsHost<Row> = Pick<GridHost<Row>,
-    'destroyed' | 'focusAt' | 'gate' | 'handedVersion' | 'invalidate' | 'labelOf' | 'live' | 'options'
-    | 'reconcileSelection' | 'selection' | 'sequence' | 'source' | 'state' | 'totalRows' | 'works'>;
+    'destroyed' | 'gate' | 'handedVersion' | 'invalidate' | 'kept' | 'labelOf' | 'live' | 'options' | 'selection'
+    | 'sequence' | 'source' | 'state' | 'totalRows' | 'works'>;
 
 /** What the Consumer said it did with a rows' intent, and where the Focus goes for it (ADR-0858). */
 type RowsDone<Row> =
@@ -46,7 +46,7 @@ export class RowEdits<Row> {
 
     insert(side: 'above' | 'below'): void {
         this.#grid.source.publishGathered?.();
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         const heard = this.#grid.options.onInsertRows;
         if (heard === undefined) return;
         const { focus, ranges } = this.#grid.selection;
@@ -67,7 +67,7 @@ export class RowEdits<Row> {
 
     delete(): void {
         this.#grid.source.publishGathered?.();
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         const heard = this.#grid.options.onDeleteRows;
         if (heard === undefined) return;
         const selection = this.#grid.selection;
@@ -92,7 +92,7 @@ export class RowEdits<Row> {
             if (said === undefined) return;
             this.#grid.source.publishGathered?.();
             this.#placed = { ...asked, done: said };
-            this.#grid.reconcileSelection();
+            this.#grid.kept.reconcile();
             this.#grid.invalidate();
         };
         const answer = this.#grid.gate.asOneStep(raise);
@@ -130,7 +130,7 @@ export class RowEdits<Row> {
         const { row, hidden } = done.kind === 'added' ? placeOfAdded(done.said, window, windowStart)
             : { row: this.#grid.totalRows === 0 ? undefined : Math.min(done.row, this.#grid.totalRows - 1), hidden: false };
         if ((was === selection || was.isEmpty) && row !== undefined && row < this.#grid.totalRows && done.column < this.#grid.options.columns.length) {
-            this.#grid.focusAt(cellPosition(row, done.column));
+            this.#grid.kept.focusAt(cellPosition(row, done.column));
         }
         if (done.kind === 'deleted') {
             this.#grid.live.sayRefusal(filledWords(this.#grid.labelOf(rowLabelIds.deleted), { count: String(done.count) }));

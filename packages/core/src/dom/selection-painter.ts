@@ -22,10 +22,10 @@ import { markedRows, wholeRowRuns } from '../selection/heading-marks';
 
 /** What painting the Selection asks of the grid. */
 export type SelectionPainterHost<Row> = Pick<GridHost<Row>,
-    'bands' | 'buttons' | 'colouring' | 'columnNames' | 'copies' | 'extent' | 'fillHandle' | 'geometry' | 'hover'
-    | 'openEdit' | 'options' | 'placement' | 'point' | 'pointed' | 'readableEdge' | 'referenceDrag'
-    | 'referenceOutlines' | 'root' | 'rowHeadings' | 'rowHeightsNow' | 'rowPanelHeightsNow' | 'scrollLeftPx'
-    | 'scrollTopPx' | 'selection' | 'state' | 'styles' | 'totalRows' | 'touch' | 'visible'>;
+    'bands' | 'buttons' | 'colouring' | 'copies' | 'extent' | 'fillHandle' | 'geometry' | 'hover' | 'kept' | 'openEdit'
+    | 'options' | 'placement' | 'point' | 'pointed' | 'readableEdge' | 'referenceDrag' | 'referenceOutlines' | 'root'
+    | 'rowHeadings' | 'scrollLeftPx' | 'scrollTopPx' | 'selection' | 'state' | 'styles' | 'textFit' | 'totalRows'
+    | 'touch' | 'visible'>;
 
 /** Where the fill handle stands: the range it fills from and the corner it is drawn at (ADR-0050, item 5). */
 type FillHandleAt = { readonly range: SelectionRange; readonly corner: FillHandleCorner };
@@ -145,7 +145,7 @@ export class SelectionPainter<Row> {
         const button = this.#grid.buttons.besideFocus();
         return {
             selection: this.#grid.selection, merged: this.#grid.state.mergedCells, copied: this.#grid.copies.outline, start: visible?.start, count: visible?.count, styles: this.#grid.styles,
-            rowHeightPx: this.#grid.options.metrics.rowHeightPx, rowHeights: this.#grid.rowHeightsNow(), panelHeights: this.#grid.rowPanelHeightsNow(), scrollLeftPx: this.#grid.scrollLeftPx, firstOpenRow, underHeader,
+            rowHeightPx: this.#grid.options.metrics.rowHeightPx, rowHeights: this.#grid.textFit.rowHeights(), panelHeights: this.#grid.textFit.panelHeights(), scrollLeftPx: this.#grid.scrollLeftPx, firstOpenRow, underHeader,
             handleRange: handle?.range, handleCorner: handle?.corner, handleSizePx: this.#grid.options.metrics.fillHandleSizePx,
             readableTopPx: readable?.topPx, readableLeftPx: readable?.leftPx, fillOutline: this.#grid.fillHandle.outline,
             // The Selection Handle's presentation, and an edit that takes it away (ADR-0700).
@@ -156,7 +156,7 @@ export class SelectionPainter<Row> {
             // Each held, so a pass that changed neither text nor columns finds them the same.
             colouring: this.#grid.colouring(), extentRows: this.#grid.totalRows, extentColumns: this.#grid.options.columns.length,
             pointer: this.#grid.point.outline,
-            outlinedColumns: this.#grid.referenceOutlines.columns(this.#grid.pointed.outlinedColumns(), this.#grid.columnNames, this.#grid.totalRows),
+            outlinedColumns: this.#grid.referenceOutlines.columns(this.#grid.pointed.outlinedColumns(), this.#grid.kept.columnNames, this.#grid.totalRows),
             pointDashes: this.#grid.pointed.dashes(),
             // The grips (ADR-0480): drawn while a Reference can be dragged, held at the edges of what covers them.
             grips: this.#grid.referenceDrag.gripsShown(), pinnedWidthPx: this.#grid.styles.geometry.pinnedWidthPx, leadWidthPx: this.#grid.styles.geometry.leadWidthPx,
@@ -182,7 +182,7 @@ export class SelectionPainter<Row> {
                     const drawn = withinExtent(range, { rowCount: extentRows, columnCount: extentColumns });
                     return drawn === undefined ? [] : [[drawn, colour] as const];
                 }),
-                columns: this.#grid.referenceOutlines.columns(this.#grid.pointed.outlinedColumns(), this.#grid.columnNames, extentRows),
+                columns: this.#grid.referenceOutlines.columns(this.#grid.pointed.outlinedColumns(), this.#grid.kept.columnNames, extentRows),
                 point: this.#grid.point.paint(colouring),
                 pointDashes: this.#grid.pointed.dashes(),
                 grips: this.#grid.referenceDrag.gripsShown() ? this.#grid.referenceDrag.paint(colouring, extentRows, extentColumns) : undefined,
@@ -262,7 +262,7 @@ export class SelectionPainter<Row> {
     // The runs of marked rows cut after each painted row a panel is open under: the mark is the Row Headings', and none stands
     // beside a panel (ADR-0876).
     #withoutPanels(runs: readonly RowRange[], painted: RowRange): readonly RowRange[] {
-        const panels = this.#grid.rowPanelHeightsNow();
+        const panels = this.#grid.textFit.panelHeights();
         if (panels === undefined) return runs;
         const open: number[] = [];
         for (let row = painted.start; row < painted.start + painted.count; row++) if (panels.heightOf(row) !== undefined) open.push(row);

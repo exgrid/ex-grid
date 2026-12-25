@@ -12,8 +12,8 @@ import type { DroppedAim, TypingAim } from './dropped-aim';
 
 /** What following typing's aim asks of the grid. */
 export type TypingAimsHost<Row> = Pick<GridHost<Row>,
-    'entries' | 'inputOrder' | 'labelOf' | 'live' | 'options' | 'reconcileSelection' | 'reveals' | 'rowInHand'
-    | 'rowsAsked' | 'selection' | 'sequence'>;
+    'entries' | 'inHand' | 'inputOrder' | 'kept' | 'labelOf' | 'live' | 'options' | 'reveals' | 'rowsAsked'
+    | 'selection' | 'sequence'>;
 
 /** What typing is aimed at: a Selection dropped since it was painted throws it away, and a row not in hand makes it wait. */
 export class TypingAims<Row> {
@@ -47,7 +47,7 @@ export class TypingAims<Row> {
      * row, scrolled away from or still being read, is not there to ask or to type into. */
     waitsFor(at: CellPosition): boolean {
         return this.#grid.options.onEdit !== undefined && at.column < this.#grid.options.columns.length && itemAt(this.#grid.options.columns, at.column).editable
-            && this.#grid.rowInHand(at) === undefined;
+            && this.#grid.inHand.forEdit(at) === undefined;
     }
 
     /** Typing aimed at the Focus while its row is not in hand (ADR-0204's section of 2026-12-25): a wheel took it out of the
@@ -62,14 +62,14 @@ export class TypingAims<Row> {
         const turn: HeldInput = {
             kind: 'turn',
             take: () => {
-                this.#grid.reconcileSelection();
+                this.#grid.kept.reconcile();
                 if (drops !== this.#drops) {
                     this.#dropped = this.#last;
                     this.discarded();
                     return;
                 }
                 const focus = this.#grid.selection.focus;
-                if (focus === undefined || !sameCell(focus, at) || sequence !== this.#grid.sequence() || this.#grid.rowInHand(at) === undefined) {
+                if (focus === undefined || !sameCell(focus, at) || sequence !== this.#grid.sequence() || this.#grid.inHand.forEdit(at) === undefined) {
                     this.#refused = true;
                     this.#grid.live.sayRefusal(this.#grid.labelOf(typingNotTakenId));
                     return;

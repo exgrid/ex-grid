@@ -4,15 +4,18 @@
 
 import { rowRange, type RowRange } from '../viewport/row-range';
 import type { GridHost } from './grid-host';
+import type { GridSource } from '../source/grid-source';
 
 /** What asking for rows asks of the grid. */
 export type RowsAskedHost<Row> = Pick<GridHost<Row>,
-    'destroyed' | 'invalidate' | 'options' | 'passOwed' | 'placeholderMode' | 'rowInHand' | 'selection' | 'source'
+    'destroyed' | 'inHand' | 'invalidate' | 'options' | 'passOwed' | 'placeholderMode' | 'selection' | 'source'
     | 'state' | 'visible'>;
 
 /** The rows asked of the source, and what waits for the Focus's. */
 export class RowsAsked<Row> {
     readonly #grid: RowsAskedHost<Row>;
+    // The Focus's position as the source was last told it, and the source (ADR-0051's section of 2026-12-25).
+    #positionTold: { readonly source: GridSource<Row>; readonly position: number | undefined } | undefined;
     // The answer to what waits for the Focus's row, or none.
     #awaited: (() => void) | undefined;
     // The rows asked for last, where the Window stood as they were asked, and whether the source has answered.
@@ -20,6 +23,23 @@ export class RowsAsked<Row> {
 
     constructor(grid: RowsAskedHost<Row>) {
         this.#grid = grid;
+    }
+
+    // The source names the Focus's row wherever its Window stands, where it can (ADR-0051's section of 2026-12-25). Told
+    // before the pass asks for rows, so the state whose Window no longer holds the row names it.
+    tellPosition(): void {
+        const source = this.#grid.source;
+        const position = this.#grid.selection.focus?.row;
+        if (this.#positionTold?.position === position) return;
+        this.#positionTold = { source, position };
+        source.holdPosition?.(position);
+    }
+
+    // A source let go of names no row for this grid any more: it may outlive it.
+    letGoOfPosition(): void {
+        const told = this.#positionTold;
+        this.#positionTold = undefined;
+        if (told?.position !== undefined) told.source.holdPosition?.(undefined);
     }
 
     /** Asks the source for the rows on screen, where the Window does not hold them (ADR-0001). */
@@ -98,7 +118,7 @@ export class RowsAsked<Row> {
     // the source has neither answered nor said that it is done loading.
     #focusRowIsComing(): boolean {
         const { focus } = this.#grid.selection;
-        if (this.#grid.destroyed || focus === undefined || this.#grid.rowInHand(focus) !== undefined) return false;
+        if (this.#grid.destroyed || focus === undefined || this.#grid.inHand.forEdit(focus) !== undefined) return false;
         if (this.#grid.passOwed || this.#grid.placeholderMode) return true;
         const raised = this.#last;
         return raised !== undefined && focus.row >= raised.range.start && focus.row < raised.range.start + raised.range.count

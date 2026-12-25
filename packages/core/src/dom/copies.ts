@@ -16,8 +16,8 @@ import type { GridHost } from './grid-host';
 
 /** What copying asks of the grid. */
 export type CopiesHost<Row> = Pick<GridHost<Row>,
-    'columnNames' | 'destroyed' | 'handedVersion' | 'invalidate' | 'keyboard' | 'live' | 'lookSettled' | 'options'
-    | 'reconcileSelection' | 'reports' | 'root' | 'selection' | 'sequence' | 'showSettled' | 'source' | 'state'>;
+    'destroyed' | 'handedVersion' | 'invalidate' | 'kept' | 'keyboard' | 'live' | 'options' | 'reports' | 'root'
+    | 'selection' | 'sequence' | 'settled' | 'source' | 'state'>;
 
 // A copy past the Window as gathered (ADR-0005): its flavours, and the copy to outline once they are written,
 // where the browser can say the clipboard changed (ADR-0170).
@@ -65,7 +65,7 @@ export class Copies<Row> {
         if (!this.#grid.keyboard.isOn(event.target)) return;
         this.giveUp();
         // The Selection as the source and the columns stand now, not as the last pass left it (ADR-0011).
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         const decision = planCopy(this.#grid.selection, { cellCap: this.#grid.options.copyCellCap });
         if (decision.refused) {
             this.#grid.live.refuse({ kind: 'copy', reason: decision.reason });
@@ -114,7 +114,7 @@ export class Copies<Row> {
     // gesture that chose it. With headers, the header row counts against the cap and goes into both flavours.
     command(withHeaders: boolean): void {
         this.giveUp();
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         const decision = planCopy(this.#grid.selection, { cellCap: this.#grid.options.copyCellCap, withHeaders });
         if (decision.refused) {
             this.#grid.live.refuse({ kind: 'copy', reason: decision.reason });
@@ -258,7 +258,7 @@ export class Copies<Row> {
         const copied = this.#outlined;
         if (copied === undefined) return;
         const { window, windowStart } = this.#grid.state;
-        if (copied.version !== this.#grid.sequence() || !sameItems(copied.columnNames, this.#grid.columnNames)
+        if (copied.version !== this.#grid.sequence() || !sameItems(copied.columnNames, this.#grid.kept.columnNames)
             || !copied.holds(this.#grid.options.columns, window, windowStart)) {
             this.#outlined = undefined;
         }
@@ -323,11 +323,11 @@ export class Copies<Row> {
     // back its count of the grid's own writes.
     #holdWhileWriting(written: Promise<boolean>, copy: AbortController, own: OwnWrite<Row>): void {
         this.#writes += 1;
-        this.#grid.showSettled(false);
+        this.#grid.settled.show(false);
         const done = (): void => {
             this.#writes -= 1;
             if (this.#latest === copy) this.#latest = undefined;
-            if (!this.#grid.destroyed) this.#grid.lookSettled();
+            if (!this.#grid.destroyed) this.#grid.settled.look();
         };
         const landed = (wrote: boolean): void => {
             own.ended = true;

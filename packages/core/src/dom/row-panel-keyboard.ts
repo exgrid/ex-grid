@@ -8,8 +8,8 @@ import { enterPanel } from './keyboard-target';
 
 /** What the keyboard's way into a Row Panel asks of the grid. */
 export type RowPanelKeyboardHost<Row> = Pick<GridHost<Row>,
-    'apply' | 'buttons' | 'extent' | 'keyboard' | 'options' | 'reconcileSelection' | 'reveals' | 'rowAt'
-    | 'rowPanelHeightsNow' | 'rowPanels' | 'selection' | 'works'>;
+    'buttons' | 'extent' | 'inHand' | 'kept' | 'keyboard' | 'options' | 'reveals' | 'rowPanels' | 'selection'
+    | 'textFit' | 'works'>;
 
 // F6 taken and its panel not entered yet (ADR-0876 section 6): the row, and what lets go of the inputs made since.
 interface RowPanelEntry {
@@ -37,12 +37,12 @@ export class RowPanelKeyboard<Row> {
     // brought into view and no more: what a key typed after this one does would otherwise hang on when the row comes. Answers
     // whether the key was the grid's.
     enter(): boolean {
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         const focus = this.#grid.selection.focus;
-        if (focus === undefined || this.#grid.rowPanelHeightsNow()?.heightOf(focus.row) === undefined) return false;
+        if (focus === undefined || this.#grid.textFit.panelHeights()?.heightOf(focus.row) === undefined) return false;
         this.#owed?.entered();
         this.#owed = undefined;
-        if (this.#grid.rowAt(focus.row) !== undefined) {
+        if (this.#grid.inHand.at(focus.row) !== undefined) {
             void this.#grid.works.inOrder(() => new Promise<void>(resolve => { this.#owed = { row: focus.row, entered: resolve }; }));
         }
         this.#grid.reveals.show(focus);
@@ -82,10 +82,10 @@ export class RowPanelKeyboard<Row> {
 
     // The keyboard comes back from the panel under a row: to the Focus on that row, in the column it was in (ADR-0876).
     leave(row: number): void {
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         const focus = this.#grid.selection.focus;
         if (focus?.row !== row && this.#grid.options.columns.length > 0) {
-            this.#grid.apply(Selection.empty.click(cellPosition(row, focus === undefined ? 0 : focus.column), this.#grid.extent));
+            this.#grid.kept.apply(Selection.empty.click(cellPosition(row, focus === undefined ? 0 : focus.column), this.#grid.extent));
         }
         this.#grid.buttons.leaveCell();
         const target = this.#grid.selection.focus;

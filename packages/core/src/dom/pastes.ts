@@ -13,8 +13,8 @@ import type { GridHost } from './grid-host';
 
 /** What pasting asks of the grid. */
 export type PastesHost<Row> = Pick<GridHost<Row>,
-    'apply' | 'destroyed' | 'extent' | 'gate' | 'handedVersion' | 'held' | 'invalidate' | 'keyboard' | 'live'
-    | 'options' | 'reconcileSelection' | 'reports' | 'root' | 'selection' | 'sequence' | 'source' | 'writeKeys'>;
+    'destroyed' | 'extent' | 'gate' | 'handedVersion' | 'invalidate' | 'kept' | 'keyboard' | 'live' | 'options'
+    | 'reports' | 'root' | 'selection' | 'sequence' | 'source' | 'writeKeys'>;
 
 /** Reads a paste, plans it onto the Selection and raises its one intent. */
 export class Pastes<Row> {
@@ -71,9 +71,9 @@ export class Pastes<Row> {
         // The Selection the user aimed with, as last painted. Judged on the newest rows the source holds: one
         // that gathers live changes puts them out now (ADR-0142 D5, LV-16). An order that moved since takes
         // that Selection, and the paste is refused aloud rather than written over other rows (ADR-0011).
-        const aimed = this.#grid.held;
+        const aimed = this.#grid.kept.held;
         this.#grid.source.publishGathered?.();
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         if (!aimed.selection.isEmpty && aimed.rowSequenceVersion !== this.#grid.sequence()) {
             this.#grid.live.refuse({ kind: 'paste', reason: 'orderMoved' });
             return;
@@ -117,7 +117,7 @@ export class Pastes<Row> {
         const { plan } = intent;
         // A refused paste wrote nothing: the Selection stays where it was (ADR-0050, item 3).
         if (intent.refused) return;
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         // Positions mean something only under the order they were written in: a handler that moved it, or
         // took the cells away, places nothing (ADR-0011).
         const extent = this.#grid.extent;
@@ -132,6 +132,6 @@ export class Pastes<Row> {
         const spilled = this.#grid.options.pasteMaySpill && plan.targets.length === 1 && target.ranges.length === 1
             && !sameSelectionRange(planned, itemAt(target.ranges, 0));
         if (!plan.collapsesSelection && !spilled) return;
-        if (this.#grid.apply(this.#grid.selection.place(written, cellPosition(written.topRow, written.leftColumn), extent))) this.#grid.invalidate();
+        if (this.#grid.kept.apply(this.#grid.selection.place(written, cellPosition(written.topRow, written.leftColumn), extent))) this.#grid.invalidate();
     }
 }

@@ -19,9 +19,9 @@ import type { OpenPopover } from './popovers';
 export type RootKeysHost<Row> = Pick<GridHost<Row>,
     'aims' | 'bar' | 'buttons' | 'columnDrag' | 'columnMenu' | 'commits' | 'contextMenu' | 'copies' | 'dialogs'
     | 'editor' | 'editorKeys' | 'editText' | 'entries' | 'errorStep' | 'fillHandle' | 'filterBands' | 'find'
-    | 'focusKeys' | 'gate' | 'handedVersion' | 'headerControls' | 'history' | 'inputOrder' | 'invalidate' | 'keyboard'
-    | 'keyField' | 'metaIsPrimary' | 'options' | 'panelKeyboard' | 'popovers' | 'presses' | 'reconcileSelection'
-    | 'referenceDrag' | 'root' | 'rowEdits' | 'rowPanels' | 'selection' | 'typing' | 'viewport' | 'works' | 'writeKeys'>;
+    | 'focusKeys' | 'gate' | 'handedVersion' | 'headerControls' | 'history' | 'inputOrder' | 'invalidate' | 'kept'
+    | 'keyboard' | 'keyField' | 'metaIsPrimary' | 'options' | 'panelKeyboard' | 'popovers' | 'presses' | 'referenceDrag'
+    | 'root' | 'rowEdits' | 'rowPanels' | 'selection' | 'typing' | 'viewport' | 'works' | 'writeKeys'>;
 
 // Whether an event is on something a popover holds.
 function isInside(popover: OpenPopover, target: EventTarget | null): boolean {
@@ -229,7 +229,7 @@ export class RootKeys<Row> {
         // End choose within it, clamped at both ends, never leaving it by overshoot; Space and Escape are
         // answered below; every other key leaves the cell first and keeps the meaning it has everywhere else,
         // Enter and Tab included, which is why nothing ever fires on them (ADR-0020).
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         if (this.#grid.buttons.chooseByKey(action)) {
             this.taken(event);
             return;
@@ -407,7 +407,7 @@ export class RootKeys<Row> {
     // the one the Escape cancels (ADR-0230): leaving over it would let the Consumer close a dialog on
     // text nobody committed.
     #escape(): void {
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         if (this.#grid.editor.open !== undefined) this.#grid.editor.end(undefined);
         else if (this.#grid.buttons.choice() !== undefined) this.#grid.buttons.leaveCell();
         else if (this.#grid.copies.outline === undefined) this.#leave();

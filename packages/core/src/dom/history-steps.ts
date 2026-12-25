@@ -16,8 +16,8 @@ import type { GridHost } from './grid-host';
 
 /** What the history's steps ask of the grid. */
 export type HistoryStepsHost<Row> = Pick<GridHost<Row>,
-    'apply' | 'buttons' | 'destroyed' | 'extent' | 'focusAt' | 'labelOf' | 'live' | 'openEdit' | 'options' | 'popovers'
-    | 'presses' | 'reveals' | 'rowsAsked' | 'source' | 'state' | 'totalRows' | 'works'>;
+    'buttons' | 'destroyed' | 'extent' | 'kept' | 'labelOf' | 'live' | 'openEdit' | 'options' | 'popovers' | 'presses'
+    | 'reveals' | 'rowsAsked' | 'source' | 'state' | 'totalRows' | 'works'>;
 
 function isInMemory<Row>(source: GridSource<Row>): source is InMemoryGridSource<Row> {
     return source instanceof InMemoryGridSource;
@@ -123,7 +123,7 @@ export class HistorySteps<Row> {
             this.#grid.presses.setDragging(false);
             this.#grid.buttons.leaveCell();
             if (this.#grid.popovers.kind === 'context') this.#grid.popovers.close(true);
-            this.#grid.apply(placed);
+            this.#grid.kept.apply(placed);
             // Brought into view though the Selection is the one that stood: the user may have scrolled away from it.
             this.#grid.reveals.show(target);
         }
@@ -131,7 +131,7 @@ export class HistorySteps<Row> {
         // Rows that went leave nothing to select, and the keyboard is not left nowhere: the row in their place has it (ADR-0858).
         if (first === undefined && wentFrom !== undefined && this.#grid.openEdit === undefined && this.#grid.totalRows > 0 && this.#grid.options.columns.length > 0) {
             const column = was.focus === undefined ? 0 : Math.min(was.focus.column, this.#grid.options.columns.length - 1);
-            this.#grid.focusAt(cellPosition(Math.min(wentFrom, this.#grid.totalRows - 1), column));
+            this.#grid.kept.focusAt(cellPosition(Math.min(wentFrom, this.#grid.totalRows - 1), column));
         }
         const ids = historyLabelIds[restored.direction];
         const count = ranges.reduce((cells, range) => cells + rangeCellCount(range), 0);

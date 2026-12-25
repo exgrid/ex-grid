@@ -13,7 +13,7 @@ import { frameBox, frameButton } from './touch-frame';
 /** What the editing dialog asks of the grid. */
 export type EditDialogsHost<Row> = Pick<GridHost<Row>,
     'askReferences' | 'commits' | 'editor' | 'editText' | 'help' | 'ids' | 'inputOrder' | 'invalidate' | 'labelOf'
-    | 'openEdit' | 'options' | 'point' | 'presses' | 'root' | 'rowNumbered' | 'touch' | 'visualViewport'>;
+    | 'openEdit' | 'options' | 'point' | 'presses' | 'root' | 'rowHeadings' | 'touch' | 'visualViewport'>;
 
 // A press on the editing dialog's button keeps the keyboard in the field, and the software keyboard up (ADR-0700).
 function keepKeyboard(event: Event): void {
@@ -38,7 +38,7 @@ export class EditDialogs<Row> {
         const frame = frameBox(doc, 'ex-edit-dialog');
         frame.setAttribute('role', 'dialog');
         const name = this.#grid.labelOf(gridLabelIds.cellEditor)
-            .replaceAll('{column}', itemAt(this.#grid.options.columns, at.column).header).replaceAll('{row}', this.#grid.rowNumbered(at.row));
+            .replaceAll('{column}', itemAt(this.#grid.options.columns, at.column).header).replaceAll('{row}', this.#grid.rowHeadings.numbered(at.row));
         const title = frameBox(doc, 'ex-edit-dialog-title');
         title.id = `${this.#grid.ids}edit-dialog-title`;
         title.textContent = name;

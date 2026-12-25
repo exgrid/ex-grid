@@ -10,7 +10,7 @@ import { keyboardTargetIn } from './keyboard-target';
 
 /** What the Template cells ask of the grid. */
 export type TemplateCellsHost<Row> = Pick<GridHost<Row>,
-    'cellIsPainted' | 'destroyed' | 'keyboard' | 'options' | 'root' | 'rowAt' | 'selection' | 'source' | 'viewport'>;
+    'destroyed' | 'inHand' | 'keyboard' | 'options' | 'painted' | 'root' | 'selection' | 'source' | 'viewport'>;
 
 /** A Template cell's content as mounted (ADR-0020): its slot, what it was mounted with, and how to take it
  * away. `cell` is undefined while a pass owes it a mount. */
@@ -97,8 +97,8 @@ export class TemplateCells<Row> {
             this.#request = undefined;
             return undefined;
         }
-        const held = this.#grid.rowAt(focus.row);
-        if (held === undefined || !this.#grid.cellIsPainted(focus)) return undefined;
+        const held = this.#grid.inHand.at(focus.row);
+        if (held === undefined || !this.#grid.painted.hasCell(focus)) return undefined;
         this.#request = undefined;
         const rowKey = this.#grid.source.rowKey;
         const mounted = this.#mounted.get(rowKey === undefined ? held.row : rowKey(held.row))?.get(itemAt(this.#grid.options.columns, focus.column).column.name);

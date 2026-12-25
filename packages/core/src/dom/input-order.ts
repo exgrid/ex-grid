@@ -19,7 +19,7 @@ import { inInputRoot, inProductSurface, joinedTo } from './input-root';
 /** What the Input Order asks of the grid. */
 export type InputOrderHost<Row> = Pick<GridHost<Row>,
     'aims' | 'destroyed' | 'editText' | 'heldCommands' | 'heldInputs' | 'inputRoot' | 'invalidate' | 'keyField'
-    | 'labelOf' | 'live' | 'lookSettled' | 'root' | 'rootKeys' | 'showSettled' | 'typing' | 'works'>;
+    | 'labelOf' | 'live' | 'root' | 'rootKeys' | 'settled' | 'typing' | 'works'>;
 
 // A commit's gesture that will not be taken again, as its commit did not land: a held row command it was stops being
 // followed (ADR-0240's note of 2026-10-19).
@@ -115,7 +115,7 @@ export class InputOrder<Row> {
         this.#pending = out;
         if (isCommit) this.#grid.root.setAttribute('data-ex-pending-commit', String(out.stamp));
         this.#mark(out, true);
-        this.#grid.showSettled(false);
+        this.#grid.settled.show(false);
         this.#grid.invalidate();
         return out;
     }
@@ -189,7 +189,7 @@ export class InputOrder<Row> {
         this.#grid.aims.heldTaken();
         if (this.#grid.destroyed) return;
         if (lost) this.#grid.live.sayRefusal(this.#grid.labelOf(heldInputLostId));
-        this.#grid.lookSettled();
+        this.#grid.settled.look();
     }
 
     /** Hears every input ahead of the grid's own listeners, on the Input Root and on the surfaces that joined it from elsewhere

@@ -6,11 +6,10 @@ import type { GridHost } from './grid-host';
 
 /** What a press on the grid asks of it. */
 export type GridPressesHost<Row> = Pick<GridHost<Row>,
-    'apply' | 'buttons' | 'commits' | 'contextMenu' | 'edgeScroll' | 'editor' | 'editText' | 'entries' | 'extent'
-    | 'fillHandle' | 'header' | 'headings' | 'inputOrder' | 'invalidate' | 'keyboard' | 'keyField' | 'markPresses'
-    | 'message' | 'options' | 'point' | 'pointed' | 'pointer' | 'popovers' | 'readScroll' | 'reconcileSelection'
-    | 'referenceDrag' | 'root' | 'rowResize' | 'scrollLeftPx' | 'selection' | 'spacer' | 'statusLine' | 'touch'
-    | 'typing' | 'viewport'>;
+    'buttons' | 'commits' | 'contextMenu' | 'edgeScroll' | 'editor' | 'editText' | 'entries' | 'extent' | 'fillHandle'
+    | 'header' | 'headings' | 'inputOrder' | 'invalidate' | 'kept' | 'keyboard' | 'keyField' | 'markPresses' | 'message'
+    | 'options' | 'point' | 'pointed' | 'pointer' | 'popovers' | 'readScroll' | 'referenceDrag' | 'root' | 'rowResize'
+    | 'scrollLeftPx' | 'selection' | 'spacer' | 'statusLine' | 'touch' | 'typing' | 'viewport'>;
 
 /** A press on the grid's rows, the drag it begins, and what a press anywhere in the grid ends. */
 export class GridPresses<Row> {
@@ -58,7 +57,7 @@ export class GridPresses<Row> {
         // Read before anything below changes what is painted: the handle is grabbed where the user saw it
         // (ADR-0050, item 5).
         const grabbed = grip !== undefined || event.shiftKey || event.ctrlKey || event.metaKey ? undefined : this.#grid.fillHandle.under(event);
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         // With a modifier, a press on a grip is the press on the cell beneath it (ADR-0480, section 3).
         const at = grip === undefined ? this.#grid.pointer.cellUnder(event) : this.#grid.referenceDrag.cellAt(event, grip);
         if (at === undefined) return;
@@ -101,7 +100,7 @@ export class GridPresses<Row> {
         const next = event.shiftKey ? current.extendTo(at, extent)
             : toggling ? current.toggleRange(at, extent)
                 : current.click(at, extent);
-        this.#grid.apply(next);
+        this.#grid.kept.apply(next);
         // A Ctrl+press that took a cell out of the Selection starts no drag.
         this.setDragging(!(toggling && current.contains(at)));
         this.#grid.invalidate();
@@ -133,7 +132,7 @@ export class GridPresses<Row> {
             this.#grid.point.drag(at);
             return;
         }
-        if (this.#grid.fillHandle.dragging ? this.#grid.fillHandle.move(at) : this.#grid.apply(this.#grid.selection.extendTo(at, this.#grid.extent))) this.#grid.invalidate();
+        if (this.#grid.fillHandle.dragging ? this.#grid.fillHandle.move(at) : this.#grid.kept.apply(this.#grid.selection.extendTo(at, this.#grid.extent))) this.#grid.invalidate();
         const y = this.#grid.pointer.viewportYOf(event);
         if (y !== undefined) this.#grid.edgeScroll.pointerAt(event.offsetX - this.#grid.scrollLeftPx, y);
     };
@@ -222,13 +221,13 @@ export class GridPresses<Row> {
         // A double click on a Row Heading is two presses on it, and opens nothing (ADR-0050, item 1).
         if (event.button !== 0 || event.target !== this.#grid.viewport || this.#grid.editor.open !== undefined
             || this.#grid.pointer.inRowHeadings(event) || this.#grid.pointed.tookPress()) return;
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         const at = this.#grid.pointer.cellUnder(event);
         if (at === undefined) return;
         this.#grid.inputOrder.count();
         this.#grid.invalidate();
         if (this.#grid.entries.isEditableCell(at)) {
-            this.#grid.apply(this.#grid.selection.click(at, this.#grid.extent));
+            this.#grid.kept.apply(this.#grid.selection.click(at, this.#grid.extent));
             if (this.#grid.entries.typesInto(at)) this.#grid.editor.start(at, 'caret', this.#grid.entries.openingTextAt(at), 'cell', true);
             return;
         }

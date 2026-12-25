@@ -9,9 +9,9 @@ import type { GridHost } from './grid-host';
 
 /** What a press on the header asks of the grid. */
 export type HeaderPressesHost<Row> = Pick<GridHost<Row>,
-    'apply' | 'columnDrag' | 'columnMenu' | 'commits' | 'extent' | 'firstVisibleCell' | 'firstVisibleRow' | 'fittedPx'
-    | 'header' | 'headerControls' | 'headings' | 'inputOrder' | 'invalidate' | 'keyboard' | 'markPresses' | 'options'
-    | 'pager' | 'pointed' | 'pointer' | 'presses' | 'reconcileSelection' | 'rowMarks' | 'selection' | 'source' | 'state'>;
+    'columnDrag' | 'columnMenu' | 'columnWidths' | 'commits' | 'extent' | 'firstVisibleCell' | 'firstVisibleRow'
+    | 'header' | 'headerControls' | 'headings' | 'inputOrder' | 'invalidate' | 'kept' | 'keyboard' | 'markPresses'
+    | 'options' | 'pager' | 'pointed' | 'pointer' | 'presses' | 'rowMarks' | 'selection' | 'source' | 'state'>;
 
 /** A press on the header, its click and its double click: a sort, a Selection of columns, a menu, a resize or a move. */
 export class HeaderPresses<Row> {
@@ -70,7 +70,7 @@ export class HeaderPresses<Row> {
             this.#grid.columnDrag.beginReorder(event);
             return;
         }
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         const column = this.#grid.pointer.headerColumnAt(event);
         if (column === undefined) return;
         this.#grid.headings.pressColumn(event, column);
@@ -128,7 +128,7 @@ export class HeaderPresses<Row> {
             return;
         }
         if (event.button !== 0 || event.target !== this.#grid.header.element) return;
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         // The corner where the two Headings meet selects all (ADR-0050), as Ctrl+A does, and puts the Focus on the
         // top-left cell on screen, as a Heading click puts it on the first row or column on screen (ADR-0052).
         if (this.#grid.pointer.inRowHeadings(event)) {
@@ -143,7 +143,7 @@ export class HeaderPresses<Row> {
             // Selection is positional: a column that cannot be sorted is selected like any other. From
             // nothing selected, the Focus is on the first row on screen (KB-9).
             if (extent.rowCount <= 0) return;
-            this.#grid.apply(event.shiftKey
+            this.#grid.kept.apply(event.shiftKey
                 ? current.extendToColumn(column, extent, this.#grid.firstVisibleRow)
                 : current.toggleColumn(column, extent, this.#grid.firstVisibleRow));
             return;
@@ -162,11 +162,11 @@ export class HeaderPresses<Row> {
         if (part?.kind !== 'grip' || heard === undefined || this.#grid.pointed.tookPress()) return;
         this.#grid.inputOrder.count();
         this.#grid.invalidate();
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         const changes = columnsResizedWith(this.#grid.selection.wholeColumns(this.#grid.extent), part.index)
             // Only a column that paints its value is fitted to it (ADR-0020).
             .filter(column => itemAt(this.#grid.options.columns, column).paintsValue)
-            .map(column => ({ column: itemAt(this.#grid.options.columns, column).column.name, widthPx: this.#grid.fittedPx(column) }));
+            .map(column => ({ column: itemAt(this.#grid.options.columns, column).column.name, widthPx: this.#grid.columnWidths.fittedPx(column) }));
         // Decided before the first is heard: a Consumer answering it with new columns does not move the rest.
         for (const change of changes) heard(change);
     };
@@ -179,6 +179,6 @@ export class HeaderPresses<Row> {
         const [whole] = all.ranges;
         const topLeft = this.#grid.firstVisibleCell();
         if (whole !== undefined && topLeft !== undefined && rangeContains(whole, topLeft)) all = all.place(whole, topLeft, extent);
-        this.#grid.apply(all);
+        this.#grid.kept.apply(all);
     }
 }

@@ -12,6 +12,7 @@ import type { GridDensity } from '../grid-metrics';
 import { gridCellMetrics, type GridTextOptions } from '../text-geometry';
 import type { ColumnType } from '../query/columns';
 import type { GridColumn } from './grid-column';
+import { checkedAppearance } from '../paint/row-appearances';
 
 /**
  * A Cell Button (ADR-0734): what a Consumer declares a cell carries at its right edge, as Excel's AutoFilter draws a
@@ -254,6 +255,11 @@ export class CellPaint<Row> {
     /** The cell's alignment as it is declared: its own, else its column's, `'auto'` where neither says. */
     alignOf(row: Row, column: GridColumn<Row>): CellAlign {
         return this.cellAlign === undefined ? column.align ?? 'auto' : this.cellAlign(row, column); // oxlint-disable-line ex-grid/no-stand-in-default -- ADR-0006: a column that declares no alignment aligns by its type
+    }
+
+    /** The cell's appearance as the Consumer answers it, checked; none where it declares none. */
+    appearanceOf(row: Row, column: GridColumn<Row>): CellAppearance | undefined {
+        return this.cellAppearance === undefined ? undefined : checkedAppearance(this.cellAppearance(row, column));
     }
 
     /** Whether any cell is asked for an appearance. */

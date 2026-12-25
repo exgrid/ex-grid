@@ -21,8 +21,8 @@ import type { GridHost } from './grid-host';
 /** What the fields that search and filter asks of the grid. */
 export type FilterBandsHost<Row> = Pick<GridHost<Row>,
     'columnMenu' | 'columnNamed' | 'commits' | 'formulaBarPx' | 'header' | 'headerPx' | 'ids' | 'inputOrder'
-    | 'invalidate' | 'keyboard' | 'labelOf' | 'live' | 'lookSettled' | 'options' | 'pointed' | 'popovers' | 'reports'
-    | 'reveals' | 'root' | 'rowHeadings' | 'scrollable' | 'scroller' | 'source' | 'state' | 'styles'>;
+    | 'invalidate' | 'keyboard' | 'labelOf' | 'live' | 'options' | 'pointed' | 'popovers' | 'reports' | 'reveals'
+    | 'root' | 'rowHeadings' | 'scrollable' | 'scroller' | 'settled' | 'source' | 'state' | 'styles'>;
 
 /** The fields that search and filter the rows from the grid itself: the Search Box, the Filter Row and the Filter Builder's band. */
 export class FilterBands<Row> {
@@ -43,7 +43,7 @@ export class FilterBands<Row> {
             grid.keyboard.take();
             grid.inputOrder.answer();
         };
-        const waited = (): void => { grid.lookSettled(); };
+        const waited = (): void => { grid.settled.look(); };
         const focused = (): void => { grid.commits.fieldFocused(); };
         this.#filterRow = new FilterRow(doc, `${grid.ids}filters`, clock, {
             ask: (name, spec) => {

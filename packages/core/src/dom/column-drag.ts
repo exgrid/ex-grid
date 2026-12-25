@@ -18,8 +18,8 @@ import type { GridHost } from './grid-host';
 /** What a column's drag asks of the grid. */
 export type ColumnDragHost<Row> = Pick<GridHost<Row>,
     'columnNamed' | 'devicePixelRatio' | 'extent' | 'grouping' | 'headerPresses' | 'headerPx' | 'inputOrder'
-    | 'invalidate' | 'options' | 'pointer' | 'reconcileSelection' | 'root' | 'scrollLeftPx' | 'scrollTopPx'
-    | 'selection' | 'spacer' | 'styles'>;
+    | 'invalidate' | 'kept' | 'options' | 'pointer' | 'root' | 'scrollLeftPx' | 'scrollTopPx' | 'selection' | 'spacer'
+    | 'styles'>;
 
 // A column handle standing (ADR-0700 section 10): what a drag of it does, the column it stands on by name, its element,
 // whether a drag of it is under way, and where that drag has taken it, in content space.
@@ -188,7 +188,7 @@ export class ColumnDrag<Row> {
             // A press that barely moved is a click, or half of a double click: it reports nothing, or it would turn
             // an Auto column Fixed behind the user's back (ADR-0016).
             if (Math.abs(deltaPx) <= dragThresholdPx || grabbed === undefined || heard === undefined) return;
-            this.#grid.reconcileSelection();
+            this.#grid.kept.reconcile();
             // Every whole column takes the grabbed one's new width, the guide's, as in Excel, each bounded below
             // by its own MinWidth (FN-12c), and decided before the first is heard.
             const widthPx = Math.max(itemAt(this.#grid.options.columns, grabbed).spec.minWidthPx, gesture.startWidthPx + deltaPx);

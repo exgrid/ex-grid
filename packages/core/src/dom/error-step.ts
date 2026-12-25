@@ -13,8 +13,8 @@ import type { GridHost } from './grid-host';
 
 /** What the error step asks of the grid. */
 export type ErrorStepHost<Row> = Pick<GridHost<Row>,
-    'apply' | 'destroyed' | 'extent' | 'inputOrder' | 'invalidate' | 'labelOf' | 'live' | 'options'
-    | 'reconcileSelection' | 'reveals' | 'selection' | 'source' | 'state' | 'totalRows'>;
+    'destroyed' | 'extent' | 'inputOrder' | 'invalidate' | 'kept' | 'labelOf' | 'live' | 'options' | 'reveals'
+    | 'selection' | 'source' | 'state' | 'totalRows'>;
 
 /** The step to the next cell in error, asked of the Consumer. */
 export class ErrorStep<Row> {
@@ -48,7 +48,7 @@ export class ErrorStep<Row> {
         if (this.#grid.inputOrder.stepInTurn(() => { this.take(backward); })) return;
         const ask = defined(this.#grid.options.findError, 'the error step\'s findError');
         this.giveUp();
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         const source = this.#grid.source;
         const selection = this.#grid.selection;
         const request: GridErrorStepRequest = Object.freeze({
@@ -105,9 +105,9 @@ export class ErrorStep<Row> {
             this.#grid.live.sayRefusal(this.#grid.labelOf(errorStepMovedId));
             return;
         }
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         const found = cellPosition(answer.row, column);
-        this.#grid.apply(this.#grid.selection.click(found, this.#grid.extent));
+        this.#grid.kept.apply(this.#grid.selection.click(found, this.#grid.extent));
         this.#grid.reveals.showAndFollow(found);
         this.#grid.invalidate();
     }

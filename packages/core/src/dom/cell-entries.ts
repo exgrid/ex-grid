@@ -12,7 +12,7 @@ import type { OpenEdit } from './open-edit';
 
 /** What the text of a cell and whether it takes an edit asks of the grid. */
 export type CellEntriesHost<Row> = Pick<GridHost<Row>,
-    'aims' | 'heldRowAt' | 'labelOf' | 'options' | 'rowInHand'>;
+    'aims' | 'inHand' | 'labelOf' | 'options'>;
 
 /** What a cell holds as text, painted or opened for an edit, and whether it takes one. */
 export class CellEntries<Row> {
@@ -31,7 +31,7 @@ export class CellEntries<Row> {
     // A cell an edit may open on: its column Editable and its row in hand, never mid-fling (ADR-0035), and, where
     // the column asks the row, the row answering yes (ADR-0520).
     isEditableCell(at: CellPosition): boolean {
-        const held = this.#grid.rowInHand(at);
+        const held = this.#grid.inHand.forEdit(at);
         return held !== undefined && this.editsIn(at.column, held.row);
     }
 
@@ -55,7 +55,7 @@ export class CellEntries<Row> {
         if (heard === undefined || this.#grid.options.onEdit === undefined || at.column < 0 || at.column >= this.#grid.options.columns.length) return;
         const column = itemAt(this.#grid.options.columns, at.column);
         if (!column.editable || column.editableOf === undefined) return;
-        const held = this.#grid.rowInHand(at);
+        const held = this.#grid.inHand.forEdit(at);
         if (held === undefined || column.editableOf(held.row)) return;
         heard(at);
     }
@@ -64,11 +64,11 @@ export class CellEntries<Row> {
     // value's own otherwise.
     openingTextAt(at: CellPosition): string {
         const declared = this.#grid.options.cellPaint.editorText;
-        const held = declared === undefined ? undefined : this.#grid.heldRowAt(at.row);
+        const held = declared === undefined ? undefined : this.#grid.inHand.heldAt(at.row);
         const text = declared === undefined || held === undefined ? undefined : declared(held.row, itemAt(this.#grid.options.columns, at.column).column);
         if (text !== undefined) return text;
         const { editor, column } = itemAt(this.#grid.options.columns, at.column);
-        const row = editor === undefined ? undefined : this.#grid.heldRowAt(at.row);
+        const row = editor === undefined ? undefined : this.#grid.inHand.heldAt(at.row);
         const entry = editor === undefined || row === undefined ? undefined : openingEntry(editor, column.value(row.row), this.#grid.options.culture);
         return entry ?? this.#entryAt(at);
     }
@@ -95,7 +95,7 @@ export class CellEntries<Row> {
     // The entry a cell holds where the Consumer declares none: the painted text, or an unformatted number whole
     // (ADR-0006, note of 2026-10-26).
     #entryAt(at: CellPosition): string {
-        const held = this.#grid.heldRowAt(at.row);
+        const held = this.#grid.inHand.heldAt(at.row);
         if (held === undefined) return '';
         const { column } = itemAt(this.#grid.options.columns, at.column);
         return entryFor(column, column.value(held.row));
@@ -103,7 +103,7 @@ export class CellEntries<Row> {
 
     // The text a cell paints: what an edit opens on in Caret, and what a commit is told it saw and replaced.
     paintedTextAt(at: CellPosition): string {
-        const held = this.#grid.heldRowAt(at.row);
+        const held = this.#grid.inHand.heldAt(at.row);
         if (held === undefined) return '';
         const { column } = itemAt(this.#grid.options.columns, at.column);
         return textFor(column, column.value(held.row));

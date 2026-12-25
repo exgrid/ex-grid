@@ -38,7 +38,7 @@ export interface UserWrite {
 
 /** What the following of the user's own writes asks of the grid. */
 export type UserWritesHost<Row> = Pick<GridHost<Row>,
-    'columnNames' | 'editedRow' | 'options' | 'rowAt' | 'sequence' | 'source' | 'state' | 'statusLine' | 'visible'>;
+    'editedRow' | 'inHand' | 'kept' | 'options' | 'sequence' | 'source' | 'state' | 'statusLine' | 'visible'>;
 
 // The bounds on what D1 follows, for a Consumer that never hands over a new Window: cells per write, the
 // painted rows first, and writes kept. Beyond them a cell is not followed, and an editor opened on it tells
@@ -60,7 +60,7 @@ export class UserWrites<Row> {
     // painted rows first, as far as the bound.
     note(targets: readonly SelectionRange[]): UserWrite {
         const write: UserWrite = {
-            source: this.#grid.source, sequence: this.#grid.sequence(), columnNames: this.#grid.columnNames, cells: new Map(), cellCount: 0,
+            source: this.#grid.source, sequence: this.#grid.sequence(), columnNames: this.#grid.kept.columnNames, cells: new Map(), cellCount: 0,
             answered: false, windowTakenIn: false,
         };
         const visible = this.#grid.visible;
@@ -83,7 +83,7 @@ export class UserWrites<Row> {
         const columnCount = this.#grid.options.columns.length;
         for (const range of targets) {
             for (let row = Math.max(range.topRow, fromRow); row <= Math.min(bottomRow(range), toRow); row++) {
-                if (this.#grid.rowAt(row) === undefined) continue;
+                if (this.#grid.inHand.at(row) === undefined) continue;
                 let columns = write.cells.get(row);
                 for (let column = Math.max(range.leftColumn, 0); column < Math.min(range.leftColumn + range.columnCount, columnCount); column++) {
                     if (write.cellCount >= userWriteCellsFollowed) return;
@@ -104,7 +104,7 @@ export class UserWrites<Row> {
     over(at: CellPosition): Set<UserWrite> {
         const sequence = this.#grid.sequence();
         return new Set(this.#kept.filter(write => write.source === this.#grid.source && write.sequence === sequence
-            && sameItems(write.columnNames, this.#grid.columnNames) && write.cells.get(at.row)?.has(at.column) === true));
+            && sameItems(write.columnNames, this.#grid.kept.columnNames) && write.cells.get(at.row)?.has(at.column) === true));
     }
 
     // A write's handler is done (D1, D5), after the source put out what it gathered. One refused, or whose
@@ -141,7 +141,7 @@ export class UserWrites<Row> {
                 goes = false;
             } else {
                 for (const [row, columns] of write.cells) {
-                    if (this.#grid.rowAt(row) !== undefined) continue;
+                    if (this.#grid.inHand.at(row) !== undefined) continue;
                     write.cells.delete(row);
                     write.cellCount -= columns.size;
                 }

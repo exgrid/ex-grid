@@ -14,13 +14,14 @@ import type { GridColumn } from './grid-column';
 import { writeAttribute } from './own-styles';
 import type { TakenOptions } from './taken-options';
 import type { GridHost } from './grid-host';
+import { spanOf } from '../selection/selection';
 
 /** What the message at a cell asks of the grid. */
 export type CellMessageHost<Row> = Pick<GridHost<Row>,
-    'bandHeightPx' | 'cellLeftPx' | 'cutText' | 'destroyed' | 'editorPlace' | 'geometry' | 'header' | 'ids'
-    | 'invalidate' | 'lookSettled' | 'openEdit' | 'options' | 'pointer' | 'popovers' | 'presses' | 'reports' | 'root'
-    | 'rowAt' | 'rowOf' | 'scroller' | 'scrollTopPx' | 'selection' | 'spanOf' | 'underBar' | 'viewport' | 'visible'
-    | 'visibleHeightPx' | 'visibleWidthPx'>;
+    'bandHeightPx' | 'cellLeftPx' | 'destroyed' | 'editorPlace' | 'extent' | 'geometry' | 'header' | 'ids' | 'inHand'
+    | 'invalidate' | 'openEdit' | 'options' | 'pointer' | 'popovers' | 'presses' | 'reports' | 'root' | 'scroller'
+    | 'scrollTopPx' | 'selection' | 'settled' | 'textFit' | 'underBar' | 'viewport' | 'visible' | 'visibleHeightPx'
+    | 'visibleWidthPx'>;
 
 /** The widest a cell's message lays out: emitted inline, never a stylesheet literal beside it (ADR-0027). */
 const messageMaxWidthPx = 320;
@@ -101,7 +102,7 @@ export class CellMessage<Row> {
         // An editor's message names the row the Window holds at its cell, or the row it opened on once the Window
         // holds none there, as its verdict is judged against (ADR-0034).
         const said = edit === undefined ? shown
-            : edit.error === undefined ? undefined : { cell: edit.cell, text: edit.error, row: this.#grid.rowAt(edit.cell.row)?.row ?? edit.openedOn };
+            : edit.error === undefined ? undefined : { cell: edit.cell, text: edit.error, row: this.#grid.inHand.at(edit.cell.row)?.row ?? edit.openedOn };
         // In the editing dialog, the message is said in it, under its field (ADR-0700 section 9).
         const dialog = edit?.dialog;
         if (dialog !== undefined && said !== undefined) {
@@ -118,11 +119,11 @@ export class CellMessage<Row> {
         if (said === undefined) {
             // While the Consumer is still asked about the cell, its sentence is waited for rather than drawn over.
             const rests = edit !== undefined || this.#grid.presses.dragging || this.#grid.popovers.kind !== undefined || this.#settled?.awaited === true ? undefined : this.#restsOn;
-            const cut = rests === undefined ? undefined : this.#grid.cutText(rests);
+            const cut = rests === undefined ? undefined : this.#grid.textFit.cutText(rests);
             if (rests === undefined || cut === undefined || (!('header' in rests) && this.#grid.editorPlace.isAway(rests, visible))) this.#hide();
             else {
                 const whole = shownFullText(cut);
-                const columnAt = 'header' in rests ? rests.header : this.#grid.spanOf(rests).leftColumn;
+                const columnAt = 'header' in rests ? rests.header : spanOf(rests, this.#grid.extent).leftColumn;
                 this.#place('ex-message ex-full-text', columnAt, 'header' in rests ? this.#grid.bandHeightPx
                     : this.#belowCellPx(rests, geometry),
                     this.#grid.options.metrics.cellMetrics.estimatePx(whole));
@@ -141,7 +142,7 @@ export class CellMessage<Row> {
         // cell, and is drawn so that nobody takes it for a Reject (ADR-0034's note of 2026-12-08).
         const askState = this.#grid.options.cellPaint.cellState;
         const cellState = askState === undefined ? 'normal' : askState(said.row, itemAt(this.#grid.options.columns, said.cell.column).column);
-        this.#place(edit !== undefined || cellState === 'error' ? 'ex-message ex-message-error' : 'ex-message', this.#grid.spanOf(said.cell).leftColumn,
+        this.#place(edit !== undefined || cellState === 'error' ? 'ex-message ex-message-error' : 'ex-message', spanOf(said.cell, this.#grid.extent).leftColumn,
             this.#belowCellPx(said.cell, geometry));
         this.#say(said.cell, said.text, edit !== undefined, cellState);
         if (this.element.parentNode !== this.#grid.root) this.#grid.scroller.after(this.element);
@@ -157,7 +158,7 @@ export class CellMessage<Row> {
     // edge, where its message would not be seen, and is held at it (ADR-0870).
     #belowCellPx(cell: CellPosition, geometry: ViewportGeometry): number {
         // Below the whole of a Merged Cell (ADR-0877).
-        const span = this.#grid.spanOf(cell);
+        const span = spanOf(cell, this.#grid.extent);
         const heightPx = geometry.rows.throughPx(span.topRow, bottomRow(span));
         const below = this.#grid.bandHeightPx + geometry.viewportTopPxOf(span.topRow, this.#grid.scrollTopPx) + heightPx;
         return heightPx > this.#grid.options.metrics.rowHeightPx ? Math.min(below, this.#grid.visibleHeightPx) : below;
@@ -212,7 +213,7 @@ export class CellMessage<Row> {
         this.#cancelDelay = undefined;
         if (this.#grid.destroyed) return;
         if (this.#ask(target)) this.#grid.invalidate();
-        this.#grid.lookSettled();
+        this.#grid.settled.look();
     }
 
     // The one place the Consumer is asked why (ADR-0034), never while painting, and only for the cell settled on.
@@ -221,7 +222,7 @@ export class CellMessage<Row> {
     #ask(target: CellPosition): boolean {
         const ask = this.#grid.options.cellMessage;
         if (ask === undefined || this.#grid.openEdit !== undefined || this.#grid.presses.dragging) return false;
-        const row = this.#grid.rowOf(target)?.row;
+        const row = this.#grid.inHand.of(target)?.row;
         const column = this.#grid.options.columns[target.column]?.column;
         // Settled on whatever it says, and before it is asked: a throw below must not have the next pass ask again.
         // Its row not in hand, or no column there, nothing can be asked: it is asked once both are (follow).
@@ -266,7 +267,7 @@ export class CellMessage<Row> {
 
     // Whether the cell settled on still holds the row and the column it was last asked about.
     #isCurrent(settled: SettledMessage<Row>): boolean {
-        return this.#grid.rowAt(settled.cell.row)?.row === settled.row && this.#grid.options.columns[settled.cell.column]?.column.name === settled.column;
+        return this.#grid.inHand.at(settled.cell.row)?.row === settled.row && this.#grid.options.columns[settled.cell.column]?.column.name === settled.column;
     }
 
     // Rows or columns read again under the cell settled on (ADR-0034's note of 2026-12-09): it is asked about what it
@@ -412,7 +413,7 @@ export class CellMessage<Row> {
         this.#restsOn = target;
         // Where no whole text stands and none is to, nothing on screen moves: a pass would take the Settled Mark off for a
         // pointer at rest, at whatever moment its delay ran out (ADR-0220).
-        if (this.#stopEscape !== undefined || (target !== undefined && this.#grid.cutText(target) !== undefined)) this.#grid.invalidate();
+        if (this.#stopEscape !== undefined || (target !== undefined && this.#grid.textFit.cutText(target) !== undefined)) this.#grid.invalidate();
     }
 
     // The column whose header the pointer is over. A header's cells take no pointer of their own, so it is read by arithmetic, as a

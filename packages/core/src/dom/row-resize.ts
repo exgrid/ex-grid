@@ -28,8 +28,8 @@ const pointHeights = Object.freeze({
 /** What a row's height asks of the grid. */
 export type RowResizeHost<Row> = Pick<GridHost<Row>,
     'bandHeightPx' | 'devicePixelRatio' | 'extent' | 'firstVisibleColumn' | 'geometry' | 'handedVersion' | 'ids'
-    | 'inputOrder' | 'invalidate' | 'labelOf' | 'live' | 'options' | 'popovers' | 'pressedRows' | 'reconcileSelection'
-    | 'root' | 'rowHeadings' | 'scroller' | 'scrollTopPx' | 'selection' | 'stillUnder' | 'underBar' | 'visibleWidthPx'>;
+    | 'inputOrder' | 'invalidate' | 'kept' | 'labelOf' | 'live' | 'options' | 'popovers' | 'pressedRows' | 'root'
+    | 'rowHeadings' | 'scroller' | 'scrollTopPx' | 'selection' | 'stillUnder' | 'underBar' | 'visibleWidthPx'>;
 
 /** Makes the grips of the Row Headings, follows the drag of one, stands the form, and asks for the height either ends at. */
 export class RowResize<Row> {
@@ -175,7 +175,7 @@ export class RowResize<Row> {
     hear(row: number, heightPx: number | undefined, against: OrderTaken): void {
         const heard = this.#grid.options.onRowHeightChanged;
         if (heard === undefined || !this.#grid.stillUnder(against)) return;
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         const rows = rowsResizedWith(wholeRowRuns(this.#grid.selection, this.#grid.extent), row);
         heard(Object.freeze({ rows, heightPx, rowSequenceVersion: this.#grid.handedVersion() }));
     }

@@ -9,7 +9,7 @@ import type { PressedRow } from './pressed-row';
 
 /** What a press on a row asks of the grid. */
 export type PressedRowsHost<Row> = Pick<GridHost<Row>,
-    'editedRow' | 'reconcileSelection' | 'rowAt' | 'sequence' | 'source' | 'state'>;
+    'editedRow' | 'inHand' | 'kept' | 'sequence' | 'source' | 'state'>;
 
 /** The row a press acts on, or why it acts on none, and the row it was made on while the Window holds it. */
 export type TakenRow<Row> = { readonly row: Row }
@@ -29,7 +29,7 @@ export class PressedRows<Row> {
 
     // Where a row in hand stands in the result: in the Window, or beside it as a Pinned Row, the one at `near` first.
     positionOf(row: Row, near: number): number | undefined {
-        if (this.#grid.rowAt(near)?.row === row) return near;
+        if (this.#grid.inHand.at(near)?.row === row) return near;
         const slice = this.#grid.state.window.indexOf(row);
         return slice === -1 ? this.#grid.state.pinned?.find(held => held.row === row)?.position : this.#grid.state.windowStart + slice;
     }
@@ -42,7 +42,7 @@ export class PressedRows<Row> {
     take(pressed: PressedRow<Row>, left: boolean): TakenRow<Row> {
         if (pressed.source !== this.#grid.source) return { refused: 'sourceChanged', held: undefined };
         this.#grid.source.publishGathered?.();
-        this.#grid.reconcileSelection();
+        this.#grid.kept.reconcile();
         const now = left ? { refused: 'rowLeftTheWindow' as const } : this.now(pressed);
         return 'refused' in now ? { refused: now.refused, held: this.#windowHolds(pressed.row) ? pressed.row : undefined } : now;
     }
@@ -55,12 +55,12 @@ export class PressedRows<Row> {
         if (rowKey !== undefined) {
             // A key met twice in one Window names its row only where it was pressed (ADR-0140).
             const at = this.#grid.editedRow.positionOfKey(keyOf(rowKey, pressed.row, 'The row an action was pressed on'), pressed.index);
-            const found = at === undefined ? undefined : this.#grid.rowAt(at);
+            const found = at === undefined ? undefined : this.#grid.inHand.at(at);
             return found === undefined ? { refused: 'rowLeftTheWindow' } : found;
         }
         if (this.#grid.state.window.includes(pressed.row)) return { row: pressed.row };
         if (this.#grid.sequence() !== pressed.sequence) return { refused: 'orderMoved' };
-        const at = this.#grid.rowAt(pressed.index);
+        const at = this.#grid.inHand.at(pressed.index);
         return at === undefined ? { refused: 'rowLeftTheWindow' } : at;
     }
 
