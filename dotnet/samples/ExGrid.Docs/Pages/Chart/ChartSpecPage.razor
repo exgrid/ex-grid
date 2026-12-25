@@ -199,6 +199,13 @@
             so that "UK" is put right in the next call.
         </p>
         <p>
+            <code>"kind": "task"</code> (ADR-0962) draws <a href="exchart/series#gantt-charts-and-timelines">a Gantt chart or a timeline</a>, as the "A plan of work" button shows: each row of the table is a task, whose
+            <code>"task"</code>, <code>"from"</code> and <code>"to"</code> columns take the place of <code>x</code> and <code>y</code>. A blank <code>to</code> is one without an end yet. <code>"done"</code> is a column of shares, or
+            <code>{ "column", "of": 100 }</code> for one that counts in percent; <code>"milestone"</code> is a column of yes and no. <code>"after"</code> is the column of the keys each task waits for, several parted by commas as
+            project tools write them, and <code>"links": { "data", "from", "to" }</code> reads them from a table of their own. The answer says from when to when, the longest, how many have no end yet, and each link that does not
+            hold, so a model can tell what is late without working out a date.
+        </p>
+        <p>
             <code>"mirrored"</code> (ADR-0955) on an <code>amount</code> stands its bars <a href="exchart/series#bars-back-to-back">back to back</a> with the others': <code>true</code> for a series from a column of its own, or beside a
             <code>split</code> the values of it that run the other way, as <code>"mirrored": ["Put"]</code> in the "Puts and calls" button's spec. The model never turns a value below zero to get there, and the answer gives every value as the table
             has it. A value no row holds mirrors nothing, and the answer names those there are.

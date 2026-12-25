@@ -63,6 +63,9 @@ public class ChartSpecToolTests
         Assert.Equal(ChartSpec.MapKeys.Order(), Keys(map));
         Assert.Equal(ChartSpec.OutlineTableKeys.Order(), Keys(map.GetProperty("properties").GetProperty("outlines")));
         Assert.Equal(ChartSpec.PlaceTableKeys.Order(), Keys(map.GetProperty("properties").GetProperty("places")));
+        var series = root.GetProperty("$defs").GetProperty("series").GetProperty("properties");
+        Assert.Equal(ChartSpec.DoneKeys.Order(), Keys(series.GetProperty("done").GetProperty("anyOf")[1]));
+        Assert.Equal(ChartSpec.EdgeKeys.Order(), Keys(series.GetProperty("links")));
         Assert.Equal(ChartSpec.ForecastKeys.Order(), Keys(root.GetProperty("$defs").GetProperty("forecast")));
         Assert.Equal(ChartSpec.PointLabelKeys.Order(), Keys(root.GetProperty("$defs").GetProperty("pointLabels")));
         Assert.Equal(ChartSpec.ReferenceLineKeys.Order(), Keys(root.GetProperty("$defs").GetProperty("referenceLine")));

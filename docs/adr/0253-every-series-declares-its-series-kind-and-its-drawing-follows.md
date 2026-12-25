@@ -72,3 +72,5 @@ maximum) was rejected: it guesses.
   drawn where its marker key asks for one. A series with a figure every other month was an empty plot, and so was a line narrowed to
   one of its points. A value no line reaches now has its marker whatever the keys say. Past the plot's pixels a column keeps
   the lowest and the highest of them, as it does a line's (ADR-0254), and the tooltip says how many it holds.
+
+*Note of 2026-12-25, [ADR-0962](./0962-a-task-runs-from-one-moment-to-another-in-a-row-of-its-own-name-and-says-where-it-has-no-end.md):* **Task** is a Series Kind: something with a beginning, an end and a row, and no value. It is drawn as a bar along the axis and never joined to the next.

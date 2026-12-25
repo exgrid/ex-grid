@@ -37,8 +37,10 @@ export function readChartView(spec: JsonValue, path: string, shape: (name: strin
             const at = `${path}.series[${i}]`;
             if (!isJsonObject(one)) return;
             checkData(one, at, shape, data);
-            const edges = jsonMember(one, 'edges');
-            if (isJsonObject(edges)) checkData(edges, `${at}.edges`, shape, data);
+            for (const key of ['edges', 'links']) {
+                const joins = jsonMember(one, key);
+                if (isJsonObject(joins)) checkData(joins, `${at}.${key}`, shape, data);
+            }
             const target = jsonMember(one, 'target');
             if (isJsonObject(target) && jsonMember(target, 'data') !== undefined) checkData(target, `${at}.target`, shape, data);
         });
@@ -78,7 +80,8 @@ export function readChartView(spec: JsonValue, path: string, shape: (name: strin
     // Each has its input, and every one but the slices of one circle and the row of one dial its x: the reader has refused any that lacks them.
     const read = (isJsonArray(series) ? series : []).flatMap((one): BoardChartSeries[] => {
         const from = isJsonObject(one) ? jsonMember(one, 'data') : undefined;
-        const x = isJsonObject(one) ? jsonMember(one, 'x') : undefined;
+        // A task stands where it begins (ADR-0962).
+        const x = isJsonObject(one) ? jsonMember(one, jsonMember(one, 'kind') === 'task' ? 'from' : 'x') : undefined;
         return typeof from === 'string' ? [Object.freeze({ data: from, x: typeof x === 'string' ? x : undefined })] : [];
     });
     const axis = jsonMember(spec, 'axis');

@@ -10,7 +10,7 @@ import { eventPosition, eventTextWidth } from './event-marks';
 import { forecastAt, standForecastAt, sumMeaning } from './forecast';
 import { grouped } from './invariant-text';
 import { resolveMetrics, type ChartMetrics, type ChartMetricsResolved } from './metrics';
-import type { ChartAxis, ChartPoint, ChartSeries, ChartSpan, ChartValue, DistributionBox, ForecastPart, PriceBoxes, ReferenceTone, SeriesInterval, SeriesKind, SeriesLook, StepSide } from './model';
+import type { ChartAxis, ChartPoint, ChartSeries, ChartSpan, ChartTask, ChartValue, DistributionBox, ForecastPart, PriceBoxes, ReferenceTone, SeriesInterval, SeriesKind, SeriesLook, StepSide } from './model';
 import { defined, elementAt, unreachable } from './must';
 import { firstBy, greatest, least } from './numbers';
 import { pointName, profileName } from './point-labels';
@@ -18,6 +18,8 @@ import { boxesIn } from './price-boxes';
 import { candlesOf, hasOpen, percentChange, periodStart, wholeBar } from './price-ranges';
 import { middleOfFlow } from './flow-layout';
 import { reachedIn } from './stages';
+import { countOfTasks, middleOfTask } from './task-layout';
+import { doneOf, doneSaid, isMilestone, lastOf, lengthSaid, planIn, stretchSaid, taskCalled, tasksOf, type LinkAt } from './tasks';
 import { countOfNodes, middleOfNode } from './node-layout';
 import { allUnder, edgeName, graphOfNodes, hasValues, joinedTo, nodeCalled, treeOf, valueOf, type NodeGraph } from './nodes';
 import { nodeName, untitled, wayOf, type FlowSide } from './flows';
@@ -444,6 +446,57 @@ export function readingOfMap(definition: ChartDefinition, scene: ChartScene, ind
     const { lines } = heldAt(definition, scene, own.position, elementAt(scene.panels, 0));
     return reading(labelName(definition.axis, own.position), lines.map(l => (l.kind === 'level' ? Object.freeze({ ...l, cell: Object.freeze({ band, diverging }) }) : l)), 0);
 }
+
+/**
+ * What the tooltip says over a task, or over a heading's bracket by its place after all of them (ADR-0962): of a task when it is and how long, how far it is done, what it waits for and
+ * what waits for it, those of a hidden series among them; of a bracket from when to when, and how many tasks are under it.
+ */
+export function readingOfTask(definition: ChartDefinition, scene: ChartScene, index: number): ChartReading {
+    const { tasks: placed } = scene;
+    if (placed === null || index < 0 || index >= countOfTasks(placed)) {
+        throw new RangeError(`The scene has no task and no heading ${String(index)}; it has ${String(placed === null ? 0 : countOfTasks(placed))} of both.`);
+    }
+    const { axis } = definition;
+    const plan = planIn(definition);
+    const own = placed.tasks[index];
+    if (own === undefined) {
+        const { name, tasks } = elementAt(placed.groups, index - placed.tasks.length);
+        const under = tasks.map(i => elementAt(plan.tasks, i).task);
+        const running = under.filter(t => t.to === null && !isMilestone(t)).length;
+        return Object.freeze({
+            ...reading(name, [], 0),
+            columns: Object.freeze([
+                columnOf('From', writePosition(axis, least(under.map(t => t.from)))),
+                columnOf('To', running > 0 ? 'no end yet' : writePosition(axis, greatest(under.map(lastOf)))),
+                columnOf('Tasks', `${grouped(under.length)}${running === 0 ? '' : `, ${grouped(running)} without an end yet`}`),
+            ]),
+        });
+    }
+    const { series: s, task } = elementAt(plan.tasks, own.task);
+    const says = tasksOf(s).some(t => doneOf(t) !== null);
+    const done = doneSaid(task);
+    const note = [isMilestone(task) ? 'milestone' : task.to === null ? 'no end yet' : lengthSaid(axis, task), done === null && says ? 'how far done is not said' : done].filter(part => part !== null).join(', ');
+    const joined = (links: readonly LinkAt[], waits: boolean): readonly ReadingColumn[] => {
+        const what = waits ? 'Waits for' : 'Waited for by';
+        return [
+            ...links.slice(0, mostJoined).map(({ from, to, state }) => {
+                const { task: other } = elementAt(plan.tasks, waits ? from : to);
+                const [stands, broken] = waits ? [endsSaid(axis, other), 'after this begins'] : [`begins ${writePosition(axis, other.from)}`, 'before this ends'];
+                return columnOf(what, [other.name, stands, ...(state === 'fails' ? [broken] : [])].join(', '));
+            }),
+            ...(links.length > mostJoined ? [columnOf(what, `and ${grouped(links.length - mostJoined)} more`)] : []),
+        ];
+    };
+    return Object.freeze({
+        ...reading(taskCalled(task), [readingLine(s, s.name, lookOf(scene, 0, s.id), stretchSaid(axis, task), note === '' ? null : note, middleOfTask(placed, index).y)], 0),
+        columns: Object.freeze([
+            ...(task.label === undefined || task.label.trim() === '' ? [] : [columnOf('Label', task.label)]),
+            ...joined(plan.links.filter(l => l.to === own.task), true), ...joined(plan.links.filter(l => l.from === own.task), false),
+        ]),
+    });
+}
+
+const endsSaid = (axis: ChartAxis, task: ChartTask): string => (isMilestone(task) ? `on ${writePosition(axis, task.from)}` : task.to === null ? 'no end yet' : `ends ${writePosition(axis, task.to)}`);
 
 /** How many names a reading says of those an Edge joins a Node to. */
 const mostJoined = 3;

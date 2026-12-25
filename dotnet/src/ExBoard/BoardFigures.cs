@@ -268,7 +268,7 @@ public static partial class BoardSpec
         if (view.Range is not { Period: { } period, From: null })
             return (view.Range?.From, view.Range?.To);
         var definition = view.Reading.Definition;
-        var positions = definition.Series.SelectMany(s => s.Points).Select(p => p.X).ToList();
+        var positions = definition.Series.SelectMany(s => s.Points.Select(p => p.X).Concat((s.Tasks ?? []).SelectMany(t => new[] { t.From, t.To ?? t.From }))).ToList();
         if (positions.Count == 0)
             return (null, null);
         var from = period.StartOf(positions.Max(), definition.Axis.Clock);

@@ -1260,7 +1260,7 @@
       },
       "refused": {
         "path": "series[0].neck",
-        "message": "series[0].neck is not part of a Chart Spec: series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, mergeTo, label, panel, stack, share, total, sum, axis, fromZero, step, held, colour, size, key, edges, tooltip, interval, xInterval, format, split, line, marker, colourAs, forecast, pointLabels, cumulative, indicators, form, depth, noRow, whiskers, outline, dots, from, to, ends, target, columns, levels, mirrored, under, detail, text."
+        "message": "series[0].neck is not part of a Chart Spec: series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, mergeTo, label, panel, stack, share, total, sum, axis, fromZero, step, held, colour, size, key, edges, tooltip, interval, xInterval, format, split, line, marker, colourAs, forecast, pointLabels, cumulative, indicators, form, depth, noRow, whiskers, outline, dots, from, to, ends, target, columns, levels, mirrored, under, detail, text, task, done, milestone, group, after, links."
       }
     }
   ]

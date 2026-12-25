@@ -14,6 +14,8 @@ import type { PlacedGauge } from './gauge-layout';
 import type { PlacedMap } from './map-layout';
 import type { PlacedPolar } from './polar-layout';
 import type { PlacedStage, PlacedStages } from './stage-layout';
+import { countOfTasks, readInOrder, type PlacedTasks } from './task-layout';
+import { taskCalled, tasksOf } from './tasks';
 import { labelName } from './values';
 
 /** The panel a place in the strip above the plots is said to be in, whose dots are counted apart from any panel's positions (ADR-0815). */
@@ -41,9 +43,9 @@ export interface NamedPlace {
     readonly series: string | null;
     /** An Observation's own value and Row Key, or `null` on any other chart. */
     readonly mark: { readonly y: unknown; readonly row: unknown } | null;
-    /** The names of a Part or of a branch of them, the name of a Node, or the two a flow runs between; absent on any other chart. */
+    /** The names of a Part or of a branch of them, the name of a Node, the two a flow runs between, or the row a task stands in or the heading of a bracket; absent on any other chart. */
     readonly path?: readonly string[];
-    /** What names a Node that Edges join, or the two an Edge does (ADR-0954); absent on any other chart. */
+    /** What names a Node that Edges join, the two an Edge does (ADR-0954), or a task that has a Row Key (ADR-0962); absent on any other chart. */
     readonly keys?: readonly unknown[];
 }
 
@@ -59,6 +61,7 @@ export function placesBeside(scene: ChartScene, panel: number): number {
                 : scene.gauge !== null ? scene.gauge.readings.length
                 : scene.polar !== null ? scene.polar.pieces.length
                 : scene.map !== null ? scene.map.names.length
+                : scene.tasks !== null ? countOfTasks(scene.tasks)
                 : scene.scatter ? scene.marks.length + scene.edgeMarks.length : scene.positions.length;
 }
 
@@ -91,6 +94,10 @@ export function firstPlace(definition: ChartDefinition, scene: ChartScene): Read
     }
     if (scene.map !== null) {
         return onNames(scene.map, 0);
+    }
+    if (scene.tasks !== null) {
+        const [first] = readInOrder(scene.tasks);
+        return first === undefined ? undefined : onTasks(scene.tasks, first);
     }
     if (scene.scatter) {
         const all = marksOf(scene);
@@ -138,6 +145,9 @@ export function stepFrom(definition: ChartDefinition, scene: ChartScene, from: R
     if (scene.map !== null) {
         return stepOnMap(scene.map, from, step);
     }
+    if (scene.tasks !== null) {
+        return stepOnTasks(scene.tasks, from, step);
+    }
     return scene.scatter ? stepOnMarks(scene, from, step) : stepOnPositions(definition, scene, from, step);
 }
 
@@ -182,6 +192,9 @@ export function namePlace(definition: ChartDefinition, scene: ChartScene, { pane
     }
     if (scene.map !== null) {
         return { panel: name, x: elementAt(scene.map.names, index).position, series, mark: null };
+    }
+    if (scene.tasks !== null) {
+        return { panel: name, series, mark: null, ...nameOfTask(definition, scene.tasks, index) };
     }
     if (scene.scatter) {
         // An edge has no value of its own to be found again by, so it is known by the place it had.
@@ -248,6 +261,9 @@ export function placeNamed(definition: ChartDefinition, scene: ChartScene, { pan
     if (scene.map !== null) {
         return onNames(scene.map, scene.map.names.findIndex(own => own.position === x));
     }
+    if (scene.tasks !== null) {
+        return taskNamed(definition, scene.tasks, x, series, path, keys);
+    }
     if (scene.scatter) {
         const index = mark === null ? -1 : scene.marks.findIndex(m => {
             const point = elementAt(seriesNamed(definition, m.seriesId).points, m.point);
@@ -277,6 +293,7 @@ export function placeAt(definition: ChartDefinition, scene: ChartScene, panel: n
         : scene.gauge !== null ? onDials(scene.gauge, index)
         : scene.polar !== null ? onPieces(scene.polar, index)
         : scene.map !== null ? onNames(scene.map, index)
+        : scene.tasks !== null ? onTasks(scene.tasks, index)
         : scene.scatter ? elementAt(marksOf(scene), index).place : undefined;
     if (own !== undefined) {
         return own;
@@ -607,6 +624,61 @@ function stepAround(polar: PlacedPolar, from: ReadPlace, step: ReadStep): ReadPl
     const outward = Array.from({ length: series }, (_, i) => position * series + i).toSorted((a, b) => reachOf(a) - reachOf(b));
     const next = outward[outward.indexOf(from.index) + (step === 'up' ? 1 : -1)];
     return next === undefined ? from : to(next);
+}
+
+// ---- On tasks (ADR-0962) ----
+
+function onTasks({ tasks, groups }: PlacedTasks, index: number): ReadPlace | undefined {
+    const own = tasks[index];
+    return own !== undefined ? { panel: 0, index, series: own.seriesId } : index >= 0 && index < tasks.length + groups.length ? { panel: 0, index, series: null } : undefined;
+}
+
+// What names a task when the chart is drawn anew: its Row Key, or its row with where it begins; and of a bracket its heading, which is of no series.
+function nameOfTask({ series: all }: ChartDefinition, { tasks, groups }: PlacedTasks, index: number): Pick<NamedPlace, 'x' | 'path' | 'keys'> {
+    const own = tasks[index];
+    if (own === undefined) {
+        return { x: 0, path: [elementAt(groups, index - tasks.length).name] };
+    }
+    const task = elementAt(tasksOf(defined(all.find(s => s.id === own.seriesId), `the series '${own.seriesId}'`)), own.point);
+    return { x: task.from, path: [taskCalled(task)], ...(task.row === undefined ? {} : { keys: [task.row] }) };
+}
+
+function taskNamed(definition: ChartDefinition, placed: PlacedTasks, x: number, series: string | null, path: readonly string[] | undefined, keys: readonly unknown[] | undefined): ReadPlace | undefined {
+    const { tasks, groups } = placed;
+    if (series === null) {
+        const group = groups.findIndex(g => path !== undefined && g.name === path[0]);
+        return group < 0 ? undefined : onTasks(placed, tasks.length + group);
+    }
+    return onTasks(placed, tasks.findIndex((t, i) => {
+        if (t.seriesId !== series) {
+            return false;
+        }
+        const own = nameOfTask(definition, placed, i);
+        return (keys !== undefined ? own.keys !== undefined && Object.is(own.keys[0], keys[0]) : own.keys === undefined && own.x === x && path !== undefined && own.path?.[0] === path[0]);
+    }));
+}
+
+// Left and right along a line; up and down to the line above or below, to what is nearest in time there; and through them all as they are read.
+function stepOnTasks(placed: PlacedTasks, from: ReadPlace, step: ReadStep): ReadPlace {
+    const all = [...placed.tasks, ...placed.groups];
+    const order = readInOrder(placed);
+    const to = (index: number | undefined): ReadPlace => (index === undefined ? from : onTasks(placed, index) ?? from);
+    if (step === 'first' || step === 'last' || step === 'back' || step === 'on') {
+        return to(order[present(along(step, order.indexOf(from.index), order.length, false), 'the task a key goes to')]);
+    }
+    const { line, box } = elementAt(all, from.index);
+    if (step === 'left' || step === 'right') {
+        const next = order[order.indexOf(from.index) + (step === 'left' ? -1 : 1)];
+        return next !== undefined && elementAt(all, next).line === line ? to(next) : from;
+    }
+    const beyond = order.filter(i => (step === 'up' ? elementAt(all, i).line < line : elementAt(all, i).line > line));
+    const next = step === 'up' ? beyond.at(-1) : beyond[0];
+    if (next === undefined) {
+        return from;
+    }
+    const beside = beyond.filter(i => elementAt(all, i).line === elementAt(all, next).line);
+    const away = (i: number): number => { const own = elementAt(all, i).box; return Math.max(0, own.x - box.x - box.width, box.x - own.x - own.width); };
+    return to(beside.reduce((a, b) => (away(b) < away(a) ? b : a)));
 }
 
 // ---- On a map (ADR-0961) ----

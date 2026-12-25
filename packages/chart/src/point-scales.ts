@@ -216,6 +216,9 @@ export function pointScaleRefusal(s: ChartSeries): string | undefined {
     if (s.kind === 'node') {
         return `'${s.name}' takes a colour or a size from a column, and a Node's size is its value and its colour its series'.`;
     }
+    if (s.kind === 'task') {
+        return `'${s.name}' takes a colour or a size from a column, and a task's length is the time it takes and its colour its series'.`;
+    }
     if (s.kind === 'stage') {
         return `'${s.name}' takes a colour or a size from a column, and a Stage's width is its value and its colour its series'.`;
     }

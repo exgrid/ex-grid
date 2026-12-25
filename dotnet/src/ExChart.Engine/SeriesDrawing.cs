@@ -90,6 +90,8 @@ public sealed record SeriesDrawing(IReadOnlyList<IReadOnlyList<DrawnPoint>> Line
             SeriesKind.Stage => new SeriesDrawing([], []),
             // The chart chooses where each stands: `TreeLayout` and `NetworkLayout` place them (ADR-0954).
             SeriesKind.Node => new SeriesDrawing([], []),
+            // Its rows are down the page: `TaskLayout` places them (ADR-0962).
+            SeriesKind.Task => new SeriesDrawing([], []),
             _ => throw new ChartRefusedException($"'{series.Name}' declares no Series Kind."),
         };
 

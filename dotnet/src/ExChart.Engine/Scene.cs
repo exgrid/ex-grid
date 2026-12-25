@@ -322,6 +322,9 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     /// <summary>Its names on a map, or null for a chart drawn otherwise (ADR-0961): its one panel is then all of it.</summary>
     public PlacedMap? Map { get; init; }
 
+    /// <summary>Its tasks in their rows and what joins them, or null for a chart that has none (ADR-0962): its one panel is then all of them, over the axis across.</summary>
+    public PlacedTasks? Tasks { get; init; }
+
     /// <summary>Whether a visible series is an Observation, and a drag then narrows both axes (ADR-0290), or a Profile (ADR-0949): the pointer finds the nearest mark.</summary>
     public bool Scatter { get; init; }
 
@@ -440,6 +443,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             return StageScene(definition, stages, metrics, view, legend);
         if (definition.Nodes is { } nodes)
             return NodeScene(definition, nodes, metrics, view, legend);
+        if (definition.Tasks is { } tasks)
+            return TaskScene(definition, tasks, metrics, view, style, legend);
         var usual = UsualRoom(metrics);
         var (scene, end) = LayOut(definition, metrics, view, style, independentScales, legend, usual);
         // Laid out once more where a label did not fit beside the plot (ADR-0810). A narrower plot changes no tick's
@@ -937,6 +942,9 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         return (scene, Math.Max(end, lain is not null || named ? 0 : LastTicksRoom(scene, plotLeft, plotWidth, atRight, metrics)));
     }
 
+    // How far past the last position of a chart a task goes that has no end yet, as a share of what there is (ADR-0962).
+    private const double OpenShare = 0.04;
+
     private const string Repeating = "Colours repeat: there are more series than colours. The legend and the tooltip name each series.";
 
     // What no longer matches is said, not ignored (ADR-0272).
@@ -1244,6 +1252,86 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             ColourKeys = colourKeys,
             SizeKeys = sizeKeys,
             XTitle = definition.Axis.Title,
+        };
+    }
+
+    // Tasks in rows down the page, over an axis of dates or numbers (ADR-0962): the legend, what happened above the plot, the rows' names beside it and the axis under it.
+    private static ChartScene TaskScene(ChartDefinition definition, TaskDrawing drawing, ChartMetrics metrics, ChartView view, AxisStyle style, LegendPlacement placement)
+    {
+        var series = definition.Series;
+        var (lh, pad) = (metrics.LineHeight, metrics.Padding);
+        var (looks, coloursRepeat) = Appearance.Of(definition, metrics.ColourSlots);
+        var plan = Engine.Tasks.PlanOf(series, drawing);
+
+        // The names stand beside the plot as a heat map's do, none wider than its share of the chart.
+        var widest = metrics.Width * WidestNames;
+        var besides = TaskLayout.NamesBeside(plan, lh).Select(n => Math.Min(widest, n.Indent + metrics.EffectiveTextWidth(n.Name))).DefaultIfEmpty(0).Max();
+        var (axis, visible, from, to, plotLeft, plotWidth, _, _) = Frame(definition, metrics, view with { Scale = null, YScale = null }, new AxisRoom(besides == 0 ? 0 : besides + lh / 2, 0, 0), placement);
+        // A day is as wide as another, the first and the last whole; by the clock a diamond at either end is whole.
+        var days = Engine.Tasks.CountsDays(axis);
+        var hasMilestone = visible.Any(s => Engine.Tasks.Of(s).Any(t => t.Milestone));
+        var inset = days ? to > from ? plotWidth / 2 / (to - from + 1) : 0 : hasMilestone ? Math.Min(lh * 0.75, plotWidth / 4) : 0;
+        var slots = CategorySlots(definition, axis, from, to);
+        var map = PositionMap(axis, slots, from, to, plotLeft, plotWidth, inset);
+        Func<double, double> at = days ? x => plotLeft + (x - from + 0.5) / (to - from + 1) * plotWidth : map;
+
+        var keys = LegendKeys(series);
+        var items = series.Count == 1 ? [] : LegendItems(series, keys, series[0].Panel);
+        double EntryWidth(LegendItem item) => LegendItemWidth(item, metrics);
+        var rows = placement.Position is LegendPosition.Top or LegendPosition.Bottom ? Rows(items, EntryWidth, plotWidth) : [];
+        var band = rows.Count == 0 ? 0 : rows.Count * lh + pad / 2;
+        var (ticks, groups, under) = TicksUnder(axis, style, from, to, visible.SelectMany(Engine.Tasks.Held).ToHashSet(), slots, map, map, null, (plotLeft, plotWidth), metrics);
+        // The tick of a month or a week stands where its first day begins, as the tasks of that day do, and one of every day in the middle of its own.
+        var ticked = ticks.Ticks.Select(t => t.Position).ToList();
+        var begins = days && to > from && ticked.Zip(ticked.Skip(1)).All(pair => pair.Second - pair.First > 1);
+        Func<double, double> tickAt = begins ? x => at(x - 0.5) : map;
+
+        var beyond = new List<int>();
+        var shown = new List<ShownEvent>();
+        for (var e = 0; e < (visible.Count == 0 ? 0 : definition.EventMarks.Count); e++)
+        {
+            var stands = axis.StandsAt(definition.EventMarks[e].At);
+            if (stands >= from && stands <= to) shown.Add(new ShownEvent(e, map(stands)));
+            else beyond.Add(e);
+        }
+        var events = EventMarks.Lay(shown.OrderBy(e => e.X).ToList(), definition.EventMarks, plotLeft, plotWidth, lh, metrics.EffectiveTextWidth, metrics.Height);
+
+        var (onTop, onBottom) = (placement.Position == LegendPosition.Top, placement.Position == LegendPosition.Bottom);
+        var top = pad + (onTop ? band : 0) + EventMarks.StripHeight(events.Rows, lh);
+        var plot = new Box(plotLeft, top, plotWidth, Math.Max(1, metrics.Height - pad - under - (onBottom ? band : 0) - top));
+        var strip = events.Rows == 0 ? null : EventMarks.Place(events, definition.EventMarks, plotLeft, plotWidth, plot.Y, lh);
+        var grid = ticked.Select(days ? x => at(x - 0.5) : map).Distinct().Where(x => x > plot.X && x < plot.X + plot.Width).ToEquatableList();
+        var (tasks, said) = TaskLayout.Place(new(axis, plan, visible, plot, (plotLeft - besides - lh / 2, widest), from, to, at, grid, metrics));
+
+        var notes = new List<string>(definition.Notes);
+        notes.AddRange(Unmatched(definition, view));
+        if (view.Scale is AxisScale.Categories or AxisScale.Logarithmic)
+            notes.Add("The axis across stays proportional: a task is as long as it takes.");
+        if (view.YScale == AxisScale.Logarithmic)
+            notes.Add("The rows of a chart of tasks are on no axis to be logarithmic.");
+        notes.AddRange(said);
+        notes.AddRange(EventMarks.Notes(definition.EventMarks, definition.Axis, beyond, [], events.Unnamed));
+        if (coloursRepeat)
+            notes.Add(Repeating);
+        var ids = visible.Select(s => s.Id).ToHashSet();
+        var legend = PlaceLegend(items, rows, placement, metrics, plot, onTop ? pad : plot.Y + plot.Height + under + pad / 2, EntryWidth)
+            .Select(p => EntryAs(SeriesKind.Task, p.Item.Series!, p.Box, definition, keys, looks, ids)).ToEquatableList();
+        var pieces = visible.Select(s => new SeriesPiece(s.Id, s.Name, s.EffectiveKeys, looks[s.Id], s.Kind, false, EquatableList<EquatableList<DrawnPoint>>.Empty, EquatableList<DrawnMarker>.Empty,
+            EquatableList<(double, double)>.Empty, EquatableList<PixelSummary>.Empty)).ToEquatableList();
+        var panel = new PanelScene(series[0].Panel, plot, null, null, null, pieces, legend)
+        {
+            // One that has no name draws no line, so the lines are as few as the names (ADR-0815).
+            EventStems = strip is null ? EquatableList<EventStem>.Empty : strip.Marks.Where(m => m.Label is not null).Select(m => new EventStem(m.X, m.Y, plot.Y + plot.Height, m.Tone)).ToEquatableList(),
+        };
+        return new ChartScene(new[] { panel }.ToEquatableList(), ticks.Ticks.Select(t => (t.Position, tickAt(t.Position), t.Label)).ToEquatableList(), from, to, notes.ToEquatableList(),
+            EquatableList<(double, double)>.Empty)
+        {
+            Tasks = tasks,
+            EventStrip = strip,
+            XTitle = axis.Title,
+            XAngle = ticks.Angle,
+            XGroups = groups,
+            XInset = inset,
         };
     }
 
@@ -1596,7 +1684,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 : axis.Named.Count == 0 ? (0d, 0d) : (axis.Named.Min(n => n.Position), axis.Named.Max(n => n.Position));
             return (view.From ?? first, view.To ?? last);
         }
-        var xs = visible.SelectMany(s => s.Points.Select(p => p.X).Concat(s.Sampler is { } f ? [f.From, f.To] : []).Concat(BoundValues(s.XInterval))).ToList();
+        var xs = visible.SelectMany(s => Engine.Tasks.Held(s).Concat(s.Sampler is { } f ? [f.From, f.To] : []).Concat(BoundValues(s.XInterval))).ToList();
         var lo = xs.Count > 0 ? xs.Min() : axis.EffectiveScale == AxisScale.Logarithmic ? 1 : 0;
         var hi = xs.Count > 0 ? xs.Max() : axis.EffectiveScale == AxisScale.Logarithmic ? 10 : 1;
         // A scatter's marks are not drawn on the plot's edge: its bounds are rounded out, to whole
@@ -1605,6 +1693,12 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         {
             var nice = TickLayout.Nice(lo, hi, 6);
             (lo, hi) = axis.EffectiveScale == AxisScale.Logarithmic ? TickLayout.Decades(lo, hi) : (nice.Min, nice.Max);
+        }
+        // A task without an end goes on past the last there is, so that it is seen to (ADR-0962).
+        if (visible.Any(s => s.Tasks?.Any(Engine.Tasks.IsRunning) == true))
+        {
+            var further = hi == lo ? 1 : (hi - lo) * OpenShare;
+            hi += Engine.Tasks.CountsDays(axis) ? Math.Ceiling(further) : further;
         }
         var (from, to) = (view.From ?? lo, view.To ?? hi);
         if (axis.BinWidth is not { } width) return (from, to);

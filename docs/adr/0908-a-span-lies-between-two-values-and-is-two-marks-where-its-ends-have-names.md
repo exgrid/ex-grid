@@ -71,3 +71,5 @@ and so is a Chart Source, which thins lines.
 ## Later
 
 Both values written beside the circles, a Span between two moments on an axis of dates (a task's start and end, which waits for the Gantt chart), and more than two marks at a position.
+
+*Note of 2026-12-25, [ADR-0962](./0962-a-task-runs-from-one-moment-to-another-in-a-row-of-its-own-name-and-says-where-it-has-no-end.md):* what runs between two positions of the axis is a Task, and not a Span, which lies between two values at one.

@@ -16,6 +16,7 @@ import type { PlacedProfiles } from '../profiles';
 import type { PlacedCircle, PlacedSlice } from '../round';
 import { beyondRadius, dotRadius, endRadius, yOf, type ChangeKeyEntry, type ChartScene, type HorizontalTick, type LegendEntry, type PanelScene, type PlacedBrick, type PlacedTotal, type SeriesPiece, type VerticalAxis } from '../scene';
 import type { DrawnWhisker } from '../series-drawing';
+import type { PlacedTasks } from '../task-layout';
 import type { SeriesKind, ReferenceTone, SeriesLook } from '../model';
 import { elementAt } from '../must';
 import { arcOutline } from './arcs';
@@ -27,6 +28,7 @@ import { gaugeLabelsMarkup, gaugeMarkup, gaugeTracksMarkup } from './gauge-drawi
 import { mapDiscsMarkup, mapGroundMarkup, mapLabelsMarkup, mapRegionsMarkup } from './map-drawing';
 import { polarLabelsMarkup, polarMarkup, polarRingsMarkup } from './polar-drawing';
 import { stageLabelsMarkup, stagesMarkup } from './stage-drawing';
+import { taskGridMarkup, taskGroupsMarkup, taskLabelsMarkup, taskLinksMarkup, taskNamesMarkup, tasksMarkup } from './task-drawing';
 import { element, escapeText, lookClasses, markerPath, n } from './svg-markup';
 
 /** One part of the drawing: the key it is kept by between drawings, and its markup. */
@@ -482,6 +484,10 @@ function swatchMarkup({ kind, look, stacked, paired }: { readonly kind: SeriesKi
         const half = lineHeight * 0.3;
         return path('ex-chart-flow', rect(x, mid - half, x + width, mid + half));
     }
+    if (kind === 'task') {
+        const half = lineHeight * 0.3;
+        return path('ex-chart-task-bar', rect(x, mid - half, x + width, mid + half));
+    }
     if (kind === 'amount' || kind === 'part' || kind === 'stage' || kind === 'node') {
         const half = lineHeight * 0.3;
         return path(kind === 'part' ? 'ex-chart-part ex-chart-part-tone-3' : kind === 'stage' ? 'ex-chart-stage-bar' : kind === 'node' ? 'ex-chart-node-dot' : 'ex-chart-bars', rect(x + width / 2 - lineHeight / 2, mid - half, x + width / 2 + lineHeight / 2, mid + half));
@@ -728,6 +734,10 @@ function cellLabelsMarkup({ rows, columns, cells, diverging }: PlacedHeatMap): s
     }).join('');
 }
 
+// The rows' names beside a chart of tasks, the rules between them, and the axis' names under it (ADR-0962).
+const taskAxesMarkup = (tasks: PlacedTasks, { plot }: PanelScene, { xTicks, xGroups, xAngle }: ChartScene, lineHeight: number): string =>
+    taskGridMarkup(tasks) + taskNamesMarkup(tasks) + element('g', [['class', 'ex-chart-axes']], underMarkup(plot, xTicks, xGroups, lineHeight, xAngle));
+
 // A heat map's names: its rows' beside it, and its positions' under it.
 function heatAxesMarkup({ rows }: PlacedHeatMap, { plot }: PanelScene, xTicks: readonly HorizontalTick[], xGroups: readonly PlacedGroup[], lineHeight: number, angle: number): string {
     return element('g', [['class', 'ex-chart-axes']], rows.map(({ name, y, height }) =>
@@ -812,7 +822,7 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
             { key: `legend:${panel.name}`, markup: legendMarkup(panel.legend, panel.changeKey, lineHeight) },
         ]);
     }
-    const { heatMap, profiles, parts: tree, flows, stages, nodes, gauge, polar, map } = scene;
+    const { heatMap, profiles, parts: tree, flows, stages, nodes, gauge, polar, map, tasks } = scene;
     if (profiles !== null) {
         return rowParts(scene, profiles, lineHeight);
     }
@@ -846,6 +856,19 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
             ...series.map(piece => ({ key: `series:${piece.id}`, markup: gaugeMarkup(gauge, piece, gauge.readings) })),
             { key: `names:${name}`, markup: gaugeLabelsMarkup(gauge) },
             { key: `legend:${name}`, markup: legendMarkup(legend, [], lineHeight) },
+        ]);
+    }
+    if (tasks !== null) {
+        return scene.panels.flatMap(panel => [
+            { key: `axes:${panel.name}`, markup: taskAxesMarkup(tasks, panel, scene, lineHeight) },
+            ...(panel.eventStems.length === 0 ? [] : [{ key: `event-stems:${panel.name}`, markup: eventStemsMarkup(panel) }]),
+            { key: `groups:${panel.name}`, markup: taskGroupsMarkup(tasks) },
+            ...panel.series.map(piece => ({ key: `series:${piece.id}`, markup: tasksMarkup(piece, tasks.tasks.filter(task => task.seriesId === piece.id)) })),
+            // Over what is chosen of the bars, as every kind's text is.
+            { key: `links:${panel.name}`, markup: taskLinksMarkup(tasks) },
+            { key: `labels:${panel.name}`, markup: taskLabelsMarkup(tasks) },
+            { key: `legend:${panel.name}`, markup: legendMarkup(panel.legend, [], lineHeight) },
+            ...(scene.eventStrip === null ? [] : [{ key: 'events', markup: eventStripMarkup(scene.eventStrip, lineHeight) }]),
         ]);
     }
     if (map !== null) {

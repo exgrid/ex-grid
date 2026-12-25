@@ -9,7 +9,7 @@ import type { ChartAxis } from './model';
 import { defined, elementAt } from './must';
 import { lowerBound } from './numbers';
 import { placesTaken, Slots } from './price-boxes';
-import { axisOf, isOfPieces, type ChartScene, type VerticalAxis } from './scene';
+import { axisOf, standsAlongNone, type ChartScene, type VerticalAxis } from './scene';
 
 /** A stretch of an axis: a window, in the terms the axis is drawn evenly in, or a range, in its own values. */
 export interface Stretch {
@@ -303,7 +303,7 @@ const byNumber = (a: number, b: number): number => a - b;
  * was seen to reach before it was narrowed, which a definition read again for the range alone does not say (ADR-0344).
  */
 export function zoomAxesOf(definition: ChartDefinition, view: ChartView, whole: ChartScene, seen: Stretch | null): ZoomAxes | null {
-    if (whole.round !== null || whole.profiles !== null || isOfPieces(whole) || whole.panels.length === 0) {
+    if (whole.round !== null || whole.profiles !== null || standsAlongNone(whole) || whole.panels.length === 0) {
         return null;
     }
     const axis = axisOf(definition, view);
@@ -347,6 +347,11 @@ function alongOf({ series }: ChartDefinition, axis: ChartAxis, whole: ChartScene
         return cells(at.map(x => ({ values: { from: x, to: x }, room: { from: x - room, to: x + room } })));
     }
     const { even, written, narrowest } = freely(ends, whole.logarithmicX, clock);
+    // Tasks begin and end anywhere, and a range of days is whole days (ADR-0962).
+    if (whole.tasks !== null) {
+        return clock === 'day' ? cells(Array.from({ length: Math.floor(ends.to - ends.from) + 1 }, (_, i) => ends.from + i).map(x => ({ values: { from: x, to: x }, room: { from: x - 0.5, to: x + 0.5 } })))
+            : new ZoomAxis({ ends, stops: [], cells: false, partial: false, even, written, narrowest });
+    }
     const stops = whole.positions.map(([x]) => x).toSorted(byNumber).map(x => ({ values: { from: x, to: x }, room: { from: even(x), to: even(x) } }));
     return new ZoomAxis({ ends, stops, cells: false, partial, even, written, narrowest });
 }

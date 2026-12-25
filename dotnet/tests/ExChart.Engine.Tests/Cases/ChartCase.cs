@@ -170,6 +170,11 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                     Allow(at, "at", "mapName");
                     return ChartReadings.OfMap(d, scene, mapName.GetInt32());
                 }
+                if (at.TryGetProperty("task", out var task))
+                {
+                    Allow(at, "at", "task");
+                    return ChartReadings.OfTask(d, scene, task.GetInt32());
+                }
                 if (at.TryGetProperty("node", out var node))
                 {
                     Allow(at, "at", "node");
@@ -407,7 +412,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
     {
         if (e.ValueKind == JsonValueKind.String)
             e = file.GetProperty("definitions").GetProperty(e.GetString()!);
-        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "panelHeights", "round", "heatMap", "profiles", "parts", "flows", "stages", "nodes", "gauge", "polar", "map", "firstKeys", "whole", "updates");
+        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "panelHeights", "round", "heatMap", "profiles", "parts", "flows", "stages", "nodes", "gauge", "polar", "map", "tasks", "firstKeys", "whole", "updates");
         var definition = new ChartDefinition(Axis(e.GetProperty("axis")), e.GetProperty("series").EnumerateArray().Select(Series).ToList(),
             e.TryGetProperty("notes", out var notes) ? notes.EnumerateArray().Select(n => n.GetString()!).ToList() : null);
         if (e.TryGetProperty("referenceLines", out var lines))
@@ -427,6 +432,11 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         if (e.TryGetProperty("polar", out var polar))
             definition = definition with { Polar = PolarDrawn(polar) };
         // As above (ADR-0961).
+        if (e.TryGetProperty("tasks", out var tasks))
+        {
+            Allow(tasks, "tasks", "links", "among");
+            definition = definition with { Tasks = new TaskDrawing { Among = tasks.TryGetProperty("among", out var among) ? among.EnumerateArray().Select(id => id.GetString()!).ToList() : null, Links = tasks.TryGetProperty("links", out var links) ? links.EnumerateArray().Select(l => new TaskLink(Key(l[0]), Key(l[1]))).ToList() : [] } };
+        }
         if (e.TryGetProperty("map", out var map))
             definition = definition with { Map = MapDrawn(map) };
         if (e.TryGetProperty("round", out var round))
@@ -541,6 +551,20 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             As = e.TryGetProperty("as", out var shape) ? Enum<GaugeShape>(shape) : GaugeShape.Dials,
             From = e.TryGetProperty("from", out var from) ? from.GetDouble() : null,
             To = e.TryGetProperty("to", out var to) ? to.GetDouble() : null,
+        };
+    }
+
+    // A task: its row, from when to when, null where it has no end yet, and what it says of itself (ADR-0962).
+    private static ChartTask TaskOf(JsonElement e)
+    {
+        Allow(e, "a task", "name", "from", "to", "milestone", "done", "label", "group", "row");
+        return new ChartTask(e.GetProperty("name").GetString()!, Position(e.GetProperty("from")), e.TryGetProperty("to", out var to) && to.ValueKind != JsonValueKind.Null ? Position(to) : null)
+        {
+            Milestone = e.TryGetProperty("milestone", out var milestone) && milestone.GetBoolean(),
+            Done = e.TryGetProperty("done", out var done) && done.ValueKind != JsonValueKind.Null ? Number(done) : null,
+            Label = e.TryGetProperty("label", out var label) ? label.GetString() : null,
+            Group = e.TryGetProperty("group", out var group) ? group.GetString() : null,
+            Row = e.TryGetProperty("row", out var row) ? Key(row) : null,
         };
     }
 
@@ -898,7 +922,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             return Fitted(fitted).Series(e.GetProperty("id").GetString()!, e.GetProperty("name").GetString()!);
         }
         Allow(e, "a series", "id", "name", "kind", "step", "held", "axis", "panel", "keys", "fromZero", "interpolated", "segments", "forecasts", "pointLabels", "points", "colourBy", "sizeBy",
-            "details", "edges", "bars", "distribution", "spans", "ends", "target", "mergeTo", "inBoxes", "interval", "xInterval", "thinned", "sampler", "format", "formatCode", "stack", "share", "mirrored", "profiles", "parts", "flows", "nodes");
+            "details", "edges", "bars", "distribution", "spans", "ends", "target", "mergeTo", "inBoxes", "interval", "xInterval", "thinned", "sampler", "format", "formatCode", "stack", "share", "mirrored", "profiles", "parts", "flows", "nodes", "tasks");
         var id = e.GetProperty("id").GetString()!;
         // A series that leaves out its kind declares none, which the definition refuses (ADR-0253).
         var s = new ChartSeries { Id = id, Name = e.GetProperty("name").GetString()!, Kind = e.TryGetProperty("kind", out var kind) ? Enum<SeriesKind>(kind) : SeriesKind.Undeclared };
@@ -969,6 +993,8 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         // A part by its names under its series, its value and its Row Key, which may be left out (ADR-0950).
         if (e.TryGetProperty("parts", out var parts))
             s = s with { Parts = parts.EnumerateArray().Select(p => new ChartPart(p[0].EnumerateArray().Select(n => n.GetString()!).ToArray(), Value(p[1]), p.GetArrayLength() > 2 ? Key(p[2]) : null)).ToArray() };
+        if (e.TryGetProperty("tasks", out var tasks))
+            s = s with { Tasks = tasks.EnumerateArray().Select(TaskOf).ToList() };
         // A Node by its name alone, or with its second line, its value and its Row Key (ADR-0954).
         if (e.TryGetProperty("nodes", out var nodes))
             s = s with { Nodes = nodes.EnumerateArray().Select(Node).ToArray() };

@@ -14,6 +14,7 @@ import type { ChartAxis, ChartPart, ChartPoint, ChartSeries, ChartValue, Distrib
 import { defined, elementAt, unreachable } from './must';
 import { firstBy } from './numbers';
 import { flowsOf } from './flows';
+import { doneOf, isMilestone, isWithin, lengthSaid, planIn, reachOfTask } from './tasks';
 import { graphOfNodes, hasDetail, hasValues, treeOf, valueOf } from './nodes';
 import { partsOf } from './parts';
 import { profileName } from './point-labels';
@@ -66,6 +67,9 @@ export function chartCsvLong(definition: ChartDefinition, metrics: ChartMetrics,
     }
     if (definition.nodes !== undefined) {
         return bom + longNodes(definition, definition.nodes, metrics, view).map(row).join('');
+    }
+    if (definition.tasks !== undefined) {
+        return bom + [taskColumns.map(([header]) => header), ...taskRows(definition, metrics, view).map(r => taskColumns.map(([, value]) => value(r)))].map(row).join('');
     }
     let csv = bom + row(named ? ['Series', 'Point', axisTitle(axis), 'Value', 'Kind', 'Method'] : ['Series', axisTitle(axis), 'Value', 'Kind', 'Method']);
     for (const [s, points] of shown(definition, metrics, view)) {
@@ -139,6 +143,9 @@ export function chartTable(definition: ChartDefinition, metrics: ChartMetrics, v
     }
     if (definition.nodes !== undefined) {
         return nodesTable(definition, definition.nodes, metrics, view);
+    }
+    if (definition.tasks !== undefined) {
+        return tasksTable(definition, metrics, view);
     }
     const all = shown(definition, metrics, view);
     const events = shownEvents(definition, metrics, view);
@@ -312,6 +319,56 @@ function longNodes(definition: ChartDefinition, drawing: Required<NodeDrawing>, 
     const quantity = hasValues(definition.series) ? drawing.title : '';
     return [['Name', joinedTitle(drawing), 'Edge', 'Detail', 'Series', 'Quantity', 'Value', 'Kind'],
         ...nodeRows(definition, drawing, metrics, view).map(r => [r.name, r.to, r.edge, r.detail, r.series, r.isEdge ? '' : quantity, r.value, r.isEdge ? 'edge' : 'node'])];
+}
+
+// A task a row (ADR-0962), those in the range shown whole: the heading and the row it stands in, from when to when and how long, how far it is done, what is written in it, what it waits
+// for, its series, and whether it is a task, one without an end yet or a milestone. What happened follows, an Event Mark a row.
+interface TaskFileRow {
+    readonly group: string;
+    readonly name: string;
+    readonly from: string;
+    readonly to: string;
+    readonly length: string;
+    readonly done: string;
+    readonly label: string;
+    readonly waits: string;
+    readonly series: string;
+    readonly kind: string;
+}
+
+const taskColumns: readonly (readonly [header: string, value: (row: TaskFileRow) => string])[] = [
+    ['Group', r => r.group], ['Task', r => r.name], ['From', r => r.from], ['To', r => r.to], ['Length', r => r.length], ['Done', r => r.done], ['Label', r => r.label],
+    ['Waits for', r => r.waits], ['Series', r => r.series], ['Kind', r => r.kind],
+];
+
+function taskRows(definition: ChartDefinition, metrics: ChartMetrics, view: ChartView): readonly TaskFileRow[] {
+    const { visible, from, to } = frameOf(definition, metrics, view);
+    const { axis } = definition;
+    const { tasks, links } = planIn(definition);
+    const none = { group: '', to: '', length: '', done: '', label: '', waits: '', series: '' };
+    return [
+        ...tasks.flatMap(({ series, task }, i): readonly TaskFileRow[] => {
+            if (!visible.includes(series) || !isWithin(axis, reachOfTask(axis, task), from, to)) {
+                return [];
+            }
+            const { group = '', label = '' } = task;
+            const [length, done] = [lengthSaid(axis, task), doneOf(task)];
+            const waits = links.filter(l => l.to === i).map(l => elementAt(tasks, l.from).task.name).join('; ');
+            return [{
+                group, name: task.name, from: position(axis, task.from), to: task.to === null || isMilestone(task) ? '' : position(axis, task.to), length: length === null ? '' : length,
+                done: done === null ? '' : roundTrip(done), label, waits, series: series.name, kind: isMilestone(task) ? 'milestone' : task.to === null ? 'no end yet' : 'task',
+            }];
+        }),
+        ...shownEvents(definition, metrics, view).map((mark): TaskFileRow => ({ ...none, name: writeEvent(mark), from: place(axis, mark.at), kind: 'event' })),
+    ];
+}
+
+// A column nothing is in is left out, and so is the kind where every row is a task that has ended.
+function tasksTable(definition: ChartDefinition, metrics: ChartMetrics, view: ChartView): ChartTable {
+    const rows = taskRows(definition, metrics, view);
+    const usual = new Set(['Task', 'From', 'To', 'Series']);
+    const columns = taskColumns.filter(([header, value]) => usual.has(header) || rows.some(r => value(r) !== '' && value(r) !== 'task'));
+    return frozenTable(columns.map(([header]) => header), rows.map(r => columns.map(([, value]) => value(r))));
 }
 
 /** The horizontal axis' title in the files and the summary: its own, or what its positions are. */

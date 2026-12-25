@@ -91,8 +91,8 @@ internal static partial class Moments
         }
         foreach (var s in series)
         {
-            foreach (var p in s.Points)
-                Take(p.X);
+            foreach (var x in Tasks.Held(s))
+                Take(x);
             if (s.Sampler is { } sampler)
             {
                 Take(sampler.From);

@@ -214,6 +214,7 @@ export class ChartDefinition {
     get series(): readonly ChartSeries[];
     get stackLabels(): Required<PointLabels> | undefined;
     get stages(): Required<StageDrawing> | undefined;
+    get tasks(): HeldTasks | undefined;
     updated(update: ChartUpdate): ChartDefinition;
     // @internal
     updatesSince(before: ChartDefinition): readonly ChartUpdate[] | undefined;
@@ -245,6 +246,7 @@ export interface ChartDefinitionOptions {
     readonly series: readonly ChartSeriesOptions[];
     readonly stackLabels?: PointLabels;
     readonly stages?: StageDrawing;
+    readonly tasks?: TaskDrawing;
     readonly whole?: ChartDefinition;
 }
 
@@ -474,6 +476,7 @@ export interface ChartScene {
     readonly scatter: boolean;
     readonly sizeKeys: readonly SizeKey[];
     readonly stages: PlacedStages | null;
+    readonly tasks: PlacedTasks | null;
     readonly xAngle: number;
     readonly xFrom: number;
     readonly xGroups: readonly PlacedGroup[];
@@ -524,6 +527,7 @@ export interface ChartSeries {
     readonly stack?: string;
     readonly step: StepSide;
     readonly target?: SeriesTarget;
+    readonly tasks?: readonly ChartTask[];
     readonly thinned: readonly PixelSummary[];
     readonly xInterval?: SeriesInterval;
 }
@@ -566,6 +570,7 @@ export interface ChartSeriesOptions {
     readonly stack?: string;
     readonly step?: StepSide;
     readonly target?: SeriesTarget;
+    readonly tasks?: readonly ChartTask[];
     readonly thinned?: readonly PixelSummary[];
     readonly xInterval?: SeriesInterval;
 }
@@ -683,6 +688,18 @@ export function chartTable(definition: ChartDefinition, metrics: ChartMetrics, v
 export interface ChartTarget {
     readonly chart: GridChart;
     readonly name: string;
+}
+
+// @public
+export interface ChartTask {
+    readonly done?: number | null;
+    readonly from: number;
+    readonly group?: string;
+    readonly label?: string;
+    readonly milestone?: boolean;
+    readonly name: string;
+    readonly row?: unknown;
+    readonly to: number | null;
 }
 
 // @public
@@ -1249,6 +1266,9 @@ export interface HeatRow {
 
 // @public
 export type HeldMap = Omit<MapDrawing, 'outlines' | 'places'> & Required<Pick<MapDrawing, 'outlines' | 'places'>>;
+
+// @public
+export type HeldTasks = TaskDrawing & Required<Pick<TaskDrawing, 'links'>>;
 
 // @public
 export type HorizontalTick = readonly [position: number, x: number, label: string | null];
@@ -2110,6 +2130,53 @@ export interface PlacedTarget {
 }
 
 // @public
+export interface PlacedTask {
+    readonly after: boolean;
+    readonly before: boolean;
+    readonly box: Box;
+    readonly doneTo: number | null;
+    readonly fill: TaskFill;
+    readonly line: number;
+    readonly milestone: boolean;
+    readonly open: boolean;
+    readonly point: number;
+    readonly seriesId: string;
+    readonly task: number;
+    readonly text: TaskText | null;
+}
+
+// @public
+export interface PlacedTaskGroup {
+    readonly after: boolean;
+    readonly before: boolean;
+    readonly box: Box;
+    readonly line: number;
+    readonly name: string;
+    readonly open: boolean;
+    readonly tasks: readonly number[];
+}
+
+// @public
+export interface PlacedTaskLink {
+    readonly arrow: readonly NodePlace[];
+    readonly from: number;
+    readonly line: readonly NodePlace[];
+    readonly state: TaskLinkState;
+    readonly to: number;
+}
+
+// @public
+export interface PlacedTasks {
+    readonly box: Box;
+    readonly grid: readonly number[];
+    readonly groups: readonly PlacedTaskGroup[];
+    readonly links: readonly PlacedTaskLink[];
+    readonly names: readonly TaskName[];
+    readonly rules: readonly number[];
+    readonly tasks: readonly PlacedTask[];
+}
+
+// @public
 export interface PlacedTotal {
     readonly halfWidth: number;
     readonly position: number;
@@ -2385,6 +2452,9 @@ export function readingOfSlice(definition: ChartDefinition, scene: ChartScene, i
 export function readingOfStage(input: ChartDefinition, scene: ChartScene, index: number): ChartReading;
 
 // @public
+export function readingOfTask(definition: ChartDefinition, scene: ChartScene, index: number): ChartReading;
+
+// @public
 export interface ReadingTotal {
     readonly name: string;
     readonly note: string | null;
@@ -2506,7 +2576,9 @@ export type SeriesKind =
 /** How much of something got as far as its position, of what was at the one before: a bar as wide as its value, in a funnel or a pyramid (ADR-0952). */
 | 'stage'
 /** One thing by its name, which Edges join to others: a box in a tree or a dot in a network, where the chart places it (ADR-0954). */
-| 'node';
+| 'node'
+/** Something that goes on from one position to another, in a row of its own name: a bar as long as it takes (ADR-0962). */
+| 'task';
 
 // @public
 export interface SeriesLook {
@@ -2924,6 +2996,40 @@ export interface SurfaceView {
 export interface TargetValue {
     readonly value: ChartValue | null;
     readonly x: number;
+}
+
+// @public
+export interface TaskDrawing {
+    readonly among?: readonly string[];
+    readonly links?: readonly TaskLink[];
+}
+
+// @public
+export type TaskFill = 'whole' | 'share' | 'unsaid';
+
+// @public
+export interface TaskLink {
+    readonly from: unknown;
+    readonly to: unknown;
+}
+
+// @public
+export type TaskLinkState = 'holds' | 'fails' | 'open';
+
+// @public
+export interface TaskName {
+    readonly heading: boolean;
+    readonly text: string | null;
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
+export interface TaskText {
+    readonly anchor: 'start' | 'middle' | 'end';
+    readonly text: string;
+    readonly x: number;
+    readonly y: number;
 }
 
 // @public

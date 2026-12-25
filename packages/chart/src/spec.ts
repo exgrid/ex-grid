@@ -22,7 +22,7 @@ import { grouped, roundTrip } from './invariant-text';
 import type {
     AxisBreak, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxisOptions, ChartEdge, ChartFlow, ChartNode, ChartPart, ChartPeriod, ChartPeriodChoice, ChartPoint, ChartProfile, ChartSeriesOptions, ChartSpan, ChartValue, EventMark, FlowShape, ForecastPart, HeatMap, IntervalBound,
     IntervalStyle, LabelAt, LabelText, NodeEdge, NodeShape, OutlineWidths, PartShape, PointColour, PointDetail, PointLabels, PriceBar, ProfileColumn, ProfileDrawing, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, SeriesInterval, SeriesKind,
-    GaugeDrawing, GaugeShape, MapDrawing, MapExtent, MapOutline, MapPlace, PolarDrawing, SeriesTarget, SpanEnds, StageDrawing, StageShape, StepSide,
+    GaugeDrawing, GaugeShape, ChartTask, MapDrawing, MapExtent, MapOutline, MapPlace, PolarDrawing, SeriesTarget, SpanEnds, StageDrawing, StageShape, StepSide, TaskLink,
 } from './model';
 import { LabelPositions, gathered } from './label-positions';
 import { heldOutlines, heldPlaces, ringsInText } from './map-outlines';
@@ -290,7 +290,7 @@ const orderKeys = ['by', 'first', 'most'];
 const seriesKeys = [
     'id', 'name', 'kind', 'data', 'x', 'y', 'open', 'high', 'low', 'close', 'volume', 'mergeTo', 'label', 'panel', 'stack', 'share', 'total', 'sum', 'axis', 'fromZero', 'step', 'held', 'colour',
     'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval', 'format', 'split', 'line', 'marker', 'colourAs', 'forecast', 'pointLabels', 'cumulative', 'indicators', 'form', 'depth', 'noRow', 'whiskers', 'outline', 'dots',
-    'from', 'to', 'ends', 'target', 'columns', 'levels', 'mirrored', 'under', 'detail', 'text',
+    'from', 'to', 'ends', 'target', 'columns', 'levels', 'mirrored', 'under', 'detail', 'text', 'task', 'done', 'milestone', 'group', 'after', 'links',
 ];
 // What is said of a chart of Profiles, of its axis and of its series, which stand on scales of their own and at no positions (ADR-0949).
 const profileRootKeys = ['version', 'title', 'axis', 'series', 'matrix', 'notes'];
@@ -328,6 +328,11 @@ const mapSeriesKeys = ['id', 'name', 'kind', 'data', 'x', 'y', 'noRow', 'colourA
 const mapKeys = ['outlines', 'places', 'centre', 'title', 'extent'];
 const outlineTableKeys = ['data', 'name', 'shape'];
 const placeTableKeys = ['data', 'name', 'longitude', 'latitude'];
+// What is said of a chart of tasks, of its axis and of its series, which run across it in rows of their own names (ADR-0962).
+const taskRootKeys = ['version', 'title', 'axis', 'series', 'eventMarks', 'notes'];
+const taskAxisKeys = ['values', 'title', 'format', 'periods', 'shows'];
+const taskSeriesKeys = ['id', 'name', 'kind', 'data', 'task', 'from', 'to', 'done', 'milestone', 'group', 'label', 'after', 'links', 'key', 'split', 'colourAs'];
+const doneKeys = ['column', 'of'];
 const formKeys = ['kind', 'box', 'reversal', 'read'];
 const depthKeys = ['of', 'within', 'where'];
 const indicatorKeys = ['kind', 'periods', 'width', 'fast', 'slow', 'signal', 'smoothed', 'restarts'];
@@ -355,7 +360,7 @@ const priceColumns = ['open', 'high', 'low', 'close', 'volume'] as const;
 const kinds: ReadonlyMap<string, SeriesKind> = new Map([
     ['level', 'level'], ['rateOverInterval', 'rateOverInterval'], ['amountPerPeriod', 'amountPerPeriod'], ['amount', 'amount'], ['change', 'change'],
     ['observation', 'observation'], ['priceRange', 'priceRange'], ['distribution', 'distribution'], ['span', 'span'], ['profile', 'profile'], ['part', 'part'],
-    ['flow', 'flow'], ['stage', 'stage'], ['node', 'node'],
+    ['flow', 'flow'], ['stage', 'stage'], ['node', 'node'], ['task', 'task'],
 ]);
 const stageShapes: ReadonlyMap<string, StageShape> = new Map([['funnel', 'funnel'], ['pyramid', 'pyramid']]);
 const gaugeShapes: ReadonlyMap<string, GaugeShape> = new Map([['dials', 'dials'], ['rings', 'rings']]);
@@ -543,8 +548,8 @@ function askedOf(root: JsonValue): { readonly values: AxisValues; readonly serie
         const path = `series[${String(i)}]`;
         if (!isJsonObject(s)) throw refuse(path, `${path} is not an object: each series names its id, name, kind, data, x and y.`);
         for (const name of jsonMemberNames(s)) {
-            // What a distribution's whiskers reach, and what a span lies between, are refused with their kinds, below, or by the reader where they are said of another.
-            if (!sourcedSeriesKeys.includes(name) && seriesKeys.includes(name) && !['whiskers', 'outline', 'dots', 'from', 'to', 'ends', 'columns', 'levels', 'mirrored'].includes(name)) {
+            // What a distribution's whiskers reach, what a span lies between, and what a task says of itself, are refused with their kinds, below, or by the reader where they are said of another.
+            if (!sourcedSeriesKeys.includes(name) && seriesKeys.includes(name) && !['whiskers', 'outline', 'dots', 'from', 'to', 'ends', 'columns', 'levels', 'mirrored', 'task', 'done', 'milestone', 'group', 'after', 'links'].includes(name)) {
                 throw refuse(`${path}.${name}`, name === 'stack'
                     ? `${path}.stack adds up the values its series hold at one position, and a Chart Source keeps other rows of each in a pixel.`
                     : name === 'noRow' ? `${path}.noRow says what a row that is not there means, and a Chart Source leaves out rows that are.`
@@ -841,6 +846,9 @@ class Reader {
             if (jsonMember(root, key) !== undefined) {
                 throw refuse(key, `${key} says how names that edges join are drawn, and no series here is of kind "node".`);
             }
+        }
+        if (seriesArray.some(saysTask)) {
+            return this.#taskChart(root, axisElement, values, seriesArray, title === undefined ? '' : title);
         }
         const stages = seriesArray.some(saysStage) ? stagesAsked(root, axisElement, values, seriesArray) : undefined;
         if (stages === undefined && jsonMember(root, 'stages') !== undefined) {
@@ -2388,8 +2396,8 @@ class Reader {
                 stood = { all: [], at: new Map(), keyed: new Map() };
                 sought.set(seriesId, stood);
                 for (let row = 0; row < table.rowCount; row++) {
-                    // A Profile stands at its place among its series' rows (ADR-0949), and a Part, a Flow or a Node at its own among its series' (ADR-0950, ADR-0951, ADR-0954).
-                    const at = of.series.kind === 'profile' || of.series.kind === 'part' || of.series.kind === 'flow' || of.series.kind === 'node' ? isOfSplit(of, row) ? stood.all.length : undefined : this.#placeOf(of, row, bins, values);
+                    // A Profile stands at its place among its series' rows (ADR-0949), and a Part, a Flow, a Node or a task at its own among its series' (ADR-0950, ADR-0951, ADR-0954, ADR-0962).
+                    const at = of.series.kind === 'profile' || of.series.kind === 'part' || of.series.kind === 'flow' || of.series.kind === 'node' || of.series.kind === 'task' ? isOfSplit(of, row) ? stood.all.length : undefined : this.#placeOf(of, row, bins, values);
                     if (at !== undefined) {
                         stood.all.push(row);
                         addTo(stood.at, at, row);
@@ -2567,13 +2575,18 @@ class Reader {
         } else {
             for (const key of ['from', 'to', 'ends']) {
                 if (jsonMember(s, key) !== undefined) {
-                    throw refuse(`${path}.${key}`, `${path}.${key} belongs to a span, which lies between two values${key === 'ends' ? '' : ', and to a flow, which runs between two names'}; a series of kind "${kindText}" does ${key === 'ends' ? 'not' : 'neither'}.`);
+                    throw refuse(`${path}.${key}`, `${path}.${key} belongs to a span, which lies between two values${key === 'ends' ? '' : ', to a flow, which runs between two names, and to a task, which runs between two moments'}; a series of kind "${kindText}" does ${key === 'ends' ? 'not' : 'none of them'}.`);
                 }
             }
         }
         for (const key of ['under', 'detail', 'text']) {
             if (jsonMember(s, key) !== undefined) {
                 throw refuse(`${path}.${key}`, `${path}.${key} belongs to a node, a name that edges join to others; a series of kind "${kindText}" is of none.`);
+            }
+        }
+        for (const key of ['task', 'done', 'milestone', 'group', 'after', 'links']) {
+            if (jsonMember(s, key) !== undefined) {
+                throw refuse(`${path}.${key}`, `${path}.${key} belongs to a task, which runs from one moment to another in a row of its own name; a series of kind "${kindText}" has none.`);
             }
         }
         if (jsonMember(s, 'levels') !== undefined) {
@@ -3181,6 +3194,200 @@ class Reader {
                 seen.set(x, r);
             }
         }
+    }
+
+    // A chart of tasks (ADR-0962): a row of its table is one, in the row of its name, and runs from one moment to another.
+    #taskChart(root: JsonObject, axisElement: JsonObject, values: AxisValues, list: readonly JsonValue[], title: string): ChartSpecReading {
+        const beside = list.findIndex(own => !saysTask(own));
+        if (beside >= 0) {
+            throw refuse(`series[${String(beside)}].kind`, `series[${String(beside)}].kind is not "task": the rows of a chart of tasks are theirs, and what has values is a chart of its own beside it.`);
+        }
+        if (values === 'labels') {
+            throw refuse('axis.values', 'axis.values is "dates" or "numbers" where a series is of tasks: they run along the axis, and their names, in task, stand beside their rows.');
+        }
+        for (const key of rootKeys.filter(k => !taskRootKeys.includes(k) && jsonMember(root, k) !== undefined)) {
+            throw refuse(key, `${key} is not said of a chart of tasks, which has rows and no values${key === 'referenceLines' ? ': a moment, such as today or a deadline, is an event mark' : ''}.`);
+        }
+        for (const key of axisKeys.filter(k => !taskAxisKeys.includes(k) && jsonMember(axisElement, k) !== undefined)) {
+            throw refuse(`axis.${key}`, `axis.${key} is not said of a chart of tasks, which run across a proportional axis, each as long as it takes: axis takes ${taskAxisKeys.join(', ')}.`);
+        }
+        if (this.#opened.length > 0) {
+            throw notOpened(this.#opened, 0);
+        }
+        const { periods, shows } = periodsOfAxis(axisElement, values);
+        const asked = list.map((s, i) => this.#tasksAsked(s, `series[${String(i)}]`, values));
+        const [waits, also] = asked.flatMap(({ read, waits: own }) => (own === undefined ? [] : [{ ...own, id: read.series.id }]));
+        if (also !== undefined && waits !== undefined) {
+            throw refuse(also.path, `${also.path} is said beside ${waits.path}: what waits for what is said of one series of a chart, such as what was planned or what became of it.`);
+        }
+        const read = asked.map(own => own.read);
+        const placed = placedSeries(read);
+        const notes = notesOf(root);
+        const [axisTitle, formatCode] = [optionalString(axisElement, 'title', 'axis'), optionalString(axisElement, 'format', 'axis')];
+        const uncoded: ChartAxisOptions = { values, title: axisTitle === undefined ? '' : axisTitle, periods };
+        const axis: ChartAxisOptions = { ...uncoded, ...(formatCode === undefined ? {} : { formatCode }) };
+        defined('axis.format', () => { checkAxisCode(axis, clockOfSeries(placed.map(p => ({ points: [], ...p.series })))); });
+        const first = new Map<string, string>();
+        for (const { series: own, path } of placed) {
+            const duplicate = first.get(own.id);
+            if (duplicate !== undefined) {
+                throw refuse(`${path}.id`, `${path}.id "${own.id}" is ${duplicate}'s too: each series needs an identity of its own.`);
+            }
+            first.set(own.id, path);
+            defined(path, () => new ChartDefinition({ axis: uncoded, series: [own] }));
+        }
+        const series = placed.map(p => p.series);
+        const chart = defined('', () => new ChartDefinition({ axis, series }));
+        // The keys of one series are links' own, whatever another series of the same rows calls its tasks.
+        const tasks = waits === undefined ? {} : { tasks: { links: waits.links, ...(read.length === 1 ? {} : { among: placed.filter(p => p.own.series.id === waits.id).map(p => p.series.id) }) } };
+        const eventsElement = jsonMember(root, 'eventMarks');
+        const eventMarks = eventsElement === undefined ? [] : this.#eventMarks(eventsElement, values, read, chart);
+        const remarks = [...this.#remarks];
+        return new ChartSpecReading({
+            title,
+            definition: defined(waits === undefined ? '' : waits.path, () => new ChartDefinition({ axis, series, notes: [...notes, ...remarks], eventMarks, ...tasks })),
+            remarks,
+            rowsAt: this.#rowsUnder(placed, undefined, values),
+            ...(shows === undefined ? {} : { shows }),
+        });
+    }
+
+    // The tasks of a series, a row each, and what they wait for.
+    #tasksAsked(s: JsonValue, path: string, values: AxisValues): TasksRead {
+        if (!isJsonObject(s)) {
+            throw refuse(path, `${path} is a JSON object.`);
+        }
+        known(s, path, seriesKeys);
+        for (const key of seriesKeys.filter(k => !taskSeriesKeys.includes(k) && jsonMember(s, k) !== undefined)) {
+            throw refuse(`${path}.${key}`, `${path}.${key} is not a task's${key === 'x' || key === 'y' ? ', which begins at the position in from, ends at the one in to, and stands in the row of the name in task' : ''}: it says ${taskSeriesKeys.slice(4).join(', ')}.`);
+        }
+        const id = requiredString(s, 'id', path, 'a series\' identity, unique in the chart');
+        const name = requiredString(s, 'name', path, 'what its tasks are, such as Plan, said in the legend and the tooltip');
+        const handle = requiredString(s, 'data', path, 'the Data Handle of the table its values are read from');
+        const table = this.#table(handle, `${path}.data`);
+        const [task, from] = [requiredColumn(s, 'task', path, handle, table), requiredColumn(s, 'from', path, handle, table)];
+        const isMoments = jsonMember(s, 'milestone') === true;
+        if (isMoments && jsonMember(s, 'to') !== undefined) {
+            throw refuse(`${path}.to`, `${path}.to is not said beside milestone true: each row is then a moment, the one in from.`);
+        }
+        if (!isMoments && jsonMember(s, 'to') === undefined) {
+            throw refuse(`${path}.to`, `${path}.to is missing: the column of where each task ends, its last day where the axis counts days, and blank for one that has no end yet; where every row is a moment, write "milestone": true.`);
+        }
+        const [to, milestone, group, label] = [optionalColumn(s, 'to', path, handle, table), isMoments ? undefined : optionalColumn(s, 'milestone', path, handle, table), optionalColumn(s, 'group', path, handle, table), optionalColumn(s, 'label', path, handle, table)];
+        const [key, split] = [optionalColumn(s, 'key', path, handle, table), optionalColumn(s, 'split', path, handle, table)];
+        const colourAs = optionalString(s, 'colourAs', path);
+        const done = doneOfRows(s, path, handle, table);
+        const said = (column: string | undefined, r: number): string | undefined => {
+            const value = column === undefined ? null : cell(table, column, r, handle);
+            const text = value === null ? '' : whereText(value);
+            return text.trim() === '' ? undefined : text;
+        };
+        const tasks = rowsIn(table).map((r): ChartTask => {
+            const own = rowName(cell(table, task, r, handle), `${path}.task`, handle, r, 'names of tasks');
+            if (own.trim() === '') {
+                throw refuse(`${path}.task`, `${path}.task: row ${String(r + 1)} of "${handle}" has no name, and nothing else says which row it stands in.`);
+            }
+            const begins = cell(table, from, r, handle);
+            if (begins === null) {
+                throw refuse(`${path}.from`, `${path}.from: row ${String(r + 1)} of "${handle}", "${own}", has no beginning, and stands nowhere: leave out the rows of what is not planned yet.`);
+            }
+            const ends = to === undefined ? null : cell(table, to, r, handle);
+            const [heading, text] = [said(group, r), said(label, r)];
+            return {
+                name: own, from: this.#position(begins, values, `${path}.from`, handle, r), to: ends === null ? null : this.#position(ends, values, `${path}.to`, handle, r),
+                ...(isMoments || (milestone !== undefined && saysYes(cell(table, milestone, r, handle), `${path}.milestone`, handle, r)) ? { milestone: true } : {}),
+                ...(done === undefined ? {} : { done: elementAt(done, r) }), ...(text === undefined ? {} : { label: text }), ...(heading === undefined ? {} : { group: heading }),
+                ...(key === undefined ? {} : { row: keyOf(cell(table, key, r, handle), `${path}.key`, handle, r) }),
+            };
+        });
+        return {
+            read: {
+                series: { id, name, kind: 'task', tasks }, split: split === undefined ? undefined : splitValues(table, split, `${path}.split`, handle, () => true),
+                line: undefined, marker: undefined, colourAs, handle, positions: tasks.map((_, i) => i),
+                sum: undefined, expected: undefined, counted: undefined, spread: undefined, cumulative: undefined, indicators: [], form: undefined, depth: undefined, noRow: undefined, against: undefined,
+                origin: { x: undefined, stack: undefined, endOf: undefined, table, split, key, summed: undefined },
+            },
+            waits: this.#waitsAsked(s, path, name, handle, table, { task, key }, tasks),
+        };
+    }
+
+    // What the tasks of a series wait for: a column of their own rows with the keys of the ones each waits for, or a table of links. A task is known by its key, or by its name where it has none.
+    #waitsAsked(s: JsonObject, path: string, name: string, handle: string, table: ChartData, by: { readonly task: string; readonly key: string | undefined }, tasks: readonly ChartTask[]): TasksRead['waits'] {
+        const [after, own] = [jsonMember(s, 'after'), jsonMember(s, 'links')];
+        if (after === undefined && own === undefined) {
+            return undefined;
+        }
+        if (after !== undefined && own !== undefined) {
+            throw refuse(`${path}.links`, `${path}.links is not said beside after: what a task waits for is in a column of its own row, in after, or in a table of links.`);
+        }
+        const keyed = by.key === undefined ? by.task : by.key;
+        const keys = tasks.map(t => (typeof t.row === 'string' ? t.row : t.name));
+        const places = new Map<string, number>();
+        for (const [r, called] of keys.entries()) {
+            const before = places.get(called);
+            if (before !== undefined) {
+                throw by.key === undefined
+                    ? refuse(`${path}.task`, `${path}.task: rows ${String(before + 1)} and ${String(r + 1)} of "${handle}" are both "${called}", so a link could not say which it means: name the column that tells them apart in key.`)
+                    : refuse(`${path}.key`, `${path}.key: rows ${String(before + 1)} and ${String(r + 1)} of "${handle}" both have "${called}", so a link could not say which it means.`);
+            }
+            places.set(called, r);
+        }
+        const isKnown = (key: string, at: string, of: string, r: number): string => {
+            if (!places.has(key)) {
+                throw refuse(at, `${at}: row ${String(r + 1)} of "${of}" says "${key}", and no row of "${handle}" has that in "${keyed}".`);
+            }
+            return key;
+        };
+        const keyIn = (of: ChartData, column: string, at: string, called: string, r: number): string => {
+            const value = cell(of, column, r, called);
+            return value === null || cellText(value).trim() === '' ? '' : by.key === undefined ? rowName(value, at, called, r, 'names of tasks') : keyOf(value, at, called, r);
+        };
+        const at = own === undefined ? `${path}.after` : `${path}.links`;
+        const read = own === undefined ? this.#linksInRows(s, path, handle, table, keys, { places, isKnown, keyIn }) : this.#linksOfTable(own, at, { isKnown, keyIn });
+        const links = new Map(read.map(link => [JSON.stringify([link.from, link.to]), link] as const));
+        if (links.size < read.length) {
+            this.#remarks.add(`${name}: ${grouped(read.length)} links are ${grouped(links.size)}, one for every two tasks.`);
+        }
+        return { path: at, links: [...links.values()] };
+    }
+
+    // The links in the rows of the tasks themselves: a cell holds the key of the one waited for, or those of several, parted by commas or semicolons as project tools write them.
+    #linksInRows(s: JsonObject, path: string, handle: string, table: ChartData, keys: readonly string[], { places, isKnown, keyIn }: LinkKeys & { readonly places: ReadonlyMap<string, number> }): readonly TaskLink[] {
+        const column = requiredColumn(s, 'after', path, handle, table);
+        const at = `${path}.after`;
+        return rowsIn(table).flatMap(r => {
+            const text = keyIn(table, column, at, handle, r);
+            const to = elementAt(keys, r);
+            const waited = text === '' ? [] : places.has(text) ? [text] : text.split(/[,;]/u).map(part => part.trim()).filter(part => part !== '');
+            return waited.map((key): TaskLink => {
+                if (key === to) {
+                    throw refuse(at, `${at}: row ${String(r + 1)} of "${handle}" says that "${to}" waits for itself.`);
+                }
+                return { from: isKnown(key, at, handle, r), to };
+            });
+        });
+    }
+
+    // The links of a table of their own, a row each: the task waited for, and the one that waits.
+    #linksOfTable(own: JsonValue, at: string, { isKnown, keyIn }: LinkKeys): readonly TaskLink[] {
+        if (!isJsonObject(own)) {
+            throw refuse(at, `${at} is a JSON object, such as {"data": "links", "from": "task", "to": "waiting"}.`);
+        }
+        known(own, at, edgeKeys);
+        const handle = requiredString(own, 'data', at, 'the Data Handle of the links\' table');
+        const table = this.#table(handle, `${at}.data`);
+        const [from, to] = [requiredColumn(own, 'from', at, handle, table), requiredColumn(own, 'to', at, handle, table)];
+        return rowsIn(table).map((r): TaskLink => {
+            const [a, b] = [keyIn(table, from, `${at}.from`, handle, r), keyIn(table, to, `${at}.to`, handle, r)];
+            if (a === '' || b === '') {
+                const key = a === '' ? 'from' : 'to';
+                throw refuse(`${at}.${key}`, `${at}.${key}: row ${String(r + 1)} of "${handle}" is blank, and a link is of two tasks: the one waited for, and the one that waits.`);
+            }
+            if (a === b) {
+                throw refuse(`${at}.to`, `${at}.to: row ${String(r + 1)} of "${handle}" says that "${a}" waits for itself.`);
+            }
+            return { from: isKnown(a, `${at}.from`, handle, r), to: isKnown(b, `${at}.to`, handle, r) };
+        });
     }
 
     #table(handle: string, path: string): ChartData {
@@ -3961,6 +4168,9 @@ const saysFlow = (s: JsonValue): boolean => isJsonObject(s) && jsonMember(s, 'ki
 // Whether a series of a spec says it is one of names that edges join (ADR-0954).
 const saysNode = (s: JsonValue): boolean => isJsonObject(s) && jsonMember(s, 'kind') === 'node';
 
+// Whether a series of a spec says it is one of tasks (ADR-0962).
+const saysTask = (s: JsonValue): boolean => isJsonObject(s) && jsonMember(s, 'kind') === 'task';
+
 const saysStage = (s: JsonValue): boolean => isJsonObject(s) && jsonMember(s, 'kind') === 'stage';
 
 // How a spec's Stages are drawn (ADR-0952), once what they have no place for is refused. Their rows are read as an amount's are.
@@ -4164,6 +4374,15 @@ interface NodesRead {
     readonly title: string;
 }
 
+// A series of tasks, and what they wait for where it says so (ADR-0962).
+interface TasksRead {
+    readonly read: SeriesRead;
+    readonly waits: { readonly path: string; readonly links: readonly TaskLink[] } | undefined;
+}
+
+// What the cells of a column mean that says of each row yes or no: true or false as a table holds it, or written as text or as 1 or 0; a blank one says no.
+const yesAndNo: ReadonlyMap<string, boolean> = new Map([['', false], ['true', true], ['false', false], ['yes', true], ['no', false], ['1', true], ['0', false]]);
+
 type FlowStep = readonly [from: Pick<Level, 'column' | 'path'>, to: Pick<Level, 'column' | 'path'>];
 
 // From which column to which the rows of a series of flows run: from its from to its to, or on through each of its levels.
@@ -4268,6 +4487,48 @@ const profileName = (value: unknown, path: string, handle: string, row: number):
 const splitText = (value: unknown, path: string, handle: string, row: number): string => orBlank(rowName(value, path, handle, row, 'a split\'s values'));
 
 const orBlank = (name: string): string => (name === '' ? '(blank)' : name);
+
+// How the tasks in a cell are read, and that each is one there is.
+interface LinkKeys {
+    readonly isKnown: (key: string, at: string, handle: string, row: number) => string;
+    readonly keyIn: (of: ChartData, column: string, at: string, handle: string, row: number) => string;
+}
+
+// Whether a cell says yes, for a column of true and false however a table holds them.
+function saysYes(value: unknown, path: string, handle: string, row: number): boolean {
+    const text = value === null ? '' : columnText(value).trim();
+    const yes = yesAndNo.get(text.toLowerCase());
+    if (yes === undefined) {
+        throw refuse(path, `${path}: row ${String(row + 1)} of "${handle}" holds "${text}", which says neither yes nor no: a milestone's row holds true, yes or 1, and another's false, no, 0 or nothing.`);
+    }
+    return yes;
+}
+
+// How much of each row's task is done, as a share, from a column that counts to 1 or to what `of` says; `undefined` where the spec names none, and `null` in a row that does not say.
+function doneOfRows(s: JsonObject, path: string, handle: string, table: ChartData): readonly (number | null)[] | undefined {
+    const said = jsonMember(s, 'done');
+    if (said === undefined) {
+        return undefined;
+    }
+    const at = `${path}.done`;
+    const isWhole = isJsonObject(said);
+    if (isWhole) {
+        known(said, at, doneKeys);
+    }
+    const column = isWhole ? requiredColumn(said, 'column', at, handle, table) : requiredColumn(s, 'done', path, handle, table);
+    const counted = isWhole ? jsonMember(said, 'of') : undefined;
+    if (counted !== undefined && !(counted instanceof JsonNumber && Number.isFinite(counted.double) && counted.double > 0)) {
+        throw refuse(`${at}.of`, `${at}.of is a number above zero: what the column counts to where a task is all done, such as 100.`);
+    }
+    const of = counted === undefined ? 1 : counted.double;
+    return columnValues(table, column, at, handle).map((value, r) => {
+        const share = value === null ? null : toNumber(value) / of;
+        if (value !== null && share !== null && !(share >= 0 && share <= 1)) {
+            throw refuse(at, `${at}: row ${String(r + 1)} of "${handle}" holds ${figure(value)}, and what is done runs from 0 to ${roundTrip(of)}${counted === undefined ? `; of a column that counts to 100, write {"column": "${column}", "of": 100}` : ''}.`);
+        }
+        return share;
+    });
+}
 
 // A value as the name of what its row belongs to; `what` is said where it is a time of day.
 function rowName(value: unknown, path: string, handle: string, row: number, what: string): string {
@@ -4384,7 +4645,7 @@ function placedSeries(read: readonly SeriesRead[]): readonly PlacedSeries[] {
         if (colourAs !== undefined) {
             throw refuse(`${path}.colourAs`, `${path}.colourAs is not said beside split: each value of the split has a colour of its own.`);
         }
-        const drawnAsBars = series.kind === 'amount' || series.kind === 'change' || series.kind === 'distribution' || series.kind === 'span' || series.kind === 'stage';
+        const drawnAsBars = series.kind === 'amount' || series.kind === 'change' || series.kind === 'distribution' || series.kind === 'span' || series.kind === 'stage' || series.kind === 'task';
         // The panel's splits of bars are counted apart from its others: a bar and a line of one colour are told apart.
         const among = `${drawnAsBars ? 'bars' : 'lines'}/${series.panel === undefined ? '' : series.panel}`;
         const before = splitIn.get(among);
@@ -4448,6 +4709,7 @@ function rowsOf(s: ChartSeriesOptions, rows: readonly number[]): ChartSeriesOpti
         ...(s.parts === undefined ? {} : { parts: pick(s.parts) }),
         ...(s.flows === undefined ? {} : { flows: pick(s.flows) }),
         ...(s.nodes === undefined ? {} : { nodes: pick(s.nodes) }),
+        ...(s.tasks === undefined ? {} : { tasks: pick(s.tasks) }),
         ...(s.parts === undefined || s.colourBy === undefined ? {} : { colourBy: { ...s.colourBy, values: pick(s.colourBy.values) } }),
         ...(s.target === undefined ? {} : { target: { ...s.target, values: pick(s.target.values) } }),
         ...(s.interval === undefined ? {} : { interval: bounds(s.interval) }),

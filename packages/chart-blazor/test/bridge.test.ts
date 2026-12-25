@@ -26,7 +26,7 @@ function series(overrides: Partial<WireSeries> = {}): WireSeries {
     return {
         id: 'bonds', name: 'Bonds', kind: 'observation', step: 'following', held: null, axis: 'left', panel: '', stack: null, share: false, mirrored: false, formatCode: null, formatScript: null, keys: null, fromZero: null, interpolated: false,
         segments: [], forecasts: [], pointLabels: null, sampler: null, x: [0, 10, 5], y: [0, 10, 2], names: ['A', 'B', 'C'], rows: ['a', 7, true], parts: null, colourBy: null, sizeBy: null, details: [],
-        edges: [], bars: null, distribution: null, spans: null, ends: null, profiles: null, tree: null, flows: null, nodes: null, target: null, mergeTo: null, inBoxes: null, interval: null, xInterval: null, thinned: [], texts: null,
+        edges: [], bars: null, distribution: null, spans: null, ends: null, profiles: null, tree: null, flows: null, nodes: null, tasks: null, target: null, mergeTo: null, inBoxes: null, interval: null, xInterval: null, thinned: [], texts: null,
         ...overrides,
     };
 }
@@ -43,7 +43,7 @@ function definition(s: WireSeries = series()): WireDefinition {
         round: null,
         heatMap: null,
         profiles: null,
-        parts: null, flows: null, stages: null, nodes: null, gauge: null, polar: null, map: null,
+        parts: null, flows: null, stages: null, nodes: null, tasks: null, gauge: null, polar: null, map: null,
         firstKeys: [],
         notes: [],
         whole: null,
@@ -181,6 +181,23 @@ describe('a definition .NET wrote', () => {
         expect(readDefinition({ ...back, axis: { ...back.axis, values: 'labels', labels: ['A', 'B'] }, flows: { as: 'chord', title: 'Lent' } }).flows).toEqual({ as: 'chord', title: 'Lent' });
         expect(readDefinition(definition()).flows).toBeUndefined();
         expect(readDefinition(definition()).series[0]?.flows).toBeUndefined();
+    });
+
+    it('ADR-0962: tasks cross as a row, from when to when, and what is said of them, and with what waits for what', () => {
+        const wire = definition(series({ kind: 'task', x: [], y: [], names: null, rows: null, tasks: [
+            ['Design', 738000, 738004, false, 0.5, 'Mori', 'Prepare', 'd'], ['Sign-off', 738005, null, true, 1, null, null, 's'], ['Build', 738006, null, false, null, null, null, null],
+        ] }));
+        const own = { ...wire, axis: { ...wire.axis, values: 'dates' as const } };
+        const read = readDefinition({ ...own, tasks: { links: [['d', 's'], ['s', 'Build']], among: ['bonds'] } });
+        expect(read.series[0]?.tasks).toEqual([
+            { name: 'Design', from: 738000, to: 738004, milestone: false, done: 0.5, label: 'Mori', group: 'Prepare', row: 'd' },
+            { name: 'Sign-off', from: 738005, to: null, milestone: true, done: 1, row: 's' },
+            { name: 'Build', from: 738006, to: null, milestone: false, done: null },
+        ]);
+        expect(read.tasks).toEqual({ links: [{ from: 'd', to: 's' }, { from: 's', to: 'Build' }], among: ['bonds'] });
+        expect(readDefinition({ ...own, tasks: { links: [], among: null } }).tasks).toEqual({ links: [] });
+        expect(readDefinition(definition()).tasks).toBeUndefined();
+        expect(readDefinition(definition()).series[0]?.tasks).toBeUndefined();
     });
 
     it('ADR-0954: Nodes cross as a name, a second line, a value and a Row Key, and with the Edges that join them', () => {

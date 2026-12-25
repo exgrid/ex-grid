@@ -17,6 +17,7 @@
             <li><strong>Flow</strong>: a quantity that adds up and goes from one place to another, as revenue does into costs and profit. A band as wide as its value between two names. See <a href="exchart/series#sankey-diagrams">Sankey diagrams</a> below, and <a href="exchart/series#chord-diagrams">chord diagrams</a> for flows both ways.</li>
             <li><strong>Stage</strong>: how much of something got as far as its position, as requests that were quoted, traded and settled. A bar in the middle of its lane, as wide as its value. See <a href="exchart/series#funnels-and-pyramids">Funnels and pyramids</a> below.</li>
             <li><strong>Node</strong>: one thing by its name, as a person, a company or a counterparty, joined to others by Edges. A box in a tree or a dot in a network, where the chart places it. See <a href="exchart/series#organization-charts">Organization charts</a> and <a href="exchart/series#networks">Networks</a> below.</li>
+            <li><strong>Task</strong>: something that runs from one moment to another, as a step of a project or a job in the night. A bar in the row of its name, as long as it takes. See <a href="exchart/series#gantt-charts-and-timelines">Gantt charts and timelines</a> below.</li>
         </ul>
         <DocsExample Builtin="typeof(SeriesKinds)" Mud="typeof(SeriesKindsMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
     </DocsSection>
@@ -159,6 +160,33 @@
             one to the next with the arrow keys.
         </p>
         <DocsExample Builtin="typeof(HoldingsMap)" Mud="typeof(HoldingsMapMud)" Files="@(["Examples/Chart/CountryExposures.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Gantt charts and timelines">
+        <p>
+            What happens when, for how long, and what waits for what? <code>ChartSeries.Planned(id, name, tasks)</code> (ADR-0962), and <code>kind: 'task'</code> with <code>tasks</code> in TypeScript, draws
+            <strong>a row for each name</strong> and a bar in it from where each <code>ChartTask</code> begins to where it ends, along dates, times of the day or numbers. Tasks of one name share a row, one under the other
+            where they run at one time. <code>Group</code> puts rows under a heading, with a bracket from the first beginning under it to the last end.
+        </p>
+        <p>
+            <strong>On an axis of days the last day counts.</strong> A task from the 5th to the 9th is five days long and five days wide, and the tooltip says so. By the clock it ends at its end. A task whose <code>To</code> is null
+            <strong>has no end yet</strong>: it is drawn to the edge with a point, and a note names it, as "Clean old books" here. Nothing makes one up: a chart that should stop at today is given today. A <code>Milestone</code> is a
+            moment, drawn as a diamond.
+        </p>
+        <p>
+            <strong>How far it is</strong> is <code>Done</code>, from 0 to 1: that share of the bar is full, and the rest pale. A task that does not say, among others that do, has a broken outline, since it may be anywhere.
+            <code>Label</code> is written on the bar where it fits whole, or beside it where nothing else stands.
+        </p>
+        <p>
+            <strong>What waits for what</strong> is <code>Tasks = new TaskDrawing { Links = … }</code> on the definition: each <code>TaskLink</code> says that the second begins when the first has ended, by their Row Keys, or by
+            their names where they have none. <strong>One that does not hold is red</strong>, and named under the chart and in both tooltips: here the parallel run begins before the curves are rebuilt, and its differences are being explained before it ends. One that waits for a task
+            without an end is dotted, since nobody knows. The chart moves nothing and works out no critical path; the dates are yours.
+        </p>
+        <p>
+            What was planned is a series beside what stands. <code>Among</code> says which series' tasks the links are of, so both may have the same keys. Today is an <a href="exchart/series#what-happened--and-when">Event Mark</a>. Drag along the bars to
+            look at fewer days, on a bar or beside it; the wheel, the <a href="exchart/tooltip#periods">periods</a> and a shared range work as over prices. A click chooses a task, and one on a bracket all that is under it.
+        </p>
+        <DocsExample Builtin="typeof(SystemMovePlan)" Mud="typeof(SystemMovePlanMud)" Files="@(["Examples/Chart/SystemMove.cs"])" />
     </DocsSection>
 
     <DocsSection Title="Stacked areas">

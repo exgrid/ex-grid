@@ -211,14 +211,16 @@ function chartSight(view: BoundChartView, px: number, height: number): string[] 
     if (view.thinned || view.refusal !== undefined) return [];
     const { definition } = view.reading;
     // Circles, columns read together, parts of a whole and flows stand at no names along an axis, and stages, names that edges join and dials say themselves which have no room.
-    if (definition.axis.values !== 'labels' || definition.round !== undefined || definition.profiles !== undefined || definition.parts !== undefined || definition.flows !== undefined || definition.stages !== undefined || definition.nodes !== undefined || definition.gauge !== undefined) return [];
+    // The rows of tasks have their names beside them, whatever runs along the axis (ADR-0962).
+    if ((definition.axis.values !== 'labels' && definition.tasks === undefined) || definition.round !== undefined || definition.profiles !== undefined || definition.parts !== undefined || definition.flows !== undefined || definition.stages !== undefined || definition.nodes !== undefined || definition.gauge !== undefined) return [];
     try {
-        const { xTicks, polar, map } = buildScene(definition, { width: px, height }, { view: { hidden: view.hiddenSeries } });
+        const { xTicks, polar, map, tasks } = buildScene(definition, { width: px, height }, { view: { hidden: view.hiddenSeries } });
         // A name that is not on the map at all is told with the chart itself.
-        const names = map !== null ? map.names.length : definition.axis.labels.length;
-        const written = map !== null ? map.names.filter(n => n.text !== null).length : polar !== null ? names - polar.unnamed : xTicks.filter(([, , name]) => name !== null).length;
+        const own = map ?? tasks;
+        const names = own !== null ? own.names.length : definition.axis.labels.length;
+        const written = own !== null ? own.names.filter(n => n.text !== null).length : polar !== null ? names - polar.unnamed : xTicks.filter(([, , name]) => name !== null).length;
         const [wide, high] = [`${grouped(px)} pixels wide`, `${grouped(Math.round(height))} pixels high`];
-        const [where, room] = polar !== null || map !== null ? [map === null ? 'around' : 'on', `${wide} and ${high}`] : definition.axis.down ? ['beside', high] : ['under', wide];
+        const [where, room] = polar !== null || own !== null ? [tasks !== null ? 'beside' : map === null ? 'around' : 'on', `${wide} and ${high}`] : definition.axis.down ? ['beside', high] : ['under', wide];
         return written >= names ? [] : [`${grouped(written)} of its ${grouped(names)} names are written ${where} it: there is no room for the others at ${room}.`];
     } catch (error) { // oxlint-disable-line ex-grid/no-catch -- ADR-0761: the answer's figures say that such a chart is not drawn, and why
         if (!(error instanceof ChartRefusedError)) throw error;

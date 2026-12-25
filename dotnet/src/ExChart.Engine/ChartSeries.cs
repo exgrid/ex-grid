@@ -266,6 +266,22 @@ public sealed record ChartSeries
 
     private readonly IReadOnlyList<ChartNode>? _nodes;
 
+    /// <summary>
+    /// The tasks of a series of them (ADR-0962), each in the row of its name. Setting them also sets <see cref="Points"/> to one a task, at its place among them, from 0,
+    /// with the share of it that is done and its name.
+    /// </summary>
+    public IReadOnlyList<ChartTask>? Tasks
+    {
+        get => _tasks;
+        init
+        {
+            _tasks = value;
+            if (value is not null) Points = value.Select((t, i) => new ChartPoint(i, t.Done is { } done ? done : null) { Name = t.Name, Row = t.Row }).ToArray();
+        }
+    }
+
+    private readonly IReadOnlyList<ChartTask>? _tasks;
+
     /// <summary>What each bar of an Amount is read against (ADR-0909), or null.</summary>
     public SeriesTarget? Target { get; init; }
 
@@ -336,7 +352,7 @@ public sealed record ChartSeries
     public AppearanceKeys EffectiveKeys => Keys ?? new AppearanceKeys(Id);
 
     /// <summary>Whether its axis reaches zero, defaults applied.</summary>
-    public bool ReachesZero => Kind is SeriesKind.AmountPerPeriod or SeriesKind.Amount || (Kind is SeriesKind.Observation or SeriesKind.PriceRange or SeriesKind.Distribution or SeriesKind.Span or SeriesKind.Profile or SeriesKind.Part or SeriesKind.Flow or SeriesKind.Node ? FromZero == true : FromZero != false);
+    public bool ReachesZero => Kind is SeriesKind.AmountPerPeriod or SeriesKind.Amount || (Kind is SeriesKind.Observation or SeriesKind.PriceRange or SeriesKind.Distribution or SeriesKind.Span or SeriesKind.Profile or SeriesKind.Part or SeriesKind.Flow or SeriesKind.Node or SeriesKind.Task ? FromZero == true : FromZero != false);
 
     /// <summary>A series of points.</summary>
     public static ChartSeries Of(string id, string name, SeriesKind kind, IEnumerable<ChartPoint> points) =>
@@ -372,6 +388,10 @@ public sealed record ChartSeries
     /// <summary>Things by their names, which the chart's <see cref="ChartDefinition.Nodes"/> joins (ADR-0954): boxes in a tree, or dots in a network, placed by the chart.</summary>
     public static ChartSeries Joined(string id, string name, IEnumerable<ChartNode> nodes) =>
         new() { Id = id, Name = name, Kind = SeriesKind.Node, Nodes = nodes.ToArray() };
+
+    /// <summary>Tasks that run from one moment to another (ADR-0962), each in the row of its name, which the chart's <see cref="ChartDefinition.Tasks"/> links.</summary>
+    public static ChartSeries Planned(string id, string name, IEnumerable<ChartTask> tasks) =>
+        new() { Id = id, Name = name, Kind = SeriesKind.Task, Tasks = tasks.ToArray() };
 
     /// <summary>A series sampled from the Consumer's function over a range.</summary>
     public static ChartSeries Sampled(string id, string name, SeriesKind kind, double from, double to, Func<double, ChartValue?> valueAt) =>

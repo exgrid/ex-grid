@@ -58,6 +58,7 @@ public static class LatticeTables
         "fund-ratings" => FundRatings.Table,
         "bond-book" => CountryExposures.Table,
         "borders" => CountryExposures.Borders,
+        "system-move" => SystemMove.Table,
         "regional-pnl" => RegionalPnl.Table,
         "index" => Prices,
         "orders" => OrderBook.Table,
@@ -616,6 +617,20 @@ public static class LatticeTables
           "referenceLines": [{ "name": "Asked of every fund", "at": 2, "tone": "negative" }],
           "series": [
             { "id": "score", "name": "Score", "kind": "level", "data": "fund-ratings", "x": "criterion", "y": "score", "split": "fund", "format": "0.0" }
+          ]
+        }
+        """;
+
+    /// <summary>A plan of work: a row a step, with how far it is and what it waits for.</summary>
+    public const string TaskSpec = """
+        {
+          "version": 1,
+          "title": "The move to the new risk system",
+          "axis": { "values": "dates", "periods": ["1 month", "all"] },
+          "eventMarks": [{ "at": "2026-10-26", "name": "Today" }],
+          "series": [
+            { "id": "steps", "name": "Steps", "kind": "task", "data": "system-move", "task": "step", "from": "start", "to": "end", "milestone": "milestone",
+              "done": "progress", "group": "phase", "label": "owner", "key": "key", "after": "after" }
           ]
         }
         """;

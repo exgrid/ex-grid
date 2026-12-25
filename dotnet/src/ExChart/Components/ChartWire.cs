@@ -250,6 +250,26 @@ internal static class ChartWire
         }
         else
             w.WriteNull("nodes");
+        if (definition.Tasks is { } tasks)
+        {
+            w.WriteStartObject("tasks");
+            w.WriteStartArray("links");
+            foreach (var (from, to) in tasks.Links)
+            {
+                w.WriteStartArray();
+                RowKeys.WriteWire(w, from);
+                RowKeys.WriteWire(w, to);
+                w.WriteEndArray();
+            }
+            w.WriteEndArray();
+            if (tasks.Among is { } among)
+                WriteStrings(w, "among", among);
+            else
+                w.WriteNull("among");
+            w.WriteEndObject();
+        }
+        else
+            w.WriteNull("tasks");
         w.WriteStartArray("firstKeys");
         foreach (var keys in definition.FirstKeys)
             WriteKeys(w, keys);
@@ -663,9 +683,9 @@ internal static class ChartWire
         WriteSampler(w, s);
 
         // A Price Range's points are its closes, a Distribution's its medians and a Span series' where each ends, which the browser makes from its rows, its boxes or its
-        // Spans, as C# does; and a Profile's, a Part's, a Flow's or a Node's say where it stands among its series' own.
+        // Spans, as C# does; and a Profile's, a Part's, a Flow's, a Node's or a task's say where it stands among its series' own.
         var bars = s.Kind == SeriesKind.PriceRange;
-        var made = bars || s.Distribution is not null || s.Spans is not null || s.Profiles is not null || s.Parts is not null || s.Flows is not null || s.Nodes is not null;
+        var made = bars || s.Distribution is not null || s.Spans is not null || s.Profiles is not null || s.Parts is not null || s.Flows is not null || s.Nodes is not null || s.Tasks is not null;
         WritePoints(w, made ? [] : s.Points);
 
         if (s.ColourBy is { } colour)
@@ -729,6 +749,7 @@ internal static class ChartWire
         WriteTree(w, s.Parts);
         WriteFlows(w, s.Flows);
         WriteNodes(w, s.Nodes);
+        WriteTasks(w, s.Tasks);
         if (s.MergeTo is { } mergeTo)
             w.WriteString("mergeTo", Camel(mergeTo));
         else
@@ -1041,6 +1062,41 @@ internal static class ChartWire
                 w.WriteNullValue();
             else
                 RowKeys.WriteWire(w, row);
+            w.WriteEndArray();
+        }
+        w.WriteEndArray();
+    }
+
+    // The tasks of a series of them (ADR-0962), each as its row's name, from when to when, whether it is a milestone, how much of it is done, what is written in it, its
+    // heading and its Row Key.
+    private static void WriteTasks(Utf8JsonWriter w, IReadOnlyList<ChartTask>? tasks)
+    {
+        if (tasks is null)
+        {
+            w.WriteNull("tasks");
+            return;
+        }
+        w.WriteStartArray("tasks");
+        foreach (var task in tasks)
+        {
+            w.WriteStartArray();
+            w.WriteStringValue(task.Name);
+            WriteNumber(w, task.From);
+            if (task.To is { } to)
+                WriteNumber(w, to);
+            else
+                w.WriteNullValue();
+            w.WriteBooleanValue(task.Milestone);
+            if (task.Done is { } done)
+                WriteNumber(w, done);
+            else
+                w.WriteNullValue();
+            w.WriteStringValue(task.Label);
+            w.WriteStringValue(task.Group);
+            if (task.Row is { } row)
+                RowKeys.WriteWire(w, row);
+            else
+                w.WriteNullValue();
             w.WriteEndArray();
         }
         w.WriteEndArray();

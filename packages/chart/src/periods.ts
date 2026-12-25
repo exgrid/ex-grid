@@ -3,6 +3,7 @@
 import { addMonths, atMilliseconds, dateOf, dayNumber, millisecondsOf, momentOf, msPerDay } from './day-numbers';
 import type { ChartDefinition } from './definition';
 import type { AxisClock, ChartPeriod, ChartPeriodChoice, ChartPeriodUnit } from './model';
+import { heldPositions } from './tasks';
 
 const lengths = { minute: 60_000, hour: 3_600_000, day: msPerDay, week: 7 * msPerDay } as const;
 const months = { month: 1, quarter: 3, year: 12 } as const;
@@ -70,8 +71,9 @@ export function periodStart(period: ChartPeriod, last: number, clock: AxisClock)
 /** The first and the last position a definition holds; `undefined` where it holds none. */
 export function extentOf({ series }: ChartDefinition): { readonly from: number; readonly to: number } | undefined {
     let [from, to] = [Infinity, -Infinity];
-    for (const { points, sampler } of series) {
-        for (const { x } of points) {
+    for (const s of series) {
+        const { sampler } = s;
+        for (const x of heldPositions(s)) {
             [from, to] = [Math.min(from, x), Math.max(to, x)];
         }
         if (sampler !== undefined) {
