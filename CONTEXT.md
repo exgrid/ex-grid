@@ -217,6 +217,13 @@ a source whose shape is checked against it
 ([ADR-0341](./docs/adr/0341-a-board-input-declares-its-columns-and-a-source-answers-its-shape-first.md)).
 _Avoid_: parameter, dataset
 
+**Computed Column**:
+A column a Board Input computes from its own by a formula over the row, with a name and a type like a
+declared column's, though no source ever holds it. The text is Excel's structured reference, `=[@pnl]/[@notional]`,
+narrower than a sheet's **Formula**; a value it needs that is missing, or a divisor of zero, makes it Blank
+([ADR-0802](./docs/adr/0802-a-board-input-computes-columns-from-its-own-by-a-formula-over-the-row.md)).
+_Avoid_: calculated column, derived column, calculated field (Excel's, which divides a pivot's sums)
+
 **Link**:
 A Board's statement that a selection in one view narrows others to the rows whose values in named
 columns are the selected rows' own, compared as tuples, never as a list per column
@@ -1337,8 +1344,8 @@ _Avoid_: spill area, array range
 An Entry beginning with `=`, written in Excel's syntax, that computes a Value from other cells'
 Values. A function ExSheet does not know yields `#NAME?`; it is never guessed at
 ([ADR-0047](./docs/adr/0047-the-formula-engine-is-exsheets-own-and-answers-as-excel-or-not-at-all.md)).
-_Avoid_: expression, calculation, computed column (that is ExGrid's — a Column whose accessor
-computes)
+_Avoid_: expression, calculation, computed column (that is ExGrid's, a Column whose accessor
+computes, or a Board Input's, its **Computed Column**)
 
 **Reference**:
 The part of a Formula that names cells — `A1`, `$A$1`, `A1:B2`, and with the Sheet named,

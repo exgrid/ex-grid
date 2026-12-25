@@ -12,6 +12,7 @@ import {
 } from './ipc';
 import { readSchema, type ArrowField, type ArrowSchema } from './schema';
 import { ColumnReader, chunkRows, type ArrayData, type DictionaryData } from './columns';
+import type { ComputedColumn } from '../computed-column';
 import { elementAt, int64Max } from '../must';
 import { Pacer, type SnapshotReadOptions } from '../pacer';
 
@@ -42,6 +43,9 @@ export interface DataShapeColumn {
     readonly name: string;
     /** The kind a read gives it. */
     readonly kind: SnapshotKind;
+    /** What computes it, for a Computed Column of a Board Input's shape (ADR-0802); left out for a column a source
+     * holds. */
+    readonly computed?: ComputedColumn;
 }
 
 /** The bytes of an `ArrayBuffer` or a `Uint8Array`, refused with a `TypeError` otherwise. */

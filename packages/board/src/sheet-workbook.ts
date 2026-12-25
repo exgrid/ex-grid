@@ -8,7 +8,7 @@ import { defined, elementAt, unreachable } from './must';
 import { readsAsText, type SheetViewSpecReading } from './sheet-view-spec';
 
 /** The rows of one Board Input as a sheet's Linked Table takes them (ADR-0049): each a Value for each column the input
- * declares, in its order, a Blank undefined. */
+ * declares and then computes (ADR-0802), in its order, a Blank undefined. */
 export type SheetTableRows = readonly (readonly (Value | undefined)[])[];
 
 /** A cell the user has changed since the Board wrote its sheet. */
@@ -34,7 +34,7 @@ const january1900 = 599_266_080_000_000_000n;
 export function writtenBy(spec: SheetViewSpecReading, inputs: ReadonlyMap<string, BoardInput>, culture: Culture): WorkbookDocument {
     const { sheets, data } = spec;
     const workbook = new Workbook(culture, sheets.map(sheet => sheet.name));
-    for (const name of data) workbook.declareLinkedTable(name, defined(inputs.get(name), `input '${name}'`).columns.map(column => column.name));
+    for (const name of data) workbook.declareLinkedTable(name, defined(inputs.get(name), `input '${name}'`).shape.columns.map(column => column.name));
     for (const { name, cells } of sheets) {
         const constants = cells.filter(cell => !cell.entry.isFormula);
         if (constants.length > 0) workbook.do(name, SheetEdit.setEntries(constants.map(cell => [cell.address, cell.entry] as const)));
@@ -55,7 +55,7 @@ export function writtenBy(spec: SheetViewSpecReading, inputs: ReadonlyMap<string
 
 /** The rows of `snapshot` at `positions`, or every row given undefined, as a Linked Table of `input`'s name takes them. */
 export function tableRowsOf(input: BoardInput, snapshot: Snapshot, positions: readonly number[] | undefined): SheetTableRows {
-    const columns = input.columns.map(column => snapshot.column(column.name));
+    const columns = input.shape.columns.map(column => snapshot.column(column.name));
     const count = positions === undefined ? snapshot.rowCount : positions.length;
     return Array.from({ length: count }, (_, i) => {
         const row = positions === undefined ? i : elementAt(positions, i);

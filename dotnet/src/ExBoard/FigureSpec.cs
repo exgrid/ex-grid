@@ -341,6 +341,11 @@ internal static class FigureSpec
             throw new BoardRefusedException($"{path}.column", $"The figure summarises column '{measure.Column}', which input '{measure.Data}' does not declare.");
         if (!IsNumber(declared.Kind) && measure.Aggregation != Aggregation.Count)
             throw new BoardRefusedException($"{path}.aggregation", $"Column '{measure.Column}' is {BoardInput.NameOf(declared.Kind)}, and only its 'count' is a figure.");
+        if (measure.Aggregation == Aggregation.Sum && declared.Computed is { IsRatio: true } ratio)
+        {
+            throw new BoardRefusedException($"{path}.aggregation",
+                $"The figure sums '{measure.Column}', which divides by {Words.Quoted(ratio.DividesBy)}, and a sum of ratios is no figure; divide the sums instead, with 'per'.");
+        }
         return measure;
     }
 

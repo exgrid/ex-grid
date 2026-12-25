@@ -45,6 +45,17 @@ internal sealed class Shape
         Tuning = tuning;
     }
 
+    private Shape(Shape before, IReadOnlyList<(string Name, SnapshotKind Kind)> added)
+    {
+        ordinals = new Dictionary<string, int>(before.ordinals, StringComparer.Ordinal);
+        Columns = [.. before.Columns, .. added.Select((column, i) => new ColumnShape(column.Name, column.Name, column.Kind, before.Columns.Length + i))];
+        for (var i = before.Columns.Length; i < Columns.Length; i++)
+            ordinals.Add(Columns[i].Name, i);
+        KeyOrdinal = before.KeyOrdinal;
+        RecordType = before.RecordType;
+        Tuning = before.Tuning;
+    }
+
     public ColumnShape[] Columns { get; }
 
     /// <summary>The Record Key's ordinal, or -1 when the lineage has none.</summary>
@@ -56,6 +67,9 @@ internal sealed class Shape
     public Type? RecordType { get; }
 
     public SnapshotTuning Tuning { get; }
+
+    /// <summary>This shape with <paramref name="added"/> after its own columns, which are the same objects in both.</summary>
+    public Shape With(IReadOnlyList<(string Name, SnapshotKind Kind)> added) => new(this, added);
 
     public bool TryGetOrdinal(string name, out int ordinal) => ordinals.TryGetValue(name, out ordinal);
 }

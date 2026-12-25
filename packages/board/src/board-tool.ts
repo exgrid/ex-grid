@@ -24,7 +24,7 @@ import { specColumn } from './grid-view-spec';
 import { defined, unreachable } from './must';
 import { saySheet, saySheetChange } from './sheet-said';
 import { writesSheet } from './sheet-workbook';
-import { and, count, grouped } from './words';
+import { and, count, grouped, oneLine } from './words';
 
 /** The tool an AI calls with a Board, as a host hands it to a model: the counterpart of C#'s `BoardSpecTool`. */
 export interface BoardSpecTool {
@@ -330,13 +330,15 @@ function sayRead(name: string, snapshot: Snapshot): string {
 }
 
 /**
- * The Board said in words, as the tool answers an accepted one: its views in the layout's order, each with what it
+ * The Board said in words, as the tool answers an accepted one: what its inputs compute and how many of their rows are
+ * Blank for it (ADR-0802), then its views in the layout's order, each with what it
  * shows, then its links and its outputs. The counterpart of C#'s `BoardSpec.Say`.
  */
 export function sayBoard(bound: BoundBoard): string {
     const reading = bound.board;
     const cells = reading.layout.flatMap(row => row.cells);
     let text = `${reading.title === '' ? 'The Board' : `Board "${reading.title}"`}: ${count(cells.length, 'view')} in ${count(reading.layout.length, 'row')}.`;
+    for (const input of reading.inputs) if (input.computed.length > 0) text += ` ${sayComputed(input, bound)}`;
     for (const cell of cells) text += ` ${sayView(bound.view(cell.view))}`;
     for (const link of reading.links) text += ` A selection in ${link.from} narrows ${and(link.to)} on ${and(link.on)}.`;
     for (const output of reading.outputs) text += ` "${output.confirm}" hands on ${and(output.on)} of the rows selected in ${output.from}, as output ${output.name}.`;
@@ -347,6 +349,24 @@ export function sayBoard(bound: BoundBoard): string {
     if (kept.length > 0) text += ` Kept of the user's changes: ${kept.join('; ')}.`;
     if (bound.dropped.length > 0) text += ` Dropped of the user's changes: ${bound.dropped.join(' ')}`;
     return text;
+}
+
+// What `input` computes, and how many of its rows have no answer and why (ADR-0802): an empty cell alone says neither.
+function sayComputed({ name, computed }: BoardInput, bound: BoundBoard): string {
+    const { rowCount } = defined(bound.data.get(name), `input '${name}'`);
+    const formulas = computed.map(column => `${oneLine(column.name)} as ${oneLine(column.formula.slice(1).trim())}`);
+    const blank = defined(bound.computed.get(name), `what input '${name}' computes`).blanks.filter(column => column.count > 0).map((column, i) => {
+        const reasons = [
+            ...(column.missingValue > 0 ? ['a value is missing'] : []),
+            ...(column.zeroDivisor > 0 ? ['the divisor is 0'] : []),
+            ...(column.notFinite > 0 ? ['the answer is no finite number'] : []),
+        ];
+        const rows = i === 0 ? `is Blank in ${grouped(column.count)} of ${count(rowCount, 'row')}` : `in ${grouped(column.count)}`;
+        return `${oneLine(column.column)} ${rows}, where ${reasons.length === 1 ? '' : `${reasons.slice(0, -1).join(', ')} or `}${defined(reasons.at(-1), 'why a row is Blank')}`;
+    });
+    const last = blank.pop();
+    const blanks = last === undefined ? '' : `; ${blank.length === 0 ? '' : `${blank.join(', ')}, and `}${last}`;
+    return `${oneLine(name)} computes ${and(formulas)}${blanks}.`;
 }
 
 // What of the user's change to `view` the Board keeps, in what changes a figure the user reads: a grid's sort, filter
@@ -464,7 +484,7 @@ function gathered(view: BoundGridView): string {
     const { grid } = view.view;
     const { groupBy, openLevels, grandTotalRow } = grid;
     const figures = view.columns.map(({ name }) => specColumn(grid, name))
-        .flatMap(column => (column.aggregation === undefined ? [] : [`the ${column.aggregation} of ${column.header}`]));
+        .flatMap(column => (column.aggregation === undefined ? [] : [`the ${column.aggregation === 'ratioOfSums' ? 'ratio of the sums' : column.aggregation} of ${column.header}`]));
     if (groupBy.length === 0) return grandTotalRow && figures.length > 0 ? `; with a total row showing ${and(figures)}` : '';
     const opened = openLevels === 0 ? 'closed' : openLevels === groupBy.length ? 'open' : `${String(openLevels)} of ${String(groupBy.length)} levels open`;
     return `; grouped by ${and(groupBy.map(name => specColumn(grid, name).header))}, ${opened}`
@@ -481,7 +501,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
     name: 'draw_board',
     description: 'Draws a Board: grids, pivots, charts, spreadsheets and single figures laid out in rows over data capabilities already made, with links that '
         + 'narrow one view by what is selected in another, and outputs the user hands on with a confirm. Declare each input\'s '
-        + 'columns and types as the capability or describe_data said its shape. In \'data\', bind each input to the Data Handle the capability '
+        + 'columns and types as the capability or describe_data said its shape; a column its data does not hold, such as a variance or a margin, is computed by a formula beside them, never by you. In \'data\', bind each input to the Data Handle the capability '
         + 'returned, which costs no tokens whatever the data\'s size; only a small table you made yourself is written as its '
         + 'rows, each an array of its values in the declared order. The Board, not the data, is what is saved and run again '
         + 'without you. A Board that cannot be drawn is refused with the path and the reason; an accepted one is answered with the '
@@ -520,6 +540,19 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
                   "properties": {
                     "name": { "type": "string" },
                     "type": { "enum": ["text", "decimal", "double", "integer", "date", "boolean"] }
+                  }
+                }
+              },
+              "computed": {
+                "type": "array",
+                "description": "Columns the Board computes from these, row by row, each a column of the input to every view and link; never written in 'data'. A column that divides by a column is a ratio, and no view sums it: a figure divides the sums, with 'per'.",
+                "items": {
+                  "type": "object",
+                  "required": ["name", "formula"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": { "type": "string" },
+                    "formula": { "type": "string", "description": "As in a column of an Excel table, over numbers: =([@pnl]-[@budget])/[@budget]. Takes + - * /, parentheses and plain numbers, no function; reads the columns above and those computed before it. A row with a value missing, or a divisor of 0, is Blank." }
                   }
                 }
               }
@@ -562,8 +595,8 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
                           "description": "A number column toned by its sign: a gain and a loss each, or a loss alone; the colours are the host's theme's."
                         },
                         "aggregation": {
-                          "enum": ["sum", "count", "average", "max", "min"],
-                          "description": "The figure each group and the grand total show in this column; a text, date or boolean column takes count alone."
+                          "enum": ["sum", "count", "average", "max", "min", "ratioOfSums"],
+                          "description": "The figure each group and the grand total show in this column; a text, date or boolean column takes count alone. A computed column that divides by a column takes ratioOfSums, the sums divided: a margin's total, never a sum of margins."
                         },
                         "width": { "type": "number" },
                         "pinned": { "type": "boolean" }
@@ -582,7 +615,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
                     "type": "array",
                     "minItems": 1,
                     "items": { "type": "string" },
-                    "description": "Columns it shows, outermost first: use it when the rows are wanted under each group's figures, and a pivot when the figures alone are."
+                    "description": "The columns to group by, outermost first, each listed in 'columns' as well: use it when the rows are wanted under each group's figures, and a pivot when the figures alone are."
                   },
                   "openLevels": { "type": "integer", "minimum": 0, "description": "How many levels of groups are open at first; left out, every group is closed." },
                   "grandTotalRow": { "type": "boolean", "description": "A last row of every row's figures, there once a column has an aggregation; false where the groups are not to be added, as currencies are not." }

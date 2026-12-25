@@ -105,16 +105,19 @@ export const arrowStreamMediaType = "application/vnd.apache.arrow.stream";
 
 // @public
 export class BoardInput {
-    constructor(name: string, columns: readonly DataShapeColumn[]);
+    constructor(name: string, columns: readonly DataShapeColumn[], computed?: readonly ComputedColumnInput[]);
     bind(snapshot: Snapshot): Snapshot;
     check(shape: DataShape): void;
     checkSource(source: ShapedSource, signal?: AbortSignal): Promise<DataShape>;
     column(name: string): DataShapeColumn | undefined;
     get columns(): readonly DataShapeColumn[];
+    get computed(): readonly ComputedColumn[];
     fromJson(json: string): Snapshot;
     get name(): string;
     static read(name: string, declaration: JsonValue, path: string): BoardInput;
     get shape(): DataShape;
+    withComputed(snapshot: Snapshot): ComputedSnapshot;
+    writeDeclaration(): string;
 }
 
 // @public
@@ -141,6 +144,38 @@ export interface ChangeBatchInput {
     readonly added?: Snapshot;
     readonly changed?: Snapshot;
     readonly removedKeys?: readonly (string | bigint | number)[];
+}
+
+// @public
+export interface ComputedBlanks {
+    readonly column: string;
+    readonly count: number;
+    readonly missingValue: number;
+    readonly notFinite: number;
+    readonly zeroDivisor: number;
+}
+
+// @public
+export interface ComputedColumn {
+    readonly dividesBy: readonly string[];
+    readonly formula: string;
+    readonly isRatio: boolean;
+    readonly kind: 'decimal' | 'double';
+    readonly name: string;
+    readonly noRatioOfSums: string | undefined;
+    ratioOfSums(snapshot: Snapshot, rows: readonly number[]): SnapshotDecimal | number | null;
+}
+
+// @public
+export interface ComputedColumnInput {
+    readonly formula: string;
+    readonly name: string;
+}
+
+// @public
+export interface ComputedSnapshot {
+    readonly blanks: readonly ComputedBlanks[];
+    readonly snapshot: Snapshot;
 }
 
 // @public
@@ -239,6 +274,7 @@ export interface DataShape {
 
 // @public
 export interface DataShapeColumn {
+    readonly computed?: ComputedColumn;
     readonly kind: SnapshotKind;
     readonly name: string;
 }
@@ -272,7 +308,13 @@ export function decimalDivide(a: SnapshotDecimal, count: number): SnapshotDecima
 export function decimalFromText(text: string): SnapshotDecimal;
 
 // @public
+export function decimalMultiply(a: SnapshotDecimal, b: SnapshotDecimal): SnapshotDecimal | undefined;
+
+// @public
 export function decimalOfWhole(value: bigint): SnapshotDecimal;
+
+// @public
+export function decimalQuotient(a: SnapshotDecimal, b: SnapshotDecimal): SnapshotDecimal | undefined;
 
 // @public
 export function decimalText(value: SnapshotDecimal): string;

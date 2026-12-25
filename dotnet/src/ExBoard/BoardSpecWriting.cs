@@ -32,7 +32,7 @@ public static partial class BoardSpec
             foreach (var input in board.Inputs)
             {
                 json.WritePropertyName(input.Name);
-                json.WriteRawValue(DeclarationOf(input.Shape));
+                json.WriteRawValue(input.WriteDeclaration());
             }
             json.WriteEndObject();
             json.WriteStartArray("views");
@@ -276,7 +276,7 @@ public static partial class BoardSpec
             if (column.Tone is { } tone)
                 json.WriteString("tone", tone == ShapedTone.Sign ? "sign" : "negative");
             if (column.Aggregation is { } aggregation)
-                json.WriteString("aggregation", FigureSpec.Written(aggregation));
+                json.WriteString("aggregation", GridAggregations.Written(aggregation));
             json.WritePropertyName("width");
             Member(held, "width").WriteTo(json);
             json.WritePropertyName("pinned");

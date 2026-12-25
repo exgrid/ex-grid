@@ -1,0 +1,20 @@
+@using ExBoard
+@using ExBoard.Components
+
+<textarea rows="12" style="width: 100%; font-family: monospace; font-size: 12px" @bind="_call" @bind:after="Answer"></textarea>
+<p role="status" style="font-size: 13px; white-space: pre-wrap">@_answer.Text</p>
+@* The tone colours are the page's: the Built-in Chrome sets none (ADR-0721). *@
+<div style="--ex-tone-positive-color: light-dark(#1a7f37, #4ac26b); --ex-tone-negative-color: light-dark(#cf222e, #ff7b72)">
+    @if (_answer is { Board: { } board, Bound: { } bound })
+    {
+        <ExBoard Board="board" Data="bound.Data" Width="900" />
+    }
+</div>
+
+@code {
+    private string _call = ComputedBoard.Call;
+    private BoardSpecAnswer _answer = ComputedBoard.Answer(ComputedBoard.Call);
+
+    // What the tool answers the model: the Board said in words, what it computes among them, and its key figures, or one sentence naming the path and the reason.
+    private void Answer() => _answer = ComputedBoard.Answer(_call);
+}

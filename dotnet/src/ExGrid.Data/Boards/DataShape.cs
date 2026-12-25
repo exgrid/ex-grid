@@ -43,4 +43,9 @@ public sealed class DataShape
 /// <summary>One column of a <see cref="DataShape"/>, or of a Board Input's declaration.</summary>
 /// <param name="Name">The column's name, matched ordinally.</param>
 /// <param name="Kind">The kind its values are of.</param>
-public readonly record struct DataShapeColumn(string Name, SnapshotKind Kind);
+public readonly record struct DataShapeColumn(string Name, SnapshotKind Kind)
+{
+    /// <summary>What computes it, for a Computed Column of a Board Input's shape (ADR-0802); <see langword="null"/> for a
+    /// column a source holds.</summary>
+    public ComputedColumn? Computed { get; init; }
+}

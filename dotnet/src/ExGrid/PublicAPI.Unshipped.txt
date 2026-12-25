@@ -115,12 +115,21 @@ ExGrid.Rows.GridRowGrouping<TRow>.OrderValue.get -> System.Func<ExGrid.Rows.Grid
 ExGrid.Rows.GridRowGrouping<TRow>.OrderValue.init -> void
 ExGrid.Rows.RowGroups<TRow>.SetToggled(System.Collections.Generic.IEnumerable<System.Collections.Generic.IReadOnlyList<object?>!>! paths) -> void
 ExGrid.Rows.RowGroups<TRow>.Toggled.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<object?>!>!
-ExGrid.ShapedColumn.Aggregation.get -> ExGrid.Data.Aggregation?
+ExGrid.ShapedAggregation
+ExGrid.ShapedAggregation.Average = 2 -> ExGrid.ShapedAggregation
+ExGrid.ShapedAggregation.Count = 1 -> ExGrid.ShapedAggregation
+ExGrid.ShapedAggregation.Max = 3 -> ExGrid.ShapedAggregation
+ExGrid.ShapedAggregation.Min = 4 -> ExGrid.ShapedAggregation
+ExGrid.ShapedAggregation.RatioOfSums = 5 -> ExGrid.ShapedAggregation
+ExGrid.ShapedAggregation.Sum = 0 -> ExGrid.ShapedAggregation
+ExGrid.ShapedColumn.Aggregation.get -> ExGrid.ShapedAggregation?
 ExGrid.ShapedColumn.Aggregation.init -> void
+ExGrid.ShapedColumn.Computed.get -> ExGrid.Data.ComputedColumn?
+ExGrid.ShapedColumn.Computed.init -> void
 ExGrid.ShapedColumn.Tone.get -> ExGrid.ShapedTone?
 ExGrid.ShapedColumn.Tone.init -> void
 ExGrid.ShapedFigure
-ExGrid.ShapedFigure.Aggregation.get -> ExGrid.Data.Aggregation
+ExGrid.ShapedFigure.Aggregation.get -> ExGrid.ShapedAggregation
 ExGrid.ShapedFigure.Result.get -> ExGrid.Data.AggregateResult
 ExGrid.ShapedFigure.Text(System.Globalization.CultureInfo? culture = null) -> string!
 ExGrid.ShapedGrid.Arranged(System.Collections.Generic.IReadOnlyList<ExGrid.ColumnViewState!>! shown) -> System.Collections.Generic.IReadOnlyList<ExGrid.GridColumn<ExGrid.ShapedRow!>!>!

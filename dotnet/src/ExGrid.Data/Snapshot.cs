@@ -231,6 +231,24 @@ public sealed class Snapshot
         return (stores, counts);
     }
 
+    /// <summary>The rows of this Snapshot, at its version and under its Record Key, with <paramref name="added"/> after its
+    /// own columns, which both share: one <see cref="ColumnData"/> for each segment.</summary>
+    internal Snapshot With(IReadOnlyList<(string Name, SnapshotKind Kind, ColumnData[] Slices)> added)
+    {
+        var segments = new Segment[Segments.Length];
+        for (var s = 0; s < segments.Length; s++)
+        {
+            var from = Segments[s];
+            segments[s] = new Segment(from.Length, [.. from.Columns, .. added.Select(column => column.Slices[s])], from.Records, from.FirstPosition, from.Positions, from.Keys);
+        }
+        var (stores, counts) = TextState();
+        Array.Resize(ref stores, columns.Length + added.Count);
+        Array.Resize(ref counts, columns.Length + added.Count);
+        return new Snapshot(
+            Shape.With([.. added.Select(column => (column.Name, column.Kind))]), segments, Removals, BaseSegmentCount, BaseKeys, stores, counts, RowCount,
+            NextPosition, Version);
+    }
+
     /// <summary>The row this version holds under <paramref name="key"/> — a Text key's code, or an
     /// Integer key's value.</summary>
     internal bool TryFind(long key, out SnapshotRow row)

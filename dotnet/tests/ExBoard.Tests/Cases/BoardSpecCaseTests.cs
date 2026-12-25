@@ -66,10 +66,21 @@ public class BoardSpecCaseTests
     private static JsonObject Summary(BoardReading board) => new()
     {
         ["title"] = board.Title,
-        ["inputs"] = new JsonArray([.. board.Inputs.Select(i => (JsonNode)new JsonObject
+        ["inputs"] = new JsonArray([.. board.Inputs.Select(i =>
         {
-            ["name"] = i.Name,
-            ["columns"] = new JsonArray([.. i.Columns.Select(c => (JsonNode)new JsonObject { ["name"] = c.Name, ["type"] = BoardInput.NameOf(c.Kind) })]),
+            var input = new JsonObject
+            {
+                ["name"] = i.Name,
+                ["columns"] = new JsonArray([.. i.Columns.Select(c => (JsonNode)new JsonObject { ["name"] = c.Name, ["type"] = BoardInput.NameOf(c.Kind) })]),
+            };
+            if (i.Computed.Count > 0)
+            {
+                input["computed"] = new JsonArray([.. i.Computed.Select(c => (JsonNode)new JsonObject
+                {
+                    ["name"] = c.Name, ["formula"] = c.Formula, ["type"] = BoardInput.NameOf(c.Kind),
+                })]);
+            }
+            return (JsonNode)input;
         })]),
         ["views"] = new JsonArray([.. board.Views.Select(View)]),
         ["layout"] = new JsonArray([.. board.Layout.Select(r => (JsonNode)new JsonObject
@@ -96,7 +107,9 @@ public class BoardSpecCaseTests
                     if (c.Tone is { } tone)
                         column["tone"] = tone == ShapedTone.Sign ? "sign" : "negative";
                     if (c.Aggregation is { } aggregation)
-                        column["aggregation"] = FigureSpec.Written(aggregation);
+                        column["aggregation"] = GridAggregations.Written(aggregation);
+                    if (c.Computed is { } computed)
+                        column["computed"] = computed.Formula;
                     return (JsonNode)column;
                 })]);
                 if (grid.Grid.GroupBy.Count > 0)

@@ -35,7 +35,9 @@ export type { JsonObject, JsonValue } from './json';
 export { JsonNumber, JsonTextError, isJsonArray, isJsonObject, jsonMember, jsonMemberNames, jsonRawText, readJsonText } from './json';
 export { jsonDoubleText, jsonStringText, writeJsonText } from './json-write';
 export type { ShapedSource } from './board-input';
-export { BoardInput, BoardRefusedError, boardKindNames, shapeColumn } from './board-input';
+export { BoardInput, boardKindNames, shapeColumn } from './board-input';
+export { BoardRefusedError } from './board-refused-error';
+export type { ComputedBlanks, ComputedColumn, ComputedColumnInput, ComputedSnapshot } from './computed-column';
 export type {
     Aggregation, AggregateCounts, AggregateErrorKind, AggregateExtremes, AggregateResult, AggregateSum, AggregateVariance,
 } from './aggregates/aggregation';
@@ -44,4 +46,6 @@ export {
     aggregatePartsOf, aggregations, finishExtremes, finishSum, mergeExtremes, mergeSum, mergeVariance, noCounts, noExtremes, noSum, noVariance,
     readAggregate, sumToInexact,
 } from './aggregates/aggregation';
-export { decimalAdd, decimalCanonical, decimalCompare, decimalDivide, decimalOfWhole, decimalToNumber, decimalZero } from './aggregates/decimal-arithmetic';
+export {
+    decimalAdd, decimalCanonical, decimalCompare, decimalDivide, decimalMultiply, decimalOfWhole, decimalQuotient, decimalToNumber, decimalZero,
+} from './aggregates/decimal-arithmetic';

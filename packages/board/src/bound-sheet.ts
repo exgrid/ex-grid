@@ -81,7 +81,7 @@ export class BoundSheetView {
     /** The columns of the inputs that hold a value no sheet number is, shown as `#NUM!`, each with how many: an integer
      * of more than fifteen digits, a double that is not finite, a date before 1900 (ADR-0800). */
     get unheld(): readonly { readonly column: string; readonly count: number }[] {
-        return [...this.tables].flatMap(([name, rows]) => this.#input(name).columns.flatMap((column, c) => {
+        return [...this.tables].flatMap(([name, rows]) => this.#input(name).shape.columns.flatMap((column, c) => {
             let count = 0;
             for (const row of rows) if (row[c]?.isError === true) count++;
             return count === 0 ? [] : [{ column: `${name}[${column.name}]`, count }];

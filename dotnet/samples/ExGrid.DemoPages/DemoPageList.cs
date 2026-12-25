@@ -148,6 +148,8 @@ public static class DemoPageList
             "A Board read from JSON: a blotter, a pivot by trader and a chart by day over one checked input, and a limits grid over a second; the blotter's selected rows narrow the other three by desk, and a dropped selection restores them (ADR-0340)."),
         new("board-groups", "Groups on a Board", "ExBoard",
             "A Board's grid gathered by desk and trader, each group and the grand total with its figures; a selected group narrows the list beside it, whose last row totals what is left (ADR-0801)."),
+        new("board-computed", "Computed columns on a Board", "ExBoard",
+            "A Board whose input computes a variance and a margin from its own columns, read by a grid, a pivot, a chart and two figures; a month with no budget and one with no revenue have no answer, and are Blank in each (ADR-0802)."),
         new("board-server", "A Board over a server", "ExBoard",
             "A Board whose input is held on a server: 50,000 trades fetched a page at a time, the blotter's selected rows handed to the server as the condition a second grid and a pivot are asked again under, and a selection past the rows fetched said, not read (ADR-0343)."),
         new("board-sheet", "A sheet on a Board", "ExBoard",

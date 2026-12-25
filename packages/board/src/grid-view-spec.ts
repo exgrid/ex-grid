@@ -5,12 +5,12 @@ import {
     FormatCode, GridViewStateJsonError, GridViewStateJson, readGridViewStateJson, type GridViewState,
 } from '@ex-grid/core';
 import {
-    BoardRefusedError, isJsonArray, isJsonObject, jsonMember, JsonNumber, jsonRawText, shapeColumn, type Aggregation, type DataShape, type JsonObject,
-    type JsonValue, type SnapshotKind,
+    BoardRefusedError, isJsonArray, isJsonObject, jsonMember, JsonNumber, jsonRawText, shapeColumn, type Aggregation, type ComputedColumn, type DataShape, type DataShapeColumn,
+    type JsonObject, type JsonValue, type SnapshotKind,
 } from '@ex-grid/data';
 import { members } from './json-members';
 import { elementAt } from './must';
-import { count } from './words';
+import { count, quoted } from './words';
 
 /** A grid view's spec read (ADR-0342): the input it shows, the columns in display order, how it gathers its rows
  * (ADR-0801), and the View State it opens under. */
@@ -46,8 +46,10 @@ export interface ShapedColumn {
      * `negative`, a loss alone; undefined, no tone. The colours are the theme's, by the tone tokens (ADR-0006). */
     readonly tone: ShapedTone | undefined;
     /** The figure each group and the grand total show in the column (ADR-0801): `sum`, `count`, `average`, `max` or
-     * `min`; undefined for none. */
-    readonly aggregation: Aggregation | undefined;
+     * `min`, or a ratio's own `ratioOfSums` (ADR-0802); undefined for none. */
+    readonly aggregation: ShapedAggregation | undefined;
+    /** What the Board computes it by (ADR-0802), or undefined for a column the source holds. */
+    readonly computed: ComputedColumn | undefined;
 }
 
 /** How a Board's number column is toned by its value's sign (ADR-0721). */
@@ -56,8 +58,14 @@ export type ShapedTone = 'sign' | 'negative';
 const specKeys = ['data', 'columns', 'groupBy', 'openLevels', 'grandTotalRow', 'sorts', 'filter'];
 const columnKeys = ['column', 'header', 'format', 'tone', 'aggregation', 'width', 'pinned'];
 
-/** The aggregations a grid's column takes; the rest are a pivot's (ADR-0801). */
-const gridAggregations: readonly Aggregation[] = Object.freeze(['sum', 'count', 'average', 'max', 'min']);
+/**
+ * The figure a grid's column shows in each group and in the grand total (ADR-0801); the other Aggregations are a pivot's.
+ * `ratioOfSums` is the total of a column the Board computes by dividing by a column (ADR-0802): what is above the division,
+ * summed, by what is below it, summed over the same rows.
+ */
+export type ShapedAggregation = Extract<Aggregation, 'sum' | 'count' | 'average' | 'max' | 'min'> | 'ratioOfSums';
+
+const gridAggregations: readonly ShapedAggregation[] = Object.freeze(['sum', 'count', 'average', 'max', 'min', 'ratioOfSums']);
 
 /** The least width a column is drawn at, C#'s ColumnWidthSpec.DefaultMinWidthPx. */
 const leastWidth = 40;
@@ -113,11 +121,11 @@ export function readGridViewSpec(spec: JsonValue, inputs: (name: string) => Data
         }
         checkFormat(name, declared.kind, format, `${where}.format`);
         const tone = toneOf(name, declared.kind, jsonMember(column, 'tone'), `${where}.tone`);
-        const aggregation = aggregationOf(name, declared.kind, jsonMember(column, 'aggregation'), `${where}.aggregation`);
+        const aggregation = aggregationOf(declared, jsonMember(column, 'aggregation'), `${where}.aggregation`);
         if (aggregation === 'average' && declared.kind === 'integer' && format === undefined) {
             throw new BoardRefusedError(`${where}.format`, `Column '${name}' is averaged and has no format; the places of an average are yours to choose.`);
         }
-        columns.push(Object.freeze({ column: name, kind: declared.kind, header, format, tone, aggregation }));
+        columns.push(Object.freeze({ column: name, kind: declared.kind, header, format, tone, aggregation, computed: declared.computed }));
         const width = jsonMember(column, 'width');
         const pinned = jsonMember(column, 'pinned');
         viewColumns.push(`{"column":${JSON.stringify(name)},"width":${width === undefined ? '"Auto"' : jsonRawText(width)},`
@@ -205,7 +213,7 @@ export function specColumn(spec: GridViewSpecReading, name: string): ShapedColum
 
 /** @internal The header a column is drawn under: what its figures are is said beside it, unless they are sums (ADR-0801). */
 export function drawnHeader({ header, aggregation }: ShapedColumn): string {
-    return aggregation === undefined || aggregation === 'sum' ? header : `${header} (${aggregation})`;
+    return aggregation === undefined || aggregation === 'sum' || aggregation === 'ratioOfSums' ? header : `${header} (${aggregation})`;
 }
 
 /** The View State's refusal as a Board's, its JSON path (`$.filter…`) made a path under the grid's, `path`. */
@@ -239,12 +247,20 @@ export function isNumberKind(kind: SnapshotKind): boolean {
 }
 
 // A column's aggregation (ADR-0801): a value that is no number is counted, and never read as one (ADR-0060).
-function aggregationOf(name: string, kind: SnapshotKind, value: JsonValue | undefined, path: string): Aggregation | undefined {
+function aggregationOf({ name, kind, computed }: DataShapeColumn, value: JsonValue | undefined, path: string): ShapedAggregation | undefined {
     if (value === undefined) return undefined;
     const aggregation = gridAggregations.find(one => one === value);
-    if (aggregation === undefined) throw new BoardRefusedError(path, `Column '${name}' is aggregated by sum, count, average, max or min.`);
+    if (aggregation === undefined) throw new BoardRefusedError(path, `Column '${name}' is aggregated by sum, count, average, max, min or ratioOfSums.`);
     if (aggregation !== 'count' && !isNumberKind(kind)) {
         throw new BoardRefusedError(path, `Column '${name}' is ${kind}, which a grid counts; its aggregation is count.`);
+    }
+    if (aggregation === 'ratioOfSums') {
+        if (computed?.isRatio !== true) throw new BoardRefusedError(path, `Column '${name}' divides by no column; "ratioOfSums" is for one that does.`);
+        if (computed.noRatioOfSums !== undefined) throw new BoardRefusedError(path, `Column '${name}' ${computed.noRatioOfSums}, so its ratio of sums has no one meaning.`);
+    }
+    if (aggregation === 'sum' && computed?.isRatio === true) {
+        throw new BoardRefusedError(path, `Column '${name}' divides by ${quoted(computed.dividesBy)}, and a sum of ratios is no figure; `
+            + (computed.noRatioOfSums === undefined ? '"ratioOfSums" divides the sums.' : 'its average, max and min are.'));
     }
     return aggregation;
 }

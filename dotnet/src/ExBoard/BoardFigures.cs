@@ -118,8 +118,8 @@ public static partial class BoardSpec
             var least = Text(Aggregation.Min);
             if (figures.Read(Aggregation.Min).IsEmpty)
                 parts.Add($"{named} has no value");
-            // Percents do not add up.
-            else if (Figure.IsPercent(format))
+            // Percents do not add up, and no more does a ratio shown another way (ADR-0802).
+            else if (number.Computed is { IsRatio: true } || Figure.IsPercent(format))
                 parts.Add($"{named} from {least} to {Text(Aggregation.Max)}");
             else
                 parts.Add($"{named} sums to {Text(Aggregation.Sum)}, from {least} to {Text(Aggregation.Max)}");

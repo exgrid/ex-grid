@@ -8,7 +8,8 @@
         <p>
             The data a workflow obtains is not known until it runs: which columns, which types, a grid, a pivot, a
             chart or one number. A Board says it in JSON. Its <code>inputs</code> name the data and declare each column's type, written
-            while whoever composed it knew what the data means; its <code>views</code> are grids, pivots, charts, figures and sheets over
+            while whoever composed it knew what the data means, and may <a href="exboard#the-draw-board-tool">compute further columns</a>
+            from those; its <code>views</code> are grids, pivots, charts, figures and sheets over
             those inputs; its <code>layout</code> is rows of views, each its share of the row, never free placement. The
             Board is saved, and each run binds every input to that run's data. ExBoard holds no workflow: it reads the
             Board, checks its inputs, and draws it.
@@ -212,7 +213,7 @@
             series with what each series kind means (the Chart Spec's own definitions, word for word), a pivot's layout,
             its fields' sorts, Hidden Items, Label and Value Filters and its values' Aggregations, a figure with each of
             its parts, and a sheet's cells, formats and formulas. A model given <code>draw_board</code> alone has what it needs to write any of the five. It costs about
-            26,000 characters, some 6,500 tokens, on each turn that offers the tool, the same on every turn, which a provider's prompt cache holds.
+            27,000 characters, some 6,800 tokens, on each turn that offers the tool, the same on every turn, which a provider's prompt cache holds.
             <code>@@ex-grid/board</code>'s <code>boardSpecTool</code> is the same definition, word for word.
         </p>
         <p>
@@ -295,6 +296,37 @@
             call, change <code>"openLevels"</code> to 0, or a figure's <code>"aggregation"</code>, and leave the field.
         </DocsExample>
         <p>
+            "Show the variance against budget, and the margin" asks for two columns the table does not have. The model writes them
+            as <strong>computed columns</strong> of the input, each a name and a formula over the row, as a column of an Excel table is
+            written: <code>"computed": [{"name": "variance", "formula": "=[@@pnl]-[@@budget]"}, {"name": "margin", "formula":
+            "=[@@pnl]/[@@revenue]"}]</code>. The figures are worked out from your rows, not by the model, and once: a grid, a pivot,
+            a chart, a figure and a link all read the same column, sorted, filtered and totalled as any other. A formula takes
+            <code>+ - * /</code>, parentheses and plain numbers, over the numbers of its input and the columns computed before it, and
+            no function. Over integers and decimals it is computed in decimals, so 100 at 1.15 is 115 and no cent is lost or gained.
+        </p>
+        <ul>
+            <li><strong>A row with no answer is Blank, and the answer counts it.</strong> Below, Credit had no budget in July and FX booked
+                no revenue in August, so the first has no variance and the second no margin; the answer says so, <code>variance is Blank in
+                1 of 9 rows, where a value is missing, and margin in 1, where the divisor is 0</code>. Read as 0, the missing budget
+                would have made Credit's whole P&amp;L of the month a gain.</li>
+            <li><strong>A ratio is never summed.</strong> A column that divides by a column has an average, a greatest and a least value, and no
+                sum anyone could use: <code>sum</code> of one is refused by its path. Its total is the P&amp;L summed over the
+                revenue summed: <code>"aggregation": "ratioOfSums"</code> in a grid, in each group and in the grand total, and
+                <code>per</code> in a figure. A formula that has no such total, such as a ratio plus a column, is refused there with
+                the reason.</li>
+            <li><strong>A grid shows it in its <code>format</code></strong>, and a chart, which takes none, writes it to fifteen significant
+                digits, as Excel does.</li>
+            <li><strong>Your data stays yours.</strong> <code>BoundBoard.Data</code> and the rows an output takes are the Snapshot you
+                bound, without the computed columns, so an output cannot hand one on. The Board saved for a workflow holds the
+                formula, and computes it again over the next run's rows.</li>
+        </ul>
+        <p>
+            Below, select FX in the pivot: every view is FX's, and its margin is Blank in the month without revenue. Make the pivot's
+            <code>"max"</code> a <code>"sum"</code>, or misspell a column in a formula, and leave the field to read what the model
+            is told.
+        </p>
+        <DocsExample Builtin="typeof(ComputedBoardBuiltin)" Mud="typeof(ComputedBoardMud)" Files="@(["Examples/Board/ComputedBoard.cs"])" />
+        <p>
             To change what it drew ("sort it by P&amp;L", "show the losses in red"), the model sends the Board again,
             whole, through the same tool: the data travels by name, so the Board costs the few hundred tokens of its
             instructions, and no second tool sits in the model's context. The host hands the answer what the user has
@@ -356,7 +388,9 @@
             <code>FetchingPivotSource</code> whose server answers Leaf Aggregates, the pivot building its report and totals
             from them. Every fetch and every Pivot Source is handed the link conditions narrowing the view (<code>BoardQuery.Narrowing</code>), for the server to execute where the
             data lives. When a selection changes them, the view is asked again. The Board JSON is the same either way:
-            nothing in it says where an input is held.
+            nothing in it says where an input is held. An input held on a server has no <a href="exboard#the-draw-board-tool">computed
+            columns</a>, since its sort and its filter run where the data lives: the source answers the column itself, and the
+            input declares it with the others.
         </p>
         <p>
             A selection is read from the rows fetched. One that reaches rows the grid has not fetched, a Ctrl+A over

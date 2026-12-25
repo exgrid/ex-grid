@@ -1439,7 +1439,7 @@
       "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"0\", \"aggregation\": \"stdDev\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
       "refused": {
         "path": "views[0].grid.columns[1].aggregation",
-        "message": "Column 'pnl' is aggregated by sum, count, average, max or min."
+        "message": "Column 'pnl' is aggregated by sum, count, average, max, min or ratioOfSums."
       }
     },
     {
@@ -1447,7 +1447,7 @@
       "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"0\", \"aggregation\": \"avg\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
       "refused": {
         "path": "views[0].grid.columns[1].aggregation",
-        "message": "Column 'pnl' is aggregated by sum, count, average, max or min."
+        "message": "Column 'pnl' is aggregated by sum, count, average, max, min or ratioOfSums."
       }
     },
     {
@@ -1488,6 +1488,38 @@
       "refused": {
         "path": "views[0].grid.columns[1].format",
         "message": "Column 'lots' is averaged and has no format; the places of an average are yours to choose."
+      }
+    },
+    {
+      "name": "ADR-0802: a sum of ratios is refused in a grid, and the ratio of the sums is named",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"revenue\",\"type\":\"decimal\"},{\"name\":\"fx\",\"type\":\"double\"}],\"computed\":[{\"name\":\"margin\",\"formula\":\"=[@pnl]/[@revenue]\"}]}},\"views\":[{\"id\":\"t\",\"grid\":{\"data\":\"trades\",\"columns\":[{\"column\":\"desk\",\"header\":\"Desk\"},{\"column\":\"margin\",\"header\":\"Margin\",\"format\":\"0.0%\",\"aggregation\":\"sum\"}],\"groupBy\":[\"desk\"]}}],\"layout\":[{\"views\":[\"t\"]}]}",
+      "refused": {
+        "path": "views[0].grid.columns[1].aggregation",
+        "message": "Column 'margin' divides by 'revenue', and a sum of ratios is no figure; \"ratioOfSums\" divides the sums."
+      }
+    },
+    {
+      "name": "ADR-0802: a ratio with no one ratio of sums is refused its sum, and is told what it has",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"revenue\",\"type\":\"decimal\"},{\"name\":\"fx\",\"type\":\"double\"}],\"computed\":[{\"name\":\"margin\",\"formula\":\"=[@pnl]/[@revenue]+[@fx]\"}]}},\"views\":[{\"id\":\"t\",\"grid\":{\"data\":\"trades\",\"columns\":[{\"column\":\"desk\",\"header\":\"Desk\"},{\"column\":\"margin\",\"header\":\"Margin\",\"format\":\"0.0%\",\"aggregation\":\"sum\"}],\"groupBy\":[\"desk\"]}}],\"layout\":[{\"views\":[\"t\"]}]}",
+      "refused": {
+        "path": "views[0].grid.columns[1].aggregation",
+        "message": "Column 'margin' divides by 'revenue', and a sum of ratios is no figure; its average, max and min are."
+      }
+    },
+    {
+      "name": "ADR-0802: ratioOfSums is for a column that divides by one",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"revenue\",\"type\":\"decimal\"},{\"name\":\"fx\",\"type\":\"double\"}],\"computed\":[{\"name\":\"margin\",\"formula\":\"=[@pnl]/[@revenue]\"}]}},\"views\":[{\"id\":\"t\",\"grid\":{\"data\":\"trades\",\"columns\":[{\"column\":\"desk\",\"header\":\"Desk\"},{\"column\":\"pnl\",\"header\":\"pnl\",\"format\":\"0.0%\",\"aggregation\":\"ratioOfSums\"}],\"groupBy\":[\"desk\"]}}],\"layout\":[{\"views\":[\"t\"]}]}",
+      "refused": {
+        "path": "views[0].grid.columns[1].aggregation",
+        "message": "Column 'pnl' divides by no column; \"ratioOfSums\" is for one that does."
+      }
+    },
+    {
+      "name": "ADR-0802: ratioOfSums of a column added to a ratio is refused, as it has no one meaning",
+      "read": "{\"version\":1,\"inputs\":{\"trades\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"revenue\",\"type\":\"decimal\"},{\"name\":\"fx\",\"type\":\"double\"}],\"computed\":[{\"name\":\"margin\",\"formula\":\"=[@pnl]/[@revenue]+[@fx]\"}]}},\"views\":[{\"id\":\"t\",\"grid\":{\"data\":\"trades\",\"columns\":[{\"column\":\"desk\",\"header\":\"Desk\"},{\"column\":\"margin\",\"header\":\"Margin\",\"format\":\"0.0%\",\"aggregation\":\"ratioOfSums\"}],\"groupBy\":[\"desk\"]}}],\"layout\":[{\"views\":[\"t\"]}]}",
+      "refused": {
+        "path": "views[0].grid.columns[1].aggregation",
+        "message": "Column 'margin' adds a column to a ratio, so its ratio of sums has no one meaning."
       }
     }
   ]

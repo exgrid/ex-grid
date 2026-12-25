@@ -1,1 +1,24 @@
 #nullable enable
+ExGrid.Data.BoardInput.BoardInput(string! name, System.Collections.Generic.IEnumerable<ExGrid.Data.DataShapeColumn>! columns, System.Collections.Generic.IEnumerable<(string! Name, string! Formula)>! computed) -> void
+ExGrid.Data.BoardInput.Computed.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.ComputedColumn!>!
+ExGrid.Data.BoardInput.WithComputed(ExGrid.Data.Snapshot! snapshot) -> ExGrid.Data.ComputedSnapshot!
+ExGrid.Data.BoardInput.WriteDeclaration() -> string!
+ExGrid.Data.ComputedBlanks
+ExGrid.Data.ComputedBlanks.Column.get -> string!
+ExGrid.Data.ComputedBlanks.Count.get -> int
+ExGrid.Data.ComputedBlanks.MissingValue.get -> int
+ExGrid.Data.ComputedBlanks.NotFinite.get -> int
+ExGrid.Data.ComputedBlanks.ZeroDivisor.get -> int
+ExGrid.Data.ComputedColumn
+ExGrid.Data.ComputedColumn.DividesBy.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExGrid.Data.ComputedColumn.Formula.get -> string!
+ExGrid.Data.ComputedColumn.IsRatio.get -> bool
+ExGrid.Data.ComputedColumn.Kind.get -> ExGrid.Data.SnapshotKind
+ExGrid.Data.ComputedColumn.Name.get -> string!
+ExGrid.Data.ComputedColumn.NoRatioOfSums.get -> string?
+ExGrid.Data.ComputedColumn.RatioOfSums(ExGrid.Data.Snapshot! snapshot, System.Collections.Generic.IEnumerable<ExGrid.Data.SnapshotRow>! rows) -> object?
+ExGrid.Data.ComputedSnapshot
+ExGrid.Data.ComputedSnapshot.Blanks.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.ComputedBlanks!>!
+ExGrid.Data.ComputedSnapshot.Snapshot.get -> ExGrid.Data.Snapshot!
+ExGrid.Data.DataShapeColumn.Computed.get -> ExGrid.Data.ComputedColumn?
+ExGrid.Data.DataShapeColumn.Computed.init -> void

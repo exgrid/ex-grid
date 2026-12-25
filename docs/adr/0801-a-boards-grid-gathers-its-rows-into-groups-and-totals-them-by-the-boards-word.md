@@ -59,7 +59,8 @@ All four are optional. A grid that writes none is read, drawn and said as before
 
 ### The figures
 
-- **Five Aggregations, and a column takes those its kind has.** A decimal, a double and an integer take all five; a text, a
+- **Five Aggregations, and a column takes those its kind has** (a column a Board computes by dividing has a sixth figure,
+  `ratioOfSums`, [ADR-0802](0802-a-board-input-computes-columns-from-its-own-by-a-formula-over-the-row.md)). A decimal, a double and an integer take all five; a text, a
   date and a boolean take `count` alone. The family's Aggregations count such a value and never read it as a number
   ([ADR-0060](0060-the-pivot-engine-answers-as-excels-pivottable-and-is-the-reference.md)), so the latest of a column of
   dates would be 0. `count` counts the values that are not Blank, as it does in a pivot. The other six (`product`, the
@@ -175,7 +176,7 @@ Each before anything is drawn, `views[0].grid` standing for the view's place:
 | `.openLevels` | `The grid opens a number of its 2 levels, 0 to 2.` |
 | `.openLevels` | `The grid opens levels of groups, and groups by no column.` |
 | `.grandTotalRow` | `The grid has a grand total row, and no column has an aggregation for it to show.` (`true` only) |
-| `.columns[3].aggregation` | `Column 'pnl' is aggregated by sum, count, average, max or min.` |
+| `.columns[3].aggregation` | `Column 'pnl' is aggregated by sum, count, average, max, min or ratioOfSums.` |
 | `.columns[1].aggregation` | `Column 'trader' is text, which a grid counts; its aggregation is count.` |
 | `.columns[0].aggregation` | `Column 'desk' names the groups, so it shows no figure of its own.` |
 | `.columns[2].format` | `Column 'lots' is averaged and has no format; the places of an average are yours to choose.` (an integer) |

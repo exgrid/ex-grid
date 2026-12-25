@@ -40,7 +40,7 @@ One directory per area, one file per group of cases. Each file is an object:
 | Key | Meaning |
 |---|---|
 | `about` | What the file covers, and where its cases came from |
-| `kind` | Which runner reads it: `selection`, `scriptSelection`, `range`, `edgeBand`, `held`, `calls`, `clipboard`, `query`, `source`, `fetch`, `displayText`, `operand`, `find`, `replace`, `summary`, `aggregation`, `arrowRead`, `arrowShape`, `arrowWrite`, `changeBatch`, `csvRead`, `csvSuggest`, `listSeparator`, `heldCultures`, `xlsxRead`, `xlsxWrite`, `xlsxReference`, `xlsxEscape`, `xlsxColor`, `sheetXlsx`, `sheetXlsxCall`, `pivotXlsx`, `pivotXlsxFormat`, `boardInput`, `boardSpec`, `boardDiff`, `boardCall`, `dataDescription`, `boardTools`, `chart`, `wireValue`, `documentChanges`, `mcpCalls` and `mcpTools` (the MCP servers', below), ExPivot's (`pivot/`), `scriptCalls`, read as `calls` by the Script Core's runner alone (a behaviour new to the Script Core), `sheetKeys`, no runner's: the keys ExSheet takes, which `@ex-grid/sheet` and the Docs Site's Keyboard page are both held to (`sheet/sheet-keys.json`), and `keyboardReference`, no runner's either: the keys the Script Core's table takes and answers, which the Docs Site's Keyboard page is held to (`keys/keyboard-reference.json`) |
+| `kind` | Which runner reads it: `selection`, `scriptSelection`, `range`, `edgeBand`, `held`, `calls`, `clipboard`, `query`, `source`, `fetch`, `displayText`, `operand`, `find`, `replace`, `summary`, `aggregation`, `decimalArithmetic`, `arrowRead`, `arrowShape`, `arrowWrite`, `changeBatch`, `csvRead`, `csvSuggest`, `listSeparator`, `heldCultures`, `xlsxRead`, `xlsxWrite`, `xlsxReference`, `xlsxEscape`, `xlsxColor`, `sheetXlsx`, `sheetXlsxCall`, `pivotXlsx`, `pivotXlsxFormat`, `boardInput`, `computedColumn`, `boardSpec`, `boardDiff`, `boardCall`, `dataDescription`, `boardTools`, `chart`, `wireValue`, `documentChanges`, `mcpCalls` and `mcpTools` (the MCP servers', below), ExPivot's (`pivot/`), `scriptCalls`, read as `calls` by the Script Core's runner alone (a behaviour new to the Script Core), `sheetKeys`, no runner's: the keys ExSheet takes, which `@ex-grid/sheet` and the Docs Site's Keyboard page are both held to (`sheet/sheet-keys.json`), and `keyboardReference`, no runner's either: the keys the Script Core's table takes and answers, which the Docs Site's Keyboard page is held to (`keys/keyboard-reference.json`) |
 | `extent` | `[rows, columns]`, the grid every case of the file runs against unless it names its own |
 | `cases` | The cases. Each has a `name`, which starts with the ADR it holds to (CLAUDE.md, "Put the ADR number in the test name") |
 
@@ -349,6 +349,15 @@ of the eleven answers: `"empty"`, `{"error": "divideByZero" | "notANumber" | "er
 Selection Summary's six figures, which show nothing for a figure that reads numbers where no value is one
 (`packages/core/test/summary-aggregation.test.ts`), and a cell of ExPivot's engine, for the cases without an error
 value (`packages/pivot-engine/test/aggregation-cases.test.ts`).
+
+## `decimalArithmetic`
+
+A decimal's sum, product and quotient as .NET's `decimal` answers them (ADR-0802), under `data/`: 28 places and 96 bits,
+rounded once, half to even. A case names its `operation` (`sum`, `product` or `quotient`), its `pairs`, each two decimals as
+text, and `is`, the answer to each pair: a decimal without trailing zeros, or `null` where it is too wide for a `decimal`.
+**.NET writes the answers and nobody types one**: `dotnet/tests/ExGrid.Data.Tests/Cases/DecimalArithmeticCaseTests.cs` holds
+the runtime to the file, and writes `is` with `EXGRID_WRITE_DATA_CASES=1`. Vitest holds `@ex-grid/data`'s own arithmetic to it
+(`packages/data/test/decimal-arithmetic-cases.test.ts`).
 
 ## `formatCode`
 
@@ -807,6 +816,23 @@ each column's `name`, `kind` and `values`, written as an `arrowRead` case writes
 number is written by its name, `"NaN"`, because .NET's NaN and JavaScript's carry different bits. A refusal is `refused`,
 its `path` and its `message` whole, or `saying`, the words before a platform's own JSON parser speaks.
 
+## `computedColumn`
+
+A Board Input's Computed Columns
+([ADR-0802](../../docs/adr/0802-a-board-input-computes-columns-from-its-own-by-a-formula-over-the-row.md)), under `data/`:
+xUnit runs them against ExGrid.Data (`dotnet/tests/ExGrid.Data.Tests/Cases/ComputedColumnCaseTests.cs`) and Vitest against
+`@ex-grid/data` (`packages/data/test/computed-column-cases.test.ts`). The answers are worked by hand from the ADR.
+
+`read` is a declaration's text, read as input `trades` standing at `inputs.trades`. A case without `rows` says what was read:
+`columns`, the declared ones, each `name` and `type`; `shape`, the same of every column the input has; `computed`, each
+Computed Column's `name`, `formula`, `type`, `isRatio`, `dividesBy` and `noRatioOfSums` (the reason, or `null`); and
+`written`, the declaration written again, byte for byte. A case with `rows`, JSON text, makes them a Snapshot of the declared
+columns, or of those `holds` names where the source holds others, and says what is computed over it: `computes`, each
+Computed Column's `name`, `kind` and `values`, written as a `boardInput` case writes them; `blanks`, for each of them how many
+rows are Blank for a `missingValue`, for a `zeroDivisor` and as `notFinite`; and `ratioOfSums`, each a `column`, the `rows`
+read, from 0, and what it `is`. A case gives only the keys it is about. A refusal is `refused`, its `path` and its `message`
+whole.
+
 ## `boardSpec`
 
 A Board read whole ([ADR-0340](../../docs/adr/0340-an-ai-composes-a-board-once-and-a-workflow-reuses-it-without-ai.md),
@@ -815,9 +841,11 @@ and Vitest against `@ex-grid/board` (`packages/board/test/board-spec-cases.test.
 Board with ExBoard.Spec as a browser reads it.
 
 `read` is a Board's text. A case read whole says what the reading holds in `expect`: its `title`, its `inputs` as a
-`boardInput` case writes a declaration, each view's `id`, `kind`, `title` and the inputs it reads (`data`), a grid's
-`columns` (`column`, `kind`, `header`, `format` or `null`, and a `tone` and an `aggregation` where it has one) and, where it has
-them, its `groupBy`, its `openLevels` and its `grandTotalRow`
+`boardInput` case writes a declaration, with the `computed` of one that computes columns, each `name`, `formula` and `type`
+([ADR-0802](../../docs/adr/0802-a-board-input-computes-columns-from-its-own-by-a-formula-over-the-row.md)), each view's
+`id`, `kind`, `title` and the inputs it reads (`data`), a grid's
+`columns` (`column`, `kind`, `header`, `format` or `null`, a `tone` and an `aggregation` where it has one, and `computed`, the formula of one
+the input computes) and, where it has them, its `groupBy`, its `openLevels` and its `grandTotalRow`
 ([ADR-0801](../../docs/adr/0801-a-boards-grid-gathers-its-rows-into-groups-and-totals-them-by-the-boards-word.md)), a pivot's `rows`, `columns` and `values` fields, and a `figure`
 whole ([ADR-0760](../../docs/adr/0760-a-board-shows-one-figure-large-with-what-it-is-compared-with.md)), its `per`, each of its
 `compare` and its `trend` with what they took from the figure, each `where` as the list of what it keeps of a `column`:

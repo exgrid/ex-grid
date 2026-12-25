@@ -31,7 +31,7 @@ public static partial class BoardSpec
     public static BoardSpecTool Tool { get; } = new("draw_board",
         "Draws a Board: grids, pivots, charts, spreadsheets and single figures laid out in rows over data capabilities already made, with links that "
         + "narrow one view by what is selected in another, and outputs the user hands on with a confirm. Declare each input's "
-        + "columns and types as the capability or describe_data said its shape. In 'data', bind each input to the Data Handle the capability "
+        + "columns and types as the capability or describe_data said its shape; a column its data does not hold, such as a variance or a margin, is computed by a formula beside them, never by you. In 'data', bind each input to the Data Handle the capability "
         + "returned, which costs no tokens whatever the data's size; only a small table you made yourself is written as its "
         + "rows, each an array of its values in the declared order. The Board, not the data, is what is saved and run again "
         + "without you. A Board that cannot be drawn is refused with the path and the reason; an accepted one is answered with the "
@@ -233,7 +233,8 @@ public static partial class BoardSpec
         return ids;
     }
 
-    /// <summary>The Board said in words, as the tool answers an accepted one: its views in the layout's
+    /// <summary>The Board said in words, as the tool answers an accepted one: what its inputs compute and how many of their
+    /// rows are Blank for it (ADR-0802), then its views in the layout's
     /// order, each with what it shows, then its links and its outputs.</summary>
     public static string Say(BoundBoard board)
     {
@@ -243,6 +244,8 @@ public static partial class BoardSpec
         var text = new StringBuilder();
         text.Append(CultureInfo.InvariantCulture, $"{(reading.Title is { Length: > 0 } title ? $"Board \"{title}\"" : "The Board")}: ");
         text.Append(CultureInfo.InvariantCulture, $"{Count(cells.Count, "view")} in {Count(reading.Layout.Count, "row")}.");
+        foreach (var input in reading.Inputs.Where(i => i.Computed.Count > 0))
+            text.Append(' ').Append(SayComputed(input, board));
         foreach (var cell in cells)
             text.Append(' ').Append(SayView(board[cell.View]));
         foreach (var link in reading.Links)
@@ -260,6 +263,34 @@ public static partial class BoardSpec
         if (board.Dropped.Count > 0)
             text.Append(CultureInfo.InvariantCulture, $" Dropped of the user's changes: {string.Join(' ', board.Dropped)}");
         return text.ToString();
+    }
+
+    // What `input` computes, and how many of its rows have no answer and why (ADR-0802): an empty cell alone says neither.
+    private static string SayComputed(BoardInput input, BoundBoard board)
+    {
+        var formulas = input.Computed.Select(c => $"{OneLine(c.Name)} as {OneLine(c.Formula[1..].Trim())}");
+        var blanks = new List<string>();
+        foreach (var column in board.Blanks[input.Name].Where(c => c.Count > 0))
+        {
+            var reasons = new List<string>();
+            if (column.MissingValue > 0)
+                reasons.Add("a value is missing");
+            if (column.ZeroDivisor > 0)
+                reasons.Add("the divisor is 0");
+            if (column.NotFinite > 0)
+                reasons.Add("the answer is no finite number");
+            var count = column.Count.ToString("N0", CultureInfo.InvariantCulture);
+            var rows = blanks.Count == 0 ? $"is Blank in {count} of {Count(board.Data[input.Name].RowCount, "row")}" : $"in {count}";
+            var why = reasons.Count == 1 ? reasons[0] : $"{string.Join(", ", reasons.SkipLast(1))} or {reasons[^1]}";
+            blanks.Add($"{OneLine(column.Column)} {rows}, where {why}");
+        }
+        var told = blanks.Count switch
+        {
+            0 => "",
+            1 => $"; {blanks[0]}",
+            _ => $"; {string.Join(", ", blanks.SkipLast(1))}, and {blanks[^1]}",
+        };
+        return $"{OneLine(input.Name)} computes {And(formulas)}{told}.";
     }
 
     // What of the user's change to `view` the Board keeps, in what changes a figure the user reads: a grid's sort,
@@ -313,7 +344,7 @@ public static partial class BoardSpec
         var spec = view.Spec;
         ShapedColumn Of(string name) => spec.Columns.First(column => column.Column == name);
         var figures = view.Columns.Select(column => Of(column.Name)).Where(column => column.Aggregation is not null)
-            .Select(column => $"the {FigureSpec.Written(column.Aggregation!.Value)} of {column.Header}").ToList();
+            .Select(column => $"the {(column.Aggregation is ShapedAggregation.RatioOfSums ? "ratio of the sums" : GridAggregations.Written(column.Aggregation!.Value))} of {column.Header}").ToList();
         if (spec.GroupBy.Count == 0)
             return spec.GrandTotalRow && figures.Count > 0 ? $"; with a total row showing {And(figures)}" : "";
         var opened = spec.OpenLevels == 0 ? "closed" : spec.OpenLevels == spec.GroupBy.Count ? "open"
@@ -538,6 +569,19 @@ public static partial class BoardSpec
                             "type": { "enum": ["text", "decimal", "double", "integer", "date", "boolean"] }
                           }
                         }
+                      },
+                      "computed": {
+                        "type": "array",
+                        "description": "Columns the Board computes from these, row by row, each a column of the input to every view and link; never written in 'data'. A column that divides by a column is a ratio, and no view sums it: a figure divides the sums, with 'per'.",
+                        "items": {
+                          "type": "object",
+                          "required": ["name", "formula"],
+                          "additionalProperties": false,
+                          "properties": {
+                            "name": { "type": "string" },
+                            "formula": { "type": "string", "description": "As in a column of an Excel table, over numbers: =([@pnl]-[@budget])/[@budget]. Takes + - * /, parentheses and plain numbers, no function; reads the columns above and those computed before it. A row with a value missing, or a divisor of 0, is Blank." }
+                          }
+                        }
                       }
                     }
                   }
@@ -578,8 +622,8 @@ public static partial class BoardSpec
                                   "description": "A number column toned by its sign: a gain and a loss each, or a loss alone; the colours are the host's theme's."
                                 },
                                 "aggregation": {
-                                  "enum": ["sum", "count", "average", "max", "min"],
-                                  "description": "The figure each group and the grand total show in this column; a text, date or boolean column takes count alone."
+                                  "enum": ["sum", "count", "average", "max", "min", "ratioOfSums"],
+                                  "description": "The figure each group and the grand total show in this column; a text, date or boolean column takes count alone. A computed column that divides by a column takes ratioOfSums, the sums divided: a margin's total, never a sum of margins."
                                 },
                                 "width": { "type": "number" },
                                 "pinned": { "type": "boolean" }
@@ -598,7 +642,7 @@ public static partial class BoardSpec
                             "type": "array",
                             "minItems": 1,
                             "items": { "type": "string" },
-                            "description": "Columns it shows, outermost first: use it when the rows are wanted under each group's figures, and a pivot when the figures alone are."
+                            "description": "The columns to group by, outermost first, each listed in 'columns' as well: use it when the rows are wanted under each group's figures, and a pivot when the figures alone are."
                           },
                           "openLevels": { "type": "integer", "minimum": 0, "description": "How many levels of groups are open at first; left out, every group is closed." },
                           "grandTotalRow": { "type": "boolean", "description": "A last row of every row's figures, there once a column has an aggregation; false where the groups are not to be added, as currencies are not." }

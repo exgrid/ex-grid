@@ -9,6 +9,7 @@ import '../../../dotnet/src/ExPivot/wwwroot/ex-pivot.min.css';
 import '../../../dotnet/src/ExSheet/wwwroot/ex-sheet.min.css';
 import { Appearance } from './pages/appearance';
 import { Board } from './pages/board';
+import { BoardComputed } from './pages/board-computed';
 import { BoardFigures } from './pages/board-figures';
 import { BoardGroups } from './pages/board-groups';
 import { BoardSheet } from './pages/board-sheet';
@@ -106,6 +107,7 @@ const pages = { '': Home, virtual: Virtual, wide: Wide, fetch: Fetch, 'grid-live
     stretch: Stretch,
     sizing: Sizing,
     board: Board,
+    'board-computed': BoardComputed,
     'board-figures': BoardFigures,
     'board-groups': BoardGroups,
     'board-sheet': BoardSheet,

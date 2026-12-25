@@ -4,9 +4,10 @@
 // group in the form a grid's cell holds it, there and back.
 
 import type { ChartData } from '@ex-grid/chart';
-import { gridNumberOf, plainDateTimeOf } from '@ex-grid/core';
+import { exactDecimalDigits, gridNumberOf, plainDateTimeOf } from '@ex-grid/core';
 import {
-    decimalOfWhole, ticksOfTemporal, type AggregateAccumulator, type BoardInput, type Snapshot, type SnapshotColumn, type SnapshotKind,
+    decimalCanonical, decimalOfWhole, ticksOfTemporal, type AggregateAccumulator, type BoardInput, type Snapshot, type SnapshotColumn, type SnapshotDecimal,
+    type SnapshotKind,
 } from '@ex-grid/data';
 import type { BoardValue } from './link-condition';
 import { decimalOfNumber } from './tagged-filter';
@@ -29,11 +30,28 @@ export function chartValueAt(column: SnapshotColumn, row: number): unknown {
     return ticks === null ? null : plainDateTimeOf(ticks);
 }
 
-/** A chart's table over `snapshot`, showing only the columns `input` declares, and, given `rows`, only the rows at
+const digitsPast = 10n ** BigInt(exactDecimalDigits);
+
+/** @internal A Decimal the Board computed as a chart holds it, and C#'s ComputedChartValue (ADR-0802): of more than fifteen
+ * significant digits it is rounded to fifteen, half to even, and never before its point. A chart writes every digit it is
+ * handed and takes no format, and a quotient's digits do not end. */
+export function computedChartValue(value: SnapshotDecimal): SnapshotDecimal {
+    const magnitude = value.mantissa < 0n ? -value.mantissa : value.mantissa;
+    if (value.scale === 0 || magnitude < digitsPast) return value;
+    const dropped = Math.min(magnitude.toString().length - exactDecimalDigits, value.scale);
+    const unit = 10n ** BigInt(dropped);
+    const kept = magnitude / unit;
+    const twice = (magnitude % unit) * 2n;
+    const rounded = twice > unit || (twice === unit && kept % 2n === 1n) ? kept + 1n : kept;
+    return decimalCanonical({ mantissa: value.mantissa < 0n ? -rounded : rounded, scale: value.scale - dropped });
+}
+
+/** A chart's table over `snapshot`, showing only the columns `input` declares and computes, and, given `rows`, only the rows at
  * those positions: C#'s DeclaredChartData over SnapshotChartData. */
 export function declaredChartData(snapshot: Snapshot, input: BoardInput, rows: readonly number[] | undefined): ChartData {
-    const columns = Object.freeze(input.columns.map(column => column.name));
+    const columns = Object.freeze(input.shape.columns.map(column => column.name));
     const held = new Map(columns.map(name => [name, snapshot.column(name)]));
+    const computed = new Set(input.computed.map(column => column.name));
     return Object.freeze({
         columns,
         rowCount: rows === undefined ? snapshot.rowCount : rows.length,
@@ -42,6 +60,10 @@ export function declaredChartData(snapshot: Snapshot, input: BoardInput, rows: r
             if (column === undefined) throw new RangeError(`Input '${input.name}' does not declare column '${name}'.`);
             const at = rows === undefined ? row : rows[row];
             if (at === undefined) throw new RangeError(`Row ${row} is not one of the ${rows?.length} the chart reads.`);
+            if (column.kind === 'decimal' && computed.has(name)) {
+                const value = column.valueAt(at);
+                return value === null ? null : computedChartValue(value);
+            }
             return chartValueAt(column, at);
         },
     });

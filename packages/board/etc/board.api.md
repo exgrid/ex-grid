@@ -19,6 +19,8 @@ import type { ChartSourceAnswer } from '@ex-grid/chart';
 import type { ChartSourceQuery } from '@ex-grid/chart';
 import { ChartSourceReading } from '@ex-grid/chart';
 import { ChartSpecReading } from '@ex-grid/chart';
+import { ComputedColumn } from '@ex-grid/data';
+import { ComputedSnapshot } from '@ex-grid/data';
 import { DataShape } from '@ex-grid/data';
 import { DataShapeColumn } from '@ex-grid/data';
 import { Entry } from '@ex-grid/sheet-engine';
@@ -404,7 +406,7 @@ export function boardView(board: BoardReading, id: string): BoardView | undefine
 // @public
 export class BoundBoard {
     // @internal
-    constructor(board: BoardReading, data: ReadonlyMap<string, Snapshot>, sources: ReadonlyMap<string, BoardSource>, inputs: ReadonlyMap<string, BoardInput>, views: readonly BoundView[], dropped: readonly string[]);
+    constructor(board: BoardReading, data: ReadonlyMap<string, Snapshot>, computed: ReadonlyMap<string, ComputedSnapshot>, sources: ReadonlyMap<string, BoardSource>, inputs: ReadonlyMap<string, BoardInput>, views: readonly BoundView[], dropped: readonly string[]);
     // @internal
     askChart(id: string): Promise<void>;
     // @internal
@@ -412,6 +414,8 @@ export class BoundBoard {
     readonly board: BoardReading;
     canConfirm(name: string): boolean;
     cellCondition(link: BoardLink, cells: readonly PivotCellItems[]): LinkCondition | undefined;
+    // @internal
+    readonly computed: ReadonlyMap<string, ComputedSnapshot>;
     conditionOf(link: BoardLink): LinkCondition | undefined;
     confirm(name: string): BoardOutput | undefined;
     readonly data: ReadonlyMap<string, Snapshot>;
@@ -785,9 +789,13 @@ export function sayFigures(bound: BoundBoard): string;
 export type SelectedRows = Pick<GridSelection, 'ranges'>;
 
 // @public
+export type ShapedAggregation = Extract<Aggregation, 'sum' | 'count' | 'average' | 'max' | 'min'> | 'ratioOfSums';
+
+// @public
 export interface ShapedColumn {
-    readonly aggregation: Aggregation | undefined;
+    readonly aggregation: ShapedAggregation | undefined;
     readonly column: string;
+    readonly computed: ComputedColumn | undefined;
     readonly format: string | undefined;
     readonly header: string;
     readonly kind: SnapshotKind;
@@ -807,10 +815,10 @@ export interface ShapedDetailRow {
 // @public
 export class ShapedFigure {
     // @internal
-    constructor(aggregation: Aggregation, result: Exclude<AggregateResult, {
+    constructor(aggregation: ShapedAggregation, result: Exclude<AggregateResult, {
         readonly kind: 'empty';
     }>, code: FormatCode);
-    readonly aggregation: Aggregation;
+    readonly aggregation: ShapedAggregation;
     readonly result: Exclude<AggregateResult, {
         readonly kind: 'empty';
     }>;

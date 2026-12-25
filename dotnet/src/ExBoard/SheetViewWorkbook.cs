@@ -29,7 +29,7 @@ internal static class SheetViewWorkbook
     {
         var workbook = new Workbook(culture, spec.Sheets.Select(sheet => sheet.Name));
         foreach (var name in spec.Data)
-            workbook.DeclareLinkedTable(name, [.. inputs[name].Columns.Select(column => column.Name)]);
+            workbook.DeclareLinkedTable(name, [.. inputs[name].Shape.Columns.Select(column => column.Name)]);
         foreach (var sheet in spec.Sheets)
         {
             var constants = sheet.Cells.Where(cell => !cell.Entry.IsFormula).ToList();
@@ -56,10 +56,10 @@ internal static class SheetViewWorkbook
 
     /// <summary>The rows of <paramref name="snapshot"/> at <paramref name="positions"/>, or every row given null, as a
     /// Linked Table of <paramref name="input"/>'s name takes them (ADR-0049): each a Value for each column the input
-    /// declares, in its order, a Blank null.</summary>
+    /// declares and then computes (ADR-0802), in its order, a Blank null.</summary>
     public static IReadOnlyList<IReadOnlyList<Value?>> TableRowsOf(BoardInput input, Snapshot snapshot, IReadOnlyList<int>? positions)
     {
-        var columns = input.Columns.Select(column => snapshot[column.Name]).ToArray();
+        var columns = input.Shape.Columns.Select(column => snapshot[column.Name]).ToArray();
         var rows = snapshot.Rows;
         var table = new Value?[positions?.Count ?? snapshot.RowCount][];
         for (var i = 0; i < table.Length; i++)

@@ -21,11 +21,17 @@ public sealed class BoundBoard
     private readonly Dictionary<BoardLink, LinkCondition> _conditions = [];
     private readonly Dictionary<string, (LinkCondition Condition, Snapshot From)> _taken = new(StringComparer.Ordinal);
 
-    private BoundBoard(BoardReading board, IReadOnlyDictionary<string, Snapshot> data, IReadOnlyDictionary<string, BoardSource> sources,
+    // The Snapshots the views read: the host's, or, for an input that computes columns, one that holds them after the
+    // host's own (ADR-0802).
+    private readonly Dictionary<string, Snapshot> _read;
+
+    private BoundBoard(BoardReading board, BoundData data, IReadOnlyDictionary<string, BoardSource> sources,
         IReadOnlyList<BoundView> views, IReadOnlyList<string> dropped)
     {
         Board = board;
-        Data = data;
+        Data = data.Host;
+        _read = data.Read;
+        Blanks = data.Blanks;
         Sources = sources;
         Views = views;
         Dropped = dropped;
@@ -60,8 +66,12 @@ public sealed class BoundBoard
     /// <summary>The Board.</summary>
     public BoardReading Board { get; }
 
-    /// <summary>The Snapshot each input held in memory is bound to.</summary>
+    /// <summary>The Snapshot each input held in memory is bound to: the one the host gave, without the columns the Board
+    /// computes, which the views read from Snapshots of their own (ADR-0802).</summary>
     public IReadOnlyDictionary<string, Snapshot> Data { get; }
+
+    /// <summary>For each input that computes columns, how many of its rows each is Blank in, and why (ADR-0802).</summary>
+    internal IReadOnlyDictionary<string, IReadOnlyList<ComputedBlanks>> Blanks { get; }
 
     /// <summary>The source each input held where the data lives is bound to (ADR-0343).</summary>
     public IReadOnlyDictionary<string, BoardSource> Sources { get; }
@@ -359,7 +369,8 @@ public sealed class BoundBoard
     /// <summary>
     /// What confirming output <paramref name="name"/> hands on (ADR-0340, Q6): the values its grid's
     /// selection holds in its columns, on its input, with the version of the input's data they were
-    /// taken against; null while its grid selects nothing. Nothing is raised by a selection on the
+    /// taken against; null while its grid selects nothing. Its rows are of the Snapshot the host bound, never of the one
+    /// the Board computed columns into (ADR-0802). Nothing is raised by a selection on the
     /// way: only this, called when the user confirms.
     /// </summary>
     /// <exception cref="ArgumentException">The Board declares no output <paramref name="name"/>.</exception>
@@ -371,7 +382,9 @@ public sealed class BoundBoard
             return null;
         var input = ((BoardGridView)Board.View(declared.From)!).Grid.Data;
         var shape = Board.Input(input)!.Shape;
-        return new BoardOutput(name, input, taken.From, taken.Condition, [.. declared.On.Select(c => shape.Columns.First(k => k.Name == c).Kind)]);
+        // The rows stand where they stood; only the Snapshot they are told of is the host's.
+        var from = _read.TryGetValue(input, out var read) && ReferenceEquals(taken.From, read) ? Data[input] : taken.From;
+        return new BoardOutput(name, input, from, taken.Condition, [.. declared.On.Select(c => shape.Columns.First(k => k.Name == c).Kind)]);
     }
 
     // Records the link's condition; false when it is the one already held, which narrows nothing again.
@@ -423,7 +436,7 @@ public sealed class BoundBoard
                     Narrow(link, null);
                 break;
             case BoundPivotView pivot:
-                var data = Data[pivot.Input];
+                var data = _read[pivot.Input];
                 pivot.Source = conditions.Length == 0 ? pivot.Unnarrowed : PivotSource.From(Narrowing.Copy(data, Narrowing.Positions(data, conditions)));
                 // Its report changed, so its selection is dropped, and what it narrowed is let go now.
                 foreach (var link in Board.Links.Where(l => l.From == id))
@@ -437,8 +450,8 @@ public sealed class BoundBoard
                 var path = $"views[{Board.Views.ToList().FindIndex(v => v.Id == id)}].chart";
                 try
                 {
-                    chart.Reading = ReadChart((BoardChartView)chart.View, Data, Board.Inputs.ToDictionary(i => i.Name, StringComparer.Ordinal), path,
-                        conditions.Length == 0 ? null : name => Narrowing.Positions(Data[name], conditions));
+                    chart.Reading = ReadChart((BoardChartView)chart.View, _read, Board.Inputs.ToDictionary(i => i.Name, StringComparer.Ordinal), path,
+                        conditions.Length == 0 ? null : name => Narrowing.Positions(_read[name], conditions));
                     chart.Refusal = null;
                 }
                 catch (BoardRefusedException refused)
@@ -467,9 +480,9 @@ public sealed class BoundBoard
     {
         var narrowing = NarrowingOf(view.View.Id);
         var figure = view.Figure;
-        view.Show(new FigureAnswers(Figure.Over(name => Data[name], figure, narrowing),
-            [.. figure.Compare.Select(one => Figure.Over(name => Data[name], one, narrowing))],
-            figure.Trend is { } trend ? Figure.TrendOver(name => Data[name], trend, narrowing) : null));
+        view.Show(new FigureAnswers(Figure.Over(name => _read[name], figure, narrowing),
+            [.. figure.Compare.Select(one => Figure.Over(name => _read[name], one, narrowing))],
+            figure.Trend is { } trend ? Figure.TrendOver(name => _read[name], trend, narrowing) : null));
     }
 
     // Asks a figure's sources its questions, one that is asked twice once: a figure, the one it is compared with and its
@@ -503,10 +516,10 @@ public sealed class BoundBoard
         var ask = Asker(narrowing, cancellationToken);
         async Task<FigureAnswer> Measured(FigureMeasure measure) => Sources.TryGetValue(measure.Data, out var source)
             ? await FigureServed.MeasureAsync(ask, measure, source.PivotWithin is not null)
-            : Figure.Over(Data[measure.Data], measure, narrowing);
+            : Figure.Over(_read[measure.Data], measure, narrowing);
         async Task<IReadOnlyList<TrendMeasured>?> Along(FigureMeasure measure, FigureTrend trend) => Sources.TryGetValue(measure.Data, out var source)
             ? await FigureServed.TrendAsync(ask, measure, trend, source.PivotWithin is not null)
-            : Figure.MeasuredAlong(Data[measure.Data], measure, trend, narrowing);
+            : Figure.MeasuredAlong(_read[measure.Data], measure, trend, narrowing);
         async Task<FigureAnswer> Over(FigurePart part)
         {
             if (part.Per is not { } per)
@@ -571,8 +584,10 @@ public sealed class BoundBoard
 
     /// <summary>
     /// Binds each of <paramref name="board"/>'s inputs to the Snapshot <paramref name="data"/> holds
-    /// under its name, and makes each view. Nothing is drawn unless every input binds and every view
-    /// can be made: an input with no data, a Snapshot whose shape is not the declaration, and a chart
+    /// under its name, computes the columns it computes, once and over every row (ADR-0802), and makes each view. Nothing
+    /// is drawn unless every input binds and every view
+    /// can be made: an input with no data, a Snapshot whose shape is not the declaration, or that already holds a column
+    /// the input computes, an answer wider than a decimal, and a chart
     /// its spec cannot draw from the data are refused, naming the input or the path.
     /// </summary>
     /// <param name="board">The Board.</param>
@@ -616,8 +631,8 @@ public sealed class BoundBoard
     /// time, each fetch handed the narrowing the Board's links put on it; a pivot's Pivot Source is made
     /// by the source, given that narrowing, and its report built over it; a chart is read through the source's <see cref="BoardSource.Thin"/>
     /// (ADR-0344); a figure is asked of the source's Pivot Source, and waited for (ADR-0760); and a link from a pivot asks its <see cref="BoardSource.Under"/> (ADR-0345). A chart or
-    /// such a link over a source that answers no such question is refused by path, and so is a sheet, whose Formulas read
-    /// their inputs whole (ADR-0800).
+    /// such a link over a source that answers no such question is refused by path, and so are a sheet, whose Formulas read
+    /// their inputs whole (ADR-0800), and an input that computes columns, whose source answers them itself (ADR-0802).
     /// </summary>
     /// <param name="board">The Board.</param>
     /// <param name="data">The Snapshot for each input held in memory, by the input's name.</param>
@@ -640,6 +655,13 @@ public sealed class BoundBoard
                 continue;
             if (data.ContainsKey(input.Name))
                 throw new BoardRefusedException($"inputs.{input.Name}", $"Input '{input.Name}' is bound both to a Snapshot and to a source held on a server.");
+            // Its sort, its filter and its pivots run there, over the source's own columns: one computed here would be
+            // shown and could not be sorted by (ADR-0802).
+            if (input.Computed.Count > 0)
+            {
+                throw new BoardRefusedException(input.Name, $"Input '{input.Name}' is held on a server, which computes no column for a Board; "
+                    + $"have the source answer {Words.Quoted(input.Computed.Select(c => c.Name))}, and declare {(input.Computed.Count == 1 ? "it" : "them")} in columns.");
+            }
             try
             {
                 await input.CheckAsync(source, cancellationToken).ConfigureAwait(false);
@@ -695,7 +717,7 @@ public sealed class BoundBoard
                 return null;
             if (Sources.TryGetValue(name, out var source))
                 return new SourceThinning(source, view.Id, conditions);
-            var snapshot = Data[name];
+            var snapshot = _read[name];
             return ChartSource.Over(new DeclaredChartData(new SnapshotChartData(snapshot), input,
                 conditions.Count == 0 ? null : Narrowing.Positions(snapshot, conditions)), snapshot.Version);
         }, ChartPixels, chart.Range?.From, chart.Range?.To, cancellationToken);
@@ -750,21 +772,32 @@ public sealed class BoundBoard
             source.Thin!(new BoardChartQuery(view, query, conditions), cancellationToken);
     }
 
-    private static Dictionary<string, Snapshot> BindData(BoardReading board, IReadOnlyDictionary<string, Snapshot> data, Dictionary<string, BoardSource> held)
+    /// <summary>What the inputs held in memory are bound to: the Snapshots the host gave, those the views read, and, for each
+    /// input that computes columns, how many of its rows each is Blank in, and why (ADR-0802).</summary>
+    private sealed record BoundData(Dictionary<string, Snapshot> Host, Dictionary<string, Snapshot> Read, Dictionary<string, IReadOnlyList<ComputedBlanks>> Blanks);
+
+    private static BoundData BindData(BoardReading board, IReadOnlyDictionary<string, Snapshot> data, Dictionary<string, BoardSource> held)
     {
-        var bound = new Dictionary<string, Snapshot>(StringComparer.Ordinal);
+        var bound = new BoundData(new(StringComparer.Ordinal), new(StringComparer.Ordinal), new(StringComparer.Ordinal));
         foreach (var input in board.Inputs.Where(i => !held.ContainsKey(i.Name)))
         {
             if (!data.TryGetValue(input.Name, out var snapshot) || snapshot is null)
                 throw new BoardRefusedException($"inputs.{input.Name}", $"Input '{input.Name}' is bound to no data.");
-            bound[input.Name] = input.Bind(snapshot);
+            bound.Host[input.Name] = bound.Read[input.Name] = input.Bind(snapshot);
+            if (input.Computed.Count > 0)
+            {
+                var computed = input.WithComputed(snapshot);
+                bound.Read[input.Name] = computed.Snapshot;
+                bound.Blanks[input.Name] = computed.Blanks;
+            }
         }
         return bound;
     }
 
-    private static BoundBoard Make(BoardReading board, Dictionary<string, Snapshot> bound, Dictionary<string, BoardSource> held, CultureInfo? culture, BoardDiff? diff,
+    private static BoundBoard Make(BoardReading board, BoundData data, Dictionary<string, BoardSource> held, CultureInfo? culture, BoardDiff? diff,
         IReadOnlyList<string>? droppedSince = null)
     {
+        var bound = data.Read;
         var inputs = board.Inputs.ToDictionary(i => i.Name, StringComparer.Ordinal);
         var views = new List<BoundView>();
         for (var i = 0; i < board.Views.Count; i++)
@@ -818,7 +851,7 @@ public sealed class BoundBoard
                     break;
             }
         }
-        var made = new BoundBoard(board, bound, held, views, droppedSince is null ? fitted.Dropped : [.. droppedSince, .. fitted.Dropped]);
+        var made = new BoundBoard(board, data, held, views, droppedSince is null ? fitted.Dropped : [.. droppedSince, .. fitted.Dropped]);
         foreach (var chart in views.OfType<BoundChartView>().Where(c => c.Thinned))
             chart.Ask = () => made.AskAsync(chart, default);
         foreach (var figure in views.OfType<BoundFigureView>().Where(f => !f.Served))
@@ -893,7 +926,7 @@ public sealed class BoundBoard
     {
         try
         {
-            // A chart reads only what its inputs declare: a column the source has beside them is
+            // A chart reads only what its inputs declare or compute: a column the source has beside them is
             // not there for it, as it is not for a grid or a pivot (ADR-0341).
             return ChartSpec.Read(chart.Spec, name => bound.TryGetValue(name, out var snapshot) && inputs.TryGetValue(name, out var input)
                 ? new DeclaredChartData(new SnapshotChartData(snapshot), input, narrowed?.Invoke(name))
@@ -1354,20 +1387,46 @@ public sealed class BoundSheetView : BoundView
     /// an integer of more than fifteen digits, a double that is not finite, a date before 1900 (ADR-0800).</summary>
     internal IReadOnlyList<(string Column, int Count)> Unheld =>
     [
-        .. View.Data.SelectMany(name => _inputs[name].Columns.Select((column, c) => ($"{name}[{column.Name}]", Tables[name].Count(row => row[c] is { IsError: true }))))
+        .. View.Data.SelectMany(name => _inputs[name].Shape.Columns.Select((column, c) => ($"{name}[{column.Name}]", Tables[name].Count(row => row[c] is { IsError: true }))))
             .Where(one => one.Item2 > 0),
     ];
 }
 
-/// <summary>A chart's table showing only the columns its input declares, and, while a link narrows
+/// <summary>A chart's table showing only the columns its input declares and computes, and, while a link narrows
 /// it, only the rows at <c>rows</c>.</summary>
 internal sealed class DeclaredChartData(IChartData data, BoardInput input, IReadOnlyList<int>? rows) : IChartData
 {
-    public IReadOnlyList<string> Columns { get; } = [.. input.Columns.Select(c => c.Name)];
+    // The digits a decimal has more than fifteen of, as the least whole number that does.
+    private const decimal DigitsPast = 1_000_000_000_000_000m;
+
+    public IReadOnlyList<string> Columns { get; } = [.. input.Shape.Columns.Select(c => c.Name)];
 
     public int RowCount => rows?.Count ?? data.RowCount;
 
-    public object? Value(string column, int row) => input.Shape.TryGetColumn(column, out _)
-        ? data.Value(column, rows is null ? row : rows[row])
-        : throw new ArgumentException($"Input '{input.Name}' does not declare column '{column}'.", nameof(column));
+    public object? Value(string column, int row)
+    {
+        if (!input.Shape.TryGetColumn(column, out var held))
+            throw new ArgumentException($"Input '{input.Name}' does not declare column '{column}'.", nameof(column));
+        var value = data.Value(column, rows is null ? row : rows[row]);
+        return held.Computed is not null && value is decimal computed ? ComputedChartValue(computed) : value;
+    }
+
+    /// <summary>A decimal the Board computed as a chart holds it, and the Script Core's <c>computedChartValue</c> (ADR-0802): of
+    /// more than fifteen significant digits it is rounded to fifteen, half to even, and never before its point. A chart writes
+    /// every digit it is handed and takes no format, and a quotient's digits do not end. <paramref name="value"/> is canonical,
+    /// as a Snapshot hands it out, and so is the answer.</summary>
+    internal static decimal ComputedChartValue(decimal value)
+    {
+        Span<int> bits = stackalloc int[4];
+        decimal.GetBits(value, bits);
+        var digits = new decimal(bits[0], bits[1], bits[2], isNegative: false, scale: 0);
+        var dropped = 0;
+        for (; digits >= DigitsPast && dropped < value.Scale; dropped++)
+            digits = decimal.Truncate(digits / 10m);
+        if (dropped == 0)
+            return value;
+        var rounded = Math.Round(value, value.Scale - dropped, MidpointRounding.ToEven);
+        // Dividing by a one of 28 places leaves the fewest places that hold the value: its trailing zeros go.
+        return rounded / 1.0000000000000000000000000000m;
+    }
 }
