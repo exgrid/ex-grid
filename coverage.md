@@ -21,7 +21,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 | `packages/react` | ExGrid | 88.8% | 83.7% | 224 |
 | `packages/mantine` | ExGrid | 77.3% | 69% | 106 |
 | `packages/mui` | ExGrid | 80% | 71% | 115 |
-| `packages/blazor` | ExGrid | 85.6% | 69.8% | 1652 |
+| `packages/blazor` | ExGrid | 85.6% | 69.9% | 1652 |
 | `packages/sheet` | ExSheet | 92.9% | 81.3% | 7959 |
 | `packages/sheet-engine` | ExSheet | 97.5% | 88.4% | 18344 |
 | `packages/sheet-xlsx` | ExSheet | 96.5% | 90.3% | 2320 |
@@ -55,18 +55,18 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 |||
 |:---|:---|
-| Generated on: | 12/25/2026 - 15:52:04 |
+| Generated on: | 12/25/2026 - 16:02:09 |
 | Parser: | MultiReport (46x Cobertura) |
 | Assemblies: | 16 |
 | Classes: | 2048 |
 | Files: | 773 |
-| **Line coverage:** | 89.7% (116968 of 130305) |
-| Covered lines: | 116968 |
-| Uncovered lines: | 13337 |
+| **Line coverage:** | 89.7% (116969 of 130305) |
+| Covered lines: | 116969 |
+| Uncovered lines: | 13336 |
 | Coverable lines: | 130305 |
 | Total lines: | 185299 |
-| **Branch coverage:** | 85.3% (86407 of 101194) |
-| Covered branches: | 86407 |
+| **Branch coverage:** | 85.3% (86408 of 101194) |
+| Covered branches: | 86408 |
 | Total branches: | 101194 |
 | **Method coverage:** | [Feature is only available for sponsors](https://reportgenerator.io/pro) |
 
@@ -282,8 +282,8 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExChart.Components.SurfaceValues|100%||
 |ExChart.GridCell|100%||
 |ExChart.GridChart|25%|0%|
-|ExChart.GridChartBridge<TRow>|87.7%|60.8%|
 |ExChart.GridChartBridge<TRow>|90.2%|61.9%|
+|ExChart.GridChartBridge<TRow>|87.7%|60.8%|
 |ExChart.GridChartCommands|62.5%|62.5%|
 |ExChart.GridChartDeclarations<TRow>|100%||
 |ExChart.GridChartSeries|100%||
@@ -831,8 +831,8 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Components.ScriptRowFit|100%|80%|
 |ExGrid.Components.ScriptRows.Held<TRow>|100%||
 |ExGrid.Components.ScriptRows.Message<TRow>|100%||
-|ExGrid.Components.ScriptRows<TRow>|100%||
 |ExGrid.Components.ScriptRows<TRow>|90.3%|87%|
+|ExGrid.Components.ScriptRows<TRow>|100%||
 |ExGrid.Components.ScriptValues|91.8%|85.1%|
 |ExGrid.Components.TemplateCellSlot|100%||
 |ExGrid.ComputedColumnAdded|100%||
@@ -1047,11 +1047,11 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.ViewStateDocument|100%||
 
 </details>
-<details><summary>ExGrid.Data - 96.2%</summary>
+<details><summary>ExGrid.Data - 96.3%</summary>
 
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
-|**ExGrid.Data**|**96.2%**|**93%**|
+|**ExGrid.Data**|**96.3%**|**93.1%**|
 |ExGrid.Cultures.ConventionsName|100%|75%|
 |ExGrid.Cultures.CulturesWithConventions|98.3%|97%|
 |ExGrid.Cultures.CulturesWithConventions.Carried|100%||
@@ -1177,7 +1177,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Data.Storage.DoubleColumnWriter|100%||
 |ExGrid.Data.Storage.DoubleData|100%||
 |ExGrid.Data.Storage.DoubleObjectColumn<T>|100%|100%|
-|ExGrid.Data.Storage.FixedCodes|93.5%|75%|
+|ExGrid.Data.Storage.FixedCodes|96.7%|87.5%|
 |ExGrid.Data.Storage.Gather|98.8%|96.1%|
 |ExGrid.Data.Storage.Int32ObjectColumn<T>|82.3%|100%|
 |ExGrid.Data.Storage.IntegerColumnWriter|100%||
@@ -2008,7 +2008,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExSheet.Engine.Formulas.StructuredReferenceNode|100%||
 |ExSheet.Engine.Formulas.TextNode|100%||
 |ExSheet.Engine.Formulas.TextOrder|100%|97.5%|
-|ExSheet.Engine.Formulas.TextSearch|95%|83.4%|
+|ExSheet.Engine.Formulas.TextSearch|95%|83.6%|
 |ExSheet.Engine.Formulas.TextSearch.Character|100%||
 |ExSheet.Engine.Formulas.TextSearch.Keys|100%||
 |ExSheet.Engine.Formulas.TextSearch.Piece|100%||
