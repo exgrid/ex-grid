@@ -8,7 +8,7 @@ import type { XlsxColumnInput, XlsxRowRun } from './model';
 import { elementAt } from './must';
 import { compatibilityNamespace, mainNamespace, revisionNamespace, threadedCommentsNamespace } from './names';
 import { writeText } from './string-item';
-import { foldCase } from './text-casing';
+import { foldCase } from '../../shared/src/text-casing';
 import { carries, encodeXString } from './x-string';
 import type { XmlTextWriter } from './xml-writer';
 

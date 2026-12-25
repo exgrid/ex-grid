@@ -3,10 +3,10 @@
 // cannot be inflated; and the XML of a part read with DTDs prohibited. Beside it, what the first bytes of a file say
 // it is before any zip is read, and an OLE compound file told apart as encrypted or legacy.
 
-import { grouped } from './invariant';
+import { grouped } from '../../shared/src/invariant';
 import { XlsxError } from './xlsx-error';
 import { XmlError, XmlReader, type TextSource } from './xml-reader';
-import { foldCase } from './text-casing';
+import { foldCase } from '../../shared/src/text-casing';
 import { dataOffset, readCentralDirectory, u16, u32, ZipFormatError, type ByteSource, type ZipEntry } from './zip-read';
 
 /** The bytes of a part kept for the refusal of a part that is not well-formed: the prolog lies in them (ADR-0330 §9). */

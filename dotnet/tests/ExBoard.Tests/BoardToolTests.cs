@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using ExChart.Engine;
 using ExGrid.Data;
 
@@ -60,22 +61,36 @@ public sealed class BoardToolTests
                 .GetProperty("items").GetProperty("properties").GetProperty("type").GetProperty("enum").EnumerateArray().Select(e => e.GetString()));
     }
 
-    [Fact] // ADR-0723: draw_board, describe_data and read_sheet are the definitions tests/cases/board/tools.json writes, which @ex-grid/board is held to as well
-    public void The_tools_are_the_definitions_the_shared_file_writes()
+    [Fact] // ADR-0723: draw_board, describe_data and read_sheet are what their files write, which @ex-grid/board bundles as well
+    public void The_tools_are_the_definitions_the_shared_files_write()
     {
-        var expected = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "cases", "board", "tools.json")))!;
-        Assert.Equal("boardTools", (string?)expected["kind"]);
-        var tools = new JsonArray(
-            Definition(BoardSpec.Tool.Name, BoardSpec.Tool.Description, BoardSpec.Tool.InputSchema),
-            Definition(BoardSpec.DescribeTool.Name, BoardSpec.DescribeTool.Description, BoardSpec.DescribeTool.InputSchema),
-            Definition(BoardSpec.ReadSheetTool.Name, BoardSpec.ReadSheetTool.Description, BoardSpec.ReadSheetTool.InputSchema));
-        Assert.True(JsonNode.DeepEquals(expected["tools"], tools), tools.ToJsonString());
+        var drawBoard = Written("draw-board.json");
+        foreach (var (name, definition) in Written("chart-spec-definitions.json"))
+            drawBoard["inputSchema"]!["$defs"]!.AsObject().Add(name, definition!.DeepClone());
+        Same(drawBoard, BoardSpec.Tool.Name, BoardSpec.Tool.Description, BoardSpec.Tool.InputSchema);
+        Same(Written("describe-data.json"), BoardSpec.DescribeTool.Name, BoardSpec.DescribeTool.Description, BoardSpec.DescribeTool.InputSchema);
+        Same(Written("read-sheet.json"), BoardSpec.ReadSheetTool.Name, BoardSpec.ReadSheetTool.Description, BoardSpec.ReadSheetTool.InputSchema);
+
+        static JsonObject Written(string file) =>
+            JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "tools", file)))!.AsObject();
+
+        static void Same(JsonObject written, string name, string description, string inputSchema)
+        {
+            var tool = new JsonObject { ["name"] = name, ["description"] = description, ["inputSchema"] = JsonNode.Parse(inputSchema) };
+            Assert.True(JsonNode.DeepEquals(written, tool), tool.ToJsonString());
+        }
     }
 
-    private static JsonObject Definition(string name, string description, string inputSchema) =>
-        new() { ["name"] = name, ["description"] = description, ["inputSchema"] = JsonNode.Parse(inputSchema) };
+    [Fact] // ADR-0723: a schema holds every definition it refers to, and no other
+    public void The_schema_holds_every_definition_it_refers_to_and_no_other()
+    {
+        var referred = Regex.Matches(BoardSpec.Tool.InputSchema, """
+            "\$ref":"#/\$defs/(\w+)"
+            """).Select(match => match.Groups[1].Value).Distinct();
+        Assert.Equal(JsonNode.Parse(BoardSpec.Tool.InputSchema)!["$defs"]!.AsObject().Select(d => d.Key).Order(StringComparer.Ordinal), referred.Order(StringComparer.Ordinal));
+    }
 
-    [Fact] // ADR-0723: a chart view is described by the Chart Spec's own definitions, word for word, so neither moves alone
+    [Fact] // ADR-0723: a chart view is described by the Chart Spec's own definitions, word for word
     public void A_chart_view_is_described_by_the_chart_specs_own_definitions()
     {
         var board = JsonNode.Parse(BoardSpec.Tool.InputSchema)!["$defs"]!.AsObject();

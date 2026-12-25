@@ -9,7 +9,7 @@ import {
 import { elementAt } from './must';
 import { readNumberFormat } from './number-formats';
 import type { NotCarriedKind } from './open-report';
-import { equalsIgnoreCase } from './text-casing';
+import { equalsIgnoreCase } from '../../shared/src/text-casing';
 
 // Reads the styles part's cell formats into the engine's Cell Formats (ADR-0330 §4, §8, ADR-0071), each once, as
 // ExSheet.Xlsx's StyleReading reads them. Carried: the Number Format, horizontal alignment (General, left, centre, right, centred

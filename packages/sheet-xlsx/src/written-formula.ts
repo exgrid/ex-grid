@@ -1,6 +1,6 @@
 import { CellAddress, DeclaredFunction, Sheet, type Entry } from '@ex-grid/sheet-engine';
 import { elementAt } from './must';
-import { equalsIgnoreCase, foldCase, startsWithIgnoreCase } from './text-casing';
+import { equalsIgnoreCase, foldCase, startsWithIgnoreCase } from '../../shared/src/text-casing';
 
 // A Formula as ExSheet holds it, in the engine's invariant syntax (ADR-0047), written as an .xlsx stores it (ADR-0330 §4), as
 // ExSheet.Xlsx's WrittenFormula writes it, the reverse of stored-formula.ts: `_xlfn.` put back before each function newer

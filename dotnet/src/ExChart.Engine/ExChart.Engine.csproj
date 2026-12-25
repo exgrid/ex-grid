@@ -31,4 +31,13 @@
     <Compile Include="..\Shared\Readings\*.cs" LinkBase="Readings" />
     <Using Include="ExGrid.Readings" />
   </ItemGroup>
+
+  <!-- What a host hands its model of draw_chart: its own file, and the definitions of the Chart Spec that draw_board says too,
+       in ExBoard and in @ex-grid/board (ADR-0723). -->
+  <ItemGroup>
+    <EmbeddedResource Include="Tools\draw-chart.json" LogicalName="draw-chart.json" />
+    <EmbeddedResource Include="..\..\..\packages\shared\src\chart-spec-definitions.json" LogicalName="chart-spec-definitions.json" Link="Tools\chart-spec-definitions.json" />
+    <Compile Include="..\Shared\Tools\*.cs" LinkBase="Tools" />
+    <Using Include="ExGrid.Tools" />
+  </ItemGroup>
 </Project>

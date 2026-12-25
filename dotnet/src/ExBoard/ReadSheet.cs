@@ -17,21 +17,9 @@ public static partial class BoardSpec
 {
     /// <summary>The tool an AI calls to read the cells of a sheet the user is looking at (ADR-0805): what they hold, and
     /// what they come from.</summary>
-    public static DescribeDataTool ReadSheetTool { get; } = new("read_sheet",
-        "Reads cells of a sheet a Board shows, as they stand now with what the user has typed and what a selection narrows. One cell is told with "
-        + "where it comes from: its formula, the cells and inputs that reads, and what those read in turn; several, or a whole sheet, cell by cell. The answer names what the user "
-        + "changed, and what looks wrong, such as a total that leaves out a row or a number typed over a formula. Call it before you say why a cell shows what it shows, or "
-        + "whether a sheet is right: never answer from the call you drew it with. It changes nothing; to correct a cell, send the Board again with draw_board.",
-        """
-        {
-          "type": "object",
-          "required": ["cells"],
-          "additionalProperties": false,
-          "properties": {
-            "cells": { "type": "string", "description": "The view's id and the cells: 'plan!D3', 'plan!A1:E8', 'plan!Costs!D3' where it holds several Sheets, or 'plan' for all of it." }
-          }
-        }
-        """);
+    public static DescribeDataTool ReadSheetTool => ReadCells.Value;
+
+    private static readonly Lazy<DescribeDataTool> ReadCells = new(() => ToolOf("read-sheet.json"));
 
     /// <summary>
     /// Reads the tool's input and answers with those cells of <paramref name="bound"/>, or refuses with the path and the

@@ -1,0 +1,10 @@
+{
+  // The sources more than one package bundles, for the editor and for `npm run lint`. The packages that take them
+  // check their types with their own (`npm run typecheck`), and hold them with their own tests.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": [],
+    "paths": { "@ex-grid/data": ["../data/src/index.ts"] }
+  },
+  "include": ["src"]
+}

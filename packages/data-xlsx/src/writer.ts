@@ -12,7 +12,7 @@ import {
     type PlacedComment, type SheetComments,
 } from './comments-write';
 import { checkedDataValidation, writeDataValidations, writeExtensionDataValidations, type XlsxDataValidation } from './data-validation';
-import { equalsIgnoreCase, grouped, roundTrip } from './invariant';
+import { grouped, roundTrip } from '../../shared/src/invariant';
 import {
     autoFilterReference, isValidTableName, mergedCellReference, tableLastDataRow, tableLastRow, tableReference,
     type XlsxAutoFilter, type XlsxCellInput, type XlsxColumnInput, type XlsxFormulaInput, type XlsxFrozenPanes, type XlsxMergedCell, type XlsxOutline, type XlsxOutlineRun, type XlsxPivotTable, type XlsxRow, type XlsxRowHeightRun, type XlsxRowRun, type XlsxSheetVisibility, type XlsxTable, type XlsxTableStyle,
@@ -32,7 +32,7 @@ import { carries, encodeXString } from './x-string';
 import { XlsxError } from './xlsx-error';
 import { XmlTextWriter } from './xml-writer';
 import { ZipWriter, type ZipEntryWriter } from './zip-write';
-import { foldCase } from './text-casing';
+import { equalsIgnoreCase, foldCase } from '../../shared/src/text-casing';
 import { elementAt } from './must';
 
 /** A defined name to write. */

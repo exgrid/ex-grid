@@ -1,7 +1,7 @@
 // An attribute's value read as ExGrid.Data.Xlsx's reader reads it, a value that is not one refused as malformed,
 // naming where it was met.
 
-import { parseDouble, parseInt32 } from './invariant';
+import { parseDouble, parseInt32 } from '../../shared/src/invariant';
 import { XlsxError, type XlsxPlace } from './xlsx-error';
 
 /** An `xsd:boolean` that is true: `1` or `true`. Anything else, an absent attribute included, is false. */

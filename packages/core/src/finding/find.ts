@@ -9,7 +9,7 @@
 // considered last and a lone match finds itself.
 
 import { itemAt } from '../must';
-import { foldCase } from '../query/text-casing';
+import { foldCase } from '../../../shared/src/text-casing';
 import type { CellPosition } from '../selection/cell';
 import { rangeContains, type SelectionRange } from '../selection/range';
 

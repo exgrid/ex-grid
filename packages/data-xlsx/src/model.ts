@@ -2,7 +2,7 @@
 // its text, a Formula its stored text, a style its index. Nothing is interpreted.
 
 import { formatCell, parseCell } from './cell-reference';
-import { equalsIgnoreCase } from './invariant';
+import { equalsIgnoreCase } from '../../shared/src/text-casing';
 
 /** What a cell's value is, as its `t` attribute writes it (ECMA-376 `ST_CellType`). */
 export type XlsxCellType =

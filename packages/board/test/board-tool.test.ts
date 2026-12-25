@@ -59,11 +59,18 @@ describe('the draw_board tool (ADR-0340, in ADR-0320\'s form)', () => {
         expect(jsonMember(object(type, 'type'), 'enum')).toEqual(['text', 'decimal', 'double', 'integer', 'date', 'boolean']);
     });
 
-    it('ADR-0723: draw_board, describe_data and read_sheet are the definitions tests/cases/board/tools.json writes, which ExBoard is held to as well', () => {
-        const file = resolve(dirname(fileURLToPath(import.meta.url)), '../../../tests/cases/board/tools.json');
-        const expected = JSON.parse(fs.readFileSync(file, 'utf8')) as { readonly kind: string; readonly tools: readonly unknown[] };
-        expect(expected.kind).toBe('boardTools');
-        expect([boardSpecTool, describeDataTool, readSheetTool].map(definition)).toEqual(expected.tools);
+    it('ADR-0723: draw_board, describe_data and read_sheet are what their files write, which ExBoard embeds as well', () => {
+        const packages = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+        const written = (file: string): unknown => JSON.parse(fs.readFileSync(resolve(packages, file), 'utf8'));
+        const drawBoard = written('board/src/tools/draw-board.json') as { readonly inputSchema: { readonly $defs: object } };
+        Object.assign(drawBoard.inputSchema.$defs, written('shared/src/chart-spec-definitions.json'));
+        expect([boardSpecTool, describeDataTool, readSheetTool].map(definition))
+            .toEqual([drawBoard, written('board/src/tools/describe-data.json'), written('board/src/tools/read-sheet.json')]);
+    });
+
+    it('ADR-0723: draw_board\'s schema holds every definition it refers to, and no other', () => {
+        const referred = new Set([...boardSpecTool.inputSchema.matchAll(/"\$ref":"#\/\$defs\/(\w+)"/gu)].map(([, name]) => name));
+        expect(new Set(jsonMemberNames(object(readJsonText(boardSpecTool.inputSchema), '$defs')))).toEqual(referred);
     });
 
     it('tells the AI a source\'s shape as the declaration a Board writes, without its rows', () => {

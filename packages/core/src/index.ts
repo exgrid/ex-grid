@@ -83,7 +83,7 @@ export type { TemporalLike } from './chrome/operand-reading';
 export { readTypedValue, typedValueText, type ReadTypedValueOptions, type TypedValue } from './chrome/typed-value';
 export { GridSource } from './source/grid-source';
 export type { ColumnType, DateType, QueryColumn } from './query/columns';
-export { foldCase } from './query/text-casing';
+export { foldCase } from '../../shared/src/text-casing';
 export type { CellAlign, CellState, CellTone } from './paint/cell-classes';
 export { GridMetrics, type GridDensity, type GridHeaderDisplay, type GridMetricsOptions, type HeaderOptions } from './grid-metrics';
 export {

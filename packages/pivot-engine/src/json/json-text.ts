@@ -2,8 +2,7 @@
 // spelt, since C# reads an integer or a decimal from its spelling and not from a double, and a writer that
 // spells strings and numbers as Utf8JsonWriter does, so that a document both engines write is one text.
 
-import { decimalFromText, type SnapshotDecimal } from '@ex-grid/data';
-import { doubleRaw } from '../text/invariant';
+import { decimalFromText, jsonDoubleText, jsonStringText, type SnapshotDecimal } from '@ex-grid/data';
 
 /** A number as the document spells it: C# reads an integer from its spelling, so 1.0 is not one. */
 export class JsonNumber {
@@ -179,46 +178,11 @@ export function member(element: JsonObject, name: string): Json | undefined {
 
 // ---- writing -------------------------------------------------------------------------------------
 
-// What System.Text.Json's default encoder spells by its code: every character outside printable ASCII, and
-// those HTML gives a meaning to.
-const shortEscapes: Readonly<Record<string, string>> = Object.freeze({ '\\': '\\\\', '\n': '\\n', '\r': '\\r', '\t': '\\t', '\b': '\\b', '\f': '\\f' });
-
-/** A string as Utf8JsonWriter writes it under the default encoder: `"` as `"`, `<` as `<`, every
- * character past ASCII as its UTF-16 units. */
-export function jsonString(text: string): string {
-    let written = '"';
-    for (let i = 0; i < text.length; i++) {
-        const ch = text.charAt(i);
-        const code = text.charCodeAt(i);
-        // Utf8JsonWriter refuses text that is not UTF-16: a surrogate without its other half.
-        const high = code >= 0xd800 && code <= 0xdbff;
-        const low = code >= 0xdc00 && code <= 0xdfff;
-        const paired = high ? isLow(text.charCodeAt(i + 1)) : low && i > 0 && isHigh(text.charCodeAt(i - 1));
-        if ((high || low) && !paired) throw new TypeError(`Cannot write invalid UTF-16 text: a lone surrogate at ${i} of ${JSON.stringify(text)}.`);
-        const short = shortEscapes[ch];
-        if (short !== undefined) written += short;
-        else if (code < 0x20 || code > 0x7e || '"&\'+<>`'.includes(ch)) written += `\\u${code.toString(16).toUpperCase().padStart(4, '0')}`;
-        else written += ch;
-    }
-    return `${written}"`;
-}
-
-function isHigh(code: number): boolean {
-    return code >= 0xd800 && code <= 0xdbff;
-}
-
-function isLow(code: number): boolean {
-    return code >= 0xdc00 && code <= 0xdfff;
-}
+/** A string as Utf8JsonWriter writes it under the default encoder: @ex-grid/data's writer, as the core takes it. */
+export const jsonString = jsonStringText;
 
 /** A finite double as Utf8JsonWriter writes it: its shortest round-trip text, `1E+300`, `-0`. */
-export function jsonDouble(value: number): string {
-    if (!Number.isFinite(value)) throw new RangeError(`${value} is not a number JSON writes; it is written by name, as a string.`);
-    // Between 10^-4 and 10^15 both platforms write the shortest digits without an exponent, so JavaScript's own
-    // text is .NET's; outside it, and for -0, .NET's spelling is made by hand.
-    const magnitude = Math.abs(value);
-    return magnitude >= 1e-4 && magnitude < 1e15 ? String(value) : doubleRaw(value);
-}
+export const jsonDouble = jsonDoubleText;
 
 /** An object written from members already written, in order, as `{"name":value,…}`. */
 export function jsonObject(members: readonly (readonly [string, string])[]): string {

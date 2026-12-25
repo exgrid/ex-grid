@@ -3,7 +3,7 @@
 // refuses by name a file that is not a plain .xlsx, or that passes a limit. Each worksheet's cells are then read as a
 // stream, a batch at a time, through `openSheet`; no worksheet is ever held as a document, nor is the file.
 
-import { grouped, parseHex32 } from './invariant';
+import { grouped, parseHex32 } from '../../shared/src/invariant';
 import { formatCell } from './cell-reference';
 import type { XlsxCommentsRead } from './comments';
 import { readComments } from './comments-read';
@@ -23,7 +23,7 @@ import { noStyles, readStyles, type StylesRead } from './styles-reader';
 import { tableRead } from './table-read';
 import { readWhole } from './whole-element';
 import { XlsxTheme } from './theme';
-import { foldCase } from './text-casing';
+import { foldCase } from '../../shared/src/text-casing';
 import { decodeXString } from './x-string';
 import { readText } from './string-item';
 import { XlsxError } from './xlsx-error';

@@ -1,11 +1,11 @@
-// .NET's custom numeric format, as `decimal.ToString(format, culture)` and `double.ToString(format, culture)`
-// write a number under a custom format string (`#,##0.00`, `0.00E+00`): the only formats a FormatCode hands
-// .NET, which translates an Excel code into one (ADR-0342). It is .NET's NumberToStringFormat, transcribed as
-// @ex-grid/pivot-engine transcribes it (`text/number-text.ts`, held to .NET by dotnet/tools/pivot-oracle): the digits
-// of the number in a buffer, rounded where the format puts its last placeholder, then laid out by the
-// section's placeholders. A decimal's digits are its own, rounded half away from zero; a double's are its
-// exact binary value rounded to fifteen significant digits, a tie to the even digit, and rounded again half
-// up where the format puts its last, as .NET does. The packages share no code, so the core carries its own.
+// .NET's number formatting, as `decimal.ToString(format, culture)` and `double.ToString(format, culture)` write a
+// number: its digits in a buffer, as .NET's NumberBuffer holds them, and its custom numeric format (`#,##0.00`,
+// `0.00E+00`), NumberToStringFormat transcribed. A FormatCode, which translates an Excel code into a custom format
+// (ADR-0342), is written with it in the core, and a pivot's number format, which is a .NET format string (ADR-0060), in
+// the pivot engine, whose standard formats (`N2`, `C0`) are laid out from the same buffer (`text/number-text.ts`).
+// dotnet/tools/pivot-oracle holds it to .NET. A decimal's digits are its own, rounded half away from zero; a double's
+// are its exact binary value rounded to fifteen significant digits, a tie to the even digit, and rounded again half up
+// where the format puts its last, as .NET does.
 
 import type { SnapshotDecimal } from '@ex-grid/data';
 
@@ -28,7 +28,7 @@ export interface NumberCulture {
 }
 
 /** The digits of a number: `0.d1d2d3… × 10^scale`, as .NET's NumberBuffer holds them. */
-interface NumberBuffer {
+export interface NumberBuffer {
     digits: string;
     scale: number;
     negative: boolean;
@@ -37,20 +37,22 @@ interface NumberBuffer {
 
 /** `value.ToString(format, culture)` for a C# decimal, `mantissa` × 10^-`scale`, under a custom format. */
 export function customDecimal(value: SnapshotDecimal, format: string, culture: NumberCulture): string {
-    const negative = value.mantissa < 0n;
-    const magnitude = negative ? -value.mantissa : value.mantissa;
-    const digits = magnitude === 0n ? '' : magnitude.toString();
-    return customFormat({ digits, scale: digits.length - value.scale, negative, floating: false }, format, culture);
+    return customFormat(decimalDigits(value), format, culture);
 }
 
 /** `value.ToString(format, culture)` for a finite C# double under a custom format: fifteen significant
  * digits, rounded again where the format puts its last. */
 export function customDouble(value: number, format: string, culture: NumberCulture): string {
     if (!Number.isFinite(value)) throw new Error(`Internal: ${value} is not a finite double a custom format lays out.`);
-    const negative = value < 0 || Object.is(value, -0);
-    const exact = exactDigits(Math.abs(value));
-    const rounded = roundExact(exact.digits, exact.scale, 15);
-    return customFormat({ digits: rounded.digits, scale: rounded.scale, negative, floating: true }, format, culture);
+    return customFormat(significantDigits(Math.abs(value), 15, value < 0 || Object.is(value, -0)), format, culture);
+}
+
+/** A decimal's digits, its trailing zeros among them. */
+export function decimalDigits(value: SnapshotDecimal): NumberBuffer {
+    const negative = value.mantissa < 0n;
+    const magnitude = negative ? -value.mantissa : value.mantissa;
+    const digits = magnitude === 0n ? '' : magnitude.toString();
+    return { digits, scale: digits.length - value.scale, negative, floating: false };
 }
 
 // ---- A double's digits ------------------------------------------------------------------------------
@@ -91,6 +93,20 @@ function exactDigits(magnitude: number): { digits: string; scale: number } {
     return { digits: digits.replace(/0+$/u, ''), scale };
 }
 
+/** The double's exact value rounded to `count` significant digits, a tie to the even digit. */
+export function significantDigits(magnitude: number, count: number, negative: boolean): NumberBuffer {
+    const exact = exactDigits(magnitude);
+    const rounded = roundExact(exact.digits, exact.scale, count);
+    return { digits: rounded.digits, scale: rounded.scale, negative, floating: true };
+}
+
+/** The double's exact value rounded to `places` decimal places, a tie to the even digit. */
+export function fixedDigits(magnitude: number, places: number, negative: boolean): NumberBuffer {
+    const exact = exactDigits(magnitude);
+    const rounded = roundExact(exact.digits, exact.scale, exact.scale + places);
+    return { digits: rounded.digits, scale: rounded.scale, negative, floating: true };
+}
+
 /** Exact digits cut to `keep`, rounded to the nearest and a tie to the even digit, without trailing zeros.
  * Rounded to nothing, the digits are empty at scale 0. */
 function roundExact(digits: string, scale: number, keep: number): { digits: string; scale: number } {
@@ -112,14 +128,14 @@ function roundExact(digits: string, scale: number, keep: number): { digits: stri
     return { digits: kept.slice(0, i - 1) + String.fromCharCode(kept.charCodeAt(i - 1) + 1), scale };
 }
 
-/** .NET's RoundNumber: keeps `pos` digits, rounding half up; trailing zeros come off, and a number rounded to
- * nothing is 0 at scale 0, a decimal's sign dropped with it. */
-function roundNumber(buffer: NumberBuffer, pos: number): void {
+/** .NET's RoundNumber: keeps `pos` digits, rounding half up unless the digits were already rounded correctly;
+ * trailing zeros come off, and a number rounded to nothing is 0 at scale 0, a decimal's sign dropped with it. */
+export function roundNumber(buffer: NumberBuffer, pos: number, correctlyRounded: boolean): void {
     const digits = buffer.digits;
     let i = 0;
     while (i < pos && i < digits.length) i++;
     let result: string;
-    if (i === pos && i < digits.length && digits.charCodeAt(i) >= 53) {
+    if (i === pos && i < digits.length && !correctlyRounded && digits.charCodeAt(i) >= 53) {
         while (i > 0 && digits.charCodeAt(i - 1) === 57) i--;
         if (i > 0) {
             result = digits.slice(0, i - 1) + String.fromCharCode(digits.charCodeAt(i - 1) + 1);
@@ -139,7 +155,7 @@ function roundNumber(buffer: NumberBuffer, pos: number): void {
 }
 
 /** .NET's FormatExponent. */
-function exponentText(value: number, letter: string, minDigits: number, positiveSign: boolean, culture: NumberCulture): string {
+export function exponentText(value: number, letter: string, minDigits: number, positiveSign: boolean, culture: NumberCulture): string {
     let text = letter;
     if (value < 0) text += culture.negativeSign;
     else if (positiveSign) text += culture.positiveSign;
@@ -284,7 +300,7 @@ function customFormat(buffer: NumberBuffer, format: string, culture: NumberCultu
         if (buffer.digits.length > 0) {
             buffer.scale += scaleAdjust;
             const pos = isScientific ? digitCount : buffer.scale + digitCount - decimalPos;
-            roundNumber(buffer, pos);
+            roundNumber(buffer, pos, false);
             if (buffer.digits.length === 0) {
                 const zero = findSection(format, 2);
                 if (zero !== section) {

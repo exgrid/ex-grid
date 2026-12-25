@@ -2444,6 +2444,6 @@ export function writeRepeatedKey(error: RepeatedKeyError): string;
 
 // Warnings were encountered during analysis:
 //
-// temp/types/workbook.d.ts:174:9 - (ae-forgotten-export) The symbol "TablesFollowed" needs to be exported by the entry point index.d.ts
+// temp/types/sheet-engine/src/workbook.d.ts:174:9 - (ae-forgotten-export) The symbol "TablesFollowed" needs to be exported by the entry point index.d.ts
 
 ```

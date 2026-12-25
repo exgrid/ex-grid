@@ -1,7 +1,7 @@
 // The public surface of @ex-grid/pivot-xlsx (ADR-0370, section 5; ADR-0201). scripts/build.mjs runs it.
 {
   "$schema": "https://developer.microsoft.com/json-schemas/api-extractor/v7/api-extractor.schema.json",
-  "mainEntryPointFilePath": "<projectFolder>/temp/types/index.d.ts",
+  "mainEntryPointFilePath": "<projectFolder>/temp/types/pivot-xlsx/src/index.d.ts",
   // The build's settings, which read the engine and the file layer as they are published; tsconfig.json reads its sources.
   "compiler": { "tsconfigFilePath": "<projectFolder>/tsconfig.build.json" },
   // The engine's and the file layer's declarations stay imports of their own, as its JavaScript does.

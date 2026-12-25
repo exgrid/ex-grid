@@ -8,7 +8,7 @@ import {
     type XlsxColorScalePoint, type XlsxConditionalFormat, type XlsxConditionalFormatsRead, type XlsxConditionalValue, type XlsxDataBar,
     type XlsxDifferentialFont, type XlsxDifferentialFormat, type XlsxIcon, type XlsxIconSet,
 } from './conditional-format';
-import { parseDigits, parseDouble, parseHex32 } from './invariant';
+import { parseDigits, parseDouble, parseHex32 } from '../../shared/src/invariant';
 import {
     automaticColor, borderStyleNames, indexedColor, noBorderEdge, rgbColor, themeColor,
     type XlsxBorderEdge, type XlsxColor, type XlsxUnderline,

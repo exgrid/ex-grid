@@ -18,8 +18,6 @@ public sealed record DataDescriptionAnswer(bool Accepted, string Text);
 
 public static partial class BoardSpec
 {
-    /// <summary>The longest a text value is told in full; a longer one is cut there and ends in "...".</summary>
-
     /// <summary>How many of a text column's most frequent values are told.</summary>
     private const int Frequent = 3;
 
@@ -27,18 +25,15 @@ public static partial class BoardSpec
     /// The tool an AI calls to learn what a Data Handle holds before it draws it (ADR-0720): its answer grows with the
     /// columns, never with the rows.
     /// </summary>
-    public static DescribeDataTool DescribeTool { get; } = new("describe_data",
-        "Says what a Data Handle holds without its rows: how many rows, and each column's name and type as a Board "
-        + "declares an input, with its Blanks and its least and greatest value, or for text its count of distinct values and "
-        + "the three most frequent. Its length grows with the columns, never with the rows: read it instead of the data.",
-        """
-        {
-          "type": "object",
-          "required": ["data"],
-          "additionalProperties": false,
-          "properties": { "data": { "type": "string", "description": "A Data Handle a capability returned." } }
-        }
-        """);
+    public static DescribeDataTool DescribeTool => DescribeData.Value;
+
+    private static readonly Lazy<DescribeDataTool> DescribeData = new(() => ToolOf("describe-data.json"));
+
+    private static DescribeDataTool ToolOf(string file)
+    {
+        var tool = ToolDefinition.Read(file);
+        return new DescribeDataTool(tool.Name, tool.Description, tool.InputSchema);
+    }
 
     /// <summary>
     /// Reads the tool's input and answers with what that handle's Snapshot holds (<see cref="Describe(Snapshot)"/>), or

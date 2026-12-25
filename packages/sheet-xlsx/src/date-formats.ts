@@ -1,4 +1,4 @@
-import { startsWithIgnoreCase } from './text-casing';
+import { startsWithIgnoreCase } from '../../shared/src/text-casing';
 
 // Whether a Number Format shows a date (ADR-0330 §4), as ExSheet.Xlsx's DateFormats says it: the cells whose serials a
 // workbook on the 1904 date system moves to 1900's. A format that shows only a time of day, or a duration (`[h]:mm`), is

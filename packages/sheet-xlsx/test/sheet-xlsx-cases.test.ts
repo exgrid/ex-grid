@@ -25,7 +25,7 @@ import { isoDateSerial } from '../src/iso-date';
 import { builtInId } from '../src/number-formats';
 import { readStoredFormula } from '../src/stored-formula';
 import { fileLineStyle } from '../src/style-reading';
-import { equalsIgnoreCase } from '../src/text-casing';
+import { equalsIgnoreCase } from '../../shared/src/text-casing';
 import { writeFormula } from '../src/written-formula';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../tests/cases/sheet-xlsx');

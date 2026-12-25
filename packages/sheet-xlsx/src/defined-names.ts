@@ -1,6 +1,6 @@
 import { Culture, Entry, FormulaSyntaxError, whyNotADefinedName, whyNotStoodFor, type DefinedName } from '@ex-grid/sheet-engine';
 import type { XlsxDefinedName, XlsxSheetInfo } from '@ex-grid/data-xlsx';
-import { equalsIgnoreCase, foldCase } from './text-casing';
+import { equalsIgnoreCase, foldCase } from '../../shared/src/text-casing';
 import type { FileTables } from './excel-tables';
 import { elementAt } from './must';
 import { readStoredFormula, type StoredFormulaProblem } from './stored-formula';

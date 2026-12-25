@@ -1,9 +1,11 @@
 {
   // The shipped sources alone, whose declarations API Extractor rolls up (scripts/build.mjs). The core and
   // the engine are read as they are published, from their builds.
+  // They are laid out from packages/, so that a source of packages/shared, which the package bundles, stands beside
+  // its own.
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "rootDir": "src",
+    "rootDir": "..",
     "outDir": "temp/types"
   },
   "include": ["src"]

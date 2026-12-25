@@ -8,7 +8,7 @@
 // is planned first; if any cannot be written, nothing is written and every such cell is named.
 
 import { itemAt } from '../must';
-import { foldCase } from '../query/text-casing';
+import { foldCase } from '../../../shared/src/text-casing';
 import type { SelectionRange } from '../selection/range';
 import { inScope, matcherOf, patternOf, type GridFindPattern } from './find';
 

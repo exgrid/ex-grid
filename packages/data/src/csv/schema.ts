@@ -6,7 +6,7 @@
 import type { SnapshotKind } from '../snapshot';
 import { calendarRefusal, localeRefusal, numberCulture } from './culture';
 import { DateFormat } from './date-text';
-import { foldCase } from '../text-casing';
+import { foldCase } from '../../../shared/src/text-casing';
 
 /** The character between a record's fields: those Excel writes, in every locale it writes them. */
 export type CsvSeparator = 'comma' | 'tab' | 'semicolon';

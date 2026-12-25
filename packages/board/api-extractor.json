@@ -1,7 +1,7 @@
 // The public surface of @ex-grid/board (ADR-0370; ADR-0201). scripts/build.mjs runs it.
 {
   "$schema": "https://developer.microsoft.com/json-schemas/api-extractor/v7/api-extractor.schema.json",
-  "mainEntryPointFilePath": "<projectFolder>/temp/types/index.d.ts",
+  "mainEntryPointFilePath": "<projectFolder>/temp/types/board/src/index.d.ts",
   "compiler": { "tsconfigFilePath": "<projectFolder>/tsconfig.build.json" },
   "bundledPackages": [],
   "apiReport": {

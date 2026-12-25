@@ -15,14 +15,14 @@ import { isFilterOf } from './excel-tables';
 import { mergedCellsToFile } from './merged-cells-file';
 import { marksInFile } from './outline-file';
 import { FormatParts } from './format-parts';
-import { grouped, roundTrip } from './invariant';
+import { grouped, roundTrip } from '../../shared/src/invariant';
 import { layoutOf, type LinkedTableLayout } from './linked-table-layout';
 import { defined, elementAt, unreachable } from './must';
 import { XlsxSaveError, type XlsxSaveOptions } from './save-error';
 import { SavePacer } from './save-pacer';
 import { SheetFormatPlan } from './sheet-format-plan';
 import { StyleTable } from './style-table';
-import { equalsIgnoreCase, foldCase } from './text-casing';
+import { equalsIgnoreCase, foldCase } from '../../shared/src/text-casing';
 import { nameText } from './stored-formula';
 import { maxArguments, maxDepth, maxText, writeFormula, type WrittenFormula } from './written-formula';
 

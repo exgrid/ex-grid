@@ -742,6 +742,20 @@ file is written where today's layout puts it.
   depend on the order npm links them. `tools/assets` keeps its own esbuild, so the root's `allowScripts`
   names both esbuilds.
 
+*(2026-12-25, in the refactoring before 0.7.0: what more than one package is built from has one place.)*
+`packages/shared/src/` holds the sources that several npm packages bundle, as `dotnet/src/Shared/` holds those that
+several C# projects compile. It is no package and no member of the workspace: a package takes a file of it by its
+relative path, esbuild bundles it into that package's `dist/`, and nothing of it is exported from `src/index.ts`, so
+no public surface grows by it (ADR-0201) and a package still declares only what it imports by name. It holds .NET's
+custom number format, which the grid's format codes and a pivot's number formats are both written by, .NET's text
+comparison without case, the invariant culture's numbers, the checks of `must.ts`, and the definitions of the Chart
+Spec that two AI tools say (ADR-0723). Until then each package carried its own copy, twelve of `must.ts` among them,
+and a change to one was a change to find in the others. **What a sibling may import by name stays where it is**:
+`@ex-grid/data` exports what the packages above it read a Snapshot, a decimal, a culture or a JSON document with, and
+a source goes to `packages/shared/` only where exporting it would put into a package's public surface what no
+Consumer asked for. A package that takes one lays its declarations out from `packages/`, not from its own `src/`
+(`rootDir` in its `tsconfig.build.json`, and the path API Extractor starts from).
+
 ### 10. A Script Core is told its locale, and Excel's text is kept where `Intl`'s differs
 
 A Script Core reads text in a culture: a filter's value, a pasted cell's displayed text, a constant

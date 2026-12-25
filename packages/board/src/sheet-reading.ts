@@ -13,24 +13,11 @@ import { errorSource, nameOf, rangeName, readsOf, shown, usedIn, waits, type Cel
 import { checksOf } from './sheet-checks';
 import { sayChecks } from './sheet-said';
 import { cellJson } from './sheet-workbook';
+import readSheet from './tools/read-sheet.json';
 import { and, count, grouped, oneLine } from './words';
 
 /** The tool an AI calls to read a sheet's cells: the counterpart of C#'s `BoardSpec.ReadSheetTool`. */
-export const readSheetTool: DescribeDataTool = Object.freeze({
-    name: 'read_sheet',
-    description: 'Reads cells of a sheet a Board shows, as they stand now with what the user has typed and what a selection narrows. One cell is told with '
-        + 'where it comes from: its formula, the cells and inputs that reads, and what those read in turn; several, or a whole sheet, cell by cell. The answer names what the user '
-        + 'changed, and what looks wrong, such as a total that leaves out a row or a number typed over a formula. Call it before you say why a cell shows what it shows, or '
-        + 'whether a sheet is right: never answer from the call you drew it with. It changes nothing; to correct a cell, send the Board again with draw_board.',
-    inputSchema: String.raw`{
-  "type": "object",
-  "required": ["cells"],
-  "additionalProperties": false,
-  "properties": {
-    "cells": { "type": "string", "description": "The view's id and the cells: 'plan!D3', 'plan!A1:E8', 'plan!Costs!D3' where it holds several Sheets, or 'plan' for all of it." }
-  }
-}`,
-});
+export const readSheetTool: DescribeDataTool = Object.freeze({ ...readSheet, inputSchema: JSON.stringify(readSheet.inputSchema) });
 
 /** What read_sheet answers the AI: the counterpart of C#'s `SheetReadingAnswer`. */
 export interface SheetReadingAnswer {

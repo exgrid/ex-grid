@@ -8,6 +8,7 @@ import {
 } from '@ex-grid/data';
 import { members } from './json-members';
 import { unreachable } from './must';
+import describeData from './tools/describe-data.json';
 import { labelLength } from './words';
 
 /** A tool a host hands its model: its name, what it does, and the JSON Schema of its input. */
@@ -30,18 +31,7 @@ export interface DataDescriptionAnswer {
 
 /** The tool an AI calls to learn what a Data Handle holds before it draws it: the counterpart of C#'s
  * `BoardSpec.DescribeTool`. */
-export const describeDataTool: DescribeDataTool = Object.freeze({
-    name: 'describe_data',
-    description: 'Says what a Data Handle holds without its rows: how many rows, and each column\'s name and type as a Board '
-        + 'declares an input, with its Blanks and its least and greatest value, or for text its count of distinct values and '
-        + 'the three most frequent. Its length grows with the columns, never with the rows: read it instead of the data.',
-    inputSchema: String.raw`{
-  "type": "object",
-  "required": ["data"],
-  "additionalProperties": false,
-  "properties": { "data": { "type": "string", "description": "A Data Handle a capability returned." } }
-}`,
-});
+export const describeDataTool: DescribeDataTool = Object.freeze({ ...describeData, inputSchema: JSON.stringify(describeData.inputSchema) });
 
 
 /** How many of a text column's most frequent values are told. */

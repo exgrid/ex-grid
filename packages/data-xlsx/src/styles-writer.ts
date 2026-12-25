@@ -3,7 +3,7 @@
 
 import type { XlsxDifferentialFormat } from './conditional-format';
 import { writeDifferentialFormat } from './conditional-format-write';
-import { hex8, roundTrip } from './invariant';
+import { hex8, roundTrip } from '../../shared/src/invariant';
 import { mainNamespace } from './names';
 import type { XlsxBorder, XlsxBorderEdge, XlsxCellFormat, XlsxColor, XlsxFill, XlsxFont, XlsxStyles } from './styles';
 import { encodeXString } from './x-string';

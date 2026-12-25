@@ -2,7 +2,7 @@
 // kept beside the data under the key that names each of its rows. The refusals are worded as C# words them.
 
 import type { SnapshotKind } from './snapshot';
-import { foldCase } from './text-casing';
+import { foldCase } from '../../shared/src/text-casing';
 
 /** An Entered Column (ADR-0806): a column of a Board Input that no source holds and the user fills in. */
 export interface EnteredColumn {

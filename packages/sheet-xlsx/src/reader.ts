@@ -16,7 +16,7 @@ import { chosenFilter, FileTables, type FileTable, type FormulaPlace, type Table
 import { readWidth } from './column-width-unit';
 import { days1904, showsDate } from './date-formats';
 import { defaultFormat, FormatParts } from './format-parts';
-import { parseDouble } from './invariant';
+import { parseDouble } from '../../shared/src/invariant';
 import { isoDateSerial } from './iso-date';
 import { mergedCellsFromFile } from './merged-cells-file';
 import { defined, elementAt, unreachable } from './must';
@@ -27,7 +27,7 @@ import { outlineOfColumns, outlineOfRows } from './outline-file';
 import { elementNotCarried, frozenPanesOf, protectsSheet, summariesOf, tabColourOf } from './sheet-elements';
 import { readStoredFormula, stripPrefixes } from './stored-formula';
 import { StyleReading, type ReadFormat } from './style-reading';
-import { equalsIgnoreCase, foldCase, startsWithIgnoreCase } from './text-casing';
+import { equalsIgnoreCase, foldCase, startsWithIgnoreCase } from '../../shared/src/text-casing';
 
 // Reads an .xlsx workbook into a Workbook Document and its Open Report (ADR-0330 §3, §4, §5, §7), as ExSheet.Xlsx's
 // XlsxWorkbookReader reads it. Every worksheet becomes a Sheet, in the file's order, and the worksheet shown is the Sheet
