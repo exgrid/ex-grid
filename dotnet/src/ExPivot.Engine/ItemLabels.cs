@@ -25,10 +25,10 @@ internal sealed class ItemLabels(PivotOptions options)
     }
 
     /// <summary>The number a number Item's label shows, which its copy carries in full; null for
-    /// any other Item, a date part labelled by its words included.</summary>
+    /// any other Item, a date part labelled by its words and a group included.</summary>
     public static double? NumberOf(ItemRef item, FieldMeta meta)
     {
-        if (item.Key.Kind != PivotItemKind.Number)
+        if (item.Key.Kind != PivotItemKind.Number || meta.Grouping is not null)
             return null;
         if (meta.DatePart is { } part && PivotDateWords.Takes(part, item.Key.Number))
             return null;
@@ -38,6 +38,8 @@ internal sealed class ItemLabels(PivotOptions options)
     private string Compute(ItemRef item, FieldMeta meta)
     {
         var culture = options.Culture;
+        if (meta.Grouping?.LabelOf(item.Key, meta.WholeNumbers, options) is { } group)
+            return group;
         // A date part is labelled as Excel labels it, in the report's words: 2026, Qtr3, Sep.
         if (meta.DatePart is { } part && item.Key.Kind == PivotItemKind.Number && PivotDateWords.Takes(part, item.Key.Number))
             return PivotDateWords.Label(part, (int)item.Key.Number, options);

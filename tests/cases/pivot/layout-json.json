@@ -14,10 +14,10 @@
     },
     {
       "name": "ADR-0059: a document of another version is refused, never half-read",
-      "read": "{\"version\":4}",
+      "read": "{\"version\":5}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 4 cannot be read; this reader reads versions 1 to 3."
+        "saying": "A Pivot Layout of version 5 cannot be read; this reader reads versions 1 to 4."
       }
     },
     {
@@ -30,7 +30,7 @@
       "read": "{\"version\":1.0}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 1.0 cannot be read; this reader reads versions 1 to 3."
+        "saying": "A Pivot Layout of version 1.0 cannot be read; this reader reads versions 1 to 4."
       }
     },
     {
@@ -38,7 +38,7 @@
       "read": "{\"version\":1e0}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 1e0 cannot be read; this reader reads versions 1 to 3."
+        "saying": "A Pivot Layout of version 1e0 cannot be read; this reader reads versions 1 to 4."
       }
     },
     {
@@ -46,7 +46,7 @@
       "read": "{\"version\":-0}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version -0 cannot be read; this reader reads versions 1 to 3."
+        "saying": "A Pivot Layout of version -0 cannot be read; this reader reads versions 1 to 4."
       }
     },
     {
@@ -54,15 +54,15 @@
       "read": "{\"version\":12345678901234567890}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 12345678901234567890 cannot be read; this reader reads versions 1 to 3."
+        "saying": "A Pivot Layout of version 12345678901234567890 cannot be read; this reader reads versions 1 to 4."
       }
     },
     {
-      "name": "ADR-0059: a number is read from its spelling, as an integer or not at all: {\"version\":1,\"version\":4}",
-      "read": "{\"version\":1,\"version\":4}",
+      "name": "ADR-0059: a number is read from its spelling, as an integer or not at all: {\"version\":1,\"version\":5}",
+      "read": "{\"version\":1,\"version\":5}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 4 cannot be read; this reader reads versions 1 to 3."
+        "saying": "A Pivot Layout of version 5 cannot be read; this reader reads versions 1 to 4."
       }
     },
     {
@@ -171,11 +171,11 @@
       "expect": {"refusal": "format", "saying": "A field has 'hiddenItems' or a 'labelFilter', not both."}
     },
     {
-      "name": "ADR-0782: version 4 is refused",
-      "read": "{\"version\":4}",
+      "name": "ADR-0783: version 5 is refused",
+      "read": "{\"version\":5}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 4 cannot be read; this reader reads versions 1 to 3."
+        "saying": "A Pivot Layout of version 5 cannot be read; this reader reads versions 1 to 4."
       }
     },
     {
@@ -256,6 +256,25 @@
       "name": "ADR-0782: a position that is not a whole number is refused",
       "read": "{\"version\":3,\"valuesPosition\":0.5,\"valuesAxis\":\"rows\",\"rows\":[{\"field\":\"Region\"},{\"field\":\"Product\"}],\"values\":[{\"field\":\"Amount\"},{\"field\":\"Quantity\"}]}",
       "expect": {"refusal": "format", "saying": "'valuesPosition' is a whole number from 0."}
-    }
+    },
+    {"name": "ADR-0783 (PV-74): a layout with groups is written as version 4, a group's settings after its kind", "read": "{\"version\":4,\"groups\":[{\"field\":\"Age\",\"kind\":\"range\",\"name\":\"Age\",\"width\":10,\"start\":0,\"end\":100},{\"name\":\"Years\",\"field\":\"Placed\",\"kind\":\"date\",\"unit\":\"year\",\"start\":\"2026-01-01T00:00:00\",\"end\":\"2026-12-31T12:30:00\"},{\"name\":\"Placed\",\"field\":\"Placed\",\"kind\":\"date\",\"unit\":\"day\",\"days\":7,\"start\":\"2026-01-01\",\"end\":\"2026-12-31T12:30:00\"}],\"rows\":[{\"field\":\"Age\"}],\"values\":[{\"field\":\"Amount\"}]}", "expect": "{\"version\":4,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"groups\":[{\"name\":\"Age\",\"field\":\"Age\",\"kind\":\"range\",\"width\":10,\"start\":0,\"end\":100},{\"name\":\"Years\",\"field\":\"Placed\",\"kind\":\"date\",\"unit\":\"year\",\"start\":\"2026-01-01\",\"end\":\"2026-12-31T12:30:00\"},{\"name\":\"Placed\",\"field\":\"Placed\",\"kind\":\"date\",\"unit\":\"day\",\"days\":7,\"start\":\"2026-01-01\",\"end\":\"2026-12-31T12:30:00\"}],\"filters\":[],\"rows\":[{\"field\":\"Age\"}],\"columns\":[],\"values\":[{\"field\":\"Amount\",\"aggregation\":\"sum\"}]}"},
+    {"name": "ADR-0783: a version that has no groups refuses a document that has them", "read": "{\"version\":3,\"groups\":[{\"name\":\"Age\",\"field\":\"Age\",\"kind\":\"range\",\"width\":10}],\"rows\":[{\"field\":\"Age\"}]}", "expect": {"refusal": "format", "saying": "A Pivot Layout of version 3 has no 'groups'."}},
+    {"name": "ADR-0783: a layout of version 4 that groups nothing is written as it was before", "read": "{\"version\":4,\"groups\":[],\"rows\":[{\"field\":\"Age\"}]}", "expect": "{\"version\":1,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[{\"field\":\"Age\"}],\"columns\":[],\"values\":[]}"},
+    {"name": "ADR-0783: a width is written as the double it is", "read": "{\"version\":4,\"groups\":[{\"name\":\"Age\",\"field\":\"Age\",\"kind\":\"range\",\"width\":1e-1,\"start\":-0.0,\"end\":1E+3}],\"rows\":[{\"field\":\"Age\"}]}", "expect": "{\"version\":4,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"groups\":[{\"name\":\"Age\",\"field\":\"Age\",\"kind\":\"range\",\"width\":0.1,\"start\":0,\"end\":1000}],\"filters\":[],\"rows\":[{\"field\":\"Age\"}],\"columns\":[],\"values\":[]}"},
+    {"name": "ADR-0783: a kind of group no reader knows is refused", "read": "{\"version\":4,\"groups\":[{\"name\":\"Age\",\"field\":\"Age\",\"kind\":\"picked\",\"width\":1}]}", "expect": {"refusal": "format", "saying": "'picked' is not a kind of Field Group this reader knows."}},
+    {"name": "ADR-0783: a group with no name is refused", "read": "{\"version\":4,\"groups\":[{\"field\":\"Age\",\"kind\":\"range\",\"width\":1}]}", "expect": {"refusal": "format", "saying": "A Field Group's 'name' is a string, and is required."}},
+    {"name": "ADR-0783: a unit no reader knows is refused", "read": "{\"version\":4,\"groups\":[{\"name\":\"Placed\",\"field\":\"Placed\",\"kind\":\"date\",\"unit\":\"week\"}]}", "expect": {"refusal": "format", "saying": "'week' is not a unit of dates this reader knows."}},
+    {"name": "ADR-0783: ranges with no width are refused", "read": "{\"version\":4,\"groups\":[{\"name\":\"Age\",\"field\":\"Age\",\"kind\":\"range\"}]}", "expect": {"refusal": "format", "saying": "A Field Group of ranges has a 'width'."}},
+    {"name": "ADR-0783: a width that is not a number is refused", "read": "{\"version\":4,\"groups\":[{\"name\":\"Age\",\"field\":\"Age\",\"kind\":\"range\",\"width\":\"10\"}]}", "expect": {"refusal": "format", "saying": "A Field Group's 'width' is a number."}},
+    {"name": "ADR-0783: ranges of no width are refused, saying why", "read": "{\"version\":4,\"groups\":[{\"name\":\"Age\",\"field\":\"Age\",\"kind\":\"range\",\"width\":0}]}", "expect": {"refusal": "format", "saying": "A Field Group that cannot be: The ranges of 'Age' are wider than 0, not 0 (ADR-0783)."}},
+    {"name": "ADR-0783: a day that is not a whole number of days is refused", "read": "{\"version\":4,\"groups\":[{\"name\":\"Placed\",\"field\":\"Placed\",\"kind\":\"date\",\"unit\":\"day\",\"days\":1.5}]}", "expect": {"refusal": "format", "saying": "A Field Group that cannot be: A group of days holds from 1 to 32767 of them, not 1.5 (ADR-0783)."}},
+    {"name": "ADR-0783: a date that is none is refused", "read": "{\"version\":4,\"groups\":[{\"name\":\"Placed\",\"field\":\"Placed\",\"kind\":\"date\",\"unit\":\"month\",\"start\":\"1/1/2026\"}]}", "expect": {"refusal": "format", "saying": "A Field Group that cannot be: The start of 'Placed' is a date, 2026-01-31 or 2026-01-31T09:00:00, not '1/1/2026' (ADR-0783)."}},
+    {"name": "ADR-0783 (PV-74): a field in ranges twice is refused", "read": "{\"version\":4,\"groups\":[{\"name\":\"Age\",\"field\":\"Age\",\"kind\":\"range\",\"width\":10},{\"name\":\"Ages\",\"field\":\"Age\",\"kind\":\"range\",\"width\":5}]}", "expect": {"refusal": "format", "saying": "A Pivot Layout's 'groups' cannot be: 'Age' is grouped into ranges, and once more; a field has one grouping (ADR-0783)."}},
+    {"name": "ADR-0783 (PV-74): a field in one unit twice is refused", "read": "{\"version\":4,\"groups\":[{\"name\":\"Placed\",\"field\":\"Placed\",\"kind\":\"date\",\"unit\":\"month\"},{\"name\":\"Months\",\"field\":\"Placed\",\"kind\":\"date\",\"unit\":\"month\"}]}", "expect": {"refusal": "format", "saying": "A Pivot Layout's 'groups' cannot be: 'Placed' is grouped by month twice (ADR-0783)."}},
+    {"name": "ADR-0783 (PV-74): units with two starts are refused", "read": "{\"version\":4,\"groups\":[{\"name\":\"Placed\",\"field\":\"Placed\",\"kind\":\"date\",\"unit\":\"month\",\"start\":\"2026-01-01\"},{\"name\":\"Years\",\"field\":\"Placed\",\"kind\":\"date\",\"unit\":\"year\"}]}", "expect": {"refusal": "format", "saying": "A Pivot Layout's 'groups' cannot be: The units of 'Placed' share one start and one end (ADR-0783)."}},
+    {"name": "ADR-0783 (PV-74): a field in ranges and in units at once is refused", "read": "{\"version\":4,\"groups\":[{\"name\":\"Placed\",\"field\":\"Placed\",\"kind\":\"date\",\"unit\":\"month\"},{\"name\":\"P\",\"field\":\"Placed\",\"kind\":\"range\",\"width\":1}]}", "expect": {"refusal": "format", "saying": "A Pivot Layout's 'groups' cannot be: 'Placed' is grouped into ranges, and once more; a field has one grouping (ADR-0783)."}},
+    {"name": "ADR-0783 (PV-74): two groups of one name are refused", "read": "{\"version\":4,\"groups\":[{\"name\":\"Age\",\"field\":\"Age\",\"kind\":\"range\",\"width\":10},{\"name\":\"Age\",\"field\":\"Placed\",\"kind\":\"date\",\"unit\":\"year\"}]}", "expect": {"refusal": "format", "saying": "A Pivot Layout's 'groups' cannot be: Two Field Groups are named 'Age'; a layout could not say which it places (ADR-0783)."}},
+    {"name": "ADR-0783: groups that are not a list are refused", "read": "{\"version\":4,\"groups\":{}}", "expect": {"refusal": "format", "saying": "'groups' is an array."}},
+    {"name": "ADR-0783: a group that is not an object is refused", "read": "{\"version\":4,\"groups\":[1]}", "expect": {"refusal": "format", "saying": "A Field Group is an object."}}
   ]
 }

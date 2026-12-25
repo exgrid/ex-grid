@@ -1,0 +1,20 @@
+{
+  "about": "Orders, for a field in groups (ADR-0783): a customer's age, whole numbers and one of them past a hundred; a price with a fraction, one below 0; the moment an order was placed, over a new year and on a leap day; and an amount that is a power of two, so that a sum says which orders are in it. The last order has none of the three.",
+  "columns": ["Customer", "Age", "Price", "Placed", "Amount"],
+  "fields": [
+    {"name": "Customer", "type": "text"},
+    {"name": "Age", "type": "number"},
+    {"name": "Price", "type": "number"},
+    {"name": "Placed", "type": "date"},
+    {"name": "Amount", "type": "number"}
+  ],
+  "records": [
+    ["Ann", {"integer": "4"}, {"decimal": "0.3"}, {"date": "2025-12-30T08:05:00"}, {"integer": "1"}],
+    ["Bob", {"integer": "17"}, 0.1, {"date": "2026-01-05"}, {"integer": "2"}],
+    ["Cy", {"integer": "20"}, {"decimal": "0.25"}, {"date": "2026-01-11T23:59:59"}, {"integer": "4"}],
+    ["Dee", {"integer": "29"}, 1.2, {"date": "2026-02-28T12:00:30"}, {"integer": "8"}],
+    ["Eve", {"integer": "64"}, {"decimal": "2"}, {"date": "2024-02-29T15:30:00"}, {"integer": "16"}],
+    ["Fay", {"integer": "101"}, -0.05, {"date": "2026-12-31"}, {"integer": "32"}],
+    ["Gus", null, null, null, {"integer": "64"}]
+  ]
+}

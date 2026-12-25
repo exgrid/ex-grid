@@ -394,7 +394,7 @@ function readLinks(root: JsonObject, views: readonly BoardView[], shape: Shapes)
             }
             // A pivot's cell names the Items of its rows and columns, never of a value or a filter: a link on one
             // would narrow by nothing the cell says (ADR-0340, Q5).
-            if (from.kind === 'pivot' && ![...from.layout.rows, ...from.layout.columns].some(f => f.field === column)) {
+            if (from.kind === 'pivot' && ![...from.layout.rows, ...from.layout.columns].some(f => sourceField(from.layout, f.field) === column)) {
                 throw new BoardRefusedError(`${path}.on[${c}]`, `The link compares field '${column}', which pivot '${fromId}' does not place in its rows or columns; `
                     + "a pivot's cell names the items of its rows and columns.");
             }
@@ -506,7 +506,19 @@ function readPivot(id: string, title: string, spec: JsonValue, path: string, sha
         if (!(error instanceof PivotFormatError || error instanceof PivotVersionError || error instanceof TypeError || error instanceof RangeError)) throw error;
         throw new BoardRefusedError(`${path}.layout`, `The pivot's layout cannot be read: ${error.message}`, { cause: error });
     }
-    const placed = [...layout.filters, ...layout.rows, ...layout.columns, ...layout.values].map(f => f.field);
+    for (const group of layout.groups === undefined ? [] : layout.groups) {
+        const column = shapeColumn(input, group.field);
+        if (column === undefined) throw new BoardRefusedError(`${path}.layout`, `The pivot groups field '${group.field}', which input '${data}' does not declare.`);
+        const taken = group.kind === 'range' ? column.kind === 'decimal' || column.kind === 'double' || column.kind === 'integer' : column.kind === 'date';
+        if (!taken) {
+            throw new BoardRefusedError(`${path}.layout`, `The pivot groups field '${group.field}' ${group.kind === 'range' ? 'in ranges of numbers' : 'by a unit of dates'}, `
+                + `which input '${data}' declares ${column.kind}.`);
+        }
+        if (group.name !== group.field && shapeColumn(input, group.name) !== undefined) {
+            throw new BoardRefusedError(`${path}.layout`, `The pivot groups field '${group.field}' as '${group.name}', which is a column of input '${data}'; a group takes the name of its own field, or one no column has.`);
+        }
+    }
+    const placed = [...layout.filters, ...layout.rows, ...layout.columns].map(f => sourceField(layout, f.field)).concat(layout.values.map(f => f.field));
     for (const field of placed) {
         if (shapeColumn(input, field) === undefined) {
             throw new BoardRefusedError(`${path}.layout`, `The pivot places field '${field}', which input '${data}' does not declare.`);
@@ -522,7 +534,7 @@ function readPivot(id: string, title: string, spec: JsonValue, path: string, sha
         }
     }
     for (const { showValuesAs, baseField } of layout.values) {
-        if (pivotTakesBaseField(showValuesAs) && baseField !== undefined && shapeColumn(input, baseField) === undefined) {
+        if (pivotTakesBaseField(showValuesAs) && baseField !== undefined && shapeColumn(input, sourceField(layout, baseField)) === undefined) {
             throw new BoardRefusedError(`${path}.layout`, `The pivot is calculated in the Base Field '${baseField}', which input '${data}' does not declare.`);
         }
     }
@@ -562,6 +574,12 @@ function checkLayout(layout: PivotLayout, input: DataShape, path: string): void 
         if (captions.has(folded)) throw new BoardRefusedError(at, `Two values are captioned '${caption}'.`);
         captions.add(folded);
     });
+}
+
+/** The input's column a name a pivot's layout places is read from: a Field Group's is the field it groups (ADR-0783). */
+export function sourceField(layout: PivotLayout, name: string): string {
+    const group = layout.groups?.find(each => each.name === name);
+    return group === undefined ? name : group.field;
 }
 
 function readLayout(root: JsonObject, views: readonly BoardView[]): readonly BoardRow[] {

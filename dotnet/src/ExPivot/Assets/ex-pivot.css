@@ -240,6 +240,8 @@
     background: var(--ex-pivot-input-background, Field);
     border: 1px solid var(--ex-pivot-rule-color, rgba(128, 128, 128, 0.45));
 }
+/* A box that takes nothing now, as Number of days while Days is not ticked: its text is muted and its ground the pane's. */
+.ex-pivot-text:disabled { color: var(--ex-pivot-muted-color, GrayText); background: transparent; }
 .ex-pivot-pane-body > .ex-pivot-fields {
     flex: 1 1 0;
     list-style: none;
@@ -371,6 +373,7 @@
 .ex-pivot-source { color: var(--ex-pivot-muted-color, GrayText); }
 .ex-pivot-fieldset { margin: 0; padding: 4px 6px; border: 1px solid var(--ex-pivot-rule-color, rgba(128, 128, 128, 0.45)); }
 .ex-pivot-choice { display: flex; align-items: center; gap: 6px; }
+.ex-pivot-group-units { display: grid; grid-template-columns: 1fr 1fr; }
 .ex-pivot-item-list { display: flex; flex-direction: column; max-height: 220px; overflow: auto; }
 .ex-pivot-item { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .ex-pivot-note, .ex-pivot-sample, .ex-pivot-label-filter-hints { color: var(--ex-pivot-muted-color, GrayText); font-size: 0.9em; }

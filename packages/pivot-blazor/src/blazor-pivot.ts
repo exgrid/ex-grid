@@ -140,6 +140,7 @@ export function attach(root: HTMLElement, dotnet: DotNetHandle, json: string, ma
     const early: EarlyHold[] = [];
     const grids: PivotGrids = {
         gridAround: element => made.pivot?.gridAround(element),
+        returnKeyboard: element => { made.pivot?.returnKeyboard(element); },
         holdSettled: element => {
             if (made.pivot !== undefined) return made.pivot.holdSettled(element);
             const hold: EarlyHold = { element, release: undefined, gone: false };

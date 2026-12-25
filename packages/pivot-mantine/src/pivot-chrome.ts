@@ -10,7 +10,7 @@ import { createElement, useContext, useId, type DragEvent, type KeyboardEvent, t
 import { Alert, Button, Checkbox, CloseButton, Loader, NativeSelect, Paper, Radio, Tabs, Text, TextInput, type MantineSize } from '@mantine/core';
 import { MantineSizeContext } from '@ex-grid/mantine';
 import type {
-    PivotDetailsDialogSlotContext, PivotDetailsTabsSlotContext, PivotFieldListSlotContext, PivotFieldSettingsSlotContext, PivotItemFilterSlotContext,
+    PivotDetailsDialogSlotContext, PivotDetailsTabsSlotContext, PivotFieldListSlotContext, PivotFieldSettingsSlotContext, PivotGroupSlotContext, PivotItemFilterSlotContext,
     PivotLabelFilterSlotContext, PivotValueFilterSlotContext, PivotMenuSlotContext, PivotPanelSlotContext, PivotReportFiltersSlotContext, PivotStaleReportSlotContext, PivotToolbarSlotContext,
     PivotValueFieldSettingsSlotContext,
 } from '@ex-grid/pivot';
@@ -126,6 +126,33 @@ function MantineValueFilter({ context }: { readonly context: PivotValueFilterSlo
     return createElement('div', { className: 'mantine-ex-pivot-panel' },
         createElement(Text<'div'>, { size, fw: 600 }, view.title),
         ...lines,
+        view.refusal === undefined ? null : createElement(Alert, { color: 'red', variant: 'light', p: 'xs', role: 'alert' }, view.refusal),
+        panelActions(context, size));
+}
+
+/** Group…: the start, which takes the keyboard, the end, the width of a field of numbers, or the units of a field of
+ * dates and their number of days; what the pivot says of the boxes, and its refusal. */
+function MantineGroup({ context }: { readonly context: PivotGroupSlotContext }): ReactElement {
+    const { view, first } = usePivotPanel(context);
+    const size = useContext(MantineSizeContext);
+    const box = (key: string, label: string, type: string, value: string, change: (text: string) => void, more: { readonly disabled?: boolean; readonly ref?: typeof first } = {}): ReactElement =>
+        createElement(TextInput, {
+            key, size, label, type, value, ...claimsNothing, ...(type === 'text' ? { inputMode: 'decimal' } : {}), ...more, onChange: event => { change(event.currentTarget.value); },
+        });
+    return createElement('div', { className: 'mantine-ex-pivot-panel' },
+        createElement(Text<'div'>, { size, fw: 600 }, view.title),
+        box('start', view.startLabel, view.boundType, view.start, context.setStart, { ref: first }),
+        box('end', view.endLabel, view.boundType, view.end, context.setEnd),
+        ...(view.dates
+            ? [
+                createElement('div', { key: 'units', role: 'group', 'aria-label': view.byLabel, className: 'mantine-ex-pivot-units' }, ...view.units.map((unit, at) => createElement(Checkbox, {
+                    key: at, size, label: unit.label, checked: unit.chosen, ...claimsNothing,
+                    onChange: event => { context.setUnit(at, event.currentTarget.checked); },
+                }))),
+                box('days', view.daysLabel, 'text', view.days, context.setDays, { disabled: !view.daysEnabled }),
+            ]
+            : [box('width', view.byLabel, 'text', view.width, context.setWidth)]),
+        view.note === undefined ? null : createElement(Text<'div'>, { size, c: 'dimmed' }, view.note),
         view.refusal === undefined ? null : createElement(Alert, { color: 'red', variant: 'light', p: 'xs', role: 'alert' }, view.refusal),
         panelActions(context, size));
 }
@@ -388,6 +415,7 @@ export const mantinePivotChrome: Omit<ExPivotChrome, 'grid'> = Object.freeze({
     fieldSettings: (context: PivotFieldSettingsSlotContext) => createElement(MantineFieldSettings, { context }),
     labelFilter: (context: PivotLabelFilterSlotContext) => createElement(MantineLabelFilter, { context }),
     valueFilter: (context: PivotValueFilterSlotContext) => createElement(MantineValueFilter, { context }),
+    group: (context: PivotGroupSlotContext) => createElement(MantineGroup, { context }),
     valueFieldSettings: (context: PivotValueFieldSettingsSlotContext) => createElement(MantineValueFieldSettings, { context }),
     toolbar: (context: PivotToolbarSlotContext) => createElement(MantinePivotToolbar, { context }),
     reportFilters: (context: PivotReportFiltersSlotContext) => createElement(MantineReportFilters, { context }),

@@ -39,7 +39,6 @@ public class PivotLayoutCaseTests
     private static JsonNode EditAnswer(JsonObject document, JsonObject entry)
     {
         var data = PivotCases.Data(document, entry);
-        var infos = data.Fields.ToDictionary(f => f.Name, f => f.Info, StringComparer.Ordinal);
         var options = PivotCases.Options(document, entry);
         var start = PivotCases.Layout(PivotCases.Must(entry, "layout"));
         var previous = start;
@@ -51,7 +50,7 @@ public class PivotLayoutCaseTests
             var answer = new JsonObject();
             try
             {
-                var (made, result) = Apply(on, step, infos, options);
+                var (made, result) = Apply(on, step, data.Fields, options);
                 if (result is { IsRefused: true })
                 {
                     answer["refused"] = PivotCases.Name(result.Refusal!.Value);
@@ -71,6 +70,8 @@ public class PivotLayoutCaseTests
                     answer["chosen"] = new JsonArray([.. choices.Where(c => PivotLayoutEdits.IsChosen(made, c)).Select(c => JsonValue.Create(PivotCases.Name(c)))]);
                     answer["enabled"] = new JsonArray([.. choices.Where(c => PivotLayoutEdits.Changes(made, c)).Select(c => JsonValue.Create(PivotCases.Name(c)))]);
                 }
+                if (step["opens"] is { } opens)
+                    answer["grouping"] = Written(PivotLayoutEdits.GroupingOf(made, (string)opens!));
                 if (step["report"] is not null)
                 {
                     var report = PivotEngine.Compute(data.Records, data.Fields, made, options);
@@ -89,9 +90,11 @@ public class PivotLayoutCaseTests
 
     // An edit as a step writes it: its gesture's name, the field or entry it is made on, and its arguments.
     private static (PivotLayout Made, PivotEditResult? Result) Apply(
-        PivotLayout layout, JsonObject step, IReadOnlyDictionary<string, PivotFieldInfo> infos, PivotOptions options)
+        PivotLayout layout, JsonObject step, IReadOnlyList<PivotField> fields, PivotOptions options)
     {
-        PivotFieldInfo Info(JsonNode? field) => infos[(string)field!];
+        var infos = fields.ToDictionary(f => f.Name, f => f.Info, StringComparer.Ordinal);
+        // A group with a name of its own is placed as a field is (ADR-0783).
+        PivotFieldInfo Info(JsonNode? field) => layout.FieldsOf(fields).FirstOrDefault(f => f.Name == (string)field! && f.Group is not null)?.Info ?? infos[(string)field!];
         PivotArea Area(string key) => PivotCases.Member<PivotArea>((string)PivotCases.Must(step, key)!);
         int Index(string key) => (int)PivotCases.Must(step, key);
         PivotEntry Entry(JsonNode written) => written is JsonValue
@@ -147,9 +150,53 @@ public class PivotLayoutCaseTests
             var result = PivotLayoutEdits.SetValueField(layout, (int)index, value, infos, options);
             return (result.Layout, result);
         }
+        if (step["setGrouping"] is { } grouped)
+            return (PivotLayoutEdits.SetGrouping(layout, (string)grouped!, Grouping(step["grouping"], (string)grouped!), fields, options), null);
         if (step["choose"] is { } choice)
             return (PivotLayoutEdits.Choose(layout, PivotCases.Member<PivotLayoutChoice>((string)choice!)), null);
         throw new InvalidOperationException($"{step.ToJsonString()} names no edit the cases make.");
+    }
+
+    // What Group… is given, as a case writes it: {"kind": "range", "width": 10, "start": 0}, {"kind": "date", "units": ["month"]};
+    // null ungroups.
+    private static PivotGrouping? Grouping(JsonNode? written, string field)
+    {
+        if (written is null)
+            return null;
+        if ((string)written["kind"]! == "range")
+            return new PivotRangeGrouping((double)written["width"]!, (double?)written["start"], (double?)written["end"]);
+        return new PivotDateGrouping(
+            [.. written["units"]!.AsArray().Select(unit => PivotCases.Member<PivotDateUnit>((string)unit!))], (int?)written["days"],
+            written["start"] is { } start ? PivotDateGroup.DateOf((string)start!, "The start", field) : null,
+            written["end"] is { } end ? PivotDateGroup.DateOf((string)end!, "The end", field) : null);
+    }
+
+    // The same, as Group… opens with it: null for a field in no groups.
+    private static JsonObject? Written(PivotGrouping? grouping)
+    {
+        if (grouping is null)
+            return null;
+        var written = new JsonObject();
+        if (grouping is PivotRangeGrouping range)
+        {
+            written["kind"] = "range";
+            written["width"] = range.Width;
+            if (range.Start is { } from)
+                written["start"] = from;
+            if (range.End is { } to)
+                written["end"] = to;
+            return written;
+        }
+        var date = (PivotDateGrouping)grouping;
+        written["kind"] = "date";
+        written["units"] = new JsonArray([.. date.Units.Select(unit => JsonValue.Create(PivotCases.Name(unit)))]);
+        if (date.Days is { } days)
+            written["days"] = days;
+        if (date.Start is { } start)
+            written["start"] = PivotDateGroup.DateText(start);
+        if (date.End is { } end)
+            written["end"] = PivotDateGroup.DateText(end);
+        return written;
     }
 
     // Holds the case to the engine's answer, or writes the answer into it.

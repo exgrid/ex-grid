@@ -185,7 +185,7 @@ public sealed class SnapshotPivotSource : PivotSource
             return PivotItemPage.Refused(refusal);
         if (Held(query.SourceVersion) is not { } snapshot)
             return PivotItemPage.Refused(PivotSourceRefusal.SourceVersionNotHeld(query.SourceVersion));
-        var pass = new ItemsPass(snapshot, _bindings[query.Field], _slicing.RowsRead);
+        var pass = new ItemsPass(snapshot, FieldBinding.Under(_bindings, query.Group is { } group ? [group] : [])[query.Field], _slicing.RowsRead);
         await Slicer.Of(_slicing, cancellationToken).PassAsync(pass.RowCount, pass.Step).ConfigureAwait(false);
         return pass.Page(query, query.SourceVersion);
     }

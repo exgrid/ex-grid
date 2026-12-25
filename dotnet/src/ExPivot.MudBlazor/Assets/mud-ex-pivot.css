@@ -201,6 +201,11 @@
     min-height: 48px;
     overflow-y: auto;
 }
+/* Group…'s units of dates (ADR-0783), two to a line. */
+.mud-ex-pivot-group-units {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+}
 .mud-ex-pivot-panel .mud-ex-pivot-source,
 .mud-ex-pivot-panel .mud-ex-pivot-legend,
 .mud-ex-pivot-panel .mud-ex-pivot-note,

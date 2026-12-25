@@ -82,6 +82,7 @@ public static class PivotJson
                 }
                 json.WriteEndObject();
             }
+            PivotFieldGroupJson.WriteGroups(json, query.Groups);
         });
     }
 
@@ -145,6 +146,11 @@ public static class PivotJson
             if (query.Search is not null)
                 json.WriteString("search", query.Search);
             json.WriteNumber("max", query.Max);
+            if (query.Group is { } group)
+            {
+                json.WritePropertyName("group");
+                PivotFieldGroupJson.Write(json, group);
+            }
         });
     }
 
@@ -162,6 +168,9 @@ public static class PivotJson
             json.WriteString("sourceVersion", page.SourceVersion);
             WriteKeys(json, "items", page.Items);
             json.WriteNumber("total", page.Total);
+            // Written only where it is so (ADR-0783), as an answer's is.
+            if (page.WholeNumbers)
+                json.WriteBoolean("wholeNumbers", true);
         });
     }
 
@@ -185,6 +194,7 @@ public static class PivotJson
             }
             json.WriteNumber("start", query.Start);
             json.WriteNumber("count", query.Count);
+            PivotFieldGroupJson.WriteGroups(json, query.Groups);
         });
     }
 
@@ -443,6 +453,9 @@ public static class PivotJson
             for (var leaf = 0; leaf < leaves; leaf++)
                 json.WriteNumberValue(axis.ItemOfLeaf[leaf]);
             json.WriteEndArray();
+            // Written only where it is so (ADR-0783), so that an answer with no field in ranges is as before.
+            if (axis.WholeNumbers)
+                json.WriteBoolean("wholeNumbers", true);
             json.WriteEndObject();
         }
         json.WriteEndArray();
@@ -610,6 +623,7 @@ public static class PivotJson
         Int(root, "maxLeaves"))
     {
         Levels = ReadLevels(root),
+        Groups = Array(root, "groups").Select(PivotFieldGroupJson.Read).ToArray(),
     });
 
     /// <summary>
@@ -663,13 +677,16 @@ public static class PivotJson
         String(root, "field"),
         String(root, "sourceVersion"),
         OptionalString(root, "search"),
-        Int(root, "max")));
+        Int(root, "max"))
+    {
+        Group = root.TryGetProperty("group", out var group) ? PivotFieldGroupJson.Read(group) : null,
+    });
 
     /// <summary>A page of Items read back from <see cref="Write(PivotItemPage)"/>'s JSON.</summary>
     public static PivotItemPage ReadItemPage(string json) => Read(json, ItemPageType, root =>
         ReadRefusal(root) is { } refusal
             ? PivotItemPage.Refused(refusal)
-            : new PivotItemPage(String(root, "sourceVersion"), ReadKeys(root, "items"), Int(root, "total")));
+            : new PivotItemPage(String(root, "sourceVersion"), ReadKeys(root, "items"), Int(root, "total"), OptionalBool(root, "wholeNumbers")));
 
     /// <summary>A question for the records behind a cell read back from
     /// <see cref="Write(PivotDetailsQuery)"/>'s JSON.</summary>
@@ -684,6 +701,7 @@ public static class PivotJson
         HiddenPaths = Array(root, "hiddenPaths").Select(path => path.ValueKind == JsonValueKind.Array
             ? (IReadOnlyList<PivotFieldItem>)path.EnumerateArray().Select(ReadStep).ToArray()
             : throw new FormatException("A hidden path is an array of steps, the outermost first.")).ToArray(),
+        Groups = Array(root, "groups").Select(PivotFieldGroupJson.Read).ToArray(),
     });
 
     /// <summary>A page of the records behind a cell read back from
@@ -905,7 +923,7 @@ public static class PivotJson
                     throw new FormatException($"'{field}' lists the Item {item} twice; text Items are told apart ignoring case (ADR-0060).");
             }
             var itemOfLeaf = Column(axis, "leaves", leaves, element => IntValue(element, "leaves"));
-            return new PivotAnswerAxis(field, items, itemOfLeaf, leaves, levels);
+            return new PivotAnswerAxis(field, items, itemOfLeaf, leaves, levels, OptionalBool(axis, "wholeNumbers"));
         }).ToArray();
 
     private static PivotAnswerValues ReadValues(JsonElement element, long[] records, bool levels)
@@ -1232,6 +1250,8 @@ public static class PivotJson
         PivotSourceRefusalKind.AggregationNotOffered => "aggregationNotOffered",
         PivotSourceRefusalKind.SourceVersionNotHeld => "sourceVersionNotHeld",
         PivotSourceRefusalKind.PathsNotExcluded => "pathsNotExcluded",
+        PivotSourceRefusalKind.GroupsNotOffered => "groupsNotOffered",
+        PivotSourceRefusalKind.FieldNotGroupable => "fieldNotGroupable",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown PivotSourceRefusalKind."),
     };
 
@@ -1242,6 +1262,8 @@ public static class PivotJson
         "aggregationNotOffered" => PivotSourceRefusalKind.AggregationNotOffered,
         "sourceVersionNotHeld" => PivotSourceRefusalKind.SourceVersionNotHeld,
         "pathsNotExcluded" => PivotSourceRefusalKind.PathsNotExcluded,
+        "groupsNotOffered" => PivotSourceRefusalKind.GroupsNotOffered,
+        "fieldNotGroupable" => PivotSourceRefusalKind.FieldNotGroupable,
         _ => throw PivotLayoutJson.Unknown("refusal kind", text),
     };
 }

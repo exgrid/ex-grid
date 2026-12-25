@@ -82,6 +82,6 @@ public sealed class PivotChart
             throw new PivotChartException(PivotChartRefusal.TooManyRows, string.Create(CultureInfo.InvariantCulture,
                 $"The report has {metadata.RowCount} rows, more than the {MaxRows} a chart is read from."));
         }
-        return new PivotChartMaking(metadata, rows, source.Fields, options).Make();
+        return new PivotChartMaking(metadata, rows, metadata.Layout.FieldsOf(source.Fields), options).Make();
     }
 }

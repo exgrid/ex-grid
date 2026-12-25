@@ -192,15 +192,23 @@ internal sealed class PivotChartMaking(PivotReportMetadata metadata, IReadOnlyLi
             return ByName();
         if (captions is not [var only])
             return ByName($"Placed by name: the report has {(captions.Length == 0 ? "no row field" : Index(captions.Length) + " row fields")}, and only one can be placed by its values.");
+        var placed = fields.FirstOrDefault(field => field.Name == metadata.Layout.Rows[0].Field);
+        var group = metadata.Layout.Groups.FirstOrDefault(each => each.Name == metadata.Layout.Rows[0].Field);
+        // A group's Items are named by a range or a unit, and only a run of days starts on a date (ADR-0783).
+        var days = group is PivotDateGroup { Days: not null } run ? run : null;
+        if (group is not null && days is null)
+            return ByName($"Placed by name: {only} is in groups, which have no one value.");
         // A date part's Items are numbers that stand for names: 1 is Jan or the first quarter.
-        var keys = fields.FirstOrDefault(field => field.Name == metadata.Layout.Rows[0].Field)?.DatePart is null ? places.Select(place => place.Path[^1].Item).ToArray() : [];
+        var keys = placed?.DatePart is null ? places.Select(place => place.Path[^1].Item).ToArray() : [];
         if (keys.FirstOrDefault(key => key.Kind is PivotItemKind.Date or PivotItemKind.Number)?.Kind is not { } kind)
             return ByName($"Placed by name: {only} holds neither dates nor numbers.");
         double?[] at = [.. keys.Select(key => key.Kind != kind ? null : key.ToValue() switch
         {
+            // What lies before the start of a run of days or after its end is one Item each, and of no one date.
+            DateTime date when date.Date < days?.Start?.Date || date.Date > days?.End?.Date => (double?)null,
             DateTime date => date.Ticks / TimeSpan.TicksPerDay + (double)(date.Ticks % TimeSpan.TicksPerDay) / TimeSpan.TicksPerDay,
             double number => number,
-            _ => (double?)null,
+            _ => null,
         })];
         var without = at.Count(position => position is null);
         if (without > 0)

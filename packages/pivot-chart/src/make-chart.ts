@@ -6,8 +6,8 @@ import { ChartDefinition, type AppearanceKeys, type ChartAxisOptions, type Chart
 import { FormatCode } from '@ex-grid/core';
 import type { HeldNumberConventions } from '@ex-grid/data';
 import {
-    excelFormatCode, formatPivotFigure, pivotItemKeyId, pivotItemValue, pivotReportNumbers, pivotWord, pivotWordIds, type PivotAggregation, type PivotDisplayRow,
-    type PivotField, type PivotFieldItem, type PivotReportMetadata, type PivotShowValuesAs, type PivotValueField,
+    excelFormatCode, formatPivotFigure, pivotFieldsUnder, pivotItemKeyId, pivotItemValue, pivotReportNumbers, pivotWord, pivotWordIds, type PivotAggregation, type PivotDateGroup, type PivotDisplayRow,
+    type PivotField, type PivotFieldItem, type PivotItemKey, type PivotReportMetadata, type PivotShowValuesAs, type PivotValueField,
 } from '@ex-grid/pivot-engine';
 import type { PivotChart, PivotChartAcross, PivotChartCell, PivotChartKind, PivotChartOptions, PivotChartValueField, PivotChartValueOptions } from './chart-contract';
 import { defined, elementAt } from './must';
@@ -113,6 +113,12 @@ function dayNumber(ticks: bigint): number {
     return Number(ticks / ticksPerDay) + Number(ticks % ticksPerDay) / Number(ticksPerDay);
 }
 
+// Whether an Item of a run of days is what lies before its start or after its end: one Item each, and of no one date.
+function isOutside(key: PivotItemKey, { start, end }: PivotDateGroup): boolean {
+    const day = typeof key.value === 'string' ? key.value.slice(0, 10) : undefined;
+    return day !== undefined && ((start !== undefined && day < start.slice(0, 10)) || (end !== undefined && end.slice(0, 10) < day));
+}
+
 function acrossOf(places: readonly Place[], metadata: PivotReportMetadata, fields: readonly PivotField[], grandTotal: string, across: PivotChartAcross,
     down: boolean): Across {
     const captions = metadata.layout.rows.map(({ field }) => captionOf(field, fields));
@@ -132,13 +138,19 @@ function acrossOf(places: readonly Place[], metadata: PivotReportMetadata, field
     if (captions.length !== 1 || only === undefined) {
         return byName([`Placed by name: the report has ${captions.length === 0 ? 'no row field' : `${String(captions.length)} row fields`}, and only one can be placed by its values.`]);
     }
-    // A date part's Items are numbers that stand for names: 1 is Jan or the first quarter.
     const [placement] = metadata.layout.rows;
-    const keys = fields.find(({ name }) => name === placement?.field)?.datePart === undefined ? places.map(place => elementAt(place.path, place.path.length - 1).item) : [];
+    const field = fields.find(({ name }) => name === placement?.field);
+    // A group's Items are named by a range or a unit, and only a run of days starts on a date (ADR-0783).
+    const group = field?.group;
+    const days = group?.kind === 'date' && group.days !== undefined ? group : undefined;
+    if (group !== undefined && days === undefined) return byName([`Placed by name: ${only} is in groups, which have no one value.`]);
+    // A date part's Items are numbers that stand for names: 1 is Jan or the first quarter.
+    const keys = field?.datePart === undefined ? places.map(place => elementAt(place.path, place.path.length - 1).item) : [];
     const kind = keys.find(key => key.kind === 'date' || key.kind === 'number')?.kind;
     if (kind === undefined) return byName([`Placed by name: ${only} holds neither dates nor numbers.`]);
     const positions = keys.map(key => {
         if (key.kind !== kind) return undefined;
+        if (days !== undefined && isOutside(key, days)) return undefined;
         const value = pivotItemValue(key);
         return typeof value === 'bigint' ? dayNumber(value) : typeof value === 'number' ? value : undefined;
     });
@@ -187,9 +199,10 @@ function filterNotes(metadata: PivotReportMetadata, fields: readonly PivotField[
 const errorNote = (count: number): string =>
     `${String(count)} ${count === 1 ? 'figure is an error value' : 'figures are error values'} in the report and ${count === 1 ? 'is' : 'are'} not drawn.`;
 
-/** The chart of a report held whole, as its layout and `options` say it is drawn. */
-export function chartOfReport(metadata: PivotReportMetadata, rows: readonly PivotDisplayRow[], fields: readonly PivotField[],
+/** The chart of a report held whole, as its layout and `options` say it is drawn; `offered` is what its source offers. */
+export function chartOfReport(metadata: PivotReportMetadata, rows: readonly PivotDisplayRow[], offered: readonly PivotField[],
     options: PivotChartOptions): PivotChart {
+    const fields = pivotFieldsUnder(offered, metadata.layout.groups);
     const { across = 'names', down = false } = options;
     const words = metadata.settings.words;
     const labels = rowLabels(metadata, rows);

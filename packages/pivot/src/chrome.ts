@@ -205,6 +205,70 @@ export interface PivotValueFilterSlotContext extends PivotPanelSlotContext {
     readonly setBasis: (index: number) => void;
 }
 
+/** A unit of dates Group… offers, and whether the draft groups by it. */
+export interface PivotGroupUnitView {
+    /** What it is called: "Months". */
+    readonly label: string;
+    /** Whether the draft groups by it. */
+    readonly chosen: boolean;
+}
+
+/** What Group… shows now (ADR-0783): a new object at each change, and the same one otherwise. One panel draws both kinds,
+ * as Excel's Grouping dialog does: ranges of numbers show `width`, dates show `units` and `days`. */
+export interface PivotGroupView {
+    /** The panel's title: "Grouping (Age)". */
+    readonly title: string;
+    /** Whether the field holds dates: grouped by `units`, and not by a `width`. */
+    readonly dates: boolean;
+    /** The type of the inputs the start and the end are typed in: `text` for numbers, and the browser's `date` for dates,
+     * or `datetime-local` where a layout made in code gives one a time. */
+    readonly boundType: 'text' | 'date' | 'datetime-local';
+    /** The words before the start. */
+    readonly startLabel: string;
+    /** The draft's start as typed: a number in the pivot's locale, or a date as its input writes one, `2026-01-31`. Empty
+     * for no start. */
+    readonly start: string;
+    /** The words before the end. */
+    readonly endLabel: string;
+    /** The draft's end, as `start` is. Empty for no end. */
+    readonly end: string;
+    /** The words before the width, and before the units. */
+    readonly byLabel: string;
+    /** The draft's width as typed, a number in the pivot's locale; empty for dates. */
+    readonly width: string;
+    /** The units, the smallest first, any number of them chosen; empty for numbers. */
+    readonly units: readonly PivotGroupUnitView[];
+    /** The words before the number of days. */
+    readonly daysLabel: string;
+    /** The draft's number of days as typed; empty for numbers. */
+    readonly days: string;
+    /** Whether the number of days may be set: Days is the one unit chosen, as in Excel. */
+    readonly daysEnabled: boolean;
+    /** What is said of the start and the end while the smallest and the largest value are asked for, and why they could
+     * not be told; absent otherwise. */
+    readonly note?: string;
+    /** Why OK last refused, in words; absent otherwise. */
+    readonly refusal?: string;
+}
+
+/** What Group…'s contents are handed (ADR-0783): a row or column field's ranges, or its units of dates. A request for the
+ * keyboard is for the first control, the start. OK pressed while the smallest and the largest value are on their way
+ * groups once they are known. */
+export interface PivotGroupSlotContext extends PivotPanelSlotContext {
+    /** What the panel shows now. */
+    readonly view: () => PivotGroupView;
+    /** Sets the draft's start as it is typed; empty for none. */
+    readonly setStart: (text: string) => void;
+    /** Sets the draft's end as it is typed; empty for none. */
+    readonly setEnd: (text: string) => void;
+    /** Sets the draft's width as it is typed. */
+    readonly setWidth: (text: string) => void;
+    /** Chooses a unit of dates or leaves it, by its index in the view's `units`. */
+    readonly setUnit: (index: number, chosen: boolean) => void;
+    /** Sets the draft's number of days as it is typed. */
+    readonly setDays: (text: string) => void;
+}
+
 /** A choice a panel offers: its value, its words, and whether it may be chosen. */
 export interface PivotChoice<T> {
     /** The choice. */
@@ -658,6 +722,8 @@ export interface PivotChrome {
     readonly labelFilter?: PivotChromeSlot<PivotLabelFilterSlotContext>;
     /** Value Filters… and Top 10… of a row or column field. */
     readonly valueFilter?: PivotChromeSlot<PivotValueFilterSlotContext>;
+    /** Group… of a row or column field. */
+    readonly group?: PivotChromeSlot<PivotGroupSlotContext>;
     /** The Pivot Toolbar above the report. */
     readonly toolbar?: PivotChromeSlot<PivotToolbarSlotContext>;
     /** The report filter band, on the Pivot Toolbar's left. */
@@ -673,8 +739,8 @@ export interface PivotChrome {
     readonly detailsDialog?: PivotChromeSlot<PivotDetailsDialogSlotContext>;
 }
 
-const slotNames: readonly Exclude<keyof PivotChrome, 'stylesheets'>[] = ['grid', 'menu', 'itemFilter', 'fieldSettings', 'valueFieldSettings', 'labelFilter', 'valueFilter', 'toolbar', 'reportFilters', 'staleReport', 'fieldList',
-    'detailsTabs', 'detailsDialog'];
+const slotNames: readonly Exclude<keyof PivotChrome, 'stylesheets'>[] = ['grid', 'menu', 'itemFilter', 'fieldSettings', 'valueFieldSettings', 'labelFilter', 'valueFilter', 'group', 'toolbar', 'reportFilters', 'staleReport',
+    'fieldList', 'detailsTabs', 'detailsDialog'];
 
 /** A pivot's `chrome`, checked as a script may hand it: an object whose slots are each a mount function, and whose
  * `grid` is an object the report grid checks. */

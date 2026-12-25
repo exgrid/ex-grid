@@ -219,7 +219,7 @@ export class SlottedFieldList {
         const fields = model.fields
             .filter(field => search === '' || lowered(field.caption, locale).includes(search))
             .map((field): PivotFieldListFieldView => {
-                const counted = model.counts?.countOf(field.name);
+                const counted = field.group === undefined ? model.counts?.countOf(field.name) : undefined; // no count was made of its groups (ADR-0783)
                 const written = counted === undefined ? undefined : formatPivotCount(counted, locale);
                 const placed = placementOf(layout, field.name);
                 return Object.freeze({

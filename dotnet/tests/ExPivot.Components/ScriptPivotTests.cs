@@ -405,6 +405,24 @@ public class ScriptPivotTests : BunitContext
         Assert.Equal(day.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture), item[1].GetProperty("bigint").GetString());
     }
 
+    [Fact] // ADR-0783 (PV-73), ADR-0412: the groups of a field are no Items its Order Key was given for, so none is asked for their keys
+    public async Task ADR0783_the_groups_of_a_field_with_an_order_key_cross_without_keys()
+    {
+        var source = PivotSource.From(SalesData.Records, [
+            new PivotField<Sale>("Day", PivotFieldType.Date, _ => new DateTime(2026, 10, 28)) { OrderKey = item => ((DateTime)item).Ticks },
+            .. SalesData.Fields,
+        ]);
+        Pivot(source);
+        var month = new PivotDateGroup("Day", PivotDateUnit.Month);
+
+        var answer = await Bridge().Value.Aggregate(1, 1, PivotJson.Write(new PivotQuery(rows: [new PivotQueryField("Day")]) { Groups = [month] }));
+        var page = await Bridge().Value.Items(1, 2, PivotJson.Write(new PivotItemsQuery("Day", PivotJson.ReadAnswer(answer).SourceVersion, max: 10) { Group = month }));
+
+        Assert.DoesNotContain('\n', answer);
+        Assert.DoesNotContain('\n', page);
+        Assert.Equal([PivotItemKey.Number(10)], PivotJson.ReadItemPage(page).Items);
+    }
+
     [Fact] // ADR-0412: a field's Order Key, a .NET function, crosses as the key of each Item an answer names, as the browser compares it
     public async Task ADR0412_an_order_key_crosses_as_each_answered_items_key()
     {

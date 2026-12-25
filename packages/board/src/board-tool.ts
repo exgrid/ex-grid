@@ -10,7 +10,7 @@ import {
     jsonRawText, jsonStringText, JsonTextError, readJsonText, type BoardInput, type DataShape, type EnteredColumn, type JsonValue, type Snapshot,
     type SnapshotDecimal,
 } from '@ex-grid/data';
-import { aggregationTitle } from '@ex-grid/pivot-engine';
+import { aggregationTitle, type PivotLayout } from '@ex-grid/pivot-engine';
 import { CellAddress, CellRange, Culture } from '@ex-grid/sheet-engine';
 import { BoardDiff, BoardEnteredChange, BoardSheetChange, sameSorts } from './board-diff';
 import { sayFigures } from './board-figures';
@@ -590,6 +590,14 @@ function openedOn(spec: GridViewSpecReading): string {
     return filter === undefined || Object.keys(filter.columns).length === 0 ? '' : `; opened filtered on ${and(Object.keys(filter.columns).map(name => headerOf(spec, name)))}`;
 }
 
+// A field a pivot places, as the answer says it: a Field Group by the field it groups and how (ADR-0783).
+function placedAs(layout: PivotLayout, name: string): string {
+    const group = layout.groups?.find(each => each.name === name);
+    if (group === undefined) return name;
+    if (group.kind === 'range') return `${group.field} in ranges of ${jsonDoubleText(group.width)}`;
+    return `${group.field} by ${group.days === undefined ? group.unit : `${group.days} days`}`;
+}
+
 function sayView(view: BoundView): string {
     const { id, title } = view.view;
     const named = title === '' ? id : `${id} ("${title}")`;
@@ -606,9 +614,9 @@ function sayView(view: BoundView): string {
         case 'pivot': {
             const layout = view.layout;
             const parts: string[] = [];
-            if (layout.rows.length > 0) parts.push(`rows ${and(layout.rows.map(f => f.field))}`);
-            if (layout.columns.length > 0) parts.push(`columns ${and(layout.columns.map(f => f.field))}`);
-            if (layout.filters.length > 0) parts.push(`filtered by ${and(layout.filters.map(f => f.field))}`);
+            if (layout.rows.length > 0) parts.push(`rows ${and(layout.rows.map(f => placedAs(layout, f.field)))}`);
+            if (layout.columns.length > 0) parts.push(`columns ${and(layout.columns.map(f => placedAs(layout, f.field)))}`);
+            if (layout.filters.length > 0) parts.push(`filtered by ${and(layout.filters.map(f => placedAs(layout, f.field)))}`);
             parts.push(layout.values.length === 0 ? 'no values' : `values ${and(layout.values.map(v => `${aggregationTitle(v.aggregation)} of ${v.field}`))}`);
             const rows = view.snapshot === undefined ? 'a report' : count(view.snapshot.rowCount, 'row');
             return `${named} is a pivot of ${rows} of ${view.view.input}: ${parts.join('; ')}.`;
@@ -1230,7 +1238,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
       "required": ["version"],
       "description": "A pivot layout, its fields named by the input's columns. Every member left out takes Excel's default.",
       "properties": {
-        "version": { "enum": [1, 2, 3], "description": "3 with a valuesPosition; else 2 where a field has a labelFilter or a valueFilter; else 1." },
+        "version": { "enum": [1, 2, 3, 4], "description": "4 with groups; else 3 with a valuesPosition; else 2 where a field has a labelFilter or a valueFilter; else 1." },
         "form": { "enum": ["compact", "outline", "tabular"], "description": "How row labels are set out; by default compact." },
         "valuesAxis": { "enum": ["columns", "rows"], "description": "Where two or more values stand; by default across the columns." },
         "valuesPosition": { "type": "integer", "minimum": 0, "description": "How many of the valuesAxis' fields the values stand under: 0 divides the whole report into one block for each value. By default all of them, so the values stand side by side under each item." },
@@ -1249,7 +1257,34 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
           "items": { "$ref": "#/$defs/pivotField" },
           "description": "Fields across the columns, outermost first."
         },
-        "values": { "type": "array", "items": { "$ref": "#/$defs/pivotValue" } }
+        "values": { "type": "array", "items": { "$ref": "#/$defs/pivotValue" } },
+        "groups": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/pivotGroup" },
+          "description": "Excel's Group…: a number column in ranges, or a date column by year, quarter, month and so on. A field placed under a group's name has the groups for its items."
+        }
+      }
+    },
+    "pivotGroup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "field", "kind"],
+      "description": "A date column in two units is two groups with the same start and end: the smallest under the column's own name, each larger one under a name such as Years (date).",
+      "properties": {
+        "name": { "type": "string", "description": "What rows, columns and filters place it by; the column's own name puts its groups in its place." },
+        "field": { "type": "string", "description": "The input column it groups." },
+        "kind": { "enum": ["range", "date"], "description": "range for a column of numbers, date for a column of dates." },
+        "width": { "type": "number", "exclusiveMinimum": 0, "description": "How wide a range is; range alone, and required there." },
+        "unit": { "enum": ["year", "quarter", "month", "day", "hour", "minute", "second"], "description": "The unit; date alone, and required there." },
+        "days": { "type": "integer", "minimum": 1, "maximum": 32767, "description": "How many days a group holds, 7 for weeks; for the unit day alone." },
+        "start": {
+          "anyOf": [{ "type": "number" }, { "type": "string" }],
+          "description": "Where the first group starts, a number or a date such as 2026-01-01; what is before it is one item. By default no start."
+        },
+        "end": {
+          "anyOf": [{ "type": "number" }, { "type": "string" }],
+          "description": "Where the last group ends, itself in it; what is after it is one item. By default no end."
+        }
       }
     },
     "pivotField": {

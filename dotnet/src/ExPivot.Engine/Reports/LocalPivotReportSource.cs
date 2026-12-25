@@ -225,6 +225,7 @@ public sealed class LocalPivotReportSource : PivotReportSource
                     LabelWidths = widths,
                     ChangeMarks = marks,
                     FilteredItems = PivotValueFilters.JudgedHiding(request.Layout, report.Layout),
+                    WholeNumbers = [.. cube.WholeNumbers],
                 };
                 var next = new HeldReport(metadata, report, _source, fields);
                 last = next;
@@ -455,11 +456,12 @@ public sealed class LocalPivotReportSource : PivotReportSource
         cancellationToken.ThrowIfCancellationRequested();
         var held = Held(query.Version);
         if (held is null) return new(query.Version, "", [], 0, NotHeld(query.Version));
-        var field = held.Fields.FirstOrDefault(field => field.Name == query.Field);
+        var groups = held.Report.Layout.Groups;
+        var field = PivotFieldGroups.Under(held.Fields, groups).FirstOrDefault(field => field.Name == query.Field);
         if (field is null || query.Max < 0)
             return new(query.Version, held.Metadata.SourceVersion, [], 0,
                 new(PivotReportRefusalKind.InvalidRequest, "Items needs a declared field and nonnegative cap."));
-        var page = await held.Source.ItemsAsync(new(query.Field, held.Metadata.SourceVersion, query.Search, query.Max),
+        var page = await held.Source.ItemsAsync(new(query.Field, held.Metadata.SourceVersion, query.Search, query.Max) { Group = groups.Named(query.Field) },
             cancellationToken).ConfigureAwait(false);
         if (page.IsRefused)
             return new(query.Version, held.Metadata.SourceVersion, [], 0,

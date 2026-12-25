@@ -4,6 +4,8 @@
 // than half-read it. Both engines write one document as one text, to the byte: a string spelt as
 // System.Text.Json's default encoder spells it, a double in its shortest round-trip form.
 
+import type { PivotFieldGroup } from '../layout/field-group';
+import { fieldGroupJson, readFieldGroup } from '../layout/field-group-json';
 import { decimalText, type SnapshotDecimal } from '@ex-grid/data';
 import { noExtremes, noSum, PartColumns } from '../aggregates/parts';
 import {
@@ -31,7 +33,8 @@ const version = 1;
 const dateFormat = "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF";
 const fieldTypes: readonly PivotFieldType[] = ['text', 'number', 'date', 'boolean'];
 const dateParts: readonly PivotDatePart[] = ['year', 'quarter', 'month'];
-const refusalKinds: readonly PivotSourceRefusalKind[] = ['tooManyLeaves', 'unknownField', 'aggregationNotOffered', 'sourceVersionNotHeld', 'pathsNotExcluded'];
+const refusalKinds: readonly PivotSourceRefusalKind[] = ['tooManyLeaves', 'unknownField', 'aggregationNotOffered', 'sourceVersionNotHeld', 'pathsNotExcluded', 'groupsNotOffered',
+    'fieldNotGroupable'];
 
 type Members = [string, string][];
 
@@ -182,7 +185,14 @@ function axesJson(axes: readonly PivotAnswerAxis[], leafCount: number): string {
         ['field', jsonString(axis.field)],
         ['items', keysJson(axis.items)],
         ['leaves', leavesOf(leafCount, leaf => String(axis.itemAt(leaf)))],
+        // Written only where it is so (ADR-0783), so that an answer with no field in ranges is as before.
+        ...(axis.wholeNumbers ? [['wholeNumbers', 'true'] as [string, string]] : []),
     ])));
+}
+
+// The Field Groups a question carries, written only where there are any (ADR-0783), so that one without is as before.
+function groupsMembers(groups: readonly PivotFieldGroup[] | undefined): Members {
+    return groups === undefined ? [] : [['groups', jsonArray(groups.map(fieldGroupJson))]];
 }
 
 // A detail value by its field's declared type; a value of another type is tagged with its own.
@@ -344,7 +354,7 @@ function axesOf(root: JsonObject, name: string, leafCount: number, levels: boole
                 throw new PivotFormatError(`${levels ? 'Cell' : 'Leaf'} ${leaf} names Item ${item} of '${field}', which has ${items.length}.`);
             }
         });
-        return new PivotAnswerAxis(field, items, Object.freeze(itemOfLeaf));
+        return new PivotAnswerAxis(field, items, Object.freeze(itemOfLeaf), optionalBool(axis, 'wholeNumbers'));
     });
 }
 
@@ -671,6 +681,7 @@ export const PivotJson = Object.freeze({
             ['values', jsonArray(query.values.map(value => jsonObject([['field', jsonString(value.field)], ['parts', partsJson(value.parts)]])))],
             ['maxLeaves', int32Json(query.maxLeaves, 'maxLeaves')],
             ...(query.levels === undefined ? [] : [['levels', levelsJson(query.levels)] as [string, string]]),
+            ...groupsMembers(query.groups),
         ]);
     },
 
@@ -695,13 +706,15 @@ export const PivotJson = Object.freeze({
         const members: Members = [['field', jsonString(query.field)], ['sourceVersion', jsonString(query.sourceVersion)]];
         if (query.search !== undefined) members.push(['search', jsonString(query.search)]);
         members.push(['max', int32Json(query.max, 'max')]);
+        if (query.group !== undefined) members.push(['group', fieldGroupJson(query.group)]);
         return document('itemsQuery', members);
     },
 
     /** A page of Items, or a refusal, as JSON. */
     writeItemPage(page: PivotItemPage): string {
         if (page.refusal !== undefined) return document('itemPage', refusalMembers(page.refusal));
-        return document('itemPage', [['sourceVersion', jsonString(page.sourceVersion)], ['items', keysJson(page.items)], ['total', int32Json(page.total, 'total')]]);
+        return document('itemPage', [['sourceVersion', jsonString(page.sourceVersion)], ['items', keysJson(page.items)], ['total', int32Json(page.total, 'total')],
+            ...(page.wholeNumbers ? [['wholeNumbers', 'true'] as [string, string]] : [])]);
     },
 
     /** A question for the records behind a cell, as JSON. */
@@ -715,6 +728,7 @@ export const PivotJson = Object.freeze({
             ...(query.hiddenPaths.length === 0 ? [] : [['hiddenPaths', jsonArray(query.hiddenPaths.map(pathJson))] as [string, string]]),
             ['start', int32Json(query.start, 'start')],
             ['count', int32Json(query.count, 'count')],
+            ...groupsMembers(query.groups),
         ]);
     },
 
@@ -779,6 +793,7 @@ export const PivotJson = Object.freeze({
             values: objects(root, 'values').map(value => ({ field: string(value, 'field'), parts: partsOf(value) })),
             maxLeaves: int32(root, 'maxLeaves'),
             ...levelsOf(root),
+            groups: entries(root, 'groups').map(readFieldGroup),
         }));
     },
 
@@ -809,7 +824,9 @@ export const PivotJson = Object.freeze({
     readItemsQuery(json: string): PivotItemsQuery {
         return read(json, 'itemsQuery', root => {
             const search = optionalString(root, 'search');
-            return pivotItemsQuery({ field: string(root, 'field'), sourceVersion: string(root, 'sourceVersion'), ...(search === undefined ? {} : { search }), max: int32(root, 'max') });
+            const group = member(root, 'group');
+            return pivotItemsQuery({ field: string(root, 'field'), sourceVersion: string(root, 'sourceVersion'), ...(search === undefined ? {} : { search }), max: int32(root, 'max'),
+                ...(group === undefined ? {} : { group: readFieldGroup(group) }) });
         });
     },
 
@@ -818,7 +835,7 @@ export const PivotJson = Object.freeze({
         return read(json, 'itemPage', root => {
             const refusal = refusalOf(root);
             return refusal === undefined
-                ? PivotItemPage.of(string(root, 'sourceVersion'), keysOf(root, 'items'), int32(root, 'total'))
+                ? PivotItemPage.of(string(root, 'sourceVersion'), keysOf(root, 'items'), int32(root, 'total'), optionalBool(root, 'wholeNumbers'))
                 : PivotItemPage.refused(refusal);
         });
     },
@@ -836,6 +853,7 @@ export const PivotJson = Object.freeze({
             }),
             start: int32(root, 'start'),
             count: int32(root, 'count'),
+            groups: entries(root, 'groups').map(readFieldGroup),
         }));
     },
 

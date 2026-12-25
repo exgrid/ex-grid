@@ -1,0 +1,938 @@
+{
+  "about": "Group… and Ungroup as edits of a layout (ADR-0783, PV-72 and PV-74): `setGrouping` groups a field as `grouping` says, or ungroups it where that is null; `opens` reads what Group… would open with after the step. The answers are written by the C# engine.",
+  "kind": "pivotLayoutEdits",
+  "data": "orders",
+  "locale": "en-US",
+  "words": "english",
+  "cases": [
+    {
+      "name": "ADR-0783 (PV-72): ranges take the field's own place, and the same again is the layout given",
+      "layout": {
+        "rows": [{"field": "Customer"}, {"field": "Age", "sort": {"direction": "descending"}, "subtotals": false}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "edits": [
+        {"setGrouping": "Age", "grouping": {"kind": "range", "width": 10}, "opens": "Age", "report": true},
+        {"setGrouping": "Age", "grouping": {"kind": "range", "width": 10}, "on": "previous"},
+        {
+          "setGrouping": "Age",
+          "grouping": {"kind": "range", "width": 5, "start": 0, "end": 100},
+          "opens": "Age",
+          "on": "previous"
+        },
+        {"setGrouping": "Age", "grouping": null, "opens": "Age", "on": "previous"}
+      ],
+      "expect": [
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 10}],
+            "filters": [],
+            "rows": [{"field": "Customer"}, {"field": "Age", "sort": {"direction": "descending"}, "subtotals": false}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}]
+          },
+          "grouping": {"kind": "range", "width": 10},
+          "report": {
+            "headers": ["Row Labels", "Sum of Amount"],
+            "lines": [
+              "g [-]Ann || 1",
+              "i   0-9 || 1",
+              "g [-]Bob || 2",
+              "i   10-19 || 2",
+              "g [-]Cy || 4",
+              "i   20-29 || 4",
+              "g [-]Dee || 8",
+              "i   20-29 || 8",
+              "g [-]Eve || 16",
+              "i   60-69 || 16",
+              "g [-]Fay || 32",
+              "i   100-109 || 32",
+              "g [-]Gus || 64",
+              "i   (blank) || 64",
+              "t Grand Total || 127"
+            ],
+            "spans": [],
+            "captions": ["Sum of Amount"]
+          }
+        },
+        {"same": true},
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 5, "start": 0, "end": 100}],
+            "filters": [],
+            "rows": [{"field": "Customer"}, {"field": "Age", "sort": {"direction": "descending"}, "subtotals": false}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}]
+          },
+          "grouping": {"kind": "range", "width": 5, "start": 0, "end": 100}
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "filters": [],
+            "rows": [{"field": "Customer"}, {"field": "Age", "sort": {"direction": "descending"}, "subtotals": false}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}]
+          },
+          "grouping": null
+        }
+      ]
+    },
+    {
+      "name": "ADR-0783 (PV-72): of dates the smallest unit takes the field's place, and each larger one is a field placed before it",
+      "layout": {
+        "rows": [{"field": "Customer"}, {"field": "Placed"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "edits": [
+        {
+          "setGrouping": "Placed",
+          "grouping": {"kind": "date", "units": ["month", "year", "quarter"]},
+          "opens": "Placed"
+        },
+        {"setGrouping": "Placed", "grouping": {"kind": "date", "units": ["year", "month"]}, "report": true},
+        {
+          "setGrouping": "Placed",
+          "grouping": {"kind": "date", "units": ["day"], "days": 7, "start": "2026-01-01"},
+          "opens": "Placed"
+        }
+      ],
+      "expect": [
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "groups": [
+              {"name": "Years (Placed)", "field": "Placed", "kind": "date", "unit": "year"},
+              {"name": "Quarters (Placed)", "field": "Placed", "kind": "date", "unit": "quarter"},
+              {"name": "Placed", "field": "Placed", "kind": "date", "unit": "month"}
+            ],
+            "filters": [],
+            "rows": [
+              {"field": "Customer"},
+              {"field": "Years (Placed)"},
+              {"field": "Quarters (Placed)"},
+              {"field": "Placed"}
+            ],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}]
+          },
+          "grouping": {"kind": "date", "units": ["year", "quarter", "month"]}
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "groups": [
+              {"name": "Years (Placed)", "field": "Placed", "kind": "date", "unit": "year"},
+              {"name": "Placed", "field": "Placed", "kind": "date", "unit": "month"}
+            ],
+            "filters": [],
+            "rows": [{"field": "Customer"}, {"field": "Years (Placed)"}, {"field": "Placed"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}]
+          },
+          "report": {
+            "headers": ["Row Labels", "Sum of Amount"],
+            "lines": [
+              "g [-]Ann || 1",
+              "g   [-]2025 || 1",
+              "i     Dec || 1",
+              "g [-]Bob || 2",
+              "g   [-]2026 || 2",
+              "i     Jan || 2",
+              "g [-]Cy || 4",
+              "g   [-]2026 || 4",
+              "i     Jan || 4",
+              "g [-]Dee || 8",
+              "g   [-]2026 || 8",
+              "i     Feb || 8",
+              "g [-]Eve || 16",
+              "g   [-]2024 || 16",
+              "i     Feb || 16",
+              "g [-]Fay || 32",
+              "g   [-]2026 || 32",
+              "i     Dec || 32",
+              "g [-]Gus || 64",
+              "g   [-](blank) || 64",
+              "i     (blank) || 64",
+              "t Grand Total || 127"
+            ],
+            "spans": [],
+            "captions": ["Sum of Amount"]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "groups": [
+              {"name": "Placed", "field": "Placed", "kind": "date", "unit": "day", "days": 7, "start": "2026-01-01"}
+            ],
+            "filters": [],
+            "rows": [{"field": "Customer"}, {"field": "Placed"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}]
+          },
+          "grouping": {"kind": "date", "units": ["day"], "days": 7, "start": "2026-01-01"}
+        }
+      ]
+    },
+    {
+      "name": "ADR-0783 (PV-72): applied again, a unit still chosen keeps its place and its name, and one no longer chosen leaves",
+      "layout": {"rows": [{"field": "Placed"}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "edits": [
+        {"setGrouping": "Placed", "grouping": {"kind": "date", "units": ["year", "quarter", "month"]}},
+        {
+          "move": {"area": "rows", "index": 0},
+          "to": "columns",
+          "index": 0,
+          "field": "Years (Placed)",
+          "on": "previous"
+        },
+        {"setGrouping": "Placed", "grouping": {"kind": "date", "units": ["year", "month"]}, "on": "previous"},
+        {
+          "setGrouping": "Placed",
+          "grouping": {"kind": "date", "units": ["year", "quarter", "month", "day"]},
+          "on": "previous"
+        },
+        {"setGrouping": "Placed", "grouping": null, "on": "previous"}
+      ],
+      "expect": [
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "groups": [
+              {"name": "Years (Placed)", "field": "Placed", "kind": "date", "unit": "year"},
+              {"name": "Quarters (Placed)", "field": "Placed", "kind": "date", "unit": "quarter"},
+              {"name": "Placed", "field": "Placed", "kind": "date", "unit": "month"}
+            ],
+            "filters": [],
+            "rows": [{"field": "Years (Placed)"}, {"field": "Quarters (Placed)"}, {"field": "Placed"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "groups": [
+              {"name": "Years (Placed)", "field": "Placed", "kind": "date", "unit": "year"},
+              {"name": "Quarters (Placed)", "field": "Placed", "kind": "date", "unit": "quarter"},
+              {"name": "Placed", "field": "Placed", "kind": "date", "unit": "month"}
+            ],
+            "filters": [],
+            "rows": [{"field": "Quarters (Placed)"}, {"field": "Placed"}],
+            "columns": [{"field": "Years (Placed)"}],
+            "values": [{"field": "Amount", "aggregation": "sum"}]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "groups": [
+              {"name": "Years (Placed)", "field": "Placed", "kind": "date", "unit": "year"},
+              {"name": "Placed", "field": "Placed", "kind": "date", "unit": "month"}
+            ],
+            "filters": [],
+            "rows": [{"field": "Placed"}],
+            "columns": [{"field": "Years (Placed)"}],
+            "values": [{"field": "Amount", "aggregation": "sum"}]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "groups": [
+              {"name": "Years (Placed)", "field": "Placed", "kind": "date", "unit": "year"},
+              {"name": "Quarters (Placed)", "field": "Placed", "kind": "date", "unit": "quarter"},
+              {"name": "Months (Placed)", "field": "Placed", "kind": "date", "unit": "month"},
+              {"name": "Placed", "field": "Placed", "kind": "date", "unit": "day"}
+            ],
+            "filters": [],
+            "rows": [{"field": "Quarters (Placed)"}, {"field": "Months (Placed)"}, {"field": "Placed"}],
+            "columns": [{"field": "Years (Placed)"}],
+            "values": [{"field": "Amount", "aggregation": "sum"}]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "filters": [],
+            "rows": [{"field": "Placed"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0783 (PV-72): a unit chosen again whose field was taken out of the report stays out of it",
+      "layout": {"rows": [{"field": "Placed"}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "edits": [
+        {"setGrouping": "Placed", "grouping": {"kind": "date", "units": ["year", "month"]}},
+        {"untick": "Years (Placed)", "on": "previous"},
+        {
+          "setGrouping": "Placed",
+          "grouping": {"kind": "date", "units": ["year", "month"], "end": "2026-12-31"},
+          "on": "previous"
+        },
+        {"setGrouping": "Placed", "grouping": {"kind": "date", "units": ["year"]}, "on": "previous"}
+      ],
+      "expect": [
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "groups": [
+              {"name": "Years (Placed)", "field": "Placed", "kind": "date", "unit": "year"},
+              {"name": "Placed", "field": "Placed", "kind": "date", "unit": "month"}
+            ],
+            "filters": [],
+            "rows": [{"field": "Years (Placed)"}, {"field": "Placed"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "groups": [
+              {"name": "Years (Placed)", "field": "Placed", "kind": "date", "unit": "year"},
+              {"name": "Placed", "field": "Placed", "kind": "date", "unit": "month"}
+            ],
+            "filters": [],
+            "rows": [{"field": "Placed"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "groups": [
+              {"name": "Years (Placed)", "field": "Placed", "kind": "date", "unit": "year", "end": "2026-12-31"},
+              {"name": "Placed", "field": "Placed", "kind": "date", "unit": "month", "end": "2026-12-31"}
+            ],
+            "filters": [],
+            "rows": [{"field": "Placed"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "groups": [{"name": "Placed", "field": "Placed", "kind": "date", "unit": "year"}],
+            "filters": [],
+            "rows": [{"field": "Placed"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0783 (PV-74): the settings that name an Item go with the Items, and the others stay",
+      "layout": {
+        "rows": [
+          {"field": "Age", "hiddenItems": [{"kind": "number", "value": "4"}], "sort": {"direction": "descending"}},
+          {"field": "Customer"}
+        ],
+        "columns": [{"field": "Placed", "labelFilter": {"comparison": "contains", "value": "2026"}}],
+        "values": [
+          {"field": "Amount", "aggregation": "sum"},
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "differenceFrom",
+            "baseField": "Age",
+            "baseItem": {"kind": "number", "value": "4"}
+          },
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "differenceFrom",
+            "baseField": "Age",
+            "baseItem": "previous"
+          }
+        ]
+      },
+      "edits": [
+        {"setGrouping": "Age", "grouping": {"kind": "range", "width": 10}},
+        {"setGrouping": "Placed", "grouping": {"kind": "date", "units": ["year", "month"]}}
+      ],
+      "expect": [
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 10}],
+            "filters": [],
+            "rows": [{"field": "Age", "sort": {"direction": "descending"}}, {"field": "Customer"}],
+            "columns": [{"field": "Placed", "labelFilter": {"comparison": "contains", "value": "2026"}}],
+            "values": [
+              {"field": "Amount", "aggregation": "sum"},
+              {"field": "Amount", "aggregation": "sum"},
+              {
+                "field": "Amount",
+                "aggregation": "sum",
+                "showValuesAs": "differenceFrom",
+                "baseField": "Age",
+                "baseItem": "previous"
+              }
+            ]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "groups": [
+              {"name": "Years (Placed)", "field": "Placed", "kind": "date", "unit": "year"},
+              {"name": "Placed", "field": "Placed", "kind": "date", "unit": "month"}
+            ],
+            "filters": [],
+            "rows": [
+              {"field": "Age", "sort": {"direction": "descending"}, "hiddenItems": [{"kind": "number", "value": "4"}]},
+              {"field": "Customer"}
+            ],
+            "columns": [{"field": "Years (Placed)"}, {"field": "Placed"}],
+            "values": [
+              {"field": "Amount", "aggregation": "sum"},
+              {
+                "field": "Amount",
+                "aggregation": "sum",
+                "showValuesAs": "differenceFrom",
+                "baseField": "Age",
+                "baseItem": {"kind": "number", "value": "4"}
+              },
+              {
+                "field": "Amount",
+                "aggregation": "sum",
+                "showValuesAs": "differenceFrom",
+                "baseField": "Age",
+                "baseItem": "previous"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0783 (PV-74): a Base Field that leaves with its group takes the calculation with it",
+      "layout": {
+        "groups": [
+          {"name": "Years (Placed)", "field": "Placed", "kind": "date", "unit": "year"},
+          {"name": "Placed", "field": "Placed", "kind": "date", "unit": "month"}
+        ],
+        "rows": [{"field": "Years (Placed)"}, {"field": "Placed"}],
+        "values": [
+          {"field": "Amount", "aggregation": "sum", "showValuesAs": "runningTotalIn", "baseField": "Years (Placed)"},
+          {"field": "Amount", "aggregation": "max", "showValuesAs": "runningTotalIn", "baseField": "Placed"}
+        ]
+      },
+      "edits": [
+        {"setGrouping": "Placed", "grouping": {"kind": "date", "units": ["month"]}},
+        {"setGrouping": "Placed", "grouping": null}
+      ],
+      "expect": [
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "groups": [{"name": "Placed", "field": "Placed", "kind": "date", "unit": "month"}],
+            "filters": [],
+            "rows": [{"field": "Placed"}],
+            "columns": [],
+            "values": [
+              {"field": "Amount", "aggregation": "sum"},
+              {"field": "Amount", "aggregation": "max", "showValuesAs": "runningTotalIn", "baseField": "Placed"}
+            ]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "filters": [],
+            "rows": [{"field": "Placed"}],
+            "columns": [],
+            "values": [
+              {"field": "Amount", "aggregation": "sum"},
+              {"field": "Amount", "aggregation": "max", "showValuesAs": "runningTotalIn", "baseField": "Placed"}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0783 (PV-74): the settings of groups that stay as they are stay with them",
+      "layout": {
+        "groups": [
+          {"name": "Years (Placed)", "field": "Placed", "kind": "date", "unit": "year"},
+          {"name": "Placed", "field": "Placed", "kind": "date", "unit": "month"}
+        ],
+        "rows": [
+          {"field": "Years (Placed)", "hiddenItems": [{"kind": "number", "value": "2024"}]},
+          {"field": "Placed", "hiddenItems": [{"kind": "number", "value": "12"}]}
+        ],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "edits": [
+        {"setGrouping": "Placed", "grouping": {"kind": "date", "units": ["year", "day"]}},
+        {"setGrouping": "Placed", "grouping": {"kind": "date", "units": ["year", "month"], "start": "2025-01-01"}}
+      ],
+      "expect": [
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "groups": [
+              {"name": "Years (Placed)", "field": "Placed", "kind": "date", "unit": "year"},
+              {"name": "Placed", "field": "Placed", "kind": "date", "unit": "day"}
+            ],
+            "filters": [],
+            "rows": [
+              {"field": "Years (Placed)", "hiddenItems": [{"kind": "number", "value": "2024"}]},
+              {"field": "Placed"}
+            ],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "groups": [
+              {"name": "Years (Placed)", "field": "Placed", "kind": "date", "unit": "year", "start": "2025-01-01"},
+              {"name": "Placed", "field": "Placed", "kind": "date", "unit": "month", "start": "2025-01-01"}
+            ],
+            "filters": [],
+            "rows": [{"field": "Years (Placed)"}, {"field": "Placed"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0783: a field that stands in Filters or nowhere is grouped too, and placed nowhere else",
+      "layout": {
+        "filters": [{"field": "Placed"}],
+        "rows": [{"field": "Customer"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "edits": [
+        {"setGrouping": "Placed", "grouping": {"kind": "date", "units": ["year", "month"]}},
+        {"setGrouping": "Age", "grouping": {"kind": "range", "width": 10}},
+        {"tick": "Age", "on": "previous"},
+        {"tick": "Age"}
+      ],
+      "expect": [
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "groups": [
+              {"name": "Years (Placed)", "field": "Placed", "kind": "date", "unit": "year"},
+              {"name": "Placed", "field": "Placed", "kind": "date", "unit": "month"}
+            ],
+            "filters": [{"field": "Years (Placed)"}, {"field": "Placed"}],
+            "rows": [{"field": "Customer"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 10}],
+            "filters": [{"field": "Placed"}],
+            "rows": [{"field": "Customer"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "groups": [{"name": "Age", "field": "Age", "kind": "range", "width": 10}],
+            "filters": [{"field": "Placed"}],
+            "rows": [{"field": "Customer"}, {"field": "Age"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "filters": [{"field": "Placed"}],
+            "rows": [{"field": "Customer"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Age", "aggregation": "sum"}]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0783: groups stand on the outer side of Σ Values where their field does",
+      "layout": {
+        "valuesAxis": "columns",
+        "valuesPosition": 1,
+        "columns": [{"field": "Placed"}, {"field": "Customer"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Age", "aggregation": "sum"}]
+      },
+      "edits": [
+        {"setGrouping": "Placed", "grouping": {"kind": "date", "units": ["year", "month"]}},
+        {"move": {"area": "columns", "index": 1}, "to": "columns", "index": 2, "field": "Placed", "on": "previous"},
+        {"setGrouping": "Placed", "grouping": {"kind": "date", "units": ["quarter", "month"]}, "on": "previous"}
+      ],
+      "expect": [
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "valuesPosition": 2,
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "groups": [
+              {"name": "Years (Placed)", "field": "Placed", "kind": "date", "unit": "year"},
+              {"name": "Placed", "field": "Placed", "kind": "date", "unit": "month"}
+            ],
+            "filters": [],
+            "rows": [],
+            "columns": [{"field": "Years (Placed)"}, {"field": "Placed"}, {"field": "Customer"}],
+            "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Age", "aggregation": "sum"}]
+          }
+        },
+        {"same": true},
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "valuesPosition": 2,
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "groups": [
+              {"name": "Quarters (Placed)", "field": "Placed", "kind": "date", "unit": "quarter"},
+              {"name": "Placed", "field": "Placed", "kind": "date", "unit": "month"}
+            ],
+            "filters": [],
+            "rows": [],
+            "columns": [{"field": "Quarters (Placed)"}, {"field": "Placed"}, {"field": "Customer"}],
+            "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Age", "aggregation": "sum"}]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0783: a group with a name of its own takes no place in Values",
+      "layout": {
+        "groups": [
+          {"name": "Years (Placed)", "field": "Placed", "kind": "date", "unit": "year"},
+          {"name": "Placed", "field": "Placed", "kind": "date", "unit": "month"}
+        ],
+        "rows": [{"field": "Years (Placed)"}, {"field": "Placed"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "edits": [
+        {"place": "Years (Placed)", "area": "values", "index": 1},
+        {"move": {"area": "rows", "index": 0}, "to": "values", "index": 0, "field": "Years (Placed)"},
+        {"move": {"area": "rows", "index": 1}, "to": "values", "index": 0, "field": "Placed"},
+        {"place": "Placed", "area": "values", "index": 0}
+      ],
+      "expect": [
+        {"same": true},
+        {"same": true},
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "groups": [
+              {"name": "Years (Placed)", "field": "Placed", "kind": "date", "unit": "year"},
+              {"name": "Placed", "field": "Placed", "kind": "date", "unit": "month"}
+            ],
+            "filters": [],
+            "rows": [{"field": "Years (Placed)"}],
+            "columns": [],
+            "values": [{"field": "Placed", "aggregation": "count"}, {"field": "Amount", "aggregation": "sum"}]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "groups": [
+              {"name": "Years (Placed)", "field": "Placed", "kind": "date", "unit": "year"},
+              {"name": "Placed", "field": "Placed", "kind": "date", "unit": "month"}
+            ],
+            "filters": [],
+            "rows": [{"field": "Years (Placed)"}, {"field": "Placed"}],
+            "columns": [],
+            "values": [{"field": "Placed", "aggregation": "count"}, {"field": "Amount", "aggregation": "sum"}]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0783: what cannot be a grouping is refused, saying why",
+      "layout": {"rows": [{"field": "Age"}, {"field": "Placed"}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "edits": [
+        {"setGrouping": "Age", "grouping": {"kind": "range", "width": 0}},
+        {"setGrouping": "Age", "grouping": {"kind": "range", "width": 10, "start": 5, "end": 4}},
+        {"setGrouping": "Placed", "grouping": {"kind": "date", "units": []}},
+        {"setGrouping": "Placed", "grouping": {"kind": "date", "units": ["day"], "days": 0}},
+        {"setGrouping": "Placed", "grouping": {"kind": "date", "units": ["month"], "days": 3}},
+        {"setGrouping": "Placed", "grouping": {"kind": "date", "units": ["month"], "start": "2026-02-30"}},
+        {
+          "setGrouping": "Placed",
+          "grouping": {"kind": "date", "units": ["month"], "start": "2026-02-01", "end": "2026-01-31"}
+        },
+        {"setGrouping": "Weight", "grouping": {"kind": "range", "width": 1}},
+        {"setGrouping": "Age", "grouping": {"kind": "range", "width": 0.001, "start": 10000000000000}}
+      ],
+      "expect": [
+        {"refusal": "outOfRange", "saying": "The ranges of 'Age' are wider than 0, not 0 (ADR-0783)."},
+        {"refusal": "outOfRange", "saying": "The ranges of 'Age' end at 4, before they start at 5 (ADR-0783)."},
+        {"refusal": "argument", "saying": "'Placed' is grouped by at least one unit of dates (ADR-0783)."},
+        {"refusal": "outOfRange", "saying": "A group of days holds from 1 to 32767 of them, not 0 (ADR-0783)."},
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "groups": [{"name": "Placed", "field": "Placed", "kind": "date", "unit": "month"}],
+            "filters": [],
+            "rows": [{"field": "Age"}, {"field": "Placed"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}]
+          }
+        },
+        {
+          "refusal": "argument",
+          "saying": "The start of 'Placed' is a date, 2026-01-31 or 2026-01-31T09:00:00, not '2026-02-30' (ADR-0783)."
+        },
+        {
+          "refusal": "outOfRange",
+          "saying": "The groups of 'Placed' end at 2026-01-31, before they start at 2026-02-01 (ADR-0783)."
+        },
+        {
+          "refusal": "argument",
+          "saying": "'Weight' is no field of the source, and only those are grouped (ADR-0783)."
+        },
+        {
+          "refusal": "outOfRange",
+          "saying": "Ranges of 0.001 are too narrow for 'Age' at 10000000000000: a number that large does not tell one from the next (ADR-0783)."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0783: the fields of the larger units are named in the report's words",
+      "locale": "ja-JP",
+      "words": "japanese",
+      "layout": {"rows": [{"field": "Placed"}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "edits": [
+        {
+          "setGrouping": "Placed",
+          "grouping": {"kind": "date", "units": ["year", "quarter", "month", "day", "hour", "minute", "second"]}
+        }
+      ],
+      "expect": [
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "groups": [
+              {"name": "年 (Placed)", "field": "Placed", "kind": "date", "unit": "year"},
+              {"name": "四半期 (Placed)", "field": "Placed", "kind": "date", "unit": "quarter"},
+              {"name": "月 (Placed)", "field": "Placed", "kind": "date", "unit": "month"},
+              {"name": "日 (Placed)", "field": "Placed", "kind": "date", "unit": "day"},
+              {"name": "時 (Placed)", "field": "Placed", "kind": "date", "unit": "hour"},
+              {"name": "分 (Placed)", "field": "Placed", "kind": "date", "unit": "minute"},
+              {"name": "Placed", "field": "Placed", "kind": "date", "unit": "second"}
+            ],
+            "filters": [],
+            "rows": [
+              {"field": "年 (Placed)"},
+              {"field": "四半期 (Placed)"},
+              {"field": "月 (Placed)"},
+              {"field": "日 (Placed)"},
+              {"field": "時 (Placed)"},
+              {"field": "分 (Placed)"},
+              {"field": "Placed"}
+            ],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0783: a name a field of the source has is taken by none of the groups",
+      "fields": [
+        {"name": "Years (Placed)", "of": "Customer", "type": "text"},
+        {"name": "Placed", "type": "date"},
+        {"name": "Amount", "type": "number"}
+      ],
+      "layout": {"rows": [{"field": "Placed"}], "values": [{"field": "Amount", "aggregation": "sum"}]},
+      "edits": [{"setGrouping": "Placed", "grouping": {"kind": "date", "units": ["year", "month"]}}],
+      "expect": [
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "groups": [
+              {"name": "Years (Placed) 2", "field": "Placed", "kind": "date", "unit": "year"},
+              {"name": "Placed", "field": "Placed", "kind": "date", "unit": "month"}
+            ],
+            "filters": [],
+            "rows": [{"field": "Years (Placed) 2"}, {"field": "Placed"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}]
+          }
+        }
+      ]
+    }
+  ]
+}

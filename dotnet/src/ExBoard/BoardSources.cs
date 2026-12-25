@@ -58,7 +58,8 @@ public sealed class BoardSource(Func<CancellationToken, ValueTask<DataShape>> sh
     /// a pivot over a Snapshot: the values of <see cref="BoardCellsQuery.On"/> of every row of
     /// <paramref name="data"/> the narrowing lets through and any of the cells stands for. A cell is over
     /// the rows whose values are the Items its paths name, so a cell on a subtotal stands for every Item
-    /// below it and a grand total for every row; an Item the layout hides is under none.
+    /// below it and a grand total for every row; an Item the layout hides is under none, and one of a field the layout
+    /// groups stands for every value in the group (ADR-0783).
     /// </summary>
     /// <exception cref="ArgumentException">A cell names a field, or the link a column, that the data does not hold.</exception>
     public static LinkCondition ValuesUnder(Snapshot data, BoardCellsQuery query)
@@ -68,19 +69,21 @@ public sealed class BoardSource(Func<CancellationToken, ValueTask<DataShape>> sh
         var snapshot = data;
         // The rows the narrowing lets through, read in place rather than copied.
         IEnumerable<int> through = query.Narrowing.Count == 0 ? Enumerable.Range(0, data.Rows.Count) : Narrowing.Positions(data, query.Narrowing);
-        var hidden = PivotQuery.For(query.Layout).Placed.Where(f => f.HiddenItems.Count > 0 && snapshot.TryGetColumn(f.Field, out _))
-            .Select(f => (Column: snapshot[f.Field], Hidden: f.HiddenItems.ToHashSet())).ToArray();
+        // The Item a row's value is of a field the layout places: its group, where the layout groups the field (ADR-0783).
+        PivotItemKey Item(SnapshotRow row, (SnapshotColumn Column, PivotFieldGroup? Group) field) => PivotItemKey.For(snapshot.ValueAt(row, field.Column), field.Group);
+        var hidden = PivotQuery.For(query.Layout).Placed.Where(f => f.HiddenItems.Count > 0 && snapshot.TryGetColumn(BoardDiff.SourceField(query.Layout, f.Field), out _))
+            .Select(f => (Field: (snapshot[BoardDiff.SourceField(query.Layout, f.Field)], BoardDiff.GroupNamed(query.Layout, f.Field)), Hidden: f.HiddenItems.ToHashSet())).ToArray();
         // The cells grouped by the fields their paths name, each group a set of the Items they name
         // there, so a row's keys are read once and looked up, not compared with every cell. A step naming
         // no column of the data would constrain nothing, and so let through rows the cell does not stand for.
-        var groups = new Dictionary<string, (SnapshotColumn[] Columns, HashSet<PivotItemKey[]> Items)>(StringComparer.Ordinal);
+        var groups = new Dictionary<string, ((SnapshotColumn Column, PivotFieldGroup? Group)[] Fields, HashSet<PivotItemKey[]> Items)>(StringComparer.Ordinal);
         foreach (var cell in query.Cells)
         {
             var steps = cell.Items.ToArray();
             var fields = string.Join("\u001f", steps.Select(i => i.Field));
             if (!groups.TryGetValue(fields, out var group))
             {
-                group = (steps.Select(i => snapshot.TryGetColumn(i.Field, out var column) ? column
+                group = (steps.Select(i => snapshot.TryGetColumn(BoardDiff.SourceField(query.Layout, i.Field), out var column) ? (column, BoardDiff.GroupNamed(query.Layout, i.Field))
                     : throw new ArgumentException($"A cell names field '{i.Field}', which pivot '{query.View}' does not read from its data.", nameof(query))).ToArray(),
                     new HashSet<PivotItemKey[]>(BoundBoard.ItemsComparer.Instance));
                 groups.Add(fields, group);
@@ -93,9 +96,9 @@ public sealed class BoardSource(Func<CancellationToken, ValueTask<DataShape>> sh
         foreach (var position in through)
         {
             var row = snapshot.Rows[position];
-            if (hidden.Any(h => h.Hidden.Contains(PivotItemKey.For(snapshot.ValueAt(row, h.Column)))))
+            if (hidden.Any(h => h.Hidden.Contains(Item(row, h.Field))))
                 continue;
-            if (groups.Values.Any(g => g.Items.Contains([.. g.Columns.Select(c => PivotItemKey.For(snapshot.ValueAt(row, c)))])))
+            if (groups.Values.Any(g => g.Items.Contains([.. g.Fields.Select(field => Item(row, field))])))
                 tuples.Add([.. columns.Select(c => snapshot.ValueAt(row, c))]);
         }
         return new LinkCondition(query.On, tuples);

@@ -192,6 +192,10 @@ export class RazorBoardSlots {
                 return view.kind === 'pivot' ? view.handle?.gridAround(element) : undefined;
             },
             holdSettled: element => hold(views.of(element), element),
+            returnKeyboard: element => {
+                const view = views.of(element);
+                if (view.kind === 'pivot') view.handle?.returnKeyboard(element);
+            },
         };
         const { order: pivotOrder, keyboardBack: pivotKeyboardBack } = pivotSlotHostOptions(pivotGrids);
         if (pivotOrder === undefined || pivotKeyboardBack === undefined) {

@@ -66,6 +66,7 @@ export function valueFilterQuestion(working: PivotLayout, step: ValueFilterStep,
         columns: step.axis === 'rows' ? across : own,
         filters,
         values: [{ field: valueField.field, aggregation: valueField.aggregation }],
+        ...(working.groups === undefined ? {} : { groups: working.groups }),
     });
     const paths = new Map([...own, ...across].map(each => [each.field, hiddenPathsOf(working, each.field)] as const));
     const layout = withHiddenPaths(asked, paths);

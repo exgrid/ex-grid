@@ -124,7 +124,7 @@ class StandIns implements BoardMounts {
         this.pivots.push(made);
         return {
             ...made.handle(), openDetails: unused('open the records of a cell'), gridAround: unused('find a pivot\'s grid'),
-            holdSettled: unused('hold a pivot\'s Settled Mark'),
+            holdSettled: unused('hold a pivot\'s Settled Mark'), returnKeyboard: unused('give a pivot\'s grid the keyboard'),
         };
     };
 

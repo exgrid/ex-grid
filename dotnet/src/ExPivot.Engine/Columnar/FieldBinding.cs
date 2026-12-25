@@ -45,11 +45,12 @@ internal readonly struct BoundColumn(SnapshotColumn column, ValueRole role)
 /// </summary>
 internal sealed class FieldBinding
 {
-    public FieldBinding(PivotField field, BoundColumn[] columns, PivotDatePart? part)
+    public FieldBinding(PivotField field, BoundColumn[] columns, PivotDatePart? part, FieldGrouping? grouping = null)
     {
         Field = field;
         Columns = columns;
         Part = part;
+        Grouping = grouping;
         Single = columns.Length == 1 ? columns[0] : null;
     }
 
@@ -64,6 +65,24 @@ internal sealed class FieldBinding
 
     /// <summary>The part of the Date column the field is, or null.</summary>
     public PivotDatePart? Part { get; }
+
+    /// <summary>The groups its values are sorted into (ADR-0783), or null.</summary>
+    public FieldGrouping? Grouping { get; }
+
+    /// <summary>The bindings of the fields a question places (ADR-0783): the source's, with each Field Group's under its
+    /// name, reading its field's columns. A field in Values is read from the source's own.</summary>
+    public static IReadOnlyDictionary<string, FieldBinding> Under(IReadOnlyDictionary<string, FieldBinding> bindings, IReadOnlyList<PivotFieldGroup> groups)
+    {
+        if (groups.Count == 0)
+            return bindings;
+        var under = new Dictionary<string, FieldBinding>(bindings, StringComparer.Ordinal);
+        foreach (var group in groups)
+        {
+            var source = bindings[group.Field];
+            under[group.Name] = new FieldBinding(source.Field.In(group), source.Columns, null, group.Grouping);
+        }
+        return under;
+    }
 
     public static ValueRole RoleOf(SnapshotKind kind) => kind switch
     {

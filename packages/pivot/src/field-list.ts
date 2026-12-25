@@ -45,7 +45,7 @@ export interface FieldListEdit {
 export interface FieldListModel {
     /** The pane's layout: the one last asked for, or the one the report shows. */
     readonly layout: PivotLayout;
-    /** The fields the source offers. */
+    /** The fields the source offers, in the groups `layout` has them in (ADR-0783). */
     readonly fields: readonly PivotField[];
     /** Each Value Field's caption under `layout`. */
     readonly valueCaptions: readonly string[];
@@ -406,7 +406,7 @@ export class FieldListView {
                 }
                 const { item, box, count, filtered } = drawn;
                 box.checked = placesField(model.layout, field.name);
-                const counted = model.counts?.countOf(field.name);
+                const counted = field.group === undefined ? model.counts?.countOf(field.name) : undefined; // no count was made of its groups (ADR-0783)
                 if (counted === undefined) {
                     count.remove();
                 } else {

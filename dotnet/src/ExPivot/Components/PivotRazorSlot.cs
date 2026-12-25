@@ -27,6 +27,7 @@ internal static class PivotRazorSlot
         (PivotScriptSlots.ValueFieldSettings, "valueFieldSettings"),
         (PivotScriptSlots.LabelFilter, "labelFilter"),
         (PivotScriptSlots.ValueFilter, "valueFilter"),
+        (PivotScriptSlots.Group, "group"),
         (PivotScriptSlots.FieldList, "fieldList"),
         (PivotScriptSlots.DetailsTabs, "detailsTabs"),
         (PivotScriptSlots.DetailsDialog, "detailsDialog"),
@@ -91,6 +92,7 @@ internal static class PivotRazorSlot
             PivotScriptSlots.ValueFieldSettings => ValueFieldSettingsViewOf(json),
             PivotScriptSlots.LabelFilter => LabelFilterViewOf(json),
             PivotScriptSlots.ValueFilter => ValueFilterViewOf(json),
+            PivotScriptSlots.Group => GroupViewOf(json),
             PivotScriptSlots.FieldList => FieldListViewOf(json),
             PivotScriptSlots.DetailsTabs => new PivotDetailsTabsView(
                 ScriptJson.Text(json, "name"),
@@ -212,6 +214,32 @@ internal static class PivotRazorSlot
             ScriptJson.Text(words, "cancel"));
     }
 
+    private static PivotGroupView GroupViewOf(JsonElement json)
+    {
+        var words = json.GetProperty("words");
+        return new PivotGroupView(
+            ScriptJson.Text(json, "title"),
+            json.GetProperty("dates").GetBoolean(),
+            ScriptJson.Text(json, "boundType"),
+            ScriptJson.Text(json, "startLabel"),
+            ScriptJson.Text(json, "start"),
+            ScriptJson.Text(json, "endLabel"),
+            ScriptJson.Text(json, "end"),
+            ScriptJson.Text(json, "byLabel"),
+            ScriptJson.Text(json, "width"),
+            [.. json.GetProperty("units").EnumerateArray().Select(unit => new PivotGroupUnitView(
+                ScriptJson.Text(unit, "label"),
+                unit.GetProperty("chosen").GetBoolean()))],
+            ScriptJson.Text(json, "daysLabel"),
+            ScriptJson.Text(json, "days"),
+            json.GetProperty("daysEnabled").GetBoolean(),
+            TextOrNull(json, "note"),
+            TextOrNull(json, "refusal"),
+            ScriptJson.Text(words, "label"),
+            ScriptJson.Text(words, "ok"),
+            ScriptJson.Text(words, "cancel"));
+    }
+
     private static PivotLabelFilterView LabelFilterViewOf(JsonElement json)
     {
         var words = json.GetProperty("words");
@@ -306,6 +334,7 @@ internal static class PivotRazorSlot
             (PivotScriptSlots.ValueFieldSettings, PivotValueFieldSettingsView settings) => chrome.ValueFieldSettings(settings),
             (PivotScriptSlots.LabelFilter, PivotLabelFilterView filter) => chrome.LabelFilter(filter),
             (PivotScriptSlots.ValueFilter, PivotValueFilterView filter) => chrome.ValueFilter(filter),
+            (PivotScriptSlots.Group, PivotGroupView group) => chrome.Group(group),
             (PivotScriptSlots.FieldList, PivotFieldListView list) => chrome.FieldList(list),
             (PivotScriptSlots.DetailsTabs, PivotDetailsTabsView tabs) => chrome.DetailsTabs(tabs),
             (PivotScriptSlots.DetailsDialog, PivotDetailsDialogView dialog) => chrome.DetailsDialog(dialog),

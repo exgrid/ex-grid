@@ -83,6 +83,11 @@ public interface IPivotChrome
     /// and no handler of its own.</summary>
     RenderFragment? ValueFilter(PivotValueFilterView view) => null;
 
+    /// <summary>Group… when the Script Core draws the pivot (ADR-0783, ADR-0410), for a Chrome that names
+    /// <see cref="PivotScriptSlots.Group"/>: its controls marked with <see cref="PivotScriptSlotAttributes"/>, and no
+    /// handler of its own.</summary>
+    RenderFragment? Group(PivotGroupView view) => null;
+
     /// <summary>The PivotTable Fields pane when the Script Core draws the pivot (ADR-0410), for a Chrome that names
     /// <see cref="PivotScriptSlots.FieldList"/>: its fields, Areas and controls marked with
     /// <see cref="PivotScriptSlotAttributes"/>, and no handler of its own, the drags' included.</summary>

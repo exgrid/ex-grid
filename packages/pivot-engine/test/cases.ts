@@ -293,10 +293,10 @@ export function tenor(given: string): number | undefined {
 
 /** A layout as the layout's JSON writes one, its version left out. */
 export function layoutOf(written: Json): PivotLayout {
-    // A layout that places Σ Values is written as version 3 (ADR-0782), and one with a Label or Value Filter as version 2
+    // A layout that groups a field is written as version 4 (ADR-0783), one that places Σ Values as version 3 (ADR-0782), and one with a Label or Value Filter as version 2
     // (ADR-0641), as the engine writes them.
     const json = JSON.stringify(written);
-    const version = json.includes('"valuesPosition"') ? 3 : /"(labelFilter|valueFilter)"/.test(json) ? 2 : 1;
+    const version = json.includes('"groups"') ? 4 : json.includes('"valuesPosition"') ? 3 : /"(labelFilter|valueFilter)"/.test(json) ? 2 : 1;
     return readPivotLayoutJson(JSON.stringify({ version, ...object(written) }));
 }
 

@@ -27,6 +27,12 @@ internal sealed class ItemsPass
 
     public long RowCount { get; }
 
+    /// <summary>The refusal, when the field holds a value its groups take none of (ADR-0783).</summary>
+    public PivotSourceRefusal? Refusal { get; private set; }
+
+    /// <summary>Whether every number of a field in ranges is whole (ADR-0783).</summary>
+    public bool WholeNumbers => _space.WholeNumbers;
+
     public bool Step(long from, long to)
     {
         _rowsRead?.Invoke(to - from);
@@ -48,6 +54,11 @@ internal sealed class ItemsPass
                 var at = offset + done;
                 var items = _buffer.AsSpan(0, n);
                 _space.Map(slice, at, items, removed);
+                if (_space.Ungroupable is { } ungroupable)
+                {
+                    Refusal = RowValues.Ungroupable(_space.Binding, _snapshot, slice, ungroupable);
+                    return false;
+                }
                 if (_rows.Length < _space.Count)
                     Array.Resize(ref _rows, Math.Max(_space.Count, _rows.Length * 2));
                 for (var i = 0; i < n; i++)
@@ -90,12 +101,14 @@ internal sealed class ItemsPass
     /// case, in the source's invariant order, at most as many as asked, with how many there are.</summary>
     public PivotItemPage Page(PivotItemsQuery query, string sourceVersion)
     {
+        if (Refusal is not null)
+            return PivotItemPage.Refused(Refusal);
         IEnumerable<ItemKey> matches = Keys();
         if (query.Search is { } search)
             matches = matches.Where(key => key.ToPublic().Value?.Contains(search, StringComparison.OrdinalIgnoreCase) == true);
         var sorted = matches.ToList();
         sorted.Sort(ItemKey.CompareInvariant);
-        return new PivotItemPage(sourceVersion, [.. sorted.Take(query.Max).Select(key => key.ToPublic())], sorted.Count);
+        return new PivotItemPage(sourceVersion, [.. sorted.Take(query.Max).Select(key => key.ToPublic())], sorted.Count, WholeNumbers);
     }
 }
 
@@ -116,6 +129,7 @@ internal sealed class DetailsPass
     {
         _snapshot = snapshot;
         _order = snapshot.Rows;
+        bindings = FieldBinding.Under(bindings, query.Groups);
         _conditions = [.. query.RowItems.Concat(query.ColumnItems).Select(step => (bindings[step.Field], ItemKey.FromPublic(step.Item)))];
         _hidden = [.. query.HiddenItems.Where(h => h.HiddenItems.Count > 0)
             .Select(h => (bindings[h.Field], h.HiddenItems.Select(ItemKey.FromPublic).ToHashSet()))];
@@ -183,8 +197,33 @@ internal sealed class DetailsPass
 /// <summary>One row's value of one field, read from a Snapshot's slices.</summary>
 internal static class RowValues
 {
-    /// <summary>The Item a row's value belongs to (ADR-0060), as <see cref="ItemSpace"/> maps it.</summary>
+    /// <summary>The refusal of a question that groups a field whose row holds a value its groups take none of
+    /// (ADR-0783).</summary>
+    public static PivotSourceRefusal Ungroupable(FieldBinding binding, Snapshot snapshot, in SnapshotSlice slice, int offset)
+    {
+        var group = (binding.Grouping ?? throw new InvalidOperationException($"Internal: '{binding.Name}' is in no groups.")).Group;
+        var value = OwnKeyAt(binding, snapshot, slice, offset).ToPublic().Value;
+        return PivotSourceRefusal.FieldNotGroupable(group.Field, group is PivotDateGroup date
+            ? $"'{group.Field}' holds '{value}', which is not a date, and only dates are grouped by {PivotDateGroup.UnitName(date.Unit)} (ADR-0783)."
+            : $"'{group.Field}' holds '{value}', which is not a number, and only numbers are grouped into ranges (ADR-0783).");
+    }
+
+    /// <summary>The Item a row's value belongs to (ADR-0060), as <see cref="ItemSpace"/> maps it: the field's group of it
+    /// where the question groups the field (ADR-0783).</summary>
     public static ItemKey KeyAt(FieldBinding binding, Snapshot snapshot, in SnapshotSlice slice, int offset)
+    {
+        var key = OwnKeyAt(binding, snapshot, slice, offset);
+        return binding.Grouping switch
+        {
+            { IsRange: true } ranges when key.Kind == PivotItemKind.Number => ItemKey.OfNumber(ranges.ItemOfNumber(key.Number)),
+            { IsRange: false, AreDays: true } days when key.Kind == PivotItemKind.Date => ItemKey.OfDate(new DateTime(days.ItemOfDate(key.Ticks))),
+            { IsRange: false } units when key.Kind == PivotItemKind.Date => ItemKey.OfNumber(units.ItemOfDate(key.Ticks)),
+            _ => key,
+        };
+    }
+
+    /// <summary>The Item of a row's own value, whatever groups the question sorts it into.</summary>
+    private static ItemKey OwnKeyAt(FieldBinding binding, Snapshot snapshot, in SnapshotSlice slice, int offset)
     {
         foreach (var bound in binding.Columns)
         {

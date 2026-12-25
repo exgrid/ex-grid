@@ -8,6 +8,9 @@ import { createSnapshot, SnapshotError, type Snapshot, type SnapshotColumn, type
 import { declaredFields, datePartTitle, type PivotField, type PivotRecordField } from '../fields/pivot-field';
 import { ItemKeys, type ItemKey } from '../items/item-key';
 import { isDecimal, readRecordValue, type RecordValue } from '../items/record-value';
+import { groupedField } from '../fields/grouped-fields';
+import { FieldGrouping } from '../groups/grouping';
+import type { PivotFieldGroup } from '../layout/field-group';
 import type { PivotDatePart, PivotFieldType } from '../layout/pivot-enums';
 import { defined, elementAt, unreachable } from '../must';
 import { datePartOf } from '../words/pivot-words';
@@ -21,10 +24,24 @@ export interface FieldBinding {
     /** The one column, when the field reads one. */
     readonly single: SnapshotColumn | undefined;
     readonly part: PivotDatePart | undefined;
+    /** The groups its values are sorted into (ADR-0783). */
+    readonly grouping: FieldGrouping | undefined;
 }
 
 function bindingOf(field: PivotField, columns: readonly SnapshotColumn[]): FieldBinding {
-    return Object.freeze({ field, columns, single: columns.length === 1 ? columns[0] : undefined, part: field.datePart });
+    return Object.freeze({ field, columns, single: columns.length === 1 ? columns[0] : undefined, part: field.datePart, grouping: undefined });
+}
+
+/** The bindings of the fields a question places (ADR-0783): the source's, with each Field Group's under its name, reading
+ * its field's columns. A field in Values is read from the source's own. */
+export function bindingsUnder(bindings: ReadonlyMap<string, FieldBinding>, groups: readonly PivotFieldGroup[] | undefined): ReadonlyMap<string, FieldBinding> {
+    if (groups === undefined || groups.length === 0) return bindings;
+    const under = new Map(bindings);
+    for (const group of groups) {
+        const base = defined(bindings.get(group.field), `the field '${group.field}' is bound`);
+        under.set(group.name, Object.freeze({ ...base, field: groupedField(base.field, group), grouping: FieldGrouping.of(group) }));
+    }
+    return under;
 }
 
 /** The field type a Snapshot column's kind declares by default. */
@@ -262,8 +279,22 @@ export function datePartOfTicks(part: PivotDatePart, ticks: bigint): number {
     return datePartOf(part, parts.year, parts.month);
 }
 
-/** The Item a row's value belongs to (ADR-0060), as the Item space maps it. */
+/** The Item a row's value belongs to (ADR-0060), as the Item space maps it: the field's group of it where the question
+ * groups the field (ADR-0783). */
 export function itemKeyAt(binding: FieldBinding, row: number): ItemKey {
+    const key = ungroupedKeyAt(binding, row);
+    const grouping = binding.grouping;
+    if (grouping === undefined) return key;
+    if (key.kind === 'number' && grouping.takes('number')) return ItemKeys.number(grouping.itemOfNumber(key.number));
+    if (key.kind === 'date' && grouping.takes('date')) {
+        const item = grouping.itemOfDate(key.ticks);
+        return typeof item === 'number' ? ItemKeys.number(item) : ItemKeys.date(item);
+    }
+    return key;
+}
+
+/** The Item of a row's own value, whatever groups the question sorts it into. */
+export function ungroupedKeyAt(binding: FieldBinding, row: number): ItemKey {
     for (const column of binding.columns) {
         if (column.isBlank(row)) continue;
         switch (column.kind) {

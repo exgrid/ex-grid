@@ -59,6 +59,21 @@ public sealed class PivotSourceFeatures
     /// the outermost of its axis asks. A question that carries them is refused by a source that
     /// does not.</param>
     public PivotSourceFeatures(IEnumerable<PivotAggregation> aggregations, bool canRefresh, bool countsItems, bool answersLevels, bool excludesPaths)
+        : this(aggregations, canRefresh, countsItems, answersLevels, excludesPaths, groupsFields: false)
+    {
+    }
+
+    /// <summary>Declares a source's features, and whether it sorts its records into the Field Groups a question carries
+    /// (ADR-0783).</summary>
+    /// <param name="aggregations">The Aggregations it answers.</param>
+    /// <param name="canRefresh">Whether it can be refreshed.</param>
+    /// <param name="countsItems">Whether it answers each field's count of Items.</param>
+    /// <param name="answersLevels">Whether it answers Level Aggregates.</param>
+    /// <param name="excludesPaths">Whether it leaves out the records of the Item paths a question carries.</param>
+    /// <param name="groupsFields">Whether it answers with a field's groups as Items where a question carries them
+    /// (<see cref="PivotQuery.Groups"/>). A question that carries any is refused by a source that does not, and Group… is
+    /// offered disabled over it.</param>
+    public PivotSourceFeatures(IEnumerable<PivotAggregation> aggregations, bool canRefresh, bool countsItems, bool answersLevels, bool excludesPaths, bool groupsFields)
     {
         ArgumentNullException.ThrowIfNull(aggregations);
         _offered = [];
@@ -73,11 +88,12 @@ public sealed class PivotSourceFeatures
         CountsItems = countsItems;
         AnswersLevels = answersLevels;
         ExcludesPaths = excludesPaths;
+        GroupsFields = groupsFields;
     }
 
-    /// <summary>Every Aggregation, Item paths left out, and no Refresh — the bundled source's
+    /// <summary>Every Aggregation, Item paths left out, fields grouped, and no Refresh — the bundled source's
     /// features: it is refreshed by handing ExPivot a new source (ADR-0066).</summary>
-    public static PivotSourceFeatures All { get; } = new(Enum.GetValues<PivotAggregation>(), false, false, false, excludesPaths: true);
+    public static PivotSourceFeatures All { get; } = new(Enum.GetValues<PivotAggregation>(), false, false, false, excludesPaths: true, groupsFields: true);
 
     /// <summary>The Aggregations the source answers, in the enum's order.</summary>
     public IReadOnlyList<PivotAggregation> Aggregations { get; }
@@ -93,6 +109,9 @@ public sealed class PivotSourceFeatures
 
     /// <summary>Whether the source leaves out the Item paths a question carries (ADR-0641).</summary>
     public bool ExcludesPaths { get; }
+
+    /// <summary>Whether the source sorts its records into the Field Groups a question carries (ADR-0783).</summary>
+    public bool GroupsFields { get; }
 
     /// <summary>Whether the source answers <paramref name="aggregation"/>.</summary>
     public bool Offers(PivotAggregation aggregation) => _offered.Contains(aggregation);
@@ -138,6 +157,14 @@ public enum PivotSourceRefusalKind
     /// (<see cref="PivotSourceFeatures.ExcludesPaths"/>, ADR-0641).
     /// <see cref="PivotSourceRefusal.Field"/> names the field whose Value Filter needs them.</summary>
     PathsNotExcluded,
+
+    /// <summary>The question groups a field, and the source groups none (<see cref="PivotSourceFeatures.GroupsFields"/>,
+    /// ADR-0783). <see cref="PivotSourceRefusal.Field"/> names the field.</summary>
+    GroupsNotOffered,
+
+    /// <summary>The question groups a field whose values are in no such groups (ADR-0783): text among the numbers of a
+    /// field in ranges. <see cref="PivotSourceRefusal.Field"/> names the field.</summary>
+    FieldNotGroupable,
 }
 
 /// <summary>
@@ -195,6 +222,19 @@ public sealed record PivotSourceRefusal(PivotSourceRefusalKind Kind, string Mess
         {
             Field = field,
         };
+
+    /// <summary>The refusal of a question that groups a field, by a source that groups none (ADR-0783).</summary>
+    public static PivotSourceRefusal GroupsNotOffered(string field)
+        => new(PivotSourceRefusalKind.GroupsNotOffered,
+            $"The source groups no field, which the layout asks of '{field}'; ungroup it, or use a source that can.")
+        {
+            Field = field,
+        };
+
+    /// <summary>The refusal of a question that groups a field whose values are in no such groups, saying which
+    /// (ADR-0783).</summary>
+    public static PivotSourceRefusal FieldNotGroupable(string field, string message)
+        => new(PivotSourceRefusalKind.FieldNotGroupable, message) { Field = field };
 
     /// <summary>The refusal of a question asked under a Source Version the source no longer
     /// holds.</summary>

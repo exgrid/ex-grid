@@ -617,6 +617,22 @@
         "path": "links[0].from",
         "message": "The link starts at view 'bars', a chart; a link starts at a grid, whose selected rows narrow, or a pivot, whose selected cells do."
       }
+    },
+    {
+      "name": "ADR-0895, ADR-0783: months of dates have no one value to be placed by",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"price\", \"type\": \"double\"}]}}, \"views\": [{\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 4, \"groups\": [{\"field\": \"day\", \"name\": \"month\", \"kind\": \"date\", \"unit\": \"month\"}], \"rows\": [{\"field\": \"month\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"bars\", \"chart\": {\"pivot\": \"byDesk\", \"across\": \"values\"}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0\"}]}}], \"layout\": [{\"views\": [\"byDesk\", \"bars\"]}, {\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[1].chart.across",
+        "message": "Pivot 'byDesk' has groups of 'day' in its rows, and only a run of days is placed by its value: leave out 'across'."
+      }
+    },
+    {
+      "name": "ADR-0783: a group is not named as another column",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"quarter\", \"type\": \"text\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"price\", \"type\": \"double\"}]}}, \"views\": [{\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 4, \"groups\": [{\"field\": \"day\", \"name\": \"quarter\", \"kind\": \"date\", \"unit\": \"month\"}], \"rows\": [{\"field\": \"quarter\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"bars\", \"chart\": {\"pivot\": \"byDesk\"}}, {\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0\"}]}}], \"layout\": [{\"views\": [\"byDesk\", \"bars\"]}, {\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout",
+        "message": "The pivot groups field 'day' as 'quarter', which is a column of input 'trades'; a group takes the name of its own field, or one no column has."
+      }
     }
   ]
 }

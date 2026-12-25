@@ -62,8 +62,9 @@ internal sealed class ReportBuilder
         _labels = new ItemLabels(options);
         _rowPlacements = [.. layout.Rows];
         _columnPlacements = [.. layout.Columns];
-        _rowMeta = _rowPlacements.Select(p => cube.Meta[p.Field]).ToArray();
-        _columnMeta = _columnPlacements.Select(p => cube.Meta[p.Field]).ToArray();
+        var metas = cube.MetaFor(layout);
+        _rowMeta = _rowPlacements.Select(p => metas[p.Field]).ToArray();
+        _columnMeta = _columnPlacements.Select(p => metas[p.Field]).ToArray();
         _rowCollapse = _rowPlacements.Select(p => new CollapseState(p)).ToArray();
         _columnCollapse = _columnPlacements.Select(p => new CollapseState(p)).ToArray();
 

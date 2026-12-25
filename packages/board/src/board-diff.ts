@@ -17,7 +17,7 @@ import {
 } from '@ex-grid/pivot-engine';
 import { SheetDocumentError, WorkbookDocument } from '@ex-grid/sheet-engine';
 import { valueJson } from './board-output';
-import { declaredInput, type BoardGridView, type BoardReading, type BoardView } from './board-spec';
+import { declaredInput, sourceField, type BoardGridView, type BoardReading, type BoardView } from './board-spec';
 import type { GridViewSpecReading } from './grid-view-spec';
 import { members } from './json-members';
 import { tupleKey, valueAt, type BoardValue } from './link-condition';
@@ -757,11 +757,12 @@ function axisOf(board: BoardReading, view: BoardView): string | undefined {
     return axis === undefined ? '' : writeJsonText(axis);
 }
 
-/** The fields a layout reads: its filters, rows, columns and values, in that order, and the Base Fields its values are
- * calculated in (ADR-0780), which it need not place. */
+/** The input's columns a layout reads: its filters, rows, columns and values, in that order, and the Base Fields its
+ * values are calculated in (ADR-0780), which it need not place. A Field Group's is the field it groups (ADR-0783). */
 export function placed(layout: PivotLayout): readonly string[] {
     const bases = layout.values.flatMap(({ showValuesAs, baseField }) => (baseField === undefined || !pivotTakesBaseField(showValuesAs) ? [] : [baseField]));
-    return [...[...layout.filters, ...layout.rows, ...layout.columns, ...layout.values].map(field => field.field), ...bases];
+    const named = [...layout.filters, ...layout.rows, ...layout.columns].map(field => field.field);
+    return [...named.map(name => sourceField(layout, name)), ...layout.values.map(value => value.field), ...bases.map(name => sourceField(layout, name))];
 }
 
 /** The kinds `shape` declares `columns` as, leaving out a column it does not declare. */

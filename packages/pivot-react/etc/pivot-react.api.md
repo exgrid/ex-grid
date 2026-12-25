@@ -12,6 +12,7 @@ import type { PivotDetailsDialogSlotContext } from '@ex-grid/pivot';
 import type { PivotDetailsTabsSlotContext } from '@ex-grid/pivot';
 import type { PivotFieldListSlotContext } from '@ex-grid/pivot';
 import type { PivotFieldSettingsSlotContext } from '@ex-grid/pivot';
+import type { PivotGroupSlotContext } from '@ex-grid/pivot';
 import type { PivotItemFilterSlotContext } from '@ex-grid/pivot';
 import type { PivotLabelFilterSlotContext } from '@ex-grid/pivot';
 import type { PivotMenuSlotContext } from '@ex-grid/pivot';
@@ -37,6 +38,7 @@ export interface ExPivotChrome {
     readonly fieldList?: (context: PivotFieldListSlotContext) => ReactNode;
     readonly fieldSettings?: (context: PivotFieldSettingsSlotContext) => ReactNode;
     readonly grid?: ExGridChrome<unknown>;
+    readonly group?: (context: PivotGroupSlotContext) => ReactNode;
     readonly itemFilter?: (context: PivotItemFilterSlotContext) => ReactNode;
     readonly labelFilter?: (context: PivotLabelFilterSlotContext) => ReactNode;
     readonly menu?: (context: PivotMenuSlotContext) => ReactNode;

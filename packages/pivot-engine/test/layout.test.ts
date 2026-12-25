@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     chooseLayout, computePivot, createPivotLayout, pivotRecordField, setLabelFilter, setValueFilter, isLayoutChosen, layoutChoiceChanges, moveEntry, pivotLayoutChoices, placeField, readPivotLayoutJson,
-    refusalWord, removeEntry, setCollapsed, setFieldCollapsed, setHiddenItems, setSort, setSubtotals, setValueField, tickField,
+    refusalWord, removeEntry, setCollapsed, setFieldCollapsed, setHiddenItems, setSort, setSubtotals, setValueField, tickField, groupingOf, pivotDateUnits, pivotFieldsUnder, setGrouping, type PivotGrouping,
     untickField, valuesPseudoField, writePivotLayoutJson, type PivotArea, type PivotEditResult, type PivotEntry, type PivotFieldInfo,
     type PivotLayout, type PivotLayoutChoice, type PivotOptions, type PivotValueFieldInput,
 } from '../src/index';
@@ -47,11 +47,35 @@ function layoutJson(layout: PivotLayout): Json {
     return rest;
 }
 
+// What Group… is given, as a case writes it: `{"kind": "range", "width": 10, "start": 0}`, `{"kind": "date", "units": ["month"]}`.
+function groupingFrom(written: JsonObject): PivotGrouping {
+    const given = (name: string): Json | undefined => written[name];
+    const [start, end, days] = [given('start'), given('end'), given('days')];
+    if (must(written, 'kind') === 'range') {
+        return { kind: 'range', width: numberOf(must(written, 'width')), ...(start === undefined ? {} : { start: numberOf(start) }), ...(end === undefined ? {} : { end: numberOf(end) }) };
+    }
+    const units = array(must(written, 'units')).map(name => defined(pivotDateUnits.find(unit => unit === name), 'a unit of dates'));
+    return {
+        kind: 'date', units, ...(days === undefined ? {} : { days: numberOf(days) }), ...(start === undefined ? {} : { start: text(start) }), ...(end === undefined ? {} : { end: text(end) }),
+    };
+}
+
+// The same, as Group… opens with it: null for a field in no groups.
+function groupingWritten(grouping: PivotGrouping | undefined): Json {
+    if (grouping === undefined) return null;
+    const { start, end } = grouping;
+    const bounds = { ...(start === undefined ? {} : { start }), ...(end === undefined ? {} : { end }) };
+    if (grouping.kind === 'range') return { kind: 'range', width: grouping.width, ...bounds };
+    return { kind: 'date', units: [...grouping.units], ...(grouping.days === undefined ? {} : { days: grouping.days }), ...bounds };
+}
+
 // An edit as a step writes it: its gesture's name, the field or entry it is made on, and its arguments.
 function apply(layout: PivotLayout, step: JsonObject, infos: ReadonlyMap<string, PivotFieldInfo>, data: DataSet, options: PivotOptions):
     { readonly made: PivotLayout; readonly result?: PivotEditResult } {
     const info = (field: Json): PivotFieldInfo => {
-        const found = infos.get(text(field));
+        // A group with a name of its own is placed as a field is (ADR-0783).
+        const group = pivotFieldsUnder(data.fields, layout.groups).find(f => f.name === field && f.group !== undefined);
+        const found = group === undefined ? infos.get(text(field)) : { name: group.name, caption: group.caption, type: group.type };
         if (found === undefined) throw new Error(`The data set declares no field ${JSON.stringify(field)}.`);
         return found;
     };
@@ -89,6 +113,11 @@ function apply(layout: PivotLayout, step: JsonObject, infos: ReadonlyMap<string,
         const written = step['filter'];
         const filter = written === undefined || written === null ? undefined : layoutOf({ rows: [{ field: 'f', valueFilter: written }] }).rows[0]?.valueFilter;
         return { made: setValueFilter(layout, text(valued), filter) };
+    }
+    const grouped = step['setGrouping'];
+    if (grouped !== undefined) {
+        const written = must(step, 'grouping');
+        return { made: setGrouping(layout, text(grouped), written === null ? undefined : groupingFrom(object(written)), data.fields, options) };
     }
     const sort = step['setSort'];
     if (sort !== undefined) {
@@ -139,6 +168,8 @@ function edits(file: JsonObject, entry: JsonObject): Json {
                 answer['chosen'] = pivotLayoutChoices.filter(c => isLayoutChosen(made, c));
                 answer['enabled'] = pivotLayoutChoices.filter(c => layoutChoiceChanges(made, c));
             }
+            const opens = step['opens'];
+            if (opens !== undefined) answer['grouping'] = groupingWritten(groupingOf(made, text(opens)));
             if (step['report'] !== undefined) answer['report'] = read(computePivot(data.records, data.fields, made, options), ['captions'], data);
             previous = made;
             return answer;

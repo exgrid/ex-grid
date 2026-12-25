@@ -16,6 +16,8 @@ import type { PivotNumber } from '../cube/answer';
 import { checkCubeHolds, itemsOfPage } from '../engine';
 import { filteredPlacements, judgedHiding, withoutJudgedFilters } from '../report/value-filter';
 import { PivotOrderKeyError } from '../errors';
+import { pivotFieldsUnder } from '../fields/grouped-fields';
+import { groupNamed } from '../layout/field-group';
 import type { PivotField, PivotOrderKey } from '../fields/pivot-field';
 import { readPivotLayoutJson, writePivotLayoutJson } from '../layout/layout-json';
 import { isPivotPercentage } from '../layout/pivot-enums';
@@ -640,12 +642,14 @@ export class LocalPivotReportSource implements PivotReportSource {
             this.#checkOpen();
             const version = newVersion();
             const marks = this.#rememberHighlight(version, report, request, markChanges, last);
+            const whole = cubeParts(cube).wholeNumbers;
             const metadata: PivotReportMetadata = Object.freeze({
                 version,
                 sourceVersion: cube.sourceVersion,
                 rowSequenceVersion: last !== undefined && sameRows ? last.metadata.rowSequenceVersion : newVersion(),
                 layout: request.layout,
                 filteredItems: judgedHiding(request.layout, report.layout),
+                ...(whole.size === 0 ? {} : { wholeNumbers: Object.freeze([...whole]) }),
                 settings: request.settings,
                 rowCount: report.rows.length,
                 labelColumns: report.labelColumns,
@@ -859,13 +863,15 @@ export class LocalPivotReportSource implements PivotReportSource {
         const refused = (sourceVersion: string, refusal: PivotReportRefusal): PivotReportItemsResult =>
             Object.freeze({ version: query.version, sourceVersion, items: Object.freeze([]), total: 0, refusal });
         if (held === undefined) return refused('', notHeld(query.version));
-        const field = held.fields.find(f => f.name === query.field);
+        const group = groupNamed(held.report.layout.groups, query.field);
+        const field = pivotFieldsUnder(held.fields, held.report.layout.groups).find(f => f.name === query.field);
         const max = query.max ?? 10_000; // oxlint-disable-line ex-grid/no-stand-in-default -- ADR-0061: Filter… lists 10,000 Items unless told
         if (field === undefined || !Number.isSafeInteger(max) || max < 0) {
             return refused(held.metadata.sourceVersion, invalid('Items needs a declared field and nonnegative cap.'));
         }
         const page = await held.source.items(pivotItemsQuery({
             field: query.field, sourceVersion: held.metadata.sourceVersion, max, ...(query.search === undefined ? {} : { search: query.search }),
+            ...(group === undefined ? {} : { group }),
         }), signal);
         if (page.refusal !== undefined) {
             return refused(held.metadata.sourceVersion, Object.freeze({ kind: 'sourceRefused', message: page.refusal.message, sourceRefusal: page.refusal }));

@@ -36,7 +36,14 @@ public static class PivotEngine
         var source = new RecordPivotSource<TRecord>(records, fields, PivotSlicing.Default);
         var resolved = options ?? PivotOptions.Default;
         var hidden = filtered.ToDictionary(p => p.Field,
-            p => (IReadOnlyList<PivotItemKey>)PivotEffectiveLayout.Failing(p, source.AllItems(p.Field).Select(key => key.ToPublic()), meta[p.Field], resolved),
+            p =>
+            {
+                var (keys, wholeNumbers, refusal) = source.AllItems(p.Field, layout.Groups);
+                if (refusal is not null)
+                    throw new InvalidOperationException(refusal.Message);
+                return (IReadOnlyList<PivotItemKey>)PivotEffectiveLayout.Failing(p, keys.Select(key => key.ToPublic()),
+                    FieldMeta.Under(meta, layout.Groups, _ => wholeNumbers)[p.Field], resolved);
+            },
             StringComparer.Ordinal);
         var effective = PivotEffectiveLayout.Of(layout, hidden);
         foreach (var step in PivotValueFilters.Steps(effective))
@@ -199,14 +206,18 @@ public static class PivotEngine
                 "This cube was built from a Pivot Source's answer, which carries only the Items its leaves have; ask the " +
                 "source for the field's Items (PivotSource.ItemsAsync) under the cube's Source Version (ADR-0066).");
         }
-        return ItemInfos(allItems(field).Select(key => ItemRef.Of(key)), cube.Meta[field], layout, field, options);
+        var (keys, wholeNumbers, refusal) = allItems(field, layout.Groups);
+        if (refusal is not null)
+            throw new InvalidOperationException(refusal.Message);
+        return ItemInfos(keys.Select(key => ItemRef.Of(key)), FieldMeta.Under(cube.Meta, layout.Groups, _ => wholeNumbers)[field], layout, field, options);
     }
 
     /// <summary>
     /// A page of a field's Items (<see cref="PivotSource.ItemsAsync"/>) as Filter… and the report
     /// filter band list them (ADR-0061): in the field's order under <paramref name="layout"/> —
     /// its declared Items first, then by kind and label under the report's culture, descending when
-    /// the field is — each with its label and whether the layout hides it now.
+    /// the field is — each with its label and whether the layout hides it now. A field the layout groups is
+    /// given as the source has it, or as <see cref="PivotLayout.FieldsOf"/> lists it (ADR-0783).
     /// </summary>
     public static IReadOnlyList<PivotItemInfo> ItemsOf(
         PivotItemPage page, PivotLayout layout, PivotField field, PivotOptions? options = null)
@@ -214,7 +225,8 @@ public static class PivotEngine
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(layout);
         ArgumentNullException.ThrowIfNull(field);
-        return ItemInfos(page.Items.Select(ItemRef.Of), new FieldMeta(field), layout, field.Name, options);
+        var grouped = field.Group is null && layout.Groups.Named(field.Name) is { } group ? field.In(group) : field;
+        return ItemInfos(page.Items.Select(ItemRef.Of), new FieldMeta(grouped, page.WholeNumbers), layout, field.Name, options);
     }
 
     private static IReadOnlyList<PivotItemInfo> ItemInfos(
@@ -259,6 +271,14 @@ public static class PivotEngine
 
     private static void Validate(PivotLayout layout, IReadOnlyDictionary<string, FieldMeta> declared)
     {
+        foreach (var group in layout.Groups)
+        {
+            if (!declared.ContainsKey(group.Field))
+                throw new InvalidOperationException($"The layout groups '{group.Field}', and no Pivot Field of that name is declared (ADR-0783).");
+            if (group.Name != group.Field && declared.ContainsKey(group.Name))
+                throw new InvalidOperationException($"The layout groups '{group.Field}' as '{group.Name}', which is the name of a Pivot Field; a group takes the name of its own field, or one no field has (ADR-0783).");
+        }
+        bool Placeable(string field) => declared.ContainsKey(field) || layout.Groups.Named(field) is not null;
         var standing = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (area, placements) in new[]
                  {
@@ -268,7 +288,7 @@ public static class PivotEngine
             foreach (var placement in placements)
             {
                 ArgumentNullException.ThrowIfNull(placement, nameof(layout));
-                if (!declared.ContainsKey(placement.Field))
+                if (!Placeable(placement.Field))
                     throw new InvalidOperationException($"The layout places '{placement.Field}' in {area}, and no Pivot Field of that name is declared (ADR-0060).");
                 if (!standing.Add(placement.Field))
                     throw new InvalidOperationException($"The layout places '{placement.Field}' twice among Filters, Rows and Columns; a field stands in one of them at most (ADR-0061).");
@@ -297,6 +317,8 @@ public static class PivotEngine
         foreach (var value in layout.Values)
         {
             ArgumentNullException.ThrowIfNull(value, nameof(layout));
+            if (!declared.ContainsKey(value.Field) && layout.Groups.Named(value.Field) is not null)
+                throw new InvalidOperationException($"The layout places '{value.Field}' in Values, and it is a group of a field; a Value Field summarises a field of the source (ADR-0783).");
             if (!declared.ContainsKey(value.Field))
                 throw new InvalidOperationException($"The layout places '{value.Field}' in Values, and no Pivot Field of that name is declared (ADR-0060).");
             if (!Enum.IsDefined(value.Aggregation))
@@ -305,7 +327,7 @@ public static class PivotEngine
                 throw new InvalidOperationException($"The Value Field of '{value.Field}' has an unknown Show Values As ({value.ShowValuesAs}).");
             if (value.BaseProblem is { } wrongBase)
                 throw new InvalidOperationException(wrongBase);
-            if (value.TakenBaseField is { } baseField && !declared.ContainsKey(baseField))
+            if (value.TakenBaseField is { } baseField && !Placeable(baseField))
                 throw new InvalidOperationException($"The Value Field of '{value.Field}' names the Base Field '{baseField}', and no Pivot Field of that name is declared (ADR-0060).");
             if (value.NumberFormat is { } format && PivotNumberFormat.Check(format) is { } problem)
                 throw new InvalidOperationException($"The Value Field of '{value.Field}' has the number format '{format}', which {problem} (ADR-0060).");

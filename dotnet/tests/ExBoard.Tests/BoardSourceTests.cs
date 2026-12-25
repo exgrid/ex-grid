@@ -312,6 +312,29 @@ public sealed class BoardSourceTests : BunitContext
         Assert.Equal([["Rates"], ["FX"]], under.Values);
     }
 
+    [Fact] // ADR-0783: the reference reads the rows in the groups a cell names, and leaves out a group the layout hides
+    public void The_reference_reads_the_rows_of_a_group()
+    {
+        var server = new Server();
+        const string groups = """
+            "groups": [{"name": "Years (day)", "field": "day", "kind": "date", "unit": "year"}, {"name": "pnl", "field": "pnl", "kind": "range", "width": 200, "start": 100}]
+            """;
+        IReadOnlyList<IReadOnlyList<object?>> Under(string pnl, PivotCellItems cell)
+        {
+            var layout = PivotLayoutJson.Read($$"""{"version": 4, "rows": [{"field": "Years (day)"}, {{pnl}}], "values": [{"field": "pnl", "aggregation": "sum"}], {{groups}}}""");
+            return BoardSource.ValuesUnder(server.Held, new BoardCellsQuery("byDesk", layout, [cell], ["desk"], [])).Values;
+        }
+
+        var range = new PivotCellItems([new("Years (day)", PivotItemKey.Number(2026)), new("pnl", PivotItemKey.Number(100))], []);
+        Assert.Equal([["Rates"], ["FX"]], Under("""{"field": "pnl"}""", range));
+        Assert.Equal([["Rates"], ["Credit"]], Under("""{"field": "pnl", "hiddenItems": [{"kind": "number", "value": "100"}]}""", new PivotCellItems([], [])));
+
+        var misfit = PivotLayoutJson.Read("""{"version": 4, "rows": [{"field": "desk"}], "groups": [{"name": "desk", "field": "desk", "kind": "range", "width": 10}]}""");
+        var refused = Assert.Throws<ArgumentException>(() => BoardSource.ValuesUnder(server.Held,
+            new BoardCellsQuery("byDesk", misfit, [new PivotCellItems([new("desk", PivotItemKey.Number(0))], [])], ["desk"], [])));
+        Assert.StartsWith("'desk' holds a text, which is in no range of numbers (ADR-0783).", refused.Message);
+    }
+
     [Fact] // ADR-0344: a chart over a server input is read from the points its source thinned, asked at the Board's pixels
     public async Task A_chart_over_a_server_input_is_read_from_its_thinned_points()
     {

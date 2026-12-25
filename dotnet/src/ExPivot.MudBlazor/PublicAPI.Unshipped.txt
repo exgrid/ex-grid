@@ -1,1 +1,7 @@
 #nullable enable
+ExPivot.MudBlazor.MudPivotChrome.Group(ExPivot.Chrome.PivotGroupView! view) -> Microsoft.AspNetCore.Components.RenderFragment?
+ExPivot.MudBlazor.MudPivotScriptGroup
+ExPivot.MudBlazor.MudPivotScriptGroup.MudPivotScriptGroup() -> void
+ExPivot.MudBlazor.MudPivotScriptGroup.View.get -> ExPivot.Chrome.PivotGroupView!
+ExPivot.MudBlazor.MudPivotScriptGroup.View.set -> void
+~override ExPivot.MudBlazor.MudPivotScriptGroup.BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder) -> void

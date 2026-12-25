@@ -198,6 +198,10 @@ public sealed record PivotReportMetadata(PivotReportVersion Version, string Sour
     /// axis hides; empty for a layout with no filter. The engine judged them: the records behind a
     /// cell leave them out.</summary>
     public IReadOnlyList<PivotQueryField> FilteredItems { get; init; } = [];
+    /// <summary>The fields in Rows and Columns in ranges of numbers the data holds only whole ones of,
+    /// by the names the layout places them by (ADR-0783): such a range reads <c>20-29</c>, and any
+    /// other <c>20-30</c>. Empty where the source says of none.</summary>
+    public IReadOnlyList<string> WholeNumbers { get; init; } = [];
     /// <summary>The explicitly selected culture.</summary>
     [JsonIgnore] public CultureInfo Culture => ExGrid.Data.HeldCultures.Of(ExGrid.Data.HeldCultures.Named(Settings.CultureName));
     /// <summary>Whether the layout asks for no report.</summary>

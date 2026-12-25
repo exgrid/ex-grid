@@ -8,13 +8,83 @@ ExPivot.Engine.PivotLeafTotal
 ExPivot.Engine.PivotLeafTotal.Read(int value, ExPivot.Engine.PivotAggregation aggregation) -> ExGrid.Data.AggregateResult
 ExPivot.Engine.PivotLeafTotal.RecordCount.get -> long
 *REMOVED*const ExPivot.Engine.PivotLayoutJson.NewestVersion = 2 -> int
-const ExPivot.Engine.PivotLayoutJson.NewestVersion = 3 -> int
+abstract ExPivot.Engine.PivotFieldGroup.Equals(ExPivot.Engine.PivotFieldGroup? other) -> bool
+abstract ExPivot.Engine.PivotGrouping.<Clone>$() -> ExPivot.Engine.PivotGrouping!
+const ExPivot.Engine.PivotDateGroup.MostDays = 32767 -> int
+const ExPivot.Engine.PivotDateWords.Day = "date-day" -> string!
+const ExPivot.Engine.PivotDateWords.HourBeforeNoon = "date-hour-am" -> string!
+const ExPivot.Engine.PivotDateWords.HourFromNoon = "date-hour-pm" -> string!
+const ExPivot.Engine.PivotDateWords.Minute = "date-minute" -> string!
+const ExPivot.Engine.PivotDateWords.Second = "date-second" -> string!
+const ExPivot.Engine.PivotLayoutJson.NewestVersion = 4 -> int
+ExPivot.Engine.PivotAnswerAxis.WholeNumbers.get -> bool
+ExPivot.Engine.PivotAnswerBuilder.SetWholeNumbers(string! field) -> void
 ExPivot.Engine.PivotBaseItem
 ExPivot.Engine.PivotBaseItem.<Clone>$() -> ExPivot.Engine.PivotBaseItem!
 ExPivot.Engine.PivotBaseItem.Equals(ExPivot.Engine.PivotBaseItem? other) -> bool
 ExPivot.Engine.PivotBaseItem.Item.get -> ExPivot.Engine.PivotItemKey?
+ExPivot.Engine.PivotDateGroup
+ExPivot.Engine.PivotDateGroup.Days.get -> int?
+ExPivot.Engine.PivotDateGroup.End.get -> System.DateTime?
+ExPivot.Engine.PivotDateGroup.PivotDateGroup(string! field, ExPivot.Engine.PivotDateUnit unit, int? days = null, System.DateTime? start = null, System.DateTime? end = null, string? name = null) -> void
+ExPivot.Engine.PivotDateGroup.Start.get -> System.DateTime?
+ExPivot.Engine.PivotDateGroup.Unit.get -> ExPivot.Engine.PivotDateUnit
+ExPivot.Engine.PivotDateGrouping
+ExPivot.Engine.PivotDateGrouping.Days.get -> int?
+ExPivot.Engine.PivotDateGrouping.Days.init -> void
+ExPivot.Engine.PivotDateGrouping.Deconstruct(out System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotDateUnit>! Units, out int? Days, out System.DateTime? Start, out System.DateTime? End) -> void
+ExPivot.Engine.PivotDateGrouping.End.get -> System.DateTime?
+ExPivot.Engine.PivotDateGrouping.End.init -> void
+ExPivot.Engine.PivotDateGrouping.Equals(ExPivot.Engine.PivotDateGrouping? other) -> bool
+ExPivot.Engine.PivotDateGrouping.PivotDateGrouping(System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotDateUnit>! Units, int? Days = null, System.DateTime? Start = null, System.DateTime? End = null) -> void
+ExPivot.Engine.PivotDateGrouping.Start.get -> System.DateTime?
+ExPivot.Engine.PivotDateGrouping.Start.init -> void
+ExPivot.Engine.PivotDateGrouping.Units.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotDateUnit>!
+ExPivot.Engine.PivotDateGrouping.Units.init -> void
+ExPivot.Engine.PivotDateUnit
+ExPivot.Engine.PivotDateUnit.Day = 3 -> ExPivot.Engine.PivotDateUnit
+ExPivot.Engine.PivotDateUnit.Hour = 4 -> ExPivot.Engine.PivotDateUnit
+ExPivot.Engine.PivotDateUnit.Minute = 5 -> ExPivot.Engine.PivotDateUnit
+ExPivot.Engine.PivotDateUnit.Month = 2 -> ExPivot.Engine.PivotDateUnit
+ExPivot.Engine.PivotDateUnit.Quarter = 1 -> ExPivot.Engine.PivotDateUnit
+ExPivot.Engine.PivotDateUnit.Second = 6 -> ExPivot.Engine.PivotDateUnit
+ExPivot.Engine.PivotDateUnit.Year = 0 -> ExPivot.Engine.PivotDateUnit
+ExPivot.Engine.PivotDetailsQuery.Groups.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotFieldGroup!>!
+ExPivot.Engine.PivotDetailsQuery.Groups.init -> void
+ExPivot.Engine.PivotField.Group.get -> ExPivot.Engine.PivotFieldGroup?
+ExPivot.Engine.PivotFieldGroup
+ExPivot.Engine.PivotFieldGroup.Field.get -> string!
+ExPivot.Engine.PivotFieldGroup.Name.get -> string!
+ExPivot.Engine.PivotGrouping
+ExPivot.Engine.PivotGrouping.PivotGrouping(ExPivot.Engine.PivotGrouping! original) -> void
+ExPivot.Engine.PivotItemPage.PivotItemPage(string! sourceVersion, System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotItemKey!>! items, int total, bool wholeNumbers) -> void
+ExPivot.Engine.PivotItemPage.WholeNumbers.get -> bool
+ExPivot.Engine.PivotItemsQuery.Group.get -> ExPivot.Engine.PivotFieldGroup?
+ExPivot.Engine.PivotItemsQuery.Group.init -> void
+ExPivot.Engine.PivotLayout.FieldsOf(System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotField!>! fields) -> System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotField!>!
+ExPivot.Engine.PivotLayout.Groups.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotFieldGroup!>!
+ExPivot.Engine.PivotLayout.Groups.init -> void
 ExPivot.Engine.PivotLayout.ValuesPosition.get -> int?
 ExPivot.Engine.PivotLayout.ValuesPosition.init -> void
+ExPivot.Engine.PivotQuery.Groups.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotFieldGroup!>!
+ExPivot.Engine.PivotQuery.Groups.init -> void
+ExPivot.Engine.PivotRangeGroup
+ExPivot.Engine.PivotRangeGroup.End.get -> double?
+ExPivot.Engine.PivotRangeGroup.PivotRangeGroup(string! field, double width, double? start = null, double? end = null, string? name = null) -> void
+ExPivot.Engine.PivotRangeGroup.Start.get -> double?
+ExPivot.Engine.PivotRangeGroup.Width.get -> double
+ExPivot.Engine.PivotRangeGrouping
+ExPivot.Engine.PivotRangeGrouping.Deconstruct(out double Width, out double? Start, out double? End) -> void
+ExPivot.Engine.PivotRangeGrouping.End.get -> double?
+ExPivot.Engine.PivotRangeGrouping.End.init -> void
+ExPivot.Engine.PivotRangeGrouping.Equals(ExPivot.Engine.PivotRangeGrouping? other) -> bool
+ExPivot.Engine.PivotRangeGrouping.PivotRangeGrouping(double Width, double? Start = null, double? End = null) -> void
+ExPivot.Engine.PivotRangeGrouping.Start.get -> double?
+ExPivot.Engine.PivotRangeGrouping.Start.init -> void
+ExPivot.Engine.PivotRangeGrouping.Width.get -> double
+ExPivot.Engine.PivotRangeGrouping.Width.init -> void
+ExPivot.Engine.PivotReportMetadata.WholeNumbers.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExPivot.Engine.PivotReportMetadata.WholeNumbers.init -> void
 ExPivot.Engine.PivotShowValuesAs.DifferenceFrom = 8 -> ExPivot.Engine.PivotShowValuesAs
 ExPivot.Engine.PivotShowValuesAs.Index = 14 -> ExPivot.Engine.PivotShowValuesAs
 ExPivot.Engine.PivotShowValuesAs.PercentDifferenceFrom = 9 -> ExPivot.Engine.PivotShowValuesAs
@@ -27,19 +97,58 @@ ExPivot.Engine.PivotShowValuesAs.RankLargestToSmallest = 13 -> ExPivot.Engine.Pi
 ExPivot.Engine.PivotShowValuesAs.RankSmallestToLargest = 12 -> ExPivot.Engine.PivotShowValuesAs
 ExPivot.Engine.PivotShowValuesAs.RunningTotalIn = 10 -> ExPivot.Engine.PivotShowValuesAs
 ExPivot.Engine.PivotShowValuesAsExtensions
+ExPivot.Engine.PivotSourceFeatures.GroupsFields.get -> bool
+ExPivot.Engine.PivotSourceFeatures.PivotSourceFeatures(System.Collections.Generic.IEnumerable<ExPivot.Engine.PivotAggregation>! aggregations, bool canRefresh, bool countsItems, bool answersLevels, bool excludesPaths, bool groupsFields) -> void
+ExPivot.Engine.PivotSourceRefusalKind.FieldNotGroupable = 6 -> ExPivot.Engine.PivotSourceRefusalKind
+ExPivot.Engine.PivotSourceRefusalKind.GroupsNotOffered = 5 -> ExPivot.Engine.PivotSourceRefusalKind
 ExPivot.Engine.PivotValueField.BaseField.get -> string?
 ExPivot.Engine.PivotValueField.BaseField.init -> void
 ExPivot.Engine.PivotValueField.BaseItem.get -> ExPivot.Engine.PivotBaseItem?
 ExPivot.Engine.PivotValueField.BaseItem.init -> void
+override abstract ExPivot.Engine.PivotFieldGroup.GetHashCode() -> int
 override ExPivot.Engine.PivotBaseItem.Equals(object? obj) -> bool
 override ExPivot.Engine.PivotBaseItem.GetHashCode() -> int
 override ExPivot.Engine.PivotBaseItem.ToString() -> string!
+override ExPivot.Engine.PivotDateGroup.Equals(ExPivot.Engine.PivotFieldGroup? other) -> bool
+override ExPivot.Engine.PivotDateGroup.GetHashCode() -> int
+override ExPivot.Engine.PivotDateGroup.ToString() -> string!
+override ExPivot.Engine.PivotDateGrouping.<Clone>$() -> ExPivot.Engine.PivotDateGrouping!
+override ExPivot.Engine.PivotDateGrouping.Equals(object? obj) -> bool
+override ExPivot.Engine.PivotDateGrouping.GetHashCode() -> int
+override ExPivot.Engine.PivotDateGrouping.ToString() -> string!
+override ExPivot.Engine.PivotGrouping.Equals(object? obj) -> bool
+override ExPivot.Engine.PivotGrouping.GetHashCode() -> int
+override ExPivot.Engine.PivotGrouping.ToString() -> string!
+override ExPivot.Engine.PivotRangeGroup.Equals(ExPivot.Engine.PivotFieldGroup? other) -> bool
+override ExPivot.Engine.PivotRangeGroup.GetHashCode() -> int
+override ExPivot.Engine.PivotRangeGroup.ToString() -> string!
+override ExPivot.Engine.PivotRangeGrouping.<Clone>$() -> ExPivot.Engine.PivotRangeGrouping!
+override ExPivot.Engine.PivotRangeGrouping.Equals(object? obj) -> bool
+override ExPivot.Engine.PivotRangeGrouping.GetHashCode() -> int
+override ExPivot.Engine.PivotRangeGrouping.ToString() -> string!
+override sealed ExPivot.Engine.PivotDateGrouping.Equals(ExPivot.Engine.PivotGrouping? other) -> bool
+override sealed ExPivot.Engine.PivotFieldGroup.Equals(object? obj) -> bool
+override sealed ExPivot.Engine.PivotRangeGrouping.Equals(ExPivot.Engine.PivotGrouping? other) -> bool
 static ExPivot.Engine.PivotBaseItem.Next.get -> ExPivot.Engine.PivotBaseItem!
 static ExPivot.Engine.PivotBaseItem.Of(ExPivot.Engine.PivotItemKey! item) -> ExPivot.Engine.PivotBaseItem!
 static ExPivot.Engine.PivotBaseItem.operator !=(ExPivot.Engine.PivotBaseItem? left, ExPivot.Engine.PivotBaseItem? right) -> bool
 static ExPivot.Engine.PivotBaseItem.operator ==(ExPivot.Engine.PivotBaseItem? left, ExPivot.Engine.PivotBaseItem? right) -> bool
 static ExPivot.Engine.PivotBaseItem.Previous.get -> ExPivot.Engine.PivotBaseItem!
+static ExPivot.Engine.PivotDateGrouping.operator !=(ExPivot.Engine.PivotDateGrouping? left, ExPivot.Engine.PivotDateGrouping? right) -> bool
+static ExPivot.Engine.PivotDateGrouping.operator ==(ExPivot.Engine.PivotDateGrouping? left, ExPivot.Engine.PivotDateGrouping? right) -> bool
+static ExPivot.Engine.PivotGrouping.operator !=(ExPivot.Engine.PivotGrouping? left, ExPivot.Engine.PivotGrouping? right) -> bool
+static ExPivot.Engine.PivotGrouping.operator ==(ExPivot.Engine.PivotGrouping? left, ExPivot.Engine.PivotGrouping? right) -> bool
+static ExPivot.Engine.PivotItemKey.For(object? value, ExPivot.Engine.PivotFieldGroup? group) -> ExPivot.Engine.PivotItemKey!
 static ExPivot.Engine.PivotLayoutEdits.EntriesIn(ExPivot.Engine.PivotLayout! layout, ExPivot.Engine.PivotArea area) -> System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotEntry>!
+static ExPivot.Engine.PivotLayoutEdits.GroupingOf(ExPivot.Engine.PivotLayout! layout, string! field) -> ExPivot.Engine.PivotGrouping?
+static ExPivot.Engine.PivotLayoutEdits.SetGrouping(ExPivot.Engine.PivotLayout! layout, string! field, ExPivot.Engine.PivotGrouping? grouping, System.Collections.Generic.IReadOnlyList<ExPivot.Engine.PivotField!>! fields, ExPivot.Engine.PivotOptions? options = null) -> ExPivot.Engine.PivotLayout!
+static ExPivot.Engine.PivotRangeGrouping.operator !=(ExPivot.Engine.PivotRangeGrouping? left, ExPivot.Engine.PivotRangeGrouping? right) -> bool
+static ExPivot.Engine.PivotRangeGrouping.operator ==(ExPivot.Engine.PivotRangeGrouping? left, ExPivot.Engine.PivotRangeGrouping? right) -> bool
 static ExPivot.Engine.PivotShowValuesAsExtensions.IsPercentage(this ExPivot.Engine.PivotShowValuesAs showAs) -> bool
 static ExPivot.Engine.PivotShowValuesAsExtensions.TakesBaseField(this ExPivot.Engine.PivotShowValuesAs showAs) -> bool
 static ExPivot.Engine.PivotShowValuesAsExtensions.TakesBaseItem(this ExPivot.Engine.PivotShowValuesAs showAs) -> bool
+static ExPivot.Engine.PivotSourceRefusal.FieldNotGroupable(string! field, string! message) -> ExPivot.Engine.PivotSourceRefusal!
+static ExPivot.Engine.PivotSourceRefusal.GroupsNotOffered(string! field) -> ExPivot.Engine.PivotSourceRefusal!
+virtual ExPivot.Engine.PivotGrouping.EqualityContract.get -> System.Type!
+virtual ExPivot.Engine.PivotGrouping.Equals(ExPivot.Engine.PivotGrouping? other) -> bool
+virtual ExPivot.Engine.PivotGrouping.PrintMembers(System.Text.StringBuilder! builder) -> bool

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { thinChartData, type ChartSourceAnswer } from '@ex-grid/chart';
 import { BoardRefusedError, createSnapshot, decimalFromText, ticksFromText, type DataShape, type Snapshot } from '@ex-grid/data';
-import { readPivotLayoutJson, SnapshotPivotSource, textItemKey, type PivotSource } from '@ex-grid/pivot-engine';
+import { numberItemKey, readPivotLayoutJson, SnapshotPivotSource, textItemKey, type PivotSource } from '@ex-grid/pivot-engine';
 import {
     BoardChartChange, bindBoardThrough, boardChartPixels, boardInput, narrowedPositions, narrowedSnapshot, readBoard, valuesUnder, type BoardCellsQuery,
     type BoardChartQuery, type BoardLink, type BoardQuery, type BoardReading, type BoardSource, type BoundBoard, type LinkCondition, type PivotCellItems, type SelectedRows,
@@ -404,6 +404,22 @@ describe('a pivot over a source held on a server (ADR-0345)', () => {
         const under = valuesUnder(server.held, { view: 'byDesk', layout, cells: [{ row: [], column: [] }], on: ['desk'], narrowing: [] });
 
         expect(under.values).toEqual([['Rates'], ['FX']]);
+    });
+
+    it('ADR-0783: reads the rows in the groups a cell names, and leaves out a group the layout hides', () => {
+        const server = new Server();
+        const groups = '"groups": [{"name": "Years (day)", "field": "day", "kind": "date", "unit": "year"}, {"name": "pnl", "field": "pnl", "kind": "range", "width": 200, "start": 100}]';
+        const grouped = (pnl: string) => readPivotLayoutJson(`{"version": 4, "rows": [{"field": "Years (day)"}, ${pnl}], "values": [{"field": "pnl", "aggregation": "sum"}], ${groups}}`);
+        const under = (pnl: string, cell: PivotCellItems) => valuesUnder(server.held, { view: 'byDesk', layout: grouped(pnl), cells: [cell], on: ['desk'], narrowing: [] }).values;
+
+        const range = { row: [{ field: 'Years (day)', item: numberItemKey(2026) }, { field: 'pnl', item: numberItemKey(100) }], column: [] };
+        expect(under('{"field": "pnl"}', range)).toEqual([['Rates'], ['FX']]);
+        expect(under('{"field": "pnl", "hiddenItems": [{"kind": "number", "value": "100"}]}', { row: [], column: [] })).toEqual([['Rates'], ['Credit']]);
+
+        const misfit = readPivotLayoutJson('{"version": 4, "rows": [{"field": "desk"}], "groups": [{"name": "desk", "field": "desk", "kind": "range", "width": 10}]}');
+        const cells = [{ row: [{ field: 'desk', item: numberItemKey(0) }], column: [] }];
+        expect(() => valuesUnder(server.held, { view: 'byDesk', layout: misfit, cells, on: ['desk'], narrowing: [] }))
+            .toThrow(new TypeError("'desk' holds a text, which is in no range of numbers (ADR-0783)."));
     });
 
     it('refuses by a TypeError a cell naming a field the data does not hold', () => {

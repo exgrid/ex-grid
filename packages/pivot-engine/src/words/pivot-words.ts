@@ -45,6 +45,16 @@ export const pivotWordIds = Object.freeze({
     dateYear: 'date-year',
     /** A quarter's Item: `Qtr{0}`, the quarter from 1 to 4. */
     dateQuarter: 'date-quarter',
+    /** A day of the year's Item: `{0}-{1}`, the day of the month and the month's word: `1-Sep` (ADR-0783). */
+    dateDay: 'date-day',
+    /** An hour's Item before noon: `{0} AM`, the hour from 1 to 12, `{1}` from 0 to 23 (ADR-0783). */
+    dateHourBeforeNoon: 'date-hour-am',
+    /** An hour's Item from noon: `{0} PM`, the hour from 1 to 12, `{1}` from 0 to 23 (ADR-0783). */
+    dateHourFromNoon: 'date-hour-pm',
+    /** A minute's Item: `:{0}`, the minute in two digits (ADR-0783). */
+    dateMinute: 'date-minute',
+    /** A second's Item: `:{0}`, the second in two digits (ADR-0783). */
+    dateSecond: 'date-second',
     /** A server's layout over the leaf cap, refused at the drop (ADR-0370 section 3), `{0}` the field moved,
      * `{1}` its Area's word and `{2}` the cap:
      * `{0} in {1} makes more than {2} combinations, the most server data allows.` */
@@ -211,4 +221,19 @@ export function datePartLabel(part: PivotDatePart, value: number, label: PivotLa
         case 'month': return resolveDateWord(monthId(value), label);
         default: return unreachable(part);
     }
+}
+
+/** The label of a day of the year in the report's words: `1-Sep` (ADR-0783). */
+export function dayLabel(month: number, day: number, label: PivotLabel | undefined): string {
+    return fillWord(resolveDateWord(pivotWordIds.dateDay, label), String(day), resolveDateWord(monthId(month), label));
+}
+
+/** The label of an hour from 0 to 23 in the report's words: `3 PM` (ADR-0783). */
+export function hourLabel(hour: number, label: PivotLabel | undefined): string {
+    return fillWord(resolveDateWord(hour < 12 ? pivotWordIds.dateHourBeforeNoon : pivotWordIds.dateHourFromNoon, label), String(((hour + 11) % 12) + 1), String(hour));
+}
+
+/** The label of a minute, or of a second, from 0 to 59 in the report's words: `:05` (ADR-0783). */
+export function sixtiethLabel(id: string, value: number, label: PivotLabel | undefined): string {
+    return fillWord(resolveDateWord(id, label), String(value).padStart(2, '0'));
 }

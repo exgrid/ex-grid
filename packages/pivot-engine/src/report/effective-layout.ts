@@ -6,6 +6,7 @@
 import { ItemRef } from '../cube/cube';
 import { pivotQuery, type PivotQuery } from '../cube/query';
 import type { FieldMeta } from '../fields/pivot-field';
+import { groupNamed, type PivotFieldGroup } from '../layout/field-group';
 import type { PivotItemKey } from '../items/item-key';
 import { createPivotFieldPlacement, withLayout, type PivotFieldPlacement, type PivotLayout } from '../layout/pivot-layout';
 import { passesLabelFilter } from './label-filter';
@@ -16,9 +17,11 @@ export function labelFilteredPlacements(layout: PivotLayout): readonly PivotFiel
     return [...layout.rows, ...layout.columns].filter(placement => placement.labelFilter !== undefined);
 }
 
-/** The question whose answer lists a field's Items: the field alone in Rows, nothing hidden and no value. */
-export function labelQuestion(field: string, maxLeaves: number): PivotQuery {
-    return pivotQuery({ rows: [field], maxLeaves });
+/** The question whose answer lists a field's Items: the field alone in Rows, in the groups the layout gives it, nothing
+ * hidden and no value. */
+export function labelQuestion(field: string, groups: readonly PivotFieldGroup[] | undefined, maxLeaves: number): PivotQuery {
+    const group = groupNamed(groups, field);
+    return pivotQuery({ rows: [field], maxLeaves, ...(group === undefined ? {} : { groups: [group] }) });
 }
 
 /** The Items among `items` that fail the placement's Label Filter, in their order: what the effective layout

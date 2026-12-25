@@ -1641,6 +1641,13 @@ What a value is compared with, among the Items of the Base Field: the one before
 ([ADR-0780](./docs/adr/0780-a-comparison-names-its-base-field-and-base-item-and-show-values-as-is-excels-whole-list.md)).
 _Avoid_: reference value, baseline, comparison Item
 
+**Field Group**:
+A Pivot Field's values sorted into fewer Items, held in the layout: a field of numbers in ranges (`0-9`, `10-19`), or a
+field of dates by a unit of the calendar (its months, its weeks). Placed as a field is, under the field's own name or
+one of its own, *Years (Date)*; the Pivot Source answers with the groups as Items
+([ADR-0783](./docs/adr/0783-a-layout-groups-a-field-and-the-source-sorts-its-records-into-the-groups.md)).
+_Avoid_: bin, bucket, date part (that is a field the Consumer declares), Group (alone; that is ExGrid's rows)
+
 **Aggregation**:
 How a Value Field summarises the records at a cell — Sum, Count, Average, Max, Min, Product, Count
 Numbers, StdDev, StdDevp, Var, Varp; Excel's "Summarize Values By". A total is aggregated from its

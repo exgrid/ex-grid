@@ -16,6 +16,7 @@ import type { AggregateResult, SnapshotDecimal } from '@ex-grid/data';
 import { decimalCanonical, decimalDivide, decimalEquals, decimalToNumber } from '../aggregates/exact-decimal';
 import { PartColumns, partsText } from '../aggregates/parts';
 import { itemKeyText, pivotItemKey, publicKeyId, type PivotItemKey } from '../items/item-key';
+import { groupNamed } from '../layout/field-group';
 import { aggregationTitle, type PivotAggregation } from '../layout/pivot-enums';
 import { PivotFormatError } from '../errors';
 import { levelAnswerMismatch } from '../levels/level-shown';
@@ -23,7 +24,8 @@ import { elementAt } from '../must';
 import { partBits, partList, placedFields, type PivotPart, type PivotQuery } from './query';
 
 /** Why a Pivot Source refused a question (ADR-0066). */
-export type PivotSourceRefusalKind = 'tooManyLeaves' | 'unknownField' | 'aggregationNotOffered' | 'sourceVersionNotHeld' | 'pathsNotExcluded';
+export type PivotSourceRefusalKind = 'tooManyLeaves' | 'unknownField' | 'aggregationNotOffered' | 'sourceVersionNotHeld' | 'pathsNotExcluded' | 'groupsNotOffered'
+    | 'fieldNotGroupable';
 
 /** A Pivot Source's refusal to answer: its kind, a sentence a person can read, and the field or the cap it
  * concerns. The report stays on the layout it had and says why. */
@@ -65,6 +67,14 @@ export const PivotRefusals = Object.freeze({
         message: `The source cannot leave Item paths out, which the Value Filter of '${field}' needs; filter the outermost field of the axis, or use a source that can.`,
         field,
     }),
+    /** A question that groups a field, asked of a source that groups none (ADR-0783). */
+    groupsNotOffered: (field: string): PivotSourceRefusal => Object.freeze({
+        kind: 'groupsNotOffered',
+        message: `The source groups no field, which the layout asks of '${field}'; ungroup it, or use a source that can.`,
+        field,
+    }),
+    /** A field whose values are in no groups of the kind asked, saying which (ADR-0783). */
+    fieldNotGroupable: (field: string, message: string): PivotSourceRefusal => Object.freeze({ kind: 'fieldNotGroupable', message, field }),
     /** A question asked under a Source Version the source no longer holds. */
     sourceVersionNotHeld: (sourceVersion: string): PivotSourceRefusal => Object.freeze({
         kind: 'sourceVersionNotHeld', message: `The data has changed since version '${sourceVersion}'; refresh the report.`,
@@ -116,11 +126,15 @@ export class PivotAnswerAxis {
     readonly field: string;
     /** Its Items that some leaf carries. */
     readonly items: readonly PivotItemKey[];
+    /** Whether every number of the field is whole over all the data, for a field the question groups into ranges: its
+     * labels are then `0-9` and not `0-10` (ADR-0783). `false` where it is not grouped so, or was not said. */
+    readonly wholeNumbers: boolean;
     readonly #itemOfLeaf: readonly number[];
 
     /** @internal */
-    constructor(field: string, items: readonly PivotItemKey[], itemOfLeaf: readonly number[]) {
+    constructor(field: string, items: readonly PivotItemKey[], itemOfLeaf: readonly number[], wholeNumbers = false) {
         this.field = field;
+        this.wholeNumbers = wholeNumbers;
         this.items = Object.freeze([...items]);
         this.#itemOfLeaf = itemOfLeaf;
     }
@@ -528,6 +542,7 @@ export class PivotAnswerBuilder {
     readonly #windows: PivotAnswerWindow[] = [];
     readonly #windowOf = new Map<string, number>();
     readonly #rests: number[] = [];
+    readonly #whole = new Set<number>();
     #cells: boolean | undefined;
     #built = false;
 
@@ -546,6 +561,19 @@ export class PivotAnswerBuilder {
     /** How many leaves have been added. */
     get leafCount(): number {
         return this.#records.length;
+    }
+
+    /**
+     * Says that every number of a row or column field is whole, over all the data: a field the question groups into
+     * ranges is then labelled `0-9` and not `0-10` (ADR-0783). Refuses a field the question does not group so.
+     */
+    setWholeNumbers(field: string): void {
+        if (this.#built) throw new Error('This answer has been built already.');
+        const level = placedFields(this.#query).slice(0, this.#levels).findIndex(placed => placed.field === field);
+        if (level < 0 || groupNamed(this.#query.groups, field)?.kind !== 'range') {
+            throw new TypeError(`The question groups no row or column field '${field}' into ranges (ADR-0783).`);
+        }
+        this.#whole.add(level);
     }
 
     /** Adds a leaf of `records` records (at least 1) at one Item per row and column field, outermost row
@@ -737,7 +765,7 @@ export class PivotAnswerBuilder {
         for (const parts of this.#values) parts.finish();
         const rowCount = this.#query.rows.length;
         const axes = placedFields(this.#query).slice(0, this.#levels).map((field, level) =>
-            new PivotAnswerAxis(field.field, elementAt(this.#items, level), elementAt(this.#itemOfLeaf, level)));
+            new PivotAnswerAxis(field.field, elementAt(this.#items, level), elementAt(this.#itemOfLeaf, level), this.#whole.has(level)));
         const values = this.#values.map((parts, v) => makeValues(elementAt(this.#query.values, v).field, parts, leafCount));
         try {
             const windowing = this.#windows.length === 0 ? noWindowing : Object.freeze({ windows: Object.freeze([...this.#windows]), rests: Object.freeze([...this.#rests]) });

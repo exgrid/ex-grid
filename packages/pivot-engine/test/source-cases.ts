@@ -7,7 +7,7 @@ import { createChangeBatch, decimalText, SnapshotError, ticksText } from '@ex-gr
 import {
     datePartField, FetchingPivotSource, PivotJson, pivotAggregations, pivotCube, pivotDetailsQuery, pivotField, pivotItemsQuery, pivotParts, pivotQuery,
     pivotLeafBound, pivotReport, PivotItemCounts, PivotSourceFeatures, queryForLayout, RecordPivotSource, SnapshotPivotSource, type PivotAggregation, type PivotAnswer,
-    type PivotAnswerAxis, type PivotDatePart, type PivotDetailValue, type PivotField, type PivotFieldItem, type PivotFieldType,
+    type PivotAnswerAxis, type PivotDatePart, type PivotDetailValue, type PivotField, type PivotFieldGroup, type PivotFieldItem, type PivotFieldType,
     type PivotNumber, type PivotOptions, type PivotPart, type PivotLevelRuleInput, type PivotLevelWindowInput, type PivotQuery, type PivotQueryField, type PivotSource, type PivotSourceChanged, type PivotSourceRefusal,
 } from '../src/index';
 import { isDecimal } from '../src/items/record-value';
@@ -85,7 +85,7 @@ export function open(file: JsonObject, entry: JsonObject): Bench {
         const offers = fetch['offers'];
         const offered = offers === undefined ? inner.features.aggregations : array(offers).map(a => member<PivotAggregation>(pivotAggregations, a, 'an Aggregation'));
         const counts = fetch['counts'];
-        const features = new PivotSourceFeatures(offered, inner.features.canRefresh, counts !== undefined, fetch['levels'] !== undefined);
+        const features = new PivotSourceFeatures(offered, inner.features.canRefresh, counts !== undefined, fetch['levels'] !== undefined, false, fetch['groups'] !== undefined);
         const answers = fetch['answers'];
         const instead = answers === undefined ? undefined : queryOf(object(answers));
         // "replies": the answer document the server sends, whatever it is asked.
@@ -152,11 +152,13 @@ async function ask(bench: Bench, step: JsonObject, options: PivotOptions): Promi
         const under = underOf(bench, step);
         const search = step['search'];
         const max = step['max'];
+        const [group] = groupsOf(step['group'] === undefined ? undefined : [step['group']]);
         const page = await source.items(pivotItemsQuery({
             field: text(field), sourceVersion: under, ...(search === undefined ? {} : { search: text(search) }), ...(max === undefined ? {} : { max: whole(max) }),
+            ...(group === undefined ? {} : { group }),
         }));
         if (page.refusal !== undefined) return refused(page.refusal, under);
-        return { version: page.sourceVersion === under ? 'asked' : page.sourceVersion, total: page.total, items: page.items.map(itemKey) };
+        return { version: page.sourceVersion === under ? 'asked' : page.sourceVersion, total: page.total, items: page.items.map(itemKey), ...(page.wholeNumbers ? { wholeNumbers: true } : {}) };
     }
     if (step['itemCounts'] !== undefined) {
         if (source.itemCounts === undefined) throw new Error('The source asked to count its Items has no way to.');
@@ -283,8 +285,13 @@ function placedOf(written: Json): PivotQueryField {
     return { field: text(must(placed, 'field')), hiddenItems: hidden === undefined ? [] : array(hidden).map(itemKeyOf) };
 }
 
+// The Field Groups a question carries, as a layout's JSON writes them (ADR-0783).
+function groupsOf(written: Json | undefined): readonly PivotFieldGroup[] {
+    return written === undefined ? [] : defined(layoutOf({ groups: written }).groups, 'the groups a case writes');
+}
+
 // A question as a case writes it: each placed field by name, or with its Hidden Items; each value by name
-// (its counts), or with the parts it asks for; and the most leaves.
+// (its counts), or with the parts it asks for; the most leaves; and the Field Groups among its fields.
 function queryOf(written: JsonObject): PivotQuery {
     const placed = (area: string): PivotQueryField[] => {
         const fields = written[area];
@@ -332,6 +339,7 @@ function queryOf(written: JsonObject): PivotQuery {
     return pivotQuery({
         rows: placed('rows'), columns: placed('columns'), filters: placed('filters'), values,
         ...(maxLeaves === undefined ? {} : { maxLeaves: whole(maxLeaves) }),
+        groups: groupsOf(written['groups']),
         ...(levels === undefined ? {} : {
             levels: window === undefined ? { rows: rules('rows'), columns: rules('columns') } : { rows: rules('rows'), columns: rules('columns'), window: windowOf(window) },
         }),
@@ -339,7 +347,7 @@ function queryOf(written: JsonObject): PivotQuery {
 }
 
 // The records behind a cell as a case writes them: the row's and the column's Items, each a field and its
-// Item's key, the Hidden Items of placed fields, and the page.
+// Item's key, the Hidden Items of placed fields, the page, and the Field Groups among its fields.
 function detailsOf(sourceVersion: string, written: JsonObject): ReturnType<typeof pivotDetailsQuery> {
     const path = (key: string): PivotFieldItem[] => {
         const steps = written[key];
@@ -353,6 +361,7 @@ function detailsOf(sourceVersion: string, written: JsonObject): ReturnType<typeo
         rowItems: path('rows'),
         columnItems: path('columns'),
         hiddenItems: hidden === undefined ? [] : array(hidden).map(placedOf),
+        groups: groupsOf(written['groups']),
         ...(start === undefined ? {} : { start: whole(start) }),
         ...(count === undefined ? {} : { count: whole(count) }),
     });
@@ -381,7 +390,7 @@ function refused(refusal: PivotSourceRefusal, under: string | undefined): Json {
 }
 
 function axes(list: readonly PivotAnswerAxis[]): Json {
-    return list.map(a => ({ field: a.field, items: a.items.map(itemKey) }));
+    return list.map(a => ({ field: a.field, items: a.items.map(itemKey), ...(a.wholeNumbers ? { wholeNumbers: true } : {}) }));
 }
 
 // The Leaf Aggregates as a case writes them: the leaves, each axis's field and Items, each leaf's Item at

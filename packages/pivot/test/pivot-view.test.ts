@@ -2,13 +2,14 @@
 // ExPivot's Script Core in a DOM emulation (layer 2, ADR-0350 section 13). What the grid paints is the core's,
 // tested there: here the grid is a stand-in that records what the pivot hands it, and the tests judge what the
 // pivot decides — what it asks, which answer it shows, what the Field List draws and marks, what it refuses.
+import { Temporal } from 'temporal-polyfill';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CellTextMetrics, GridPresentationDefaults, gridHeaderRequiredPx, systemClock } from '@ex-grid/core';
 import type {
     CellPosition, CopyPlan, GridCommand, GridFindRequest, GridFindResult, GridHandle, GridOptions, GridSelection, GridSummaryResult, SelectionRange, SummaryFigure,
 } from '@ex-grid/core';
 import {
-    FetchingPivotSource, PivotDetailPage, PivotItemPage, PivotRowKey, PivotSourceFeatures, RecordPivotSource, createPivotLayout, japanesePivotWords, pivotRecordField, setLabelFilter, setValueFilter,
+    FetchingPivotSource, PivotDetailPage, PivotItemPage, PivotRowKey, PivotSourceFeatures, RecordPivotSource, createPivotLayout, japanesePivotWords, pivotRecordField, setGrouping, setLabelFilter, setValueFilter,
     type PivotDetailRecord, type PivotDisplayRow, type PivotLayout, type PivotReportCopyQuery, type PivotReportCopyResult, type PivotReportMetadata, type PivotReportRange, type PivotReportRefusal, type PivotValueFieldInput,
     type PivotReportSource, type PivotSlicing,
     type PivotServerNotice, type PivotSource,
@@ -2258,6 +2259,252 @@ describe('ExPivot\'s Label Filters… (ADR-0641)', () => {
     });
 });
 
+interface Person {
+    readonly name: string;
+    readonly age: number | null;
+    readonly joined: string | null;
+}
+
+const people: readonly Person[] = [
+    { name: 'Ada', age: 18, joined: '2025-11-03' },
+    { name: 'Ben', age: 25, joined: '2026-01-15' },
+    { name: 'Cy', age: 31, joined: '2026-01-20' },
+    { name: 'Dee', age: 60, joined: '2026-02-01' },
+    { name: 'Eli', age: null, joined: null },
+];
+
+/** A source of people, whose ages and dates are grouped; one that groups no field where `groups` says so, and whose
+ * answers wait until the test lets them through where `held` takes them. */
+function peopleSource({ groups = true, held }: { readonly groups?: boolean; readonly held?: (() => void)[] } = {}): PivotSource {
+    const behind = new RecordPivotSource(people, [
+        pivotRecordField<Person>({ name: 'Name', type: 'text', value: person => person.name }),
+        pivotRecordField<Person>({ name: 'Age', type: 'number', value: person => person.age }),
+        pivotRecordField<Person>({ name: 'Joined', type: 'date', value: person => (person.joined === null ? null : Temporal.PlainDate.from(person.joined)) }),
+    ]);
+    const features = new PivotSourceFeatures(behind.features.aggregations, false, false, false, true, groups);
+    return new FetchingPivotSource(behind.fields, features, {
+        aggregate: async (query, signal) => {
+            // The question a report asks places its fields; the one Group… starts from has the values' extremes alone, or two groups of a field.
+            if (held !== undefined && query.values.some(value => value.parts.includes('extremes'))) await new Promise<void>(resolve => { held.push(resolve); });
+            return behind.aggregate(query, signal);
+        },
+        details: (query, signal) => behind.details(query, signal),
+        items: (query, signal) => behind.items(query, signal),
+    });
+}
+
+function tickUnit(root: HTMLElement, name: string): void {
+    const row = [...panel(root).querySelectorAll('.ex-pivot-group-units label')].find(label => label.textContent === name);
+    const box = row?.querySelector('input');
+    if (box === null || box === undefined) throw new Error(`Group… offers no '${name}'.`);
+    box.click();
+}
+
+async function openGroup(root: HTMLElement, at: string, index = 0): Promise<void> {
+    entryButton(root, at, index).click();
+    command(root, 'Group…').click();
+    await settled();
+}
+
+describe('ExPivot\'s Group… and Ungroup (ADR-0783)', () => {
+    const byAge = createPivotLayout({ rows: ['Age'], values: [{ field: 'Name', aggregation: 'count' }] });
+    const byJoined = createPivotLayout({ rows: ['Joined'], values: [{ field: 'Name', aggregation: 'count' }] });
+
+    it('PV-72: Group… opens on the smallest and the largest number and a width of a power of ten, and OK puts the field in ranges', async () => {
+        const { root, view, grid } = mount({ source: peopleSource(), layout: byAge });
+        await settled();
+        await openGroup(root, 'rows');
+        const frame = panel(root);
+        expect(frame.getAttribute('aria-label')).toBe('Group…');
+        expect(frame.querySelector('.ex-pivot-panel-title')?.textContent).toBe('Grouping (Age)');
+        expect([...frame.querySelectorAll('.ex-pivot-row span')].map(label => label.textContent)).toEqual(['Starting at', 'Ending at', 'By']);
+        expect([0, 1, 2].map(i => panelText(root, i)?.value)).toEqual(['18', '60', '10']);
+        expect(document.activeElement).toBe(panelText(root, 0));
+        typeInto(panelText(root, 0), '0');
+        typeInto(panelText(root, 1), '');
+        typeInto(panelText(root, 2), '20');
+        press(root, 'ex-pivot-ok');
+        expect(root.querySelector('.ex-pivot-popup')).toBeNull();
+        expect(document.activeElement).toBe(entryButton(root, 'rows', 0));
+        await settled();
+        expect(view.shownLayout.groups).toEqual([{ kind: 'range', name: 'Age', field: 'Age', width: 20, start: 0 }]);
+        expect(await grid.texts()).toEqual([['0-19', '1'], ['20-39', '2'], ['60-79', '1'], ['(blank)', '1'], ['Grand Total', '5']]);
+    });
+
+    it('PV-72: a box that holds no number, a width that is not above 0 and an end before the start are said in the panel, and nothing is grouped', async () => {
+        const { root, view } = mount({ source: peopleSource(), layout: byAge });
+        await settled();
+        await openGroup(root, 'rows');
+        const said = (): string | undefined => panel(root).querySelector('.ex-pivot-refusal')?.textContent;
+        typeInto(panelText(root, 0), 'ten');
+        press(root, 'ex-pivot-ok');
+        expect(said()).toBe('Enter a number.');
+        typeInto(panelText(root, 0), '80');
+        expect(said()).toBeUndefined();
+        press(root, 'ex-pivot-ok');
+        expect(said()).toBe('The end is before the start.');
+        typeInto(panelText(root, 0), '0');
+        typeInto(panelText(root, 2), '0');
+        press(root, 'ex-pivot-ok');
+        expect(said()).toBe('Enter a number above 0.');
+        typeInto(panelText(root, 1), '9e15');
+        typeInto(panelText(root, 2), '0.1');
+        press(root, 'ex-pivot-ok');
+        expect(said()).toBe('Numbers this large are not told apart in ranges this narrow.');
+        expect(view.shownLayout).toEqual(byAge);
+    });
+
+    it('PV-72: OK pressed before the smallest and the largest value are known groups once they are, and a box typed in keeps what was typed', async () => {
+        const held: (() => void)[] = [];
+        const { root, view } = mount({ source: peopleSource({ held }), layout: byAge });
+        await settled();
+        await openGroup(root, 'rows');
+        expect(panel(root).querySelector('.ex-pivot-note')?.textContent).toBe('Loading…');
+        typeInto(panelText(root, 0), '10');
+        press(root, 'ex-pivot-ok');
+        expect(panel(root).querySelector('.ex-pivot-refusal')).toBeNull();
+        elementAt(held, 0)();
+        await settled();
+        expect(root.querySelector('.ex-pivot-popup')).toBeNull();
+        expect(view.shownLayout.groups).toEqual([{ kind: 'range', name: 'Age', field: 'Age', width: 10, start: 10, end: 60 }]);
+    });
+
+    it('PV-72: dates open on Months from the first day to the last, a larger unit is a field before it, and Group… opens again on what it set', async () => {
+        const { root, view, grid } = mount({ source: peopleSource(), layout: byJoined });
+        await settled();
+        await openGroup(root, 'rows');
+        const boxes = [...panel(root).querySelectorAll<HTMLInputElement>('.ex-pivot-row input')];
+        expect(boxes.map(box => [box.type, box.value, box.disabled])).toEqual([['date', '2025-11-03', false], ['date', '2026-02-01', false], ['text', '1', true]]);
+        const units = [...panel(root).querySelectorAll<HTMLLabelElement>('.ex-pivot-group-units label')];
+        expect(units.map(unit => unit.textContent)).toEqual(['Seconds', 'Minutes', 'Hours', 'Days', 'Months', 'Quarters', 'Years']);
+        expect(units.filter(unit => unit.querySelector('input')?.checked === true).map(unit => unit.textContent)).toEqual(['Months']);
+        tickUnit(root, 'Years');
+        typeInto(boxes[0], '');
+        typeInto(boxes[1], '');
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(view.shownLayout.groups).toEqual([
+            { kind: 'date', name: 'Years (Joined)', field: 'Joined', unit: 'year' }, { kind: 'date', name: 'Joined', field: 'Joined', unit: 'month' },
+        ]);
+        expect((await grid.texts()).map(row => row[0])).toEqual(['2025', 'Nov', '2026', 'Jan', 'Feb', '(blank)', '(blank)', 'Grand Total']);
+        // The Field List has the field Group… made beside the source's.
+        expect(field(root, 'Years (Joined)').querySelector('input')?.checked).toBe(true);
+
+        await openGroup(root, 'rows', 0);
+        expect(panel(root).querySelector('.ex-pivot-panel-title')?.textContent).toBe('Grouping (Joined)');
+        expect([...panel(root).querySelectorAll<HTMLInputElement>('.ex-pivot-row input')].map(box => box.value)).toEqual(['', '', '1']);
+        // Years, whose entry the panel stands under, no longer chosen: the keyboard goes to the field it was made of.
+        tickUnit(root, 'Years');
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(view.shownLayout.rows.map(placement => placement.field)).toEqual(['Joined']);
+        expect(document.activeElement).toBe(entryButton(root, 'rows', 0));
+    });
+
+    it('PV-72: a number of days is taken for Days alone, and no unit chosen is said', async () => {
+        const { root, view, grid } = mount({ source: peopleSource(), layout: byJoined, locale: 'en-US' });
+        await settled();
+        await openGroup(root, 'rows');
+        const said = (): string | undefined => panel(root).querySelector('.ex-pivot-refusal')?.textContent;
+        tickUnit(root, 'Months');
+        press(root, 'ex-pivot-ok');
+        expect(said()).toBe('Choose at least one unit.');
+        tickUnit(root, 'Days');
+        const [start, end, days] = [...panel(root).querySelectorAll<HTMLInputElement>('.ex-pivot-row input')];
+        expect(days?.disabled).toBe(false);
+        typeInto(days, '1.5');
+        press(root, 'ex-pivot-ok');
+        expect(said()).toBe('Enter a whole number of days, from 1 to 32,767.');
+        typeInto(days, '7');
+        typeInto(start, '');
+        typeInto(end, '');
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(view.shownLayout.groups).toEqual([{ kind: 'date', name: 'Joined', field: 'Joined', unit: 'day', days: 7 }]);
+        expect((await grid.texts()).map(row => row[0])).toEqual([
+            '11/3/2025 - 11/9/2025', '1/12/2026 - 1/18/2026', '1/19/2026 - 1/25/2026', '1/26/2026 - 2/1/2026', '(blank)', 'Grand Total',
+        ]);
+    });
+
+    it('PV-72: Ungroup takes the groups away, and is disabled where there are none; text and Booleans have neither command', async () => {
+        const grouped = setGrouping(byJoined, 'Joined', { kind: 'date', units: ['year', 'month'] }, peopleSource().fields);
+        const { root, view } = mount({ source: peopleSource(), layout: grouped });
+        await settled();
+        entryButton(root, 'rows', 0).click();
+        command(root, 'Ungroup').click();
+        await settled();
+        expect(view.shownLayout).toEqual(byJoined);
+        expect(document.activeElement).toBe(entryButton(root, 'rows', 0));
+        entryButton(root, 'rows', 0).click();
+        expect(command(root, 'Ungroup').disabled).toBe(true);
+
+        const byName = mount({ source: peopleSource(), layout: createPivotLayout({ rows: ['Name'], values: ['Age'] }) });
+        await settled();
+        entryButton(byName.root, 'rows', 0).click();
+        expect(() => command(byName.root, 'Group…')).toThrow('no command');
+    });
+
+    it('PV-73: Group… is disabled over a source that groups no field, and a layout that asks for groups is refused, saying so', async () => {
+        const bare = mount({ source: peopleSource({ groups: false }), layout: byAge });
+        await settled();
+        entryButton(bare.root, 'rows', 0).click();
+        expect(command(bare.root, 'Group…').disabled).toBe(true);
+
+        const asking = mount({ source: peopleSource({ groups: false }), layout: setGrouping(byAge, 'Age', { kind: 'range', width: 10 }, peopleSource().fields) });
+        await settled();
+        expect(asking.root.querySelector('.ex-pivot-refusal-notice')?.textContent).toContain('The source groups no field');
+    });
+
+    it('PV-72: the report\'s Context Menu groups and ungroups the row field a label is of, in the pane', async () => {
+        const { root, view, grid } = mount({ source: peopleSource(), layout: byAge, showFieldList: false });
+        await settled();
+        expect((await contextMenu(grid, 0, 1)).map(each => each.id)).not.toContain('group');
+        const menu0 = await contextMenu(grid, 0, 0);
+        expect(menu0.map(each => [each.id, each.enabled]).filter(([id]) => id === 'group' || id === 'ungroup')).toEqual([['group', true], ['ungroup', false]]);
+        run(menu0, 'group');
+        await settled();
+        // The panel stands in the Field List, which it shows.
+        expect(panel(root).querySelector('.ex-pivot-panel-title')?.textContent).toBe('Grouping (Age)');
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect((await grid.texts()).map(row => row[0])).toEqual(['18-27', '28-37', '58-60', '(blank)', 'Grand Total']);
+        run(await contextMenu(grid, 0, 0), 'ungroup');
+        await settled();
+        expect(view.shownLayout).toEqual(byAge);
+    });
+
+    it('PV-71: Show Details names a range as the report labels it, and holds the records in it', async () => {
+        const heard: PivotShowDetailsEvent[] = [];
+        const layout = setGrouping(byAge, 'Age', { kind: 'range', width: 20 }, peopleSource().fields);
+        const { grid } = mount({ source: peopleSource(), layout, onShowDetails: event => heard.push(event) });
+        await settled();
+        await doubleClick(grid, 1, 1);
+        const event = defined(heard[0], 'the records heard');
+        expect([event.title, event.rowItems]).toEqual(['Details: 20-39', [{ field: 'Age', item: '20-39' }]]);
+        expect((await event.records(0, 10)).records.map(record => record.values[0])).toEqual(['Ben', 'Cy']);
+    });
+
+    it('PV-71: Filter… lists the groups once a field is in them, never the Items it had', async () => {
+        const { root } = mount({ source: peopleSource(), layout: byAge });
+        await settled();
+        const listed = async (): Promise<readonly string[]> => {
+            entryButton(root, 'rows', 0).click();
+            command(root, 'Filter…').click();
+            await settled();
+            const items = [...panel(root).querySelectorAll('.ex-pivot-item')].map(item => item.textContent).slice(1);
+            press(root, 'ex-pivot-cancel');
+            return items;
+        };
+        expect(await listed()).toEqual(['18', '25', '31', '60', '(blank)']);
+        await openGroup(root, 'rows');
+        typeInto(panelText(root, 0), '');
+        typeInto(panelText(root, 1), '');
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(await listed()).toEqual(['10-19', '20-29', '30-39', '60-69', '(blank)']);
+    });
+});
+
 describe('ExPivot\'s Value Filters… and Top 10… (ADR-0641)', () => {
     it('ADR-0641: Value Filters… opens on the first Value Field, which takes the keyboard, and OK keeps the Items whose figure passes', async () => {
         const { root, view, grid } = mount({ source: local(), layout: createPivotLayout({ rows: ['Desk'], values: ['Amount'] }) });
@@ -3560,6 +3807,28 @@ describe('ExPivot\'s Chrome slots (ADR-0390)', () => {
         const unasked = document.activeElement;
         parts.focus('retry');
         expect([unasked === retry, document.activeElement === retry]).toEqual([false, true]);
+        parts.dispose();
+        root.remove();
+    });
+
+    it('ADR-0410 section 5: a control owed the keyboard still takes it after closing contents handed the keyboard to the grid', () => {
+        const root = document.createElement('div');
+        document.body.append(root);
+        const parts = new PartElements(root);
+        const grid = document.createElement('div');
+        grid.tabIndex = 0;
+        const entry = document.createElement('button');
+        root.append(grid, entry);
+        parts.focus('entry');
+        parts.keepingOwed(() => { grid.focus(); });
+        const meanwhile = document.activeElement;
+        parts.handInControl('entry', entry);
+        const given = document.activeElement;
+        // Moved by the user, it is the user's.
+        parts.focus('later');
+        grid.focus();
+        parts.handInControl('later', entry);
+        expect([meanwhile === grid, given === entry, document.activeElement === grid]).toEqual([true, true, true]);
         parts.dispose();
         root.remove();
     });

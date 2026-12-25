@@ -8,7 +8,8 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode
 import type {
     PivotDetailsDialogSlotContext, PivotDetailsTabsSlotContext,
     PivotChrome, PivotFieldListSlotContext, PivotFieldSettingsSlotContext, PivotItemFilterSlotContext, PivotMenuSlotContext, PivotMenuView, PivotPanelSlotContext, PivotReportFiltersSlotContext,
-    PivotStaleReportSlotContext, PivotStandingSlotContext, PivotToolbarSlotContext, PivotValueFieldSettingsSlotContext, PivotLabelFilterSlotContext, PivotValueFilterSlotContext,
+    PivotStaleReportSlotContext, PivotStandingSlotContext, PivotToolbarSlotContext, PivotValueFieldSettingsSlotContext, PivotGroupSlotContext, PivotLabelFilterSlotContext,
+    PivotValueFilterSlotContext,
 } from '@ex-grid/pivot';
 import { chromeMounts, type ChromeMountsMade, type ExGridChrome, type GridPortals } from '@ex-grid/react';
 
@@ -34,6 +35,8 @@ export interface ExPivotChrome {
     readonly labelFilter?: (context: PivotLabelFilterSlotContext) => ReactNode;
     /** Value Filters… and Top 10…, drawn with {@link usePivotPanel}. */
     readonly valueFilter?: (context: PivotValueFilterSlotContext) => ReactNode;
+    /** Group…, drawn with {@link usePivotPanel}. */
+    readonly group?: (context: PivotGroupSlotContext) => ReactNode;
     /** The Pivot Toolbar, drawn with {@link usePivotPart}. */
     readonly toolbar?: (context: PivotToolbarSlotContext) => ReactNode;
     /** The report filter band, drawn with {@link usePivotPart}. */
@@ -77,8 +80,8 @@ export interface PivotMountsMade {
     gridChrome?: { readonly given: unknown; readonly mounts: PivotChrome['grid'] };
 }
 
-const pivotSlots: readonly string[] = ['menu', 'itemFilter', 'fieldSettings', 'valueFieldSettings', 'labelFilter', 'valueFilter', 'toolbar', 'reportFilters', 'staleReport', 'fieldList', 'detailsTabs',
-    'detailsDialog'];
+const pivotSlots: readonly string[] = ['menu', 'itemFilter', 'fieldSettings', 'valueFieldSettings', 'labelFilter', 'valueFilter', 'group', 'toolbar', 'reportFilters', 'staleReport', 'fieldList',
+    'detailsTabs', 'detailsDialog'];
 
 /** The ExPivot's Chrome as the pivot takes it: each slot's render function as a mount function rendering it through
  * the ExPivot's portals, and `grid`'s as ExGrid for React makes its own. A render function handed again keeps its

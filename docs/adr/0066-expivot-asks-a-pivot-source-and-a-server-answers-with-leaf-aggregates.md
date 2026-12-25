@@ -108,6 +108,7 @@ PivotQuery        = the row fields and the column fields, in order;
                     the Hidden Items of every placed field;
                     for each field in Values, the parts asked for;
                     MaxLeaves
+                    (2026-12-24, ADR-0783: and the Field Groups of the placed fields, answered as Items)
 PivotAnswer       = its Source Version;
                     each row and column field's Items;
                     the leaves: each one's Items, and its parts

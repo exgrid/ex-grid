@@ -16,7 +16,8 @@ public static class PivotLeafBound
     public const long Most = 9_007_199_254_740_991;
 
     /// <summary>The most leaves <paramref name="layout"/> can make, at most <see cref="Most"/>; or null
-    /// when a field it places in Rows or Columns was not counted.</summary>
+    /// when a field it places in Rows or Columns was not counted, or is in groups (ADR-0783), of which no count was
+    /// made.</summary>
     public static long? Of(PivotLayout layout, PivotItemCounts counts)
     {
         ArgumentNullException.ThrowIfNull(layout);
@@ -24,7 +25,7 @@ public static class PivotLeafBound
         long bound = 1;
         foreach (var placement in layout.Rows.Concat(layout.Columns))
         {
-            if (counts.CountOf(placement.Field) is not { } count)
+            if (counts.CountOf(placement.Field) is not { } count || layout.Groups.Named(placement.Field) is not null)
                 return null;
             var hidden = new HashSet<ItemKey>(placement.HiddenItems.Select(ItemKey.FromPublic)).Count;
             var shown = Math.Max(0, count - hidden);

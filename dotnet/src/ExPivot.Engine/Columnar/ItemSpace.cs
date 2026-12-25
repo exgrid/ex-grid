@@ -13,6 +13,8 @@ namespace ExPivot.Engine;
 /// <item>A number is its value: an Integer 1, a Decimal 1.0 and a Double 1 are one Item, keyed by
 /// the <c>double</c> as the first engine keyed it. A non-finite Double is <c>#NUM!</c>.</item>
 /// <item>A date is its clock value; a date part is the part's number.</item>
+/// <item>A field in groups has its groups for Items (ADR-0783): a range's start, a unit's number, the first of a range
+/// of days. A value its groups take none of has no Item, and the question is refused for it (<see cref="Ungroupable"/>).</item>
 /// <item>A Boolean is <c>TRUE</c> or <c>FALSE</c>, and a Blank is <c>(blank)</c>, in every kind.</item>
 /// </list>
 /// Item indexes are handed out as Items are first met and never change, so a held answer keeps
@@ -37,6 +39,11 @@ internal sealed class ItemSpace
     private int _folded;
     private TextDictionary? _dictionary;
 
+    // A field in groups: the numbers of a chunk, how many held rows carry one that is not whole, and the first row of the
+    // chunk last mapped that no group takes.
+    private readonly double[]? _chunkNumbers;
+    private long _fractions;
+
     // Numbers, by the double's bits; dates by their ticks; date parts by the part's number.
     private LongIntMap? _numbers;
     private LongIntMap? _dates;
@@ -53,9 +60,12 @@ internal sealed class ItemSpace
         _binding = binding;
         if (hidden is { Count: > 0 })
             _hiddenKeys = [.. hidden.Select(ItemKey.FromPublic)];
+        if (binding.Grouping is { IsRange: true })
+            _chunkNumbers = new double[AggregationPass.Chunk];
         foreach (var column in binding.Columns)
         {
-            if (column.Role == ValueRole.Text)
+            // A field in groups has no text Items: its dictionary is not read.
+            if (column.Role == ValueRole.Text && binding.Grouping is null)
             {
                 _textOrdinal = column.Ordinal;
                 _itemOfText = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -85,6 +95,14 @@ internal sealed class ItemSpace
 
     /// <summary>Whether the field reads a Text column, whose codes are counted.</summary>
     public bool HasText => _textOrdinal >= 0;
+
+    /// <summary>Whether every number of the rows held is whole, for a field in ranges: <c>0-9</c> and not <c>0-10</c>
+    /// (ADR-0783).</summary>
+    public bool WholeNumbers => _binding.Grouping is { IsRange: true } && _fractions == 0;
+
+    /// <summary>Where in its slice the first held row of those last mapped stands whose value the field's groups take none
+    /// of, or null (ADR-0783).</summary>
+    public int? Ungroupable { get; private set; }
 
     /// <summary>Per code of the Text column, how many held rows carry it.</summary>
     public int[] Presence => _presence;
@@ -162,6 +180,7 @@ internal sealed class ItemSpace
     /// </summary>
     public void Map(in SnapshotSlice slice, int from, Span<int> items, ReadOnlySpan<ulong> removed)
     {
+        Ungroupable = null;
         if (_binding.Single is { } single)
         {
             MapColumn(single, slice, from, items, removed, blanks: true);
@@ -178,9 +197,11 @@ internal sealed class ItemSpace
     }
 
     /// <summary>Counts out a row that is no longer held (ADR-0067): the code it carried, so that a
-    /// text Item's spelling can leave with the last record that wrote it so.</summary>
+    /// text Item's spelling can leave with the last record that wrote it so, and a number that is not whole.</summary>
     public void Unmap(in SnapshotSlice slice, int offset)
     {
+        if (_binding.Grouping is { IsRange: true } && IsFraction(slice, offset))
+            _fractions--;
         if (_textOrdinal < 0)
             return;
         foreach (var column in _binding.Columns)
@@ -196,8 +217,155 @@ internal sealed class ItemSpace
         }
     }
 
+    // Whether a row holds a number that is not whole.
+    private bool IsFraction(in SnapshotSlice slice, int offset)
+    {
+        foreach (var bound in _binding.Columns)
+        {
+            if (!bound.IsNumber || Exactly.IsSet(slice.Blanks(bound.Column), offset))
+                continue;
+            Span<double> number = stackalloc double[1];
+            Numbers(bound, slice, offset, number);
+            return double.IsFinite(number[0]) && !FieldGrouping.IsWhole(number[0]);
+        }
+        return false;
+    }
+
+    // The numbers of rows [from, +numbers.Length) of a column; that of a Blank is anything.
+    private static void Numbers(BoundColumn bound, in SnapshotSlice slice, int from, Span<double> numbers)
+    {
+        switch (bound.Role)
+        {
+            case ValueRole.Exact:
+            {
+                var values = slice.Decimals((DecimalColumn)bound.Column);
+                if (values.Scale >= 0)
+                {
+                    var scaled = values.Scaled;
+                    for (var i = 0; i < numbers.Length; i++)
+                        numbers[i] = Exactly.ToDouble(scaled[from + i], values.Scale);
+                }
+                else
+                {
+                    var exact = values.Exact;
+                    for (var i = 0; i < numbers.Length; i++)
+                        numbers[i] = (double)exact[from + i];
+                }
+                return;
+            }
+            case ValueRole.Integer:
+            {
+                var values = slice.Integers((IntegerColumn)bound.Column);
+                for (var i = 0; i < numbers.Length; i++)
+                    numbers[i] = values[from + i];
+                return;
+            }
+            case ValueRole.Double:
+                slice.Doubles((DoubleColumn)bound.Column).Slice(from, numbers.Length).CopyTo(numbers);
+                return;
+            default:
+                throw new InvalidOperationException($"Internal: a {bound.Role} column holds no numbers.");
+        }
+    }
+
+    // A grouped field's column (ADR-0783): each value's group, and the first held row whose value has none.
+    private void MapGrouped(FieldGrouping grouping, BoundColumn bound, in SnapshotSlice slice, int from, Span<int> items, ReadOnlySpan<ulong> removed, bool blanks)
+    {
+        if (bound.Role == ValueRole.Text)
+        {
+            var codes = slice.Codes((TextColumn)bound.Column);
+            for (var i = 0; i < items.Length; i++)
+            {
+                if (codes[from + i] >= 0)
+                    items[i] = NoGroup(from + i, removed);
+                else if (blanks)
+                    items[i] = Blank();
+            }
+            return;
+        }
+        var blankBits = slice.Blanks(bound.Column);
+        if (grouping.IsRange && bound.IsNumber)
+        {
+            var numbers = _chunkNumbers.AsSpan(0, items.Length);
+            Numbers(bound, slice, from, numbers);
+            for (var i = 0; i < items.Length; i++)
+            {
+                var o = from + i;
+                if (Exactly.IsSet(blankBits, o))
+                {
+                    if (blanks)
+                        items[i] = Blank();
+                    continue;
+                }
+                var value = numbers[i];
+                if (!double.IsFinite(value))
+                {
+                    items[i] = Error();
+                    continue;
+                }
+                if (!FieldGrouping.IsWhole(value) && !IsRemoved(removed, o))
+                    _fractions++;
+                items[i] = Number(grouping.ItemOfNumber(value));
+            }
+            return;
+        }
+        if (!grouping.IsRange && bound.Role == ValueRole.Date)
+        {
+            var ticks = slice.Ticks((DateColumn)bound.Column);
+            for (var i = 0; i < items.Length; i++)
+            {
+                var o = from + i;
+                if (!Exactly.IsSet(blankBits, o))
+                    items[i] = OfDay(ticks[o]);
+                else if (blanks)
+                    items[i] = Blank();
+            }
+            return;
+        }
+        for (var i = 0; i < items.Length; i++)
+        {
+            if (!Exactly.IsSet(blankBits, from + i))
+                items[i] = NoGroup(from + i, removed);
+            else if (blanks)
+                items[i] = Blank();
+        }
+    }
+
+    private static bool IsRemoved(ReadOnlySpan<ulong> removed, int offset) => !removed.IsEmpty && Exactly.IsSet(removed, offset);
+
+    // A value the groups take none of has no Item: the row is told, and the question refused. A row no longer held asks
+    // for nothing.
+    private int NoGroup(int offset, ReadOnlySpan<ulong> removed)
+    {
+        if (!IsRemoved(removed, offset) && !(Ungroupable <= offset))
+            Ungroupable = offset;
+        return Blank();
+    }
+
+    // The Item of a clock value. A date column holds few distinct ones, each many times: a row's Item is looked up in a
+    // small cache by its day before the clock value is hashed, or its part or group computed from the calendar.
+    private int OfDay(long value)
+    {
+        _dayTicks ??= NewDayCache();
+        _dayItems ??= new int[DayCacheSize];
+        var slot = (int)((ulong)(value / TimeSpan.TicksPerDay) & (DayCacheSize - 1));
+        if (_dayTicks[slot] != value)
+        {
+            _dayItems[slot] = _binding.Grouping is { } grouping
+                ? grouping.AreDays ? Date(grouping.ItemOfDate(value)) : Part((int)grouping.ItemOfDate(value))
+                : _binding.Part is { } part ? Part(PivotDateWords.Of(part, new DateTime(value))) : Date(value);
+            _dayTicks[slot] = value;
+        }
+        return _dayItems[slot];
+    }
+
     private void MapColumn(BoundColumn bound, in SnapshotSlice slice, int from, Span<int> items, ReadOnlySpan<ulong> removed, bool blanks)
     {
+        if (_binding.Grouping is { } grouping)
+        {
+            MapGrouped(grouping, bound, slice, from, items, removed, blanks);
+            return;
+        }
         switch (bound.Role)
         {
             case ValueRole.Text:
@@ -286,13 +454,6 @@ internal sealed class ItemSpace
             {
                 var ticks = slice.Ticks((DateColumn)bound.Column);
                 var blankBits = slice.Blanks(bound.Column);
-                // A date column holds few distinct clock values, each many times: a row's Item is
-                // looked up in a small cache by its day before the clock value is hashed, or its
-                // part computed from the calendar.
-                _dayTicks ??= NewDayCache();
-                _dayItems ??= new int[DayCacheSize];
-                var dayTicks = _dayTicks;
-                var dayItems = _dayItems;
                 for (var i = 0; i < items.Length; i++)
                 {
                     var o = from + i;
@@ -302,14 +463,7 @@ internal sealed class ItemSpace
                             items[i] = Blank();
                         continue;
                     }
-                    var value = ticks[o];
-                    var slot = (int)((ulong)(value / TimeSpan.TicksPerDay) & (DayCacheSize - 1));
-                    if (dayTicks[slot] != value)
-                    {
-                        dayItems[slot] = _binding.Part is { } part ? Part(PivotDateWords.Of(part, new DateTime(value))) : Date(value);
-                        dayTicks[slot] = value;
-                    }
-                    items[i] = dayItems[slot];
+                    items[i] = OfDay(ticks[o]);
                 }
                 return;
             }
@@ -420,8 +574,9 @@ internal sealed class ItemSpace
 
     private int Part(int value)
     {
-        _parts ??= new int[_binding.Part switch { PivotDatePart.Year => 10_000, PivotDatePart.Quarter => 5, _ => 13 }];
-        ref var slot = ref _parts[value];
+        // From −1, which is before the first hour, to a day past the last year or the last day of the year (ADR-0783).
+        _parts ??= new int[_binding.Part == PivotDatePart.Year || _binding.Grouping?.Group is PivotDateGroup { Unit: PivotDateUnit.Year } ? 10_002 : 369];
+        ref var slot = ref _parts[value + 1];
         if (slot == 0)
             slot = Add(ItemKey.OfNumber(value)) + 1;
         return slot - 1;

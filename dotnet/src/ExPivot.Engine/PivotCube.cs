@@ -38,7 +38,7 @@ internal sealed class PivotCube
     internal PivotCube WithCells(string sourceVersion, long included, ComputationCells cells,
         ComputationAxis? rows = null, ComputationAxis? columns = null)
         => new(Query, sourceVersion, included, Meta, RowRoot, ColumnRoot, RowNodes, ColumnNodes, Sources, _cells, _values)
-            { ComputedCells = cells, ComputedRows = rows, ComputedColumns = columns };
+            { WholeNumbers = WholeNumbers, ComputedCells = cells, ComputedRows = rows, ComputedColumns = columns };
 
     /// <summary>The nodes a cube made for each leaf of its answer, in the answer's order: what a
     /// computation that keeps the cube up to date starts from (ADR-0153).</summary>
@@ -98,9 +98,17 @@ internal sealed class PivotCube
 
     /// <summary>Every Item of a field over all the records, for a cube built from records in the
     /// process; null for one built from a source's answer, whose Items are asked of the source.</summary>
-    internal Func<string, IReadOnlyList<ItemKey>>? AllItems { get; private init; }
+    internal AllItems? AllItems { get; private init; }
 
+    /// <summary>The source's fields, none in its groups: a layout's are <see cref="MetaFor"/>.</summary>
     internal IReadOnlyDictionary<string, FieldMeta> Meta { get; }
+
+    /// <summary>The groups the source found to hold whole numbers alone, by name (ADR-0783).</summary>
+    internal IReadOnlySet<string> WholeNumbers { get; private init; } = new HashSet<string>();
+
+    /// <summary>The metas of the fields <paramref name="layout"/> places: a grouped field's as its groups make it
+    /// (ADR-0783).</summary>
+    internal IReadOnlyDictionary<string, FieldMeta> MetaFor(PivotLayout layout) => FieldMeta.Under(Meta, layout.Groups, WholeNumbers.Contains);
 
     internal AxisNode RowRoot { get; }
 
@@ -131,7 +139,7 @@ internal sealed class PivotCube
         IReadOnlyDictionary<string, FieldMeta> meta,
         object? records = null,
         object? fields = null,
-        Func<string, IReadOnlyList<ItemKey>>? allItems = null)
+        AllItems? allItems = null)
         => Slicer.Run(BuildAsync(query, answer, meta, Slicer.Unsliced, records, fields, allItems));
 
     /// <summary>
@@ -146,14 +154,14 @@ internal sealed class PivotCube
         Slicer slicer,
         object? records = null,
         object? fields = null,
-        Func<string, IReadOnlyList<ItemKey>>? allItems = null,
+        AllItems? allItems = null,
         LeafNodes? leafNodes = null)
     {
         if (answer.Mismatch(query) is { } mismatch)
             throw new InvalidOperationException($"The answer does not answer the question: {mismatch} (ADR-0066).");
         if (answer.IsLevels)
             throw new InvalidOperationException("The answer holds Level Aggregates, which this engine does not lay a report out from; the TypeScript engine does (ADR-0370 section 3).");
-        foreach (var field in query.Placed.Select(f => f.Field).Concat(query.Values.Select(v => v.Field)))
+        foreach (var field in query.Placed.Select(f => query.Groups.Named(f.Field)?.Field ?? f.Field).Concat(query.Values.Select(v => v.Field)))
         {
             if (!meta.ContainsKey(field))
                 throw new InvalidOperationException($"The question names '{field}', and no Pivot Field of that name is declared (ADR-0060).");
@@ -246,6 +254,7 @@ internal sealed class PivotCube
             RecordsIdentity = records,
             FieldsIdentity = fields,
             AllItems = allItems,
+            WholeNumbers = answer.RowAxes.Concat(answer.ColumnAxes).Where(axis => axis.WholeNumbers).Select(axis => axis.Field).ToHashSet(StringComparer.Ordinal),
         };
     }
 
@@ -294,6 +303,8 @@ internal sealed class PivotCube
     public bool Holds(PivotLayout layout)
     {
         ArgumentNullException.ThrowIfNull(layout);
+        if (!layout.Rows.Concat(layout.Columns).Concat(PivotQuery.Hiding(layout.Filters)).All(p => PivotFieldGroups.Same(p.Field, layout.Groups, Query.Groups)))
+            return false;
         if (!SameFields(layout.Rows, Query.Rows, ordered: true)
             || !SameFields(layout.Columns, Query.Columns, ordered: true)
             || !SameFields(PivotQuery.Hiding(layout.Filters), Query.Filters.Where(f => f.HiddenItems.Count > 0).ToArray(), ordered: false))
@@ -445,8 +456,11 @@ internal sealed class ItemRef
 /// Items are labelled and ordered.</summary>
 internal sealed class FieldMeta
 {
-    public FieldMeta(PivotField field)
+    public FieldMeta(PivotField field, bool wholeNumbers = false)
     {
+        Field = field;
+        Grouping = field.Group?.Grouping;
+        WholeNumbers = wholeNumbers;
         Info = field.Info;
         Format = field.Format;
         DatePart = field.DatePart;
@@ -456,6 +470,16 @@ internal sealed class FieldMeta
             index.TryAdd(ItemKey.Of(field.ItemOrder[i]), i);
         DeclaredOrder = index;
     }
+
+    /// <summary>The declaration, or the field a group makes of one.</summary>
+    public PivotField Field { get; }
+
+    /// <summary>The groups its Items are, where the layout groups it (ADR-0783), or null.</summary>
+    public FieldGrouping? Grouping { get; }
+
+    /// <summary>Whether the source found every number of a grouped field whole: its ranges are then <c>0-9</c> and not
+    /// <c>0-10</c>.</summary>
+    public bool WholeNumbers { get; }
 
     public PivotFieldInfo Info { get; }
 
@@ -472,4 +496,28 @@ internal sealed class FieldMeta
     /// <summary>The metadata of every declared field, by name, refusing a name declared twice.</summary>
     public static IReadOnlyDictionary<string, FieldMeta> Of(IReadOnlyList<PivotField> fields)
         => PivotSource.Declared(fields).ToDictionary(pair => pair.Key, pair => new FieldMeta(pair.Value), StringComparer.Ordinal);
+
+    /// <summary>The metas of the fields a layout with these groups places, by name (ADR-0783).</summary>
+    /// <param name="metas">The source's fields'.</param>
+    /// <param name="groups">The layout's groups.</param>
+    /// <param name="wholeNumbers">Whether the source found every number of the group placed under a name whole.</param>
+    public static IReadOnlyDictionary<string, FieldMeta> Under(IReadOnlyDictionary<string, FieldMeta> metas, IReadOnlyList<PivotFieldGroup> groups, Func<string, bool> wholeNumbers)
+    {
+        if (groups.Count == 0)
+            return metas;
+        var under = new Dictionary<string, FieldMeta>(metas, StringComparer.Ordinal);
+        foreach (var group in groups)
+        {
+            if (metas.TryGetValue(group.Field, out var source))
+                under[group.Name] = new FieldMeta(source.Field.In(group), wholeNumbers(group.Name));
+        }
+        return under;
+    }
 }
+
+/// <summary>Every Item of a field a layout places, over all the data, and whether a grouped field's numbers are whole
+/// (ADR-0783).</summary>
+internal delegate FieldItems AllItems(string field, IReadOnlyList<PivotFieldGroup> groups);
+
+/// <summary>Every Item of a field, with what its labels turn on, or why its values are in no groups (ADR-0783).</summary>
+internal readonly record struct FieldItems(IReadOnlyList<ItemKey> Keys, bool WholeNumbers, PivotSourceRefusal? Refusal);

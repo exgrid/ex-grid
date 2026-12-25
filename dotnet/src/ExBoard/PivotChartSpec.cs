@@ -74,7 +74,12 @@ internal static class PivotChartSpec
                 throw new BoardRefusedException($"{path}.across", $"Pivot '{pivot.Id}' has {(rows.Count == 0 ? "no row field" : FormattableString.Invariant($"{rows.Count} row fields"))}, "
                     + "and only one can be placed by its values: leave out 'across'.");
             }
-            if (input.TryGetColumn(rows[0].Field, out var column) && column.Kind is SnapshotKind.Text or SnapshotKind.Boolean)
+            if (pivot.Layout.Groups.FirstOrDefault(each => each.Name == rows[0].Field) is { } group and not PivotDateGroup { Days: not null })
+            {
+                throw new BoardRefusedException($"{path}.across", $"Pivot '{pivot.Id}' has groups of '{group.Field}' in its rows, "
+                    + "and only a run of days is placed by its value: leave out 'across'.");
+            }
+            if (input.TryGetColumn(BoardDiff.SourceField(pivot.Layout, rows[0].Field), out var column) && column.Kind is SnapshotKind.Text or SnapshotKind.Boolean)
             {
                 throw new BoardRefusedException($"{path}.across", $"Pivot '{pivot.Id}' has '{rows[0].Field}' in its rows, a {BoardInput.NameOf(column.Kind)}, "
                     + "and only a date or a number is placed by its value: leave out 'across'.");

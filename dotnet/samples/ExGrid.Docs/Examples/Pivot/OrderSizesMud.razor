@@ -1,0 +1,23 @@
+@using ExPivot.Components
+@using ExPivot.Engine
+@using ExPivot.MudBlazor
+
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExPivot Source="_source" @bind-Layout="_layout" Chrome="MudPivotChrome.Default" ViewportHeight="640" />
+</MudExGridPaper>
+
+@code {
+    private readonly PivotSource _source = PivotSource.From(Sales.Sample(), Sales.Fields);
+
+    private PivotLayout _layout = new()
+    {
+        // Ranges of 2,000 from 0 to 10,000; what lies above is one Item, >10000.
+        Groups = [new PivotRangeGroup("Revenue", width: 2_000, start: 0, end: 10_000)],
+        Rows = [new PivotFieldPlacement("Revenue")],
+        Values =
+        [
+            new PivotValueField("Revenue", PivotAggregation.Count) { Caption = "Orders" },
+            new PivotValueField("Revenue", PivotAggregation.Sum) { Caption = "Total revenue", NumberFormat = "#,##0" },
+        ],
+    };
+}

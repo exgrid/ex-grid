@@ -220,7 +220,7 @@ ADR-0059's "Later" column:
 
 - Σ Values at any position but the innermost (built 2026-12-24, ADR-0782);
 - collapsing one column Item;
-- Excel's Group… command;
+- Excel's Group… command (built 2026-12-24, ADR-0783);
 - label filters, value filters and Top 10;
 - the other Show Values As;
 - calculated fields and calculated items;

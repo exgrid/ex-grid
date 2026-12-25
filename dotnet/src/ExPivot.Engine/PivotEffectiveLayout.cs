@@ -12,10 +12,10 @@ internal static class PivotEffectiveLayout
     public static PivotFieldPlacement[] Filtered(PivotLayout layout)
         => layout.Rows.Concat(layout.Columns).Where(placement => placement.LabelFilter is not null).ToArray();
 
-    /// <summary>The question whose answer lists a field's Items: the field alone in Rows, nothing
-    /// hidden and no value.</summary>
-    public static PivotQuery Question(string field, int maxLeaves)
-        => new([new PivotQueryField(field)], [], [], [], maxLeaves);
+    /// <summary>The question whose answer lists a field's Items: the field alone in Rows, in the groups the layout gives
+    /// it, nothing hidden and no value.</summary>
+    public static PivotQuery Question(string field, IReadOnlyList<PivotFieldGroup> groups, int maxLeaves)
+        => new([new PivotQueryField(field)], [], [], [], maxLeaves) { Groups = groups.Named(field) is { } group ? [group] : [] };
 
     /// <summary>The Items among <paramref name="items"/> that fail the placement's Label Filter, in
     /// their order: what the effective layout hides of the field.</summary>
