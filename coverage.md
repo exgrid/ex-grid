@@ -5,13 +5,13 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 | Product | TS line | TS branch | .NET line | .NET branch |
 |---|---|---|---|---|
-| ExGrid | 94.2% | 85.3% | 88.4% | 76.9% |
-| ExSheet | 93.5% | 85.1% | 86.7% | 85.3% |
+| ExGrid | 94.3% | 85.4% | 88.4% | 76.9% |
+| ExSheet | 94.5% | 84.6% | 89.2% | 84.7% |
 | ExPivot | 93% | 82.6% | 84.4% | 81% |
 | ExChart | 92.9% | 84.5% | 91.2% | 85.8% |
 | ExBoard | 93.6% | 76.4% | 66.8% | 60.4% |
 | Data | 94.7% | 84.5% | 94.9% | 90.3% |
-| **Total** | **93.7%** | **84.4%** | **86.8%** | **82.4%** |
+| **Total** | **94%** | **84.2%** | **87.6%** | **82.5%** |
 
 <details><summary>TypeScript coverage per package</summary>
 
@@ -21,14 +21,14 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 | `packages/react` | ExGrid | 88.8% | 83.6% | 198 |
 | `packages/mantine` | ExGrid | 83.5% | 73.7% | 97 |
 | `packages/mui` | ExGrid | 85.8% | 75.7% | 106 |
-| `packages/blazor` | ExGrid | 83.4% | 66.8% | 1544 |
-| `packages/sheet` | ExSheet | 89.5% | 77.6% | 5254 |
-| `packages/sheet-engine` | ExSheet | 96.7% | 89.7% | 10019 |
-| `packages/sheet-xlsx` | ExSheet | 94.9% | 86.7% | 1502 |
-| `packages/sheet-react` | ExSheet | 89.4% | 84.7% | 228 |
+| `packages/blazor` | ExGrid | 84.4% | 67.2% | 1544 |
+| `packages/sheet` | ExSheet | 89.6% | 77.7% | 5277 |
+| `packages/sheet-engine` | ExSheet | 97.4% | 87.4% | 13924 |
+| `packages/sheet-xlsx` | ExSheet | 95% | 87% | 1527 |
+| `packages/sheet-react` | ExSheet | 89% | 84.7% | 229 |
 | `packages/sheet-mantine` | ExSheet | 80.8% | 75.4% | 172 |
 | `packages/sheet-mui` | ExSheet | 83.6% | 73.8% | 184 |
-| `packages/sheet-blazor` | ExSheet | 81.1% | 59.1% | 715 |
+| `packages/sheet-blazor` | ExSheet | 81.4% | 59.5% | 729 |
 | `packages/pivot` | ExPivot | 94.4% | 82% | 3558 |
 | `packages/pivot-engine` | ExPivot | 94.2% | 84.8% | 7140 |
 | `packages/pivot-xlsx` | ExPivot | 95.1% | 85.3% | 185 |
@@ -55,19 +55,19 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 |||
 |:---|:---|
-| Generated on: | 12/25/2026 - 02:17:57 |
+| Generated on: | 12/25/2026 - 03:39:02 |
 | Parser: | MultiReport (46x Cobertura) |
 | Assemblies: | 16 |
-| Classes: | 1247 |
-| Files: | 541 |
-| **Line coverage:** | 86.8% (67988 of 78240) |
-| Covered lines: | 67988 |
-| Uncovered lines: | 10252 |
-| Coverable lines: | 78240 |
-| Total lines: | 118114 |
-| **Branch coverage:** | 82.4% (40920 of 49643) |
-| Covered branches: | 40920 |
-| Total branches: | 49643 |
+| Classes: | 1307 |
+| Files: | 566 |
+| **Line coverage:** | 87.6% (73966 of 84371) |
+| Covered lines: | 73966 |
+| Uncovered lines: | 10405 |
+| Coverable lines: | 84371 |
+| Total lines: | 126633 |
+| **Branch coverage:** | 82.5% (46698 of 56587) |
+| Covered branches: | 46698 |
+| Total branches: | 56587 |
 | **Method coverage:** | [Feature is only available for sponsors](https://reportgenerator.io/pro) |
 
 </details>
@@ -1130,11 +1130,11 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExPivot.MudBlazor.PivotSlotMarkup|0%||
 
 </details>
-<details><summary>ExSheet - 59.8%</summary>
+<details><summary>ExSheet - 60.8%</summary>
 
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
-|**ExSheet**|**59.8%**|**49.4%**|
+|**ExSheet**|**60.8%**|**50.3%**|
 |ExGrid.Components.ClosingCircuit|0%|0%|
 |ExGrid.Components.CrossedText|92%|72.2%|
 |ExGrid.Components.HeldCalls|80.4%|78.5%|
@@ -1142,10 +1142,11 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Components.RazorSlot|28.9%|24.1%|
 |ExGrid.Components.RazorSlotHolders|80%|83.3%|
 |ExGrid.Components.RazorSlotHolders.RazorSlotHeld|100%||
+|ExGrid.Components.ScriptFunctionJson|100%||
 |ExGrid.Components.ScriptJson|23.3%|29.1%|
 |ExGrid.Components.ScriptMetricsJson|31.6%|28.9%|
 |ExGrid.Components.ScriptMetricsJson.Written|0%||
-|ExSheet.Components.ExSheet|81.8%|74%|
+|ExSheet.Components.ExSheet|82.9%|75.4%|
 |ExSheet.Components.ExSheet.Opening|100%||
 |ExSheet.Components.ExSheet.Press|100%||
 |ExSheet.Components.ExSheet.Saving|100%||
@@ -1183,6 +1184,8 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExSheet.SheetFormatCellsPalette|72.7%||
 |ExSheet.SheetFormatCellsSwatch|100%||
 |ExSheet.SheetFormatCellsView|81.8%||
+|ExSheet.SheetFunction|100%||
+|ExSheet.SheetFunctionFailure|100%||
 |ExSheet.SheetsChange|88.8%||
 |ExSheet.SheetSize|92.8%|91.6%|
 |ExSheet.SheetTabContext|100%||
@@ -1195,11 +1198,11 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExSheet.ToolbarRow|100%|50%|
 
 </details>
-<details><summary>ExSheet.Engine - 96.8%</summary>
+<details><summary>ExSheet.Engine - 97%</summary>
 
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
-|**ExSheet.Engine**|**96.8%**|**89.5%**|
+|**ExSheet.Engine**|**97%**|**87.2%**|
 |ExGrid.Cultures.ConventionsName|100%|75%|
 |ExGrid.Cultures.CulturesWithConventions|100%||
 |ExGrid.Cultures.HeldCulture|93.8%|92.8%|
@@ -1231,8 +1234,14 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExSheet.Engine.CellState|55%|0%|
 |ExSheet.Engine.CompletionCandidate|100%||
 |ExSheet.Engine.ConstantParser|96.5%|81.5%|
+|ExSheet.Engine.CustomArgument|100%||
+|ExSheet.Engine.CustomFunction|100%|71.4%|
+|ExSheet.Engine.CustomFunctionCall|88.2%|88.8%|
+|ExSheet.Engine.CustomFunctionFailure|100%||
+|ExSheet.Engine.CustomFunctionResult|77.7%|66.6%|
 |ExSheet.Engine.DateSerial|100%|100%|
-|ExSheet.Engine.DeclaredFunction|100%|100%|
+|ExSheet.Engine.DeclaredCustomFunction|100%|91.3%|
+|ExSheet.Engine.DeclaredFunction|100%|80%|
 |ExSheet.Engine.DocumentChangesReader|91.4%|78.8%|
 |ExSheet.Engine.Entry|96.7%|90%|
 |ExSheet.Engine.EntryText|100%|100%|
@@ -1245,61 +1254,112 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExSheet.Engine.FormulaReference|100%||
 |ExSheet.Engine.Formulas.Area|100%|100%|
 |ExSheet.Engine.Formulas.Arithmetic|100%|86%|
-|ExSheet.Engine.Formulas.BigReal|99.5%|84.6%|
+|ExSheet.Engine.Formulas.BigReal|99.5%|89.4%|
 |ExSheet.Engine.Formulas.BinaryNode|79.1%|83.3%|
+|ExSheet.Engine.Formulas.BindingSlot|100%||
 |ExSheet.Engine.Formulas.BooleanNode|100%||
+|ExSheet.Engine.Formulas.CashFlows|99.3%|83.3%|
+|ExSheet.Engine.Formulas.CashFlows.Flow|100%||
+|ExSheet.Engine.Formulas.CashFlows.RateFound|100%||
+|ExSheet.Engine.Formulas.CashFlows.Slope|100%||
 |ExSheet.Engine.Formulas.CorrectlyRounded|97.8%|87.7%|
 |ExSheet.Engine.Formulas.Draws|100%|100%|
 |ExSheet.Engine.Formulas.Dyadic|100%|89.4%|
 |ExSheet.Engine.Formulas.Enclosure|93.8%|79.6%|
 |ExSheet.Engine.Formulas.ErrorNode|100%||
-|ExSheet.Engine.Formulas.Evaluator|93.6%|91.9%|
-|ExSheet.Engine.Formulas.Evaluator.BindingSlot|100%||
+|ExSheet.Engine.Formulas.Evaluator|95.3%|92.6%|
 |ExSheet.Engine.Formulas.Evaluator.Step|100%||
 |ExSheet.Engine.Formulas.ExactPayment|99.3%|91.3%|
 |ExSheet.Engine.Formulas.ExactPayment.Bound|100%||
 |ExSheet.Engine.Formulas.ExcelFunctionNames|100%||
 |ExSheet.Engine.Formulas.FormulaText|100%|98.1%|
-|ExSheet.Engine.Formulas.FunctionCall|100%|100%|
+|ExSheet.Engine.Formulas.FunctionCall|100%|95.8%|
 |ExSheet.Engine.Formulas.FunctionDefinition|100%||
-|ExSheet.Engine.Formulas.FunctionLibrary|95.9%|86.8%|
+|ExSheet.Engine.Formulas.FunctionLibrary|96.9%|84.8%|
+|ExSheet.Engine.Formulas.FunctionLibrary.Bond|100%||
+|ExSheet.Engine.Formulas.FunctionLibrary.CouponDays|100%||
 |ExSheet.Engine.Formulas.FunctionLibrary.CriteriaRange|79.1%|43.7%|
-|ExSheet.Engine.Formulas.FunctionLibrary.Criterion|96.7%|77.9%|
+|ExSheet.Engine.Formulas.FunctionLibrary.Criterion|96.7%|79.8%|
 |ExSheet.Engine.Formulas.FunctionLibrary.DoubleDouble|100%||
+|ExSheet.Engine.Formulas.FunctionLibrary.Failures|100%|100%|
+|ExSheet.Engine.Formulas.FunctionLibrary.Fit|100%||
+|ExSheet.Engine.Formulas.FunctionLibrary.FrenchAsset|100%||
+|ExSheet.Engine.Formulas.FunctionLibrary.Group|100%||
+|ExSheet.Engine.Formulas.FunctionLibrary.GroupSource|100%||
+|ExSheet.Engine.Formulas.FunctionLibrary.Loan|100%|63.8%|
+|ExSheet.Engine.Formulas.FunctionLibrary.Observations|100%||
+|ExSheet.Engine.Formulas.FunctionLibrary.OddPeriod|100%||
+|ExSheet.Engine.Formulas.FunctionLibrary.Pairs|100%|100%|
+|ExSheet.Engine.Formulas.FunctionLibrary.Parts|100%|66.6%|
 |ExSheet.Engine.Formulas.FunctionLibrary.RowColumnAxis|100%|100%|
 |ExSheet.Engine.Formulas.FunctionLibrary.RowColumnPart|100%|100%|
 |ExSheet.Engine.Formulas.FunctionLibrary.RowColumnSpan|100%|95.4%|
+|ExSheet.Engine.Formulas.FunctionLibrary.Sample|100%||
 |ExSheet.Engine.Formulas.FunctionLibrary.SearchOutcome|100%||
+|ExSheet.Engine.Formulas.FunctionLibrary.Standing|100%||
+|ExSheet.Engine.Formulas.FunctionLibrary.Totals|100%||
 |ExSheet.Engine.Formulas.FunctionLibrary.Vector|92.1%|87.5%|
 |ExSheet.Engine.Formulas.FunctionLibrary.XnpvOutcome|100%||
 |ExSheet.Engine.Formulas.FunctionNode|100%|100%|
 |ExSheet.Engine.Formulas.IntersectionNode|100%||
-|ExSheet.Engine.Formulas.KnownShape|96.6%|69.3%|
+|ExSheet.Engine.Formulas.InvokeNode|100%|100%|
+|ExSheet.Engine.Formulas.KnownShape|96.6%|69.8%|
+|ExSheet.Engine.Formulas.Lambda|100%|72.9%|
+|ExSheet.Engine.Formulas.LambdaNode|100%||
 |ExSheet.Engine.Formulas.LetBinding|100%||
 |ExSheet.Engine.Formulas.LetNode|100%|100%|
-|ExSheet.Engine.Formulas.Lexer|100%|96.8%|
-|ExSheet.Engine.Formulas.MissingNode|100%|83.3%|
+|ExSheet.Engine.Formulas.Lexer|100%|97%|
+|ExSheet.Engine.Formulas.MissingNode|100%|100%|
 |ExSheet.Engine.Formulas.NameNode|100%|100%|
 |ExSheet.Engine.Formulas.Node|100%||
 |ExSheet.Engine.Formulas.NumberNode|100%||
-|ExSheet.Engine.Formulas.Operand|97.7%|91.6%|
+|ExSheet.Engine.Formulas.Operand|97.8%|91.6%|
 |ExSheet.Engine.Formulas.ParenthesesNode|100%||
-|ExSheet.Engine.Formulas.Parser|99.2%|90.3%|
+|ExSheet.Engine.Formulas.Parser|99%|89.6%|
 |ExSheet.Engine.Formulas.Parser.LetScope|100%||
 |ExSheet.Engine.Formulas.PercentNode|100%||
 |ExSheet.Engine.Formulas.PortableMath|92.9%|65.4%|
 |ExSheet.Engine.Formulas.PortableRegex|94.6%|90.5%|
+|ExSheet.Engine.Formulas.Probability|96.7%|85.1%|
+|ExSheet.Engine.Formulas.Probability.BetaTails|100%|70%|
+|ExSheet.Engine.Formulas.Probability.GammaTails|100%|100%|
 |ExSheet.Engine.Formulas.Reference|100%|96.2%|
 |ExSheet.Engine.Formulas.ReferenceNode|100%||
 |ExSheet.Engine.Formulas.ReferenceRewriter|100%|100%|
 |ExSheet.Engine.Formulas.ReferenceShift|100%|100%|
+|ExSheet.Engine.Formulas.RegularExpression|94.4%|78.3%|
+|ExSheet.Engine.Formulas.RegularExpression.AgainNode|100%||
+|ExSheet.Engine.Formulas.RegularExpression.AgainStep|100%||
+|ExSheet.Engine.Formulas.RegularExpression.AnyNode|100%||
+|ExSheet.Engine.Formulas.RegularExpression.AnyStep|100%||
+|ExSheet.Engine.Formulas.RegularExpression.AssertNode|100%||
+|ExSheet.Engine.Formulas.RegularExpression.AssertStep|100%||
+|ExSheet.Engine.Formulas.RegularExpression.AtomicNode|100%||
+|ExSheet.Engine.Formulas.RegularExpression.AtomicStep|100%||
+|ExSheet.Engine.Formulas.RegularExpression.CaptureNode|100%||
+|ExSheet.Engine.Formulas.RegularExpression.CharacterSet|100%|88.4%|
+|ExSheet.Engine.Formulas.RegularExpression.ChoiceNode|100%||
+|ExSheet.Engine.Formulas.RegularExpression.Compiler|98.6%|91.6%|
+|ExSheet.Engine.Formulas.RegularExpression.LookNode|100%||
+|ExSheet.Engine.Formulas.RegularExpression.LookStep|100%||
+|ExSheet.Engine.Formulas.RegularExpression.MovedStep|100%||
+|ExSheet.Engine.Formulas.RegularExpression.Node|0%||
+|ExSheet.Engine.Formulas.RegularExpression.Options|100%||
+|ExSheet.Engine.Formulas.RegularExpression.PatternReader|93.4%|74.3%|
+|ExSheet.Engine.Formulas.RegularExpression.RepeatNode|100%||
+|ExSheet.Engine.Formulas.RegularExpression.Run|97.1%|79.4%|
+|ExSheet.Engine.Formulas.RegularExpression.SaveStep|100%||
+|ExSheet.Engine.Formulas.RegularExpression.SequenceNode|100%||
+|ExSheet.Engine.Formulas.RegularExpression.SetNode|100%||
+|ExSheet.Engine.Formulas.RegularExpression.SetStep|100%||
+|ExSheet.Engine.Formulas.RegularExpressionRefusedException|100%||
 |ExSheet.Engine.Formulas.StructuralEdit|100%|91.4%|
 |ExSheet.Engine.Formulas.StructuredReferenceNode|100%||
 |ExSheet.Engine.Formulas.TextNode|100%||
-|ExSheet.Engine.Formulas.TextOrder|100%|95%|
+|ExSheet.Engine.Formulas.TextOrder|100%|97.5%|
 |ExSheet.Engine.Formulas.Token|100%||
 |ExSheet.Engine.Formulas.UnaryNode|100%||
-|ExSheet.Engine.Formulas.UnboundNameWalk|85.3%|91.6%|
+|ExSheet.Engine.Formulas.UnboundNameWalk|84.8%|95%|
 |ExSheet.Engine.Formulas.ValueArray|100%|85%|
 |ExSheet.Engine.Formulas.Wide|100%||
 |ExSheet.Engine.Formulas.Wildcard|100%|90%|
@@ -1318,7 +1378,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExSheet.Engine.RangeEdgeLines|100%||
 |ExSheet.Engine.ReferenceCycle|100%||
 |ExSheet.Engine.RepeatedKeyException|100%|88.8%|
-|ExSheet.Engine.Sheet|98%|95%|
+|ExSheet.Engine.Sheet|98%|94.8%|
 |ExSheet.Engine.Sheet.Cell|100%|100%|
 |ExSheet.Engine.Sheet.CellFormatOutcome|100%||
 |ExSheet.Engine.Sheet.CellFormatsOutcome|100%||
@@ -1326,7 +1386,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExSheet.Engine.Sheet.FillPlan|100%||
 |ExSheet.Engine.Sheet.ReadState|100%||
 |ExSheet.Engine.Sheet.SortPlan|100%||
-|ExSheet.Engine.Sheet.StagedReader|100%|92.5%|
+|ExSheet.Engine.Sheet.StagedReader|100%|95%|
 |ExSheet.Engine.Sheet.StructuralOutcome|100%||
 |ExSheet.Engine.Sheet.TableState|100%||
 |ExSheet.Engine.Sheet.TrendDigits|91.3%|75%|
@@ -1363,12 +1423,12 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExSheet.Engine.SheetRefusal|100%||
 |ExSheet.Engine.SheetRefusedException|100%|50%|
 |ExSheet.Engine.SheetStep|100%|50%|
-|ExSheet.Engine.SheetWire|96.5%|86.5%|
+|ExSheet.Engine.SheetWire|96.5%|86.4%|
 |ExSheet.Engine.SortLevel|100%||
 |ExSheet.Engine.SortOptions|66.6%||
 |ExSheet.Engine.SortOrder|92.5%|88.2%|
 |ExSheet.Engine.Value|91.4%|79.4%|
-|ExSheet.Engine.Workbook|97.1%|90.7%|
+|ExSheet.Engine.Workbook|97.4%|91.1%|
 |ExSheet.Engine.Workbook.SheetRename|100%||
 |ExSheet.Engine.WorkbookChange|100%|100%|
 |ExSheet.Engine.WorkbookDocument|96%|85.7%|
@@ -1391,7 +1451,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
-|**ExSheet.Xlsx**|**95.7%**|**86.7%**|
+|**ExSheet.Xlsx**|**95.7%**|**86.9%**|
 |ExSheet.Xlsx.AutoFilterFile|92.1%|73%|
 |ExSheet.Xlsx.AutoFilterFile.FileAutoFilter|100%||
 |ExSheet.Xlsx.ColumnWidthUnit|100%|100%|
@@ -1406,11 +1466,11 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExSheet.Xlsx.SheetFormatPlan|99.1%|97.6%|
 |ExSheet.Xlsx.SheetFormatPlan.Crossing|100%||
 |ExSheet.Xlsx.SheetFormatPlan.RowRun|100%||
-|ExSheet.Xlsx.StoredFormula|99%|90%|
+|ExSheet.Xlsx.StoredFormula|99%|90.1%|
 |ExSheet.Xlsx.StyleReading|99%|97.1%|
 |ExSheet.Xlsx.StyleTable|100%|100%|
 |ExSheet.Xlsx.UnsupportedFunctionCell|100%||
-|ExSheet.Xlsx.WrittenFormula|92.5%|82.9%|
+|ExSheet.Xlsx.WrittenFormula|93.1%|84.4%|
 |ExSheet.Xlsx.WrittenFormula.Frame|100%||
 |ExSheet.Xlsx.WrittenFormula.Token|100%||
 |ExSheet.Xlsx.XlsxNumberFormats|98.6%|90%|
