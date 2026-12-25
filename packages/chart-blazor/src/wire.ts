@@ -16,7 +16,7 @@ import { ChartDefinition, FittedCurve, interpolateLinear, interpolateNaturalCubi
 import type {
     AppearanceKeys, AxisScale, AxisValues, CandlePeriod, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, Distribution, EventMark, ForecastPart, IntervalBound,
     HeatMap, IntervalStyle, NamedPosition, PixelSummary, PointColour, PointDetail, PointLabels, PointSize, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, StepSide, AxisSide, WalkPart,
-    SeriesSampler, SurfaceNode, SurfaceTriangle, SurfaceValue, FitSpace,
+    SelectedPoint, SeriesSampler, SurfaceNode, SurfaceTriangle, SurfaceValue, FitSpace,
 } from '@ex-grid/chart';
 import { keyOf, noScripts, samplerBy, writerBy, type ScriptCalls, type WireScript } from './scripts';
 
@@ -550,4 +550,28 @@ export function readSurface(wire: WireSurface, calls: ScriptCalls = noScripts): 
         default:
             throw new TypeError(`Internal: .NET sent a surface of the form ${JSON.stringify((wire as { readonly form: unknown }).form)}.`);
     }
+}
+
+/** Points chosen (ADR-0935), as they cross either way: by series, the positions of its points and, where one has a Row Key, their keys. */
+export type WireSelection = readonly { readonly id: string; readonly positions: readonly number[]; readonly rows: readonly (WireRow | null)[] | null }[];
+
+/** The points `wire` names. */
+export function readSelection(wire: WireSelection): readonly SelectedPoint[] {
+    return wire.flatMap(({ id, positions, rows }) => positions.map((position, i) => {
+        const row = rows === null ? null : cell(rows, i);
+        return { seriesId: id, position, ...(row === null ? {} : { row }) };
+    }));
+}
+
+/** The points as they cross: a Row Key is the JSON value .NET sent for it, and goes back as it came. */
+export function writeSelection(selected: readonly SelectedPoint[]): readonly object[] {
+    const bySeries = new Map<string, SelectedPoint[]>();
+    for (const point of selected) {
+        const before = bySeries.get(point.seriesId);
+        if (before === undefined) bySeries.set(point.seriesId, [point]);
+        else before.push(point);
+    }
+    return [...bySeries].map(([id, held]) => ({
+        id, positions: held.map(p => p.position), rows: held.every(p => p.row === undefined) ? null : held.map(p => (p.row === undefined ? null : p.row)),
+    }));
 }

@@ -69,6 +69,16 @@ export const chartWordIds = Object.freeze({
     fromAfterTo: 'exchart.filters.from-after-to',
     /** Why a chart its Chart Source thinned saves no CSV and shows no table (ADR-0344). */
     thinnedAtSource: 'exchart.thinned-at-source',
+    /** Turns a click and a drag without a key into choosing points (ADR-0935): `Select points`. */
+    select: 'exchart.select',
+    /** The menu's word for it while the mode is on: `Stop selecting points`. */
+    stopSelecting: 'exchart.select.stop',
+    /** Lets every chosen point go: `Clear selection`. */
+    clearSelection: 'exchart.clear-selection',
+    /** Said after the value of a point that is chosen: `selected`. */
+    selected: 'exchart.selected',
+    /** Why a box chooses nothing where the Chart Source sent some of the points alone (ADR-0344). */
+    boxThinned: 'exchart.select.thinned',
     /** The name of the tab stop the arrow keys read the chart from (ADR-0930), `{0}` the chart's: `{0}: values, read with the arrow keys`. */
     read: 'exchart.read',
     /** What it says of a chart that draws nothing: `nothing to read`. */
@@ -140,6 +150,11 @@ const english: Readonly<Record<string, string>> = {
     'exchart.filters.a-number': 'a number',
     'exchart.filters.from-after-to': 'From is after To.',
     'exchart.thinned-at-source': 'The rows are where the data lives: this chart holds only the points drawn, each pixel\'s first, last, lowest and highest, so it saves no CSV and shows no table.',
+    'exchart.select': 'Select points',
+    'exchart.select.stop': 'Stop selecting points',
+    'exchart.clear-selection': 'Clear selection',
+    'exchart.selected': 'selected',
+    'exchart.select.thinned': 'Only some of the points in this range were sent, so a box would miss the others. Narrow the range first, or click a point.',
     'exchart.read': '{0}: values, read with the arrow keys',
     'exchart.read.nothing': 'nothing to read',
     'exchart.legend.increase': 'Increase',
@@ -194,6 +209,11 @@ const japanese: Readonly<Record<string, string>> = {
     'exchart.filters.a-number': '数値',
     'exchart.filters.from-after-to': '開始が終了より後です。',
     'exchart.thinned-at-source': 'データの行はデータ元にあります。このグラフは描いた点 (各ピクセルの最初、最後、最小、最大) だけを持つため、CSV の保存も表の表示もしません。',
+    'exchart.select': '点を選ぶ',
+    'exchart.select.stop': '点を選ぶのをやめる',
+    'exchart.clear-selection': '選択を解除',
+    'exchart.selected': '選択中',
+    'exchart.select.thinned': 'この範囲の点は一部だけが送られているため、囲むと残りが漏れます。先に範囲を狭めるか、点をクリックしてください。',
     'exchart.read': '{0}: 矢印キーで値を読む',
     'exchart.read.nothing': '読む値がありません',
     'exchart.legend.increase': '増加',

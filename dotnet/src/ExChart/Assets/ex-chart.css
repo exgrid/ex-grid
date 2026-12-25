@@ -119,7 +119,8 @@
 }
 
 .ex-chart-button:disabled { opacity: 0.45; cursor: default; }
-.ex-chart-button[aria-expanded="true"] { background: var(--_ex-chart-grid); }
+.ex-chart-button[aria-expanded="true"],
+.ex-chart-button[aria-pressed="true"] { background: var(--_ex-chart-grid); }
 
 .ex-chart-filter { display: inline-flex; gap: 0.35em; align-items: center; }
 .ex-chart-filter input,
@@ -139,7 +140,9 @@
 .ex-chart-svg .ex-chart-legend-entry,
 .ex-chart-svg .ex-chart-legend-entry * { pointer-events: auto; }
 /* A finger along a plot narrows the range, and up or down it scrolls the page, whichever way the positions run (ADR-0930). */
-.ex-chart-hit { position: absolute; cursor: crosshair; touch-action: pan-y pinch-zoom; }
+.ex-chart-hit { position: absolute; cursor: crosshair; touch-action: pan-y pinch-zoom; -webkit-user-select: none; user-select: none; }
+/* While Select points is on (ADR-0935) a finger draws a box whichever way it goes. */
+.ex-chart-hit-selecting { touch-action: none; }
 /* The tab stop the arrow keys read the chart from (ADR-0930): over the plots, and never in the pointer's way. */
 .ex-chart-reader { position: absolute; pointer-events: none; }
 .ex-chart-reader:focus { outline: none; }
@@ -257,6 +260,11 @@
 .ex-chart-cell-labels-diverge.ex-chart-cell-labels-turned { fill: var(--_ex-chart-diverge-ink-end); }
 .ex-chart-cell-over { fill: none; stroke: var(--_ex-chart-text); stroke-width: 1.5; }
 .ex-chart-cell-over-halo { stroke: var(--_ex-chart-background); stroke-width: 4; }
+
+/* What is not chosen recedes while any point is (ADR-0935), and the chosen are drawn again over it. Where colour is the value (a heat map's cells, marks
+   coloured from a column) nothing is paled, a paler colour being another value, and the chosen are outlined. */
+.ex-chart-has-selection > :is(.ex-chart-series:not(.ex-chart-by-colour), .ex-chart-areas, .ex-chart-joins, .ex-chart-targets, .ex-chart-total) { opacity: 0.3; }
+.ex-chart-selected-dots { fill: currentColor; stroke: var(--_ex-chart-background); stroke-width: 3; stroke-linejoin: round; paint-order: stroke; }
 
 /* What happened (ADR-0815): a dot and a name in the strip above the plots, a hairline down to the axis or to a point, and a ring
    around the point. The line is faint, since a year of events draws many. */
@@ -455,7 +463,8 @@
        discarded, so each is outlined in the system's highlight. */
     .ex-chart-button { border-color: ButtonBorder; }
     .ex-chart-button:disabled { color: GrayText; border-color: GrayText; opacity: 1; }
-    .ex-chart-button[aria-expanded="true"] { outline: 2px solid Highlight; outline-offset: 1px; }
+    .ex-chart-button[aria-expanded="true"],
+    .ex-chart-button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: 1px; }
     .ex-chart-menu-item:hover:not(:disabled),
     .ex-chart-menu-item:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
     .ex-chart-menu-item:disabled { color: GrayText; opacity: 1; }

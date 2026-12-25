@@ -75,6 +75,7 @@ export type { InterpolatedSurfaceOptions, Interpolant1DOptions, Interpolant2DOpt
 export { createChart } from './dom/create-chart';
 export type { ChartHandle } from './dom/create-chart';
 export type { ChartOptions, ChartPointClick, ChartRange, SeriesVisibility } from './dom/chart-element';
+export type { SelectedPoint } from './selected-points';
 export type { ChartFileFormat } from './dom/chart-files';
 export type {
     ChartChrome, ChartChromeSlot, ChartCommand, ChartFiltersSlotContext, ChartMenuSlotContext, ChartToolbarSlotContext,

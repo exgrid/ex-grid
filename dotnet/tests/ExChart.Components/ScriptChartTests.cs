@@ -34,6 +34,7 @@ public class ScriptChartTests : BunitContext
         _chart.SetupVoid("update", _ => true).SetVoidResult();
         _chart.SetupVoid("dispose", _ => true).SetVoidResult();
         _chart.SetupVoid("dropRange", _ => true).SetVoidResult();
+        _chart.SetupVoid("raiseSelection", _ => true).SetVoidResult();
         _surface = _module.SetupModule("attachSurface", _ => true);
         _surface.SetupVoid("update", _ => true).SetVoidResult();
         _surface.SetupVoid("dispose", _ => true).SetVoidResult();
@@ -172,6 +173,62 @@ public class ScriptChartTests : BunitContext
         Assert.Equal(2, ranges.Count);
         Assert.Equal(1, Assert.Single(_chart.Invocations["dropRange"]).Arguments[0]);
     }
+
+    [Fact] // ADR-0935: the points the user selected are raised whole with the Row Keys the points were handed in with, and what the page holds goes back by series
+    public async Task ADR0935_the_selection_is_raised_and_handed_back()
+    {
+        var (first, second) = (new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 2));
+        var selections = new List<ChartSelection>();
+        IRenderedComponent<ScriptChart>? cut = null;
+        cut = Render<ScriptChart>(ps => ps
+            .Add(c => c.Definition, Bonds(P(0, 1, row: first), P(5, 2, row: second)))
+            .Add(c => c.Selected, new ChartSelection(new[] { new SelectedPoint("bonds", 5, second), new SelectedPoint("curve", 1) }.ToEquatableList()))
+            .Add(c => c.OnSelectionChanged, (ChartSelection s) =>
+            {
+                selections.Add(s);
+                // As a page takes it: its render hands the selection back while the handler still runs.
+                cut!.Render(again => again.Add(c => c.Selected, s));
+            }));
+        var options = Attached(_module, "attachChart").GetProperty("options");
+        Assert.Equal("selectionChanged", options.GetProperty("hears")[0].GetString());
+        Assert.Equal("[{\"id\":\"bonds\",\"positions\":[5],\"rows\":[\"10/02/2026\"]},{\"id\":\"curve\",\"positions\":[1],\"rows\":null}]", options.GetProperty("selected").GetRawText());
+        Assert.Equal(0, options.GetProperty("selectionHeard").GetInt32());
+
+        var bridge = Bridge("attachChart").Value;
+        await bridge.Heard("selectionChanged", Parsed("""{"generation":1,"raised":1,"selected":[{"id":"bonds","positions":[0,5],"rows":["10/01/2026","10/02/2026"]}]}"""));
+        var both = new ChartSelection(new[] { new SelectedPoint("bonds", 0, first), new SelectedPoint("bonds", 5, second) }.ToEquatableList());
+        Assert.Equal([both], selections);
+        // Spine rule 6: what the page made of it crosses once it has answered, under the number of the selection it answers; before that, none.
+        var sent = _chart.Invocations["update"].Select(i => Parsed(i.Arguments[0]).GetProperty("options")).ToArray();
+        Assert.All(sent[..^1], o => Assert.Equal((0, JsonValueKind.Null), (o.GetProperty("selectionHeard").GetInt32(), o.GetProperty("selected").ValueKind)));
+        Assert.Equal(1, sent[^1].GetProperty("selectionHeard").GetInt32());
+        Assert.Equal("[0,5]", sent[^1].GetProperty("selected")[0].GetProperty("positions").GetRawText());
+
+        await bridge.Heard("selectionChanged", Parsed("""{"generation":1,"raised":2,"selected":[]}"""));
+        Assert.Equal(ChartSelection.None, selections[^1]);
+    }
+
+    [Fact] // ADR-0935, spine rule 6: a selection made on data the page replaced before it learned of it is not raised with the old rows' keys; the browser is asked for it again
+    public async Task ADR0935_a_selection_made_on_replaced_data_is_asked_for_again()
+    {
+        var selections = new List<ChartSelection>();
+        var cut = Render<ScriptChart>(ps => ps
+            .Add(c => c.Definition, Bonds(P(0, 1, row: "a"), P(5, 2, row: "b")))
+            .Add(c => c.OnSelectionChanged, (ChartSelection s) => selections.Add(s)));
+        cut.Render(ps => ps.Add(c => c.Definition, Bonds(P(0, 1, row: "a"))));
+        var bridge = Bridge("attachChart").Value;
+        await bridge.Heard("selectionChanged", Parsed("""{"generation":1,"raised":1,"selected":[{"id":"bonds","positions":[5],"rows":["b"]}]}"""));
+        Assert.Empty(selections);
+        Assert.Single(_chart.Invocations["raiseSelection"]);
+        await bridge.Heard("selectionChanged", Parsed("""{"generation":2,"raised":2,"selected":[{"id":"bonds","positions":[0],"rows":["a"]}]}"""));
+        Assert.Equal([new SelectedPoint("bonds", 0, "a")], Assert.Single(selections).Points);
+    }
+
+    [Fact] // ADR-0935, spine rule 1: a point that stands nowhere is refused by name, never handed on as a text the browser would compare with nothing
+    public void ADR0935_a_selected_point_at_no_position_is_refused() =>
+        Assert.Contains("'bonds' stands at NaN", Assert.Throws<ArgumentException>(() => Render<ScriptChart>(ps => ps
+            .Add(c => c.Definition, Bonds(P(0, 1)))
+            .Add(c => c.Selected, new ChartSelection(new[] { new SelectedPoint("bonds", double.NaN) }.ToEquatableList())))).Message, StringComparison.Ordinal);
 
     [Fact] // ADR-0123: a module of another version is refused, and the root says so in the built-in words
     public void A_module_of_another_version_is_refused()

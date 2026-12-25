@@ -5,14 +5,16 @@
 
 import {
     createChart, createSurface, type AxisScale, type AxisStyle, type ChartChrome, type ChartDefinition, type ChartFileFormat, type ChartHandle, type ChartOptions,
-    type ChartPointClick, type ChartRange, type LegendPlacement, type SeriesVisibility, type SurfaceDefinition, type SurfaceHandle, type SurfaceOptions,
+    type ChartPointClick, type ChartRange, type LegendPlacement, type SelectedPoint, type SeriesVisibility, type SurfaceDefinition, type SurfaceHandle, type SurfaceOptions,
     type SurfaceSlice, type SurfaceView,
 } from '@ex-grid/chart';
 import type { GridDensity } from '@ex-grid/core';
 import { crossingCalls, HeldMessages, type WireHeld } from '@ex-grid/blazor-shared';
 import { chartRazorChrome, chartRazorSlots } from './razor-slots';
 import { ScriptFunctionError, ScriptModules, type ScriptCalls, type WireScript } from './scripts';
-import { readDefinition, readSurface, scriptsOf, surfaceScriptsOf, type WireDefinition, type WireSurface } from './wire';
+import {
+    readDefinition, readSelection, readSurface, scriptsOf, surfaceScriptsOf, writeSelection, type WireDefinition, type WireSelection, type WireSurface,
+} from './wire';
 
 /** What the browser calls in .NET: `Heard` with each event the chart raised, and the Razor Chrome's slots
  * (`MountSlot`, `UpdateSlot`, `UnmountSlot`, ADR-0410), a call too large for a message of its own as `Held`. */
@@ -21,7 +23,7 @@ export interface DotNetHandle {
 }
 
 /** The events .NET listens to: each one the component has a handler for, and no other. */
-export type ChartHeard = 'seriesVisibilityChanged' | 'rangeChanged' | 'scaleChanged' | 'pointClick';
+export type ChartHeard = 'seriesVisibilityChanged' | 'rangeChanged' | 'scaleChanged' | 'pointClick' | 'selectionChanged';
 
 /** A chart's parameters, as the Script Core's options are spelt. .NET sends what the Consumer set and the Razor
  * component's defaults, so a chart drawn by either is drawn alike. */
@@ -39,6 +41,10 @@ export interface WireChartOptions {
     readonly range: ChartRange | null;
     readonly scale: AxisScale | null;
     readonly yScale: AxisScale | null;
+    /** The points chosen (ADR-0935); `null` for none. */
+    readonly selected: WireSelection | null;
+    /** The last selection .NET had heard of when it wrote these, by the number it was raised with; 0 for none. */
+    readonly selectionHeard: number;
     readonly fileName: string | null;
     /** Whether a saved CSV is made safe for a spreadsheet (ADR-0591). */
     readonly sanitizeFormulas: boolean;
@@ -76,13 +82,18 @@ export interface BlazorChart {
      * has narrowed it again since.
      */
     dropRange(generation: number): void;
+    /**
+     * .NET refused a selection made on a definition the Consumer had replaced before it reached it (ADR-0935, spine rule 6): what is chosen of the
+     * definition drawn once every update before this is taken is raised again.
+     */
+    raiseSelection(): Promise<void>;
     /** Stops the chart and empties its element. */
     dispose(): void;
 }
 
 /** The calls that can carry more than a message holds, and that .NET's `Held` makes: a toolbar's data carry every
- * category of a category axis. */
-const heldChartCalls: ReadonlySet<string> = new Set(['MountSlot', 'UpdateSlot']);
+ * category of a category axis, and a box may choose every point of a chart. */
+const heldChartCalls: ReadonlySet<string> = new Set(['Heard', 'MountSlot', 'UpdateSlot']);
 
 /**
  * Mounts ExChart's Script Core on `root`, the element the Blazor component rendered, with `dotnet` the component's
@@ -98,7 +109,8 @@ export async function attachChart(root: HTMLElement, dotnet: DotNetHandle, json:
     const send = heard(crossing);
     // The definition the user's range was last narrowed on, which a refusal of it names.
     let rangeOn: number | undefined;
-    const handlers = chartHandlers(send, () => generation, () => { rangeOn = generation; });
+    const selections = new Selections(send, () => generation);
+    const handlers = chartHandlers(send, () => generation, () => { rangeOn = generation; }, selections);
     const slots = chartRazorSlots(crossing);
     const place = new Place<ChartHandle, ChartOptions>(root, (options: ChartOptions) => createChart(root, options));
     // The definition drawn, or none while the chart is refused in its place. It and its generation move only once the
@@ -125,12 +137,15 @@ export async function attachChart(root: HTMLElement, dotnet: DotNetHandle, json:
         }
         const ready = drawing;
         const chrome = next.options.razorSlots === null ? undefined : chartRazorChrome(slots, next.options.razorSlots);
-        if (place.draw(() => chartOptions(next.options, ready, handlers, chrome), size)) {
+        const selected = selections.taken(next.options);
+        selections.hold();
+        if (place.draw(() => chartOptions(next.options, ready, handlers, chrome, selected), size)) {
             definition = ready;
             generation = drawn;
         } else {
             definition = undefined;
         }
+        selections.release();
     };
     await take(init);
     return Object.freeze({
@@ -139,6 +154,10 @@ export async function attachChart(root: HTMLElement, dotnet: DotNetHandle, json:
             const checked = fileFormat(format);
             return place.drawing === undefined ? Promise.resolve(false) : place.drawing.download(checked);
         },
+        raiseSelection: () => place.queue(() => {
+            place.drawing?.raiseSelection();
+            return Promise.resolve();
+        }),
         slotRendered: (id: number, version: number, contents: HTMLElement | null) => { slots.rendered(id, version, contents); },
         take: (held: number) => holding.take(held),
         dropRange: (refused: number) => {
@@ -416,7 +435,54 @@ function heard(dotnet: DotNetHandle): Send {
     return Object.assign(send, { stop: () => { stopped = true; } });
 }
 
-type ChartHandlers = Required<Pick<ChartOptions, 'onSeriesVisibilityChanged' | 'onRangeChanged' | 'onScaleChanged' | 'onPointClick'>>;
+/**
+ * The selections the chart raised and .NET hands back (ADR-0935). Each says the whole selection, so one .NET wrote before it heard the last would take
+ * away what was chosen since: they are numbered, .NET says the last it had heard, and until that is the last raised the chart keeps its own (spine rule 6).
+ */
+class Selections {
+    readonly #send: Send;
+    readonly #generation: () => number;
+    #raised = 0;
+    #handed: readonly SelectedPoint[] = [];
+    #holding = false;
+    #owed: readonly SelectedPoint[] | undefined;
+
+    constructor(send: Send, generation: () => number) {
+        this.#send = send;
+        this.#generation = generation;
+    }
+
+    /** What the Consumer has chosen, as .NET wrote it once it had heard every selection raised; before that, what it last had. */
+    taken({ selected, selectionHeard }: WireChartOptions): readonly SelectedPoint[] {
+        if (selectionHeard === this.#raised) this.#handed = selected === null ? [] : readSelection(selected);
+        return this.#handed;
+    }
+
+    /** One raised as the chart takes a definition is said once it is drawn, with that definition's number. */
+    hold(): void {
+        this.#holding = true;
+    }
+
+    release(): void {
+        this.#holding = false;
+        if (this.#owed !== undefined) {
+            const owed = this.#owed;
+            this.#owed = undefined;
+            this.raise(owed);
+        }
+    }
+
+    raise(selected: readonly SelectedPoint[]): void {
+        if (this.#holding) {
+            this.#owed = selected;
+            return;
+        }
+        this.#raised += 1;
+        this.#send('selectionChanged', { generation: this.#generation(), raised: this.#raised, selected: writeSelection(selected) });
+    }
+}
+
+type ChartHandlers = Required<Pick<ChartOptions, 'onSeriesVisibilityChanged' | 'onRangeChanged' | 'onScaleChanged' | 'onPointClick' | 'onSelectionChanged'>>;
 
 function generationOf(wire: { readonly generation?: number }): number {
     if (wire.generation === undefined) throw new Error('Internal: .NET sent a definition without its generation.');
@@ -424,7 +490,7 @@ function generationOf(wire: { readonly generation?: number }): number {
 }
 
 // One function per event, made once, so the chart sees the same handler on every update.
-function chartHandlers(send: Send, generation: () => number, ranged: () => void): ChartHandlers {
+function chartHandlers(send: Send, generation: () => number, ranged: () => void, selections: Selections): ChartHandlers {
     return Object.freeze({
         onSeriesVisibilityChanged: (change: SeriesVisibility) => { send('seriesVisibilityChanged', change); },
         // Said with the definition it was narrowed on, which .NET holds against the one the Consumer last handed.
@@ -437,10 +503,11 @@ function chartHandlers(send: Send, generation: () => number, ranged: () => void)
         onPointClick: (click: ChartPointClick) => {
             send('pointClick', { generation: generation(), seriesId: click.seriesId, position: click.position, row: click.row === undefined ? null : click.row });
         },
+        onSelectionChanged: (selected: readonly SelectedPoint[]) => { selections.raise(selected); },
     });
 }
 
-function chartOptions(wire: WireChartOptions, definition: ChartDefinition, handlers: ChartHandlers, chrome: ChartChrome | undefined): ChartOptions {
+function chartOptions(wire: WireChartOptions, definition: ChartDefinition, handlers: ChartHandlers, chrome: ChartChrome | undefined, selected: readonly SelectedPoint[]): ChartOptions {
     const hears = new Set(wire.hears);
     return {
         definition,
@@ -463,7 +530,9 @@ function chartOptions(wire: WireChartOptions, definition: ChartDefinition, handl
         ...(hears.has('seriesVisibilityChanged') ? { onSeriesVisibilityChanged: handlers.onSeriesVisibilityChanged } : {}),
         ...(hears.has('rangeChanged') ? { onRangeChanged: handlers.onRangeChanged } : {}),
         ...(hears.has('scaleChanged') ? { onScaleChanged: handlers.onScaleChanged } : {}),
+        selected,
         ...(hears.has('pointClick') ? { onPointClick: handlers.onPointClick } : {}),
+        ...(hears.has('selectionChanged') ? { onSelectionChanged: handlers.onSelectionChanged } : {}),
     };
 }
 

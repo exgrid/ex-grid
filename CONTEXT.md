@@ -271,6 +271,13 @@ in the data's terms; the chart keeps no View State
 ([ADR-0272](./docs/adr/0272-a-chart-holds-no-view-state-it-raises-what-the-user-changed.md)).
 _Avoid_: chart settings, zoom state
 
+**Selected Point**:
+A point of a chart the user chose, by a click, a key or a box drawn over the plot: its series, its
+position and, where it has one, its Row Key, never a pixel or a mark. The Consumer holds them and
+hands them back, and what is not selected is drawn paler
+([ADR-0935](./docs/adr/0935-the-user-selects-points-of-a-chart-by-click-and-by-a-box-and-the-page-holds-them.md)).
+_Avoid_: Selection (a grid's cells), highlighted point (what the pointer is on), brush
+
 **Chart Spec**:
 A chart said in JSON, as an AI writes it: the Data Handles and columns it reads, each series' Series
 Kind, and its Notes, against a published schema with a version. It holds no data; a Reference Line's value

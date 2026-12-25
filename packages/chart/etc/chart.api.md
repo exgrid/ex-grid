@@ -148,6 +148,7 @@ export interface ChartCommand {
     readonly id: string;
     readonly invoke: () => void;
     readonly label: string;
+    readonly pressed?: boolean;
     readonly title?: string;
 }
 
@@ -234,6 +235,7 @@ export interface ChartHandle {
     destroy(): void;
     download(format: ChartFileFormat): Promise<boolean>;
     dropRange(): void;
+    raiseSelection(): void;
     update(options: ChartOptions): void;
 }
 
@@ -286,10 +288,12 @@ export interface ChartOptions {
     readonly onPointClick?: (click: ChartPointClick) => void;
     readonly onRangeChanged?: (range: ChartRange | null) => void;
     readonly onScaleChanged?: (scale: AxisScale) => void;
+    readonly onSelectionChanged?: (selected: readonly SelectedPoint[]) => void;
     readonly onSeriesVisibilityChanged?: (change: SeriesVisibility) => void;
     readonly range?: ChartRange | null;
     readonly sanitizeFormulas?: boolean;
     readonly scale?: AxisScale;
+    readonly selected?: readonly SelectedPoint[];
     readonly title?: string;
     readonly width?: number;
     readonly yScale?: AxisScale;
@@ -588,6 +592,11 @@ export const chartWordIds: Readonly<{
     aNumber: "exchart.filters.a-number";
     fromAfterTo: "exchart.filters.from-after-to";
     thinnedAtSource: "exchart.thinned-at-source";
+    select: "exchart.select";
+    stopSelecting: "exchart.select.stop";
+    clearSelection: "exchart.clear-selection";
+    selected: "exchart.selected";
+    boxThinned: "exchart.select.thinned";
     read: "exchart.read";
     nothingToRead: "exchart.read.nothing";
     increase: "exchart.legend.increase";
@@ -1469,6 +1478,13 @@ export interface Segment {
     readonly from: number;
     readonly method: string;
     readonly to: number;
+}
+
+// @public
+export interface SelectedPoint {
+    readonly position: number;
+    readonly row?: unknown;
+    readonly seriesId: string;
 }
 
 // @public

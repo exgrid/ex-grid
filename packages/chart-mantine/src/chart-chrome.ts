@@ -12,12 +12,13 @@ import { MantineSizeContext } from '@ex-grid/mantine';
 
 const downloads: ReadonlySet<string> = new Set([chartWordIds.downloadCsv, chartWordIds.downloadSvg, chartWordIds.downloadPng]);
 
-/** One of the toolbar's commands: Mantine's subtle button, lit while what it opens is open. */
+/** One of the toolbar's commands: Mantine's subtle button, lit while what it opens is open, or its mode is on. */
 function commandButton(command: ChartCommand, variant: 'subtle' | 'default', size: string): ReactElement {
     return createElement(Button<'button'>, {
-        key: command.id, type: 'button', size, variant: command.expanded === true ? 'light' : variant,
+        key: command.id, type: 'button', size, variant: command.expanded === true || command.pressed === true ? 'light' : variant,
         disabled: !command.enabled, onClick: command.invoke,
         ...(command.expanded === undefined ? {} : { 'aria-expanded': command.expanded }),
+        ...(command.pressed === undefined ? {} : { 'aria-pressed': command.pressed }),
         ...(command.title === undefined ? {} : { title: command.title }),
     }, command.label);
 }

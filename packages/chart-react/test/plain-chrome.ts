@@ -31,7 +31,7 @@ function PlainToolbar({ context }: { readonly context: ChartToolbarSlotContext }
     const { filters } = context;
     return createElement('div', null,
         createElement('div', { role: 'toolbar', 'aria-label': context.name }, ...context.commands.map(command => createElement('button', {
-            key: command.id, type: 'button', disabled: !command.enabled, 'aria-expanded': command.expanded, onClick: command.invoke,
+            key: command.id, type: 'button', disabled: !command.enabled, 'aria-expanded': command.expanded, 'aria-pressed': command.pressed, onClick: command.invoke,
         }, command.label))),
         filters === undefined ? null : createElement(PlainFilters, { context, filters }));
 }

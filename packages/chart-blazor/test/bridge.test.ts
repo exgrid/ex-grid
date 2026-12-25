@@ -44,8 +44,17 @@ function definition(s: WireSeries = series()): WireDefinition {
 
 const options: WireChartOptions = {
     width: 800, height: 400, density: 'standard', title: null, description: null, legend: null, axisStyle: null, independentScales: null,
-    colourSlots: 10, hiddenSeries: null, range: null, scale: null, yScale: null, fileName: null, sanitizeFormulas: false, hears: ['pointClick'], razorSlots: null,
+    colourSlots: 10, hiddenSeries: null, range: null, scale: null, yScale: null, selected: null, selectionHeard: 0, fileName: null, sanitizeFormulas: false, hears: ['pointClick'], razorSlots: null,
 };
+
+// A chart whose page hears its selection (ADR-0935).
+const selecting = (change: Partial<WireChartOptions>): WireChart => ({ circuit: false, options: { ...options, hears: ['selectionChanged'], ...change } });
+
+// A bar a desk, all of one height.
+function desksOf(labels: readonly string[]): WireDefinition {
+    const wire = definition(series({ kind: 'amount', x: labels.map((_, i) => i), y: labels.map(() => 5), names: null, rows: null }));
+    return { ...wire, axis: { ...wire.axis, values: 'labels', labels: [...labels], groups: labels.map(() => []) } };
+}
 
 const roots: HTMLElement[] = [];
 
@@ -512,7 +521,7 @@ describe('a Razor Chrome in the chart\'s slots', () => {
         // The toolbar is asked of .NET with its commands and words, and stands only once .NET drew it.
         const toolbar = dotnet.last('toolbar');
         expect(toolbar.data).toMatchObject({ filters: null, words: { apply: 'Apply', downloads: 'Download' } });
-        expect(toolbar.data['commands']).toContainEqual({ id: 'exchart.reset-range', label: 'Reset range', enabled: false, expanded: null, title: null });
+        expect(toolbar.data['commands']).toContainEqual({ id: 'exchart.reset-range', label: 'Reset range', enabled: false, expanded: null, pressed: null, title: null });
         expect(element.querySelector('.ex-chart-toolbar')).toBeNull();
         const contents = drawn(toolbarMarkup, toolbar.version);
         chart.slotRendered(toolbar.id, toolbar.version, contents);
@@ -570,6 +579,42 @@ describe('a Razor Chrome in the chart\'s slots', () => {
         chart.dropRange(1);
         expect(resetEnabled()).toBe(false);
         expect(dotnet.calls.filter(call => call.method === 'Heard')).toHaveLength(heard);
+        chart.dispose();
+    });
+
+    it('ADR-0935: a selection crosses by series with the Row Keys .NET sent, and what .NET hands back is taken once it has heard the last one raised', async () => {
+        const dotnet = new FakeDotNet();
+        const element = root();
+        const chart = await attachChart(element, dotnet, JSON.stringify({ ...selecting({}), definition: definition(), generation: 1 }));
+        const pale = (): boolean => element.querySelector('.ex-chart-has-selection') !== null;
+        clickAt(element, 1, 0);
+        expect(dotnet.heard).toEqual([{ kind: 'selectionChanged', payload: { generation: 1, raised: 1, selected: [{ id: 'bonds', positions: [10], rows: [7] }] } }]);
+        expect(pale()).toBe(true);
+        // Written before .NET had heard it, so it says nothing of it (spine rule 6).
+        await chart.update(JSON.stringify(selecting({ title: 'Bonds' })));
+        expect(pale()).toBe(true);
+        // .NET heard it, and the page kept none of it.
+        await chart.update(JSON.stringify(selecting({ title: 'Bonds', selectionHeard: 1, selected: [{ id: 'bonds', positions: [0], rows: ['a'] }] })));
+        await chart.update(JSON.stringify(selecting({ title: 'Bonds', selectionHeard: 1 })));
+        expect(pale()).toBe(false);
+        expect(dotnet.heard).toHaveLength(1);
+        chart.dispose();
+    });
+
+    it('ADR-0935, spine rule 6: a selection .NET refused as made on replaced data is raised again once the new is drawn, in its terms and under its number', async () => {
+        const dotnet = new FakeDotNet();
+        const element = root();
+        const chart = await attachChart(element, dotnet, JSON.stringify({ ...selecting({}), definition: desksOf(['Rates', 'FX']), generation: 1 }));
+        clickAt(element, 0.25, 0.9);
+        // The names moved: the selection goes with its own, and .NET hears of it with the definition that moved it.
+        const drawing = chart.update(JSON.stringify({ ...selecting({}), definition: desksOf(['Credit', 'FX', 'Rates']), generation: 2 }));
+        const again = chart.raiseSelection();
+        await Promise.all([drawing, again]);
+        expect(dotnet.heard.map(h => h.payload)).toEqual([
+            { generation: 1, raised: 1, selected: [{ id: 'bonds', positions: [0], rows: null }] },
+            { generation: 2, raised: 2, selected: [{ id: 'bonds', positions: [2], rows: null }] },
+            { generation: 2, raised: 3, selected: [{ id: 'bonds', positions: [2], rows: null }] },
+        ]);
         chart.dispose();
     });
 

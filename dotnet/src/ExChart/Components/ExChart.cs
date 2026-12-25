@@ -103,6 +103,16 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
     /// </summary>
     [Parameter] public EventCallback<ChartPointClick> OnPointClick { get; set; }
 
+    /// <summary>The points selected, taken back from <see cref="OnSelectionChanged"/> (ADR-0935); null or empty for none. A point the definition does not hold is not drawn.</summary>
+    [Parameter] public ChartSelection? Selected { get; set; }
+
+    /// <summary>
+    /// Raised when the user selects points, by a click, a box drawn with Shift held or by the command "Select points", or lets go of them: the whole
+    /// selection as it now is (ADR-0935). The user can select on a chart only where this is heard. A selection made on a definition the Consumer has
+    /// since replaced is raised once the chart has drawn the new one, with what is left of it there.
+    /// </summary>
+    [Parameter] public EventCallback<ChartSelection> OnSelectionChanged { get; set; }
+
     /// <summary>The name a saved file takes, without its extension; the title's when null, else "chart" (ADR-0282).</summary>
     [Parameter] public string? FileName { get; set; }
 
@@ -129,6 +139,10 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
     private string? _definitionJson;
     private RowKeys _rows = new();
     private int _generation;
+    // The last selection the browser raised that the Consumer has answered, by its number (ADR-0935): until it is the last raised, the browser keeps
+    // its own, so none is written while one is being answered.
+    private int _selectionHeard;
+    private bool _selectionAnswering;
     private bool _renderOwed = true;
     // The Chrome slots the script mounted, and the Chrome they were last drawn by.
     private readonly RazorSlotHolders _slots = new(ChartRazorSlot.ViewOf);
@@ -432,6 +446,11 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
         }
         WriteScale(json, "scale", Scale);
         WriteScale(json, "yScale", YScale);
+        if (!_selectionAnswering && Selected is { Points.Count: > 0 } selected)
+            ChartWire.Selection(json, "selected", selected);
+        else
+            json.WriteNull("selected");
+        json.WriteNumber("selectionHeard", _selectionHeard);
         WriteText(json, "fileName", FileName);
         json.WriteBoolean("sanitizeFormulas", SanitizeFormulas);
         if (Chrome?.ScriptSlots is { } slots and not ChartScriptSlots.None)
@@ -455,6 +474,8 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
             json.WriteStringValue("scaleChanged");
         if (OnPointClick.HasDelegate)
             json.WriteStringValue("pointClick");
+        if (OnSelectionChanged.HasDelegate)
+            json.WriteStringValue("selectionChanged");
         json.WriteEndArray();
         json.WriteEndObject();
     });
@@ -508,6 +529,34 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
                 var click = new ChartPointClick(
                     Text(payload.GetProperty("seriesId")), payload.GetProperty("position").GetDouble(), _rows.Read(payload.GetProperty("row")));
                 return () => OnPointClick.InvokeAsync(click);
+            }
+            case "selectionChanged":
+            {
+                var raised = payload.GetProperty("raised").GetInt32();
+                // Made on a definition the Consumer has since replaced: its Row Keys and its names' places are read against none, and the browser
+                // raises what is left of it once it has drawn the new (spine rule 6).
+                if (payload.GetProperty("generation").GetInt32() != _generation)
+                {
+                    _selectionHeard = raised;
+                    _ = _mount?.TellAsync("raiseSelection");
+                    return null;
+                }
+                var selection = new ChartSelection(ChartWire.SelectedPoints(payload.GetProperty("selected"), _rows).ToEquatableList());
+                return async () =>
+                {
+                    _selectionAnswering = true;
+                    try
+                    {
+                        await OnSelectionChanged.InvokeAsync(selection);
+                    }
+                    finally
+                    {
+                        (_selectionAnswering, _selectionHeard) = (false, raised);
+                    }
+                    // What the Consumer made of it, told only now that it has answered.
+                    if (_mount is { } mount)
+                        await mount.SendAsync(State());
+                };
             }
             default:
                 throw new InvalidOperationException($"Internal: the Script Core raised an event of the kind '{kind}'.");

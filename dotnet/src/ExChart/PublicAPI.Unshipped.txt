@@ -1,2 +1,39 @@
 #nullable enable
+ExChart.ChartSelection
+ExChart.ChartSelection.<Clone>$() -> ExChart.ChartSelection!
+ExChart.ChartSelection.ChartSelection(ExChart.Engine.EquatableList<ExChart.SelectedPoint!>! Points) -> void
+ExChart.ChartSelection.Deconstruct(out ExChart.Engine.EquatableList<ExChart.SelectedPoint!>! Points) -> void
+ExChart.ChartSelection.Equals(ExChart.ChartSelection? other) -> bool
+ExChart.ChartSelection.Points.get -> ExChart.Engine.EquatableList<ExChart.SelectedPoint!>!
+ExChart.ChartSelection.Points.init -> void
+ExChart.Chrome.ChartCommandView.Pressed.get -> bool?
+ExChart.Chrome.ChartCommandView.Pressed.init -> void
+ExChart.Components.ExChart.OnSelectionChanged.get -> Microsoft.AspNetCore.Components.EventCallback<ExChart.ChartSelection!>
+ExChart.Components.ExChart.OnSelectionChanged.set -> void
+ExChart.Components.ExChart.Selected.get -> ExChart.ChartSelection?
+ExChart.Components.ExChart.Selected.set -> void
+ExChart.SelectedPoint
+ExChart.SelectedPoint.<Clone>$() -> ExChart.SelectedPoint!
+ExChart.SelectedPoint.Deconstruct(out string! SeriesId, out double Position, out object? Row) -> void
+ExChart.SelectedPoint.Equals(ExChart.SelectedPoint? other) -> bool
+ExChart.SelectedPoint.Position.get -> double
+ExChart.SelectedPoint.Position.init -> void
+ExChart.SelectedPoint.Row.get -> object?
+ExChart.SelectedPoint.Row.init -> void
+ExChart.SelectedPoint.SelectedPoint(string! SeriesId, double Position, object? Row = null) -> void
+ExChart.SelectedPoint.SeriesId.get -> string!
+ExChart.SelectedPoint.SeriesId.init -> void
+const ExChart.Chrome.ChartCommandIds.ClearSelection = "exchart.clear-selection" -> string!
+const ExChart.Chrome.ChartCommandIds.Select = "exchart.select" -> string!
+override ExChart.ChartSelection.Equals(object? obj) -> bool
+override ExChart.ChartSelection.GetHashCode() -> int
+override ExChart.ChartSelection.ToString() -> string!
+override ExChart.SelectedPoint.Equals(object? obj) -> bool
+override ExChart.SelectedPoint.GetHashCode() -> int
+override ExChart.SelectedPoint.ToString() -> string!
 static ExChart.ChartRange.Times(System.DateTime? from, System.DateTime? to) -> ExChart.ChartRange!
+static ExChart.ChartSelection.None.get -> ExChart.ChartSelection!
+static ExChart.ChartSelection.operator !=(ExChart.ChartSelection? left, ExChart.ChartSelection? right) -> bool
+static ExChart.ChartSelection.operator ==(ExChart.ChartSelection? left, ExChart.ChartSelection? right) -> bool
+static ExChart.SelectedPoint.operator !=(ExChart.SelectedPoint? left, ExChart.SelectedPoint? right) -> bool
+static ExChart.SelectedPoint.operator ==(ExChart.SelectedPoint? left, ExChart.SelectedPoint? right) -> bool

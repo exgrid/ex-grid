@@ -27,16 +27,21 @@ import { linesAt, linesTaken, readingAt, readingOfCell, readingOfEdge, readingOf
 import { cellAt, type PlacedHeatMap } from '../heat-map';
 import { firstPlace, heightAt, namePlace, placeAt, placeNamed, placesBeside, readingText, stepFrom, stripPanel, type NamedPlace, type ReadPlace, type ReadStep } from '../places';
 import { pointedAt, pointedSlices, sliceAt } from '../round';
+import {
+    carriedPoints, chosenIn, hasPoints, noPoints, pointsAt, pointsInBox, pointsOfCell, pointsOfMark, samePoints, selectedOf, withPoints, withoutPoints,
+    type ChosenPoints, type SelectedPoint,
+} from '../selected-points';
 import { buildScene, isInArea, legendMembers, positionAt, standingIn, valueAt, type ChangeWords, type ChartScene, type LegendPlacement } from '../scene';
 import { chartSummary } from '../summary';
 import type { AxisStyle } from '../ticks';
 import { labelName } from '../values';
 import { ChartSlot, checkedChartChrome, type ChartChrome, type ChartCommand, type ChartFiltersSlotContext, type ChartMenuSlotContext, type ChartToolbarSlotContext } from './chart-chrome';
-import { bandMarkup, cellGuideMarkup, drawingParts, guideMarkup, sliceGuideMarkup, tooltipMarkup, type DrawingPart, type GuideDot, type TooltipPlace } from './chart-drawing';
+import { bandMarkup, boxRefusalMarkup, cellGuideMarkup, drawingParts, guideMarkup, sliceGuideMarkup, tooltipMarkup, type DrawingPart, type GuideDot, type TooltipPlace } from './chart-drawing';
 import { fileName, mediaType, paintPng, save, screenTheme, svgFile, type ChartFileFormat } from './chart-files';
 import { chartWord, chartWordIds, type ChartLabel } from './chart-words';
 import { readEnd, writeEnd } from './range-text';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
+import { selectionMarkup } from './selection-drawing';
 import { n } from './svg-markup';
 import { drawTable, setText, tableBlock, type TableContent } from './table-block';
 
@@ -112,6 +117,14 @@ export interface ChartOptions {
     readonly yScale?: AxisScale;
     /** Hears a click on a point: pressed and released at one position, on the series nearest the pointer that has a value there (ADR-0258). */
     readonly onPointClick?: (click: ChartPointClick) => void;
+    /** The points chosen, taken back from `onSelectionChanged` (ADR-0935); none unless given. One the definition does not have is not drawn. */
+    readonly selected?: readonly SelectedPoint[];
+    /**
+     * Hears the user choose points (ADR-0935), and is what makes a chart selectable: a click chooses one, with Ctrl or Cmd held one more or one less, and
+     * a drag with Shift held those in a box. It is handed the whole new selection, in the definition's order; empty for none. It is raised too when a new
+     * definition's names no longer stand where the selection was made, with what is left of it there.
+     */
+    readonly onSelectionChanged?: (selected: readonly SelectedPoint[]) => void;
     /** The name a saved file takes, without its extension; the title's when absent, else `chart` (ADR-0282). */
     readonly fileName?: string;
     /** Whether a saved CSV puts a single quote before a field a spreadsheet would read as a formula, as
@@ -123,6 +136,9 @@ export interface ChartOptions {
      * contents (ADR-0281, ADR-0390). */
     readonly chrome?: ChartChrome;
 }
+
+// The parts written over a panel's marks, before the first of which its chosen points are drawn (ADR-0935).
+const aboveMarks: ReadonlySet<string> = new Set(['event-rings', 'reference-labels', 'labels', 'legend']);
 
 // The lattice, in CSS pixels, a drag across a scatter is followed on (ADR-0290).
 const dragCell = 4;
@@ -146,6 +162,7 @@ function uniqueId(): string {
 const svgNs = 'http://www.w3.org/2000/svg';
 
 interface Taken {
+    readonly selected: readonly SelectedPoint[];
     readonly hidden: ReadonlySet<string>;
     readonly range: ChartRange | null;
     readonly scale: AxisScale | undefined;
@@ -168,6 +185,11 @@ interface Pointer {
     readonly x: number;
     readonly y: number;
     readonly panel: number;
+}
+
+// A press that draws a box (ADR-0935): where it began, on the lattice, what it began on, and how far it has been drawn; `null` while it is still a click.
+interface BoxPress extends ScatterPress {
+    readonly at: { readonly x: number; readonly y: number } | null;
 }
 
 interface Built {
@@ -193,11 +215,26 @@ interface Command {
     readonly enabled: boolean;
     readonly run: () => void;
     readonly expanded?: boolean;
+    readonly pressed?: boolean;
     readonly title?: string;
 }
 
 const sameRange = (a: ChartRange | null, b: ChartRange | null): boolean =>
     a === b || (a !== null && b !== null && a.from === b.from && a.to === b.to && a.yFrom === b.yFrom && a.yTo === b.yTo);
+
+const sameSelected = (a: readonly SelectedPoint[], b: readonly SelectedPoint[]): boolean => a === b || (a.length === b.length && a.every((p, i) => {
+    const q = b[i];
+    return q !== undefined && p.seriesId === q.seriesId && p.position === q.position && Object.is(p.row, q.row);
+}));
+
+// Whether an untyped caller's value is a Selected Point.
+function isSelectedPoint(value: unknown): boolean {
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
+    const { seriesId, position }: { readonly seriesId?: unknown; readonly position?: unknown } = value;
+    return typeof seriesId === 'string' && typeof position === 'number' && Number.isFinite(position);
+}
 
 const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => a.size === b.size && [...a].every(k => b.has(k));
 
@@ -243,6 +280,7 @@ export class ChartElement {
     #hidden: ReadonlySet<string> = new Set();
     #range: ChartRange | null = null;
     #scale: AxisScale | undefined;
+    #selected: readonly SelectedPoint[] = [];
     #taken: Taken | undefined;
 
     // The scene and what it was built from.
@@ -266,6 +304,13 @@ export class ChartElement {
     #pressAt: ScatterPress | null = null;
     #dragAt: { readonly x: number; readonly y: number } | null = null;
     #lastCell = '';
+    // The selection's gestures (ADR-0935): the box being drawn, whether the press adds to what is chosen, and whether Select points is on.
+    #box: BoxPress | null = null;
+    #adds = false;
+    #selecting = false;
+    // What is chosen, as the definition drawn counts it, and what is drawn of it, each kept while what it is made from stands.
+    #chosenFrom: { readonly definition: ChartDefinition; readonly selected: readonly SelectedPoint[]; readonly points: ChosenPoints } | null = null;
+    #chosenDrawn: { readonly built: Built; readonly points: ChosenPoints; readonly parts: ReadonlyMap<string, DrawingPart> } | null = null;
     // Who holds the reading (ADR-0930): the pointer over a plot, a tap whose finger has left, or the keyboard; and where the last tap or key
     // left it, in the data's terms too, by which it is found again when the chart is drawn anew.
     #heldBy: 'pointer' | 'tap' | 'keys' = 'pointer';
@@ -313,6 +358,8 @@ export class ChartElement {
     // another point or leaves. Escape is heard on the document only while a tooltip stands, and answers only it.
     #tooltipDismissedAt: { readonly index: number; readonly panel: number } | null = null;
     #stopEscape: (() => void) | null = null;
+    // The Escape that dismissed the tooltip, which is not heard again as one that clears the selection (ADR-0935).
+    #escaped: KeyboardEvent | null = null;
     #notesShown: readonly string[] = [];
     readonly #unlisten: readonly (() => void)[];
 
@@ -392,10 +439,28 @@ export class ChartElement {
     /** Takes the options again, whole: what did not change costs nothing. */
     update(options: ChartOptions): void {
         this.#alive();
+        const { definition } = this.#options;
         this.#options = ChartElement.#checked(options);
-        this.#take(this.#options);
+        const handed = this.#take(this.#options);
+        // Names move as their values do, and a selection goes with its names (ADR-0935); one handed with the definition is in its terms already.
+        const carried = handed ? this.#selected : carriedPoints(definition.axis, this.#options.definition.axis, this.#selected);
+        const moved = carried !== this.#selected;
+        this.#selected = carried;
         this.#rebuild();
         this.#paint();
+        if (moved) {
+            this.raiseSelection();
+        }
+    }
+
+    /**
+     * Raises `onSelectionChanged` with what is chosen of the definition drawn: for a Framework Adapter whose host refused a selection that was made
+     * on data replaced before it learned of it (ADR-0935, spine rule 6).
+     */
+    raiseSelection(): void {
+        this.#alive();
+        this.#selected = selectedOf(this.#options.definition, this.#chosen);
+        this.#options.onSelectionChanged?.(this.#selected);
     }
 
     /**
@@ -466,10 +531,10 @@ export class ChartElement {
 
     static #checked(options: ChartOptions): ChartOptions {
         // An untyped caller's options are checked here, at the boundary (CONVENTIONS.md).
-        const { definition, width, height, onSeriesVisibilityChanged, onRangeChanged, onScaleChanged, onPointClick, label, chrome }: {
+        const { definition, width, height, onSeriesVisibilityChanged, onRangeChanged, onScaleChanged, onPointClick, onSelectionChanged, selected, label, chrome }: {
             readonly definition?: unknown; readonly width?: unknown; readonly height?: unknown; readonly onSeriesVisibilityChanged?: unknown;
-            readonly onRangeChanged?: unknown; readonly onScaleChanged?: unknown; readonly onPointClick?: unknown; readonly label?: unknown;
-            readonly chrome?: unknown;
+            readonly onRangeChanged?: unknown; readonly onScaleChanged?: unknown; readonly onPointClick?: unknown; readonly onSelectionChanged?: unknown;
+            readonly selected?: unknown; readonly label?: unknown; readonly chrome?: unknown;
         } = options;
         checkedChartChrome(chrome);
         if (!(definition instanceof ChartDefinition)) {
@@ -481,18 +546,22 @@ export class ChartElement {
             }
         }
         for (const [name, value] of [['onSeriesVisibilityChanged', onSeriesVisibilityChanged], ['onRangeChanged', onRangeChanged],
-            ['onScaleChanged', onScaleChanged], ['onPointClick', onPointClick], ['label', label]] as const) {
+            ['onScaleChanged', onScaleChanged], ['onPointClick', onPointClick], ['onSelectionChanged', onSelectionChanged], ['label', label]] as const) {
             if (value !== undefined && typeof value !== 'function') {
                 throw new TypeError(`An ExChart's ${name} is a function.`);
             }
+        }
+        if (selected !== undefined && !(Array.isArray(selected) && selected.every(isSelectedPoint))) {
+            throw new TypeError('An ExChart\'s selected is a list of the points chosen, each its seriesId, a text, and its position, a finite number (ADR-0935).');
         }
         return options;
     }
 
     // Taken back as plain options (ADR-0272): an option that changed replaces what the user last did; one
     // that did not leaves it. Compared by what they hold, so a set or a range made again on every render is
-    // the same option.
-    #take(options: ChartOptions): void {
+    // the same option. True where a selection was taken.
+    #take(options: ChartOptions): boolean {
+        const { selected = [] } = options;
         const hidden = setOf(options.hiddenSeries);
         const range = options.range === undefined ? null : options.range;
         const taken = this.#taken;
@@ -505,7 +574,14 @@ export class ChartElement {
         if (taken === undefined || taken.scale !== options.scale) {
             this.#scale = options.scale;
         }
-        this.#taken = { hidden, range, scale: options.scale };
+        const chosen = taken === undefined || !sameSelected(taken.selected, selected);
+        if (chosen) {
+            this.#selected = selected;
+        }
+        // A chart that no longer hears a selection makes none.
+        this.#selecting = this.#selecting && options.onSelectionChanged !== undefined;
+        this.#taken = { hidden, range, scale: options.scale, selected };
+        return chosen;
     }
 
     get #width(): number {
@@ -598,7 +674,7 @@ export class ChartElement {
         this.#setHeldBy('pointer');
         if (this.#pointerIndex !== null) {
             this.#read(this.#pointerIndex, this.#pointerPanel, this.#readingY);
-        } else if (this.#over !== null && this.#press === null && this.#pressAt === null) {
+        } else if (this.#over !== null && !this.#pressed) {
             // A pointer at rest is read against the drawing now shown, as the Razor component's script re-reported it.
             this.#report(this.#over);
         }
@@ -694,6 +770,101 @@ export class ChartElement {
         return readingAt(definition, scene, this.#metrics, elementAt(scene.positions, index)[0], panel, y);
     }
 
+    // Whether a press is held that has not been let go.
+    get #pressed(): boolean {
+        return this.#press !== null || this.#pressAt !== null || this.#box !== null;
+    }
+
+    // ---- The points chosen (ADR-0935) ----
+
+    // A chart is selectable where someone hears what is chosen.
+    get #selectable(): boolean {
+        return this.#options.onSelectionChanged !== undefined;
+    }
+
+    // The points chosen, as the definition drawn counts them.
+    get #chosen(): ChosenPoints {
+        const { definition } = this.#options;
+        const kept = this.#chosenFrom;
+        if (kept !== null && kept.definition === definition && kept.selected === this.#selected) {
+            return kept.points;
+        }
+        const points = chosenIn(definition, this.#selected);
+        this.#chosenFrom = { definition, selected: this.#selected, points };
+        return points;
+    }
+
+    // A click on `points`, or on none: they alone, and none where they were it already; or, added to the others, they as well, or no longer.
+    #choose(points: ChosenPoints, adds: boolean): void {
+        if (!this.#selectable) {
+            return;
+        }
+        // Two points nothing tells apart are chosen together, whichever was clicked.
+        const { definition } = this.#options;
+        const all = chosenIn(definition, selectedOf(definition, points));
+        const held = this.#chosen;
+        this.#select(!adds ? (samePoints(held, all) ? noPoints : all) : all.size > 0 && hasPoints(held, all) ? withoutPoints(held, all) : withPoints(held, all));
+    }
+
+    #select(points: ChosenPoints): void {
+        const selected = selectedOf(this.#options.definition, points);
+        if (sameSelected(selected, this.#selected)) {
+            return;
+        }
+        this.#selected = selected;
+        this.#paint();
+        this.#options.onSelectionChanged?.(selected);
+    }
+
+    // Whether a box over a panel would miss points: its Chart Source sent some of a series' alone (ADR-0344).
+    #isThinned(panel: number): boolean {
+        const drawn = new Set(elementAt(this.#scene.panels, panel).series.map(p => p.id));
+        return this.#options.definition.series.some(s => s.thinned.length > 0 && drawn.has(s.id));
+    }
+
+    // A box let go: what it holds, or, over a series that was thinned at its source, nothing changed, as it said while it was drawn.
+    #releaseBox(box: BoxPress, to: { readonly x: number; readonly y: number }): void {
+        const { panel } = box;
+        if (this.#isThinned(panel)) {
+            this.#paintPointer();
+            return;
+        }
+        const scene = this.#scene;
+        const { left, right, top, foot } = this.#boxOf(box, to);
+        const points = pointsInBox(this.#options.definition, scene, panel, scene.down ? { from: top, to: foot, top: left, foot: right } : { from: left, to: right, top, foot });
+        this.#paintPointer();
+        this.#select(this.#adds ? withPoints(this.#chosen, points) : points);
+    }
+
+    // What a box from its press to `to` holds of its panel, as it is drawn: never past the plot, and out to the plot's edge from close by. The greatest and
+    // the least values of a scatter stand on that edge, and a press cannot begin outside it.
+    #boxOf({ x, y, panel }: BoxPress, to: { readonly x: number; readonly y: number }): { readonly left: number; readonly right: number; readonly top: number; readonly foot: number } {
+        const { plot } = elementAt(this.#scene.panels, panel);
+        const reach = this.#lineHeight / 2;
+        const held = (a: number, b: number, start: number, end: number): readonly [number, number] => {
+            const [least, most] = [Math.min(a, b), Math.max(a, b)];
+            return [least < start + reach ? start : least, most > end - reach ? end : most];
+        };
+        const [left, right] = held(x, to.x, plot.x, plot.x + plot.width);
+        const [top, foot] = held(y, to.y, plot.y, plot.y + plot.height);
+        return { left, right, top, foot };
+    }
+
+    // The points chosen drawn over a panel, by the panel's name.
+    #chosenParts(): ReadonlyMap<string, DrawingPart> {
+        const points = this.#chosen;
+        const kept = this.#chosenDrawn;
+        if (kept !== null && kept.built === this.#built && kept.points === points) {
+            return kept.parts;
+        }
+        const { devicePixelRatio } = resolveMetrics(this.#metrics);
+        const parts = new Map(points.size === 0 ? [] : this.#scene.panels.map((p, i) => [p.name, {
+            key: `selected:${p.name}`, markup: selectionMarkup(this.#options.definition, this.#scene, i, points, this.#lineHeight, devicePixelRatio),
+        }] as const));
+        this.#chosenDrawn = { built: this.#built, points, parts };
+        return parts;
+    }
+
     // ---- The keyboard and the finger (ADR-0930) ----
 
     // The series the keyboard is on, which stands out in the tooltip and on the guide.
@@ -779,7 +950,13 @@ export class ChartElement {
     #onReaderKey(event: KeyboardEvent): void {
         const step = readerSteps.get(event.key);
         const chosen = event.key === 'Enter' || event.key === ' ';
-        if ((step === undefined && !chosen) || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) {
+        if (event.key === 'Escape' && event !== this.#escaped && this.#chosen.size > 0 && this.#selectable) {
+            this.#select(noPoints);
+            return;
+        }
+        // With Ctrl or Cmd held, Enter chooses one more point or one less (ADR-0935).
+        const adds = chosen && this.#selectable && (event.ctrlKey || event.metaKey);
+        if ((step === undefined && !chosen) || (!adds && (event.ctrlKey || event.metaKey)) || event.altKey || event.shiftKey) {
             return;
         }
         event.preventDefault();
@@ -790,6 +967,7 @@ export class ChartElement {
         if (step !== undefined) {
             this.#goTo(stepFrom(this.#options.definition, this.#scene, place, step));
         } else if (!event.repeat) {
+            this.#adds = adds || this.#selecting;
             this.#clickAt(place);
         }
     }
@@ -809,7 +987,7 @@ export class ChartElement {
         } else {
             const position = elementAt(scene.positions, index)[0];
             if (linesAt(this.#options.definition, scene, position, panel).some(l => l.id === series && l.value !== null)) {
-                this.#clickSeries(series, position);
+                this.#clickSeries(series, position, panel);
             }
         }
     }
@@ -831,11 +1009,30 @@ export class ChartElement {
         // With nothing to read it is no tab stop; a keyboard that is on it stays, and reads what the next data brings.
         reader.tabIndex = place === undefined ? -1 : 0;
         const said = place === undefined ? this.#word(chartWordIds.nothingToRead)
-            : readingText(this.#readingOf(place.index, place.panel, this.#heightOf(place)), scene.scatter || scene.round !== null || scene.heatMap !== null ? null : place.series);
+            : readingText(this.#readingOf(place.index, place.panel, this.#heightOf(place)), scene.scatter || scene.round !== null || scene.heatMap !== null ? null : place.series)
+                + (this.#isChosen(place) ? `, ${this.#word(chartWordIds.selected)}` : '');
         reader.setAttribute('aria-valuemin', '1');
         reader.setAttribute('aria-valuemax', String(place === undefined ? 1 : placesBeside(scene, place.panel)));
         reader.setAttribute('aria-valuenow', String(place === undefined ? 1 : place.index + 1));
         reader.setAttribute('aria-valuetext', said);
+    }
+
+    // Whether the point the keyboard is on is chosen.
+    #isChosen({ panel, index, series }: ReadPlace): boolean {
+        const points = this.#chosen;
+        if (points.size === 0 || panel === stripPanel || series === null) {
+            return false;
+        }
+        const { definition } = this.#options;
+        const scene = this.#scene;
+        const own = scene.heatMap !== null ? pointsOfCell(definition, scene, index)
+            : scene.scatter ? (index < scene.marks.length ? this.#pointsOfMark(index) : noPoints)
+                : pointsAt(definition, scene, panel, series, scene.round !== null ? elementAt(scene.circles, elementAt(pointedSlices(scene.circles), index).circle).position : elementAt(scene.positions, index)[0]);
+        return own.size > 0 && hasPoints(points, own);
+    }
+
+    #pointsOfMark(index: number): ChosenPoints {
+        return pointsOfMark(this.#options.definition, this.#scene, index, resolveMetrics(this.#metrics).devicePixelRatio);
     }
 
     // The strip the pointer is over, or `null` where it is over a plot or nothing.
@@ -960,6 +1157,15 @@ export class ChartElement {
 
     // A move onto another position or mark reads it; a move within one reads nothing again.
     #report(point: Pointer): void {
+        const box = this.#box;
+        if (box !== null) {
+            const [x, y] = [this.#snap(point.x), this.#snap(point.y)];
+            if (box.at !== null || Math.abs(x - box.x) > dragCell || Math.abs(y - box.y) > dragCell) {
+                this.#box = { ...box, at: { x, y } };
+                this.#clearPointer();
+            }
+            return;
+        }
         if (this.#pressAt !== null) {
             const cell = `${String(Math.floor(point.x / dragCell))},${String(Math.floor(point.y / dragCell))}`;
             if (cell !== this.#lastCell) {
@@ -982,7 +1188,7 @@ export class ChartElement {
 
     #onMove(event: PointerEvent): void {
         const point = this.#locate(event);
-        const pressed = this.#press !== null || this.#pressAt !== null;
+        const pressed = this.#pressed;
         if (point === null) {
             if (!pressed) {
                 this.#leave();
@@ -1017,7 +1223,7 @@ export class ChartElement {
     }
 
     #onLeave(): void {
-        if (this.#press === null && this.#pressAt === null) {
+        if (!this.#pressed) {
             this.#leave();
         }
     }
@@ -1043,6 +1249,12 @@ export class ChartElement {
         this.#lastCell = `${String(Math.floor(at.x / dragCell))},${String(Math.floor(at.y / dragCell))}`;
         const index = this.#indexAt(at);
         const scene = this.#scene;
+        this.#adds = this.#selecting || event.ctrlKey || event.metaKey;
+        // With Shift held, or while Select points is on, a drag draws a box and narrows nothing (ADR-0935). There is none over circles.
+        if (this.#selectable && scene.round === null && (this.#selecting || event.shiftKey) && at.panel >= 0 && at.panel < scene.panels.length) {
+            this.#box = { version: this.#version, index, x: this.#snap(at.x), y: this.#snap(at.y), panel: at.panel, at: null };
+            return;
+        }
         if (scene.scatter) {
             if (at.panel < 0 || at.panel >= scene.panels.length) {
                 return;
@@ -1061,7 +1273,25 @@ export class ChartElement {
         const point = this.#locate(event);
         // A finger or a pen rests nowhere once it is lifted, and has not moved over what it taps: the tap reads there and stays (ADR-0930).
         const lifted = event.pointerType === 'touch' || event.pointerType === 'pen';
-        const index = point === null ? -1 : this.#indexAt(point);
+        const box = this.#box;
+        this.#box = null;
+        if (box !== null && box.at !== null) {
+            this.#over = lifted ? null : point;
+            if (box.version === this.#version) {
+                if (this.#over !== null) {
+                    this.#report(this.#over);
+                }
+                this.#releaseBox(box, box.at);
+            } else {
+                this.#paintPointer();
+            }
+            return;
+        }
+        if (box !== null) {
+            // No box was drawn, so it is the click it would have been, where it was pressed.
+            [this.#press, this.#pressAt] = this.#scene.scatter ? [null, box] : [box, null];
+        }
+        const index = box !== null ? box.index : point === null ? -1 : this.#indexAt(point);
         if (lifted && point !== null && this.#isTap(point, index)) {
             const { x, y, panel } = point;
             this.#hold(placeAt(this.#options.definition, this.#scene, panel, index, this.#laid({ x, y, panel }).y), 'tap');
@@ -1094,9 +1324,10 @@ export class ChartElement {
     // The browser took the gesture (a system gesture, a scroll): the press is dropped, never released, so
     // nothing is narrowed or clicked by a pointer that did not let go here.
     #onCancel(): void {
-        if (this.#press === null && this.#pressAt === null) {
+        if (!this.#pressed) {
             return;
         }
+        this.#box = null;
         this.#press = null;
         this.#pressAt = null;
         this.#dragAt = null;
@@ -1139,7 +1370,9 @@ export class ChartElement {
             const position = elementAt(scene.positions, index)[0];
             const line = reading === null || point === null ? undefined : this.#clicked(reading, position, point);
             if (line !== undefined) {
-                this.#clickSeries(line, position);
+                this.#clickSeries(line, position, this.#pointerPanel);
+            } else {
+                this.#choose(noPoints, this.#adds);
             }
             return;
         }
@@ -1153,18 +1386,30 @@ export class ChartElement {
         const at = pointedSlices(this.#scene.circles)[index];
         if (at !== undefined && at.slice !== null) {
             const { position, slices } = elementAt(this.#scene.circles, at.circle);
-            this.#options.onPointClick?.({ seriesId: elementAt(slices, at.slice).seriesId, position });
+            const { seriesId } = elementAt(slices, at.slice);
+            this.#raiseClick({ seriesId, position }, pointsAt(this.#options.definition, this.#scene, 0, seriesId, position));
+        } else {
+            this.#choose(noPoints, this.#adds);
         }
     }
 
-    #clickSeries(seriesId: string, position: number): void {
+    // A click on `points`, told and then chosen. Where what heard it drew other data, they are no longer what is shown, and none is chosen (spine rule 6).
+    #raiseClick(click: ChartPointClick, points: ChosenPoints): void {
+        const version = this.#version;
+        this.#options.onPointClick?.(click);
+        if (!this.#destroyed && this.#version === version) {
+            this.#choose(points, this.#adds);
+        }
+    }
+
+    #clickSeries(seriesId: string, position: number, panel: number): void {
         // A merged candle stands for no one row: a click narrows to its period (ADR-0300, ADR-0302).
         const merged = this.#scene.panels.flatMap(p => p.series).find(piece => piece.id === seriesId && piece.period !== 'row');
         const candle = merged?.candles.find(c => c.from <= position && position <= c.to);
         if (candle !== undefined && candle.rows > 0) {
             this.#setRange({ from: candle.from, to: candle.to });
         } else {
-            this.#options.onPointClick?.({ seriesId, position });
+            this.#raiseClick({ seriesId, position }, pointsAt(this.#options.definition, this.#scene, panel, seriesId, position));
         }
     }
 
@@ -1172,11 +1417,12 @@ export class ChartElement {
     #clickMark(index: number): void {
         const m = this.#scene.marks[index];
         if (m === undefined) {
+            this.#choose(noPoints, this.#adds);
             return;
         }
         const series = defined(this.#options.definition.series.find(s => s.id === m.seriesId), `the series ${m.seriesId}`);
         const point = elementAt(series.points, m.point);
-        this.#options.onPointClick?.({ seriesId: m.seriesId, position: point.x, ...(point.row === undefined ? {} : { row: point.row }) });
+        this.#raiseClick({ seriesId: m.seriesId, position: point.x, ...(point.row === undefined ? {} : { row: point.row }) }, this.#pointsOfMark(index));
     }
 
     // A press let go on a heat map (ADR-0906): on its own cell a click, on another column a range, and on another row of its own column nothing.
@@ -1188,11 +1434,13 @@ export class ChartElement {
         }
         const { point } = elementAt(cells, index);
         const { from, to } = elementAt(columns, b);
-        if (pressed !== index || point < 0) {
+        if (pressed !== index) {
             return;
         }
-        if (from === to) {
-            this.#options.onPointClick?.({ seriesId: elementAt(rows, Math.floor(index / columns.length)).seriesId, position: from });
+        if (point < 0) {
+            this.#choose(noPoints, this.#adds);
+        } else if (from === to) {
+            this.#raiseClick({ seriesId: elementAt(rows, Math.floor(index / columns.length)).seriesId, position: from }, pointsOfCell(this.#options.definition, this.#scene, index));
         } else {
             // A cell of several positions stands for no one row: a click narrows to them, as on a merged candle (ADR-0302).
             this.#narrow(from, to);
@@ -1535,6 +1783,7 @@ export class ChartElement {
         return [
             { id: chartWordIds.filters, label: this.#word(chartWordIds.filters), enabled: true, expanded: this.#filtersOpen, run: () => { this.#toggleFilters(); } },
             { id: chartWordIds.resetRange, label: this.#word(chartWordIds.resetRange), enabled: this.#range !== null, run: () => { this.#resetRange(); } },
+            ...this.#selectionCommands(chartWordIds.select),
             { id: chartWordIds.table, label: this.#word(chartWordIds.table), enabled: true, expanded: this.#tableOpen, run: () => { this.#toggleTable(); } },
             {
                 id: chartWordIds.downloadCsv, label: this.#word(chartWordIds.downloadCsv), enabled: !this.#thinnedAtSource,
@@ -1545,9 +1794,18 @@ export class ChartElement {
         ];
     }
 
+    // What a selectable chart has beside the others (ADR-0935): Select points, for whoever has no Shift key, there being no box over circles without it too.
+    #selectionCommands(select: string): readonly Command[] {
+        return !this.#selectable ? [] : [
+            { id: chartWordIds.select, label: this.#word(select), enabled: true, pressed: this.#selecting, run: () => { this.#selecting = !this.#selecting; this.#paint(); } },
+            { id: chartWordIds.clearSelection, label: this.#word(chartWordIds.clearSelection), enabled: this.#selected.length > 0, run: () => { this.#select(noPoints); } },
+        ];
+    }
+
     #menuCommands(): readonly Command[] {
         return [
             { id: chartWordIds.resetRange, label: this.#word(chartWordIds.resetRange), enabled: this.#range !== null, run: () => { this.#resetRange(); } },
+            ...this.#selectionCommands(this.#selecting ? chartWordIds.stopSelecting : chartWordIds.select),
             { id: chartWordIds.table, label: this.#word(this.#tableOpen ? chartWordIds.hideTable : chartWordIds.table), enabled: true, run: () => { this.#toggleTable(); } },
             { id: chartWordIds.downloadCsv, label: this.#word(chartWordIds.menuDownloadCsv), enabled: !this.#thinnedAtSource, run: () => { void this.download('csv'); } },
             { id: chartWordIds.downloadSvg, label: this.#word(chartWordIds.menuDownloadSvg), enabled: true, run: () => { void this.download('svg'); } },
@@ -1598,7 +1856,11 @@ export class ChartElement {
             this.#stage.before(toolbar);
         }
         toolbar.setAttribute('aria-label', this.#name);
-        if (toolbar.childElementCount === 0) {
+        // The buttons stand while the commands are the same ones: a chart that becomes selectable has two more.
+        const ids = this.#toolbarCommands().map(c => c.id).join(' ');
+        if (toolbar.getAttribute('data-ex-commands') !== ids) {
+            toolbar.replaceChildren();
+            toolbar.setAttribute('data-ex-commands', ids);
             const downloads = document.createElement('span');
             downloads.className = 'ex-chart-downloads';
             downloads.setAttribute('role', 'group');
@@ -1619,6 +1881,8 @@ export class ChartElement {
                 button.setAttribute('aria-expanded', this.#filtersOpen ? 'true' : 'false');
             } else if (command.id === chartWordIds.table) {
                 button.setAttribute('aria-expanded', this.#tableOpen ? 'true' : 'false');
+            } else if (command.pressed !== undefined) {
+                button.setAttribute('aria-pressed', command.pressed ? 'true' : 'false');
             }
             if (command.id === chartWordIds.downloadCsv && this.#thinnedAtSource) {
                 button.title = this.#word(chartWordIds.thinnedAtSource);
@@ -1719,6 +1983,7 @@ export class ChartElement {
             label: command.label,
             enabled: command.enabled,
             ...(command.expanded === undefined ? {} : { expanded: command.expanded }),
+            ...(command.pressed === undefined ? {} : { pressed: command.pressed }),
             ...(command.title === undefined ? {} : { title: command.title }),
             invoke: () => {
                 if (!standing() || !command.enabled) {
@@ -1832,7 +2097,20 @@ export class ChartElement {
         const drawn = this.#drawn !== null && this.#drawn.built === this.#built
             ? this.#drawn : { built: this.#built, parts: drawingParts(scene, lh) };
         this.#drawn = drawn;
-        const parts = [...drawn.parts, this.#bandPart(), this.#guidePart()].map(part => {
+        // Over each panel's marks and under what is written on them, its chosen points (ADR-0935). The others are paler while any is chosen.
+        const chosen = new Map(this.#chosenParts());
+        svg.classList.toggle('ex-chart-has-selection', this.#chosen.size > 0);
+        const over = drawn.parts.flatMap(part => {
+            const [kind = '', ...names] = part.key.split(':');
+            const name = names.join(':');
+            const own = aboveMarks.has(kind) ? chosen.get(name) : undefined;
+            if (own === undefined) {
+                return [part];
+            }
+            chosen.delete(name);
+            return [own, part];
+        });
+        const parts = [...over, this.#bandPart(), this.#guidePart()].map(part => {
             const old = kept.get(part.key);
             kept.delete(part.key);
             if (old !== undefined && old.markup === part.markup) {
@@ -1876,6 +2154,8 @@ export class ChartElement {
             svg.after(...this.#hits);
             this.#hitPlots = plots;
         }
+        // A finger draws the box whichever way it goes, so the page does not scroll from a plot while Select points is on.
+        this.#hits.forEach(hit => { hit.classList.toggle('ex-chart-hit-selecting', this.#selecting && !round && !hit.classList.contains('ex-chart-hit-events')); });
         this.#paintReader();
         this.#paintTooltip();
     }
@@ -1940,7 +2220,9 @@ export class ChartElement {
             this.#tooltipDismissedAt = null;
         }
         const reading = this.#tooltipDismissedAt === null ? this.#reading : null;
-        const markup = tooltipMarkup(reading, this.#current, this.#tooltipPlace(), this.#lineHeight,
+        const box = this.#box;
+        const markup = box !== null && box.at !== null && box.version === this.#version && this.#isThinned(box.panel)
+            ? boxRefusalMarkup(this.#word(chartWordIds.boxThinned), box, this.#width, this.#lineHeight) : tooltipMarkup(reading, this.#current, this.#tooltipPlace(), this.#lineHeight,
             count => this.#word(count === 1 ? chartWordIds.oneMoreSeries : chartWordIds.moreSeries, String(count)),
             count => this.#word(count === 1 ? chartWordIds.oneMoreEvent : chartWordIds.moreEvents, String(count)));
         if (markup === this.#tooltipMarkup) {
@@ -1975,6 +2257,7 @@ export class ChartElement {
                 return;
             }
             this.#tooltipDismissedAt = { index: this.#pointerIndex, panel: this.#pointerPanel };
+            this.#escaped = event;
             this.#paintTooltip();
         };
         const doc = this.#root.ownerDocument;
@@ -2034,6 +2317,11 @@ export class ChartElement {
 
     #bandPart(): DrawingPart {
         const scene = this.#scene;
+        const box = this.#box;
+        if (box !== null) {
+            const held = box.version === this.#version && box.at !== null ? this.#boxOf(box, box.at) : null;
+            return { key: 'band', markup: held === null ? '' : bandMarkup([held.left, held.right], held.top, held.foot, false) };
+        }
         if (scene.scatter) {
             const q = this.#pressAt;
             const d = this.#dragAt;
@@ -2317,6 +2605,8 @@ function toolbarClass(id: string): string {
     switch (id) {
         case chartWordIds.filters: return 'ex-chart-filters-toggle';
         case chartWordIds.resetRange: return 'ex-chart-reset';
+        case chartWordIds.select: return 'ex-chart-select';
+        case chartWordIds.clearSelection: return 'ex-chart-clear-selection';
         case chartWordIds.table: return 'ex-chart-table-toggle';
         case chartWordIds.downloadCsv: return 'ex-chart-download-csv';
         case chartWordIds.downloadSvg: return 'ex-chart-download-svg';
@@ -2327,7 +2617,7 @@ function toolbarClass(id: string): string {
 
 // What a command shows, for telling whether a Chrome's part would be drawn the same (JSON writes an absent one as null).
 const commandShape = (commands: readonly Command[]): unknown[] =>
-    commands.map(c => [c.id, c.label, c.enabled, c.expanded, c.title]);
+    commands.map(c => [c.id, c.label, c.enabled, c.expanded, c.pressed, c.title]);
 
 // Whether `element` stands in a Chrome's slot, whose contents answer through their context (ADR-0390).
 const inSlot = (element: Element): boolean => element.closest('[data-ex-chart-slot]') !== null;

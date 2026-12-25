@@ -19,6 +19,8 @@ axis' own values (dates, numbers, categories).
 
 ## Considered
 
+- *(2026-12-24, [ADR-0935](./0935-the-user-selects-points-of-a-chart-by-click-and-by-a-box-and-the-page-holds-them.md))* **With Shift held, or while Select points is on, a drag
+  draws a box and selects**, where the page hears a selection. A plain drag narrows on every chart, as before.
 - **Typed only**: no pointer work, but nobody narrows by reading a curve and typing dates.
 - **A navigator under the chart** (Highcharts Stock): shows where the window sits, at the cost of
   drawing every series twice. Not in the first version.

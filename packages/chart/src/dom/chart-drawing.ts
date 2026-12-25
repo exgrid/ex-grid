@@ -245,9 +245,12 @@ export function seriesMarkup(piece: SeriesPiece, plot: Box, lineHeight: number, 
     if (piece.markers.some(m => m.yBounds !== undefined || m.xBounds !== undefined)) {
         out += markIntervals(piece, r);
     }
-    const classes = `ex-chart-series ${lookClasses(piece.look)}${piece.interpolated ? ' ex-chart-interpolated' : ''}`;
+    const classes = `ex-chart-series ${lookClasses(piece.look)}${piece.interpolated ? ' ex-chart-interpolated' : ''}${isByColour(piece) ? ' ex-chart-by-colour' : ''}`;
     return element('g', [['class', classes], ['data-series', piece.id]], out);
 }
+
+/** Whether a series' marks take their colour from a column (ADR-0320), so that the colour is a value. */
+export const isByColour = (piece: SeriesPiece): boolean => piece.markers.some(m => m.band !== undefined);
 
 // A Span series' Spans (ADR-0908), however many in two or three paths (CH-3): ranges as bars with a line at each end, pairs as an open and a filled circle and
 // the line between them.
@@ -431,8 +434,8 @@ function totalsMarkup(totals: readonly PlacedTotal[], lines: PanelScene['totalLi
     return path('ex-chart-total ex-chart-total-halo', d) + path('ex-chart-total', d);
 }
 
-// The lines across a series' bars at what each is read against (ADR-0909).
-function targetsMarkup(piece: SeriesPiece, down: boolean): string {
+/** The lines across a series' bars at what each is read against (ADR-0909). */
+export function targetsMarkup(piece: SeriesPiece, down: boolean): string {
     const at = down ? lying : across;
     const d = piece.targets.map(t => `M${at(t.x - t.halfWidth, t.y)}L${at(t.x + t.halfWidth, t.y)}`).join('');
     return element('g', [['class', 'ex-chart-targets'], ['data-series', piece.id]], path('ex-chart-target ex-chart-target-halo', d) + path('ex-chart-target', d));
@@ -656,11 +659,16 @@ function cellSwatchMarkup({ band, diverging }: ReadingCell, lineHeight: number):
         + path('ex-chart-key-frame', box);
 }
 
-/** The outline of the cell the pointer is over (ADR-0906). */
-export function cellGuideMarkup({ rows, columns, parted }: PlacedHeatMap, index: number): string {
+/** A cell's outline as a path's data. */
+export function cellOutline({ rows, columns, parted }: PlacedHeatMap, index: number): string {
     const { y, height } = elementAt(rows, Math.floor(index / columns.length));
     const { x, width } = elementAt(columns, index % columns.length);
-    const d = rect(x, y, x + width - (parted ? 1 : 0), y + height - (parted ? 1 : 0));
+    return rect(x, y, x + width - (parted ? 1 : 0), y + height - (parted ? 1 : 0));
+}
+
+/** The outline of the cell the pointer is over (ADR-0906). */
+export function cellGuideMarkup(heat: PlacedHeatMap, index: number): string {
+    const d = cellOutline(heat, index);
     return path('ex-chart-cell-over ex-chart-cell-over-halo', d) + path('ex-chart-cell-over', d);
 }
 
@@ -704,7 +712,7 @@ function ringsMarkup(circles: readonly PlacedCircle[]): string {
 }
 
 /** One series' slices, a slice a circle, as one path and its forecast's as another (ADR-0902, CH-3). */
-function slicesMarkup(piece: SeriesPiece, circles: readonly PlacedCircle[]): string {
+export function slicesMarkup(piece: SeriesPiece, circles: readonly PlacedCircle[]): string {
     const d = (forecast: boolean): string => circles.flatMap(c => c.slices.filter(s => s.seriesId === piece.id && s.forecast === forecast && s.to > s.from).map(s => sliceOutline(c, s))).join('');
     return element('g', [['class', `ex-chart-series ${lookClasses(piece.look)}`], ['data-series', piece.id]],
         path('ex-chart-bars ex-chart-slices', d(false)) + path(`ex-chart-bars ex-chart-slices ex-chart-bars-forecast ex-chart-forecast-${String(piece.forecastLineStyle)}`, d(true)));
@@ -838,6 +846,12 @@ export interface TooltipPlace {
  * is as wide as its words ask and the room to the left allows; held by its left edge and moved, it had only the room to
  * the right, a sliver at the chart's end (ADR-0270). */
 export const tooltipAt = (left: number, flip: boolean): string => (flip ? `right:calc(100% - ${n(left)}px)` : `left:${n(left)}px`);
+
+/** Beside a box that would miss points its Chart Source did not send, why it chooses none (ADR-0935, spine rule 1). */
+export function boxRefusalMarkup(text: string, { x, y }: { readonly x: number; readonly y: number }, width: number, lineHeight: number): string {
+    return element('div', [['class', 'ex-chart-tooltip ex-chart-box-refused'], ['role', 'status'],
+        ['style', `${tooltipAt(x, x > width / 2)};top:${n(y)}px;line-height:${n(lineHeight)}px`]], escapeText(text));
+}
 
 /**
  * The tooltip (ADR-0270): the position, then a line per series, then "and M more series", and what happened there, each Event Mark

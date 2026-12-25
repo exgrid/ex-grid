@@ -962,6 +962,60 @@ internal static class ChartWire
     private static string Own(double value) => value.ToString("R", CultureInfo.InvariantCulture);
 
     /// <summary>A number, or the name of one JSON cannot hold.</summary>
+    /// <summary>The points selected, by series, as the bridge reads them (ADR-0935): each series' positions, and its points' Row Keys where one has any.</summary>
+    /// <exception cref="ArgumentException">A point stands at no position.</exception>
+    internal static void Selection(Utf8JsonWriter w, string name, ChartSelection selection)
+    {
+        w.WriteStartArray(name);
+        foreach (var series in selection.Points.GroupBy(p => p.SeriesId, StringComparer.Ordinal))
+        {
+            w.WriteStartObject();
+            w.WriteString("id", series.Key);
+            w.WriteStartArray("positions");
+            foreach (var point in series)
+            {
+                if (!double.IsFinite(point.Position))
+                    throw new ArgumentException($"A selected point of '{series.Key}' stands at {point.Position}, which is no position (ADR-0935).", nameof(selection));
+                w.WriteNumberValue(point.Position);
+            }
+            w.WriteEndArray();
+            if (series.Any(p => p.Row is not null))
+            {
+                w.WriteStartArray("rows");
+                foreach (var point in series)
+                {
+                    if (point.Row is { } row)
+                        RowKeys.WriteWire(w, row);
+                    else
+                        w.WriteNullValue();
+                }
+                w.WriteEndArray();
+            }
+            else
+            {
+                w.WriteNull("rows");
+            }
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+    }
+
+    /// <summary>The points the browser raised as selected, their Row Keys the ones the definition's points were handed in with.</summary>
+    internal static IEnumerable<SelectedPoint> SelectedPoints(JsonElement json, RowKeys keys)
+    {
+        foreach (var series in json.EnumerateArray())
+        {
+            var id = series.GetProperty("id").GetString() ?? throw new InvalidOperationException("Internal: the Script Core sent null for a series.");
+            var rows = series.GetProperty("rows") is { ValueKind: JsonValueKind.Array } held ? held : (JsonElement?)null;
+            var i = 0;
+            foreach (var position in series.GetProperty("positions").EnumerateArray())
+            {
+                yield return new SelectedPoint(id, position.GetDouble(), rows is { } row ? keys.Read(row[i]) : null);
+                i++;
+            }
+        }
+    }
+
     internal static void WriteNumber(Utf8JsonWriter w, double value)
     {
         if (double.IsFinite(value))
@@ -1057,6 +1111,14 @@ internal sealed class RowKeys
                 + "could not say which it was (ADR-0370 section 1). Give the rows keys that are text or numbers, or a key whose ToString writes each apart.");
         }
         _keys[wire] = key;
+        WriteWire(w, wire);
+    }
+
+    /// <summary>Writes <paramref name="key"/> as the value it crosses as, whether or not a point of the definition carries it.</summary>
+    public static void WriteWire(Utf8JsonWriter w, object key) => WriteWire(w, WireOf(key));
+
+    private static void WriteWire(Utf8JsonWriter w, (char Kind, object Value) wire)
+    {
         switch (wire.Kind)
         {
             case 's': w.WriteStringValue((string)wire.Value); break;

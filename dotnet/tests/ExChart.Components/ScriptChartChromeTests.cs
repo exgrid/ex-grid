@@ -32,6 +32,7 @@ public class ScriptChartChromeTests : BunitContext
         _chart = _module.SetupModule("attachChart", _ => true);
         _chart.SetupVoid("update", _ => true).SetVoidResult();
         _chart.SetupVoid("slotRendered", _ => true).SetVoidResult();
+        _chart.SetupVoid("raiseSelection", _ => true).SetVoidResult();
         _chart.SetupVoid("dispose", _ => true).SetVoidResult();
     }
 
@@ -51,9 +52,10 @@ public class ScriptChartChromeTests : BunitContext
     }
 
     private const string Commands =
-        """[{"id":"exchart.filters","label":"Chart Filters","enabled":true,"expanded":true,"title":null},"""
-        + """{"id":"exchart.reset-range","label":"Reset range","enabled":false,"expanded":null,"title":null},"""
-        + """{"id":"exchart.download.csv","label":"CSV","enabled":false,"expanded":null,"title":"Thinned by its source"}]""";
+        """[{"id":"exchart.filters","label":"Chart Filters","enabled":true,"expanded":true,"pressed":null,"title":null},"""
+        + """{"id":"exchart.reset-range","label":"Reset range","enabled":false,"expanded":null,"pressed":null,"title":null},"""
+        + """{"id":"exchart.select","label":"Select points","enabled":true,"expanded":null,"pressed":true,"title":null},"""
+        + """{"id":"exchart.download.csv","label":"CSV","enabled":false,"expanded":null,"pressed":null,"title":"Thinned by its source"}]""";
 
     private const string Words =
         """{"from":"Von","to":"Bis","apply":"Anwenden","axis":"Achse","proportional":"Proportional","categories":"Kategorien","downloads":"Download","filters":"Filter"}""";
@@ -93,6 +95,9 @@ public class ScriptChartChromeTests : BunitContext
         var filters = contents.QuerySelector($"button[{ChartScriptSlotAttributes.Command}='exchart.filters']");
         Assert.Equal("true", filters?.GetAttribute("aria-expanded"));
         Assert.True(contents.QuerySelector($"button[{ChartScriptSlotAttributes.Command}='exchart.reset-range']")?.HasAttribute("disabled"));
+        // ADR-0935: Select points says whether its mode is on, and no other command does.
+        Assert.Equal("true", contents.QuerySelector($"button[{ChartScriptSlotAttributes.Command}='exchart.select']")?.GetAttribute("aria-pressed"));
+        Assert.Null(filters?.GetAttribute("aria-pressed"));
         // The downloads are a group in the toolbar, not a menu whose list would open outside the chart.
         var csv = contents.QuerySelector($".mud-ex-chart-downloads button[{ChartScriptSlotAttributes.Command}='exchart.download.csv']");
         Assert.Equal("Thinned by its source", csv?.GetAttribute("title"));
@@ -138,7 +143,7 @@ public class ScriptChartChromeTests : BunitContext
         var cut = Chart(MudChartChrome.Default);
         await cut.InvokeAsync(() => Bridge().MountSlot(1, 1, "menu", $$"""{"name":"Bonds","commands":{{Commands}}}"""));
         var items = cut.FindAll(".ex-razor-slot [role=menuitem]");
-        Assert.Equal(["exchart.filters", "exchart.reset-range", "exchart.download.csv"], items.Select(i => i.GetAttribute(ChartScriptSlotAttributes.Command)));
+        Assert.Equal(["exchart.filters", "exchart.reset-range", "exchart.select", "exchart.download.csv"], items.Select(i => i.GetAttribute(ChartScriptSlotAttributes.Command)));
         Assert.True(items[1].HasAttribute("disabled"));
     }
 
@@ -196,5 +201,20 @@ public class ScriptChartChromeTests : BunitContext
         await unmounted.WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken);
         // Mounted, then taken away by the call that came after it: nothing stands.
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll(".ex-razor-slot")));
+    }
+
+    [Fact] // ADR-0005, ADR-0935: a box may choose every point, so a selection too large for a circuit's message is taken as a stream and raised
+    public async Task ADR0935_a_held_selection_is_raised()
+    {
+        var take = _chart.Setup<IJSStreamReference>("take", _ => true);
+        var selections = new List<ChartSelection>();
+        var cut = Render<ScriptChart>(ps => ps.Add(c => c.Definition, Bonds()).Add(c => c.OnSelectionChanged, (ChartSelection s) => selections.Add(s)));
+        var arguments = """["selectionChanged",{"generation":1,"raised":1,"selected":[{"id":"bonds","positions":[0,1],"rows":null}]}]"""u8.ToArray();
+        using var crossed = JsonDocument.Parse($$"""{"held":4,"bytes":{{arguments.Length}}}""");
+        var raised = Task.CompletedTask;
+        await cut.InvokeAsync(() => { raised = Bridge().Held("Heard", crossed.RootElement); });
+        take.SetResult(new Gzipped(arguments));
+        await raised.WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken);
+        cut.WaitForAssertion(() => Assert.Equal([new SelectedPoint("bonds", 0), new SelectedPoint("bonds", 1)], Assert.Single(selections).Points));
     }
 }
