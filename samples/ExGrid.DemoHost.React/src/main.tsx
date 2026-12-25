@@ -10,6 +10,7 @@ import '../../../dotnet/src/ExSheet/wwwroot/ex-sheet.min.css';
 import { Appearance } from './pages/appearance';
 import { Board } from './pages/board';
 import { BoardFigures } from './pages/board-figures';
+import { BoardGroups } from './pages/board-groups';
 import { BoardSheet } from './pages/board-sheet';
 import { Cells } from './pages/cells';
 import { Chart } from './pages/chart';
@@ -106,6 +107,7 @@ const pages = { '': Home, virtual: Virtual, wide: Wide, fetch: Fetch, 'grid-live
     sizing: Sizing,
     board: Board,
     'board-figures': BoardFigures,
+    'board-groups': BoardGroups,
     'board-sheet': BoardSheet,
     mantine: MantineDemo,
     'mantine-chart': MantineChartDemo,

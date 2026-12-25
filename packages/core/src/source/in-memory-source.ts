@@ -1176,6 +1176,8 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
             depthOf: (row: Row) => (typeof row === 'object' && row !== null && this.#trailed.has(row) ? 0 : arranger.depthOf(row)),
             setOpen: (row: Row, open: boolean) => { change(() => { arranger.setOpen(row, open); }); },
             openLevels: (count: number) => { change(() => { arranger.openLevels(count); }); },
+            get toggled() { return arranger.toggled; },
+            setToggled: (paths: Iterable<readonly unknown[]>) => { change(() => { arranger.setToggled(paths); }); },
         });
         return {
             arrange: (result, _, columns, sorts) => ({ ...arranger.arrange(result, columns, sorts), left: result }),

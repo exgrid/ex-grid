@@ -36,6 +36,8 @@ export interface BlazorRow {
     readonly open: boolean | undefined;
     /** How deep the row stands, where the Consumer answers a depth other than 0 (ADR-0860). */
     readonly depth: number | undefined;
+    /** The name its toggle is called by, where it draws one and the Consumer names it (ADR-0801). */
+    readonly toggleLabel: string | undefined;
     /** Each cell's Font, Fill and Borders, in the columns' order, where the Consumer answers one other than none for
      * any of them (ADR-0050 item 15): `null` is none. */
     readonly appearances: readonly (CellAppearance | null)[] | undefined;
@@ -70,6 +72,8 @@ export interface WireRow {
     readonly e?: boolean;
     /** How deep the row stands, where that is not 0 (ADR-0860). */
     readonly d?: number;
+    /** The name its toggle is called by, where it draws one and the Consumer names it (ADR-0801). */
+    readonly l?: string;
     /** For each column whose values .NET tones, the tone of the cell's value, `null` where the column tones nothing or
      * the cell is Blank (ADR-0006). */
     readonly o?: readonly (CellTone | null)[];
@@ -530,7 +534,7 @@ export class RowSet {
         if (wire.n?.some(column => !Number.isInteger(column) || column < 0 || column >= columns.count) === true) {
             throw new TypeError(`.NET named a column outside the ${columns.count} it declared among those row ${String(wire.i)} takes no write in.`);
         }
-        const signature = JSON.stringify([wire.k, wire.c, wire.s, wire.p, wire.r, wire.m, wire.e, wire.d, wire.o, wire.a, wire.h, wire.w, wire.n]);
+        const signature = JSON.stringify([wire.k, wire.c, wire.s, wire.p, wire.r, wire.m, wire.e, wire.l, wire.d, wire.o, wire.a, wire.h, wire.w, wire.n]);
         const held = this.#held.get(wire.i);
         const kept = held?.signature === signature ? held.row.deref() : undefined;
         if (kept !== undefined) {
@@ -552,6 +556,7 @@ export class RowSet {
             marked: wire.m,
             open: wire.e,
             depth: wire.d,
+            toggleLabel: wire.l,
             appearances: wire.a === undefined ? undefined : Object.freeze([...wire.a]),
             changedAt: wire.h === undefined ? undefined : Object.freeze(wire.h.map(at => (at === null ? null : at + clockOffset))),
             notEditable: wire.n === undefined ? undefined : Object.freeze([...wire.n]),

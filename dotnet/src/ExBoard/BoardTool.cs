@@ -35,8 +35,8 @@ public static partial class BoardSpec
         + "returned, which costs no tokens whatever the data's size; only a small table you made yourself is written as its "
         + "rows, each an array of its values in the declared order. The Board, not the data, is what is saved and run again "
         + "without you. A Board that cannot be drawn is refused with the path and the reason; an accepted one is answered with the "
-        + "Board said in words, to check against what was meant, and with the figures its views show: a figure, a pivot's report, a grid's sums, what a sheet's formulas come to and a "
-        + "chart's first, last, least and greatest values. Answer the user from those figures, and never state one you worked out yourself; a large pivot is told by its first ten items, "
+        + "Board said in words, to check against what was meant, and with the figures its views show: a figure, a pivot's report, a grid's sums and its groups', what a sheet's formulas come to and a "
+        + "chart's first, last, least and greatest values. Answer the user from those figures, and never state one you worked out yourself; a large pivot or grouped grid is told by its first ten items, "
         + "so sort it by its value to be told the greatest. To change a Board you drew, send it again whole: what the user changed since is kept where you set nothing anew, "
         + "and the answer says what was kept and dropped; name views in 'reset' to drop the user's changes on them.",
         Schema);
@@ -306,6 +306,22 @@ public static partial class BoardSpec
         }
     }
 
+    // How a grid gathers its rows and what its groups and its total show (ADR-0801), of the columns shown: a figure the user
+    // hid is on no row.
+    private static string Gathered(BoundGridView view)
+    {
+        var spec = view.Spec;
+        ShapedColumn Of(string name) => spec.Columns.First(column => column.Column == name);
+        var figures = view.Columns.Select(column => Of(column.Name)).Where(column => column.Aggregation is not null)
+            .Select(column => $"the {FigureSpec.Written(column.Aggregation!.Value)} of {column.Header}").ToList();
+        if (spec.GroupBy.Count == 0)
+            return spec.GrandTotalRow && figures.Count > 0 ? $"; with a total row showing {And(figures)}" : "";
+        var opened = spec.OpenLevels == 0 ? "closed" : spec.OpenLevels == spec.GroupBy.Count ? "open"
+            : string.Create(CultureInfo.InvariantCulture, $"{spec.OpenLevels} of {spec.GroupBy.Count} levels open");
+        return $"; grouped by {And(spec.GroupBy.Select(name => Of(name).Header))}, {opened}"
+            + (figures.Count == 0 ? "" : $", each group {(spec.GrandTotalRow ? "and a total row " : "")}showing {And(figures)}");
+    }
+
     private static string SayView(BoundView view)
     {
         var id = view.View.Id;
@@ -316,7 +332,7 @@ public static partial class BoardSpec
                 // A tone is said, since a host whose theme sets no tone colour shows none (ADR-0721).
                 var tones = grid.Spec.Columns.Where(c => c.Tone is not null)
                     .Select(c => $"{c.Header} {Toned(c.Tone == ShapedTone.Sign ? DifferenceTone.Sign : DifferenceTone.Negative)}").ToList();
-                return $"{named} is a grid of {(grid.Grid is { } held ? Count(held.Snapshot.RowCount, "row") : "rows fetched")} over {grid.View.Data[0]}, showing {And(grid.Columns.Select(c => c.Header))}{(tones.Count == 0 ? "" : $"; {And(tones)}")}.";
+                return $"{named} is a grid of {(grid.Grid is { } held ? Count(held.Snapshot.RowCount, "row") : "rows fetched")} over {grid.View.Data[0]}, showing {And(grid.Columns.Select(c => c.Header))}{(tones.Count == 0 ? "" : $"; {And(tones)}")}{Gathered(grid)}.";
             case BoundPivotView pivot:
                 var layout = pivot.Layout;
                 var parts = new List<string>();
@@ -561,6 +577,10 @@ public static partial class BoardSpec
                                   "enum": ["sign", "negative"],
                                   "description": "A number column toned by its sign: a gain and a loss each, or a loss alone; the colours are the host's theme's."
                                 },
+                                "aggregation": {
+                                  "enum": ["sum", "count", "average", "max", "min"],
+                                  "description": "The figure each group and the grand total show in this column; a text, date or boolean column takes count alone."
+                                },
                                 "width": { "type": "number" },
                                 "pinned": { "type": "boolean" }
                               }
@@ -573,7 +593,15 @@ public static partial class BoardSpec
                               "properties": { "column": { "type": "string" }, "direction": { "enum": ["Ascending", "Descending"] } }
                             }
                           },
-                          "filter": { "type": "object", "description": "A grid filter, in the View State's JSON." }
+                          "filter": { "type": "object", "description": "A grid filter, in the View State's JSON." },
+                          "groupBy": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": { "type": "string" },
+                            "description": "Columns it shows, outermost first: use it when the rows are wanted under each group's figures, and a pivot when the figures alone are."
+                          },
+                          "openLevels": { "type": "integer", "minimum": 0, "description": "How many levels of groups are open at first; left out, every group is closed." },
+                          "grandTotalRow": { "type": "boolean", "description": "A last row of every row's figures, there once a column has an aggregation; false where the groups are not to be added, as currencies are not." }
                         }
                       },
                       "pivot": {

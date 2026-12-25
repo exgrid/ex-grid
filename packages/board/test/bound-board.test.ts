@@ -53,7 +53,7 @@ function grid(bound: BoundBoard, id: string) {
 }
 
 function desks(bound: BoundBoard, id: string): (string | null)[] {
-    return grid(bound, id).source.snapshot().window.map(row => {
+    return grid(bound, id).source.snapshot().window.filter(row => row.kind === 'detail').map(row => {
         const desk = row.snapshot.column('desk');
         return desk.kind === 'text' ? desk.valueAt(row.at) : null;
     });
@@ -115,7 +115,7 @@ describe('a link (ADR-0340 Q5)', () => {
 
         bound.narrow(link(reading), bound.gridCondition(link(reading), rows(0, 1)));
 
-        expect(grid(bound, 'other').source.snapshot().window.map(row => row.at)).toEqual([0, 1]);
+        expect(grid(bound, 'other').source.snapshot().window.filter(row => row.kind === 'detail').map(row => row.at)).toEqual([0, 1]);
     });
 
     it('reads a selection against the rows as the grid shows them, and refuses one past them', () => {

@@ -2,6 +2,7 @@
 // source over its rows and takes steps on it in turn: each step is one thing the grid does to the source,
 // or what it then reads.
 import { describe, expect, it } from 'vitest';
+import type { Aggregation } from '@ex-grid/data';
 import { defined, elementAt, itemAt } from '../src/must';
 import type { QueryColumn } from '../src/query/columns';
 import type { GridFilter } from '../src/query/filter';
@@ -11,6 +12,7 @@ import type { GridChangeBatch } from '../src/source/change-batch';
 import { GridSource } from '../src/source/grid-source';
 import type { InMemoryGridSource } from '../src/source/in-memory-source';
 import type { RowKey } from '../src/source/row-key';
+import type { GridRowGroup, GridRowGrouping } from '../src/source/row-groups';
 import type { RowRange } from '../src/viewport/row-range';
 import type { RowKind } from '../src/paint/row-classes';
 import { rowMarkHeaderState, type RowMarkHeaderState } from '../src/rows/row-marks';
@@ -119,10 +121,20 @@ interface Same {
 /** A row a step hands over: a new object with these values, or the one last handed under a key. */
 type Entry = readonly unknown[] | Same;
 
+/** A grouping as a case writes it (ADR-0710): the columns by name, and the figures as an Aggregation of the column's own
+ * values. A group row holds its path in the columns grouped by, the figures `groupRow` names, and nothing elsewhere. */
+interface WrittenGrouping {
+    readonly by: readonly string[];
+    readonly openLevels?: number;
+    readonly groupRow: Readonly<Record<string, Aggregation>>;
+    readonly orderValue?: Readonly<Record<string, Aggregation>>;
+}
+
 interface SourceCase {
     /** A row written `{"sameAs": place}` is the object at that place again: one row by identity (ADR-0003). */
     readonly rows: readonly (readonly unknown[] | { readonly sameAs: number })[];
     readonly rowKey?: string;
+    readonly grouping?: WrittenGrouping;
     readonly fromThrows?: Refusal;
     readonly fromSaying?: string;
     readonly columns?: readonly Declared[];
@@ -142,6 +154,29 @@ function isWrittenRow(entry: Entry): entry is readonly unknown[] {
 
 function rowOf(position: number, written: readonly unknown[]): Row {
     return Object.freeze({ position, values: Object.freeze(written.map(value)) });
+}
+
+/** A case's grouping over its columns. */
+function groupingOf(written: WrittenGrouping, columns: readonly QueryColumn<Row>[]): GridRowGrouping<Row> {
+    const figure = (figures: Readonly<Record<string, Aggregation>>, group: GridRowGroup<Row>, name: string): number | undefined => {
+        const aggregation = figures[name];
+        if (aggregation === undefined) return undefined;
+        const answer = group.aggregate(aggregation, defined(columns.find(column => column.name === name), `the column ${name}`).value);
+        return answer.kind === 'number' ? answer.number : undefined;
+    };
+    const { by, openLevels, groupRow, orderValue } = written;
+    return {
+        by: by.map(name => defined(columns.find(column => column.name === name), `the column ${name}`)),
+        ...(openLevels === undefined ? {} : { openLevels }),
+        groupRow: group => Object.freeze({
+            position: -1,
+            values: Object.freeze(columns.map(({ name }) => {
+                const level = by.indexOf(name);
+                return level !== -1 && level <= group.level ? group.path[level] : figure(groupRow, group, name) ?? null; // oxlint-disable-line ex-grid/no-stand-in-default -- a cell the case names no figure for is a Blank, written null
+            })),
+        }),
+        ...(orderValue === undefined ? {} : { orderValue: (group, name) => figure(orderValue, group, name) }),
+    };
 }
 
 for (const file of caseFiles<SourceCase>('source', 'source')) {
@@ -164,7 +199,10 @@ for (const file of caseFiles<SourceCase>('source', 'source')) {
                 let changedAt: CellChangedAt<Row> | undefined;
                 const keyAt = c.rowKey === undefined ? undefined : declared.findIndex(column => column.name === c.rowKey);
                 const rowKey = keyAt === undefined ? undefined : (row: Row): RowKey => row.values[keyAt] as RowKey;
-                const make = (): InMemoryGridSource<Row> => GridSource.from(held, rowKey === undefined ? {} : { rowKey, clock });
+                const make = (): InMemoryGridSource<Row> => GridSource.from(held, {
+                    ...(rowKey === undefined ? {} : { rowKey, clock }),
+                    ...(c.grouping === undefined ? {} : { grouping: groupingOf(c.grouping, columns) }),
+                });
                 if (c.fromThrows !== undefined) {
                     let refused: unknown;
                     try {

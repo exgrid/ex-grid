@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { actionColumn, type GridColumn, type GridRowToggled } from '../src/dom/grid-column';
 import type { GridOptions } from '../src/dom/grid-view';
+import { gridLabelIds } from '../src/chrome/command-ids';
 import type { GridRefusal } from '../src/dom/grid-refusal';
 import { cell } from '../src/selection/cell';
 import { GridSource } from '../src/source/grid-source';
@@ -149,6 +150,39 @@ describe('a row\'s toggle', () => {
         expect(after.map((row, i) => row === before[i])).toEqual([true, true, true, true, false, true]);
     });
 
+    it('ADR-0801: is named by rowToggleLabel where it is given, asked of the rows with a toggle alone, and the cell keeps its value\'s name', async () => {
+        const asked: string[] = [];
+        const { root } = gridOf(grouped(true, 1), {
+            rowToggleLabel: line => { asked.push(line.id); return `${line.desk}, all books`; },
+            commandLabel: id => (id === gridLabelIds.headerGroupCollapse ? '{label} zuklappen' : undefined),
+        });
+        await painted();
+        expect(toggles(root).map(each => each.getAttribute('aria-label'))).toEqual(['Credit, all books zuklappen', 'Rates, all books zuklappen']);
+        expect(q(root, '.ex-row-toggle-cell').getAttribute('aria-label')).toBe('Credit');
+        expect([...new Set(asked)]).toEqual(['g:Credit', 'g:Rates']);
+    });
+
+    it('ADR-0801, ADR-0003: a name that changes paints its row again and no other, and one that goes is the text again', async () => {
+        const names = new Map([['g:Credit', 'One'], ['g:Rates', 'Two']]);
+        const { root, view, options } = gridOf(grouped(), { rowToggleLabel: line => names.get(line.id) });
+        await painted();
+        const before = [...root.querySelectorAll('.ex-row')];
+        names.set('g:Rates', 'Three');
+        view.update({ ...options, rowToggleLabel: line => names.get(line.id) });
+        await painted();
+        expect([...root.querySelectorAll('.ex-row')].map((row, i) => row === before[i])).toEqual([true, true, true, false, true, true]);
+        expect(toggles(root).map(each => each.getAttribute('aria-label'))).toEqual(['Collapse One', 'Collapse Three']);
+        // A row it names none for is called by its cell's text, and so is every row once the option is left out.
+        names.delete('g:Credit');
+        view.update({ ...options });
+        await painted();
+        expect(toggles(root).map(each => each.getAttribute('aria-label'))).toEqual(['Collapse Credit', 'Collapse Three']);
+        const { rowToggleLabel: _, ...without } = options;
+        view.update(without);
+        await painted();
+        expect(toggles(root).map(each => each.getAttribute('aria-label'))).toEqual(['Collapse Credit', 'Collapse Rates']);
+    });
+
     it('ADR-0710, ADR-0016: a number is refused the room the toggle takes, and an Auto column counts it', async () => {
         const long: GridColumn<Line> = { ...desk, value: line => `${line.desk} trading desk, London and New York`, width: { auto: true } };
         const plain = gridOf(grouped(), { columns: [long, amount] });
@@ -173,6 +207,9 @@ describe('a row\'s toggle', () => {
         const onRowToggled = vi.fn<(toggle: GridRowToggled<Line>) => void>();
         expect(() => mount<Line>({ source, columns: [actionColumn<Line>('Do', [{ name: 'go', label: 'Go' }]), desk], rowToggleColumn: 'Do', rowOpen: () => true, onRowToggled }))
             .toThrow(/hold content of their own/);
+        // ADR-0801: a name for toggles nothing draws, and one that is no function.
+        expect(() => mount<Line>({ source, columns: [desk], rowToggleLabel: line => line.desk })).toThrow(/given beside them/);
+        expect(() => mount<Line>({ source, columns: [desk], rowToggleLabel: 'Desk' as unknown as () => string })).toThrow(/a function of the row/);
     });
 });
 

@@ -1515,6 +1515,7 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly rowOpen?: (row: Row) => boolean | undefined;
     readonly rows?: readonly Row[];
     readonly rowToggleColumn?: string;
+    readonly rowToggleLabel?: (row: Row) => string | undefined;
     readonly showFillHandle?: boolean;
     readonly showSelectionSummary?: boolean;
     readonly source?: GridSource<Row>;
@@ -1815,6 +1816,7 @@ export interface GridRowGrouping<Row> {
     readonly groupRow: (group: GridRowGroup<Row>) => Row;
     readonly holdGroupRows?: boolean;
     readonly openLevels?: number;
+    readonly orderValue?: (group: GridRowGroup<Row>, column: string) => number | undefined;
     readonly subtotalRow?: (group: GridRowGroup<Row>) => Row | undefined;
 }
 
@@ -2327,6 +2329,8 @@ export interface RowGroups<Row> {
     readonly openLevels: (count: number) => void;
     readonly setBy: (by: readonly QueryColumn<Row>[]) => void;
     readonly setOpen: (row: Row, open: boolean) => void;
+    readonly setToggled: (paths: Iterable<readonly unknown[]>) => void;
+    readonly toggled: readonly (readonly unknown[])[];
 }
 
 // @public

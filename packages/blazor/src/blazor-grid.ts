@@ -73,7 +73,8 @@ export interface WireOptions extends Partial<Pick<GridOptions<BlazorRow>, Passed
     readonly scripts?: WireScripts;
     /** Whether the Consumer answers each row's Row Kind, which comes with the row (ADR-0024). */
     readonly rowKinds?: true;
-    /** The column whose cells draw a row's toggle (ADR-0710): whether a row is open comes with it. */
+    /** The column whose cells draw a row's toggle (ADR-0710): whether a row is open comes with it, and the name the
+     * Consumer gives its toggle where it gives one (ADR-0801). */
     readonly rowToggleColumn?: string;
     /** Whether the Consumer answers how deep each row stands, which comes with the row (ADR-0860). */
     readonly rowDepths?: true;
@@ -991,6 +992,7 @@ interface Paint {
     readonly rowKind: (row: BlazorRow) => RowKind;
     readonly rowOpen: (row: BlazorRow) => boolean | undefined;
     readonly rowDepth: (row: BlazorRow) => number | undefined;
+    readonly rowToggleLabel: (row: BlazorRow) => string | undefined;
     readonly cellAppearance: (row: BlazorRow, column: GridColumn<BlazorRow>) => CellAppearance;
     readonly cellChangedAt: (row: BlazorRow, column: string) => number | undefined;
     /** The message function for the Consumer's judgement numbered `judgement`: the same while the number is, and
@@ -1023,6 +1025,7 @@ function cellPaint(dotnet: DotNetHandle, columns: ColumnSet): Paint {
         rowKind: (row: BlazorRow): RowKind => row.kind ?? 'detail', // oxlint-disable-line ex-grid/no-stand-in-default -- a Detail row crosses with no kind (RowPaint.WriteRow)
         rowOpen: (row: BlazorRow): boolean | undefined => row.open,
         rowDepth: (row: BlazorRow): number | undefined => row.depth,
+        rowToggleLabel: (row: BlazorRow): string | undefined => row.toggleLabel,
         cellAppearance: (row: BlazorRow, column: GridColumn<BlazorRow>): CellAppearance => {
             if (row.appearances === undefined) return noAppearance;
             const appearance = row.appearances[columns.indexOf(column)];
@@ -1071,7 +1074,9 @@ function gridOptions(
         ...(temporal === undefined ? {} : { temporal: temporal as TemporalLike }), // oxlint-disable-line typescript/no-unsafe-type-assertion -- the core checks it is a Temporal namespace as it takes it
         ...(wire.cellStates === true ? { cellState: paint.cellState } : {}),
         ...(wire.rowKinds === true ? { rowKind: paint.rowKind } : {}),
-        ...(wire.rowToggleColumn === undefined ? {} : { rowToggleColumn: wire.rowToggleColumn, rowOpen: paint.rowOpen, onRowToggled: heard.onRowToggled }),
+        ...(wire.rowToggleColumn === undefined ? {} : {
+            rowToggleColumn: wire.rowToggleColumn, rowOpen: paint.rowOpen, rowToggleLabel: paint.rowToggleLabel, onRowToggled: heard.onRowToggled,
+        }),
         ...(wire.rowDepths === true ? { rowDepth: paint.rowDepth } : {}),
         ...(wire.appearances === true ? { cellAppearance: paint.cellAppearance } : {}),
         ...(wire.changeTimes === true ? { cellChangedAt: paint.cellChangedAt } : {}),

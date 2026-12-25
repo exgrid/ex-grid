@@ -18,8 +18,10 @@ export type {
 export type { FigureCompared, FigureShown, FigureText, FigureTrendPoint, FigureTrendShown } from './figure';
 export type { SheetSpec, SheetSpecCell, SheetSpecFormat, SheetSpecWidth, SheetViewSpecReading } from './sheet-view-spec';
 export { readSheetViewSpec, sheetSpecMostCells } from './sheet-view-spec';
-export type { ShapedGrid, ShapedRow } from './shaped-grid';
-export { checkShapedPage, dateFormat, dateTimeFormat, fetchedColumns, integerFormat, shapedColumns, shapedGrid, shapedRows } from './shaped-grid';
+export type { ShapedDetailRow, ShapedGrid, ShapedGroupRow, ShapedRow, ShapedTotalRow } from './shaped-grid';
+export {
+    checkShapedPage, dateFormat, dateTimeFormat, fetchedColumns, integerFormat, shapedColumns, ShapedFigure, shapedGrid, shapedRowKind, shapedRows,
+} from './shaped-grid';
 export type { BoardRangeEnd, BoardRangeEnds } from './board-range';
 export { BoardRange } from './board-range';
 export type { BoardValue } from './link-condition';
@@ -37,6 +39,6 @@ export { sayFigures } from './board-figures';
 export type { DataDescriptionAnswer, DescribeDataTool } from './describe-data';
 export { answerDescribeData, describeDataTool, describeSnapshot } from './describe-data';
 export type { BoardColumnKinds, BoardDiffParts, BoardDiffReading } from './board-diff';
-export { BoardChartChange, BoardDiff, BoardGridChange, BoardPivotChange, BoardSheetChange } from './board-diff';
+export { BoardChartChange, BoardDiff, BoardGridChange, BoardGridGroups, BoardPivotChange, BoardSheetChange } from './board-diff';
 export type { BoardChrome, BoardHandle, BoardMounts, BoardOptions } from './create-board';
 export { boardGap, boardTitleHeight, createBoard, createBoardWith, familyMounts } from './create-board';

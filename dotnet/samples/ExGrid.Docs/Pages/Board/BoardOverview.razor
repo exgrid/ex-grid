@@ -182,16 +182,18 @@
             Running a Board never rewrites it. The user may still sort and filter a grid, drag its columns' widths
             and order, pin or hide a column, rearrange a pivot, hide a chart's series, narrow its range or switch its
             axis. Each change raises <code>OnDiff</code> with the whole <code>BoardDiff</code>: one part for each view
-            that differs from what the Board writes, a grid's View State and the columns hidden from it, a pivot's
-            layout, a chart's series, range and axis, a sheet's workbook. A selection, and the narrowing a link makes of it, is not a
-            change to the Board and raises nothing. Sort the blotter above to see its JSON.
+            that differs from what the Board writes, a grid's View State, the columns hidden from it and the groups opened
+            or closed in it, a pivot's layout, a chart's series, range and axis, a sheet's workbook. A selection, and the narrowing a link
+            makes of it, is not a change to the Board and raises nothing. Sort the blotter above to see its JSON.
         </p>
         <p>
             The host keeps <code>ToJson()</code> for its user and hands it back next time: it reads it with
             <code>BoardDiff.Read</code> and passes it as <code>Diff</code>, laid against the Board as it is then. A part that no longer fits, a
             view the Board no longer has, a column its grid no longer shows, a filter on a column its input now declares
             another kind, is dropped by name and the rest applies;
-            the Board says what it dropped above its views. A column the Board has added since is shown, not taken for
+            the Board says what it dropped above its views. Groups are kept by their values, <code>["Rates", "Ann"]</code>, for a
+            grid grouped by the same columns with as many levels open; a desk with no trades today is kept too, and is open
+            when it has some. A column the Board has added since is shown, not taken for
             one the user hid. Press <em>Draw with my changes</em>, or first remove the blotter's P&amp;L column from the
             JSON, to see both. Making the user's view the default is writing a new Board.
         </p>
@@ -210,7 +212,7 @@
             series with what each series kind means (the Chart Spec's own definitions, word for word), a pivot's layout,
             its fields' sorts, Hidden Items, Label and Value Filters and its values' Aggregations, a figure with each of
             its parts, and a sheet's cells, formats and formulas. A model given <code>draw_board</code> alone has what it needs to write any of the five. It costs about
-            25,200 characters, some 6,300 tokens, on each turn that offers the tool, the same on every turn, which a provider's prompt cache holds.
+            26,000 characters, some 6,500 tokens, on each turn that offers the tool, the same on every turn, which a provider's prompt cache holds.
             <code>@@ex-grid/board</code>'s <code>boardSpecTool</code> is the same definition, word for word.
         </p>
         <p>
@@ -233,9 +235,10 @@
         <p>
             The answer ends with <strong>the key figures of what was drawn</strong>, computed from the rows as the views show
             them, so the model can say the result and not only that it drew one: a figure with its comparisons, a pivot's
-            report as a small table, a grid's rows counted with each number column's sum, least and greatest, a chart
+            report as a small table, a grid's rows counted with each number column's sum, least and greatest, or, where it
+            gathers its rows, the figures of its outermost groups and of its total, a chart
             series' first, last, least and greatest value, and a sheet's formulas each with what it comes to, up to forty. A large pivot is told by its first ten outermost Items and its
-            grand total, so the answer's length is bounded and no row of the data is in it. A host that has promised that no
+            grand total, and a grid of many groups by its first ten and their total, so the answer's length is bounded and no row of the data is in it. A host that has promised that no
             figure of its data reaches the model leaves them out:
             <code>BoardSpec.Answer(call, tables, culture, diff, drawn, figures: false)</code>,
             <code>answerBoardSpec(call, tables, {"{"} figures: false {"}"})</code> in TypeScript.
@@ -263,13 +266,42 @@
         </p>
         <DocsExample Builtin="typeof(BoardByValueBuiltin)" Mud="typeof(BoardByValueMud)" Files="@(["Examples/Board/BoardToolCall.cs"])" />
         <p>
+            <strong>"Show me the trades by desk, with subtotals"</strong> is one grid. <code>"groupBy": ["desk", "trader"]</code>
+            gathers its rows under those columns, outermost first, and a column's <code>"aggregation"</code>, one of
+            <code>sum</code>, <code>count</code>, <code>average</code>, <code>max</code> and <code>min</code>, puts a figure in
+            each group's row and in a last row that totals every row and stays in sight. Text, a date and a boolean take
+            <code>count</code> alone. A header says what its figures are, <em>Trades (count)</em>, unless they are sums.
+            The groups are closed at first, so the desks are seen before their trades;
+            <code>"openLevels": 1</code> opens the first level. <code>"grandTotalRow": false</code> leaves the last row out,
+            for groups that are not to be added together, such as currencies, and a grid with aggregations and no
+            <code>groupBy</code> is a list with one total. The rows are the grid's own under each figure; where the figures
+            alone are wanted, the model draws a pivot, which its definition tells it.
+        </p>
+        <p>
+            Every figure is of the rows the grid holds: a filter, or a link that narrows the grid, changes them. They are
+            added exactly, as a pivot adds them, and a group whose values are all missing shows none, not 0. Sort by a
+            column with an aggregation and the groups stand in the order of their figures. A selected group's row stands for
+            the rows under it, open or closed, so it narrows the views its links reach by all of them. An output is
+            stricter, because it hands on what the user saw and chose: a group is taken only when every row of it is
+            selected too, and otherwise the Board says so beside the button. The Selection Summary counts a figure and adds
+            it to nothing, so a column selected over open groups is summed once. The columns grouped by cannot be hidden, and a
+            grid over an input held on a server takes neither groups nor aggregations, since it holds a page of the rows; a
+            pivot over it asks the server.
+        </p>
+        <DocsExample Title="Trades by desk and trader, with their totals" Builtin="typeof(GroupBoardBuiltin)" Mud="typeof(GroupBoardMud)"
+                     Files="@(["Examples/Board/GroupBoard.cs"])">
+            Open a trader with the toggle beside the name. Select a desk: the pivot below shows that desk's products. Press
+            <em>Send to review</em> with only a trader's row selected, then with the row and every trade under it. In the
+            call, change <code>"openLevels"</code> to 0, or a figure's <code>"aggregation"</code>, and leave the field.
+        </DocsExample>
+        <p>
             To change what it drew ("sort it by P&amp;L", "show the losses in red"), the model sends the Board again,
             whole, through the same tool: the data travels by name, so the Board costs the few hundred tokens of its
             instructions, and no second tool sits in the model's context. The host hands the answer what the user has
             changed since, the last Board Diff the Board raised, and the Board it drew:
             <code>BoardSpec.Answer(call, tables, culture, diff, drawn)</code>, <code>answerBoardSpec(call, tables, {"{"} diff, drawn {"}"})</code>
             in TypeScript. What the user changed is kept wherever the new Board sets nothing anew, and the new Board wins
-            where it does: a sort, a filter, the columns' order, a width or a pin, a pivot's layout, a chart's axis. The
+            where it does: a sort, a filter, the columns' order, a width or a pin, what a grid groups by, a pivot's layout, a chart's axis. The
             answer says both, <code>Kept of the user's changes: table sorted by P&amp;L descending.</code> and
             <code>Dropped of the user's changes: views.table.grid.sorts: the Board sorts this grid anew.</code>, so the
             model describes the Board the user is looking at. A call naming views in <code>"reset"</code> drops the

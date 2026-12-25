@@ -62,7 +62,7 @@ export class LinkCondition {
 
 /** A tuple as one string, equal for two tuples the condition holds alike: text folded as OrdinalIgnoreCase folds
  * it, a Decimal by its canonical text, which a Snapshot hands out, every other value by its type and value. */
-function tupleKey(tuple: readonly BoardValue[]): string {
+export function tupleKey(tuple: readonly BoardValue[]): string {
     return tuple.map(valueKey).join('\u001f');
 }
 

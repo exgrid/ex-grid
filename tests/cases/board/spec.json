@@ -930,6 +930,565 @@
         "path": "views[0].grid.columns[0].tone",
         "message": "Column 'pnl': a tone is \"sign\", a gain and a loss each toned, or \"negative\", a loss alone."
       }
+    },
+    {
+      "name": "ADR-0801: a grid gathers its rows by the columns it names, opens the levels it says, and a grand total row is there once a column has an aggregation",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\", \"header\": \"Desk\"}, {\"column\": \"trader\"}, {\"column\": \"tradeId\", \"header\": \"Trades\", \"aggregation\": \"count\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"tone\": \"sign\", \"aggregation\": \"sum\"}, {\"column\": \"lots\", \"format\": \"0.0\", \"aggregation\": \"average\"}, {\"column\": \"price\", \"format\": \"0.000\", \"aggregation\": \"max\"}, {\"column\": \"day\", \"aggregation\": \"count\"}, {\"column\": \"live\", \"aggregation\": \"count\"}], \"groupBy\": [\"desk\", \"trader\"], \"openLevels\": 1}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "expect": {
+        "title": "",
+        "inputs": [
+          {
+            "name": "trades",
+            "columns": [
+              {
+                "name": "desk",
+                "type": "text"
+              },
+              {
+                "name": "trader",
+                "type": "text"
+              },
+              {
+                "name": "tradeId",
+                "type": "text"
+              },
+              {
+                "name": "pnl",
+                "type": "decimal"
+              },
+              {
+                "name": "lots",
+                "type": "integer"
+              },
+              {
+                "name": "price",
+                "type": "double"
+              },
+              {
+                "name": "day",
+                "type": "date"
+              },
+              {
+                "name": "live",
+                "type": "boolean"
+              }
+            ]
+          }
+        ],
+        "views": [
+          {
+            "id": "blotter",
+            "kind": "grid",
+            "title": "",
+            "data": [
+              "trades"
+            ],
+            "columns": [
+              {
+                "column": "desk",
+                "kind": "text",
+                "header": "Desk",
+                "format": null
+              },
+              {
+                "column": "trader",
+                "kind": "text",
+                "header": "trader",
+                "format": null
+              },
+              {
+                "column": "tradeId",
+                "kind": "text",
+                "header": "Trades",
+                "format": null,
+                "aggregation": "count"
+              },
+              {
+                "column": "pnl",
+                "kind": "decimal",
+                "header": "pnl",
+                "format": "#,##0.00",
+                "tone": "sign",
+                "aggregation": "sum"
+              },
+              {
+                "column": "lots",
+                "kind": "integer",
+                "header": "lots",
+                "format": "0.0",
+                "aggregation": "average"
+              },
+              {
+                "column": "price",
+                "kind": "double",
+                "header": "price",
+                "format": "0.000",
+                "aggregation": "max"
+              },
+              {
+                "column": "day",
+                "kind": "date",
+                "header": "day",
+                "format": null,
+                "aggregation": "count"
+              },
+              {
+                "column": "live",
+                "kind": "boolean",
+                "header": "live",
+                "format": null,
+                "aggregation": "count"
+              }
+            ],
+            "groupBy": [
+              "desk",
+              "trader"
+            ],
+            "openLevels": 1,
+            "grandTotalRow": true
+          }
+        ],
+        "layout": [
+          {
+            "cells": [
+              [
+                "blotter",
+                1
+              ]
+            ],
+            "height": 320
+          }
+        ],
+        "links": [],
+        "outputs": []
+      }
+    },
+    {
+      "name": "ADR-0801: without groups an aggregation is the total row's, and a least value is one",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"lots\", \"aggregation\": \"min\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "expect": {
+        "title": "",
+        "inputs": [
+          {
+            "name": "trades",
+            "columns": [
+              {
+                "name": "desk",
+                "type": "text"
+              },
+              {
+                "name": "trader",
+                "type": "text"
+              },
+              {
+                "name": "tradeId",
+                "type": "text"
+              },
+              {
+                "name": "pnl",
+                "type": "decimal"
+              },
+              {
+                "name": "lots",
+                "type": "integer"
+              },
+              {
+                "name": "price",
+                "type": "double"
+              },
+              {
+                "name": "day",
+                "type": "date"
+              },
+              {
+                "name": "live",
+                "type": "boolean"
+              }
+            ]
+          }
+        ],
+        "views": [
+          {
+            "id": "blotter",
+            "kind": "grid",
+            "title": "",
+            "data": [
+              "trades"
+            ],
+            "columns": [
+              {
+                "column": "desk",
+                "kind": "text",
+                "header": "desk",
+                "format": null
+              },
+              {
+                "column": "lots",
+                "kind": "integer",
+                "header": "lots",
+                "format": null,
+                "aggregation": "min"
+              }
+            ],
+            "grandTotalRow": true
+          }
+        ],
+        "layout": [
+          {
+            "cells": [
+              [
+                "blotter",
+                1
+              ]
+            ],
+            "height": 320
+          }
+        ],
+        "links": [],
+        "outputs": []
+      }
+    },
+    {
+      "name": "ADR-0801: groups need no figure, every one is closed unless the Board opens some, and a total row left out is left out",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"0\"}], \"groupBy\": [\"desk\"], \"grandTotalRow\": false}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "expect": {
+        "title": "",
+        "inputs": [
+          {
+            "name": "trades",
+            "columns": [
+              {
+                "name": "desk",
+                "type": "text"
+              },
+              {
+                "name": "trader",
+                "type": "text"
+              },
+              {
+                "name": "tradeId",
+                "type": "text"
+              },
+              {
+                "name": "pnl",
+                "type": "decimal"
+              },
+              {
+                "name": "lots",
+                "type": "integer"
+              },
+              {
+                "name": "price",
+                "type": "double"
+              },
+              {
+                "name": "day",
+                "type": "date"
+              },
+              {
+                "name": "live",
+                "type": "boolean"
+              }
+            ]
+          }
+        ],
+        "views": [
+          {
+            "id": "blotter",
+            "kind": "grid",
+            "title": "",
+            "data": [
+              "trades"
+            ],
+            "columns": [
+              {
+                "column": "desk",
+                "kind": "text",
+                "header": "desk",
+                "format": null
+              },
+              {
+                "column": "pnl",
+                "kind": "decimal",
+                "header": "pnl",
+                "format": "0"
+              }
+            ],
+            "groupBy": [
+              "desk"
+            ]
+          }
+        ],
+        "layout": [
+          {
+            "cells": [
+              [
+                "blotter",
+                1
+              ]
+            ],
+            "height": 320
+          }
+        ],
+        "links": [],
+        "outputs": []
+      }
+    },
+    {
+      "name": "ADR-0801: a grand total over groups that are not to be added together is left out by the word false",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"aggregation\": \"sum\"}], \"groupBy\": [\"desk\"], \"openLevels\": 1, \"grandTotalRow\": false}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "expect": {
+        "title": "",
+        "inputs": [
+          {
+            "name": "trades",
+            "columns": [
+              {
+                "name": "desk",
+                "type": "text"
+              },
+              {
+                "name": "trader",
+                "type": "text"
+              },
+              {
+                "name": "tradeId",
+                "type": "text"
+              },
+              {
+                "name": "pnl",
+                "type": "decimal"
+              },
+              {
+                "name": "lots",
+                "type": "integer"
+              },
+              {
+                "name": "price",
+                "type": "double"
+              },
+              {
+                "name": "day",
+                "type": "date"
+              },
+              {
+                "name": "live",
+                "type": "boolean"
+              }
+            ]
+          }
+        ],
+        "views": [
+          {
+            "id": "blotter",
+            "kind": "grid",
+            "title": "",
+            "data": [
+              "trades"
+            ],
+            "columns": [
+              {
+                "column": "desk",
+                "kind": "text",
+                "header": "desk",
+                "format": null
+              },
+              {
+                "column": "pnl",
+                "kind": "decimal",
+                "header": "pnl",
+                "format": "#,##0.00",
+                "aggregation": "sum"
+              }
+            ],
+            "groupBy": [
+              "desk"
+            ],
+            "openLevels": 1
+          }
+        ],
+        "layout": [
+          {
+            "cells": [
+              [
+                "blotter",
+                1
+              ]
+            ],
+            "height": 320
+          }
+        ],
+        "links": [],
+        "outputs": []
+      }
+    },
+    {
+      "name": "ADR-0801: groupBy is a list, not one name",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"aggregation\": \"sum\"}], \"groupBy\": \"desk\"}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.groupBy",
+        "message": "A grid groups by a list of its columns, outermost first."
+      }
+    },
+    {
+      "name": "ADR-0801: groupBy names one column at least",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"aggregation\": \"sum\"}], \"groupBy\": []}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.groupBy",
+        "message": "A grid groups by a list of its columns, outermost first."
+      }
+    },
+    {
+      "name": "ADR-0801: groupBy lists names",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"aggregation\": \"sum\"}], \"groupBy\": [\"desk\", {\"column\": \"trader\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.groupBy[1]",
+        "message": "A grid groups by a list of its columns, outermost first."
+      }
+    },
+    {
+      "name": "ADR-0801: a grid groups by columns it shows",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"aggregation\": \"sum\"}], \"groupBy\": [\"desk\", \"trader\"]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.groupBy[1]",
+        "message": "The grid groups by column 'trader', which it does not show."
+      }
+    },
+    {
+      "name": "ADR-0801: a grid groups by a column once",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"aggregation\": \"sum\"}], \"groupBy\": [\"desk\", \"desk\"]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.groupBy[1]",
+        "message": "The grid groups by column 'desk' twice."
+      }
+    },
+    {
+      "name": "ADR-0801: a grid does not open more levels than it groups by",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"trader\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"aggregation\": \"sum\"}], \"groupBy\": [\"desk\", \"trader\"], \"openLevels\": 3}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.openLevels",
+        "message": "The grid opens a number of its 2 levels, 0 to 2."
+      }
+    },
+    {
+      "name": "ADR-0801: a grid does not open fewer than none",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"trader\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"aggregation\": \"sum\"}], \"groupBy\": [\"desk\", \"trader\"], \"openLevels\": -1}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.openLevels",
+        "message": "The grid opens a number of its 2 levels, 0 to 2."
+      }
+    },
+    {
+      "name": "ADR-0801: a grid does not open part of a level",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"trader\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"aggregation\": \"sum\"}], \"groupBy\": [\"desk\", \"trader\"], \"openLevels\": 1.5}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.openLevels",
+        "message": "The grid opens a number of its 2 levels, 0 to 2."
+      }
+    },
+    {
+      "name": "ADR-0801: a grid does not open a number written as text",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"trader\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"aggregation\": \"sum\"}], \"groupBy\": [\"desk\", \"trader\"], \"openLevels\": \"1\"}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.openLevels",
+        "message": "The grid opens a number of its 2 levels, 0 to 2."
+      }
+    },
+    {
+      "name": "ADR-0801: one level is said in the singular",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"aggregation\": \"sum\"}], \"groupBy\": [\"desk\"], \"openLevels\": 2}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.openLevels",
+        "message": "The grid opens a number of its 1 level, 0 to 1."
+      }
+    },
+    {
+      "name": "ADR-0801: levels are of groups",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"aggregation\": \"sum\"}], \"openLevels\": 0}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.openLevels",
+        "message": "The grid opens levels of groups, and groups by no column."
+      }
+    },
+    {
+      "name": "ADR-0801: a grand total row has a figure to show",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"0\"}], \"groupBy\": [\"desk\"], \"grandTotalRow\": true}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.grandTotalRow",
+        "message": "The grid has a grand total row, and no column has an aggregation for it to show."
+      }
+    },
+    {
+      "name": "ADR-0801: a grand total row is true or false",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"aggregation\": \"sum\"}], \"grandTotalRow\": \"bottom\"}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.grandTotalRow",
+        "message": "'grandTotalRow' is true or false."
+      }
+    },
+    {
+      "name": "ADR-0801: figures nothing shows are refused",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"aggregation\": \"sum\"}], \"grandTotalRow\": false}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.grandTotalRow",
+        "message": "The grid's columns have aggregations, and nothing shows them: no groups, and no grand total row."
+      }
+    },
+    {
+      "name": "ADR-0801: an aggregation is one of a pivot's words, and the least a list of rows needs",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"0\", \"aggregation\": \"stdDev\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.columns[1].aggregation",
+        "message": "Column 'pnl' is aggregated by sum, count, average, max or min."
+      }
+    },
+    {
+      "name": "ADR-0801: an aggregation has one spelling",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"0\", \"aggregation\": \"avg\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.columns[1].aggregation",
+        "message": "Column 'pnl' is aggregated by sum, count, average, max or min."
+      }
+    },
+    {
+      "name": "ADR-0801: a text column is counted, and never read as a number",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"trader\", \"aggregation\": \"max\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.columns[1].aggregation",
+        "message": "Column 'trader' is text, which a grid counts; its aggregation is count."
+      }
+    },
+    {
+      "name": "ADR-0801: a date column is counted: the latest of its dates would be 0",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"day\", \"aggregation\": \"max\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.columns[1].aggregation",
+        "message": "Column 'day' is date, which a grid counts; its aggregation is count."
+      }
+    },
+    {
+      "name": "ADR-0801: a boolean column is counted",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"live\", \"aggregation\": \"sum\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.columns[1].aggregation",
+        "message": "Column 'live' is boolean, which a grid counts; its aggregation is count."
+      }
+    },
+    {
+      "name": "ADR-0801: a column that names the groups shows no figure",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\", \"aggregation\": \"count\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\", \"aggregation\": \"sum\"}], \"groupBy\": [\"desk\"]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.columns[0].aggregation",
+        "message": "Column 'desk' names the groups, so it shows no figure of its own."
+      }
+    },
+    {
+      "name": "ADR-0801: an integer averaged needs its places",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"trader\", \"type\": \"text\"}, {\"name\": \"tradeId\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"lots\", \"type\": \"integer\"}, {\"name\": \"price\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}, {\"name\": \"live\", \"type\": \"boolean\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"lots\", \"aggregation\": \"average\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}",
+      "refused": {
+        "path": "views[0].grid.columns[1].format",
+        "message": "Column 'lots' is averaged and has no format; the places of an average are yours to choose."
+      }
     }
   ]
 }

@@ -8,7 +8,7 @@ import {
     type ColumnViewState, type FilterSpec, type GridFilter, type SortSpec,
 } from '@ex-grid/core';
 import {
-    BoardRefusedError, boardKindNames, isJsonArray, isJsonObject, jsonDoubleText, jsonMember, jsonMemberNames, jsonRawText,
+    BoardInput, BoardRefusedError, boardKindNames, isJsonArray, isJsonObject, jsonDoubleText, jsonMember, jsonMemberNames, jsonRawText,
     jsonStringText, JsonNumber, JsonTextError, readJsonText, shapeColumn, writeJsonText,
     type DataShape, type JsonObject, type JsonValue, type SnapshotKind,
 } from '@ex-grid/data';
@@ -16,13 +16,18 @@ import {
     PivotFormatError, PivotVersionError, readPivotLayoutJson, writePivotLayoutJson, type PivotLayout,
 } from '@ex-grid/pivot-engine';
 import { SheetDocumentError, WorkbookDocument } from '@ex-grid/sheet-engine';
+import { valueJson } from './board-output';
 import { declaredInput, type BoardGridView, type BoardReading, type BoardView } from './board-spec';
+import type { GridViewSpecReading } from './grid-view-spec';
 import { members } from './json-members';
+import { tupleKey, valueAt, type BoardValue } from './link-condition';
+import { elementAt } from './must';
 import { sameWorkbook, writesSheet } from './sheet-workbook';
 
 const rootKeys = ['version', 'views'];
 const partKinds = ['grid', 'pivot', 'chart', 'sheet'] as const;
-const gridKeys = ['viewState', 'hidden', 'kinds'];
+const gridKeys = ['viewState', 'hidden', 'kinds', 'groups'];
+const groupKeys = ['by', 'openLevels', 'toggled'];
 const pivotKeys = ['layout', 'kinds'];
 const chartKeys = ['hidden', 'range', 'scale'];
 const sheetKeys = ['written', 'workbook'];
@@ -32,24 +37,61 @@ const scales: readonly AxisScale[] = Object.freeze(['proportional', 'categories'
 /** The kinds a part depends on, by column. */
 export type BoardColumnKinds = ReadonlyMap<string, SnapshotKind>;
 
-/** A grid's part of a Board Diff: the View State it is shown under, and the columns the user hid, which the View State
- * leaves out — so that a column the Board adds later is shown, not taken for one hidden. */
+/** The groups the user opened or closed in a Board's grid (ADR-0801): those that stand otherwise than the Board's
+ * `openLevels` has them, each named by the values of its path. They are said of a grid grouped by these columns with this
+ * many levels open, and mean nothing in another. */
+export class BoardGridGroups {
+    /** The columns the grid was grouped by, outermost first. */
+    readonly by: readonly string[];
+    /** How many levels the Board opened, from the outermost. */
+    readonly openLevels: number;
+    /** Each group opened or closed, by its values from the outermost level down to its own, once, in the order the user did. */
+    readonly toggled: readonly (readonly BoardValue[])[];
+
+    /** Groups of a grid grouped by `by`, `openLevels` of its levels open. No column, one named twice, a count its levels do
+     * not have, and a path of no value or of more than the levels are refused with a `RangeError`. */
+    constructor(by: readonly string[], openLevels: number, toggled: Iterable<readonly BoardValue[]>) {
+        if (by.length === 0) throw new RangeError('A grid of groups is grouped by one column at least.');
+        if (new Set(by).size !== by.length) throw new RangeError('A grid is grouped by a column once.');
+        if (!Number.isInteger(openLevels) || openLevels < 0 || openLevels > by.length) throw new RangeError(`A grid of ${by.length} levels opens 0 to ${by.length} of them, not ${openLevels}.`);
+        this.by = Object.freeze([...by]);
+        this.openLevels = openLevels;
+        const paths = new Map<string, readonly BoardValue[]>();
+        for (const path of toggled) {
+            if (path.length === 0 || path.length > by.length) throw new RangeError(`A group is named by 1 to ${by.length} values, and ${path.length} are given.`);
+            const key = tupleKey(path);
+            if (!paths.has(key)) paths.set(key, Object.freeze([...path]));
+        }
+        this.toggled = Object.freeze([...paths.values()]);
+        Object.freeze(this);
+    }
+}
+
+/** A grid's part of a Board Diff: the View State it is shown under, the columns the user hid, which the View State leaves out
+ * — so that a column the Board adds later is shown, not taken for one hidden — and the groups the user opened or closed. */
 export class BoardGridChange {
     /** The columns shown, their order, widths and pinning, and the sort and the filter. */
     readonly viewState: GridViewState;
     /** The columns the user hid, in the order of their names. */
     readonly hidden: readonly string[];
-    /** The kinds of the columns its filter reads, as the input declared them when it was set, so a filter on a column
-     * declared another kind since is dropped, not laid over it. Empty where they are not known, which checks nothing. */
+    /** The kinds of the columns its filter reads and of those its groups are by, as the input declared them when they were set,
+     * so a filter on a column declared another kind since is dropped, not laid over it. A filter's where they are not known are
+     * left out, which checks nothing. */
     readonly kinds: BoardColumnKinds;
+    /** The groups the user opened or closed, or undefined where every group stands as the Board has it (ADR-0801). */
+    readonly groups: BoardGridGroups | undefined;
 
-    /** A grid's part. A column both shown and hidden is refused with a `TypeError`. */
-    constructor(viewState: GridViewState, hidden: Iterable<string>, kinds: BoardColumnKinds = new Map()) {
+    /** A grid's part. A column both shown and hidden, and a column of `groups` whose kind `kinds` does not say, by which its
+     * values are read, are refused with a `TypeError`. */
+    constructor(viewState: GridViewState, hidden: Iterable<string>, kinds: BoardColumnKinds = new Map(), groups?: BoardGridGroups) {
         this.viewState = viewState;
         this.hidden = Object.freeze(ordinal(new Set(hidden)));
         const both = this.hidden.find(column => viewState.columns.some(shown => shown.column === column));
         if (both !== undefined) throw new TypeError(`Column '${both}' is both shown and hidden.`);
         this.kinds = new Map(kinds);
+        const unknown = groups?.by.find(column => !kinds.has(column));
+        if (unknown !== undefined) throw new TypeError(`The groups are by column '${unknown}', whose kind is not given.`);
+        this.groups = groups;
         Object.freeze(this);
     }
 }
@@ -131,7 +173,7 @@ export interface BoardDiffReading {
 
 /**
  * What the user changed in a running Board (ADR-0340, Q7), one part per view that differs from what the Board writes:
- * a grid's View State and the columns hidden from it, a pivot's layout, a chart's hidden series, range and axis
+ * a grid's View State, the columns hidden from it and the groups opened or closed in it (ADR-0801), a pivot's layout, a chart's hidden series, range and axis
  * (ADR-0272), and a sheet's Workbook Document (ADR-0800). Running a Board never rewrites it; the host may keep this per user ({@link BoardDiff.toJson}), read it
  * back ({@link BoardDiff.read}) and lay it over the Board next time ({@link BoardDiff.fitTo}). Making it the default
  * is writing a new Board.
@@ -184,7 +226,9 @@ export class BoardDiff {
      * `{"version":1,"views":{"blotter":{"grid":{"viewState":{…},"hidden":[…],"kinds":{"pnl":"decimal"}}},…}}`. A grid's
      * View State is the core's View State JSON, a pivot's layout the Pivot Layout's and a sheet's `written` and `workbook`
      * are Workbook Documents, each with its own version;
-     * `kinds` are the kinds the input declared the columns a part depends on as, when it was made.
+     * `kinds` are the kinds the input declared the columns a part depends on as, when it was made. A grid whose groups the
+     * user opened or closed has `"groups":{"by":["desk","trader"],"toggled":[["Rates","Ann"],["FX"]]}` after them, its
+     * values written as an output's are ({@link BoardOutput.toJson}), with `openLevels` where the Board opens a level.
      */
     toJson(): string {
         const ids = ordinal(this.#ids());
@@ -195,7 +239,8 @@ export class BoardDiff {
     #part(id: string): string {
         const grid = this.grids.get(id);
         if (grid !== undefined) {
-            return `{"grid":{"viewState":${writeGridViewStateJson(grid.viewState)},"hidden":${strings(grid.hidden)},"kinds":${kindsJson(grid.kinds)}}}`;
+            return `{"grid":{"viewState":${writeGridViewStateJson(grid.viewState)},"hidden":${strings(grid.hidden)},"kinds":${kindsJson(grid.kinds)}`
+                + `${grid.groups === undefined ? '' : `,"groups":${groupsJson(grid.groups, grid.kinds)}`}}}`;
         }
         const pivot = this.pivots.get(id);
         if (pivot !== undefined) {
@@ -229,7 +274,8 @@ export class BoardDiff {
      * {@link BoardDiff.fitTo} does that, and says what no longer fits. Refused, with a
      * {@link @ex-grid/data#BoardRefusedError} naming the path as a Board's refusal does: text that is not JSON, a
      * version other than {@link BoardDiff.version}, a member it does not have, a view that is not one of grid, pivot,
-     * chart and sheet, a column both shown and hidden, or a part its own reader refuses.
+     * chart and sheet, a column both shown and hidden, a group named by no value of its columns' kinds, or a part its own
+     * reader refuses.
      */
     static read(json: string): BoardDiff {
         let root: JsonValue;
@@ -279,7 +325,9 @@ export class BoardDiff {
      * applied to something else (spine rule 1). A part of a view the Board no longer has, or no longer has of that
      * kind, is dropped; so is a column, a sort level or a column's filter on a column the grid no longer shows, a filter
      * set on a column declared another kind since, and a pivot layout placing a field its input no longer declares, or
-     * declares another kind, and a sheet the Board writes otherwise than when the user changed it. A column the grid shows that the part neither shows nor hides — one the Board has added
+     * declares another kind, and a sheet the Board writes otherwise than when the user changed it, and the groups opened or
+     * closed in a grid the Board groups by other columns, or by them to other levels; a group the data no longer has is kept,
+     * and matches nothing until it comes back. A column the grid shows that the part neither shows nor hides — one the Board has added
      * since — is shown, last. A part that comes to what the Board writes is left out.
      */
     fitTo(board: BoardReading): BoardDiffReading {
@@ -322,7 +370,7 @@ export class BoardDiff {
     /**
      * This Diff, made on the Board `drawn`, laid against `board`, the Board sent since (ADR-0722): each part `board` sets
      * differently from `drawn` is the Board's newer word and drops the user's change to it — a grid's sorts, its filter,
-     * its columns' order, a column's width or pin; a pivot's layout; a chart's range and scale, when its axis changed —
+     * its columns' order, a column's width or pin, the groups opened or closed; a pivot's layout; a chart's range and scale, when its axis changed —
      * and every other part is kept. A part dropped where the user had changed it is named; one where the user had not is
      * the Board's own and goes unsaid. A sheet's part is kept whole or dropped whole, by what it was made on. What no longer fits `board` at all is {@link BoardDiff.fitTo}'s, laid after this.
      */
@@ -335,7 +383,7 @@ export class BoardDiff {
         for (const [id, change] of this.grids) {
             const was = drawn.views.find(view => view.id === id);
             const now = board.views.find(view => view.id === id);
-            grids.set(id, was?.kind === 'grid' && now?.kind === 'grid' ? gridSince(id, change, was.grid.viewState, now.grid.viewState, dropped) : change);
+            grids.set(id, was?.kind === 'grid' && now?.kind === 'grid' ? gridSince(id, change, was.grid, now.grid, dropped) : change);
         }
         for (const [id, change] of this.pivots) {
             const was = drawn.views.find(view => view.id === id);
@@ -366,8 +414,9 @@ export class BoardDiff {
 }
 
 // A grid's part laid against a Board that sets its grid as `now`, where it set it as `was` when the user changed it.
-function gridSince(id: string, change: BoardGridChange, was: GridViewState, now: GridViewState, dropped: string[]): BoardGridChange {
+function gridSince(id: string, change: BoardGridChange, drawn: GridViewSpecReading, sent: GridViewSpecReading, dropped: string[]): BoardGridChange {
     const path = `views.${id}.grid`;
+    const [was, now] = [drawn.viewState, sent.viewState];
     const state = change.viewState;
     let sorts = state.sorts;
     if (!sameSorts(was.sorts, now.sorts)) {
@@ -422,9 +471,21 @@ function gridSince(id: string, change: BoardGridChange, was: GridViewState, now:
         return { ...column, pinned: false };
     });
     const viewState = new GridViewState(filter === undefined ? { columns, sorts } : { columns, sorts, filter });
-    const filtered = new Set(filter === undefined ? [] : Object.keys(filter.columns));
-    return new BoardGridChange(viewState, change.hidden, new Map([...change.kinds].filter(([column]) => filtered.has(column))));
+    let { groups } = change;
+    if (groups !== undefined && !sameGroups(drawn, sent)) {
+        dropped.push(groupedAnew(path));
+        groups = undefined;
+    }
+    const read = new Set([...(filter === undefined ? [] : Object.keys(filter.columns)), ...(groups === undefined ? [] : groups.by)]);
+    return new BoardGridChange(viewState, change.hidden, new Map([...change.kinds].filter(([column]) => read.has(column))), groups);
 }
+
+// Whether two grids gather their rows alike: by the same columns, in the same order, and to the same levels.
+function sameGroups(a: Pick<GridViewSpecReading, 'groupBy' | 'openLevels'>, b: Pick<GridViewSpecReading, 'groupBy' | 'openLevels'>): boolean {
+    return a.openLevels === b.openLevels && a.groupBy.length === b.groupBy.length && a.groupBy.every((column, level) => column === b.groupBy[level]);
+}
+
+const groupedAnew = (path: string): string => `${path}.groups: the Board groups this grid anew.`;
 
 // The order of the columns of `list` that every set of `among` names, as one text.
 function orderOf(list: readonly ColumnViewState[], ...among: readonly ReadonlySet<string>[]): string {
@@ -502,7 +563,11 @@ function fitGrid(view: BoardGridView, change: BoardGridChange, dropped: string[]
     }
     const hidden: string[] = [];
     for (const column of change.hidden) {
-        if (declared.has(column)) hidden.push(column);
+        if (view.grid.groupBy.includes(column)) {
+            // A group's row would stand with no name (ADR-0801).
+            dropped.push(`${path}.hidden: the Board groups this grid by column '${column}'.`);
+            showAgain(columns, column, view.grid.viewState.columns);
+        } else if (declared.has(column)) hidden.push(column);
         else dropped.push(`${path}: column '${column}', hidden, is no longer shown by view '${view.id}'.`);
     }
     const placedColumns = new Set([...columns.map(column => column.column), ...hidden]);
@@ -520,9 +585,32 @@ function fitGrid(view: BoardGridView, change: BoardGridChange, dropped: string[]
     }
     const filter = fitFilter(state.filter, change.kinds, declared, path, view.id, dropped);
     const viewState = new GridViewState(filter === undefined ? { columns, sorts } : { columns, sorts, filter });
-    const filtered = filter === undefined ? [] : Object.keys(filter.columns);
-    const fitted = new BoardGridChange(viewState, hidden, new Map(filtered.map(column => [column, kindAt(declared, column)])));
-    return viewState.equals(view.grid.viewState) && hidden.length === 0 ? undefined : fitted;
+    const groups = fitGroups(change, view.grid, declared, path, dropped);
+    const read = [...(filter === undefined ? [] : Object.keys(filter.columns)), ...(groups === undefined ? [] : groups.by)];
+    const fitted = new BoardGridChange(viewState, hidden, new Map(read.map(column => [column, kindAt(declared, column)])), groups);
+    return viewState.equals(view.grid.viewState) && hidden.length === 0 && groups === undefined ? undefined : fitted;
+}
+
+// The groups the user opened or closed, where the grid is grouped as it was then, by columns of the same kinds: opened means
+// closed where the Board opens another number of levels, and a value of another kind names no group.
+function fitGroups(
+    { groups, kinds }: BoardGridChange, grid: GridViewSpecReading, declared: ReadonlyMap<string, SnapshotKind>, path: string, dropped: string[],
+): BoardGridGroups | undefined {
+    if (groups === undefined || groups.toggled.length === 0) return undefined;
+    if (sameGroups({ groupBy: groups.by, openLevels: groups.openLevels }, grid) && groups.by.every(column => kinds.get(column) === declared.get(column))) return groups;
+    dropped.push(groupedAnew(path));
+    return undefined;
+}
+
+// Puts column `name` back among `columns`, after the nearest one before it in the Board's order, as the Board pins and
+// sizes it, but never pinned past one that is not nor left between two that are: the pinned lead.
+function showAgain(columns: ColumnViewState[], name: string, declared: readonly ColumnViewState[]): void {
+    const at = declared.findIndex(column => column.column === name);
+    const own = elementAt(declared, at);
+    const before = declared.slice(0, at).map(({ column }) => columns.findIndex(shown => shown.column === column)).filter(position => position >= 0).at(-1);
+    const to = before === undefined ? 0 : before + 1;
+    const pinned = columns[to]?.pinned === true || (own.pinned && columns.slice(0, to).every(column => column.pinned));
+    columns.splice(to, 0, { column: name, width: own.width, pinned });
 }
 
 function fitFilter(
@@ -566,7 +654,52 @@ function readGrid(node: JsonValue | undefined, path: string): BoardGridChange {
     const hidden = texts(jsonMember(node, 'hidden'), `${path}.hidden`, "A grid's 'hidden' is a list of column names.");
     const both = hidden.find(column => state.columns.some(shown => shown.column === column));
     if (both !== undefined) throw new BoardRefusedError(`${path}.hidden`, `Column '${both}' is both shown and hidden.`);
-    return new BoardGridChange(state, hidden, readKinds(jsonMember(node, 'kinds'), `${path}.kinds`));
+    const kinds = readKinds(jsonMember(node, 'kinds'), `${path}.kinds`);
+    const groups = jsonMember(node, 'groups');
+    return groups === undefined || groups === null ? new BoardGridChange(state, hidden, kinds)
+        : new BoardGridChange(state, hidden, kinds, readGroups(groups, kinds, `${path}.groups`));
+}
+
+function readGroups(node: JsonValue, kinds: BoardColumnKinds, path: string): BoardGridGroups {
+    if (!isJsonObject(node)) throw new BoardRefusedError(path, "A grid's 'groups' is an object: the columns it is grouped 'by', and the groups 'toggled'.");
+    members(node, groupKeys, path, "A grid's 'groups'");
+    const by = texts(jsonMember(node, 'by'), `${path}.by`, groupedByList);
+    if (by.length === 0) throw new BoardRefusedError(`${path}.by`, groupedByList);
+    const columns = by.map((column, i) => {
+        if (by.indexOf(column) !== i) throw new BoardRefusedError(`${path}.by[${i}]`, `The grid groups by column '${column}' twice.`);
+        const kind = kinds.get(column);
+        if (kind === undefined) throw new BoardRefusedError(`${path}.by[${i}]`, `The grid groups by column '${column}', whose kind its 'kinds' does not say.`);
+        return { name: column, kind };
+    });
+    // Left out, as a Board leaves it out, it is none.
+    const levels = jsonMember(node, 'openLevels');
+    const openLevels = levels === undefined || levels === null ? 0 : levels instanceof JsonNumber ? levels.int32 : undefined;
+    if (openLevels === undefined || openLevels < 0 || openLevels > by.length) {
+        throw new BoardRefusedError(`${path}.openLevels`, `The grid opens a number of its ${by.length} ${by.length === 1 ? 'level' : 'levels'}, 0 to ${by.length}.`);
+    }
+    const toggled = jsonMember(node, 'toggled');
+    if (!isJsonArray(toggled)) throw new BoardRefusedError(`${path}.toggled`, toggledList);
+    return new BoardGridGroups(by, openLevels, toggled.map((group, i) => {
+        const at = `${path}.toggled[${i}]`;
+        if (!isJsonArray(group)) throw new BoardRefusedError(at, toggledList);
+        if (group.length === 0 || group.length > by.length) {
+            throw new BoardRefusedError(at, `A group's path holds a value for each level down to its own, at most ${by.length}, and this one holds ${group.length}.`);
+        }
+        return group.map((value, level) => readValue(value, elementAt(columns, level), `${at}[${level}]`));
+    }));
+}
+
+const groupedByList = "A grid's groups name the columns they are 'by', outermost first.";
+const toggledList = "The groups 'toggled' are a list, each the list of its values from the outermost level down.";
+
+// A value written as an output's is, read as a Board Input reads one of its column (ADR-0341).
+function readValue(value: JsonValue, column: { readonly name: string; readonly kind: SnapshotKind }, path: string): BoardValue {
+    try {
+        return valueAt(new BoardInput('groups', [column]).fromJson(`[{${jsonStringText(column.name)}:${jsonRawText(value)}}]`).column(column.name), 0);
+    } catch (error) {
+        if (!(error instanceof BoardRefusedError)) throw error;
+        throw new BoardRefusedError(path, `Column '${column.name}' is ${column.kind}, and this value is not.`, { cause: error });
+    }
 }
 
 // The column names a View State's JSON writes in its columns, its sorts and its filter.
@@ -674,6 +807,11 @@ function texts(node: JsonValue | undefined, path: string, message: string): read
 
 function kindsJson(kindsHeld: BoardColumnKinds): string {
     return `{${ordinal([...kindsHeld.keys()]).map(column => `${jsonStringText(column)}:${jsonStringText(kindAt(kindsHeld, column))}`).join(',')}}`;
+}
+
+function groupsJson({ by, openLevels, toggled }: BoardGridGroups, kinds: BoardColumnKinds): string {
+    const paths = toggled.map(path => `[${path.map((value, level) => valueJson(value, kindAt(kinds, elementAt(by, level)), jsonStringText, jsonDoubleText)).join(',')}]`);
+    return `{"by":${strings(by)}${openLevels === 0 ? '' : `,"openLevels":${openLevels}`},"toggled":[${paths.join(',')}]}`;
 }
 
 function strings(values: readonly string[]): string {

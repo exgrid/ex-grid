@@ -21,7 +21,7 @@ export default function ShapedColumnsMantine(): ReactElement {
             </Group>
             {'grid' in result && (
                 <MantineExGrid key={drawn} withBorder source={result.grid.source} columns={result.grid.columns}
-                    pinnedColumnCount={result.grid.pinnedColumnCount} temporal={Temporal} viewportHeight={180} viewportWidth="stretch" />
+                    pinnedColumnCount={result.grid.pinnedColumnCount} {...result.rows} temporal={Temporal} viewportHeight={180} viewportWidth="stretch" />
             )}
         </>
     );

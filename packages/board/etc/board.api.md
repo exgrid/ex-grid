@@ -23,6 +23,7 @@ import { DataShape } from '@ex-grid/data';
 import { DataShapeColumn } from '@ex-grid/data';
 import { Entry } from '@ex-grid/sheet-engine';
 import { FetchingGridSource } from '@ex-grid/core';
+import { FormatCode } from '@ex-grid/core';
 import { GridChrome } from '@ex-grid/core';
 import { GridColumn } from '@ex-grid/core';
 import { GridHandle } from '@ex-grid/core';
@@ -40,6 +41,7 @@ import { PivotHandle } from '@ex-grid/pivot';
 import { PivotLayout } from '@ex-grid/pivot-engine';
 import { PivotSource } from '@ex-grid/pivot-engine';
 import { PivotViewOptions } from '@ex-grid/pivot';
+import { RowKind } from '@ex-grid/core';
 import type { ShapedSource } from '@ex-grid/data';
 import { SheetChrome } from '@ex-grid/sheet';
 import { SheetHandle } from '@ex-grid/sheet';
@@ -191,10 +193,19 @@ export const boardGap = 12;
 
 // @public
 export class BoardGridChange {
-    constructor(viewState: GridViewState, hidden: Iterable<string>, kinds?: BoardColumnKinds);
+    constructor(viewState: GridViewState, hidden: Iterable<string>, kinds?: BoardColumnKinds, groups?: BoardGridGroups);
+    readonly groups: BoardGridGroups | undefined;
     readonly hidden: readonly string[];
     readonly kinds: BoardColumnKinds;
     readonly viewState: GridViewState;
+}
+
+// @public
+export class BoardGridGroups {
+    constructor(by: readonly string[], openLevels: number, toggled: Iterable<readonly BoardValue[]>);
+    readonly by: readonly string[];
+    readonly openLevels: number;
+    readonly toggled: readonly (readonly BoardValue[])[];
 }
 
 // @public
@@ -502,11 +513,6 @@ export class BoundGridView {
     begin(failed: () => void): void;
     get change(): BoardGridChange | undefined;
     columns: readonly GridColumn<ShapedRow>[];
-    // @internal
-    condition(on: readonly string[], selection: SelectedRows): {
-        readonly condition: LinkCondition;
-        readonly from: Snapshot | undefined;
-    } | undefined;
     get failure(): string | undefined;
     readonly fetched: FetchingGridSource<ShapedRow> | undefined;
     get hidden(): readonly string[];
@@ -520,13 +526,25 @@ export class BoundGridView {
     narrowTo(conditions: readonly LinkCondition[]): void;
     pin(count: number): boolean;
     get pinnedColumnCount(): number;
+    get pinnedTrailingRowCount(): number;
     reorder(order: readonly string[]): boolean;
     resize(column: string, widthPx: number): boolean;
+    readonly rowOpen: (row: ShapedRow) => boolean | undefined;
+    get rowToggleColumn(): string | undefined;
+    get rowToggleLabel(): (row: ShapedRow) => string | undefined;
+    // @internal
+    selected(selection: SelectedRows): {
+        readonly rows: readonly ShapedDetailRow[];
+        readonly stoodFor: readonly ShapedDetailRow[];
+        readonly withheld: string | undefined;
+    } | undefined;
     readonly snapshot: Snapshot | undefined;
     readonly source: GridSource<ShapedRow>;
+    toggle(row: ShapedRow, open: boolean): boolean;
     unread: string | undefined;
     readonly view: BoardGridView;
     get viewState(): GridViewState;
+    withheld: string | undefined;
 }
 
 // @public
@@ -716,6 +734,9 @@ export interface FigureTrendShown {
 export interface GridViewSpecReading {
     readonly columns: readonly ShapedColumn[];
     readonly data: string;
+    readonly grandTotalRow: boolean;
+    readonly groupBy: readonly string[];
+    readonly openLevels: number;
     readonly viewState: GridViewState;
 }
 
@@ -765,6 +786,7 @@ export type SelectedRows = Pick<GridSelection, 'ranges'>;
 
 // @public
 export interface ShapedColumn {
+    readonly aggregation: Aggregation | undefined;
     readonly column: string;
     readonly format: string | undefined;
     readonly header: string;
@@ -776,10 +798,34 @@ export interface ShapedColumn {
 export function shapedColumns(snapshot: Snapshot, spec: GridViewSpecReading, locale?: string): readonly GridColumn<ShapedRow>[];
 
 // @public
+export interface ShapedDetailRow {
+    readonly at: number;
+    readonly kind: 'detail';
+    readonly snapshot: Snapshot;
+}
+
+// @public
+export class ShapedFigure {
+    // @internal
+    constructor(aggregation: Aggregation, result: Exclude<AggregateResult, {
+        readonly kind: 'empty';
+    }>, code: FormatCode);
+    readonly aggregation: Aggregation;
+    readonly result: Exclude<AggregateResult, {
+        readonly kind: 'empty';
+    }>;
+    text(locale?: string): string;
+    toString(): string;
+}
+
+// @public
 export interface ShapedGrid {
     readonly columns: readonly GridColumn<ShapedRow>[];
     readonly pinnedColumnCount: number;
-    readonly rows: readonly ShapedRow[];
+    readonly pinnedTrailingRowCount: number;
+    readonly rows: readonly ShapedDetailRow[];
+    readonly rowToggleColumn: string | undefined;
+    readonly rowToggleLabel: (row: ShapedRow) => string | undefined;
     readonly snapshot: Snapshot;
     readonly source: InMemoryGridSource<ShapedRow>;
     readonly spec: GridViewSpecReading;
@@ -789,6 +835,17 @@ export interface ShapedGrid {
 export function shapedGrid(snapshot: Snapshot, spec: GridViewSpecReading, locale?: string, path?: string): ShapedGrid;
 
 // @public
+export interface ShapedGroupRow {
+    readonly figures: ReadonlyMap<string, ShapedFigure>;
+    readonly key: string;
+    readonly kind: 'group';
+    readonly level: number;
+    readonly open: boolean;
+    readonly path: readonly unknown[];
+    readonly rows: readonly ShapedDetailRow[];
+}
+
+// @public
 export interface ShapedPage {
     readonly rows: Snapshot;
     readonly start: number;
@@ -796,16 +853,23 @@ export interface ShapedPage {
 }
 
 // @public
-export interface ShapedRow {
-    readonly at: number;
-    readonly snapshot: Snapshot;
-}
+export type ShapedRow = ShapedDetailRow | ShapedGroupRow | ShapedTotalRow;
 
 // @public
-export function shapedRows(snapshot: Snapshot): readonly ShapedRow[];
+export function shapedRowKind(row: ShapedRow): RowKind;
+
+// @public
+export function shapedRows(snapshot: Snapshot): readonly ShapedDetailRow[];
 
 // @public
 export type ShapedTone = 'sign' | 'negative';
+
+// @public
+export interface ShapedTotalRow {
+    readonly figures: ReadonlyMap<string, ShapedFigure>;
+    readonly kind: 'total';
+    readonly rows: readonly ShapedDetailRow[];
+}
 
 // @public
 export interface SheetSpec {

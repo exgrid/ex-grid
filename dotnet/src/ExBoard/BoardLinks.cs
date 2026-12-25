@@ -97,7 +97,7 @@ public sealed class LinkCondition
         return _set.Contains(scratch);
     }
 
-    private sealed class TupleComparer : IEqualityComparer<object?[]>
+    internal sealed class TupleComparer : IEqualityComparer<object?[]>
     {
         public static readonly TupleComparer Instance = new();
 

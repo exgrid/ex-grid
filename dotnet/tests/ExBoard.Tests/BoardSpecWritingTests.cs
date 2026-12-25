@@ -27,7 +27,8 @@ public class BoardSpecWritingTests
 
     private static string Said(BoardView view) => view switch
     {
-        BoardGridView grid => $"{view.Id}|{view.Title}|grid {grid.Grid.Data} {string.Join(",", grid.Grid.Columns)} {GridViewStateJson.Write(grid.Grid.ViewState)}",
+        BoardGridView grid => $"{view.Id}|{view.Title}|grid {grid.Grid.Data} {string.Join(",", grid.Grid.Columns)} {GridViewStateJson.Write(grid.Grid.ViewState)} "
+            + $"by {string.Join(",", grid.Grid.GroupBy)} open {grid.Grid.OpenLevels} total {grid.Grid.GrandTotalRow}",
         BoardPivotView pivot => $"{view.Id}|{view.Title}|pivot {pivot.Input} {PivotLayoutJson.Write(pivot.Layout)}",
         BoardChartView chart => $"{view.Id}|{view.Title}|chart {chart.Spec}",
         BoardFigureView figure => $"{view.Id}|{view.Title}|figure {Cases.BoardSpecCaseTests.Figure(figure.Figure).ToJsonString()}",
@@ -50,4 +51,27 @@ public class BoardSpecWritingTests
          "links": [{"from": "blotter", "to": ["curve"], "on": ["desk"]}],
          "outputs": {"chosen": {"from": "blotter", "on": ["id"], "confirm": "Book these"}}}
         """));
+
+    [Theory] // ADR-0801: what a grid groups by, opens and totals crosses as it was read, a total row left out among it
+    [InlineData(""", "groupBy": ["desk", "day"], "openLevels": 2""")]
+    [InlineData(""", "groupBy": ["desk"], "openLevels": 1, "grandTotalRow": false""")]
+    [InlineData("")]
+    public void ADR0801_a_grids_groups_are_written(string groups) => AssertWrittenWhole(BoardSpec.Read($$$"""
+        {"version": 1, "inputs": {"trades": {"columns": [{"name": "id", "type": "integer"}, {"name": "desk", "type": "text"}, {"name": "pnl", "type": "decimal"}, {"name": "day", "type": "date"}]}},
+         "views": [{"id": "blotter", "grid": {"data": "trades", "columns": [{"column": "desk"}, {"column": "day"}, {"column": "id", "aggregation": "count"},
+             {"column": "pnl", "format": "#,##0.00", "tone": "sign", "aggregation": "average"}]{{{groups}}}}}],
+         "layout": [{"views": ["blotter"]}]}
+        """));
+
+    [Fact] // ADR-0801: a Board that groups nothing is written as it was before there were groups
+    public void ADR0801_a_grid_without_groups_writes_none_of_their_members()
+    {
+        var written = BoardSpec.Write(BoardSpec.Read("""
+            {"version": 1, "inputs": {"trades": {"columns": [{"name": "desk", "type": "text"}]}},
+             "views": [{"id": "blotter", "grid": {"data": "trades", "columns": [{"column": "desk"}]}}], "layout": [{"views": ["blotter"]}]}
+            """));
+        Assert.DoesNotContain("groupBy", written, StringComparison.Ordinal);
+        Assert.DoesNotContain("openLevels", written, StringComparison.Ordinal);
+        Assert.DoesNotContain("grandTotalRow", written, StringComparison.Ordinal);
+    }
 }

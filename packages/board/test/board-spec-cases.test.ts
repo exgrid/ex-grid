@@ -18,7 +18,9 @@ function view(shown: BoardView): Json {
         case 'grid':
             return { ...base, columns: shown.grid.columns.map(c => ({
                 column: c.column, kind: c.kind, header: c.header, format: c.format === undefined ? null : c.format, ...(c.tone === undefined ? {} : { tone: c.tone }),
-            })) };
+                ...(c.aggregation === undefined ? {} : { aggregation: c.aggregation }),
+            })), ...(shown.grid.groupBy.length === 0 ? {} : { groupBy: [...shown.grid.groupBy] }),
+            ...(shown.grid.openLevels === 0 ? {} : { openLevels: shown.grid.openLevels }), ...(shown.grid.grandTotalRow ? { grandTotalRow: true } : {}) };
         case 'pivot':
             return {
                 ...base, rows: shown.layout.rows.map(f => f.field), columns: shown.layout.columns.map(f => f.field), values: shown.layout.values.map(f => f.field),

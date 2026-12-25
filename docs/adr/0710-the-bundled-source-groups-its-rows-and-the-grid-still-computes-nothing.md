@@ -70,6 +70,12 @@ sums or a blank need the function anyway, so there would be two ways to fill one
 - **Where the Sort does not decide, by their own value, ascending**, not by first appearance: a Filter or a live change would otherwise reorder
   groups nobody touched, and drop the Selection with them.
 
+*(Note, 2026-12-24, [ADR-0801](0801-a-boards-grid-gathers-its-rows-into-groups-and-totals-them-by-the-boards-word.md): a
+grouping may give `orderValue`, in C# `OrderValue`, which answers for a group and a column's name the number the group is
+ordered by when a Sort names that column, in place of what its group row shows there. A count standing in a column of
+text can then be sorted by, where the engine refuses it as a value of the wrong type. A group with no number stands
+where a Blank does. The column grouped by is still read by the group's value, and groups equal by it by their own.)*
+
 ### 4. What is open is the source's, by the groups' values
 
 `source.groups` says which groups are open (`isOpen`), opens and closes one (`setOpen`), opens so many levels as Excel's outline buttons
@@ -110,6 +116,10 @@ source, a fetching one or the Consumer's own.
 - **It is the Header Group's toggle in a cell**: the same icon tokens, the same words ("Expand {label}", "Collapse {label}"), so a Wrapper that draws
   one draws the other. The button carries `aria-expanded`, and so does its cell, since the cell is what a screen reader is told of
   while the Focus stands in it.
+  *(Note, 2026-12-24, [ADR-0801](0801-a-boards-grid-gathers-its-rows-into-groups-and-totals-them-by-the-boards-word.md):
+  `{label}` is the cell's text unless the grid is given `rowToggleLabel`, in C# `RowToggleLabel`, a function of the row
+  that answers the name in its place, or nothing to keep the text, for rows whose cells there read alike. The cell's own
+  name stays its value.)*
 - **No level and no indent reach the grid** (ADR-0024). A Consumer that wants an indent puts it in the value. *(Changed on 2026-12-24 by
   [ADR-0860](./0860-a-row-says-how-deep-it-stands-and-the-grid-sets-it-in.md): spaces in the value travel with every copy and Find, so a row's
   depth is declared by `rowDepth`, which `groups.depthOf` answers.)*

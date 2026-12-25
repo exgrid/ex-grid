@@ -23,6 +23,8 @@ const views = [
     '{"id": "curve", "chart": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "trades", "x": "day", "y": "pnl"}]}}',
 ];
 
+const grouped = '{"id": "blotter", "grid": {"data": "trades", "columns": [{"column": "desk"}, {"column": "pnl", "format": "#,##0", "aggregation": "sum"}], "groupBy": ["desk"]}}';
+
 // The Board's JSON as an object, to send again with a view written anew.
 function boardJson(): Record<string, unknown> {
     return JSON.parse(`{"version": 1, "title": "Desk review",
@@ -233,6 +235,47 @@ describe('createBoard (ADR-0340)', () => {
         expect(only(outputs).condition.values).toEqual([['Rates']]);
     });
 
+    it('ADR-0801: hands a grid that groups its rows what draws, pins and toggles them, and one that does not nothing', () => {
+        const plain = only(draw({ board: linked }).mounts.grids).options;
+        expect(plain).not.toHaveProperty('rowKind');
+        expect(plain).not.toHaveProperty('rowToggleColumn');
+        expect(plain).not.toHaveProperty('pinnedTrailingRowCount');
+
+        const { mounts } = draw({ board: sent(grouped) });
+        const { options } = only(mounts.grids);
+        expect(options).toMatchObject({ rowToggleColumn: 'desk', pinnedTrailingRowCount: 1 });
+        const shown = () => (options.source === undefined ? [] : options.source.snapshot().window);
+        expect(shown().map(row => options.rowKind?.(row))).toEqual(['group', 'group', 'total']);
+        const rates = shown()[1];
+        if (rates === undefined) throw new Error('No second group.');
+        expect([options.rowToggleLabel?.(rates), options.rowOpen?.(rates)]).toEqual(['Rates', false]);
+        call(options.onRowToggled, { row: rates, open: true });
+        expect(shown().map(row => options.rowKind?.(row))).toEqual(['group', 'group', 'detail', 'detail', 'total']);
+    });
+
+    it('ADR-0801: hands on no closed group, says why where the button is pressed, and hands its rows on once they are selected', () => {
+        const { element, mounts, outputs } = draw({ board: readBoard(JSON.stringify({
+            ...boardJson(), views: [grouped, ...views.slice(1)].map(view => JSON.parse(view) as unknown),
+            outputs: { chosen: { from: 'blotter', on: ['desk'], confirm: 'Use these' } },
+        })) });
+        const button = element.querySelector<HTMLButtonElement>('button[data-ex-output="chosen"]');
+        const status = element.querySelector('.ex-board-confirm-status');
+        const { options } = only(mounts.grids);
+        if (button === null) throw new Error('No confirm button.');
+
+        call(options.onSelectionChanged, rows(1));
+        expect(status?.textContent).toBe('');
+        button.click();
+        expect(status?.textContent).toBe('The selection holds a group whose rows are not all selected. Open it and select the rows to hand on.');
+        expect(outputs).toEqual([]);
+        const rates = options.source?.snapshot().window[1];
+        if (rates === undefined) throw new Error('No second group.');
+        call(options.onRowToggled, { row: rates, open: true });
+        call(options.onSelectionChanged, rows(1, 2, 3));
+        button.click();
+        expect(only(outputs).condition.values).toEqual([['Rates']]);
+    });
+
     it('raises the whole Diff on each change the user makes, and nothing for a gesture refused (ADR-0340 Q7)', () => {
         const { mounts, diffs } = draw({ board: board() });
         const grid = only(mounts.grids);
@@ -252,6 +295,22 @@ describe('createBoard (ADR-0340)', () => {
         expect(last?.charts.get('curve')?.hiddenSeries).toEqual(['pnl']);
         expect(last?.pivots.get('byDesk')?.layout.rows.map(field => field.field)).toEqual(['day']);
         expect(only(mounts.charts).options.hiddenSeries).toEqual(['pnl']);
+    });
+
+    it('ADR-0801: raises the Diff when the user opens a group, and keeps it open over new data', () => {
+        const { view, options, mounts, diffs } = draw({ board: sent(grouped) });
+        const grid = only(mounts.grids);
+        const rates = grid.options.source?.snapshot().window[1];
+        if (rates === undefined) throw new Error('No second group.');
+        call(grid.options.onRowToggled, { row: rates, open: true });
+        expect(diffs.map(diff => diff.grids.get('blotter')?.groups?.toggled)).toEqual([[['Rates']]]);
+        // Told again as it stands, it is no change.
+        call(grid.options.onRowToggled, { row: rates, open: true });
+        expect(diffs).toHaveLength(1);
+        view.update({ ...options, data: data(options.board) });
+        expect(mounts.grids).toHaveLength(2);
+        expect(only(mounts.grids.slice(-1)).options.source?.snapshot().window.map(row => row.kind)).toEqual(['group', 'group', 'detail', 'detail', 'total']);
+        expect(diffs).toHaveLength(1);
     });
 
     it('raises a Diff for a sort set on a grid\'s source, which the grid sets itself (ADR-0001)', () => {

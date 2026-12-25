@@ -2,19 +2,21 @@
 // AI says the numbers the user is looking at. C#'s BoardFigures, held to the same words by the shared cases.
 
 import { buildScene, chartFigures, ChartRefusedError } from '@ex-grid/chart';
-import { aggregatePartsOf, AggregateAccumulator, decimalOfWhole, type Aggregation, type SnapshotColumn, type SnapshotKind } from '@ex-grid/data';
+import { aggregatePartsOf, AggregateAccumulator, type Aggregation, type SnapshotColumn } from '@ex-grid/data';
 import { computeSnapshotPivot, createPivotLayout, type PivotLayout, type PivotReport } from '@ex-grid/pivot-engine';
 import type { BoundBoard, BoundChartView, BoundFigureView, BoundGridView, BoundPivotView, BoundView } from './bound-board';
 import { extremesOf, isPercent, textOf, type FigureTrendPoint, type FigureTrendShown } from './figure';
 import { trendAxis } from './figure-spec';
+import { drawnHeader, isNumberKind, specColumn } from './grid-view-spec';
 import { defined, elementAt, unreachable } from './must';
-import { integerFormat } from './shaped-grid';
+import { columnsIn, integerFormat, pathTexts, type ShapedGroupRow, type ShapedTotalRow } from './shaped-grid';
 import { sheetFigures } from './sheet-said';
+import { foldSnapshotValue } from './snapshot-values';
 import { and, count, grouped, label, oneLine } from './words';
 
 /** How many figures a pivot's report is told whole up to. */
 const wholeReport = 60;
-/** How many of its outermost Items a larger one is told by. */
+/** How many of its outermost Items a larger one is told by, and of its outermost groups a grid. */
 const outermost = 10;
 /** How many value columns a larger one is told across; past them, by its grand total's. */
 const across = 6;
@@ -27,7 +29,8 @@ const elsewhere = 'computed where its data is held, on a server, so its figures 
 
 /**
  * The key figures of a Board, as its views show them now (ADR-0761): a line for each view in the layout's order, a
- * pivot's followed by its report as a table. What the user changed is in them, and what a link narrows. A view over a
+ * pivot's followed by its report as a table, and a grid's that gathers or totals its rows by the figures of its outermost
+ * groups and of its total (ADR-0801). What the user changed is in them, and what a link narrows. A view over a
  * source held on a server is said to be, except a Figure View, whose answer the Board holds. Written in the invariant
  * culture, whatever locale the Board is drawn in; no row of the data is in it, and its length is bounded by what the
  * Board shows. The counterpart of C#'s `BoardSpec.SayFigures`.
@@ -86,13 +89,17 @@ function pointSaid({ text, at }: FigureTrendPoint): string {
 function grid(view: BoundGridView): string {
     const { snapshot } = view;
     if (snapshot === undefined) return `: ${elsewhere}`;
-    const rows = view.source.snapshot().window.map(row => row.at);
+    const { grid: spec } = view.view;
+    const { window } = view.source.snapshot();
+    // Every row the grid holds is under one of its outermost groups, open or closed; without groups each is in the window.
+    const groups = window.filter(row => row.kind === 'group').filter(row => row.level === 0);
+    const rows = (spec.groupBy.length === 0 ? window.filter(row => row.kind === 'detail') : groups.flatMap(group => group.rows)).map(row => row.at);
     const parts = [rows.length === snapshot.rowCount ? count(rows.length, 'row') : `${grouped(rows.length)} of ${count(snapshot.rowCount, 'row')}`];
     if (rows.length === 0) return `: ${parts.join('')}.`;
-    const numbers = view.columns.flatMap(shown => {
-        const { kind, format, header: named } = defined(view.view.grid.columns.find(column => column.column === shown.name), `column '${shown.name}'`);
-        return isNumber(kind) ? [{ column: snapshot.column(shown.name), named: label(named), format: format === undefined ? integerFormat : format }] : [];
-    });
+    const shown = view.columns.map(({ name }) => specColumn(spec, name));
+    // A column with an Aggregation is told by the table of its figures, below.
+    const numbers = shown.flatMap(({ column, kind, format, header: named, aggregation }) => (aggregation === undefined && isNumberKind(kind)
+        ? [{ column: snapshot.column(column), named: label(named), format: format === undefined ? integerFormat : format }] : []));
     for (const { column, named, format } of numbers.slice(0, numberColumns)) {
         const figures = summed(column, rows);
         const text = (aggregation: Aggregation) => textOf({ result: figures.read(aggregation), rows: rows.length }, format, 'invariant');
@@ -103,24 +110,32 @@ function grid(view: BoundGridView): string {
         else parts.push(`${named} sums to ${text('sum')}, from ${least} to ${text('max')}`);
     }
     if (numbers.length > numberColumns) parts.push(`and ${count(numbers.length - numberColumns, 'more number column')}`);
-    return `: ${parts.join('; ')}.`;
-}
-
-function isNumber(kind: SnapshotKind): boolean {
-    return kind === 'decimal' || kind === 'double' || kind === 'integer';
+    const figured = shown.filter(({ aggregation }) => aggregation !== undefined);
+    if (figured.length === 0) return `: ${parts.join('; ')}.`;
+    const total = window.filter(row => row.kind === 'total');
+    const cells = (row: ShapedGroupRow | ShapedTotalRow) => figured.map(({ column }) => {
+        const held = row.figures.get(column);
+        return held === undefined ? '' : held.text();
+    });
+    const heads = figured.map(column => label(drawnHeader(column)));
+    const [outermostColumn] = spec.groupBy;
+    if (outermostColumn === undefined) {
+        return `: ${[...parts, 'its total row'].join('; ')}:${lined([heads, ...total.map(cells)])}`;
+    }
+    // Its outermost groups, the first of them in the order shown, and its grand total, as a larger pivot's items are told.
+    const by = label(specColumn(spec, outermostColumn).header);
+    const named = pathTexts(spec, columnsIn(snapshot, spec, 'invariant'));
+    parts.push(groups.length > outermost ? `the first ${String(outermost)} of ${count(groups.length, 'group')} of ${by}` : `each group of ${by}`);
+    return `: ${parts.join('; ')}:${lined([
+        [by, ...heads],
+        ...groups.slice(0, outermost).map(group => [...named(group).map(label), ...cells(group)]),
+        ...total.map(row => ['Total', ...cells(row)]),
+    ])}`;
 }
 
 function summed(column: SnapshotColumn, rows: readonly number[]): AggregateAccumulator {
     const sum = new AggregateAccumulator(aggregatePartsOf('sum') | aggregatePartsOf('min'));
-    for (const row of rows) {
-        switch (column.kind) {
-            case 'decimal': { const value = column.valueAt(row); if (value !== null) sum.addExact(value); break; }
-            case 'integer': { const value = column.valueAt(row); if (value !== null) sum.addExact(decimalOfWhole(value)); break; }
-            case 'double': { const value = column.valueAt(row); if (value !== null) sum.addDouble(value); break; }
-            case 'text': case 'date': case 'boolean': throw new Error(`Internal: column '${column.name}' is not a number.`);
-            default: unreachable(column);
-        }
-    }
+    for (const row of rows) foldSnapshotValue(sum, column.valueAt(row), column.kind);
     return sum;
 }
 
@@ -166,7 +181,12 @@ function table(report: PivotReport, rows: PivotReport['rows'], columns: readonly
         ...row.labels.map(one => (one.text === undefined ? '' : label(one.text))),
         ...columns.map(c => { const value = report.valueAt(row, c); return value === undefined ? '' : value.text; }),
     ]);
-    return [heads, ...lines].map(cells => `\n  ${cells.join(' | ')}`.trimEnd()).join('');
+    return lined([heads, ...lines]);
+}
+
+// Lines of cells, each on its own line under what they are the figures of.
+function lined(lines: readonly (readonly string[])[]): string {
+    return lines.map(cells => `\n  ${cells.join(' | ')}`.trimEnd()).join('');
 }
 
 // A value column's header with those over it, outermost first: `Q3 / Sum of pnl`.

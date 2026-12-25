@@ -11,16 +11,17 @@ namespace ExGrid.Components;
 /// </summary>
 internal sealed record RowPaint<TRow>(
     CellStateOf<TRow>? CellState, Func<TRow, RowKind>? RowKind, CellAppearanceOf<TRow>? Appearance, CellChangeOf<TRow>? ChangedAt, IRowMarks<TRow>? Marks,
-    Func<TRow, bool?>? RowOpen, Func<TRow, int>? RowDepth)
+    Func<TRow, bool?>? RowOpen, Func<TRow, string?>? RowToggleLabel, Func<TRow, int>? RowDepth)
 {
     /// <summary>Whether every answer is the same function as <paramref name="other"/>'s, by identity: another delegate
     /// is another judgement, whatever its target and method (ADR-0003), as a <c>CellState</c> is.</summary>
     internal bool Same(RowPaint<TRow> other) => ReferenceEquals(CellState, other.CellState) && ReferenceEquals(RowKind, other.RowKind)
         && ReferenceEquals(Appearance, other.Appearance) && ReferenceEquals(ChangedAt, other.ChangedAt) && ReferenceEquals(Marks, other.Marks)
-        && ReferenceEquals(RowOpen, other.RowOpen) && ReferenceEquals(RowDepth, other.RowDepth);
+        && ReferenceEquals(RowOpen, other.RowOpen) && ReferenceEquals(RowToggleLabel, other.RowToggleLabel) && ReferenceEquals(RowDepth, other.RowDepth);
 
-    /// <summary>Writes the row's kind where it is not Detail, whether it is marked, whether its toggle shows it open, how deep it stands where it is not outermost, each cell's appearance where any is
-    /// other than none, and when each cell changed where any did.</summary>
+    /// <summary>Writes the row's kind where it is not Detail, whether it is marked, whether its toggle shows it open and the
+    /// name the toggle is called by where it is given one, how deep it stands where it is not outermost, each cell's
+    /// appearance where any is other than none, and when each cell changed where any did.</summary>
     internal void WriteRow(Utf8JsonWriter json, TRow row, IReadOnlyList<GridColumn<TRow>> columns)
     {
         var kind = RowKind?.Invoke(row) ?? Rows.RowKind.Detail;
@@ -31,7 +32,11 @@ internal sealed record RowPaint<TRow>(
         if (Marks is { } marks)
             json.WriteBoolean("m", kind == Rows.RowKind.Detail && marks.IsMarked(row));
         if (RowOpen?.Invoke(row) is { } open)
+        {
             json.WriteBoolean("e", open);
+            if (RowToggleLabel?.Invoke(row) is { } label)
+                json.WriteString("l", label);
+        }
         if (RowDepth?.Invoke(row) is { } depth and not 0)
         {
             if (depth < 0)

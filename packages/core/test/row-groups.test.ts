@@ -121,6 +121,31 @@ describe('GridSource.from with a grouping (ADR-0710): Sort and Filter', () => {
         expect(ids(source)).toEqual(['+Rates', '1', '3', '5', '+Credit', '2', '4']);
     });
 
+    it('ADR-0801: asks orderValue once a group and a column the Sort names, and for no Sort not at all', () => {
+        const asked: string[] = [];
+        const source = sourceOf({ openLevels: 0, orderValue: (group, column) => { asked.push(`${nameOf(group)}.${column}`); return column === 'Book' ? group.rows.length : undefined; } });
+        expect(asked).toEqual([]);
+        source.setSorts([{ column: 'Desk', direction: 'descending' }, { column: 'Book', direction: 'descending' }, { column: 'Amount', direction: 'ascending' }]);
+        expect(asked.toSorted()).toEqual(['Credit.Amount', 'Credit.Book', 'Rates.Amount', 'Rates.Book']);
+        expect(ids(source)).toEqual(['+Rates', '+Credit']);
+    });
+
+    it('ADR-0801: follows live data by orderValue, and refuses by name an answer that is no number, as it was', () => {
+        let answer: (group: GridRowGroup<Line>) => unknown = sumOf;
+        const source = live({ openLevels: 0, orderValue: group => answer(group) as number | undefined });
+        source.setSorts([{ column: 'Book', direction: 'descending' }]);
+        expect(ids(source)).toEqual(['+Rates', '+Credit']);
+        source.apply({ changed: [line('2', 'Credit', 'Bonds', 100)] });
+        expect(ids(source)).toEqual(['+Credit', '+Rates']);
+        const before = source.snapshot();
+        answer = () => Number.NaN;
+        expect(() => { source.setSorts([{ column: 'Amount', direction: 'descending' }]); }).toThrow(/orderValue answered NaN for the group "(Credit|Rates)" and column 'Amount', which is not a finite number/);
+        answer = () => '3';
+        expect(() => { source.setSorts([{ column: 'Amount', direction: 'descending' }]); }).toThrow(/orderValue answered string/);
+        expect(source.snapshot() === before).toBe(true);
+        expect(() => sourceOf({ orderValue: 'Amount' as unknown as () => number })).toThrow(/orderValue is a function/);
+    });
+
     it('filters the rows before it groups them, so a group left with none is gone and the figures are of what is left', () => {
         const source = sourceOf();
         source.setFilter({ columns: { Amount: { clauses: [{ operator: 'greaterThan', value: 10 }] } } });
@@ -175,6 +200,54 @@ describe('GridSource.from with a grouping (ADR-0710): opening, closing and the R
         expect(ids(source)).toEqual(['+Credit', '+Rates']);
         openLevels(2);
         expect(ids(source)).toHaveLength(10);
+    });
+
+    it('ADR-0801: answers the groups opened or closed one by one by their paths, and takes them back', () => {
+        const source = sourceOf({ by: [desk, book], openLevels: 1 });
+        const groups = groupsOf(source);
+        expect(groups.toggled).toEqual([]);
+        groups.setOpen(rowOf(source, '+Rates/Swaps'), true);
+        groups.setOpen(rowOf(source, '+Credit'), false);
+        expect(groups.toggled).toEqual([['Rates', 'Swaps'], ['Credit']]);
+        const shown = ids(source);
+        // One put back as its level has it is not among them.
+        groups.setOpen(rowOf(source, '+Credit'), true);
+        expect(groups.toggled).toEqual([['Rates', 'Swaps']]);
+
+        const later = sourceOf({ by: [desk, book], openLevels: 1 });
+        const was = version(later);
+        groupsOf(later).setToggled([['rates', 'SWAPS'], ['Credit']]);
+        expect(ids(later)).toEqual(shown);
+        expect(version(later)).toBe(was + 1);
+        // Exactly those: a group left out stands as its level does.
+        groupsOf(later).setToggled([['Credit']]);
+        expect(ids(later)).toEqual(['+Credit', '+Rates', '+Rates/Bonds', '+Rates/Swaps']);
+        groupsOf(later).openLevels(1);
+        expect(groupsOf(later).toggled).toEqual([]);
+    });
+
+    it('ADR-0801: keeps a toggled group no row is under, and opens it when one comes', () => {
+        const source = live({ openLevels: 0 });
+        groupsOf(source).setToggled([['FX'], [null]]);
+        expect(ids(source)).toEqual(['+Credit', '+Rates']);
+        expect(groupsOf(source).toggled).toEqual([['FX'], [null]]);
+        source.apply({ added: [line('6', 'FX', 'Spot', 7), line('7', null, 'Spot', 8)] });
+        expect(ids(source)).toEqual(['+Credit', '+FX', '6', '+Rates', '+null', '7']);
+    });
+
+    it('ADR-0801: refuses by name a path that names no group, and stands as it was', () => {
+        const source = sourceOf({ openLevels: 0 });
+        const groups = groupsOf(source);
+        groups.setToggled([['Rates']]);
+        expect(() => { groups.setToggled([['Credit'], ['Rates', 'Swaps']]); }).toThrow('one here holds 2 where the rows are grouped by 1');
+        expect(() => { groups.setToggled([[]]); }).toThrow(RangeError);
+        expect(() => { groups.setToggled([[3]]); }).toThrow("Column 'Desk' (text): the path of a group holds '3' (number) contradicts the declared type.");
+        const text: unknown = ['Rates'];
+        expect(() => { groups.setToggled(text as readonly (readonly unknown[])[]); }).toThrow('a list from the outermost level down');
+        expect(groups.toggled).toEqual([['Rates']]);
+        expect(ids(source)).toEqual(['+Credit', '+Rates', '1', '3', '5']);
+        groups.setBy([book]);
+        expect(groups.toggled).toEqual([]);
     });
 
     it('keeps the version for an edit that moves no row, and moves it for one that moves a row to another group', () => {

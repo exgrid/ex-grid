@@ -145,7 +145,7 @@ async function desks(bound: BoundBoard, id: string): Promise<(string | null)[]> 
             resolve();
         }
     });
-    return source.snapshot().window.map(row => {
+    return source.snapshot().window.filter(row => row.kind === 'detail').map(row => {
         const desk = row.snapshot.column('desk');
         return desk.kind === 'text' ? desk.valueAt(row.at) : null;
     });

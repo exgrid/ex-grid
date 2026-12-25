@@ -543,6 +543,21 @@
             onto its palette and a page on the Built-in Chrome sets itself. A tone on text, a date or a boolean is refused.
         </p>
         <p>
+            <strong>The rows may be gathered into groups and totalled.</strong> <code>"groupBy": ["desk"]</code> names the
+            columns, outermost first, and a column's <code>"aggregation"</code> the figure each group and a last row show in
+            it; <code>"openLevels"</code> says how many levels are open at first, none unless it does, and
+            <code>"grandTotalRow": false</code> leaves the last row out. The rows of a group and of the total are
+            <code>ShapedRow</code>s too, of another <code>Kind</code>: they are none of the Snapshot's, so read
+            <code>Kind</code> before <code>Position</code>, <code>At</code> or <code>Page</code>, and <code>Rows</code> for
+            those they stand for. Hand the grid <code>ShapedGrid.KindOf</code> as its <code>RowKind</code> and the
+            <code>ShapedGrid</code>'s <code>PinnedTrailingRowCount</code>; where there are groups, its
+            <code>RowToggleColumn</code> and <code>RowToggleLabel</code> too, with the source's
+            <a href="exgrid/data#row-groups-and-subtotals"><code>Groups</code></a> answering the toggles, as the Example does.
+            Write <code>"groupBy": ["settles"], "openLevels": 1</code> in its grid and an
+            <code>"aggregation": "sum"</code> on the notional. <a href="exboard#the-draw-board-tool">ExBoard</a> says what
+            each figure is, and draws them for you.
+        </p>
+        <p>
             The data itself may arrive as JSON, which tells no decimal from a double and has no dates. A
             <code>BoardInput</code> declares each column's kind, and <code>FromJson</code> converts by the declaration;
             a value that does not convert is refused by its row and column, never dropped or read as zero. Edit the
@@ -553,7 +568,7 @@
             <code>@@ex-grid/data</code>, and <code>readGridViewSpec</code>, <code>shapedColumns</code> and
             <code>shapedGrid(snapshot, reading)</code>, <code>ShapedGrid.Of</code>'s counterpart, in
             <code>@@ex-grid/board</code>, which answers the same <code>source</code>, <code>columns</code> and
-            <code>pinnedColumnCount</code>; a refusal is a <code>BoardRefusedError</code> naming its path.
+            <code>pinnedColumnCount</code>, and <code>shapedRowKind</code> beside them; a refusal is a <code>BoardRefusedError</code> naming its path.
         </p>
         <DocsExample Title="A grid from JSON, its columns built at run time" Builtin="typeof(ShapedColumns)" Mud="typeof(ShapedColumnsMud)"
                      Files="@(["Examples/Grid/ShapedTrades.cs"])" />

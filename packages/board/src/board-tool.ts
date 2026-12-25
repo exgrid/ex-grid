@@ -13,13 +13,14 @@ import {
 import { aggregationTitle } from '@ex-grid/pivot-engine';
 import { sameSorts, type BoardDiff } from './board-diff';
 import { sayFigures } from './board-figures';
-import { bindBoard, type BindBoardOptions, type BoundBoard, type BoundView } from './bound-board';
+import { bindBoard, type BindBoardOptions, type BoundBoard, type BoundGridView, type BoundView } from './bound-board';
 import { boardInput, boardVersion, readBoard, type BoardReading } from './board-spec';
 import { declarationOf, surfaceRefusal } from './chart-view';
 import { members } from './json-members';
 import {
     figureName, keptText, measureName, trendAxis, whereText, type DifferenceTone, type FigureMeasure, type FigurePart,
 } from './figure-spec';
+import { specColumn } from './grid-view-spec';
 import { defined, unreachable } from './must';
 import { saySheet, saySheetChange } from './sheet-said';
 import { writesSheet } from './sheet-workbook';
@@ -403,7 +404,7 @@ function sayView(view: BoundView): string {
             // A tone is said, since a host whose theme sets no tone colour shows none (ADR-0721).
             const tones = view.view.grid.columns.flatMap(column => column.tone === undefined ? []
                 : [`${column.header} ${toned(column.tone)}`]);
-            return `${named} is a grid of ${rows} over ${view.view.grid.data}, showing ${and(headers)}${tones.length === 0 ? '' : `; ${and(tones)}`}.`;
+            return `${named} is a grid of ${rows} over ${view.view.grid.data}, showing ${and(headers)}${tones.length === 0 ? '' : `; ${and(tones)}`}${gathered(view)}.`;
         }
         case 'pivot': {
             const layout = view.layout;
@@ -457,6 +458,19 @@ function overRows({ data, where }: FigureMeasure): string {
     return ` over ${data}${where.length === 0 ? '' : ` (${whereText(where)})`}`;
 }
 
+// How a grid gathers its rows and what its groups and its total show (ADR-0801), of the columns shown: a figure the user
+// hid is on no row.
+function gathered(view: BoundGridView): string {
+    const { grid } = view.view;
+    const { groupBy, openLevels, grandTotalRow } = grid;
+    const figures = view.columns.map(({ name }) => specColumn(grid, name))
+        .flatMap(column => (column.aggregation === undefined ? [] : [`the ${column.aggregation} of ${column.header}`]));
+    if (groupBy.length === 0) return grandTotalRow && figures.length > 0 ? `; with a total row showing ${and(figures)}` : '';
+    const opened = openLevels === 0 ? 'closed' : openLevels === groupBy.length ? 'open' : `${String(openLevels)} of ${String(groupBy.length)} levels open`;
+    return `; grouped by ${and(groupBy.map(name => specColumn(grid, name).header))}, ${opened}`
+        + (figures.length === 0 ? '' : `, each group ${grandTotalRow ? 'and a total row ' : ''}showing ${and(figures)}`);
+}
+
 function toned(tone: DifferenceTone): string {
     return `toned ${tone === 'sign' ? 'by its sign' : tone === 'negative' ? 'below zero' : 'as a loss where it rises'}`;
 }
@@ -471,8 +485,8 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
         + 'returned, which costs no tokens whatever the data\'s size; only a small table you made yourself is written as its '
         + 'rows, each an array of its values in the declared order. The Board, not the data, is what is saved and run again '
         + 'without you. A Board that cannot be drawn is refused with the path and the reason; an accepted one is answered with the '
-        + 'Board said in words, to check against what was meant, and with the figures its views show: a figure, a pivot\'s report, a grid\'s sums, what a sheet\'s formulas come to and a '
-        + 'chart\'s first, last, least and greatest values. Answer the user from those figures, and never state one you worked out yourself; a large pivot is told by its first ten items, '
+        + 'Board said in words, to check against what was meant, and with the figures its views show: a figure, a pivot\'s report, a grid\'s sums and its groups\', what a sheet\'s formulas come to and a '
+        + 'chart\'s first, last, least and greatest values. Answer the user from those figures, and never state one you worked out yourself; a large pivot or grouped grid is told by its first ten items, '
         + 'so sort it by its value to be told the greatest. To change a Board you drew, send it again whole: what the user changed since is kept where you set nothing anew, '
         + 'and the answer says what was kept and dropped; name views in \'reset\' to drop the user\'s changes on them.',
     inputSchema: String.raw`{
@@ -547,6 +561,10 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
                           "enum": ["sign", "negative"],
                           "description": "A number column toned by its sign: a gain and a loss each, or a loss alone; the colours are the host's theme's."
                         },
+                        "aggregation": {
+                          "enum": ["sum", "count", "average", "max", "min"],
+                          "description": "The figure each group and the grand total show in this column; a text, date or boolean column takes count alone."
+                        },
                         "width": { "type": "number" },
                         "pinned": { "type": "boolean" }
                       }
@@ -559,7 +577,15 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
                       "properties": { "column": { "type": "string" }, "direction": { "enum": ["Ascending", "Descending"] } }
                     }
                   },
-                  "filter": { "type": "object", "description": "A grid filter, in the View State's JSON." }
+                  "filter": { "type": "object", "description": "A grid filter, in the View State's JSON." },
+                  "groupBy": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": { "type": "string" },
+                    "description": "Columns it shows, outermost first: use it when the rows are wanted under each group's figures, and a pivot when the figures alone are."
+                  },
+                  "openLevels": { "type": "integer", "minimum": 0, "description": "How many levels of groups are open at first; left out, every group is closed." },
+                  "grandTotalRow": { "type": "boolean", "description": "A last row of every row's figures, there once a column has an aggregation; false where the groups are not to be added, as currencies are not." }
                 }
               },
               "pivot": {

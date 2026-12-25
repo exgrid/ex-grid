@@ -1,10 +1,25 @@
 // A Snapshot's values handed to the views a Board draws, each in the form that view reads: a Date's ticks as a
 // Temporal PlainDateTime, which the core and ExChart recognise by its tag (C#'s DateTime, which the C# views are
-// handed), and a table a chart reads, of the columns an input declares.
+// handed), a table a chart reads, of the columns an input declares, a value folded into a figure, and a value that names a
+// group in the form a grid's cell holds it, there and back.
 
 import type { ChartData } from '@ex-grid/chart';
-import { plainDateTimeOf } from '@ex-grid/core';
-import type { BoardInput, Snapshot, SnapshotColumn } from '@ex-grid/data';
+import { gridNumberOf, plainDateTimeOf } from '@ex-grid/core';
+import {
+    decimalOfWhole, ticksOfTemporal, type AggregateAccumulator, type BoardInput, type Snapshot, type SnapshotColumn, type SnapshotKind,
+} from '@ex-grid/data';
+import type { BoardValue } from './link-condition';
+import { decimalOfNumber } from './tagged-filter';
+
+/** Folds a value of a column of `kind` into `sum`: a Blank is in no figure, and what is no number is counted alone. */
+export function foldSnapshotValue(sum: AggregateAccumulator, value: ReturnType<SnapshotColumn['valueAt']>, kind: SnapshotKind): void {
+    if (value === null) return;
+    if (typeof value === 'object') sum.addExact(value);
+    else if (typeof value === 'number') sum.addDouble(value);
+    // A date is a whole number of ticks and never a number (ADR-0060).
+    else if (typeof value === 'bigint' && kind === 'integer') sum.addExact(decimalOfWhole(value));
+    else sum.addOther();
+}
 
 /** The value of `column` at `row` in the form a chart reads: a Date as a `PlainDateTime`, every other value as the
  * Snapshot hands it out. */
@@ -30,4 +45,24 @@ export function declaredChartData(snapshot: Snapshot, input: BoardInput, rows: r
             return chartValueAt(column, at);
         },
     });
+}
+
+/** `value` as a grid's cell of a column of `kind` holds it: a Decimal as the number a grid reads it as, a Date as a
+ * `PlainDateTime`, every other as the Snapshot hands it out. */
+export function gridValueOf(value: BoardValue, kind: SnapshotKind): unknown {
+    if (typeof value === 'bigint' && kind === 'date') return plainDateTimeOf(value);
+    return typeof value === 'object' && value !== null ? gridNumberOf(value) : value;
+}
+
+/** What {@link gridValueOf} was handed for `held`. A Decimal comes back whole: a grid shows none it would round. */
+export function boardValueOf(held: unknown, kind: SnapshotKind): BoardValue {
+    if (held === null || typeof held === 'string' || typeof held === 'boolean' || typeof held === 'bigint') return held;
+    if (typeof held === 'number') {
+        const value = kind === 'decimal' ? decimalOfNumber(held) : held;
+        if (value !== undefined) return value;
+    } else if (typeof held === 'object') {
+        const ticks = ticksOfTemporal(held);
+        if (ticks !== undefined) return ticks;
+    }
+    throw new Error(`Internal: a grid holds a ${typeof held} for a value of kind ${kind}.`);
 }

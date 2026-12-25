@@ -287,7 +287,9 @@
         <p>
             The Filter comes first, so every figure is of the rows it leaves. A Sort orders the rows within a group, and
             the groups by what their own rows show: sort by an amount, and the desk with the largest subtotal comes
-            first. Where the Sort does not decide, groups stand in the order of their names.
+            first. Where the Sort does not decide, groups stand in the order of their names. A figure that is not a value of
+            its column's type, such as a count in a column of text, cannot be sorted by as it is: answer the number to order
+            a group by with <code>OrderValue</code> (<code>orderValue</code> in ExGrid for React).
         </p>
         <p>
             Three parameters put a toggle in the grid. <code>RowToggleColumn</code> names the column it stands in,
@@ -295,8 +297,12 @@
             <kbd>Space</kbd> with the Focus in its cell. The grid opens nothing itself. The source holds what is open in
             its <code>Groups</code>: hand the first question to <code>Groups.IsOpen</code> and the answer to
             <code>Groups.SetOpen</code>. <code>Groups.OpenLevels</code> opens so many levels at once, and
-            <code>Groups.SetBy</code> groups by other columns. The Focus stays on the row you toggled; the rest of the
-            Selection is dropped, since the rows under it have moved.
+            <code>Groups.SetBy</code> groups by other columns. To open the same groups another day, keep
+            <code>Groups.Toggled</code>, the groups opened or closed one by one, each by its values, and hand it to
+            <code>Groups.SetToggled</code>; a group with no rows that day is kept until it has some. The Focus stays on the row you toggled; the rest of the
+            Selection is dropped, since the rows under it have moved. A screen reader is told the toggle as "Expand" or
+            "Collapse" and the cell's text; where that text is the same on several rows, <code>RowToggleLabel</code>
+            (<code>rowToggleLabel</code>) names each row in its place.
         </p>
         <p>
             A fourth, <code>RowDepth</code>, says how deep a row stands, and the grid sets its toggle and its text in by

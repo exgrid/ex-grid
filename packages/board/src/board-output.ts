@@ -69,26 +69,28 @@ export class BoardOutput {
      * a Date as `yyyy-MM-dd`, or with its time where it has one.
      */
     toJson(): string {
-        const values = this.condition.values.map(tuple => `[${tuple.map((value, i) => written(value, this.#kinds[i])).join(',')}]`);
+        const values = this.condition.values.map(tuple => `[${tuple.map((value, i) => valueJson(value, this.#kinds[i], JSON.stringify, JSON.stringify)).join(',')}]`);
         return `{"output":${JSON.stringify(this.name)},"input":${JSON.stringify(this.input)},"version":${this.sourceVersion},`
             + `"on":[${this.condition.on.map(name => JSON.stringify(name)).join(',')}],"values":[${values.join(',')}]}`;
     }
 }
 
-function written(value: BoardValue, kind: SnapshotKind | undefined): string {
+/** @internal A value of a column of `kind` as an output's JSON writes it ({@link BoardOutput.toJson}): a text and a finite
+ * double as `text` and `double` write them, a date as its text, and every other as JSON has it. */
+export function valueJson(value: BoardValue, kind: SnapshotKind | undefined, text: (value: string) => string, double: (value: number) => string): string {
     if (value === null) return 'null';
     switch (typeof value) {
-        case 'string': return JSON.stringify(value);
+        case 'string': return text(value);
         case 'boolean': return value ? 'true' : 'false';
         case 'number': {
-            if (Number.isFinite(value)) return JSON.stringify(value);
+            if (Number.isFinite(value)) return double(value);
             // JSON has no NaN or infinity: written as .NET writes them, never as a number.
             return Number.isNaN(value) ? '"NaN"' : value > 0 ? '"Infinity"' : '"-Infinity"';
         }
         case 'bigint': {
             if (kind !== 'date') return value.toString();
-            const text = ticksText(value);
-            return JSON.stringify(text.endsWith('T00:00:00') ? text.slice(0, -'T00:00:00'.length) : text);
+            const date = ticksText(value);
+            return text(date.endsWith('T00:00:00') ? date.slice(0, -'T00:00:00'.length) : date);
         }
         case 'object': return decimalText(value);
         case 'function':

@@ -1,3 +1,5 @@
+@using ExGrid.Rows
+
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; font-size: 13px">
     <label>Input<textarea rows="9" style="width: 100%; font-family: monospace" @bind="_input"></textarea></label>
     <label>Data<textarea rows="9" style="width: 100%; font-family: monospace" @bind="_data"></textarea></label>
@@ -12,6 +14,9 @@
 {
     @* A new ShapedGrid is a new source and a new column list, so the grid starts again. *@
     <ExGrid @key="grid" TRow="ShapedRow" Source="grid.Source" Columns="grid.Columns" PinnedColumnCount="grid.PinnedColumnCount"
+            RowKind="ShapedGrid.KindOf" PinnedTrailingRowCount="grid.PinnedTrailingRowCount" RowToggleColumn="@grid.RowToggleColumn"
+            RowOpen="@(grid.Source.Groups is { } groups ? groups.IsOpen : null)" RowToggleLabel="grid.RowToggleLabel"
+            OnRowToggled="Toggled(grid)"
             ViewportHeight="180" ViewportWidth="ViewportSize.Stretch" />
 }
 
@@ -26,4 +31,9 @@
 
     // A refusal takes the last grid off the screen: what is shown is what the texts say.
     private void Draw() => (_grid, _refusal) = ShapedTrades.Build(_input, _data, _spec);
+
+    // The source opens and closes its groups; a spec without groups has no toggle to hear, and the grid takes none.
+    private EventCallback<RowToggled<ShapedRow>> Toggled(ShapedGrid grid) => grid.Source.Groups is { } groups
+        ? EventCallback.Factory.Create<RowToggled<ShapedRow>>(this, toggled => groups.SetOpen(toggled.Row, toggled.Open))
+        : default;
 }
