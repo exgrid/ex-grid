@@ -1,1 +1,25 @@
 #nullable enable
+ExPivot.MudBlazor.MudPivotChrome.ConditionalFormats(ExPivot.Chrome.PivotConditionalFormatsView! view) -> Microsoft.AspNetCore.Components.RenderFragment?
+ExPivot.MudBlazor.MudPivotChrome.EmptyCells(ExPivot.Chrome.PivotEmptyCellsView! view) -> Microsoft.AspNetCore.Components.RenderFragment?
+ExPivot.MudBlazor.MudPivotChrome.Group(ExPivot.Chrome.PivotGroupView! view) -> Microsoft.AspNetCore.Components.RenderFragment?
+ExPivot.MudBlazor.MudPivotChrome.SaveReport(ExPivot.Chrome.PivotSaveReportView! view) -> Microsoft.AspNetCore.Components.RenderFragment?
+ExPivot.MudBlazor.MudPivotScriptConditionalFormats
+ExPivot.MudBlazor.MudPivotScriptConditionalFormats.MudPivotScriptConditionalFormats() -> void
+ExPivot.MudBlazor.MudPivotScriptConditionalFormats.View.get -> ExPivot.Chrome.PivotConditionalFormatsView!
+ExPivot.MudBlazor.MudPivotScriptConditionalFormats.View.set -> void
+ExPivot.MudBlazor.MudPivotScriptEmptyCells
+ExPivot.MudBlazor.MudPivotScriptEmptyCells.MudPivotScriptEmptyCells() -> void
+ExPivot.MudBlazor.MudPivotScriptEmptyCells.View.get -> ExPivot.Chrome.PivotEmptyCellsView!
+ExPivot.MudBlazor.MudPivotScriptEmptyCells.View.set -> void
+ExPivot.MudBlazor.MudPivotScriptGroup
+ExPivot.MudBlazor.MudPivotScriptGroup.MudPivotScriptGroup() -> void
+ExPivot.MudBlazor.MudPivotScriptGroup.View.get -> ExPivot.Chrome.PivotGroupView!
+ExPivot.MudBlazor.MudPivotScriptGroup.View.set -> void
+ExPivot.MudBlazor.MudPivotScriptSaveReport
+ExPivot.MudBlazor.MudPivotScriptSaveReport.MudPivotScriptSaveReport() -> void
+ExPivot.MudBlazor.MudPivotScriptSaveReport.View.get -> ExPivot.Chrome.PivotSaveReportView!
+ExPivot.MudBlazor.MudPivotScriptSaveReport.View.set -> void
+~override ExPivot.MudBlazor.MudPivotScriptConditionalFormats.BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder) -> void
+~override ExPivot.MudBlazor.MudPivotScriptEmptyCells.BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder) -> void
+~override ExPivot.MudBlazor.MudPivotScriptGroup.BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder) -> void
+~override ExPivot.MudBlazor.MudPivotScriptSaveReport.BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder) -> void
