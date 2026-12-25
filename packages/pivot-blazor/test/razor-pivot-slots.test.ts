@@ -84,6 +84,10 @@ function entryOf(area: 'rows' | 'values', index: number, caption: string, menuOp
     };
 }
 
+function choice(value: string, label: string): { readonly value: string; readonly label: string; readonly enabled: boolean } {
+    return { value, label, enabled: true };
+}
+
 describe('ExPivot\'s Razor slots', () => {
     it('ADR-0410 section 2: the toolbar\'s presses run its callbacks, and its controls and anchors are handed in by name and back as it goes', () => {
         const dotnet = new FakeDotNet();
@@ -237,7 +241,8 @@ describe('ExPivot\'s Razor slots', () => {
             label: id => id, focusRequest: 0, takeFocus: () => undefined, apply: () => undefined, cancel: () => undefined, innerPopupChanged: () => undefined,
             setCaption: text => { change({ caption: text }); },
             setAggregation: aggregation => { change({ aggregation, caption: aggregation === 'count' ? 'Count of Amount' : 'Sum of Amount' }); },
-            setShowValuesAs: () => undefined, setNumberFormat: text => { change({ numberFormat: text }); },
+            setShowValuesAs: () => undefined, setBaseField: field => { change({ baseField: field, baseItem: 'previous' }); }, setBaseItem: item => { change({ baseItem: item }); },
+            setNumberFormat: text => { change({ numberFormat: text }); },
         };
         mountOf(slots, 'valueFieldSettings')(slotted(), panel);
         const contents = rendered(
@@ -258,6 +263,44 @@ describe('ExPivot\'s Razor slots', () => {
         const sent = dotnet.calls.filter(call => call.method === 'UpdateSlot').map(call => JSON.parse(String(call.args[2])) as { caption: string });
         expect(sent.length).toBeGreaterThan(0);
         expect(sent.every(each => each.caption === 'Sum of Amount')).toBe(true);
+        slots.dispose();
+    });
+
+    it('ADR-0780: Value Field Settings… hands the Base Field and the Base Item over where the calculation takes them, and each is chosen in the browser', () => {
+        const dotnet = new FakeDotNet();
+        const slots = new RazorPivotSlots(dotnet, { pivot: ['valueFieldSettings'], grid: [] }, noGrids);
+        const listeners = new Set<() => void>();
+        const plain: PivotValueFieldSettingsView = {
+            sourceCaption: 'Amount', caption: 'Sum of Amount', aggregation: 'sum', aggregations: [], showValuesAs: 'noCalculation', showValuesAsChoices: [],
+            numberFormat: '', numberFormatPlaceholder: 'General', sample: '1234.5',
+        };
+        let view = plain;
+        const change = (next: PivotValueFieldSettingsView): void => {
+            view = next;
+            for (const listener of listeners) listener();
+        };
+        const heard: string[] = [];
+        const panel: PivotValueFieldSettingsSlotContext = {
+            view: () => view, subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+            label: id => id, focusRequest: 0, takeFocus: () => undefined, apply: () => undefined, cancel: () => undefined, innerPopupChanged: () => undefined,
+            setCaption: () => undefined, setAggregation: () => undefined, setShowValuesAs: () => undefined, setNumberFormat: () => undefined,
+            setBaseField: field => { heard.push(`field ${field}`); }, setBaseItem: item => { heard.push(`item ${item}`); },
+        };
+        mountOf(slots, 'valueFieldSettings')(slotted(), panel);
+        change({
+            ...plain, showValuesAs: 'differenceFrom', baseField: 'Desk', baseFields: [choice('Region', 'Region'), choice('Desk', 'Desk')],
+            baseItem: 'text:FX', baseItems: [choice('previous', '(previous)'), choice('text:FX', 'FX')], baseItemNote: 'Loading…',
+        });
+        const sent = dotnet.calls.filter(call => call.method === 'MountSlot' || call.method === 'UpdateSlot').map(call => String(call.args.at(-1)));
+        expect(sent.some(json => json.includes('"baseField":null,"baseItem":null'))).toBe(true);
+        expect(sent.at(-1)).toContain('"baseField":{"label":"base-field","chosen":"Desk","choices":[{"value":"Region","label":"Region","enabled":true,"reason":null},{"value":"Desk","label":"Desk","enabled":true,"reason":null}],"note":null}');
+        expect(sent.at(-1)).toContain('"baseItem":{"label":"base-item","chosen":"text:FX","choices":[{"value":"previous","label":"(previous)","enabled":true,"reason":null},{"value":"text:FX","label":"FX","enabled":true,"reason":null}],"note":"Loading…"}');
+        const contents = rendered(
+            '<input data-ex-pivot-text="caption"><input data-ex-pivot-text="number-format">'
+            + '<select data-ex-pivot-choice="base-field"><option value="Region">Region</option></select><select data-ex-pivot-choice="base-item"><option value="previous">(previous)</option></select>', 1);
+        slots.rendered(1, 1, contents);
+        for (const select of contents.querySelectorAll('select')) select.dispatchEvent(new Event('change', { bubbles: true }));
+        expect(heard).toEqual(['field Region', 'item previous']);
         slots.dispose();
     });
 

@@ -237,10 +237,6 @@ internal sealed class PivotReport
                 "whose Value Fields and Items it names. Read a row through the report it came from.", nameof(row));
     }
 
-    internal PivotReport WithCube(PivotCube cube)
-        => new(cube, Layout, Options, new CellReader(cube, _reader.Values), LabelColumns, ValueColumns,
-            HeaderSpans, HeaderTierCount, Rows, Lineage);
-
     internal PivotValue? Compute(PivotReportRow row, int valueColumn)
     {
         if (!row.CarriesValues)
@@ -252,22 +248,9 @@ internal sealed class PivotReport
         if (value.IsEmpty)
             return null;
         var plan = _reader.Values[vf];
-        return PivotValue.From(value, plan.NumberFormat, plan.ShowValuesAs != PivotShowValuesAs.NoCalculation, Culture);
-    }
-
-    /// <summary>A Value Field's value at a row's total across the columns, as shown — what an
-    /// order by that Value Field compares (ADR-0060). Null for an empty or error value.</summary>
-    internal double? TotalOf(PivotReportRow row, int vf)
-    {
-        var value = _reader.Shown(row.Node, Cube.ColumnRoot, vf);
-        return value.IsEmpty || value.IsError ? null : value.Number;
+        return PivotValue.From(value, plan.NumberFormat, plan.ShowValuesAs.IsPercentage(), Culture);
     }
 }
-
-/// <summary>A resolved Value Field: the cube's accumulation it reads, its Aggregation, its unique
-/// caption, how it is shown and in what format.</summary>
-internal sealed record ValueFieldPlan(
-    int Source, PivotAggregation Aggregation, string Caption, PivotShowValuesAs ShowValuesAs, string? NumberFormat);
 
 /// <summary>
 /// One row of a Pivot Report (ADR-0060): what it stands for, its labels — one per label column —

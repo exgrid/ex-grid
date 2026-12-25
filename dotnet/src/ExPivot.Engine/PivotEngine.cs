@@ -303,6 +303,10 @@ public static class PivotEngine
                 throw new InvalidOperationException($"The Value Field of '{value.Field}' has an unknown Aggregation ({value.Aggregation}).");
             if (!Enum.IsDefined(value.ShowValuesAs))
                 throw new InvalidOperationException($"The Value Field of '{value.Field}' has an unknown Show Values As ({value.ShowValuesAs}).");
+            if (value.BaseProblem is { } wrongBase)
+                throw new InvalidOperationException(wrongBase);
+            if (value.TakenBaseField is { } baseField && !declared.ContainsKey(baseField))
+                throw new InvalidOperationException($"The Value Field of '{value.Field}' names the Base Field '{baseField}', and no Pivot Field of that name is declared (ADR-0060).");
             if (value.NumberFormat is { } format && PivotNumberFormat.Check(format) is { } problem)
                 throw new InvalidOperationException($"The Value Field of '{value.Field}' has the number format '{format}', which {problem} (ADR-0060).");
         }

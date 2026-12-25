@@ -23,6 +23,11 @@ const calculations: readonly (readonly [PivotShowValuesAs, string])[] = [
     ['noCalculation', 'No Calculation'],
 ];
 
+// What the list offers: a calculation the user chose in Value Field Settings… beyond these is offered as it stands.
+function offered(shown: PivotShowValuesAs): readonly (readonly [PivotShowValuesAs, string])[] {
+    return calculations.some(([value]) => value === shown) ? calculations : [...calculations, [shown, 'As chosen in Value Field Settings…']];
+}
+
 // The layout is immutable: the second Value Field changed is a new one, in a new layout.
 function showingAs(layout: PivotLayout, showValuesAs: PivotShowValuesAs): PivotLayout {
     return { ...layout, values: layout.values.map((value, i) => (i === 1 ? { ...value, showValuesAs } : value)) };
@@ -39,7 +44,7 @@ export default function ShowValuesAsMantine(): ReactElement {
         <>
             {second === undefined ? <Text size="sm" mb="sm">Put a second value in Values to choose how it is shown.</Text> : (
                 <NativeSelect label="Show the second Revenue as" w={240} mb="sm" value={second.showValuesAs}
-                    data={calculations.map(([value, label]) => ({ value, label }))}
+                    data={offered(second.showValuesAs).map(([value, label]) => ({ value, label }))}
                     onChange={event => { setLayout(showingAs(layout, event.currentTarget.value as PivotShowValuesAs)); }} />
             )}
             <MantinePivot withBorder source={source} layout={layout} onLayoutChanged={({ layout: next }) => { setLayout(next); }} viewportHeight={340} />

@@ -1714,6 +1714,12 @@ function panelList(root: HTMLElement, index = 0): HTMLSelectElement | undefined 
     return panel(root).querySelectorAll<HTMLSelectElement>('.ex-pivot-select')[index];
 }
 
+/** Value Field Settings…' lists after the Aggregation and Show Values As, each by its label, its choice and its options. */
+function baseLists(root: HTMLElement): (readonly [string | null | undefined, string, readonly string[]])[] {
+    return [...panel(root).querySelectorAll<HTMLSelectElement>('.ex-pivot-select')].slice(2)
+        .map(select => [select.parentElement?.querySelector('span')?.textContent, select.value, [...select.options].map(option => option.textContent)]);
+}
+
 function press(root: HTMLElement, className: string): void {
     const button = panel(root).querySelector<HTMLButtonElement>(`.${className}`);
     if (button === null) throw new Error(`The panel has no ${className}.`);
@@ -1833,6 +1839,81 @@ describe('ExPivot\'s panels (ADR-0061)', () => {
         expect(options.find(option => option.value === 'average')?.disabled).toBe(true);
         expect(options.find(option => option.value === 'count')?.disabled).toBe(false);
         expect([...panel(root).querySelectorAll('.ex-pivot-not-offered')].map(note => note.textContent)).toContain('The source does not answer Average.');
+    });
+
+    it('ADR-0780: Show Values As offers a Base Field and a Base Item only where the calculation takes them, and OK says them', async () => {
+        const { root, view } = mount({ source: local(), layout: createPivotLayout({ rows: ['Region', 'Desk'], values: ['Amount'] }) });
+        await settled();
+        entryButton(root, 'values', 0).click();
+        command(root, 'Value Field Settings…').click();
+        expect(baseLists(root)).toEqual([]);
+        choose(panelList(root, 1), 'runningTotalIn');
+        const fieldsListed = ['Base field', 'Region', ['Region', 'Desk', 'Amount']];
+        expect(baseLists(root)).toEqual([fieldsListed]);
+        expect(panel(root).querySelector('.ex-pivot-sample')?.textContent).toBe('Sample: -1234.5678');
+        choose(panelList(root, 1), 'percentDifferenceFrom');
+        await settled();
+        expect(baseLists(root)).toEqual([fieldsListed, ['Base item', 'previous', ['(previous)', '(next)', 'EU', 'US']]]);
+        expect(panel(root).querySelector('.ex-pivot-sample')?.textContent).toBe('Sample: 12.34%');
+        choose(panelList(root, 3), 'text:US');
+        // Another Base Field's Items are its own, and an Item chosen of the field before it is chosen again.
+        choose(panelList(root, 2), 'Desk');
+        await settled();
+        expect(baseLists(root)[1]).toEqual(['Base item', 'previous', ['(previous)', '(next)', 'Credit', 'FX', 'Rates']]);
+        const keyboard = panelList(root, 3);
+        keyboard?.focus();
+        choose(keyboard, 'text:RATES');
+        expect(document.activeElement).toBe(keyboard);
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(view.shownLayout.values[0]).toEqual({
+            field: 'Amount', aggregation: 'sum', showValuesAs: 'percentDifferenceFrom', baseField: 'Desk', baseItem: { kind: 'text', value: 'Rates' },
+        });
+
+        // Opened again, it shows what the Value Field says; a calculation that takes neither says neither.
+        entryButton(root, 'values', 0).click();
+        command(root, 'Value Field Settings…').click();
+        await settled();
+        expect(baseLists(root).map(([, chosen]) => chosen)).toEqual(['Desk', 'text:RATES']);
+        choose(panelList(root, 1), 'index');
+        expect(baseLists(root)).toEqual([]);
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(view.shownLayout.values[0]).toEqual({ field: 'Amount', aggregation: 'sum', showValuesAs: 'index' });
+    });
+
+    it('ADR-0780: while the Base Field\'s Items are on their way the Item chosen stays listed, and why they cannot be listed is said under it', async () => {
+        const behind = local();
+        let answer: (() => void) | undefined;
+        const source: PivotSource = {
+            fields: behind.fields,
+            features: behind.features,
+            aggregate: (query, signal) => behind.aggregate(query, signal),
+            details: (query, signal) => behind.details(query, signal),
+            items: async (query, signal) => {
+                if (query.field === 'Amount') return PivotItemPage.refused({ kind: 'unknownField', message: 'Amount is not listed here.' });
+                await new Promise<void>(resolve => { answer = resolve; });
+                return behind.items(query, signal);
+            },
+        };
+        const layout = createPivotLayout({
+            rows: ['Desk'], values: [{ field: 'Amount', showValuesAs: 'differenceFrom', baseField: 'Desk', baseItem: { kind: 'text', value: 'FX' } }],
+        });
+        const { root } = mount({ source, layout });
+        await settled();
+        entryButton(root, 'values', 0).click();
+        command(root, 'Value Field Settings…').click();
+        await settled();
+        const note = (): string | null | undefined => panel(root).querySelector('.ex-pivot-note:not(.ex-pivot-not-offered)')?.textContent;
+        expect([baseLists(root)[1], note()]).toEqual([['Base item', 'text:FX', ['(previous)', '(next)', 'FX']], 'Loading…']);
+        defined(answer, 'the Items asked for')();
+        await settled();
+        expect([baseLists(root)[1], note()]).toEqual([['Base item', 'text:FX', ['(previous)', '(next)', 'Credit', 'FX', 'Rates']], undefined]);
+        choose(panelList(root, 2), 'Amount');
+        await settled();
+        expect(baseLists(root)[1]).toEqual(['Base item', 'previous', ['(previous)', '(next)']]);
+        expect(note()).toBe('The source refused to answer: Amount is not listed here.');
+        press(root, 'ex-pivot-cancel');
     });
 });
 

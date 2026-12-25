@@ -232,6 +232,18 @@ export interface PivotValueFieldSettingsView {
     readonly showValuesAs: PivotShowValuesAs;
     /** Every Show Values As, with its name. */
     readonly showValuesAsChoices: readonly PivotChoice<PivotShowValuesAs>[];
+    /** The draft's Base Field, by its name; absent where Show Values As takes none (ADR-0780). */
+    readonly baseField?: string;
+    /** Every Pivot Field a Base Field is chosen from; absent where Show Values As takes none. */
+    readonly baseFields?: readonly PivotChoice<string>[];
+    /** The draft's Base Item, as its choice's value; absent where Show Values As takes none (ADR-0780). */
+    readonly baseItem?: string;
+    /** (previous), (next) and the Base Field's Items; absent where Show Values As takes no Base Item. The same list
+     * while it has not changed. */
+    readonly baseItems?: readonly PivotChoice<string>[];
+    /** What to say under the Base Item: that the Items are on their way, that there are more than are listed, or why
+     * they cannot be; absent otherwise. */
+    readonly baseItemNote?: string;
     /** The draft's number format, as typed; empty for General. */
     readonly numberFormat: string;
     /** What an empty number format means, the field's placeholder: General. */
@@ -253,6 +265,10 @@ export interface PivotValueFieldSettingsSlotContext extends PivotPanelSlotContex
     readonly setAggregation: (aggregation: PivotAggregation) => void;
     /** Sets the draft's Show Values As. */
     readonly setShowValuesAs: (showValuesAs: PivotShowValuesAs) => void;
+    /** Sets the draft's Base Field, by a choice's value (ADR-0780). */
+    readonly setBaseField: (field: string) => void;
+    /** Sets the draft's Base Item, by a choice's value: one the list no longer holds changes nothing. */
+    readonly setBaseItem: (item: string) => void;
     /** The number format as typed. */
     readonly setNumberFormat: (text: string) => void;
 }

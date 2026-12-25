@@ -68,10 +68,21 @@ public class IncrementalOracleTests
         {
             // Every Aggregation and every Show Values As, cycled across the layouts drawn.
             var aggregation = (PivotAggregation)((ordinal * 3 + v) % Enum.GetValues<PivotAggregation>().Length);
-            var show = (PivotShowValuesAs)((ordinal + v) % Enum.GetValues<PivotShowValuesAs>().Length);
+            var show = (PivotShowValuesAs)((ordinal * 4 + v) % Enum.GetValues<PivotShowValuesAs>().Length);
+            // Mostly a Base Field the layout places, and a Base Item it may not have (ADR-0780).
+            string[] places = [.. rows, .. columns, .. rows, .. columns, "Qty"];
+            var baseField = places[random.Next(places.Length)];
+            var baseItem = random.Next(3) switch
+            {
+                0 => PivotBaseItem.Previous,
+                1 => PivotBaseItem.Next,
+                _ => PivotBaseItem.Of(ItemOf(baseField, random)),
+            };
             return new PivotValueField(ValueFields[random.Next(ValueFields.Length)], aggregation)
             {
                 ShowValuesAs = show,
+                BaseField = show.TakesBaseField() ? baseField : null,
+                BaseItem = show.TakesBaseItem() ? baseItem : null,
                 NumberFormat = Formats[random.Next(Formats.Length)],
             };
         }).ToArray();

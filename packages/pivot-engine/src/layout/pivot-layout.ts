@@ -5,8 +5,9 @@
 // engine's default, so a layout made here and one made in C# from the same choices are the same layout.
 
 import { itemKeysEqual, pivotItemKey, type PivotItemKey } from '../items/item-key';
-import type {
-    PivotAggregation, PivotArea, PivotAxis, PivotLabelComparison, PivotReportForm, PivotShowValuesAs, PivotSortDirection, PivotTopBasis, PivotValueComparison,
+import {
+    pivotTakesBaseField, pivotTakesBaseItem, showValuesAsTitle, type PivotAggregation, type PivotArea, type PivotAxis, type PivotLabelComparison,
+    type PivotReportForm, type PivotShowValuesAs, type PivotSortDirection, type PivotTopBasis, type PivotValueComparison,
 } from './pivot-enums';
 
 /** An Item order: by label, ascending or descending, or by a Value Field's value at each Item's total;
@@ -66,6 +67,10 @@ export interface PivotFieldPlacement {
     readonly valueFilter?: PivotValueFilter;
 }
 
+/** The Item a Show Values As is calculated against (ADR-0780): the one before or after the cell's own, in the
+ * order the report shows them, or an Item by its key. */
+export type PivotBaseItem = 'previous' | 'next' | PivotItemKey;
+
 /** A Pivot Field standing in Values (ADR-0060). */
 export interface PivotValueField {
     /** The Pivot Field's name. */
@@ -76,6 +81,12 @@ export interface PivotValueField {
     readonly caption?: string;
     /** How the aggregated values are shown. */
     readonly showValuesAs: PivotShowValuesAs;
+    /** The Base Field, the row or column field the Show Values As is calculated in, for one that takes one
+     * (ADR-0780): a running total in Month. Any other ignores it. */
+    readonly baseField?: string;
+    /** The Base Item, the Item of the Base Field a value is compared with, for a Show Values As that takes one
+     * (ADR-0780). Any other ignores it. */
+    readonly baseItem?: PivotBaseItem;
     /** A .NET format string the values are shown in under the report's locale, or absent for General,
      * at most eleven characters besides a minus sign, or `0.00%` for a percentage. */
     readonly numberFormat?: string;
@@ -138,6 +149,10 @@ export interface PivotValueFieldInput {
     readonly caption?: string;
     /** How the aggregated values are shown. */
     readonly showValuesAs?: PivotShowValuesAs;
+    /** The row or column field the Show Values As is calculated in, for one that takes one. */
+    readonly baseField?: string;
+    /** The Item of the Base Field a value is compared with, for a Show Values As that takes one. */
+    readonly baseItem?: PivotBaseItem;
     /** A .NET format string the values are shown in. */
     readonly numberFormat?: string;
 }
@@ -176,6 +191,7 @@ function fieldName(field: string): string {
 }
 
 const sortDirections: readonly string[] = ['ascending', 'descending'];
+const besideItems: readonly string[] = ['previous', 'next'];
 
 /** A sort, checked and frozen. */
 export function pivotSort(direction: PivotSortDirection = 'ascending', byValue?: number): PivotSort {
@@ -190,10 +206,42 @@ export function sortsEqual(a: PivotSort, b: PivotSort): boolean {
     return a.direction === b.direction && a.byValue === b.byValue;
 }
 
+/** The Base Field a Value Field is calculated in, or `undefined` where its Show Values As takes none: one named beside
+ * such a calculation says nothing, and stands for when another is chosen (ADR-0780). */
+export function takenBaseField(value: PivotValueField): string | undefined {
+    return pivotTakesBaseField(value.showValuesAs) ? value.baseField : undefined;
+}
+
+/** The Base Item a Value Field is calculated against, or `undefined` where its Show Values As takes none. */
+export function takenBaseItem(value: PivotValueField): PivotBaseItem | undefined {
+    return pivotTakesBaseItem(value.showValuesAs) ? value.baseItem : undefined;
+}
+
+/** What a Value Field's Show Values As takes and the Value Field does not name, said as the refusal, or `undefined`
+ * where nothing is missing (ADR-0780). */
+export function baseProblem(value: PivotValueField): string | undefined {
+    const shown = `The Value Field of '${value.field}' is shown as ${showValuesAsTitle(value.showValuesAs)}`;
+    if (pivotTakesBaseField(value.showValuesAs) && value.baseField === undefined) return `${shown}, which is calculated in a Base Field, and names none (ADR-0780).`;
+    if (pivotTakesBaseItem(value.showValuesAs) && value.baseItem === undefined) return `${shown}, which is calculated against a Base Item, and names none (ADR-0780).`;
+    return undefined;
+}
+
 /** Whether two Value Fields are one, member by member, as the C# engine's record equality says. */
 export function valueFieldsEqual(a: PivotValueField, b: PivotValueField): boolean {
     return a.field === b.field && a.aggregation === b.aggregation && a.caption === b.caption && a.showValuesAs === b.showValuesAs
-        && a.numberFormat === b.numberFormat;
+        && a.numberFormat === b.numberFormat && a.baseField === b.baseField && baseItemsEqual(a.baseItem, b.baseItem);
+}
+
+function baseItemsEqual(a: PivotBaseItem | undefined, b: PivotBaseItem | undefined): boolean {
+    if (typeof a !== 'object' || typeof b !== 'object') return a === b;
+    return itemKeysEqual(a, b);
+}
+
+/** A Base Item, checked and frozen. */
+export function pivotBaseItem(item: PivotBaseItem): PivotBaseItem {
+    if (typeof item === 'object') return pivotItemKey(item.kind, item.value);
+    if (!besideItems.includes(item)) throw new TypeError(`'${item}' is not a Base Item: 'previous', 'next' or an Item's key.`);
+    return item;
 }
 
 function keys(list: readonly PivotItemKey[] | undefined): readonly PivotItemKey[] {
@@ -265,11 +313,13 @@ export function valueFiltersEqual(a: PivotValueFilter | undefined, b: PivotValue
 
 /** A Value Field of the field, its settings checked and frozen. */
 export function createPivotValueField(input: string | PivotValueFieldInput): PivotValueField {
-    const { field, aggregation = 'sum', showValuesAs = 'noCalculation', caption, numberFormat }: PivotValueFieldInput =
+    const { field, aggregation = 'sum', showValuesAs = 'noCalculation', caption, numberFormat, baseField, baseItem }: PivotValueFieldInput =
         typeof input === 'string' ? { field: input } : input;
     const value: { -readonly [K in keyof PivotValueField]: PivotValueField[K] } = { field: fieldName(field), aggregation, showValuesAs };
     if (caption !== undefined) value.caption = caption;
     if (numberFormat !== undefined) value.numberFormat = numberFormat;
+    if (baseField !== undefined) value.baseField = fieldName(baseField);
+    if (baseItem !== undefined) value.baseItem = pivotBaseItem(baseItem);
     return Object.freeze(value);
 }
 

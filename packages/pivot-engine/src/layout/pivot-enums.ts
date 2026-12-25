@@ -21,12 +21,43 @@ export type PivotAggregation = Aggregation;
 /** Every Aggregation, in the C# engine's order. */
 export const pivotAggregations: readonly PivotAggregation[] = aggregations;
 
-/** How a Value Field's values are shown after aggregation (ADR-0060). */
-export type PivotShowValuesAs = 'noCalculation' | 'percentOfGrandTotal' | 'percentOfColumnTotal' | 'percentOfRowTotal';
+/** How a Value Field's values are shown after aggregation: Excel's fifteen (ADR-0060, ADR-0780). */
+export type PivotShowValuesAs = 'noCalculation' | 'percentOfGrandTotal' | 'percentOfColumnTotal' | 'percentOfRowTotal'
+    | 'percentOf' | 'percentOfParentRowTotal' | 'percentOfParentColumnTotal' | 'percentOfParentTotal' | 'differenceFrom'
+    | 'percentDifferenceFrom' | 'runningTotalIn' | 'percentRunningTotalIn' | 'rankSmallestToLargest' | 'rankLargestToSmallest' | 'index';
 
-/** Every Show Values As, in the C# engine's order: what Value Field Settings… offers. */
-export const pivotShowValuesAsList: readonly PivotShowValuesAs[] = Object.freeze(
-    ['noCalculation', 'percentOfGrandTotal', 'percentOfColumnTotal', 'percentOfRowTotal']);
+/** Every Show Values As, in Excel's order, which is the C# engine's: what Value Field Settings… offers. */
+export const pivotShowValuesAsList: readonly PivotShowValuesAs[] = Object.freeze(['noCalculation', 'percentOfGrandTotal',
+    'percentOfColumnTotal', 'percentOfRowTotal', 'percentOf', 'percentOfParentRowTotal', 'percentOfParentColumnTotal', 'percentOfParentTotal',
+    'differenceFrom', 'percentDifferenceFrom', 'runningTotalIn', 'percentRunningTotalIn', 'rankSmallestToLargest', 'rankLargestToSmallest',
+    'index']);
+
+const inBaseField: ReadonlySet<PivotShowValuesAs> = new Set(['percentOf', 'percentOfParentTotal', 'differenceFrom', 'percentDifferenceFrom',
+    'runningTotalIn', 'percentRunningTotalIn', 'rankSmallestToLargest', 'rankLargestToSmallest']);
+const againstBaseItem: ReadonlySet<PivotShowValuesAs> = new Set(['percentOf', 'differenceFrom', 'percentDifferenceFrom']);
+const percentages: ReadonlySet<PivotShowValuesAs> = new Set(['percentOfGrandTotal', 'percentOfColumnTotal', 'percentOfRowTotal', 'percentOf',
+    'percentOfParentRowTotal', 'percentOfParentColumnTotal', 'percentOfParentTotal', 'percentDifferenceFrom', 'percentRunningTotalIn']);
+
+/** Whether a Show Values As is calculated in a Base Field, which its Value Field then names (ADR-0780). */
+export function pivotTakesBaseField(showValuesAs: PivotShowValuesAs): boolean {
+    return inBaseField.has(showValuesAs);
+}
+
+/** Whether a Show Values As is calculated against a Base Item, which its Value Field then names (ADR-0780). */
+export function pivotTakesBaseItem(showValuesAs: PivotShowValuesAs): boolean {
+    return againstBaseItem.has(showValuesAs);
+}
+
+/** Whether a Show Values As shows a percentage, in `0.00%` where its Value Field has no number format of its own
+ * (ADR-0060, ADR-0780). */
+export function isPivotPercentage(showValuesAs: PivotShowValuesAs): boolean {
+    return percentages.has(showValuesAs);
+}
+
+/** The C# engine's name of a Show Values As, as its messages write it: `DifferenceFrom`, `Index`. */
+export function showValuesAsTitle(showValuesAs: PivotShowValuesAs): string {
+    return showValuesAs.charAt(0).toUpperCase() + showValuesAs.slice(1);
+}
 
 /** How a Label Filter compares an Item's label with its operand: Excel's fourteen (ADR-0641). */
 export type PivotLabelComparison = 'equals' | 'doesNotEqual' | 'beginsWith' | 'doesNotBeginWith' | 'endsWith' | 'doesNotEndWith'

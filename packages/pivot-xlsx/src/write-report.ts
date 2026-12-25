@@ -10,7 +10,7 @@ import {
     type XlsxCellFormat, type XlsxCellInput, type XlsxColumnInput, type XlsxStyles,
 } from '@ex-grid/data-xlsx';
 import {
-    excelFormatCode, pivotReportNumbers, pivotWord, type PivotDisplayRow, type PivotFieldPlacement, type PivotLayout, type PivotReportAnswer,
+    excelFormatCode, isPivotPercentage, pivotReportNumbers, pivotWord, type PivotDisplayRow, type PivotFieldPlacement, type PivotLayout, type PivotReportAnswer,
     type PivotReportMetadata, type PivotReportSource, type PivotValue,
 } from '@ex-grid/pivot-engine';
 import { elementAt } from './must';
@@ -195,7 +195,7 @@ export async function writePivotReportXlsx(source: PivotReportSource, layout: Pi
     const valueFormats = metadata.layout.values.map((value, index): { readonly id: number; readonly carried: boolean } => {
         const format = value.numberFormat;
         if (format === undefined) {
-            return value.showValuesAs === 'noCalculation' ? { id: 0, carried: true } : { id: plan.numberFormat('0.00%'), carried: true };
+            return isPivotPercentage(value.showValuesAs) ? { id: plan.numberFormat('0.00%'), carried: true } : { id: 0, carried: true };
         }
         const code = excelFormatCode(format, numbers);
         if (code !== undefined) return { id: plan.numberFormat(code), carried: true };

@@ -130,8 +130,8 @@ function MantineValueFilter({ context }: { readonly context: PivotValueFilterSlo
         panelActions(context, size));
 }
 
-/** Value Field Settings…: the caption, which takes the keyboard, the Aggregation, Show Values As and the number
- * format, its sample, and the pivot's refusal. */
+/** Value Field Settings…: the caption, which takes the keyboard, the Aggregation, Show Values As with its Base Field
+ * and Base Item where it takes them, the number format, its sample, and the pivot's refusal. */
 function MantineValueFieldSettings({ context }: { readonly context: PivotValueFieldSettingsSlotContext }): ReactElement {
     const { view, first } = usePivotPanel(context);
     const size = useContext(MantineSizeContext);
@@ -151,6 +151,17 @@ function MantineValueFieldSettings({ context }: { readonly context: PivotValueFi
             data: view.showValuesAsChoices.map(choice => ({ value: choice.value, label: choice.label })),
             onChange: event => { context.setShowValuesAs(offered(event.currentTarget.value, view.showValuesAsChoices, 'a Show Values As')); },
         }),
+        view.baseField === undefined || view.baseFields === undefined ? null : createElement(NativeSelect, {
+            size, label: context.label('base-field'), value: view.baseField, ...claimsNothing,
+            data: view.baseFields.map(choice => ({ value: choice.value, label: choice.label })),
+            onChange: event => { context.setBaseField(event.currentTarget.value); },
+        }),
+        view.baseItem === undefined || view.baseItems === undefined ? null : createElement(NativeSelect, {
+            size, label: context.label('base-item'), value: view.baseItem, ...claimsNothing,
+            data: view.baseItems.map(choice => ({ value: choice.value, label: choice.label })),
+            onChange: event => { context.setBaseItem(event.currentTarget.value); },
+        }),
+        view.baseItemNote === undefined ? null : createElement(Text<'div'>, { size, c: 'dimmed' }, view.baseItemNote),
         createElement(TextInput, {
             size, label: context.label('number-format'), value: view.numberFormat, placeholder: view.numberFormatPlaceholder, ...claimsNothing,
             onChange: event => { context.setNumberFormat(event.currentTarget.value); },

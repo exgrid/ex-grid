@@ -90,6 +90,17 @@ export function showValuesAsNameId(showValuesAs: PivotShowValuesAs): string {
         case 'percentOfGrandTotal': return 'show-percent-of-grand-total';
         case 'percentOfColumnTotal': return 'show-percent-of-column-total';
         case 'percentOfRowTotal': return 'show-percent-of-row-total';
+        case 'percentOf': return 'show-percent-of';
+        case 'percentOfParentRowTotal': return 'show-percent-of-parent-row-total';
+        case 'percentOfParentColumnTotal': return 'show-percent-of-parent-column-total';
+        case 'percentOfParentTotal': return 'show-percent-of-parent-total';
+        case 'differenceFrom': return 'show-difference-from';
+        case 'percentDifferenceFrom': return 'show-percent-difference-from';
+        case 'runningTotalIn': return 'show-running-total-in';
+        case 'percentRunningTotalIn': return 'show-percent-running-total-in';
+        case 'rankSmallestToLargest': return 'show-rank-smallest-to-largest';
+        case 'rankLargestToSmallest': return 'show-rank-largest-to-smallest';
+        case 'index': return 'show-index';
         default: return unreachable(showValuesAs);
     }
 }

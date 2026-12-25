@@ -384,6 +384,13 @@ internal readonly struct AggregateValue
 
     public static AggregateValue NumberError => new(false, 0, null, PivotItemKey.ErrorText);
 
+    /// <summary><c>#N/A</c>: what a Show Values As is calculated in, or against, is not there
+    /// (ADR-0780).</summary>
+    public static AggregateValue NotAvailable => new(false, 0, null, "#N/A");
+
+    /// <summary><c>#NULL!</c>: a percentage of a value that is not there (ADR-0780).</summary>
+    public static AggregateValue Null => new(false, 0, null, "#NULL!");
+
     public static AggregateValue Of(decimal value) => new(false, (double)value, value, null);
 
     public static AggregateValue Of(double value) => new(false, value, null, null);

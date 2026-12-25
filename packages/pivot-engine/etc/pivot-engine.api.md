@@ -111,6 +111,9 @@ export function isLayoutChosen(layout: PivotLayout, choice: PivotLayoutChoice): 
 export function isLevelExpanded(rule: PivotLevelRule, item: PivotItemKey): boolean;
 
 // @public
+export function isPivotPercentage(showValuesAs: PivotShowValuesAs): boolean;
+
+// @public
 export function isValuesPseudoField(entry: PivotEntry): boolean;
 
 // @public
@@ -254,6 +257,9 @@ export type PivotArea = 'filters' | 'columns' | 'rows' | 'values';
 
 // @public
 export type PivotAxis = 'columns' | 'rows';
+
+// @public
+export type PivotBaseItem = 'previous' | 'next' | PivotItemKey;
 
 // @public
 export function pivotCaptionId(aggregation: PivotAggregation): string;
@@ -1075,7 +1081,7 @@ export interface PivotServerChanged {
 export type PivotServerNotice = PivotServerChanged | PivotServerChangeBatch;
 
 // @public
-export type PivotShowValuesAs = 'noCalculation' | 'percentOfGrandTotal' | 'percentOfColumnTotal' | 'percentOfRowTotal';
+export type PivotShowValuesAs = 'noCalculation' | 'percentOfGrandTotal' | 'percentOfColumnTotal' | 'percentOfRowTotal' | 'percentOf' | 'percentOfParentRowTotal' | 'percentOfParentColumnTotal' | 'percentOfParentTotal' | 'differenceFrom' | 'percentDifferenceFrom' | 'runningTotalIn' | 'percentRunningTotalIn' | 'rankSmallestToLargest' | 'rankLargestToSmallest' | 'index';
 
 // @public
 export const pivotShowValuesAsList: readonly PivotShowValuesAs[];
@@ -1143,6 +1149,12 @@ export interface PivotSourceRefusal {
 export type PivotSourceRefusalKind = 'tooManyLeaves' | 'unknownField' | 'aggregationNotOffered' | 'sourceVersionNotHeld' | 'pathsNotExcluded';
 
 // @public
+export function pivotTakesBaseField(showValuesAs: PivotShowValuesAs): boolean;
+
+// @public
+export function pivotTakesBaseItem(showValuesAs: PivotShowValuesAs): boolean;
+
+// @public
 export interface PivotToggle {
     readonly field: string;
     readonly isCollapsed: boolean;
@@ -1176,6 +1188,8 @@ export const pivotValueComparisons: readonly PivotValueComparison[];
 // @public
 export interface PivotValueField {
     readonly aggregation: PivotAggregation;
+    readonly baseField?: string;
+    readonly baseItem?: PivotBaseItem;
     readonly caption?: string;
     readonly field: string;
     readonly numberFormat?: string;
@@ -1185,6 +1199,8 @@ export interface PivotValueField {
 // @public
 export interface PivotValueFieldInput {
     readonly aggregation?: PivotAggregation;
+    readonly baseField?: string;
+    readonly baseItem?: PivotBaseItem;
     readonly caption?: string;
     readonly field: string;
     readonly numberFormat?: string;

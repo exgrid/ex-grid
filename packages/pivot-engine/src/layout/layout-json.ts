@@ -7,11 +7,12 @@ import { PivotFormatError, PivotVersionError } from '../errors';
 import { isObject, JsonNumber, member, readJson, type Json, type JsonObject } from '../json/json-text';
 import { pivotItemKey, type PivotItemKey } from '../items/item-key';
 import {
-    pivotAggregations, pivotItemKinds, pivotLabelComparisons, pivotTopBases, pivotValueComparisons, type PivotAggregation, type PivotItemKind, type PivotShowValuesAs,
+    pivotAggregations, pivotItemKinds, pivotLabelComparisons, pivotShowValuesAsList, pivotTopBases, pivotValueComparisons, type PivotAggregation,
+    type PivotItemKind, type PivotShowValuesAs,
 } from './pivot-enums';
 import {
-    createPivotFieldPlacement, createPivotLayout, createPivotValueField, pivotLabelFilter, pivotSort, pivotValueFilter,
-    type PivotFieldPlacement, type PivotLabelFilter, type PivotLayout, type PivotValueField, type PivotValueFilter,
+    baseProblem, createPivotFieldPlacement, createPivotLayout, createPivotValueField, pivotLabelFilter, pivotSort, pivotValueFilter,
+    type PivotBaseItem, type PivotFieldPlacement, type PivotLabelFilter, type PivotLayout, type PivotValueField, type PivotValueFilter,
 } from './pivot-layout';
 
 /** The version this writer writes for a layout with no Label or Value Filter, which every reader reads. */
@@ -78,6 +79,8 @@ function valueJson(value: PivotValueField): Record<string, unknown> {
     const json: Record<string, unknown> = { field: value.field, aggregation: value.aggregation };
     if (value.caption !== undefined) json['caption'] = value.caption;
     if (value.showValuesAs !== 'noCalculation') json['showValuesAs'] = value.showValuesAs;
+    if (value.baseField !== undefined) json['baseField'] = value.baseField;
+    if (value.baseItem !== undefined) json['baseItem'] = typeof value.baseItem === 'object' ? keyJson(value.baseItem) : value.baseItem;
     if (value.numberFormat !== undefined) json['numberFormat'] = value.numberFormat;
     return json;
 }
@@ -201,27 +204,44 @@ function readValueFilter(element: JsonObject): PivotValueFilter | undefined {
 }
 
 function readKeys(element: JsonObject, name: string): PivotItemKey[] {
-    return array(element, name).map(key => {
-        const kind: PivotItemKind = parse(key, 'kind', 'kind', pivotItemKinds, 'blank');
-        const value = member(key, 'value');
-        if (value !== undefined && typeof value !== 'string') throw new PivotFormatError("An Item's 'value' is a string.");
-        return pivotItemKey(kind, value);
-    });
+    return array(element, name).map(readKey);
+}
+
+function readKey(key: JsonObject): PivotItemKey {
+    const kind: PivotItemKind = parse(key, 'kind', 'kind', pivotItemKinds, 'blank');
+    const value = member(key, 'value');
+    if (value !== undefined && typeof value !== 'string') throw new PivotFormatError("An Item's 'value' is a string.");
+    return pivotItemKey(kind, value);
+}
+
+// A Base Item (ADR-0780): `previous`, `next`, or an Item's key as `hiddenItems` writes one.
+function readBaseItem(element: JsonObject): PivotBaseItem | undefined {
+    const value = member(element, 'baseItem');
+    if (value === undefined) return undefined;
+    if (value === 'previous' || value === 'next') return value;
+    if (!isObject(value)) throw new PivotFormatError("A 'baseItem' is previous, next or an Item.");
+    return readKey(value);
 }
 
 function readValue(element: JsonObject): PivotValueField {
     const aggregation: PivotAggregation = parse(element, 'aggregation', 'aggregation', pivotAggregations, 'sum');
-    const showValuesAs: PivotShowValuesAs = parse(element, 'showValuesAs', 'showValuesAs',
-        ['noCalculation', 'percentOfGrandTotal', 'percentOfColumnTotal', 'percentOfRowTotal'], 'noCalculation');
+    const showValuesAs: PivotShowValuesAs = parse(element, 'showValuesAs', 'showValuesAs', pivotShowValuesAsList, 'noCalculation');
+    const baseField = optionalString(element, 'baseField');
+    const baseItem = readBaseItem(element);
     const caption = optionalString(element, 'caption');
     const numberFormat = optionalString(element, 'numberFormat');
-    return createPivotValueField({
+    const read = createPivotValueField({
         field: string(element, 'field'),
         aggregation,
         showValuesAs,
+        ...(baseField === undefined ? {} : { baseField }),
+        ...(baseItem === undefined ? {} : { baseItem }),
         ...(caption === undefined ? {} : { caption }),
         ...(numberFormat === undefined ? {} : { numberFormat }),
     });
+    const problem = baseProblem(read);
+    if (problem !== undefined) throw new PivotFormatError(problem);
+    return read;
 }
 
 function array(element: JsonObject, name: string): JsonObject[] {

@@ -48,6 +48,17 @@ public static class PivotLayoutJson
                     json.WriteString("caption", value.Caption);
                 if (value.ShowValuesAs != PivotShowValuesAs.NoCalculation)
                     json.WriteString("showValuesAs", Name(value.ShowValuesAs));
+                if (value.BaseField is not null)
+                    json.WriteString("baseField", value.BaseField);
+                if (value.BaseItem is { Item: { } baseItem })
+                {
+                    json.WritePropertyName("baseItem");
+                    WriteKey(json, baseItem);
+                }
+                else if (value.BaseItem is not null)
+                {
+                    json.WriteString("baseItem", value.BaseItem == PivotBaseItem.Previous ? "previous" : "next");
+                }
                 if (value.NumberFormat is not null)
                     json.WriteString("numberFormat", value.NumberFormat);
                 json.WriteEndObject();
@@ -154,14 +165,17 @@ public static class PivotLayoutJson
             return;
         json.WriteStartArray(name);
         foreach (var key in keys)
-        {
-            json.WriteStartObject();
-            json.WriteString("kind", Name(key.Kind));
-            if (key.Value is not null)
-                json.WriteString("value", key.Value);
-            json.WriteEndObject();
-        }
+            WriteKey(json, key);
         json.WriteEndArray();
+    }
+
+    private static void WriteKey(Utf8JsonWriter json, PivotItemKey key)
+    {
+        json.WriteStartObject();
+        json.WriteString("kind", Name(key.Kind));
+        if (key.Value is not null)
+            json.WriteString("value", key.Value);
+        json.WriteEndObject();
     }
 
     private static PivotFieldPlacement[] ReadPlacements(JsonElement root, string name)
@@ -254,22 +268,37 @@ public static class PivotLayoutJson
         => error.Message.IndexOf(" (Parameter '", StringComparison.Ordinal) is >= 0 and var cut ? error.Message[..cut] : error.Message;
 
     private static PivotItemKey[] ReadKeys(JsonElement element, string name)
-        => Array(element, name).Select(key =>
-        {
-            var kind = Parse(key, "kind", ParseKind, PivotItemKind.Blank);
-            string? value = key.TryGetProperty("value", out var text)
-                ? text.ValueKind == JsonValueKind.String ? text.GetString() : throw new FormatException("An Item's 'value' is a string.")
-                : null;
-            return new PivotItemKey(kind, value);
-        }).ToArray();
+        => Array(element, name).Select(ReadKey).ToArray();
+
+    private static PivotItemKey ReadKey(JsonElement key)
+    {
+        var kind = Parse(key, "kind", ParseKind, PivotItemKind.Blank);
+        string? value = key.TryGetProperty("value", out var text)
+            ? text.ValueKind == JsonValueKind.String ? text.GetString() : throw new FormatException("An Item's 'value' is a string.")
+            : null;
+        return new PivotItemKey(kind, value);
+    }
+
+    // A Base Item (ADR-0780): previous, next, or an Item's key as hiddenItems writes one.
+    private static PivotBaseItem? ReadBaseItem(JsonElement element)
+        => !element.TryGetProperty("baseItem", out var value) ? null
+            : value.ValueKind == JsonValueKind.Object ? PivotBaseItem.Of(ReadKey(value))
+            : value.ValueKind == JsonValueKind.String && value.GetString() is { } place && place is "previous" or "next"
+                ? place == "previous" ? PivotBaseItem.Previous : PivotBaseItem.Next
+            : throw new FormatException("A 'baseItem' is previous, next or an Item.");
 
     private static PivotValueField ReadValue(JsonElement element)
-        => new(String(element, "field"), Parse(element, "aggregation", ParseAggregation, PivotAggregation.Sum))
+    {
+        var value = new PivotValueField(String(element, "field"), Parse(element, "aggregation", ParseAggregation, PivotAggregation.Sum))
         {
             Caption = OptionalString(element, "caption"),
             ShowValuesAs = Parse(element, "showValuesAs", ParseShowValuesAs, PivotShowValuesAs.NoCalculation),
+            BaseField = OptionalString(element, "baseField"),
+            BaseItem = ReadBaseItem(element),
             NumberFormat = OptionalString(element, "numberFormat"),
         };
+        return value.BaseProblem is { } problem ? throw new FormatException(problem) : value;
+    }
 
     private static IEnumerable<JsonElement> Array(JsonElement element, string name)
     {
@@ -347,23 +376,19 @@ public static class PivotLayoutJson
 
     private static PivotAggregation ParseAggregation(string text) => AggregationNamed(text) ?? throw Unknown("aggregation", text);
 
-    private static string Name(PivotShowValuesAs showAs) => showAs switch
-    {
-        PivotShowValuesAs.NoCalculation => "noCalculation",
-        PivotShowValuesAs.PercentOfGrandTotal => "percentOfGrandTotal",
-        PivotShowValuesAs.PercentOfColumnTotal => "percentOfColumnTotal",
-        PivotShowValuesAs.PercentOfRowTotal => "percentOfRowTotal",
-        _ => throw new ArgumentOutOfRangeException(nameof(showAs), showAs, "Unknown Show Values As."),
-    };
+    private static readonly string[] ShowValuesAsNames =
+    [
+        "noCalculation", "percentOfGrandTotal", "percentOfColumnTotal", "percentOfRowTotal", "percentOf", "percentOfParentRowTotal",
+        "percentOfParentColumnTotal", "percentOfParentTotal", "differenceFrom", "percentDifferenceFrom", "runningTotalIn",
+        "percentRunningTotalIn", "rankSmallestToLargest", "rankLargestToSmallest", "index",
+    ];
 
-    private static PivotShowValuesAs ParseShowValuesAs(string text) => text switch
-    {
-        "noCalculation" => PivotShowValuesAs.NoCalculation,
-        "percentOfGrandTotal" => PivotShowValuesAs.PercentOfGrandTotal,
-        "percentOfColumnTotal" => PivotShowValuesAs.PercentOfColumnTotal,
-        "percentOfRowTotal" => PivotShowValuesAs.PercentOfRowTotal,
-        _ => throw Unknown("showValuesAs", text),
-    };
+    private static string Name(PivotShowValuesAs showAs)
+        => Enum.IsDefined(showAs) ? ShowValuesAsNames[(int)showAs]
+            : throw new ArgumentOutOfRangeException(nameof(showAs), showAs, "Unknown Show Values As.");
+
+    private static PivotShowValuesAs ParseShowValuesAs(string text)
+        => System.Array.IndexOf(ShowValuesAsNames, text) is >= 0 and var index ? (PivotShowValuesAs)index : throw Unknown("showValuesAs", text);
 
     private static readonly string[] Comparisons =
     [

@@ -437,6 +437,8 @@ export interface PivotToolbarView {
 // @public
 export interface PivotValueFieldSettingsSlotContext extends PivotPanelSlotContext {
     readonly setAggregation: (aggregation: PivotAggregation) => void;
+    readonly setBaseField: (field: string) => void;
+    readonly setBaseItem: (item: string) => void;
     readonly setCaption: (text: string) => void;
     readonly setNumberFormat: (text: string) => void;
     readonly setShowValuesAs: (showValuesAs: PivotShowValuesAs) => void;
@@ -447,6 +449,11 @@ export interface PivotValueFieldSettingsSlotContext extends PivotPanelSlotContex
 export interface PivotValueFieldSettingsView {
     readonly aggregation: PivotAggregation;
     readonly aggregations: readonly PivotChoice<PivotAggregation>[];
+    readonly baseField?: string;
+    readonly baseFields?: readonly PivotChoice<string>[];
+    readonly baseItem?: string;
+    readonly baseItemNote?: string;
+    readonly baseItems?: readonly PivotChoice<string>[];
     readonly caption: string;
     readonly numberFormat: string;
     readonly numberFormatPlaceholder: string;

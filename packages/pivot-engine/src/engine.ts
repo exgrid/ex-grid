@@ -8,8 +8,8 @@ import { buildCube, buildCubeSteps, cubeHoldsFields, cubeHoldsWindows, cubeParts
 import { defaultMaxLeaves, placedFields, queryForLayout, type PivotQuery } from './cube/query';
 import { fieldMeta, fieldMetas, numberFormatProblem, type FieldMeta, type PivotField, type PivotRecordField } from './fields/pivot-field';
 import { fromPublicKey, keyIdOf, toPublicKey, type PivotItemKey } from './items/item-key';
-import { pivotAggregations, type PivotArea } from './layout/pivot-enums';
-import { createPivotFieldPlacement, placementOf, placementsIn, type PivotLayout } from './layout/pivot-layout';
+import { pivotAggregations, pivotShowValuesAsList, type PivotArea } from './layout/pivot-enums';
+import { baseProblem, createPivotFieldPlacement, placementOf, placementsIn, takenBaseField, type PivotLayout } from './layout/pivot-layout';
 import { defined, elementAt } from './must';
 import { effectiveLayout, failingItems, labelFilteredPlacements } from './report/effective-layout';
 import { failingPaths, hasValueFilters, valueFilterQuestion, valueFilterSteps, withJudged } from './report/value-filter';
@@ -31,7 +31,6 @@ export interface PivotItemInfo {
 
 const areaTitles: Readonly<Record<PivotArea, string>> = Object.freeze({ filters: 'Filters', columns: 'Columns', rows: 'Rows', values: 'Values' });
 const directions: readonly string[] = ['ascending', 'descending'];
-const showValuesAs: readonly string[] = ['noCalculation', 'percentOfGrandTotal', 'percentOfColumnTotal', 'percentOfRowTotal'];
 const axes: readonly string[] = ['columns', 'rows'];
 const forms: readonly string[] = ['compact', 'outline', 'tabular'];
 
@@ -84,8 +83,14 @@ export function validateLayout(layout: PivotLayout, declared: ReadonlyMap<string
         if (!pivotAggregations.includes(value.aggregation)) {
             throw new Error(`The Value Field of '${value.field}' has an unknown Aggregation (${value.aggregation}).`);
         }
-        if (!showValuesAs.includes(value.showValuesAs)) {
+        if (!pivotShowValuesAsList.includes(value.showValuesAs)) {
             throw new Error(`The Value Field of '${value.field}' has an unknown Show Values As (${value.showValuesAs}).`);
+        }
+        const base = baseProblem(value);
+        if (base !== undefined) throw new Error(base);
+        const baseField = takenBaseField(value);
+        if (baseField !== undefined && !declared.has(baseField)) {
+            throw new Error(`The Value Field of '${value.field}' names the Base Field '${baseField}', and no Pivot Field of that name is declared (ADR-0060).`);
         }
         const format = value.numberFormat;
         const problem = format === undefined ? undefined : numberFormatProblem(format);

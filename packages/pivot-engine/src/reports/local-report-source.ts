@@ -18,6 +18,7 @@ import { filteredPlacements, judgedHiding, withoutJudgedFilters } from '../repor
 import { PivotOrderKeyError } from '../errors';
 import type { PivotField, PivotOrderKey } from '../fields/pivot-field';
 import { readPivotLayoutJson, writePivotLayoutJson } from '../layout/layout-json';
+import { isPivotPercentage } from '../layout/pivot-enums';
 import { defined, elementAt } from '../must';
 import { resolveOptions, type PivotOptions } from '../report/labels';
 import {
@@ -928,7 +929,7 @@ export class LocalPivotReportSource implements PivotReportSource {
             const vf = report.valueFieldAt(elementAt(report.rows, focusRow), focus.index);
             if (vf >= 0) {
                 const field = elementAt(report.layout.values, vf);
-                numberFormat = field.numberFormat ?? (field.showValuesAs === 'noCalculation' ? 'G15' : '0.00%');
+                numberFormat = field.numberFormat ?? (isPivotPercentage(field.showValuesAs) ? '0.00%' : 'G15');
             }
         }
         return Object.freeze({ version: query.version, ...figures, ...(numberFormat === undefined ? {} : { numberFormat }), locale: report.locale });

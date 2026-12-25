@@ -24,7 +24,8 @@ export type {
     PivotShowValuesAs, PivotSortDirection, PivotTopBasis, PivotValueComparison,
 } from './layout/pivot-enums';
 export {
-    aggregationTitle, pivotAggregations, pivotItemKinds, pivotLabelComparisons, pivotShowValuesAsList, pivotTopBases, pivotValueComparisons,
+    aggregationTitle, isPivotPercentage, pivotAggregations, pivotItemKinds, pivotLabelComparisons, pivotShowValuesAsList, pivotTakesBaseField,
+    pivotTakesBaseItem, pivotTopBases, pivotValueComparisons,
 } from './layout/pivot-enums';
 export type { PivotItemKey } from './items/item-key';
 export {
@@ -33,7 +34,7 @@ export {
 } from './items/item-key';
 export { pivotItemKeyAt } from './items/snapshot-item';
 export type {
-    PivotFieldPlacement, PivotFieldPlacementInput, PivotLabelFilter, PivotLayout, PivotLayoutInput, PivotSort, PivotValueField, PivotValueFieldInput,
+    PivotBaseItem, PivotFieldPlacement, PivotFieldPlacementInput, PivotLabelFilter, PivotLayout, PivotLayoutInput, PivotSort, PivotValueField, PivotValueFieldInput,
     PivotValueFilter,
 } from './layout/pivot-layout';
 export {

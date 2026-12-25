@@ -72,6 +72,18 @@ export const divideByZeroValue: AggregateValue = Object.freeze({ kind: 'error', 
 /** #NUM!. */
 export const numberErrorValue: AggregateValue = Object.freeze({ kind: 'error', error: pivotErrorText });
 
+/** #N/A: what a Show Values As is calculated in, or against, is not there (ADR-0780). */
+export const notAvailableValue: AggregateValue = Object.freeze({ kind: 'error', error: '#N/A' });
+
+/** #NULL!: a percentage of a value that is not there (ADR-0780). */
+export const nullValue: AggregateValue = Object.freeze({ kind: 'error', error: '#NULL!' });
+
+/** An exact number. */
+export function exactValue(value: SnapshotDecimal): AggregateValue {
+    const exact = decimalCanonical(value);
+    return Object.freeze({ kind: 'number', number: decimalToNumber(exact), exact });
+}
+
 /** A double. */
 export function doubleValue(value: number): AggregateValue {
     return Object.freeze({ kind: 'number', number: value, exact: undefined });

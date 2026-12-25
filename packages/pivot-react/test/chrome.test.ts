@@ -68,6 +68,12 @@ function PlainValueFieldSettings({ context }: { readonly context: PivotValueFiel
                 context.setShowValuesAs(picked.value);
             },
         }, ...view.showValuesAsChoices.map(choice => createElement('option', { key: choice.value, value: choice.value }, choice.label)))),
+        view.baseField === undefined || view.baseFields === undefined ? null : labelled(context.label('base-field'), createElement('select', {
+            value: view.baseField, onChange: (event: ChangeEvent<HTMLSelectElement>) => { context.setBaseField(event.currentTarget.value); },
+        }, ...view.baseFields.map(choice => createElement('option', { key: choice.value, value: choice.value }, choice.label)))),
+        view.baseItem === undefined || view.baseItems === undefined ? null : labelled(context.label('base-item'), createElement('select', {
+            value: view.baseItem, onChange: (event: ChangeEvent<HTMLSelectElement>) => { context.setBaseItem(event.currentTarget.value); },
+        }, ...view.baseItems.map(choice => createElement('option', { key: choice.value, value: choice.value }, choice.label)))),
         labelled(context.label('number-format'), createElement('input', {
             type: 'text', value: view.numberFormat, placeholder: view.numberFormatPlaceholder, onChange: event => { context.setNumberFormat(event.currentTarget.value); },
         })),

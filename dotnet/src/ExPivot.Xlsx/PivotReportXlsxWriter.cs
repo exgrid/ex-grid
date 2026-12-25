@@ -103,7 +103,7 @@ public static class PivotReportXlsxWriter
             var value = metadata.Layout.Values[index];
             if (value.NumberFormat is not { } format)
             {
-                valueFormats[index] = value.ShowValuesAs == PivotShowValuesAs.NoCalculation ? (0, true) : (plan.NumberFormat("0.00%"), true);
+                valueFormats[index] = value.ShowValuesAs.IsPercentage() ? (plan.NumberFormat("0.00%"), true) : (0, true);
             }
             else if (ExcelFormatCode.Of(format, numbers) is { } code)
             {

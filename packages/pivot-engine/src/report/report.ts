@@ -3,21 +3,20 @@
 // Outline or Tabular form, each Item in its field's order; and the value at each row and column, as the
 // Value Field shows it. The C# engine's ReportBuilder, CellReader, ValueCaptions, PivotReport and PivotRowKey.
 
-import type { AggregateValue } from '../aggregates/parts';
-import { divideByZeroValue, doubleValue, numberErrorValue } from '../aggregates/parts';
 import type { PivotCube } from '../cube/cube';
-import { cubeParts, readCell, type AxisNode, type CubeAxis, type CubeWindow, type ItemRef } from '../cube/cube';
+import { cubeParts, type AxisNode, type CubeAxis, type CubeWindow, type ItemRef } from '../cube/cube';
 import { detailsHidingOf, everyRecord, pivotDetailsQuery, type PivotDetailsQuery, type PivotFieldItem } from '../cube/query';
 import type { FieldMeta } from '../fields/pivot-field';
 import { fromPublicKey, itemKeysEqual, itemKeyText, keyIdOf, publicKeyId, sameItem, type PivotItemKey } from '../items/item-key';
-import type { PivotAggregation, PivotColumnRole, PivotRowRole, PivotShowValuesAs } from '../layout/pivot-enums';
-import { itemKindOrder } from '../layout/pivot-enums';
-import type { PivotFieldPlacement, PivotLayout, PivotValueField } from '../layout/pivot-layout';
+import type { PivotColumnRole, PivotRowRole } from '../layout/pivot-enums';
+import { isPivotPercentage, itemKindOrder } from '../layout/pivot-enums';
+import { takenBaseItem, type PivotFieldPlacement, type PivotLayout, type PivotValueField } from '../layout/pivot-layout';
 import { defined, elementAt } from '../must';
 import { Slicer, checkedSlicing, inPieces, pieceUnits, runWhole, sortedSteps, type PivotSlicing } from '../source/slicing';
 import { escapeDataString, foldedText, upperInvariant } from '../text/casing';
 import { captionId, fillWord, pivotWordIds } from '../words/pivot-words';
 import { ItemLabels, ItemOrder, type ResolvedOptions } from './labels';
+import { basePlaceOf, CellReader, type ValueFieldPlan } from './shown-values';
 import { pivotValueOf, type PivotValue } from './value';
 
 // ---- Value Field captions -----------------------------------------------------------------------
@@ -57,47 +56,6 @@ export function valueCaptions(values: readonly PivotValueField[], fields: Readon
         if (caption === undefined) throw new Error('Internal: a Value Field was left without a caption.');
         return caption;
     }));
-}
-
-// ---- Cells --------------------------------------------------------------------------------------
-
-interface ValueFieldPlan {
-    readonly source: number;
-    readonly aggregation: PivotAggregation;
-    readonly caption: string;
-    readonly showValuesAs: PivotShowValuesAs;
-    readonly numberFormat: string | undefined;
-}
-
-/** Reads a Value Field at a row and a column, and shows it as its Show Values As says. */
-class CellReader {
-    readonly #cube: PivotCube;
-    readonly values: readonly ValueFieldPlan[];
-
-    constructor(cube: PivotCube, values: readonly ValueFieldPlan[]) {
-        this.#cube = cube;
-        this.values = values;
-    }
-
-    read(row: AxisNode, column: AxisNode, vf: number): AggregateValue {
-        const plan = elementAt(this.values, vf);
-        return readCell(cubeParts(this.#cube), row, column, plan.source, plan.aggregation);
-    }
-
-    shown(row: AxisNode, column: AxisNode, vf: number): AggregateValue {
-        const value = this.read(row, column, vf);
-        const plan = elementAt(this.values, vf);
-        if (plan.showValuesAs === 'noCalculation' || value.kind !== 'number') return value;
-        let divisor: AggregateValue;
-        switch (plan.showValuesAs) {
-            case 'percentOfGrandTotal': divisor = this.read(cubeParts(this.#cube).rows.root, cubeParts(this.#cube).columns.root, vf); break;
-            case 'percentOfColumnTotal': divisor = this.read(cubeParts(this.#cube).rows.root, column, vf); break;
-            case 'percentOfRowTotal': divisor = this.read(row, cubeParts(this.#cube).columns.root, vf); break;
-        }
-        if (divisor.kind !== 'number' || divisor.number === 0) return divideByZeroValue;
-        const shown = value.number / divisor.number;
-        return Number.isFinite(shown) ? doubleValue(shown) : numberErrorValue;
-    }
 }
 
 // ---- What a report is made of -------------------------------------------------------------------
@@ -463,7 +421,7 @@ export class PivotReport {
         const value = this.#reader.shown(rowNode(row), columnNode(elementAt(this.valueColumns, valueColumn)), vf);
         if (value.kind === 'empty') return undefined;
         const plan = elementAt(this.#reader.values, vf);
-        return pivotValueOf(value, plan.numberFormat, plan.showValuesAs !== 'noCalculation', this.#options.culture);
+        return pivotValueOf(value, plan.numberFormat, isPivotPercentage(plan.showValuesAs), this.#options.culture);
     }
 
     // A row of this report's lineage, or the refusal that names it.
@@ -714,8 +672,10 @@ export class ReportBuilder {
             caption: elementAt(captions, i),
             showValuesAs: value.showValuesAs,
             numberFormat: value.numberFormat,
+            base: basePlaceOf(layout, value),
+            baseItem: takenBaseItem(value),
         }));
-        this.#reader = new CellReader(cube, this.#values);
+        this.#reader = new CellReader(cube, this.#values, (parent, rows) => this.#sortAtOnce(parent, rows));
         this.#valuesOnRows = this.#values.length >= 2 && layout.valuesAxis === 'rows';
         this.#valuesOnColumns = this.#values.length >= 2 && layout.valuesAxis === 'columns';
         this.#labelColumnCount = this.#countLabelColumns();
@@ -1332,7 +1292,7 @@ export class ReportBuilder {
                 prepare: (from, to) => {
                     for (let i = from; i < to; i++) {
                         const child = elementAt(children, i);
-                        const value = rows ? this.#reader.shown(child, other, byValue) : this.#reader.shown(other, child, byValue);
+                        const value = rows ? this.#reader.orderValue(child, other, byValue) : this.#reader.orderValue(other, child, byValue);
                         keys.push(value.kind === 'number' ? value.number : undefined);
                     }
                 },

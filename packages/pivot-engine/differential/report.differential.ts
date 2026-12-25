@@ -6,7 +6,7 @@
 
 import fs from 'node:fs';
 import { afterAll, expect, test } from 'vitest';
-import { pivotAggregations, type PivotAggregation } from '../src/index';
+import { pivotAggregations, pivotShowValuesAsList, pivotTakesBaseField, pivotTakesBaseItem, type PivotAggregation } from '../src/index';
 import { array, must, object, type Json, type JsonObject } from '../test/cases';
 import { sourceAnswer } from '../test/source-cases';
 import { firstDifference, normal, random, seedOfRun, startOracle } from './oracle';
@@ -129,7 +129,18 @@ function placement(field: string, keys: readonly Json[], values: number): JsonOb
     return placed;
 }
 
-const showAs = ['noCalculation', 'percentOfGrandTotal', 'percentOfColumnTotal', 'percentOfRowTotal'];
+// A Show Values As with what it takes (ADR-0780): a Base Field, more often than not one that can be placed, and a
+// Base Item the data may not have.
+function shownAs(fields: readonly string[], itemsOf: (field: string) => readonly Json[]): JsonObject {
+    const showValuesAs = pick(pivotShowValuesAsList);
+    const baseField = pick(fields);
+    const keys = itemsOf(baseField);
+    return {
+        showValuesAs,
+        ...(pivotTakesBaseField(showValuesAs) ? { baseField } : {}),
+        ...(pivotTakesBaseItem(showValuesAs) ? { baseItem: keys.length > 0 && chance(0.4) ? pick(keys) : pick(['previous', 'next']) } : {}),
+    };
+}
 
 function layoutOver(shape: Shape, itemsOf: (field: string) => readonly Json[]): JsonObject {
     const free = [...shape.fields];
@@ -141,7 +152,7 @@ function layoutOver(shape: Shape, itemsOf: (field: string) => readonly Json[]): 
     const values = Array.from({ length: int(4) }, () => ({
         field: pick(shape.fields),
         aggregation: pick<PivotAggregation>(pivotAggregations),
-        ...(chance(0.15) ? { showValuesAs: pick(showAs) } : {}),
+        ...(chance(0.4) ? shownAs(shape.fields, itemsOf) : {}),
         ...(chance(0.15) ? { numberFormat: pick(['#,##0.00', '0%', '0.0', 'N2', '0.00E+00']) } : {}),
     }));
     const area = (most: number): JsonObject[] => Array.from({ length: int(most + 1) }, () => take()).map(f => placement(f, itemsOf(f), values.length));

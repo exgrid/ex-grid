@@ -1389,7 +1389,23 @@ public static partial class BoardSpec
                   "description": "By default sum."
                 },
                 "caption": { "type": "string", "description": "Its header, never a column's name; by default Excel's, such as Sum of pnl." },
-                "showValuesAs": { "enum": ["noCalculation", "percentOfGrandTotal", "percentOfColumnTotal", "percentOfRowTotal"] },
+                "showValuesAs": {
+                  "enum": [
+                    "noCalculation", "percentOfGrandTotal", "percentOfColumnTotal", "percentOfRowTotal",
+                    "percentOf", "percentOfParentRowTotal", "percentOfParentColumnTotal", "percentOfParentTotal",
+                    "differenceFrom", "percentDifferenceFrom", "runningTotalIn", "percentRunningTotalIn",
+                    "rankSmallestToLargest", "rankLargestToSmallest", "index"
+                  ],
+                  "description": "What each figure is shown as; percentOf, percentOfParentTotal, differenceFrom, percentDifferenceFrom, runningTotalIn, percentRunningTotalIn and the two ranks need baseField."
+                },
+                "baseField": {
+                  "type": "string",
+                  "description": "The input column showValuesAs is calculated along, one in rows or columns; only for a showValuesAs that needs it."
+                },
+                "baseItem": {
+                  "description": "What percentOf, differenceFrom and percentDifferenceFrom compare with, and only for them: previous, next, or one item of baseField.",
+                  "anyOf": [{ "enum": ["previous", "next"] }, { "$ref": "#/$defs/pivotItem" }]
+                },
                 "numberFormat": { "type": "string", "description": "An Excel format code." }
               }
             }

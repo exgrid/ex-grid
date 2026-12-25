@@ -297,7 +297,34 @@ public sealed record PivotValueFieldSettingsView(
     string ShowValuesAsLabel,
     string NumberFormatLabel,
     string OkLabel,
-    string CancelLabel);
+    string CancelLabel)
+{
+    /// <summary>
+    /// The Base Field, drawn under Show Values As as a native select marked
+    /// <see cref="PivotScriptSlotAttributes.Choice"/> <c>base-field</c>; null where Show Values As takes none
+    /// (ADR-0780).
+    /// </summary>
+    public PivotBaseChoiceView? BaseField { get; init; }
+
+    /// <summary>
+    /// The Base Item, drawn under the Base Field as a native select marked
+    /// <see cref="PivotScriptSlotAttributes.Choice"/> <c>base-item</c>; null where Show Values As takes none
+    /// (ADR-0780). Its choices are another list once the Base Field is another, so the select is keyed by
+    /// <see cref="BaseField"/>'s chosen value.
+    /// </summary>
+    public PivotBaseChoiceView? BaseItem { get; init; }
+}
+
+/// <summary>
+/// What a Show Values As is calculated in or against, in Value Field Settings… (ADR-0780): the Base Field or the Base
+/// Item.
+/// </summary>
+/// <param name="Label">Its words.</param>
+/// <param name="Chosen">The draft's, as its choice's value.</param>
+/// <param name="Choices">Every one offered: each Pivot Field, or (previous), (next) and the Base Field's Items.</param>
+/// <param name="Note">What to say under it: that the Items are on their way, that only the first of them are listed, or
+/// why they cannot be; null otherwise.</param>
+public sealed record PivotBaseChoiceView(string Label, string Chosen, IReadOnlyList<PivotChoiceView> Choices, string? Note);
 
 /// <summary>
 /// Label Filters… when the Script Core draws the pivot (ADR-0641, ADR-0410): the draft as data, drawn again at each

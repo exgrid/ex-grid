@@ -186,6 +186,12 @@ function MuiValueFieldSettings({ context }: { readonly context: PivotValueFieldS
             value => { context.setAggregation(offered(value, view.aggregations, 'an Aggregation')); }, size),
         nativeSelect(context.label('show-values-as'), view.showValuesAs, view.showValuesAsChoices,
             value => { context.setShowValuesAs(offered(value, view.showValuesAsChoices, 'a Show Values As')); }, size),
+        view.baseField === undefined || view.baseFields === undefined ? null
+            : nativeSelect(context.label('base-field'), view.baseField, view.baseFields, context.setBaseField, size),
+        view.baseItem === undefined || view.baseItems === undefined ? null
+            : nativeSelect(context.label('base-item'), view.baseItem, view.baseItems, context.setBaseItem, size),
+        view.baseItemNote === undefined ? null
+            : createElement(Typography<'div'>, { component: 'div', variant: textVariant(size), color: 'textSecondary' }, view.baseItemNote),
         createElement(TextField, {
             size, label: context.label('number-format'), value: view.numberFormat, placeholder: view.numberFormatPlaceholder, fullWidth: true, ...claimsNothing,
             slotProps: { inputLabel: { shrink: true } },

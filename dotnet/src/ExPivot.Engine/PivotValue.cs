@@ -33,7 +33,8 @@ internal sealed class PivotValue : IFormattable
     /// money, never rounded through <c>double</c> (ADR-0060).</summary>
     public decimal? Exact { get; }
 
-    /// <summary>The error value — <c>#DIV/0!</c>, <c>#NUM!</c> — or null for a number.</summary>
+    /// <summary>The error value — <c>#DIV/0!</c>, <c>#NUM!</c>, or under a Show Values As
+    /// <c>#N/A</c> or <c>#NULL!</c> (ADR-0780) — or null for a number.</summary>
     public string? Error { get; }
 
     /// <summary>Whether this is an error value.</summary>

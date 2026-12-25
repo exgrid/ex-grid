@@ -3,7 +3,7 @@
 
 
 <DocsPage Product="ExPivot" Title="Values"
-          Lead="What a cell holds: a Value Field's Aggregation over the records where its row and column meet, shown as itself or as a share of a total, in the number format you choose.">
+          Lead="What a cell holds: a Value Field's Aggregation over the records where its row and column meet, shown as itself, a share, a difference, a running total or a rank, in the number format you choose.">
 
     <DocsSection Title="Aggregations">
         <p>
@@ -58,12 +58,69 @@
 
     <DocsSection Title="Show Values As">
         <p>
-            <code>ShowValuesAs</code> shows each aggregated value as a share of a total, after aggregation:
-            <strong>% of Grand Total</strong>, <strong>% of Column Total</strong> or <strong>% of Row Total</strong>.
-            A Value Field with no number format of its own is then shown as <code>0.00%</code>.
+            <code>ShowValuesAs</code> shows each aggregated value as something else, after aggregation: a share of a
+            total, a difference, a running total, a rank. It is Excel's <em>Show Values As</em>, with Excel's fifteen
+            choices, and the user picks one in <em>Value Field Settings…</em>. The same field can stand in Values
+            several times, each shown its own way.
         </p>
+        <ul>
+            <li>
+                <strong>A share of a total</strong>: % of Grand Total, % of Column Total and % of Row Total; % of Parent
+                Row Total and % of Parent Column Total, the total one level up; and % of Parent Total, the total of the
+                Item you name the field of.
+            </li>
+            <li>
+                <strong>Against another Item</strong>: % Of, Difference From and % Difference From compare each value
+                with the one before it, the one after it, or one Item, such as every month with January.
+            </li>
+            <li>
+                <strong>Along a field's Items</strong>: Running Total In and % Running Total In add the values up in the
+                order the report shows them, and Rank Smallest to Largest and Rank Largest to Smallest number them.
+            </li>
+            <li>
+                <strong>Index</strong>: the weight of a value among its row's and its column's totals.
+            </li>
+        </ul>
         <DocsExample Builtin="typeof(ShowValuesAs)" Mud="typeof(ShowValuesAsMud)" Files="@(["Examples/Pivot/Sales.cs"])">
             Revenue, and the same revenue as each region's share of its year.
+        </DocsExample>
+        <p>
+            The second and the third groups, and % of Parent Total, are calculated in a <strong>Base Field</strong>, a
+            field in Rows or Columns: <code>BaseField</code>. The three that compare also name a <strong>Base
+            Item</strong>: <code>BaseItem</code>, which is <code>PivotBaseItem.Previous</code>,
+            <code>PivotBaseItem.Next</code> or <code>PivotBaseItem.Of(…)</code> an Item (in TypeScript
+            <code>'previous'</code>, <code>'next'</code> or the Item's key). <em>Value Field Settings…</em> shows both
+            lists under <em>Show values as</em> while the calculation takes them.
+        </p>
+        <ul>
+            <li>
+                <strong>Each parent apart.</strong> With Year above Month, a running total in Month starts again every
+                January, a rank is a month's place in its own year, and January has no month before it. A total above
+                the Base Field's Items shows nothing.
+            </li>
+            <li>
+                <strong>Nothing to compare with.</strong> The first Item for the one before, the last for the one after
+                and the Base Item itself show no difference, and 100% as a share. A Base Item the report does not show
+                under the same parent gives <code>#N/A</code>, and so does a Base Field that stands in neither Rows nor
+                Columns. A value that is missing has no share of its Base Item: <code>#NULL!</code>.
+            </li>
+            <li>
+                <strong>Added up as shown.</strong> A running total adds the figures the cells would show without it: of
+                averages, it is a sum of averages.
+            </li>
+            <li>
+                <strong>Formats.</strong> A Value Field with no number format of its own is shown as <code>0.00%</code>
+                when its calculation is a percentage, and in General otherwise.
+            </li>
+            <li>
+                <strong>Sorting.</strong> A sort by a Value Field shown as one of these, the shares of the grand, the
+                column and the row total aside, goes by the value under the calculation.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(MonthByMonth)" Mud="typeof(MonthByMonthMud)" Files="@(["Examples/Pivot/Sales.cs"])">
+            Revenue by month, its change from the month before, the year to date, and each month's rank in its year. Open
+            <em>Change</em>'s menu in Values and choose <em>Value Field Settings…</em> to compare with another month, or
+            by Year.
         </DocsExample>
     </DocsSection>
 

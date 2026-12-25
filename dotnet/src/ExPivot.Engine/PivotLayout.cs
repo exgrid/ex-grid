@@ -178,6 +178,41 @@ public sealed record PivotFieldPlacement
 }
 
 /// <summary>
+/// The Item a Show Values As is calculated against (ADR-0780): the one before or after the cell's
+/// own, in the order the report shows them, or an Item by its key.
+/// </summary>
+public sealed record PivotBaseItem
+{
+    private readonly bool _next;
+
+    private PivotBaseItem(PivotItemKey? item, bool next)
+    {
+        Item = item;
+        _next = next;
+    }
+
+    /// <summary>The Item before the cell's own: Excel's <c>(previous)</c>.</summary>
+    public static PivotBaseItem Previous { get; } = new(null, next: false);
+
+    /// <summary>The Item after the cell's own: Excel's <c>(next)</c>.</summary>
+    public static PivotBaseItem Next { get; } = new(null, next: true);
+
+    /// <summary>One Item, whichever the cell's own is.</summary>
+    /// <param name="item">The Item's key.</param>
+    public static PivotBaseItem Of(PivotItemKey item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return new(item, next: false);
+    }
+
+    /// <summary>The Item's key, or null for <see cref="Previous"/> and <see cref="Next"/>.</summary>
+    public PivotItemKey? Item { get; }
+
+    /// <summary><c>Previous</c>, <c>Next</c>, or the Item's key as text.</summary>
+    public override string ToString() => Item?.ToString() ?? (_next ? nameof(Next) : nameof(Previous));
+}
+
+/// <summary>
 /// A Pivot Field standing in Values (ADR-0060): its Aggregation, its own caption when it has
 /// one, how its values are shown, and the number format they are shown in.
 /// </summary>
@@ -205,10 +240,41 @@ public sealed record PivotValueField
     /// <summary>How the aggregated values are shown.</summary>
     public PivotShowValuesAs ShowValuesAs { get; init; }
 
+    /// <summary>The Base Field: the row or column field the Show Values As is calculated in, for one
+    /// that takes one (<see cref="PivotShowValuesAsExtensions.TakesBaseField"/>, ADR-0780) — a running
+    /// total in Month — or null. One that takes none ignores it.</summary>
+    public string? BaseField { get; init; }
+
+    /// <summary>The Base Item: the Item of the <see cref="BaseField"/> a value is compared with, for a
+    /// Show Values As that takes one (<see cref="PivotShowValuesAsExtensions.TakesBaseItem"/>,
+    /// ADR-0780), or null. One that takes none ignores it.</summary>
+    public PivotBaseItem? BaseItem { get; init; }
+
     /// <summary>A .NET format string the values are shown in under the report's culture, or null
     /// for General — Excel's, at most eleven characters besides a minus sign (<c>1.414213562</c>,
     /// <c>1.23457E+11</c>) — or <c>0.00%</c> for a percentage.</summary>
     public string? NumberFormat { get; init; }
+
+    // The Base Field it is calculated in, or null where its Show Values As takes none: one named beside such a
+    // calculation says nothing, and stands for when another is chosen (ADR-0780).
+    internal string? TakenBaseField => ShowValuesAs.TakesBaseField() ? BaseField : null;
+
+    // The Base Item it is calculated against, or null where its Show Values As takes none.
+    internal PivotBaseItem? TakenBaseItem => ShowValuesAs.TakesBaseItem() ? BaseItem : null;
+
+    // What its Show Values As takes and it does not name, said as the refusal, or null where nothing is missing.
+    internal string? BaseProblem
+    {
+        get
+        {
+            var shown = $"The Value Field of '{Field}' is shown as {ShowValuesAs}";
+            if (ShowValuesAs.TakesBaseField() && BaseField is null)
+                return $"{shown}, which is calculated in a Base Field, and names none (ADR-0780).";
+            return ShowValuesAs.TakesBaseItem() && BaseItem is null
+                ? $"{shown}, which is calculated against a Base Item, and names none (ADR-0780)."
+                : null;
+        }
+    }
 }
 
 /// <summary>
@@ -317,7 +383,8 @@ public sealed record PivotLayout
     /// This layout without every field not in <paramref name="fieldNames"/> — for a Saved View
     /// written when the Consumer declared a field it no longer does. ExPivot refuses a layout
     /// naming an undeclared field by name rather than dropping it quietly (ADR-0060); a Consumer
-    /// that expects old views calls this first, knowingly.
+    /// that expects old views calls this first, knowingly. A Value Field calculated in a Base Field not
+    /// among them goes with it (ADR-0780): without the calculation its figures would be others.
     /// </summary>
     public PivotLayout KeepingOnly(IEnumerable<string> fieldNames)
     {
@@ -329,6 +396,11 @@ public sealed record PivotLayout
         {
             if (!known.Contains(name))
                 layout = PivotLayoutEdits.Untick(layout, name);
+        }
+        for (var i = layout.Values.Count - 1; i >= 0; i--)
+        {
+            if (layout.Values[i].TakenBaseField is { } baseField && !known.Contains(baseField))
+                layout = PivotLayoutEdits.Remove(layout, new PivotEntry(PivotArea.Values, i));
         }
         return layout;
     }

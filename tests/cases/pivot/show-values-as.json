@@ -1,0 +1,1899 @@
+{
+  "about": "Every Show Values As that is calculated in a Base Field, against a parent or as Index (ADR-0780): a month's sales against the month before, the month after or one month; a running total along the months, restarting under each parent; ranks with ties; and what each shows where a value, the Base Item or the Base Field itself is not there.",
+  "kind": "pivotReport",
+  "locale": "invariant",
+  "words": "english",
+  "data": {
+    "about": "Sales of two regions over three months: East's Pears are missing in Feb, West sells nothing in Mar, and West's Pears net to zero in Jan.",
+    "columns": [
+      "Region",
+      "Product",
+      "Date",
+      "Amount",
+      "Weight"
+    ],
+    "fields": [
+      {
+        "name": "Region",
+        "type": "text"
+      },
+      {
+        "name": "Product",
+        "type": "text"
+      },
+      {
+        "name": "Month",
+        "type": "date",
+        "of": "Date",
+        "datePart": "month"
+      },
+      {
+        "name": "Year",
+        "type": "date",
+        "of": "Date",
+        "datePart": "year"
+      },
+      {
+        "name": "Amount",
+        "type": "number"
+      },
+      {
+        "name": "Weight",
+        "type": "number"
+      }
+    ],
+    "records": [
+      [
+        "East",
+        "Apples",
+        {
+          "date": "2026-01-10"
+        },
+        {
+          "decimal": "100.10"
+        },
+        0.1
+      ],
+      [
+        "East",
+        "Apples",
+        {
+          "date": "2026-02-03"
+        },
+        {
+          "decimal": "130.25"
+        },
+        0.2
+      ],
+      [
+        "East",
+        "Apples",
+        {
+          "date": "2026-03-07"
+        },
+        {
+          "decimal": "130.25"
+        },
+        0.3
+      ],
+      [
+        "East",
+        "Pears",
+        {
+          "date": "2026-01-12"
+        },
+        {
+          "decimal": "50"
+        },
+        1.5
+      ],
+      [
+        "East",
+        "Pears",
+        {
+          "date": "2026-03-12"
+        },
+        {
+          "decimal": "80"
+        },
+        2.5
+      ],
+      [
+        "West",
+        "Apples",
+        {
+          "date": "2026-01-20"
+        },
+        {
+          "decimal": "70"
+        },
+        0.7
+      ],
+      [
+        "West",
+        "Apples",
+        {
+          "date": "2026-02-21"
+        },
+        {
+          "decimal": "35"
+        },
+        0.7
+      ],
+      [
+        "West",
+        "Pears",
+        {
+          "date": "2026-01-25"
+        },
+        {
+          "decimal": "20"
+        },
+        4
+      ],
+      [
+        "West",
+        "Pears",
+        {
+          "date": "2026-01-26"
+        },
+        {
+          "decimal": "-20"
+        },
+        4
+      ],
+      [
+        "West",
+        "Pears",
+        {
+          "date": "2026-02-26"
+        },
+        {
+          "decimal": "15"
+        },
+        4
+      ]
+    ]
+  },
+  "cases": [
+    {
+      "name": "ADR-0780: Difference From the month before",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          },
+          {
+            "field": "Product"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Month"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "differenceFrom",
+            "baseField": "Month",
+            "baseItem": "previous"
+          }
+        ]
+      },
+      "also": [
+        "numbers"
+      ],
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Jan",
+          "Feb",
+          "Mar",
+          "Grand Total"
+        ],
+        "lines": [
+          "g [-]East ||  | -19.85 | 80 |",
+          "i   Apples ||  | 30.15 | 0 |",
+          "i   Pears ||  | -50 | 80 |",
+          "g [-]West ||  | -20 | -50 |",
+          "i   Apples ||  | -35 | -35 |",
+          "i   Pears ||  | 15 | -15 |",
+          "t Grand Total ||  | -39.85 | 30 |"
+        ],
+        "spans": [],
+        "numbers": {
+          "rows": [
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                null,
+                "m-19.85",
+                "m80",
+                null
+              ]
+            },
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                null,
+                "m30.15",
+                "m0",
+                null
+              ]
+            },
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                null,
+                "m-50",
+                "m80",
+                null
+              ]
+            },
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                null,
+                "m-20",
+                "m-50",
+                null
+              ]
+            },
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                null,
+                "m-35",
+                "m-35",
+                null
+              ]
+            },
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                null,
+                "m15",
+                "m-15",
+                null
+              ]
+            },
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                null,
+                "m-39.85",
+                "m30",
+                null
+              ]
+            }
+          ],
+          "headers": [
+            null,
+            null,
+            null,
+            null
+          ]
+        }
+      }
+    },
+    {
+      "name": "ADR-0780: Difference From the month after",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          },
+          {
+            "field": "Product"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Month"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "differenceFrom",
+            "baseField": "Month",
+            "baseItem": "next"
+          }
+        ]
+      },
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Jan",
+          "Feb",
+          "Mar",
+          "Grand Total"
+        ],
+        "lines": [
+          "g [-]East || 19.85 | -80 |  |",
+          "i   Apples || -30.15 | 0 |  |",
+          "i   Pears || 50 | -80 |  |",
+          "g [-]West || 20 | 50 |  |",
+          "i   Apples || 35 | 35 |  |",
+          "i   Pears || -15 | 15 |  |",
+          "t Grand Total || 39.85 | -30 |  |"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0780: Difference From one month, whichever the cell's is",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          },
+          {
+            "field": "Product"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Month"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "differenceFrom",
+            "baseField": "Month",
+            "baseItem": {
+              "kind": "number",
+              "value": "2"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Jan",
+          "Feb",
+          "Mar",
+          "Grand Total"
+        ],
+        "lines": [
+          "g [-]East || 19.85 |  | 80 |",
+          "i   Apples || -30.15 |  | 0 |",
+          "i   Pears || 50 |  | 80 |",
+          "g [-]West || 20 |  | -50 |",
+          "i   Apples || 35 |  | -35 |",
+          "i   Pears || -15 |  | -15 |",
+          "t Grand Total || 39.85 |  | 30 |"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0780: Difference From in a Base Field sorted descending goes by the order shown",
+      "layout": {
+        "rows": [
+          {
+            "field": "Month",
+            "sort": {
+              "direction": "descending"
+            }
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "differenceFrom",
+            "baseField": "Month",
+            "baseItem": "previous"
+          }
+        ]
+      },
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Sum of Amount"
+        ],
+        "lines": [
+          "i Mar ||",
+          "i Feb || -30",
+          "i Jan || 39.85",
+          "t Grand Total ||"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0780: % Difference From the month before",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          },
+          {
+            "field": "Product"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Month"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "percentDifferenceFrom",
+            "baseField": "Month",
+            "baseItem": "previous"
+          }
+        ]
+      },
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Jan",
+          "Feb",
+          "Mar",
+          "Grand Total"
+        ],
+        "lines": [
+          "g [-]East ||  | -13.22% | 61.42% |",
+          "i   Apples ||  | 30.12% | 0.00% |",
+          "i   Pears ||  | #NULL! |  |",
+          "g [-]West ||  | -28.57% | #NULL! |",
+          "i   Apples ||  | -50.00% | #NULL! |",
+          "i   Pears ||  | #DIV/0! | #NULL! |",
+          "t Grand Total ||  | -18.11% | 16.64% |"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0780: % Of the month before",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          },
+          {
+            "field": "Product"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Month"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "percentOf",
+            "baseField": "Month",
+            "baseItem": "previous"
+          }
+        ]
+      },
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Jan",
+          "Feb",
+          "Mar",
+          "Grand Total"
+        ],
+        "lines": [
+          "g [-]East || 100.00% | 86.78% | 161.42% |",
+          "i   Apples || 100.00% | 130.12% | 100.00% |",
+          "i   Pears || 100.00% | #NULL! |  |",
+          "g [-]West || 100.00% | 71.43% | #NULL! |",
+          "i   Apples || 100.00% | 50.00% | #NULL! |",
+          "i   Pears || 100.00% | #DIV/0! | #NULL! |",
+          "t Grand Total || 100.00% | 81.89% | 116.64% |"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0780: % Of one Item on the rows",
+      "layout": {
+        "rows": [
+          {
+            "field": "Product"
+          },
+          {
+            "field": "Region"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Month"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "percentOf",
+            "baseField": "Region",
+            "baseItem": {
+              "kind": "text",
+              "value": "EAST"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Jan",
+          "Feb",
+          "Mar",
+          "Grand Total"
+        ],
+        "lines": [
+          "g [-]Apples ||  |  |  |",
+          "i   East || 100.00% | 100.00% | 100.00% | 100.00%",
+          "i   West || 69.93% | 26.87% | #NULL! | 29.12%",
+          "g [-]Pears ||  |  |  |",
+          "i   East || 100.00% | #NULL! | 100.00% | 100.00%",
+          "i   West || 0.00% |  | #NULL! | 11.54%",
+          "t Grand Total ||  |  |  |"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0780: Running Total In the months, across",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          },
+          {
+            "field": "Product"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Month"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "runningTotalIn",
+            "baseField": "Month"
+          }
+        ]
+      },
+      "also": [
+        "numbers"
+      ],
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Jan",
+          "Feb",
+          "Mar",
+          "Grand Total"
+        ],
+        "lines": [
+          "g [-]East || 150.1 | 280.35 | 490.6 |",
+          "i   Apples || 100.1 | 230.35 | 360.6 |",
+          "i   Pears || 50 | 50 | 130 |",
+          "g [-]West || 70 | 120 | 120 |",
+          "i   Apples || 70 | 105 | 105 |",
+          "i   Pears || 0 | 15 | 15 |",
+          "t Grand Total || 220.1 | 400.35 | 610.6 |"
+        ],
+        "spans": [],
+        "numbers": {
+          "rows": [
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                "m150.1",
+                "m280.35",
+                "m490.6",
+                null
+              ]
+            },
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                "m100.1",
+                "m230.35",
+                "m360.6",
+                null
+              ]
+            },
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                "m50",
+                "m50",
+                "m130",
+                null
+              ]
+            },
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                "m70",
+                "m120",
+                "m120",
+                null
+              ]
+            },
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                "m70",
+                "m105",
+                "m105",
+                null
+              ]
+            },
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                "m0",
+                "m15",
+                "m15",
+                null
+              ]
+            },
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                "m220.1",
+                "m400.35",
+                "m610.6",
+                null
+              ]
+            }
+          ],
+          "headers": [
+            null,
+            null,
+            null,
+            null
+          ]
+        }
+      }
+    },
+    {
+      "name": "ADR-0780: Running Total In the months, down, restarts under each region and is empty on their totals",
+      "layout": {
+        "form": "outline",
+        "rows": [
+          {
+            "field": "Region"
+          },
+          {
+            "field": "Month"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Product"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "runningTotalIn",
+            "baseField": "Month"
+          }
+        ]
+      },
+      "expect": {
+        "headers": [
+          "Region",
+          "Month",
+          "Apples",
+          "Pears",
+          "Grand Total"
+        ],
+        "lines": [
+          "g [-]East |  ||  |  |",
+          "i  | Jan || 100.1 | 50 | 150.1",
+          "i  | Feb || 230.35 | 50 | 280.35",
+          "i  | Mar || 360.6 | 130 | 490.6",
+          "g [-]West |  ||  |  |",
+          "i  | Jan || 70 | 0 | 70",
+          "i  | Feb || 105 | 15 | 120",
+          "t Grand Total |  ||  |  |"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0780: Running Total In an outer field runs at the same Item below it",
+      "layout": {
+        "rows": [
+          {
+            "field": "Month"
+          },
+          {
+            "field": "Product"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "runningTotalIn",
+            "baseField": "Month"
+          }
+        ]
+      },
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "East",
+          "West",
+          "Grand Total"
+        ],
+        "lines": [
+          "g [-]Jan || 150.1 | 70 | 220.1",
+          "i   Apples || 100.1 | 70 | 170.1",
+          "i   Pears || 50 | 0 | 50",
+          "g [-]Feb || 280.35 | 120 | 400.35",
+          "i   Apples || 230.35 | 105 | 335.35",
+          "i   Pears || 50 | 15 | 65",
+          "g [-]Mar || 490.6 | 120 | 610.6",
+          "i   Apples || 360.6 | 105 | 465.6",
+          "i   Pears || 130 | 15 | 145",
+          "t Grand Total ||  |  |"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0780: Running Total In an outer field, some of its Items collapsed",
+      "layout": {
+        "rows": [
+          {
+            "field": "Month",
+            "toggledItems": [
+              {
+                "kind": "number",
+                "value": "1"
+              }
+            ]
+          },
+          {
+            "field": "Product"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "runningTotalIn",
+            "baseField": "Month"
+          }
+        ]
+      },
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Sum of Amount"
+        ],
+        "lines": [
+          "g [+]Jan || 220.1",
+          "g [-]Feb || 400.35",
+          "i   Apples || 335.35",
+          "i   Pears || 65",
+          "g [-]Mar || 610.6",
+          "i   Apples || 465.6",
+          "i   Pears || 145",
+          "t Grand Total ||"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0780: Running Total In doubles, and of an average the averages added up",
+      "layout": {
+        "rows": [
+          {
+            "field": "Month"
+          }
+        ],
+        "values": [
+          {
+            "field": "Weight",
+            "aggregation": "sum",
+            "showValuesAs": "runningTotalIn",
+            "baseField": "Month"
+          },
+          {
+            "field": "Weight",
+            "aggregation": "average",
+            "showValuesAs": "runningTotalIn",
+            "baseField": "Month",
+            "numberFormat": "0.000"
+          }
+        ]
+      },
+      "also": [
+        "numbers"
+      ],
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Sum of Weight",
+          "Average of Weight"
+        ],
+        "lines": [
+          "i Jan || 10.3 | 2.060",
+          "i Feb || 15.2 | 3.693",
+          "i Mar || 18 | 5.093",
+          "t Grand Total ||  |"
+        ],
+        "spans": [],
+        "numbers": {
+          "rows": [
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                "d10.3",
+                "d2.06"
+              ]
+            },
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                "d15.200000000000001",
+                "d3.6933333333333334"
+              ]
+            },
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                "d18",
+                "d5.093333333333334"
+              ]
+            },
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                null,
+                null
+              ]
+            }
+          ],
+          "headers": [
+            null,
+            null
+          ]
+        }
+      }
+    },
+    {
+      "name": "ADR-0780: Running Total In carries an error down the rest",
+      "layout": {
+        "rows": [
+          {
+            "field": "Month"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "stdDev",
+            "showValuesAs": "runningTotalIn",
+            "baseField": "Month",
+            "numberFormat": "0.00"
+          }
+        ]
+      },
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "East",
+          "West",
+          "Grand Total"
+        ],
+        "lines": [
+          "i Jan || 35.43 | 45.09 | 46.18",
+          "i Feb || #DIV/0! | 59.23 | 107.77",
+          "i Mar || #DIV/0! | 59.23 | 143.30",
+          "t Grand Total ||  |  |"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0780: % Running Total In the months",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          },
+          {
+            "field": "Product"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Month"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "percentRunningTotalIn",
+            "baseField": "Month"
+          }
+        ]
+      },
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Jan",
+          "Feb",
+          "Mar",
+          "Grand Total"
+        ],
+        "lines": [
+          "g [-]East || 30.60% | 57.14% | 100.00% |",
+          "i   Apples || 27.76% | 63.88% | 100.00% |",
+          "i   Pears || 38.46% | 38.46% | 100.00% |",
+          "g [-]West || 58.33% | 100.00% | 100.00% |",
+          "i   Apples || 66.67% | 100.00% | 100.00% |",
+          "i   Pears || 0.00% | 100.00% | 100.00% |",
+          "t Grand Total || 36.05% | 65.57% | 100.00% |"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0780: Rank Smallest to Largest gives ties one rank and the next number after them",
+      "layout": {
+        "rows": [
+          {
+            "field": "Month"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Region"
+          },
+          {
+            "field": "Product"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "rankSmallestToLargest",
+            "baseField": "Month"
+          }
+        ]
+      },
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Apples",
+          "Pears",
+          "East Total",
+          "Apples",
+          "Pears",
+          "West Total",
+          "Grand Total"
+        ],
+        "lines": [
+          "i Jan || 1 | 1 | 2 | 2 | 1 | 2 | 3",
+          "i Feb || 2 |  | 1 | 1 | 2 | 1 | 1",
+          "i Mar || 2 | 2 | 3 |  |  |  | 2",
+          "t Grand Total ||  |  |  |  |  |  |"
+        ],
+        "spans": [
+          "East@0+2 t1x1",
+          "West@3+2 t1x1"
+        ]
+      }
+    },
+    {
+      "name": "ADR-0780: Rank Largest to Smallest gives ties one rank and the next number after them",
+      "layout": {
+        "rows": [
+          {
+            "field": "Month"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Region"
+          },
+          {
+            "field": "Product"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "rankLargestToSmallest",
+            "baseField": "Month"
+          }
+        ]
+      },
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Apples",
+          "Pears",
+          "East Total",
+          "Apples",
+          "Pears",
+          "West Total",
+          "Grand Total"
+        ],
+        "lines": [
+          "i Jan || 2 | 2 | 2 | 1 | 2 | 1 | 1",
+          "i Feb || 1 |  | 3 | 2 | 1 | 2 | 3",
+          "i Mar || 1 | 1 | 1 |  |  |  | 2",
+          "t Grand Total ||  |  |  |  |  |  |"
+        ],
+        "spans": [
+          "East@0+2 t1x1",
+          "West@3+2 t1x1"
+        ]
+      }
+    },
+    {
+      "name": "ADR-0780: A rank leaves an error as it is and ranks the rest",
+      "layout": {
+        "rows": [
+          {
+            "field": "Month"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "stdDev",
+            "showValuesAs": "rankSmallestToLargest",
+            "baseField": "Month"
+          }
+        ]
+      },
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "East",
+          "West",
+          "Grand Total"
+        ],
+        "lines": [
+          "i Jan || 1 | 2 | 2",
+          "i Feb || #DIV/0! | 1 | 3",
+          "i Mar || 2 |  | 1",
+          "t Grand Total ||  |  |"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0780: % of Parent Row Total and % of Parent Column Total",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          },
+          {
+            "field": "Product"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Year"
+          },
+          {
+            "field": "Month"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "percentOfParentRowTotal"
+          },
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "caption": "Of the column's parent",
+            "showValuesAs": "percentOfParentColumnTotal"
+          }
+        ]
+      },
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Sum of Amount",
+          "Of the column's parent",
+          "Sum of Amount",
+          "Of the column's parent",
+          "Sum of Amount",
+          "Of the column's parent",
+          "Sum of Amount",
+          "Of the column's parent",
+          "Sum of Amount",
+          "Of the column's parent"
+        ],
+        "lines": [
+          "g [-]East || 68.20% | 30.60% | 72.26% | 26.55% | 100.00% | 42.86% | 80.35% | 100.00% | 80.35% | 100.00%",
+          "i   Apples || 66.69% | 27.76% | 100.00% | 36.12% | 61.95% | 36.12% | 73.50% | 100.00% | 73.50% | 100.00%",
+          "i   Pears || 33.31% | 38.46% |  |  | 38.05% | 61.54% | 26.50% | 100.00% | 26.50% | 100.00%",
+          "g [-]West || 31.80% | 58.33% | 27.74% | 41.67% |  |  | 19.65% | 100.00% | 19.65% | 100.00%",
+          "i   Apples || 100.00% | 66.67% | 70.00% | 33.33% |  |  | 87.50% | 100.00% | 87.50% | 100.00%",
+          "i   Pears || 0.00% | 0.00% | 30.00% | 100.00% |  |  | 12.50% | 100.00% | 12.50% | 100.00%",
+          "t Grand Total || 100.00% | 36.05% | 100.00% | 29.52% | 100.00% | 34.43% | 100.00% | 100.00% | 100.00% | 100.00%"
+        ],
+        "spans": [
+          "2026@0+6 t2x1",
+          "2026 Total@6+2 t2x2",
+          "Grand Total@8+2 t2x2",
+          "Jan@0+2 t1x1",
+          "Feb@2+2 t1x1",
+          "Mar@4+2 t1x1"
+        ]
+      }
+    },
+    {
+      "name": "ADR-0780: % of Parent Total in the regions",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          },
+          {
+            "field": "Product"
+          },
+          {
+            "field": "Month"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "percentOfParentTotal",
+            "baseField": "Region"
+          }
+        ]
+      },
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Sum of Amount"
+        ],
+        "lines": [
+          "g [-]East || 100.00%",
+          "g   [-]Apples || 73.50%",
+          "i     Jan || 20.40%",
+          "i     Feb || 26.55%",
+          "i     Mar || 26.55%",
+          "g   [-]Pears || 26.50%",
+          "i     Jan || 10.19%",
+          "i     Mar || 16.31%",
+          "g [-]West || 100.00%",
+          "g   [-]Apples || 87.50%",
+          "i     Jan || 58.33%",
+          "i     Feb || 29.17%",
+          "g   [-]Pears || 12.50%",
+          "i     Jan || 0.00%",
+          "i     Feb || 12.50%",
+          "t Grand Total ||"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0780: Index",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          },
+          {
+            "field": "Product"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Month"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "index",
+            "numberFormat": "0.0000"
+          }
+        ]
+      },
+      "also": [
+        "numbers"
+      ],
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Jan",
+          "Feb",
+          "Mar",
+          "Grand Total"
+        ],
+        "lines": [
+          "g [-]East || 0.8488 | 0.8994 | 1.2446 | 1.0000",
+          "i   Apples || 0.7701 | 1.2236 | 1.0490 | 1.0000",
+          "i   Pears || 1.0670 |  | 1.7872 | 1.0000",
+          "g [-]West || 1.6183 | 1.4115 |  | 1.0000",
+          "i   Apples || 1.8495 | 1.1292 |  | 1.0000",
+          "i   Pears || 0.0000 | 3.3875 |  | 1.0000",
+          "t Grand Total || 1.0000 | 1.0000 | 1.0000 | 1.0000"
+        ],
+        "spans": [],
+        "numbers": {
+          "rows": [
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                "d0.8487697749957261",
+                "d0.8993561621451386",
+                "d1.2445984508764778",
+                "d1"
+              ]
+            },
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                "d0.770096434258315",
+                "d1.2235832866012342",
+                "d1.048993519190832",
+                "d1"
+              ]
+            },
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                "d1.066997518610422",
+                null,
+                "d1.787176438306046",
+                "d1"
+              ]
+            },
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                "d1.618279569892473",
+                "d1.411465557096625",
+                null,
+                "d1"
+              ]
+            },
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                "d1.8494623655913978",
+                "d1.1291724456773",
+                null,
+                "d1"
+              ]
+            },
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                "d0",
+                "d3.3875173370319",
+                null,
+                "d1"
+              ]
+            },
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                "d1",
+                "d1",
+                "d1",
+                "d1"
+              ]
+            }
+          ],
+          "headers": [
+            null,
+            null,
+            null,
+            null
+          ]
+        }
+      }
+    },
+    {
+      "name": "ADR-0780: A Base Item that is not under one parent is #N/A there",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          },
+          {
+            "field": "Month"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "differenceFrom",
+            "baseField": "Month",
+            "baseItem": {
+              "kind": "number",
+              "value": "3"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Sum of Amount"
+        ],
+        "lines": [
+          "g [-]East ||",
+          "i   Jan || -60.15",
+          "i   Feb || -80",
+          "i   Mar ||",
+          "g [-]West ||",
+          "i   Jan || #N/A",
+          "i   Feb || #N/A",
+          "t Grand Total ||"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0780: A Base Item that is hidden is #N/A",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Month",
+            "hiddenItems": [
+              {
+                "kind": "number",
+                "value": "1"
+              }
+            ]
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "percentOf",
+            "baseField": "Month",
+            "baseItem": {
+              "kind": "number",
+              "value": "1"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Feb",
+          "Mar",
+          "Grand Total"
+        ],
+        "lines": [
+          "i East || #N/A | #N/A |",
+          "i West || #N/A | #N/A |",
+          "t Grand Total || #N/A | #N/A |"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0780: A Base Field in Filters is #N/A everywhere, and so is one placed nowhere",
+      "layout": {
+        "filters": [
+          {
+            "field": "Month"
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Product"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "runningTotalIn",
+            "baseField": "Month"
+          },
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "caption": "Rank in Year",
+            "showValuesAs": "rankSmallestToLargest",
+            "baseField": "Year"
+          }
+        ]
+      },
+      "also": [
+        "numbers"
+      ],
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Sum of Amount",
+          "Rank in Year",
+          "Sum of Amount",
+          "Rank in Year",
+          "Sum of Amount",
+          "Rank in Year"
+        ],
+        "lines": [
+          "i East || #N/A | #N/A | #N/A | #N/A | #N/A | #N/A",
+          "i West || #N/A | #N/A | #N/A | #N/A | #N/A | #N/A",
+          "t Grand Total || #N/A | #N/A | #N/A | #N/A | #N/A | #N/A"
+        ],
+        "spans": [
+          "Apples@0+2 t1x1",
+          "Pears@2+2 t1x1",
+          "Grand Total@4+2 t1x1"
+        ],
+        "numbers": {
+          "rows": [
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                "#N/A",
+                "#N/A",
+                "#N/A",
+                "#N/A",
+                "#N/A",
+                "#N/A"
+              ]
+            },
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                "#N/A",
+                "#N/A",
+                "#N/A",
+                "#N/A",
+                "#N/A",
+                "#N/A"
+              ]
+            },
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                "#N/A",
+                "#N/A",
+                "#N/A",
+                "#N/A",
+                "#N/A",
+                "#N/A"
+              ]
+            }
+          ],
+          "headers": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        }
+      }
+    },
+    {
+      "name": "ADR-0780: A sort by a running total goes by the value under it, and the total runs in that order",
+      "layout": {
+        "rows": [
+          {
+            "field": "Month",
+            "sort": {
+              "direction": "descending",
+              "byValue": 0
+            }
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "runningTotalIn",
+            "baseField": "Month"
+          },
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "caption": "Amount itself"
+          }
+        ]
+      },
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Sum of Amount",
+          "Amount itself"
+        ],
+        "lines": [
+          "i Jan || 220.1 | 220.1",
+          "i Mar || 430.35 | 210.25",
+          "i Feb || 610.6 | 180.25",
+          "t Grand Total ||  | 610.6"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0780: Several calculations beside each other, Σ Values on the rows",
+      "layout": {
+        "valuesAxis": "rows",
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Month"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum"
+          },
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "caption": "Change",
+            "showValuesAs": "differenceFrom",
+            "baseField": "Month",
+            "baseItem": "previous",
+            "numberFormat": "+#,##0.00;-#,##0.00;0"
+          },
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "caption": "Growth",
+            "showValuesAs": "percentDifferenceFrom",
+            "baseField": "Month",
+            "baseItem": "previous",
+            "numberFormat": "0.0%"
+          }
+        ]
+      },
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Jan",
+          "Feb",
+          "Mar",
+          "Grand Total"
+        ],
+        "lines": [
+          "g East ||  |  |  |",
+          "i   Sum of Amount || 150.1 | 130.25 | 210.25 | 490.6",
+          "i   Change ||  | -19.85 | +80.00 |",
+          "i   Growth ||  | -13.2% | 61.4% |",
+          "g West ||  |  |  |",
+          "i   Sum of Amount || 70 | 50 |  | 120",
+          "i   Change ||  | -20.00 | -50.00 |",
+          "i   Growth ||  | -28.6% | #NULL! |",
+          "t Total Sum of Amount || 220.1 | 180.25 | 210.25 | 610.6",
+          "t Total Change ||  | -39.85 | +30.00 |",
+          "t Total Growth ||  | -18.1% | 16.6% |"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0780: A calculation in a Base Field without one is refused",
+      "layout": {
+        "rows": [
+          {
+            "field": "Month"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "runningTotalIn"
+          }
+        ]
+      },
+      "throws": {
+        "refusal": "format",
+        "saying": "The Value Field of 'Amount' is shown as RunningTotalIn, which is calculated in a Base Field, and names none (ADR-0780)."
+      }
+    },
+    {
+      "name": "ADR-0780: A calculation against a Base Item without one is refused",
+      "layout": {
+        "rows": [
+          {
+            "field": "Month"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "differenceFrom",
+            "baseField": "Month"
+          }
+        ]
+      },
+      "throws": {
+        "refusal": "format",
+        "saying": "The Value Field of 'Amount' is shown as DifferenceFrom, which is calculated against a Base Item, and names none (ADR-0780)."
+      }
+    },
+    {
+      "name": "ADR-0780: A Base Field that is not declared is refused",
+      "layout": {
+        "rows": [
+          {
+            "field": "Month"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "runningTotalIn",
+            "baseField": "Week"
+          }
+        ]
+      },
+      "throws": {
+        "refusal": "invalidOperation",
+        "saying": "The Value Field of 'Amount' names the Base Field 'Week', and no Pivot Field of that name is declared (ADR-0060)."
+      }
+    },
+    {
+      "name": "ADR-0780: A Base Field and a Base Item beside a calculation that takes neither say nothing, one not declared included",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          },
+          {
+            "field": "Product"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Month"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "index",
+            "baseField": "Week",
+            "baseItem": "next",
+            "numberFormat": "0.0000"
+          }
+        ]
+      },
+      "also": [
+        "numbers"
+      ],
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Jan",
+          "Feb",
+          "Mar",
+          "Grand Total"
+        ],
+        "lines": [
+          "g [-]East || 0.8488 | 0.8994 | 1.2446 | 1.0000",
+          "i   Apples || 0.7701 | 1.2236 | 1.0490 | 1.0000",
+          "i   Pears || 1.0670 |  | 1.7872 | 1.0000",
+          "g [-]West || 1.6183 | 1.4115 |  | 1.0000",
+          "i   Apples || 1.8495 | 1.1292 |  | 1.0000",
+          "i   Pears || 0.0000 | 3.3875 |  | 1.0000",
+          "t Grand Total || 1.0000 | 1.0000 | 1.0000 | 1.0000"
+        ],
+        "spans": [],
+        "numbers": {
+          "rows": [
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                "d0.8487697749957261",
+                "d0.8993561621451386",
+                "d1.2445984508764778",
+                "d1"
+              ]
+            },
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                "d0.770096434258315",
+                "d1.2235832866012342",
+                "d1.048993519190832",
+                "d1"
+              ]
+            },
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                "d1.066997518610422",
+                null,
+                "d1.787176438306046",
+                "d1"
+              ]
+            },
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                "d1.618279569892473",
+                "d1.411465557096625",
+                null,
+                "d1"
+              ]
+            },
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                "d1.8494623655913978",
+                "d1.1291724456773",
+                null,
+                "d1"
+              ]
+            },
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                "d0",
+                "d3.3875173370319",
+                null,
+                "d1"
+              ]
+            },
+            {
+              "labels": [
+                null
+              ],
+              "values": [
+                "d1",
+                "d1",
+                "d1",
+                "d1"
+              ]
+            }
+          ],
+          "headers": [
+            null,
+            null,
+            null,
+            null
+          ]
+        }
+      }
+    }
+  ]
+}

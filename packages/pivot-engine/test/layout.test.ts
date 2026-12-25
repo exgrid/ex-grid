@@ -7,10 +7,10 @@
 // answers.
 import { describe, expect, it } from 'vitest';
 import {
-    chooseLayout, computePivot, setLabelFilter, setValueFilter, isLayoutChosen, layoutChoiceChanges, moveEntry, pivotLayoutChoices, placeField, readPivotLayoutJson,
+    chooseLayout, computePivot, createPivotLayout, pivotRecordField, setLabelFilter, setValueFilter, isLayoutChosen, layoutChoiceChanges, moveEntry, pivotLayoutChoices, placeField, readPivotLayoutJson,
     refusalWord, removeEntry, setCollapsed, setFieldCollapsed, setHiddenItems, setSort, setSubtotals, setValueField, tickField,
     untickField, valuesPseudoField, writePivotLayoutJson, type PivotArea, type PivotEditResult, type PivotEntry, type PivotFieldInfo,
-    type PivotLayout, type PivotLayoutChoice, type PivotOptions,
+    type PivotLayout, type PivotLayoutChoice, type PivotOptions, type PivotValueFieldInput,
 } from '../src/index';
 import { defined } from '../src/must';
 import { englishWordFor } from '../src/words/pivot-words';
@@ -187,3 +187,22 @@ for (const [name, answer] of kinds) {
         });
     }
 }
+
+describe('ADR-0780: what a calculation is made in and against', () => {
+    const records = [{ region: 'East', amount: 1 }, { region: 'West', amount: 2 }];
+    const fields = [
+        pivotRecordField<(typeof records)[number]>({ name: 'Region', type: 'text', value: record => record.region }),
+        pivotRecordField<(typeof records)[number]>({ name: 'Amount', type: 'number', value: record => record.amount }),
+    ];
+    const refused: readonly (readonly [Partial<PivotValueFieldInput>, string])[] = [
+        [{ showValuesAs: 'differenceFrom', baseItem: 'next' }, "The Value Field of 'Amount' is shown as DifferenceFrom, which is calculated in a Base Field, and names none (ADR-0780)."],
+        [{ showValuesAs: 'differenceFrom', baseField: 'Region' }, "The Value Field of 'Amount' is shown as DifferenceFrom, which is calculated against a Base Item, and names none (ADR-0780)."],
+    ];
+
+    it('ADR-0780: a layout made in code names the Base Field and the Base Item its calculation takes, or is refused', () => {
+        for (const [value, saying] of refused) {
+            const layout = createPivotLayout({ rows: ['Region'], values: [{ field: 'Amount', ...value }] });
+            expect(() => computePivot(records, fields, layout)).toThrow(saying);
+        }
+    });
+});

@@ -166,8 +166,8 @@ const fieldSettingsKind: RazorSlotKind<PivotFieldSettingsSlotContext, PivotField
     }),
 };
 
-/** Value Field Settings…' kind: the draft as data; the caption and the number format typed, and the Aggregation and Show
- * Values As chosen, in the browser. */
+/** Value Field Settings…' kind: the draft as data; the caption and the number format typed, and the Aggregation, Show
+ * Values As, its Base Field and its Base Item (ADR-0780) chosen, in the browser. */
 const valueFieldSettingsKind: RazorSlotKind<PivotValueFieldSettingsSlotContext, PivotValueFieldSettingsView, PanelOpens> = {
     takesKeyboard: true,
     data: (panel, before) => {
@@ -177,6 +177,10 @@ const valueFieldSettingsKind: RazorSlotKind<PivotValueFieldSettingsSlotContext, 
             json: JSON.stringify({
                 sourceCaption: view.sourceCaption, caption: opens['caption'], aggregation: view.aggregation,
                 aggregations: view.aggregations.map(choiceJson), showValuesAs: view.showValuesAs, showValuesAsChoices: view.showValuesAsChoices.map(choiceJson),
+                baseField: view.baseField === undefined || view.baseFields === undefined ? null
+                    : { label: panel.label('base-field'), chosen: view.baseField, choices: view.baseFields.map(choiceJson), note: null },
+                baseItem: view.baseItem === undefined || view.baseItems === undefined ? null
+                    : { label: panel.label('base-item'), chosen: view.baseItem, choices: view.baseItems.map(choiceJson), note: view.baseItemNote === undefined ? null : view.baseItemNote },
                 numberFormat: opens['number-format'], numberFormatPlaceholder: view.numberFormatPlaceholder, sample: view.sample,
                 refusal: view.refusal === undefined ? null : view.refusal,
                 words: wordsOf(panel, {
@@ -199,6 +203,8 @@ const valueFieldSettingsKind: RazorSlotKind<PivotValueFieldSettingsSlotContext, 
             const view = drawn();
             if (name === 'aggregation') panel.setAggregation(offered(value, view.aggregations, 'an Aggregation'));
             else if (name === 'show-values-as') panel.setShowValuesAs(offered(value, view.showValuesAsChoices, 'a Show Values As'));
+            else if (name === 'base-field') panel.setBaseField(value);
+            else if (name === 'base-item') panel.setBaseItem(value);
             else throw new RangeError(`Value Field Settings… has no choice '${name}'.`);
         },
         // The caption follows the Aggregation until the user writes one: the draft is written into a field only where

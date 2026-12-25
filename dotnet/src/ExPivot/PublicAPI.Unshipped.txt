@@ -1,1 +1,23 @@
 #nullable enable
+ExPivot.Chrome.PivotBaseChoiceView
+ExPivot.Chrome.PivotBaseChoiceView.<Clone>$() -> ExPivot.Chrome.PivotBaseChoiceView!
+ExPivot.Chrome.PivotBaseChoiceView.Choices.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotChoiceView!>!
+ExPivot.Chrome.PivotBaseChoiceView.Choices.init -> void
+ExPivot.Chrome.PivotBaseChoiceView.Chosen.get -> string!
+ExPivot.Chrome.PivotBaseChoiceView.Chosen.init -> void
+ExPivot.Chrome.PivotBaseChoiceView.Deconstruct(out string! Label, out string! Chosen, out System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotChoiceView!>! Choices, out string? Note) -> void
+ExPivot.Chrome.PivotBaseChoiceView.Equals(ExPivot.Chrome.PivotBaseChoiceView? other) -> bool
+ExPivot.Chrome.PivotBaseChoiceView.Label.get -> string!
+ExPivot.Chrome.PivotBaseChoiceView.Label.init -> void
+ExPivot.Chrome.PivotBaseChoiceView.Note.get -> string?
+ExPivot.Chrome.PivotBaseChoiceView.Note.init -> void
+ExPivot.Chrome.PivotBaseChoiceView.PivotBaseChoiceView(string! Label, string! Chosen, System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotChoiceView!>! Choices, string? Note) -> void
+ExPivot.Chrome.PivotValueFieldSettingsView.BaseField.get -> ExPivot.Chrome.PivotBaseChoiceView?
+ExPivot.Chrome.PivotValueFieldSettingsView.BaseField.init -> void
+ExPivot.Chrome.PivotValueFieldSettingsView.BaseItem.get -> ExPivot.Chrome.PivotBaseChoiceView?
+ExPivot.Chrome.PivotValueFieldSettingsView.BaseItem.init -> void
+override ExPivot.Chrome.PivotBaseChoiceView.Equals(object? obj) -> bool
+override ExPivot.Chrome.PivotBaseChoiceView.GetHashCode() -> int
+override ExPivot.Chrome.PivotBaseChoiceView.ToString() -> string!
+static ExPivot.Chrome.PivotBaseChoiceView.operator !=(ExPivot.Chrome.PivotBaseChoiceView? left, ExPivot.Chrome.PivotBaseChoiceView? right) -> bool
+static ExPivot.Chrome.PivotBaseChoiceView.operator ==(ExPivot.Chrome.PivotBaseChoiceView? left, ExPivot.Chrome.PivotBaseChoiceView? right) -> bool
