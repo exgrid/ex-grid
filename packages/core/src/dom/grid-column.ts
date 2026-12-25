@@ -6,6 +6,7 @@ import type { EditVerdict } from '../cells/edit-intent';
 import type { CellAlign, CellTone } from '../paint/cell-classes';
 import { ColumnWidth, ColumnWidthSpec } from '../columns/column-width';
 import { hashesWhenOverflowing } from '../columns/overflow-rules';
+import type { ComputedColumnDefinition } from '../columns/computed-columns';
 import type { QueryColumn } from '../query/columns';
 import type { FilterUi } from './filter-panel';
 import type { GridPopoverContext } from './consumer-popover';
@@ -192,6 +193,9 @@ export interface GridColumn<Row> extends QueryColumn<Row> {
     /** Whether the user may group the rows by the column (ADR-0862), by dropping its header on the Group Panel or from its
      * menu. True unless given, for a column that is `queryable`. */
     readonly groupable?: boolean;
+    /** What a Computed Column was made from (ADR-0894), given by `withComputedColumns`: its menu edits and removes it, where
+     * `onComputedColumnChanged` is heard. The grid computes nothing by it: the column's `value` does. */
+    readonly computed?: ComputedColumnDefinition;
 }
 
 /** A column with what its declaration resolves to, checked once, where the Consumer handed it over. */
@@ -295,9 +299,14 @@ export function resolveColumns<Row>(columns: readonly GridColumn<Row>[]): readon
         if (actionAvailable !== undefined && actions === undefined) {
             throw new TypeError(`Column '${name}' declares actionAvailable and no actions: only an Action Column has actions for a row to withhold (ADR-0020).`);
         }
-        const { headingGap, groupable }: { readonly headingGap?: unknown; readonly groupable?: unknown } = column;
+        const { headingGap, groupable, computed }: { readonly headingGap?: unknown; readonly groupable?: unknown; readonly computed?: unknown } = column;
         if (groupable !== undefined && typeof groupable !== 'boolean') {
             throw new TypeError(`Column '${name}': groupable is true or false (ADR-0862).`);
+        }
+        if (computed !== undefined && (typeof computed !== 'object' || computed === null || type !== 'number'
+            || !('name' in computed) || computed.name !== name || !('header' in computed) || typeof computed.header !== 'string'
+            || !('formula' in computed) || typeof computed.formula !== 'string')) {
+            throw new TypeError(`Column '${name}': computed is the definition the Number column of its name was made from, by withComputedColumns (ADR-0894).`);
         }
         if (headingGap !== undefined && headingGap !== 'before' && headingGap !== 'after' && headingGap !== 'both') {
             throw new TypeError(`Column '${name}': headingGap is 'before', 'after' or 'both' (ADR-0731).`);

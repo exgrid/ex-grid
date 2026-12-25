@@ -1,0 +1,53 @@
+@page "/computed-columns"
+@using System.Globalization
+
+<DemoNav />
+
+<h1>Computed columns</h1>
+
+<p>
+    A column's menu adds a column computed from the others by a formula, and changes or removes one (ADR-0894). The grid
+    reports it; the page holds the definitions and answers with the columns made from them.
+</p>
+
+<p class="demo-status">
+    <span id="computed-status">Computed: @(_definitions.Count == 0 ? "none" : string.Join("; ", _definitions.Select(d => $"{d.Header} {d.Formula}")))</span>
+</p>
+
+<ExGrid TRow="Holding"
+        Source="_source"
+        Columns="_columns"
+        OnComputedColumnChanged="OnChanged"
+        RowHeight="28"
+        ViewportHeight="440"
+        ViewportWidth="700" />
+
+@code {
+    /// <summary>A line of the page: a holding, as computed-columns.tsx makes them.</summary>
+    public sealed record Holding(string Instrument, decimal Quantity, decimal Cost, decimal Price);
+
+    private static readonly GridColumn<Holding>[] Own =
+    [
+        new("Instrument", ColumnType.Text, h => h.Instrument, width: Fixed(120)),
+        new("Quantity", ColumnType.Number, h => h.Quantity, width: Fixed(100), format: Plain),
+        new("Cost", ColumnType.Number, h => h.Cost, width: Fixed(90), format: Plain),
+        new("Price", ColumnType.Number, h => h.Price, width: Fixed(90), format: Plain),
+    ];
+
+    // The first's price over its cost, 2 / 3, never ends: such a figure once stopped the page on its way to the browser.
+    private readonly InMemoryGridSource<Holding> _source = GridSource.From(
+        Enumerable.Range(0, 24).Select(i => new Holding($"Bond {i + 1}", (i + 1) * 100, 3 + i, 2 + i + i % 3)).ToList());
+
+    private IReadOnlyList<ComputedColumnDefinition> _definitions = [];
+    private IReadOnlyList<GridColumn<Holding>> _columns = Own;
+
+    private void OnChanged(ComputedColumnChange change)
+    {
+        _definitions = ComputedColumns.After(_definitions, change);
+        _columns = ComputedColumns.With(Own, _definitions, culture: CultureInfo.InvariantCulture).Columns;
+    }
+
+    private static string Plain(object value) => ((decimal)value).ToString(CultureInfo.InvariantCulture);
+
+    private static ColumnWidthSpec Fixed(double px) => new(ColumnWidth.Fixed(px));
+}

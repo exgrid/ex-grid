@@ -247,6 +247,14 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
     /// <summary>Hears a column's width set by a drag or by Size to fit (ADR-0016): the Consumer declares it.</summary>
     [Parameter] public EventCallback<ColumnWidthChange> OnColumnWidthChanged { get; set; }
 
+    /// <summary>
+    /// Hears a Computed Column the user added, changed or removed (ADR-0894). A column's menu offers a new one while this is
+    /// heard, in a form of the grid's own, and changing or removing on one there is. The grid changes nothing: hold the
+    /// definitions, apply the change with <see cref="ComputedColumns.After"/>, and hand back the columns
+    /// <see cref="ComputedColumns.With{TRow}"/> makes.
+    /// </summary>
+    [Parameter] public EventCallback<ComputedColumnChange> OnComputedColumnChanged { get; set; }
+
     /// <summary>Hears the columns' order after a header drag (ADR-0032): the Consumer reorders them.</summary>
     [Parameter] public EventCallback<IReadOnlyList<string>> OnColumnOrderChanged { get; set; }
 
@@ -1406,6 +1414,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         yield return ("redo", OnRedo.HasDelegate);
         yield return ("refused", OnRefused.HasDelegate);
         yield return ("columnWidthChanged", OnColumnWidthChanged.HasDelegate);
+        yield return ("computedColumnChanged", OnComputedColumnChanged.HasDelegate);
         yield return ("columnOrderChanged", OnColumnOrderChanged.HasDelegate);
         yield return ("groupedByChanged", OnGroupedByChanged.HasDelegate);
         yield return ("columnHidden", OnColumnHidden.HasDelegate);
@@ -2436,6 +2445,18 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
             {
                 var change = new ColumnWidthChange(Text(payload, "column"), payload.GetProperty("widthPx").GetDouble());
                 return () => OnColumnWidthChanged.InvokeAsync(change);
+            }
+            case "computedColumnChanged":
+            {
+                string? format = payload.TryGetProperty("format", out var code) ? code.GetString() : null;
+                ComputedColumnChange change = Text(payload, "kind") switch
+                {
+                    "add" => new ComputedColumnAdded(Text(payload, "header"), Text(payload, "formula"), format, Text(payload, "after")),
+                    "change" => new ComputedColumnEdited(Text(payload, "name"), Text(payload, "header"), Text(payload, "formula"), format),
+                    "remove" => new ComputedColumnRemoved(Text(payload, "name")),
+                    var other => throw new InvalidOperationException($"Internal: the Script Core sent '{other}', which is no change to a Computed Column."),
+                };
+                return () => OnComputedColumnChanged.InvokeAsync(change);
             }
             case "columnOrderChanged":
             {

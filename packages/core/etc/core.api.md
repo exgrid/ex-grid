@@ -254,6 +254,15 @@ export interface CellWidthsWithBold extends CellWidthsFourClasses {
 }
 
 // @public
+export function changeComputedColumns(definitions: readonly ComputedColumnDefinition[], change: ComputedColumnChange): readonly ComputedColumnDefinition[];
+
+// @public
+export interface ColumnsWithComputed<Row> {
+    readonly columns: readonly GridColumn<Row>[];
+    readonly refused: readonly ComputedColumnRefusal[];
+}
+
+// @public
 export type ColumnType = 'text' | 'number' | 'date' | 'boolean';
 
 // @public
@@ -306,6 +315,76 @@ export interface CompletionCandidate {
     readonly label: string;
     readonly length: number;
     readonly start: number;
+}
+
+// @public
+export type ComputedColumnChange =
+/** A column to add after the column `after`. Its name is the holder's to give. */
+    {
+    readonly kind: 'add';
+    readonly header: string;
+    readonly formula: string;
+    readonly format?: string;
+    readonly after: string;
+}
+/** The column `name`, as it is to be from now on, where it stands. */
+| {
+    readonly kind: 'change';
+    readonly name: string;
+    readonly header: string;
+    readonly formula: string;
+    readonly format?: string;
+}
+/** The column `name`, to take away. */
+| {
+    readonly kind: 'remove';
+    readonly name: string;
+};
+
+// @public
+export interface ComputedColumnDefinition {
+    readonly after?: string;
+    readonly format?: string;
+    readonly formula: string;
+    readonly header: string;
+    readonly name: string;
+}
+
+// @public
+export const computedColumnLabelIds: Readonly<{
+    readonly addTitle: 'computed-column-add-title';
+    readonly editTitle: 'computed-column-edit-title';
+    readonly name: 'computed-column-name';
+    readonly formula: 'computed-column-formula';
+    readonly insert: 'computed-column-insert';
+    readonly format: 'computed-column-format';
+    readonly plain: 'computed-column-plain';
+    readonly apply: 'computed-column-apply';
+    readonly cancel: 'computed-column-cancel';
+    readonly noName: 'computed-column-no-name';
+    readonly noColumn: 'computed-column-no-column';
+    readonly unknownColumn: 'computed-column-unknown-column';
+    readonly notANumber: 'computed-column-not-a-number';
+    readonly circle: 'computed-column-circle';
+    readonly zeroDivisor: 'computed-column-zero-divisor';
+    readonly openParenthesis: 'computed-column-open-parenthesis';
+    readonly aFunction: 'computed-column-function';
+    readonly wholeColumn: 'computed-column-whole-column';
+    readonly unfinished: 'computed-column-unfinished';
+    readonly unread: 'computed-column-unread';
+}>;
+
+// @public
+export interface ComputedColumnOptions {
+    readonly locale?: string;
+    readonly queryable?: boolean;
+    readonly width?: GridColumnWidth;
+}
+
+// @public
+export interface ComputedColumnRefusal {
+    readonly definition: ComputedColumnDefinition;
+    readonly reason: string;
 }
 
 // @public
@@ -929,6 +1008,7 @@ export interface GridColumn<Row> extends QueryColumn<Row> {
     readonly actionAvailable?: (row: Row, action: GridAction) => boolean;
     readonly actions?: readonly GridAction[];
     readonly align?: CellAlign;
+    readonly computed?: ComputedColumnDefinition;
     readonly editable?: boolean | ((row: Row) => boolean);
     readonly filterUi?: FilterUi;
     readonly groupable?: boolean;
@@ -979,6 +1059,9 @@ export const gridCommandIds: Readonly<{
     readonly columnWidth: 'column-width';
     readonly groupBy: 'group-by';
     readonly ungroup: 'ungroup';
+    readonly addComputedColumn: 'add-computed-column';
+    readonly editComputedColumn: 'edit-computed-column';
+    readonly removeComputedColumn: 'remove-computed-column';
     readonly selectColumn: 'select-column';
     readonly resizeColumn: 'resize-column';
     readonly moveColumn: 'move-column';
@@ -1470,6 +1553,7 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly onColumnHidden?: (column: string) => void;
     readonly onColumnOrderChanged?: (order: readonly string[]) => void;
     readonly onColumnWidthChanged?: (change: GridColumnWidthChange) => void;
+    readonly onComputedColumnChanged?: (change: ComputedColumnChange) => void;
     readonly onDeclaredKey?: (press: GridDeclaredKeyPress) => void | PromiseLike<void>;
     readonly onEdit?: (intent: GridEditIntent<Row>) => void | PromiseLike<void>;
     readonly onEditDiscarded?: (reason: EditDiscardReason) => void;
@@ -2673,6 +2757,9 @@ export function wireMenuItems(contents: HTMLElement, context: GridMenuSlotContex
 
 // @public
 export function wireNameBox(contents: HTMLElement, context: GridNameBoxSlotContext): () => void;
+
+// @public
+export function withComputedColumns<Row>(columns: readonly GridColumn<Row>[], definitions: readonly ComputedColumnDefinition[], options?: ComputedColumnOptions): ColumnsWithComputed<Row>;
 
 // @public
 export function writeGridQueryJson(query: GridQuery): string;

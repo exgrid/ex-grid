@@ -262,10 +262,39 @@
     border-top: var(--ex-rule-width, 1px) solid var(--mantine-ex-rule);
 }
 
+/* The grid's own forms, Column width (ADR-0581) and a Computed Column's (ADR-0894), in the theme's fields and buttons. */
+.mantine-ex-grid .ex-width-form { padding: 4px; }
+.mantine-ex-grid .ex-width-form-label { font-size: 0.85em; color: var(--mantine-color-dimmed); }
+.mantine-ex-grid .ex-width-form-field {
+    padding: 5px 8px;
+    color: inherit;
+    background-color: var(--mantine-color-body);
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: var(--mantine-radius-default);
+}
+.mantine-ex-grid .ex-width-form-field:focus-visible { outline: 2px solid var(--mantine-ex-strong); outline-offset: -1px; }
+.mantine-ex-grid .ex-width-form-field[aria-invalid='true'] { border-color: var(--mantine-color-error); }
+.mantine-ex-grid .ex-width-form-message { font-size: 0.85em; color: var(--mantine-color-error); }
+.mantine-ex-grid .ex-width-form-actions button {
+    padding: 5px 10px;
+    font: inherit;
+    font-weight: 600;
+    color: var(--mantine-ex-strong);
+    background: none;
+    border: 0;
+    border-radius: var(--mantine-radius-default);
+    cursor: pointer;
+}
+.mantine-ex-grid .ex-width-form-actions button:hover { background-color: color-mix(in srgb, var(--mantine-ex-strong) 10%, transparent); }
+.mantine-ex-grid .ex-popover .ex-computed-form-columns button { font: inherit; font-size: 0.85em; color: inherit; background: none; border-color: var(--mantine-color-default-border); cursor: pointer; }
+.mantine-ex-grid .ex-popover .ex-computed-form-columns button:hover { background-color: color-mix(in srgb, var(--mantine-ex-strong) 10%, transparent); }
+
 /* Forced colours (ADR-0583): the chosen completion candidate is told by a filled ground, which forced colours
    discard, so it is outlined in the system's Highlight instead, as the core's own list's is (ADR-0582). The menu's
    items are Mantine's buttons, which keep their focus ring there. */
 @media (forced-colors: active) {
+    .mantine-ex-grid .ex-width-form-actions button { border: 1px solid ButtonBorder; }
+    .mantine-ex-grid .ex-width-form-field[aria-invalid='true'] { border: 1px dashed LinkText; }
     .mantine-ex-grid .mantine-ex-grid-completion-item[aria-selected='true'] {
         outline: 2px solid Highlight;
         outline-offset: -2px;

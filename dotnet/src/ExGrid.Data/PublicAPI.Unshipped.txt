@@ -36,3 +36,13 @@ ExGrid.Data.EnteredColumn.Kind.get -> ExGrid.Data.SnapshotKind
 ExGrid.Data.EnteredColumn.Name.get -> string!
 ExGrid.Data.EnteredColumn.Reads.get -> System.Collections.Generic.IReadOnlyList<string!>!
 ExGrid.Data.EnteredColumn.StartsAs.get -> string?
+ExGrid.Data.RowFormula
+ExGrid.Data.RowFormula.Over(System.Func<string!, decimal?>! valueOf) -> decimal?
+ExGrid.Data.RowFormula.Reads.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExGrid.Data.RowFormula.Text.get -> string!
+ExGrid.Data.RowFormulaColumn
+ExGrid.Data.RowFormulaColumn.None = 0 -> ExGrid.Data.RowFormulaColumn
+ExGrid.Data.RowFormulaColumn.Number = 1 -> ExGrid.Data.RowFormulaColumn
+ExGrid.Data.RowFormulaColumn.Other = 2 -> ExGrid.Data.RowFormulaColumn
+static ExGrid.Data.RowFormula.Renamed(string! text, System.Func<string!, string!>! nameOf) -> string!
+static ExGrid.Data.RowFormula.TryRead(string! text, System.Func<string!, ExGrid.Data.RowFormulaColumn>! columnOf, out ExGrid.Data.RowFormula? formula, out string? reason) -> bool

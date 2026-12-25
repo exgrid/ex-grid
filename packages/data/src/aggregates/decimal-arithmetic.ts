@@ -170,6 +170,23 @@ export function decimalDivide(a: SnapshotDecimal, count: number): SnapshotDecima
     return quotient;
 }
 
+const fifteenPast = 10n ** 15n;
+
+/**
+ * `value` to the fifteen significant digits a grid's number holds, half to even, and never before its point, as C#'s
+ * FifteenDigits rounds one (ADR-0802, ADR-0894): a quotient's digits do not end. One of fifteen or fewer is itself.
+ */
+export function toFifteenDigits(value: SnapshotDecimal): SnapshotDecimal {
+    const magnitude = value.mantissa < 0n ? -value.mantissa : value.mantissa;
+    if (value.scale === 0 || magnitude < fifteenPast) return value;
+    const dropped = Math.min(magnitude.toString().length - 15, value.scale);
+    const unit = tenToThe(dropped);
+    const kept = magnitude / unit;
+    const twice = (magnitude % unit) * 2n;
+    const rounded = twice > unit || (twice === unit && kept % 2n === 1n) ? kept + 1n : kept;
+    return decimalCanonical({ mantissa: value.mantissa < 0n ? -rounded : rounded, scale: value.scale - dropped });
+}
+
 /** -1, 0 or 1 as `a` is below, equal to or above `b`, whatever their scales. */
 export function decimalCompare(a: SnapshotDecimal, b: SnapshotDecimal): number {
     const scale = Math.max(a.scale, b.scale);

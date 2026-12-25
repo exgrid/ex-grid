@@ -30,6 +30,13 @@ export const gridCommandIds = Object.freeze({
     /** Takes the column out of those the rows are grouped by; shown in place of {@link gridCommandIds.groupBy} on one of them
      * (ADR-0862). */
     ungroup: 'ungroup',
+    /** Opens the form of a new Computed Column, after this one (ADR-0894); shown where its answer is heard. */
+    addComputedColumn: 'add-computed-column',
+    /** Opens the form of this Computed Column (ADR-0894); shown on one, where a change is heard. */
+    editComputedColumn: 'edit-computed-column',
+    /** Asks for this Computed Column to be taken away (ADR-0894); shown on one, where a change is heard, and disabled while
+     * another Computed Column of the grid reads it. */
+    removeComputedColumn: 'remove-computed-column',
     /** Selects the whole column: ExGrid's explicit column selection, for an input with no Shift+click (ADR-0700
      * section 10). */
     selectColumn: 'select-column',

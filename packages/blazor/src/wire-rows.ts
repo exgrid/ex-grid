@@ -6,7 +6,7 @@
 // without, nor holds every row it ever sent.
 
 import {
-    actionColumn, markColumn, type CellAlign, type CellAppearance, type CellState, type CellTone, type ColumnType, type DateType, type EditVerdict, type FilterUi,
+    actionColumn, markColumn, type CellAlign, type CellAppearance, type CellState, type CellTone, type ColumnType, type ComputedColumnDefinition, type DateType, type EditVerdict, type FilterUi,
     type GridAction, type GridColumn, type GridColumnWidth, type GridTemplate, type RowKey, type RowKind,
 } from '@ex-grid/core';
 import { rowKeyOf, valueKey, valueOf } from './wire-values';
@@ -121,6 +121,8 @@ export interface WireColumn {
     readonly tone?: true;
     /** Whether the column is the Mark Column (ADR-0043). */
     readonly mark?: true;
+    /** What a Computed Column was made from (ADR-0894): the grid's form reads it, and the values are computed in .NET. */
+    readonly computed?: ComputedColumnDefinition;
 }
 
 /** .NET's verdict on a commit into `column` of `row`, asked across the wire: `signal` aborts as the user cancels the
@@ -395,6 +397,7 @@ function columnOf(
             ? { validate: (row: BlazorRow, text: string, signal: AbortSignal) => verdict(row, name, text, signal) }
             : {}),
         ...(wire.template === true && template !== undefined ? { template } : {}),
+        ...(wire.computed === undefined ? {} : { computed: wire.computed }),
     });
     return { signature, column, texts, tones };
 }

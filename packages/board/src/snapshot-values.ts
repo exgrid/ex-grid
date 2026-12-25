@@ -4,9 +4,9 @@
 // group in the form a grid's cell holds it, there and back.
 
 import type { ChartData } from '@ex-grid/chart';
-import { exactDecimalDigits, gridNumberOf, plainDateTimeOf } from '@ex-grid/core';
+import { gridNumberOf, plainDateTimeOf } from '@ex-grid/core';
 import {
-    decimalCanonical, decimalOfWhole, ticksOfTemporal, type AggregateAccumulator, type BoardInput, type Snapshot, type SnapshotColumn, type SnapshotDecimal,
+    decimalOfWhole, ticksOfTemporal, toFifteenDigits, type AggregateAccumulator, type BoardInput, type Snapshot, type SnapshotColumn, type SnapshotDecimal,
     type SnapshotKind,
 } from '@ex-grid/data';
 import type { BoardValue } from './link-condition';
@@ -30,20 +30,11 @@ export function chartValueAt(column: SnapshotColumn, row: number): unknown {
     return ticks === null ? null : plainDateTimeOf(ticks);
 }
 
-const digitsPast = 10n ** BigInt(exactDecimalDigits);
-
 /** @internal A Decimal the Board computed as a chart holds it, and C#'s ComputedChartValue (ADR-0802): of more than fifteen
  * significant digits it is rounded to fifteen, half to even, and never before its point. A chart writes every digit it is
  * handed and takes no format, and a quotient's digits do not end. */
 export function computedChartValue(value: SnapshotDecimal): SnapshotDecimal {
-    const magnitude = value.mantissa < 0n ? -value.mantissa : value.mantissa;
-    if (value.scale === 0 || magnitude < digitsPast) return value;
-    const dropped = Math.min(magnitude.toString().length - exactDecimalDigits, value.scale);
-    const unit = 10n ** BigInt(dropped);
-    const kept = magnitude / unit;
-    const twice = (magnitude % unit) * 2n;
-    const rounded = twice > unit || (twice === unit && kept % 2n === 1n) ? kept + 1n : kept;
-    return decimalCanonical({ mantissa: value.mantissa < 0n ? -rounded : rounded, scale: value.scale - dropped });
+    return toFifteenDigits(value);
 }
 
 /** A chart's table over `snapshot`, showing only the columns `input` declares and computes, and, given `rows`, only the rows at

@@ -24,6 +24,7 @@ import {
 import { builtInCommandLabel } from '../chrome/command-labels';
 import { summaryLabelIds } from '../chrome/summary-words';
 import { columnWidthLabelIds } from '../chrome/column-width-words';
+import { computedColumnLabelIds } from '../chrome/computed-column-words';
 import { markLabelIds } from '../chrome/mark-words';
 import { selectionLabelIds } from '../chrome/selection-words';
 import { findOutcomeText, findPanelLabelIds, type FindOutcome, type FindPanelRefusedCell } from '../chrome/find-panel-labels';
@@ -137,7 +138,9 @@ import type { ColumnType } from '../query/columns';
 import { checkedAppearance, RowAppearances, type CellDrawing, type RowAppearance } from '../paint/row-appearances';
 import { hashesWhenOverflowing } from '../columns/overflow-rules';
 import { ConsumerPopoverFrame, type GridPopoverContext, type GridPopoverPlace } from './consumer-popover';
+import { formulaReads, type ComputedColumnChange, type ComputedColumnDefinition } from '../columns/computed-columns';
 import { ColumnWidthForm } from './column-width-form';
+import { ComputedColumnForm, type ComputedFormColumn } from './computed-column-form';
 import { checkedCompleteEditorText, checkedCompletion, CompletionBox, completionKey, completionPlace, type CompleteEditorText, type CompletionPlace } from './completion';
 import { checkedRewrite, pointArrowOf, pointOptions, pointStep, type GridEditorRewrite, type GridPointState, type PointOptions } from './point-mode';
 import { GridPointedAt, type GridPointArrow, type GridPointedPress, type GridPointedStep, type PointedAtGrid } from './pointed-at';
@@ -701,6 +704,12 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
      * at it. Without it no column has a grip.
      */
     readonly onColumnWidthChanged?: (change: GridColumnWidthChange) => void;
+    /**
+     * Hears a Computed Column the user added, changed or removed (ADR-0894). A column's menu offers a new one while this is
+     * given, in a form of the grid's own, and changing or removing on one there is. The grid changes nothing: hold the
+     * definitions, apply the change with `changeComputedColumns`, and hand back the columns `withComputedColumns` makes.
+     */
+    readonly onComputedColumnChanged?: (change: ComputedColumnChange) => void;
     /**
      * Hears the column order after the user dragged a header (ADR-0011): the unit grabbed moves whole, a leaf
      * within its Header Group or a group's rectangle among its peers, and never across the pinned boundary or a
@@ -1355,6 +1364,7 @@ interface Taken<Row> {
     readonly onCellDoubleClick: ((cell: CellPosition) => void) | undefined;
     readonly onLeave: (() => void) | undefined;
     readonly onColumnWidthChanged: ((change: GridColumnWidthChange) => void) | undefined;
+    readonly onComputedColumnChanged: ((change: ComputedColumnChange) => void) | undefined;
     readonly onColumnOrderChanged: ((order: readonly string[]) => void) | undefined;
     readonly contextCommands: ((context: GridContextMenuContext<Row>) => readonly GridCommand[] | PromiseLike<readonly GridCommand[]>) | undefined;
     readonly commandLabel: ((id: string) => string | undefined) | undefined;
@@ -2495,6 +2505,7 @@ export class GridView<Row> {
     // A drag on the header's grip or of a header (ADR-0011, ADR-0016): what it holds, and the one element it
     // paints, the resize guide or the drop indicator, over the band and the rows.
     #onColumnWidthChanged: ((change: GridColumnWidthChange) => void) | undefined;
+    #onComputedColumnChanged: ((change: ComputedColumnChange) => void) | undefined;
     #onColumnOrderChanged: ((order: readonly string[]) => void) | undefined;
     #columnGesture: ColumnGesture | undefined;
     // Whether the drag in hand is a pointer's from a column handle (ADR-0700 section 10), heard as pointer events, and
@@ -3389,7 +3400,7 @@ export class GridView<Row> {
         }
         const {
             onSelectionChanged, onRefused, onAction, onCellButtonPress, onPaste, pasteMaySpill, onClear, onUndo, onRedo, onEdit, onEditingChanged, onEditDiscarded, onEditNotOpened,
-            onOverwriteNotice, onCellDoubleClick, onLeave, onColumnWidthChanged, onColumnOrderChanged, contextCommands, commandLabel, hideCopyWithHeaders,
+            onOverwriteNotice, onCellDoubleClick, onLeave, onColumnWidthChanged, onComputedColumnChanged, onColumnOrderChanged, contextCommands, commandLabel, hideCopyWithHeaders,
             hideColumnMenu, onColumnHidden, onPinnedCountChanged, onParentWithoutHeight,
         }: {
             readonly onSelectionChanged?: unknown; readonly onRefused?: unknown; readonly onAction?: unknown; readonly onCellButtonPress?: unknown; readonly onPaste?: unknown;
@@ -3397,7 +3408,7 @@ export class GridView<Row> {
             readonly onClear?: unknown; readonly onUndo?: unknown; readonly onRedo?: unknown;
             readonly onEdit?: unknown; readonly onEditingChanged?: unknown; readonly onEditDiscarded?: unknown; readonly onEditNotOpened?: unknown;
             readonly onOverwriteNotice?: unknown; readonly onCellDoubleClick?: unknown; readonly onLeave?: unknown;
-            readonly onColumnWidthChanged?: unknown; readonly onColumnOrderChanged?: unknown;
+            readonly onColumnWidthChanged?: unknown; readonly onComputedColumnChanged?: unknown; readonly onColumnOrderChanged?: unknown;
             readonly contextCommands?: unknown; readonly commandLabel?: unknown; readonly hideCopyWithHeaders?: unknown;
             readonly hideColumnMenu?: unknown; readonly onColumnHidden?: unknown; readonly onPinnedCountChanged?: unknown;
             readonly onParentWithoutHeight?: unknown;
@@ -3527,6 +3538,9 @@ export class GridView<Row> {
         if (onColumnWidthChanged !== undefined && typeof onColumnWidthChanged !== 'function') {
             throw new TypeError('onColumnWidthChanged is a function of the width change.');
         }
+        if (onComputedColumnChanged !== undefined && typeof onComputedColumnChanged !== 'function') {
+            throw new TypeError('onComputedColumnChanged is a function of the change to a Computed Column.');
+        }
         if (onColumnOrderChanged !== undefined && typeof onColumnOrderChanged !== 'function') {
             throw new TypeError('onColumnOrderChanged is a function of the columns\' new order.');
         }
@@ -3652,7 +3666,7 @@ export class GridView<Row> {
             onEdit: options.onEdit, onEditingChanged: options.onEditingChanged, onEditDiscarded: options.onEditDiscarded,
             onEditNotOpened: options.onEditNotOpened,
             onOverwriteNotice: options.onOverwriteNotice, onCellDoubleClick: options.onCellDoubleClick, onLeave: options.onLeave,
-            onColumnWidthChanged: options.onColumnWidthChanged, onColumnOrderChanged: options.onColumnOrderChanged,
+            onColumnWidthChanged: options.onColumnWidthChanged, onComputedColumnChanged: options.onComputedColumnChanged, onColumnOrderChanged: options.onColumnOrderChanged,
             contextCommands: options.contextCommands, commandLabel: options.commandLabel, ariaLabel: options.ariaLabel, hideCopyWithHeaders: options.hideCopyWithHeaders === true,
             chrome: checkedChrome<Row>(options.chrome), hideColumnMenu: options.hideColumnMenu === true, headerDisplay, onColumnHidden: options.onColumnHidden,
             onPinnedCountChanged: options.onPinnedCountChanged, onParentWithoutHeight: options.onParentWithoutHeight, onHeaderGroupToggled: options.onHeaderGroupToggled, rowToggle, culture, temporal,
@@ -3941,6 +3955,7 @@ export class GridView<Row> {
         this.#onCellDoubleClick = taken.onCellDoubleClick;
         this.#leaveHeard = taken.onLeave;
         this.#onColumnWidthChanged = taken.onColumnWidthChanged;
+        this.#onComputedColumnChanged = taken.onComputedColumnChanged;
         this.#onColumnOrderChanged = taken.onColumnOrderChanged;
         this.#contextCommands = taken.contextCommands;
         this.#commandLabel = taken.commandLabel;
@@ -10511,6 +10526,7 @@ export class GridView<Row> {
                     const by = this.#grouping?.by;
                     this.#groupBy(by === undefined || by.includes(name) ? undefined : [...by, name]);
                 })]),
+            ...this.#computedCommands(name, declared.computed),
             // ExGrid's explicit column selection, for an input with no Shift+click (ADR-0045 Q16, ADR-0700 section 10).
             coreCommand(gridCommandIds.selectColumn, true, () => { this.#selectWholeColumn(name); }),
             // While touch is the input, the header's drags start here, from a handle the menu stands (ADR-0700 section 10).
@@ -10648,6 +10664,41 @@ export class GridView<Row> {
             refused: words => { this.#sayRefusal(words); },
         });
         this.#standFrame(() => form.element, this.#labelOf(columnWidthLabelIds.title).replaceAll('{column}', header), true);
+        form.field.select();
+    }
+
+    // The Computed Columns' commands (ADR-0894), which stand only where their answer is heard: most grids have none, and a
+    // menu that names one promises it.
+    #computedCommands(name: string, computed: ComputedColumnDefinition | undefined): readonly GridCommand[] {
+        if (this.#onComputedColumnChanged === undefined) return [];
+        const add = coreCommand(gridCommandIds.addComputedColumn, true, () => { this.#openComputedColumn(name, undefined); });
+        if (computed === undefined) return [add];
+        const read = this.#columns.some(({ column: { computed: other } }) => other !== undefined && formulaReads(other.formula).includes(name));
+        return [
+            add,
+            coreCommand(gridCommandIds.editComputedColumn, true, () => { this.#openComputedColumn(name, computed); }),
+            coreCommand(gridCommandIds.removeComputedColumn, !read, () => { this.#onComputedColumnChanged?.(Object.freeze({ kind: 'remove', name })); }),
+        ];
+    }
+
+    // The form of a Computed Column (ADR-0894): of a new one, after the column `name`, or of that column itself, `computed`.
+    #openComputedColumn(name: string, computed: ComputedColumnDefinition | undefined): void {
+        const columns = this.#columns.map(({ column, header }): ComputedFormColumn => ({
+            name: column.name, header, number: column.type === 'number', reads: column.computed === undefined ? [] : formulaReads(column.computed.formula),
+        }));
+        const form = new ComputedColumnForm(this.#root.ownerDocument, {
+            id: `${this.#ids}computed`, columns, computed, locale: this.#culture.name,
+            words: id => this.#labelOf(id),
+            apply: made => {
+                this.#closePopover(true);
+                this.#onComputedColumnChanged?.(Object.freeze(computed === undefined ? { kind: 'add', ...made, after: name } : { kind: 'change', name, ...made }));
+            },
+            cancel: () => { this.#closePopover(true); },
+            refused: words => { this.#sayRefusal(words); },
+        });
+        const title = computed === undefined ? this.#labelOf(computedColumnLabelIds.addTitle)
+            : this.#labelOf(computedColumnLabelIds.editTitle).replaceAll('{column}', computed.header);
+        this.#standFrame(() => form.element, title, true);
         form.field.select();
     }
 

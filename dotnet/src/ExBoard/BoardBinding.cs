@@ -1509,9 +1509,6 @@ public sealed class BoundSheetView : BoundView
 /// it, only the rows at <c>rows</c>.</summary>
 internal sealed class DeclaredChartData(IChartData data, BoardInput input, IReadOnlyList<int>? rows) : IChartData
 {
-    // The digits a decimal has more than fifteen of, as the least whole number that does.
-    private const decimal DigitsPast = 1_000_000_000_000_000m;
-
     public IReadOnlyList<string> Columns { get; } = [.. input.Shape.Columns.Select(c => c.Name)];
 
     public int RowCount => rows?.Count ?? data.RowCount;
@@ -1528,18 +1525,5 @@ internal sealed class DeclaredChartData(IChartData data, BoardInput input, IRead
     /// more than fifteen significant digits it is rounded to fifteen, half to even, and never before its point. A chart writes
     /// every digit it is handed and takes no format, and a quotient's digits do not end. <paramref name="value"/> is canonical,
     /// as a Snapshot hands it out, and so is the answer.</summary>
-    internal static decimal ComputedChartValue(decimal value)
-    {
-        Span<int> bits = stackalloc int[4];
-        decimal.GetBits(value, bits);
-        var digits = new decimal(bits[0], bits[1], bits[2], isNegative: false, scale: 0);
-        var dropped = 0;
-        for (; digits >= DigitsPast && dropped < value.Scale; dropped++)
-            digits = decimal.Truncate(digits / 10m);
-        if (dropped == 0)
-            return value;
-        var rounded = Math.Round(value, value.Scale - dropped, MidpointRounding.ToEven);
-        // Dividing by a one of 28 places leaves the fewest places that hold the value: its trailing zeros go.
-        return rounded / 1.0000000000000000000000000000m;
-    }
+    internal static decimal ComputedChartValue(decimal value) => FifteenDigits.Of(value);
 }

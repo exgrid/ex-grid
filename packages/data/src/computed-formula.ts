@@ -43,6 +43,13 @@ export type FormulaRatio =
         readonly does: string;
     };
 
+/** Why a formula cannot be read, for words other than the sentence's (ADR-0894). `at` counts characters from 1, the `=` among them. */
+export type FormulaRefusal =
+    | { readonly reason: 'not-a-formula' | 'no-column' | 'zero-divisor' | 'open-parenthesis' }
+    | { readonly reason: 'function'; readonly name: string }
+    | { readonly reason: 'whole-column'; readonly name: string }
+    | { readonly reason: 'unread'; readonly at: number };
+
 type OperationName = 'add' | 'subtract' | 'multiply' | 'divide';
 
 /** One step of a formula, taken after its operands'. */
@@ -80,7 +87,7 @@ const deepest = 64;
  * of one that cannot be read there; `refused` makes the error of a refusal from what it says of the column, `reads no
  * column` for one that reads none.
  */
-export function readFormula(text: string, column: (name: string) => FormulaColumn, refused: (says: string) => Error): FormulaReading {
+export function readFormula(text: string, column: (name: string) => FormulaColumn, refused: (says: string, why: FormulaRefusal) => Error): FormulaReading {
     const root = new FormulaReader(text, column, refused).read();
     const steps = stepsOf(root);
     return Object.freeze({
@@ -158,24 +165,29 @@ function ratioOf(op: OperationName, left: FormulaNode, right: FormulaNode): Form
     return Object.freeze({ ...ratio, outside });
 }
 
+/** `[@name]`, what a formula writes for this row's value of the column `name`, its special characters escaped. */
+export function referenceTo(name: string): string {
+    return `[@${name.replace(/[[\]#'@]/gu, '\'$&')}]`;
+}
+
 class FormulaReader {
     readonly #text: string;
     readonly #column: (name: string) => FormulaColumn;
-    readonly #refused: (says: string) => Error;
+    readonly #refused: (says: string, why: FormulaRefusal) => Error;
     #at = 1;
     #open = 0;
 
-    constructor(text: string, column: (name: string) => FormulaColumn, refused: (says: string) => Error) {
+    constructor(text: string, column: (name: string) => FormulaColumn, refused: (says: string, why: FormulaRefusal) => Error) {
         this.#text = text;
         this.#column = column;
         this.#refused = refused;
     }
 
     read(): FormulaNode {
-        if (!this.#text.startsWith('=')) throw this.#refused('is written as a formula, beginning with \'=\'');
+        if (!this.#text.startsWith('=')) throw this.#refused('is written as a formula, beginning with \'=\'', { reason: 'not-a-formula' });
         const root = this.#sum();
         if (this.#next() !== '') throw this.#unread(this.#at);
-        if (!root.reads) throw this.#refused('reads no column');
+        if (!root.reads) throw this.#refused('reads no column', { reason: 'no-column' });
         return root;
     }
 
@@ -199,7 +211,7 @@ class FormulaReader {
         for (let op = this.#next(); op === '*' || op === '/'; op = this.#next()) {
             this.#at++;
             const right = this.#signed();
-            if (op === '/' && right.constant?.mantissa === 0n) throw this.#refused('divides by 0');
+            if (op === '/' && right.constant?.mantissa === 0n) throw this.#refused('divides by 0', { reason: 'zero-divisor' });
             left = operation(op === '*' ? 'multiply' : 'divide', left, right);
         }
         return left;
@@ -246,7 +258,8 @@ class FormulaReader {
         this.#at += word.length;
         const after = this.#next();
         if (after === '(') {
-            throw this.#refused(`calls ${word.toUpperCase()}; a computed column adds, subtracts, multiplies and divides. A sheet view takes Excel's functions`);
+            throw this.#refused(`calls ${word.toUpperCase()}; a computed column adds, subtracts, multiplies and divides. A sheet view takes Excel's functions`,
+                { reason: 'function', name: word.toUpperCase() });
         }
         // trades[pnl], a column of a table by name, is the whole of it, as [pnl] is.
         if (after === '[') {
@@ -257,7 +270,7 @@ class FormulaReader {
     }
 
     #whole(name: string): Error {
-        return this.#refused(`reads the whole of column '${name}'; a computed column reads its own row, [@${name.replace(/[[\]#'@]/gu, '\'$&')}]`);
+        return this.#refused(`reads the whole of column '${name}'; a computed column reads its own row, ${referenceTo(name)}`, { reason: 'whole-column', name });
     }
 
     #parenthesis(): FormulaNode {
@@ -266,7 +279,7 @@ class FormulaReader {
         this.#at++;
         const inside = this.#sum();
         const close = this.#next();
-        if (close === '') throw this.#refused('has a parenthesis that is not closed');
+        if (close === '') throw this.#refused('has a parenthesis that is not closed', { reason: 'open-parenthesis' });
         if (close !== ')') throw this.#unread(this.#at);
         this.#at++;
         this.#open--;
@@ -328,9 +341,9 @@ class FormulaReader {
     // What stands at `at` cannot be read there, its place counted from 1 with the '='.
     #unread(at: number, what: string = this.#wordAt(at)): Error {
         const place = `cannot be read at character ${at + 1}`;
-        if (at === this.#text.length) return this.#refused(`${place}: its formula ends there`);
+        if (at === this.#text.length) return this.#refused(`${place}: its formula ends there`, { reason: 'unread', at: at + 1 });
         const point = this.#text.codePointAt(at);
         if (point === undefined) throw new Error(`Internal: character ${at} is outside the formula.`);
-        return this.#refused(`${place}: '${what === '' ? String.fromCodePoint(point) : what}'`);
+        return this.#refused(`${place}: '${what === '' ? String.fromCodePoint(point) : what}'`, { reason: 'unread', at: at + 1 });
     }
 }

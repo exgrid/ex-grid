@@ -31,6 +31,10 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         description: 'The result\'s first rows held under the header and its last rows, a totals line the source puts after the result, held at the bottom edge while the rest scroll between them (ADR-0600).',
     },
     {
+        route: 'computed-columns', title: 'Computed columns', group: 'Rows and data',
+        description: 'A column a user computes from the others by a formula, added, changed and removed from the column menu; the grid reports it and the page holds it (ADR-0894).',
+    },
+    {
         route: 'row-groups', title: 'Row groups', group: 'Rows and data',
         description: 'Rows the source gathers by desk and book, with a subtotal after each desk. The grid draws a row\'s toggle and says what was asked; the page\'s source opens and closes (ADR-0710).',
     },

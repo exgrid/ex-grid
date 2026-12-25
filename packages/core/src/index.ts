@@ -96,6 +96,11 @@ export { answeredSummary, declinedSummary, GridSummaryCells, summaryOf, type Gri
 export type { SelectionSummary, SelectionSummaryStatus, SummaryFigureShown } from './dom/selection-summary';
 export { summaryLabelIds } from './chrome/summary-words';
 export { columnWidthLabelIds } from './chrome/column-width-words';
+export { computedColumnLabelIds } from './chrome/computed-column-words';
+export { changeComputedColumns, withComputedColumns } from './columns/computed-columns';
+export type {
+    ColumnsWithComputed, ComputedColumnChange, ComputedColumnDefinition, ComputedColumnOptions, ComputedColumnRefusal,
+} from './columns/computed-columns';
 export { errorCountLabelIds } from './chrome/error-count-words';
 export type { MarkRefusalReason, RowMarkHeaderState, RowMarks } from './rows/row-marks';
 export type { RowRange } from './viewport/row-range';

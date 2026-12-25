@@ -49,6 +49,17 @@ public static class GridCommandIds
     /// (ADR-0862).</summary>
     public const string Ungroup = "ungroup";
 
+    /// <summary>Opens the form of a new Computed Column, after this one (ADR-0894); shown where its answer is heard. The
+    /// form's words are <see cref="ComputedColumnLabelIds"/>.</summary>
+    public const string AddComputedColumn = "add-computed-column";
+
+    /// <summary>Opens the form of this Computed Column (ADR-0894); shown on one, where a change is heard.</summary>
+    public const string EditComputedColumn = "edit-computed-column";
+
+    /// <summary>Asks for this Computed Column to be taken away (ADR-0894); shown on one, where a change is heard, and
+    /// disabled while another Computed Column of the grid reads it.</summary>
+    public const string RemoveComputedColumn = "remove-computed-column";
+
     /// <summary>Selects the whole column: ExGrid's explicit column selection, for an input with no Shift+click
     /// (ADR-0700 section 10).</summary>
     public const string SelectColumn = "select-column";

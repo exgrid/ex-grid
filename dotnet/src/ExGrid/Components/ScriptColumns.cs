@@ -68,6 +68,19 @@ internal static class ScriptColumns
             // Each row carries the tone of each toned value, as it carries a formatted value's text (ADR-0006).
             if (column.Tone is not null)
                 json.WriteBoolean("tone", true);
+            // What a Computed Column was made from, which the grid's form shows and changes; its values are computed here (ADR-0894).
+            if (column.Computed is { } computed)
+            {
+                json.WriteStartObject("computed");
+                json.WriteString("name", computed.Name);
+                json.WriteString("header", computed.Header);
+                json.WriteString("formula", computed.Formula);
+                if (computed.Format is { } code)
+                    json.WriteString("format", code);
+                if (computed.After is { } after)
+                    json.WriteString("after", after);
+                json.WriteEndObject();
+            }
             if (column.IsMarkColumn)
                 json.WriteBoolean("mark", true);
             if (column.Actions.Count > 0)

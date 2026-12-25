@@ -102,10 +102,108 @@ ExGrid.Cells.CellMark.Colour.get -> ExGrid.Cells.RgbColour
 ExGrid.Cells.CellMark.Equals(ExGrid.Cells.CellMark? other) -> bool
 ExGrid.Cells.CellMark.Label.get -> string!
 ExGrid.Cells.EditVerdictKind.Discard = 3 -> ExGrid.Cells.EditVerdictKind
+abstract ExGrid.ComputedColumnChange.<Clone>$() -> ExGrid.ComputedColumnChange!
+const ExGrid.Chrome.ComputedColumnLabelIds.AddTitle = "computed-column-add-title" -> string!
+const ExGrid.Chrome.ComputedColumnLabelIds.Apply = "computed-column-apply" -> string!
+const ExGrid.Chrome.ComputedColumnLabelIds.AtPlaceholder = "{at}" -> string!
+const ExGrid.Chrome.ComputedColumnLabelIds.Cancel = "computed-column-cancel" -> string!
+const ExGrid.Chrome.ComputedColumnLabelIds.Circle = "computed-column-circle" -> string!
+const ExGrid.Chrome.ComputedColumnLabelIds.ColumnPlaceholder = "{column}" -> string!
+const ExGrid.Chrome.ComputedColumnLabelIds.EditTitle = "computed-column-edit-title" -> string!
+const ExGrid.Chrome.ComputedColumnLabelIds.Format = "computed-column-format" -> string!
+const ExGrid.Chrome.ComputedColumnLabelIds.Formula = "computed-column-formula" -> string!
+const ExGrid.Chrome.ComputedColumnLabelIds.Function = "computed-column-function" -> string!
+const ExGrid.Chrome.ComputedColumnLabelIds.Insert = "computed-column-insert" -> string!
+const ExGrid.Chrome.ComputedColumnLabelIds.Name = "computed-column-name" -> string!
+const ExGrid.Chrome.ComputedColumnLabelIds.NamePlaceholder = "{name}" -> string!
+const ExGrid.Chrome.ComputedColumnLabelIds.NoColumn = "computed-column-no-column" -> string!
+const ExGrid.Chrome.ComputedColumnLabelIds.NoName = "computed-column-no-name" -> string!
+const ExGrid.Chrome.ComputedColumnLabelIds.NotANumber = "computed-column-not-a-number" -> string!
+const ExGrid.Chrome.ComputedColumnLabelIds.OpenParenthesis = "computed-column-open-parenthesis" -> string!
+const ExGrid.Chrome.ComputedColumnLabelIds.Plain = "computed-column-plain" -> string!
+const ExGrid.Chrome.ComputedColumnLabelIds.Unfinished = "computed-column-unfinished" -> string!
+const ExGrid.Chrome.ComputedColumnLabelIds.UnknownColumn = "computed-column-unknown-column" -> string!
+const ExGrid.Chrome.ComputedColumnLabelIds.Unread = "computed-column-unread" -> string!
+const ExGrid.Chrome.ComputedColumnLabelIds.WholeColumn = "computed-column-whole-column" -> string!
+const ExGrid.Chrome.ComputedColumnLabelIds.ZeroDivisor = "computed-column-zero-divisor" -> string!
+const ExGrid.Chrome.GridCommandIds.AddComputedColumn = "add-computed-column" -> string!
+const ExGrid.Chrome.GridCommandIds.EditComputedColumn = "edit-computed-column" -> string!
+const ExGrid.Chrome.GridCommandIds.RemoveComputedColumn = "remove-computed-column" -> string!
 ExGrid.Cells.CellState.Generated = 5 -> ExGrid.Cells.CellState
+ExGrid.Chrome.ComputedColumnLabelIds
+ExGrid.ColumnsWithComputed<TRow>
+ExGrid.ColumnsWithComputed<TRow>.<Clone>$() -> ExGrid.ColumnsWithComputed<TRow>!
+ExGrid.ColumnsWithComputed<TRow>.Columns.get -> System.Collections.Generic.IReadOnlyList<ExGrid.GridColumn<TRow>!>!
+ExGrid.ColumnsWithComputed<TRow>.Columns.init -> void
+ExGrid.ColumnsWithComputed<TRow>.ColumnsWithComputed(System.Collections.Generic.IReadOnlyList<ExGrid.GridColumn<TRow>!>! Columns, System.Collections.Generic.IReadOnlyList<ExGrid.ComputedColumnRefusal!>! Refused) -> void
+ExGrid.ColumnsWithComputed<TRow>.Deconstruct(out System.Collections.Generic.IReadOnlyList<ExGrid.GridColumn<TRow>!>! Columns, out System.Collections.Generic.IReadOnlyList<ExGrid.ComputedColumnRefusal!>! Refused) -> void
+ExGrid.ColumnsWithComputed<TRow>.Equals(ExGrid.ColumnsWithComputed<TRow>? other) -> bool
+ExGrid.ColumnsWithComputed<TRow>.Refused.get -> System.Collections.Generic.IReadOnlyList<ExGrid.ComputedColumnRefusal!>!
+ExGrid.ColumnsWithComputed<TRow>.Refused.init -> void
+ExGrid.Components.ExGrid<TRow>.OnComputedColumnChanged.get -> Microsoft.AspNetCore.Components.EventCallback<ExGrid.ComputedColumnChange!>
+ExGrid.Components.ExGrid<TRow>.OnComputedColumnChanged.set -> void
 ExGrid.Components.ExGrid<TRow>.RowToggleLabel.get -> System.Func<TRow!, string?>?
 ExGrid.Components.ExGrid<TRow>.RowToggleLabel.set -> void
+ExGrid.ComputedColumnAdded
+ExGrid.ComputedColumnAdded.After.get -> string!
+ExGrid.ComputedColumnAdded.After.init -> void
+ExGrid.ComputedColumnAdded.ComputedColumnAdded(string! Header, string! Formula, string? Format, string! After) -> void
+ExGrid.ComputedColumnAdded.Deconstruct(out string! Header, out string! Formula, out string? Format, out string! After) -> void
+ExGrid.ComputedColumnAdded.Equals(ExGrid.ComputedColumnAdded? other) -> bool
+ExGrid.ComputedColumnAdded.Format.get -> string?
+ExGrid.ComputedColumnAdded.Format.init -> void
+ExGrid.ComputedColumnAdded.Formula.get -> string!
+ExGrid.ComputedColumnAdded.Formula.init -> void
+ExGrid.ComputedColumnAdded.Header.get -> string!
+ExGrid.ComputedColumnAdded.Header.init -> void
+ExGrid.ComputedColumnChange
+ExGrid.ComputedColumnChange.ComputedColumnChange(ExGrid.ComputedColumnChange! original) -> void
+ExGrid.ComputedColumnDefinition
+ExGrid.ComputedColumnDefinition.<Clone>$() -> ExGrid.ComputedColumnDefinition!
+ExGrid.ComputedColumnDefinition.After.get -> string?
+ExGrid.ComputedColumnDefinition.After.init -> void
+ExGrid.ComputedColumnDefinition.ComputedColumnDefinition(string! Name, string! Header, string! Formula, string? Format = null, string? After = null) -> void
+ExGrid.ComputedColumnDefinition.Deconstruct(out string! Name, out string! Header, out string! Formula, out string? Format, out string? After) -> void
+ExGrid.ComputedColumnDefinition.Equals(ExGrid.ComputedColumnDefinition? other) -> bool
+ExGrid.ComputedColumnDefinition.Format.get -> string?
+ExGrid.ComputedColumnDefinition.Format.init -> void
+ExGrid.ComputedColumnDefinition.Formula.get -> string!
+ExGrid.ComputedColumnDefinition.Formula.init -> void
+ExGrid.ComputedColumnDefinition.Header.get -> string!
+ExGrid.ComputedColumnDefinition.Header.init -> void
+ExGrid.ComputedColumnDefinition.Name.get -> string!
+ExGrid.ComputedColumnDefinition.Name.init -> void
+ExGrid.ComputedColumnEdited
+ExGrid.ComputedColumnEdited.ComputedColumnEdited(string! Name, string! Header, string! Formula, string? Format) -> void
+ExGrid.ComputedColumnEdited.Deconstruct(out string! Name, out string! Header, out string! Formula, out string? Format) -> void
+ExGrid.ComputedColumnEdited.Equals(ExGrid.ComputedColumnEdited? other) -> bool
+ExGrid.ComputedColumnEdited.Format.get -> string?
+ExGrid.ComputedColumnEdited.Format.init -> void
+ExGrid.ComputedColumnEdited.Formula.get -> string!
+ExGrid.ComputedColumnEdited.Formula.init -> void
+ExGrid.ComputedColumnEdited.Header.get -> string!
+ExGrid.ComputedColumnEdited.Header.init -> void
+ExGrid.ComputedColumnEdited.Name.get -> string!
+ExGrid.ComputedColumnEdited.Name.init -> void
+ExGrid.ComputedColumnRefusal
+ExGrid.ComputedColumnRefusal.<Clone>$() -> ExGrid.ComputedColumnRefusal!
+ExGrid.ComputedColumnRefusal.ComputedColumnRefusal(ExGrid.ComputedColumnDefinition! Definition, string! Reason) -> void
+ExGrid.ComputedColumnRefusal.Deconstruct(out ExGrid.ComputedColumnDefinition! Definition, out string! Reason) -> void
+ExGrid.ComputedColumnRefusal.Definition.get -> ExGrid.ComputedColumnDefinition!
+ExGrid.ComputedColumnRefusal.Definition.init -> void
+ExGrid.ComputedColumnRefusal.Equals(ExGrid.ComputedColumnRefusal? other) -> bool
+ExGrid.ComputedColumnRefusal.Reason.get -> string!
+ExGrid.ComputedColumnRefusal.Reason.init -> void
+ExGrid.ComputedColumnRemoved
+ExGrid.ComputedColumnRemoved.ComputedColumnRemoved(string! Name) -> void
+ExGrid.ComputedColumnRemoved.Deconstruct(out string! Name) -> void
+ExGrid.ComputedColumnRemoved.Equals(ExGrid.ComputedColumnRemoved? other) -> bool
+ExGrid.ComputedColumnRemoved.Name.get -> string!
+ExGrid.ComputedColumnRemoved.Name.init -> void
+ExGrid.ComputedColumns
 ExGrid.FetchedShapedGrid.Arranged(System.Collections.Generic.IReadOnlyList<ExGrid.ColumnViewState!>! shown) -> System.Collections.Generic.IReadOnlyList<ExGrid.GridColumn<ExGrid.ShapedRow!>!>!
+ExGrid.GridColumn<TRow>.Computed.get -> ExGrid.ComputedColumnDefinition?
+ExGrid.GridColumn<TRow>.Computed.init -> void
 ExGrid.GridViewSpecReading.GrandTotalRow.get -> bool
 ExGrid.GridViewSpecReading.GrandTotalRow.init -> void
 ExGrid.GridViewSpecReading.GroupBy.get -> System.Collections.Generic.IReadOnlyList<string!>!
@@ -174,7 +272,50 @@ static ExGrid.Cells.CellIconPath.operator ==(ExGrid.Cells.CellIconPath? left, Ex
 static ExGrid.Cells.CellMark.operator !=(ExGrid.Cells.CellMark? left, ExGrid.Cells.CellMark? right) -> bool
 static ExGrid.Cells.CellMark.operator ==(ExGrid.Cells.CellMark? left, ExGrid.Cells.CellMark? right) -> bool
 static ExGrid.Cells.EditVerdict.Discard.get -> ExGrid.Cells.EditVerdict
+override ExGrid.ColumnsWithComputed<TRow>.Equals(object? obj) -> bool
+override ExGrid.ColumnsWithComputed<TRow>.GetHashCode() -> int
+override ExGrid.ColumnsWithComputed<TRow>.ToString() -> string!
+override ExGrid.ComputedColumnAdded.<Clone>$() -> ExGrid.ComputedColumnAdded!
+override ExGrid.ComputedColumnAdded.Equals(object? obj) -> bool
+override ExGrid.ComputedColumnAdded.GetHashCode() -> int
+override ExGrid.ComputedColumnAdded.ToString() -> string!
+override ExGrid.ComputedColumnChange.Equals(object? obj) -> bool
+override ExGrid.ComputedColumnChange.GetHashCode() -> int
+override ExGrid.ComputedColumnChange.ToString() -> string!
+override ExGrid.ComputedColumnDefinition.Equals(object? obj) -> bool
+override ExGrid.ComputedColumnDefinition.GetHashCode() -> int
+override ExGrid.ComputedColumnDefinition.ToString() -> string!
+override ExGrid.ComputedColumnEdited.<Clone>$() -> ExGrid.ComputedColumnEdited!
+override ExGrid.ComputedColumnEdited.Equals(object? obj) -> bool
+override ExGrid.ComputedColumnEdited.GetHashCode() -> int
+override ExGrid.ComputedColumnEdited.ToString() -> string!
+override ExGrid.ComputedColumnRefusal.Equals(object? obj) -> bool
+override ExGrid.ComputedColumnRefusal.GetHashCode() -> int
+override ExGrid.ComputedColumnRefusal.ToString() -> string!
+override ExGrid.ComputedColumnRemoved.<Clone>$() -> ExGrid.ComputedColumnRemoved!
+override ExGrid.ComputedColumnRemoved.Equals(object? obj) -> bool
+override ExGrid.ComputedColumnRemoved.GetHashCode() -> int
+override ExGrid.ComputedColumnRemoved.ToString() -> string!
 override ExGrid.ShapedFigure.ToString() -> string!
+override sealed ExGrid.ComputedColumnAdded.Equals(ExGrid.ComputedColumnChange? other) -> bool
+override sealed ExGrid.ComputedColumnEdited.Equals(ExGrid.ComputedColumnChange? other) -> bool
+override sealed ExGrid.ComputedColumnRemoved.Equals(ExGrid.ComputedColumnChange? other) -> bool
+static ExGrid.ColumnsWithComputed<TRow>.operator !=(ExGrid.ColumnsWithComputed<TRow>? left, ExGrid.ColumnsWithComputed<TRow>? right) -> bool
+static ExGrid.ColumnsWithComputed<TRow>.operator ==(ExGrid.ColumnsWithComputed<TRow>? left, ExGrid.ColumnsWithComputed<TRow>? right) -> bool
+static ExGrid.ComputedColumnAdded.operator !=(ExGrid.ComputedColumnAdded? left, ExGrid.ComputedColumnAdded? right) -> bool
+static ExGrid.ComputedColumnAdded.operator ==(ExGrid.ComputedColumnAdded? left, ExGrid.ComputedColumnAdded? right) -> bool
+static ExGrid.ComputedColumnChange.operator !=(ExGrid.ComputedColumnChange? left, ExGrid.ComputedColumnChange? right) -> bool
+static ExGrid.ComputedColumnChange.operator ==(ExGrid.ComputedColumnChange? left, ExGrid.ComputedColumnChange? right) -> bool
+static ExGrid.ComputedColumnDefinition.operator !=(ExGrid.ComputedColumnDefinition? left, ExGrid.ComputedColumnDefinition? right) -> bool
+static ExGrid.ComputedColumnDefinition.operator ==(ExGrid.ComputedColumnDefinition? left, ExGrid.ComputedColumnDefinition? right) -> bool
+static ExGrid.ComputedColumnEdited.operator !=(ExGrid.ComputedColumnEdited? left, ExGrid.ComputedColumnEdited? right) -> bool
+static ExGrid.ComputedColumnEdited.operator ==(ExGrid.ComputedColumnEdited? left, ExGrid.ComputedColumnEdited? right) -> bool
+static ExGrid.ComputedColumnRefusal.operator !=(ExGrid.ComputedColumnRefusal? left, ExGrid.ComputedColumnRefusal? right) -> bool
+static ExGrid.ComputedColumnRefusal.operator ==(ExGrid.ComputedColumnRefusal? left, ExGrid.ComputedColumnRefusal? right) -> bool
+static ExGrid.ComputedColumnRemoved.operator !=(ExGrid.ComputedColumnRemoved? left, ExGrid.ComputedColumnRemoved? right) -> bool
+static ExGrid.ComputedColumnRemoved.operator ==(ExGrid.ComputedColumnRemoved? left, ExGrid.ComputedColumnRemoved? right) -> bool
+static ExGrid.ComputedColumns.After(System.Collections.Generic.IReadOnlyList<ExGrid.ComputedColumnDefinition!>! definitions, ExGrid.ComputedColumnChange! change) -> System.Collections.Generic.IReadOnlyList<ExGrid.ComputedColumnDefinition!>!
+static ExGrid.ComputedColumns.With<TRow>(System.Collections.Generic.IReadOnlyList<ExGrid.GridColumn<TRow>!>! columns, System.Collections.Generic.IReadOnlyList<ExGrid.ComputedColumnDefinition!>! definitions, bool queryable = true, System.Globalization.CultureInfo? culture = null, ExGrid.Columns.ColumnWidthSpec? width = null) -> ExGrid.ColumnsWithComputed<TRow>!
 static ExGrid.GridViewStateJson.Read<TRow>(string! json, System.Collections.Generic.IEnumerable<ExGrid.GridColumn<TRow>!>! columns) -> ExGrid.GridViewState!
 ExGrid.Components.ExGrid<TRow>.OnRowToggled.get -> Microsoft.AspNetCore.Components.EventCallback<ExGrid.Rows.RowToggled<TRow!>!>
 ExGrid.Components.ExGrid<TRow>.OnRowToggled.set -> void
@@ -267,6 +408,9 @@ static ExGrid.GridSource.From<TRow>(System.Collections.Generic.IReadOnlyList<TRo
 static ExGrid.Rows.RowToggled<TRow>.operator !=(ExGrid.Rows.RowToggled<TRow>? left, ExGrid.Rows.RowToggled<TRow>? right) -> bool
 static ExGrid.Rows.RowToggled<TRow>.operator ==(ExGrid.Rows.RowToggled<TRow>? left, ExGrid.Rows.RowToggled<TRow>? right) -> bool
 static ExGrid.ShapedGrid.KindOf.get -> System.Func<ExGrid.ShapedRow!, ExGrid.Rows.RowKind>!
+virtual ExGrid.ComputedColumnChange.EqualityContract.get -> System.Type!
+virtual ExGrid.ComputedColumnChange.Equals(ExGrid.ComputedColumnChange? other) -> bool
+virtual ExGrid.ComputedColumnChange.PrintMembers(System.Text.StringBuilder! builder) -> bool
 ~ExGrid.Components.GridRefusal<TRow>.RowToggle.Equals(ExGrid.Components.GridRefusal<TRow>.RowToggle? other) -> bool
 ~override ExGrid.Components.GridRefusal<TRow>.RowToggle.<Clone>$() -> ExGrid.Components.GridRefusal<TRow>.RowToggle!
 ~override ExGrid.GridGroupSpan<TRow>.Equals(object obj) -> bool
