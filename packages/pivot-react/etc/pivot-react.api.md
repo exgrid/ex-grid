@@ -20,6 +20,7 @@ import type { PivotMenuSlotContext } from '@ex-grid/pivot';
 import type { PivotMenuView } from '@ex-grid/pivot';
 import type { PivotPanelSlotContext } from '@ex-grid/pivot';
 import type { PivotReportFiltersSlotContext } from '@ex-grid/pivot';
+import type { PivotSaveReportSlotContext } from '@ex-grid/pivot';
 import type { PivotStaleReportSlotContext } from '@ex-grid/pivot';
 import type { PivotStandingSlotContext } from '@ex-grid/pivot';
 import type { PivotToolbarSlotContext } from '@ex-grid/pivot';
@@ -45,6 +46,7 @@ export interface ExPivotChrome {
     readonly labelFilter?: (context: PivotLabelFilterSlotContext) => ReactNode;
     readonly menu?: (context: PivotMenuSlotContext) => ReactNode;
     readonly reportFilters?: (context: PivotReportFiltersSlotContext) => ReactNode;
+    readonly saveReport?: (context: PivotSaveReportSlotContext) => ReactNode;
     readonly staleReport?: (context: PivotStaleReportSlotContext) => ReactNode;
     readonly toolbar?: (context: PivotToolbarSlotContext) => ReactNode;
     readonly valueFieldSettings?: (context: PivotValueFieldSettingsSlotContext) => ReactNode;

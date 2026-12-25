@@ -53,6 +53,7 @@ import { boxAway, checkedName, keyboardIsThePivots, PartElements, pivotContains,
 import { cellItems, ReportColumns, reportMatch, reportRowKind, reportRows, ReportToggles, type PivotCellItems, type ReportColumnSet } from './report-grid';
 import type { ReportFindGivenUp } from './report-find';
 import { captionOfRemove, removeNamedFieldId, reportMenuCommands, valueFieldAt } from './report-menu';
+import { checkedSavedReports, saveReportPanel, type PivotDeleteReportEvent, type PivotSavedReport } from './saved-reports';
 import { valuesPlaceOn } from './values-place';
 import { layoutChoiceId, PivotScreenWords } from './words';
 
@@ -111,6 +112,15 @@ export interface PivotViewOptions {
     /** Raised with the layout the report shows after each change the user made, once it is answered: never
      * for one a newer move superseded, nor for one refused. */
     readonly onLayoutChanged?: (event: PivotLayoutChangedEvent) => void;
+    /** The Saved Reports the Pivot Toolbar's Reports ▾ lists (ADR-0887), the Consumer's to keep: in the order given, no two
+     * of one name. An empty list has the button too; left out, there is none. */
+    readonly savedReports?: readonly PivotSavedReport[];
+    /** Hears the user save the report on screen under a name: the Consumer puts it in its list, in place of one of that name,
+     * and hands the list back. Without it, Reports ▾ saves nothing. */
+    readonly onSaveReport?: (report: PivotSavedReport) => void;
+    /** Hears the user delete a Saved Report, the one on screen: the Consumer takes it out of its list and hands the list back.
+     * Without it, Reports ▾ deletes nothing. */
+    readonly onDeleteReport?: (event: PivotDeleteReportEvent) => void;
     /** Raised when a move is refused, with the sentence the pivot shows. */
     readonly onRefused?: (event: PivotRefusedEvent) => void;
     /** Raised when the Pivot Source fails to answer the report's newest question, as the Razor component keeps
@@ -343,12 +353,15 @@ interface AtEntry {
 }
 
 /** What is open in the pivot (ADR-0061), one at a time: the Layout menu from the Pivot Toolbar, a placed field's menu
- * in the Field List, a panel that menu opened in its place, Empty Cells… in the Layout menu's, or Filter… under a report filter in the band. */
+ * in the Field List, a panel that menu opened in its place, Empty Cells… in the Layout menu's, the Reports menu and Save
+ * Report As… in its place, or Filter… under a report filter in the band. */
 type OpenSurface =
     | { readonly kind: 'layout'; readonly popup: PivotMenu }
+    | { readonly kind: 'reports'; readonly popup: PivotMenu }
     | (AtEntry & { readonly kind: 'entry'; readonly popup: PivotMenu })
     | (AtEntry & { readonly kind: 'panel'; readonly popup: PivotPanel })
     | { readonly kind: 'emptyCells'; readonly against: PivotLayout; readonly popup: PivotPanel }
+    | { readonly kind: 'saveReport'; readonly against: PivotLayout; readonly popup: PivotPanel }
     | { readonly kind: 'band'; readonly field: string; readonly against: PivotLayout; readonly popup: PivotPanel };
 
 type EntrySurface = Extract<OpenSurface, { readonly kind: 'entry' | 'panel' }>;
@@ -364,8 +377,18 @@ interface BandFilter {
 
 // Stops what a panel asked that is still on its way, as it leaves.
 function closed(open: OpenSurface): void {
-    if (open.kind === 'panel' || open.kind === 'band' || open.kind === 'emptyCells') open.popup.close?.();
-    else open.popup.close();
+    switch (open.kind) {
+        case 'layout':
+        case 'reports':
+        case 'entry':
+            open.popup.close();
+            break;
+        case 'panel':
+        case 'band':
+        case 'emptyCells':
+        case 'saveReport':
+            open.popup.close?.();
+    }
 }
 
 // Whether a filter of the placement's is judged by the engine: any but Hidden Items.
@@ -508,7 +531,7 @@ function checkedOptions(options: PivotViewOptions): PivotViewOptions {
         throw new TypeError(`summaryFigures is a list of the figures ${summaryFigureOrder.join(', ')} (ADR-0130).`);
     }
     for (const name of ['onLayoutChanged', 'onRefused', 'onFailed', 'onShowFieldListChanged', 'onSelectionChanged', 'onShowDetails', 'label',
-        'onSummaryFiguresChanged', 'onSelectionSummaryChanged']) {
+        'onSummaryFiguresChanged', 'onSelectionSummaryChanged', 'onSaveReport', 'onDeleteReport']) {
         const handler = given[name];
         if (handler !== undefined && typeof handler !== 'function') throw new TypeError(`${name} is a function.`);
     }
@@ -516,6 +539,7 @@ function checkedOptions(options: PivotViewOptions): PivotViewOptions {
     if (detailsView !== undefined && detailsView !== 'tab' && detailsView !== 'dialog') {
         throw new TypeError(`detailsView is 'tab' or 'dialog', not ${JSON.stringify(detailsView)}.`);
     }
+    checkedSavedReports(given['savedReports']);
     checkedPivotChrome(given['chrome']);
     const locale = given['locale'];
     if (locale !== undefined && (typeof locale !== 'string' || locale === '')) {
@@ -563,6 +587,7 @@ export class PivotView {
     readonly #fieldListToggle: HTMLButtonElement;
     readonly #refreshButton: HTMLButtonElement;
     readonly #layoutAnchor: HTMLElement;
+    readonly #reportsAnchor: HTMLElement;
     readonly #toolbarStart: HTMLElement;
     // The built-in Pivot Toolbar, which a Chrome's toolbar stands in place of (ADR-0390).
     readonly #toolbar: HTMLElement;
@@ -586,6 +611,8 @@ export class PivotView {
     readonly #extents = new TimelineExtents(() => { this.#draw(); });
     readonly #layoutButton: HTMLButtonElement;
     readonly #layoutLabel: HTMLElement;
+    readonly #reportsButton: HTMLButtonElement;
+    readonly #reportsLabel: HTMLElement;
     readonly #backdrop: HTMLElement;
     readonly #sheet: HTMLElement;
     readonly #empty: HTMLElement;
@@ -632,6 +659,8 @@ export class PivotView {
     // layout is asked for again by handing in a layout of the Consumer's own making. Held weakly, so the user's
     // moves cost nothing once nobody holds them.
     readonly #raised = new WeakSet<PivotLayout>();
+    // The Saved Report opened or saved last in this pivot, by name (ADR-0887).
+    #reportName: string | undefined;
     // Unhooks the listeners on the root, which is the Consumer's element and outlives the pivot.
     readonly #listening = new AbortController();
     #layoutGiven: PivotLayout | undefined;
@@ -787,6 +816,18 @@ export class PivotView {
         this.#layoutButton.append(this.#layoutLabel, arrow);
         this.#layoutButton.addEventListener('click', () => { this.#toggleLayoutMenu(); });
         this.#layoutAnchor.append(this.#layoutButton);
+        // Reports ▾, before it, while the Consumer hands Saved Reports (ADR-0887).
+        this.#reportsAnchor = document.createElement('span');
+        this.#reportsAnchor.className = 'ex-pivot-toolbar-anchor';
+        this.#reportsButton = document.createElement('button');
+        this.#reportsButton.type = 'button';
+        this.#reportsButton.className = 'ex-pivot-toolbar-button ex-pivot-reports-button';
+        this.#reportsButton.setAttribute('data-ex-claims', 'click');
+        this.#reportsButton.setAttribute('aria-haspopup', 'menu');
+        this.#reportsLabel = document.createElement('span');
+        this.#reportsButton.append(this.#reportsLabel, arrow.cloneNode(true));
+        this.#reportsButton.addEventListener('click', () => { this.#toggleReportsMenu(); });
+        this.#reportsAnchor.append(this.#reportsButton);
         end.append(this.#layoutAnchor, this.#fieldListToggle);
         // Under a menu opened from the Pivot Toolbar, a press anywhere else closes it.
         this.#backdrop = div('ex-pivot-backdrop');
@@ -911,7 +952,7 @@ export class PivotView {
         // drawer's: a press there closes it as one on the backdrop does.
         this.#fieldListBox.addEventListener('mousedown', () => {
             const open = this.#open;
-            if (!root.contains(this.#fieldListBox) && (open?.kind === 'layout' || open?.kind === 'band')) this.#close('stay');
+            if (!root.contains(this.#fieldListBox) && open !== undefined && open.kind !== 'entry' && open.kind !== 'panel') this.#close('stay');
         }, listening);
 
         this.#askCounts();
@@ -2199,6 +2240,15 @@ export class PivotView {
         this.#openSurface({ kind: 'layout', popup: this.#menuFrame('toolbar-end') });
     }
 
+    #toggleReportsMenu(): void {
+        if (this.#open?.kind === 'reports') {
+            this.#close('opener');
+            return;
+        }
+        this.#anchorFor('reports', 'chrome.toolbar hands in no anchor \'reports\': hand context.anchor(\'reports\') the element around Reports ▾');
+        this.#openSurface({ kind: 'reports', popup: this.#menuFrame('toolbar-end') });
+    }
+
     // A popup of the Pivot Toolbar's opens only in an anchor that stands: one that would stand nowhere, behind a
     // backdrop that takes every press, is refused, naming what the Chrome did not hand in (ADR-0390).
     #anchorFor(name: string, missing: string): void {
@@ -2325,6 +2375,7 @@ export class PivotView {
     // the list.
     #returnKeyboard(open: OpenSurface, entry: PivotEntry | undefined): void {
         if (open.kind === 'layout' || open.kind === 'emptyCells') this.#parts.focus('layout');
+        else if (open.kind === 'reports' || open.kind === 'saveReport') this.#parts.focus(this.#options.savedReports === undefined ? 'field-list' : 'reports');
         else if (open.kind === 'band') this.#focusBand(open.field);
         else if (entry !== undefined) this.#fieldList.focusEntry(entry);
         else this.#fieldList.focusField(open.field);
@@ -2399,6 +2450,83 @@ export class PivotView {
             id: 'empty-cells', label: words.word('empty-cells'), enabled: true, heading: words.word('format-heading'), invoke: () => { this.#openEmptyCells(open); },
         });
         return [...choices, allow('one-filter-per-field', false, 'filters-per-field'), allow('multiple-filters-per-field', true), empty];
+    }
+
+    // Reports ▾'s menu (ADR-0887): the Consumer's Saved Reports, the one the report on screen is marked; Save Report As…; and
+    // Delete for the marked one alone, whose layout is then still on screen to be saved back.
+    #reportsCommands(open: OpenSurface): readonly PivotMenuCommand[] {
+        const words = this.#words;
+        const { savedReports, onSaveReport, onDeleteReport } = this.#options;
+        const reports = defined(savedReports, 'the Saved Reports the menu lists');
+        const onScreen = this.#savedOnScreen(reports);
+        const commands = reports.map(report => this.#command(open, {
+            id: `saved-report:${report.name}`, label: report.name, enabled: report !== onScreen, checked: report === onScreen,
+        }, () => {
+            this.#openReport(report);
+            return undefined;
+        }));
+        if (reports.length === 0) {
+            commands.push(Object.freeze({ id: 'no-saved-reports', label: words.word('no-saved-reports'), enabled: false, invoke: () => undefined }));
+        }
+        if (onSaveReport !== undefined) {
+            commands.push(Object.freeze({ id: 'save-report-as', label: words.word('save-report-as'), enabled: true, invoke: () => { this.#openSaveReport(open); } }));
+        }
+        if (onDeleteReport !== undefined && onScreen !== undefined) {
+            const { name } = onScreen;
+            commands.push(this.#command(open, { id: 'delete-report', label: words.fill('delete-report', name), enabled: true }, () => {
+                onDeleteReport(Object.freeze({ name }));
+                return undefined;
+            }));
+        }
+        return commands;
+    }
+
+    // The Saved Report whose layout says what the report's does: of several, the one opened or saved last, else the first.
+    #savedOnScreen(reports: readonly PivotSavedReport[]): PivotSavedReport | undefined {
+        const now = writePivotLayoutJson(this.#layoutAhead);
+        const same = reports.filter(report => writePivotLayoutJson(report.layout) === now);
+        const last = same.find(report => report.name === this.#reportName);
+        return last === undefined ? same[0] : last;
+    }
+
+    // Opened as a choice of the toolbar's, a pending layout with it. A field the source no longer has is said, and changes nothing.
+    #openReport({ name, layout }: PivotSavedReport): void {
+        const declared = this.#declared(this.#options.source);
+        const missing = missingField(layout, declared);
+        if (missing !== undefined) {
+            this.#sayRefused(this.#words.fill('report-not-opened', name, missing), [missing]);
+            return;
+        }
+        validateLayout(layout, declared);
+        this.#reportName = name;
+        this.#reportEdit(() => layout);
+    }
+
+    // Save Report As…, in the place of the menu that opened it.
+    #openSaveReport(open: OpenSurface): void {
+        if (this.#open !== open) return;
+        const against = this.#layoutAhead;
+        const reports = defined(this.#options.savedReports, 'the Saved Reports the menu lists');
+        const holds = (name: string): boolean => this.#options.savedReports?.some(report => report.name === name) === true;
+        const onScreen = this.#savedOnScreen(reports);
+        const last = this.#reportName;
+        const popup = saveReportPanel(this.#root.ownerDocument, {
+            name: onScreen === undefined ? last !== undefined && holds(last) ? last : '' : onScreen.name, holds, words: this.#words,
+        }, {
+            // The layout the panel was opened on, which it goes with (spine rule 6).
+            apply: name => {
+                this.#finish(surface, () => {
+                    this.#reportName = name;
+                    this.#options.onSaveReport?.(Object.freeze({ name, layout: against }));
+                    this.#draw();
+                    return undefined;
+                });
+            },
+            cancel: () => { if (this.#open === surface) this.#close('opener'); },
+        }, this.#chrome?.saveReport);
+        this.#closeOnLeaving(popup.element);
+        const surface: OpenSurface = { kind: 'saveReport', against, popup };
+        this.#openSurface(surface);
     }
 
     // Empty Cells…, in the place of the Layout menu that opened it.
@@ -2557,8 +2685,13 @@ export class PivotView {
     #drawMenu(valueCaptions: readonly string[] | undefined): void {
         const open = this.#open;
         const inList = open?.kind === 'entry' || open?.kind === 'panel';
-        const holding = open?.kind === 'band' || open?.kind === 'emptyCells' ? this.#layoutAhead : this.#paneLayout;
-        if (open !== undefined && open.kind !== 'layout' && (open.against !== holding || (inList && !this.#fieldListShown))) {
+        const holding = open?.kind === 'band' || open?.kind === 'emptyCells' || open?.kind === 'saveReport' ? this.#layoutAhead : this.#paneLayout;
+        // Reports ▾ goes with the list, and what stands under it.
+        if ((open?.kind === 'reports' || open?.kind === 'saveReport') && this.#options.savedReports === undefined) {
+            const held = open.popup.element.contains(this.#root.ownerDocument.activeElement);
+            this.#takeDown();
+            if (held) this.#parts.focus('field-list');
+        } else if (open !== undefined && open.kind !== 'layout' && open.kind !== 'reports' && (open.against !== holding || (inList && !this.#fieldListShown))) {
             const held = open.popup.element.contains(this.#root.ownerDocument.activeElement);
             this.#takeDown();
             // Hidden with the Field List, the keyboard goes to the toggle that shows it again.
@@ -2571,12 +2704,17 @@ export class PivotView {
             shown.popup.draw(this.#words.word('layout-menu'), this.#layoutCommands(shown));
             this.#parts.place('layout', shown.popup.element);
         }
+        if (shown?.kind === 'reports') {
+            shown.popup.draw(this.#words.word('saved-reports'), this.#reportsCommands(shown));
+            this.#parts.place('reports', shown.popup.element);
+        }
+        if (shown?.kind === 'saveReport') this.#parts.place('reports', shown.popup.element);
         this.#drawBand();
         this.#drawSlicers();
         if (shown?.kind === 'emptyCells') this.#parts.place('layout', shown.popup.element);
         if (shown?.kind === 'band') this.#parts.place(bandName(shown.field), shown.popup.element);
         // Under what is open from the Pivot Toolbar, a press anywhere else closes it.
-        if (shown?.kind === 'layout' || shown?.kind === 'emptyCells' || shown?.kind === 'band') {
+        if (shown !== undefined && shown.kind !== 'entry' && shown.kind !== 'panel') {
             if (this.#backdrop.parentNode !== this.#root) this.#root.append(this.#backdrop);
         } else {
             this.#backdrop.remove();
@@ -2611,7 +2749,9 @@ export class PivotView {
     // each time it stands, as a Chrome's are when it draws them.
     #drawToolbar(): void {
         const words = this.#words;
+        const reportsGiven = this.#options.savedReports !== undefined;
         const view = this.#toolbarSlot.viewOf(Object.freeze({
+            ...(reportsGiven ? { reports: Object.freeze({ label: words.word('saved-reports'), open: this.#open?.kind === 'reports' }) } : {}),
             layoutMenu: Object.freeze({ label: words.word('layout-menu'), open: this.#open?.kind === 'layout' }),
             ...(this.#options.source.features.canRefresh ? { refresh: Object.freeze({ label: words.word('refresh') }) } : {}),
             fieldList: Object.freeze({ label: words.word('field-list-toggle'), shown: this.#fieldListShown }),
@@ -2620,28 +2760,37 @@ export class PivotView {
         }));
         const mount = this.#chrome?.toolbar;
         // A control taken away while it holds the keyboard hands it to the Field List's toggle, so it stays in the pivot.
-        const refreshHeld = view.refresh === undefined && this.#parts.holds('refresh');
+        const goneHeld = (view.refresh === undefined && this.#parts.holds('refresh')) || (view.reports === undefined && this.#parts.holds('reports'));
         // The slot stands in the page as the contents mount, so plain script hands in controls already in it; contents
         // refused once leave the built-in toolbar standing, and the keyboard on it.
         if (mount !== undefined && !this.#toolbarSlot.refuses(mount)) swap(this.#toolbar, this.#toolbarSlot.element);
         const shown = mount !== undefined && this.#showStanding(this.#toolbarSlot, mount, (shared, input, refs) => ({
             ...shared,
+            toggleReportsMenu: input(() => { if (this.#options.savedReports !== undefined) this.#toggleReportsMenu(); }),
             toggleLayoutMenu: input(() => { this.#toggleLayoutMenu(); }),
             refresh: input(() => { if (this.#options.source.features.canRefresh) this.#refresh(); }),
             toggleFieldList: input(() => { this.#setFieldListShown(!this.#fieldListShown); }),
-            control: name => refs.control(checkedName(name, ['layout', 'refresh', 'field-list'], 'toolbar')),
-            anchor: name => refs.anchor(checkedName(name, ['layout', 'report-filters'], 'toolbar')),
+            control: name => refs.control(checkedName(name, ['reports', 'layout', 'refresh', 'field-list'], 'toolbar')),
+            anchor: name => refs.anchor(checkedName(name, ['reports', 'layout', 'report-filters'], 'toolbar')),
         }));
         if (shown) {
             this.#notice.remove();
         } else {
             this.#toolbarSlot.hide();
             swap(this.#toolbarSlot.element, this.#toolbar);
-            for (const [name, control] of [['layout', this.#layoutButton], ['refresh', this.#refreshButton], ['field-list', this.#fieldListToggle]] as const) {
+            for (const [name, control] of [['reports', this.#reportsButton], ['layout', this.#layoutButton], ['refresh', this.#refreshButton], ['field-list', this.#fieldListToggle]] as const) {
                 this.#parts.handInControl(name, control);
             }
+            this.#parts.handInAnchor('reports', this.#reportsAnchor);
             this.#parts.handInAnchor('layout', this.#layoutAnchor);
             this.#parts.handInAnchor('report-filters', this.#toolbarStart);
+            if (view.reports === undefined) {
+                this.#reportsAnchor.remove();
+            } else {
+                this.#reportsLabel.textContent = view.reports.label;
+                this.#reportsButton.setAttribute('aria-expanded', view.reports.open ? 'true' : 'false');
+                if (this.#reportsAnchor.parentNode === null) this.#layoutAnchor.before(this.#reportsAnchor);
+            }
             this.#layoutLabel.textContent = view.layoutMenu.label;
             this.#layoutButton.setAttribute('aria-expanded', view.layoutMenu.open ? 'true' : 'false');
             this.#fieldListToggle.textContent = view.fieldList.label;
@@ -2654,7 +2803,7 @@ export class PivotView {
             this.#notice.hidden = view.refusal === undefined;
             if (this.#notice.parentNode !== this.#report) this.#toolbar.after(this.#notice);
         }
-        if (refreshHeld) this.#parts.focus('field-list');
+        if (goneHeld) this.#parts.focus('field-list');
     }
 
     // The report filter band, on the Pivot Toolbar's left (ADR-0061): each field in Filters, its caption, and a button
@@ -3145,6 +3294,16 @@ function placesOnly(layout: PivotLayout, declared: ReadonlyMap<string, unknown>)
         && [...layout.filters, ...layout.rows, ...layout.columns].every(placed => placeable(placed.field))
         && layout.values.every(({ field, showValuesAs, baseField }) => declared.has(field)
             && (baseField === undefined || !pivotTakesBaseField(showValuesAs) || placeable(baseField)));
+}
+
+// The first field `layout` reads that is not declared, by the name the source would know it by; none where all are.
+function missingField(layout: PivotLayout, declared: ReadonlyMap<string, unknown>): string | undefined {
+    const grouped = (name: string): string => {
+        const group = layout.groups?.find(each => each.name === name);
+        return group === undefined ? name : group.field;
+    };
+    return [...[...layout.filters, ...layout.columns, ...layout.rows].map(({ field }) => grouped(field)), ...layout.values.map(({ field }) => field)]
+        .find(field => !declared.has(field));
 }
 
 // Whether `layout` has a group of that name.

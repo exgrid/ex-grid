@@ -10,7 +10,7 @@ import { createElement, useContext, useId, type DragEvent, type KeyboardEvent, t
 import { Alert, Button, Checkbox, CloseButton, Loader, NativeSelect, Paper, Radio, Tabs, Text, TextInput, type MantineSize } from '@mantine/core';
 import { MantineSizeContext } from '@ex-grid/mantine';
 import type {
-    PivotDetailsDialogSlotContext, PivotDetailsTabsSlotContext, PivotFieldListSlotContext, PivotFieldSettingsSlotContext, PivotEmptyCellsSlotContext, PivotGroupSlotContext, PivotItemFilterSlotContext,
+    PivotDetailsDialogSlotContext, PivotDetailsTabsSlotContext, PivotFieldListSlotContext, PivotFieldSettingsSlotContext, PivotEmptyCellsSlotContext, PivotGroupSlotContext, PivotItemFilterSlotContext, PivotSaveReportSlotContext,
     PivotLabelFilterSlotContext, PivotValueFilterSlotContext, PivotMenuSlotContext, PivotPanelSlotContext, PivotReportFiltersSlotContext, PivotStaleReportSlotContext, PivotToolbarSlotContext,
     PivotValueFieldSettingsSlotContext,
 } from '@ex-grid/pivot';
@@ -243,7 +243,21 @@ function MantineItemFilter({ context }: { readonly context: PivotItemFilterSlotC
         panelActions(context, size, view.canApply));
 }
 
-/** The Pivot Toolbar: the report filter band's anchor on its left; Layout ▾ in the anchor its menu opens in, Refresh
+/** Save Report As… (ADR-0887): the name, which takes the keyboard, whether it replaces a report, and the pivot's refusal. */
+function MantineSaveReport({ context }: { readonly context: PivotSaveReportSlotContext }): ReactElement {
+    const { view, first } = usePivotPanel(context);
+    const size = useContext(MantineSizeContext);
+    return createElement('div', { className: 'mantine-ex-pivot-panel' },
+        createElement(Text<'div'>, { size, fw: 600 }, view.title),
+        createElement(TextInput, {
+            size, ref: first, label: view.nameLabel, value: view.name, ...claimsNothing, onChange: event => { context.setName(event.currentTarget.value); },
+        }),
+        createElement(Text<'div'>, { size, c: 'dimmed', role: 'status' }, view.note),
+        view.refusal === undefined ? null : createElement(Alert, { color: 'red', variant: 'light', p: 'xs', role: 'alert' }, view.refusal),
+        panelActions(context, size));
+}
+
+/** The Pivot Toolbar: the report filter band's anchor on its left; Reports ▾ where there are Saved Reports, Layout ▾ in the anchor its menu opens in, Refresh
  * where the source can be refreshed, and the Field List's toggle on its right; and the refusal of the user's last
  * change beneath. */
 function MantinePivotToolbar({ context }: { readonly context: PivotToolbarSlotContext }): ReactElement {
@@ -253,6 +267,10 @@ function MantinePivotToolbar({ context }: { readonly context: PivotToolbarSlotCo
         createElement('div', { role: 'toolbar', className: 'mantine-ex-pivot-toolbar' },
             createElement('div', { ref: context.anchor('report-filters'), className: 'mantine-ex-pivot-toolbar-start' }),
             createElement('div', { className: 'mantine-ex-pivot-toolbar-end' },
+                view.reports === undefined ? null : createElement('span', { ref: context.anchor('reports'), className: 'mantine-ex-pivot-anchor' }, createElement(Button<'button'>, {
+                    ref: context.control('reports'), type: 'button', size, variant: view.reports.open ? 'light' : 'subtle',
+                    'aria-haspopup': 'menu', 'aria-expanded': view.reports.open, onClick: context.toggleReportsMenu, ...claimsClick,
+                }, `${view.reports.label} ▾`)),
                 createElement('span', { ref: context.anchor('layout'), className: 'mantine-ex-pivot-anchor' }, createElement(Button<'button'>, {
                     ref: context.control('layout'), type: 'button', size, variant: view.layoutMenu.open ? 'light' : 'subtle',
                     'aria-haspopup': 'menu', 'aria-expanded': view.layoutMenu.open, onClick: context.toggleLayoutMenu, ...claimsClick,
@@ -432,6 +450,7 @@ export const mantinePivotChrome: Omit<ExPivotChrome, 'grid'> = Object.freeze({
     valueFilter: (context: PivotValueFilterSlotContext) => createElement(MantineValueFilter, { context }),
     group: (context: PivotGroupSlotContext) => createElement(MantineGroup, { context }),
     emptyCells: (context: PivotEmptyCellsSlotContext) => createElement(MantineEmptyCells, { context }),
+    saveReport: (context: PivotSaveReportSlotContext) => createElement(MantineSaveReport, { context }),
     valueFieldSettings: (context: PivotValueFieldSettingsSlotContext) => createElement(MantineValueFieldSettings, { context }),
     toolbar: (context: PivotToolbarSlotContext) => createElement(MantinePivotToolbar, { context }),
     reportFilters: (context: PivotReportFiltersSlotContext) => createElement(MantineReportFilters, { context }),

@@ -144,3 +144,31 @@ test('ADR-0410: MudPivotChrome draws the Script pivot\'s Show Details dialog, an
     }
     await expect(dialog).toHaveCount(0);
 });
+
+test('PV-99 / ADR-0887, ADR-0410: a report saved under MudBlazor crosses to .NET, its list crosses back, and the report opens again and is deleted @blazor', async ({ page }) => {
+    await open(page, '/script-pivot?chrome=mud&reports=1');
+    const reports = page.getByRole('button', { name: 'Reports', exact: true });
+    const item = (name) => page.getByRole('menuitemradio', { name, exact: true });
+    await tick(page, 'Book').check();
+    await reports.click();
+    await page.getByRole('menuitem', { name: 'Save Report As…' }).click();
+    const panel = page.getByRole('dialog', { name: 'Save Report As…' });
+    await expect(panel.getByLabel('Report name')).toBeFocused();
+    await panel.getByLabel('Report name').pressSequentially('With books');
+    await panel.getByRole('button', { name: 'OK', exact: true }).click();
+    await expect(reports).toBeFocused();
+
+    await reports.click();
+    await expect(item('With books')).toHaveAttribute('aria-checked', 'true');
+    await item('By region and desk').click();
+    await expect(page.locator('#script-pivot-layout')).toHaveText('Rows: Region, Desk');
+    await reports.click();
+    await item('With books').click();
+    await expect(page.locator('#script-pivot-layout')).toHaveText('Rows: Region, Desk, Book');
+    await reports.click();
+    await page.getByRole('menuitem', { name: 'Delete “With books”' }).click();
+    await circuitQuiet();
+    await reports.click();
+    await expect(item('By region and desk')).toHaveAttribute('aria-checked', 'false');
+    await expect(item('With books')).toHaveCount(0);
+});

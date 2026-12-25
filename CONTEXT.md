@@ -1623,6 +1623,11 @@ appears later is shown
 ([ADR-0060](./docs/adr/0060-the-pivot-engine-answers-as-excels-pivottable-and-is-the-reference.md)).
 _Avoid_: filtered item, excluded value, and Filter (that is ExGrid's model of conditions)
 
+**Saved Report**:
+A Pivot Layout under a name, in a list the Consumer keeps and the Pivot Toolbar opens
+([ADR-0887](./docs/adr/0887-saved-reports-are-the-applications-and-the-pivot-toolbar-opens-saves-and-deletes-them-by-name.md)).
+_Avoid_: view, saved view, bookmark, preset
+
 **Item with No Data**:
 An Item of a field that no record under its parent carries, laid out all the same, its cells empty, because the field was
 told to show them. A month without a sale is one

@@ -2,6 +2,7 @@
 const ExPivot.PivotCommandIds.AddSlicer = "add-slicer" -> string!
 const ExPivot.PivotCommandIds.AddTimeline = "add-timeline" -> string!
 const ExPivot.PivotCommandIds.DateFilters = "date-filters" -> string!
+const ExPivot.PivotCommandIds.DeleteReport = "delete-report" -> string!
 const ExPivot.PivotCommandIds.EmptyCells = "empty-cells" -> string!
 const ExPivot.PivotCommandIds.Group = "group" -> string!
 const ExPivot.PivotCommandIds.HideItemsWithNoData = "hide-items-with-no-data" -> string!
@@ -9,10 +10,13 @@ const ExPivot.PivotCommandIds.MultipleFiltersPerField = "multiple-filters-per-fi
 const ExPivot.PivotCommandIds.OneFilterPerField = "one-filter-per-field" -> string!
 const ExPivot.PivotCommandIds.RemoveSlicer = "remove-slicer" -> string!
 const ExPivot.PivotCommandIds.RemoveTimeline = "remove-timeline" -> string!
+const ExPivot.PivotCommandIds.SavedReports = "saved-reports" -> string!
+const ExPivot.PivotCommandIds.SaveReportAs = "save-report-as" -> string!
 const ExPivot.PivotCommandIds.ShowItemsWithNoData = "show-items-with-no-data" -> string!
 const ExPivot.PivotCommandIds.Ungroup = "ungroup" -> string!
 ExPivot.Chrome.IPivotChrome.EmptyCells(ExPivot.Chrome.PivotEmptyCellsView! view) -> Microsoft.AspNetCore.Components.RenderFragment?
 ExPivot.Chrome.IPivotChrome.Group(ExPivot.Chrome.PivotGroupView! view) -> Microsoft.AspNetCore.Components.RenderFragment?
+ExPivot.Chrome.IPivotChrome.SaveReport(ExPivot.Chrome.PivotSaveReportView! view) -> Microsoft.AspNetCore.Components.RenderFragment?
 ExPivot.Chrome.PivotBaseChoiceView
 ExPivot.Chrome.PivotBaseChoiceView.<Clone>$() -> ExPivot.Chrome.PivotBaseChoiceView!
 ExPivot.Chrome.PivotBaseChoiceView.Choices.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotChoiceView!>!
@@ -101,16 +105,48 @@ ExPivot.Chrome.PivotLabelFilterView.Operand.get -> bool
 ExPivot.Chrome.PivotLabelFilterView.Operand.init -> void
 ExPivot.Chrome.PivotLabelFilterView.Refusal.get -> string?
 ExPivot.Chrome.PivotLabelFilterView.Refusal.init -> void
+ExPivot.Chrome.PivotSaveReportView
+ExPivot.Chrome.PivotSaveReportView.<Clone>$() -> ExPivot.Chrome.PivotSaveReportView!
+ExPivot.Chrome.PivotSaveReportView.CancelLabel.get -> string!
+ExPivot.Chrome.PivotSaveReportView.CancelLabel.init -> void
+ExPivot.Chrome.PivotSaveReportView.Deconstruct(out string! Title, out string! NameLabel, out string! Name, out string? Note, out string? Refusal, out string! FrameLabel, out string! OkLabel, out string! CancelLabel) -> void
+ExPivot.Chrome.PivotSaveReportView.Equals(ExPivot.Chrome.PivotSaveReportView? other) -> bool
+ExPivot.Chrome.PivotSaveReportView.FrameLabel.get -> string!
+ExPivot.Chrome.PivotSaveReportView.FrameLabel.init -> void
+ExPivot.Chrome.PivotSaveReportView.Name.get -> string!
+ExPivot.Chrome.PivotSaveReportView.Name.init -> void
+ExPivot.Chrome.PivotSaveReportView.NameLabel.get -> string!
+ExPivot.Chrome.PivotSaveReportView.NameLabel.init -> void
+ExPivot.Chrome.PivotSaveReportView.Note.get -> string?
+ExPivot.Chrome.PivotSaveReportView.Note.init -> void
+ExPivot.Chrome.PivotSaveReportView.OkLabel.get -> string!
+ExPivot.Chrome.PivotSaveReportView.OkLabel.init -> void
+ExPivot.Chrome.PivotSaveReportView.PivotSaveReportView(string! Title, string! NameLabel, string! Name, string? Note, string? Refusal, string! FrameLabel, string! OkLabel, string! CancelLabel) -> void
+ExPivot.Chrome.PivotSaveReportView.Refusal.get -> string?
+ExPivot.Chrome.PivotSaveReportView.Refusal.init -> void
+ExPivot.Chrome.PivotSaveReportView.Title.get -> string!
+ExPivot.Chrome.PivotSaveReportView.Title.init -> void
 ExPivot.Chrome.PivotScriptSlots.EmptyCells = 8192 -> ExPivot.Chrome.PivotScriptSlots
 ExPivot.Chrome.PivotScriptSlots.Group = 4096 -> ExPivot.Chrome.PivotScriptSlots
+ExPivot.Chrome.PivotScriptSlots.SaveReport = 16384 -> ExPivot.Chrome.PivotScriptSlots
+ExPivot.Chrome.PivotToolbarView.ReportsLabel.get -> string?
+ExPivot.Chrome.PivotToolbarView.ReportsLabel.init -> void
+ExPivot.Chrome.PivotToolbarView.ReportsMenuOpen.get -> bool
+ExPivot.Chrome.PivotToolbarView.ReportsMenuOpen.init -> void
 ExPivot.Chrome.PivotValueFieldSettingsView.BaseField.get -> ExPivot.Chrome.PivotBaseChoiceView?
 ExPivot.Chrome.PivotValueFieldSettingsView.BaseField.init -> void
 ExPivot.Chrome.PivotValueFieldSettingsView.BaseItem.get -> ExPivot.Chrome.PivotBaseChoiceView?
 ExPivot.Chrome.PivotValueFieldSettingsView.BaseItem.init -> void
 ExPivot.Components.ExPivot.FieldListPlace.get -> ExPivot.Components.PivotFieldListPlace?
 ExPivot.Components.ExPivot.FieldListPlace.set -> void
+ExPivot.Components.ExPivot.OnDeleteReport.get -> Microsoft.AspNetCore.Components.EventCallback<string!>
+ExPivot.Components.ExPivot.OnDeleteReport.set -> void
+ExPivot.Components.ExPivot.OnSaveReport.get -> Microsoft.AspNetCore.Components.EventCallback<ExPivot.PivotSavedReport!>
+ExPivot.Components.ExPivot.OnSaveReport.set -> void
 ExPivot.Components.ExPivot.PictureAsync(ExPivot.Components.PivotPictureOptions? options = null) -> System.Threading.Tasks.Task<byte[]!>!
 ExPivot.Components.ExPivot.PrintAsync(ExPivot.Engine.PivotHtmlOptions? options = null) -> System.Threading.Tasks.Task!
+ExPivot.Components.ExPivot.SavedReports.get -> System.Collections.Generic.IReadOnlyList<ExPivot.PivotSavedReport!>?
+ExPivot.Components.ExPivot.SavedReports.set -> void
 ExPivot.Components.ExPivot.Today.get -> System.DateOnly?
 ExPivot.Components.ExPivot.Today.set -> void
 ExPivot.Components.ExPivotFieldList
@@ -130,6 +166,15 @@ ExPivot.Components.PivotPictureOptions.Scale.get -> double?
 ExPivot.Components.PivotPictureOptions.Scale.init -> void
 ExPivot.Components.PivotPictureOptions.Title.get -> string?
 ExPivot.Components.PivotPictureOptions.Title.init -> void
+ExPivot.PivotSavedReport
+ExPivot.PivotSavedReport.<Clone>$() -> ExPivot.PivotSavedReport!
+ExPivot.PivotSavedReport.Deconstruct(out string! Name, out ExPivot.Engine.PivotLayout! Layout) -> void
+ExPivot.PivotSavedReport.Equals(ExPivot.PivotSavedReport? other) -> bool
+ExPivot.PivotSavedReport.Layout.get -> ExPivot.Engine.PivotLayout!
+ExPivot.PivotSavedReport.Layout.init -> void
+ExPivot.PivotSavedReport.Name.get -> string!
+ExPivot.PivotSavedReport.Name.init -> void
+ExPivot.PivotSavedReport.PivotSavedReport(string! Name, ExPivot.Engine.PivotLayout! Layout) -> void
 override ExPivot.Chrome.PivotBaseChoiceView.Equals(object? obj) -> bool
 override ExPivot.Chrome.PivotBaseChoiceView.GetHashCode() -> int
 override ExPivot.Chrome.PivotBaseChoiceView.ToString() -> string!
@@ -142,9 +187,15 @@ override ExPivot.Chrome.PivotGroupUnitView.ToString() -> string!
 override ExPivot.Chrome.PivotGroupView.Equals(object? obj) -> bool
 override ExPivot.Chrome.PivotGroupView.GetHashCode() -> int
 override ExPivot.Chrome.PivotGroupView.ToString() -> string!
+override ExPivot.Chrome.PivotSaveReportView.Equals(object? obj) -> bool
+override ExPivot.Chrome.PivotSaveReportView.GetHashCode() -> int
+override ExPivot.Chrome.PivotSaveReportView.ToString() -> string!
 override ExPivot.Components.PivotPictureOptions.Equals(object? obj) -> bool
 override ExPivot.Components.PivotPictureOptions.GetHashCode() -> int
 override ExPivot.Components.PivotPictureOptions.ToString() -> string!
+override ExPivot.PivotSavedReport.Equals(object? obj) -> bool
+override ExPivot.PivotSavedReport.GetHashCode() -> int
+override ExPivot.PivotSavedReport.ToString() -> string!
 static ExPivot.Chrome.PivotBaseChoiceView.operator !=(ExPivot.Chrome.PivotBaseChoiceView? left, ExPivot.Chrome.PivotBaseChoiceView? right) -> bool
 static ExPivot.Chrome.PivotBaseChoiceView.operator ==(ExPivot.Chrome.PivotBaseChoiceView? left, ExPivot.Chrome.PivotBaseChoiceView? right) -> bool
 static ExPivot.Chrome.PivotEmptyCellsView.operator !=(ExPivot.Chrome.PivotEmptyCellsView? left, ExPivot.Chrome.PivotEmptyCellsView? right) -> bool
@@ -153,5 +204,9 @@ static ExPivot.Chrome.PivotGroupUnitView.operator !=(ExPivot.Chrome.PivotGroupUn
 static ExPivot.Chrome.PivotGroupUnitView.operator ==(ExPivot.Chrome.PivotGroupUnitView? left, ExPivot.Chrome.PivotGroupUnitView? right) -> bool
 static ExPivot.Chrome.PivotGroupView.operator !=(ExPivot.Chrome.PivotGroupView? left, ExPivot.Chrome.PivotGroupView? right) -> bool
 static ExPivot.Chrome.PivotGroupView.operator ==(ExPivot.Chrome.PivotGroupView? left, ExPivot.Chrome.PivotGroupView? right) -> bool
+static ExPivot.Chrome.PivotSaveReportView.operator !=(ExPivot.Chrome.PivotSaveReportView? left, ExPivot.Chrome.PivotSaveReportView? right) -> bool
+static ExPivot.Chrome.PivotSaveReportView.operator ==(ExPivot.Chrome.PivotSaveReportView? left, ExPivot.Chrome.PivotSaveReportView? right) -> bool
 static ExPivot.Components.PivotPictureOptions.operator !=(ExPivot.Components.PivotPictureOptions? left, ExPivot.Components.PivotPictureOptions? right) -> bool
 static ExPivot.Components.PivotPictureOptions.operator ==(ExPivot.Components.PivotPictureOptions? left, ExPivot.Components.PivotPictureOptions? right) -> bool
+static ExPivot.PivotSavedReport.operator !=(ExPivot.PivotSavedReport? left, ExPivot.PivotSavedReport? right) -> bool
+static ExPivot.PivotSavedReport.operator ==(ExPivot.PivotSavedReport? left, ExPivot.PivotSavedReport? right) -> bool

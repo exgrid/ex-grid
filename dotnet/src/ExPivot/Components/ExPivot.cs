@@ -54,6 +54,18 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
     /// <summary>Raised with the layout the report shows after each change the user made, once it is answered.</summary>
     [Parameter] public EventCallback<PivotLayout> LayoutChanged { get; set; }
 
+    /// <summary>The Saved Reports the Pivot Toolbar's Reports ▾ lists (ADR-0887), the Consumer's to keep: in the order given,
+    /// no two of one name. An empty list has the button too; null, as unless set, has none.</summary>
+    [Parameter] public IReadOnlyList<PivotSavedReport>? SavedReports { get; set; }
+
+    /// <summary>Hears the user save the report on screen under a name (ADR-0887): the Consumer puts it in its list, in place of
+    /// one of that name. Without it, Reports ▾ saves nothing.</summary>
+    [Parameter] public EventCallback<PivotSavedReport> OnSaveReport { get; set; }
+
+    /// <summary>Hears the user delete a Saved Report, the one on screen, by its name (ADR-0887): the Consumer takes it out of
+    /// its list. Without it, Reports ▾ deletes nothing.</summary>
+    [Parameter] public EventCallback<string> OnDeleteReport { get; set; }
+
     /// <summary>Whether the Field List stands beside the report; true unless set.</summary>
     [Parameter] public bool ShowFieldList { get; set; } = true;
 
@@ -219,6 +231,8 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
     // sent when it raised it. Handed back while no other layout of the Consumer's has been sent since, it is the one on
     // screen and is not sent; handed back after one was, the screen has moved on, and it is sent like any other.
     private readonly ConditionalWeakTable<PivotLayout, StrongBox<int>> _raised = [];
+    // The Saved Reports' layouts as they were written, by identity (ADR-0887).
+    private readonly ConditionalWeakTable<PivotLayout, string> _savedLayouts = [];
     // The Layout parameter as last set: a layout is the Consumer's to send only when the parameter moves to one, so a
     // layout set once and never bound leaves the user's changes on screen, and one set again after the user's is sent.
     private PivotLayout? _layoutParameter;
@@ -701,6 +715,19 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
             }
             json.WriteEndArray();
         }
+        // Read each time, since a list may be changed in place; a layout, which is immutable, is written once.
+        if (SavedReports is { } saved)
+        {
+            json.WriteStartArray("savedReports");
+            foreach (var report in saved)
+            {
+                json.WriteStartObject();
+                json.WriteString("name", report.Name);
+                json.WriteString("layout", _savedLayouts.GetValue(report.Layout, PivotLayoutJson.Write));
+                json.WriteEndObject();
+            }
+            json.WriteEndArray();
+        }
         json.WriteStartArray("hears");
         if (ShowFieldListChanged.HasDelegate)
             json.WriteStringValue("showFieldListChanged");
@@ -714,6 +741,10 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
             json.WriteStringValue("selectionSummaryChanged");
         if (OnFontProblem.HasDelegate)
             json.WriteStringValue("fontProblem");
+        if (OnSaveReport.HasDelegate)
+            json.WriteStringValue("saveReport");
+        if (OnDeleteReport.HasDelegate)
+            json.WriteStringValue("deleteReport");
         json.WriteEndArray();
         json.WriteEndObject();
     });
@@ -874,6 +905,16 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
             {
                 var problem = ScriptMetricsJson.ReadFontProblem(payload);
                 return () => OnFontProblem.InvokeAsync(problem);
+            }
+            case "saveReport":
+            {
+                var report = new PivotSavedReport(Text(payload.GetProperty("name")), PivotLayoutJson.Read(Text(payload.GetProperty("layout"))));
+                return () => OnSaveReport.InvokeAsync(report);
+            }
+            case "deleteReport":
+            {
+                var name = Text(payload);
+                return () => OnDeleteReport.InvokeAsync(name);
             }
             case "selectionSummaryChanged":
             {

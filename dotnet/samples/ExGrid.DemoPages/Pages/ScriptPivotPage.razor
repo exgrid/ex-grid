@@ -61,6 +61,9 @@
                         SelectionChanged="ShowSelection"
                         OnSelectionSummaryChanged="ShowSummary"
                         Chrome="@(DemoChrome.IsMud(ChromeName) ? MudPivotChrome.Default : null)"
+                        SavedReports="@(ReportsQuery is null ? null : _reports)"
+                        OnSaveReport="@(ReportsQuery is null ? default : _saveReport)"
+                        OnDeleteReport="@(ReportsQuery is null ? default : _deleteReport)"
                         ViewportHeight="420" />
 
 @code {
@@ -84,6 +87,8 @@
     {
         _showDetails = EventCallback.Factory.Create<PivotDetails>(this, ShowDetailsAsync);
         _takeDetails = DetailsQuery == "dotnet";
+        _saveReport = EventCallback.Factory.Create<PivotSavedReport>(this, _reports.Add);
+        _deleteReport = EventCallback.Factory.Create<string>(this, name => { _reports.RemoveAll(report => report.Name == name); });
     }
 
     // The words of Excel's Japanese edition, asked of PivotWords.Japanese in .NET for each id the pivot paints.
@@ -115,6 +120,12 @@
             : "Sum: no text, as the Focus value has no number format",
         _ => $"No summary ({summary.Status})",
     };
+
+    // `?reports=1` hands Saved Reports, kept by the page: what the user saves crosses to .NET, and the list crosses back.
+    [SupplyParameterFromQuery(Name = "reports")] public string? ReportsQuery { get; set; }
+    private readonly List<PivotSavedReport> _reports = [new("By region and desk", First)];
+    private EventCallback<PivotSavedReport> _saveReport;
+    private EventCallback<string> _deleteReport;
 
     // The whole report printed and painted by the browser's pivot, and what .NET was handed (ADR-0886). `?scale=` is the
     // picture's scale, the screen's unless given.
