@@ -77,6 +77,70 @@ export const chartWordIds = Object.freeze({
     clearSelection: 'exchart.clear-selection',
     /** Said after the value of a point that is chosen: `selected`. */
     selected: 'exchart.selected',
+    /** Opens the kinds of Sketch the user may draw (ADR-0942): `Draw`. */
+    draw: 'exchart.draw',
+    /** Draws a straight line, and what one is called: `Line`. */
+    drawLine: 'exchart.draw.line',
+    /** Draws an arrow, and what one is called: `Arrow`. */
+    drawArrow: 'exchart.draw.arrow',
+    /** Draws a line at a value, across a chart that stands, and what one is called: `Horizontal line`. On a chart that lies on its side it runs down, and is called what `drawUpright` is. */
+    drawLevel: 'exchart.draw.level',
+    /** Draws a line at a position, down a chart that stands, and what one is called: `Vertical line`. On a chart that lies on its side, what `drawLevel` is. */
+    drawUpright: 'exchart.draw.upright',
+    /** Draws a box, and what one is called: `Area`. */
+    drawArea: 'exchart.draw.area',
+    /** Draws the change between two points, and what one is called: `Measure`. */
+    drawMeasure: 'exchart.draw.measure',
+    /** Draws the levels a move is taken to turn back at, and what one is called: `Retracement`. */
+    drawRetracement: 'exchart.draw.retracement',
+    /** Draws a text at a point, and what one is called: `Note`. */
+    drawNote: 'exchart.draw.note',
+    /** Takes every Sketch away: `Clear drawings`. */
+    clearDrawings: 'exchart.draw.clear',
+    /** How a kind with two ends is drawn, said while it is the one being drawn. */
+    drawBetween: 'exchart.draw.how.between',
+    /** How one with one end is. */
+    drawAt: 'exchart.draw.how.at',
+    /** What a Sketch with one end is heard as, `{0}` its kind and `{1}` its end: `{0} at {1}`. */
+    drawing: 'exchart.draw.is.at',
+    /** One with two: `{0} from {1} to {2}`. */
+    drawingBetween: 'exchart.draw.is.between',
+    /** The end a Sketch begins at, `{0}` what the Sketch is heard as: `Start of {0}`. */
+    drawingStart: 'exchart.draw.from',
+    /** The other: `End of {0}`. */
+    drawingEnd: 'exchart.draw.to',
+    /** The name of the field a Sketch's text is written in: `Text of the drawing`. */
+    drawingText: 'exchart.draw.text',
+    /** Writes a Sketch's text: `Edit text`. */
+    editDrawingText: 'exchart.draw.text.edit',
+    /** Gives it the positive tone: `Mark as positive`. */
+    markPositive: 'exchart.draw.tone.positive',
+    /** The negative one: `Mark as negative`. */
+    markNegative: 'exchart.draw.tone.negative',
+    /** Neither: `Remove the mark`. */
+    markNone: 'exchart.draw.tone.none',
+    /** Takes one Sketch away: `Delete drawing`. */
+    deleteDrawing: 'exchart.draw.delete',
+    /** Ends the summary of a chart with one Sketch on it. */
+    oneDrawing: 'exchart.draw.count.one',
+    /** With `{0}` of them. */
+    drawings: 'exchart.draw.count',
+    /** The Note of a Sketch that has no place on the chart. */
+    oneDrawingMissing: 'exchart.draw.missing.one',
+    /** Of `{0}` of them. */
+    drawingsMissing: 'exchart.draw.missing',
+    /** How far apart a measure's ends are, `{0}` the days, the time or the number: `over {0}`. */
+    measuredOver: 'exchart.draw.over',
+    /** One day: `1 day`. */
+    measuredDay: 'exchart.draw.over.day',
+    /** `{0} days`. */
+    measuredDays: 'exchart.draw.over.days',
+    /** `{0} h`. */
+    measuredHours: 'exchart.draw.over.hours',
+    /** `{0} min`. */
+    measuredMinutes: 'exchart.draw.over.minutes',
+    /** `{0} s`. */
+    measuredSeconds: 'exchart.draw.over.seconds',
     /** Read after the value of a point an update changed (ADR-0938), `{0}` what stood there: `was 12.3`. */
     was: 'exchart.updated.was',
     /** The same where there was a gap: `was missing`. */
@@ -199,6 +263,38 @@ const english: Readonly<Record<string, string>> = {
     'exchart.select': 'Select points',
     'exchart.select.stop': 'Stop selecting points',
     'exchart.clear-selection': 'Clear selection',
+    'exchart.draw': 'Draw',
+    'exchart.draw.line': 'Line',
+    'exchart.draw.arrow': 'Arrow',
+    'exchart.draw.level': 'Horizontal line',
+    'exchart.draw.upright': 'Vertical line',
+    'exchart.draw.area': 'Area',
+    'exchart.draw.measure': 'Measure',
+    'exchart.draw.retracement': 'Retracement',
+    'exchart.draw.note': 'Note',
+    'exchart.draw.clear': 'Clear drawings',
+    'exchart.draw.how.between': 'Drag from one end to the other, or click each. Escape stops.',
+    'exchart.draw.how.at': 'Click where it goes. Escape stops.',
+    'exchart.draw.is.at': '{0} at {1}',
+    'exchart.draw.is.between': '{0} from {1} to {2}',
+    'exchart.draw.from': 'Start of {0}',
+    'exchart.draw.to': 'End of {0}',
+    'exchart.draw.text': 'Text of the drawing',
+    'exchart.draw.text.edit': 'Edit text',
+    'exchart.draw.tone.positive': 'Mark as positive',
+    'exchart.draw.tone.negative': 'Mark as negative',
+    'exchart.draw.tone.none': 'Remove the mark',
+    'exchart.draw.delete': 'Delete drawing',
+    'exchart.draw.count.one': 'One drawing on it.',
+    'exchart.draw.count': '{0} drawings on it.',
+    'exchart.draw.missing.one': 'One drawing is not shown: what it stands at is not on the chart.',
+    'exchart.draw.missing': '{0} drawings are not shown: what they stand at is not on the chart.',
+    'exchart.draw.over': 'over {0}',
+    'exchart.draw.over.day': '1 day',
+    'exchart.draw.over.days': '{0} days',
+    'exchart.draw.over.hours': '{0} h',
+    'exchart.draw.over.minutes': '{0} min',
+    'exchart.draw.over.seconds': '{0} s',
     'exchart.updated.was': 'was {0}',
     'exchart.updated.was-missing': 'was missing',
     'exchart.selected': 'selected',
@@ -281,6 +377,38 @@ const japanese: Readonly<Record<string, string>> = {
     'exchart.select': '点を選ぶ',
     'exchart.select.stop': '点を選ぶのをやめる',
     'exchart.clear-selection': '選択を解除',
+    'exchart.draw': '描く',
+    'exchart.draw.line': '線',
+    'exchart.draw.arrow': '矢印',
+    'exchart.draw.level': '水平線',
+    'exchart.draw.upright': '垂直線',
+    'exchart.draw.area': '囲み',
+    'exchart.draw.measure': '差を測る',
+    'exchart.draw.retracement': '戻りの目安',
+    'exchart.draw.note': 'メモ',
+    'exchart.draw.clear': '描いたものをすべて消す',
+    'exchart.draw.how.between': '端から端までドラッグするか、両端をクリックします。Esc でやめます。',
+    'exchart.draw.how.at': '置く場所をクリックします。Esc でやめます。',
+    'exchart.draw.is.at': '{0}、{1}',
+    'exchart.draw.is.between': '{0}、{1} から {2} まで',
+    'exchart.draw.from': '始点（{0}）',
+    'exchart.draw.to': '終点（{0}）',
+    'exchart.draw.text': '描いたものに書く文字',
+    'exchart.draw.text.edit': '文字を書く',
+    'exchart.draw.tone.positive': 'プラスとして示す',
+    'exchart.draw.tone.negative': 'マイナスとして示す',
+    'exchart.draw.tone.none': '印を外す',
+    'exchart.draw.delete': 'これを消す',
+    'exchart.draw.count.one': '描き込みが 1 件あります。',
+    'exchart.draw.count': '描き込みが {0} 件あります。',
+    'exchart.draw.missing.one': '描いたもの 1 件を表示していません。置いた位置がこのグラフにありません。',
+    'exchart.draw.missing': '描いたもの {0} 件を表示していません。置いた位置がこのグラフにありません。',
+    'exchart.draw.over': '間隔 {0}',
+    'exchart.draw.over.day': '1日',
+    'exchart.draw.over.days': '{0}日',
+    'exchart.draw.over.hours': '{0}時間',
+    'exchart.draw.over.minutes': '{0}分',
+    'exchart.draw.over.seconds': '{0}秒',
     'exchart.updated.was': '前は {0}',
     'exchart.updated.was-missing': '前は値なし',
     'exchart.selected': '選択中',

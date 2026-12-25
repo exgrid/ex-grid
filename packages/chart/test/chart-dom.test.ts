@@ -11,7 +11,7 @@ import type { ChartChrome, ChartCommand, ChartFiltersSlotContext, ChartMenuSlotC
 import { fileName, fileNotes, themeStyle, tokenNames } from '../src/dom/chart-files';
 import { japaneseChartWords } from '../src/dom/chart-words';
 import { stylesheetStamp } from '../src/dom/shipped-stylesheet';
-import { wrappedText } from '../src/dom/wrapped-text';
+import { wrappedText } from '../src/wrapped-text';
 import { datePosition } from '../src/date-position';
 import { dayNumber } from '../src/day-numbers';
 import type { ChartPoint } from '../src/model';

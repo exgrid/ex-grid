@@ -81,6 +81,8 @@ export { isPeriod, periodStart } from './periods';
 export type { ChartZoom } from './dom/chart-gestures';
 export { ChartSync } from './dom/chart-sync';
 export type { SelectedPoint } from './selected-points';
+export { sketchKinds } from './sketches';
+export type { Sketch, SketchEnd, SketchKind } from './sketches';
 export type { ChartFileFormat } from './dom/chart-files';
 export type {
     ChartChrome, ChartChromeSlot, ChartCommand, ChartFiltersSlotContext, ChartMenuSlotContext, ChartToolbarSlotContext,

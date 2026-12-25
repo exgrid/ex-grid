@@ -11,7 +11,7 @@ const usualPlaces = 4;
 
 // The decimals that write `value`, and every multiple of it, exactly to twelve significant digits: 3 for 0.005, 6 for
 // 0.000025, and -2 for 500, whose last two digits before the point are zeros.
-function placesOf(value: number): number {
+export function placesOf(value: number): number {
     if (value === 0) {
         return 0;
     }

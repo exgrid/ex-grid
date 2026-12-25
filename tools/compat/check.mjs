@@ -36,6 +36,7 @@ const allowed = new Map([
     ['cursor: nesw-resize', touchCursor],
     ['cursor: progress', touchCursor],
     ['cursor: crosshair', touchCursor],
+    ['resize: none', 'iOS gives a text field no handle to be rid of'],
     ['accent-color', 'before 26.2 a checkbox takes the colour without its tick being kept legible on it, on the Wrapper theme\'s own colours'],
     ['forced-color-adjust', 'Safari has no forced colours for it to step out of'],
     ['forced-color-adjust: none', 'Safari has no forced colours for it to step out of'],

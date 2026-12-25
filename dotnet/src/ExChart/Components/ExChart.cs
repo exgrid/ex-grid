@@ -121,6 +121,17 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
     /// </summary>
     [Parameter] public EventCallback<ChartSelection> OnSelectionChanged { get; set; }
 
+    /// <summary>What the user has drawn on the chart (ADR-0942), taken back from <see cref="OnSketchesChanged"/>; null or none for nothing. One that has no place on the
+    /// chart is counted in the Notes.</summary>
+    [Parameter] public ChartSketches? Sketches { get; set; }
+
+    /// <summary>
+    /// Raised when the user draws on the chart, or moves, writes on or takes away what is drawn: the whole list as it now is, once a gesture, when it is over
+    /// (ADR-0942). The user can draw on a chart only where this is heard. Keeping the list, as <see cref="ChartSketches.ToJson"/> writes it, sharing it and undoing
+    /// a change are the Consumer's.
+    /// </summary>
+    [Parameter] public EventCallback<ChartSketches> OnSketchesChanged { get; set; }
+
     /// <summary>The names of the positions gone into, outermost first, taken back from <see cref="OnOpenedChanged"/> (ADR-0937); null or empty for none.
     /// <see cref="Definition"/> beside it is of what is there.</summary>
     [Parameter] public IReadOnlyList<string>? Opened { get; set; }
@@ -178,6 +189,8 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
     // its own, so none is written while one is being answered.
     private int _selectionHeard;
     private bool _selectionAnswering;
+    // The last list of Sketches it raised that the Consumer has answered, likewise (ADR-0942).
+    private int _sketchesHeard;
     // The last range the browser raised that the Consumer has answered, by its number (ADR-0933): until it is the last raised, the browser keeps its own.
     private int _rangeHeard;
     private bool _renderOwed = true;
@@ -542,6 +555,9 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
         else
             json.WriteNull("selected");
         json.WriteNumber("selectionHeard", _selectionHeard);
+        json.WritePropertyName("sketches");
+        SketchWire.Write(json, Sketches ?? ChartSketches.None);
+        json.WriteNumber("sketchesHeard", _sketchesHeard);
         json.WriteStartArray("opened");
         foreach (var name in Opened ?? [])
             json.WriteStringValue(name);
@@ -575,6 +591,8 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
             json.WriteStringValue("pointClick");
         if (OnSelectionChanged.HasDelegate)
             json.WriteStringValue("selectionChanged");
+        if (OnSketchesChanged.HasDelegate)
+            json.WriteStringValue("sketchesChanged");
         if (OnOpenedChanged.HasDelegate)
             json.WriteStringValue("openedChanged");
         if (OnFollowedSeriesChanged.HasDelegate)
@@ -690,6 +708,25 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
                         (_selectionAnswering, _selectionHeard) = (false, raised);
                     }
                     // What the Consumer made of it, told only now that it has answered.
+                    if (_mount is { } mount)
+                        await mount.SendAsync(State());
+                };
+            }
+            case "sketchesChanged":
+            {
+                // Drawn in the data's terms, so one drawn on a definition the Consumer has since replaced means what it did: none is refused.
+                var raised = payload.GetProperty("raised").GetInt32();
+                var sketches = SketchWire.Read(payload.GetProperty("sketches"));
+                return async () =>
+                {
+                    try
+                    {
+                        await OnSketchesChanged.InvokeAsync(sketches);
+                    }
+                    finally
+                    {
+                        _sketchesHeard = raised;
+                    }
                     if (_mount is { } mount)
                         await mount.SendAsync(State());
                 };

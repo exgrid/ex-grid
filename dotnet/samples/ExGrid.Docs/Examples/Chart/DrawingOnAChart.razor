@@ -1,0 +1,23 @@
+@using ExChart
+@using ExChart.Components
+
+<p>
+    <button type="button" disabled="@(_past.Count == 0)" @onclick="Undo">Undo</button>
+    <span class="docs-muted">@_drawn.Items.Count drawn, @_drawn.ToJson().Length characters of JSON to keep.</span>
+</p>
+<ExChart Definition="IndexDrawing.Definition" Title="Equity index" Width="720" Height="380"
+         Sketches="_drawn" OnSketchesChanged="Draw" />
+
+@code {
+    // Every change is a whole list, so undoing one is handing the last back.
+    private readonly Stack<ChartSketches> _past = new();
+    private ChartSketches _drawn = IndexDrawing.AtFirst();
+
+    private void Draw(ChartSketches sketches)
+    {
+        _past.Push(_drawn);
+        _drawn = sketches;
+    }
+
+    private void Undo() => _drawn = _past.Pop();
+}

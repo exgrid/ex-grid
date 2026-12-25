@@ -317,11 +317,13 @@ export interface ChartOptions {
     readonly onScaleChanged?: (scale: AxisScale) => void;
     readonly onSelectionChanged?: (selected: readonly SelectedPoint[]) => void;
     readonly onSeriesVisibilityChanged?: (change: SeriesVisibility) => void;
+    readonly onSketchesChanged?: (sketches: readonly Sketch[]) => void;
     readonly opened?: readonly string[];
     readonly range?: ChartRange | null;
     readonly sanitizeFormulas?: boolean;
     readonly scale?: AxisScale;
     readonly selected?: readonly SelectedPoint[];
+    readonly sketches?: readonly Sketch[];
     readonly sync?: ChartSync;
     readonly title?: string;
     readonly width?: number;
@@ -671,6 +673,38 @@ export const chartWordIds: Readonly<{
     stopSelecting: "exchart.select.stop";
     clearSelection: "exchart.clear-selection";
     selected: "exchart.selected";
+    draw: "exchart.draw";
+    drawLine: "exchart.draw.line";
+    drawArrow: "exchart.draw.arrow";
+    drawLevel: "exchart.draw.level";
+    drawUpright: "exchart.draw.upright";
+    drawArea: "exchart.draw.area";
+    drawMeasure: "exchart.draw.measure";
+    drawRetracement: "exchart.draw.retracement";
+    drawNote: "exchart.draw.note";
+    clearDrawings: "exchart.draw.clear";
+    drawBetween: "exchart.draw.how.between";
+    drawAt: "exchart.draw.how.at";
+    drawing: "exchart.draw.is.at";
+    drawingBetween: "exchart.draw.is.between";
+    drawingStart: "exchart.draw.from";
+    drawingEnd: "exchart.draw.to";
+    drawingText: "exchart.draw.text";
+    editDrawingText: "exchart.draw.text.edit";
+    markPositive: "exchart.draw.tone.positive";
+    markNegative: "exchart.draw.tone.negative";
+    markNone: "exchart.draw.tone.none";
+    deleteDrawing: "exchart.draw.delete";
+    oneDrawing: "exchart.draw.count.one";
+    drawings: "exchart.draw.count";
+    oneDrawingMissing: "exchart.draw.missing.one";
+    drawingsMissing: "exchart.draw.missing";
+    measuredOver: "exchart.draw.over";
+    measuredDay: "exchart.draw.over.day";
+    measuredDays: "exchart.draw.over.days";
+    measuredHours: "exchart.draw.over.hours";
+    measuredMinutes: "exchart.draw.over.minutes";
+    measuredSeconds: "exchart.draw.over.seconds";
     was: "exchart.updated.was";
     wasMissing: "exchart.updated.was-missing";
     boxThinned: "exchart.select.thinned";
@@ -1774,6 +1808,31 @@ export interface SizeKey {
     readonly seriesId: string;
     readonly title: string;
 }
+
+// @public
+export interface Sketch {
+    readonly axis?: AxisSide;
+    readonly from: SketchEnd;
+    readonly id: string;
+    readonly kind: SketchKind;
+    readonly panel?: string;
+    readonly text?: string;
+    readonly to?: SketchEnd;
+    readonly tone?: ReferenceTone;
+}
+
+// @public
+export interface SketchEnd {
+    readonly at?: number;
+    readonly name?: string;
+    readonly value?: number;
+}
+
+// @public
+export type SketchKind = 'line' | 'arrow' | 'level' | 'upright' | 'area' | 'measure' | 'retracement' | 'note';
+
+// @public
+export const sketchKinds: readonly SketchKind[];
 
 // @public
 export interface SpanEnds {

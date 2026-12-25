@@ -36,6 +36,7 @@
     /* A Reference Line and its tones (ADR-0814), the tones by default those the grid's cells take. */
     --_ex-chart-reference: var(--ex-chart-reference, color-mix(in srgb, var(--_ex-chart-text) 75%, transparent));
     --_ex-chart-event: var(--ex-chart-event, var(--_ex-chart-text));
+    --_ex-chart-sketch: var(--ex-chart-sketch, var(--_ex-chart-text));
     --_ex-chart-negative: var(--ex-chart-negative, var(--ex-tone-negative-color, #c62828));
     --_ex-chart-positive: var(--ex-chart-positive, var(--ex-tone-positive-color, #2e7d32));
     /* A candle's and a Change's rise and fall colours (ADR-0300, ADR-0751): by default the series' own, so shape alone tells
@@ -346,6 +347,60 @@
 .ex-chart-crosshair-box { fill: var(--_ex-chart-text); }
 .ex-chart-crosshair-text { fill: var(--_ex-chart-background); }
 .ex-chart-dot { fill: currentColor; stroke: var(--_ex-chart-background); stroke-width: 1.5; }
+
+/* What the user has drawn (ADR-0942), over the data, each stroke parted from it by a halo of the background. */
+.ex-chart-sketch { color: var(--_ex-chart-sketch); }
+.ex-chart-sketch-negative { color: var(--_ex-chart-negative); }
+.ex-chart-sketch-positive { color: var(--_ex-chart-positive); }
+.ex-chart-sketch-halo { stroke: var(--_ex-chart-background); stroke-width: 4.5; stroke-linecap: round; }
+.ex-chart-sketch-line { stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; }
+.ex-chart-sketch-thin { stroke: currentColor; stroke-width: 1; stroke-dasharray: 3 3; }
+.ex-chart-sketch-fill { fill: currentColor; fill-opacity: 0.08; }
+.ex-chart-sketch-head,
+.ex-chart-sketch-dot { fill: currentColor; stroke: var(--_ex-chart-background); stroke-width: 1; }
+.ex-chart-sketch-ground { fill: var(--_ex-chart-background); stroke: currentColor; stroke-width: 1; }
+.ex-chart-sketch-text { fill: currentColor; font-variant-numeric: tabular-nums; }
+.ex-chart-sketch-reading { fill: currentColor; }
+.ex-chart-sketch-read { fill: var(--_ex-chart-background); }
+/* The pad over the plots takes no pointer but at the ends of the Sketch the keyboard is on. */
+.ex-chart-sketches { position: absolute; inset: 0; pointer-events: none; }
+.ex-chart-sketch-stop { position: absolute; border-radius: 3px; }
+.ex-chart-sketch-stop:focus { outline: none; }
+.ex-chart-sketch-stop:focus-visible { outline: 2px solid var(--ex-focus-outline, Highlight); outline-offset: 1px; }
+.ex-chart-sketch-handle { position: absolute; pointer-events: auto; cursor: move; touch-action: none; -webkit-user-select: none; user-select: none; }
+.ex-chart-sketch-handle:focus { outline: none; }
+.ex-chart-sketch-handle:focus-visible { outline: 2px solid var(--ex-focus-outline, Highlight); outline-offset: -4px; border-radius: 50%; }
+.ex-chart-sketch-handle::before {
+    content: "";
+    position: absolute;
+    inset: 7px;
+    border: 1.5px solid var(--_ex-chart-sketch);
+    border-radius: 50%;
+    background: var(--_ex-chart-background);
+}
+.ex-chart-sketch-handle-whole::before { border-radius: 2px; }
+.ex-chart-on-sketch .ex-chart-hit { cursor: move; }
+.ex-chart-sketch-says {
+    position: absolute;
+    box-sizing: border-box;
+    padding: 0.15em 0.5em;
+    color: var(--_ex-chart-text);
+    background: var(--_ex-chart-background);
+    border: 1px solid var(--_ex-chart-axis);
+}
+.ex-chart-sketch-says:empty { display: none; }
+.ex-chart-sketch-field {
+    position: absolute;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0.2em 0.4em;
+    resize: none;
+    pointer-events: auto;
+    font: inherit;
+    color: var(--_ex-chart-text);
+    background: var(--_ex-chart-background);
+    border: 1px solid var(--_ex-chart-axis);
+}
 .ex-chart-band { fill: var(--_ex-chart-band); }
 
 .ex-chart-tooltip {
@@ -517,6 +572,7 @@
         --_ex-chart-error: LinkText;
         --_ex-chart-reference: CanvasText;
         --_ex-chart-event: CanvasText;
+        --_ex-chart-sketch: CanvasText;
         --_ex-chart-negative: CanvasText;
         --_ex-chart-positive: CanvasText;
         --_ex-chart-surface-wall: Canvas;

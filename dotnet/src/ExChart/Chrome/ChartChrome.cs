@@ -51,6 +51,51 @@ public static class ChartCommandIds
     /// <summary>Lets go of every selected point (ADR-0935).</summary>
     public const string ClearSelection = "exchart.clear-selection";
 
+    /// <summary>Opens and closes the kinds of <see cref="Sketch"/> the user may draw (ADR-0942), which stand beside it while it is open.</summary>
+    public const string Draw = "exchart.draw";
+
+    /// <summary>Draws a line from one point to another next (ADR-0942).</summary>
+    public const string DrawLine = "exchart.draw.line";
+
+    /// <summary>Draws an arrow next (ADR-0942).</summary>
+    public const string DrawArrow = "exchart.draw.arrow";
+
+    /// <summary>Draws a line at a value next (ADR-0942).</summary>
+    public const string DrawLevel = "exchart.draw.level";
+
+    /// <summary>Draws a line at a position next (ADR-0942).</summary>
+    public const string DrawUpright = "exchart.draw.upright";
+
+    /// <summary>Draws a box next (ADR-0942).</summary>
+    public const string DrawArea = "exchart.draw.area";
+
+    /// <summary>Draws the change between two points next (ADR-0942).</summary>
+    public const string DrawMeasure = "exchart.draw.measure";
+
+    /// <summary>Draws the levels a move is taken to turn back at next (ADR-0942).</summary>
+    public const string DrawRetracement = "exchart.draw.retracement";
+
+    /// <summary>Draws a text at a point next (ADR-0942).</summary>
+    public const string DrawNote = "exchart.draw.note";
+
+    /// <summary>Takes everything drawn away (ADR-0942).</summary>
+    public const string ClearDrawings = "exchart.draw.clear";
+
+    /// <summary>Writes the text of the Sketch the menu is open on (ADR-0942).</summary>
+    public const string EditDrawingText = "exchart.draw.text.edit";
+
+    /// <summary>Gives it the positive tone (ADR-0942).</summary>
+    public const string MarkDrawingPositive = "exchart.draw.tone.positive";
+
+    /// <summary>Gives it the negative tone (ADR-0942).</summary>
+    public const string MarkDrawingNegative = "exchart.draw.tone.negative";
+
+    /// <summary>Takes its tone away (ADR-0942).</summary>
+    public const string MarkDrawingNone = "exchart.draw.tone.none";
+
+    /// <summary>Takes it away (ADR-0942).</summary>
+    public const string DeleteDrawing = "exchart.draw.delete";
+
     /// <summary>Shows or hides the chart's data as a table (ADR-0275).</summary>
     public const string Table = "exchart.table";
 

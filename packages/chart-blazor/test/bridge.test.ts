@@ -55,7 +55,7 @@ function navigated(x: readonly number[], formatScript: WireScript | null = null)
 
 const options: WireChartOptions = {
     width: 800, height: 400, density: 'standard', title: null, description: null, legend: null, axisStyle: null, independentScales: null,
-    colourSlots: 10, hiddenSeries: null, range: null, rangeHeard: 0, zoom: 'withCtrl', scale: null, yScale: null, selected: null, selectionHeard: 0, opened: [], sync: null, followsSeries: true, followedSeries: null, marksUpdates: true, fileName: null, sanitizeFormulas: false, hears: ['pointClick'], razorSlots: null,
+    colourSlots: 10, hiddenSeries: null, range: null, rangeHeard: 0, zoom: 'withCtrl', scale: null, yScale: null, selected: null, selectionHeard: 0, sketches: [], sketchesHeard: 0, opened: [], sync: null, followsSeries: true, followedSeries: null, marksUpdates: true, fileName: null, sanitizeFormulas: false, hears: ['pointClick'], razorSlots: null,
 };
 
 // A chart whose page hears its selection (ADR-0935).
@@ -616,6 +616,30 @@ describe('a Razor Chrome in the chart\'s slots', () => {
         await chart.update(JSON.stringify(selecting({ title: 'Bonds', selectionHeard: 1 })));
         expect(pale()).toBe(false);
         expect(dotnet.heard).toHaveLength(1);
+        chart.dispose();
+    });
+
+    it('ADR-0942, CH-83: a list of Sketches crosses whole as JSON, numbered, and what .NET hands back is taken once it has heard the last one raised', async () => {
+        const dotnet = new FakeDotNet();
+        const element = root();
+        const level = { id: 'l', kind: 'level' as const, from: { value: 5 } };
+        const drawing = (change: Partial<WireChartOptions>): WireChart => ({ circuit: false, options: { ...options, hears: ['sketchesChanged'], sketches: [level], ...change } });
+        const chart = await attachChart(element, dotnet, JSON.stringify({ ...drawing({}), definition: definition(), generation: 1 }));
+        const strike = (key: string): void => {
+            element.querySelector('.ex-chart-sketch-stop')?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+        };
+        const count = (): number => element.querySelectorAll('.ex-chart-sketch').length;
+        strike('Delete');
+        expect([dotnet.heard, count()]).toEqual([[{ kind: 'sketchesChanged', payload: { raised: 1, sketches: [] } }], 0]);
+        // Written before .NET had heard it, so it does not bring back what the user took away (spine rule 6).
+        await chart.update(JSON.stringify(drawing({ title: 'Bonds' })));
+        expect(count()).toBe(0);
+        // .NET heard it, and its page undid it.
+        await chart.update(JSON.stringify(drawing({ title: 'Bonds', sketchesHeard: 1 })));
+        expect(count()).toBe(1);
+        // A page that hears nothing has a chart nobody draws on.
+        await chart.update(JSON.stringify(drawing({ hears: [], sketchesHeard: 1 })));
+        expect([count(), element.querySelector('.ex-chart-sketch-stop'), element.querySelector('.ex-chart-draw')]).toEqual([1, null, null]);
         chart.dispose();
     });
 
