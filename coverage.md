@@ -5,24 +5,24 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 | Product | TS line | TS branch | .NET line | .NET branch |
 |---|---|---|---|---|
-| ExGrid | 94.3% | 85.7% | 88.1% | 74.9% |
+| ExGrid | 94.4% | 86% | 88.7% | 75.8% |
 | ExSheet | 95.1% | 85.3% | 89.5% | 85% |
 | ExPivot | 92.8% | 84.2% | 84.7% | 82.4% |
 | ExChart | 94.5% | 88.3% | 94.1% | 89.9% |
 | ExBoard | 94% | 82.9% | 78% | 76% |
 | Data | 95.7% | 87.2% | 95.5% | 91.3% |
-| **Total** | **94.4%** | **85.5%** | **88.6%** | **84%** |
+| **Total** | **94.4%** | **85.6%** | **88.7%** | **84%** |
 
 <details><summary>TypeScript coverage per package</summary>
 
 | Package | Product | Line | Branch | Lines |
 |---|---|---|---|---|
-| `packages/core` | ExGrid | 95.3% | 87.1% | 20465 |
+| `packages/core` | ExGrid | 95.4% | 87.4% | 21120 |
 | `packages/react` | ExGrid | 87.5% | 83.6% | 201 |
 | `packages/mantine` | ExGrid | 77.3% | 69.3% | 106 |
 | `packages/mui` | ExGrid | 80% | 71.4% | 115 |
-| `packages/blazor` | ExGrid | 84.8% | 68.3% | 1589 |
-| `packages/sheet` | ExSheet | 91.9% | 78.9% | 7251 |
+| `packages/blazor` | ExGrid | 84.9% | 68.6% | 1600 |
+| `packages/sheet` | ExSheet | 91.9% | 78.9% | 7252 |
 | `packages/sheet-engine` | ExSheet | 97.5% | 88% | 15765 |
 | `packages/sheet-xlsx` | ExSheet | 95.8% | 89% | 1911 |
 | `packages/sheet-react` | ExSheet | 89% | 84.7% | 229 |
@@ -45,7 +45,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 | `packages/board` | ExBoard | 94.5% | 83.8% | 5386 |
 | `packages/board-react` | ExBoard | 92.6% | 73.6% | 41 |
 | `packages/board-blazor` | ExBoard | 85.7% | 66.9% | 337 |
-| `packages/data` | Data | 96.8% | 88.4% | 4644 |
+| `packages/data` | Data | 96.7% | 88.4% | 4644 |
 | `packages/data-xlsx` | Data | 94.4% | 85.7% | 3862 |
 
 </details>
@@ -55,19 +55,19 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 |||
 |:---|:---|
-| Generated on: | 12/25/2026 - 08:24:57 |
+| Generated on: | 12/25/2026 - 08:38:14 |
 | Parser: | MultiReport (46x Cobertura) |
 | Assemblies: | 16 |
-| Classes: | 1689 |
-| Files: | 680 |
-| **Line coverage:** | 88.6% (95128 of 107296) |
-| Covered lines: | 95128 |
-| Uncovered lines: | 12168 |
-| Coverable lines: | 107296 |
-| Total lines: | 158045 |
-| **Branch coverage:** | 84% (63651 of 75773) |
-| Covered branches: | 63651 |
-| Total branches: | 75773 |
+| Classes: | 1718 |
+| Files: | 687 |
+| **Line coverage:** | 88.7% (96361 of 108564) |
+| Covered lines: | 96361 |
+| Uncovered lines: | 12203 |
+| Coverable lines: | 108564 |
+| Total lines: | 159869 |
+| **Branch coverage:** | 84% (64453 of 76719) |
+| Covered branches: | 64453 |
+| Total branches: | 76719 |
 | **Method coverage:** | [Feature is only available for sponsors](https://reportgenerator.io/pro) |
 
 </details>
@@ -474,12 +474,12 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExChart.MudBlazor.MudExChartStylesheet|0%||
 
 </details>
-<details><summary>ExGrid - 88.1%</summary>
+<details><summary>ExGrid - 88.8%</summary>
 
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
-|**ExGrid**|**88.1%**|**75.9%**|
-|ExGrid.CellChangeTimes.KeyTimes<TRow>|76.6%|66.6%|
+|**ExGrid**|**88.8%**|**76.7%**|
+|ExGrid.CellChangeTimes.KeyTimes<TRow>|86.6%|77.7%|
 |ExGrid.CellChangeTimes<TRow>|90.2%|78.5%|
 |ExGrid.Cells.Border|90%|75%|
 |ExGrid.Cells.CellAppearance|100%||
@@ -503,7 +503,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Cells.RgbColour|100%|100%|
 |ExGrid.Cells.TemplateCellContext<TRow>|100%||
 |ExGrid.ChangeGatherer|97.8%|90.9%|
-|ExGrid.Chrome.BuiltInCommandLabels|27.5%|14.1%|
+|ExGrid.Chrome.BuiltInCommandLabels|26.7%|13.3%|
 |ExGrid.Chrome.ChromeStylesheet|100%||
 |ExGrid.Chrome.ContextMenuContext<TRow>|100%||
 |ExGrid.Chrome.DistinctValues|100%||
@@ -533,7 +533,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.ClauseDocument|100%||
 |ExGrid.Clipboard.ClipboardData|0%|0%|
 |ExGrid.Clipboard.CopyPlan|80%|50%|
-|ExGrid.Clipboard.GridClearIntent|0%|0%|
+|ExGrid.Clipboard.GridClearIntent|38.4%|0%|
 |ExGrid.Clipboard.GridCopyAnswer|94.7%||
 |ExGrid.Clipboard.GridCopyRequest|88.8%||
 |ExGrid.Clipboard.GridPasteIntent|30.7%|0%|
@@ -570,15 +570,16 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Components.ExGrid.Heard<TRow>|100%||
 |ExGrid.Components.ExGrid.Turn<TRow>|100%||
 |ExGrid.Components.ExGrid.Work<TRow>|100%||
-|ExGrid.Components.ExGrid<TRow, T>|72.9%|67.6%|
-|ExGrid.Components.ExGrid<TRow>|72.9%|67.6%|
-|ExGrid.Components.ExGrid<TRow>|82.7%|73%|
+|ExGrid.Components.ExGrid<TRow, T>|73.7%|68.6%|
+|ExGrid.Components.ExGrid<TRow>|73.7%|68.6%|
+|ExGrid.Components.ExGrid<TRow>|83.6%|73.8%|
 |ExGrid.Components.ExGridStylesheet|100%||
 |ExGrid.Components.FormatNames|100%||
 |ExGrid.Components.GridRefusal.Action<TRow>|100%||
 |ExGrid.Components.GridRefusal.Commit<TRow>|0%||
 |ExGrid.Components.GridRefusal.Copy<TRow>|0%||
 |ExGrid.Components.GridRefusal.Find<TRow>|0%||
+|ExGrid.Components.GridRefusal.History<TRow>|100%||
 |ExGrid.Components.GridRefusal.Mark<TRow>|0%||
 |ExGrid.Components.GridRefusal.Paste<TRow>|0%||
 |ExGrid.Components.GridRefusal.Placement<TRow>|0%||
@@ -608,7 +609,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Components.ScriptRows.Message<TRow>|100%||
 |ExGrid.Components.ScriptRows<TRow>|100%||
 |ExGrid.Components.ScriptRows<TRow>|90.3%|87%|
-|ExGrid.Components.ScriptValues|89.7%|85.1%|
+|ExGrid.Components.ScriptValues|91.8%|85.1%|
 |ExGrid.Components.TemplateCellSlot|100%||
 |ExGrid.ComputedColumnAdded|100%||
 |ExGrid.ComputedColumnChange|75%||
@@ -625,8 +626,9 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.DisplayText|100%|87.5%|
 |ExGrid.DistinctRows|86.6%|83.3%|
 |ExGrid.FetchedShapedGrid|66.6%||
-|ExGrid.FetchingGridSource<TRow>|73.5%|62.5%|
-|ExGrid.FetchingGridSource<TRow>|96.5%|86.4%|
+|ExGrid.FetchingGridSource.Restoring<TRow>|100%||
+|ExGrid.FetchingGridSource<TRow>|77.6%|69.6%|
+|ExGrid.FetchingGridSource<TRow>|96.9%|87.8%|
 |ExGrid.FilterClause|100%||
 |ExGrid.FilterCondition|75%||
 |ExGrid.FilterDocument|100%||
@@ -687,8 +689,10 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.InMemoryGridSource.ChangePlan<TRow>|100%|100%|
 |ExGrid.InMemoryGridSource.Pending<TRow>|100%||
 |ExGrid.InMemoryGridSource.RowIdentity<TRow>|100%||
-|ExGrid.InMemoryGridSource<TRow>|82.5%|75%|
-|ExGrid.InMemoryGridSource<TRow>|97.4%|91.8%|
+|ExGrid.InMemoryGridSource.RowsPart<TRow>|100%|100%|
+|ExGrid.InMemoryGridSource.RowsPart<TRow>|97.7%|95.8%|
+|ExGrid.InMemoryGridSource<TRow>|90%|84.9%|
+|ExGrid.InMemoryGridSource<TRow>|97.8%|93.3%|
 |ExGrid.InternedStrings|100%|100%|
 |ExGrid.KeyedRows.Held<TRow>|100%||
 |ExGrid.KeyedRows<TRow>|97.5%|87.5%|
@@ -715,15 +719,15 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Rows.GridRowGrouping<TRow>|100%||
 |ExGrid.Rows.GridRowTree<TRow>|100%||
 |ExGrid.Rows.GridTreeNode<TRow>|96.1%|83.3%|
-|ExGrid.Rows.InMemoryRowMarks<TRow>|83.8%|71.4%|
+|ExGrid.Rows.InMemoryRowMarks<TRow>|83.8%|71.9%|
 |ExGrid.Rows.MadeRow|100%||
 |ExGrid.Rows.RowGroupArranger.Kept<TRow>|100%||
 |ExGrid.Rows.RowGroupArranger.Standing<TRow>|100%||
-|ExGrid.Rows.RowGroupArranger<TRow>|100%|91.6%|
 |ExGrid.Rows.RowGroupArranger<TRow>|97.9%|94.8%|
+|ExGrid.Rows.RowGroupArranger<TRow>|100%|91.6%|
 |ExGrid.Rows.RowGroupId|92.3%|91.6%|
-|ExGrid.Rows.RowGroups<TRow>|100%||
 |ExGrid.Rows.RowGroups<TRow>|100%|50%|
+|ExGrid.Rows.RowGroups<TRow>|100%||
 |ExGrid.Rows.RowMarkAdapter<TRow>|100%||
 |ExGrid.Rows.RowMarkCounts|100%||
 |ExGrid.Rows.RowMarkIntent.AllRows<TRow>|100%||
@@ -742,12 +746,12 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Rows.RowTree<TRow>|100%||
 |ExGrid.Rows.RowTreeArranger.Placed<TRow>|100%||
 |ExGrid.Rows.RowTreeArranger<TRow>|100%|100%|
-|ExGrid.Rows.RowTreeArranger<TRow>|99.5%|97.8%|
+|ExGrid.Rows.RowTreeArranger<TRow>|99.5%|97.9%|
 |ExGrid.Rows.UnsavedChanges.Entry<TRow>|100%||
 |ExGrid.Rows.UnsavedChanges.Painted<TRow>|100%||
 |ExGrid.Rows.UnsavedChanges.PutBackPlan<TRow>|100%||
-|ExGrid.Rows.UnsavedChanges<TRow>|87%|88.8%|
-|ExGrid.Rows.UnsavedChanges<TRow>|94.7%|88.4%|
+|ExGrid.Rows.UnsavedChanges<TRow>|88.5%|88.8%|
+|ExGrid.Rows.UnsavedChanges<TRow>|95.6%|90%|
 |ExGrid.Rows.UnsavedRow<TRow>|100%||
 |ExGrid.Rows.UnsavedRows<TRow>|100%||
 |ExGrid.SearchDocument|100%||
@@ -772,6 +776,31 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Summarizing.SelectionSummary|50%||
 |ExGrid.Summarizing.SummaryFigureOrder|93.7%|50%|
 |ExGrid.Summarizing.SummaryFigureOrder.Entry|100%||
+|ExGrid.Undo.GridRestored<TRow>|100%||
+|ExGrid.Undo.GridRestoredCells|100%|100%|
+|ExGrid.Undo.GridRestoredPage<TRow>|100%|90%|
+|ExGrid.Undo.GridRestoredRow<TRow>|100%||
+|ExGrid.Undo.GridRestoredRun|100%|100%|
+|ExGrid.Undo.GridStepOutcome|93.3%||
+|ExGrid.Undo.GridUndoStack|90%|87.5%|
+|ExGrid.Undo.GridUndoStack.OwnPart|100%|100%|
+|ExGrid.Undo.IGridHistory|0%||
+|ExGrid.Undo.IStepPart|100%||
+|ExGrid.Undo.PartTaken|100%||
+|ExGrid.Undo.RestorableColumn<TRow>|100%||
+|ExGrid.Undo.RestoredCellFinder|100%|92.8%|
+|ExGrid.Undo.RestoredCellFinder.Growing|100%||
+|ExGrid.Undo.RestoredCellFinder<TRow>|100%|92.8%|
+|ExGrid.Undo.RowRun<TRow>|100%||
+|ExGrid.Undo.RowsWrite.Moved<TRow>|100%||
+|ExGrid.Undo.RowsWrite.Replaced<TRow>|100%||
+|ExGrid.Undo.RowsWrite<TRow>|100%||
+|ExGrid.Undo.StepDraft.Entry<TRow>|100%||
+|ExGrid.Undo.StepDraft<TRow>|100%||
+|ExGrid.Undo.StepDraft<TRow>|99.4%|94.6%|
+|ExGrid.Undo.StepPlan<TRow>|100%||
+|ExGrid.Undo.StepRow<TRow>|100%||
+|ExGrid.Undo.StepRows<TRow>|100%||
 |ExGrid.Validation.Breach|100%||
 |ExGrid.Validation.BreachCell|100%||
 |ExGrid.Validation.GridErrorCount|100%||
@@ -1315,7 +1344,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExPivot.Engine.PivotLevels|75.8%|80%|
 |ExPivot.Engine.PivotLevelWindow|95%|92.3%|
 |ExPivot.Engine.PivotLevelWindow.ParentKey|88.8%|50%|
-|ExPivot.Engine.PivotNoDataItems|91.3%|82.8%|
+|ExPivot.Engine.PivotNoDataItems|90.1%|81.2%|
 |ExPivot.Engine.PivotNumber|91.3%|78.5%|
 |ExPivot.Engine.PivotNumberFormat|90%|94.4%|
 |ExPivot.Engine.PivotOptions|100%||
