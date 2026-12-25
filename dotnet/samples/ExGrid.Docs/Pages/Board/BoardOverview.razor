@@ -1,4 +1,8 @@
 @page "/exboard"
+@using System.Globalization
+@using System.Text.Encodings.Web
+@using System.Text.Json
+@using ExBoard
 @using ExGrid.Docs.Examples.Board
 
 <DocsPage Product="ExBoard" Title="Overview"
@@ -310,7 +314,7 @@
             series with what each series kind means (the Chart Spec's own definitions, word for word), a pivot's layout,
             its groups of numbers and dates, its fields' sorts, Hidden Items, Label, Date and Value Filters and Slicers, its values' Aggregations, a figure with each of
             its parts, and a sheet's cells, formats and formulas. A model given <code>draw_board</code> alone has what it needs to write any of the five. It costs about
-            37,400 characters, some 9,300 tokens, on each turn that offers the tool, the same on every turn, which a provider's prompt cache holds.
+            @ToolLength characters, some @ToolTokens tokens, on each turn that offers the tool, the same on every turn, which a provider's prompt cache holds.
             <code>@@ex-grid/board</code>'s <code>boardSpecTool</code> is the same definition, word for word.
         </p>
         <p>
@@ -839,3 +843,15 @@ const output = bound.confirm('chosen');                         // the values ch
         <ApiTable Type="typeof(global::ExBoard.Components.ExBoard)" />
     </DocsSection>
 </DocsPage>
+
+@code {
+    // What draw_board costs, measured on the definition a provider is sent, so that no change of the tool leaves the page behind.
+    private static readonly int Characters = JsonSerializer.Serialize(
+        new { BoardSpec.Tool.Name, BoardSpec.Tool.Description, InputSchema = JsonSerializer.Deserialize<JsonElement>(BoardSpec.Tool.InputSchema) },
+        new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }).Length;
+
+    private static readonly string ToolLength = Hundreds(Characters);
+    private static readonly string ToolTokens = Hundreds(Characters / 4.0);
+
+    private static string Hundreds(double value) => (Math.Round(value / 100) * 100).ToString("N0", CultureInfo.InvariantCulture);
+}
