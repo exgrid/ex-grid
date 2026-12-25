@@ -17,7 +17,7 @@ import { densityText, type DensityText, type GridDensity } from '@ex-grid/core';
 import { isBars } from '../bars';
 import { ChartDefinition } from '../definition';
 import { resolveMetrics, type ChartMetrics, type ChartView } from '../metrics';
-import type { AxisScale } from '../model';
+import type { AxisScale, ChartAxis } from '../model';
 import { defined, elementAt } from '../must';
 import { roundHalfToEven, roundToDigits } from '../numbers';
 import { chartCsvWide, chartTable, type ChartTable } from '../csv';
@@ -1056,11 +1056,12 @@ export class ChartElement {
     // one is said, never guessed (spine rule 1).
     #applyTypedRange(): void {
         const axis = this.#options.definition.axis;
-        const from = readEnd(axis, this.#fromText);
-        const to = readEnd(axis, this.#toText);
+        const dateless = this.#scene.xTo < 1;
+        const from = readEnd(axis, this.#fromText, 'from', dateless);
+        const to = readEnd(axis, this.#toText, 'to', dateless);
         if (!from.read || !to.read) {
             const bad = !from.read ? this.#fromText : this.#toText;
-            const kind = axis.values === 'dates' ? chartWordIds.aDate : axis.values === 'labels' ? chartWordIds.aCategory : chartWordIds.aNumber;
+            const kind = axis.values === 'dates' ? (axis.clock === 'day' ? chartWordIds.aDate : chartWordIds.aMoment) : axis.values === 'labels' ? chartWordIds.aCategory : chartWordIds.aNumber;
             this.#filterError = this.#word(chartWordIds.notOnAxis, found(bad, 'the text not read'), this.#word(kind));
             this.#paint();
             return;
@@ -1378,10 +1379,16 @@ export class ChartElement {
             labels: axis.values === 'labels' ? Object.freeze(axis.labels.map((_, i) => labelName(axis, i))) : Object.freeze([]),
             from: this.#fromText,
             to: this.#toText,
-            hint: this.#word(axis.values === 'dates' ? chartWordIds.dateHint : axis.values === 'labels' ? chartWordIds.categoryHint : chartWordIds.numberHint),
+            hint: this.#rangeHint(axis),
             error: this.#filterError,
             ...(this.#scaleSwitchable ? { scale: (this.#scale ?? axis.effectiveScale) === 'categories' ? 'categories' as const : 'proportional' as const } : {}),
         };
+    }
+
+    // How a range's end is typed: a date with its time where the positions have one (ADR-0816).
+    #rangeHint(axis: ChartAxis): string {
+        return this.#word(axis.values === 'dates' ? (axis.clock === 'day' ? chartWordIds.dateHint : chartWordIds.momentHint)
+            : axis.values === 'labels' ? chartWordIds.categoryHint : chartWordIds.numberHint);
     }
 
     // Chart Filters as a Chrome is handed it: what it shows, and what it answers through while its contents stand.
@@ -1435,7 +1442,7 @@ export class ChartElement {
             return;
         }
         const axis = this.#options.definition.axis;
-        const hint = this.#word(axis.values === 'dates' ? chartWordIds.dateHint : axis.values === 'labels' ? chartWordIds.categoryHint : chartWordIds.numberHint);
+        const hint = this.#rangeHint(axis);
         let filters = this.#filters;
         if (filters === null) {
             filters = document.createElement('div');

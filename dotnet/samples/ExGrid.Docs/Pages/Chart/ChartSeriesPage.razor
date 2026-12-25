@@ -253,6 +253,29 @@
         </p>
     </DocsSection>
 
+    <DocsSection Title="Times of the day">
+        <p>
+            A Dates axis holds the time as well as the day (ADR-0816). A position is made by
+            <code>ChartAxis.PositionOf(new DateTime(2026, 6, 11, 9, 30, 0))</code>, and in TypeScript by
+            <code>datePosition('2026-06-11 09:30')</code>, or of a Temporal value. Nothing else is said: a chart whose points have
+            times has ticks on a clock's own steps, from twelve hours down to the seconds and milliseconds its points are told
+            apart by, and each day stands once under its times. Where no point has a time, the chart is drawn and written as a chart of days.
+        </p>
+        <p>
+            Every position said alone is said in full: the tooltip, the summary, View as table and the CSV write
+            <code>2026-06-11 09:30</code>. Chart Filters take the same, or a day alone, which as the end of a range is the whole of
+            that day. There is no time zone: a position is what a clock read, so choose whose clock before the chart is handed the
+            data, and hand in UTC where an hour that the clock runs twice in autumn matters.
+        </p>
+        <p>
+            Below, the lines at 22:10 and 02:35 stand at their minute. On a chart of days, an Event Mark or a line with a time stands at
+            its day, where the day's point is, and is said with its time. The second chart is of quarter hours,
+            <a href="exchart/candles#calendar-time--or-packed-sessions">packed</a>: the nights and the weekend are left out, and
+            Monday stands beside Friday.
+        </p>
+        <DocsExample Builtin="typeof(TimesOnChart)" Mud="typeof(TimesOnChartMud)" Files="@(["Examples/Chart/TimesOfDay.cs"])" />
+    </DocsSection>
+
     <DocsSection Title="Names in groups">
         <p>
             Months stand in quarters and quarters in years, books in desks, countries in regions. Say so with
@@ -284,6 +307,13 @@
             numbers, a number code on a Dates axis, a code on a Categories axis, whose labels are written as
             they are, and a code beside a <code>Format</code> on the same axis or series. React's chart takes the
             same code as <code>formatCode</code> on an axis' and a series' options, read by the same reader.
+        </p>
+        <p>
+            A code that leaves something out never makes two positions look like one. <code>hh:mm</code> is taken where the positions have
+            times, with the days under it, and refused on a chart of days. Over daily figures <code>mmm yyyy</code> writes the
+            ticks, and the tooltip still says <code>2026-06-11</code>, since "Jun 2026" is every day of June; over monthly
+            figures it says "Jun 2026". A code that writes no tick in the range shown, as <code>yyyy</code> over an afternoon,
+            leaves the ticks to the axis.
         </p>
         <p>
             A <code>Format</code>, a .NET function, still writes what no code says, and keeps a decimal's digits

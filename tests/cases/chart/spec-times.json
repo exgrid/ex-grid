@@ -1,0 +1,204 @@
+{
+  "about": "A Chart Spec whose dates have a time of day (ADR-0816): the positions it reads, the moments it is written in, and what it refuses.",
+  "kind": "chart",
+  "tables": {
+    "ticks": {
+      "at": [
+        {"dateTime": "2026-06-11T09:30:00"},
+        {"dateTime": "2026-06-11T12:00:00"},
+        {"dateTime": "2026-06-11T16:00:00"},
+        {"dateTime": "2026-06-12T09:30:00"},
+        {"dateTime": "2026-06-12T16:00:00"}
+      ],
+      "price": [100, 103, 102, 104, 107],
+      "session": ["AM", "PM", "PM", "AM", "PM"]
+    },
+    "fine": {"at": [{"dateTime": "2026-06-11T09:30:00.2504999"}, {"dateTime": "2026-06-11T09:30:01"}], "price": [1, 2]},
+    "closes": {"day": [{"date": "2026-06-11"}, {"date": "2026-06-12"}], "average": [101.5, 105]},
+    "news": {"at": [{"dateTime": "2026-06-11T13:12:00"}, {"date": "2026-06-12"}], "label": ["Trading halted", "Quarter end"]},
+    "twice": {"at": [{"dateTime": "2026-06-11T09:30:00"}, {"dateTime": "2026-06-11T09:30:00"}], "price": [1, 2]},
+    "none": {"at": [], "price": []}
+  },
+  "cases": [
+    {
+      "name": "ADR-0816: a column of times is a dates axis' positions, each its day with the time as its fraction",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "p", "name": "Price", "kind": "level", "data": "ticks", "x": "at", "y": "price"}]
+      },
+      "expect": [
+        {"at": "definition.axis.clock", "is": "minute"},
+        {
+          "at": "definition.series.0.points",
+          "map": "x",
+          "is": [739777.3958333334, 739777.5, 739777.6666666666, 739778.3958333334, 739778.6666666666]
+        },
+        {
+          "at": "answer.text",
+          "is": "Date, 2026-06-11 09:30 to 2026-06-12 16:00. Left axis, 0 to 125. Price: maximum 107 at 2026-06-12 16:00. No pixel holds more than one point. No point is missing."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0816: a time finer than a millisecond stands at its millisecond, and the Notes say so",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "p", "name": "Price", "kind": "level", "data": "fine", "x": "at", "y": "price"}]
+      },
+      "expect": [
+        {"at": "definition.series.0.points", "map": "x", "is": [739777.3958362269, 739777.3958449074]},
+        {"at": "definition.axis.clock", "is": "millisecond"},
+        {"at": "definition.notes", "is": ["Times of \"fine\" finer than a millisecond stand at their millisecond."]}
+      ]
+    },
+    {
+      "name": "ADR-0816: a line is written at a time, with a space or a T",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "p", "name": "Price", "kind": "level", "data": "ticks", "x": "at", "y": "price"}],
+        "referenceLines": [{"name": "Lunch", "axis": "positions", "from": "2026-06-11 12:00", "to": "2026-06-11T13:00:00"}]
+      },
+      "expect": [
+        {
+          "at": "definition.referenceLines",
+          "is": [{"name": "Lunch", "axis": "positions", "reach": true, "from": 739777.5, "to": 739777.5416666666}]
+        },
+        {"at": "definition.notes", "is": []}
+      ]
+    },
+    {
+      "name": "ADR-0816: a time with a zone is refused, since a chart's positions have none",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "p", "name": "Price", "kind": "level", "data": "ticks", "x": "at", "y": "price"}],
+        "referenceLines": [{"name": "Lunch", "axis": "positions", "at": "2026-06-11T12:00:00Z"}]
+      },
+      "refused": {
+        "path": "referenceLines[0].at",
+        "message": "referenceLines[0].at \"2026-06-11T12:00:00Z\" names a zone, and a chart's positions have none: write the time as the data's own clock says it, such as \"2026-07-01 09:30\"."
+      }
+    },
+    {
+      "name": "ADR-0816: so is one with an offset",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "p", "name": "Price", "kind": "level", "data": "ticks", "x": "at", "y": "price"}],
+        "eventMarks": [{"name": "Halt", "at": "2026-06-11T12:00+09:00"}]
+      },
+      "refused": {
+        "path": "eventMarks[0].at",
+        "message": "eventMarks[0].at \"2026-06-11T12:00+09:00\" names a zone, and a chart's positions have none: write the time as the data's own clock says it, such as \"2026-07-01 09:30\"."
+      }
+    },
+    {
+      "name": "ADR-0816: an hour of 24 is no time",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "p", "name": "Price", "kind": "level", "data": "ticks", "x": "at", "y": "price"}],
+        "eventMarks": [{"name": "Halt", "at": "2026-06-11 24:00"}]
+      },
+      "refused": {"path": "eventMarks[0].at", "message": "eventMarks[0].at is a date, such as \"2026-07-01\" or \"2026-07-01 09:30\"."}
+    },
+    {
+      "name": "ADR-0816: events are read with their times",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "p", "name": "Price", "kind": "level", "data": "ticks", "x": "at", "y": "price"}],
+        "eventMarks": [{"data": "news", "x": "at", "label": "label"}]
+      },
+      "expect": [
+        {"at": "definition.eventMarks", "is": [{"at": 739777.55, "name": "Trading halted"}, {"at": 739778, "name": "Quarter end"}]},
+        {
+          "at": "answer.text",
+          "is": "Date, 2026-06-11 09:30 to 2026-06-12 16:00. 2 events: Trading halted at 2026-06-11 13:12; Quarter end at 2026-06-12 00:00. Left axis, 0 to 125. Price: maximum 107 at 2026-06-12 16:00. No pixel holds more than one point. No point is missing."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0816: a where names a time as either is written",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "p", "name": "Price", "kind": "level", "data": "ticks", "x": "at", "y": "price"}],
+        "referenceLines": [
+          {"name": "Open", "at": {"data": "ticks", "column": "price", "where": {"column": "at", "equals": "2026-06-11T09:30:00"}}},
+          {"name": "Noon", "at": {"data": "ticks", "column": "price", "where": {"column": "at", "equals": "2026-06-11 12:00"}}}
+        ]
+      },
+      "expect": [{"at": "definition.referenceLines", "map": "at", "is": [100, 103]}]
+    },
+    {
+      "name": "ADR-0816: a code of the time alone is taken where the column has times",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates", "format": "hh:mm"},
+        "series": [{"id": "p", "name": "Price", "kind": "level", "data": "ticks", "x": "at", "y": "price"}]
+      },
+      "expect": [{"at": "definition.axis.formatCode", "is": "hh:mm"}, {"at": "answer.accepted", "is": true}]
+    },
+    {
+      "name": "ADR-0816: a code of the time alone is taken where one series has times and another days",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates", "format": "hh:mm"},
+        "series": [
+          {"id": "p", "name": "Price", "kind": "level", "data": "ticks", "x": "at", "y": "price"},
+          {"id": "a", "name": "Average", "kind": "level", "data": "closes", "x": "day", "y": "average"}
+        ]
+      },
+      "expect": [{"at": "answer.accepted", "is": true}, {"at": "definition.axis.clock", "is": "minute"}]
+    },
+    {
+      "name": "ADR-0816: a code of the time alone is refused where every position is a day",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates", "format": "hh:mm"},
+        "series": [{"id": "a", "name": "Average", "kind": "level", "data": "closes", "x": "day", "y": "average"}]
+      },
+      "refused": {
+        "path": "axis.format",
+        "message": "axis.format: The axis' format code \"hh:mm\" writes no day, month or year, and the axis places dates."
+      }
+    },
+    {
+      "name": "ADR-0816: a code of the time alone is not refused before the rows are known",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates", "format": "hh:mm"},
+        "series": [{"id": "p", "name": "Price", "kind": "level", "data": "none", "x": "at", "y": "price"}]
+      },
+      "expect": [{"at": "answer.accepted", "is": true}]
+    },
+    {
+      "name": "ADR-0816: two rows at one time are said by it",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "p", "name": "Price", "kind": "level", "data": "twice", "x": "at", "y": "price"}]
+      },
+      "refused": {
+        "path": "series[0].x",
+        "message": "series[0].x: rows 1 and 2 of \"twice\" both stand at 2026-06-11 09:30, and a level holds one value a position: name the column that tells such rows apart in split, or aggregate them first."
+      }
+    },
+    {
+      "name": "ADR-0816: a column of times tells no series apart",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "p", "name": "Price", "kind": "level", "data": "ticks", "x": "at", "y": "price", "split": "at"}]
+      },
+      "refused": {
+        "path": "series[0].split",
+        "message": "series[0].split: row 1 of \"ticks\" holds 06/11/2026 09:30:00, a time of day; a split's values are text, numbers, days, or true and false."
+      }
+    }
+  ]
+}

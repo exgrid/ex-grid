@@ -5,6 +5,7 @@
 import { decimalText } from '@ex-grid/data';
 import { chartDataOf, type ChartData } from './chart-data';
 import type { AxisValues, PixelSummary } from './model';
+import { positionOfTicks } from './day-numbers';
 import { asDecimal, cellText, ChartSpecRefusedError, temporalDate } from './spec';
 
 /**
@@ -158,12 +159,10 @@ function heightOf(row: Row): number {
     return row.y;
 }
 
-const ticksPerDay = 864_000_000_000n;
-
-// A position as a Chart Spec reads one: a date's day number, or a number.
+// A position as a Chart Spec reads one: a date's day number with its time, or a number.
 function positionOf(value: unknown, values: AxisValues, data: string, row: number): number {
     const date = values === 'dates' ? temporalDate(value) : undefined;
-    if (date !== undefined && date.ticks % ticksPerDay === 0n) return Number(date.ticks / ticksPerDay);
+    if (date !== undefined) return positionOfTicks(date.ticks);
     if (values === 'numbers') {
         const n = numberOf(value, data, row);
         if (n !== null) return n;

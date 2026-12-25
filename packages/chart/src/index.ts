@@ -14,7 +14,7 @@
  * @packageDocumentation
  */
 export type {
-    AppearanceKeys, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxis, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeries,
+    AppearanceKeys, AxisClock, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxis, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeries,
     ChartSeriesOptions, ChartValue, EventMark, ForecastPart, IntervalBound, IntervalStyle, LabelAt, LabelText, MarkerShape, NamedPosition, PixelSummary,
     PointColour, PointDetail, PointLabels, PointSize, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, Segment, SeriesInterval, SeriesKind, SeriesLook, SeriesSampler, StepSide, WalkPart,
 } from './model';
@@ -23,6 +23,7 @@ export { ChartDefinition, meanLine, medianLine } from './definition';
 export type { ChartDefinitionOptions } from './definition';
 export { ChartRefusedError } from './values';
 export type { Box, ChartMetrics, ChartView } from './metrics';
+export { datePosition } from './date-position';
 export { tenor } from './ticks';
 export type { AxisStyle, DateLabel, TickPlacement } from './ticks';
 export type { Bounds, DrawnMarker, DrawnPoint, DrawnWhisker } from './series-drawing';

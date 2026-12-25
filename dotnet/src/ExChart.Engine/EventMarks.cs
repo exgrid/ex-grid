@@ -18,8 +18,8 @@ internal static class EventMarks
         var at = $"'{mark.Name}' stands at {mark.At.ToString("R", CultureInfo.InvariantCulture)}";
         if (!double.IsFinite(mark.At))
             return $"{at}, which is no position.";
-        if (axis.Values == AxisValues.Dates && !double.IsInteger(mark.At))
-            return $"{at}, which is no day: a date's position is its whole day number.";
+        if (axis.Values == AxisValues.Dates && !Moments.IsDate(mark.At))
+            return $"{at}, which is no date: a date's position is its day number, from 0001-01-01 to 9999-12-31.";
         if (axis.Values == AxisValues.Labels && !(double.IsInteger(mark.At) && mark.At >= 0 && mark.At < axis.Labels.Count))
             return $"{at}, which is not one of the axis' {axis.Labels.Count} labels: a category's position is its index among them.";
         if (mark.Series is null)
@@ -238,18 +238,9 @@ internal static class EventMarks
         return inside ? SeriesDrawing.Height(s, axis, i) : points[i].X == x ? y.ToDouble() : null;
     }
 
-    /// <summary>
-    /// An Event Mark's position as it is read: as the axis writes it, but a date in full where the axis writes the day beside it the
-    /// same, as <c>mmm yyyy</c> does, and a number with every digit it has.
-    /// </summary>
-    public static string Position(ChartAxis axis, double at)
-    {
-        if (axis is { Values: AxisValues.Numbers, CheckedCode: { } code })
-            return TickWriting.Write(at, TickWriting.OfTick(at), code);
-        var written = axis.Write(at);
-        return axis.Values == AxisValues.Dates && new[] { at - 1, at + 1 }.Any(day => day >= 0 && day <= DateOnly.MaxValue.DayNumber && axis.Write(day) == written)
-            ? DateOnly.FromDayNumber((int)at).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : written;
-    }
+    /// <summary>An Event Mark's position as it is read: as a place is, and a number with every digit it has.</summary>
+    public static string Position(ChartAxis axis, double at) =>
+        axis is { Values: AxisValues.Numbers, CheckedCode: { } code } ? TickWriting.Write(at, TickWriting.OfTick(at), code) : axis.WritePlace(at);
 
     /// <summary>What an Event Mark says of itself: its name and its position.</summary>
     private static string Say(EventMark mark, ChartAxis axis) => $"{mark.Name} at {Position(axis, mark.At)}";

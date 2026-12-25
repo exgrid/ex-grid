@@ -3,7 +3,7 @@
 // something plausible (spine rule 1). Nothing here is exported from the package: the bridge is its surface.
 import type { GridColumn, GridHeaderGroup, RowKey, RowRange, SelectionRange } from '@ex-grid/core';
 import { ChartDefinition } from '../definition';
-import { dayNumber } from '../day-numbers';
+import { atMilliseconds, atMoment, dayNumber } from '../day-numbers';
 import type { AppearanceKeys, ChartAxisOptions, ChartPoint, ChartSeriesOptions, ChartValue, SeriesKind } from '../model';
 import { defined, elementAt, itemAt } from '../must';
 import { ChartRefusedError, toNumber, writeObject } from '../values';
@@ -595,10 +595,10 @@ const epochDay = dayNumber(1970, 1, 1);
 const msPerDay = 86_400_000;
 
 /**
- * An axis cell's value as a position: a date's day number, or a number; `undefined` for one that has no place.
- * A `Temporal.PlainDate`, `PlainDateTime` or `ZonedDateTime` is its own ISO day, as C#'s `DateOnly`, `DateTime`
- * and `DateTimeOffset` are; a `Temporal.Instant` or a `Date` holds no offset, so it is its UTC day, the day the
- * grid shows it on (display-text.ts).
+ * An axis cell's value as a position: a date's day number with its time (ADR-0816), or a number; `undefined` for one that
+ * has no place. A `Temporal.PlainDate`, `PlainDateTime` or `ZonedDateTime` is its own ISO day and clock, as C#'s `DateOnly`,
+ * `DateTime` and `DateTimeOffset` are; a `Temporal.Instant` or a `Date` holds no offset, so it is on UTC's clock, the one the
+ * grid shows it by (display-text.ts).
  */
 export function axisX(value: unknown): number | undefined {
     if (typeof value === 'object' && value !== null) {
@@ -606,11 +606,11 @@ export function axisX(value: unknown): number | undefined {
             case '[object Temporal.PlainDate]':
             case '[object Temporal.PlainDateTime]':
             case '[object Temporal.ZonedDateTime]':
-                return isoDayNumber(value);
+                return clockPosition(value);
             case '[object Temporal.Instant]':
-                return utcDayNumber(Reflect.get(value, 'epochMilliseconds'));
+                return utcPosition(Reflect.get(value, 'epochMilliseconds'));
             case '[object Date]':
-                return value instanceof Date ? utcDayNumber(value.getTime()) : undefined;
+                return value instanceof Date ? utcPosition(value.getTime()) : undefined;
             default:
                 return undefined;
         }
@@ -619,14 +619,19 @@ export function axisX(value: unknown): number | undefined {
     return v === null ? undefined : toNumber(v);
 }
 
-function isoDayNumber(date: object): number | undefined {
+function clockPosition(date: object): number | undefined {
     const iso = Reflect.get(date, 'calendarId') === 'iso8601' ? date : inIsoCalendar(date);
     if (iso === undefined) return undefined;
-    const [year, month, day] = ['year', 'month', 'day'].map((name): unknown => Reflect.get(iso, name));
-    return typeof year === 'number' && typeof month === 'number' && typeof day === 'number'
-        && Number.isSafeInteger(year) && Number.isSafeInteger(month) && Number.isSafeInteger(day)
-        ? dayNumber(year, month, day)
-        : undefined;
+    const [year, month, day] = ['year', 'month', 'day'].map(name => wholeOf(iso, name));
+    if (year === undefined || month === undefined || day === undefined) return undefined;
+    // A PlainDate has no clock, and stands at its day.
+    const [hour = 0, minute = 0, second = 0, millisecond = 0] = ['hour', 'minute', 'second', 'millisecond'].map(name => wholeOf(iso, name));
+    return atMoment(dayNumber(year, month, day), ((hour * 60 + minute) * 60 + second) * 1000 + millisecond);
+}
+
+function wholeOf(date: object, name: string): number | undefined {
+    const part: unknown = Reflect.get(date, name);
+    return typeof part === 'number' && Number.isSafeInteger(part) ? part : undefined;
 }
 
 function inIsoCalendar(date: object): object | undefined {
@@ -636,6 +641,6 @@ function inIsoCalendar(date: object): object | undefined {
     return typeof iso === 'object' && iso !== null ? iso : undefined;
 }
 
-function utcDayNumber(milliseconds: unknown): number | undefined {
-    return typeof milliseconds === 'number' && Number.isFinite(milliseconds) ? Math.floor(milliseconds / msPerDay) + epochDay : undefined;
+function utcPosition(milliseconds: unknown): number | undefined {
+    return typeof milliseconds === 'number' && Number.isFinite(milliseconds) ? atMilliseconds(Math.floor(milliseconds) + epochDay * msPerDay) : undefined;
 }

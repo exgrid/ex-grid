@@ -17,4 +17,12 @@ public class ChartDefinitionTests
         Assert.True(whole.IsDecimal);
         Assert.Equal("2147483647", whole.ToInvariantString());
     }
+
+    [Fact] // ADR-0816: a position of a date is its day number, with the time of that day as its fraction, to the millisecond
+    public void ADR0816_a_position_of_a_date_is_its_day_number_and_its_time()
+    {
+        Assert.Equal(739_777, ChartAxis.PositionOf(new DateOnly(2026, 6, 11)));
+        Assert.Equal(739_777.5, ChartAxis.PositionOf(new DateTime(2026, 6, 11, 12, 0, 0)));
+        Assert.Equal(ChartAxis.PositionOf(new DateTime(2026, 6, 11, 9, 30, 0, 250)), ChartAxis.PositionOf(new DateTime(2026, 6, 11, 9, 30, 0, 250).AddTicks(9_999)));
+    }
 }

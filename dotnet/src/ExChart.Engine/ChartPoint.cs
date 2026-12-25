@@ -1,7 +1,7 @@
 namespace ExChart.Engine;
 
 /// <summary>A point of a series: its position on the horizontal axis and its value, or null where it is missing — a gap, never a zero.</summary>
-/// <param name="X">The position: a day number, a number, or a category's index.</param>
+/// <param name="X">The position: a day number with the time of that day as its fraction, as <see cref="ChartAxis.PositionOf(DateTime)"/> gives it, a number, or a category's index.</param>
 /// <param name="Y">The value, or null where it is missing.</param>
 public readonly record struct ChartPoint(double X, ChartValue? Y)
 {

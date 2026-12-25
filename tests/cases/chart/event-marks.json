@@ -635,10 +635,10 @@
         {
           "at": "panels.0.eventStems",
           "near": 1e-06,
-          "is": [{"x": 231.68, "y1": 34.75, "y2": 43.5, "tone": null}, {"x": 651.92, "y1": 34.75, "y2": 274.240740741, "tone": null}]
+          "is": [{"x": 224.88, "y1": 34.75, "y2": 43.5, "tone": null}, {"x": 624.72, "y1": 34.75, "y2": 274.240740741, "tone": null}]
         },
-        {"at": "panels.0.eventRings", "near": 1e-06, "is": [{"x": 231.68, "y": 43.5, "tone": null}]},
-        {"at": "panels.1.eventStems", "near": 1e-06, "is": [{"x": 651.92, "y1": 290.240740741, "y2": 371, "tone": null}]}
+        {"at": "panels.0.eventRings", "near": 1e-06, "is": [{"x": 224.88, "y": 43.5, "tone": null}]},
+        {"at": "panels.1.eventStems", "near": 1e-06, "is": [{"x": 624.72, "y1": 290.240740741, "y2": 371, "tone": null}]}
       ]
     },
     {
@@ -1673,30 +1673,6 @@
       },
       "throws": "chartRefused",
       "saying": "'Rate cut' stands at NaN, which is no position."
-    },
-    {
-      "name": "ADR-0815: a mark at a part of a day is refused",
-      "definition": {
-        "axis": {"values": "dates", "title": "Date"},
-        "series": [
-          {
-            "id": "v",
-            "name": "VaR",
-            "kind": "level",
-            "points": [
-              [{"date": "2026-01-01"}, 10],
-              [{"date": "2026-02-01"}, 14],
-              [{"date": "2026-03-01"}, 12],
-              [{"date": "2026-04-01"}, 6],
-              [{"date": "2026-05-01"}, 9],
-              [{"date": "2026-06-01"}, 8]
-            ]
-          }
-        ],
-        "eventMarks": [{"name": "Rate cut", "at": 739000.5}]
-      },
-      "throws": "chartRefused",
-      "saying": "'Rate cut' stands at 739000.5, which is no day: a date's position is its whole day number."
     },
     {
       "name": "ADR-0815: a mark past the last label is refused",

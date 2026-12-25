@@ -4,7 +4,7 @@
 // not read fails the case, so a misspelt key never passes on a value nobody chose.
 import { expect } from 'vitest';
 import { appearanceOf } from '../src/appearance';
-import { dayNumber } from '../src/day-numbers';
+import { dayNumber, positionOfTicks } from '../src/day-numbers';
 import { ChartDefinition, chartAxis, chartSeries, meanLine, medianLine } from '../src/definition';
 import { grouped, roundTrip, threeSignificant, twoPlaces, upToPlaces } from '../src/invariant-text';
 import type { ChartMetrics, ChartView } from '../src/metrics';
@@ -154,11 +154,13 @@ function position(value: Json | undefined): number {
         return number(value);
     }
     const date = string(allow(value, 'a date', ['date'])['date'], 'a date');
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    const match = /^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{3}))?)?)?$/.exec(date);
     if (match === null) {
-        throw new Error(`"${date}" is not a date written yyyy-MM-dd.`);
+        throw new Error(`"${date}" is not a date written yyyy-MM-dd, with its time HH:mm, HH:mm:ss or HH:mm:ss.fff where it has one.`);
     }
-    return dayNumber(Number(match[1]), Number(match[2]), Number(match[3]));
+    const [, year, month, day, hour = '0', minute = '0', second = '0', millisecond = '0'] = match;
+    const ms = ((Number(hour) * 60 + Number(minute)) * 60 + Number(second)) * 1000 + Number(millisecond);
+    return dayNumber(Number(year), Number(month), Number(day)) + ms / 86_400_000;
 }
 
 /** A value: a number, or `null` for a missing one. A number JSON cannot hold is handed on, for the definition to refuse. */
@@ -423,8 +425,10 @@ export class ChartCase {
             }
             case 'horizontal': {
                 const a = allow(args, 'horizontal', ['axis', 'style', 'from', 'to', 'points', 'map', 'textWidth', 'lineHeight']);
-                return horizontalTicks(chartAxis(axis(a['axis'])), style(a['style']), position(a['from']), position(a['to']),
-                    list(a['points'], 'points').map(position), linear(a['map']), textWidth(a['textWidth']), number(a['lineHeight']));
+                const xs = list(a['points'], 'points').map(position);
+                // The axis of a chart whose one series stands at the points, so that its Clock is theirs (ADR-0816).
+                const { axis: own } = new ChartDefinition({ axis: axis(a['axis']), series: [{ id: 'p', name: 'p', kind: 'observation', points: xs.map(x => ({ x, y: 0 })) }] });
+                return horizontalTicks(own, style(a['style']), position(a['from']), position(a['to']), xs, linear(a['map']), undefined, textWidth(a['textWidth']), number(a['lineHeight']));
             }
             case 'candles': {
                 const a = allow(args, 'candles', ['series', 'from', 'to', 'period']);
@@ -1839,7 +1843,7 @@ function answerRows(answer: ChartSourceAnswer, query: ChartSourceQuery): Json {
     return { version: plain(answer.version), rows, thinned: plain(answer.thinned) };
 }
 
-// A value kept as a number: a date as its day number, a whole number, a decimal or a double as a double.
+// A value kept as a number: a date as its day number with its time, a whole number, a decimal or a double as a double.
 function placed(value: unknown): number {
     if (typeof value === 'number') {
         return value;
@@ -1849,7 +1853,7 @@ function placed(value: unknown): number {
     }
     const ticks = typeof value === 'object' && value !== null ? ticksOfTemporal(value) : undefined;
     if (ticks !== undefined) {
-        return Number(ticks / 864_000_000_000n);
+        return positionOfTicks(ticks);
     }
     if (typeof value === 'object' && value !== null && typeof Reflect.get(value, 'mantissa') === 'bigint') {
         return Number(`${String(Reflect.get(value, 'mantissa'))}e-${String(Reflect.get(value, 'scale'))}`);

@@ -109,7 +109,7 @@ public enum AxisScale
 /// <summary>What the horizontal positions are.</summary>
 public enum AxisValues
 {
-    /// <summary>Dates, each position a <see cref="DateOnly.DayNumber"/>.</summary>
+    /// <summary>Dates, each position a <see cref="DateOnly.DayNumber"/>, with the time of that day as its fraction (ADR-0816).</summary>
     Dates,
 
     /// <summary>Numbers, such as tenor years declared per column.</summary>

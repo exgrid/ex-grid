@@ -2177,55 +2177,6 @@
       }
     },
     {
-      "name": "ADR-0251: a dates axis places days, so a time of day is refused",
-      "spec": {
-        "version": 1,
-        "title": "Policy rate",
-        "axis": {
-          "values": "dates",
-          "title": "Date"
-        },
-        "series": [
-          {
-            "id": "rate",
-            "name": "Rate",
-            "kind": "level",
-            "data": "rates",
-            "x": "date",
-            "y": "rate",
-            "fromZero": false
-          }
-        ],
-        "notes": [
-          "Source: the central bank."
-        ]
-      },
-      "tables": {
-        "rates": {
-          "date": [
-            {
-              "dateTime": "2026-01-02T00:00:00"
-            },
-            {
-              "dateTime": "2026-01-03T12:30:00"
-            }
-          ],
-          "rate": [
-            {
-              "decimal": "1"
-            },
-            {
-              "decimal": "2"
-            }
-          ]
-        }
-      },
-      "refused": {
-        "path": "series[0].x",
-        "message": "series[0].x: row 2 of \"rates\" holds 01/03/2026 12:30:00, a time of day; a dates axis places days."
-      }
-    },
-    {
       "name": "ADR-0251: a date and time at midnight is its day",
       "spec": {
         "version": 1,

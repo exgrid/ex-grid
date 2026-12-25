@@ -41,8 +41,10 @@
         <p>
             By default candles stand on calendar time, as every other series does, so a weekend is a gap, and
             the gap is true. <code>ChartAxis.Dates(...) with { Packed = true }</code> gives each row one evenly spaced
-            slot and leaves the closed days out; the ticks are still the real dates, and the Notes say the dates are
-            packed. On a packed axis every series must stand on the candles' positions; one that does not is refused.
+            slot and leaves the closed days out, and the nights between
+            <a href="exchart/series#times-of-the-day">candles that have times</a>. A tick names the session that stands at it: a week that
+            opens on a Monday is written as that Monday, a day's first candle as 09:30, and a week, a day or an hour in which nothing traded has none. The
+            Notes say the dates are packed. On a packed axis every series must stand on the candles' positions; one that does not is refused.
             The chart holds no View State, so the switch is the page's, as the checkbox above is.
         </p>
     </DocsSection>

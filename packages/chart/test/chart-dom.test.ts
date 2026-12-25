@@ -11,6 +11,7 @@ import type { ChartChrome, ChartCommand, ChartFiltersSlotContext, ChartMenuSlotC
 import { fileName, themeStyle, tokenNames } from '../src/dom/chart-files';
 import { japaneseChartWords } from '../src/dom/chart-words';
 import { stylesheetStamp } from '../src/dom/shipped-stylesheet';
+import { datePosition } from '../src/date-position';
 import { dayNumber } from '../src/day-numbers';
 import type { ChartPoint } from '../src/model';
 
@@ -158,6 +159,12 @@ function command(context: { readonly commands: readonly ChartCommand[] }, id: st
         throw new Error(`The slot was handed no ${id}.`);
     }
     return found;
+}
+
+/** Types a text into a field, as a user does. */
+function typeIn(field: HTMLInputElement, text: string): void {
+    field.value = text;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
 function filtersOf(context: ChartToolbarSlotContext): ChartFiltersSlotContext {
@@ -819,6 +826,39 @@ describe('createChart', () => {
         from.dispatchEvent(new Event('input', { bubbles: true }));
         click(q(root, '.ex-chart-apply'));
         expect(heard).toEqual([{ from: 739_675 }]);
+    });
+
+    it('ADR-0816: where the positions have times, an end is a date and time, and a day alone as the end is the whole of it', () => {
+        const heard: (ChartRange | null)[] = [];
+        const times = new ChartDefinition({
+            axis: { values: 'dates' },
+            series: [{ id: 's', name: 'S', kind: 'level', points: ['2026-06-11 09:30', '2026-06-11 16:00', '2026-06-12 16:00'].map((time, i) => ({ x: datePosition(time), y: i })) }],
+        });
+        const { root } = mount({ definition: times, onRangeChanged: range => { heard.push(range); } });
+        click(q(root, '.ex-chart-filters-toggle'));
+        const [from, to] = [q(root, '.ex-chart-from', HTMLInputElement), q(root, '.ex-chart-to', HTMLInputElement)];
+        expect(from.placeholder).toBe('yyyy-MM-dd HH:mm');
+        typeIn(from, '2026-06-11 25:00');
+        click(q(root, '.ex-chart-apply'));
+        expect(q(root, '.ex-chart-filter-error').textContent).toBe('“2026-06-11 25:00” is not a date and time (yyyy-MM-dd HH:mm) on this axis.');
+        typeIn(from, '2026-06-11T12:00');
+        typeIn(to, '2026-06-11');
+        click(q(root, '.ex-chart-apply'));
+        expect(heard).toEqual([{ from: datePosition('2026-06-11 12:00'), to: datePosition('2026-06-11 23:59') }]);
+    });
+
+    it('ADR-0816: times without a date are typed as times alone', () => {
+        const heard: (ChartRange | null)[] = [];
+        const times = new ChartDefinition({
+            axis: { values: 'dates' },
+            series: [{ id: 's', name: 'S', kind: 'level', points: ['09:30', '12:00', '16:00'].map((time, i) => ({ x: datePosition(`0001-01-01 ${time}`), y: i })) }],
+        });
+        const { root } = mount({ definition: times, onRangeChanged: range => { heard.push(range); } });
+        click(q(root, '.ex-chart-filters-toggle'));
+        const from = q(root, '.ex-chart-from', HTMLInputElement);
+        typeIn(from, '10:15');
+        click(q(root, '.ex-chart-apply'));
+        expect(heard).toEqual([{ from: datePosition('0001-01-01 10:15') }]);
     });
 
     it('ADR-0251: the axis switch is raised, and offered only where the axis can be switched', () => {

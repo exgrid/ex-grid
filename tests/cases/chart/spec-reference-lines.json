@@ -439,7 +439,7 @@
       },
       "refused": {
         "path": "referenceLines[0].at",
-        "message": "referenceLines[0].at is a date, such as \"2026-07-01\", or the column it is read from: {\"data\": …, \"column\": …}."
+        "message": "referenceLines[0].at is a date, such as \"2026-07-01\" or \"2026-07-01 09:30\", or the column it is read from: {\"data\": …, \"column\": …}."
       }
     },
     {
@@ -452,7 +452,7 @@
       },
       "refused": {
         "path": "referenceLines[0].at",
-        "message": "referenceLines[0].at is a date, such as \"2026-07-01\", or the column it is read from: {\"data\": …, \"column\": …}."
+        "message": "referenceLines[0].at is a date, such as \"2026-07-01\" or \"2026-07-01 09:30\", or the column it is read from: {\"data\": …, \"column\": …}."
       }
     },
     {

@@ -99,16 +99,88 @@ public sealed record ChartAxis
     // FormatCode, refused by name where it cannot be read.
     internal string? CheckedCode => ReadCode is null ? null : FormatCode;
 
+    /// <summary>
+    /// How finely a Dates axis' positions are said, which a <see cref="ChartDefinition"/> finds from those of its series (ADR-0816);
+    /// <see cref="AxisClock.Day"/> on an axis no definition has taken, and on any other.
+    /// </summary>
+    public AxisClock Clock { get; private init; }
+
+    /// <summary>
+    /// Whether a position said alone is written in full, since <see cref="FormatCode"/> writes two of the chart's positions alike
+    /// (ADR-0816).
+    /// </summary>
+    internal bool SaysInFull { get; private init; }
+
     // Whether FormatCode writes dates; null when there is none.
     internal bool? CodeWritesDates => ReadCode?.IsDate;
 
-    /// <summary>Writes <paramref name="position"/> through <see cref="Format"/> or <see cref="FormatCode"/>.</summary>
-    public string Write(double position) => Format is { } f ? f(position) : ReadCode is { } code ? ChartCodes.WritePosition(code, Values, position) : Values switch
+    /// <summary>
+    /// Writes <paramref name="position"/>, said alone, through <see cref="Format"/> or <see cref="FormatCode"/>, or in full where
+    /// the code writes two of the chart's positions alike (ADR-0816).
+    /// </summary>
+    public string Write(double position) => Format is { } f ? f(position) : ReadCode is { } code && !SaysInFull ? ChartCodes.WritePosition(code, Values, position) : Values switch
     {
-        AxisValues.Dates => DateOnly.FromDayNumber((int)position).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        AxisValues.Dates => Moments.Text(position, Clock),
         AxisValues.Labels => position >= 0 && position < Labels.Count && position == Math.Floor(position) ? LabelName((int)position) : position.ToString("R", CultureInfo.InvariantCulture),
         _ => Named.FirstOrDefault(n => n.Position == position).Label ?? position.ToString("R", CultureInfo.InvariantCulture),
     };
+
+    // A position as a tick is written: through FormatCode where the axis has one, whatever the code leaves out (ADR-0420).
+    internal string WriteTick(double position) => Format is null && ReadCode is { } code ? ChartCodes.WritePosition(code, Values, position) : Write(position);
+
+    // A position the data need not hold, an Event Mark's or a Reference Line's: as the axis writes it, but a date in full where the axis writes
+    // the day beside it, or the minute beside a time, the same, as `mmm yyyy` and `d mmm` do. A time the chart's days do not have is said (ADR-0816).
+    internal string WritePlace(double at)
+    {
+        if (Values != AxisValues.Dates) return Write(at);
+        var clock = Moments.Finer(Clock, Moments.ClockOf(at));
+        var inFull = Moments.Text(at, clock);
+        if (!Writes) return inFull;
+        var written = Write(at);
+        double[] beside = clock == AxisClock.Day ? [1] : [1, 1d / (clock == AxisClock.Minute ? 1440 : clock == AxisClock.Second ? 86_400 : 86_400_000)];
+        return beside.SelectMany(step => new[] { at - step, at + step }).Any(x => Moments.IsDate(x) && Write(x) == written) ? inFull : written;
+    }
+
+    // Where a position the data need not hold stands: on an axis of whole days a time stands at its day, where that day's point is (ADR-0816).
+    internal double StandsAt(double at) => Values == AxisValues.Dates && Clock == AxisClock.Day ? Moments.Of(at).Day : at;
+
+    // The axis with the Clock of the chart's positions, and whether its code tells them apart (ADR-0816).
+    internal ChartAxis Timed(IReadOnlyList<ChartSeries> series)
+    {
+        if (Values != AxisValues.Dates) return this;
+        var clock = Moments.ClockOf(series) ?? AxisClock.Day;
+        var saysInFull = CodeRefusal is null && ReadCode is { } code && !TellsApart(code, series.SelectMany(s => s.Points).Select(p => p.X).Where(Moments.IsDate).ToHashSet());
+        return clock == Clock && saysInFull == SaysInFull ? this : this with { Clock = clock, SaysInFull = saysInFull };
+    }
+
+    // Whether a code writes no two of the positions alike, found from which parts of a moment it writes, so that a long series is not written out.
+    private static bool TellsApart(Code code, HashSet<double> positions)
+    {
+        if (!code.IsDate) return true;
+        var parts = TickLayout.PartsWritten(x => ChartCodes.WritePosition(code, AxisValues.Dates, x));
+        int Written(TickLayout.DateParts part, int value) => parts.HasFlag(part) ? value : 0;
+        var written = new HashSet<(int Year, int Month, int Day, int Weekday, TimeSpan Time)>();
+        foreach (var x in positions)
+        {
+            var (day, ms) = Moments.Of(x);
+            var date = DateOnly.FromDayNumber((int)day);
+            var time = TimeSpan.FromMilliseconds(ms);
+            written.Add((Written(TickLayout.DateParts.Year, date.Year), Written(TickLayout.DateParts.Month, date.Month), Written(TickLayout.DateParts.Day, date.Day),
+                Written(TickLayout.DateParts.Weekday, (int)date.DayOfWeek),
+                new TimeSpan(0, Written(TickLayout.DateParts.Hour, time.Hours), Written(TickLayout.DateParts.Minute, time.Minutes),
+                    Written(TickLayout.DateParts.Second, time.Seconds), Written(TickLayout.DateParts.Millisecond, time.Milliseconds))));
+        }
+        return written.Count == positions.Count;
+    }
+
+    /// <summary>The position of a date on a Dates axis: its day number (ADR-0251).</summary>
+    public static double PositionOf(DateOnly date) => date.DayNumber;
+
+    /// <summary>
+    /// The position of a date and time on a Dates axis: its day number, with the time of that day as its fraction, to the millisecond
+    /// (ADR-0816). A position has no zone: whose clock it is, the Consumer chooses before, and <see cref="DateTime.Kind"/> is not read.
+    /// </summary>
+    public static double PositionOf(DateTime time) => Moments.PositionOf(time);
 
     // A labels axis' position named alone, with the groups it stands in before it (ADR-0755).
     internal string LabelName(int index) => Groups.Count == 0 ? Labels[index] : string.Join(" / ", Groups[index].Append(Labels[index]));

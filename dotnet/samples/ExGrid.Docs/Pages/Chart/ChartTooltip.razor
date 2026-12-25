@@ -18,7 +18,8 @@
     <DocsSection Title="The range, and state raised as events">
         <p>
             Drag across a plot to narrow the range, and double-click to return it; Chart Filters in the toolbar
-            take the range typed, and refuse one they cannot read, saying why. The chart holds no View State:
+            take the range typed, a date, or a date and a time where the chart has
+            <a href="exchart/series#times-of-the-day">times</a>, and refuse one they cannot read, saying why. The chart holds no View State:
             <code>OnRangeChanged</code>, <code>OnSeriesVisibilityChanged</code> and <code>OnScaleChanged</code>
             say what the user changed, and <code>Range</code>, <code>HiddenSeries</code> and <code>Scale</code>
             hand it back. A page that hands the same definition again with tomorrow's values keeps what the user

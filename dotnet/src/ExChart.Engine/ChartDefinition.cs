@@ -16,7 +16,7 @@ public sealed record ChartDefinition
     /// <exception cref="ChartRefusedException">The definition cannot be drawn as asked.</exception>
     public ChartDefinition(ChartAxis axis, IReadOnlyList<ChartSeries> series, IReadOnlyList<string>? notes = null)
     {
-        Axis = axis;
+        Axis = axis.Timed(series);
         Series = series;
         Notes = notes ?? [];
         Validate();
@@ -100,7 +100,7 @@ public sealed record ChartDefinition
         var logarithmic = Axis.EffectiveScale == AxisScale.Logarithmic;
         if (logarithmic && Axis.Values != AxisValues.Numbers)
             throw new ChartRefusedException("Only a number axis can be logarithmic.");
-        ChartCodes.CheckAxis(Axis);
+        ChartCodes.CheckAxis(Axis, Moments.ClockOf(Series));
         Axis.CheckGroups();
         foreach (var s in Series)
         {

@@ -49,6 +49,8 @@ a text, and forty of them would fill the plot with names.
   half where the series would take all, and three at most: a name whose text has no room is followed by an ellipsis, the others are counted, `and 4 more events`, and all of it is read at the dot.
 - **An event is said with its own date in full.** An axis may write `Jun 2026`, and two events of one month would then read the same, so where the axis writes the day before or after
   alike, the event's date is written as `2026-06-11`; a number is written with every digit it has.
+  *Extended 2026-12-24 by [ADR-0816](./0816-a-dates-axis-holds-the-time-of-day-and-names-each-day-once-under-its-times.md):* an event may have a time. On a chart of days it stands at its day and is said with its
+  time; and what is said here of an event's date is said of every position now.
 - **The summary says them for a screen reader**, up to ten and how many more. **The table and the CSV hold every one in the range**, in a column of their own, `Events`, so
   a reader who cannot point at a dot, or has a file, finds those the strip had no room for.
 

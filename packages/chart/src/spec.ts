@@ -11,8 +11,8 @@ import {
 import { linePatterns, markerShapes } from './appearance';
 import type { ChartData } from './chart-data';
 import type { ChartSource, ChartSourceAnswer } from './chart-source';
-import { dateOf, dayNumber, isoDate } from './day-numbers';
-import { ChartDefinition, checkAxisCode, checkSeriesCode, checkedEventMark, checkedReferenceLine, meanLine, medianLine } from './definition';
+import { clockOf, dateOf, finerThanMillisecond, isoDate, momentText, positionOfTicks, readMoment } from './day-numbers';
+import { ChartDefinition, checkAxisCode, checkSeriesCode, checkedEventMark, checkedReferenceLine, clockOfSeries, meanLine, medianLine } from './definition';
 import { grouped, roundTrip } from './invariant-text';
 import type {
     AxisScale, AxisSide, AxisValues, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, EventMark, ForecastPart, IntervalBound,
@@ -425,7 +425,9 @@ class Reader {
             ...(formatCode === undefined ? {} : { formatCode }),
         };
         // A format code is refused at its own path (ADR-0810).
-        defined('axis.format', () => { checkAxisCode(axis); });
+        defined('axis.format', () => { checkAxisCode(axis, clockOfSeries(placed.map(p => ({ points: [], ...p.series })))); });
+        // One series of a chart of times may hold days alone, which a code of the time says nothing of.
+        const { formatCode: _, ...uncoded } = axis;
         // Each series is checked on its own first, so a refusal names the series it belongs to.
         const first = new Map<string, string>();
         for (const { series: own, path } of placed) {
@@ -435,7 +437,7 @@ class Reader {
             }
             first.set(own.id, path);
             defined(`${path}.format`, () => { checkSeriesCode(own); });
-            defined(path, () => new ChartDefinition({ axis, series: [own] }));
+            defined(path, () => new ChartDefinition({ axis: uncoded, series: [own] }));
         }
         const series = placed.map(p => p.series);
         const linesElement = jsonMember(root, 'referenceLines');
@@ -630,7 +632,7 @@ class Reader {
         return at;
     }
 
-    // A place the spec writes: a category's name, a day, or a number; `undefined` where no point stands at the category. `or` is
+    // A place the spec writes: a category's name, a day or a moment of one, or a number; `undefined` where no point stands at the category. `or` is
     // what else may be said there.
     #writtenPosition(e: JsonValue | undefined, path: string, name: string, across: AxisValues, or = ''): number | undefined {
         if (across === 'labels') {
@@ -640,11 +642,13 @@ class Reader {
             throw refuse(path, `${path} is a category's name${or}.`);
         }
         if (across === 'dates') {
-            const day = typeof e === 'string' ? isoDayNumber(e) : undefined;
-            if (day === undefined) {
-                throw refuse(path, `${path} is a date, such as "2026-07-01"${or}.`);
+            const moment = typeof e === 'string' ? readMoment(e) : undefined;
+            if (moment === undefined) {
+                throw refuse(path, typeof e === 'string' && /T.*(?:Z|[+-]\d{2}:?\d{2})$/u.test(e)
+                    ? `${path} "${e}" names a zone, and a chart's positions have none: write the time as the data's own clock says it, such as "2026-07-01 09:30".`
+                    : `${path} is a date, such as "2026-07-01" or "2026-07-01 09:30"${or}.`);
             }
-            return day;
+            return moment.position;
         }
         if (!(e instanceof JsonNumber) || !Number.isFinite(e.double)) {
             throw refuse(path, `${path} is a number${or}.`);
@@ -1163,10 +1167,10 @@ class Reader {
     #position(value: unknown, values: AxisValues, path: string, handle: string, row: number): number {
         const date = values === 'dates' ? temporalDate(value) : undefined;
         if (date !== undefined) {
-            if (date.ticks % ticksPerDay !== 0n) {
-                throw refuse(path, `${path}: row ${String(row + 1)} of "${handle}" holds ${cellText(value)}, a time of day; a dates axis places days.`);
+            if (finerThanMillisecond(date.ticks)) {
+                this.#remarks.add(`Times of "${handle}" finer than a millisecond stand at their millisecond.`);
             }
-            return Number(date.ticks / ticksPerDay);
+            return positionOfTicks(date.ticks);
         }
         const n = values === 'numbers' ? valueOf(value, path, handle, row) : null;
         if (n !== null) {
@@ -1265,7 +1269,9 @@ function whereOf(e: JsonObject, path: string, handle: string, table: ChartData):
     if (typeof equals !== 'string' && typeof equals !== 'boolean') {
         throw refuse(`${at}.equals`, `${at}.equals is text, or true or false: a number the column holds is written as text, such as "1", and a date as "2026-07-01".`);
     }
-    return { column, equals: typeof equals === 'string' ? equals : cellText(equals) };
+    // A moment is one however it is spelled, `2026-07-01T09:30:00` or `2026-07-01 09:30` (ADR-0816).
+    const moment = typeof equals === 'string' ? readMoment(equals) : undefined;
+    return { column, equals: moment !== undefined ? momentText(moment.position, clockOf(moment.position)) : typeof equals === 'string' ? equals : cellText(equals) };
 }
 
 // The series of the chart a line or an event names by its id.
@@ -1294,20 +1300,14 @@ function eventSeries(m: JsonObject, path: string, read: readonly SeriesRead[]): 
     return id;
 }
 
-// A value as a `where` names it: a date as its day, and any other as a `forecast` names it.
+// A value as a `where` names it: a date as its day, with its time where it has one, and any other as a `forecast` names it.
 function whereText(value: unknown): string {
     const date = temporalDate(value);
-    return date === undefined || date.ticks % ticksPerDay !== 0n ? columnText(value) : isoDate(dateOf(Number(date.ticks / ticksPerDay)));
-}
-
-// The day number of a date written `2026-07-01`, or `undefined` where the text is no such date.
-function isoDayNumber(text: string): number | undefined {
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(text);
-    if (match === null || match[1] === '0000') {
-        return undefined;
+    if (date === undefined) {
+        return columnText(value);
     }
-    const day = dayNumber(Number(match[1]), Number(match[2]), Number(match[3]));
-    return isoDate(dateOf(day)) === text ? day : undefined;
+    const position = positionOfTicks(date.ticks);
+    return momentText(position, clockOf(position));
 }
 
 // The Forecast Parts of a series drawn from these rows (ADR-0812): the rows after one another whose values are one thing.
@@ -1490,7 +1490,7 @@ function writePlaced(value: number | string, kind: PlacedKind | undefined): stri
     if (typeof value === 'string') {
         return value;
     }
-    return kind === 'dates' ? isoDate(dateOf(value)) : roundTrip(value);
+    return kind === 'dates' ? momentText(value, clockOf(value)) : roundTrip(value);
 }
 
 function indexIn(index: ReadonlyMap<number | string, number>, value: number | string): number {

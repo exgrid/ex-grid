@@ -6,7 +6,7 @@ import type { ChartAxis, ChartSeries, ReferenceAxis, ReferenceLine, ReferenceTon
 import { elementAt } from './must';
 import { labelHeight, overlaps, type DrawnColumns, type Rect } from './point-labels';
 import { digitsOfTick, writeTick, writeWithin } from './tick-writing';
-import { ChartRefusedError, toNumber, writePosition } from './values';
+import { ChartRefusedError, toNumber, writePlace } from './values';
 
 /** A Reference Line's ends as numbers, both the same for a line at one value; an end it has not is `undefined`. */
 interface Ends {
@@ -114,7 +114,7 @@ export function sayReference(line: ReferenceLine, write: (value: number) => stri
 
 /** What a Reference Line on the axis of the positions says. */
 export function sayPosition(line: ReferenceLine, axis: ChartAxis): string {
-    return sayReference(line, x => writePosition(axis, x));
+    return sayReference(line, x => writePlace(axis, x));
 }
 
 /** A Reference Line's label as written on the chart, in pixels. */

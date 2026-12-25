@@ -1,4 +1,5 @@
 // The arithmetic the C# engine does in .NET's way, where JavaScript's would land elsewhere.
+import { elementAt } from './must';
 
 /** The nearest whole number, a tie going to the even one: C#'s `Math.Round`. */
 export function roundHalfToEven(value: number): number {
@@ -84,4 +85,19 @@ export function greatest(values: Iterable<number>): number {
         throw new RangeError('There is no greatest of no values.');
     }
     return result;
+}
+
+/** The first index whose value is at or after `x`, in a list in order. */
+export function lowerBound(list: readonly number[], x: number): number {
+    let lo = 0;
+    let hi = list.length;
+    while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (elementAt(list, mid) < x) {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    return lo;
 }

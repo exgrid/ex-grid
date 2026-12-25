@@ -1,4 +1,9 @@
 #nullable enable
+ExChart.Engine.AxisClock
+ExChart.Engine.AxisClock.Day = 0 -> ExChart.Engine.AxisClock
+ExChart.Engine.AxisClock.Millisecond = 3 -> ExChart.Engine.AxisClock
+ExChart.Engine.AxisClock.Minute = 1 -> ExChart.Engine.AxisClock
+ExChart.Engine.AxisClock.Second = 2 -> ExChart.Engine.AxisClock
 ExChart.Engine.AxisTicks.Angle.get -> int
 ExChart.Engine.AxisTicks.Angle.init -> void
 ExChart.Engine.BarRole
@@ -20,6 +25,7 @@ ExChart.Engine.ChangeKeyEntry.Name.get -> string!
 ExChart.Engine.ChangeKeyEntry.Name.init -> void
 ExChart.Engine.ChangeKeyEntry.Role.get -> ExChart.Engine.BarRole
 ExChart.Engine.ChangeKeyEntry.Role.init -> void
+ExChart.Engine.ChartAxis.Clock.get -> ExChart.Engine.AxisClock
 ExChart.Engine.ChartAxis.Down.get -> bool
 ExChart.Engine.ChartAxis.Down.init -> void
 ExChart.Engine.ChartAxis.Groups.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<string!>!>!
@@ -169,6 +175,8 @@ override ExChart.Engine.ReadingTotal.GetHashCode() -> int
 override ExChart.Engine.ReadingTotal.ToString() -> string!
 static ExChart.Engine.ChangeKeyEntry.operator !=(ExChart.Engine.ChangeKeyEntry? left, ExChart.Engine.ChangeKeyEntry? right) -> bool
 static ExChart.Engine.ChangeKeyEntry.operator ==(ExChart.Engine.ChangeKeyEntry? left, ExChart.Engine.ChangeKeyEntry? right) -> bool
+static ExChart.Engine.ChartAxis.PositionOf(System.DateOnly date) -> double
+static ExChart.Engine.ChartAxis.PositionOf(System.DateTime time) -> double
 static ExChart.Engine.DrawnBar.operator !=(ExChart.Engine.DrawnBar left, ExChart.Engine.DrawnBar right) -> bool
 static ExChart.Engine.DrawnBar.operator ==(ExChart.Engine.DrawnBar left, ExChart.Engine.DrawnBar right) -> bool
 static ExChart.Engine.PlacedBar.operator !=(ExChart.Engine.PlacedBar left, ExChart.Engine.PlacedBar right) -> bool

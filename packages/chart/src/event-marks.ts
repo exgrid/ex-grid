@@ -1,7 +1,6 @@
 // What happened, named above the plots (ADR-0815): what may be an Event Mark, which of them stand in the range shown, where
 // each one's dot and name stand in their strip, and what the Notes, the summary and the files say of them. The port of the C#
 // engine's `EventMarks`, held to it by the shared cases under tests/cases/chart/.
-import { dateOf, isoDate } from './day-numbers';
 import { grouped, roundTrip } from './invariant-text';
 import type { Box } from './metrics';
 import type { ChartAxis, ChartSeries, EventMark, ReferenceTone } from './model';
@@ -11,7 +10,7 @@ import type { DrawnCandle } from './price-ranges';
 import type { ReferenceLabel } from './reference-lines';
 import { stepHeight } from './series-drawing';
 import { digitsOfTick, writeTick } from './tick-writing';
-import { toNumber, writePosition } from './values';
+import { isDatePosition, toNumber, writePlace } from './values';
 
 /** Why a chart of `series` on `axis` cannot draw `mark`, or `undefined`. */
 export function eventRefusal(mark: EventMark, axis: ChartAxis, series: readonly ChartSeries[]): string | undefined {
@@ -25,8 +24,8 @@ export function eventRefusal(mark: EventMark, axis: ChartAxis, series: readonly 
     if (!Number.isFinite(mark.at)) {
         return `${where} stands at ${roundTrip(mark.at)}, which is no position.`;
     }
-    if (axis.values === 'dates' && !Number.isInteger(mark.at)) {
-        return `${where} stands at ${roundTrip(mark.at)}, which is no day: a date's position is its whole day number.`;
+    if (axis.values === 'dates' && !isDatePosition(mark.at)) {
+        return `${where} stands at ${roundTrip(mark.at)}, which is no date: a date's position is its day number, from 0001-01-01 to 9999-12-31.`;
     }
     if (axis.values === 'labels' && !(Number.isInteger(mark.at) && mark.at >= 0 && mark.at < axis.labels.length)) {
         return `${where} stands at ${roundTrip(mark.at)}, which is not one of the axis' ${String(axis.labels.length)} labels: a category's position is its index among them.`;
@@ -322,19 +321,9 @@ export function eventMarkAt(strip: EventStrip, x: number, y: number, lineHeight:
         : strip.marks.reduce((best, m, i) => (Math.abs(m.x - x) < Math.abs(elementAt(strip.marks, best).x - x) ? i : best), 0);
 }
 
-// 9999-12-31, the last day a date is written of.
-const lastDay = 3_652_058;
-
-/**
- * An Event Mark's position as it is read: as the axis writes it, but a date in full where the axis writes the day beside it the same, as
- * `mmm yyyy` does, and a number with every digit it has.
- */
+/** An Event Mark's position as it is read: as a place is, and a number with every digit it has. */
 export function eventPosition(axis: ChartAxis, at: number): string {
-    if (axis.values === 'numbers' && axis.formatCode !== undefined) {
-        return writeTick(at, digitsOfTick(at), axis.formatCode);
-    }
-    const written = writePosition(axis, at);
-    return axis.values === 'dates' && [at - 1, at + 1].some(day => day >= 0 && day <= lastDay && writePosition(axis, day) === written) ? isoDate(dateOf(at)) : written;
+    return axis.values === 'numbers' && axis.formatCode !== undefined ? writeTick(at, digitsOfTick(at), axis.formatCode) : writePlace(axis, at);
 }
 
 /** What an Event Mark says of itself: its name and its position. */
