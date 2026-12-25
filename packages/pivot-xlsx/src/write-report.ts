@@ -10,8 +10,8 @@ import {
     type XlsxCellFormat, type XlsxCellInput, type XlsxColumnInput, type XlsxStyles,
 } from '@ex-grid/data-xlsx';
 import {
-    excelFormatCode, isPivotPercentage, pivotReportNumbers, pivotWord, type PivotDisplayRow, type PivotFieldPlacement, type PivotLayout, type PivotReportAnswer,
-    type PivotReportMetadata, type PivotReportSource, type PivotValue,
+    excelFormatCode, isPivotPercentage, pivotReportFilterText, pivotReportNumbers, PivotTableError, type PivotDisplayRow, type PivotFieldPlacement, type PivotLayout,
+    type PivotReportAnswer, type PivotReportMetadata, type PivotReportSource, type PivotValue,
 } from '@ex-grid/pivot-engine';
 import { elementAt } from './must';
 import { roundTrip } from './round-trip';
@@ -107,17 +107,14 @@ class StylePlan {
     }
 }
 
-// What a report filter shows, as Excel shows a page field above a PivotTable: (All) while it hides nothing, the one
-// Item shown, or (Multiple Items). Asking for two Items more than are hidden shows two that are not, where there are two.
-async function filterShows(source: PivotReportSource, metadata: PivotReportMetadata, placement: PivotFieldPlacement,
-    word: (id: string) => string, signal: AbortSignal | undefined): Promise<string> {
-    if (placement.hiddenItems.length === 0) return word('all');
-    const listed = await source.items({ version: metadata.version, field: placement.field, max: placement.hiddenItems.length + 2 }, signal);
-    if (listed.refusal !== undefined) throw new PivotXlsxError('source', listed.refusal.message, listed.refusal);
-    const shown = listed.items.filter(item => !item.isHidden);
-    const [only] = shown;
-    // None shown, over data that no longer holds the one Item shown, is said as the report's own band says it.
-    return shown.length === 1 && only !== undefined ? only.label : word('multiple-items');
+// What a report filter shows, as the engine says it for every file (ADR-0886 section 5), a refusal of its Items this write's.
+async function filterShows(source: PivotReportSource, metadata: PivotReportMetadata, placement: PivotFieldPlacement, signal: AbortSignal | undefined): Promise<string> {
+    try {
+        return await pivotReportFilterText(source, metadata, placement, signal);
+    } catch (error) {
+        if (error instanceof PivotTableError) throw new PivotXlsxError('source', error.message, error.refusal);
+        throw error;
+    }
 }
 
 // A text a cell holds, or the refusal that names it.
@@ -164,8 +161,6 @@ export async function writePivotReportXlsx(source: PivotReportSource, layout: Pi
     if (update.refusal !== undefined) throw new PivotXlsxError('source', update.refusal.message, update.refusal);
     const report: PivotReportAnswer = update;
     const { metadata, rows } = report;
-    const label = metadata.settings.words;
-    const word = (id: string): string => pivotWord(id, label === undefined ? undefined : wordId => label[wordId]);
 
     // ---- The sheet's shape -----------------------------------------------------------------------------
     const filters = metadata.layout.filters;
@@ -208,7 +203,7 @@ export async function writePivotReportXlsx(source: PivotReportSource, layout: Pi
     for (const placement of filters) {
         const field = source.fields.find(candidate => candidate.name === placement.field);
         const caption = cellText(field === undefined ? placement.field : field.caption, () => `The caption of the report filter '${placement.field}'`);
-        const shows = cellText(await filterShows(source, metadata, placement, word, signal), () => `What the report filter '${placement.field}' shows`);
+        const shows = cellText(await filterShows(source, metadata, placement, signal), () => `What the report filter '${placement.field}' shows`);
         filterCells.push({ caption, shows });
         widen(0, textWidth(caption));
         widen(1, textWidth(shows));

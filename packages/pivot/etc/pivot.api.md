@@ -19,9 +19,11 @@ import { PivotDetailsQuery } from '@ex-grid/pivot-engine';
 import type { PivotEntry } from '@ex-grid/pivot-engine';
 import { PivotField } from '@ex-grid/pivot-engine';
 import { PivotFieldItem } from '@ex-grid/pivot-engine';
+import { PivotHtmlOptions } from '@ex-grid/pivot-engine';
 import type { PivotItemKey } from '@ex-grid/pivot-engine';
 import { PivotLabel } from '@ex-grid/pivot-engine';
 import { PivotLayout } from '@ex-grid/pivot-engine';
+import { PivotReportTable } from '@ex-grid/pivot-engine';
 import type { PivotShowValuesAs } from '@ex-grid/pivot-engine';
 import { PivotSlicing } from '@ex-grid/pivot-engine';
 import { PivotSource } from '@ex-grid/pivot-engine';
@@ -393,6 +395,18 @@ export interface PivotPartSlotContext {
 }
 
 // @public
+export class PivotPictureError extends Error {
+    constructor(message: string);
+}
+
+// @public
+export interface PivotPictureOptions {
+    readonly look?: Element;
+    readonly scale?: number;
+    readonly title?: string;
+}
+
+// @public
 export interface PivotRefusedEvent {
     readonly fields: readonly string[];
     readonly message: string;
@@ -420,6 +434,9 @@ export interface PivotReportFilterView {
     readonly open: boolean;
     readonly summary: string;
 }
+
+// @public
+export function pivotReportPicture(table: PivotReportTable, options?: PivotPictureOptions): Promise<Blob>;
 
 // @public
 export interface PivotSelectionChangedEvent {
@@ -586,5 +603,8 @@ export interface PivotViewOptions {
     readonly viewportHeight?: ViewportSize;
     readonly viewportWidth?: ViewportSize;
 }
+
+// @public
+export function printPivotReport(table: PivotReportTable, options?: PivotHtmlOptions): Promise<void>;
 
 ```

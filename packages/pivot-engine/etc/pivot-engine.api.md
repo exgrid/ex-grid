@@ -324,6 +324,17 @@ export class PivotChangeTimes {
 export type PivotColumnRole = 'item' | 'subtotal' | 'grandTotal';
 
 // @public
+export type PivotCsvDelimiter = ',' | ';' | '\t';
+
+// @public
+export interface PivotCsvOptions {
+    readonly delimiter?: PivotCsvDelimiter;
+    readonly filters?: boolean;
+    readonly sanitizeFormulas?: boolean;
+    readonly values?: 'number' | 'text';
+}
+
+// @public
 export class PivotCube {
     holds(layout: PivotLayout): boolean;
     readonly includedRecordCount: number;
@@ -590,6 +601,14 @@ export interface PivotHeaderSpan {
     readonly label: string;
     readonly tier: number;
     readonly tierSpan: number;
+}
+
+// @public
+export interface PivotHtmlOptions {
+    readonly css?: string;
+    readonly orientation?: PivotPaperOrientation;
+    readonly paper?: PivotPaper;
+    readonly title?: string;
 }
 
 // @public
@@ -868,6 +887,12 @@ export class PivotOrderKeyError extends Error {
 export type PivotOrderKeyValue = string | number | bigint | boolean;
 
 // @public
+export type PivotPaper = 'a4' | 'a3' | 'letter' | 'legal';
+
+// @public
+export type PivotPaperOrientation = 'portrait' | 'landscape';
+
+// @public
 export type PivotPart = 'sum' | 'extremes' | 'product' | 'variance' | 'itemTally' | 'numberTally';
 
 // @public
@@ -1037,10 +1062,19 @@ export interface PivotReportCopyResult {
 }
 
 // @public
+export function pivotReportCsv(table: PivotReportTable, options?: PivotCsvOptions): string;
+
+// @public
 export function pivotReportDetailsQuery(metadata: PivotReportMetadata, row: PivotDisplayRow, valueColumn: number, start?: number, count?: number): PivotDetailsQuery;
 
 // @public
+export function pivotReportFilterText(source: PivotReportSource, metadata: PivotReportMetadata, placement: PivotFieldPlacement, signal?: AbortSignal): Promise<string>;
+
+// @public
 export type PivotReportForm = 'compact' | 'outline' | 'tabular';
+
+// @public
+export function pivotReportHtml(table: PivotReportTable, options?: PivotHtmlOptions): string;
 
 // @public
 export interface PivotReportItemsQuery {
@@ -1186,6 +1220,27 @@ export interface PivotReportSummaryResult {
 }
 
 // @public
+export interface PivotReportTable {
+    readonly filters: readonly PivotTableFilter[];
+    readonly headerTiers: readonly (readonly PivotTableHeader[])[];
+    readonly labelHeaders: readonly string[];
+    readonly locale: string | undefined;
+    readonly rows: readonly PivotTableRow[];
+    readonly sourceVersion: string;
+    readonly valueHeaders: readonly string[];
+}
+
+// @public
+export function pivotReportTable(source: PivotReportSource, layout: PivotLayout, options?: PivotReportTableOptions): Promise<PivotReportTable>;
+
+// @public
+export interface PivotReportTableOptions {
+    readonly maxLeaves?: number;
+    readonly settings?: PivotReportSettings;
+    readonly signal?: AbortSignal;
+}
+
+// @public
 export type PivotReportUpdate = PivotReportAnswer | PivotReportRefused;
 
 // @public
@@ -1313,6 +1368,46 @@ export interface PivotSourceRefusal {
 
 // @public
 export type PivotSourceRefusalKind = 'tooManyLeaves' | 'unknownField' | 'aggregationNotOffered' | 'sourceVersionNotHeld' | 'pathsNotExcluded' | 'groupsNotOffered' | 'fieldNotGroupable';
+
+// @public
+export class PivotTableError extends Error {
+    constructor(message: string, refusal?: PivotReportRefusal);
+    readonly refusal: PivotReportRefusal | undefined;
+}
+
+// @public
+export interface PivotTableFilter {
+    readonly caption: string;
+    readonly shows: string;
+}
+
+// @public
+export interface PivotTableHeader {
+    readonly columnCount: number;
+    readonly firstColumn: number;
+    readonly label: string;
+    readonly rowCount: number;
+}
+
+// @public
+export interface PivotTableLabel {
+    readonly indent: number;
+    readonly text: string;
+}
+
+// @public
+export interface PivotTableRow {
+    readonly labels: readonly PivotTableLabel[];
+    readonly role: PivotRowRole;
+    readonly values: readonly PivotTableValue[];
+}
+
+// @public
+export interface PivotTableValue {
+    readonly kind: 'number' | 'error' | 'empty';
+    readonly raw: string;
+    readonly text: string;
+}
 
 // @public
 export function pivotTakesBaseField(showValuesAs: PivotShowValuesAs): boolean;

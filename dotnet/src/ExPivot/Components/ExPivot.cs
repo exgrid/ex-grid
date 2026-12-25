@@ -1140,6 +1140,86 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
         return fingerprinted != path ? fingerprinted : $"{path}?v={version}";
     }
 
+    /// <summary>
+    /// Prints the whole report under the layout on screen, every row and column of it, in the browser (ADR-0886): the page
+    /// around the pivot is not printed. The reader saves a PDF from the same dialog. The report is cut to
+    /// <see cref="PivotHtmlOptions.Paper"/>, A4 unless set, so that no column is lost at the page's edge.
+    /// </summary>
+    /// <param name="options">The title, the paper and further CSS.</param>
+    /// <returns>A task done once the browser is done with its dialog, printed or not; which of the two, no browser
+    /// says.</returns>
+    /// <exception cref="PivotTableException">The source refused the report.</exception>
+    /// <exception cref="InvalidOperationException">The pivot is not on screen: it has not attached yet, or was
+    /// disposed.</exception>
+    public async Task PrintAsync(PivotHtmlOptions? options = null)
+    {
+        options ??= new PivotHtmlOptions();
+        var refused = await OnScreen().InvokeAsync<string?>("print", Timeout.InfiniteTimeSpan, Json(json =>
+        {
+            json.WriteStartObject();
+            if (options.Title is { } title)
+                json.WriteString("title", title);
+            if (options.Paper is { } paper)
+                json.WriteString("paper", Camel(paper));
+            json.WriteString("orientation", Camel(options.Orientation));
+            json.WriteString("css", options.Css);
+            json.WriteEndObject();
+        }));
+        if (refused is not null)
+        {
+            using var why = JsonDocument.Parse(refused);
+            throw NotWritten(why.RootElement);
+        }
+    }
+
+    /// <summary>
+    /// Paints the whole report under the layout on screen to a PNG, in the colours and the font this pivot has on the page
+    /// (ADR-0886). Delivering the picture is the application's, as it is for a file.
+    /// </summary>
+    /// <param name="options">The title and the scale.</param>
+    /// <returns>The PNG's bytes.</returns>
+    /// <exception cref="PivotTableException">The source refused the report.</exception>
+    /// <exception cref="PivotPictureException">The picture is larger than a browser's canvas holds.</exception>
+    /// <exception cref="InvalidOperationException">The pivot is not on screen: it has not attached yet, or was
+    /// disposed.</exception>
+    public async Task<byte[]> PictureAsync(PivotPictureOptions? options = null)
+    {
+        options ??= new PivotPictureOptions();
+        if (options.Scale is { } asked && !(asked > 0 && double.IsFinite(asked)))
+            throw new ArgumentOutOfRangeException(nameof(options), asked, "A picture's scale is above 0.");
+        var pivot = OnScreen();
+        using var answer = JsonDocument.Parse(await pivot.InvokeAsync<string>("picture", Timeout.InfiniteTimeSpan, Json(json =>
+        {
+            json.WriteStartObject();
+            if (options.Title is { } title)
+                json.WriteString("title", title);
+            if (options.Scale is { } scale)
+                json.WriteNumber("scale", scale);
+            json.WriteEndObject();
+        })));
+        if (!answer.RootElement.TryGetProperty("picture", out var number))
+            throw NotWritten(answer.RootElement);
+        // As a stream, since a circuit's hub limits a message's size and a picture is larger.
+        await using var png = await pivot.InvokeAsync<IJSStreamReference>("takePicture", number.GetInt32());
+        await using var stream = await png.OpenReadStreamAsync(maxAllowedSize: png.Length);
+        using var bytes = new MemoryStream();
+        await stream.CopyToAsync(bytes);
+        return bytes.ToArray();
+    }
+
+    private IJSObjectReference OnScreen() => _pivot is { } pivot && !_disposed ? pivot
+        : throw new InvalidOperationException("The pivot is not on screen: a report is printed or painted once the component has rendered in the browser, and until it is disposed.");
+
+    private static Exception NotWritten(JsonElement why)
+    {
+        var message = Text(why.GetProperty("message"));
+        if (Text(why.GetProperty("refused")) == "picture")
+            return new PivotPictureException(message);
+        return new PivotTableException(message, why.TryGetProperty("kind", out var named) && Enum.TryParse<PivotReportRefusalKind>(Text(named), ignoreCase: true, out var kind)
+            ? new PivotReportRefusal(kind, message, why.TryGetProperty("field", out var field) ? Text(field) : null)
+            : null);
+    }
+
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {

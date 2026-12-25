@@ -2,9 +2,10 @@ import { useMemo, useRef, useState, type ReactElement } from 'react';
 import { GridSource, type GridColumn } from '@ex-grid/core';
 import { decimalText, type SnapshotDecimal } from '@ex-grid/data';
 import {
-    RecordPivotSource, japanesePivotWords, readPivotLayoutJson, writePivotLayoutJson, type PivotLayout, type PivotSource,
+    LocalPivotReportSource, RecordPivotSource, japanesePivotWords, pivotReportTable, readPivotLayoutJson, writePivotLayoutJson, type PivotLayout,
+    type PivotReportTable, type PivotSource,
 } from '@ex-grid/pivot-engine';
-import type { PivotShowDetailsEvent } from '@ex-grid/pivot';
+import { PivotPictureError, pivotReportPicture, printPivotReport, type PivotShowDetailsEvent } from '@ex-grid/pivot';
 import { ExGrid } from '@ex-grid/react';
 import { ExPivot } from '@ex-grid/pivot-react';
 import { Temporal } from 'temporal-polyfill';
@@ -55,6 +56,7 @@ interface Details {
  * layout and Excel's Japanese words (ADR-0059, ADR-0061, ADR-0370 section 3). ?details=dialog opens Show Details in a
  * dialog, and ?details=page hands the records to the page (ADR-0063); ?second=1 adds a second pivot over the same
  * trades (ADR-0061); ?first=held holds the source's answers until "Answer the first report" is pressed (ADR-0360);
+ * ?scale= is the scale its picture is painted at, the screen's unless given (ADR-0886);
  * ?place=side stands the Field List in a panel of the page's own, at the left, while it is shown (ADR-0784). */
 export function Pivot(): ReactElement {
     const asked = useQuery('trades');
@@ -123,6 +125,30 @@ export function Pivot(): ReactElement {
         };
         return (event: PivotShowDetailsEvent): void => { void show(event); };
     }, [detailsAsked]);
+    const scaleAsked = useQuery('scale');
+    const [written, setWritten] = useState('Nothing printed or painted.');
+    // The whole report under the layout on screen, read once for the print or the picture (ADR-0886).
+    const write = async (to: (table: PivotReportTable) => Promise<string>): Promise<void> => {
+        const reports = new LocalPivotReportSource(source);
+        try {
+            setWritten(await to(await pivotReportTable(reports, layout, { settings: { locale: 'en-US' } })));
+        } catch (error) {
+            if (!(error instanceof PivotPictureError)) throw error;
+            setWritten(error.message);
+        } finally {
+            reports.dispose();
+        }
+    };
+    const print = async (table: PivotReportTable): Promise<string> => {
+        await printPivotReport(table, { title: 'P&L <by desk>' });
+        return 'Printed.';
+    };
+    const paint = async (table: PivotReportTable): Promise<string> => {
+        const look = document.querySelector('.ex-pivot');
+        const picture = await pivotReportPicture(table, { ...(look === null ? {} : { look }), ...(scaleAsked === undefined ? {} : { scale: Number(scaleAsked) }) });
+        const { width, height } = await createImageBitmap(picture);
+        return `A picture of ${String(width)} by ${String(height)} pixels.`;
+    };
     const words = japanese ? { label: japanesePivotWords } : {};
     return (
         <>
@@ -155,6 +181,8 @@ export function Pivot(): ReactElement {
                         Answer the first report
                     </button>
                 )}
+                <button id="pivot-print" type="button" onClick={() => { void write(print); }}>Print</button>
+                <button id="pivot-picture" type="button" onClick={() => { void write(paint); }}>Paint a picture</button>
                 <button id="pivot-words" type="button" onClick={() => { setJapanese(!japanese); }}>
                     {japanese ? 'English words' : '日本語 (Excel\'s Japanese words)'}
                 </button>
@@ -164,6 +192,7 @@ export function Pivot(): ReactElement {
                 <span id="pivot-status">
                     {changes} changes made in the pane; {saved === undefined ? 'no layout saved.' : `the saved layout is ${count(saved.length)} characters of JSON.`}
                 </span>{' '}
+                <span id="pivot-written">{written}</span>{' '}
                 <span id="pivot-field-list-status">Field List shown: {showFieldList ? 'True' : 'False'}</span>
             </p>
             {placed && showFieldList ? <aside id="pivot-place" ref={setPlace} style={{ float: 'left', width: 280, height: 500 }} /> : null}

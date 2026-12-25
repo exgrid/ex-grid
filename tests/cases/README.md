@@ -1067,6 +1067,15 @@ is answered in turn:
 
 A report source's refusal is `{"refused": kind, "field", "saying"}`; what it throws is a refusal as above.
 
+### `pivotReportFile`
+
+A whole report read and written as text ([ADR-0886](../../docs/adr/0886-a-report-leaves-as-csv-as-a-page-to-print-and-as-a-picture-from-one-table-read-whole.md)):
+xUnit runs it against ExPivot.Engine (`dotnet/tests/ExPivot.Engine.Tests/Cases/PivotReportFileCaseTests.cs`), which writes the
+answers with `EXGRID_WRITE_PIVOT_CASES=1`, and Vitest against `@ex-grid/pivot-engine` (`packages/pivot-engine/test/report-files.test.ts`).
+A case names its data, `locale`, `words`, `today` and `maxLeaves` as a report source's do, its `layout`, and in `csv` and `html`
+the options of each file it is written as. It is answered by `csv` and `html`, the texts in that order, or by `refused`, the
+kind of the source's refusal or `argument`, with what it says.
+
 ### `pivotXlsx` and `pivotXlsxFormat`
 
 A Pivot Report written to `.xlsx` as the cells it shows (ADR-0640): xUnit runs them against ExPivot.Xlsx
