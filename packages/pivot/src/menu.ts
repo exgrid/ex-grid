@@ -5,6 +5,7 @@
 
 import { SlotMount, ViewListeners, type PivotChromeSlot, type PivotMenuCommand, type PivotMenuSlotContext, type PivotMenuView } from './chrome';
 import type { PivotScreenWords } from './words';
+import { isImeKey } from './ime-key';
 
 export type { PivotMenuCommand } from './chrome';
 
@@ -31,7 +32,7 @@ export function popupFrame(document: Document, place: PivotMenuPlace, role: 'men
     frame.tabIndex = -1;
     frame.setAttribute('data-ex-claims', '');
     frame.addEventListener('keydown', event => {
-        if (event.key !== 'Escape' || event.ctrlKey || event.altKey || event.metaKey) return;
+        if (event.key !== 'Escape' || isImeKey(event) || event.ctrlKey || event.altKey || event.metaKey) return;
         // While a popup of a Chrome's own is open in the frame, Escape is that popup's (ADR-0039).
         if (innerPopupOpen?.() === true) return;
         event.preventDefault();

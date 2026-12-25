@@ -71,7 +71,10 @@ for (const source of sources) {
         bundle: false,
         minify: true,
         format: isScript ? 'esm' : undefined,
-        target: 'esnext',
+        // Nothing is rewritten for an older browser but what the prefix of Safari 26 needs: it reads `user-select` as
+        // `-webkit-user-select` alone, until 27.3, and the packages' stylesheets reach a Blazor page as they are, with
+        // no bundler of the application's to add it.
+        target: ['esnext', 'safari26'],
         charset: 'utf8',
         legalComments: 'none',
         banner: { [extension.slice(1)]: banner },

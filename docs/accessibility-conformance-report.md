@@ -54,8 +54,8 @@ checked by hand in Chromium on 2026-12-14 where a row says so.
 - **Contrast** of the tokens the components define was measured against the surfaces they are drawn on
   (ADR-0029, ADR-0030, UX-9). A developer's own tokens, palette or theme are theirs.
 - **Browsers**: the Chromium browsers the packages support (Chrome and Edge,
-  [ADR-0017](adr/0017-target-chromium-browsers-only.md)). Firefox and Safari are not supported and were not
-  evaluated.
+  [ADR-0017](adr/0017-target-chromium-browsers-only.md)). Safari on a Mac has been supported since 2026-12-25 and
+  was not evaluated, VoiceOver included. Firefox is not supported and was not evaluated.
 - **What is not evaluated**: the Mantine and MUI components themselves under forced colours, which are their
   design systems' (what the Wrappers mark by a ground is restated, ADR-0583); touch input with assistive
   technology; any developer's page.

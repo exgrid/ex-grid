@@ -168,21 +168,21 @@ test('item 2: Ctrl+Shift+Right from inside a row block selects to its end, then 
 test('item 3: a column letter selects the column, Shift+click extends, the Focus on the top visible row (ADR-0050 §1, ADR-0052, ticket 06) @behaviour', async ({ page }) => {
     const header = (letter) => sheet(page).locator('.ex-header-cell', { hasText: new RegExp(`^${letter}$`) });
     await click(page, 'C3');
-    await header('B').click({ force: true });
+    await pressAt(header('B'));
     await expectSelection(page, 'B1', 'B1048576');
     await expectActive(page, 'B1');
-    await header('D').click({ force: true, modifiers: ['Shift'] });
+    await pressAt(header('D'), { modifiers: ['Shift'] });
     await expectSelection(page, 'B1', 'D1048576');
     await expectActive(page, 'B1');
     // The other way round, the Focus stays on the first column clicked: D1 in Excel.
-    await header('D').click({ force: true });
-    await header('B').click({ force: true, modifiers: ['Shift'] });
+    await pressAt(header('D'));
+    await pressAt(header('B'), { modifiers: ['Shift'] });
     await expectSelection(page, 'B1', 'D1048576');
     await expectActive(page, 'D1');
     // Scrolled to row 100, Excel's Focus is D100: the top visible row, not row 1.
     await scrollRowToTop(sheet(page), 99);
     await expect(cell(page, 'A100')).toBeVisible();
-    await header('D').click({ force: true });
+    await pressAt(header('D'));
     await expectActive(page, 'D100');
 });
 
@@ -203,7 +203,7 @@ test('item 4: a row number selects the row, Shift+click extends, the Focus in th
 
 test('item 5: the corner selects every cell, the Focus on the top-left visible cell (ADR-0050 §1, ADR-0052, ticket 06) @behaviour', async ({ page }) => {
     await click(page, 'C3');
-    await sheet(page).locator('.ex-headings-corner').click({ force: true });
+    await pressAt(sheet(page).locator('.ex-headings-corner'));
     await expectSelection(page, 'A1', 'XFD1048576');
     await expectActive(page, 'A1');
     // Scrolled to row 100 (and column C in Excel), Excel's Focus was the top-left visible cell.
@@ -211,7 +211,7 @@ test('item 5: the corner selects every cell, the Focus on the top-left visible c
     await click(page, 'C3');
     await scrollRowToTop(sheet(page), 99);
     await expect(cell(page, 'A100')).toBeVisible();
-    await sheet(page).locator('.ex-headings-corner').click({ force: true });
+    await pressAt(sheet(page).locator('.ex-headings-corner'));
     await expectSelection(page, 'A1', 'XFD1048576');
     await expectActive(page, 'A100');
 });

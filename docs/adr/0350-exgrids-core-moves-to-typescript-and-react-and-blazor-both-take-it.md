@@ -443,6 +443,13 @@ than its spelling, Blazor's surface follows it under section 14.
   cancelled with an `AbortSignal`. A `rows` option is sugar for `GridSource.from(rows)`. C#'s second
   route, a Window, its start and a total count passed straight to the grid, is not carried over: two
   routes to one thing are two sets of rules to keep in step.
+  *(2026-12-25: a list a source holds or hands out is frozen up to 1,000 items and not beyond
+  (`packages/core/src/frozen-list.ts`). JavaScriptCore, Safari's engine, freezes a list item by item, 64 to 70 ms for
+  100,000 on the machine it was measured on, and reads it about ten times slower from then on. A source of a million
+  rows froze several such lists at every Change Batch, and the grid stood still for 2.6 s each time; without it the
+  batch takes about a millisecond, as it did in Chrome all along. A longer list is `readonly` to the type checker, and
+  whoever writes to one all the same is not told. Rejected: freezing in Chrome alone, since a Consumer would then be
+  told in one browser of what another lets pass.)*
 - **A Number is `number | bigint`.** A `bigint` is held exactly, as C# holds a long, and a `number` is
   read as C# reads a double into a decimal (ADR-0023), so the two cores order and match the same values
   alike. A Summary's Sum is computed exactly, by counting decimal places, as C#'s decimal sums: never

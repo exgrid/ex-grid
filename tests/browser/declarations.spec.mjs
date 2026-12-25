@@ -5,7 +5,7 @@ import {
     sheet, positions, openSheet, cell, clickCell, clickBarEnd, editor, bar, nameBox, expectFocusAt, goTo, enter,
     expectCovers, boxOf, readClipboard, candidates, typeSteadily, pressCell, expectSelectionIsCell, expectCaretShown,
     stretchesOf,
-    pressAt,
+    pressAt, enterText,
 } from './sheet-helpers.mjs';
 
 // The ExGrid declarations of ADR-0050, ADR-0051 and ADR-0057 (§26, DC-*), as ExSheet declares them on
@@ -542,7 +542,7 @@ for (const chrome of ['builtin', 'mud']) {
             await pressCell(grid, 'D10');
             await clickBarEnd(grid);
             await expect(bar(grid)).toBeFocused();
-            await page.keyboard.insertText(typed);
+            await enterText(page, typed);
             await expect(bar(grid)).toHaveValue(typed);
             await expectCaretShown(bar(grid), { scrolled: true }, 'typed into the bar');
 

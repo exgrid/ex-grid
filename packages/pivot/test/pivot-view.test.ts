@@ -2177,6 +2177,18 @@ describe('ExPivot\'s panels (ADR-0061)', () => {
         expect(changed).toHaveLength(0);
     });
 
+    // Safari tells the Escape that lets a conversion go after compositionend: isComposing false, and the code 229.
+    it('ADR-0080: the Escape an IME lets a composition go with keeps the panel it is typed in open', async () => {
+        const { root } = mount({ source: local(), layout: byRegion });
+        await settled();
+        entryButton(root, 'rows', 0).click();
+        command(root, 'Field Settings…').click();
+        for (const isComposing of [true, false]) {
+            panel(root).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, isComposing, keyCode: 229 }));
+            expect(root.querySelector('.ex-pivot-popup')).not.toBeNull();
+        }
+    });
+
     it('ADR-0061: OK with nothing changed asks nothing, and the entry pressed under a panel opens its menu in the panel\'s place', async () => {
         const changed: PivotLayout[] = [];
         const { root } = mount({ source: local(), layout: byRegion, onLayoutChanged: event => changed.push(event.layout) });

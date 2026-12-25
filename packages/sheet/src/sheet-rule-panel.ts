@@ -17,6 +17,7 @@ import {
     type SheetRuleBar, type SheetRuleDraft, type SheetRuleField, type SheetRulePlace, type SheetRulePoint, type SheetRuleStep,
 } from './sheet-rules';
 import type { SheetRuleAverage, SheetRuleLabel, SheetRuleSubject, SheetRuleType, SheetRuleWord, SheetWords } from './sheet-words';
+import { isImeKey } from './ime-key';
 
 const ruleTypes: readonly SheetRuleType[] = ['colourScale', 'dataBar', 'iconSet', 'cells', 'top', 'average', 'duplicate', 'formula'];
 const subjects: readonly SheetRuleSubject[] = ['value', 'text', 'date', 'blank', 'notBlank', 'error', 'notError'];
@@ -81,7 +82,7 @@ export class SheetRuleForm {
         this.element.addEventListener('input', () => { this.#refusal.textContent = ''; });
         // Enter is OK wherever the keyboard stands but on a button, which Enter presses, as Excel's dialog takes it.
         this.element.addEventListener('keydown', event => {
-            if (event.key !== 'Enter' || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+            if (event.key !== 'Enter' || isImeKey(event) || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
             if (event.target instanceof HTMLButtonElement) return;
             event.preventDefault();
             this.#ok();
@@ -544,7 +545,7 @@ export class SheetRulesManager {
         this.#contents = [bar, this.#list, foot];
         // Escape while a rule is written goes back to the list, which the frame leaves to these contents then.
         this.element.addEventListener('keydown', event => {
-            if (event.key !== 'Escape' || event.isComposing || this.#form === undefined) return;
+            if (event.key !== 'Escape' || isImeKey(event) || this.#form === undefined) return;
             event.preventDefault();
             event.stopPropagation();
             this.#back();
@@ -609,7 +610,7 @@ export class SheetRulesManager {
     }
 
     #onListKey(event: KeyboardEvent): void {
-        if (event.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || this.#rules.length === 0) return;
+        if (isImeKey(event) || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || this.#rules.length === 0) return;
         const last = this.#rules.length - 1;
         const to = { ArrowUp: Math.max(0, this.#chosen - 1), ArrowDown: Math.min(last, this.#chosen + 1), Home: 0, End: last }[event.key];
         if (to !== undefined) this.#focusRule(to);

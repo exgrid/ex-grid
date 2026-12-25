@@ -407,6 +407,10 @@ jobs:
       - name: Lint, held to its own fixtures first
         run: npm run lint
 
+      # Nothing the oldest Safari supported lacks (ADR-0017): layer 3 meets a newer one, once a day.
+      - name: Refuse what a supported Safari does not have
+        run: npm run compat
+
       - name: Build, and hold each package's public surface to its report
         run: npm run build
 

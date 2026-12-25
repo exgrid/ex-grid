@@ -46,7 +46,8 @@
         </p>
         <p>
             A web font that loads after the first paint is read again once, and the grids that use it redraw their
-            <code>####</code>; one that fails to load is told to <code>OnFontProblem</code>, while the grid keeps the
+            <code>####</code>; one that fails to load is told to <code>OnFontProblem</code> (not in Safari, which does not
+            say that a font failed), while the grid keeps the
             widths of the face the browser fell back to, which is the face it paints. A size whose line, 1.2 times the
             size, is taller than the row or the header is refused by name: give a taller <code>RowHeight</code> and
             <code>HeaderHeight</code>, or a smaller font. A family that is blank or holds <code>; { } &lt; &gt; \</code> is

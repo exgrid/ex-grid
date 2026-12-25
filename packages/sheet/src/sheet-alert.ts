@@ -4,6 +4,7 @@
 // the grid waits. It has one answer: the first given.
 
 import { elementAt } from './must';
+import { isImeKey } from './ime-key';
 
 /** What the user answers: the entry goes in, the editor keeps the text, or the edit ends without it. */
 export type SheetAlertAnswer = 'enter' | 'edit' | 'drop';
@@ -78,7 +79,7 @@ export class SheetAlert {
     #onKey(event: KeyboardEvent, buttons: readonly SheetAlertButton[]): void {
         // Nothing pressed here is the grid's, or a shortcut's of the page's around the Sheet.
         event.stopPropagation();
-        if (event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
+        if (isImeKey(event) || event.ctrlKey || event.altKey || event.metaKey) return;
         const { key } = event;
         const at = this.#buttons.findIndex(button => button === event.target);
         const step = key === 'Tab' ? (event.shiftKey ? -1 : 1) : key === 'ArrowRight' || key === 'ArrowDown' ? 1 : key === 'ArrowLeft' || key === 'ArrowUp' ? -1 : 0;

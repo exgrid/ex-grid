@@ -46,7 +46,7 @@ internal static class RoadmapByHand
             ["ExGrid", "ExSheet", "ExPivot"], ["ADR-0031"]),
         new("A stacked layout on a narrow box: rows as cards, columns hidden or squeezed to fit. The grid stays a grid at every width, its columns reached by scrolling, as Excel's own mobile applications keep it.",
             ["ExGrid", "ExSheet", "ExPivot"], ["ADR-0045"]),
-        new("Safari and Firefox on a desktop. Chrome and Edge are the desktop browsers the family is built for and verified on.",
+        new("Firefox. Chrome, Edge and Safari are the desktop browsers the family is built for and verified on.",
             ["ExGrid", "ExSheet", "ExPivot"], ["ADR-0017"]),
         new("The grid sorting, filtering or grouping rows itself. The Consumer, or a bundled source such as GridSource.From, decides the rows and their order, and the grid shows them as given.",
             ["ExGrid"], ["ADR-0001"]),

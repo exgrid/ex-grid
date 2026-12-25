@@ -35,7 +35,7 @@ published.
 
 ## Requirements
 
-The .NET 10 SDK or newer. Chrome and Edge are the browsers the family supports.
+The .NET 10 SDK or newer. Chrome, Edge, and Safari 26 or later on a Mac are the browsers the family supports.
 
 ## License
 

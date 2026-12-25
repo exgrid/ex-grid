@@ -11,6 +11,7 @@
 import type { FilterOperator, FilterSpec } from '../query/filter';
 import type { FilterPanelCondition, FilterPanelModel, FilterPanelValueList } from '../chrome/filter-panel-model';
 import { filterPanelLabelIds, operatorLabelId, periodLabelId } from '../chrome/filter-panel-words';
+import { isImeKey } from './ime-key';
 
 export type { FilterPanelColumn, FilterUi } from '../chrome/filter-panel-model';
 
@@ -184,7 +185,7 @@ export class FilterPanel implements FilterPlace {
         // Excel's letters act on the list as on the commands (ADR-0044): S, O and C run their command, E goes
         // back to the search box. Every other key is the list's own.
         entries.addEventListener('keydown', event => {
-            if (event.key.length !== 1 || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
+            if (event.key.length !== 1 || event.ctrlKey || event.altKey || event.metaKey || isImeKey(event)) return;
             this.#answers.answered();
             if (this.#answers.letter(event.key)) event.preventDefault();
         });

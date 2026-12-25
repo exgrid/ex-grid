@@ -1,6 +1,6 @@
 import { test, expect, alterPage, setRoundTrip, circuitQuiet, chromeHost } from './fixtures.mjs';
 import { pixelsApart, stillPictures } from './pixels.mjs';
-import { sheet, cell, pressCell, editor, bar, clickBarEnd, boxOf, typeSteadily, stretchesOf } from './sheet-helpers.mjs';
+import { sheet, cell, pressCell, editor, bar, clickBarEnd, boxOf, typeSteadily, stretchesOf, enterText } from './sheet-helpers.mjs';
 
 // The coloured text in the editor (ADR-0057, "The coloured text is a layer that shows only while it
 // is up to date"; DC-47, DC-48), as ExSheet declares its References on /sheet, under the built-in
@@ -194,7 +194,7 @@ for (const chrome of ['builtin', 'mud']) {
     // opened on the text the field already shows changes nothing in the field: the listener hears
     // the Cell Editor take DOM focus, and the Formula Bar's layer, which stands empty while no edit
     // is open, being given the edit's text.
-    test(`DC-47: an edit opened on a Formula, by F2 or by a press into the Formula Bar, is coloured in that surface before anything is typed, and the other stays plain (${chrome} Chrome) ${chromeHost(chrome)}`, async ({ page }) => {
+    test(`DC-47: an edit opened on a Formula, by F2 or by a press into the Formula Bar, is coloured in that surface before anything is typed, and the other stays plain (${chrome} Chrome) ${chromeHost(chrome)}`, async ({ page, browserName }) => {
         await underChrome(page, chrome);
         const grid = sheet(page);
         await pressCell(grid, 'D2');
@@ -211,7 +211,8 @@ for (const chrome of ['builtin', 'mud']) {
             selected: getComputedStyle(input, '::selection').webkitTextFillColor,
         }));
         expect(kept.caret).not.toBe(TRANSPARENT);
-        expect(kept.selected).not.toBe(TRANSPARENT);
+        // WebKit answers an <input>'s ::selection with the field's own style, whatever the rule says.
+        if (browserName !== 'webkit') expect(kept.selected).not.toBe(TRANSPARENT);
         await page.keyboard.press('Escape');
         await expect(editor(grid)).toHaveCount(0);
         await expectPlain(bar(grid), '=B2*C2');
@@ -520,7 +521,7 @@ async function editFormula(page, chrome, surface) {
         await clickBarEnd(grid);
     }
     await expect(field).toBeFocused();
-    await page.keyboard.insertText(FORMULA);
+    await enterText(page, FORMULA);
     await expectColoured(field, FORMULA);
     await overlayDrawingWays(page);
     return { grid, field };

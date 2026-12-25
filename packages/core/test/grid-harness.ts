@@ -209,7 +209,7 @@ export class Told implements BrowserReports {
 
     readonly #fontLoad = new Set<(report: FontLoadReport) => void>();
 
-    observeFontLoading(_element: HTMLElement, tell: (report: FontLoadReport) => void): () => void {
+    observeFontLoading(_element: HTMLElement, _key: FontKey, tell: (report: FontLoadReport) => void): () => void {
         this.#fontLoad.add(tell);
         return () => { this.#fontLoad.delete(tell); };
     }

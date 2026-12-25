@@ -68,11 +68,15 @@ export function decodePng(buffer) {
  * CSS px; `across` and `down` answer the device pixels along a line through the region.
  */
 export async function painted(page, { x, y, width, height }) {
-    const clip = { x, y, width, height };
+    // Chromium's picture begins at the fraction asked for. WebKit moves a clip to whole pixels and does not say which
+    // way, so it is asked for whole ones, around the region.
+    const whole = page.context().browser().browserType().name() === 'webkit';
+    const [left, top] = whole ? [Math.floor(x), Math.floor(y)] : [x, y];
+    const clip = whole ? { x: left, y: top, width: Math.ceil(x + width) - left, height: Math.ceil(y + height) - top } : { x, y, width, height };
     const image = decodePng(await page.screenshot({ clip, scale: 'device', animations: 'disabled', caret: 'hide' }));
-    const scale = image.width / width;
-    const col = (px) => Math.min(image.width - 1, Math.max(0, Math.floor((px - x) * scale)));
-    const row = (py) => Math.min(image.height - 1, Math.max(0, Math.floor((py - y) * scale)));
+    const scale = image.width / clip.width;
+    const col = (px) => Math.min(image.width - 1, Math.max(0, Math.floor((px - left) * scale)));
+    const row = (py) => Math.min(image.height - 1, Math.max(0, Math.floor((py - top) * scale)));
     return {
         scale,
         at: (px, py) => image.at(col(px), row(py)),
@@ -443,8 +447,9 @@ export function pixelsApart(a, b, threshold) {
 // kept except the test's own mark and Playwright's preparation for a screenshot, and so is every
 // scroll. Playwright makes the caret transparent on every field with an inline style before a
 // shot, and writes back what was there after it — which leaves `style=""` where there was none;
-// given the screenshot option `style`, it also lays a <style> under <html> for the shot.
-function watchThePage(marked, mark) {
+// given the screenshot option `style`, it also lays a <style> under <html> for the shot. In WebKit it hides the caret with
+// a <style> in the head instead (`headIsPlaywrights`).
+function watchThePage(marked, [mark, headIsPlaywrights]) {
     const records = [];
     const observer = new MutationObserver((list) => records.push(...list));
     observer.observe(document, {
@@ -495,7 +500,7 @@ function watchThePage(marked, mark) {
                         + `${clip(record.target.getAttribute(record.attributeName))} now`);
                 } else if (record.type === 'childList') {
                     const nodes = [...record.addedNodes, ...record.removedNodes];
-                    const playwrights = record.target === document.documentElement
+                    const playwrights = (record.target === document.documentElement || (headIsPlaywrights && record.target === document.head))
                         && nodes.every((node) => node.nodeName === 'STYLE' && !node.isConnected);
                     if (!playwrights) {
                         changes.push(`children of ${name(record.target)}: ${record.addedNodes.length} added, `
@@ -540,10 +545,11 @@ export async function stillPictures(subject, {
     shoot = (thing) => thing.screenshot({ animations: 'disabled', caret: 'hide' }),
 }) {
     const page = subject.page();
+    const webkit = page.context().browser().browserType().name() === 'webkit';
     const seen = [];
     for (let attempt = 1; attempt <= attempts; attempt++) {
         await circuitQuiet();
-        const watch = await on.evaluateHandle(watchThePage, mark);
+        const watch = await on.evaluateHandle(watchThePage, [mark, webkit]);
         const pictures = {};
         let changes;
         try {

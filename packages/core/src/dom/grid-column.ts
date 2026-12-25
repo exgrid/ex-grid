@@ -4,6 +4,7 @@
 
 import type { EditVerdict } from '../cells/edit-intent';
 import type { CellAlign, CellTone } from '../paint/cell-classes';
+import { frozenList } from '../frozen-list';
 import { ColumnWidth, ColumnWidthSpec } from '../columns/column-width';
 import { hashesWhenOverflowing } from '../columns/overflow-rules';
 import type { ComputedColumnDefinition } from '../columns/computed-columns';
@@ -250,7 +251,7 @@ export function resolveColumns<Row>(columns: readonly GridColumn<Row>[]): readon
     if (!Array.isArray(given)) throw new TypeError('The columns are an array of columns, in display order.');
     const names = new Set<string>();
     let marking: string | undefined;
-    return Object.freeze(columns.map((column, index) => {
+    return frozenList(columns.map((column, index) => {
         // Checked as an untyped caller may hand it, where it arrives (CONVENTIONS.md).
         const { name, value, align, headerAlign, header, type, editable, validate, filterUi, actions, actionAvailable, template, queryable, mark, tone }: {
             readonly name: unknown; readonly value: unknown; readonly align?: unknown; readonly headerAlign?: unknown; readonly header?: unknown; readonly type: unknown;

@@ -10,6 +10,7 @@
 // Nothing here recurses: a chain of parents as long as the data is a tree too.
 
 import { AggregateAccumulator, aggregatePartsOf, type Aggregation, type AggregateResult } from '@ex-grid/data';
+import { frozenList } from '../frozen-list';
 import { defined, itemAt } from '../must';
 import type { QueryColumn } from '../query/columns';
 import { rowOrder } from '../query/query-engine';
@@ -249,7 +250,7 @@ export class RowTreeArranger<Row> {
         const left = this.#tree.filterKeeps === 'branches' && result.length < base.length ? order.filter(each => each.left).map(each => each.row) : result;
         // Taken in only once every row was made: a parentRow that throws leaves what was kept as it was.
         this.#held = { base, placed };
-        return { rows, signs, left, spans: this.#tree.holdParentRows === false ? undefined : Object.freeze({ levels: deepest, spans: Object.freeze(spans) }) };
+        return { rows, signs, left, spans: this.#tree.holdParentRows === false ? undefined : Object.freeze({ levels: deepest, spans: frozenList(spans) }) };
     }
 
     // Says of every row whether it is left, shown and open, and takes over the nodes and rows of the arrangement before
@@ -382,7 +383,7 @@ function nodeOver<Row>(placed: Placed<Row>): GridTreeNode<Row> {
     const under = (): { readonly rows: readonly Row[]; readonly leaves: readonly Row[] } => {
         if (read === undefined) {
             const left = fromParentToChild([placed]).filter(each => each.left);
-            read = { rows: Object.freeze(left.map(each => each.row)), leaves: Object.freeze(left.filter(each => each.children.length === 0).map(each => each.row)) };
+            read = { rows: frozenList(left.map(each => each.row)), leaves: frozenList(left.filter(each => each.children.length === 0).map(each => each.row)) };
         }
         return read;
     };

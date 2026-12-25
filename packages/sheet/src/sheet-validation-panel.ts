@@ -7,6 +7,7 @@ import { conditionOperators, validationAlertStyles, validationLimits, validation
 import { elementAt, unreachable } from './must';
 import type { SheetValidationDraft, SheetValidationField } from './sheet-validation';
 import type { SheetValidationKind, SheetValidationLabel, SheetValidationTab, SheetWords } from './sheet-words';
+import { isImeKey } from './ime-key';
 
 // Excel's order.
 const kinds: readonly SheetValidationKind[] = ['any', 'whole', 'decimal', 'list', ...validationNumberKinds.filter(kind => kind !== 'whole' && kind !== 'decimal'), 'custom'];
@@ -79,7 +80,7 @@ export class SheetValidationPanel {
         this.element.addEventListener('input', () => { this.#refusal.textContent = ''; });
         // Enter is OK wherever the keyboard stands but on a button, which Enter presses, and in a message's text, whose line it ends.
         this.element.addEventListener('keydown', event => {
-            if (event.key !== 'Enter' || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+            if (event.key !== 'Enter' || isImeKey(event) || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
             if (event.target instanceof HTMLButtonElement || event.target instanceof HTMLTextAreaElement) return;
             event.preventDefault();
             this.#ok();

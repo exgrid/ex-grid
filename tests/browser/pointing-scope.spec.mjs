@@ -3,7 +3,7 @@ import { SERVER } from './hosting.mjs';
 import { expectKeyboardOn, gridElement } from './keyboard.mjs';
 import {
     sheet, positions, openSheet, cell, clickCell, editor, bar, nameBox, pressCell, boxOf, expectCovers, expectCaretShown,
-    stretchesOf,
+    stretchesOf, pressAt,
 } from './sheet-helpers.mjs';
 
 // A Pointing Scope (ADR-0058, ticket 37; SH-32, SH-35): /sheet puts its Sheet and its positions grid
@@ -966,7 +966,7 @@ test.describe('/pointing?narrow', () => {
         await page.keyboard.type('=');
         await expect(editor(grid)).toHaveValue('=');
         await expectPointedAt(positions);
-        await header(positions, 'Id').click({ force: true });
+        await pressAt(header(positions, 'Id'));
         await expect(editor(grid)).toHaveValue('=Positions[Id]');
 
         await page.keyboard.press('ArrowRight');

@@ -6,6 +6,7 @@
 
 import type { SortLevel } from '@ex-grid/sheet-engine';
 import type { SheetSortDialogWord, SheetWords } from './sheet-words';
+import { isImeKey } from './ime-key';
 
 /** A column the dialog offers: its index on the Sheet, its letters, its header's text, and whether it holds numbers. */
 export interface SheetSortColumn {
@@ -101,7 +102,7 @@ export class SheetSortPanel {
         this.element.append(bar, this.#levelsElement, options, this.#refusal, actions);
         // Enter is OK wherever the keyboard stands but on a button, which Enter presses, as Excel's dialog takes it.
         this.element.addEventListener('keydown', event => {
-            if (event.key !== 'Enter' || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+            if (event.key !== 'Enter' || isImeKey(event) || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
             if (event.target instanceof HTMLButtonElement) return;
             event.preventDefault();
             this.#ok();

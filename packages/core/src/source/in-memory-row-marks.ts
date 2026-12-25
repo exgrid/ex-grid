@@ -11,6 +11,7 @@
 // with it (ADR-0141), when its removal is shown. Until a gathered change is published the marks read the
 // version the grid shows, so a row still on screen can be pressed and is counted.
 
+import { frozenList } from '../frozen-list';
 import { defined, itemAt } from '../must';
 import type { RowKind } from '../paint/row-classes';
 import { lineUpMarks, RowMarkCounts, type RowMarkIntent, type RowMarks } from '../rows/row-marks';
@@ -88,10 +89,10 @@ export class InMemoryRowMarks<Row> implements RowMarks<Row> {
     get markedRows(): readonly Row[] {
         const rowKey = this.#rowKey;
         if (rowKey !== undefined) {
-            return Object.freeze(this.#host.heldRows().filter(row => this.#markedKeys.has(rowKey(row)) && this.#isDetail(row)));
+            return frozenList(this.#host.heldRows().filter(row => this.#markedKeys.has(rowKey(row)) && this.#isDetail(row)));
         }
         const listed = new Set<Row>();
-        return Object.freeze(this.#rows.filter((row, i) => {
+        return frozenList(this.#rows.filter((row, i) => {
             if (!itemAt(this.#marked, i) || !this.#isDetail(row) || listed.has(row)) return false;
             listed.add(row);
             return true;

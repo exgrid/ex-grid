@@ -190,7 +190,7 @@ export function onGridFontLoaded(element: HTMLElement, options: GridTextOptions,
     const density = options.density ?? options.presentationDefaults?.density ?? 'compact';
     const key = gridFontKey(font, density, options.presentationDefaults);
     const names = familyNames(key.family);
-    return browserReports.observeFontLoading(element, report => {
+    return browserReports.observeFontLoading(element, key, report => {
         if (report.outcome !== 'loaded' || !report.families.some(family => names.includes(family))) return;
         // The font is read again for this report, once however many grids and helpers hear it, as a grid reads it
         // (ADR-0630 section 4): whichever hears it first reads, and the rest take that reading.

@@ -62,6 +62,7 @@ import type { GridFindAllMatch, GridFindAllPage, GridFindAllRequest } from '../f
 import { columnHeaderId, findHeaders, groupHeaderId, matchingHeaders, sameHeaders, type FindHeader } from '../finding/header-find';
 import { headerAfterAnswer, headerBeforeAsking } from '../finding/header-find-walk';
 import { replacedEntry, type GridReplaceRequest, type GridReplaceResult } from '../finding/replace';
+import { frozenList } from '../frozen-list';
 import { defined, elementAt, itemAt, unreachable } from '../must';
 import { isThenable } from '../thenable';
 import { editingKeysByMode } from '../keys/editing-keys';
@@ -178,6 +179,7 @@ import { ReferenceOutlines, referenceOutlineOptions, withinExtent, type GridOutl
 import { OwnStyleSheet, styledElement, writeStyle } from './own-styles';
 import { ReferenceHighlights, ReferenceTextLayer, type ColouredStretch, type PointedSpan } from './reference-text';
 import type { GridEditorReference, ReferenceColouring, ReferenceKeyColour } from '../cells/reference-colouring';
+import { isImeKey } from './ime-key';
 
 // What a Measured Font was read under (ADR-0630 section 2), written on the root of a grid given a font so its cells paint
 // under the same: browser-reports.ts's readFont sets these on what it lays out.
@@ -3360,7 +3362,7 @@ export class GridView<Row> {
         watch?.stop();
         this.#fontWatch = undefined;
         if (key === undefined || this.#destroyed) return;
-        this.#fontWatch = { key, stop: this.#reports.observeFontLoading(this.#root, report => { this.#onFontLoad(key, report); }) };
+        this.#fontWatch = { key, stop: this.#reports.observeFontLoading(this.#root, key, report => { this.#onFontLoad(key, report); }) };
     }
 
     // A face loaded or failed: only one of this grid's family is its business. A face loaded has the options taken
@@ -4006,7 +4008,7 @@ export class GridView<Row> {
                 + `${metrics.headerHeightPx}px = ${bandPx}px — plus one row of ${metrics.rowHeightPx}px (ADR-0032).`);
         }
         return {
-            source, own, rows: options.rows, metrics, declared: Object.freeze([...options.columns]), columns, autoWidths, columnsChanged,
+            source, own, rows: options.rows, metrics, declared: frozenList([...options.columns]), columns, autoWidths, columnsChanged,
             width, height, pinnedCount: pinnedColumnCount, pinnedTrailingCount: pinnedTrailingColumnCount, pinnedRows: checkedPinnedRows(options, source), virtualiseColumns, headerGroups, headerLayout,
             onSelectionChanged: options.onSelectionChanged, copyCellCap, copyAnswer: options.copyAnswer, copyAnswerAsync: options.copyAnswerAsync, onRefused: options.onRefused, onAction: options.onAction,
             onCellButtonPress: options.onCellButtonPress, headerButton: options.headerButton, onHeaderButtonPress: options.onHeaderButtonPress,
@@ -5314,7 +5316,7 @@ export class GridView<Row> {
         this.#keyboardByPress = false;
         // Mid-composition an IME owns Enter, Escape and the arrows; one it takes in the Keyboard Field is told
         // until its keyup (ADR-0080). A modifier's own keydown is no key.
-        if (event.isComposing || event.keyCode === 229) {
+        if (isImeKey(event)) {
             if (event.target === this.#keyField) this.#imeKeyTold = true;
             return;
         }
@@ -7713,7 +7715,7 @@ export class GridView<Row> {
         let again = eventAgain(event, input.offset);
         if (isA(event, 'KeyboardEvent')) {
             // A key an IME was composing carries none of its text: it cannot be typed again.
-            if (event.type === 'keydown' && (event.isComposing || event.keyCode === 229)) return false;
+            if (event.type === 'keydown' && isImeKey(event)) return false;
             this.#heldText.handOn(holder, event, () => holder.dispatchEvent(again));
             if (event.type !== 'keydown' || again.defaultPrevented) return true;
             const done = field === undefined ? 'none' : keyDefault(field, event, this.#metaIsPrimary, this.#historyOf(field));
@@ -12277,7 +12279,7 @@ export class GridView<Row> {
             // From a header the rows are searched from their start (their end, backward): the header rows lie
             // before the first data row (ADR-0333 §3).
             from: selection.isEmpty || fromHeader !== undefined ? undefined : selection.focus,
-            scope, columns: Object.freeze(this.#columns.map(({ column }) => column.name)),
+            scope, columns: frozenList(this.#columns.map(({ column }) => column.name)),
             rowSequenceVersion: this.#state.rowSequenceVersion,
         });
         const stepping = new AbortController();
@@ -12369,7 +12371,7 @@ export class GridView<Row> {
         const source = this.#source;
         const selection = this.#held.selection;
         const request: GridErrorStepRequest = Object.freeze({
-            backward, from: selection.focus, columns: Object.freeze(this.#columns.map(({ column }) => column.name)),
+            backward, from: selection.focus, columns: frozenList(this.#columns.map(({ column }) => column.name)),
             rowSequenceVersion: this.#state.rowSequenceVersion,
         });
         const stepping = new AbortController();
@@ -12758,9 +12760,9 @@ export class GridView<Row> {
         const request: GridReplaceRequest = Object.freeze({
             ...this.#findPattern(), replacement: held.replaceText,
             scope: !selection.isEmpty && selection.cellCount > 1 ? selection.ranges : undefined,
-            columns: Object.freeze(this.#columns.map(({ column }) => column.name)),
-            editableColumns: Object.freeze(this.#columns.filter(({ editable }) => editable).map(({ column }) => column.name)),
-            rowEditableColumns: Object.freeze(this.#columns.filter(({ editableOf }) => editableOf !== undefined).map(({ column }) => column.name)),
+            columns: frozenList(this.#columns.map(({ column }) => column.name)),
+            editableColumns: frozenList(this.#columns.filter(({ editable }) => editable).map(({ column }) => column.name)),
+            rowEditableColumns: frozenList(this.#columns.filter(({ editableOf }) => editableOf !== undefined).map(({ column }) => column.name)),
             rowSequenceVersion: this.#state.rowSequenceVersion,
         });
         const source = this.#source;
@@ -12889,7 +12891,7 @@ export class GridView<Row> {
         // A Selection as the scope searches no header, as a step's does (ADR-0333 §3).
         const headers = scope === undefined ? this.#findHeaders() : [];
         const request: Omit<GridFindAllRequest, 'start' | 'count'> = Object.freeze({
-            ...pattern, scope, columns: Object.freeze(this.#columns.map(({ column }) => column.name)),
+            ...pattern, scope, columns: frozenList(this.#columns.map(({ column }) => column.name)),
             rowSequenceVersion: this.#state.rowSequenceVersion,
         });
         const list: FindAllHeld<Row> = {
@@ -12919,7 +12921,7 @@ export class GridView<Row> {
             throw new RangeError(`listFindAll's list holds ${String(listed.count)} lines: a count is a whole number from 0 (ADR-0470 §7).`);
         }
         const request: Omit<GridFindAllRequest, 'start' | 'count'> = Object.freeze({
-            ...this.#findPattern(), columns: Object.freeze(this.#columns.map(({ column }) => column.name)),
+            ...this.#findPattern(), columns: frozenList(this.#columns.map(({ column }) => column.name)),
             rowSequenceVersion: this.#state.rowSequenceVersion,
         });
         const list: FindAllHeld<Row> = {
@@ -13693,15 +13695,25 @@ export class GridView<Row> {
         if (this.#apply(this.#held.selection.place(written, cellPosition(written.topRow, written.leftColumn), extent))) this.#invalidate();
     }
 
+    // The Keyboard Field's caret goes with the keyboard (ADR-0080, note of 2026-12-25). WebKit types at the document's
+    // caret, wherever the keyboard is, and can leave it in the field it was in: a digit typed at Format Cells, chosen
+    // with the mouse from MudBlazor's menu, went into the cell behind it and took the keyboard back.
+    #letCaretGo(): void {
+        if (this.#composing) return;
+        const selection = this.#root.ownerDocument.getSelection();
+        if (selection !== null && this.#keyFieldLayer.contains(selection.anchorNode)) selection.removeAllRanges();
+    }
+
     // DOM focus leaving the grid ends a release of Tab, as the C# core's key gate does (ADR-0080). The
     // Keyboard Field left takes the root's ring with it, and the keyboard back in from outside is the
     // keyboard's, whatever pressed last. An edit left for another control stands (ED-26).
     readonly #onFocusLeft = (event: FocusEvent): void => {
+        const next = event.relatedTarget;
         if (event.target === this.#keyField) {
             this.#settleKeyField();
             this.#markFocusVisible(false);
+            if (isA(next, 'Element')) this.#letCaretGo();
         }
-        const next = event.relatedTarget;
         // A key the IME took that is still being told ends here: its keyup, if it comes, is told wherever the
         // keyboard went, and none of it can start a composition here (ADR-0080). The editor's request that
         // waited for it is judged where the keyboard is going, since DOM focus is on nothing meanwhile.
@@ -16003,7 +16015,7 @@ export class GridView<Row> {
         }
         // The names are read again only when the columns are other ones: this runs on every pass, scrolls included.
         if (this.#errorCountColumns.of !== this.#columns) {
-            this.#errorCountColumns = { of: this.#columns, names: Object.freeze(this.#columns.map(({ column }) => column.name)) };
+            this.#errorCountColumns = { of: this.#columns, names: frozenList(this.#columns.map(({ column }) => column.name)) };
         }
         this.#errorCount.review({
             binding: this.#source, rowSequenceVersion: this.#state.rowSequenceVersion, columns: this.#errorCountColumns.names,

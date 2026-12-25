@@ -1,7 +1,10 @@
-# Desktop Chrome and Edge remain required; the mobile target includes Android Chrome and iOS Safari
+# Chrome, Edge and desktop Safari are supported; the mobile target includes Android Chrome and iOS Safari
 
 **Chrome and Edge are both hard requirements** — not "any Chromium build will probably work", but
 **both are targets and both are verified**.
+
+**Desktop Safari is supported from version 26** *(decided with the user, 2026-12-25; until then it was out
+of scope)*. What that promises, and what holds it, is in "Desktop Safari" below. Firefox stays out of scope.
 
 *(Scope expanded with the user, 2026-10-19, responsive/touch Q2;
 [ADR-0045](./0045-exgrid-is-a-desktop-grid.md). Android Chrome and Safari on iPhone and iPad
@@ -14,10 +17,53 @@ release's verification. Real Android, iPhone and iPad runs cover native panning,
 Japanese IME, clipboard, rotation and pinch, across Server/WebAssembly and Built-in/MudBlazor
 Chrome. Emulation does not discharge real-device verification. Detailed test allocation and
 clipboard implementation remain to be settled;
-desktop Safari and Firefox have not been added to the target.)*
+desktop Safari and Firefox have not been added to the target. Desktop Safari was, on 2026-12-25.)*
 
 The first Consumer is an **authenticated, LAN, all-day internal tool**, so the browser is
 controlled. This is not a site handed to the public.
+
+## Desktop Safari
+
+*(2026-12-25, decided with the user.)* The user opened the Docs Site in Safari on a Mac, and the Blazor grid was
+"An unhandled error has occurred". The bridge read the browser's `Temporal`, which Safari has from 27.3 only (#777).
+Safari had been out of scope since this ADR was written, for an internal tool whose browser is controlled. The family
+is open source now, its site is what a stranger meets first, and on a Mac that is often Safari. So it joins the
+target instead of being turned away.
+
+**The floor is Safari 26**, the major version before the current one, as the iOS target takes two. It moves by a
+note here, never to make a check pass.
+
+Two things hold it, because neither finds what the other does:
+
+- **Every pull request: nothing the oldest supported Safari lacks.** `npm run compat` (`tools/compat/`) reads every
+  script and stylesheet the packages ship with the type checker, and looks up what they ask of the browser in MDN's
+  compatibility data. What Safari 26 does not have, or has in part, fails CI's `script-core` job, unless an allowance
+  beside it says why a browser without it is still right. Run on the source as it stood before #777, it names
+  `Temporal` and the line. It cannot see a difference in how a feature behaves, nor an option passed by name.
+- **Every day: layer 3 in WebKit** (`.github/workflows/engines.yml`), the behaviour specs on the React host and the
+  Blazor specs on the WebAssembly host, each test once. It gates nothing, as the Hunt does: what it finds is a defect
+  to fix. A test that drives the browser through Chromium's DevTools protocol, or judges a thing Safari has not got,
+  is skipped there and says why. Chrome stays the browser a pull request is judged in, and Edge's run is as it was
+  (ADR-0920 section 7).
+
+**What this does not prove.** Playwright's WebKit is Safari's engine on Linux, one recent version of it, not Safari
+on a Mac. The Mac's own scrollbars, fonts, clipboard permission and Japanese IME are seen only there, by hand.
+
+**What Safari does otherwise, by decision:**
+
+- A copy draws no Copied Range, because Safari has no `clipboardchange` (ADR-0170, which decided this for every such
+  browser).
+- Before 27.3, a React page that filters a date column gives the core a `Temporal` of its own (ADR-0350 section 16).
+  Blazor's packages carry theirs.
+- A web font that arrives late is measured again, as elsewhere, but one that fails to load is not reported
+  (ADR-0630's note of this date).
+
+What the first runs found, each fixed on this date: the Keyboard Field stood a Viewport's height from its cell and
+the page scrolled to it (ADR-0080), a frozen list of a million rows was read ten times slower (ADR-0350 section 16),
+the Enter that ends an IME composition was taken for the user's own (ADR-0080), late fonts went unheard (ADR-0630),
+`####`, a long edit's caret and a Formula's coloured References were drawn wrong (ADR-0016, ADR-0057), a page down in
+the grid took the page back to its top (ADR-0204), a coloured shade was laid over the lines and Fills of a frozen
+column (ADR-0206), and a digit typed at Format Cells went into the cell behind it (ADR-0080).
 
 ## What this unblocks
 
@@ -64,7 +110,8 @@ revisiting "if the target is confirmed to be Chrome/Edge only"**. The condition 
 
 Chrome accepts **a promise as a `ClipboardItem` value** (it can wait for it before writing) and is
 **lenient about the user-activation context** (Safari permits it only under direct interaction and
-cannot go asynchronous through a promise). So "ask for the selection, then write to the clipboard"
+cannot go asynchronous through a promise; *2026-12-25: it takes the promise, inside the interaction, and the copy
+holds there as written*). So "ask for the selection, then write to the clipboard"
 holds together.
 
 **The cap remains, but its rationale changes.**
@@ -103,6 +150,7 @@ clear them early.
   unsupported. This follows the component's standing principle — rather than be quietly wrong, say
   it cannot be done.
 - **Verification runs on both Chrome and Edge.** Passing on one does not satisfy the requirement.
+  *(2026-12-25: and on Safari's engine every day, "Desktop Safari" above.)*
 - **If this decision is reversed, all three items above swing back.** If the component is ever
   distributed as general-purpose open source, popovers and the clipboard are where the rework
   starts.

@@ -59,6 +59,7 @@ import { checkedFieldFolders, FieldFolders, type PivotFieldFolder } from './fiel
 import { checkedSavedReports, saveReportPanel, type PivotDeleteReportEvent, type PivotSavedReport } from './saved-reports';
 import { valuesPlaceOn } from './values-place';
 import { layoutChoiceId, PivotScreenWords } from './words';
+import { isImeKey } from './ime-key';
 
 /** A Pivot Layout the user made and the report now shows. */
 export interface PivotLayoutChangedEvent {
@@ -965,7 +966,7 @@ export class PivotView {
         this.#gridRoot.addEventListener('wheel', gestured, { capture: true, passive: true, ...listening });
         this.#toggles.listen(this.#gridRoot, this.#listening.signal, (toggle, row) => { this.#toggled(toggle, row); });
         this.#gridRoot.addEventListener('keydown', event => {
-            if (!event.isComposing && !inertKeys.has(event.key)) gestured();
+            if (!isImeKey(event) && !inertKeys.has(event.key)) gestured();
         }, { capture: true, ...listening });
         // A press, or focus coming in, anywhere in the pivot outside an open field menu and its entry dismisses the
         // menu, and leaves the keyboard where it went (ADR-0061). A panel keeps its draft until OK or Cancel.

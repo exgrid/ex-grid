@@ -253,17 +253,40 @@ function leavesCircuits(context) {
     return context;
 }
 
+// WebKit asks nobody before a page writes the clipboard on a press, or reaches this machine, so Playwright knows neither
+// name there and refuses them. Only what it asks for is granted.
+const NOT_ASKED_BY_WEBKIT = ['clipboard-write', 'local-network-access'];
+const askedByWebKit = (permissions) => permissions.filter((name) => !NOT_ASKED_BY_WEBKIT.includes(name));
+
+/**
+ * The context `browser` makes. In WebKit, Safari's engine, it is asked only what that engine knows (ADR-0017): the
+ * permissions it has, and never the DevTools protocol, which is Chromium's. A test that reads or drives the browser
+ * through that asks nothing Safari could answer, so the call that opens a session skips the test, saying so.
+ */
+async function newContext(browser, options) {
+    if (browser.browserType().name() !== 'webkit') {
+        return await browser.newContext(options);
+    }
+    const context = await browser.newContext({ ...options, ...(options?.permissions ? { permissions: askedByWebKit(options.permissions) } : {}) });
+    const grant = context.grantPermissions.bind(context);
+    context.grantPermissions = (permissions, ...rest) => grant(askedByWebKit(permissions), ...rest);
+    context.newCDPSession = async () => {
+        base.info().skip(true, 'it reads or drives the browser through the DevTools protocol, which is Chromium\'s alone');
+    };
+    return context;
+}
+
 /**
  * A browser context of a spec's own, beside the file's: the browser's, with the given options, whose `close` closes its
  * pages and leaves their circuits, answered by the host, so no circuit outlives its page (CON-6). A spec makes its
  * contexts with this, not `browser.newContext` (the spec lint).
  */
 export async function ownContext(browser, options) {
-    return leavesCircuits(await browser.newContext(options));
+    return leavesCircuits(await newContext(browser, options));
 }
 
 async function harnessContext(browser, options) {
-    const context = leavesCircuits(widened(await browser.newContext({ ...options, baseURL: BASE_URL })));
+    const context = leavesCircuits(widened(await newContext(browser, { ...options, baseURL: BASE_URL })));
     await context.addInitScript(() => {
         if (window !== window.top) return;
         window.addEventListener('pointerdown', (event) => {
@@ -478,7 +501,13 @@ function verdict({ messages, pageErrors: allPageErrors }, hostLog, { expectedHos
     // An uncaught error a library raises by design, provoked on purpose by the test that pins it (Blazor's
     // send on a connection that is down, ADR-0240 section 11), is named by expectedPageErrors, as an error
     // the browser writes is by expectedErrors.
-    const pageErrors = allPageErrors.filter((text) => !expectedPageErrors.some((pattern) => pattern.test(text)));
+    //
+    // On the Blazor hosts WebKit says, while a page's stylesheet is still loading, that a ResizeObserver's round was
+    // not finished: it lays nothing out until the stylesheet is in or a script reads a size, and MudBlazor's tabs read
+    // one inside their own observer (2026-12-25; with that observer kept from running, nothing is said). The boxes are
+    // told in the next frame. The React host, whose grid is the same, is still held to CON-4 there, and Chrome on both.
+    const lateStylesheet = !REACT && testInfo.project.use.browserName === 'webkit' ? [/^(Error: )?ResizeObserver loop completed with undelivered notifications\.$/] : [];
+    const pageErrors = allPageErrors.filter((text) => ![...expectedPageErrors, ...lateStylesheet].some((pattern) => pattern.test(text)));
     // A console error the browser writes by design, provoked on purpose by the test that pins it
     // (a script the import map's integrity refuses, ADR-0123), is named by expectedErrors: not a
     // CON-1 failure, and asserted to appear. Any other error still fails the test.
@@ -1132,6 +1161,10 @@ function holdForcedPresses(page) {
 // session attached before can still end that script (endHungScript).
 const hangSessions = new WeakMap();
 async function watchForHang(page) {
+    if (page.context().browser().browserType().name() !== 'chromium') {
+        hangSessions.set(page, { refused: 'only Chromium has a session that could' });
+        return;
+    }
     hangSessions.set(page, await page.context().newCDPSession(page).then(
         (session) => ({ session }),
         (error) => ({ refused: `its session could not be attached when the page opened: ${error.message}` })));

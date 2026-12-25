@@ -693,6 +693,24 @@ const tabOf = (element: HTMLElement, name: string): HTMLElement => {
 };
 
 describe('what the Sheet Tabs do besides showing a Sheet (ADR-0331 §4, exsheet-workbook ticket 06)', () => {
+    // Safari tells the Enter that confirms a conversion after compositionend: isComposing false, and the code 229.
+    it('ADR-0080: the Enter and the Escape an IME ends a composition with leave the name being edited, told while it composes or, as Safari tells them, after it', async () => {
+        const { element } = sheetOf({ document: claimWorkbook() });
+        await vi.waitFor(() => { expect(cellAt(element, 0, 0)).not.toBeNull(); });
+        press(element, 1, 1);
+        mouse(tabOf(element, 'Claim'), 'dblclick');
+        const field = element.querySelector<HTMLInputElement>('input.ex-sheet-tab-name');
+        if (field === null) throw new Error('No name field.');
+        field.value = '経費';
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        for (const name of ['Enter', 'Escape']) {
+            for (const ime of [{ isComposing: true, keyCode: 229 }, { isComposing: false, keyCode: 229 }]) key(name, ime);
+        }
+        expect(element.querySelector('.ex-sheet-tab-name')).toBe(field);
+        key('Enter', { keyCode: 13 });
+        expect(tabNames(element)).toEqual(['経費', 'Summary']);
+    });
+
     it('ADR-0331 §4: a double click edits the name on its tab, whole selected; Enter commits it as one step, the Formulas follow, and the keyboard is back in the grid', async () => {
         const { element, sheet } = sheetOf({ document: claimWorkbook() });
         await vi.waitFor(() => { expect(cellAt(element, 0, 0)).not.toBeNull(); });

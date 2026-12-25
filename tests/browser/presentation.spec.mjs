@@ -198,7 +198,8 @@ test('nothing inside the Viewport transitions or animates (UX-6) @behaviour', as
     expect(offenders).toEqual([]);
 });
 
-test('UX-7 / ADR-0027, ADR-0029: under forced colors every Cell State and Row Kind stays tellable without its background, on /cells @behaviour', async ({ page }) => {
+test('UX-7 / ADR-0027, ADR-0029: under forced colors every Cell State and Row Kind stays tellable without its background, on /cells @behaviour', async ({ page, browserName }) => {
+    test.skip(browserName === 'webkit', 'Safari has no forced colours: Playwright answers the media query there, and nothing discards a ground');
     await page.emulateMedia({ forcedColors: 'active' });
     await page.goto('/cells');
     await expect(grid(page).locator('.ex-row').first()).toBeVisible();
@@ -474,6 +475,9 @@ test('inside an RTL ancestor the grid stays an LTR island (DIR-2) @behaviour', a
     expect(headers[0]).toBeLessThan(headers[1]);
 });
 
+// How far a letter's box may reach into the next one's: WebKit answers it in whole pixels, Chromium within half of one.
+const LETTER_PX = 1;
+
 /** The Arabic Trader on /features — عمر, three letters — read where it is painted: its cell's
  * box, the Trader header's, and each letter's box in logical order, from the text itself. */
 function arabicLayout(page) {
@@ -516,8 +520,8 @@ test('DIR-3 / ADR-0031: an Arabic value reads right to left inside its cell, and
         // The value reads right to left: its first letter, ع, stands rightmost, its last, ر,
         // leftmost — the bidi algorithm inside an LTR context, as Excel shows it.
         const [first, second, third] = layout.letters;
-        expect(first.left, `${when}: ع stands right of م`).toBeGreaterThanOrEqual(second.right - 0.5);
-        expect(second.left, `${when}: م stands right of ر`).toBeGreaterThanOrEqual(third.right - 0.5);
+        expect(first.left, `${when}: ع stands right of م`).toBeGreaterThanOrEqual(second.right - LETTER_PX);
+        expect(second.left, `${when}: م stands right of ر`).toBeGreaterThanOrEqual(third.right - LETTER_PX);
         // Every letter is inside its cell.
         for (const letter of layout.letters) {
             expect(letter.left, when).toBeGreaterThanOrEqual(layout.cell.left);

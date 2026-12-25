@@ -2,6 +2,8 @@
 // keyboard, the value the cell holds chosen. A source may name a column of thousands, so only the lines in view are in the
 // DOM, on a height given inline from one number (ADR-0027). A press or Enter chooses, once. It decides nothing.
 
+import { isImeKey } from './ime-key';
+
 const linePx = 26;
 // Excel's list shows eight.
 const linesShown = 8;
@@ -97,7 +99,7 @@ export class SheetListPanel {
     }
 
     readonly #onKey = (event: KeyboardEvent): void => {
-        if (event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
+        if (isImeKey(event) || event.ctrlKey || event.altKey || event.metaKey) return;
         const last = this.#texts.length - 1;
         const { key } = event;
         const moved = { ArrowDown: this.#at + 1, ArrowUp: this.#at - 1, Home: 0, End: last, PageDown: this.#at + linesShown, PageUp: this.#at - linesShown }[key];

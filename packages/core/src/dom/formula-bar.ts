@@ -14,6 +14,7 @@ import {
     BarField, ViewListeners, type EditorField, type FormulaBarTextView, type GridChromeSlot, type GridFormulaBarTextSlotContext, type GridNameBoxSlotContext,
 } from './grid-chrome';
 import type { GridColumn } from './grid-column';
+import { isImeKey } from './ime-key';
 
 /** The Formula Bar's declarations of a grid's options. */
 export interface FormulaBarOptions<Row> {
@@ -189,7 +190,7 @@ export class FormulaBar {
             if (left.value !== this.#label) left.value = this.#label;
         });
         this.#form.addEventListener('keydown', event => {
-            if (event.key !== 'Escape' || event.isComposing || !this.#nameBox.is(event.target)) return;
+            if (event.key !== 'Escape' || isImeKey(event) || !this.#nameBox.is(event.target)) return;
             event.preventDefault();
             this.#typed = undefined;
             hooks.nameBoxLeft();

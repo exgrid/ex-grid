@@ -126,9 +126,11 @@
    - in the scrollable layer, each tint, and each band. The layer gives up its z-index here, so it is
      no group of its own: it still paints above the rows, which are not positioned, and below the
      Pinned Columns (z-index 2) and the editor (3);
-   - over the Pinned Columns, the pinned shade layer itself, which holds the pinned bands and tints
-     plainly: a later sibling in the Viewport, it blends as one group with everything painted before
-     it, the pinned cells included.
+   - over the Pinned Columns, the pinned shade layer itself: a later sibling in the Viewport, it blends
+     as one group with everything painted before it, the pinned cells included. Its bands and tints
+     multiply too, within that group: one alone comes out plain there, and two that overlap come to what
+     they do in the scrollable layer. WebKit needs it said: it blends a layer that paints nothing of its
+     own, as this one, only where something inside blends, and laid the shade over the lines otherwise.
    The boxes and outlines are painted after the washes, by tree order, and do not blend. The shade is
    black at 22%: over white Paper that is Excel's #C7C7C7 (255 × 0.78 = 199). Under ExSheet.MudBlazor
    it is the primary mixed into white: its translucent token, multiplied over white Paper. The bands
@@ -137,7 +139,8 @@
 .ex-sheet .ex-selection > .ex-range-tint,
 .ex-sheet .ex-selection > .ex-focus-row,
 .ex-sheet .ex-selection > .ex-hover-row,
-.ex-sheet .ex-shade-pinned {
+.ex-sheet .ex-shade-pinned,
+.ex-sheet .ex-shade-pinned > * {
     mix-blend-mode: multiply;
 }
 .ex-sheet .ex-range-tint { background: var(--ex-selection-fill, rgba(0, 0, 0, 0.22)); }
@@ -151,7 +154,8 @@
        blends the system colours the browser forces, the bands' outlines among them. */
     .ex-sheet .ex-selection > .ex-focus-row,
     .ex-sheet .ex-selection > .ex-hover-row,
-    .ex-sheet .ex-shade-pinned {
+    .ex-sheet .ex-shade-pinned,
+    .ex-sheet .ex-shade-pinned > * {
         mix-blend-mode: normal;
     }
     /* The core's restatement, which the green above would otherwise outrank (ADR-0170). */

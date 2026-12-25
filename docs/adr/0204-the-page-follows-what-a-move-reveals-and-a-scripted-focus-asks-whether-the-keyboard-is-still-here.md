@@ -173,6 +173,19 @@ wheel the user turns stands until they type.
 Rejected: **leaving it to the browser with a wider padding**, which brings the caret alone whatever is declared
 (the section above).
 
+## The browser never anchors the page in the grid *(2026-12-25)*
+
+A browser that anchors scrolling keeps a node still while the content above it changes, by moving the page. Safari
+has it from 27, and took a node inside the grid as the page's anchor: a grid's rows are placed in a box as tall as
+the whole list and replaced as it scrolls, so a page down in the grid moved that node a Viewport's height or more,
+and Safari moved the page after it. On a page scrolled by 248 px, Shift+PageDown put the page back to 0, with the
+grid's own scroll right and the page's nowhere the user had asked for.
+
+**`.ex-scroller` sets `overflow-anchor: none`**, which takes the grid's whole subtree out of the page's choice of an
+anchor and leaves the page free to choose one outside it. The grid's own scroll was never anchored to anything: its
+offset is the grid's (ADR-0004), and Chrome, which has had anchoring since version 56, moved nothing here before or
+after. The page follows the Focus as decided above, and nothing else in the grid moves it.
+
 ## Considered options
 
 - **The page never follows**, the editor included (`preventScroll` on its focus). Consistent, but the
