@@ -20,6 +20,9 @@ public static class PivotLayoutJson
     /// otherwise show every number or date by itself.</summary>
     public const int NewestVersion = 4;
 
+    // A slicer has no version of its own (ADR-0881): a reader that knows none shows the same figures,
+    // under the same filter.
+
     // A layout that places Σ Values (ADR-0782): a reader of an earlier version would show it innermost.
     private const int ValuesPositionVersion = 3;
 
@@ -194,6 +197,8 @@ public static class PivotLayoutJson
                     json.WriteString("basis", Name(basis));
                 json.WriteEndObject();
             }
+            if (placement.Slicer is not null)
+                json.WriteString("slicer", "buttons");
             json.WriteEndObject();
         }
         json.WriteEndArray();
@@ -263,6 +268,8 @@ public static class PivotLayoutJson
                     throw new FormatException("A field with a 'valueFilter' has no 'hiddenItems' and no 'labelFilter'.");
                 placement = placement with { ValueFilter = valueFilter };
             }
+            if (OptionalString(element, "slicer") is { } slicer)
+                placement = placement with { Slicer = slicer == "buttons" ? PivotSlicer.Buttons : throw new FormatException($"'{slicer}' is not a slicer this reader knows.") };
             return placement;
         }).ToArray();
 

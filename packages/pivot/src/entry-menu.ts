@@ -7,7 +7,7 @@
 // menu's place; Clear Filter takes a row or column field's Hidden Items, Label Filter or Value Filter away (ADR-0641).
 
 import {
-    entriesIn, isValuesPseudoField, moveEntry, placementOf, placementsIn, pivotFieldsUnder, removeEntry, setFieldCollapsed, setGrouping, setHiddenItems, setLabelFilter, setSort, setValueFilter,
+    entriesIn, isValuesPseudoField, moveEntry, placementOf, placementsIn, pivotFieldsUnder, removeEntry, setFieldCollapsed, setGrouping, setHiddenItems, setLabelFilter, setSlicer, setSort, setValueFilter,
     valuesPseudoField, type PivotArea, type PivotEntry, type PivotField, type PivotLayout,
 } from '@ex-grid/pivot-engine';
 import { fieldOf, lastFieldPlace, sameEntry, type FieldListEdit } from './field-list';
@@ -121,7 +121,15 @@ export function entryMenuCommands(model: EntryMenuModel, entry: PivotEntry): rea
         return edit(next, entryOfField(next, name, entry));
     });
     if (entry.area === 'values') opens('value-field-settings', true);
-    if (entry.area === 'filters') opens('filter-items', true);
+    // Excel's Add as Slicer (ADR-0881), for a field that filters: any but one in Values.
+    const slicer = (): void => {
+        const shown = elementAt(placementsIn(layout, entry.area), entry.index).slicer !== undefined;
+        add(shown ? 'remove-slicer' : 'add-slicer', true, () => edit(setSlicer(layout, name, shown ? undefined : 'buttons'), entry));
+    };
+    if (entry.area === 'filters') {
+        opens('filter-items', true);
+        slicer();
+    }
     if (entry.area !== 'rows' && entry.area !== 'columns') return Object.freeze(commands);
 
     const placement = elementAt(placementsIn(layout, entry.area), entry.index);
@@ -141,6 +149,7 @@ export function entryMenuCommands(model: EntryMenuModel, entry: PivotEntry): rea
     opens('value-filters', layout.values.length > 0);
     opens('top-10', layout.values.length > 0);
     opens('filter-items', true);
+    slicer();
     // The innermost field has nothing under its Items to collapse (ADR-0060).
     const outer = entry.index < placementsIn(layout, entry.area).length - 1;
     const toggled = placement.toggledItems.length > 0;

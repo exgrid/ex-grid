@@ -228,4 +228,12 @@ cell.
     captioned `Distinct Count of Product`. It counts Blank as one more value; ExPivot counts none, on purpose. To read:
     the caption and the list's word in the English editions and the Japanese one, and what a field of Blanks alone shows.
 
+## Added by ADR-0881 (Slicers)
+
+66. **A press** on a slicer's button shows that Item only; Ctrl adds or takes away, Shift takes the run from the last
+    pressed, and Multi-Select makes a plain press add or take away. Taking the last shown Item away shows them all.
+67. **Clear Filter** in a slicer is greyed while nothing is filtered. On a field with a Label Filter, a press replaces it.
+68. **The words**: `Multi-Select`, `Clear Filter`; in the Japanese edition `複数選択`, `フィルターのクリア`, and
+    `スライサーとして追加` in the pane's menu.
+
 ## Comments

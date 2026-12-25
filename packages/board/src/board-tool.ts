@@ -1308,6 +1308,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
         "subtotals": { "type": "boolean", "description": "By default true." },
         "collapsed": { "type": "boolean", "description": "Its items shown closed; by default false." },
         "hiddenItems": { "type": "array", "items": { "$ref": "#/$defs/pivotItem" }, "description": "Items left out of the report." },
+        "slicer": { "const": "buttons", "description": "Draws the field's items as buttons above the report, which the reader presses to filter it; the figures are the same without it." },
         "labelFilter": {
           "type": "object",
           "additionalProperties": false,

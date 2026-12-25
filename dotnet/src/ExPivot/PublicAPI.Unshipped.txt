@@ -1,5 +1,7 @@
 #nullable enable
+const ExPivot.PivotCommandIds.AddSlicer = "add-slicer" -> string!
 const ExPivot.PivotCommandIds.Group = "group" -> string!
+const ExPivot.PivotCommandIds.RemoveSlicer = "remove-slicer" -> string!
 const ExPivot.PivotCommandIds.Ungroup = "ungroup" -> string!
 ExPivot.Chrome.IPivotChrome.Group(ExPivot.Chrome.PivotGroupView! view) -> Microsoft.AspNetCore.Components.RenderFragment?
 ExPivot.Chrome.PivotBaseChoiceView

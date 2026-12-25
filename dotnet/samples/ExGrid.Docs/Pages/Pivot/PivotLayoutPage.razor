@@ -247,6 +247,43 @@
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="Slicers">
+        <p>
+            A <strong>Slicer</strong> keeps a field's filter in sight: a box above the report with a button for each
+            Item, pressed while the report shows it. <em>Add as Slicer</em> in a placed field's menu makes one, and
+            <em>Remove Slicer</em> takes it away and leaves the filter as it is.
+        </p>
+        <ul>
+            <li>
+                <strong>A press</strong> shows that Item only. With <kbd>Ctrl</kbd> (<kbd>⌘</kbd> on a Mac), or while
+                <em>Multi-Select</em> is on, it adds the Item or takes it away; with <kbd>Shift</kbd> it shows the run
+                from the Item pressed last. Taking the last one away shows them all, and so does
+                <em>Clear Filter</em>. The arrow keys, <kbd>Home</kbd> and <kbd>End</kbd> move among the Items.
+            </li>
+            <li>
+                <strong>It is the field's own filter</strong>, the Hidden Items that <em>Filter…</em> sets, so a Slicer
+                may stand on a field of Filters, Columns or Rows and moves with it. A report filter with a Slicer is not
+                drawn in the band above the report as well. An Item that first appears in later data is shown.
+            </li>
+            <li>
+                <strong>A Label Filter or a Value Filter</strong> shows in the buttons too, and a press takes its place.
+            </li>
+            <li>
+                <strong>Up to 1,000 Items.</strong> A field of more says so in its box, and <em>Filter…</em>, which has
+                a search, filters it.
+            </li>
+        </ul>
+        <p>
+            In code, a placement carries <code>Slicer</code> (<code>slicer: 'buttons'</code> in TypeScript), and
+            <code>PivotLayoutEdits.SetSlicer</code> (<code>setSlicer</code>) sets or clears it. A field that stands
+            nowhere is placed in Filters by it. A saved layout carries the Slicer, and a version of ExPivot from before
+            Slicers reads it and shows the same figures.
+        </p>
+        <DocsExample Builtin="typeof(Slicers)" Mud="typeof(SlicersMud)" Files="@(["Examples/Pivot/Sales.cs"])">
+            Region, Channel and Year as Slicers. Press Europe, then hold <kbd>Ctrl</kbd> and press another region.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Label filters">
         <p>
             A row or column field also takes a <strong>Label Filter</strong>, Excel's <em>Label Filters</em>: one

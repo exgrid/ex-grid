@@ -336,6 +336,23 @@ public static class PivotLayoutEdits
         });
     }
 
+    /// <summary>
+    /// A field's slicer, as Add as Slicer and Remove Slicer set it, or null for none (ADR-0881). A
+    /// field that stands nowhere among Filters, Rows and Columns is placed last in Filters, since what
+    /// filters a report stands in an Area; one that has its slicer taken away stays where it stands,
+    /// and its filter with it.
+    /// </summary>
+    public static PivotLayout SetSlicer(PivotLayout layout, string field, PivotSlicer? slicer)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        ArgumentNullException.ThrowIfNull(field);
+        if (slicer is { } kind && !Enum.IsDefined(kind))
+            throw new ArgumentOutOfRangeException(nameof(slicer), slicer, "Not a slicer (ADR-0881).");
+        if (layout.PlacementOf(field) is null)
+            return slicer is null ? layout : Insert(layout, PivotArea.Filters, new PivotFieldPlacement(field) { Slicer = slicer }, layout.Filters.Count);
+        return Update(layout, field, p => p.Slicer == slicer ? p : p with { Slicer = slicer });
+    }
+
     /// <summary>A field's Item order — Sort A to Z, Z to A, or by a Value Field.</summary>
     public static PivotLayout SetSort(PivotLayout layout, string field, PivotSort sort)
     {

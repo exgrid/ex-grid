@@ -476,6 +476,7 @@ export interface PivotFieldPlacement {
     readonly field: string;
     readonly hiddenItems: readonly PivotItemKey[];
     readonly labelFilter?: PivotLabelFilter;
+    readonly slicer?: PivotSlicer;
     readonly sort: PivotSort;
     readonly subtotals: boolean;
     readonly toggledItems: readonly PivotItemKey[];
@@ -488,6 +489,7 @@ export interface PivotFieldPlacementInput {
     readonly field: string;
     readonly hiddenItems?: readonly PivotItemKey[];
     readonly labelFilter?: PivotLabelFilter;
+    readonly slicer?: PivotSlicer;
     readonly sort?: PivotSort;
     readonly subtotals?: boolean;
     readonly toggledItems?: readonly PivotItemKey[];
@@ -1188,6 +1190,9 @@ export const pivotShowValuesAsList: readonly PivotShowValuesAs[];
 export function pivotShowValuesAsNameId(showValuesAs: PivotShowValuesAs): string;
 
 // @public
+export type PivotSlicer = 'buttons';
+
+// @public
 export interface PivotSlicing {
     readonly sliceBudgetMs?: number;
     readonly yield?: () => Promise<void>;
@@ -1418,6 +1423,9 @@ export function setHiddenItems(layout: PivotLayout, field: string, hidden: Itera
 
 // @public
 export function setLabelFilter(layout: PivotLayout, field: string, filter: PivotLabelFilter | undefined): PivotLayout;
+
+// @public
+export function setSlicer(layout: PivotLayout, field: string, slicer: PivotSlicer | undefined): PivotLayout;
 
 // @public
 export function setSort(layout: PivotLayout, field: string, sort: PivotSort): PivotLayout;
