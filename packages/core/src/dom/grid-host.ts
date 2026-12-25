@@ -9,6 +9,7 @@ import type { RowMarkIntent, RowMarks } from '../rows/row-marks';
 import type { CellPosition, GridExtent } from '../selection/cell';
 import type { HeldSelection } from '../selection/held';
 import type { SelectionRange } from '../selection/range';
+import type { SelectionHandleCorner } from '../selection/selection-handle';
 import type { ReadableEdge } from '../paint/selection-styles';
 import type { Selection } from '../selection/selection';
 import type { GridSource, GridSourceState } from '../source/grid-source';
@@ -16,6 +17,7 @@ import type { RowRange } from '../viewport/row-range';
 import type { ViewportGeometry } from '../viewport/viewport-geometry';
 import type { BrowserReports } from './browser-reports';
 import type { ColumnStyles } from './column-styles';
+import type { RowPanelSlots } from './row-panel-slots';
 import type { VisualRect } from './menu-popover';
 import type { FindPlace } from './find-panel';
 import type { GridMarks } from './grid-marks';
@@ -28,7 +30,8 @@ import type { ReferenceOutlines } from './reference-outlines';
 import type { TakenOptions } from './taken-options';
 import type { HeaderBand } from './header-band';
 import type { UserWrite } from './user-writes';
-import type { OpenEdit } from './open-edit';
+import type { OpenEdit, ClientPoint } from './open-edit';
+import type { FillHandle } from './fill-handle';
 import type { EditText } from './edit-text';
 import type { Pointing } from './pointing';
 import type { Pager } from './pager';
@@ -82,6 +85,17 @@ export interface GridHost<Row> {
     cellAway(at: CellPosition, painted: RowRange): boolean;
     /** Whether an edit is open. */
     readonly editing: boolean;
+    /** Whether an edit may open on a cell now: its column Editable, its row in hand and answering yes (ADR-0035,
+     * ADR-0520). */
+    isEditableCell(at: CellPosition): boolean;
+    /** Whether an edit of the cell is typed; a cell painted as a checkbox opens no editor (ADR-0850). */
+    typesInto(at: CellPosition): boolean;
+    /** Opens an edit on a cell, as it was reached: typed over or in its text, and in its cell, the Formula Bar or a
+     * dialog. */
+    startEdit(at: CellPosition, mode: OpenEdit<Row>['mode'], opening: string, surface?: OpenEdit<Row>['surface'], onOwnText?: boolean, framed?: boolean): void;
+    /** Tells the Consumer that an edit was asked for on a cell whose column is Editable and whose row answers no
+     * (ADR-0650). */
+    tellEditNotOpened(at: CellPosition): void;
     /** The edit that is open, or none. */
     readonly openEdit: OpenEdit<Row> | undefined;
     /** Whether an edit is away: opened among rows another set has replaced (ADR-0331 §5). */
@@ -92,6 +106,8 @@ export interface GridHost<Row> {
     readonly point: Pointing<Row>;
     /** The References of the open edit's text, coloured and outlined (ADR-0057). */
     readonly referenceOutlines: ReferenceOutlines;
+    /** The fill handle, and a Fill by touch. */
+    readonly fillHandle: FillHandle<Row>;
     /** The row at a position, where the Window holds it or the source hands it as a Pinned Row, or none. */
     rowAt(row: number): { readonly row: Row } | undefined;
     /** The row in hand that answers for a cell: its own, or a Merged Cell's first row, held beyond the Window
@@ -120,6 +136,10 @@ export interface GridHost<Row> {
     readonly viewport: HTMLElement;
     /** The scroll content, which holds the header band and the rows. */
     readonly spacer: HTMLElement;
+    /** The Row Panels' slots (ADR-0876). */
+    readonly rowPanels: RowPanelSlots<Row>;
+    /** The Keyboard Field, where a key typed on a cell lands (ADR-0080). */
+    readonly keyField: HTMLInputElement;
     /** The header band. */
     readonly header: HeaderBand<Row>;
     /** How tall its cells' part is: the Filter Row stands under it (ADR-0853). */
@@ -158,6 +178,9 @@ export interface GridHost<Row> {
     cellAt(x: number, y: number): CellPosition | undefined;
     /** Where a pointer on the rows is in the content's coordinates, or none. */
     pointOf(event: MouseEvent): { readonly x: number; readonly y: number } | undefined;
+    /** Where a pointer on the Viewport stands in its readable box, down from the top of the rows; none with no rows
+     * painted to read it against. */
+    viewportYOf(event: MouseEvent): number | undefined;
     /** Where the readable area begins over the painted rows, for a handle held at its edge. */
     readableEdge(visible: RowRange, geometry: ViewportGeometry): ReadableEdge;
     /** The row at `px` down from the top of a band of Pinned Rows, or none past its rows (ADR-0600). */
@@ -178,17 +201,34 @@ export interface GridHost<Row> {
     groupBy(by: readonly string[] | undefined): void;
     /** The click that ends a gesture on the header is its tail, which has been answered: it sorts nothing. */
     consumeClick(): void;
+    /** A press anywhere in the instance: it ends a handle the column's menu stood, unless it is on it (ADR-0700
+     * section 10). */
+    contactAt(target: EventTarget | null): void;
+    /** Whether a press on the grid was handed to what points at it from outside, and means nothing here (ADR-0058). */
+    tookPress(): boolean;
     /** Whether an event is on what holds the keyboard with no edit open: the grid's own, never a control's inside it. */
     onGridKeyboard(target: EventTarget | null): boolean;
     /** Puts the keyboard where the grid holds it with no edit open (ADR-0080, ADR-0610). */
     takeKeyboard(): void;
+    /** Tab is the grid's again: the user has come back to it (ADR-0012). */
+    keepTab(): void;
     /** Begins or ends a drag of the pointer. The end of one ends what every part of the grid was dragging. */
     setDragging(dragging: boolean): void;
     /** Whether a drag of the pointer runs. */
     readonly dragging: boolean;
+    /** The row the drag under way began on, which alone it reads among the group rows held (ADR-0711); none while no
+     * drag is. */
+    readonly draggedFrom: number | undefined;
+    /** Scrolls the grid while a drag's pointer rests near an edge of the Viewport's readable box, by where it stands
+     * (ADR-0008). */
+    updateEdgeBand(viewportX: number, viewportY: number): void;
+    /** Ends that scrolling. */
+    stopEdgeTimer(): void;
     /** Whether touch is the presentation now: its Selection Handle stands, and the mouse's fill handle does not
      * (ADR-0700). */
     readonly touchHandles: boolean;
+    /** The Selection Handle where it is painted: the range it stands on, and the corner (ADR-0045, ADR-0700). */
+    selectionHandle(): { readonly range: SelectionRange; readonly corner: SelectionHandleCorner } | undefined;
     /** The visual viewport, while something stands against it (ADR-0262). */
     readonly visualViewport: VisualRect | undefined;
     /** Something placed against the visual viewport stands: its moves are heard from here on. */
@@ -276,6 +316,8 @@ export interface GridHost<Row> {
     closeFrameAround(element: HTMLElement): void;
     /** What stands over the grid, one at a time (ADR-0040). */
     readonly popoverKind: 'context' | 'column' | 'find' | 'consumer' | undefined;
+    /** Opens the Context Menu on a cell, at a place in the Viewport's readable box (ADR-0036). */
+    openContextMenu(cell: CellPosition, leftPx: number, topPx: number, client?: ClientPoint): void;
     /** A control in a Chrome slot takes the keyboard (ADR-0390): `owed` where the grid owes it a focus, which it then
      * has wherever the keyboard stands. */
     takeChromeFocus(control: HTMLElement, preventScroll: boolean, owed: boolean): void;

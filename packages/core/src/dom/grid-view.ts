@@ -9,7 +9,7 @@
 // microtask, so a burst of changes in one task paints once.
 
 import { isA } from './any-window';
-import { TouchGestures, touchParameters, type TouchCandidate } from './touch-gestures';
+import { touchParameters } from './touch-gestures';
 import { showCaret } from './caret-shown';
 import { AutoWidth } from '../columns/auto-width';
 import { fieldCopyFlavours } from '../clipboard/clipboard-data';
@@ -68,7 +68,7 @@ import {
     spansEveryRow, sameRanges, type SelectionRange,
 } from '../selection/range';
 import { fillHandleRange, type FillHandleCorner } from '../selection/fill-rules';
-import { selectionHandleAt, selectionHandleMove, touchFillHandleAt, type SelectionHandleCorner } from '../selection/selection-handle';
+import { selectionHandleAt, touchFillHandleAt, type SelectionHandleCorner } from '../selection/selection-handle';
 import type { ReadableEdge } from '../paint/selection-styles';
 import { Selection } from '../selection/selection';
 import { nextSort } from '../query/sort';
@@ -180,32 +180,10 @@ import { CellMessage } from './cell-message';
 import type { OrderTaken, PressedRow } from './order-taken';
 import { ColumnDrag } from './column-drag';
 import { RowResize } from './row-resize';
+import { TouchInput } from './touch-input';
 
 /** Where the fill handle stands: the range it fills from and the corner it is drawn at (ADR-0050, item 5). */
 type FillHandleAt = { readonly range: SelectionRange; readonly corner: FillHandleCorner };
-
-// The Selection Handle as its layer drew it (ADR-0700): its box's top-left in the layer, and the layer.
-interface DrawnSelectionHandle {
-    readonly leftPx: number;
-    readonly topPx: number;
-    readonly pinned: boolean;
-    readonly band?: RowRange;
-}
-
-// A drag of the Selection Handle (ADR-0045 Q6, ADR-0700): the finger it follows, the Row Sequence Version the Selection
-// it moves was made in, the distance from the finger to the handle's corner when it was taken, which the corner keeps
-// while the finger moves, where the finger came down, whether it has moved past the slop, and the cell last reached.
-interface SelectionDrag {
-    readonly pointerId: number;
-    readonly version: number;
-    readonly corner: SelectionHandleCorner;
-    readonly toCornerX: number;
-    readonly toCornerY: number;
-    readonly downX: number;
-    readonly downY: number;
-    moved: boolean;
-    reached: CellPosition | undefined;
-}
 
 /** One band of Pinned Rows (ADR-0600): a sticky element in the scroll content, outside the rows' translated layer
  * (a sticky element inside a transformed one is held as if it were not moved, measured 2026-12-14), holding the rows
@@ -683,26 +661,9 @@ interface BarReading<Row> {
     readonly textLabel: string;
 }
 
-// A touch contact's press on the rows (ADR-0700): the cell under it and where in the Viewport's readable box, read as it
-// was made, and the Row Sequence Version they are written in.
-interface TouchPress {
-    readonly pointerId: number;
-    readonly at: CellPosition | undefined;
-    readonly leftPx: number;
-    readonly topPx: number | undefined;
-    readonly version: number;
-    /** Where the finger came down in the layout viewport's coordinates: where a frame it opens is placed. */
-    readonly client: ClientPoint;
-}
-
 // A press on the editing dialog's button keeps the keyboard in the field, and the software keyboard up (ADR-0700).
 function keepKeyboard(event: Event): void {
     event.preventDefault();
-}
-
-// A touch pointer event's facts, as the recogniser takes them.
-function touchFact(event: PointerEvent): { readonly pointerId: number; readonly x: number; readonly y: number; readonly time: number } {
-    return { pointerId: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp };
 }
 
 function isInMemory<Row>(source: GridSource<Row>): source is InMemoryGridSource<Row> {
@@ -902,27 +863,6 @@ export class GridView<Row> {
     // The cell a secondary press on the rows landed on, and where, which the Context Menu its contextmenu raises opens
     // on: what that menu commits may move the page before the event arrives (ADR-0036, ADR-0240).
     #secondaryPress: { readonly at: CellPosition | undefined; readonly leftPx: number; readonly topPx: number | undefined } | undefined;
-    // The touch path (ADR-0260, ADR-0700): the recogniser; the press a touch contact made on the rows, read as it was
-    // made with the Row Sequence Version it was read in, which is what its candidate is taken against (principle 6);
-    // and whether the browser's compatibility mouse events for the contact's lift are the grid's to stop, because the
-    // grid answered its candidate itself.
-    readonly #gestures: TouchGestures;
-    #touchPress: TouchPress | undefined;
-    #touchTaken = false;
-    // Where the double tap that is opening an edit in its dialog was made, while it opens (ADR-0700 section 12).
-    #framedFrom: ClientPoint | undefined;
-    // The handles' presentation (ADR-0045 revised Q9, ADR-0260): the Selection Handle while touch is the input, the fill
-    // handle (where declared) while the mouse is. First what the browser reports of its pointers, then the input
-    // itself. The Selection Handle as drawn, and its drag; and a first touch that landed on a painted fill handle,
-    // which only changes the presentation (Q9), by its pointer.
-    #touchHandles: boolean;
-    readonly #selectionHandleElements = new WeakMap<Element, DrawnSelectionHandle>();
-    // The Selection's actions buttons drawn (ADR-0700 section 14), and the touch pressed on one, lifted where it went down.
-    readonly #selectionActionsElements = new WeakSet<Element>();
-    #actionsPress: { readonly pointerId: number; readonly client: ClientPoint } | undefined;
-    #selectionDrag: SelectionDrag | undefined;
-    #selectionDragDown: CellPosition | undefined;
-    #swallowedTouch: number | undefined;
     // The visual viewport, reported while a frame placed against it stands, and how to stop hearing of it (ADR-0262).
     #visualViewport: VisualRect | undefined;
     #stopVisualViewport: (() => void) | undefined;
@@ -1222,11 +1162,16 @@ export class GridView<Row> {
             get visible() { return view.#visible; },
             cellAway: (at, painted) => view.#editorAway(at, painted),
             get editing() { return view.#edit !== undefined; },
+            isEditableCell: at => view.#isEditableCell(at),
+            typesInto: at => view.#typesInto(at),
+            startEdit: (at, mode, opening, surface, onOwnText, framed) => { view.#startEdit(at, mode, opening, surface, onOwnText, framed); },
+            tellEditNotOpened: at => { view.#tellEditNotOpened(at); },
             get openEdit() { return view.#edit; },
             away: edit => view.#away(edit),
             get editText() { return view.#editText; },
             get point() { return view.#point; },
             get referenceOutlines() { return view.#referenceOutlines; },
+            get fillHandle() { return view.#fillHandle; },
             rowAt: row => view.#rowAt(row),
             rowOf: at => view.#rowOf(at),
             spanOf: at => view.#spanOf(at),
@@ -1239,6 +1184,8 @@ export class GridView<Row> {
             raiseMark: (marks, intent) => { view.#raiseMark(marks, intent); },
             get viewport() { return view.#viewport; },
             get spacer() { return view.#spacer; },
+            get rowPanels() { return view.#rowPanels; },
+            get keyField() { return view.#keyField; },
             get header() { return view.#header; },
             get headerPx() { return view.#headerPx; },
             get bandHeightPx() { return view.#bandHeightPx; },
@@ -1257,6 +1204,7 @@ export class GridView<Row> {
             cellUnder: event => view.#cellUnder(event),
             cellAt: (x, y) => view.#cellAt(x, y),
             pointOf: event => view.#pointOf(event),
+            viewportYOf: event => view.#viewportYOf(event),
             readableEdge: (visible, geometry) => view.#readableEdge(visible, geometry),
             bandRowAt: (band, px) => view.#bandRowAt(band, px),
             inRowHeadings: event => view.#inRowHeadings(event),
@@ -1267,11 +1215,18 @@ export class GridView<Row> {
             paintGroupPanel: () => { view.#paintGroupPanel(); },
             groupBy: by => { view.#groupBy(by); },
             consumeClick: () => { view.#consumeClick(); },
+            contactAt: target => { view.#columnDrag.contactAt(target); },
+            tookPress: () => view.#pointed.tookPress(),
             onGridKeyboard: target => view.#onGridKeyboard(target),
             takeKeyboard: () => { view.#takeKeyboard(); },
+            keepTab: () => { view.#keepTab(); },
             setDragging: dragging => { view.#setDragging(dragging); },
             get dragging() { return view.#dragging; },
-            get touchHandles() { return view.#touchHandles; },
+            get draggedFrom() { return view.#draggedFrom; },
+            updateEdgeBand: (viewportX, viewportY) => { view.#updateEdgeBand(viewportX, viewportY); },
+            stopEdgeTimer: () => { view.#stopEdgeTimer(); },
+            get touchHandles() { return view.#touch.handles; },
+            selectionHandle: () => view.#selectionHandle(),
             get visualViewport() { return view.#visualViewport; },
             hearVisualViewport: () => { view.#hearVisualViewport(); },
             releaseVisualViewport: () => { view.#releaseVisualViewport(); },
@@ -1309,6 +1264,7 @@ export class GridView<Row> {
             standFrame: (content, label) => { view.#standFrame(content, label, true); },
             closeFrameAround: element => { view.#closeFrameAround(element); },
             get popoverKind() { return view.#popoverKind; },
+            openContextMenu: (cell, leftPx, topPx, client) => { view.#openContextMenu(cell, leftPx, topPx, client); },
             takeChromeFocus: (control, preventScroll, owed) => { view.#takeChromeFocus(control, preventScroll, owed); },
             get slotsOwed() { return view.#settledHolds > 0; },
             slotsDrawn: () => view.#slotsDrawn(),
@@ -1388,14 +1344,15 @@ export class GridView<Row> {
     readonly #columnDrag = new ColumnDrag<Row>(this.#host);
     // A row's height by its heading's lower edge (ADR-0871).
     readonly #rowResize = new RowResize<Row>(this.#host);
+    // Touch on the rows, and the Selection Handle (ADR-0260, ADR-0700).
+    readonly #touch: TouchInput<Row>;
 
     constructor(root: HTMLElement, options: GridOptions<Row>, reports: BrowserReports) {
         this.#root = root;
         this.#inputRoot = gridInputRoot(root);
         this.#reports = reports;
         this.#live = new LiveRegion<Row>(this.#host);
-        this.#gestures = new TouchGestures((ms, run) => reports.clock.setTimer(run, ms), this.#onLongPress);
-        this.#touchHandles = reports.pointsFinely(root) !== true;
+        this.#touch = new TouchInput<Row>(this.#host);
         instances += 1;
         this.#ids = `ex${instances}-`;
         const doc = root.ownerDocument;
@@ -1590,14 +1547,7 @@ export class GridView<Row> {
             this.#viewport.addEventListener('click', this.#onMarkClick);
             this.#viewport.addEventListener('dblclick', this.#onDoubleClick);
             this.#viewport.addEventListener('contextmenu', this.#onContextMenu);
-            // The touch path (ADR-0260, ADR-0700): a touch pointer's facts on the rows, and its lift's compatibility
-            // mouse events, which only a listener that may cancel can stop. The move is heard only while a contact is down.
-            this.#viewport.addEventListener('pointerdown', this.#onTouchDown);
-            this.#viewport.addEventListener('pointerup', this.#onTouchUp);
-            this.#viewport.addEventListener('pointercancel', this.#onTouchCancel);
-            this.#viewport.addEventListener('touchend', this.#onTouchEnd, { passive: false });
-            // Which kind of pointer the user is using, from its origin and never from compatibility events (ADR-0045, Q9).
-            root.addEventListener('pointerdown', this.#onPointerKind, true);
+            this.#touch.attach();
             for (const band of [this.#bandTop.element, this.#bandBottom.element]) this.#listenOnBand(band);
             root.addEventListener('mousedown', this.#onRootPress, true);
             root.addEventListener('mouseup', this.#onRootRelease, true);
@@ -1616,16 +1566,7 @@ export class GridView<Row> {
             root.addEventListener('paste', this.#pastes.onPaste);
             this.#stops.push(
                 () => { this.#scroller.removeEventListener('scroll', onScroll); },
-                () => {
-                    this.#viewport.removeEventListener('pointerdown', this.#onTouchDown);
-                    this.#viewport.removeEventListener('pointermove', this.#onTouchMove);
-                    this.#viewport.removeEventListener('pointermove', this.#onSelectionHandleMove);
-                    this.#viewport.removeEventListener('pointerup', this.#onTouchUp);
-                    this.#viewport.removeEventListener('pointercancel', this.#onTouchCancel);
-                    this.#viewport.removeEventListener('touchend', this.#onTouchEnd);
-                    root.removeEventListener('pointerdown', this.#onPointerKind, true);
-                    this.#gestures.stop();
-                },
+                () => { this.#touch.detach(); },
                 () => {
                     heardBy.delete(hearInputs);
                     for (const around of [inputRoot, ...surfaces]) hearInputs(around, false);
@@ -3486,6 +3427,11 @@ export class GridView<Row> {
         this.#options.onLeave?.();
     }
 
+    // Tab is the grid's again: the user has come back to it (ADR-0012).
+    #keepTab(): void {
+        this.#tabReleased = false;
+    }
+
     // A key the grid answers: the browser's own meaning is prevented, nothing inside hears it, and the pass
     // that paints the answer is asked for.
     #taken(event: KeyboardEvent): void {
@@ -4778,7 +4724,7 @@ export class GridView<Row> {
         ];
         actions.append(...ordinary);
         frame.append(title, field, said, actions);
-        return { frame, field, said, title, name, actions, point, ordinary, staged, stage: undefined, openedFrom: this.#framedFrom };
+        return { frame, field, said, title, name, actions, point, ordinary, staged, stage: undefined, openedFrom: this.#touch.framedFrom };
     }
 
     // Raises the key when it is declared (ADR-0050, item 14), and answers whether it was: the key then means nothing
@@ -6169,7 +6115,7 @@ export class GridView<Row> {
         const stage = dialog?.stage;
         if (edit === undefined || dialog === undefined || stage === undefined) return;
         dialog.stage = undefined;
-        if (this.#selectionDrag !== undefined) this.#setDragging(false);
+        if (this.#touch.handleDragged) this.#setDragging(false);
         if (stage.inputMode === null) stage.surface.removeAttribute('inputmode');
         else stage.surface.setAttribute('inputmode', stage.inputMode);
         dialog.frame.removeAttribute('data-ex-stage');
@@ -6904,7 +6850,7 @@ export class GridView<Row> {
     // it, and the click opens nothing (ADR-0010, ADR-0034).
     readonly #onContextMenu = (event: MouseEvent): void => {
         // The browser's own menu for a finger held on the Selection Handle is not the user's (ADR-0700).
-        if (isA(event.target, 'Element') && (this.#selectionHandleElements.has(event.target) || this.#selectionActionsElements.has(event.target))) {
+        if (this.#touch.onControl(event.target)) {
             event.preventDefault();
             return;
         }
@@ -6912,14 +6858,7 @@ export class GridView<Row> {
         const onGrip = this.#rowResize.gripPoint(event);
         if (event.target !== this.#viewport && onGrip === undefined) return;
         event.preventDefault();
-        // The browser's own menu for a held touch (Android's long press) is the grid's long press, made now and once;
-        // any other contextmenu while a touch is down, or for one the grid has answered, opens nothing more (ADR-0700).
-        if (this.#gestures.active || this.#touchTaken) {
-            const candidate = this.#gestures.pressLongNow();
-            if (candidate !== undefined) this.#onLongPress(candidate);
-            return;
-        }
-        if (this.#pointed.tookPress()) return;
+        if (this.#touch.pressesLong() || this.#pointed.tookPress()) return;
         this.#answered += 1;
         this.#invalidate();
         // A commit made pending holds this event, which is taken again at its turn, with the press still noted.
@@ -6940,306 +6879,6 @@ export class GridView<Row> {
         if (!selection.contains(at)) this.#apply(selection.click(at, this.#extent));
         this.#openContextMenu(at, pressed === undefined ? event.offsetX - this.#scrollLeftPx : pressed.leftPx, topPx);
     };
-
-    // The kind of pointer pressed anywhere in the instance (ADR-0045 revised Q9, ADR-0700 section 4): a touch puts the
-    // Keyboard Field in `inputmode="none"`, so focusing it opens no software keyboard, and an actual mouse press takes
-    // that off. A pen or a pointer the browser cannot name changes nothing.
-    readonly #onPointerKind = (event: PointerEvent): void => {
-        this.#columnDrag.contactAt(event.target);
-        if (event.pointerType === 'touch') {
-            this.#keyField.setAttribute('inputmode', 'none');
-            // A touch takes the Selection Handle, but not while a drag holds the meaning it began with (Q9). A first touch
-            // on the fill handle painted for the mouse only does that: it starts no Fill and no selection.
-            if (!this.#touchHandles && !this.#dragging) {
-                this.#swallowedTouch = this.#fillHandle.under(event) === undefined ? undefined : event.pointerId;
-                this.#touchHandles = true;
-                this.#invalidate();
-            }
-        } else if (event.pointerType === 'mouse') {
-            this.#keyField.removeAttribute('inputmode');
-            // The mouse has its own fill handle: a Fill by touch standing ends, written nothing.
-            if (!this.#fillHandle.barHolds(event.target)) this.#fillHandle.cancelPreview();
-            // A touch the grid answered is over: the mouse's own secondary click opens its menu again.
-            this.#touchTaken = false;
-            // A mouse press brings its presentation back; a mouse that only moves does not (Q9).
-            if (this.#touchHandles && !this.#dragging) {
-                this.#touchHandles = false;
-                this.#invalidate();
-            }
-        }
-    };
-
-    // A touch contact pressed on the rows: its facts to the recogniser, and the cell it landed on read now, where the
-    // user saw it, with the Row Sequence Version it was read in. A contact on anything that takes its own press, an
-    // action's button or a row's checkbox, is that control's, and makes no candidate here.
-    readonly #onTouchDown = (event: PointerEvent): void => {
-        if (event.pointerType !== 'touch') return;
-        // A finger in a Row Panel is its contents' (ADR-0876 section 7).
-        if (this.#rowPanels.contains(event.target)) return;
-        // A first touch on the mouse's fill handle has done its one thing, and its lift is stopped (Q9).
-        if (this.#swallowedTouch === event.pointerId) {
-            this.#swallowedTouch = undefined;
-            this.#touchTaken = true;
-            return;
-        }
-        // While the Selection Handle is dragged, another finger makes nothing of its own here.
-        if (this.#selectionDrag !== undefined) return;
-        // A finger on the actions button is the button's: its lift opens the menu, and nothing else is made of it.
-        if (isA(event.target, 'Element') && this.#selectionActionsElements.has(event.target)) {
-            if (!this.#gestures.active) {
-                this.#fillHandle.cancelPreview();
-                this.#touchTaken = true;
-                this.#actionsPress = { pointerId: event.pointerId, client: { x: event.clientX, y: event.clientY } };
-            }
-            return;
-        }
-        const handle = isA(event.target, 'Element') ? this.#selectionHandleElements.get(event.target) : undefined;
-        // A contact anywhere else on the rows ends a Fill by touch, written nothing (ADR-0045 Q27).
-        if (handle === undefined) this.#fillHandle.cancelPreview();
-        if (handle !== undefined && !this.#gestures.active) {
-            this.#startSelectionDrag(event, handle);
-            return;
-        }
-        if (!this.#gestures.active) {
-            this.#touchTaken = false;
-            this.#touchPress = event.target === this.#viewport || event.target === this.#spacer
-                ? {
-                    pointerId: event.pointerId, at: this.#cellUnder(event), leftPx: event.offsetX - this.#scrollLeftPx, topPx: this.#viewportYOf(event),
-                    version: this.#sequence(), client: { x: event.clientX, y: event.clientY },
-                }
-                : undefined;
-            this.#viewport.addEventListener('pointermove', this.#onTouchMove);
-        }
-        this.#gestures.down(touchFact(event));
-    };
-
-    readonly #onTouchMove = (event: PointerEvent): void => {
-        if (event.pointerType === 'touch') this.#gestures.move(touchFact(event));
-    };
-
-    // A contact lifted: a tap is left to the browser's compatibility events, which select as a press does; the second
-    // tap of a double tap is the grid's, and its compatibility events are stopped at the touchend that follows.
-    readonly #onTouchUp = (event: PointerEvent): void => {
-        if (event.pointerType !== 'touch') return;
-        if (this.#selectionDrag?.pointerId === event.pointerId) {
-            this.#liftSelectionHandle();
-            return;
-        }
-        if (this.#actionsPress?.pointerId === event.pointerId) {
-            this.#liftSelectionActions(event);
-            return;
-        }
-        const candidate = this.#gestures.up(touchFact(event));
-        if (!this.#gestures.active) this.#viewport.removeEventListener('pointermove', this.#onTouchMove);
-        // While cells are chosen for a Reference, a second tap points again, as the first did (ADR-0700 section 12).
-        if (candidate?.kind !== 'doubleTap' || this.#edit?.dialog?.stage !== undefined) return;
-        this.#touchTaken = true;
-        this.#takeTouch(candidate);
-    };
-
-    readonly #onTouchCancel = (event: PointerEvent): void => {
-        if (event.pointerType !== 'touch') return;
-        // A drag of the Selection Handle the browser took back keeps the last Selection it reached (RT-12).
-        if (this.#selectionDrag?.pointerId === event.pointerId) {
-            this.#setDragging(false);
-            // A Fill's drag interrupted discards its preview, and the Fill with it (ADR-0045 Q20).
-            this.#fillHandle.cancelPreview();
-            this.#invalidate();
-            return;
-        }
-        // A finger on the actions button the browser took for a pan opens nothing.
-        if (this.#actionsPress?.pointerId === event.pointerId) {
-            this.#actionsPress = undefined;
-            return;
-        }
-        this.#gestures.cancel(event.pointerId);
-        if (!this.#gestures.active) this.#viewport.removeEventListener('pointermove', this.#onTouchMove);
-    };
-
-    // A tap on the Selection's actions button (ADR-0045 Q5, ADR-0700 section 14): the Context Menu over the Selection as
-    // it stands, at the Focus, placed by the finger as a long press's is. A finger that moved off the button before its
-    // lift, as far as a tap's slop, took nothing. Taken in its place in the Input Order, as a long press is.
-    #liftSelectionActions(event: PointerEvent): void {
-        const press = this.#actionsPress;
-        this.#actionsPress = undefined;
-        if (press === undefined || Math.hypot(event.clientX - press.client.x, event.clientY - press.client.y) > touchParameters.slopPx) return;
-        const take = (): void => {
-            if (this.#destroyed || this.#pointed.tookPress() || this.#edit !== undefined) return;
-            const focus = this.#held.selection.focus;
-            const geometry = this.#geometry;
-            if (focus === undefined || geometry === undefined) return;
-            this.#touchContextMenu(focus, this.#cellLeftPx(focus.column), geometry.viewportTopPxOf(focus.row, this.#scrollTopPx), press.client);
-        };
-        if (!this.#stepInTurn(take)) take();
-    }
-
-    // The lift's touchend: where the grid answered the contact itself, the browser's compatibility mousedown, click
-    // and dblclick would answer it a second time, so they are stopped here, the one place they can be (ADR-0260).
-    readonly #onTouchEnd = (event: TouchEvent): void => {
-        if (this.#touchTaken && event.cancelable) event.preventDefault();
-    };
-
-    readonly #onLongPress = (candidate: TouchCandidate): void => {
-        this.#touchTaken = true;
-        this.#takeTouch(candidate);
-    };
-
-    // A finger taken on the Selection Handle (ADR-0045 Q6, ADR-0700): the drag follows it wherever it goes, the Viewport
-    // holding the pointer, so its moves are read in the Viewport's offsets, the rows' arithmetic (ADR-0012), whatever
-    // the layers paint meanwhile. The handle's box takes `touch-action: pinch-zoom`, so the finger pans nothing, and a
-    // second finger still pinches (ADR-0260). Its lift's compatibility events are the grid's to stop.
-    #startSelectionDrag(event: PointerEvent, drawn: DrawnSelectionHandle): void {
-        const handle = this.#selectionHandle();
-        if (handle === undefined) return;
-        this.#touchTaken = true;
-        const half = touchParameters.selectionHandleGrabPx / 2;
-        const fingerX = drawn.leftPx + event.offsetX;
-        const fingerY = drawn.topPx + event.offsetY;
-        this.#selectionDrag = {
-            pointerId: event.pointerId, version: this.#sequence(), corner: handle.corner,
-            toCornerX: half - event.offsetX, toCornerY: half - event.offsetY,
-            downX: event.clientX, downY: event.clientY, moved: false, reached: undefined,
-        };
-        // The cell under the finger, for a lift that never moved (#liftSelectionHandle).
-        this.#selectionDragDown = this.#cellAtSelectionHandle(drawn, fingerX, fingerY);
-        this.#viewport.setPointerCapture(event.pointerId);
-        this.#viewport.addEventListener('pointermove', this.#onSelectionHandleMove);
-        this.#setDragging(true);
-    }
-
-    // The cell under a point of the handle's box, given in the box's layer's offsets (#cellAtGrip's arithmetic).
-    #cellAtSelectionHandle(drawn: DrawnSelectionHandle, x: number, y: number): CellPosition | undefined {
-        const geometry = this.#geometry;
-        const visible = this.#visible;
-        if (geometry === undefined || visible === undefined) return undefined;
-        const band = drawn.band;
-        const row = band === undefined ? geometry.rowAt(y + geometry.offsetPxOf(visible.start)) : this.#bandRowAt(band, y);
-        const column = this.#styles.geometry.columnAt(x + (drawn.pinned ? this.#scrollLeftPx : 0), this.#scrollLeftPx);
-        return row === undefined || column === undefined ? undefined : cellPosition(row, column);
-    }
-
-    // A move of the finger on the handle: the corner, which keeps its distance from the finger, reaches a cell when it
-    // passes half a row into it, and the Extent goes there; the Focus stays (RT-5). At the Viewport's edge the rows
-    // scroll as a selecting drag's do (ADR-0008).
-    readonly #onSelectionHandleMove = (event: PointerEvent): void => {
-        const drag = this.#selectionDrag;
-        if (drag?.pointerId !== event.pointerId || event.target !== this.#viewport) return;
-        if (!drag.moved && Math.hypot(event.clientX - drag.downX, event.clientY - drag.downY) > touchParameters.slopPx) drag.moved = true;
-        const bias = this.#options.metrics.rowHeightPx / 2;
-        const x = event.offsetX + drag.toCornerX + (drag.corner.horizontal === 'right' ? -bias : bias);
-        const y = event.offsetY + drag.toCornerY + (drag.corner.vertical === 'bottom' ? -bias : bias);
-        const at = drag.moved ? this.#handleTarget(x, y, drag.corner) : undefined;
-        if (at !== undefined && (drag.reached === undefined || !sameCell(at, drag.reached))) {
-            drag.reached = at;
-            if (this.#moveSelectionHandle(at)) this.#invalidate();
-        }
-        const fingerY = this.#viewportYOf(event);
-        if (fingerY !== undefined) this.#updateEdgeBand(event.offsetX - this.#scrollLeftPx, fingerY);
-    };
-
-    // The cell a handle's corner at (x, y) in the Viewport's offsets reaches. Whole columns move along the columns
-    // only, so a corner over the header still reaches its column; whole rows along the rows only.
-    #handleTarget(x: number, y: number, corner: SelectionHandleCorner): CellPosition | undefined {
-        const geometry = this.#geometry;
-        const visible = this.#visible;
-        if (geometry === undefined || visible === undefined) return undefined;
-        const column = this.#styles.geometry.columnAt(x, this.#scrollLeftPx);
-        const row = geometry.rowAtReadable(y + geometry.offsetPxOf(visible.start) - geometry.contentOffsetAt(this.#scrollTopPx), this.#scrollTopPx, this.#draggedFrom);
-        if (corner.wholeColumns) return column === undefined ? undefined : cellPosition(0, column);
-        if (corner.wholeRows) return row === undefined ? undefined : cellPosition(row, 0);
-        return row === undefined || column === undefined ? undefined : cellPosition(row, column);
-    }
-
-    // The Selection a reached cell makes, against the Selection the drag began on: an order moved or a Selection
-    // replaced meanwhile ends the drag, and nothing moves (principle 6).
-    #moveSelectionHandle(at: CellPosition): boolean {
-        const drag = this.#selectionDrag;
-        if (drag === undefined) return false;
-        if (this.#fillHandle.preview !== undefined) return this.#fillHandle.movePreview(drag.version, at);
-        const edit = this.#edit;
-        if (edit?.dialog?.stage !== undefined) return this.#point.moveHandle(edit, at);
-        if (this.#sequence() !== drag.version || this.#pointed.tookPress()) {
-            this.#setDragging(false);
-            return false;
-        }
-        const next = selectionHandleMove(this.#held.selection, at, this.#extent);
-        return next !== undefined && this.#apply(next);
-    }
-
-    // The finger lifted from the handle. One that never moved was a tap where the handle's box lies over the cells:
-    // outside the Selection it selects the cell, as a tap there would; inside it, the Selection stands.
-    #liftSelectionHandle(): void {
-        const drag = this.#selectionDrag;
-        const down = this.#selectionDragDown;
-        this.#setDragging(false);
-        this.#invalidate();
-        // A Fill's handle lifted writes nothing: its preview stands for Apply (ADR-0045 Q10).
-        if (this.#fillHandle.preview !== undefined) return;
-        // The outline's handle lifted leaves the Reference it wrote standing (ADR-0700 section 12).
-        if (this.#edit?.dialog?.stage !== undefined) return;
-        if (drag === undefined || drag.moved || down === undefined || this.#sequence() !== drag.version) return;
-        this.#answered += 1;
-        if (!this.#held.selection.contains(down)) this.#apply(this.#held.selection.click(down, this.#extent));
-    }
-
-    #endSelectionDrag(): void {
-        if (this.#selectionDrag === undefined) return;
-        this.#selectionDrag = undefined;
-        this.#selectionDragDown = undefined;
-        this.#stopEdgeTimer();
-        this.#viewport.removeEventListener('pointermove', this.#onSelectionHandleMove);
-    }
-
-    // A candidate taken in its place in the Input Order, behind whatever is held (ADR-0240), against the press it was
-    // made of: a press read in another Row Sequence Version, or made where no cell was, means nothing now (principle 6).
-    #takeTouch(candidate: TouchCandidate): void {
-        const press = this.#touchPress;
-        if (press?.pointerId !== candidate.pointerId) return;
-        const take = (): void => {
-            if (this.#destroyed || press.at === undefined || press.topPx === undefined || this.#sequence() !== press.version || this.#pointed.tookPress()) return;
-            // While cells are chosen for a Reference, a tap points and nothing else opens (ADR-0700 section 12).
-            if (this.#edit?.dialog?.stage !== undefined) return;
-            if (candidate.kind === 'longPress') this.#touchContextMenu(press.at, press.leftPx, press.topPx, press.client);
-            else if (candidate.kind === 'doubleTap') this.#touchEdit(press.at, press.client);
-        };
-        if (!this.#stepInTurn(take)) take();
-    }
-
-    // A long press on the rows: the Selection's actions, as a secondary click opens them (ADR-0045 Q5). Inside the
-    // Selection it stands; outside, the pressed cell becomes it first. The menu writes nothing.
-    #touchContextMenu(at: CellPosition, leftPx: number, topPx: number, client: ClientPoint): void {
-        this.#answered += 1;
-        this.#invalidate();
-        if (!this.#commitEdit()) return;
-        this.#reconcileSelection();
-        this.#tabReleased = false;
-        const selection = this.#held.selection;
-        if (!selection.contains(at)) this.#apply(selection.click(at, this.#extent));
-        this.#openContextMenu(at, leftPx, topPx, client);
-    }
-
-    // A double tap on the rows: the edit a double click opens, where the cell edits (ADR-0045 Q4); elsewhere the
-    // Consumer hears it, as a double click is heard. The field the edit is typed in has no `inputmode="none"`, so the
-    // software keyboard opens for it in this gesture (ADR-0261).
-    #touchEdit(at: CellPosition, client: ClientPoint | undefined): void {
-        if (this.#edit !== undefined) return;
-        this.#reconcileSelection();
-        this.#answered += 1;
-        this.#invalidate();
-        if (this.#isEditableCell(at)) {
-            this.#apply(this.#held.selection.click(at, this.#extent));
-            if (!this.#typesInto(at)) return;
-            this.#framedFrom = client;
-            try {
-                this.#startEdit(at, 'caret', this.#openingTextAt(at), 'cell', true, true);
-            } finally {
-                this.#framedFrom = undefined;
-            }
-            return;
-        }
-        this.#tellEditNotOpened(at);
-        this.#options.onCellDoubleClick?.(at);
-    }
 
     // The Context Menu from the keyboard, on the Focus, which is inside the Selection by construction, so
     // nothing about the Selection changes. It opens at the Focus cell's corner, where the user's attention
@@ -7285,16 +6924,16 @@ export class GridView<Row> {
         // A grid that takes a paste offers it here, where a phone, which has no Ctrl+V, finds it (ADR-0700 section 5).
         if (this.#gate.hasTaker(this.#options.onPaste)) core.push(coreCommand(gridCommandIds.paste, canCopy, () => this.#pastes.command()));
         // While touch is the input, a grid that fills offers Fill here: a phone has no fill handle to drag (ADR-0700 s11).
-        if (this.#touchHandles && this.#options.showFillHandle && this.#options.onFill !== undefined) {
+        if (this.#touch.handles && this.#options.showFillHandle && this.#options.onFill !== undefined) {
             core.push(coreCommand(gridCommandIds.fill, fillHandleRange(this.#held.selection) !== undefined, () => { this.#fillHandle.enterPreview(); }));
         }
         // While touch is the input, the edit a double tap opens and Delete's clear, which a phone has no key for (ADR-0700 s14).
-        if (this.#touchHandles) {
+        if (this.#touch.handles) {
             const focus = this.#held.selection.focus;
             const editable = focus !== undefined && this.#isEditableCell(focus);
             core.push(coreCommand(gridCommandIds.edit, editable, () => {
                 if (focus === undefined) return;
-                if (this.#typesInto(focus)) this.#touchEdit(focus, client);
+                if (this.#typesInto(focus)) this.#touch.edit(focus, client);
                 else this.#engage();
             }));
             if (this.#gate.hasTaker(this.#options.onClear)) core.push(coreCommand(gridCommandIds.clear, canCopy, () => { this.#writeKeys.clear(); }));
@@ -7893,7 +7532,7 @@ export class GridView<Row> {
             // ExGrid's explicit column selection, for an input with no Shift+click (ADR-0045 Q16, ADR-0700 section 10).
             coreCommand(gridCommandIds.selectColumn, true, () => { this.#selectWholeColumn(name); }),
             // While touch is the input, the header's drags start here, from a handle the menu stands (ADR-0700 section 10).
-            ...(this.#touchHandles ? [
+            ...(this.#touch.handles ? [
                 coreCommand(gridCommandIds.resizeColumn, widths !== undefined, () => { this.#columnDrag.standHandle('resize', name); }),
                 coreCommand(gridCommandIds.moveColumn,
                     this.#moveBoundary(column, -1) !== undefined || this.#moveBoundary(column, 1) !== undefined,
@@ -8355,7 +7994,7 @@ export class GridView<Row> {
             this.#forgetHeadingDrag();
             this.#fillHandle.endDrag();
             this.#referenceDrag.endDrag();
-            this.#endSelectionDrag();
+            this.#touch.endDrag();
             this.#point.endDrag();
             this.#pointed.endDrag();
         }
@@ -8420,7 +8059,7 @@ export class GridView<Row> {
             const pointer = this.#point.outline;
             return pointer === undefined || !this.#point.continues(edit) ? undefined : selectionHandleAt(pointer, this.#extent);
         }
-        return !this.#touchHandles || this.#edit !== undefined ? undefined : selectionHandleAt(this.#held.selection, this.#extent);
+        return !this.#touch.handles || this.#edit !== undefined ? undefined : selectionHandleAt(this.#held.selection, this.#extent);
     }
 
     // Where the readable area begins over the painted rows, for a handle held at its edge: its top below the first
@@ -8843,7 +8482,7 @@ export class GridView<Row> {
             const current = this.#held.selection;
             changed = this.#referenceDrag.dragging ? this.#referenceDrag.move(cellPosition(row, column))
                 : this.#fillHandle.dragging ? this.#fillHandle.move(cellPosition(row, column))
-                : this.#selectionDrag !== undefined ? this.#moveSelectionHandle(cellPosition(row, column))
+                : this.#touch.handleDragged ? this.#touch.moveHandle(cellPosition(row, column))
                 : this.#apply(!this.#headingDrag ? current.extendTo(cellPosition(row, column), extent)
                     : this.#headingAxis === 'rows' ? current.extendToRow(row, extent, this.#firstVisibleColumn)
                         : current.extendToColumn(column, extent, this.#firstVisibleRow));
@@ -9280,7 +8919,7 @@ export class GridView<Row> {
             handleRange: handle?.range, handleCorner: handle?.corner, handleSizePx: this.#options.metrics.fillHandleSizePx,
             readableTopPx: readable?.topPx, readableLeftPx: readable?.leftPx, fillOutline: this.#fillHandle.outline,
             // The Selection Handle's presentation, and an edit that takes it away (ADR-0700).
-            touchHandles: this.#touchHandles, editing: this.#edit !== undefined, touchFill: this.#fillHandle.preview !== undefined,
+            touchHandles: this.#touch.handles, editing: this.#edit !== undefined, touchFill: this.#fillHandle.preview !== undefined,
             // A row the source has since taken away has no band; the next movement finds the row there now.
             hoverRow: this.#hoverRow !== undefined && this.#hoverRow < this.#totalRows ? this.#hoverRow : undefined,
             focusRow: this.#options.highlightFocusRow,
@@ -9348,11 +8987,11 @@ export class GridView<Row> {
                     this.#referenceDrag.noteDrawn(made, band === undefined ? { grip, pinned } : { grip, pinned, band });
                 }
                 if (selectionHandle !== undefined) {
-                    this.#selectionHandleElements.set(made, band === undefined ? { ...selectionHandle, pinned } : { ...selectionHandle, pinned, band });
+                    this.#touch.noteHandle(made, band === undefined ? { ...selectionHandle, pinned } : { ...selectionHandle, pinned, band });
                 }
                 if (selectionActions === true) {
                     made.setAttribute('aria-hidden', 'true');
-                    this.#selectionActionsElements.add(made);
+                    this.#touch.noteActions(made);
                 }
                 return made;
             }));
