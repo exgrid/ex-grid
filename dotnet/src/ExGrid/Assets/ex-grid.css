@@ -108,7 +108,7 @@
    height. Each is opaque, under the header (4) and over the rows, and clips what it holds without becoming a scroll
    container (hidden would make it one, and its sticky Pinned Columns would then measure against it). It takes no
    press: the Viewport beneath reads the cell by arithmetic, and a control in a band turns the pointer back on for
-   itself (.ex-action, .ex-mark, .ex-interactive). Its rule, on the edge it meets the scrolling rows at, is drawn
+   itself (.ex-action, .ex-mark, .ex-interactive), the Cell Editor too: a press in it places the caret. Its rule, on the edge it meets the scrolling rows at, is drawn
    over what it holds and never as a border, which would add to the box (ADR-0028). */
 .ex-pinned-rows {
     position: sticky;
@@ -117,6 +117,7 @@
     overflow: clip;
     pointer-events: none;
 }
+.ex-pinned-rows .ex-editor { pointer-events: auto; }
 .ex-pinned-rows-bottom { bottom: 0; }
 .ex-pinned-rows-filler { pointer-events: none; }
 .ex-pinned-rows::after {
@@ -1558,7 +1559,7 @@ select.ex-filter-field { padding: 0; }
    Template's control — let the press through to the rows or the header, which hand it on as the
    cell or the column it landed on. Nothing else marks the grid. */
 .ex-pointed-at > .ex-scroller > .ex-spacer > :is(.ex-viewport, .ex-header) { cursor: cell; }
-.ex-pointed-at > .ex-scroller > .ex-spacer > :is(.ex-viewport, .ex-header, .ex-pinned-rows) :is(.ex-menu-button, .ex-resize-grip, .ex-row-resize-grip, .ex-mark, .ex-action, .ex-interactive, .ex-row-toggle, .ex-row-panel-slot, .ex-cell-button, .ex-header-group-toggle, .ex-hidden-mark, .ex-reference-grip, .ex-selection-handle, .ex-selection-actions) { pointer-events: none; }
+.ex-pointed-at > .ex-scroller > .ex-spacer > :is(.ex-viewport, .ex-header, .ex-pinned-rows) :is(.ex-menu-button, .ex-resize-grip, .ex-row-resize-grip, .ex-mark, .ex-action, .ex-interactive, .ex-row-toggle, .ex-row-panel-slot, .ex-cell-button, .ex-editor, .ex-header-group-toggle, .ex-hidden-mark, .ex-reference-grip, .ex-selection-handle, .ex-selection-actions) { pointer-events: none; }
 .ex-reference-1 { color: var(--ex-reference-1, light-dark(#326ac7, color-mix(in srgb, #326ac7 67%, white))); }
 .ex-reference-2 { color: var(--ex-reference-2, light-dark(#c0353e, color-mix(in srgb, #c0353e 67%, white))); }
 .ex-reference-3 { color: var(--ex-reference-3, light-dark(#8157b7, color-mix(in srgb, #8157b7 67%, white))); }

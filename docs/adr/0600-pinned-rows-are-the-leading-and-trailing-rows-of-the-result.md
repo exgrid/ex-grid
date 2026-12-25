@@ -115,7 +115,8 @@ axes, as the header's corner is.
 - **A band takes no press.** It is `pointer-events: none`, so a press falls to the rows' layer beneath, which
   reads the cell by arithmetic as it always has (ADR-0004), with the band's pixels answered as the band's
   rows. An Action, a Row Mark's box and a Reference Outline's grip in a band take their own presses, as
-  among the scrolling rows. The bands clip what they hold (`overflow: clip`, which, unlike `hidden`, makes
+  among the scrolling rows. *(2026-12-24: the Cell Editor does too. It did not, so a press in it to place the
+  caret fell to the row beneath, and committed the edit.)* The bands clip what they hold (`overflow: clip`, which, unlike `hidden`, makes
   no scroll container of them), and each draws a rule on the edge it meets the scrolling rows at.
 - **The rows' layer still holds the whole slice** under the bands, so it covers the readable area as before;
   the slice's rows that are pinned are left out of it, and their room kept by its padding.

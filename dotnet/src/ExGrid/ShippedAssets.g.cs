@@ -15,10 +15,10 @@ internal static class ShippedAssets
     internal const string StylesheetPath = "_content/ExGrid/ex-grid.min.css";
 
     /// <summary>The first 12 hex digits of the SHA-256 of that file as shipped: the version its address carries.</summary>
-    internal const string StylesheetVersion = "9ba0fe19d15f";
+    internal const string StylesheetVersion = "168749ac8daa";
 
     /// <summary>The SHA-256 of <c>Assets/ex-grid.css</c>, which the shipped file names and answers: its stamp.</summary>
-    internal const string StylesheetStamp = "50ab7bda7e5fabf1ed3969513dccf645f9a81de69832fd7e7d64e39d2d645525";
+    internal const string StylesheetStamp = "588f388e1f8692f85d8c34add940313994830509450ca9f8ab9d65a3a79b60c4";
 
     /// <summary>The source's name, by which the stylesheet's notice rules find this package's notice.</summary>
     internal const string StylesheetName = "ex-grid.css";
