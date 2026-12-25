@@ -54,7 +54,8 @@ colour bar, a marker's size, and a legend hidden by the page's stylesheet.
   MCP. No MCP package now; a thin one may come later as a package of its own.
 - **An accepted spec is answered with the chart said in words**: the summary of [ADR-0275](0275-a-chart-is-read-aloud-as-a-summary-and-as-a-table.md), extended
   with how many pixels were thinned and how many points are missing, so the AI can check the chart
-  against its intent. It is made from the definition, on the server, without a browser. Not a PNG,
+  against its intent. It says the size it was laid out at (`Laid out at 800 by 400 pixels, where …`, 2026-12-24), since
+  what is thinned, merged and left out is that size's and the page may draw the chart at another. It is made from the definition, on the server, without a browser. Not a PNG,
   which only the browser paints ([ADR-0282](0282-a-thirteenth-javascript-entry-paints-a-chart-to-png-and-saves-its-files.md)) and which costs the AI far more to read.
 - **The first version covers everything ExChart draws**: 2D series with candles and scatter,
   colour and size, nodes and edges ([ADR-0321](0321-nodes-and-edges-are-two-snapshots-and-exchart-lays-out-nothing.md)), the 3D surface and Notes. Laying a grid beside the

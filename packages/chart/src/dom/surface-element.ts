@@ -460,7 +460,7 @@ export class SurfaceElement {
             return;
         }
         this.#drawnFrom = from;
-        const drawing = drawSurface(mesh, this.#view, this.#slicePath, this.#width, this.#height, text => densityText(density).textWidthPx(text));
+        const drawing = drawSurface(mesh, this.#view, this.#slicePath, this.#width, this.#height, densityText(density));
         this.#drawing = drawing;
         const svg = this.#svg;
         svg.setAttribute('width', n(this.#width));

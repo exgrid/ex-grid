@@ -48,12 +48,30 @@ const poly = (pts: readonly Drawn[], cls: string): string => element('polygon', 
 const line = (p: Drawn, q: Drawn, cls: string): string =>
     element('line', [['x1', f1(p[0])], ['y1', f1(p[1])], ['x2', f1(q[0])], ['y2', f1(q[1])], ['class', cls]]);
 
+// Where a text stands: about `x` by its anchor, its middle at `y`.
+interface Label {
+    readonly x: number;
+    readonly y: number;
+    readonly anchor: 'start' | 'middle' | 'end';
+    readonly cls: string;
+    readonly content: string;
+}
+
+const labelClass = 'ex-chart-surface-label';
+const titleClass = `${labelClass} ex-chart-surface-title`;
+
 const text = (x: number, y: number, anchor: string | null, cls: string, content: string): string =>
     element('text', [['x', f1(x)], ['y', f1(y)], ...(anchor === null ? [] : [['text-anchor', anchor] as const]), ['class', cls]], escapeText(content));
 
-/** Draws `mesh` as seen from `view` in a box `width` by `height`, with `slice` drawn on it; `textWidth` is the font's estimate (ADR-0021). */
+/** A surface's font: its size, and how wide it writes a text. */
+export interface SurfaceFont {
+    readonly fontSizePx: number;
+    readonly textWidthPx: (text: string) => number;
+}
+
+/** Draws `mesh` as seen from `view` in a box `width` by `height`, with `slice` drawn on it; `font` is what its labels are estimated by (ADR-0021). */
 export function drawSurface(mesh: SurfaceMesh, view: SurfaceView, slice: readonly (readonly SurfaceMeshPoint[])[] | null,
-    width: number, height: number, textWidth: (text: string) => number): SurfaceDrawing {
+    width: number, height: number, font: SurfaceFont): SurfaceDrawing {
     const nodes = mesh.nodes;
     if (nodes.length === 0 || width <= surfaceBarWidth || height <= 0) {
         return { markup: '', points: [], rows: [], columns: [], steps: null };
@@ -111,7 +129,7 @@ export function drawSurface(mesh: SurfaceMesh, view: SurfaceView, slice: readonl
     // and y lines run up the walls too, so a value is read across to them.
     const backX = Math.sin(a) > 0 ? 1 : 0;
     const backY = Math.cos(a) > 0 ? 1 : 0;
-    // The vertical's labels, and its title, stand on the outer side of the edge they mark.
+    // Whether the edge the vertical's labels and title mark stands at the right.
     const right = at(backX, 1 - backY, zMin)[0] > at(0.5, 0.5, zMin)[0];
     const zBack = view.pitch >= 0 ? zMin : zMax;
     let walls = poly([at(0, 0, zBack), at(1, 0, zBack), at(1, 1, zBack), at(0, 1, zBack)], 'ex-chart-surface-wall');
@@ -128,8 +146,6 @@ export function drawSurface(mesh: SurfaceMesh, view: SurfaceView, slice: readonl
         for (const tick of mesh.zTicks) {
             walls += line(at(0, backY, tick.value), at(1, backY, tick.value), 'ex-chart-surface-grid');
             walls += line(at(backX, 0, tick.value), at(backX, 1, tick.value), 'ex-chart-surface-grid');
-            const p = at(backX, 1 - backY, tick.value);
-            walls += text(p[0] + (right ? 8 : -8), p[1] + 4, right ? 'start' : 'end', 'ex-chart-surface-label', labelOf(tick.label));
         }
     }
     for (const t of mesh.xLines) {
@@ -179,34 +195,78 @@ export function drawSurface(mesh: SurfaceMesh, view: SurfaceView, slice: readonl
             slice.map(run => element('polyline', [['points', pointsText(run.map(q => at(q.x, q.y, q.z)))]])).join(''));
     }
 
-    // The axes' labels along the front edges of the floor.
+    // The labels, those of the floor along its front edges. Turned, one may come to lie on another, and is then left out: its line says where it
+    // is, and its neighbours what lies on either side of it.
     const frontY = 1 - backY;
     const frontX = 1 - backX;
-    let labels = '';
-    const label = (p: Projected, content: string, cls: string): void => {
-        labels += text(p[0], p[1] + 4, 'middle', cls, content);
+    let placed: Label[] = [];
+    const free = (l: Label): boolean => placed.every(o => !overlap(l, o, font));
+    const placeWhereFree = (l: Label): void => {
+        if (free(l)) {
+            placed.push(l);
+        }
     };
     for (const t of mesh.xLines) {
         if (t.label !== null) {
-            label(at(t.value, out(frontY, 0.08), zMin), t.label, 'ex-chart-surface-label');
+            const p = at(t.value, out(frontY, 0.08), zMin);
+            placeWhereFree({ x: p[0], y: p[1], anchor: 'middle', cls: labelClass, content: t.label });
         }
     }
     for (const t of mesh.yLines) {
         if (t.label !== null) {
-            label(at(out(frontX, 0.08), t.value, zMin), t.label, 'ex-chart-surface-label');
+            const p = at(out(frontX, 0.08), t.value, zMin);
+            placeWhereFree({ x: p[0], y: p[1], anchor: 'middle', cls: labelClass, content: t.label });
         }
     }
-    label(at(0.5, out(frontY, 0.22), zMin), mesh.xTitle, 'ex-chart-surface-label ex-chart-surface-title');
-    label(at(out(frontX, 0.26), 0.5, zMin), mesh.yTitle, 'ex-chart-surface-label ex-chart-surface-title');
-    if (upright && mesh.zTitle !== '') {
-        const p = at(backX, 1 - backY, zMax + (zMax - zMin) * 0.12);
-        // Moved in where it would run past the drawing's side, unless the edge it names stands past that side itself.
-        const wide = textWidth(mesh.zTitle);
-        const beside = p[0] + (right ? 8 : -8);
-        const x = p[0] < 0 || p[0] > plotW ? beside : right ? Math.min(beside, plotW - wide) : Math.max(beside, wide);
-        labels += text(x, p[1] + 4, right ? 'start' : 'end', 'ex-chart-surface-label ex-chart-surface-title', mesh.zTitle);
+    // A title is always written. The floor's give way to its ticks, outward, down or up, as far as there is room; where there is none, and for the
+    // vertical's, the ticks under it are left out.
+    const placeTitle = (l: Label): void => {
+        placed = placed.filter(o => !overlap(l, o, font));
+        placed.push(l);
+    };
+    const floorTitle = (edge: Projected, p: Projected, content: string): void => {
+        if (content === '') {
+            return;
+        }
+        const half = font.textWidthPx(content) / 2;
+        // It is kept whole inside the drawing, unless the edge it names is itself out of it.
+        const inX = edge[0] >= 0 && edge[0] <= plotW;
+        const inY = edge[1] >= 0 && edge[1] <= height;
+        const by = Math.hypot(p[0] - edge[0], p[1] - edge[1]);
+        const outward: Screen = by < 1 ? [0, 1] : [(p[0] - edge[0]) / by, (p[1] - edge[1]) / by];
+        const moved = ([dx, dy]: Screen, far: number): Label =>
+            ({ x: inX ? clamp(p[0] + dx * far, half, plotW - half) : p[0] + dx * far, y: p[1] + dy * far, anchor: 'middle', cls: titleClass, content });
+        for (let far = 0; far <= 5 * font.fontSizePx; far += 2) {
+            const place = ([outward, [0, 1], [0, -1]] as const).map(way => moved(way, far))
+                .find(l => free(l) && (!inY || (l.y >= font.fontSizePx / 2 && l.y <= height - font.fontSizePx / 2)));
+            if (place !== undefined) {
+                placed.push(place);
+                return;
+            }
+        }
+        placeTitle(moved(outward, 0));
+    };
+    floorTitle(at(0.5, frontY, zMin), at(0.5, out(frontY, 0.22), zMin), mesh.xTitle);
+    floorTitle(at(frontX, 0.5, zMin), at(out(frontX, 0.26), 0.5, zMin), mesh.yTitle);
+    if (upright) {
+        // The vertical's stand beside its edge, on the outer side.
+        const beside = (p: Projected): number => p[0] + (right ? 8 : -8);
+        const anchor = right ? 'start' : 'end';
+        if (mesh.zTitle !== '') {
+            const p = at(backX, 1 - backY, zMax + (zMax - zMin) * 0.12);
+            // Moved in where it would run past the drawing's side, unless the edge it names stands past that side itself.
+            const wide = font.textWidthPx(mesh.zTitle);
+            const x = p[0] < 0 || p[0] > plotW ? beside(p) : right ? Math.min(beside(p), plotW - wide) : Math.max(beside(p), wide);
+            // Seen flat, it still stands a line above the vertical's top.
+            const top = at(backX, 1 - backY, zMax)[1] - font.fontSizePx;
+            placeTitle({ x, y: Math.min(p[1], top), anchor, cls: titleClass, content: mesh.zTitle });
+        }
+        for (const t of mesh.zTicks) {
+            const p = at(backX, 1 - backY, t.value);
+            placeWhereFree({ x: beside(p), y: p[1], anchor, cls: labelClass, content: labelOf(t.label) });
+        }
     }
-    markup += element('g', [['class', 'ex-chart-surface-labels']], labels);
+    markup += element('g', [['class', 'ex-chart-surface-labels']], placed.map(l => text(l.x, l.y + 4, l.anchor, l.cls, l.content)).join(''));
 
     // The colour bar, which does not turn with the surface: its bands low to high, each the colour a face
     // takes, and its values (ADR-0310).
@@ -226,7 +286,7 @@ export function drawSurface(mesh: SurfaceMesh, view: SurfaceView, slice: readonl
     for (const tick of mesh.bar.ticks) {
         const y = bottom - ((tick.value - mesh.bar.from) / span) * (bottom - top);
         bar += line([left + 12, y], [left + 16, y], 'ex-chart-surface-bar-tick');
-        bar += text(left + 19, y + 4, null, 'ex-chart-surface-label', labelOf(tick.label));
+        bar += text(left + 19, y + 4, null, labelClass, labelOf(tick.label));
     }
     markup += element('g', [['class', 'ex-chart-surface-bar']], bar);
 
@@ -239,7 +299,19 @@ export function drawSurface(mesh: SurfaceMesh, view: SurfaceView, slice: readonl
     return { markup, points, rows, columns, steps };
 }
 
-// The vertical scale's ticks and the colour bar's are always labelled; the mesh says so with a label.
+// Whether two labels would be read as one: closer than two pixels side by side, or one above the other with no room between them, which a title
+// has a little more of.
+function overlap(a: Label, b: Label, font: SurfaceFont): boolean {
+    const left = (l: Label): number => {
+        const width = font.textWidthPx(l.content);
+        return l.anchor === 'start' ? l.x : l.anchor === 'end' ? l.x - width : l.x - width / 2;
+    };
+    const right = (l: Label): number => left(l) + font.textWidthPx(l.content);
+    const row = font.fontSizePx * (a.cls === titleClass || b.cls === titleClass ? 1 : 0.8);
+    return Math.abs(a.y - b.y) < row && left(a) < right(b) + 2 && left(b) < right(a) + 2;
+}
+
+// The vertical scale's ticks and the colour bar's have a label each; the mesh says so with a label.
 function labelOf(label: string | null): string {
     if (label === null) {
         throw new Error('Internal: a tick of the surface\'s vertical scale or colour bar has no label.');

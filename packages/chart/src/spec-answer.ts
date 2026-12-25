@@ -2,6 +2,7 @@
 // (ADR-0275) with how many pixels were thinned and how many points are missing. The port of the C# engine's
 // `ChartSpec.Answer`, held to it by the shared cases under tests/cases/chart/ (ADR-0370, section 3).
 import type { ChartData } from './chart-data';
+import { roundTrip } from './invariant-text';
 import type { ChartMetrics } from './metrics';
 import { buildScene, type ChartScene } from './scene';
 import { ChartSpecRefusedError, readChartSpec, type ChartSpecReading } from './spec';
@@ -63,8 +64,9 @@ export function answerChartSpec(
     }
     const parts = [chartSummary(definition, scene, reading.title)];
     const thinned = scene.panels.reduce((sum, p) => sum + p.series.reduce((n, s) => n + s.thinned.length, 0), 0);
-    parts.push(thinned === 0 ? 'No pixel holds more than one point.'
-        : `${String(thinned)} ${thinned === 1 ? 'pixel holds more than one point, and says its range' : 'pixels each hold more than one point, and say their range'}.`);
+    // What is thinned, merged or left out is that size's, and a page may draw the chart at another.
+    parts.push(`Laid out at ${roundTrip(metrics.width)} by ${roundTrip(metrics.height)} pixels, where ${thinned === 0 ? 'no pixel holds more than one point'
+        : `${String(thinned)} ${thinned === 1 ? 'pixel holds more than one point, and says its range' : 'pixels each hold more than one point, and say their range'}`}.`);
     const missing = definition.series.reduce((sum, s) => sum + s.points.filter(p => p.y === null).length, 0);
     parts.push(missing === 0 ? 'No point is missing.'
         : `${String(missing)} ${missing === 1 ? 'point is' : 'points are'} missing, drawn as ${missing === 1 ? 'a gap' : 'gaps'}.`);

@@ -256,8 +256,12 @@ internal static class PointLabelling
         return drawn;
     }
 
-    /// <summary>What the Notes say of a chart's labels: those left out, those not drawn at all, and what an amount's label is beside its height.</summary>
-    public static IEnumerable<string> Notes(IReadOnlyList<Count> counts)
+    /// <summary>
+    /// What the Notes say of a chart's labels: those left out, and those not drawn at all. An Amount per period, of which
+    /// <paramref name="perPeriod"/> are the chart's, is drawn by its amount a year, and the Notes say that of each, with what
+    /// its label is beside it.
+    /// </summary>
+    public static IEnumerable<string> Notes(IReadOnlyList<Count> counts, IReadOnlyList<ChartSeries> perPeriod)
     {
         static string N(int n) => n.ToString("N0", CultureInfo.InvariantCulture);
         if (counts.Where(c => c.Left > 0).ToList() is { Count: > 0 } left)
@@ -265,8 +269,14 @@ internal static class PointLabelling
         if (counts.Where(c => c.None).ToList() is { Count: > 0 } none)
             yield return $"Labels at all points do not fit and are not drawn: {string.Join(", ", none.Select(c => c.Name))}. Narrow the range or widen the chart.";
         // Its height is divided by its interval (ADR-0253), and its label is not.
-        if (counts.Where(c => c.Series is { Kind: SeriesKind.AmountPerPeriod, PointLabels: { } says } && c.Asked > c.Left && says.Text.Contains(LabelText.Value)).ToList() is { Count: > 0 } amounts)
-            yield return $"{string.Join(", ", amounts.Select(c => c.Name))}: a label is the amount, and its height the amount a year.";
+        var labelled = counts.Where(c => c.Asked > c.Left && c.Series?.PointLabels?.Text.Contains(LabelText.Value) == true).Select(c => c.Series!.Id).ToHashSet();
+        foreach (var (series, says) in new[]
+        {
+            (perPeriod.Where(s => !labelled.Contains(s.Id)).ToList(), "the height is the amount a year"),
+            (perPeriod.Where(s => labelled.Contains(s.Id)).ToList(), "a label is the amount, and its height the amount a year"),
+        })
+            if (series.Count > 0)
+                yield return $"{string.Join(", ", series.Select(s => s.Name))}: {says}.";
     }
 
     /// <summary>A box by its edges, in pixels.</summary>

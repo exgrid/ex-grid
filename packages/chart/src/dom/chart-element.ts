@@ -1084,13 +1084,19 @@ export class ChartElement {
         if (!this.#scaleSwitchable) {
             throw new Error('This chart\'s axis cannot be switched: it holds categories, or a series is sampled (ADR-0251).');
         }
-        if (scale === (this.#scale ?? this.#options.definition.axis.effectiveScale)) {
+        if (scale === this.#shownScale) {
             return;
         }
         this.#scale = scale;
         this.#rebuild();
         this.#paint();
         this.#options.onScaleChanged?.(scale);
+    }
+
+    // The scale the positions stand on: packed sessions stand evenly spaced, as categories do, until the switch says proportional (ADR-0301).
+    get #shownScale(): AxisScale {
+        const axis = this.#options.definition.axis;
+        return this.#scale ?? (axis.packed ? 'categories' : axis.effectiveScale);
     }
 
     get #scaleSwitchable(): boolean {
@@ -1381,7 +1387,7 @@ export class ChartElement {
             to: this.#toText,
             hint: this.#rangeHint(axis),
             error: this.#filterError,
-            ...(this.#scaleSwitchable ? { scale: (this.#scale ?? axis.effectiveScale) === 'categories' ? 'categories' as const : 'proportional' as const } : {}),
+            ...(this.#scaleSwitchable ? { scale: this.#shownScale === 'categories' ? 'categories' as const : 'proportional' as const } : {}),
         };
     }
 
@@ -1501,7 +1507,7 @@ export class ChartElement {
             for (const option of select.options) {
                 setText(option, this.#word(option.value === 'Categories' ? chartWordIds.categories : chartWordIds.proportional));
             }
-            select.value = (this.#scale ?? axis.effectiveScale) === 'categories' ? 'Categories' : 'Proportional';
+            select.value = this.#shownScale === 'categories' ? 'Categories' : 'Proportional';
         }
         let error = filters.querySelector('.ex-chart-filter-error');
         if (this.#filterError === null) {

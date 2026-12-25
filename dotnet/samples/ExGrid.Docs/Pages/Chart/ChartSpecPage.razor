@@ -269,7 +269,8 @@
             (ADR-0370), built in this repository and published with 0.2.0. <code>readChartSpec(text, tables)</code> reads a
             spec against a lookup from a Data Handle to a table (<code>chartDataOf</code> builds one from columns), and
             <code>answerChartSpec(text, tables, metrics)</code> answers as the tool does: the refusal with its path, or the
-            chart said in words with its thinned pixels and its gaps. Both refuse and say what <code>ChartSpec.Read</code>
+            chart said in words with its thinned pixels and its gaps, laid out at the size in <code>metrics</code> or at 800 by 400
+            pixels, which it says. Both refuse and say what <code>ChartSpec.Read</code>
             and <code>ChartSpec.Answer</code> do, in the same words, since both engines run the same cases, under
             <code>tests/cases/chart/</code>.
         </p>

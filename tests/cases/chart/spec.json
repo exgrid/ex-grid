@@ -793,7 +793,7 @@
         },
         {
           "at": "answer.text",
-          "has": "No pixel holds more than one point."
+          "has": "Laid out at 800 by 400 pixels, where no pixel holds more than one point."
         }
       ]
     },
@@ -826,7 +826,7 @@
         },
         {
           "at": "answer.text",
-          "has": "1 pixel holds more than one point, and says its range."
+          "has": "pixels, where 1 pixel holds more than one point, and says its range."
         },
         {
           "at": "answer.text",
@@ -867,7 +867,7 @@
       "expect": [
         {
           "at": "answer.text",
-          "has": "2 pixels each hold more than one point, and say their range."
+          "has": "pixels, where 2 pixels each hold more than one point, and say their range."
         }
       ]
     },

@@ -36,7 +36,7 @@
         },
         {
           "at": "answer.text",
-          "is": "Date, 2026-06-11 09:30 to 2026-06-12 16:00. Left axis, 0 to 125. Price: maximum 107 at 2026-06-12 16:00. No pixel holds more than one point. No point is missing."
+          "is": "Date, 2026-06-11 09:30 to 2026-06-12 16:00. Left axis, 0 to 125. Price: maximum 107 at 2026-06-12 16:00. Laid out at 800 by 400 pixels, where no pixel holds more than one point. No point is missing."
         }
       ]
     },
@@ -117,7 +117,7 @@
         {"at": "definition.eventMarks", "is": [{"at": 739777.55, "name": "Trading halted"}, {"at": 739778, "name": "Quarter end"}]},
         {
           "at": "answer.text",
-          "is": "Date, 2026-06-11 09:30 to 2026-06-12 16:00. 2 events: Trading halted at 2026-06-11 13:12; Quarter end at 2026-06-12 00:00. Left axis, 0 to 125. Price: maximum 107 at 2026-06-12 16:00. No pixel holds more than one point. No point is missing."
+          "is": "Date, 2026-06-11 09:30 to 2026-06-12 16:00. 2 events: Trading halted at 2026-06-11 13:12; Quarter end at 2026-06-12 00:00. Left axis, 0 to 125. Price: maximum 107 at 2026-06-12 16:00. Laid out at 800 by 400 pixels, where no pixel holds more than one point. No point is missing."
         }
       ]
     },

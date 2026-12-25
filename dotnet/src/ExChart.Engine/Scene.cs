@@ -766,7 +766,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             notes.AddRange(PointScales.Notes(s));
         notes.AddRange(Engine.ReferenceLines.Notes(outside, unnamed, stated));
         notes.AddRange(EventMarks.Notes(definition.EventMarks, definition.Axis, beyond, afloat, events.Unnamed));
-        notes.AddRange(PointLabelling.Notes(labelCounts));
+        notes.AddRange(PointLabelling.Notes(labelCounts, visible.Where(s => s.Kind == SeriesKind.AmountPerPeriod).ToList()));
         var plots = panels.Where(p => p.VolumeOf is null).ToList();
         var (colourKeys, sizeKeys) = plots.Count == 0 ? ([], []) : PointScales.Keys(visible,
             plotLeft + plotWidth + atRight + PointScales.Gap(metrics),
@@ -1454,7 +1454,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
 
     // A level's points are marked when its marker key asks for it, or when they are the quotes an
     // Interpolated series is drawn through, which the markers tell apart from the curve (ADR-0257).
-    // A step's ends are always marked: filled and open say which end takes the value (ADR-0253).
+    // A step's ends are always marked: filled and open say which end takes the value (ADR-0253). A point no line
+    // reaches is marked whatever this says: it would not be on the chart at all.
     private static bool Marked(ChartSeries s, List<ChartSeries> visible) =>
         s.Kind != SeriesKind.Level || s.Keys?.Marker is not null || s.Interpolated
         || visible.Any(o => o.Id != s.Id && o.Interpolated && o.EffectiveKeys.Colour == s.EffectiveKeys.Colour);
@@ -1508,7 +1509,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         var (measured, expected) = Forecasts.Part(thinned.Drawing.Lines, Forecasts.Reaches(s));
         return new SeriesPiece(s.Id, s.Name, s.EffectiveKeys, look, s.Kind, s.Interpolated,
             measured.Select(l => l.Select(Px).ToEquatableList()).ToEquatableList(),
-            (marked ? thinned.Drawing.Markers : []).Select(m => m with
+            (marked ? thinned.Drawing.Markers : Thinning.Alone(thinned.Drawing)).Select(m => m with
             {
                 X = map(m.X),
                 Y = YOf(axis, m.Y, plot),

@@ -29,7 +29,7 @@ import {
     endsOf, placeReferences, referenceNotes, sayPosition, sayReference, unlabelled, writeReference, type PlacedReferenceLine, type ReferencePiece, type ReferenceStroke,
 } from './reference-lines';
 import { drawSeries, seriesDrawing, type Bounds, type DrawnMarker, type DrawnPoint, type DrawnWhisker, type SeriesDrawing } from './series-drawing';
-import { thin, thinnedThrough } from './thinning';
+import { alone, thin, thinnedThrough } from './thinning';
 import { digitsOfStep, digitsOfTick, sharedCode, writeTick, writeWithin } from './tick-writing';
 import { cut, decades, fitLabels, horizontalTicks, logSteps, nameTicks, nice, tenor, type AxisStyle, type AxisTicks, type Sessions } from './ticks';
 import { axisWrites, standsAt, toNumber, writePosition, writeValue } from './values';
@@ -964,7 +964,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
     for (const s of visible) {
         notes.push(...pointScaleNotes(s));
     }
-    notes.push(...referenceNotes(outside, unnamed, stated), ...eventNotes(definition.eventMarks, definition.axis, beyond, afloat, events.unnamed), ...labelNotes(labelCounts));
+    notes.push(...referenceNotes(outside, unnamed, stated), ...eventNotes(definition.eventMarks, definition.axis, beyond, afloat, events.unnamed), ...labelNotes(labelCounts, visible.filter(s => s.kind === 'amountPerPeriod')));
     const plots = panels.filter(p => p.volumeOf === null);
     const firstPlot = plots[0];
     const lastPlot = plots[plots.length - 1];
@@ -1878,7 +1878,8 @@ function logAxis(side: AxisSide, lo: number, hi: number, plot: Box, lies: boolea
 
 // A level's points are marked when its marker key asks for it, or when they are the quotes an
 // Interpolated series is drawn through, which the markers tell apart from the curve (ADR-0257). A step's
-// ends are always marked: filled and open say which end takes the value (ADR-0253).
+// ends are always marked: filled and open say which end takes the value (ADR-0253). A point no line reaches is marked
+// whatever this says: it would not be on the chart at all.
 function marked(s: ChartSeries, visible: readonly ChartSeries[]): boolean {
     return s.kind !== 'level' || s.keys?.marker !== undefined || s.interpolated
         || visible.some(o => o.id !== s.id && o.interpolated && o.effectiveKeys.colour === s.effectiveKeys.colour);
@@ -1972,7 +1973,7 @@ function piece(s: ChartSeries, look: SeriesLook, isMarked: boolean, drawing: Ser
         lines: measured.map(l => Object.freeze(l.map(px))),
         forecastLines: expected.map(l => Object.freeze(l.map(px))),
         forecastLineStyle: forecastStyle,
-        markers: (isMarked ? thinned.drawing.markers : []).map(mk => Object.freeze({
+        markers: (isMarked ? thinned.drawing.markers : alone(thinned.drawing)).map(mk => Object.freeze({
             ...mk, x: map(mk.x), y: y(mk.y),
             // A Level's forecast is an outline; a step's ends say which side the value is taken at (ADR-0253).
             ...(s.kind === 'level' && forecastAt(s, mk.x) !== undefined ? { filled: false } : {}),

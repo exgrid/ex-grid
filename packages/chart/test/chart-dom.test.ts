@@ -928,6 +928,23 @@ describe('createChart', () => {
         expect(other.querySelector('.ex-chart-scale')).toBeNull();
     });
 
+    it('ADR-0251, ADR-0301: the switch shows packed sessions as the categories they stand as, and Proportional gives calendar time', () => {
+        const heard: string[] = [];
+        const { root } = mount({
+            definition: new ChartDefinition({ axis: { values: 'dates', packed: true }, series: [{ id: 'p', name: 'Price', kind: 'priceRange', bars: [739000, 739003].map(x => ({ x, open: 1, high: 3, low: 1, close: 2 })) }] }),
+            onScaleChanged: scale => { heard.push(scale); },
+        });
+        click(q(root, '.ex-chart-filters-toggle'));
+        const select = q(root, '.ex-chart-scale', HTMLSelectElement);
+        expect(select.value).toBe('Categories');
+        expect(q(root, '.ex-chart-notes').textContent).toContain('Dates are packed');
+        select.value = 'Proportional';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        expect(heard).toEqual(['proportional']);
+        expect(root.textContent).not.toContain('Dates are packed');
+        expect(q(root, '.ex-chart-scale', HTMLSelectElement).value).toBe('Proportional');
+    });
+
     it('ADR-0275: View as table holds the chart\'s data under its title', () => {
         const { root } = mount({ definition: definition(), title: 'Exposure profile' });
         click(q(root, '.ex-chart-table-toggle'));

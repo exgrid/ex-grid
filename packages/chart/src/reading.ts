@@ -14,6 +14,7 @@ import { pointName } from './point-labels';
 import { candlesOf, hasOpen, percentChange, periodStart, wholeBar } from './price-ranges';
 import { yOf, type ChartScene, type PanelScene, type SeriesPiece } from './scene';
 import { segmentAt } from './series-drawing';
+import { writeComputed } from './tick-writing';
 import { invariantText, toNumber, writeObject, writePosition, writeValue, yearsBetween } from './values';
 import { lacking, walkOf, type WalkStep } from './walks';
 
@@ -384,8 +385,13 @@ function line(s: ChartSeries, piece: SeriesPiece, panel: PanelScene, axis: Chart
     const interval = from === to ? `at ${writePosition(axis, from)}` : `${writePosition(axis, from)} – ${writePosition(axis, to)}`;
     const m = method(s, x);
     const note = join(join(interval, m), forecast(s, elementAt(points, index).x));
-    const drawn = s.kind === 'amountPerPeriod' && from !== to ? toNumber(held) / yearsBetween(axis, from, to) : toNumber(held);
-    return make(writeValue(s, held), note, y(drawn));
+    if (s.kind !== 'amountPerPeriod' || from === to) {
+        return make(writeValue(s, held), note, y(toNumber(held)));
+    }
+    // The height is the amount a year, so it is said beside the amount (ADR-0253).
+    const yearly = toNumber(held) / yearsBetween(axis, from, to);
+    const written = s.format === undefined && s.formatCode === undefined && vertical !== null ? writeComputed(yearly, vertical.max - vertical.min) : writeValue(s, yearly);
+    return make(writeValue(s, held), join(`${written} a year`, note), y(yearly));
 }
 
 
