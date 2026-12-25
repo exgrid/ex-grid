@@ -112,6 +112,9 @@ decision's own pull request. The verdict names it, and re-running the failed job
   that holds them: the IME's rows alone take half an hour (ADR-0450 runs them so that a change to them is proved).
 - **Layer 3's jobs leave `verification/` out of their checkout.** It is 746 MB of filed records, and each job
   uploaded all of it again with its own.
+- **WebAssembly's host is published without its compressed copies.** What serves it here sends the plain files alone, and
+  writing the `.br` and `.gz` beside them took 20 to 30 of the 40 to 50 seconds that the publish takes once the libraries
+  are built, on the chain that every run waits for. The plain files come out the same, byte for byte.
 
 ### 5. The hunt keeps to its share
 
@@ -183,16 +186,16 @@ section it is 1,600 and 2,400, and with section 7 as well 1,200 and 1,800, an ho
 
 ## What it came to
 
-Measured on this decision's own pull request ([run 51648252069](https://github.com/exgrid/ex-grid/actions/runs/51648252069)),
+Measured on this decision's own pull request ([run 51658107360](https://github.com/exgrid/ex-grid/actions/runs/51658107360)),
 over the jobs every pull request has:
 
 | | Before | After |
 |---|---|---|
-| Runner minutes, one run | 217 | 94: 35 for layer 3 in Chrome, 38 in Edge, 21 for the rest |
-| A run with every runner it asks for | 29.5 min | about 13 min: 3.4 for the hosts, then no layer 3 job over 8.9 |
+| Runner minutes, one run | 217 | 100: 36 for layer 3 in Chrome, 42 in Edge, 22 for the rest |
+| A run with every runner it asks for | 29.5 min | 12 min: 2.8 for the hosts, then no layer 3 job over 9.0 |
 | The same tree judged again, in the queue and on `main` | 217 runner minutes each | under a minute |
 
-That run still gave WebAssembly one runner a browser, whose 11.1 and 12.6 minutes are what the second runner halves.
+The run before it gave WebAssembly one runner a browser: 94 runner minutes, and 11.1 and 12.6 of them in one job.
 
 ## Rejected
 
