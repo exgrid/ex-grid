@@ -137,7 +137,10 @@ export function filterRange(table: SheetTable): CellRange {
 export function chosenFilter(own: XlsxAutoFilterRead | null, tables: readonly FileTable[]): { readonly filter: XlsxAutoFilterRead | null; readonly others: readonly FileTable[] } {
     const filtering = tables.filter(t => t.file.autoFilter !== null);
     if (own !== null) return { filter: own, others: filtering };
-    const filters = (t: FileTable): boolean => t.file.autoFilter?.filter?.columns.some(() => true) === true || t.file.autoFilter?.notRead.some(() => true) === true;
+    const filters = (t: FileTable): boolean => {
+        const read = t.file.autoFilter;
+        return read !== null && ((read.filter !== null && read.filter.columns.length > 0) || read.notRead.length > 0);
+    };
     const chosen = filtering.find(filters) ?? filtering[0];
     return { filter: chosen === undefined ? null : chosen.file.autoFilter, others: filtering.filter(t => t !== chosen) };
 }
