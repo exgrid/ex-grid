@@ -21,7 +21,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 | `packages/react` | ExGrid | 88.8% | 83.6% | 198 |
 | `packages/mantine` | ExGrid | 83.5% | 73.7% | 97 |
 | `packages/mui` | ExGrid | 85.8% | 75.7% | 106 |
-| `packages/blazor` | ExGrid | 84.4% | 67.4% | 1544 |
+| `packages/blazor` | ExGrid | 84.4% | 67.3% | 1544 |
 | `packages/sheet` | ExSheet | 90.2% | 77.4% | 7149 |
 | `packages/sheet-engine` | ExSheet | 97.5% | 87.8% | 15415 |
 | `packages/sheet-xlsx` | ExSheet | 95.6% | 88.9% | 1855 |
@@ -55,7 +55,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 |||
 |:---|:---|
-| Generated on: | 12/25/2026 - 05:01:01 |
+| Generated on: | 12/25/2026 - 05:23:17 |
 | Parser: | MultiReport (46x Cobertura) |
 | Assemblies: | 16 |
 | Classes: | 1408 |
@@ -65,8 +65,8 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 | Uncovered lines: | 10660 |
 | Coverable lines: | 89138 |
 | Total lines: | 134334 |
-| **Branch coverage:** | 82.8% (50447 of 60858) |
-| Covered branches: | 50447 |
+| **Branch coverage:** | 82.8% (50446 of 60858) |
+| Covered branches: | 50446 |
 | Total branches: | 60858 |
 | **Method coverage:** | [Feature is only available for sponsors](https://reportgenerator.io/pro) |
 
@@ -461,8 +461,8 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.DisplayText|100%|87.5%|
 |ExGrid.DistinctRows|86.6%|83.3%|
 |ExGrid.FetchedShapedGrid|90.9%||
-|ExGrid.FetchingGridSource<TRow>|96.5%|86.4%|
 |ExGrid.FetchingGridSource<TRow>|73.5%|62.5%|
+|ExGrid.FetchingGridSource<TRow>|96.5%|86.4%|
 |ExGrid.FilterClause|100%||
 |ExGrid.FilterDocument|100%||
 |ExGrid.FilterEquality|93.7%|82.8%|
@@ -1389,7 +1389,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExSheet.Engine.Formulas.ReferenceNode|100%||
 |ExSheet.Engine.Formulas.ReferenceRewriter|100%|100%|
 |ExSheet.Engine.Formulas.ReferenceShift|100%|95.6%|
-|ExSheet.Engine.Formulas.RegularExpression|94.4%|78.5%|
+|ExSheet.Engine.Formulas.RegularExpression|94.4%|78.3%|
 |ExSheet.Engine.Formulas.RegularExpression.AgainNode|100%||
 |ExSheet.Engine.Formulas.RegularExpression.AgainStep|100%||
 |ExSheet.Engine.Formulas.RegularExpression.AnyNode|100%||
