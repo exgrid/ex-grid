@@ -7,7 +7,7 @@ import { momentText } from './day-numbers';
 import { edgesOf } from './bin-edges';
 import { barsOf, isBars, narrowestGap, placesOf, stackedAt, standsBeside, stackOf, stacksOf, type BarRole, type DrawnBar, type Stack } from './bars';
 import type { ChartDefinition } from './definition';
-import { packedSessions } from './definition';
+import { packedSessions, volumePanelOf } from './definition';
 import { edgePixels, type DrawnEdge } from './edges';
 import {
     eventNotes, frameGap, heightAt, layEvents, placeStrip, ringRadius, stripHeight, toneOf, type EventFrame, type EventRing, type EventStem, type EventStrip, type LaidEventMark, type ShownEvent,
@@ -670,7 +670,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
     for (const name of panelNames) {
         specs.push({ name, volumeOf: null });
         for (const s of visible.filter(v => v.panel === name && v.kind === 'priceRange' && v.bars.some(b => b.volume !== undefined && b.volume !== null))) {
-            specs.push({ name: `${s.name} volume`, volumeOf: s });
+            specs.push({ name: volumePanelOf(s), volumeOf: s });
         }
     }
     const entryWidth = (item: LegendItem): number => legendItemWidth(item, m);
@@ -716,7 +716,10 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
 
     const rows = rowsWithin(lain === undefined ? plotWidth : lain.width);
     const band = (i: number): number => bandOf(elementAt(rows, i).length);
-    const weight = (spec: PanelSpec): number => (spec.volumeOf === null ? 1 : volumeShare);
+    const heights = definition.panelHeights;
+    const heightOf = (name: string, usual: number): number => (Object.hasOwn(heights, name) ? defined(heights[name], 'a panel\'s height') : usual);
+    // The volumes go with their prices, unless their own height is said (ADR-0941).
+    const weight = ({ name, volumeOf }: PanelSpec): number => heightOf(name, volumeOf === null ? 1 : volumeShare * heightOf(volumeOf.panel, 1));
 
     // What happened, named above the first plot (ADR-0815): each mark at its position, or at the next session of an axis that has none there.
     const visibleIds = new Set(visible.map(s => s.id));
@@ -869,7 +872,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         };
         if (volumeOf !== null) {
             const across = onPositions.filter(u => u.line.panel === undefined).map(u => positionPiece(u, plot, false, axis.down));
-            panels.push(volumePanel(name, volumeOf, lookOf(volumeOf), mergedOf(volumeOf).candles, map, rowWidth, plot, across, happenedIn(null, null, []).eventStems));
+            panels.push(volumePanel(name, volumeOf, lookOf(volumeOf), mergedOf(volumeOf).candles, map, rowWidth, plot, lh, across, happenedIn(null, null, []).eventStems));
             continue;
         }
         const members = visible.filter(s => s.panel === name);
@@ -906,7 +909,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         const axes = (count: number): VerticalAxes => verticalAxes(members, drawingOf, from, to, plot, independentPanels.has(name), logY, view.yFrom, view.yTo,
             axis.down, axis.binWidth !== undefined, count, side => sharedCode(definition.series, name, side), headroom,
             side => definition.referenceLines.filter(l => l.axis === side && l.panel === name && l.reach !== false).flatMap(valuesOf));
-        const { left, right, independent } = lain === undefined ? axes(usualSteps) : lyingAxes(axes, m.textWidth, lh);
+        const { left, right, independent } = lain === undefined ? withSteps(axes, a => [a.left, a.right], lh) : lyingAxes(axes, m.textWidth, lh);
         if (independent) {
             const apart = axis.down ? 'places' : 'heights';
             notes.push(panelNames.length > 1 && name.length > 0
@@ -1899,6 +1902,20 @@ const atSession = (sessions: Sessions | undefined): Map1 => (sessions === undefi
 // Whether every tick of an axis is labelled; an axis there is none of lacks none.
 const labelled = (axis: VerticalAxis | null): boolean => axis === null || axis.ticks.every(t => t[2] !== '');
 
+// Whether the labels of an upright axis stand clear of one another: each is a line high (ADR-0941).
+const standsClear = (axis: VerticalAxis | null, lineHeight: number): boolean =>
+    axis === null || axis.ticks.every(([, at], i) => i === 0 || Math.abs(at - elementAt(axis.ticks, i - 1)[1]) >= lineHeight);
+
+// What is made with as many round steps as its labels have room for above one another (ADR-0941).
+function withSteps<T>(make: (count: number) => T, axesOf: (made: T) => readonly (VerticalAxis | null)[], lineHeight: number): T {
+    for (let count = usualSteps; ; count--) {
+        const made = make(count);
+        if (count === 1 || axesOf(made).every(axis => standsClear(axis, lineHeight))) {
+            return made;
+        }
+    }
+}
+
 // The axes with as many round steps as their labels have room for side by side (ADR-0753).
 function lyingAxes(axes: (count: number) => VerticalAxes, textWidth: (text: string) => number, lineHeight: number): VerticalAxes {
     const gap = lineHeight / 2;
@@ -1979,7 +1996,8 @@ function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSerie
             lo = Math.min(lo, 0);
             hi = Math.max(hi, 0);
         }
-        const n = niceWithLabels(counts ? niceCounts : nice, lo, hi, count, headroom(side), lies ? plot.width : plot.height);
+        const round = counts ? niceCounts : nice;
+        const n = niceWithLabels(lies ? round : orItsEnds(round), lo, hi, count, headroom(side), lies ? plot.width : plot.height);
         // Away from zero, a total that ends on the axis' foot, or its head where negative, would have no bar to
         // see: the axis goes one step further (ADR-0751).
         const ends = ss.flatMap(s => drawingOf(s).bars.filter(b => b.role === 'total' && inRange(b.x)).map(b => b.end));
@@ -2023,6 +2041,13 @@ interface LabelHeadroom {
     readonly height: number;
     readonly room: number;
 }
+
+// Where there is room for one step alone, the ends of the usual scale, whose round steps no one step this long would keep to: from 0 to 300 and
+// not to 500 (ADR-0941). It is a step from zero, so any other scale is as `round` has it.
+const orItsEnds = (round: typeof nice): typeof nice => (lo, hi, count) => {
+    const { min, max } = round(lo, hi, usualSteps);
+    return count === 1 && (min === 0 || max === 0) ? { min, max, step: max - min } : round(lo, hi, count);
+};
 
 // Round steps from `lo` to `hi`, and as many more as the labels above the highest and below the lowest of the points
 // need inside the plot (ADR-0813), never past zero for a label's sake.
@@ -3040,13 +3065,15 @@ function mergeCandles(s: ChartSeries, from: number, to: number, devicePixels: nu
         : none('year', `${grouped(countCandles(s, from, to, 'year', Infinity))} yearly candles do not fit; narrow the range or widen the chart.`);
 }
 
-function volumePanel(name: string, s: ChartSeries, look: SeriesLook, candles: readonly DrawnCandle[], map: Map1, rowWidth: number, plot: Box,
+function volumePanel(name: string, s: ChartSeries, look: SeriesLook, candles: readonly DrawnCandle[], map: Map1, rowWidth: number, plot: Box, lineHeight: number,
     across: readonly ReferencePiece[], eventStems: readonly EventStem[]): PanelScene {
     // A candle with no volume raises no bar, so it does not raise the axis either.
     const max = candles.length === 0 ? 1 : candles.reduce((most, c) => (c.volume === null ? most : Math.max(most, c.volume)), 0);
-    const n = nice(0, max === 0 ? 1 : max);
     // Its series' code is its prices', not its volume's (ADR-0810).
-    const axis = linearAxis('left', { lo: n.min, hi: n.max, step: n.step, zero: true, shares: false }, plot, false, undefined);
+    const axis = withSteps(count => {
+        const n = orItsEnds(nice)(0, max === 0 ? 1 : max, count);
+        return linearAxis('left', { lo: n.min, hi: n.max, step: n.step, zero: true, shares: false }, plot, false, undefined);
+    }, made => [made], lineHeight);
     const volumes = candles.flatMap(c => {
         if (c.volume === null) {
             return [];

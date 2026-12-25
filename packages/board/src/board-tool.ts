@@ -1295,6 +1295,55 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
           "type": "string",
           "description": "On an amount, the name of a line the chart adds on the other vertical axis, the share of the whole reached at each position, such as \"Cumulative share\": with the axis' order a Pareto chart, and as well over bins or months."
         },
+        "indicators": {
+          "type": "array",
+          "minItems": 1,
+          "description": "On a level, an amount or a priceRange, what the chart computes along it, names and explains in its notes: ask for one here, never work its values out. The averages, bollingerBands and volumeWeightedPrice are drawn over the series, every other in a panel of its own named as it is, such as \"RSI 14\". None has a value before it has rows enough, so hand in the rows before those to be shown, and open the chart on the last of them with axis.shows.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "simpleAverage",
+                  "exponentialAverage",
+                  "weightedAverage",
+                  "triangularAverage",
+                  "bollingerBands",
+                  "rsi",
+                  "macd",
+                  "momentum",
+                  "rateOfChange",
+                  "stochastic",
+                  "averageTrueRange",
+                  "volumeWeightedPrice",
+                  "onBalanceVolume",
+                  "accumulationDistribution"
+                ],
+                "description": "What is computed. The last five read a priceRange's highs, lows and closes, and the last three its volume."
+              },
+              "periods": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Over how many rows: an average says it; else 20 for bollingerBands, 14 for rsi, stochastic and averageTrueRange, 10 for momentum and rateOfChange."
+              },
+              "width": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "The standard deviations bollingerBands reach on either side, 2 where left out."
+              },
+              "fast": { "type": "integer", "minimum": 2, "description": "macd's faster average, 12 where left out." },
+              "slow": { "type": "integer", "minimum": 2, "description": "macd's slower average, 26 where left out." },
+              "signal": { "type": "integer", "minimum": 1, "description": "The average drawn beside a macd, 9 where left out, or a stochastic, 3." },
+              "smoothed": { "type": "integer", "minimum": 1, "description": "Over how many rows a stochastic is averaged, 3 where left out; 1 for a fast one." },
+              "restarts": {
+                "enum": ["daily", "never"],
+                "description": "When a volumeWeightedPrice begins again: each day where left out, for rows within the day; never for rows of whole days."
+              }
+            }
+          }
+        },
         "noRow": {
           "enum": ["zero"],
           "description": "\"zero\" where a part of a stack or of a split that has no row at a position had nothing there, as trades or positions held do: otherwise it is missing, and its stack has no total. Never where a value may be unknown."

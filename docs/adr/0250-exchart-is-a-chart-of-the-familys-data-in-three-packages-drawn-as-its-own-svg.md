@@ -32,6 +32,9 @@ its own, so the Engine still knows no grid and pulls in nothing outside the fami
 - **Analytics belong to the Consumer** (the user, 2026-10-13): a bootstrap, an interpolation of a
   curve, a hazard rate are computed outside every ExChart package and handed in as data. ExChart
   draws what it is given and the convention the Consumer declares for it.
+  *(2026-12-25: what is generic and has a published method may be had from a helper that names it, and the Consumer still hands the result in:
+  fits ([ADR-0291](0291-a-fitted-line-is-the-consumers-and-says-its-method-and-coefficients.md)), bins, rankings, and a market's indicators
+  ([ADR-0940](0940-an-indicator-is-computed-by-a-helper-the-consumer-asks-for-and-names-its-method.md)). The chart computes none of them.)*
 
 ## Drawn as its own SVG
 

@@ -20,9 +20,40 @@
         <p>
             The colours are Visual Tokens: <code>--ex-chart-rise</code> and <code>--ex-chart-fall</code>, by default
             both the series' own colour. Japan's red and blue or the West's green and red are the page's setting,
-            as in the Example below. The 25-day average is the page's own calculation, an ordinary Level.
+            as in the Example below. The 25-day average is the page's own calculation, an ordinary Level;
+            <a href="exchart/candles#indicators">Indicators</a>, below, hands one in ready made.
         </p>
         <DocsExample Builtin="typeof(Candles)" Mud="typeof(CandlesMud)" Files="@(["Examples/Chart/IndexSessions.cs"])" CodeOpen="true" />
+    </DocsSection>
+
+    <DocsSection Title="Indicators">
+        <p>
+            <code>Indicator</code> computes what a dealer reads beside a price: four moving averages, Bollinger Bands, the RSI, the MACD, the stochastic,
+            momentum and rate of change, the average true range, the price weighed by volume, and two lines that add volume up. Each call names one method
+            and hands back what a chart of it takes: its <code>Series</code>, to stand after the one it is of; the <code>ReferenceLines</code>
+            it is read against, such as an RSI's 30 and 70; the <code>PanelHeights</code> of its panel; and its <code>Note</code>, which says how it was computed. An average,
+            a band and a price weighed by volume lie over the prices. Every other has a panel of its own on the same dates,
+            <a href="exchart/panels#how-high-a-panel-stands">half as high</a> as theirs.
+        </p>
+        <p>
+            The chart still computes nothing by itself: your page asks for an indicator, and the Notes say what it is. That matters because one name has several
+            methods. An RSI here is averaged as Wilder did, an exponential average begins at the mean of its first values, and a Bollinger band's
+            deviation is divided by the number of values, not by one fewer. What comes back are ordinary series, so you may change the name, the colour or the
+            panel of one with <code>with</code>, or read its points and draw them elsewhere.
+        </p>
+        <p>
+            <b>An indicator is never computed over fewer values than it says.</b> A 25-day average has no value for its first 24 days, and after a row that is
+            missing it begins again. So hand in the rows before the first you mean to show, as the Example does: it holds two years and opens on the last six
+            months. A zoom or a period button changes what is shown and never what an indicator is. Where candles merge to fit the plot, an
+            indicator stays one of your rows; where you fix them with <code>MergeTo</code>, it is computed over the merged candles, and the note says "weekly closes".
+        </p>
+        <p>
+            One is refused where its figures are not there: a stochastic of a Level, which has no highs and lows, or a volume the rows do not hold.
+            <code>VolumeWeightedPrice</code> begins again each day, for rows within the day; over rows of whole days it says so, and takes
+            <code>neverRestarts</code>. In TypeScript the same is <code>indicatorOf(series, { kind: 'rsi', periods: 14 })</code>, and in a
+            <a href="exchart/spec#indicators">Chart Spec</a> a series names its <code>indicators</code>.
+        </p>
+        <DocsExample Builtin="typeof(PriceIndicators)" Mud="typeof(PriceIndicatorsMud)" Files="@(["Examples/Chart/IndexIndicators.cs"])" />
     </DocsSection>
 
     <DocsSection Title="Merged to fit, and narrowed back">

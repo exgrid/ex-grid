@@ -60,6 +60,22 @@
         </p>
     </DocsSection>
 
+    <DocsSection Title="Indicators">
+        <p>
+            Asked how a price stands against its 50-day average, or whether it is overbought, a model names the
+            <a href="exchart/candles#indicators">indicator</a> and computes nothing (ADR-0940):
+            <code>"indicators": [{"kind": "simpleAverage", "periods": 50}, {"kind": "rsi"}]</code> on the series, as the "Prices with indicators"
+            button below shows. There are fourteen kinds. An average and a band are drawn over the series, an RSI and a MACD in a panel of their own, and
+            <strong>the notes, which the answer repeats, say how each was computed</strong>, so a model that is asked "which RSI?" can say.
+        </p>
+        <p>
+            They go on a <code>level</code>, an <code>amount</code> or a <code>priceRange</code>; those that read highs, lows or volumes want a
+            <code>priceRange</code> that names them. With a <code>split</code> each value of the column has its own, and "AAPL · SMA 50" says whose. One
+            asked for twice, a period that is no whole number, and an indicator of a ranking or of shares are refused by their path. The indicator
+            is computed over every row the table holds, so the table begins before the first day the chart is to show.
+        </p>
+    </DocsSection>
+
     <DocsSection Title="A line a desk from one long table">
         <p>
             A query answers a long table: a row a month and desk, not a column a desk. <code>split</code> names the column

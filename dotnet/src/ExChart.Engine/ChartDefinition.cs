@@ -79,6 +79,31 @@ public sealed record ChartDefinition
         }
     }
 
+    /// <summary>
+    /// How high a panel stands against the others, by its name (ADR-0941): one that is not said stands at 1, and one at 0.5 half as high; the panel of the
+    /// series that name none is the empty string. A Price Range's volumes stand 0.35 as high as its panel, or as <c>&lt;its name&gt; volume</c> says. On an axis whose positions run down, the panels lie side by side and are all as wide.
+    /// </summary>
+    /// <exception cref="ChartRefusedException">A height is no number above 0, or no series is drawn in the panel.</exception>
+    public IReadOnlyDictionary<string, double> PanelHeights
+    {
+        get;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            foreach (var (name, height) in value)
+            {
+                if (!(double.IsFinite(height) && height > 0))
+                    throw new ChartRefusedException($"The panel '{name}' cannot stand {height.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} high: a height is a number above 0, and 1 is a panel's own.");
+                if (Series.All(s => s.Panel != name && !(s.Kind == SeriesKind.PriceRange && VolumePanelOf(s) == name)))
+                    throw new ChartRefusedException($"The height of the panel '{name}' is said, and no series is drawn in it.");
+            }
+            field = value;
+        }
+    } = new Dictionary<string, double>();
+
+    // What the panel below a Price Range's holds its volumes under (ADR-0300).
+    internal static string VolumePanelOf(ChartSeries series) => $"{series.Name} volume";
+
     /// <summary>Whether its Stack of shares is drawn round, a circle at each name of its labels axis (ADR-0902); null, the default, draws it as bars or areas.</summary>
     /// <exception cref="ChartRefusedException">The chart is not one Stack of shares on a labels axis, or something of it needs an axis to stand on.</exception>
     public RoundShape? Round
@@ -151,7 +176,7 @@ public sealed record ChartDefinition
         var own = update.Own();
         var next = new ChartDefinition(Axis, Updates.Of(Series, Axis, own), own.Notes ?? Notes)
         {
-            ReferenceLines = own.ReferenceLines ?? ReferenceLines, EventMarks = own.EventMarks ?? EventMarks, StackLabels = StackLabels, Round = Round, HeatMap = HeatMap, FirstKeys = FirstKeys,
+            ReferenceLines = own.ReferenceLines ?? ReferenceLines, EventMarks = own.EventMarks ?? EventMarks, StackLabels = StackLabels, PanelHeights = PanelHeights, Round = Round, HeatMap = HeatMap, FirstKeys = FirstKeys,
         };
         Descent.Record(next, this, own);
         return next;

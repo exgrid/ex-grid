@@ -542,6 +542,15 @@ public class ScriptChartTests : BunitContext
         Assert.Equal("""{"at":["all"],"text":["value"]}""", Parsed(ChartWire.Definition(chart with { StackLabels = new([LabelAt.All]) }).Json).GetProperty("stackLabels").GetRawText());
     }
 
+    [Fact] // ADR-0941: the browser half is told how high each panel stands, and nothing of a chart that says none
+    public void How_high_the_panels_stand_reaches_the_browser_half()
+    {
+        var chart = new ChartDefinition(ChartAxis.Numbers(), [ChartSeries.Of("a", "Rate", SeriesKind.Level, [P(0, 1), P(1, 2)]) with { Panel = "Rate" }]);
+        Assert.Equal("{}", Parsed(ChartWire.Definition(chart).Json).GetProperty("panelHeights").GetRawText());
+        var said = chart with { PanelHeights = new Dictionary<string, double> { ["Rate"] = 0.5 } };
+        Assert.Equal("""{"Rate":0.5}""", Parsed(ChartWire.Definition(said).Json).GetProperty("panelHeights").GetRawText());
+    }
+
     [Fact] // ADR-0903: the browser half is told how wide the axis' bins are, and that any other axis has none
     public void The_width_of_the_bins_reaches_the_browser_half()
     {

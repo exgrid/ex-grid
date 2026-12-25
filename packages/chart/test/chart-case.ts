@@ -22,6 +22,7 @@ import {
 } from '../src/interpolation';
 import { isPeriod, periodStart } from '../src/periods';
 import { candlePeriods, candlesOf } from '../src/price-ranges';
+import { indicatorOf, indicatorRecipes, type IndicatorRule } from '../src/indicators';
 import { cumulativeOf, rankingOf } from '../src/ranking';
 import { readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfMark, readingOfSlice } from '../src/reading';
 import { cellAt } from '../src/heat-map';
@@ -64,7 +65,7 @@ export interface ChartFile {
 const operations = [
     'scene', 'drawing', 'thin', 'through', 'tenor', 'nice', 'steps', 'decades', 'logSteps', 'fit', 'horizontal', 'candles', 'legendMembers',
     'format', 'appearance', 'mesh', 'slice', 'slicePath', 'reading', 'summary', 'figures', 'csv', 'surfaceSummary', 'curve',
-    'interpolate', 'sourceThin', 'bins', 'ranking', 'cumulative', 'distribution', 'periodStart',
+    'interpolate', 'sourceThin', 'bins', 'ranking', 'cumulative', 'distribution', 'periodStart', 'indicator',
 ] as const;
 
 // What a scene is laid out with, which the tooltip and the summary read their scene by.
@@ -423,6 +424,11 @@ export class ChartCase {
                     ...optionalPart('first', optional(a, 'first', v => oneOf(v, ['largest', 'smallest'] as const, 'first'))), ...optionalPart('most', optional(a, 'most', number)),
                 });
             }
+            case 'indicator': {
+                // An indicator a Consumer asks for of one of its series (ADR-0940).
+                const { of, ...rule } = allow(args, 'indicator', ['of', 'kind', 'periods', 'width', 'fast', 'slow', 'signal', 'smoothed', 'restarts']);
+                return indicatorOf(this.#series(of), indicatorRule(rule));
+            }
             case 'cumulative': {
                 // How much of the whole is reached along a Consumer's points (ADR-0904).
                 const a = allow(args, 'cumulative', ['points']);
@@ -536,7 +542,7 @@ export class ChartCase {
     }
 
     #definition(given: Json | undefined): ChartDefinition {
-        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'firstKeys', 'whole', 'updates']);
+        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'eventMarks', 'stackLabels', 'panelHeights', 'round', 'heatMap', 'firstKeys', 'whole', 'updates']);
         const series = list(d['series'], 'series').map(s => this.#series(s));
         const definition = new ChartDefinition({
             axis: axis(d['axis']),
@@ -544,6 +550,7 @@ export class ChartCase {
             ...optionalPart('referenceLines', optional(d, 'referenceLines', v => list(v, 'referenceLines').map(l => referenceLineOf(l, series)))),
             ...optionalPart('eventMarks', optional(d, 'eventMarks', v => list(v, 'eventMarks').map(eventMarkOf))),
             ...optionalPart('stackLabels', optional(d, 'stackLabels', pointLabelsOf)),
+            ...optionalPart('panelHeights', optional(d, 'panelHeights', h => Object.fromEntries(Object.entries(isObject(h) ? h : {}).map(([name, height]) => [name, number(height)])))),
             ...optionalPart('round', optional(d, 'round', v => oneOf(v, ['pie', 'donut'], 'RoundShape'))),
             ...optionalPart('heatMap', optional(d, 'heatMap', heatMapOf)),
             ...optionalPart('firstKeys', optional(d, 'firstKeys', v => list(v, 'firstKeys').map(appearanceKeys))),
@@ -937,6 +944,12 @@ export class ChartCase {
 /** Holds a case to what it asserts, as an assertion Vitest counts. */
 function holds(ok: boolean, message: string): void {
     expect(ok, message).toBe(true);
+}
+
+// A case's rule, its kind one there is: what its numbers may be is the reader's to refuse.
+function indicatorRule({ kind, ...numbers }: JsonObject): IndicatorRule {
+    const rule: object = { kind: oneOf(kind, [...indicatorRecipes.keys()], 'kind'), ...numbers };
+    return rule as IndicatorRule;
 }
 
 /** What a refusal is named in the cases. */

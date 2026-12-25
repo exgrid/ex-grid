@@ -636,6 +636,39 @@
         -0.9968,
         -0.4716
       ]
+    },
+    "sessions": {
+      "date": [
+        {
+          "date": "2026-01-02"
+        },
+        {
+          "date": "2026-01-05"
+        },
+        {
+          "date": "2026-01-06"
+        }
+      ],
+      "open": [
+        10,
+        11,
+        12
+      ],
+      "high": [
+        12,
+        13,
+        14
+      ],
+      "low": [
+        9,
+        10,
+        11
+      ],
+      "close": [
+        11,
+        12,
+        13
+      ]
     }
   },
   "cases": [
@@ -1049,7 +1082,7 @@
       },
       "refused": {
         "path": "series[0].color",
-        "message": "series[0].color is not part of a Chart Spec: series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, mergeTo, label, panel, stack, share, total, sum, axis, fromZero, step, colour, size, key, edges, tooltip, interval, xInterval, format, split, line, marker, colourAs, forecast, pointLabels, cumulative, noRow, whiskers, from, to, ends, target."
+        "message": "series[0].color is not part of a Chart Spec: series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, mergeTo, label, panel, stack, share, total, sum, axis, fromZero, step, colour, size, key, edges, tooltip, interval, xInterval, format, split, line, marker, colourAs, forecast, pointLabels, cumulative, indicators, noRow, whiskers, from, to, ends, target."
       }
     },
     {
@@ -1081,7 +1114,7 @@
       },
       "refused": {
         "path": "series[0].values",
-        "message": "series[0].values is not part of a Chart Spec: a spec holds no values of the data, only the columns they are read from; series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, mergeTo, label, panel, stack, share, total, sum, axis, fromZero, step, colour, size, key, edges, tooltip, interval, xInterval, format, split, line, marker, colourAs, forecast, pointLabels, cumulative, noRow, whiskers, from, to, ends, target."
+        "message": "series[0].values is not part of a Chart Spec: a spec holds no values of the data, only the columns they are read from; series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, mergeTo, label, panel, stack, share, total, sum, axis, fromZero, step, colour, size, key, edges, tooltip, interval, xInterval, format, split, line, marker, colourAs, forecast, pointLabels, cumulative, indicators, noRow, whiskers, from, to, ends, target."
       }
     },
     {
@@ -1115,7 +1148,7 @@
       },
       "refused": {
         "path": "series[0].values",
-        "message": "series[0].values is not part of a Chart Spec: a spec holds no values of the data, only the columns they are read from; series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, mergeTo, label, panel, stack, share, total, sum, axis, fromZero, step, colour, size, key, edges, tooltip, interval, xInterval, format, split, line, marker, colourAs, forecast, pointLabels, cumulative, noRow, whiskers, from, to, ends, target."
+        "message": "series[0].values is not part of a Chart Spec: a spec holds no values of the data, only the columns they are read from; series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, mergeTo, label, panel, stack, share, total, sum, axis, fromZero, step, colour, size, key, edges, tooltip, interval, xInterval, format, split, line, marker, colourAs, forecast, pointLabels, cumulative, indicators, noRow, whiskers, from, to, ends, target."
       }
     },
     {
@@ -2830,6 +2863,95 @@
       "refused": {
         "path": "series[0]",
         "message": "series[0]: A packed axis takes its sessions from a Price Range, and the chart has none."
+      }
+    },
+    {
+      "name": "ADR-0301: a level beside the candles of a packed axis takes its sessions from them, whichever stands first",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates",
+          "packed": true
+        },
+        "series": [
+          {
+            "id": "close",
+            "name": "Close",
+            "kind": "level",
+            "data": "sessions",
+            "x": "date",
+            "y": "close"
+          },
+          {
+            "id": "px",
+            "name": "Index",
+            "kind": "priceRange",
+            "data": "sessions",
+            "x": "date",
+            "open": "open",
+            "high": "high",
+            "low": "low",
+            "close": "close"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.packed",
+          "is": true
+        },
+        {
+          "at": "definition.series",
+          "map": "id",
+          "is": [
+            "close",
+            "px"
+          ]
+        },
+        {
+          "at": "definition.series.0.points",
+          "map": "y",
+          "is": [
+            11,
+            12,
+            13
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0301: a level with a point where no candle stands is refused at its own path",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates",
+          "packed": true
+        },
+        "series": [
+          {
+            "id": "px",
+            "name": "Index",
+            "kind": "priceRange",
+            "data": "sessions",
+            "x": "date",
+            "open": "open",
+            "high": "high",
+            "low": "low",
+            "close": "close"
+          },
+          {
+            "id": "spread",
+            "name": "Spread",
+            "kind": "level",
+            "data": "rates",
+            "x": "date",
+            "y": "spread"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[1]",
+        "message": "series[1]: 'Spread' has a point at 2026-01-03, where no candle stands: a packed axis has nowhere true to put it."
       }
     },
     {

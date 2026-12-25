@@ -1,0 +1,188 @@
+{
+  "about": "Indicators a Chart Spec asks for by their kind (ADR-0940): where they stand, what they are called and say of themselves, of a series, of each part of a split and over no rows; and what is refused, each saying what to write instead.",
+  "kind": "chart",
+  "near": 1e-09,
+  "tables": {
+    "px": {"on": [{"date": "2026-10-01"}, {"date": "2026-10-02"}, {"date": "2026-10-05"}, {"date": "2026-10-06"}, {"date": "2026-10-07"}, {"date": "2026-10-08"}, {"date": "2026-10-09"}, {"date": "2026-10-12"}], "n": [1, 2, 3, 4, 5, 6, 7, 8], "month": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"], "open": [9.5, 10, 11, 13, 12, 15, 14, 18], "high": [10.5, 11.5, 13.5, 13, 15.5, 15.5, 18.5, 18], "low": [9, 10, 11, 11.5, 12, 13.5, 14, 16.5], "close": [10, 11, 13, 12, 15, 14, 18, 17], "volume": [100, 200, 150, 300, 250, 100, 400, 200], "blank": [null, null, null, null, null, null, null, null]},
+    "two": {"on": [{"date": "2026-10-01"}, {"date": "2026-10-02"}, {"date": "2026-10-05"}, {"date": "2026-10-06"}, {"date": "2026-10-01"}, {"date": "2026-10-02"}, {"date": "2026-10-05"}, {"date": "2026-10-06"}], "ticker": ["AAPL", "AAPL", "AAPL", "AAPL", "MSFT", "MSFT", "MSFT", "MSFT"], "close": [10, 11, 13, 12, 20, 22, null, 24]},
+    "none": {"on": [], "close": []},
+    "desks": {"desk": ["Rates", "Credit"], "region": ["EU", "US"], "usd": [5, 3]}
+  },
+  "cases": [
+    {
+      "name": "ADR-0940: an indicator stands after the series it is of, over it, and says how it was computed",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "ACME", "kind": "priceRange", "data": "px", "x": "on", "open": "open", "high": "high", "low": "low", "close": "close", "volume": "volume", "indicators": [{"kind": "simpleAverage", "periods": 3}]}]},
+      "expect": [
+        {"at": "definition.series", "map": "id", "is": ["p", "p/sma-3"]},
+        {"at": "definition.series", "map": "name", "is": ["ACME", "SMA 3"]},
+        {"at": "definition.series", "map": "panel", "is": ["", ""]},
+        {"at": "definition.series.1.points", "map": "y", "is": [11.333333333333334, 12, 13.333333333333334, 13.666666666666666, 15.666666666666666, 16.333333333333332]},
+        {"at": "definition.series.1.reachesZero", "is": false},
+        {"at": "remarks", "is": ["SMA 3 is the mean of the last 3 closes."]},
+        {"at": "definition.notes", "is": ["SMA 3 is the mean of the last 3 closes."]}
+      ]
+    },
+    {
+      "name": "ADR-0940: an oscillator stands in a panel of its own with the lines it is read against, before those the spec draws",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "ACME", "kind": "level", "data": "px", "x": "on", "y": "close", "indicators": [{"kind": "rsi", "periods": 3}, {"kind": "momentum", "periods": 1}]}], "referenceLines": [{"name": "Exit", "at": 80, "panel": "RSI 3"}]},
+      "expect": [
+        {"at": "definition.series", "map": "panel", "is": ["", "RSI 3", "Momentum 1"]},
+        {"at": "definition.referenceLines", "map": "name", "is": ["Overbought", "Oversold", "Exit"]},
+        {"at": "definition.referenceLines", "map": "panel", "is": ["RSI 3", "RSI 3", "RSI 3"]},
+        {"at": "definition.panelHeights.RSI 3", "is": 0.5},
+        {"at": "definition.panelHeights.Momentum 1", "is": 0.5}
+      ]
+    },
+    {
+      "name": "ADR-0940: Bollinger Bands take a width, and are written as the series is",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "ACME", "kind": "level", "data": "px", "x": "on", "y": "close", "indicators": [{"kind": "bollingerBands", "periods": 4, "width": 1.5}], "format": "$0.00"}]},
+      "expect": [
+        {"at": "definition.series.1.name", "is": "Bollinger 4, 1.5"},
+        {"at": "definition.series.1.formatCode", "is": "$0.00"},
+        {"at": "definition.series.1.interval.meaning", "is": "±1.5σ"}
+      ]
+    },
+    {
+      "name": "ADR-0940: a MACD's numbers may be said, and its bars stand beside its lines",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "ACME", "kind": "level", "data": "px", "x": "on", "y": "close", "indicators": [{"kind": "macd", "fast": 2, "slow": 3, "signal": 2}]}]},
+      "expect": [
+        {"at": "definition.series", "map": "kind", "is": ["level", "level", "level", "amount"]},
+        {"at": "definition.series.3.name", "is": "MACD less signal"}
+      ]
+    },
+    {
+      "name": "ADR-0940: each series of a split has its own, named by whose it is, and one that differs in what it says of itself says so",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "t", "name": "Close", "kind": "level", "data": "two", "x": "on", "y": "close", "split": "ticker", "indicators": [{"kind": "simpleAverage", "periods": 2}, {"kind": "rsi", "periods": 2}]}]},
+      "expect": [
+        {"at": "definition.series", "map": "name", "is": ["AAPL", "AAPL · SMA 2", "AAPL · RSI 2", "MSFT", "MSFT · SMA 2", "MSFT · RSI 2"]},
+        {"at": "definition.referenceLines", "map": "name", "is": ["Overbought", "Oversold"]},
+        {"at": "remarks", "is": ["AAPL · SMA 2 is the mean of the last 2 values.", "AAPL · RSI 2 is the part of the moves between values that are rises, from 0 to 100, each side averaged over 2 as Wilder did.", "MSFT · SMA 2 is the mean of the last 2 values. 1 row lacks a figure, and it begins again after one.", "MSFT · RSI 2 has no value: it needs 3 values in a row, and there are 2."]}
+      ]
+    },
+    {
+      "name": "ADR-0940: an amount by month may have its average drawn over its bars",
+      "spec": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "a", "name": "Sales", "kind": "amount", "data": "px", "x": "month", "y": "close", "indicators": [{"kind": "simpleAverage", "periods": 3}]}]},
+      "expect": [
+        {"at": "definition.series", "map": "kind", "is": ["amount", "level"]},
+        {"at": "definition.series.1.points", "map": "x", "is": [2, 3, 4, 5, 6, 7]}
+      ]
+    },
+    {
+      "name": "ADR-0940: a price weighed by volume and one that adds volumes up read a priceRange's volume",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "ACME", "kind": "priceRange", "data": "px", "x": "on", "open": "open", "high": "high", "low": "low", "close": "close", "volume": "volume", "indicators": [{"kind": "volumeWeightedPrice", "restarts": "never"}, {"kind": "onBalanceVolume"}, {"kind": "accumulationDistribution"}]}]},
+      "expect": [
+        {"at": "definition.series", "map": "name", "is": ["ACME", "Anchored VWAP", "OBV", "A/D"]},
+        {"at": "definition.series", "map": "panel", "is": ["", "", "OBV", "A/D"]},
+        {"at": "definition.series.2.points", "map": "y", "is": [0, 200, 350, 50, 300, 200, 600, 400]}
+      ]
+    },
+    {
+      "name": "ADR-0940: on a packed axis it stands at the sessions of the candles it is of",
+      "spec": {"version": 1, "axis": {"values": "dates", "packed": true}, "series": [{"id": "p", "name": "ACME", "kind": "priceRange", "data": "px", "x": "on", "open": "open", "high": "high", "low": "low", "close": "close", "volume": "volume", "indicators": [{"kind": "simpleAverage", "periods": 3}]}]},
+      "expect": [
+        {"at": "definition.axis.packed", "is": true},
+        {"at": "definition.series", "map": "id", "is": ["p", "p/sma-3"]}
+      ]
+    },
+    {
+      "name": "ADR-0940: a chart checked over no rows holds its indicators all the same",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "ACME", "kind": "level", "data": "none", "x": "on", "y": "close", "indicators": [{"kind": "simpleAverage", "periods": 3}]}]},
+      "expect": [
+        {"at": "definition.series", "map": "id", "is": ["p", "p/sma-3"]},
+        {"at": "remarks", "is": ["SMA 3 has no value: it needs 3 values in a row, and there are 0."]}
+      ]
+    },
+    {
+      "name": "ADR-0940: a point of an indicator was read from the row at its position",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "ACME", "kind": "level", "data": "px", "x": "on", "y": "close", "indicators": [{"kind": "simpleAverage", "periods": 3}]}]},
+      "expect": [
+        {"at": "definition.series.1.points", "count": true, "is": 6}
+      ]
+    },
+    {
+      "name": "ADR-0940: a list of nothing is refused",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "ACME", "kind": "level", "data": "px", "x": "on", "y": "close", "indicators": []}]},
+      "refused": {"path": "series[0].indicators", "message": "series[0].indicators is a list of what is computed along the series, each with its kind, such as {\"kind\": \"simpleAverage\", \"periods\": 20}."}
+    },
+    {
+      "name": "ADR-0940: an indicator is an object",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "ACME", "kind": "level", "data": "px", "x": "on", "y": "close", "indicators": ["rsi"]}]},
+      "refused": {"path": "series[0].indicators[0]", "message": "series[0].indicators[0] is a JSON object: what is computed, its kind, and over how many rows."}
+    },
+    {
+      "name": "ADR-0940: a kind there is not is refused with those there are",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "ACME", "kind": "level", "data": "px", "x": "on", "y": "close", "indicators": [{"kind": "sma", "periods": 3}]}]},
+      "refused": {"path": "series[0].indicators[0].kind", "message": "series[0].indicators[0].kind \"sma\" is not known: it is one of simpleAverage, exponentialAverage, weightedAverage, triangularAverage, bollingerBands, rsi, macd, momentum, rateOfChange, stochastic, averageTrueRange, volumeWeightedPrice, onBalanceVolume, accumulationDistribution."}
+    },
+    {
+      "name": "ADR-0940: a key there is not is refused, and numbers are not what is wrong with it",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "ACME", "kind": "level", "data": "px", "x": "on", "y": "close", "indicators": [{"kind": "rsi", "period": 3}]}]},
+      "refused": {"path": "series[0].indicators[0].period", "message": "series[0].indicators[0].period is not part of a Chart Spec: series[0].indicators[0] takes kind, periods, width, fast, slow, signal, smoothed, restarts."}
+    },
+    {
+      "name": "ADR-0940: a number of another kind is refused",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "ACME", "kind": "level", "data": "px", "x": "on", "y": "close", "indicators": [{"kind": "rsi", "width": 3}]}]},
+      "refused": {"path": "series[0].indicators[0].width", "message": "series[0].indicators[0].width is not read by kind \"rsi\", which takes periods."}
+    },
+    {
+      "name": "ADR-0940: a kind that takes no number says so",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "ACME", "kind": "priceRange", "data": "px", "x": "on", "open": "open", "high": "high", "low": "low", "close": "close", "volume": "volume", "indicators": [{"kind": "onBalanceVolume", "periods": 3}]}]},
+      "refused": {"path": "series[0].indicators[0].periods", "message": "series[0].indicators[0].periods is not read by kind \"onBalanceVolume\", which takes its kind alone."}
+    },
+    {
+      "name": "ADR-0940: an average says over how many it is",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "ACME", "kind": "level", "data": "px", "x": "on", "y": "close", "indicators": [{"kind": "simpleAverage"}]}]},
+      "refused": {"path": "series[0].indicators[0]", "message": "series[0].indicators[0]: 'simpleAverage' says over how many periods it is computed."}
+    },
+    {
+      "name": "ADR-0940: a number is not text",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "ACME", "kind": "level", "data": "px", "x": "on", "y": "close", "indicators": [{"kind": "rsi", "periods": "14"}]}]},
+      "refused": {"path": "series[0].indicators[0].periods", "message": "series[0].indicators[0].periods is a number, such as 14."}
+    },
+    {
+      "name": "ADR-0940: half a period is refused",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "ACME", "kind": "level", "data": "px", "x": "on", "y": "close", "indicators": [{"kind": "rsi", "periods": 2.5}]}]},
+      "refused": {"path": "series[0].indicators[0]", "message": "series[0].indicators[0]: 2.5 is no periods of 'rsi': it is a whole number from 2 to 10,000."}
+    },
+    {
+      "name": "ADR-0940: one asked for twice is refused, though it says its default",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "ACME", "kind": "level", "data": "px", "x": "on", "y": "close", "indicators": [{"kind": "rsi"}, {"kind": "simpleAverage", "periods": 3}, {"kind": "rsi", "periods": 14}]}]},
+      "refused": {"path": "series[0].indicators[2]", "message": "series[0].indicators[2] is series[0].indicators[0] again, RSI 14: each is asked for once."}
+    },
+    {
+      "name": "ADR-0940: highs and lows a level does not have are refused",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "ACME", "kind": "level", "data": "px", "x": "on", "y": "close", "indicators": [{"kind": "stochastic"}]}]},
+      "refused": {"path": "series[0].indicators[0]", "message": "series[0].indicators[0]: 'stochastic' reads the highs, the lows and the closes of a Price Range, and 'ACME' has one value at a position."}
+    },
+    {
+      "name": "ADR-0940: a day's price over rows of whole days is refused",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "ACME", "kind": "priceRange", "data": "px", "x": "on", "open": "open", "high": "high", "low": "low", "close": "close", "volume": "volume", "indicators": [{"kind": "volumeWeightedPrice"}]}]},
+      "refused": {"path": "series[0].indicators[0]", "message": "series[0].indicators[0]: 'ACME' has a row a day, over which a price weighed by volume that begins again each day is the row's own: let it never restart, or hand in the rows within the days."}
+    },
+    {
+      "name": "ADR-0940: a stack's part has none",
+      "spec": {"version": 1, "axis": {"values": "dates"}, "series": [{"id": "p", "name": "ACME", "kind": "level", "data": "px", "x": "on", "y": "close", "indicators": [{"kind": "simpleAverage", "periods": 3}], "stack": "Desk"}]},
+      "refused": {"path": "series[0].indicators[0]", "message": "series[0].indicators[0]: 'ACME' stands in the stack 'Desk', where a line along it alone would be read against the others: take it out of the stack, or hand in the total as a series."}
+    },
+    {
+      "name": "ADR-0940: names in the order of a value are no axis to compute along",
+      "spec": {"version": 1, "axis": {"values": "labels", "order": {}}, "series": [{"id": "a", "name": "P&L", "kind": "amount", "data": "desks", "x": "desk", "y": "usd", "indicators": [{"kind": "simpleAverage", "periods": 3}]}]},
+      "refused": {"path": "axis.order", "message": "axis.order is not said beside indicators: series[0] has them computed along the axis, whose order would then be its values'."}
+    },
+    {
+      "name": "ADR-0940: bars that open into others have none",
+      "spec": {"version": 1, "axis": {"values": "labels", "drill": ["desk"]}, "series": [{"id": "a", "name": "P&L", "kind": "amount", "data": "desks", "x": "region", "y": "usd", "indicators": [{"kind": "simpleAverage", "periods": 3}]}]},
+      "refused": {"path": "series[0].indicators", "message": "series[0].indicators is not said beside axis.drill: it is computed along the bars, and a click opens others."}
+    },
+    {
+      "name": "ADR-0940: a pie has none",
+      "spec": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "a", "name": "P&L", "kind": "amount", "data": "desks", "y": "usd", "split": "desk", "stack": "All", "share": true, "indicators": [{"kind": "simpleAverage", "periods": 3}]}], "round": "pie"},
+      "refused": {"path": "series[0].indicators", "message": "series[0].indicators are lines along an axis, and a pie has none."}
+    },
+    {
+      "name": "ADR-0940: a heat map has none",
+      "spec": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "a", "name": "P&L", "kind": "amount", "data": "desks", "x": "desk", "y": "usd", "indicators": [{"kind": "simpleAverage", "periods": 3}]}], "heatMap": {}},
+      "refused": {"path": "series[0].indicators", "message": "series[0].indicators is not said beside heatMap: their lines would need a height."}
+    }
+  ]
+}

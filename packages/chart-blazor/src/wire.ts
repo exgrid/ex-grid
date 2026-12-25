@@ -201,6 +201,7 @@ export interface WireDefinition {
     readonly referenceLines: readonly WireReferenceLine[];
     readonly eventMarks: readonly WireEventMark[];
     readonly stackLabels: Required<PointLabels> | null;
+    readonly panelHeights: Readonly<Record<string, number>>;
     readonly round: RoundShape | null;
     readonly firstKeys: readonly NonNullable<WireSeries['keys']>[];
     readonly heatMap: { readonly centre: number | null; readonly title: string | null } | null;
@@ -550,6 +551,7 @@ export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScri
         referenceLines: wire.referenceLines.map(referenceLine),
         eventMarks: wire.eventMarks.map(eventMark),
         ...(wire.stackLabels === null ? {} : { stackLabels: wire.stackLabels }),
+        panelHeights: wire.panelHeights,
         ...(wire.round === null ? {} : { round: wire.round }),
         ...(wire.heatMap === null ? {} : { heatMap: heatMap(wire.heatMap) }),
         firstKeys: wire.firstKeys.map(keys),

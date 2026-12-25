@@ -49,7 +49,8 @@ and Monday's volume would be spread over the three days since Friday's close.
 
 - **Volume is the fifth, optional column** of the Price Range, drawn as bars in a panel of its own
   below the candles, sharing their horizontal axis (Bloomberg's layout). A bar's height is the
-  session's volume, undivided. Its axis always starts at zero.
+  session's volume, undivided. Its axis always starts at zero. *(2026-12-25: that panel stands 0.35 as high as the prices' own, or as
+  high as the Consumer says, [ADR-0941](0941-a-panel-may-stand-lower-than-the-others-and-a-low-one-takes-fewer-steps.md).)*
 - **A volume bar follows its candle's rule**: hollow when the candle rises, filled when it falls, in
   the same colour. TradingView colours volume against the previous close and its candles against
   their open, so a falling candle can stand over a rising volume bar; one rule means they never

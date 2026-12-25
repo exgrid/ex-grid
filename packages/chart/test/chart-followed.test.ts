@@ -189,7 +189,8 @@ describe('the Followed Series (ADR-0931)', () => {
             ],
         });
         const { root } = mount(crowd, { height: 170 });
-        const most = 12.5;
+        // Its axis runs to 15: a plot this low has room for the labels of three steps (ADR-0941).
+        const most = 15;
         const listed = (): (string | null)[] => [...root.querySelectorAll('.ex-chart-tooltip-line')].map(line => line.getAttribute('data-series'));
         over(root, 0, 11, { most });
         expect(listed()).toContain('s11');

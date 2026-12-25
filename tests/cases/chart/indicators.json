@@ -1,0 +1,311 @@
+{
+  "about": "Indicators along a price or a quantity (ADR-0940): each method's values, from another way of writing its formula, in exact fractions; where it has none and what it says; the series, lines and note a chart of it takes; and what is refused.",
+  "kind": "chart",
+  "near": 1e-09,
+  "cases": [
+    {
+      "name": "ADR-0940: a simple average is the mean of the last few, begun where there are as many",
+      "indicator": {"of": {"id": "p", "name": "Price", "kind": "level", "points": [[1, 10], [2, 11], [3, 13], [4, 12], [5, 15], [6, 14], [7, 18]]}, "kind": "simpleAverage", "periods": 3},
+      "expect": [
+        {"at": "name", "is": "SMA 3"},
+        {"at": "series", "count": true, "is": 1},
+        {"at": "series.0.id", "is": "p/sma-3"},
+        {"at": "series.0.name", "is": "SMA 3"},
+        {"at": "series.0.kind", "is": "level"},
+        {"at": "series.0.points", "map": "x", "is": [3, 4, 5, 6, 7]},
+        {"at": "series.0.points", "map": "y", "is": [11.333333333333334, 12, 13.333333333333334, 13.666666666666666, 15.666666666666666]},
+        {"at": "referenceLines", "empty": true},
+        {"at": "note", "is": "SMA 3 is the mean of the last 3 values."}
+      ]
+    },
+    {
+      "name": "ADR-0940: a value that is missing begins every average again after it",
+      "indicator": {"of": {"id": "p", "name": "Price", "kind": "level", "points": [[1, 10], [2, 11], [3, 13], [4, null], [5, 12], [6, 15], [7, 14], [8, 18]]}, "kind": "simpleAverage", "periods": 3},
+      "expect": [
+        {"at": "series.0.points", "map": "y", "is": [11.333333333333334, null, null, null, 13.666666666666666, 15.666666666666666]},
+        {"at": "note", "is": "SMA 3 is the mean of the last 3 values. 1 row lacks a figure, and it begins again after one."}
+      ]
+    },
+    {
+      "name": "ADR-0940: a weighted average weighs the latest the most",
+      "indicator": {"of": {"id": "p", "name": "Price", "kind": "level", "points": [[1, 10], [2, 11], [3, 13], [4, 12], [5, 15], [6, 14], [7, 18]]}, "kind": "weightedAverage", "periods": 4},
+      "expect": [
+        {"at": "series.0.points", "map": "y", "is": [11.9, 13.3, 13.8, 15.6]},
+        {"at": "note", "is": "WMA 4 is the mean of the last 4 values, the latest weighed 4 times and the earliest once."}
+      ]
+    },
+    {
+      "name": "ADR-0940: a triangular average of an odd number is a mean of means",
+      "indicator": {"of": {"id": "p", "name": "Price", "kind": "level", "points": [[1, 10], [2, 11], [3, 13], [4, 12], [5, 15], [6, 14], [7, 18]]}, "kind": "triangularAverage", "periods": 5},
+      "expect": [
+        {"at": "name", "is": "TMA 5"},
+        {"at": "series.0.points", "map": "y", "is": [12.222222222222221, 13, 14.222222222222221]}
+      ]
+    },
+    {
+      "name": "ADR-0940: a triangular average of an even number is one of two lengths",
+      "indicator": {"of": {"id": "p", "name": "Price", "kind": "level", "points": [[1, 10], [2, 11], [3, 13], [4, 12], [5, 15], [6, 14], [7, 18]]}, "kind": "triangularAverage", "periods": 4},
+      "expect": [
+        {"at": "series.0.points", "map": "y", "is": [11.666666666666666, 12.666666666666666, 13.5, 14.666666666666666]},
+        {"at": "note", "is": "TMA 4 is the mean of the last 4 values, the middle weighed most and the ends once."}
+      ]
+    },
+    {
+      "name": "ADR-0940: an exponential average is begun at the mean of its first values, and begun again after a missing one",
+      "indicator": {"of": {"id": "p", "name": "Price", "kind": "level", "points": [[1, 44.34], [2, 44.09], [3, 44.15], [4, 43.61], [5, 44.33], [6, 44.83], [7, null], [8, 45.1], [9, 45.42], [10, 45.84], [11, 46.08], [12, 45.89], [13, 46.03], [14, 45.61], [15, 46.28]]}, "kind": "exponentialAverage", "periods": 4},
+      "expect": [
+        {"at": "series.0.points", "map": "y", "is": [44.0475, 44.1605, 44.4283, null, null, null, null, 45.61, 45.722, 45.8452, 45.75112, 45.962672]},
+        {"at": "note", "is": "EMA 4 goes 2/5 of the way from itself to each of the values, begun at the mean of the first 4. 1 row lacks a figure, and it begins again after one."}
+      ]
+    },
+    {
+      "name": "ADR-0940: Bollinger Bands are the mean with an interval of standard deviations divided by the number of values",
+      "indicator": {"of": {"id": "p", "name": "Price", "kind": "level", "points": [[1, 44.34], [2, 44.09], [3, 44.15], [4, 43.61], [5, 44.33], [6, 44.83], [7, 45.1], [8, 45.42], [9, 45.84], [10, 46.08], [11, 45.89], [12, 46.03], [13, 45.61], [14, 46.28], [15, 46.28], [16, 46.0], [17, 46.03], [18, 46.41], [19, 46.22], [20, 45.64], [21, 46.21]]}, "kind": "bollingerBands", "periods": 5},
+      "expect": [
+        {"at": "name", "is": "Bollinger 5, 2"},
+        {"at": "series.0.points", "map": "y", "is": [44.104, 44.202, 44.404, 44.658, 45.104, 45.454, 45.666, 45.852, 45.89, 45.978, 46.018, 46.04, 46.04, 46.2, 46.188, 46.06, 46.102]},
+        {"at": "series.0.interval.meaning", "is": "±2σ"},
+        {"at": "series.0.interval.style", "is": "band"},
+        {"at": "series.0.interval.bounds", "map": "lower", "is": [43.57249647226006, 43.413847730447976, 43.358506814943304, 43.389463835753986, 44.07804873410088, 44.53455669016518, 44.95453953026187, 45.38562675891513, 45.559424743817694, 45.533046069800484, 45.51181426333805, 45.54863455554954, 45.54863455554954, 45.88276191905763, 45.87935133241824, 45.54696978646478, 45.58116989334332]},
+        {"at": "series.0.interval.bounds", "map": "upper", "is": [44.635503527739935, 44.99015226955202, 45.4494931850567, 45.926536164246016, 46.129951265899116, 46.37344330983482, 46.377460469738125, 46.31837324108486, 46.22057525618231, 46.42295393019952, 46.52418573666195, 46.53136544445046, 46.53136544445046, 46.51723808094238, 46.496648667581766, 46.573030213535226, 46.62283010665667]},
+        {"at": "note", "is": "Bollinger 5, 2 is the mean of the last 5 values, in a band 2 standard deviations of the same 5, divided by 5, on either side."}
+      ]
+    },
+    {
+      "name": "ADR-0940: a band is as wide as the rule says",
+      "indicator": {"of": {"id": "p", "name": "Price", "kind": "level", "points": [[1, 10], [2, 11], [3, 13], [4, 12], [5, 15], [6, 14], [7, 18]]}, "kind": "bollingerBands", "periods": 3, "width": 1.5},
+      "expect": [
+        {"at": "name", "is": "Bollinger 3, 1.5"},
+        {"at": "series.0.id", "is": "p/bollinger-3-1.5"},
+        {"at": "series.0.interval.bounds", "map": "upper", "is": [13.204162026720304, 13.22474487139159, 15.204162026720304, 15.537495360053637, 18.216176423463057]}
+      ]
+    },
+    {
+      "name": "ADR-0940: an RSI is Wilder's, in a panel of its own with the two lines it is read against",
+      "indicator": {"of": {"id": "p", "name": "Price", "kind": "level", "points": [[1, 44.34], [2, 44.09], [3, 44.15], [4, 43.61], [5, 44.33], [6, 44.83], [7, 45.1], [8, 45.42], [9, 45.84], [10, 46.08], [11, 45.89], [12, 46.03], [13, 45.61], [14, 46.28], [15, 46.28], [16, 46.0], [17, 46.03], [18, 46.41], [19, 46.22], [20, 45.64], [21, 46.21]]}, "kind": "rsi"},
+      "expect": [
+        {"at": "name", "is": "RSI 14"},
+        {"at": "series.0.panel", "is": "RSI 14"},
+        {"at": "series.0.formatCode", "is": "0.0"},
+        {"at": "series.0.points", "map": "y", "is": [70.46413502109705, 66.24961855355508, 66.48094183471267, 69.3468531629087, 66.29471265892626, 57.91502067008556, 62.8807183099624]},
+        {"at": "referenceLines", "map": "name", "is": ["Overbought", "Oversold"]},
+        {"at": "referenceLines", "map": "at", "is": [70, 30]},
+        {"at": "referenceLines", "map": "panel", "is": ["RSI 14", "RSI 14"]},
+        {"at": "panelHeights.RSI 14", "is": 0.5},
+        {"at": "note", "is": "RSI 14 is the part of the moves between values that are rises, from 0 to 100, each side averaged over 14 as Wilder did."}
+      ]
+    },
+    {
+      "name": "ADR-0940: an RSI of values that only rise is 100, and one of values that do not move has none",
+      "indicator": {"of": {"id": "p", "name": "Price", "kind": "level", "points": [[1, 1], [2, 2], [3, 3], [4, 4]]}, "kind": "rsi", "periods": 2},
+      "expect": [
+        {"at": "series.0.points", "map": "y", "is": [100, 100]}
+      ]
+    },
+    {
+      "name": "ADR-0940: values that do not move are neither rises nor falls",
+      "indicator": {"of": {"id": "p", "name": "Price", "kind": "level", "points": [[1, 5], [2, 5], [3, 5], [4, 5]]}, "kind": "rsi", "periods": 2},
+      "expect": [
+        {"at": "series.0.points", "empty": true},
+        {"at": "note", "is": "RSI 2 has no value: the values do not move."}
+      ]
+    },
+    {
+      "name": "ADR-0940: a MACD is two averages apart, its signal and what lies between them as bars",
+      "indicator": {"of": {"id": "p", "name": "Price", "kind": "level", "points": [[1, 44.34], [2, 44.09], [3, 44.15], [4, 43.61], [5, 44.33], [6, 44.83], [7, 45.1], [8, 45.42], [9, 45.84], [10, 46.08], [11, 45.89], [12, 46.03], [13, 45.61], [14, 46.28], [15, 46.28], [16, 46.0], [17, 46.03], [18, 46.41], [19, 46.22], [20, 45.64], [21, 46.21]]}, "kind": "macd", "fast": 3, "slow": 6, "signal": 4},
+      "expect": [
+        {"at": "series", "map": "name", "is": ["MACD 3, 6, 4", "Signal 4", "MACD less signal"]},
+        {"at": "series", "map": "kind", "is": ["level", "level", "amount"]},
+        {"at": "series", "map": "panel", "is": ["MACD 3, 6, 4", "MACD 3, 6, 4", "MACD 3, 6, 4"]},
+        {"at": "series.0.points", "map": "y", "is": [0.24791666666666667, 0.31145833333333334, 0.35822916666666665, 0.41375744047619045, 0.4259093324829932, 0.32869081784499515, 0.27701408863928223, 0.12898467268877303, 0.20126207089376644, 0.1983237029821546, 0.10894232830198543, 0.06788579044449852, 0.1249533425747534, 0.0867698479677368, -0.06354852124444581, 0.01398756421469552]},
+        {"at": "series.1.points", "map": "y", "is": [0.3328404017857143, 0.3700679740646258, 0.35351711157677357, 0.32291590240177703, 0.24534341051657543, 0.22771087466745185, 0.21595600599333295, 0.17315053491679394, 0.13104463712787578, 0.12860811930662683, 0.11187281077107082, 0.04170427796486417, 0.03061759246479671]},
+        {"at": "series.2.points", "map": "y", "is": [0.08091703869047619, 0.05584135841836735, -0.024826293731778425, -0.045901813762494796, -0.1163587378278024, -0.02644880377368539, -0.01763230301117834, -0.06420820661480851, -0.06315884668337725, -0.003654776731873419, -0.02510296280333401, -0.10525279920930998, -0.01663002825010119]},
+        {"at": "note", "is": "MACD 3, 6, 4 is EMA 3 less EMA 6 of the values, its signal EMA 4 of that, and its bars the one less the other; each EMA is begun at the mean of its first values."}
+      ]
+    },
+    {
+      "name": "ADR-0940: fewer values than an indicator needs leave it with none, and it says so",
+      "indicator": {"of": {"id": "p", "name": "Price", "kind": "level", "points": [[1, 44.34], [2, 44.09], [3, 44.15], [4, 43.61], [5, 44.33], [6, 44.83], [7, 45.1], [8, 45.42], [9, 45.84], [10, 46.08], [11, 45.89], [12, 46.03], [13, 45.61], [14, 46.28], [15, 46.28], [16, 46.0], [17, 46.03], [18, 46.41], [19, 46.22], [20, 45.64], [21, 46.21]]}, "kind": "macd"},
+      "expect": [
+        {"at": "series.0.points", "empty": true},
+        {"at": "note", "is": "MACD 12, 26, 9 has no value: it needs 26 values in a row, and there are 21."}
+      ]
+    },
+    {
+      "name": "ADR-0940: a momentum is what each value is above the one before it by so many",
+      "indicator": {"of": {"id": "p", "name": "Price", "kind": "level", "points": [[1, 10], [2, 11], [3, 13], [4, null], [5, 12], [6, 15], [7, 14], [8, 18]]}, "kind": "momentum", "periods": 2},
+      "expect": [
+        {"at": "series.0.points", "map": "y", "is": [3, null, null, null, 2, 3]},
+        {"at": "note", "is": "Momentum 2 is each of the values less the one 2 before it. 1 row lacks a figure, and it begins again after one."}
+      ]
+    },
+    {
+      "name": "ADR-0940: a rate of change has no value where it is measured from zero or below",
+      "indicator": {"of": {"id": "p", "name": "Price", "kind": "level", "points": [[1, 4], [2, 5], [3, -2], [4, 0], [5, 6], [6, 3]]}, "kind": "rateOfChange", "periods": 1},
+      "expect": [
+        {"at": "series.0.points", "map": "y", "is": [0.25, -1.4, null, null, -0.5]},
+        {"at": "series.0.formatCode", "is": "0.0%"},
+        {"at": "note", "is": "ROC 1 is the change of each of the values from the one 1 before it, as a part of that one, and has no value at 2, where that is not above zero."}
+      ]
+    },
+    {
+      "name": "ADR-0940: a stochastic is where the close stands in the range of the last rows, averaged twice",
+      "indicator": {"of": {"id": "p", "name": "ACME", "kind": "priceRange", "bars": [[{"date": "2026-10-05"}, 10, 12, 9, 11], [{"date": "2026-10-06"}, 11, 14, 11, 13], [{"date": "2026-10-07"}, 13, 13.5, 11, 11.5], [{"date": "2026-10-08"}, 11.5, 12, 8, 9], [{"date": "2026-10-09"}, 9, 10, 8.5, 9.5], [{"date": "2026-10-10"}, 9.5, 13, 9.5, 12.5], [{"date": "2026-10-11"}, 12.5, 15, 12, 14.5]]}, "kind": "stochastic", "periods": 3, "smoothed": 2, "signal": 2},
+      "expect": [
+        {"at": "series", "map": "name", "is": ["%K 3, 2", "%D 2"]},
+        {"at": "series.0.points", "map": "y", "is": [33.333333333333336, 21.96969696969697, 58.63636363636363, 91.15384615384616]},
+        {"at": "series.1.points", "map": "y", "is": [27.651515151515152, 40.303030303030305, 74.8951048951049]},
+        {"at": "referenceLines", "map": "at", "is": [80, 20]},
+        {"at": "note", "is": "Stochastic 3, 2, 2 is where the close stands between the lowest low and the highest high of the last 3 rows, from 0 to 100, averaged over 2 (%K), and that over 2 (%D)."}
+      ]
+    },
+    {
+      "name": "ADR-0940: an average true range takes in the gap from the close before, and begins again after a row that is not whole",
+      "indicator": {"of": {"id": "p", "name": "ACME", "kind": "priceRange", "bars": [[{"date": "2026-10-05"}, 10, 12, 9, 11], [{"date": "2026-10-06"}, 11, 14, 11, 13], [{"date": "2026-10-07"}, 13, 13.5, 11, 11.5], [{"date": "2026-10-08"}, 11, 12, null, 9], [{"date": "2026-10-09"}, 11.5, 12, 8, 9], [{"date": "2026-10-10"}, 9, 10, 8.5, 9.5], [{"date": "2026-10-11"}, 9.5, 13, 9.5, 12.5], [{"date": "2026-10-12"}, 12.5, 15, 12, 14.5]]}, "kind": "averageTrueRange", "periods": 2},
+      "expect": [
+        {"at": "series.0.points", "map": "y", "is": [3, 2.75, null, null, 2.75, 3.125, 3.0625]},
+        {"at": "note", "is": "ATR 2 is the range of each of the rows, the gap from the close before it included, averaged over 2 as Wilder did. 1 row lacks a figure, and it begins again after one."}
+      ]
+    },
+    {
+      "name": "ADR-0940: an on-balance volume adds the volume of a row that closed higher and takes off that of one that closed lower",
+      "indicator": {"of": {"id": "p", "name": "ACME", "kind": "priceRange", "bars": [[{"date": "2026-10-05"}, 10, 12, 9, 11, 100], [{"date": "2026-10-06"}, 11, 14, 11, 13, 200], [{"date": "2026-10-07"}, 13, 13.5, 11, 11.5, 0], [{"date": "2026-10-08"}, 11.5, 12, 8, 9, 400], [{"date": "2026-10-09"}, 9, 10, 8.5, 9.5, 50], [{"date": "2026-10-10"}, 9.5, 13, 9.5, 12.5, 300], [{"date": "2026-10-11"}, 12.5, 15, 12, 14.5, 120]]}, "kind": "onBalanceVolume"},
+      "expect": [
+        {"at": "name", "is": "OBV"},
+        {"at": "series.0.points", "map": "y", "is": [0, 200, 200, -200, -150, 150, 270]},
+        {"at": "series.0.formatCode", "is": "#,##0"},
+        {"at": "note", "is": "OBV adds the volume where the close is above the one before it and takes it off where it is below, from 0 at the first row."}
+      ]
+    },
+    {
+      "name": "ADR-0940: nothing is added up after a row that lacks its volume",
+      "indicator": {"of": {"id": "p", "name": "ACME", "kind": "priceRange", "bars": [[{"date": "2026-10-05"}, 10, 12, 9, 11, 100], [{"date": "2026-10-06"}, 11, 14, 11, 13, 200], [{"date": "2026-10-07"}, 13, 13.5, 11, 11.5, 0], [{"date": "2026-10-08"}, 11.5, 12, 8, 9, 400], [{"date": "2026-10-09"}, 9, 10, 8.5, 9.5, null], [{"date": "2026-10-10"}, 9.5, 13, 9.5, 12.5, 300], [{"date": "2026-10-11"}, 12.5, 15, 12, 14.5, 120]]}, "kind": "onBalanceVolume"},
+      "expect": [
+        {"at": "series.0.points", "map": "y", "is": [0, 200, 200, -200, null, null, null]},
+        {"at": "note", "is": "OBV adds the volume where the close is above the one before it and takes it off where it is below, from 0 at the first row. 1 row lacks a figure, and nothing is added up after one."}
+      ]
+    },
+    {
+      "name": "ADR-0940: an accumulation and distribution line adds a volume by where the close stands in its range",
+      "indicator": {"of": {"id": "p", "name": "ACME", "kind": "priceRange", "bars": [[{"date": "2026-10-05"}, 10, 12, 9, 11, 100], [{"date": "2026-10-06"}, 11, 14, 11, 13, 200], [{"date": "2026-10-07"}, 13, 13.5, 11, 11.5, 0], [{"date": "2026-10-08"}, 11.5, 12, 8, 9, 400], [{"date": "2026-10-09"}, 9, 10, 8.5, 9.5, 50], [{"date": "2026-10-10"}, 9.5, 13, 9.5, 12.5, 300], [{"date": "2026-10-11"}, 12.5, 15, 12, 14.5, 120]]}, "kind": "accumulationDistribution"},
+      "expect": [
+        {"at": "series.0.id", "is": "p/ad"},
+        {"at": "series.0.points", "map": "y", "is": [33.333333333333336, 100, 100, -100, -83.33333333333333, 130.95238095238096, 210.95238095238096]}
+      ]
+    },
+    {
+      "name": "ADR-0940: a price weighed by volume begins again each day, on the axis the prices are read on",
+      "indicator": {"of": {"id": "p", "name": "ACME", "kind": "priceRange", "panel": "Price", "axis": "right", "formatCode": "0.00", "bars": [[{"date": "2026-10-05 09:00"}, 10, 12, 9, 11, 100], [{"date": "2026-10-05 09:30"}, 11, 14, 11, 13, 200], [{"date": "2026-10-05 10:00"}, 13, 13.5, 11, 11.5, 0], [{"date": "2026-10-06 09:00"}, 11.5, 12, 8, 9, 400], [{"date": "2026-10-06 09:30"}, 9, 10, 8.5, 9.5, 50], [{"date": "2026-10-06 10:00"}, 9.5, 13, 9.5, 12.5, 300]]}, "kind": "volumeWeightedPrice"},
+      "expect": [
+        {"at": "series.0.points", "map": "y", "is": [10.666666666666666, 12, 12, 9.666666666666666, 9.62962962962963, 10.444444444444445]},
+        {"at": "series.0.panel", "is": "Price"},
+        {"at": "series.0.axis", "is": "right"},
+        {"at": "series.0.fromZero", "is": false},
+        {"at": "series.0.formatCode", "is": "0.00"},
+        {"at": "note", "is": "VWAP is the mean of high, low and close weighed by volume, added up from the start of each day."}
+      ]
+    },
+    {
+      "name": "ADR-0940: one that never restarts is added up from the first row",
+      "indicator": {"of": {"id": "p", "name": "ACME", "kind": "priceRange", "bars": [[{"date": "2026-10-05"}, 10, 12, 9, 11, 100], [{"date": "2026-10-06"}, 11, 14, 11, 13, 200], [{"date": "2026-10-07"}, 13, 13.5, 11, 11.5, 0], [{"date": "2026-10-08"}, 11.5, 12, 8, 9, 400], [{"date": "2026-10-09"}, 9, 10, 8.5, 9.5, 50], [{"date": "2026-10-10"}, 9.5, 13, 9.5, 12.5, 300], [{"date": "2026-10-11"}, 12.5, 15, 12, 14.5, 120]]}, "kind": "volumeWeightedPrice", "restarts": "never"},
+      "expect": [
+        {"at": "series.0.points", "map": "y", "is": [10.666666666666666, 12, 12, 10.666666666666666, 10.577777777777778, 10.88888888888889, 11.190883190883191]},
+        {"at": "note", "is": "Anchored VWAP is the mean of high, low and close weighed by volume, added up from the first row."}
+      ]
+    },
+    {
+      "name": "ADR-0940: rows of whole days have no price of a day to add up",
+      "indicator": {"of": {"id": "p", "name": "ACME", "kind": "priceRange", "bars": [[{"date": "2026-10-05"}, 10, 12, 9, 11, 100], [{"date": "2026-10-06"}, 11, 14, 11, 13, 200], [{"date": "2026-10-07"}, 13, 13.5, 11, 11.5, 0], [{"date": "2026-10-08"}, 11.5, 12, 8, 9, 400], [{"date": "2026-10-09"}, 9, 10, 8.5, 9.5, 50], [{"date": "2026-10-10"}, 9.5, 13, 9.5, 12.5, 300], [{"date": "2026-10-11"}, 12.5, 15, 12, 14.5, 120]]}, "kind": "volumeWeightedPrice"},
+      "throws": "argument",
+      "saying": ["a row a day", "never restart"]
+    },
+    {
+      "name": "ADR-0940: an indicator of candles the Consumer merged is computed over those candles, each at its last row",
+      "indicator": {"of": {"id": "p", "name": "ACME", "kind": "priceRange", "mergeTo": "week", "bars": [[{"date": "2026-10-05"}, 10, 12, 9, 11], [{"date": "2026-10-06"}, 11, 14, 11, 13], [{"date": "2026-10-07"}, 13, 13.5, 11, 11.5], [{"date": "2026-10-08"}, 11.5, 12, 8, 9], [{"date": "2026-10-09"}, 9, 10, 8.5, 9.5], [{"date": "2026-10-12"}, 9.5, 13, 9.5, 12.5], [{"date": "2026-10-13"}, 12.5, 15, 12, 14.5]]}, "kind": "simpleAverage", "periods": 2},
+      "expect": [
+        {"at": "series.0.points", "count": true, "is": 1},
+        {"at": "series.0.points.0.x", "is": {"date": "2026-10-13"}},
+        {"at": "series.0.points", "map": "y", "is": [12]},
+        {"at": "note", "is": "SMA 2 is the mean of the last 2 weekly closes."}
+      ]
+    },
+    {
+      "name": "ADR-0940: an indicator is written with the decimals its series shows, and two at least",
+      "indicator": {"of": {"id": "p", "name": "Price", "kind": "level", "points": [[1, 1.0834], [2, 1.0841], [3, 1.08375]]}, "kind": "simpleAverage", "periods": 2},
+      "expect": [
+        {"at": "series.0.formatCode", "is": "#,##0.00000"}
+      ]
+    },
+    {
+      "name": "ADR-0940: what is computed from a forecast is one too",
+      "indicator": {"of": {"id": "p", "name": "Price", "kind": "level", "points": [[1, 10], [2, 11], [3, 13], [4, 12], [5, 15], [6, 14], [7, 18]], "forecasts": [{"from": 6, "meaning": "Forecast"}]}, "kind": "simpleAverage", "periods": 3},
+      "expect": [
+        {"at": "series.0.forecasts.0.from", "is": 6},
+        {"at": "series.0.forecasts.0.meaning", "is": "Forecast"}
+      ]
+    },
+    {
+      "name": "ADR-0940: an amount's average is a line on its axis, its points put in order",
+      "indicator": {"of": {"id": "a", "name": "Sales", "kind": "amount", "points": [[3, 30], [1, 10], [2, 20]]}, "kind": "simpleAverage", "periods": 2},
+      "expect": [
+        {"at": "series.0.points", "map": "x", "is": [2, 3]},
+        {"at": "series.0.points", "map": "y", "is": [15, 25]},
+        {"at": "series.0.kind", "is": "level"}
+      ]
+    },
+    {
+      "name": "ADR-0940: one with nothing to compute along is refused",
+      "indicator": {"of": {"id": "o", "name": "Trades", "kind": "observation", "points": [[1, 2]]}, "kind": "simpleAverage", "periods": 2},
+      "throws": "argument",
+      "saying": ["'Trades'", "Level, an Amount or a Price Range"]
+    },
+    {
+      "name": "ADR-0940: a part of a stack is refused",
+      "indicator": {"of": {"id": "a", "name": "Rates", "kind": "amount", "stack": "Desk", "points": [[1, 2], [2, 3]]}, "kind": "simpleAverage", "periods": 2},
+      "throws": "argument",
+      "saying": ["'Rates' stands in the stack 'Desk'"]
+    },
+    {
+      "name": "ADR-0940: highs and lows are read from a Price Range",
+      "indicator": {"of": {"id": "p", "name": "Price", "kind": "level", "points": [[1, 10], [2, 11], [3, 13], [4, 12], [5, 15], [6, 14], [7, 18]]}, "kind": "averageTrueRange"},
+      "throws": "argument",
+      "saying": ["'averageTrueRange' reads the highs, the lows and the closes", "'Price' has one value"]
+    },
+    {
+      "name": "ADR-0940: volumes a Price Range does not have are not made up",
+      "indicator": {"of": {"id": "p", "name": "ACME", "kind": "priceRange", "bars": [[{"date": "2026-10-05"}, 10, 12, 9, 11], [{"date": "2026-10-06"}, 11, 14, 11, 13], [{"date": "2026-10-07"}, 13, 13.5, 11, 11.5], [{"date": "2026-10-08"}, 11.5, 12, 8, 9], [{"date": "2026-10-09"}, 9, 10, 8.5, 9.5], [{"date": "2026-10-10"}, 9.5, 13, 9.5, 12.5], [{"date": "2026-10-11"}, 12.5, 15, 12, 14.5]]}, "kind": "onBalanceVolume"},
+      "throws": "argument",
+      "saying": ["'ACME' has none"]
+    },
+    {
+      "name": "ADR-0940: two values at a position are refused",
+      "indicator": {"of": {"id": "p", "name": "Price", "kind": "level", "points": [[1, 2], [1, 3]]}, "kind": "simpleAverage", "periods": 2},
+      "throws": "argument",
+      "saying": ["two values at 1"]
+    },
+    {
+      "name": "ADR-0940: an average of one value is refused",
+      "indicator": {"of": {"id": "p", "name": "Price", "kind": "level", "points": [[1, 10], [2, 11], [3, 13], [4, 12], [5, 15], [6, 14], [7, 18]]}, "kind": "simpleAverage", "periods": 1},
+      "throws": "argument",
+      "saying": ["1 is no periods of 'simpleAverage': it is a whole number from 2 to 10,000."]
+    },
+    {
+      "name": "ADR-0940: an average of more than a chart is read against is refused",
+      "indicator": {"of": {"id": "p", "name": "Price", "kind": "level", "points": [[1, 10], [2, 11], [3, 13], [4, 12], [5, 15], [6, 14], [7, 18]]}, "kind": "exponentialAverage", "periods": 20000},
+      "throws": "argument",
+      "saying": ["20000 is no periods"]
+    },
+    {
+      "name": "ADR-0940: a band of no width is refused",
+      "indicator": {"of": {"id": "p", "name": "Price", "kind": "level", "points": [[1, 10], [2, 11], [3, 13], [4, 12], [5, 15], [6, 14], [7, 18]]}, "kind": "bollingerBands", "width": 0},
+      "throws": "argument",
+      "saying": ["0 is no width of 'bollingerBands': it is a number above 0."]
+    },
+    {
+      "name": "ADR-0940: a fast average no faster than the slow one is refused",
+      "indicator": {"of": {"id": "p", "name": "Price", "kind": "level", "points": [[1, 10], [2, 11], [3, 13], [4, 12], [5, 15], [6, 14], [7, 18]]}, "kind": "macd", "fast": 26, "slow": 12},
+      "throws": "argument",
+      "saying": ["26 is no fewer than 12"]
+    }
+  ]
+}

@@ -438,7 +438,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         {
             specs.Add((name, null));
             foreach (var s in visible.Where(s => s.Panel == name && s.Kind == SeriesKind.PriceRange && s.Bars.Any(b => b.Volume is not null)))
-                specs.Add(($"{s.Name} volume", s));
+                specs.Add((ChartDefinition.VolumePanelOf(s), s));
         }
         double EntryWidth(LegendItem item) => LegendItemWidth(item, metrics);
         List<LegendItem> ItemsOf(string panel) => LegendItems(definition.Series, legendKeys, panel);
@@ -479,7 +479,9 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
 
         var rows = RowsWithin(lain is null ? plotWidth : lain.Width);
         double Band(int i) => BandOf(rows[i].Count);
-        static double Weight((string Name, ChartSeries? VolumeOf) spec) => spec.VolumeOf is null ? 1 : VolumeShare;
+        // The volumes go with their prices, unless their own height is said (ADR-0941).
+        double Weight((string Name, ChartSeries? VolumeOf) spec) => definition.PanelHeights.GetValueOrDefault(spec.Name,
+            spec.VolumeOf is null ? 1 : VolumeShare * definition.PanelHeights.GetValueOrDefault(spec.VolumeOf.Panel, 1));
 
         // What happened, named above the first plot (ADR-0815): each mark at its position, or at the next session of an axis that has none there.
         var beyond = new List<int>();
@@ -623,7 +625,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             }
             if (volumeOf is not null)
             {
-                panels.Add(VolumePanel(name, volumeOf, looks[volumeOf.Id], merged[volumeOf.Id].Candles, map, rowWidth, plot,
+                panels.Add(VolumePanel(name, volumeOf, looks[volumeOf.Id], merged[volumeOf.Id].Candles, map, rowWidth, plot, lh,
                     onPositions.Where(u => u.Line.OwnPanel is null).Select(u => OnPositions(u, plot, false, axis.Down).Unlabelled)) with { EventStems = HappenedIn(null, null, EquatableList<SeriesPiece>.Empty).Stems });
                 continue;
             }
@@ -661,7 +663,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 VerticalAxes(members, drawings, from, to, plot, independentScales?.Contains(name) == true, logY, view.YFrom, view.YTo, axis.Down, axis.BinWidth is not null, count,
                     side => TickWriting.SharedCode(definition.Series, name, side), Headroom,
                 side => definition.ReferenceLines.Where(l => l.Axis != ReferenceAxis.Positions && Engine.ReferenceLines.Side(l) == side && l.OwnPanel == name && l.Reach).SelectMany(Engine.ReferenceLines.Values));
-            var (left, right, independent) = lain is null ? Axes(UsualSteps) : LyingAxes(Axes, metrics.EffectiveTextWidth, lh);
+            var (left, right, independent) = lain is null ? UprightAxes(Axes, lh) : LyingAxes(Axes, metrics.EffectiveTextWidth, lh);
             var apart = axis.Down ? "places" : "heights";
             if (independent)
                 notes.Add(panelNames.Count > 1 && name.Length > 0
@@ -1453,6 +1455,17 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         axis is { Values: AxisValues.Dates, EffectiveScale: AxisScale.Categories }
             ? new(slots.Keys.Order().ToArray(), axis.Named.Select(n => (double?)n.Position).Where(x => x < from).Max()) : null;
 
+    // The axes with as many round steps as their labels have room for above one another, each a line high (ADR-0941).
+    private static (VerticalAxis? Left, VerticalAxis? Right, bool Independent) UprightAxes(Func<int, (VerticalAxis? Left, VerticalAxis? Right, bool Independent)> axes, double lineHeight)
+    {
+        bool StandsClear(VerticalAxis? axis) => axis is null || axis.Ticks.Zip(axis.Ticks.Skip(1)).All(t => Math.Abs(t.Second.Y - t.First.Y) >= lineHeight);
+        for (var count = UsualSteps; ; count--)
+        {
+            var made = axes(count);
+            if (count == 1 || (StandsClear(made.Left) && StandsClear(made.Right))) return made;
+        }
+    }
+
     // The axes with as many round steps as their labels have room for side by side (ADR-0753).
     private static (VerticalAxis? Left, VerticalAxis? Right, bool Independent) LyingAxes(Func<int, (VerticalAxis? Left, VerticalAxis? Right, bool Independent)> axes,
         Func<string, double> textWidth, double lineHeight)
@@ -1518,7 +1531,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             if (narrowed && hi > lo) return new(lo, hi, TickLayout.Nice(lo, hi, count).Step, lo <= 0 && hi >= 0, ofShares);
             if (ofShares) return new(0, RoomOverWhole(headroom(side), lies ? plot.Width : plot.Height), TickLayout.Nice(0, 1, count).Step, true, ofShares);
             if (ss.Any(s => s.ReachesZero)) { lo = Math.Min(lo, 0); hi = Math.Max(hi, 0); }
-            var (nlo, nhi, step) = NiceWithLabels(counts ? TickLayout.NiceCounts : TickLayout.Nice, lo, hi, count, headroom(side), lies ? plot.Width : plot.Height);
+            Func<double, double, int, (double, double, double)> round = counts ? TickLayout.NiceCounts : TickLayout.Nice;
+            var (nlo, nhi, step) = NiceWithLabels(lies ? round : (from, to, about) => OrItsEnds(round, from, to, about), lo, hi, count, headroom(side), lies ? plot.Width : plot.Height);
             // Away from zero, a total that ends on the axis' foot, or its head where negative, would have no bar to
             // see: the axis goes one step further (ADR-0751).
             var ends = ss.SelectMany(s => drawings[s.Id].Bars).Where(b => b.Role == BarRole.Total && b.X >= from && b.X <= to).Select(b => b.End).ToList();
@@ -1547,6 +1561,14 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             }
         }
         return (l is { } x ? Axis(AxisSide.Left, x, plot, lies, codeOf(AxisSide.Left)) : null, r is { } y ? Axis(AxisSide.Right, y, plot, lies, codeOf(AxisSide.Right)) : null, independent);
+    }
+
+    // Where there is room for one step alone, the ends of the usual scale, whose round steps no one step this long would keep to: from 0 to 300 and
+    // not to 500 (ADR-0941). It is a step from zero, so any other scale is as `round` has it.
+    private static (double Min, double Max, double Step) OrItsEnds(Func<double, double, int, (double Min, double Max, double Step)> round, double lo, double hi, int count)
+    {
+        var (min, max, _) = round(lo, hi, UsualSteps);
+        return count == 1 && (min == 0 || max == 0) ? (min, max, max - min) : round(lo, hi, count);
     }
 
     // Round steps from `lo` to `hi`, and as many more as the labels above the highest and below the lowest of the points
@@ -2365,13 +2387,17 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         return ([], CandlePeriod.Year, $"{s.Name}: {N(Count(CandlePeriod.Year, int.MaxValue))} yearly candles do not fit; narrow the range or widen the chart.");
     }
 
-    private static PanelScene VolumePanel(string name, ChartSeries s, SeriesLook look, List<DrawnCandle> candles, Func<double, double> map, double rowWidth, Box plot,
+    private static PanelScene VolumePanel(string name, ChartSeries s, SeriesLook look, List<DrawnCandle> candles, Func<double, double> map, double rowWidth, Box plot, double lineHeight,
         IEnumerable<PlacedReferenceLine> across)
     {
         var max = candles.Count == 0 ? 1 : Math.Max(candles.Max(c => c.Volume ?? 0), 0);
-        var (lo, hi, step) = TickLayout.Nice(0, max == 0 ? 1 : max);
         // Its series' code is its prices', not its volume's (ADR-0810).
-        var axis = Axis(AxisSide.Left, new(lo, hi, step, true, false), plot, false, null);
+        var (upright, _, _) = UprightAxes(count =>
+        {
+            var (lo, hi, step) = OrItsEnds(TickLayout.Nice, 0, max == 0 ? 1 : max, count);
+            return (Axis(AxisSide.Left, new(lo, hi, step, true, false), plot, false, null), null, false);
+        }, lineHeight);
+        var axis = upright!;
         var bars = candles.Where(c => c.Volume is not null).Select(c =>
         {
             var (x, half) = Extent(c, map, rowWidth);
