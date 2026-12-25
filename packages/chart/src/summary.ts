@@ -9,7 +9,7 @@ import { boxesOf, reachOf, type DrawnBox } from './distributions';
 import { summaryOfEvents } from './event-marks';
 import { forecastAt, standForecastAt, sumMeaning } from './forecast';
 import type { PlacedHeatMap } from './heat-map';
-import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, ForecastPart, RoundShape, SpanEnds } from './model';
+import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, ForecastPart, RoundShape, SeriesTarget, SpanEnds } from './model';
 import { defined, elementAt } from './must';
 import { firstBy, greatest, least } from './numbers';
 import { valueRange } from './point-scales';
@@ -165,7 +165,7 @@ function series(s: ChartSeries, axis: ChartAxis, scene: ChartScene, definition: 
         // An Amount below zero is as much of the picture as the highest (ADR-0750).
         const min = firstBy(seen, p => toNumber(p.y), (a, b) => a < b);
         const lowest = toNumber(min.y) < 0 ? `, minimum ${at(min)}` : '';
-        return `${nameOf(s)}: maximum ${at(max)}${lowest}.`;
+        return `${nameOf(s)}: maximum ${at(max)}${lowest}.${s.target === undefined ? '' : ` ${against(s, s.target, axis, scene)}`}`;
     }
     return `${nameOf(s)}: maximum ${at(max)}.`;
 }
@@ -190,6 +190,13 @@ function pairs(s: ChartSeries, ends: SpanEnds, axis: ChartAxis, scene: ChartScen
     if (seen.length === 0) {
         return `${of}: ${['no position has both', ...lacking].join('; ')}.`;
     }
+    return `${of} at ${positionsOf(seen.length)}: ${[...apart(s, axis, seen, 'up', 'down', 'unchanged'), ...lacking].join('; ')}.`;
+}
+
+const positionsOf = (count: number): string => (count === 1 ? '1 position' : `${String(count)} positions`);
+
+// At how many positions the second of two values is above the first and at how many below, with the furthest each way, and at how many they are the same.
+function apart(s: ChartSeries, axis: ChartAxis, seen: readonly HeldSpan[], up: string, down: string, still: string): readonly string[] {
     const moves = seen.map(b => ({ x: b.x, by: differenceOf(b.from, b.to) }));
     const way = (word: string, further: (a: number, b: number) => boolean): readonly string[] => {
         const those = moves.filter(m => further(toNumber(m.by), 0));
@@ -199,9 +206,22 @@ function pairs(s: ChartSeries, ends: SpanEnds, axis: ChartAxis, scene: ChartScen
         const furthest = firstBy(those, m => toNumber(m.by), further);
         return [`${word} at ${String(those.length)}, ${those.length === 1 ? '' : 'the most '}${writeValue(s, furthest.by)} at ${writePosition(axis, furthest.x)}`];
     };
-    const still = moves.filter(m => toNumber(m.by) === 0).length;
-    return `${of} at ${String(seen.length)} ${seen.length === 1 ? 'position' : 'positions'}: ${
-        [...way('up', (a, b) => a > b), ...way('down', (a, b) => a < b), ...(still === 0 ? [] : [`unchanged at ${String(still)}`]), ...lacking].join('; ')}.`;
+    const same = moves.filter(m => toNumber(m.by) === 0).length;
+    return [...way(up, (a, b) => a > b), ...way(down, (a, b) => a < b), ...(same === 0 ? [] : [`${still} at ${String(same)}`])];
+}
+
+// At how many positions an Amount is above what it is read against, and at how many below, with the furthest each way (ADR-0909).
+function against(s: ChartSeries, target: SeriesTarget, axis: ChartAxis, { xFrom, xTo }: ChartScene): string {
+    const at = new Map(target.values.map(t => [t.x, t.value] as const));
+    const inRange = s.points.filter(p => p.x >= xFrom && p.x <= xTo).map(({ x, y }) => {
+        const from = at.get(x);
+        return { x, from: from === undefined ? null : from, to: y };
+    });
+    const seen = inRange.flatMap(({ x, from, to }) => (from === null || to === null ? [] : [{ x, from, to }]));
+    const [alone, missing] = [inRange.filter(p => p.from === null && p.to !== null).length, inRange.filter(p => p.from !== null && p.to === null).length];
+    const lacking = [...(alone === 0 ? [] : [`no ${target.name} at ${String(alone)}`]), ...(missing === 0 ? [] : [`a ${target.name} and no value at ${String(missing)}`])];
+    const of = `${s.name} against ${target.name}`;
+    return seen.length === 0 ? `${of}: ${['no position has both', ...lacking].join('; ')}.` : `${of} at ${positionsOf(seen.length)}: ${[...apart(s, axis, seen, 'above', 'below', 'equal'), ...lacking].join('; ')}.`;
 }
 
 interface HeldSpan {

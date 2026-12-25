@@ -1,0 +1,14 @@
+@using ExChart
+@using ExChart.Components
+
+<ExChart Definition="DeskTargets.Use" Title="Exposure against each desk's limit, USD millions" Width="720" Height="340" OnPointClick="Clicked" />
+<p role="status">@_clicked</p>
+<ExChart Definition="DeskTargets.Months" Title="Revenue against budget, USD millions" Width="720" Height="300" />
+<ExChart Definition="DeskTargets.Confirmed" Title="Trades confirmed within the hour, percent" Width="720" Height="290" />
+
+@code {
+    private string _clicked = "Click a desk.";
+
+    // A bar's position is its desk's place on the axis.
+    private void Clicked(ChartPointClick click) => _clicked = $"Clicked: {DeskTargets.Use.Axis.Labels[(int)click.Position]}";
+}

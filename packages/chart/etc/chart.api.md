@@ -395,6 +395,7 @@ export interface ChartSeries {
     readonly spans?: readonly ChartSpan[];
     readonly stack?: string;
     readonly step: StepSide;
+    readonly target?: SeriesTarget;
     readonly thinned: readonly PixelSummary[];
     readonly xInterval?: SeriesInterval;
 }
@@ -429,6 +430,7 @@ export interface ChartSeriesOptions {
     readonly spans?: readonly ChartSpan[];
     readonly stack?: string;
     readonly step?: StepSide;
+    readonly target?: SeriesTarget;
     readonly thinned?: readonly PixelSummary[];
     readonly xInterval?: SeriesInterval;
 }
@@ -1250,6 +1252,14 @@ export interface PlacedSpan {
 }
 
 // @public
+export interface PlacedTarget {
+    readonly halfWidth: number;
+    readonly position: number;
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
 export interface PlacedTotal {
     readonly halfWidth: number;
     readonly position: number;
@@ -1521,6 +1531,7 @@ export interface SeriesPiece {
     readonly period: CandlePeriod;
     readonly spans: readonly PlacedSpan[];
     readonly stacked: boolean;
+    readonly targets: readonly PlacedTarget[];
     readonly thinned: readonly PixelSummary[];
     readonly volumes: readonly PlacedVolume[];
     readonly whiskers: readonly DrawnWhisker[];
@@ -1531,6 +1542,12 @@ export interface SeriesSampler {
     readonly from: number;
     readonly to: number;
     readonly valueAt: (position: number) => ChartValue | null;
+}
+
+// @public
+export interface SeriesTarget {
+    readonly name: string;
+    readonly values: readonly TargetValue[];
 }
 
 // @public
@@ -1835,6 +1852,12 @@ export interface SurfaceView {
     readonly pitch: number;
     readonly yaw: number;
     readonly zoom: number;
+}
+
+// @public
+export interface TargetValue {
+    readonly value: ChartValue | null;
+    readonly x: number;
 }
 
 // @public

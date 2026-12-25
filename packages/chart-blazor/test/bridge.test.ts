@@ -24,7 +24,7 @@ function series(overrides: Partial<WireSeries> = {}): WireSeries {
     return {
         id: 'bonds', name: 'Bonds', kind: 'observation', step: 'following', axis: 'left', panel: '', stack: null, share: false, formatCode: null, formatScript: null, keys: null, fromZero: null, interpolated: false,
         segments: [], forecasts: [], pointLabels: null, sampler: null, x: [0, 10, 5], y: [0, 10, 2], names: ['A', 'B', 'C'], rows: ['a', 7, true], parts: null, colourBy: null, sizeBy: null, details: [],
-        edges: [], bars: null, distribution: null, spans: null, ends: null, mergeTo: null, interval: null, xInterval: null, thinned: [], texts: null,
+        edges: [], bars: null, distribution: null, spans: null, ends: null, target: null, mergeTo: null, interval: null, xInterval: null, thinned: [], texts: null,
         ...overrides,
     };
 }
@@ -126,6 +126,13 @@ describe('a definition .NET wrote', () => {
         expect([3, -2, 4].map(v => read?.format?.(v))).toEqual(['3.00', '-2.00', '4']);
         expect(readDefinition(definition(series({ kind: 'span', x: [], y: [], names: null, rows: null, spans: [[0, 1, 2]] }))).series[0]?.ends).toBeUndefined();
         expect(readDefinition(definition()).series[0]?.spans).toBeUndefined();
+    });
+
+    it('ADR-0909: what a bar is read against crosses as its name and a value a position, one it has not as none, and any other series with none', () => {
+        const [read] = readDefinition(definition(series({ kind: 'amount', x: [0, 1], y: [5, 3], names: null, rows: null, texts: [[4, '4.00'], [1, '1.00']], target: { name: 'Limit', values: [[1, null], [0, 4]] } }))).series;
+        expect(read?.target).toEqual({ name: 'Limit', values: [{ x: 1, value: null }, { x: 0, value: 4 }] });
+        expect(read?.format?.(4)).toBe('4.00');
+        expect(readDefinition(definition()).series[0]?.target).toBeUndefined();
     });
 
     it('ADR-0907: a Distribution crosses as its boxes and what they say, a figure it has not as none, and any other series with none', () => {

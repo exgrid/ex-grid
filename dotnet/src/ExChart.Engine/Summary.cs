@@ -133,7 +133,7 @@ public static class ChartSummary
             // An Amount below zero is as much of the picture as the highest (ADR-0750).
             var min = valued.MinBy(p => p.Y!.Value.ToDouble());
             var lowest = min.Y!.Value.ToDouble() < 0 ? $", minimum {At(min)}" : "";
-            return $"{s.Name}{(s.Stack is { } stack ? $" (stacked in {stack})" : "")}: maximum {At(max)}{lowest}.";
+            return $"{s.Name}{(s.Stack is { } stack ? $" (stacked in {stack})" : "")}: maximum {At(max)}{lowest}.{(s.Target is { } target ? $" {Against(s, target, axis, scene)}" : "")}";
         }
         return $"{s.Name}: maximum {At(max)}.";
     }
@@ -170,15 +170,36 @@ public static class ChartSummary
         var alone = Spans.Of(s).Count(b => b.X >= scene.XFrom && b.X <= scene.XTo) - seen.Count;
         string[] lacking = alone == 0 ? [] : [$"only one of the two at {alone}"];
         if (seen.Count == 0) return $"{of}: {string.Join("; ", lacking.Prepend("no position has both"))}.";
-        string[] Way(string word, int sign)
+        return $"{of} at {PositionsOf(seen.Count)}: {string.Join("; ", [.. Apart(s, axis, [.. seen.Select(m => (m.X, m.By))], "up", "down", "unchanged"), .. lacking])}.";
+    }
+
+    private static string PositionsOf(int count) => count == 1 ? "1 position" : $"{count} positions";
+
+    // At how many positions the second of two values is above the first and at how many below, with the furthest each way, and at how many they are the same.
+    private static IEnumerable<string> Apart(ChartSeries s, ChartAxis axis, List<(double X, ChartValue By)> moves, string up, string down, string still)
+    {
+        foreach (var (word, sign) in new[] { (up, 1), (down, -1) })
         {
-            var those = seen.Where(m => Math.Sign(m.By.ToDouble()) == sign).ToList();
-            if (those.Count == 0) return [];
+            var those = moves.Where(m => Math.Sign(m.By.ToDouble()) == sign).ToList();
+            if (those.Count == 0) continue;
             var furthest = those.MaxBy(m => Math.Abs(m.By.ToDouble()));
-            return [$"{word} at {those.Count}, {(those.Count == 1 ? "" : "the most ")}{s.Write(furthest.By)} at {axis.Write(furthest.X)}"];
+            yield return $"{word} at {those.Count}, {(those.Count == 1 ? "" : "the most ")}{s.Write(furthest.By)} at {axis.Write(furthest.X)}";
         }
-        var still = seen.Count(m => m.By.ToDouble() == 0);
-        return $"{of} at {seen.Count} {(seen.Count == 1 ? "position" : "positions")}: {string.Join("; ", [.. Way("up", 1), .. Way("down", -1), .. still == 0 ? Array.Empty<string>() : [$"unchanged at {still}"], .. lacking])}.";
+        var same = moves.Count(m => m.By.ToDouble() == 0);
+        if (same > 0) yield return $"{still} at {same}";
+    }
+
+    // At how many positions an Amount is above what it is read against, and at how many below, with the furthest each way (ADR-0909).
+    private static string Against(ChartSeries s, SeriesTarget target, ChartAxis axis, ChartScene scene)
+    {
+        var at = target.Values.ToDictionary(t => t.X, t => t.Value);
+        var inRange = s.Points.Where(p => p.X >= scene.XFrom && p.X <= scene.XTo).Select(p => new ChartSpan(p.X, at.GetValueOrDefault(p.X), p.Y)).ToList();
+        var seen = inRange.Where(b => b.Difference is not null).Select(b => (b.X, b.Difference!.Value)).ToList();
+        var (alone, missing) = (inRange.Count(b => b.From is null && b.To is not null), inRange.Count(b => b.From is not null && b.To is null));
+        string[] lacking = [.. alone == 0 ? Array.Empty<string>() : [$"no {target.Name} at {alone}"], .. missing == 0 ? Array.Empty<string>() : [$"a {target.Name} and no value at {missing}"]];
+        var of = $"{s.Name} against {target.Name}";
+        return seen.Count == 0 ? $"{of}: {string.Join("; ", lacking.Prepend("no position has both"))}."
+            : $"{of} at {PositionsOf(seen.Count)}: {string.Join("; ", [.. Apart(s, axis, seen, "above", "below", "equal"), .. lacking])}.";
     }
 
     // A series drawn as its share of a Stack (ADR-0901): the highest it is, and the lowest where it is not the same throughout.

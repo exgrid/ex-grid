@@ -43,6 +43,8 @@ public static class LatticeTables
         "earned" => DeskHeat.Table,
         "desk-days" => DeskSpread.Table,
         "desk-risk" => DeskRisk.Table,
+        "desk-exposure" => DeskTargets.Exposures,
+        "desk-limits" => DeskTargets.Limits,
         _ => null,
     };
 
@@ -423,6 +425,19 @@ public static class LatticeTables
               "ends": { "column": "year", "values": ["2025", "2026"] }, "format": "0.0" }
           ],
           "referenceLines": [{ "name": "Desk limit", "at": 5, "tone": "negative" }]
+        }
+        """;
+
+    /// <summary>Each desk's exposure against its own limit, which stands in another table; the desks in the order of what they have at risk.</summary>
+    public const string BulletSpec = """
+        {
+          "version": 1,
+          "title": "Exposure against each desk's limit, USD millions",
+          "axis": { "values": "labels", "down": true, "order": {} },
+          "series": [
+            { "id": "exposure", "name": "Exposure", "kind": "amount", "data": "desk-exposure", "x": "desk", "y": "exposure",
+              "target": { "name": "Limit", "data": "desk-limits", "column": "limit" }, "format": "0.0" }
+          ]
         }
         """;
 

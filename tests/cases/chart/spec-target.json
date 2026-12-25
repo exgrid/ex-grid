@@ -1,0 +1,1125 @@
+{
+  "about": "A Chart Spec of what each bar is read against (ADR-0909): from the series' own rows, from a table of its own found by position, or written where the user said it and then said in the Notes; with a split, an order, groups and positions of every kind; and what is refused, each saying what to write instead.",
+  "kind": "chart",
+  "tables": {
+    "risk": {
+      "desk": ["Rates", "Credit", "FX", "Repo"],
+      "usd": [5.4, 3.1, 2, null],
+      "limit": [5, 4, null, 1],
+      "on": [{"date": "2026-01-30"}, {"date": "2026-02-27"}, {"date": "2026-03-31"}, {"date": "2026-04-30"}],
+      "n": [1, 2, 3, 4],
+      "book": ["A", "B", "A", "B"],
+      "region": ["EU", "EU", "US", "US"],
+      "note": ["w", "x", "y", "z"]
+    },
+    "limits": {"desk": ["Credit", "Rates", "XVA", "FX"], "limit": [4, 5, 9, null], "who": ["CRO", "CRO", "CRO", "CRO"]},
+    "caps": {"unit": ["Rates", "FX"], "cap": [5, 3]},
+    "twice": {"desk": ["Rates", "Rates", "Credit"], "limit": [5, 5, 4], "other": [5, 6, 4]},
+    "budget": {"on": [{"date": "2026-01-30"}, {"date": "2026-02-27"}, {"date": "2026-03-31"}], "n": [1, 2, 3], "plan": [1, 2, 3]},
+    "both": {"region": ["EU", "EU", "US"], "desk": ["Rates", "Other", "Other"], "usd": [1, 2, 3], "limit": [2, 2, 2]},
+    "bothLimits": {"region": ["US", "EU", "EU"], "desk": ["Other", "Rates", "Other"], "limit": [7, 5, 6]},
+    "byDesk": {"desk": ["Rates", "Other"], "limit": [5, 6]},
+    "trades": {"desk": ["Rates", "Rates", "FX"], "year": ["2025", "2026", "2025"], "usd": [1, 2, 3], "limit": [4, 5, 6]},
+    "none": {"desk": [], "limit": []}
+  },
+  "cases": [
+    {
+      "name": "ADR-0909: a column of the series' own rows is its target, a value a bar",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "column": "limit"}
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["Rates", "Credit", "FX", "Repo"]},
+        {"at": "definition.series.0.target.name", "is": "Limit"},
+        {"at": "definition.series.0.target.values", "map": "x", "is": [0, 1, 2, 3]},
+        {"at": "definition.series.0.target.values", "map": "value", "is": [5, 4, null, 1]},
+        {"at": "remarks", "empty": true},
+        {
+          "at": "answer.text",
+          "has": "Exposure against Limit at 2 positions: above at 1, 0.4 at Rates; below at 1, -0.9 at Credit; no Limit at 1; a Limit and no value at 1."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0909: on dates",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "dates"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "on",
+            "y": "usd",
+            "target": {"name": "Limit", "column": "limit"}
+          }
+        ]
+      },
+      "expect": [{"at": "definition.series.0.target.values", "map": "value", "is": [5, 4, null, 1]}]
+    },
+    {
+      "name": "ADR-0909: on numbers",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "numbers"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "n",
+            "y": "usd",
+            "target": {"name": "Limit", "column": "limit"}
+          }
+        ]
+      },
+      "expect": [{"at": "definition.series.0.target.values", "map": "x", "is": [1, 2, 3, 4]}]
+    },
+    {
+      "name": "ADR-0909: a split's series each have theirs",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "split": "book",
+            "target": {"name": "Limit", "column": "limit"}
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.series", "map": "name", "is": ["A", "B"]},
+        {"at": "definition.series.0.target.values", "map": "x", "is": [0, 2]},
+        {"at": "definition.series.0.target.values", "map": "value", "is": [5, null]},
+        {"at": "definition.series.1.target.values", "map": "x", "is": [1, 3]},
+        {"at": "definition.series.1.target.values", "map": "value", "is": [4, 1]}
+      ]
+    },
+    {
+      "name": "ADR-0909: an order moves each with its bar",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels", "order": {"first": "smallest"}},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "column": "limit"}
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["FX", "Credit", "Rates", "Repo"]},
+        {"at": "definition.series.0.target.values", "map": "value", "is": [null, 4, 5, 1]}
+      ]
+    },
+    {
+      "name": "ADR-0909: and what is not kept takes its own along",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels", "order": {"most": 2}},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "column": "limit"}
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["Rates", "Credit"]},
+        {"at": "definition.series.0.target.values", "map": "value", "is": [5, 4]}
+      ]
+    },
+    {
+      "name": "ADR-0909: a position noRow fills has none",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "trades",
+            "x": "desk",
+            "y": "usd",
+            "split": "year",
+            "noRow": "zero",
+            "target": {"name": "Limit", "column": "limit"}
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.series.0.target.values", "map": "value", "is": [4, 6]},
+        {"at": "definition.series.1.target.values", "map": "value", "is": [5, null]}
+      ]
+    },
+    {
+      "name": "ADR-0909: a table of its own is found by the series' own x, in any order",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "data": "limits", "column": "limit"}
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.series.0.target.values", "map": "x", "is": [0, 1, 2, 3]},
+        {"at": "definition.series.0.target.values", "map": "value", "is": [5, 4, null, null]},
+        {"at": "remarks", "is": ["Limit is not shown at XVA: Exposure has no bar there."]}
+      ]
+    },
+    {
+      "name": "ADR-0909: or by a column of another name",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Cap", "data": "caps", "column": "cap", "x": "unit"}
+          }
+        ]
+      },
+      "expect": [{"at": "definition.series.0.target.values", "map": "value", "is": [5, null, 3, null]}, {"at": "remarks", "empty": true}]
+    },
+    {
+      "name": "ADR-0909: on dates too",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "dates"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "on",
+            "y": "usd",
+            "target": {"name": "Budget", "data": "budget", "column": "plan"}
+          }
+        ]
+      },
+      "expect": [{"at": "definition.series.0.target.values", "map": "value", "is": [1, 2, 3, null]}]
+    },
+    {
+      "name": "ADR-0909: on numbers too",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "numbers"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "n",
+            "y": "usd",
+            "target": {"name": "Budget", "data": "budget", "column": "plan"}
+          }
+        ]
+      },
+      "expect": [{"at": "definition.series.0.target.values", "map": "value", "is": [1, 2, 3, null]}]
+    },
+    {
+      "name": "ADR-0909: a value said twice alike is one",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "data": "twice", "column": "limit"}
+          }
+        ]
+      },
+      "expect": [{"at": "definition.series.0.target.values", "map": "value", "is": [5, 4, null, null]}]
+    },
+    {
+      "name": "ADR-0909: a split's series each find theirs",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "split": "region",
+            "target": {"name": "Limit", "data": "limits", "column": "limit"}
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.series.0.target.values", "map": "value", "is": [5, 4]},
+        {"at": "definition.series.1.target.values", "map": "value", "is": [null, null]},
+        {"at": "remarks", "is": ["Limit is not shown at XVA: Exposure has no bar there."]}
+      ]
+    },
+    {
+      "name": "ADR-0909: an empty table is no target, and every bar says so",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "data": "none", "column": "limit"}
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.series.0.target.values", "map": "value", "is": [null, null, null, null]},
+        {"at": "answer.text", "has": "no position has both; no Limit at 3."}
+      ]
+    },
+    {
+      "name": "ADR-0909: a table that says the groups too stands whole",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels", "groups": ["region"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "both",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "data": "bothLimits", "column": "limit"}
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["Rates", "Other", "Other"]},
+        {"at": "definition.series.0.target.values", "map": "value", "is": [5, 6, 7]},
+        {"at": "remarks", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0909: one that does not cannot say which of two it means",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels", "groups": ["region"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "both",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "data": "byDesk", "column": "limit"}
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.series.0.target.values", "map": "value", "is": [5, null, null]},
+        {"at": "remarks", "is": ["Limit is not shown at Other: more than one position has that name."]}
+      ]
+    },
+    {
+      "name": "ADR-0909: a value the user said is written, and the Notes say so",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "values": [{"at": "Rates", "value": 5}, {"at": "Credit", "value": 4.5}]}
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.series.0.target.values", "map": "value", "is": [5, 4.5, null, null]},
+        {"at": "remarks", "is": ["Limit: 5 at Rates, 4.5 at Credit are written in the Chart Spec, not read from the data."]}
+      ]
+    },
+    {
+      "name": "ADR-0909: one value",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "values": [{"at": "FX", "value": 3}]}
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.series.0.target.values", "map": "value", "is": [null, null, 3, null]},
+        {"at": "remarks", "is": ["Limit: 3 at FX is written in the Chart Spec, not read from the data."]}
+      ]
+    },
+    {
+      "name": "ADR-0909: one at a name no bar has is said, and not drawn",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "values": [{"at": "Rates", "value": 5}, {"at": "Metals", "value": 2}]}
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.series.0.target.values", "map": "value", "is": [5, null, null, null]},
+        {
+          "at": "remarks",
+          "is": [
+            "Limit is not shown at Metals: Exposure has no bar there.",
+            "Limit: 5 at Rates is written in the Chart Spec, not read from the data."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0909: more than three such are counted",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {
+              "name": "Limit",
+              "values": [{"at": "A", "value": 1}, {"at": "B", "value": 1}, {"at": "C", "value": 1}, {"at": "D", "value": 1}, {"at": "E", "value": 1}]
+            }
+          }
+        ]
+      },
+      "expect": [{"at": "remarks", "is": ["Limit is not shown at A, B and 3 more: Exposure has no bar there."]}]
+    },
+    {
+      "name": "ADR-0909: at a date",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "dates"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "on",
+            "y": "usd",
+            "target": {"name": "Limit", "values": [{"at": "2026-02-27", "value": 4}]}
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.series.0.target.values", "map": "value", "is": [null, 4, null, null]},
+        {"at": "remarks", "is": ["Limit: 4 at 2026-02-27 is written in the Chart Spec, not read from the data."]}
+      ]
+    },
+    {
+      "name": "ADR-0909: at a number",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "numbers"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "n",
+            "y": "usd",
+            "target": {"name": "Limit", "values": [{"at": 2, "value": 4}]}
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.series.0.target.values", "map": "value", "is": [null, 4, null, null]},
+        {"at": "remarks", "is": ["Limit: 4 at 2 is written in the Chart Spec, not read from the data."]}
+      ]
+    },
+    {
+      "name": "ADR-0909: at a name said whole, where names stand in groups",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels", "groups": ["region"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "both",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "values": [{"at": "US / Other", "value": 7}]}
+          }
+        ]
+      },
+      "expect": [{"at": "definition.series.0.target.values", "map": "value", "is": [null, null, 7]}]
+    },
+    {
+      "name": "ADR-0909: a limit for all stands beside it",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "column": "limit"}
+          }
+        ],
+        "referenceLines": [{"name": "Desk total", "at": 9}]
+      },
+      "expect": [
+        {"at": "definition.referenceLines", "count": true, "is": 1},
+        {"at": "definition.series.0.target.values", "map": "value", "is": [5, 4, null, 1]}
+      ]
+    },
+    {
+      "name": "ADR-0909: a target that is no object is refused",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [{"id": "e", "name": "Exposure", "kind": "amount", "data": "risk", "x": "desk", "y": "usd", "target": "limit"}]
+      },
+      "refused": {"path": "series[0].target", "message": "series[0].target is a JSON object: its name, such as \"Limit\", and where its values are."}
+    },
+    {
+      "name": "ADR-0909: a target with no name is refused",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [{"id": "e", "name": "Exposure", "kind": "amount", "data": "risk", "x": "desk", "y": "usd", "target": {"column": "limit"}}]
+      },
+      "refused": {"path": "series[0].target.name", "message": "series[0].target.name is missing: what its values are, such as Limit or Budget."}
+    },
+    {
+      "name": "ADR-0909: a name of nothing is refused",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": " ", "column": "limit"}
+          }
+        ]
+      },
+      "refused": {"path": "series[0]", "message": "series[0]: 'Exposure' has a target with no name: say what its values are, such as Limit or Budget."}
+    },
+    {
+      "name": "ADR-0909: one that says nowhere to read it is refused, with every way to",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [{"id": "e", "name": "Exposure", "kind": "amount", "data": "risk", "x": "desk", "y": "usd", "target": {"name": "Limit"}}]
+      },
+      "refused": {
+        "path": "series[0].target.column",
+        "message": "series[0].target.column is missing: the column its values are read from, of the series' own rows or of the table in data; where the user said them, values holds them."
+      }
+    },
+    {
+      "name": "ADR-0909: so is a table without a column",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "data": "limits"}
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].target.column",
+        "message": "series[0].target.column is missing: the column its values are read from, of the series' own rows or of the table in data; where the user said them, values holds them."
+      }
+    },
+    {
+      "name": "ADR-0909: a column there is not is refused",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "column": "lim"}
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].target.column",
+        "message": "series[0].target.column: \"risk\" has no column \"lim\"; its columns are desk, usd, limit, on, n, book, region, note."
+      }
+    },
+    {
+      "name": "ADR-0909: a column the other table has not",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "data": "limits", "column": "usd"}
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].target.column",
+        "message": "series[0].target.column: \"limits\" has no column \"usd\"; its columns are desk, limit, who."
+      }
+    },
+    {
+      "name": "ADR-0909: a column of text is refused",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "column": "note"}
+          }
+        ]
+      },
+      "refused": {"path": "series[0].target.column", "message": "series[0].target.column: row 1 of \"risk\" holds \"w\", which is not a number."}
+    },
+    {
+      "name": "ADR-0909: a table there is not is refused",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "data": "lims", "column": "limit"}
+          }
+        ]
+      },
+      "refused": {"path": "series[0].target.data", "message": "series[0].target.data \"lims\" is not known: name a Data Handle a capability returned."}
+    },
+    {
+      "name": "ADR-0909: a table without the series' x is refused, and names its columns",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "data": "caps", "column": "cap"}
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].target.x",
+        "message": "series[0].target.x is missing: \"caps\" has no column \"desk\", so it names the one that says where each value stands, one of unit, cap."
+      }
+    },
+    {
+      "name": "ADR-0909: an x without a table is refused",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "column": "limit", "x": "desk"}
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].target.x",
+        "message": "series[0].target.x is a column of the table in data, and none is named: a column of the series' own rows stands where they do."
+      }
+    },
+    {
+      "name": "ADR-0909: two values at one position are refused",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "data": "twice", "column": "other"}
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].target.column",
+        "message": "series[0].target.column: \"other\" of \"twice\" holds 5 and 6 at Rates, and a bar is read against one value."
+      }
+    },
+    {
+      "name": "ADR-0909: one value for all is a line of referenceLines",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [{"id": "e", "name": "Exposure", "kind": "amount", "data": "risk", "x": "desk", "y": "usd", "target": {"name": "Limit", "at": 5}}]
+      },
+      "refused": {
+        "path": "series[0].target.at",
+        "message": "series[0].target.at: one value for every bar is a line of referenceLines; a target has a value at each position."
+      }
+    },
+    {
+      "name": "ADR-0909: and so is one called its value",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "value": 5}
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].target.value",
+        "message": "series[0].target.value: one value for every bar is a line of referenceLines; a target has a value at each position."
+      }
+    },
+    {
+      "name": "ADR-0909: written values beside a column are refused",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "values": [{"at": "Rates", "value": 5}], "column": "limit"}
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].target.column",
+        "message": "series[0].target.column is not said beside values: a target is read from a column, or written."
+      }
+    },
+    {
+      "name": "ADR-0909: beside a table too",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "values": [{"at": "Rates", "value": 5}], "data": "limits"}
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].target.data",
+        "message": "series[0].target.data is not said beside values: a target is read from a column, or written."
+      }
+    },
+    {
+      "name": "ADR-0909: no written value is refused",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "values": []}
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].target.values",
+        "message": "series[0].target.values is a list of values, each with the position it stands at: [{\"at\": \"Rates\", \"value\": 5}]."
+      }
+    },
+    {
+      "name": "ADR-0909: a list of numbers is refused",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "values": [5, 4]}
+          }
+        ]
+      },
+      "refused": {"path": "series[0].target.values[0]", "message": "series[0].target.values[0] is a JSON object: {\"at\": \"Rates\", \"value\": 5}."}
+    },
+    {
+      "name": "ADR-0909: a written value without a position is refused",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "values": [{"value": 5}]}
+          }
+        ]
+      },
+      "refused": {"path": "series[0].target.values[0].at", "message": "series[0].target.values[0].at is a category's name."}
+    },
+    {
+      "name": "ADR-0909: one that is no number is refused",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "values": [{"at": "Rates", "value": "5"}]}
+          }
+        ]
+      },
+      "refused": {"path": "series[0].target.values[0].value", "message": "series[0].target.values[0].value is the number the bar is read against."}
+    },
+    {
+      "name": "ADR-0909: another key beside it is refused",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "values": [{"at": "Rates", "value": 5, "note": "x"}]}
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].target.values[0].note",
+        "message": "series[0].target.values[0].note is not part of a Chart Spec: series[0].target.values[0] takes at, value."
+      }
+    },
+    {
+      "name": "ADR-0909: two at one position are refused",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "values": [{"at": "Rates", "value": 5}, {"at": "Rates", "value": 6}]}
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].target.values[1].at",
+        "message": "series[0].target.values[1].at is a position said before, and a bar is read against one value."
+      }
+    },
+    {
+      "name": "ADR-0909: a date that is none is refused",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "dates"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "on",
+            "y": "usd",
+            "target": {"name": "Limit", "values": [{"at": "Rates", "value": 5}]}
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].target.values[0].at",
+        "message": "series[0].target.values[0].at is a date, such as \"2026-07-01\" or \"2026-07-01 09:30\"."
+      }
+    },
+    {
+      "name": "ADR-0909: a target on another kind is refused, saying what to write instead",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "level",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "column": "limit"}
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].target",
+        "message": "series[0].target belongs to an amount, whose bars are read against it; a series of kind \"level\" is read against a line of referenceLines."
+      }
+    },
+    {
+      "name": "ADR-0909: a target in a stack is refused",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "stack": "Desks",
+            "target": {"name": "Limit", "column": "limit"}
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].target",
+        "message": "series[0].target is what one bar is read against, and a bar of a stack ends where the others put it: leave stack out."
+      }
+    },
+    {
+      "name": "ADR-0909: a target of counts is refused",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "numbers", "bins": {"width": 1}},
+        "series": [{"id": "e", "name": "Exposure", "kind": "amount", "data": "risk", "x": "usd", "target": {"name": "Limit", "column": "limit"}}]
+      },
+      "refused": {"path": "series[0].target", "message": "series[0].target is one value a position, and a bar over a bin is how many rows it holds."}
+    },
+    {
+      "name": "ADR-0909: a heat map is refused",
+      "spec": {
+        "version": 1,
+        "title": "Risk",
+        "axis": {"values": "labels"},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "risk",
+            "x": "desk",
+            "y": "usd",
+            "target": {"name": "Limit", "column": "limit"}
+          }
+        ],
+        "heatMap": {}
+      },
+      "refused": {"path": "series[0].target", "message": "series[0].target is not said beside heatMap: a colour has no height to read one against."}
+    }
+  ]
+}

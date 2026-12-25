@@ -128,6 +128,8 @@ export interface WireSeries {
     readonly spans: readonly (readonly [x: WireNumber, from: WireValue, to: WireValue])[] | null;
     /** What the two ends of its Spans are called, `null` where they have no names. */
     readonly ends: readonly [from: string, to: string] | null;
+    /** What an Amount's bars are read against, `null` where nothing (ADR-0909). */
+    readonly target: { readonly name: string; readonly values: readonly (readonly [x: WireNumber, value: WireValue])[] } | null;
     readonly mergeTo: CandlePeriod | null;
     readonly interval: WireInterval | null;
     readonly xInterval: WireInterval | null;
@@ -400,6 +402,7 @@ function series(s: WireSeries, calls: ScriptCalls): ChartSeriesOptions {
         details: s.details.map((d): PointDetail => ({ title: d.title, values: d.values })),
         edges: s.edges.map(([from, to]): ChartEdge => ({ from, to })),
         ...(s.mergeTo === null ? {} : { mergeTo: s.mergeTo }),
+        ...(s.target === null ? {} : { target: { name: s.target.name, values: s.target.values.map(([x, value]) => ({ x: wireNumber(x), value: wireValue(value) })) } }),
         ...(yInterval === undefined ? {} : { interval: yInterval }),
         ...(xInterval === undefined ? {} : { xInterval }),
         thinned: s.thinned.map(([from, to, min, max, count]): PixelSummary => ({

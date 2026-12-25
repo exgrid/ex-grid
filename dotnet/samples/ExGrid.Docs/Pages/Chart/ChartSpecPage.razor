@@ -26,7 +26,7 @@
             Below, a lattice priced by the page's own capability is drawn from the spec beside it. Edit the spec and
             leave the field to see the answer change, or load the spec with numbers in it to see a refusal.
         </p>
-        <DocsExample Builtin="typeof(ChartSpecLattice)" Mud="typeof(ChartSpecLatticeMud)" Files="@(["Examples/Chart/LatticeTables.cs", "Examples/Chart/VolSurface.cs", "Examples/Chart/LimitUse.cs", "Examples/Chart/DeskPnl.cs", "Examples/Chart/Outlook.cs", "Examples/Chart/DeskHeat.cs", "Examples/Chart/DeskSpread.cs", "Examples/Chart/DeskRisk.cs"])" CodeOpen="true" />
+        <DocsExample Builtin="typeof(ChartSpecLattice)" Mud="typeof(ChartSpecLatticeMud)" Files="@(["Examples/Chart/LatticeTables.cs", "Examples/Chart/VolSurface.cs", "Examples/Chart/LimitUse.cs", "Examples/Chart/DeskPnl.cs", "Examples/Chart/Outlook.cs", "Examples/Chart/DeskHeat.cs", "Examples/Chart/DeskSpread.cs", "Examples/Chart/DeskRisk.cs", "Examples/Chart/DeskTargets.cs"])" CodeOpen="true" />
     </DocsSection>
 
     <DocsSection Title="Percentages and dates">
@@ -131,6 +131,14 @@
             <code>"from": "low", "to": "high"</code>, with <code>"ends": ["2025", "2026"]</code> where the two are one quantity twice. Where one column holds both, a row each, as a query grouped by
             desk and year gives them, <code>"ends": { "column": "year", "values": ["2025", "2026"] }</code> says which rows are which end, as the "A dumbbell chart" button
             shows; the answer counts the rows that are neither, and the positions that have only one.
+        </p>
+        <p>
+            <code>"target"</code> on an <code>"amount"</code> (ADR-0909) reads <a href="exchart/series#bars-against-a-target">each bar against a figure of its own</a>.
+            Limits usually stand in a table of their own: <code>{ "name": "Limit", "data": "desk-limits", "column": "limit" }</code> finds each by its
+            position, whatever order they are in, as the "Each desk against its limit" button shows, and <code>"x"</code> names that table's column of the
+            positions where it is not called what the series' is. Without <code>"data"</code> the column is one of the series' own rows. Where the user said the figures and no table holds them,
+            <code>"values": [{ "at": "Rates", "value": 5 }]</code> writes them, and the chart's notes and the answer say that they were written and not read. The answer
+            counts the bars above and below, and names a limit that has no bar, as that of Metals, a desk that has closed.
         </p>
         <p>
             Without a split, two rows of a line at one position are refused, naming the rows, the position and

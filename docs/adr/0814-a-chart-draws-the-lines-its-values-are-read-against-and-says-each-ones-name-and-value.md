@@ -112,5 +112,7 @@ against the other's figures, and the Notes say so.
 
 ## What this leaves
 
+- **A limit that differs from bar to bar** is no line of the chart's: it is the Amount's target
+  ([ADR-0909](0909-an-amount-may-be-read-against-a-target-of-its-own-at-each-position.md)).
 - **Single events**, a flag at a date with its text, are the next decision (ADR-0815).
 - **Point Labels on bars**, which ADR-0813 adds next, take their places before a line's label as every other last or highest value does.

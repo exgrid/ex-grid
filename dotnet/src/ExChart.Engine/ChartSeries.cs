@@ -181,6 +181,9 @@ public sealed record ChartSeries
     private static ChartPoint[] EndsOf(IReadOnlyList<ChartSpan> spans, SpanEnds? ends) =>
         spans.Select(b => new ChartPoint(b.X, ends is null && b.From is null ? null : b.To)).ToArray();
 
+    /// <summary>What each bar of an Amount is read against (ADR-0909), or null.</summary>
+    public SeriesTarget? Target { get; init; }
+
     /// <summary>
     /// The series' vertical Interval, its bounds and their meaning (ADR-0303): a Level's, by position,
     /// or an Observation's, one bound a row in the points' order (ADR-0304).

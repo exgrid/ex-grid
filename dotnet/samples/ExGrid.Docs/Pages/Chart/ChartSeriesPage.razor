@@ -56,6 +56,35 @@
         <DocsExample Builtin="typeof(Amounts)" Mud="typeof(AmountsMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
     </DocsSection>
 
+    <DocsSection Title="Bars against a target">
+        <p>
+            Each desk has a limit of its own, and each month a budget. A limit that is one value for the whole chart is a
+            <a href="exchart/series#limits--targets-and-averages">Reference Line</a>; one that differs from bar to bar is the Amount's
+            <code>Target</code> (ADR-0909): <code>Target = new("Limit", [new(0, 5.0m), …])</code>, a value a position, and in TypeScript
+            <code>target: { name: 'Limit', values: [{ x: 0, value: 5 }] }</code>. A heavy line stands across each bar at its value, wider than the bar, so
+            that it is told apart inside a long bar and past the end of a short one, in print and without colour. With
+            <a href="exchart/series#limits--targets-and-averages">bands</a> behind the bars for what is poor and what is good, as in the last chart
+            below, it is what is called a bullet chart.
+        </p>
+        <p>
+            <strong>The name is required</strong>, and the Notes say it: "Exposure: the line across a bar is its Limit; 1 bar has none." The tooltip
+            says how much of it a bar reaches, "98% of Limit 5.0", and never "100%" of one that is a hair short or past it; where either figure is zero or below, it gives the target alone.
+            "View as table" has a column for it, and the chart's summary, which an AI reads, says at how many positions the bars are above it and at how many below, with the largest difference each way.
+        </p>
+        <p>
+            <strong>What is missing is said.</strong> A bar with no target has no line and its tooltip says "no Limit", as Repo's below. A target whose bar is missing has its line all
+            the same, as Structured credit's: the limit is known and the exposure is not. A target at a position the series has no point at is
+            refused and named. <strong>No bar changes its colour</strong> for being past its target: to pass a limit is bad and to pass a budget is good, and the chart is not told which it has.
+        </p>
+        <p>
+            Series stand side by side with a line each, on names, dates or numbers, upright or
+            <a href="exchart/series#horizontal-bars">lying</a>, and the vertical axis reaches every target. Where the bars are narrower than three pixels
+            the lines are left out, and the Notes say so. A target belongs to an Amount that stands alone: on another kind, in a stack or on bins it is
+            refused by name.
+        </p>
+        <DocsExample Builtin="typeof(Targets)" Mud="typeof(TargetsMud)" Files="@(["Examples/Chart/DeskTargets.cs"])" />
+    </DocsSection>
+
     <DocsSection Title="Stacked areas">
         <p>
             What a balance came to over the year, and what it was made of, is one picture: give the Levels that make it up the same
@@ -473,7 +502,8 @@
             <code>Limit: 5.25M</code> stands on an axis written <code>5.0M</code> and stays true when the limit moves. A band gives
             <code>From</code> and <code>To</code>, or one of them for everything above or below it. A line stands on the left axis
             unless it names the right, in the panel it names, or with <code>ReferenceAxis.Positions</code> across: at a date, a
-            number or a category, through every panel.
+            number or a category, through every panel. Where each bar has a limit of its own, it is the series'
+            <a href="exchart/series#bars-against-a-target">target</a> instead.
         </p>
         <p>
             It is never missing in silence. The axis reaches it, however far above the values it lies; with

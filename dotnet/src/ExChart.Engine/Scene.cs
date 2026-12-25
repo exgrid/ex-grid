@@ -149,6 +149,9 @@ public sealed record SeriesPiece(string Id, string Name, AppearanceKeys Keys, Se
     /// <summary>An Amount's or a Change's bars in pixels, drawn under every line and mark of the panel (ADR-0750, ADR-0751).</summary>
     public EquatableList<PlacedBar> Bars { get; init; } = EquatableList<PlacedBar>.Empty;
 
+    /// <summary>The lines across them at what they are read against (ADR-0909).</summary>
+    public EquatableList<PlacedTarget> Targets { get; init; } = EquatableList<PlacedTarget>.Empty;
+
     /// <summary>A Distribution's boxes in pixels, drawn where bars are (ADR-0907).</summary>
     public EquatableList<PlacedBox> Boxes { get; init; } = EquatableList<PlacedBox>.Empty;
 
@@ -669,7 +672,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             var totals = new List<PlacedTotal>();
             if (laid is not null)
             {
-                notes.AddRange(StackNotes(members, stacks, laid, from, to).Concat(BoxNotes(members, laid, from, to))
+                notes.AddRange(StackNotes(members, stacks, laid, from, to).Concat(Targets.Notes(members, from, to, PlaceFits(laid), laid.Down)).Concat(BoxNotes(members, laid, from, to))
                     .Concat(members.Where(s => s.Kind == SeriesKind.Change).SelectMany(s => ChangeNotes(s, axis, s.Axis == AxisSide.Right ? right! : left!, from, to)))
                     .Select(note => where + note));
                 totals.AddRange(TotalsOf(stacks, laid, left, right, map, plot, from, to));
@@ -686,7 +689,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 ? SpanPiece(s, looks[s.Id], drawings[s.Id], s.Axis == AxisSide.Right ? right! : left!, map, plot, from, to, laid)
                 : Bars.Drawn(s) && laid is not null
                 ? BarPiece(s, looks[s.Id], drawings[s.Id], s.Axis == AxisSide.Right ? right! : left!, map, plot, from, to, laid,
-                    s.Kind == SeriesKind.Amount && laid.Width < Forecasts.NarrowestOutlined ? 0 : Forecasts.LineStyle(s, definition.Series, looks))
+                    s.Kind == SeriesKind.Amount && WidthOfBars(s, laid) < Forecasts.NarrowestOutlined ? 0 : Forecasts.LineStyle(s, definition.Series, looks))
                 : s is { Kind: SeriesKind.Level, Stack: { } own } ? AreaPiece(s, looks[s.Id], Marked(s, visible), standing[own], s.Axis == AxisSide.Right ? right! : left!,
                     map, plot, from, to, metrics.DevicePixelRatio, devicePixels, Forecasts.LineStyle(s, definition.Series, looks))
                 : Piece(s, looks[s.Id], Marked(s, visible), drawings[s.Id], s.Axis == AxisSide.Right ? right! : left!, map, plot, from, to, metrics.DevicePixelRatio, devicePixels, rowWidth, PointScales.MaxRadius(lh))
@@ -781,9 +784,9 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 foreach (var edge in (double[])[top, top + height])
                     covered.Box(x, edge - 1, x + width, edge + 1);
             }
-            // Where a Stack's total stands among its parts, the line across it with its halo.
-            foreach (var t in totals)
-                BoxOn(covered, axis.Down, t.X - t.HalfWidth, t.Y - 2.5, t.X + t.HalfWidth, t.Y + 2.5);
+            // Where a Stack's total stands among its parts, and a bar's target, the line across it with its halo.
+            foreach (var (across, half, height) in totals.Select(t => (t.X, t.HalfWidth, t.Y)).Concat(drawnPieces.SelectMany(p => p.Targets).Select(t => (t.X, t.HalfWidth, t.Y))))
+                BoxOn(covered, axis.Down, across - half, height - 2.5, across + half, height + 2.5);
             // A point whose series draws no marker is kept clear as one that has it.
             foreach (var p in asked.SelectMany(a => a.Labels).Where(p => p.Bar is null))
             {
@@ -1492,6 +1495,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 .Concat(drawings[s.Id].Candles.SelectMany(c => new[] { c.Low, c.High }))
                 .Concat(drawings[s.Id].Boxes.Where(b => b.X >= from && b.X <= to).SelectMany(b => new[] { b.Reach.Low, b.Reach.High }))
                 .Concat(drawings[s.Id].Spans.Where(b => b.X >= from && b.X <= to).SelectMany(b => b.Held))
+                // And so is what a bar is read against (ADR-0909).
+                .Concat((s.Target?.Values ?? []).Where(t => t.Value is not null && t.X >= from && t.X <= to).Select(t => t.Value!.Value.ToDouble()))
                 // A walk that may leave zero is not held to it by its totals (ADR-0751).
                 .Concat(drawings[s.Id].Bars.Where(b => b.X >= from && b.X <= to).SelectMany(b => b.Role == BarRole.Total && !s.ReachesZero ? new[] { b.End } : [b.Base, b.End]))
                 .Concat(drawings[s.Id].Whiskers.Concat(drawings[s.Id].Bands.SelectMany(b => b)).Where(w => w.X >= from && w.X <= to).SelectMany(w => new[] { w.Lower, w.Upper })))
@@ -2063,7 +2068,11 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     // The most two boxes side by side stand apart, in pixels, so that their outlines are two.
     private const double WidestApart = 4;
 
-    private static bool BoxesFit(BarLayout laid) => laid.Fits && laid.Width >= NarrowestBox;
+    // Whether what is drawn in a bar's place beside the bar itself can be told from it: a box, a Span, a target's line.
+    private static bool PlaceFits(BarLayout laid) => laid.Fits && laid.Width >= NarrowestBox;
+
+    // How wide the bars of a series are: all of their places, but for those a target's line runs across (ADR-0909).
+    private static double WidthOfBars(ChartSeries s, BarLayout laid) => s.Target is null || !PlaceFits(laid) ? laid.Width : laid.Width * Targets.MeasureShare;
 
     private static double BoxHalfWidth(BarLayout laid) => (laid.Width - Math.Min(WidestApart, laid.Width / 5)) / 2;
 
@@ -2072,7 +2081,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     {
         var piece = new SeriesPiece(s.Id, s.Name, s.EffectiveKeys, look, s.Kind, false, EquatableList<EquatableList<DrawnPoint>>.Empty,
             EquatableList<DrawnMarker>.Empty, EquatableList<(double, double)>.Empty, EquatableList<PixelSummary>.Empty);
-        if (!BoxesFit(laid)) return piece;
+        if (!PlaceFits(laid)) return piece;
         double Y(double v) => YOf(axis, Math.Min(Math.Max(v, axis.Min), axis.Max), plot);
         // Whether the axis shows any of what lies from one value up to another.
         bool Seen(double lower, double upper) => lower <= axis.Max && upper >= axis.Min;
@@ -2101,7 +2110,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     {
         var piece = new SeriesPiece(s.Id, s.Name, s.EffectiveKeys, look, s.Kind, false, EquatableList<EquatableList<DrawnPoint>>.Empty,
             EquatableList<DrawnMarker>.Empty, EquatableList<(double, double)>.Empty, EquatableList<PixelSummary>.Empty);
-        if (!BoxesFit(laid)) return piece;
+        if (!PlaceFits(laid)) return piece;
         double Y(double v) => YOf(axis, Math.Min(Math.Max(v, axis.Min), axis.Max), plot);
         double? Shown(double? value) => value is { } v && OnAxis(axis, v) ? Y(v) : null;
         PlacedSpan Placed(DrawnSpan b)
@@ -2134,13 +2143,16 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             var r = span.Paired ? lineHeight / 4 : 0;
             return (span.X, span.HalfWidth, foot + r, top - r);
         }
-        return of.Bars.Where(b => b.From <= at && at <= b.To).Select(b => ((double, double, double, double)?)(b.X, b.HalfWidth, b.BaseY, b.EndY)).FirstOrDefault();
+        // With the line it is read against (ADR-0909), which its frame would else run along or cut.
+        var line = of.Targets.FirstOrDefault(t => t.Position == at);
+        return of.Bars.Where(b => b.From <= at && at <= b.To).Select(b => ((double, double, double, double)?)(line is null ? (b.X, b.HalfWidth, b.BaseY, b.EndY)
+            : (b.X, line.HalfWidth, Math.Max(Math.Max(b.BaseY, b.EndY), line.Y), Math.Min(Math.Min(b.BaseY, b.EndY), line.Y)))).FirstOrDefault();
     }
 
     // What a panel's Distributions and Spans say of themselves, or where those are too narrow to be drawn that they are (ADR-0907, ADR-0908).
     private static IEnumerable<string> BoxNotes(List<ChartSeries> members, BarLayout laid, double from, double to)
     {
-        if (BoxesFit(laid)) return Distributions.Notes(members, from, to).Concat(Spans.Notes(members, from, to));
+        if (PlaceFits(laid)) return Distributions.Notes(members, from, to).Concat(Spans.Notes(members, from, to));
         (int Count, string One, string Many)[] held =
             [(members.Sum(s => Distributions.Of(s).Count(b => b.X >= from && b.X <= to)), "box", "boxes"), (members.Sum(s => Spans.Of(s).Count(b => b.X >= from && b.X <= to)), "span", "spans")];
         return held.Where(h => h.Count > 0).Select(h =>
@@ -2160,13 +2172,17 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         if (laid.Fits)
         {
             var offset = laid.Offsets[s.Id];
+            var width = WidthOfBars(s, laid);
+            var lines = (width == laid.Width ? null : s.Target)?.Values
+                .Where(t => t.X >= from && t.X <= to && double.IsFinite(map(t.X)) && t.Value is { } held && OnAxis(axis, held.ToDouble()))
+                .Select(t => new PlacedTarget(map(t.X) + offset, BoxHalfWidth(laid), Y(t.Value!.Value.ToDouble()), t.X)) ?? [];
             var shown = bars.Where(b => Math.Max(b.Base, b.End) >= axis.Min && Math.Min(b.Base, b.End) <= axis.Max).ToList();
             return Of(shown.Select(b =>
             {
                 var baseY = Y(b.Base);
-                return new PlacedBar(map(b.X) + offset, laid.Width / 2, baseY, s.Stack is null ? Seen(baseY, Y(b.End), b.End < b.Base) : Y(b.End), b.Point, 1, b.X, b.X, b.Role,
+                return new PlacedBar(map(b.X) + offset, width / 2, baseY, s.Stack is null ? Seen(baseY, Y(b.End), b.End < b.Base) : Y(b.End), b.Point, 1, b.X, b.X, b.Role,
                     Forecasts.At(s, b.X) is not null);
-            }), []) with { Joins = s.Kind == SeriesKind.Change ? JoinsOf(s, bars, axis, x => map(x) + offset, laid.Width / 2, plot).ToEquatableList() : EquatableList<PlacedJoin>.Empty };
+            }), []) with { Targets = lines.ToEquatableList(), Joins = s.Kind == SeriesKind.Change ? JoinsOf(s, bars, axis, x => map(x) + offset, laid.Width / 2, plot).ToEquatableList() : EquatableList<PlacedJoin>.Empty };
         }
         if (!laid.Alone) return Of([], []) with { ForecastLineStyle = 0 };
         // Several bars on one device pixel are the column they would paint together: from the lowest to the

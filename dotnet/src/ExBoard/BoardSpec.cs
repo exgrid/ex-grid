@@ -713,7 +713,7 @@ public static partial class BoardSpec
         // A Board draws a chart of series; a spec of a 3D surface is drawn by ExSurface on its own.
         if (spec.TryGetProperty("surface", out _))
             throw new BoardRefusedException($"{path}.surface", SurfaceRefusal);
-        // The inputs its series, its lines and its events name are checked first, so that one the Board does not declare is said
+        // The inputs its series, their targets, its lines and its events name are checked first, so that one the Board does not declare is said
         // in the Board's words; the rest is the Chart Spec's reader's, below.
         var data = new List<string>();
         if (spec.TryGetProperty("series", out var series) && series.ValueKind == JsonValueKind.Array)
@@ -727,6 +727,8 @@ public static partial class BoardSpec
                 CheckChartData(one, at, shape, data);
                 if (one.TryGetProperty("edges", out var edges) && edges.ValueKind == JsonValueKind.Object)
                     CheckChartData(edges, $"{at}.edges", shape, data);
+                if (one.TryGetProperty("target", out var target) && target.ValueKind == JsonValueKind.Object && target.TryGetProperty("data", out _))
+                    CheckChartData(target, $"{at}.target", shape, data);
             }
         }
         if (spec.TryGetProperty("referenceLines", out var lines) && lines.ValueKind == JsonValueKind.Array)

@@ -42,7 +42,7 @@ export interface ChartCsvOptions {
 
 /**
  * A row per point, after a byte-order mark: Series, the axis' title, Value, Kind (quoted, interpolated,
- * extrapolated, forecast; a Price Range's columns are "price range", a Distribution's "distribution", a Span's "span", an Interval's bounds "interval"; a Change's are change,
+ * extrapolated, forecast; a Price Range's columns are "price range", a Distribution's "distribution", a Span's "span", an Interval's bounds "interval", what an Amount is read against "target"; a Change's are change,
  * total and sum, a forecast's too) and Method (the Segment's, or what a forecast is). Its empty Value is only ever a missing one, but in the rows after the points: one per
  * Event Mark in the range (ADR-0815), its name as the Series, of the Kind "event", which has no value.
  */
@@ -69,7 +69,7 @@ export function chartCsvLong(definition: ChartDefinition, metrics: ChartMetrics,
         const more = extra(s, points);
         if (more.length > 0) {
             // A Price Range's every row, and an Interval's bounds named by their meaning (ADR-0300, ADR-0303).
-            const kind = s.kind === 'priceRange' ? 'price range' : s.kind === 'distribution' || s.kind === 'span' ? s.kind : 'interval';
+            const kind = s.kind === 'priceRange' ? 'price range' : s.kind === 'distribution' || s.kind === 'span' ? s.kind : s.target === undefined ? 'interval' : 'target';
             if (s.kind !== 'priceRange' && s.kind !== 'distribution' && s.kind !== 'span') {
                 for (const p of points) {
                     const [pk, pm] = kindOf(s, p.x);
@@ -331,6 +331,10 @@ function extra(s: ChartSeries, points: readonly ChartPoint[]): Column[] {
         const { from, to } = s.ends === undefined ? { from: 'from', to: 'to' } : s.ends;
         const of = (end: 'from' | 'to') => (x: number): string => text(defined(spans.get(x), `the span at ${roundTrip(x)}`)[end]);
         return columns([[from, of('from')], [to, of('to')]]);
+    }
+    if (s.target !== undefined) {
+        const against = new Map(s.target.values.map(t => [t.x, t.value] as const));
+        return columns([[s.target.name, x => text(against.get(x))]]);
     }
     const iv = s.interval;
     if (iv !== undefined) {

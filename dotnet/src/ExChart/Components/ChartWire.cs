@@ -498,6 +498,7 @@ internal static class ChartWire
             w.WriteString("mergeTo", Camel(mergeTo));
         else
             w.WriteNull("mergeTo");
+        WriteTarget(w, s.Target);
         WriteInterval(w, "interval", s.Interval);
         WriteInterval(w, "xInterval", s.XInterval);
         w.WriteStartArray("thinned");
@@ -604,7 +605,7 @@ internal static class ChartWire
     }
 
     // Every value a series other than a Price Range holds that the chart writes through the series: its points', its bounds',
-    // its boxes', and its Spans' with how far it is between them.
+    // its boxes', its Spans' with how far it is between them, and what it is read against with how far it is from it.
     private static IEnumerable<ChartValue> Held(ChartSeries s)
     {
         foreach (var p in s.Points)
@@ -620,6 +621,33 @@ internal static class ChartWire
         foreach (var b in s.Spans ?? [])
             foreach (var v in new[] { b.From, b.To, b.Difference })
                 if (v is { } said) yield return said;
+        if (s.Target is not { } target) yield break;
+        var against = target.Values.ToDictionary(t => t.X, t => t.Value);
+        foreach (var p in s.Points)
+            foreach (var v in new[] { against.GetValueOrDefault(p.X), new ChartSpan(p.X, against.GetValueOrDefault(p.X), p.Y).Difference })
+                if (v is { } read) yield return read;
+    }
+
+    // What an Amount's bars are read against (ADR-0909).
+    private static void WriteTarget(Utf8JsonWriter w, SeriesTarget? target)
+    {
+        if (target is null)
+        {
+            w.WriteNull("target");
+            return;
+        }
+        w.WriteStartObject("target");
+        w.WriteString("name", target.Name);
+        w.WriteStartArray("values");
+        foreach (var (x, value) in target.Values)
+        {
+            w.WriteStartArray();
+            WriteNumber(w, x);
+            WriteValue(w, value);
+            w.WriteEndArray();
+        }
+        w.WriteEndArray();
+        w.WriteEndObject();
     }
 
     // A Span series' two values at each position, and what its ends are called (ADR-0908).
