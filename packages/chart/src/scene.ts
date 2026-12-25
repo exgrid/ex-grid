@@ -9,9 +9,9 @@ import type { ChartDefinition } from './definition';
 import { packedSessions } from './definition';
 import { edgePixels, type DrawnEdge } from './edges';
 import {
-    eventNotes, heightAt, layEvents, placeStrip, ringRadius, stripHeight, toneOf, type EventRing, type EventStem, type EventStrip, type LaidEventMark, type ShownEvent,
+    eventNotes, frameGap, heightAt, layEvents, placeStrip, ringRadius, stripHeight, toneOf, type EventFrame, type EventRing, type EventStem, type EventStrip, type LaidEventMark, type ShownEvent,
 } from './event-marks';
-import { forecastAt, forecastLineStyle, forecastNotes, forecastReaches, partLines } from './forecast';
+import { forecastAt, forecastLineStyle, forecastNotes, forecastReaches, narrowestOutlined, partLines } from './forecast';
 import { grouped } from './invariant-text';
 import { resolveMetrics, type Box, type ChartMetrics, type ChartMetricsResolved, type ChartView } from './metrics';
 import type {
@@ -185,6 +185,8 @@ export interface PlacedBar {
     readonly to: number;
     /** What it stands for. */
     readonly role: BarRole;
+    /** Whether its value is a forecast (ADR-0812), or one of those it stands for is. */
+    readonly forecast: boolean;
 }
 
 /** The line that joins the end of a Change's bar to the start of the next, in pixels (ADR-0751). */
@@ -255,7 +257,7 @@ export interface SeriesPiece {
     readonly lines: readonly (readonly DrawnPoint[])[];
     /** Its lines where the values are a forecast (ADR-0812), drawn in a pattern of their own. */
     readonly forecastLines: readonly (readonly DrawnPoint[])[];
-    /** The line-style slot its forecast is drawn in; 0 where it has none. */
+    /** The line-style slot its forecast is drawn in, a bar's as its outline; 0 where it has none, or its bars are too narrow for one. */
     readonly forecastLineStyle: number;
     /** Its markers in pixels. */
     readonly markers: readonly DrawnMarker[];
@@ -315,6 +317,8 @@ export interface PanelScene {
     readonly eventStems: readonly EventStem[];
     /** The rings around the points of its series that Event Marks are about. */
     readonly eventRings: readonly EventRing[];
+    /** The frames around the bars of its series that Event Marks are about. */
+    readonly eventFrames: readonly EventFrame[];
 }
 
 /** A tick of the horizontal axis: its position, its pixel, and its label or `null`. */
@@ -613,6 +617,14 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
     // What happened, named above the first plot (ADR-0815): each mark at its position, or at the next session of an axis that has none there.
     const visibleIds = new Set(visible.map(s => s.id));
     const beyond: number[] = [];
+    // One about a bar stands over the bar itself, which in a group is beside its position.
+    const barLayouts = new Map(room === undefined ? [] : [...new Set(visible.filter(isBars).map(s => s.panel))].map(panel =>
+        [panel, barLayout(visible.filter(s => s.panel === panel), room, plotLeft, m.devicePixelRatio, axis.down)] as const));
+    const overBar = (mark: EventMark, at: number): number => {
+        const of = visible.find(s => s.id === mark.series);
+        const laid = of === undefined || !isBars(of) ? undefined : barLayouts.get(of.panel);
+        return of === undefined || laid?.fits !== true || heightAt(of, axis, [], sessionAt(at)) === undefined ? 0 : laid.offset(of.id);
+    };
     const shownEvents = (visible.length === 0 ? [] : definition.eventMarks).flatMap((mark, event): ShownEvent[] => {
         // One about a series is hidden with it.
         if (mark.series !== undefined && !visibleIds.has(mark.series)) {
@@ -624,7 +636,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
             beyond.push(event);
             return [];
         }
-        return [{ event, x }];
+        return [{ event, x: x + overBar(mark, at) }];
     }).toSorted((a, b) => (a.x === b.x ? a.event - b.event : a.x - b.x));
     const events = layEvents(shownEvents, definition.eventMarks, { x: plotLeft, width: plotWidth }, lh, m.textWidth, m.height);
     const stripRoom = stripHeight(events.rows, lh);
@@ -687,7 +699,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
     });
     const panelOf = (s: ChartSeries): number => specs.findIndex(spec => spec.volumeOf === null && spec.name === s.panel);
     const { stems, afloat } = askedStems(events.marks, definition,
-        (s, at) => heightAt(s, axis, s.kind === 'priceRange' ? mergedOf(s).candles : [], sessionAt(standsAt(axis, at))));
+        at => sessionAt(standsAt(axis, at)), (s, at) => heightAt(s, axis, s.kind === 'priceRange' ? mergedOf(s).candles : [], at));
     let eventStrip: EventStrip | null = null;
     const labelled = new Set<ReferenceLine>();
     const atRight = rightRoom(visible, beside);
@@ -722,27 +734,38 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         }
         const dots = pi === 0 && eventStrip !== null ? eventStrip.marks : [];
         // What the Event Marks draw in this panel (ADR-0815): a line to its foot, or to the point of the series one is about, and none past that panel.
-        const happenedIn = (left: VerticalAxis | null, right: VerticalAxis | null): Pick<PanelScene, 'eventStems' | 'eventRings'> => {
+        const happenedIn = (left: VerticalAxis | null, right: VerticalAxis | null, pieces: readonly SeriesPiece[]): Pick<PanelScene, 'eventStems' | 'eventRings' | 'eventFrames'> => {
             const eventStems: EventStem[] = [];
             const eventRings: EventRing[] = [];
+            const eventFrames: EventFrame[] = [];
             for (const { x, tone, of, named: written } of stems) {
                 const target = of === null ? specs.length : panelOf(of.series);
                 const own = of === null || pi !== target ? null : of.series.axis === 'right' ? right : left;
-                const point = of !== null && own !== null && onAxis(own, of.height) ? yOf(own, of.height, plot) : null;
+                const barred = of !== null && isBars(of.series);
+                const bar = barred ? pieces.find(p => p.id === of.series.id)?.bars.find(b => b.from <= of.at && of.at <= b.to) : undefined;
+                const point = !barred && of !== null && own !== null && onAxis(own, of.height) ? yOf(own, of.height, plot) : null;
+                // Where the line from the strip ends: at the ring or the frame, and not in it.
+                let foot: number | null = null;
                 if (point !== null) {
                     eventRings.push(Object.freeze({ x, y: point, tone }));
+                    foot = point - ringRadius(lh);
+                }
+                if (bar !== undefined) {
+                    const top = Math.min(bar.baseY, bar.endY) - frameGap;
+                    const box = { x: bar.x - bar.halfWidth - frameGap, y: top, width: 2 * (bar.halfWidth + frameGap), height: Math.abs(bar.endY - bar.baseY) + 2 * frameGap };
+                    eventFrames.push(Object.freeze({ box: Object.freeze(box), tone }));
+                    foot = top;
                 }
                 if (written && pi <= target) {
                     const dot = dots.find(d => d.x === x);
-                    // To the ring and not into it.
-                    eventStems.push(Object.freeze({ x, y1: dot === undefined ? plotY : dot.y, y2: point === null ? plotY + panelHeight : Math.max(plotY, point - ringRadius(lh)), tone }));
+                    eventStems.push(Object.freeze({ x, y1: dot === undefined ? plotY : dot.y, y2: foot === null ? plotY + panelHeight : Math.max(plotY, foot), tone }));
                 }
             }
-            return { eventStems: Object.freeze(eventStems), eventRings: Object.freeze(eventRings) };
+            return { eventStems: Object.freeze(eventStems), eventRings: Object.freeze(eventRings), eventFrames: Object.freeze(eventFrames) };
         };
         if (volumeOf !== null) {
             const across = onPositions.filter(u => u.line.panel === undefined).map(u => positionPiece(u, plot, false, axis.down));
-            panels.push(volumePanel(name, volumeOf, lookOf(volumeOf), mergedOf(volumeOf).candles, map, rowWidth, plot, across, happenedIn(null, null).eventStems));
+            panels.push(volumePanel(name, volumeOf, lookOf(volumeOf), mergedOf(volumeOf).candles, map, rowWidth, plot, across, happenedIn(null, null, []).eventStems));
             continue;
         }
         const members = visible.filter(s => s.panel === name);
@@ -778,7 +801,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
                 ? `${name}: the left and right axes put zero at different ${apart}.`
                 : `The left and right axes put zero at different ${apart}.`);
         }
-        const laid = room === undefined ? undefined : barLayout(members, room, plotLeft, m.devicePixelRatio, axis.down);
+        const laid = barLayouts.get(name);
         const totals: PlacedTotal[] = [];
         if (laid !== undefined) {
             const where = panelNames.length > 1 && name.length > 0 ? `${name}: ` : '';
@@ -786,12 +809,16 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
                 .map(note => `${where}${note}`));
             totals.push(...totalsOf(members, laid, left, right, map, plot, from, to));
         }
-        const pieces = members.map(s => (isBars(s) && laid !== undefined ? barPiece(s, lookOf(s), drawingOf(s), axisFor(s, left, right), map, plot, from, to, laid) : piece(s, lookOf(s), marked(s, visible), drawingOf(s),
+        const pieces = members.map(s => (isBars(s) && laid !== undefined ? barPiece(s, lookOf(s), drawingOf(s), axisFor(s, left, right), map, plot, from, to, laid,
+            s.kind === 'amount' && laid.width < narrowestOutlined ? 0 : forecastStyleOf(s)) : piece(s, lookOf(s), marked(s, visible), drawingOf(s),
             axisFor(s, left, right), map, plot, from, to, m.devicePixelRatio, devicePixels, rowWidth,
             maxRadius(lh), s.kind === 'priceRange' ? mergedOf(s).period : 'row', forecastStyleOf(s))));
-        const { eventStems, eventRings } = happenedIn(left, right);
+        const { eventStems, eventRings, eventFrames } = happenedIn(left, right, pieces);
         // A label stands clear of the ring around its own point (ADR-0815).
         const ringed = (px: number, py: number): number => (eventRings.some(r => Math.abs(r.x - px) < 0.5 && Math.abs(r.y - py) < 0.5) ? ringRadius(lh) : 0);
+        // And past the end of a bar, of the frame around it.
+        const aroundBar = (px: number, py: number): number => (eventFrames.some(({ box: b }) => px > b.x && px < b.x + b.width
+            && (Math.abs(b.y + frameGap - py) < 0.5 || Math.abs(b.y + b.height - frameGap - py) < 0.5)) ? frameGap : 0);
         // A label at a pixel along the positions and one along the values, which change places on a down axis, and its sides with them (ADR-0817).
         const toPlace = (label: LabelledPoint, along: number, height: number, reach: number, across: number, bar: Rect | null): LabelToPlace => (axis.down
             ? { label, side: turned[label.side], x: height, y: along, reach: across, across: reach, bar }
@@ -807,7 +834,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
                 if (label.atBar !== null) {
                     // A bar with no device pixel of its own is drawn with others in one column (ADR-0750), which is not its height.
                     const b = placedBars.find(bar => bar.from <= label.from && label.from <= bar.to);
-                    return b === undefined ? [] : [toPlace(label, b.x, height, lh / 5, lh / 5, boxed(b.x, b.halfWidth, b.baseY, b.rows === 1 ? b.endY : height))];
+                    return b === undefined ? [] : [toPlace(label, b.x, height, lh / 5 + aroundBar(b.x, height), lh / 5, boxed(b.x, b.halfWidth, b.baseY, b.rows === 1 ? b.endY : height))];
                 }
                 const [x, across] = s.kind === 'priceRange' ? extent(label, map, rowWidth)
                     : [(map(label.from) + map(label.to)) / 2, (map(label.to) - map(label.from)) / 2 + labelReach(s, lh)];
@@ -825,7 +852,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
                     return [];
                 }
                 const [x, height] = [map(label.from) + laid.offset(first.id), yOf(own, label.height, plot)];
-                return [toPlace(label, x, height, lh / 5, lh / 5, boxed(x, laid.width / 2, yOf(own, 0, plot), height))];
+                return [toPlace(label, x, height, lh / 5 + aroundBar(x, height), lh / 5, boxed(x, laid.width / 2, yOf(own, 0, plot), height))];
             };
             return { name: stack.name, series: null, labels: totalLabelsOf(stack, v => onAxis(own, v)).flatMap(inPixels) };
         };
@@ -861,6 +888,15 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         for (const { x, y: centre } of eventRings) {
             const r = ringRadius(lh);
             covered.box(x - r, centre - r, x + r, centre + r);
+        }
+        // A frame's own lines, and not the bar inside them.
+        for (const { box: { x, y: top, width, height } } of eventFrames) {
+            for (const edge of [x, x + width]) {
+                covered.box(edge - 1, top, edge + 1, top + height);
+            }
+            for (const edge of [top, top + height]) {
+                covered.box(x, edge - 1, x + width, edge + 1);
+            }
         }
         // Where a Stack's total stands among its parts, the line across it with its halo.
         const across = boxOn(covered, axis.down);
@@ -914,7 +950,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         }
         panels.push(Object.freeze({
             name, plot, left, right, zeroY: zero, series: Object.freeze(pieces), legend: Object.freeze(entries), changeKey: Object.freeze(changeKey), volumeOf: null, totals: Object.freeze(totals), labels: placed.labels, referenceLines: Object.freeze(referenceLines),
-            eventStems, eventRings,
+            eventStems, eventRings, eventFrames,
         }));
     }
 
@@ -923,7 +959,8 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
             notes.push(`${s.name}: ${xLabel(axis, g.from)}–${xLabel(axis, g.to)} ${g.method}${g.extrapolated === true ? ' (extrapolated)' : ''}`);
         }
     }
-    notes.push(...forecastNotes(visible, forecastStyleOf, x => xLabel(axis, x)));
+    const drawnForecasts = new Map(panels.flatMap(p => p.series).filter(p => !isBars(p) || p.bars.length > 0).map(p => [p.id, p.forecastLineStyle] as const));
+    notes.push(...forecastNotes(visible, s => drawnForecasts.get(s.id), x => xLabel(axis, x)));
     for (const s of visible) {
         notes.push(...pointScaleNotes(s));
     }
@@ -1681,14 +1718,14 @@ function positionPiece({ line, says, band, xs }: PositionLine, plot: Box, labels
 interface AskedStem {
     readonly x: number;
     readonly tone: EventStem['tone'];
-    readonly of: { readonly series: ChartSeries; readonly height: number } | null;
+    readonly of: { readonly series: ChartSeries; readonly at: number; readonly height: number } | null;
     // Whether its dot has a name: one that has none draws no line, so the lines are as few as the names.
     readonly named: boolean;
 }
 
 // What a strip's dots draw: a line for the marks of a dot that are about no series, and a point for each the others are about. A mark whose
 // series holds no value there is drawn as one about none, and is answered in `afloat`.
-function askedStems(dots: readonly LaidEventMark[], { series, eventMarks }: ChartDefinition, heightOf: (s: ChartSeries, at: number) => number | undefined):
+function askedStems(dots: readonly LaidEventMark[], { series, eventMarks }: ChartDefinition, placeOf: Map1, heightOf: (s: ChartSeries, at: number) => number | undefined):
     { readonly stems: readonly AskedStem[]; readonly afloat: readonly number[] } {
     const stems: AskedStem[] = [];
     const afloat: number[] = [];
@@ -1699,7 +1736,8 @@ function askedStems(dots: readonly LaidEventMark[], { series, eventMarks }: Char
         for (const e of events) {
             const mark = elementAt(eventMarks, e.event);
             const of = series.find(s => s.id === mark.series);
-            const height = of === undefined ? undefined : heightOf(of, mark.at);
+            const at = placeOf(mark.at);
+            const height = of === undefined ? undefined : heightOf(of, at);
             if (of === undefined || height === undefined) {
                 through.push(e);
                 if (of !== undefined) {
@@ -1711,7 +1749,7 @@ function askedStems(dots: readonly LaidEventMark[], { series, eventMarks }: Char
             const key = JSON.stringify([of.id, Math.floor(e.x * 2)]);
             const point = points.get(key);
             if (point === undefined) {
-                points.set(key, { first: e, own: [mark], of: { series: of, height } });
+                points.set(key, { first: e, own: [mark], of: { series: of, at, height } });
             } else {
                 point.own.push(mark);
             }
@@ -2003,7 +2041,7 @@ function barLayout(members: readonly ChartSeries[], room: BarRoom, plotLeft: num
 }
 
 function barPiece(s: ChartSeries, look: SeriesLook, drawing: SeriesDrawing, axis: VerticalAxis, map: Map1, plot: Box, from: number, to: number,
-    laid: BarLayout): SeriesPiece {
+    laid: BarLayout, forecastStyle: number): SeriesPiece {
     // A bar is cut at the axis' edge where the range was narrowed (ADR-0290), and left out where it stands past it.
     const y = (v: number): number => yOf(axis, Math.min(Math.max(v, axis.min), axis.max), plot);
     const shown = (b: DrawnBar): boolean => Math.max(b.base, b.end) >= axis.min && Math.min(b.base, b.end) <= axis.max;
@@ -2011,12 +2049,13 @@ function barPiece(s: ChartSeries, look: SeriesLook, drawing: SeriesDrawing, axis
     if (laid.fits) {
         const offset = laid.offset(s.id);
         return pieceOf(s, look, s.name, false, {
+            forecastLineStyle: forecastStyle,
             bars: bars.filter(shown).map(b => {
                 const baseY = y(b.base);
                 return Object.freeze({
                     x: map(b.x) + offset, halfWidth: laid.width / 2, baseY,
                     endY: s.stack === undefined ? visibleEnd(baseY, y(b.end), b.end < b.base, plot, axis.lies) : y(b.end), point: b.point, rows: 1, from: b.x, to: b.x,
-                    role: b.role,
+                    role: b.role, forecast: forecastAt(s, b.x) !== undefined,
                 });
             }),
             joins: s.kind === 'change' ? joinsOf(s, bars, axis, x => map(x) + offset, laid.width / 2, plot) : [],
@@ -2051,13 +2090,15 @@ function barPiece(s: ChartSeries, look: SeriesLook, drawing: SeriesDrawing, axis
             placed.push(Object.freeze({
                 x: laid.plotLeft + (column + 0.5) / laid.dpr, halfWidth: 0.5 / laid.dpr, baseY, endY: visibleEnd(baseY, y(up ? hi : lo), !up, plot, axis.lies),
                 point: held.length === 1 ? first.point : -1, rows: held.length, from: first.x, to: last.x, role: 'amount',
+                // A column that holds a forecast is drawn as one: a value expected is never drawn as one measured (ADR-0812).
+                forecast: held.some(b => forecastAt(s, b.x) !== undefined),
             }));
         }
         if (held.length > 1) {
             thinned.push(Object.freeze({ from: first.x, to: last.x, min: least(ends), max: greatest(ends), count: held.length }));
         }
     }
-    return pieceOf(s, look, s.name, false, { bars: placed, thinned });
+    return pieceOf(s, look, s.name, false, { forecastLineStyle: forecastStyle, bars: placed, thinned });
 }
 
 // The lines that join each bar of a walk to the next, where it stands between them; none over a change with no value,
@@ -2237,7 +2278,7 @@ function volumePanel(name: string, s: ChartSeries, look: SeriesLook, candles: re
     const p = pieceOf(s, look, name, false, { volumes });
     return Object.freeze({
         name, plot, left: axis, right: null, zeroY: yOf(axis, 0, plot), series: Object.freeze([p]), legend: Object.freeze([]), changeKey: Object.freeze([]), volumeOf: s.id, totals: Object.freeze([]), labels: Object.freeze([]),
-        referenceLines: Object.freeze(across.map(unlabelled)), eventStems, eventRings: Object.freeze([]),
+        referenceLines: Object.freeze(across.map(unlabelled)), eventStems, eventRings: Object.freeze([]), eventFrames: Object.freeze([]),
     });
 }
 

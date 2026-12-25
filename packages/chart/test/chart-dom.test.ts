@@ -239,6 +239,22 @@ describe('createChart', () => {
         expect(paths).toEqual([['ex-chart-path', 'ex-chart-path ex-chart-forecast-2'], ['ex-chart-path']]);
     });
 
+    it('ADR-0812, ADR-0750: the bars that are a forecast are one more path of each fill, classed by the pattern of their outline', () => {
+        const { root } = mount({ definition: new ChartDefinition({
+            axis: { values: 'labels', labels: ['Q1', 'Q2', 'Q3', 'Q4'] },
+            series: [
+                { id: 'a', name: 'Fees', kind: 'amount', points: points([1, 2, 3, 4]), forecasts: [{ from: 2, meaning: 'Forecast' }] },
+                { id: 'n', name: 'NPV', kind: 'change', panel: 'NPV', points: points([3, 2, 1, -4]), forecasts: [{ from: 2, meaning: 'Forecast' }] },
+            ],
+        }) });
+        const paths = [...root.querySelectorAll('g.ex-chart-series')].map(g => [...g.querySelectorAll('path.ex-chart-bars')].map(p => p.getAttribute('class')));
+        expect(paths).toEqual([
+            ['ex-chart-bars', 'ex-chart-bars ex-chart-bars-forecast ex-chart-forecast-1'],
+            ['ex-chart-bars ex-chart-bars-rise', 'ex-chart-bars ex-chart-bars-rise ex-chart-bars-forecast ex-chart-forecast-1',
+                'ex-chart-bars ex-chart-bars-fall ex-chart-bars-forecast ex-chart-forecast-1'],
+        ]);
+    });
+
     it('ADR-0813: a series\' labels are texts of its own group over every line, with a line to one moved from its point', () => {
         const { root } = mount({ definition: new ChartDefinition({
             axis: { values: 'numbers' },
@@ -484,6 +500,20 @@ describe('createChart', () => {
             ['ex-chart-event', true, ['ex-chart-event-dot', 'ex-chart-event-name']],
         ]);
         expect([...root.querySelectorAll('.ex-chart-event-name')].map(t => t.textContent)).toEqual(['Spike <4>', 'Audit']);
+    });
+
+    it('ADR-0815, ADR-0750: the bar a mark is about is framed over every series, the frame in a halo of the background', () => {
+        const { root } = mount({ definition: new ChartDefinition({
+            axis: { values: 'labels', labels: ['Q1', 'Q2', 'Q3'] },
+            series: [{ id: 'a', name: 'Fees', kind: 'amount', points: points([1, 4, 2]) }],
+            eventMarks: [{ name: 'Booked twice', at: 1, series: 'a', tone: 'negative' }],
+        }) });
+        const frame = q(root, 'g.ex-chart-event:has(> rect)');
+        expect(frame.getAttribute('class')).toBe('ex-chart-event ex-chart-event-negative');
+        expect([...frame.children].map(c => c.getAttribute('class'))).toEqual(['ex-chart-event-ring ex-chart-event-halo', 'ex-chart-event-ring']);
+        const after = q(root, 'g.ex-chart-series').compareDocumentPosition(q(root, 'rect.ex-chart-event-ring'));
+        expect(after & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+        expect(root.querySelectorAll('circle.ex-chart-event-ring')).toHaveLength(0);
     });
 
     it('ADR-0815: over the strip the tooltip says what happened and no value, and over the plot both', () => {

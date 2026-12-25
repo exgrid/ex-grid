@@ -1260,44 +1260,7 @@
         ]
       },
       "throws": "chartRefused",
-      "saying": "'Trades' has a Forecast Part, which belongs to a series whose points a line or a step runs through: a Level, a rate over an interval or an amount per period."
-    },
-    {
-      "name": "ADR-0812, ADR-0750: bars are not drawn as a forecast yet",
-      "definition": {
-        "axis": {
-          "values": "labels",
-          "labels": [
-            "Jan",
-            "Feb"
-          ]
-        },
-        "series": [
-          {
-            "id": "a",
-            "name": "Fees",
-            "kind": "amount",
-            "points": [
-              [
-                0,
-                1
-              ],
-              [
-                1,
-                2
-              ]
-            ],
-            "forecasts": [
-              {
-                "from": 1,
-                "meaning": "Forecast"
-              }
-            ]
-          }
-        ]
-      },
-      "throws": "chartRefused",
-      "saying": "'Fees' has a Forecast Part, and is drawn as bars, which are not drawn as a forecast yet: a series whose points a line or a step runs through takes one."
+      "saying": "'Trades' has a Forecast Part, which belongs to a series with one value at a position: a Level, a rate over an interval, an amount per period, an Amount or a Change."
     },
     {
       "name": "ADR-0812, ADR-0753: a level's line changes its pattern on a down axis too",

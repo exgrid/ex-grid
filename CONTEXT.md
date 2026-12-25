@@ -169,8 +169,8 @@ _Avoid_: smoothed series, fitted series
 
 **Forecast Part**:
 A range of a series' positions whose values the Consumer expects rather than measured, with a required
-**meaning** (`Forecast`, `Estimate`, `Budget`): the line changes its pattern there and the tooltip, the
-Notes and the files say the meaning. ExChart forecasts nothing
+**meaning** (`Forecast`, `Estimate`, `Budget`): the line changes its pattern there, bars are paler, and the
+tooltip, the Notes and the files say the meaning. ExChart forecasts nothing
 ([ADR-0812](./docs/adr/0812-a-series-says-which-of-its-values-are-forecast-and-the-line-changes-there.md)).
 _Avoid_: projection, extrapolation (a method's reach beyond its quotes, a Segment's), scenario (a Split's)
 
@@ -193,7 +193,7 @@ _Avoid_: plot line, plot band, cross line, strip line, threshold; Reference alon
 **Event Mark**:
 Something that happened at a position of a chart, a date, a number or a category: a required short name (`Rate cut`)
 and a text that says more, read under the pointer. Its name stands in a strip above the plots, its line runs down
-through them, or ends at the point of the one series it names. It is no series, and the Notes count the names the strip
+through them, or ends at the point or the bar of the one series it names. It is no series, and the Notes count the names the strip
 had no room for
 ([ADR-0815](./docs/adr/0815-a-chart-names-what-happened-in-a-strip-of-its-own-and-counts-the-names-it-had-no-room-for.md)).
 _Avoid_: flag, annotation, callout, marker (a point's shape), note (a line under the chart); event alone, where a browser's or a component's could be meant

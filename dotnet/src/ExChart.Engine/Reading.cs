@@ -170,7 +170,8 @@ public static class ChartReadings
             var all = whole.Single(w => w.Name == stack.Name).Members.Count;
             var shown = stack.Members.Count < all ? $"{stack.Members.Count} of {all} series" : null;
             var lacks = at.Missing.Count == 0 ? null : $"no value for {string.Join(", ", at.Missing)}";
-            yield return new ReadingTotal($"{stack.Name} total", at.Total is { } total ? stack.Members[0].Write(total) : null, Join(lacks, shown));
+            yield return new ReadingTotal($"{stack.Name} total", at.Total is { } total ? stack.Members[0].Write(total) : null,
+                Join(Join(lacks, shown), at.Total is null ? null : Forecasts.SumMeaning(stack.Members, x)));
         }
     }
 
@@ -179,7 +180,7 @@ public static class ChartReadings
     {
         if (StepAt(s, x) is { Part: WalkPart.Change } step)
             yield return new ReadingTotal($"{s.Name} so far", step.Stands is { } stands ? s.Write(stands) : null,
-                step.Stands is null ? Walks.Lacking(axis, step.Missing) : null);
+                step.Stands is null ? Walks.Lacking(axis, step.Missing) : Forecasts.StandAt(s, x)?.Meaning);
     }
 
     private static WalkStep? StepAt(ChartSeries s, double x) => s.Kind == SeriesKind.Change ? Walks.Of(s).FirstOrDefault(step => step.X == x) : null;
@@ -273,12 +274,12 @@ public static class ChartReadings
         {
             if (!points.Any(q => q.X == x)) return Make(null, "no amount here", null);
             if (points.First(q => q.X == x).Y is not { } amount) return Make(null, "missing", null);
-            return Make(s.Write(amount), null, piece.Bars.Where(b => b.From <= x && x <= b.To).Select(b => (double?)b.EndY).FirstOrDefault());
+            return Make(s.Write(amount), Forecasts.At(s, x)?.Meaning, piece.Bars.Where(b => b.From <= x && x <= b.To).Select(b => (double?)b.EndY).FirstOrDefault());
         }
         if (s.Kind == SeriesKind.Change)
         {
             if (StepAt(s, x) is not { } step) return Make(null, "no change here", null);
-            return Make(step.Value is { } value ? s.Write(value) : null, StepNote(s, axis, step),
+            return Make(step.Value is { } value ? s.Write(value) : null, Join(StepNote(s, axis, step), Forecasts.At(s, x)?.Meaning),
                 piece.Bars.Where(b => b.From == x).Select(b => (double?)b.EndY).FirstOrDefault());
         }
         if (s.Kind == SeriesKind.Level)

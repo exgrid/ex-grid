@@ -5,8 +5,8 @@ import { stackedAt, stacksOf } from './bars';
 import { axisTitle } from './csv';
 import type { ChartDefinition } from './definition';
 import { summaryOfEvents } from './event-marks';
-import { forecastAt } from './forecast';
-import type { ChartAxis, ChartPoint, ChartSeries, ChartValue } from './model';
+import { forecastAt, standForecastAt, sumMeaning } from './forecast';
+import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, ForecastPart } from './model';
 import { defined, elementAt } from './must';
 import { firstBy, greatest, least } from './numbers';
 import { valueRange } from './point-scales';
@@ -89,14 +89,19 @@ function series(s: ChartSeries, axis: ChartAxis, scene: ChartScene): string {
         return `${s.name}: no value in range.`;
     }
     const max = firstBy(seen, p => toNumber(p.y), (a, b) => a > b);
+    const at = (p: Valued): string => `${writeValue(s, p.y)} at ${writePosition(axis, p.x)}${expected(forecastAt(s, p.x))}`;
     if (s.kind === 'amount') {
         // An Amount below zero is as much of the picture as the highest (ADR-0750).
         const min = firstBy(seen, p => toNumber(p.y), (a, b) => a < b);
-        const lowest = toNumber(min.y) < 0 ? `, minimum ${writeValue(s, min.y)} at ${writePosition(axis, min.x)}` : '';
-        return `${s.name}${s.stack === undefined ? '' : ` (stacked in ${s.stack})`}: maximum ${writeValue(s, max.y)} at ${writePosition(axis, max.x)}${lowest}.`;
+        const lowest = toNumber(min.y) < 0 ? `, minimum ${at(min)}` : '';
+        return `${s.name}${s.stack === undefined ? '' : ` (stacked in ${s.stack})`}: maximum ${at(max)}${lowest}.`;
     }
-    const part = forecastAt(s, max.x);
-    return `${s.name}: maximum ${writeValue(s, max.y)} at ${writePosition(axis, max.x)}${part === undefined ? '' : ` (${part.meaning})`}.`;
+    return `${s.name}: maximum ${at(max)}.`;
+}
+
+// What a value that is a forecast is said to be (ADR-0812).
+function expected(part: ForecastPart | undefined): string {
+    return part === undefined ? '' : ` (${part.meaning})`;
 }
 
 // A Change's walk (ADR-0751): where it starts and ends in range, its largest rise and its largest fall, and what it must
@@ -105,21 +110,21 @@ function walk(s: ChartSeries, axis: ChartAxis, scene: ChartScene): string {
     const steps = walkOf(s).filter(step => step.x >= scene.xFrom && step.x <= scene.xTo);
     const changes = valued(steps.filter(step => step.part === 'change').map(step => ({ x: step.x, y: step.value })));
     const stands = valued(steps.map(step => ({ x: step.x, y: step.stands })));
-    const said = (which: string, p: Valued): string => `${which} ${writeValue(s, p.y)} at ${writePosition(axis, p.x)}`;
+    const said = (which: string, p: Valued, part: ForecastPart | undefined): string => `${which} ${writeValue(s, p.y)} at ${writePosition(axis, p.x)}${expected(part)}`;
     const parts: string[] = [];
     const [first] = steps;
     if (first !== undefined && first.part !== 'change' && first.stands !== null) {
-        parts.push(said('from', { x: first.x, y: first.stands }));
+        parts.push(said('from', { x: first.x, y: first.stands }, standForecastAt(s, first.x)));
     }
     const last = stands.at(-1);
     if (last !== undefined && last.x !== first?.x) {
-        parts.push(said(parts.length === 0 ? 'comes to' : 'to', last));
+        parts.push(said(parts.length === 0 ? 'comes to' : 'to', last, standForecastAt(s, last.x)));
     }
     const words = parts.length === 0 ? [] : [parts.join(' ')];
     if (changes.length > 0) {
         const rise = firstBy(changes, p => toNumber(p.y), (a, b) => a > b);
         const fall = firstBy(changes, p => toNumber(p.y), (a, b) => a < b);
-        words.push(...(toNumber(rise.y) > 0 ? [said('largest rise', rise)] : []), ...(toNumber(fall.y) < 0 ? [said('largest fall', fall)] : []));
+        words.push(...(toNumber(rise.y) > 0 ? [said('largest rise', rise, forecastAt(s, rise.x))] : []), ...(toNumber(fall.y) < 0 ? [said('largest fall', fall, forecastAt(s, fall.x))] : []));
     }
     return [`${s.name}: ${words.length === 0 ? 'no value in range' : words.join(', ')}.`, ...walkNotes(s, axis, scene.xFrom, scene.xTo)].join(' ');
 }
@@ -136,7 +141,10 @@ function totals(members: readonly ChartSeries[], visible: ReadonlySet<string>, a
         const seen = valued(at.map(a => ({ x: a.x, y: a.total })));
         const lacking = at.filter(a => a.total === null);
         const first = elementAt(stack.members, 0);
-        const said = (which: string, p: Valued): string => `${which} ${writeValue(first, p.y)} at ${writePosition(axis, p.x)}`;
+        const said = (which: string, p: Valued): string => {
+            const meaning = sumMeaning(stack.members, p.x);
+            return `${which} ${writeValue(first, p.y)} at ${writePosition(axis, p.x)}${meaning === null ? '' : ` (${meaning})`}`;
+        };
         const parts: string[] = [];
         if (seen.length > 0) {
             parts.push(said('maximum', firstBy(seen, p => toNumber(p.y), (a, b) => a > b)));

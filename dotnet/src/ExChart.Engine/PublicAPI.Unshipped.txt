@@ -63,25 +63,38 @@ ExChart.Engine.DrawnBar.Role.get -> ExChart.Engine.BarRole
 ExChart.Engine.DrawnBar.Role.init -> void
 ExChart.Engine.DrawnBar.X.get -> double
 ExChart.Engine.DrawnBar.X.init -> void
+ExChart.Engine.EventFrame
+ExChart.Engine.EventFrame.<Clone>$() -> ExChart.Engine.EventFrame!
+ExChart.Engine.EventFrame.Box.get -> ExChart.Engine.Box
+ExChart.Engine.EventFrame.Box.init -> void
+ExChart.Engine.EventFrame.Deconstruct(out ExChart.Engine.Box Box, out ExChart.Engine.ReferenceTone? Tone) -> void
+ExChart.Engine.EventFrame.Equals(ExChart.Engine.EventFrame? other) -> bool
+ExChart.Engine.EventFrame.EventFrame(ExChart.Engine.Box Box, ExChart.Engine.ReferenceTone? Tone) -> void
+ExChart.Engine.EventFrame.Tone.get -> ExChart.Engine.ReferenceTone?
+ExChart.Engine.EventFrame.Tone.init -> void
 ExChart.Engine.LegendEntry.Kind.get -> ExChart.Engine.SeriesKind
 ExChart.Engine.LegendEntry.Kind.init -> void
 ExChart.Engine.PanelScene.ChangeKey.get -> ExChart.Engine.EquatableList<ExChart.Engine.ChangeKeyEntry!>!
 ExChart.Engine.PanelScene.ChangeKey.init -> void
+ExChart.Engine.PanelScene.EventFrames.get -> ExChart.Engine.EquatableList<ExChart.Engine.EventFrame!>!
+ExChart.Engine.PanelScene.EventFrames.init -> void
 ExChart.Engine.PanelScene.Totals.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedTotal>!
 ExChart.Engine.PanelScene.Totals.init -> void
 ExChart.Engine.PlacedBar
 ExChart.Engine.PlacedBar.BaseY.get -> double
 ExChart.Engine.PlacedBar.BaseY.init -> void
-ExChart.Engine.PlacedBar.Deconstruct(out double X, out double HalfWidth, out double BaseY, out double EndY, out int Point, out int Rows, out double From, out double To, out ExChart.Engine.BarRole Role) -> void
+ExChart.Engine.PlacedBar.Deconstruct(out double X, out double HalfWidth, out double BaseY, out double EndY, out int Point, out int Rows, out double From, out double To, out ExChart.Engine.BarRole Role, out bool Forecast) -> void
 ExChart.Engine.PlacedBar.EndY.get -> double
 ExChart.Engine.PlacedBar.EndY.init -> void
 ExChart.Engine.PlacedBar.Equals(ExChart.Engine.PlacedBar other) -> bool
+ExChart.Engine.PlacedBar.Forecast.get -> bool
+ExChart.Engine.PlacedBar.Forecast.init -> void
 ExChart.Engine.PlacedBar.From.get -> double
 ExChart.Engine.PlacedBar.From.init -> void
 ExChart.Engine.PlacedBar.HalfWidth.get -> double
 ExChart.Engine.PlacedBar.HalfWidth.init -> void
 ExChart.Engine.PlacedBar.PlacedBar() -> void
-ExChart.Engine.PlacedBar.PlacedBar(double X, double HalfWidth, double BaseY, double EndY, int Point, int Rows, double From, double To, ExChart.Engine.BarRole Role) -> void
+ExChart.Engine.PlacedBar.PlacedBar(double X, double HalfWidth, double BaseY, double EndY, int Point, int Rows, double From, double To, ExChart.Engine.BarRole Role, bool Forecast) -> void
 ExChart.Engine.PlacedBar.Point.get -> int
 ExChart.Engine.PlacedBar.Point.init -> void
 ExChart.Engine.PlacedBar.Role.get -> ExChart.Engine.BarRole
@@ -173,6 +186,9 @@ override ExChart.Engine.ChangeKeyEntry.Equals(object? obj) -> bool
 override ExChart.Engine.ChangeKeyEntry.GetHashCode() -> int
 override ExChart.Engine.ChangeKeyEntry.ToString() -> string!
 override ExChart.Engine.DrawnBar.GetHashCode() -> int
+override ExChart.Engine.EventFrame.Equals(object? obj) -> bool
+override ExChart.Engine.EventFrame.GetHashCode() -> int
+override ExChart.Engine.EventFrame.ToString() -> string!
 override ExChart.Engine.PlacedBar.GetHashCode() -> int
 override ExChart.Engine.PlacedGroup.Equals(object? obj) -> bool
 override ExChart.Engine.PlacedGroup.GetHashCode() -> int
@@ -188,6 +204,8 @@ static ExChart.Engine.ChartAxis.PositionOf(System.DateOnly date) -> double
 static ExChart.Engine.ChartAxis.PositionOf(System.DateTime time) -> double
 static ExChart.Engine.DrawnBar.operator !=(ExChart.Engine.DrawnBar left, ExChart.Engine.DrawnBar right) -> bool
 static ExChart.Engine.DrawnBar.operator ==(ExChart.Engine.DrawnBar left, ExChart.Engine.DrawnBar right) -> bool
+static ExChart.Engine.EventFrame.operator !=(ExChart.Engine.EventFrame? left, ExChart.Engine.EventFrame? right) -> bool
+static ExChart.Engine.EventFrame.operator ==(ExChart.Engine.EventFrame? left, ExChart.Engine.EventFrame? right) -> bool
 static ExChart.Engine.PlacedBar.operator !=(ExChart.Engine.PlacedBar left, ExChart.Engine.PlacedBar right) -> bool
 static ExChart.Engine.PlacedBar.operator ==(ExChart.Engine.PlacedBar left, ExChart.Engine.PlacedBar right) -> bool
 static ExChart.Engine.PlacedGroup.operator !=(ExChart.Engine.PlacedGroup? left, ExChart.Engine.PlacedGroup? right) -> bool

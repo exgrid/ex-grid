@@ -111,7 +111,7 @@ public sealed record SeriesPiece(string Id, string Name, AppearanceKeys Keys, Se
     /// <summary>Its lines where the values are a forecast (ADR-0812), drawn in a pattern of their own.</summary>
     public EquatableList<EquatableList<DrawnPoint>> ForecastLines { get; init; } = EquatableList<EquatableList<DrawnPoint>>.Empty;
 
-    /// <summary>The line-style slot its forecast is drawn in; 0 where it has none.</summary>
+    /// <summary>The line-style slot its forecast is drawn in, a bar's as its outline; 0 where it has none, or its bars are too narrow for one.</summary>
     public int ForecastLineStyle { get; init; }
 
     /// <summary>A Price Range's candles in pixels (ADR-0300).</summary>
@@ -222,6 +222,9 @@ public sealed record PanelScene(string Name, Box Plot, VerticalAxis? Left, Verti
 
     /// <summary>The rings around the points of its series that Event Marks are about (ADR-0815).</summary>
     public EquatableList<EventRing> EventRings { get; init; } = EquatableList<EventRing>.Empty;
+
+    /// <summary>The frames around the bars of its series that Event Marks are about (ADR-0815).</summary>
+    public EquatableList<EventFrame> EventFrames { get; init; } = EquatableList<EventFrame>.Empty;
 }
 
 /// <summary>
@@ -452,6 +455,11 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
 
         // What happened, named above the first plot (ADR-0815): each mark at its position, or at the next session of an axis that has none there.
         var beyond = new List<int>();
+        // One about a bar stands over the bar itself, which in a group is beside its position.
+        var barLayouts = room is null ? [] : visible.Where(Bars.Drawn).Select(s => s.Panel).Distinct()
+            .ToDictionary(panel => panel, panel => BarLayoutOf(visible.Where(s => s.Panel == panel).ToList(), room, plotLeft, metrics.DevicePixelRatio, axis.Down));
+        double OverBar(EventMark mark, double at) => visible.FirstOrDefault(s => s.Id == mark.Series) is { } of && Bars.Drawn(of) && barLayouts.GetValueOrDefault(of.Panel) is { Fits: true } own
+            && EventMarks.HeightAt(of, axis, [], sessionAt(at)) is not null ? own.Offsets[of.Id] : 0;
         var shownEvents = new List<ShownEvent>();
         for (var e = 0; e < (visible.Count == 0 ? 0 : definition.EventMarks.Count); e++)
         {
@@ -460,7 +468,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             if (mark.Series is not null && visible.All(s => s.Id != mark.Series)) continue;
             var at = axis.StandsAt(mark.At);
             var x = at >= from && at <= to ? tickMap(at) : double.NaN;
-            if (double.IsFinite(x)) shownEvents.Add(new ShownEvent(e, x));
+            if (double.IsFinite(x)) shownEvents.Add(new ShownEvent(e, x + OverBar(mark, at)));
             else beyond.Add(e);
         }
         var events = EventMarks.Lay(shownEvents.OrderBy(e => e.X).ToList(), definition.EventMarks, plotLeft, plotWidth, lh, metrics.EffectiveTextWidth, metrics.Height);
@@ -513,7 +521,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         }
         var labelled = new HashSet<ReferenceLine>(ReferenceEqualityComparer.Instance);
         var (stems, afloat) = EventMarks.Asked(events.Marks, definition,
-            (s, at) => EventMarks.HeightAt(s, axis, s.Kind == SeriesKind.PriceRange ? merged[s.Id].Candles : [], sessionAt(axis.StandsAt(at))));
+            at => sessionAt(axis.StandsAt(at)), (s, at) => EventMarks.HeightAt(s, axis, s.Kind == SeriesKind.PriceRange ? merged[s.Id].Candles : [], at));
         EventStrip? eventStrip = null;
         var atRight = RightRoom(visible, beside);
         var end = 0d;
@@ -551,28 +559,43 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             var dots = pi == 0 && eventStrip is not null ? eventStrip.Marks : EquatableList<PlacedEventMark>.Empty;
             var panel = pi;
             // What the Event Marks draw in this panel (ADR-0815): a line to its foot, or to the point of the series one is about, and none past that panel.
-            (EquatableList<EventStem> Stems, EquatableList<EventRing> Rings) HappenedIn(VerticalAxis? left, VerticalAxis? right)
+            (EquatableList<EventStem> Stems, EquatableList<EventRing> Rings, EquatableList<EventFrame> Frames) HappenedIn(VerticalAxis? left, VerticalAxis? right, EquatableList<SeriesPiece> drawn)
             {
                 var eventStems = new List<EventStem>();
                 var eventRings = new List<EventRing>();
+                var eventFrames = new List<EventFrame>();
                 foreach (var stem in stems)
                 {
                     var target = stem.Of is null ? specs.Count : specs.FindIndex(spec => spec.VolumeOf is null && spec.Name == stem.Of.Panel);
                     var own = stem.Of is null || panel != target ? null : stem.Of.Axis == AxisSide.Right ? right : left;
-                    var point = own is not null && OnAxis(own, stem.Height) ? YOf(own, stem.Height, plot) : (double?)null;
-                    if (point is { } py)
-                        eventRings.Add(new EventRing(stem.X, py, stem.Tone));
-                    // To the ring and not into it.
+                    // Where the line from the strip ends: at the ring or the frame, and not in it.
+                    double? foot = null;
+                    if (stem.Of is { } of && Bars.Drawn(of))
+                    {
+                        foreach (var b in drawn.Where(p => p.Id == of.Id).SelectMany(p => p.Bars).Where(b => b.From <= stem.At && stem.At <= b.To).Take(1))
+                        {
+                            var top = Math.Min(b.BaseY, b.EndY) - EventMarks.FrameGap;
+                            eventFrames.Add(new EventFrame(new Box(b.X - b.HalfWidth - EventMarks.FrameGap, top, 2 * (b.HalfWidth + EventMarks.FrameGap),
+                                Math.Abs(b.EndY - b.BaseY) + 2 * EventMarks.FrameGap), stem.Tone));
+                            foot = top;
+                        }
+                    }
+                    else if (own is not null && OnAxis(own, stem.Height))
+                    {
+                        var point = YOf(own, stem.Height, plot);
+                        eventRings.Add(new EventRing(stem.X, point, stem.Tone));
+                        foot = point - EventMarks.RingRadius(lh);
+                    }
                     if (stem.Named && panel <= target)
                         eventStems.Add(new EventStem(stem.X, dots.FirstOrDefault(d => d.X == stem.X)?.Y ?? plot.Y,
-                            point is { } to ? Math.Max(plot.Y, to - EventMarks.RingRadius(lh)) : plot.Y + plot.Height, stem.Tone));
+                            foot is { } to ? Math.Max(plot.Y, to) : plot.Y + plot.Height, stem.Tone));
                 }
-                return (eventStems.ToEquatableList(), eventRings.ToEquatableList());
+                return (eventStems.ToEquatableList(), eventRings.ToEquatableList(), eventFrames.ToEquatableList());
             }
             if (volumeOf is not null)
             {
                 panels.Add(VolumePanel(name, volumeOf, looks[volumeOf.Id], merged[volumeOf.Id].Candles, map, rowWidth, plot,
-                    onPositions.Where(u => u.Line.OwnPanel is null).Select(u => OnPositions(u, plot, false, axis.Down).Unlabelled)) with { EventStems = HappenedIn(null, null).Stems });
+                    onPositions.Where(u => u.Line.OwnPanel is null).Select(u => OnPositions(u, plot, false, axis.Down).Unlabelled)) with { EventStems = HappenedIn(null, null, EquatableList<SeriesPiece>.Empty).Stems });
                 continue;
             }
             var members = visible.Where(s => s.Panel == name).ToList();
@@ -606,7 +629,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 notes.Add(panelNames.Count > 1 && name.Length > 0
                     ? $"{name}: the left and right axes put zero at different {apart}."
                     : $"The left and right axes put zero at different {apart}.");
-            var laid = room is null ? null : BarLayoutOf(members, room, plotLeft, metrics.DevicePixelRatio, axis.Down);
+            var laid = barLayouts.GetValueOrDefault(name);
             var totals = new List<PlacedTotal>();
             if (laid is not null)
             {
@@ -617,12 +640,16 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 totals.AddRange(TotalsOf(members, laid, left, right, map, plot, from, to));
             }
             var pieces = members.Select(s => Bars.Drawn(s) && laid is not null
-                ? BarPiece(s, looks[s.Id], drawings[s.Id], s.Axis == AxisSide.Right ? right! : left!, map, plot, from, to, laid)
+                ? BarPiece(s, looks[s.Id], drawings[s.Id], s.Axis == AxisSide.Right ? right! : left!, map, plot, from, to, laid,
+                    s.Kind == SeriesKind.Amount && laid.Width < Forecasts.NarrowestOutlined ? 0 : Forecasts.LineStyle(s, definition.Series, looks))
                 : Piece(s, looks[s.Id], Marked(s, visible), drawings[s.Id], s.Axis == AxisSide.Right ? right! : left!, map, plot, from, to, metrics.DevicePixelRatio, devicePixels, rowWidth, PointScales.MaxRadius(lh))
                 with { Period = merged.TryGetValue(s.Id, out var m) ? m.Period : CandlePeriod.Row, ForecastLineStyle = Forecasts.LineStyle(s, definition.Series, looks) }).ToEquatableList();
-            var (eventStems, eventRings) = HappenedIn(left, right);
+            var (eventStems, eventRings, eventFrames) = HappenedIn(left, right, pieces);
             // A label stands clear of the ring around its own point (ADR-0815).
             double Ringed(double x, double y) => eventRings.Any(r => Math.Abs(r.X - x) < 0.5 && Math.Abs(r.Y - y) < 0.5) ? EventMarks.RingRadius(lh) : 0;
+            // And past the end of a bar, of the frame around it.
+            double Framed(double x, double y) => eventFrames.Any(f => x > f.Box.X && x < f.Box.X + f.Box.Width
+                && (Math.Abs(f.Box.Y + EventMarks.FrameGap - y) < 0.5 || Math.Abs(f.Box.Y + f.Box.Height - EventMarks.FrameGap - y) < 0.5)) ? EventMarks.FrameGap : 0;
             // A label at `x` along the positions and `y` along the values, which change places on a down axis, and its sides with them (ADR-0817).
             PointLabelling.ToPlace ToPlace(PointLabelling.LabelledPoint l, double x, double y, double reach, double across, PointLabelling.Rect? bar) => axis.Down
                 ? new(l, Turned(l.Side), y, x, across, reach, bar) : new(l, l.Side, x, y, reach, across, bar);
@@ -635,7 +662,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 return new PointLabelling.Asked(stack.Name, null, laid is not { Fits: true } ? [] : TotalLabelsOf(stack, v => OnAxis(own, v)).Select(l =>
                 {
                     var (x, y) = (map(l.From) + laid.Offsets[stack.Members[0].Id], YOf(own, l.Height, plot));
-                    return ToPlace(l, x, y, lh / 5, lh / 5, Boxed(x, laid.Width / 2, YOf(own, 0, plot), y));
+                    return ToPlace(l, x, y, lh / 5 + Framed(x, y), lh / 5, Boxed(x, laid.Width / 2, YOf(own, 0, plot), y));
                 }).ToList());
             }).Where(a => a.Labels.Count > 0).Concat(members.Where(s => s.PointLabels is not null).Select(s =>
             {
@@ -648,7 +675,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                     if (l.AtBar is not null)
                         // A bar with no device pixel of its own is drawn with others in one column (ADR-0750), which is not its height.
                         return drawnBars.Where(b => b.From <= l.From && l.From <= b.To).Take(1)
-                            .Select(b => ToPlace(l, b.X, y, lh / 5, lh / 5, Boxed(b.X, b.HalfWidth, b.BaseY, b.Rows == 1 ? b.EndY : y)));
+                            .Select(b => ToPlace(l, b.X, y, lh / 5 + Framed(b.X, y), lh / 5, Boxed(b.X, b.HalfWidth, b.BaseY, b.Rows == 1 ? b.EndY : y)));
                     var (x, across) = s.Kind == SeriesKind.PriceRange ? Extent(l.From, l.To, map, rowWidth)
                         : ((map(l.From) + map(l.To)) / 2, (map(l.To) - map(l.From)) / 2 + reach);
                     var ring = Ringed(x, y);
@@ -680,6 +707,14 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             var ringRadius = EventMarks.RingRadius(lh);
             foreach (var ring in eventRings)
                 covered.Box(ring.X - ringRadius, ring.Y - ringRadius, ring.X + ringRadius, ring.Y + ringRadius);
+            // A frame's own lines, and not the bar inside them.
+            foreach (var (x, top, width, height) in eventFrames.Select(f => f.Box))
+            {
+                foreach (var edge in (double[])[x, x + width])
+                    covered.Box(edge - 1, top, edge + 1, top + height);
+                foreach (var edge in (double[])[top, top + height])
+                    covered.Box(x, edge - 1, x + width, edge + 1);
+            }
             // Where a Stack's total stands among its parts, the line across it with its halo.
             foreach (var t in totals)
                 BoxOn(covered, axis.Down, t.X - t.HalfWidth, t.Y - 2.5, t.X + t.HalfWidth, t.Y + 2.5);
@@ -719,13 +754,14 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 else if (item.Series is { } s)
                     entries.Add(new LegendEntry(legendKeys[s.Id], item.Name, looks[s.Id],
                         definition.Series.Where(o => legendKeys[o.Id] == legendKeys[s.Id]).All(o => !visible.Contains(o)), box) { Kind = s.Kind });
-            panels.Add(new PanelScene(name, plot, left, right, zero, pieces, entries.ToEquatableList()) { Totals = totals.ToEquatableList(), ChangeKey = changeKey.ToEquatableList(), Labels = labels.ToEquatableList(), ReferenceLines = referenceLines, EventStems = eventStems, EventRings = eventRings });
+            panels.Add(new PanelScene(name, plot, left, right, zero, pieces, entries.ToEquatableList()) { Totals = totals.ToEquatableList(), ChangeKey = changeKey.ToEquatableList(), Labels = labels.ToEquatableList(), ReferenceLines = referenceLines, EventStems = eventStems, EventRings = eventRings, EventFrames = eventFrames });
         }
 
         foreach (var s in visible.Where(s => s.Segments.Count > 0))
             foreach (var g in s.Segments)
                 notes.Add($"{s.Name}: {XLabel(axis, g.From)}–{XLabel(axis, g.To)} {g.Method}{(g.Extrapolated ? " (extrapolated)" : "")}");
-        notes.AddRange(Forecasts.Notes(visible, s => Forecasts.LineStyle(s, definition.Series, looks), x => XLabel(axis, x)));
+        notes.AddRange(Forecasts.Notes(visible, s => panels.SelectMany(p => p.Series).Where(p => p.Id == s.Id && (!Bars.Drawn(s) || p.Bars.Count > 0))
+            .Select(p => (int?)p.ForecastLineStyle).FirstOrDefault(), x => XLabel(axis, x)));
         foreach (var s in visible)
             notes.AddRange(PointScales.Notes(s));
         notes.AddRange(Engine.ReferenceLines.Notes(outside, unnamed, stated));
@@ -1521,13 +1557,13 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             places.ToDictionary(p => p.Key, p => (p.Value - (count - 1) / 2d) * room.Width));
     }
 
-    private static SeriesPiece BarPiece(ChartSeries s, SeriesLook look, SeriesDrawing drawing, VerticalAxis axis, Func<double, double> map, Box plot, double from, double to, BarLayout laid)
+    private static SeriesPiece BarPiece(ChartSeries s, SeriesLook look, SeriesDrawing drawing, VerticalAxis axis, Func<double, double> map, Box plot, double from, double to, BarLayout laid, int forecastStyle)
     {
         // A bar is cut at the axis' edge where the range was narrowed (ADR-0290), and left out where it stands past it.
         double Y(double v) => YOf(axis, Math.Min(Math.Max(v, axis.Min), axis.Max), plot);
         SeriesPiece Of(IEnumerable<PlacedBar> placed, IEnumerable<PixelSummary> thinned) =>
             new(s.Id, s.Name, s.EffectiveKeys, look, s.Kind, false, EquatableList<EquatableList<DrawnPoint>>.Empty,
-                EquatableList<DrawnMarker>.Empty, EquatableList<(double, double)>.Empty, thinned.ToEquatableList()) { Bars = placed.ToEquatableList() };
+                EquatableList<DrawnMarker>.Empty, EquatableList<(double, double)>.Empty, thinned.ToEquatableList()) { Bars = placed.ToEquatableList(), ForecastLineStyle = forecastStyle };
 
         var bars = drawing.Bars.Where(b => b.X >= from && b.X <= to && double.IsFinite(map(b.X))).ToList();
         if (laid.Fits)
@@ -1537,10 +1573,11 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             return Of(shown.Select(b =>
             {
                 var baseY = Y(b.Base);
-                return new PlacedBar(map(b.X) + offset, laid.Width / 2, baseY, s.Stack is null ? VisibleEnd(baseY, Y(b.End), b.End < b.Base, plot, axis.Lies) : Y(b.End), b.Point, 1, b.X, b.X, b.Role);
-            }), []) with { Joins = s.Kind == SeriesKind.Change ? JoinsOf(s, shown, axis, x => map(x) + offset, laid.Width / 2, plot).ToEquatableList() : EquatableList<PlacedJoin>.Empty };
+                return new PlacedBar(map(b.X) + offset, laid.Width / 2, baseY, s.Stack is null ? VisibleEnd(baseY, Y(b.End), b.End < b.Base, plot, axis.Lies) : Y(b.End), b.Point, 1, b.X, b.X, b.Role,
+                    Forecasts.At(s, b.X) is not null);
+            }), []) with { Joins = s.Kind == SeriesKind.Change ? JoinsOf(s, bars, axis, x => map(x) + offset, laid.Width / 2, plot).ToEquatableList() : EquatableList<PlacedJoin>.Empty };
         }
-        if (!laid.Alone) return Of([], []);
+        if (!laid.Alone) return Of([], []) with { ForecastLineStyle = 0 };
         // Several bars on one device pixel are the column they would paint together: from the lowest to the
         // highest, zero included (ADR-0254).
         var summaries = new List<PixelSummary>();
@@ -1556,7 +1593,9 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 var up = hi > 0 || lo == 0;
                 var baseY = Y(up ? lo : hi);
                 columns.Add(new PlacedBar(laid.PlotLeft + (column.Key + 0.5) / laid.Dpr, 0.5 / laid.Dpr, baseY, VisibleEnd(baseY, Y(up ? hi : lo), !up, plot, axis.Lies),
-                    held.Count == 1 ? first.Point : -1, held.Count, first.X, last.X, BarRole.Amount));
+                    held.Count == 1 ? first.Point : -1, held.Count, first.X, last.X, BarRole.Amount,
+                    // A column that holds a forecast is drawn as one: a value expected is never drawn as one measured (ADR-0812).
+                    held.Any(b => Forecasts.At(s, b.X) is not null)));
             }
             if (held.Count > 1)
                 summaries.Add(new PixelSummary(first.X, last.X, held.Min(b => b.End), held.Max(b => b.End), held.Count));

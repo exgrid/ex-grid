@@ -149,7 +149,13 @@
             a value, the chart's summary says it of a maximum, the long CSV carries it in <code>Kind</code> and
             <code>Method</code>, and the table and the wide CSV give those values a column of their own. In TypeScript a
             series takes <code>forecasts: [{ from, to, meaning }]</code>. An observation, a price range and an interpolated
-            curve take none, and bars none yet: a curve's Segments say which of its values are extrapolated.
+            curve take none: a curve's Segments say which of its values are extrapolated.
+        </p>
+        <p>
+            <a href="exchart/series#amounts-as-bars">Bars</a> take it too. An amount's bar that is a forecast is paler, with an outline
+            in the pattern its line would have. A step of a <a href="exchart/series#waterfall">waterfall</a> keeps its fill, which says a
+            rise from a fall, and has the outline alone. What the chart adds up is a forecast wherever a value in it is: the last bar of the
+            third chart, and a stack's total in the tooltip, so an expected year end never stands as solid as a measured one.
         </p>
         <DocsExample Builtin="typeof(ForecastParts)" Mud="typeof(ForecastPartsMud)" Files="@(["Examples/Chart/Outlook.cs"])" />
     </DocsSection>
@@ -240,7 +246,8 @@
             <code>EventMarks = [new(day, "Rate cut") { Text = "By 25 basis points." }]</code> on the
             <code>ChartDefinition</code>, with the position in the axis' terms, a short name, and a <code>Text</code> that says
             more. The names stand in a strip above the plots, never over the data: a dot each, its name beside it or on a line above, and a
-            hairline down through every panel. With <code>Series</code> it is a note on one point of that series, which gets a ring around it.
+            hairline down through every panel. With <code>Series</code> it is a note on one point of that series, which gets a ring around it, or on
+            one of its bars, which gets a frame: the bar of that series, in a group or in a stack, as in the third chart.
             <code>Tone</code> colours a mark <code>Negative</code> or <code>Positive</code> by the theme.
         </p>
         <p>
@@ -252,8 +259,8 @@
         </p>
         <p>
             On packed dates an event on a day nobody traded stands at the next session and keeps its own date in every text. One about a series
-            with no value at that position is drawn without the ring, and the Notes say so. An event with no name, or about an
-            Observation, is refused, and so is one about a bar yet, or on a chart whose positions run down. In TypeScript the definition takes
+            with no value at that position is drawn without the ring or the frame, and the Notes say so. An event with no name, or about an
+            Observation, is refused, and so is one on a chart whose positions run down. In TypeScript the definition takes
             <code>eventMarks: [{ at: day, name: 'Rate cut', text: 'By 25 basis points.' }]</code>.
         </p>
         <DocsExample Builtin="typeof(EventsOnChart)" Mud="typeof(EventsOnChartMud)" Files="@(["Examples/Chart/EventfulYear.cs"])" />

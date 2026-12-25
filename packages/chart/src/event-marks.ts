@@ -11,6 +11,7 @@ import type { ReferenceLabel } from './reference-lines';
 import { stepHeight } from './series-drawing';
 import { digitsOfTick, writeTick } from './tick-writing';
 import { isDatePosition, toNumber, writePlace } from './values';
+import { walkOf } from './walks';
 
 /** Why a chart of `series` on `axis` cannot draw `mark`, or `undefined`. */
 export function eventRefusal(mark: EventMark, axis: ChartAxis, series: readonly ChartSeries[]): string | undefined {
@@ -39,9 +40,6 @@ export function eventRefusal(mark: EventMark, axis: ChartAxis, series: readonly 
     }
     if (of.kind === 'observation') {
         return `${where} stands on '${of.name}', an Observation, whose points share positions: label the point by its own name, or leave the series out.`;
-    }
-    if (of.kind === 'amount' || of.kind === 'change') {
-        return `${where} stands on '${of.name}', which is drawn as bars, and no bar is marked yet: leave the series out, and a line runs down through the position.`;
     }
     return of.thinned.length === 0 ? undefined
         : `${where} stands on '${of.name}', of which its Chart Source kept only some points: the one it is about may not be among them. Leave the series out.`;
@@ -85,7 +83,7 @@ export interface EventStem {
     readonly x: number;
     /** Its upper end's height. */
     readonly y1: number;
-    /** Its lower end's: the panel's foot, or the point of the series its mark is about. */
+    /** Its lower end's: the panel's foot, or the point or the bar of the series its mark is about. */
     readonly y2: number;
     /** Its mark's tone, or `null`. */
     readonly tone: ReferenceTone | null;
@@ -101,11 +99,22 @@ export interface EventRing {
     readonly tone: ReferenceTone | null;
 }
 
+/** The frame around the bar of a series an Event Mark is about, in pixels (ADR-0815). */
+export interface EventFrame {
+    /** Its box, clear of the bar's own. */
+    readonly box: Box;
+    /** Its mark's tone, or `null`. */
+    readonly tone: ReferenceTone | null;
+}
+
 /** The radius of a dot of the strip, a marker's. */
 export const eventRadius = (lineHeight: number): number => lineHeight / 5;
 
 /** The radius of the ring around the point a mark is about, clear of the point's own marker. */
 export const ringRadius = (lineHeight: number): number => lineHeight / 3;
+
+/** How far the frame around the bar a mark is about stands from the bar. */
+export const frameGap = 2;
 
 /** How wide an Event Mark's text is in the tooltip before it is wrapped: never past the half of the chart the tooltip opens over. */
 export const eventTextWidth = (lineHeight: number, chartWidth: number): number => Math.max(lineHeight, Math.min(lineHeight * 18, chartWidth / 2 - 2 * lineHeight));
@@ -279,6 +288,11 @@ export function toneOf(marks: readonly EventMark[]): ReferenceTone | null {
 export function heightAt(s: ChartSeries, axis: ChartAxis, candles: readonly DrawnCandle[], x: number): number | undefined {
     if (s.kind === 'priceRange') {
         return candles.find(c => c.from <= x && x <= c.to)?.high;
+    }
+    if (s.kind === 'amount' || s.kind === 'change') {
+        // Its bars' points may be handed in any order (ADR-0750), and one of a walk with no bar holds none (ADR-0751).
+        const held = s.kind === 'amount' ? s.points.find(p => p.x === x)?.y : walkOf(s).find(step => step.x === x && step.base !== null)?.stands;
+        return held === undefined || held === null ? undefined : toNumber(held);
     }
     if (s.sampler !== undefined) {
         const v = x < s.sampler.from || x > s.sampler.to ? null : s.sampler.valueAt(x);

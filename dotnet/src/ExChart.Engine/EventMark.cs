@@ -12,7 +12,7 @@ public sealed record EventMark(double At, string Name)
         init => field = string.IsNullOrWhiteSpace(value) ? null : value;
     }
 
-    /// <summary>The identity of the series whose point it is about; null for every panel's, and no point's.</summary>
+    /// <summary>The identity of the series whose point or bar it is about; null for every panel's, and no point's.</summary>
     public string? Series { get; init; }
 
     /// <summary>Its tone, or null for none.</summary>
@@ -41,7 +41,7 @@ public sealed record EventStrip(Box Box, EquatableList<PlacedEventMark> Marks);
 /// <summary>The line a named dot of the strip draws down through a panel, in pixels (ADR-0815).</summary>
 /// <param name="X">Its place across.</param>
 /// <param name="Y1">Its upper end's height.</param>
-/// <param name="Y2">Its lower end's: the panel's foot, or the point of the series its mark is about.</param>
+/// <param name="Y2">Its lower end's: the panel's foot, or the point or the bar of the series its mark is about.</param>
 /// <param name="Tone">Its mark's tone, or null.</param>
 public sealed record EventStem(double X, double Y1, double Y2, ReferenceTone? Tone);
 
@@ -50,3 +50,8 @@ public sealed record EventStem(double X, double Y1, double Y2, ReferenceTone? To
 /// <param name="Y">Its centre's height.</param>
 /// <param name="Tone">Its mark's tone, or null.</param>
 public sealed record EventRing(double X, double Y, ReferenceTone? Tone);
+
+/// <summary>The frame around the bar of a series an Event Mark is about, in pixels (ADR-0815).</summary>
+/// <param name="Box">Its box, clear of the bar's own.</param>
+/// <param name="Tone">Its mark's tone, or null.</param>
+public sealed record EventFrame(Box Box, ReferenceTone? Tone);

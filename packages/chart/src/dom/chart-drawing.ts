@@ -180,11 +180,15 @@ export function seriesMarkup(piece: SeriesPiece, plot: Box, lineHeight: number, 
         out += element('path', [['class', 'ex-chart-edges'], ['d', piece.edges.map(e => `M${n(e.x1)},${n(e.y1)}L${n(e.x2)},${n(e.y2)}`).join('')]]);
     }
     if (piece.bars.length > 0) {
-        // An Amount's bars, one path for all of them (ADR-0750, CH-3), and a Change's one for each way they are filled.
+        // An Amount's bars, one path for all of them (ADR-0750, CH-3), and a Change's one for each way they are filled; those that
+        // are a forecast are another, outlined in a pattern (ADR-0812).
         for (const [cls, roles] of barFills) {
-            out += path(cls, piece.bars.filter(b => roles.includes(b.role)).map(b => (down
-                ? rect(Math.min(b.baseY, b.endY), b.x - b.halfWidth, Math.max(b.baseY, b.endY), b.x + b.halfWidth)
-                : rect(b.x - b.halfWidth, b.baseY, b.x + b.halfWidth, b.endY))).join(''));
+            for (const forecast of [false, true]) {
+                out += path(forecast ? `${cls} ex-chart-bars-forecast ex-chart-forecast-${String(piece.forecastLineStyle)}` : cls,
+                    piece.bars.filter(b => b.forecast === forecast && roles.includes(b.role)).map(b => (down
+                        ? rect(Math.min(b.baseY, b.endY), b.x - b.halfWidth, Math.max(b.baseY, b.endY), b.x + b.halfWidth)
+                        : rect(b.x - b.halfWidth, b.baseY, b.x + b.halfWidth, b.endY))).join(''));
+            }
         }
     }
     out += element('path', [['class', 'ex-chart-path'], ['d', polylines(piece.lines, at)]]);
@@ -384,9 +388,11 @@ export function eventStemsMarkup(panel: PanelScene): string {
         element('line', [['class', 'ex-chart-event-stem'], ['x1', n(x)], ['x2', n(x)], ['y1', n(y1)], ['y2', n(y2)]]))).join('');
 }
 
-/** The rings around the points a panel's Event Marks are about, over its series (ADR-0815). */
+/** The rings and the frames around the points and the bars a panel's Event Marks are about, over its series (ADR-0815). */
 export function eventRingsMarkup(panel: PanelScene, lineHeight: number): string {
-    return panel.eventRings.map(({ x, y, tone }) => element('g', [['class', eventClass(tone)]],
+    return panel.eventFrames.map(({ box: b, tone }) => element('g', [['class', eventClass(tone)]],
+        ['ex-chart-event-ring ex-chart-event-halo', 'ex-chart-event-ring'].map(cls => element('rect', [['class', cls], ['x', n(b.x)], ['y', n(b.y)], ['width', n(b.width)], ['height', n(b.height)]])).join(''))).join('')
+        + panel.eventRings.map(({ x, y, tone }) => element('g', [['class', eventClass(tone)]],
         element('circle', [['class', 'ex-chart-event-ring'], ['cx', n(x)], ['cy', n(y)], ['r', n(ringRadius(lineHeight))]]))).join('');
 }
 
@@ -522,7 +528,7 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
             parts.push({ key: `references:${panel.name}`, markup: referencesMarkup(panel) });
         }
         parts.push(...panel.series.filter(p => !isBars(p)).map(drawn));
-        if (panel.eventRings.length > 0) {
+        if (panel.eventRings.length > 0 || panel.eventFrames.length > 0) {
             parts.push({ key: `event-rings:${panel.name}`, markup: eventRingsMarkup(panel, lineHeight) });
         }
         if (panel.referenceLines.some(l => l.label !== null)) {

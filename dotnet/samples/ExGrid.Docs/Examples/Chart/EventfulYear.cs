@@ -2,7 +2,7 @@ using ExChart.Engine;
 
 namespace ExGrid.Docs.Examples.Chart;
 
-/// <summary>Two charts that say what happened: a desk's risk and P&amp;L with the year's events over both, and a yield under a year of auctions.</summary>
+/// <summary>Three charts that say what happened: a desk's risk and P&amp;L with the year's events over both, a yield under a year of auctions, and a fund's flows with notes on two of its bars.</summary>
 public static class EventfulYear
 {
     private static readonly DateOnly Start = new(2026, 1, 2);
@@ -40,6 +40,24 @@ public static class EventfulYear
     {
         EventMarks = [.. Enumerable.Range(0, 26).Select(i => On(Start.AddDays(11 + 14 * i), $"{Tenors[i % Tenors.Length]} auction"))],
     };
+
+    /// <summary>
+    /// What came into a fund and what left it, a quarter. An event that names a series frames that series' bar, and its dot stands over the
+    /// bar and not over the quarter; one that names none is about the quarter.
+    /// </summary>
+    public static readonly ChartDefinition Flows = new(ChartAxis.Categories(["Q1 2025", "Q2 2025", "Q3 2025", "Q4 2025", "Q1 2026", "Q2 2026"], "Quarter"),
+        [Money("in", "Subscriptions", [42, 38, 51, 47, 95, 44]), Money("out", "Redemptions", [18, 24, 83, 21, 26, 30])])
+    {
+        EventMarks =
+        [
+            new(2, "One client left") { Series = "out", Tone = ReferenceTone.Negative, Text = "A pension fund moved 60M to its own desk. Without it redemptions were 23M." },
+            new(3, "Fee cut") { Text = "From 45 to 38 basis points a year." },
+            new(4, "New share class") { Series = "in", Tone = ReferenceTone.Positive, Text = "A share class in yen brought 52M in its first quarter." },
+        ],
+    };
+
+    private static ChartSeries Money(string id, string name, double[] millions) =>
+        ChartSeries.Of(id, name, SeriesKind.Amount, [.. millions.Select((v, i) => new ChartPoint(i, ChartValue.Of(v)))]) with { FormatCode = "0\"M\"" };
 
     private static EventMark On(DateOnly day, string name) => new(day.DayNumber, name);
 
