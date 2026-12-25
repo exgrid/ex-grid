@@ -1,7 +1,7 @@
 // The key figures of a bound Board, as its views show them (ADR-0761): what draw_board's answer ends with, so that the
 // AI says the numbers the user is looking at. C#'s BoardFigures, held to the same words by the shared cases.
 
-import { buildScene, chartFigures, ChartRefusedError } from '@ex-grid/chart';
+import { buildScene, chartFigures, ChartRefusedError, periodStart } from '@ex-grid/chart';
 import { aggregatePartsOf, AggregateAccumulator, jsonDoubleText, type Aggregation, type SnapshotColumn } from '@ex-grid/data';
 import { computeSnapshotPivot, createPivotLayout, type PivotLayout, type PivotReport } from '@ex-grid/pivot-engine';
 import { valueJson } from './board-output';
@@ -220,17 +220,29 @@ function header(report: PivotReport, at: number): string {
     return [...spans, elementAt(report.valueColumns, at).header].map(label).join(' / ');
 }
 
+// Where the chart's range begins and ends: a period is counted back from the last position its series hold (ADR-0939), as the chart counts it.
+function stretchOf({ range, reading: { definition } }: BoundChartView): { readonly from?: number | undefined; readonly to?: number | undefined } {
+    if (range === undefined) return {};
+    if (range.period === undefined || range.from !== undefined) return range;
+    let [first, last] = [Infinity, -Infinity];
+    for (const { points } of definition.series) for (const { x } of points) [first, last] = [Math.min(first, x), Math.max(last, x)];
+    if (first > last) return {};
+    const from = periodStart(range.period, last, definition.axis.clock);
+    return from <= first ? {} : { from, to: last };
+}
+
 function chart(view: BoundChartView): string {
     if (view.thinned) return `: ${elsewhere}`;
     if (view.refusal !== undefined) return `: not drawn. ${oneLine(view.refusal)}`;
     const { definition } = view.reading;
-    const { range, scale } = view;
+    const { scale } = view;
+    const { from, to } = stretchOf(view);
     let lines: readonly string[];
     try {
         lines = chartFigures(definition, buildScene(definition, { width: 800, height: 400 }, { view: {
             hidden: view.hiddenSeries,
-            ...(range?.from === undefined ? {} : { from: range.from }),
-            ...(range?.to === undefined ? {} : { to: range.to }),
+            ...(from === undefined ? {} : { from }),
+            ...(to === undefined ? {} : { to }),
             ...(scale === undefined ? {} : { scale }),
         } }));
     } catch (error) { // oxlint-disable-line ex-grid/no-catch -- ADR-0761: a chart its definition refuses is said in the answer, as sayBoard says it; anything else is rethrown

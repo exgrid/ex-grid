@@ -1600,6 +1600,25 @@
       ]
     },
     {
+      "name": "ADR-0761: bars read against a target are said to an AI by their figures, and by where they are above and below it",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Repo", "Credit", "XVA", "FX"]},
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [[0, 5.4], [1, 9], [2, 3.1], [3, 1], [4, 2]],
+            "target": {"name": "Limit", "values": [[0, 5], [1, 6], [2, 4], [3, 3], [4, 2]]}
+          }
+        ]
+      },
+      "figures": {"metrics": {"width": 600, "height": 300}, "view": {}},
+      "expect": [{"at": "$", "is": [
+          "Exposure: 5 values, first 5.4 at Rates, last 2 at FX, least 1 at XVA, greatest 9 at Repo. Exposure against Limit at 5 positions: above at 2, the most 3 at Repo; below at 2, the most -2 at XVA; equal at 1."
+        ]}]
+    },
+    {
       "name": "ADR-0909: of one position each way, the difference, exactly",
       "definition": {
         "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit"]},
