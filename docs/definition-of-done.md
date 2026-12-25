@@ -504,6 +504,11 @@ The grid renders the filter UI and never evaluates a filter.
 | **FL-39** | MUST | The panel opens holding the conditions in force, adds and removes conditions and groups by keyboard alone, and OK asks for the group it shows; Cancel and Escape ask for nothing (ADR-0855) | Layer 2; layer 3 on both hosts | the Filter the source holds |
 | **FL-40** | MUST | A value missing or not of its column is refused where it was typed, announced, and nothing is applied until every one reads (ADR-0855) | Layer 2 | the message, and the Filter |
 | **FL-41** | MUST | A condition the panel's fields cannot say is shown in words and kept as it was; a period in a group is renewed as the day turns (ADR-0855) | Layer 2 | the Filter after OK |
+| **FL-42** | MUST | The Column Panel lists every Column Choice, the hidden ones beside those they share their groups with, and OK reports the columns shown, the order of all and the pinned count once; a required column stays shown; Cancel and Escape report nothing (ADR-0856) | Layers 1 and 2; layer 3 on both hosts | the rows listed, and the one report |
+| **FL-43** | MUST | A column, or a group whole, moves past one neighbour by drag, by its buttons and by Alt+arrow, inside its own group and on its own side of the pinned boundary, the keyboard with it, and where it stands is said (ADR-0856) | Layers 1 and 2; layer 3 for the drag | the order after each |
+| **FL-44** | MUST | A grid given other columns, another order or other choices while the Column Panel stands closes it, and nothing is reported (ADR-0856) | Layer 2 | the panel gone, no report |
+| **FL-45** | MUST | No column shown is refused in the panel and announced (ADR-0856) | Layer 2 | the message, no report |
+| **FL-46** | MUST | The Column Panel's search lists the columns found; the check over them changes those alone, and nothing moves (ADR-0856) | Layer 2 | the columns reported |
 
 ---
 

@@ -58,6 +58,9 @@ export interface GridHandle<Row> {
      * must be in some column the grid shows, as it is displayed. The source is handed its Filter with the Search beside
      * the columns' own conditions; a text of no word takes the Search away. Throws where no column can be searched. */
     search(text: string): void;
+    /** Opens the Column Panel (ADR-0856), as the column menu's `Columns…` does, for a button of the Consumer's own. An open edit is
+     * committed first: false, and nothing opened, where it could not be. Throws where no `columnChoices` are declared. */
+    openColumnPanel(): boolean;
     /** Hands the keyboard to the grid: to the field an open edit is typed in, else to where the grid takes keys
      * (ADR-0080). A Consumer's control beside the grid, such as a Sheet's tabs, gives it back with this. */
     focus(): void;
@@ -195,6 +198,7 @@ export function createGrid<Row>(element: HTMLElement, options: GridOptions<Row>)
         },
         readEditText: () => view.readEditText(),
         search: (text: string) => { view.search(text); },
+        openColumnPanel: () => view.openColumnPanel(),
         focus: () => { view.focus(); },
         returnKeyboard: (from?: Element) => { view.returnKeyboard(from); },
         announce: (sentence: string) => { view.announce(sentence); },

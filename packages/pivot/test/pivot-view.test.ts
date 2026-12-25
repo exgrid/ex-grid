@@ -162,6 +162,7 @@ class GridStandIn {
             showNewView: () => { throw new Error('The pivot shows no new view.'); },
             readEditText: () => { throw new Error('The pivot reads no edit text.'); },
             search: () => { throw new Error('The pivot searches no grid.'); },
+            openColumnPanel: () => { throw new Error('The pivot opens no Column Panel of its grid.'); },
             focus: () => {
                 // The report's grid alone, once what a header's dropdown opened has closed (ADR-0912).
                 if (element !== this.element) throw new Error('The pivot focuses no details grid.');

@@ -139,6 +139,10 @@ import { FilterRow, type FilterRowField, type FilterRowOptions } from './filter-
 import { FilterBuilderBand, FilterBuilderPanel, type FilterBuilderOptions } from './filter-builder';
 import { groupSummary, type FilterBuilderColumn } from '../chrome/filter-builder-model';
 import { filterBuilderLabelIds } from '../chrome/filter-builder-words';
+import { ColumnPanel } from './column-panel';
+import { columnPanelDeclaration, type ColumnPanelDeclaration, type ColumnPanelOptions } from './column-choice';
+import { columnPanelEntries } from '../chrome/column-panel-model';
+import { columnPanelLabelIds } from '../chrome/column-panel-words';
 import { conditionsOf, mapFilterSpecs, type FilterGroup } from '../query/filter-group';
 import { SearchBox, type SearchBoxOptions } from './search-box';
 import { FormulaBar, formulaBarDeclarations, type FormulaBarDeclarations, type FormulaBarHooks, type FormulaBarOptions } from './formula-bar';
@@ -456,7 +460,7 @@ export interface FontProblem {
 }
 
 /** What a grid is drawn from. Rows reach it only through a Grid Source; `rows` is `GridSource.from(rows)`. */
-export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptions<Row>, GroupPanelOptions, SearchBoxOptions, FilterRowOptions, FilterBuilderOptions {
+export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptions<Row>, GroupPanelOptions, SearchBoxOptions, FilterRowOptions, FilterBuilderOptions, ColumnPanelOptions {
     /** The columns, in display order. */
     readonly columns: readonly GridColumn<Row>[];
     /** Where the rows come from. Exactly one of `source` and `rows` is given. */
@@ -1445,6 +1449,7 @@ interface Taken<Row> {
     readonly grouping: GroupPanelDeclarations | undefined;
     readonly showSearchBox: boolean;
     readonly showFilterBuilder: boolean;
+    readonly columnPanel: ColumnPanelDeclaration | undefined;
     readonly showFilterRow: boolean;
     readonly referenceOutlines: ReferenceOutlineOptions;
     readonly point: PointOptions;
@@ -2705,6 +2710,9 @@ export class GridView<Row> {
     #showSearchBox = false;
     readonly #builderBand: FilterBuilderBand;
     #showFilterBuilder = false;
+    #columnPanel: ColumnPanelDeclaration | undefined;
+    // What the Column Panel that stands was opened on (ADR-0856): the choices, the columns and the pinned count.
+    #columnPanelOn: { readonly frame: HTMLElement; readonly on: string } | undefined;
     // The Filter Row, in the scroll content only while it is declared, and the column whose field Tab owes the keyboard
     // once the pass that reveals it has painted it (ADR-0853).
     readonly #filterRow: FilterRow;
@@ -3885,7 +3893,7 @@ export class GridView<Row> {
             onPinnedCountChanged: options.onPinnedCountChanged, onParentWithoutHeight: options.onParentWithoutHeight, onHeaderGroupToggled: options.onHeaderGroupToggled, rowToggle, culture, temporal,
             fontKey, onFontProblem: options.onFontProblem,
             onReplace: options.onReplace, findMatch: options.findMatch, findError: options.findError, countErrors: options.countErrors, findsHeaders: options.findsHeaders !== false,
-            cellPaint: CellPaint.take(options, this.#cellPaint), headerClickSelects: headerClickSelects === true, formulaBar, grouping, showSearchBox: showSearchBox === true, showFilterBuilder: showFilterBuilder === true, showFilterRow: filterPx > 0,
+            cellPaint: CellPaint.take(options, this.#cellPaint), headerClickSelects: headerClickSelects === true, formulaBar, grouping, showSearchBox: showSearchBox === true, showFilterBuilder: showFilterBuilder === true, columnPanel: columnPanelDeclaration(options, columns.map(({ column: { name } }) => name)), showFilterRow: filterPx > 0,
             rowHeadings: options.rowHeadings, rowHeadingGaps: options.rowHeadingGaps, rowNumber: options.rowNumber, rowHeadingWidth: options.rowHeadingWidth, hideHeader: hideHeader === true,
             dataEdge: options.dataEdge, ...summary, referenceOutlines: referenceOutlineOptions(options),
             point: pointOptions(options), completeEditorText: checkedCompleteEditorText(options), pointedAt: checkedPointedAt(options.pointedAt),
@@ -4189,6 +4197,7 @@ export class GridView<Row> {
         this.#hideColumnMenu = taken.hideColumnMenu;
         this.#showSearchBox = taken.showSearchBox;
         this.#showFilterBuilder = taken.showFilterBuilder;
+        this.#columnPanel = taken.columnPanel;
         this.#showFilterRow = taken.showFilterRow;
         this.#headerDisplay = taken.headerDisplay;
         this.#onColumnHidden = taken.onColumnHidden;
@@ -4253,6 +4262,9 @@ export class GridView<Row> {
             popover.panel.showReplace(false);
             if (held) popover.panel.focusField();
         }
+        // A Column Panel answers for the columns it was opened on: over others it closes, as a Cancel (ADR-0856).
+        const columnPanel = this.#standingColumnPanel;
+        if (columnPanel !== undefined && columnPanel.on !== this.#columnPanelSubject()) this.#closePopover(true);
         this.#renewPeriods();
     }
 
@@ -10014,6 +10026,47 @@ export class GridView<Row> {
         panel.focusFirst();
     }
 
+    // The declarations a Column Panel is opened on, as text to compare: the choices, the columns in their order and the pinned count.
+    #columnPanelSubject(): string {
+        return JSON.stringify([this.#columnPanel?.choices, this.#columns.map(({ column: { name } }) => name), this.#styles.geometry.requestedPinnedCount]);
+    }
+
+    // The Column Panel that stands, and what it was opened on; none once its frame is no longer the popover.
+    get #standingColumnPanel(): { readonly on: string } | undefined {
+        const standing = this.#columnPanelOn;
+        return standing !== undefined && this.#popover?.element === standing.frame ? standing : undefined;
+    }
+
+    /**
+     * Opens the Column Panel (ADR-0856), as the column menu's `Columns…` does: an open edit is committed first. False where the
+     * edit could not be, and the panel does not open. Throws where no `columnChoices` are declared.
+     */
+    openColumnPanel(): boolean {
+        if (this.#destroyed) throw new Error('This grid was destroyed.');
+        const declared = this.#columnPanel;
+        if (declared === undefined) throw new Error('The Column Panel shows the columns a grid could show: declare columnChoices and onColumnsChosen (ADR-0856).');
+        this.#answered += 1;
+        this.#invalidate();
+        if (this.#pointedAtNow() || !this.#commitEdit()) return false;
+        const panel = new ColumnPanel(this.#root.ownerDocument, {
+            id: `${this.#ids}columns`,
+            entries: columnPanelEntries(declared.choices, this.#columns.map(({ column: { name } }) => name), this.#styles.geometry.requestedPinnedCount),
+            words: id => this.#labelOf(id),
+            apply: chosen => {
+                this.#closePopover(true);
+                this.#columnPanel?.heard(chosen);
+            },
+            cancel: () => { this.#closePopover(true); },
+            say: words => { this.#sayRefusal(words); },
+        });
+        this.#standFrame(() => panel.element, this.#labelOf(columnPanelLabelIds.title), true);
+        const frame = this.#popover?.element;
+        if (frame === undefined) throw new Error('Internal: the Column Panel stands in no frame.');
+        this.#columnPanelOn = { frame, on: this.#columnPanelSubject() };
+        panel.focusFirst();
+        return true;
+    }
+
     // The band says the conditions in force, whoever set them: the panel, code, or a view brought back.
     #paintFilterBuilder(): void {
         const { element: band } = this.#builderBand;
@@ -11367,6 +11420,8 @@ export class GridView<Row> {
                     this.#groupBy(by === undefined || by.includes(name) ? undefined : [...by, name]);
                 })]),
             ...this.#computedCommands(name, declared.computed),
+            // Every column the Consumer could show, where it names them (ADR-0856).
+            ...(this.#columnPanel === undefined ? [] : [coreCommand(gridCommandIds.columns, true, () => { this.openColumnPanel(); })]),
             // ExGrid's explicit column selection, for an input with no Shift+click (ADR-0045 Q16, ADR-0700 section 10).
             coreCommand(gridCommandIds.selectColumn, true, () => { this.#selectWholeColumn(name); }),
             // While touch is the input, the header's drags start here, from a handle the menu stands (ADR-0700 section 10).

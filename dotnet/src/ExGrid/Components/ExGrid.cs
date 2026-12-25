@@ -243,6 +243,13 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
     [Parameter] public bool ShowFilterBuilder { get; set; }
 
     /// <summary>
+    /// Every column the user can show, those shown now and those hidden (ADR-0856): the column menu then offers
+    /// <em>Columns…</em>, which opens the Column Panel, where the user shows, hides and orders them in one place. Each of
+    /// <see cref="Columns"/> is one of them. Set together with <see cref="OnColumnsChosen"/>.
+    /// </summary>
+    [Parameter] public IReadOnlyList<ColumnChoice>? ColumnChoices { get; set; }
+
+    /// <summary>
     /// Hears Enter in the Name Box (ADR-0051): the text the user typed there. The Consumer resolves it to a position,
     /// the grid reads no address, and places the Selection and the Focus with <see cref="PlaceSelectionAsync(SelectionRange, CellPosition, int)"/>
     /// (ADR-0050, item 4). The keyboard is the grid's again as Enter is typed.
@@ -282,6 +289,10 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
 
     /// <summary>Hears the columns' order after a header drag (ADR-0032): the Consumer reorders them.</summary>
     [Parameter] public EventCallback<IReadOnlyList<string>> OnColumnOrderChanged { get; set; }
+
+    /// <summary>Hears the columns chosen in the Column Panel, once, when it is accepted (ADR-0856): the Consumer sets
+    /// <see cref="Columns"/> and <see cref="PinnedColumnCount"/> by them. Set together with <see cref="ColumnChoices"/>.</summary>
+    [Parameter] public EventCallback<ColumnsChosen> OnColumnsChosen { get; set; }
 
     /// <summary>Hears Hide from the column menu: the Consumer leaves the column out.</summary>
     [Parameter] public EventCallback<string> OnColumnHidden { get; set; }
@@ -1322,6 +1333,24 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
             json.WriteNumber("copyCellCap", copyCap);
         if (PasteByteCap is { } pasteCap)
             json.WriteNumber("pasteByteCap", pasteCap);
+        if (ColumnChoices is { } choices)
+        {
+            json.WriteStartArray("columnChoices");
+            foreach (var choice in choices)
+            {
+                json.WriteStartObject();
+                json.WriteString("name", choice.Name);
+                if (choice.Header is { } header)
+                    json.WriteString("header", header);
+                json.WriteStartArray("groups");
+                foreach (var label in choice.Groups)
+                    json.WriteStringValue(label);
+                json.WriteEndArray();
+                json.WriteBoolean("required", choice.Required);
+                json.WriteEndObject();
+            }
+            json.WriteEndArray();
+        }
         if (HeaderGroups is { } groups)
         {
             json.WriteStartArray("headerGroups");
@@ -1459,6 +1488,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         yield return ("computedColumnChanged", OnComputedColumnChanged.HasDelegate);
         yield return ("columnOrderChanged", OnColumnOrderChanged.HasDelegate);
         yield return ("groupedByChanged", OnGroupedByChanged.HasDelegate);
+        yield return ("columnsChosen", OnColumnsChosen.HasDelegate);
         yield return ("columnHidden", OnColumnHidden.HasDelegate);
         yield return ("pinnedCountChanged", OnPinnedCountChanged.HasDelegate);
         yield return ("headerGroupToggled", OnHeaderGroupToggled.HasDelegate);
@@ -2536,6 +2566,12 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
             {
                 var groupedBy = ScriptJson.Texts(payload);
                 return () => OnGroupedByChanged.InvokeAsync(groupedBy);
+            }
+            case "columnsChosen":
+            {
+                var chosen = new ColumnsChosen(
+                    ScriptJson.Texts(payload.GetProperty("columns")), ScriptJson.Texts(payload.GetProperty("order")), payload.GetProperty("pinnedCount").GetInt32());
+                return () => OnColumnsChosen.InvokeAsync(chosen);
             }
             case "columnHidden":
             {

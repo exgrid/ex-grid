@@ -269,6 +269,14 @@ export interface ChoiceEditor<Row> {
 }
 
 // @public
+export interface ColumnChoice {
+    readonly groups?: readonly string[];
+    readonly header?: string;
+    readonly name: string;
+    readonly required?: boolean;
+}
+
+// @public
 export interface ColumnCondition {
     readonly column: string;
     readonly spec: FilterSpec;
@@ -288,6 +296,35 @@ export const columnEditorLabelIds: Readonly<{
     readonly nextMonth: 'column-editor-next-month';
     readonly moreChoices: 'column-editor-more-choices';
 }>;
+
+// @public
+export const columnPanelLabelIds: Readonly<{
+    readonly title: 'column-panel-title';
+    readonly search: 'column-panel-search';
+    readonly all: 'column-panel-all';
+    readonly pinned: 'column-panel-pinned';
+    readonly scrolling: 'column-panel-scrolling';
+    readonly moveUp: 'column-panel-move-up';
+    readonly moveDown: 'column-panel-move-down';
+    readonly moved: 'column-panel-moved';
+    readonly noneFound: 'column-panel-none-found';
+    readonly noneShown: 'column-panel-none-shown';
+    readonly apply: 'column-panel-apply';
+    readonly cancel: 'column-panel-cancel';
+}>;
+
+// @public
+export interface ColumnPanelOptions {
+    readonly columnChoices?: readonly ColumnChoice[];
+    readonly onColumnsChosen?: (chosen: ColumnsChosen) => void;
+}
+
+// @public
+export interface ColumnsChosen {
+    readonly columns: readonly string[];
+    readonly order: readonly string[];
+    readonly pinnedCount: number;
+}
 
 // @public
 export interface ColumnsWithComputed<Row> {
@@ -1157,6 +1194,7 @@ export const gridCommandIds: Readonly<{
     readonly addComputedColumn: 'add-computed-column';
     readonly editComputedColumn: 'edit-computed-column';
     readonly removeComputedColumn: 'remove-computed-column';
+    readonly columns: 'columns';
     readonly selectColumn: 'select-column';
     readonly resizeColumn: 'resize-column';
     readonly moveColumn: 'move-column';
@@ -1460,6 +1498,7 @@ export interface GridHandle<Row> {
     holdSettled(): () => void;
     inOrder(handling: (turn: GridTurn) => void | PromiseLike<void>): Promise<void>;
     keyName(event: KeyboardEvent): string;
+    openColumnPanel(): boolean;
     openPopover(content: (context: GridPopoverContext) => HTMLElement, label: string, closed?: () => void, place?: GridPopoverPlace): boolean;
     placeMatch(cell: CellPosition, rowSequenceVersion: number): boolean;
     placeSelection(ranges: SelectionRange | readonly SelectionRange[], focus: CellPosition, rowSequenceVersion: number): boolean;
@@ -1651,7 +1690,7 @@ export function gridNumberOf(value: SnapshotDecimal): number;
 // Warning: (ae-forgotten-export) The symbol "FilterBuilderOptions" needs to be exported by the entry point index.d.ts
 //
 // @public
-export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptions<Row>, GroupPanelOptions, SearchBoxOptions, FilterRowOptions, FilterBuilderOptions {
+export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptions<Row>, GroupPanelOptions, SearchBoxOptions, FilterRowOptions, FilterBuilderOptions, ColumnPanelOptions {
     readonly ariaLabel?: string;
     readonly cellMessage?: (row: Row, column: GridColumn<Row>) => string | undefined | PromiseLike<string | undefined>;
     readonly cellMetrics?: CellTextMetrics;

@@ -313,6 +313,45 @@
                      Files="@(["Examples/Grid/Position.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="Every column in one panel">
+        <p>
+            The column menu hides a column, and the grid cannot bring it back: it only knows the columns you hand it. Name every column
+            the user may show in <code>ColumnChoices</code> (<code>columnChoices</code> in React), and the menu gains
+            <em>Columns…</em>, a panel that lists them all, the hidden ones in their places.
+        </p>
+        <ul>
+            <li>
+                <strong>One answer.</strong> <em>OK</em> raises <code>OnColumnsChosen</code> once, with the columns to show in
+                order, how many of them are pinned, and the order of every choice. Hand <code>ColumnChoices</code> back in that order and a
+                hidden column keeps its place. <em>Cancel</em> and <kbd>Esc</kbd> raise nothing.
+            </li>
+            <li>
+                <strong>Groups stay whole.</strong> Give each choice the labels of its Header Groups in <code>Groups</code>, outermost
+                first. Its members move among themselves, the group moves as one, and nothing crosses the pinned boundary.
+            </li>
+            <li>
+                <strong>A column can be required.</strong> With <code>Required</code> it moves but cannot be hidden. The last column shown
+                can never be hidden either.
+            </li>
+            <li>
+                <strong>Moving.</strong> Drag the dots, press the arrows, or press <kbd>Alt</kbd>+<kbd>↑</kbd> and
+                <kbd>Alt</kbd>+<kbd>↓</kbd> on a row. <kbd>↑</kbd> and <kbd>↓</kbd> go from row to row and <kbd>Space</kbd> shows or hides.
+                The search field finds a column by its name or its group's; nothing moves while it holds words.
+            </li>
+            <li>
+                <strong>Your own button.</strong> <code>OpenColumnPanelAsync()</code> on the grid's reference
+                (<code>openColumnPanel()</code> on the handle in React) opens the same panel.
+            </li>
+        </ul>
+        <DocsExample Title="Every column in one panel" Builtin="typeof(ColumnChooser)" Mud="typeof(ColumnChooserMud)"
+                     Files="@(["Examples/Grid/Position.cs"])" />
+        <p>
+            Every column the grid is given must be among the choices, or the grid refuses them by name. When you hand it other columns
+            while the panel is open, the panel closes and raises nothing. The words are
+            <code>ColumnPanelLabelIds</code> (<code>columnPanelLabelIds</code>).
+        </p>
+    </DocsSection>
+
     <DocsSection Title="Keeping a view">
         <p>
             The columns a user shows, their order, their widths, how many are pinned, the sort and the filter are

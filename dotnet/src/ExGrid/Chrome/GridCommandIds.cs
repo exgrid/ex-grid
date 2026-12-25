@@ -60,6 +60,10 @@ public static class GridCommandIds
     /// disabled while another Computed Column of the grid reads it.</summary>
     public const string RemoveComputedColumn = "remove-computed-column";
 
+    /// <summary>Opens the Column Panel, which shows, hides and orders every column in one place; shown where the grid is
+    /// given <c>ColumnChoices</c> (ADR-0856). Its words are <see cref="ColumnPanelLabelIds"/>.</summary>
+    public const string Columns = "columns";
+
     /// <summary>Selects the whole column: ExGrid's explicit column selection, for an input with no Shift+click
     /// (ADR-0700 section 10).</summary>
     public const string SelectColumn = "select-column";

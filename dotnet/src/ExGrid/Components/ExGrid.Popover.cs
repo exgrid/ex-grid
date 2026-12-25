@@ -90,6 +90,30 @@ public sealed partial class ExGrid<TRow>
         });
     }
 
+    /// <summary>Opens the Column Panel (ADR-0856), as the column menu's <em>Columns…</em> does, for a button of the
+    /// Consumer's own. An open edit is committed first.</summary>
+    /// <returns>True once the panel is open; false where an open edit could not be committed, or the grid is disposed.</returns>
+    /// <exception cref="InvalidOperationException">The grid is not attached yet, or <see cref="ColumnChoices"/> is not set.</exception>
+    public Task<bool> OpenColumnPanelAsync()
+    {
+        if (ColumnChoices is null)
+            throw new InvalidOperationException("The Column Panel shows the columns a grid could show: set ColumnChoices and OnColumnsChosen (ADR-0856).");
+        var grid = Attached("opens no Column Panel");
+        return Dispatched(async () =>
+        {
+            if (_disposed)
+                return false;
+            try
+            {
+                return await grid.InvokeAsync<bool>("openColumnPanel");
+            }
+            catch (Exception ex) when (_disposed && ex is JSDisconnectedException or JSException or ObjectDisposedException or OperationCanceledException)
+            {
+                return false;
+            }
+        });
+    }
+
     /// <summary>Closes the Consumer's popover where it stands (ADR-0050 item 16), and the keyboard returns to the grid.
     /// A popover of the grid's own opened since stays.</summary>
     /// <returns>A task that completes once the request has been made.</returns>

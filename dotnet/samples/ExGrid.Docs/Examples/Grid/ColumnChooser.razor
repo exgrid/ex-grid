@@ -1,0 +1,59 @@
+@using System.Globalization
+@using ExGrid.Columns
+
+<div style="display: flex; gap: 12px; align-items: center; margin-bottom: 12px; font-size: 14px">
+    <button type="button" @onclick="() => _grid.OpenColumnPanelAsync()">Columns…</button>
+    <span>@_columns.Count of @All.Length shown</span>
+</div>
+<ExGrid @ref="_grid" TRow="Position" Source="_source" Columns="_columns" HeaderGroups="_groups" PinnedColumnCount="_view.PinnedCount"
+        ColumnChoices="_choices" OnColumnsChosen="Show" ViewportHeight="400" ViewportWidth="ViewportSize.Stretch" />
+
+@code {
+    private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+
+    private static readonly GridColumn<Position>[] All =
+    [
+        new("Id", ColumnType.Number, p => p.Id, align: CellAlign.Left),
+        new("Instrument", ColumnType.Text, p => p.Instrument, width: Fixed(120)),
+        new("Desk", ColumnType.Text, p => p.Desk, width: Fixed(100)),
+        new("Trader", ColumnType.Text, p => p.Trader, width: Fixed(110)),
+        new("Quantity", ColumnType.Number, p => p.Quantity, format: v => ((int)v).ToString("N0", Invariant)),
+        new("Cost", ColumnType.Number, p => p.Cost, format: v => ((decimal)v).ToString("N2", Invariant)),
+        new("Price", ColumnType.Number, p => p.Price, format: v => ((decimal)v).ToString("N2", Invariant)),
+        new("Pnl", ColumnType.Number, p => p.Pnl, header: "P&L", width: Fixed(132), format: v => ((decimal)v).ToString("N2", Invariant)),
+        new("LimitUsed", ColumnType.Number, p => p.LimitUsed, header: "Limit used", format: v => ((double)v).ToString("0%", Invariant)),
+        new("TradeDate", ColumnType.Date, p => p.TradeDate, header: "Trade date", dateType: DateType.DateOnly),
+        new("Hedged", ColumnType.Boolean, p => p.Hedged),
+    ];
+
+    private static readonly string[] Valuation = ["Quantity", "Cost", "Price", "Pnl", "LimitUsed"];
+
+    private readonly InMemoryGridSource<Position> _source = GridSource.From(Position.Sample());
+
+    private ExGrid<Position> _grid = default!;
+
+    // What is shown, every column's place and how many are pinned are yours to hold; the panel answers with all three at once.
+    private ColumnsChosen _view = new(["Id", "Instrument", "Desk", "Quantity", "Price", "Pnl", "TradeDate"], [.. All.Select(c => c.Name)], PinnedCount: 2);
+    private IReadOnlyList<GridColumn<Position>> _columns = [];
+    private IReadOnlyList<ColumnChoice> _choices = [];
+    private IReadOnlyList<HeaderGroup> _groups = [];
+
+    protected override void OnInitialized() => Show(_view);
+
+    private void Show(ColumnsChosen view)
+    {
+        _view = view;
+        _columns = [.. view.Columns.Select(Declared)];
+        _choices = [.. view.Order.Select(name => new ColumnChoice(name, Declared(name).Header)
+        {
+            Required = name == "Id",
+            Groups = Valuation.Contains(name) ? ["Valuation"] : [],
+        })];
+        // A group may only name columns that are shown.
+        _groups = Valuation.Intersect(view.Columns).ToArray() is { Length: > 0 } shown ? [new HeaderGroup("Valuation", shown)] : [];
+    }
+
+    private static GridColumn<Position> Declared(string name) => All.Single(c => c.Name == name);
+
+    private static ColumnWidthSpec Fixed(double px) => new(ColumnWidth.Fixed(px));
+}
