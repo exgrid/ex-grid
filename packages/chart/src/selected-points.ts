@@ -3,9 +3,11 @@
 import { stackOf, standsBeside } from './bars';
 import type { ChartDefinition } from './definition';
 import { pointAt } from './held';
-import type { ChartAxis, ChartProfile, ChartSeries } from './model';
+import type { ChartAxis, ChartPart, ChartProfile, ChartSeries } from './model';
 import { defined, elementAt } from './must';
 import { lowerBound } from './numbers';
+import type { PlacedPart } from './part-layout';
+import { writePath } from './parts';
 import { bandsOf, dotAt, heightsOf, isInBox, linePlace, profilesOf, type PlacedProfiles } from './profiles';
 import { onAxis, standingIn, yOf, type ChartScene, type PanelScene, type SeriesPiece } from './scene';
 import { heightOfPoint } from './series-drawing';
@@ -45,6 +47,9 @@ export interface PointBox {
 function holds(s: ChartSeries, i: number): boolean {
     if (s.profiles !== undefined) {
         return elementAt(s.profiles, i).values.some(v => v !== null);
+    }
+    if (s.parts !== undefined) {
+        return elementAt(s.parts, i).value !== null;
     }
     const { y, part } = elementAt(s.points, i);
     const span = s.spans?.[i];
@@ -149,10 +154,15 @@ export function carriedPoints(before: ChartAxis, after: ChartAxis, selected: rea
     }));
 }
 
-/** What stands of `selected` when a chart of Profiles gives way to another (ADR-0949): a row found by its Row Key, and one known by its place alone where the same row is still there. */
+/** What stands of `selected` when a chart of Profiles or of Parts gives way to another (ADR-0949, ADR-0950): a row or a part found by its Row Key, and one known by its place alone where the same is still there. */
 export function carriedRows(before: ChartDefinition, after: ChartDefinition, selected: readonly SelectedPoint[]): readonly SelectedPoint[] {
     const at = ({ series }: ChartDefinition, { seriesId, position }: SelectedPoint): ChartProfile | undefined => series.find(s => s.id === seriesId)?.profiles?.[position];
+    const partOf = ({ series }: ChartDefinition, { seriesId, position }: SelectedPoint): ChartPart | undefined => series.find(s => s.id === seriesId)?.parts?.[position];
     return Object.freeze(selected.filter(p => {
+        const [there, here] = [partOf(before, p), partOf(after, p)];
+        if (there !== undefined && here !== undefined && writePath(there.path) === writePath(here.path)) {
+            return true;
+        }
         const [was, is] = [at(before, p), at(after, p)];
         return p.row !== undefined || (was !== undefined && is !== undefined && was.name === is.name && was.values.length === is.values.length && was.values.every((v, i) => v === is.values[i]));
     }));
@@ -190,6 +200,12 @@ export function pointsOfMark(definition: ChartDefinition, scene: ChartScene, mar
         const at = place(i);
         return at !== null && pixel(at.x, at.y) === own;
     })]]);
+}
+
+/** The parts in a branch of a chart of Parts, or a part's own (ADR-0950), those without a value left out. */
+export function pointsOfNode(definition: ChartDefinition, { seriesId, points }: PlacedPart): ChosenPoints {
+    const s = seriesOf(definition, seriesId);
+    return chosen([[seriesId, new Set(points.filter(i => holds(s, i)))]]);
 }
 
 /** The points under a cell of a heat map: one, or those of the positions its column is of (ADR-0906). */

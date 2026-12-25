@@ -59,10 +59,10 @@ _Avoid_: chart panel (a chart's panels are parts of one chart), chart window, fl
 **Series Kind**:
 What a series' numbers are — a **Level** at an instant, a **Rate over an interval**, an **Amount
 per period**, an **Amount**, a **Change**, a **Price Range**, a **Distribution**, a **Span**, an **Observation** (one thing measured on
-two quantities, a scatter's point), or a **Profile** (one thing measured on several) — declared by the Consumer for every series, and what decides how it is
+two quantities, a scatter's point), a **Profile** (one thing measured on several), or a **Part** (a quantity that adds up, in a tree of names) — declared by the Consumer for every series, and what decides how it is
 drawn: a line only for a Level, a step for a Rate or an Amount per period, a bar from zero for an Amount and
 one from where the last ended for a Change, a candle for a Price Range, a box for a Distribution, a range or a pair for a Span, an unjoined marker for an Observation, a line
-across the scales of its quantities or a dot in a plot of every two for a Profile
+across the scales of its quantities or a dot in a plot of every two for a Profile, a rectangle or an arc as large as its value for a Part
 ([ADR-0253](./docs/adr/0253-every-series-declares-its-series-kind-and-its-drawing-follows.md),
 [ADR-0290](./docs/adr/0290-a-scatter-is-a-series-of-observations-each-a-row.md)).
 _Avoid_: chart type (a series kind is the data's, not the drawing's), series type
@@ -185,6 +185,13 @@ its own. The chart's axis names the quantities, its **columns**; the row is a li
 **matrix**. It stands at no position: what a selection names is the row
 ([ADR-0949](./docs/adr/0949-a-row-read-on-several-columns-is-a-line-across-their-scales-or-a-dot-in-every-pair-of-them.md)).
 _Avoid_: parallel coordinates, scatter matrix, splom in the API (a kind is the data's, not the drawing's), dimension (a column, as in a grid), exposure profile (a curve over time, whose Series Kind is a Level)
+
+**Part**:
+A Series Kind whose value is a quantity that adds up with the others to one whole, and whose place is a path of names in a tree: a market value by asset
+class, desk and issuer. The chart's axis names the **levels**, outermost first; a series is a **branch** of the first level, and what a branch comes to is the
+sum of its parts. Drawn as a **treemap**, rectangles within rectangles, or as a **sunburst**, a ring a level
+([ADR-0950](./docs/adr/0950-a-part-stands-in-a-tree-of-names-and-is-read-by-its-area-or-its-angle.md)).
+_Avoid_: leaf, node in the API (a node is a tree or network chart's, with a position), segment (a stretch of a line), slice (a pie's), Stack (parts at one position of an axis)
 
 **Held Level**:
 A Level whose value stays as it is from one point to the next, until the next one or since the one before, and changes at once: a policy rate, a

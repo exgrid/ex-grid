@@ -34,3 +34,6 @@ says it.
 - Node and edge series join the Chart Spec's schema in its first version (ADR-0320).
 - Thinning ([ADR-0254](0254-past-the-plots-pixels-a-series-is-thinned-to-its-minimum-and-maximum.md)) does not apply to edges; a chart with more edges than the plot can show is a
   question for when one is measured, not answered here.
+
+*Note of 2026-12-25, [ADR-0950](./0950-a-part-stands-in-a-tree-of-names-and-is-read-by-its-area-or-its-angle.md):* a treemap is laid out by the chart. What was decided here stands for what says something: where a node lies may be a price or a date, so it is a column. Where a rectangle lies in a treemap says nothing, as where a slice lies in a circle does not, and no table has it
+to hand in.

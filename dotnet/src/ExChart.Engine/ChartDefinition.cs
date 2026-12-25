@@ -21,6 +21,7 @@ public sealed record ChartDefinition
         Notes = notes ?? [];
         Validate();
         Profiles = null;
+        Parts = null;
         ValidatePacked();
         if (Boxes.Refusal(Axis, Series) is { } inBoxes) throw new ChartRefusedException(inBoxes);
         Bars.CheckStacks(Series);
@@ -46,6 +47,7 @@ public sealed record ChartDefinition
             ArgumentNullException.ThrowIfNull(value);
             field = value;
             CheckProfiles(Profiles);
+            CheckParts(Parts);
             foreach (var line in value)
                 if (Engine.ReferenceLines.Refusal(line, Series) is { } refusal)
                     throw new ChartRefusedException(refusal);
@@ -76,6 +78,7 @@ public sealed record ChartDefinition
             ArgumentNullException.ThrowIfNull(value);
             field = value;
             CheckProfiles(Profiles);
+            CheckParts(Parts);
             foreach (var mark in value)
                 if (Engine.EventMarks.Refusal(mark, Axis, Series) is { } refusal)
                     throw new ChartRefusedException(refusal);
@@ -160,6 +163,18 @@ public sealed record ChartDefinition
         }
     }
 
+    /// <summary>How its Parts are drawn, and what their values are (ADR-0950): as a treemap where null is handed in; null for a chart that has none.</summary>
+    /// <exception cref="ChartRefusedException">The chart has no Parts, or they are not the parts of one whole.</exception>
+    public PartDrawing? Parts
+    {
+        get;
+        init
+        {
+            CheckParts(value);
+            field = Engine.Parts.Whole(value, Series);
+        }
+    }
+
     /// <summary>
     /// Appearance Keys that take their looks before those of its own series, in this order (ADR-0936): those of the whole this chart
     /// draws a part of, so that what is left of it looks as it did there. None by default.
@@ -208,7 +223,7 @@ public sealed record ChartDefinition
         var own = update.Own();
         var next = new ChartDefinition(Axis, Updates.Of(Series, Axis, own), own.Notes ?? Notes)
         {
-            ReferenceLines = own.ReferenceLines ?? ReferenceLines, AxisBreaks = AxisBreaks, EventMarks = own.EventMarks ?? EventMarks, StackLabels = StackLabels, PanelHeights = PanelHeights, Round = Round, HeatMap = HeatMap, Profiles = Profiles, FirstKeys = FirstKeys,
+            ReferenceLines = own.ReferenceLines ?? ReferenceLines, AxisBreaks = AxisBreaks, EventMarks = own.EventMarks ?? EventMarks, StackLabels = StackLabels, PanelHeights = PanelHeights, Round = Round, HeatMap = HeatMap, Profiles = Profiles, Parts = Parts, FirstKeys = FirstKeys,
         };
         Descent.Record(next, this, own);
         return next;
@@ -230,10 +245,17 @@ public sealed record ChartDefinition
             throw new ChartRefusedException(refusal);
     }
 
-    // Held whichever of them is said last (ADR-0902, ADR-0906, ADR-0945, ADR-0949).
+    private void CheckParts(PartDrawing? drawing)
+    {
+        if (Engine.Parts.Refusal(drawing, Axis, Series, new(ReferenceLines, EventMarks, AxisBreaks, Round, HeatMap, Profiles)) is { } refusal)
+            throw new ChartRefusedException(refusal);
+    }
+
+    // Held whichever of them is said last (ADR-0902, ADR-0906, ADR-0945, ADR-0949, ADR-0950).
     private void CheckDrawnAs()
     {
         CheckProfiles(Profiles);
+        CheckParts(Parts);
         if (ChartAxis.NavigatorRefusal(Axis.Navigator, Axis.Down, Round) is { } unnarrowed)
             throw new ChartRefusedException(unnarrowed);
         if (ChartAxis.CrosshairRefusal(Axis.Crosshair, Round, HeatMap) is { } unread)
@@ -386,6 +408,7 @@ public sealed record ChartDefinition
         { Kind: SeriesKind.PriceRange } => "is a Price Range, whose candles run across",
         { Kind: SeriesKind.Observation } => "is an Observation, which is turned by swapping its two columns",
         { Kind: SeriesKind.Profile } => "is a Profile, whose scales stand side by side",
+        { Kind: SeriesKind.Part } => "is a Part, which stands along no axis",
         _ => null,
     };
 

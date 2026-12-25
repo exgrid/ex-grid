@@ -164,7 +164,7 @@ export class ChartSync {
 export const groupOf = (sync: ChartSync): SyncGroup => groupIn(sync);
 
 /** Whether a chart is read along its axis, a position at a time, and not a mark, a cell or a slice at a time. */
-export const isReadAlong = (scene: ChartScene): boolean => !scene.scatter && scene.round === null && scene.heatMap === null;
+export const isReadAlong = (scene: ChartScene): boolean => !scene.scatter && scene.round === null && scene.heatMap === null && scene.parts === null;
 
 /** Whether one of two Dates axes holds days and the other the moments in them, so that they meet by the day (ADR-0816). */
 const meetByDay = (a: ChartAxis, b: ChartAxis): boolean => a.values === 'dates' && (a.clock === 'day') !== (b.clock === 'day');

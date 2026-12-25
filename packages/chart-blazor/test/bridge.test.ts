@@ -26,7 +26,7 @@ function series(overrides: Partial<WireSeries> = {}): WireSeries {
     return {
         id: 'bonds', name: 'Bonds', kind: 'observation', step: 'following', held: null, axis: 'left', panel: '', stack: null, share: false, formatCode: null, formatScript: null, keys: null, fromZero: null, interpolated: false,
         segments: [], forecasts: [], pointLabels: null, sampler: null, x: [0, 10, 5], y: [0, 10, 2], names: ['A', 'B', 'C'], rows: ['a', 7, true], parts: null, colourBy: null, sizeBy: null, details: [],
-        edges: [], bars: null, distribution: null, spans: null, ends: null, profiles: null, target: null, mergeTo: null, inBoxes: null, interval: null, xInterval: null, thinned: [], texts: null,
+        edges: [], bars: null, distribution: null, spans: null, ends: null, profiles: null, tree: null, target: null, mergeTo: null, inBoxes: null, interval: null, xInterval: null, thinned: [], texts: null,
         ...overrides,
     };
 }
@@ -43,6 +43,7 @@ function definition(s: WireSeries = series()): WireDefinition {
         round: null,
         heatMap: null,
         profiles: null,
+        parts: null,
         firstKeys: [],
         notes: [],
         whole: null,
@@ -162,6 +163,15 @@ describe('a definition .NET wrote', () => {
         expect([3, -2, 4].map(v => read?.format?.(v))).toEqual(['3.00', '-2.00', '4']);
         expect(readDefinition(definition(series({ kind: 'span', x: [], y: [], names: null, rows: null, spans: [[0, 1, 2]] }))).series[0]?.ends).toBeUndefined();
         expect(readDefinition(definition()).series[0]?.spans).toBeUndefined();
+    });
+
+    it('ADR-0950: Parts cross as their names, a value and a Row Key, and with the form they are drawn in', () => {
+        const wire = definition(series({ kind: 'part', x: [], y: [], names: null, rows: null, tree: [[['Swaps', 'USD 10Y'], 120, 't1'], [['Swaptions'], null, null]] }));
+        const read = readDefinition({ ...wire, axis: { ...wire.axis, values: 'labels', labels: ['Desk', 'Product', 'Trade'] }, parts: { as: 'sunburst', title: 'Exposure' } });
+        expect(read.series[0]?.parts).toEqual([{ path: ['Swaps', 'USD 10Y'], value: 120, row: 't1' }, { path: ['Swaptions'], value: null }]);
+        expect(read.parts).toEqual({ as: 'sunburst', title: 'Exposure' });
+        expect(readDefinition(definition()).parts).toBeUndefined();
+        expect(readDefinition(definition()).series[0]?.parts).toBeUndefined();
     });
 
     it('ADR-0949: Profiles cross as their values, a name and a Row Key, and with what is said of the columns they stand on', () => {

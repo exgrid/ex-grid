@@ -138,6 +138,11 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                     Allow(at, "at", "mark");
                     return ChartReadings.OfMark(d, scene, mark.GetInt32());
                 }
+                if (at.TryGetProperty("part", out var part))
+                {
+                    Allow(at, "at", "part");
+                    return ChartReadings.OfPart(d, scene, part.GetInt32());
+                }
                 if (at.TryGetProperty("edge", out var edge))
                 {
                     Allow(at, "at", "edge");
@@ -370,7 +375,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
     {
         if (e.ValueKind == JsonValueKind.String)
             e = file.GetProperty("definitions").GetProperty(e.GetString()!);
-        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "panelHeights", "round", "heatMap", "profiles", "firstKeys", "whole", "updates");
+        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "panelHeights", "round", "heatMap", "profiles", "parts", "firstKeys", "whole", "updates");
         var definition = new ChartDefinition(Axis(e.GetProperty("axis")), e.GetProperty("series").EnumerateArray().Select(Series).ToList(),
             e.TryGetProperty("notes", out var notes) ? notes.EnumerateArray().Select(n => n.GetString()!).ToList() : null);
         if (e.TryGetProperty("referenceLines", out var lines))
@@ -395,12 +400,22 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         }
         if (e.TryGetProperty("profiles", out var profiles))
             definition = definition with { Profiles = Profiles(profiles) };
+        if (e.TryGetProperty("parts", out var parts))
+            definition = definition with { Parts = PartsDrawn(parts) };
         if (e.TryGetProperty("stackLabels", out var totals))
             definition = definition with { StackLabels = Labels(totals) };
         if (e.TryGetProperty("panelHeights", out var heights))
             definition = definition with { PanelHeights = heights.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetDouble()) };
         // What came afterwards, one update after another (ADR-0938).
         return e.TryGetProperty("updates", out var updates) ? updates.EnumerateArray().Aggregate(definition, (held, u) => held.Updated(Update(u, held.Series))) : definition;
+    }
+
+    // How the parts of a whole are drawn (ADR-0950).
+    private static PartDrawing PartsDrawn(JsonElement e)
+    {
+        Allow(e, "parts", "as", "title");
+        var drawing = new PartDrawing { As = e.TryGetProperty("as", out var shape) ? Enum<PartShape>(shape) : PartShape.Treemap };
+        return e.TryGetProperty("title", out var title) ? drawing with { Title = title.GetString()! } : drawing;
     }
 
     // How rows on several columns are drawn (ADR-0949).
@@ -736,7 +751,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             return Fitted(fitted).Series(e.GetProperty("id").GetString()!, e.GetProperty("name").GetString()!);
         }
         Allow(e, "a series", "id", "name", "kind", "step", "held", "axis", "panel", "keys", "fromZero", "interpolated", "segments", "forecasts", "pointLabels", "points", "colourBy", "sizeBy",
-            "details", "edges", "bars", "distribution", "spans", "ends", "target", "mergeTo", "inBoxes", "interval", "xInterval", "thinned", "sampler", "format", "formatCode", "stack", "share", "profiles");
+            "details", "edges", "bars", "distribution", "spans", "ends", "target", "mergeTo", "inBoxes", "interval", "xInterval", "thinned", "sampler", "format", "formatCode", "stack", "share", "profiles", "parts");
         var id = e.GetProperty("id").GetString()!;
         // A series that leaves out its kind declares none, which the definition refuses (ADR-0253).
         var s = new ChartSeries { Id = id, Name = e.GetProperty("name").GetString()!, Kind = e.TryGetProperty("kind", out var kind) ? Enum<SeriesKind>(kind) : SeriesKind.Undeclared };
@@ -803,6 +818,9 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         if (e.TryGetProperty("distribution", out var distribution)) s = s with { Distribution = Boxes(distribution) };
         if (e.TryGetProperty("ends", out var ends)) s = s with { Ends = new SpanEnds(ends[0].GetString()!, ends[1].GetString()!) };
         if (e.TryGetProperty("spans", out var spans)) s = s with { Spans = spans.EnumerateArray().Select(b => new ChartSpan(Position(b[0]), Value(b[1]), Value(b[2]))).ToArray() };
+        // A part by its names under its series, its value and its Row Key, which may be left out (ADR-0950).
+        if (e.TryGetProperty("parts", out var parts))
+            s = s with { Parts = parts.EnumerateArray().Select(p => new ChartPart(p[0].EnumerateArray().Select(n => n.GetString()!).ToArray(), Value(p[1]), p.GetArrayLength() > 2 ? Key(p[2]) : null)).ToArray() };
         // A row by its name, its values and its Row Key, a name or a key left out being null (ADR-0949).
         if (e.TryGetProperty("profiles", out var rows))
             s = s with { Profiles = rows.EnumerateArray().Select(p => new ChartProfile(Values(p[1]), p[0].GetString(), p.GetArrayLength() > 2 ? Key(p[2]) : null)).ToArray() };

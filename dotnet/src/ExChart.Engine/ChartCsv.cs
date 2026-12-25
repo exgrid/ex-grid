@@ -29,9 +29,9 @@ public static partial class ChartCsv
     public static string Long(ChartDefinition definition, ChartMetrics metrics, ChartView? view = null, bool sanitizeFormulas = false)
     {
         var sb = new StringBuilder(Bom);
-        if (definition.Profiles is not null)
+        if (definition.Profiles is not null || definition.Parts is not null)
         {
-            foreach (var row in LongRows(definition, metrics, view))
+            foreach (var row in definition.Parts is { } tree ? LongParts(definition, tree, metrics, view) : LongRows(definition, metrics, view))
                 Row(sb, row, sanitizeFormulas);
             return sb.ToString();
         }
@@ -116,6 +116,8 @@ public static partial class ChartCsv
         ArgumentNullException.ThrowIfNull(metrics);
         if (definition.Profiles is { } drawing)
             return RowsTable(definition, drawing, metrics, view);
+        if (definition.Parts is { } tree)
+            return PartsTable(definition, tree, metrics, view);
         var shown = Shown(definition, metrics, view ?? ChartView.All);
         var events = ShownEvents(definition, metrics, view ?? ChartView.All);
         // A scatter's points share positions across, so its table is a row per point, never a column
@@ -172,6 +174,35 @@ public static partial class ChartCsv
         return new ChartTable(["Series", "Row", .. d.Axis.Labels.Select((_, i) => d.Axis.LabelName(i)), .. colours],
             visible.SelectMany(s => Profiles.Of(s).Select((p, i) => (IReadOnlyList<string>)[s.Name, PointLabelling.RowName(s, s.Points[i]), .. p.Values.Select((v, c) => Held(drawing.Columns[c], v)),
                 .. colours.Select(title => s.ColourBy is { } c && c.Title == title ? c.Values[i]?.ToInvariantString() ?? "" : "")])).ToList());
+    }
+
+    // The names of a part at every level, an empty one where it ends early (ADR-0950).
+    private static IEnumerable<string> NamesAt(ChartDefinition d, ChartSeries s, ChartPart part) =>
+        part.Path.Prepend(s.Name).Concat(Enumerable.Repeat("", d.Axis.Labels.Count - part.Path.Count - 1));
+
+    // A part a row, with its names, its value and what colours it (ADR-0950).
+    private static ChartTable PartsTable(ChartDefinition d, PartDrawing drawing, ChartMetrics metrics, ChartView? view)
+    {
+        var visible = ChartScene.Frame(d, metrics, view ?? ChartView.All).Visible;
+        var colours = visible.Select(s => s.ColourBy?.Title).OfType<string>().Distinct().ToList();
+        return new ChartTable([.. Parts.Levels(d.Axis), drawing.Title, .. colours],
+            visible.SelectMany(s => Parts.Of(s).Select((p, i) => (IReadOnlyList<string>)[.. NamesAt(d, s, p), p.Value?.ToInvariantString() ?? "",
+                .. colours.Select(title => s.ColourBy is { } c && c.Title == title ? c.Values[i]?.ToInvariantString() ?? "" : "")])).ToList());
+    }
+
+    // The same a value a row: a missing one is an empty Value.
+    private static IEnumerable<IReadOnlyList<string>> LongParts(ChartDefinition d, PartDrawing drawing, ChartMetrics metrics, ChartView? view)
+    {
+        yield return [.. Parts.Levels(d.Axis), "Quantity", "Value", "Kind"];
+        foreach (var s in ChartScene.Frame(d, metrics, view ?? ChartView.All).Visible)
+            for (var i = 0; i < Parts.Of(s).Count; i++)
+            {
+                var part = Parts.Of(s)[i];
+                var names = NamesAt(d, s, part).ToList();
+                yield return [.. names, drawing.Title, part.Value?.ToInvariantString() ?? "", "part"];
+                if (s.ColourBy is { } c && c.Values[i] is { } colour)
+                    yield return [.. names, c.Title, colour.ToInvariantString(), "colour"];
+            }
     }
 
     // The same a value a row: a missing one is an empty Value.

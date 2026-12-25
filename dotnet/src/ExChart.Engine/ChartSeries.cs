@@ -209,6 +209,22 @@ public sealed record ChartSeries
 
     private readonly IReadOnlyList<ChartProfile>? _profiles;
 
+    /// <summary>
+    /// The Parts of a branch of the first level, which the series is (ADR-0950). Setting them also sets <see cref="Points"/> to one a part, at its place among
+    /// them, from 0, with its value.
+    /// </summary>
+    public IReadOnlyList<ChartPart>? Parts
+    {
+        get => _parts;
+        init
+        {
+            _parts = value;
+            if (value is not null) Points = value.Select((p, i) => new ChartPoint(i, p.Value) { Row = p.Row }).ToArray();
+        }
+    }
+
+    private readonly IReadOnlyList<ChartPart>? _parts;
+
     /// <summary>What each bar of an Amount is read against (ADR-0909), or null.</summary>
     public SeriesTarget? Target { get; init; }
 
@@ -279,7 +295,7 @@ public sealed record ChartSeries
     public AppearanceKeys EffectiveKeys => Keys ?? new AppearanceKeys(Id);
 
     /// <summary>Whether its axis reaches zero, defaults applied.</summary>
-    public bool ReachesZero => Kind is SeriesKind.AmountPerPeriod or SeriesKind.Amount || (Kind is SeriesKind.Observation or SeriesKind.PriceRange or SeriesKind.Distribution or SeriesKind.Span or SeriesKind.Profile ? FromZero == true : FromZero != false);
+    public bool ReachesZero => Kind is SeriesKind.AmountPerPeriod or SeriesKind.Amount || (Kind is SeriesKind.Observation or SeriesKind.PriceRange or SeriesKind.Distribution or SeriesKind.Span or SeriesKind.Profile or SeriesKind.Part ? FromZero == true : FromZero != false);
 
     /// <summary>A series of points.</summary>
     public static ChartSeries Of(string id, string name, SeriesKind kind, IEnumerable<ChartPoint> points) =>
@@ -300,6 +316,10 @@ public sealed record ChartSeries
     /// <summary>The Profiles of these rows (ADR-0949): lines across a scale for each name of the axis, or dots in the plot of every two of them.</summary>
     public static ChartSeries Rows(string id, string name, IEnumerable<ChartProfile> rows) =>
         new() { Id = id, Name = name, Kind = SeriesKind.Profile, Profiles = rows.ToArray() };
+
+    /// <summary>The Parts of one branch of the first level (ADR-0950): rectangles within its own, or arcs beyond it, each as large as its value.</summary>
+    public static ChartSeries Branch(string id, string name, IEnumerable<ChartPart> parts) =>
+        new() { Id = id, Name = name, Kind = SeriesKind.Part, Parts = parts.ToArray() };
 
     /// <summary>A series sampled from the Consumer's function over a range.</summary>
     public static ChartSeries Sampled(string id, string name, SeriesKind kind, double from, double to, Func<double, ChartValue?> valueAt) =>

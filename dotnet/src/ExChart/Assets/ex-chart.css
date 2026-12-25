@@ -327,6 +327,24 @@
 .ex-chart-row-over-dots.ex-chart-row-over-edge { stroke-width: 8.5; }
 .ex-chart-row-ring { fill: none; stroke-width: 2; }
 
+/* Parts within one another (ADR-0950): a series' colour mixed so far toward the background that the text's ink reads on it, a branch paler than the parts it
+   is the ground of, or a sunburst's rings paler from the inside out. Where the colour is a column's a branch has none, and a part without its value is empty. */
+.ex-chart-part { stroke: var(--_ex-chart-background); stroke-width: 1; stroke-linejoin: round; }
+.ex-chart-part-tone-1 { fill: color-mix(in srgb, currentColor 14%, var(--_ex-chart-background)); }
+.ex-chart-part-tone-2 { fill: color-mix(in srgb, currentColor 26%, var(--_ex-chart-background)); }
+.ex-chart-part-tone-3 { fill: color-mix(in srgb, currentColor 44%, var(--_ex-chart-background)); }
+.ex-chart-part-tone-4 { fill: color-mix(in srgb, currentColor 58%, var(--_ex-chart-background)); }
+.ex-chart-part-grey { color: color-mix(in srgb, var(--_ex-chart-muted) 55%, var(--_ex-chart-background)); }
+.ex-chart-line-1 .ex-chart-part { stroke: currentColor; stroke-dasharray: var(--_ex-chart-dash-1); }
+.ex-chart-line-2 .ex-chart-part { stroke: currentColor; stroke-dasharray: var(--_ex-chart-dash-2); }
+.ex-chart-line-3 .ex-chart-part { stroke: currentColor; stroke-dasharray: var(--_ex-chart-dash-3); }
+/* Where the colours are values, a band may be nearly the page's own: the line between two parts is grey there, or their sizes could not be told. */
+.ex-chart-by-colour .ex-chart-part { stroke: color-mix(in srgb, var(--_ex-chart-muted) 60%, var(--_ex-chart-background)); stroke-dasharray: none; }
+.ex-chart-by-colour .ex-chart-part-missing { fill: var(--_ex-chart-background); stroke: var(--_ex-chart-muted); stroke-dasharray: 3 2; }
+.ex-chart-part-labels { fill: var(--_ex-chart-text); }
+.ex-chart-part-branch { font-weight: 600; }
+.ex-chart-part-value { font-variant-numeric: tabular-nums; }
+
 /* What is not chosen recedes while any point is (ADR-0935), and the chosen are drawn again over it. Where colour is the value (a heat map's cells, marks
    coloured from a column) nothing is paled, a paler colour being another value, and the chosen are outlined. */
 .ex-chart-has-selection > :is(.ex-chart-series:not(.ex-chart-by-colour), .ex-chart-areas, .ex-chart-joins, .ex-chart-targets, .ex-chart-total) { opacity: 0.3; }

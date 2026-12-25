@@ -220,6 +220,8 @@ export function kindName(kind: SeriesKind): string {
             return 'Span';
         case 'profile':
             return 'Profile';
+        case 'part':
+            return 'Part';
         default:
             return unreachable(kind);
     }

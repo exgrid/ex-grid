@@ -66,7 +66,7 @@ export interface BoardChartView {
     readonly data: readonly string[];
     /** What each of its series reads its points from: what a link that starts at the chart is held to (ADR-0936). */
     readonly series: readonly BoardChartSeries[];
-    /** What the positions of its axis are: what charts read together share (ADR-0932). Undefined for one drawn as circles, which is read along no axis. */
+    /** What the positions of its axis are: what charts read together share (ADR-0932). Undefined for one read along no axis: circles, rows on several columns, or the parts of a whole. */
     readonly axis: AxisValues | undefined;
     /** The Chart Period it opens at, its axis' `shows` (ADR-0939); undefined for the whole. */
     readonly shows: ChartPeriod | undefined;
@@ -385,7 +385,7 @@ function readSync(root: JsonObject, views: readonly BoardView[]): readonly (read
             if (view === undefined) throw new BoardRefusedError(at, `The list names view '${id}', which the Board does not have.`);
             if (view.kind === 'pivotChart') throw new BoardRefusedError(at, `The list names view '${id}', the chart of a pivot, which is read with no other chart.`);
             if (view.kind !== 'chart') throw new BoardRefusedError(at, `The list names view '${id}', a ${kindOf(view)}; charts are read together, and no other view.`);
-            if (view.axis === undefined) throw new BoardRefusedError(at, `The list names view '${id}', drawn as circles, which are read along no axis.`);
+            if (view.axis === undefined) throw new BoardRefusedError(at, `The list names view '${id}', whose chart is read along no axis.`);
             if (placed.has(id)) throw new BoardRefusedError(at, `View '${id}' stands in another list already; a chart is read with those of one list.`);
             placed.add(id);
             first ??= { id, axis: view.axis, shows: view.shows };

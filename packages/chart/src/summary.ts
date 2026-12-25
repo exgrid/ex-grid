@@ -14,6 +14,7 @@ import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, ForecastPart, Roun
 import { defined, elementAt } from './must';
 import { firstBy, greatest, least } from './numbers';
 import { valueRange } from './point-scales';
+import { partsSaid } from './parts';
 import { columnsSaid, profilesOf, type PlacedProfiles } from './profiles';
 import type { ChartScene } from './scene';
 import { writeShare } from './shares';
@@ -36,6 +37,10 @@ export function chartSummary(definition: ChartDefinition, scene: ChartScene, tit
     }
     if (scene.profiles !== null) {
         parts.push(...rowsSaid(definition, scene, scene.profiles), ...(description === undefined || description.trim() === '' ? [] : [description.trim()]));
+        return parts.join(' ');
+    }
+    if (scene.parts !== null) {
+        parts.push(...treeSaid(definition, scene), ...(description === undefined || description.trim() === '' ? [] : [description.trim()]));
         return parts.join(' ');
     }
     parts.push(scene.round !== null && definition.series.length > 0 ? circles(definition, scene, scene.round) : `${axisTitle(axis)}, ${shownRange(axis, scene)}.`);
@@ -371,7 +376,7 @@ function totals(members: readonly ChartSeries[], visible: ReadonlySet<string>, a
  * The key figures of each visible series in words, for an AI that drew the chart (ADR-0761), in the scene's order: of
  * a series read along the axis, how many values the view shows, unless it is sampled, and the first, the last, the
  * least and the greatest, each with its position and written as the series writes it, and what it comes to against its
- * target (ADR-0909); of an Observation, a Change, a Distribution, a Span, a share of a whole, a heat map, Profiles and a
+ * target (ADR-0909); of an Observation, a Change, a Distribution, a Span, a share of a whole, a heat map, Profiles, Parts and a
  * volume panel, what {@link chartSummary} says of it, and after a panel's series what its Stacks add up to, in its words. The counterpart of C#'s `ChartSummary.Figures`.
  */
 export function chartFigures(definition: ChartDefinition, scene: ChartScene): readonly string[] {
@@ -381,6 +386,9 @@ export function chartFigures(definition: ChartDefinition, scene: ChartScene): re
     }
     if (scene.profiles !== null) {
         return Object.freeze(rowsSaid(definition, scene, scene.profiles));
+    }
+    if (scene.parts !== null) {
+        return Object.freeze(treeSaid(definition, scene));
     }
     const byId = new Map(definition.series.map(s => [s.id, s] as const));
     return Object.freeze(scene.panels.flatMap(panel => {
@@ -398,6 +406,13 @@ export function chartFigures(definition: ChartDefinition, scene: ChartScene): re
 
 // The kinds whose reading is no first, last, least and greatest of one value a position: the summary's own words say them.
 const saidWhole: ReadonlySet<SeriesKind> = new Set<SeriesKind>(['observation', 'change', 'distribution', 'span']);
+
+// A chart of Parts (ADR-0950): its form, and what its branches and its largest part come to.
+const treeSaid = ({ axis, series: all, parts }: ChartDefinition, { panels }: ChartScene): readonly string[] => {
+    const drawing = defined(parts, 'how the Parts are drawn');
+    const shown = new Set(panels.flatMap(p => p.series.map(s => s.id)));
+    return [`${drawing.as === 'sunburst' ? 'Sunburst' : 'Treemap'}.`, ...partsSaid(axis, drawing, all, all.filter(s => shown.has(s.id)))];
+};
 
 function figures(s: ChartSeries, axis: ChartAxis, scene: ChartScene): string {
     const seen = seenAlong(s, scene);

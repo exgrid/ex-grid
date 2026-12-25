@@ -322,6 +322,38 @@ public static class ChartReadings
         return new ChartReading(PointLabelling.PointName(s, axis, p), new[] { new ReadingLine(s.Id, s.Name, look, value, note, m.Y) { Kind = s.Kind } }.ToEquatableList(), 0);
     }
 
+    /// <summary>
+    /// What the tooltip says over a Part, or over the strip or the arc of a branch (ADR-0950): its names, what it comes to, its share of the whole, and its share
+    /// of each branch it is in.
+    /// </summary>
+    /// <param name="definition">The chart.</param>
+    /// <param name="scene">The scene it was laid out as.</param>
+    /// <param name="part">The part or the branch, by its place among those drawn.</param>
+    public static ChartReading OfPart(ChartDefinition definition, ChartScene scene, int part)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(scene);
+        var parts = scene.Parts ?? throw new ArgumentOutOfRangeException(nameof(part), part, "The scene has no parts.");
+        var node = parts.Nodes[part];
+        var s = definition.Series.First(x => x.Id == node.SeriesId);
+        var whole = parts.Whole;
+        var count = node.Points.Count;
+        var note = Join(Parts.ShareOf(node.Size, node.Lacking, whole.Size, whole.Lacking) is { } share ? $"{share} of the whole" : null,
+            node.Point is not { } point ? $"{(count == 1 ? "1 part" : $"{count} parts")}{(node.Lacking == 0 ? "" : $", {node.Lacking} without a value")}"
+                : s.ColourBy is { } c ? $"{c.Title} {c.Values[point]?.ToInvariantString() ?? "has no value"}" : null);
+        var line = new ReadingLine(s.Id, parts.Title, scene.Panels[0].Series.First(p => p.Id == s.Id).Look, node.Total is { } total ? s.Write(total) : null, note, PartLayout.MiddleOf(parts, node).Y)
+        {
+            Kind = s.Kind,
+            Cell = s.ColourBy is { } by ? new ReadingCell(node.Band, by.Centre is not null) : null,
+        };
+        // The nearest branch first, whose name stands beside the part's.
+        return new ChartReading(Parts.WritePath(node.Path), new[] { line }.ToEquatableList(), 0)
+        {
+            Columns = parts.Nodes.Where(o => o.SeriesId == node.SeriesId && o.Path.Count < node.Path.Count && o.Path.SequenceEqual(node.Path.Take(o.Path.Count))).Reverse()
+                .Select(o => new ReadingColumn($"Share of {o.Path[^1]}{(o.Total is { } own ? $" ({s.Write(own)})" : "")}", Parts.ShareOf(node.Size, node.Lacking, o.Size, o.Lacking), false)).ToEquatableList(),
+        };
+    }
+
     // What a line or a dot of a chart of Profiles says (ADR-0949): the row, and its value on every column wherever it is read.
     private static ChartReading OfRow(ChartDefinition definition, PlacedProfiles placed, ChartSeries s, ChartMark m, SeriesLook look)
     {

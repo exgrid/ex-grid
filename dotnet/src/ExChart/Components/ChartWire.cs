@@ -179,6 +179,15 @@ internal static class ChartWire
             w.WriteNull("round");
         WriteHeatMap(w, definition.HeatMap);
         WriteProfiles(w, definition.Profiles);
+        if (definition.Parts is { } drawn)
+        {
+            w.WriteStartObject("parts");
+            w.WriteString("as", Camel(drawn.As));
+            w.WriteString("title", drawn.Title);
+            w.WriteEndObject();
+        }
+        else
+            w.WriteNull("parts");
         w.WriteStartArray("firstKeys");
         foreach (var keys in definition.FirstKeys)
             WriteKeys(w, keys);
@@ -529,9 +538,9 @@ internal static class ChartWire
         WriteSampler(w, s);
 
         // A Price Range's points are its closes, a Distribution's its medians and a Span series' where each ends, which the browser makes from its rows, its boxes or its
-        // Spans, as C# does; and a Profile's say where it stands among its series' rows.
+        // Spans, as C# does; and a Profile's or a Part's say where it stands among its series' own.
         var bars = s.Kind == SeriesKind.PriceRange;
-        var made = bars || s.Distribution is not null || s.Spans is not null || s.Profiles is not null;
+        var made = bars || s.Distribution is not null || s.Spans is not null || s.Profiles is not null || s.Parts is not null;
         WritePoints(w, made ? [] : s.Points);
 
         if (s.ColourBy is { } colour)
@@ -592,6 +601,7 @@ internal static class ChartWire
         WriteDistribution(w, s.Distribution);
         WriteSpans(w, s);
         WriteRows(w, s.Profiles);
+        WriteTree(w, s.Parts);
         if (s.MergeTo is { } mergeTo)
             w.WriteString("mergeTo", Camel(mergeTo));
         else
@@ -859,6 +869,32 @@ internal static class ChartWire
         }
         else
             w.WriteNull("ends");
+    }
+
+    // The parts of a Part series (ADR-0950), each as its names under the series, its value and its Row Key. Their member is "tree": "parts" is a Change's.
+    private static void WriteTree(Utf8JsonWriter w, IReadOnlyList<ChartPart>? parts)
+    {
+        if (parts is null)
+        {
+            w.WriteNull("tree");
+            return;
+        }
+        w.WriteStartArray("tree");
+        foreach (var (path, value, row) in parts)
+        {
+            w.WriteStartArray();
+            w.WriteStartArray();
+            foreach (var name in path)
+                w.WriteStringValue(name);
+            w.WriteEndArray();
+            WriteValue(w, value);
+            if (row is null)
+                w.WriteNullValue();
+            else
+                RowKeys.WriteWire(w, row);
+            w.WriteEndArray();
+        }
+        w.WriteEndArray();
     }
 
     // The rows of a Profile series (ADR-0949), each as its values, its name and its Row Key.

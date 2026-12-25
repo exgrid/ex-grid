@@ -1,8 +1,9 @@
-// The places of a chart an arrow key goes to (ADR-0930): a position with a series of a panel, a mark, a cell, a slice, or a dot
+// The places of a chart an arrow key goes to (ADR-0930): a position with a series of a panel, a mark, a cell, a slice, a part, or a dot
 // of the strip that names what happened. A place is known two ways: by its index in the scene, which the reading is made
 // from, and by its name in the data's terms, by which it is found again when the chart is drawn anew (ADR-0272).
 import type { ChartDefinition } from './definition';
 import { elementAt } from './must';
+import type { PlacedParts } from './part-layout';
 import { linesAt, type ChartReading } from './reading';
 import { pointedSlices } from './round';
 import type { ChartScene } from './scene';
@@ -14,7 +15,7 @@ export const stripPanel = -1;
 export interface ReadPlace {
     /** The panel, or {@link stripPanel}. */
     readonly panel: number;
-    /** The position, the mark (the edges after the marks), the cell, the slice or the strip's dot, as the pointer counts them. */
+    /** The position, the mark (the edges after the marks), the cell, the slice, the part or the branch of parts, or the strip's dot, as the pointer counts them. */
     readonly index: number;
     /** The series read there, or `null` in the strip and on a ring that has no shares. */
     readonly series: string | null;
@@ -32,6 +33,8 @@ export interface NamedPlace {
     readonly series: string | null;
     /** An Observation's own value and Row Key, or `null` on any other chart. */
     readonly mark: { readonly y: unknown; readonly row: unknown } | null;
+    /** The names of a Part, or of a branch of them; absent on any other chart. */
+    readonly path?: readonly string[];
 }
 
 /** How many places the pointer counts in a panel, or in the strip, which the chart's slider counts too. */
@@ -39,6 +42,7 @@ export function placesBeside(scene: ChartScene, panel: number): number {
     return panel === stripPanel ? (scene.eventStrip === null ? 0 : scene.eventStrip.marks.length)
         : scene.round !== null ? pointedSlices(scene.circles).length
             : scene.heatMap !== null ? scene.heatMap.cells.length
+                : scene.parts !== null ? scene.parts.nodes.length
                 : scene.scatter ? scene.marks.length + scene.edgeMarks.length : scene.positions.length;
 }
 
@@ -49,6 +53,9 @@ export function firstPlace(definition: ChartDefinition, scene: ChartScene): Read
     }
     if (scene.heatMap !== null) {
         return cellAtIndex(scene, 0);
+    }
+    if (scene.parts !== null) {
+        return nodeAtIndex(scene, scene.parts.nodes.findIndex(n => n.point !== null));
     }
     if (scene.scatter) {
         const all = marksOf(scene);
@@ -75,6 +82,9 @@ export function stepFrom(definition: ChartDefinition, scene: ChartScene, from: R
     if (scene.heatMap !== null) {
         return stepOnCells(scene, from, step);
     }
+    if (scene.parts !== null) {
+        return stepOnParts(scene, scene.parts, from, step);
+    }
     return scene.scatter ? stepOnMarks(scene, from, step) : stepOnPositions(definition, scene, from, step);
 }
 
@@ -91,6 +101,9 @@ export function namePlace(definition: ChartDefinition, scene: ChartScene, { pane
     if (scene.heatMap !== null) {
         return { panel: name, x: elementAt(scene.heatMap.columns, index % scene.heatMap.columns.length).from, series, mark: null };
     }
+    if (scene.parts !== null) {
+        return { panel: name, x: 0, series, mark: null, path: elementAt(scene.parts.nodes, index).path };
+    }
     if (scene.scatter) {
         // An edge has no value of its own to be found again by, so it is known by the place it had.
         const m = scene.marks[index];
@@ -101,7 +114,7 @@ export function namePlace(definition: ChartDefinition, scene: ChartScene, { pane
 }
 
 /** The place `named` has in `scene`, or the nearest to it along the axis; `undefined` where its panel or its mark is gone. */
-export function placeNamed(definition: ChartDefinition, scene: ChartScene, { panel: panelName, x, series, mark }: NamedPlace): ReadPlace | undefined {
+export function placeNamed(definition: ChartDefinition, scene: ChartScene, { panel: panelName, x, series, mark, path }: NamedPlace): ReadPlace | undefined {
     if (panelName === null) {
         const index = scene.eventStrip === null ? -1
             : nearest(scene.eventStrip.marks.map(m => Math.min(...m.events.map(e => Math.abs(elementAt(definition.eventMarks, e.event).at - x)))));
@@ -120,6 +133,9 @@ export function placeNamed(definition: ChartDefinition, scene: ChartScene, { pan
         const row = rows.findIndex(r => r.seriesId === series);
         const column = nearest(columns.map(c => (x >= c.from && x <= c.to ? 0 : Math.min(Math.abs(c.from - x), Math.abs(c.to - x)))));
         return row < 0 || column < 0 ? undefined : { panel, index: row * columns.length + column, series };
+    }
+    if (scene.parts !== null) {
+        return path === undefined ? undefined : nodeAtIndex(scene, scene.parts.nodes.findIndex(n => n.seriesId === series && isSamePath(n.path, path)));
     }
     if (scene.scatter) {
         const index = mark === null ? -1 : scene.marks.findIndex(m => {
@@ -143,6 +159,7 @@ export function placeAt(definition: ChartDefinition, scene: ChartScene, panel: n
         return { panel, index, series: null };
     }
     const own = scene.round !== null ? sliceAtIndex(scene, index) : scene.heatMap !== null ? cellAtIndex(scene, index)
+        : scene.parts !== null ? nodeAtIndex(scene, index)
         : scene.scatter ? elementAt(marksOf(scene), index).place : undefined;
     if (own !== undefined) {
         return own;
@@ -350,6 +367,32 @@ function stepOnCircles(scene: ChartScene, from: ReadPlace, step: ReadStep): Read
     }
     const to = along(step, from.index, all.length, false);
     return to === null ? from : sliceAtIndex(scene, to) ?? from;
+}
+
+// ---- On Parts (ADR-0950) ----
+
+function nodeAtIndex({ parts }: ChartScene, index: number): ReadPlace | undefined {
+    const node = parts?.nodes[index];
+    return node === undefined ? undefined : { panel: 0, index, series: node.seriesId };
+}
+
+const isSamePath = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((name, i) => name === b[i]);
+
+// From part to part as they are drawn, and across to the first part of the next branch or of the one before; a branch read by the pointer is left for a part beside it.
+function stepOnParts(scene: ChartScene, { nodes }: PlacedParts, from: ReadPlace, step: ReadStep): ReadPlace {
+    const all = nodes.flatMap((node, index) => (node.point === null ? [] : [{ index, branch: [node.seriesId, ...node.path.slice(0, -1)] }]));
+    const own = all.findIndex(p => p.index >= from.index);
+    const at = own < 0 ? all.length - 1 : own;
+    const isBranch = elementAt(nodes, from.index).point === null;
+    if (step !== 'up' && step !== 'down') {
+        const to = isBranch && step === 'right' ? at : along(step, at, all.length, false);
+        return to === null ? from : nodeAtIndex(scene, elementAt(all, to).index) ?? from;
+    }
+    const isFirst = (i: number): boolean => i === 0 || !isSamePath(elementAt(all, i).branch, elementAt(all, i - 1).branch);
+    const firsts = all.flatMap((p, i) => (isFirst(i) ? [{ i, index: p.index }] : []));
+    const now = firsts.findLastIndex(f => f.i <= at);
+    const to = firsts[now + (step === 'up' ? -1 : 1)];
+    return to === undefined ? from : nodeAtIndex(scene, to.index) ?? from;
 }
 
 // ---- What the above share ----

@@ -202,6 +202,7 @@ export class ChartDefinition {
     get heatMap(): HeatMap | undefined;
     get notes(): readonly string[];
     get panelHeights(): Readonly<Record<string, number>>;
+    get parts(): Required<PartDrawing> | undefined;
     get profiles(): Required<ProfileDrawing> | undefined;
     get referenceLines(): readonly ReferenceLine[];
     get round(): RoundShape | undefined;
@@ -226,6 +227,7 @@ export interface ChartDefinitionOptions {
     readonly heatMap?: HeatMap;
     readonly notes?: readonly string[];
     readonly panelHeights?: Readonly<Record<string, number>>;
+    readonly parts?: PartDrawing;
     readonly profiles?: ProfileDrawing;
     readonly referenceLines?: readonly ReferenceLine[];
     readonly round?: RoundShape;
@@ -349,6 +351,13 @@ export interface ChartOptions {
 export type ChartOrientation = 'seriesInColumns' | 'seriesInRows';
 
 // @public
+export interface ChartPart {
+    readonly path: readonly string[];
+    readonly row?: unknown;
+    readonly value: ChartValue | null;
+}
+
+// @public
 export type ChartPeriod = `${number} ${ChartPeriodUnit}` | `${number} ${ChartPeriodUnit}s` | 'year to date';
 
 // @public
@@ -424,6 +433,7 @@ export interface ChartScene {
     readonly marks: readonly ChartMark[];
     readonly notes: readonly string[];
     readonly panels: readonly PanelScene[];
+    readonly parts: PlacedParts | null;
     readonly positions: readonly PointerPosition[];
     readonly profiles: PlacedProfiles | null;
     readonly rises: boolean;
@@ -463,6 +473,7 @@ export interface ChartSeries {
     readonly mergeTo?: CandlePeriod;
     readonly name: string;
     readonly panel: string;
+    readonly parts?: readonly ChartPart[];
     readonly pointLabels?: Required<PointLabels>;
     readonly points: readonly ChartPoint[];
     readonly profiles?: readonly ChartProfile[];
@@ -502,6 +513,7 @@ export interface ChartSeriesOptions {
     readonly mergeTo?: CandlePeriod;
     readonly name: string;
     readonly panel?: string;
+    readonly parts?: readonly ChartPart[];
     readonly pointLabels?: PointLabels;
     readonly points?: readonly ChartPoint[];
     readonly profiles?: readonly ChartProfile[];
@@ -1406,6 +1418,42 @@ export interface PanelScene {
 }
 
 // @public
+export interface PartArc {
+    readonly from: number;
+    readonly inner: number;
+    readonly outer: number;
+    readonly to: number;
+}
+
+// @public
+export interface PartDrawing {
+    readonly as?: PartShape;
+    readonly title?: string;
+}
+
+// @public
+export type PartShape = 'treemap' | 'sunburst';
+
+// @public
+export interface PartText {
+    readonly anchor: 'start' | 'middle' | 'end';
+    readonly angle: number;
+    readonly isName: boolean;
+    readonly text: string;
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
+export interface PartWhole {
+    readonly count: number;
+    readonly lacking: number;
+    readonly size: number;
+    readonly total: ChartValue | null;
+    readonly undrawn: 'empty' | 'mixed' | undefined;
+}
+
+// @public
 export function periodStart(period: ChartPeriod, last: number, clock: AxisClock): number;
 
 // @public
@@ -1543,6 +1591,38 @@ export interface PlacedLabel {
     readonly text: string;
     readonly x: number;
     readonly y: number;
+}
+
+// @public
+export interface PlacedPart {
+    readonly arc: PartArc | null;
+    readonly band: number | null;
+    readonly box: Box | null;
+    readonly lacking: number;
+    readonly path: readonly string[];
+    readonly point: number | null;
+    readonly points: readonly number[];
+    readonly seriesId: string;
+    readonly size: number;
+    readonly strip: Box | null;
+    readonly texts: readonly PartText[];
+    readonly total: ChartValue | null;
+    readonly uncoloured: boolean;
+}
+
+// @public
+export interface PlacedParts {
+    readonly as: PartShape;
+    readonly centre: {
+        readonly x: number;
+        readonly y: number;
+    } | null;
+    readonly colours: readonly ProfileColours[];
+    readonly levels: readonly string[];
+    readonly nodes: readonly PlacedPart[];
+    readonly texts: readonly PartText[];
+    readonly title: string;
+    readonly whole: PartWhole;
 }
 
 // @public
@@ -1842,6 +1922,9 @@ export function readingOfEvents(definition: ChartDefinition, scene: ChartScene, 
 export function readingOfMark(definition: ChartDefinition, scene: ChartScene, mark: number): ChartReading;
 
 // @public
+export function readingOfPart(definition: ChartDefinition, scene: ChartScene, index: number): ChartReading;
+
+// @public
 export function readingOfSlice(definition: ChartDefinition, scene: ChartScene, index: number): ChartReading;
 
 // @public
@@ -1952,7 +2035,9 @@ export type SeriesKind =
 /** Two values at one position and what lies between them: a bar from the lower to the higher, or two marks where its ends have names (ADR-0908). */
 | 'span'
 /** One thing measured on several quantities, a value for each name of the axis: a line across their scales, or a dot in the plot of every two of them (ADR-0949). */
-| 'profile';
+| 'profile'
+/** A quantity that adds up, and its place in a tree of names: a rectangle or an arc as large as its value (ADR-0950). */
+| 'part';
 
 // @public
 export interface SeriesLook {

@@ -77,6 +77,13 @@
       "text": "The Board: 1 view in 1 row. book, by value: 4 rows; exposure sums to 1000; pnl sums to 4.5. book is a chart. Each row is a line across 2 scales. exposure 50 to 400. pnl -2 to 5. Exposure, 4 rows. No view narrows another, and nothing is handed on.\nFigures, as the views show them:\n- book: Each row is a line across 2 scales. exposure 50 to 400. pnl -2 to 5. Exposure, 4 rows."
     },
     {
+      "name": "ADR-0892, ADR-0950: the parts of a whole stand at no names along an axis, and are said to lack none",
+      "call": "{\"board\":{\"version\":1,\"inputs\":{\"book\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"product\",\"type\":\"text\"},{\"name\":\"exposure\",\"type\":\"decimal\"},{\"name\":\"pnl\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"book\",\"chart\":{\"version\":1,\"axis\":{\"values\":\"labels\"},\"parts\":\"treemap\",\"series\":[{\"id\":\"s\",\"name\":\"Exposure\",\"kind\":\"part\",\"data\":\"book\",\"levels\":[\"desk\",\"product\"],\"y\":\"exposure\"}]}}],\"layout\":[{\"views\":[\"book\"]}]},\"data\":{\"book\":[[\"Rates\",\"Swaps\",\"400\",\"5\"],[\"Rates\",\"Bonds\",\"300\",\"-2\"],[\"Credit\",\"CDS\",\"250\",\"1\"],[\"Credit\",\"Loans\",\"50\",\"0.5\"]]}}",
+      "width": 900,
+      "accepted": true,
+      "text": "The Board: 1 view in 1 row. book, by value: 4 rows; exposure sums to 1000; pnl sums to 4.5. book is a chart. Treemap. Exposure by desk, product: 4 parts, 1000 in all. Rates: 2 parts, 700, 70%. Credit: 2 parts, 300, 30%. The largest part is Rates › Swaps, 400, 40%. No view narrows another, and nothing is handed on.\nFigures, as the views show them:\n- book: Treemap. Exposure by desk, product: 4 parts, 1000 in all. Rates: 2 parts, 700, 70%. Credit: 2 parts, 300, 30%. The largest part is Rates › Swaps, 400, 40%."
+    },
+    {
       "name": "ADR-0892: a group's figure is wider than its rows, and is what the column must hold",
       "call": "{\"board\":{\"version\":1,\"inputs\":{\"results\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"day\",\"type\":\"date\"}]}},\"views\":[{\"id\":\"rows\",\"grid\":{\"data\":\"results\",\"columns\":[{\"column\":\"desk\",\"header\":\"Desk\"},{\"column\":\"pnl\",\"header\":\"P&L\",\"format\":\"#,##0\",\"width\":62,\"aggregation\":\"sum\"}],\"groupBy\":[\"desk\"],\"grandTotalRow\":true}}],\"layout\":[{\"views\":[\"rows\"]}]},\"data\":{\"results\":[[\"FX\",\"3000\",\"2026-12-01\"],[\"FX\",\"3000\",\"2026-12-02\"],[\"FX\",\"3000\",\"2026-12-03\"],[\"FX\",\"3000\",\"2026-12-04\"],[\"FX\",\"3000\",\"2026-12-05\"],[\"FX\",\"3000\",\"2026-12-06\"],[\"FX\",\"3000\",\"2026-12-07\"],[\"FX\",\"3000\",\"2026-12-08\"]]}}",
       "accepted": true,

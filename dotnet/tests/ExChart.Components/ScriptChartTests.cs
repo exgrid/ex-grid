@@ -740,6 +740,25 @@ public class ScriptChartTests : BunitContext
         Assert.Equal(JsonValueKind.Null, line.GetProperty("series")[0].GetProperty("profiles").ValueKind);
     }
 
+    [Fact] // ADR-0950: Parts cross as their names under the series, a value and a Row Key, in a member of their own beside a Change's parts, and with how they are drawn
+    public void Parts_reach_the_browser_half_as_their_names_and_their_values()
+    {
+        var chart = new ChartDefinition(ChartAxis.Categories(["Desk", "Product"]), [ChartSeries.Branch("r", "Rates", [new(["Swap"], 120.5m, "t1"), new(["Bond"], null)])])
+        {
+            Parts = new PartDrawing { As = PartShape.Sunburst, Title = "Exposure" },
+        };
+        var sent = Parsed(ChartWire.Definition(chart).Json);
+        var series = sent.GetProperty("series")[0];
+        Assert.Equal("part", series.GetProperty("kind").GetString());
+        Assert.Equal("""[[["Swap"],120.5,"t1"],[["Bond"],null,null]]""", series.GetProperty("tree").GetRawText());
+        Assert.Equal(JsonValueKind.Null, series.GetProperty("parts").ValueKind);
+        Assert.Equal(0, series.GetProperty("x").GetArrayLength());
+        Assert.Equal("""{"as":"sunburst","title":"Exposure"}""", sent.GetProperty("parts").GetRawText());
+        var line = Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Categories(["x"]), [ChartSeries.Of("a", "A", SeriesKind.Amount, [P(0, 1)])])).Json);
+        Assert.Equal(JsonValueKind.Null, line.GetProperty("parts").ValueKind);
+        Assert.Equal(JsonValueKind.Null, line.GetProperty("series")[0].GetProperty("tree").ValueKind);
+    }
+
     [Fact] // ADR-0907: a Distribution crosses as its boxes and what they say, its medians made again in the browser half, and its figures' writing with it
     public void A_distribution_reaches_the_browser_half_as_its_boxes()
     {

@@ -28,3 +28,7 @@ export function wrappedText(text: string, width: number, textWidth: (text: strin
     }
     return line === '' ? lines : [...lines, line.trimEnd()];
 }
+
+/** The text in lines no wider than `width`, or `null` where a word of it is wider than a line: none is broken. */
+export const wholeWords = (text: string, width: number, textWidth: (text: string) => number): string[] | null =>
+    ([...text.matchAll(pieces)].some(([piece]) => textWidth(piece.trim()) > width) ? null : wrappedText(text, width, textWidth));

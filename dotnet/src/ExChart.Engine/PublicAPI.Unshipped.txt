@@ -1,6 +1,19 @@
 #nullable enable
 ExChart.Engine.ChartDefinition.Profiles.get -> ExChart.Engine.ProfileDrawing?
 ExChart.Engine.ChartDefinition.Profiles.init -> void
+ExChart.Engine.ChartDefinition.Parts.get -> ExChart.Engine.PartDrawing?
+ExChart.Engine.ChartDefinition.Parts.init -> void
+ExChart.Engine.ChartPart
+ExChart.Engine.ChartPart.<Clone>$() -> ExChart.Engine.ChartPart!
+ExChart.Engine.ChartPart.ChartPart(System.Collections.Generic.IReadOnlyList<string!>! Path, ExChart.Engine.ChartValue? Value, object? Row = null) -> void
+ExChart.Engine.ChartPart.Deconstruct(out System.Collections.Generic.IReadOnlyList<string!>! Path, out ExChart.Engine.ChartValue? Value, out object? Row) -> void
+ExChart.Engine.ChartPart.Equals(ExChart.Engine.ChartPart? other) -> bool
+ExChart.Engine.ChartPart.Path.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExChart.Engine.ChartPart.Path.init -> void
+ExChart.Engine.ChartPart.Row.get -> object?
+ExChart.Engine.ChartPart.Row.init -> void
+ExChart.Engine.ChartPart.Value.get -> ExChart.Engine.ChartValue?
+ExChart.Engine.ChartPart.Value.init -> void
 ExChart.Engine.ChartProfile
 ExChart.Engine.ChartProfile.<Clone>$() -> ExChart.Engine.ChartProfile!
 ExChart.Engine.ChartProfile.ChartProfile(System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartValue?>! Values, string? Name = null, object? Row = null) -> void
@@ -16,10 +29,131 @@ ExChart.Engine.ChartReading.Columns.get -> ExChart.Engine.EquatableList<ExChart.
 ExChart.Engine.ChartReading.Columns.init -> void
 ExChart.Engine.ChartScene.Profiles.get -> ExChart.Engine.PlacedProfiles?
 ExChart.Engine.ChartScene.Profiles.init -> void
+ExChart.Engine.ChartScene.Parts.get -> ExChart.Engine.PlacedParts?
+ExChart.Engine.ChartScene.Parts.init -> void
+ExChart.Engine.ChartSeries.Parts.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartPart!>?
+ExChart.Engine.ChartSeries.Parts.init -> void
 ExChart.Engine.ChartSeries.Profiles.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartProfile!>?
 ExChart.Engine.ChartSeries.Profiles.init -> void
 ExChart.Engine.LegendEntry.ByColour.get -> bool
 ExChart.Engine.LegendEntry.ByColour.init -> void
+ExChart.Engine.PartArc
+ExChart.Engine.PartArc.<Clone>$() -> ExChart.Engine.PartArc!
+ExChart.Engine.PartArc.Deconstruct(out double From, out double To, out double Inner, out double Outer) -> void
+ExChart.Engine.PartArc.Equals(ExChart.Engine.PartArc? other) -> bool
+ExChart.Engine.PartArc.From.get -> double
+ExChart.Engine.PartArc.From.init -> void
+ExChart.Engine.PartArc.Inner.get -> double
+ExChart.Engine.PartArc.Inner.init -> void
+ExChart.Engine.PartArc.Outer.get -> double
+ExChart.Engine.PartArc.Outer.init -> void
+ExChart.Engine.PartArc.PartArc(double From, double To, double Inner, double Outer) -> void
+ExChart.Engine.PartArc.To.get -> double
+ExChart.Engine.PartArc.To.init -> void
+ExChart.Engine.PartCentre
+ExChart.Engine.PartCentre.Deconstruct(out double X, out double Y) -> void
+ExChart.Engine.PartCentre.Equals(ExChart.Engine.PartCentre other) -> bool
+ExChart.Engine.PartCentre.PartCentre() -> void
+ExChart.Engine.PartCentre.PartCentre(double X, double Y) -> void
+ExChart.Engine.PartCentre.X.get -> double
+ExChart.Engine.PartCentre.X.init -> void
+ExChart.Engine.PartCentre.Y.get -> double
+ExChart.Engine.PartCentre.Y.init -> void
+ExChart.Engine.PartDrawing
+ExChart.Engine.PartDrawing.<Clone>$() -> ExChart.Engine.PartDrawing!
+ExChart.Engine.PartDrawing.As.get -> ExChart.Engine.PartShape
+ExChart.Engine.PartDrawing.As.init -> void
+ExChart.Engine.PartDrawing.Equals(ExChart.Engine.PartDrawing? other) -> bool
+ExChart.Engine.PartDrawing.PartDrawing() -> void
+ExChart.Engine.PartDrawing.Title.get -> string!
+ExChart.Engine.PartDrawing.Title.init -> void
+ExChart.Engine.PartShape
+ExChart.Engine.PartShape.Sunburst = 1 -> ExChart.Engine.PartShape
+ExChart.Engine.PartShape.Treemap = 0 -> ExChart.Engine.PartShape
+ExChart.Engine.PartText
+ExChart.Engine.PartText.<Clone>$() -> ExChart.Engine.PartText!
+ExChart.Engine.PartText.Anchor.get -> ExChart.Engine.LabelAnchor
+ExChart.Engine.PartText.Anchor.init -> void
+ExChart.Engine.PartText.Angle.get -> double
+ExChart.Engine.PartText.Angle.init -> void
+ExChart.Engine.PartText.Deconstruct(out string! Text, out double X, out double Y, out ExChart.Engine.LabelAnchor Anchor, out double Angle, out bool IsName) -> void
+ExChart.Engine.PartText.Equals(ExChart.Engine.PartText? other) -> bool
+ExChart.Engine.PartText.IsName.get -> bool
+ExChart.Engine.PartText.IsName.init -> void
+ExChart.Engine.PartText.PartText(string! Text, double X, double Y, ExChart.Engine.LabelAnchor Anchor, double Angle, bool IsName) -> void
+ExChart.Engine.PartText.Text.get -> string!
+ExChart.Engine.PartText.Text.init -> void
+ExChart.Engine.PartText.X.get -> double
+ExChart.Engine.PartText.X.init -> void
+ExChart.Engine.PartText.Y.get -> double
+ExChart.Engine.PartText.Y.init -> void
+ExChart.Engine.PartWhole
+ExChart.Engine.PartWhole.<Clone>$() -> ExChart.Engine.PartWhole!
+ExChart.Engine.PartWhole.Count.get -> int
+ExChart.Engine.PartWhole.Count.init -> void
+ExChart.Engine.PartWhole.Deconstruct(out double Size, out ExChart.Engine.ChartValue? Total, out int Count, out int Lacking, out ExChart.Engine.UndrawnParts? Undrawn) -> void
+ExChart.Engine.PartWhole.Equals(ExChart.Engine.PartWhole? other) -> bool
+ExChart.Engine.PartWhole.Lacking.get -> int
+ExChart.Engine.PartWhole.Lacking.init -> void
+ExChart.Engine.PartWhole.PartWhole(double Size, ExChart.Engine.ChartValue? Total, int Count, int Lacking, ExChart.Engine.UndrawnParts? Undrawn) -> void
+ExChart.Engine.PartWhole.Size.get -> double
+ExChart.Engine.PartWhole.Size.init -> void
+ExChart.Engine.PartWhole.Total.get -> ExChart.Engine.ChartValue?
+ExChart.Engine.PartWhole.Total.init -> void
+ExChart.Engine.PartWhole.Undrawn.get -> ExChart.Engine.UndrawnParts?
+ExChart.Engine.PartWhole.Undrawn.init -> void
+ExChart.Engine.PlacedPart
+ExChart.Engine.PlacedPart.<Clone>$() -> ExChart.Engine.PlacedPart!
+ExChart.Engine.PlacedPart.Arc.get -> ExChart.Engine.PartArc?
+ExChart.Engine.PlacedPart.Arc.init -> void
+ExChart.Engine.PlacedPart.Band.get -> int?
+ExChart.Engine.PlacedPart.Band.init -> void
+ExChart.Engine.PlacedPart.Box.get -> ExChart.Engine.Box?
+ExChart.Engine.PlacedPart.Box.init -> void
+ExChart.Engine.PlacedPart.Deconstruct(out string! SeriesId, out ExChart.Engine.EquatableList<string!>! Path, out int? Point, out ExChart.Engine.EquatableList<int>! Points, out ExChart.Engine.ChartValue? Total, out int Lacking, out double Size, out int? Band, out bool Uncoloured, out ExChart.Engine.Box? Box, out ExChart.Engine.Box? Strip, out ExChart.Engine.PartArc? Arc, out ExChart.Engine.EquatableList<ExChart.Engine.PartText!>! Texts) -> void
+ExChart.Engine.PlacedPart.Equals(ExChart.Engine.PlacedPart? other) -> bool
+ExChart.Engine.PlacedPart.Lacking.get -> int
+ExChart.Engine.PlacedPart.Lacking.init -> void
+ExChart.Engine.PlacedPart.Path.get -> ExChart.Engine.EquatableList<string!>!
+ExChart.Engine.PlacedPart.Path.init -> void
+ExChart.Engine.PlacedPart.PlacedPart(string! SeriesId, ExChart.Engine.EquatableList<string!>! Path, int? Point, ExChart.Engine.EquatableList<int>! Points, ExChart.Engine.ChartValue? Total, int Lacking, double Size, int? Band, bool Uncoloured, ExChart.Engine.Box? Box, ExChart.Engine.Box? Strip, ExChart.Engine.PartArc? Arc, ExChart.Engine.EquatableList<ExChart.Engine.PartText!>! Texts) -> void
+ExChart.Engine.PlacedPart.Point.get -> int?
+ExChart.Engine.PlacedPart.Point.init -> void
+ExChart.Engine.PlacedPart.Points.get -> ExChart.Engine.EquatableList<int>!
+ExChart.Engine.PlacedPart.Points.init -> void
+ExChart.Engine.PlacedPart.SeriesId.get -> string!
+ExChart.Engine.PlacedPart.SeriesId.init -> void
+ExChart.Engine.PlacedPart.Size.get -> double
+ExChart.Engine.PlacedPart.Size.init -> void
+ExChart.Engine.PlacedPart.Strip.get -> ExChart.Engine.Box?
+ExChart.Engine.PlacedPart.Strip.init -> void
+ExChart.Engine.PlacedPart.Texts.get -> ExChart.Engine.EquatableList<ExChart.Engine.PartText!>!
+ExChart.Engine.PlacedPart.Texts.init -> void
+ExChart.Engine.PlacedPart.Total.get -> ExChart.Engine.ChartValue?
+ExChart.Engine.PlacedPart.Total.init -> void
+ExChart.Engine.PlacedPart.Uncoloured.get -> bool
+ExChart.Engine.PlacedPart.Uncoloured.init -> void
+ExChart.Engine.PlacedParts
+ExChart.Engine.PlacedParts.<Clone>$() -> ExChart.Engine.PlacedParts!
+ExChart.Engine.PlacedParts.As.get -> ExChart.Engine.PartShape
+ExChart.Engine.PlacedParts.As.init -> void
+ExChart.Engine.PlacedParts.Centre.get -> ExChart.Engine.PartCentre?
+ExChart.Engine.PlacedParts.Centre.init -> void
+ExChart.Engine.PlacedParts.Colours.get -> ExChart.Engine.EquatableList<ExChart.Engine.ProfileColours!>!
+ExChart.Engine.PlacedParts.Colours.init -> void
+ExChart.Engine.PlacedParts.Deconstruct(out ExChart.Engine.PartShape As, out ExChart.Engine.EquatableList<string!>! Levels, out string! Title, out ExChart.Engine.PartWhole! Whole, out ExChart.Engine.EquatableList<ExChart.Engine.PlacedPart!>! Nodes, out ExChart.Engine.EquatableList<ExChart.Engine.ProfileColours!>! Colours, out ExChart.Engine.PartCentre? Centre, out ExChart.Engine.EquatableList<ExChart.Engine.PartText!>! Texts) -> void
+ExChart.Engine.PlacedParts.Equals(ExChart.Engine.PlacedParts? other) -> bool
+ExChart.Engine.PlacedParts.Levels.get -> ExChart.Engine.EquatableList<string!>!
+ExChart.Engine.PlacedParts.Levels.init -> void
+ExChart.Engine.PlacedParts.Nodes.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedPart!>!
+ExChart.Engine.PlacedParts.Nodes.init -> void
+ExChart.Engine.PlacedParts.PlacedParts(ExChart.Engine.PartShape As, ExChart.Engine.EquatableList<string!>! Levels, string! Title, ExChart.Engine.PartWhole! Whole, ExChart.Engine.EquatableList<ExChart.Engine.PlacedPart!>! Nodes, ExChart.Engine.EquatableList<ExChart.Engine.ProfileColours!>! Colours, ExChart.Engine.PartCentre? Centre, ExChart.Engine.EquatableList<ExChart.Engine.PartText!>! Texts) -> void
+ExChart.Engine.PlacedParts.Texts.get -> ExChart.Engine.EquatableList<ExChart.Engine.PartText!>!
+ExChart.Engine.PlacedParts.Texts.init -> void
+ExChart.Engine.PlacedParts.Title.get -> string!
+ExChart.Engine.PlacedParts.Title.init -> void
+ExChart.Engine.PlacedParts.Whole.get -> ExChart.Engine.PartWhole!
+ExChart.Engine.PlacedParts.Whole.init -> void
 ExChart.Engine.PlacedProfile
 ExChart.Engine.PlacedProfile.<Clone>$() -> ExChart.Engine.PlacedProfile!
 ExChart.Engine.PlacedProfile.Band.get -> int?
@@ -144,6 +278,32 @@ ExChart.Engine.SeriesKind.Profile = 10 -> ExChart.Engine.SeriesKind
 override ExChart.Engine.ChartProfile.Equals(object? obj) -> bool
 override ExChart.Engine.ChartProfile.GetHashCode() -> int
 override ExChart.Engine.ChartProfile.ToString() -> string!
+ExChart.Engine.SeriesKind.Part = 11 -> ExChart.Engine.SeriesKind
+ExChart.Engine.UndrawnParts
+ExChart.Engine.UndrawnParts.Empty = 0 -> ExChart.Engine.UndrawnParts
+ExChart.Engine.UndrawnParts.Mixed = 1 -> ExChart.Engine.UndrawnParts
+override ExChart.Engine.ChartPart.Equals(object? obj) -> bool
+override ExChart.Engine.ChartPart.GetHashCode() -> int
+override ExChart.Engine.ChartPart.ToString() -> string!
+override ExChart.Engine.PartArc.Equals(object? obj) -> bool
+override ExChart.Engine.PartArc.GetHashCode() -> int
+override ExChart.Engine.PartArc.ToString() -> string!
+override ExChart.Engine.PartCentre.GetHashCode() -> int
+override ExChart.Engine.PartDrawing.Equals(object? obj) -> bool
+override ExChart.Engine.PartDrawing.GetHashCode() -> int
+override ExChart.Engine.PartDrawing.ToString() -> string!
+override ExChart.Engine.PartText.Equals(object? obj) -> bool
+override ExChart.Engine.PartText.GetHashCode() -> int
+override ExChart.Engine.PartText.ToString() -> string!
+override ExChart.Engine.PartWhole.Equals(object? obj) -> bool
+override ExChart.Engine.PartWhole.GetHashCode() -> int
+override ExChart.Engine.PartWhole.ToString() -> string!
+override ExChart.Engine.PlacedPart.Equals(object? obj) -> bool
+override ExChart.Engine.PlacedPart.GetHashCode() -> int
+override ExChart.Engine.PlacedPart.ToString() -> string!
+override ExChart.Engine.PlacedParts.Equals(object? obj) -> bool
+override ExChart.Engine.PlacedParts.GetHashCode() -> int
+override ExChart.Engine.PlacedParts.ToString() -> string!
 override ExChart.Engine.PlacedProfile.Equals(object? obj) -> bool
 override ExChart.Engine.PlacedProfile.GetHashCode() -> int
 override ExChart.Engine.PlacedProfile.ToString() -> string!
@@ -174,6 +334,24 @@ override ExChart.Engine.ReadingColumn.ToString() -> string!
 static ExChart.Engine.ChartProfile.operator !=(ExChart.Engine.ChartProfile? left, ExChart.Engine.ChartProfile? right) -> bool
 static ExChart.Engine.ChartProfile.operator ==(ExChart.Engine.ChartProfile? left, ExChart.Engine.ChartProfile? right) -> bool
 static ExChart.Engine.ChartSeries.Rows(string! id, string! name, System.Collections.Generic.IEnumerable<ExChart.Engine.ChartProfile!>! rows) -> ExChart.Engine.ChartSeries!
+static ExChart.Engine.ChartPart.operator !=(ExChart.Engine.ChartPart? left, ExChart.Engine.ChartPart? right) -> bool
+static ExChart.Engine.ChartPart.operator ==(ExChart.Engine.ChartPart? left, ExChart.Engine.ChartPart? right) -> bool
+static ExChart.Engine.ChartReadings.OfPart(ExChart.Engine.ChartDefinition! definition, ExChart.Engine.ChartScene! scene, int part) -> ExChart.Engine.ChartReading!
+static ExChart.Engine.ChartSeries.Branch(string! id, string! name, System.Collections.Generic.IEnumerable<ExChart.Engine.ChartPart!>! parts) -> ExChart.Engine.ChartSeries!
+static ExChart.Engine.PartArc.operator !=(ExChart.Engine.PartArc? left, ExChart.Engine.PartArc? right) -> bool
+static ExChart.Engine.PartArc.operator ==(ExChart.Engine.PartArc? left, ExChart.Engine.PartArc? right) -> bool
+static ExChart.Engine.PartCentre.operator !=(ExChart.Engine.PartCentre left, ExChart.Engine.PartCentre right) -> bool
+static ExChart.Engine.PartCentre.operator ==(ExChart.Engine.PartCentre left, ExChart.Engine.PartCentre right) -> bool
+static ExChart.Engine.PartDrawing.operator !=(ExChart.Engine.PartDrawing? left, ExChart.Engine.PartDrawing? right) -> bool
+static ExChart.Engine.PartDrawing.operator ==(ExChart.Engine.PartDrawing? left, ExChart.Engine.PartDrawing? right) -> bool
+static ExChart.Engine.PartText.operator !=(ExChart.Engine.PartText? left, ExChart.Engine.PartText? right) -> bool
+static ExChart.Engine.PartText.operator ==(ExChart.Engine.PartText? left, ExChart.Engine.PartText? right) -> bool
+static ExChart.Engine.PartWhole.operator !=(ExChart.Engine.PartWhole? left, ExChart.Engine.PartWhole? right) -> bool
+static ExChart.Engine.PartWhole.operator ==(ExChart.Engine.PartWhole? left, ExChart.Engine.PartWhole? right) -> bool
+static ExChart.Engine.PlacedPart.operator !=(ExChart.Engine.PlacedPart? left, ExChart.Engine.PlacedPart? right) -> bool
+static ExChart.Engine.PlacedPart.operator ==(ExChart.Engine.PlacedPart? left, ExChart.Engine.PlacedPart? right) -> bool
+static ExChart.Engine.PlacedParts.operator !=(ExChart.Engine.PlacedParts? left, ExChart.Engine.PlacedParts? right) -> bool
+static ExChart.Engine.PlacedParts.operator ==(ExChart.Engine.PlacedParts? left, ExChart.Engine.PlacedParts? right) -> bool
 static ExChart.Engine.PlacedProfile.operator !=(ExChart.Engine.PlacedProfile? left, ExChart.Engine.PlacedProfile? right) -> bool
 static ExChart.Engine.PlacedProfile.operator ==(ExChart.Engine.PlacedProfile? left, ExChart.Engine.PlacedProfile? right) -> bool
 static ExChart.Engine.PlacedProfiles.operator !=(ExChart.Engine.PlacedProfiles? left, ExChart.Engine.PlacedProfiles? right) -> bool
@@ -192,3 +370,5 @@ static ExChart.Engine.ProfileTitle.operator !=(ExChart.Engine.ProfileTitle? left
 static ExChart.Engine.ProfileTitle.operator ==(ExChart.Engine.ProfileTitle? left, ExChart.Engine.ProfileTitle? right) -> bool
 static ExChart.Engine.ReadingColumn.operator !=(ExChart.Engine.ReadingColumn? left, ExChart.Engine.ReadingColumn? right) -> bool
 static ExChart.Engine.ReadingColumn.operator ==(ExChart.Engine.ReadingColumn? left, ExChart.Engine.ReadingColumn? right) -> bool
+~override ExChart.Engine.PartCentre.Equals(object obj) -> bool
+~override ExChart.Engine.PartCentre.ToString() -> string

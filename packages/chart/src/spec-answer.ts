@@ -5,6 +5,7 @@ import type { ChartData } from './chart-data';
 import type { ChartDefinition } from './definition';
 import { roundTrip } from './invariant-text';
 import type { ChartMetrics } from './metrics';
+import type { PlacedParts } from './part-layout';
 import { profilesOf } from './profiles';
 import { buildScene, type ChartScene } from './scene';
 import { spansOf } from './spans';
@@ -66,7 +67,7 @@ export function answerChartSpec(
         }
         throw error;
     }
-    const parts = [chartSummary(definition, scene, reading.title), ...(scene.profiles === null ? pointsSaid(definition, scene, metrics) : rowsSaid(definition, scene, metrics))];
+    const parts = [chartSummary(definition, scene, reading.title), ...(scene.profiles !== null ? rowsSaid(definition, scene, metrics) : scene.parts !== null ? namesSaid(scene.parts, metrics) : pointsSaid(definition, scene, metrics))];
     // Where a click leads is no part of what is drawn, and is said to be checked all the same (ADR-0937).
     const { opensInto } = reading;
     if (opensInto.length > 0) {
@@ -99,6 +100,17 @@ function rowsSaid({ series, profiles }: ChartDefinition, { marks }: ChartScene, 
     const isWhole = series.every(s => profilesOf(s).every(row => row.values.every(v => v !== null)));
     return [`${laidOut(metrics)} ${merged === 0 ? `no two rows are one ${drawn}` : merged === 1 ? `one ${drawn} stands for several rows` : `${String(merged)} ${drawn}s each stand for several rows`}.`,
         ...(isWhole ? ['No value is missing.'] : [])];
+}
+
+// How many of a chart's Parts have their name written in them (ADR-0950). Its notes say which cannot be drawn, and why.
+function namesSaid({ nodes, whole }: PlacedParts, metrics: ChartMetrics): readonly string[] {
+    if (whole.undrawn !== undefined) {
+        return [];
+    }
+    const drawn = nodes.filter(n => n.point !== null);
+    const named = drawn.filter(n => n.texts.length > 0).length;
+    return [`${laidOut(metrics)} ${named === drawn.length ? 'every part drawn has its name written in it' : `${String(named)} of ${String(drawn.length)} parts drawn have their names written in them`}.`,
+        ...(whole.lacking === 0 ? ['No value is missing.'] : [])];
 }
 
 // The distinct lines of `lines` that `said` does not hold, in their order, as C#'s `Except` gives them.

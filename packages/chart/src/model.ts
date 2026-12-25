@@ -28,7 +28,9 @@ export type SeriesKind =
     /** Two values at one position and what lies between them: a bar from the lower to the higher, or two marks where its ends have names (ADR-0908). */
     | 'span'
     /** One thing measured on several quantities, a value for each name of the axis: a line across their scales, or a dot in the plot of every two of them (ADR-0949). */
-    | 'profile';
+    | 'profile'
+    /** A quantity that adds up, and its place in a tree of names: a rectangle or an arc as large as its value (ADR-0950). */
+    | 'part';
 
 /** What a point of a Change is in its walk (ADR-0751): a change; a total handed in, such as an opening or a closing value;
  * or a sum the chart adds up, whose point has no value. */
@@ -65,6 +67,27 @@ export interface ChartProfile {
     /** What it is called in the tooltip and the files; its Row Key, or its place among the rows, by default. */
     readonly name?: string;
     /** Its Row Key, which a click and a selection carry; absent for a row known by its place alone. */
+    readonly row?: unknown;
+}
+
+/** How a chart of Parts is drawn (ADR-0950): rectangles within rectangles, or a ring for each level. */
+export type PartShape = 'treemap' | 'sunburst';
+
+/** How the Parts of a chart are drawn, and what their values are (ADR-0950). */
+export interface PartDrawing {
+    /** The form; `treemap` by default. */
+    readonly as?: PartShape;
+    /** What the values are, which the tooltip, the files and the summary say: `Market value (USD)`. `Value` by default. */
+    readonly title?: string;
+}
+
+/** A Part: a value, and its names at the levels after the first, which its series is (ADR-0950). */
+export interface ChartPart {
+    /** Its names at the levels after the first, outermost first; fewer than there are for one that ends early, none for a series that is one part itself. */
+    readonly path: readonly string[];
+    /** Its value; `null` where it has none. */
+    readonly value: ChartValue | null;
+    /** Its Row Key, which a click and a selection carry; absent for one known by its place among the series' parts alone. */
     readonly row?: unknown;
 }
 
@@ -612,6 +635,8 @@ export interface ChartSeriesOptions {
     readonly ends?: SpanEnds;
     /** A Profile series' rows (ADR-0949); its points then stand at each row's place among them, from 0, and hold no value. */
     readonly profiles?: readonly ChartProfile[];
+    /** The Parts of a branch of the first level (ADR-0950); its points then stand at each one's place among them, from 0, and hold its value. */
+    readonly parts?: readonly ChartPart[];
     /** What each bar of an Amount is read against (ADR-0909). */
     readonly target?: SeriesTarget;
     /** The vertical Interval (ADR-0303, ADR-0304). */
@@ -707,6 +732,8 @@ export interface ChartSeries {
     readonly ends?: SpanEnds;
     /** A Profile series' rows, if it is one (ADR-0949). */
     readonly profiles?: readonly ChartProfile[];
+    /** The Parts of a branch of the first level, if it is one (ADR-0950). */
+    readonly parts?: readonly ChartPart[];
     /** What each of its bars is read against, if anything (ADR-0909). */
     readonly target?: SeriesTarget;
     /** Its vertical Interval, if any. */

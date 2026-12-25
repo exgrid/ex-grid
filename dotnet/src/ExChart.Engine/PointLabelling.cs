@@ -85,6 +85,8 @@ internal static class PointLabelling
             return $"'{s.Name}' asks for Point Labels, but each of its boxes holds five values and those beyond: the tooltip says each.";
         if (s.Kind == SeriesKind.Span)
             return $"'{s.Name}' asks for Point Labels, but each of its spans has two values: the tooltip says both.";
+        if (s.Kind == SeriesKind.Part)
+            return $"'{s.Name}' asks for Point Labels, but a Part's name and its value are written in it wherever they fit.";
         if (s.Kind == SeriesKind.Profile)
             return $"'{s.Name}' asks for Point Labels, but each of its rows has a value on every column: the tooltip says each.";
         if (s.Sampler is not null)
@@ -113,7 +115,7 @@ internal static class PointLabelling
 
     /// <summary>What the tooltip's heading and a label call a point: its name, a node's key, or its position as the axis writes it (ADR-0290, ADR-0321).</summary>
     public static string PointName(ChartSeries s, ChartAxis axis, ChartPoint p) =>
-        s.Kind == SeriesKind.Profile ? RowName(s, p) : p.Name ?? (s.Edges.Count > 0 ? Convert.ToString(p.Row, CultureInfo.InvariantCulture) : null) ?? axis.Write(p.X);
+        s.Kind == SeriesKind.Profile ? RowName(s, p) : s.Kind == SeriesKind.Part ? Parts.WritePath(Parts.Of(s)[(int)p.X].Path.Prepend(s.Name)) : p.Name ?? (s.Edges.Count > 0 ? Convert.ToString(p.Row, CultureInfo.InvariantCulture) : null) ?? axis.Write(p.X);
 
     // A point as drawn, before anything is said of it. `Rank` is what it is the highest or the lowest by, or null for a total among
     // changes, which is neither (ADR-0817).

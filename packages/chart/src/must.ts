@@ -28,6 +28,14 @@ export function defined<T>(value: T | undefined, what: string): T {
     return value;
 }
 
+/** The value, which the caller knows is not `null`. `null` throws, naming what was missing. */
+export function present<T>(value: T | null, what: string): T {
+    if (value === null) {
+        throw new Error(`Internal: ${what} is missing.`);
+    }
+    return value;
+}
+
 /**
  * The end of a switch that has taken every member of a union. The type checker proves nothing reaches it;
  * a value from outside the union, which only an untyped caller can pass, throws here rather than falling

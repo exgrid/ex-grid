@@ -77,3 +77,5 @@ circle, named by the stack, which is what a table of regions and amounts is. Wit
 ## Later
 
 A gauge, a sunburst and circles whose size is their total; a pivot chart drawn round.
+
+*Note of 2026-12-25, [ADR-0950](./0950-a-part-stands-in-a-tree-of-names-and-is-read-by-its-area-or-its-angle.md):* the sunburst left for later here is drawn: the slices of a pie are one level of a tree, and a **Part** stands in several.

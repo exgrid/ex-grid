@@ -149,7 +149,8 @@ internal static class Profiles
     public static PointColour? WholeColour(ChartSeries s, IReadOnlyList<ChartSeries> all) =>
         s.ColourBy is { } c ? c with { Values = all.Where(o => o.ColourBy is { } own && own.Title == c.Title && own.Centre == c.Centre).SelectMany(o => o.ColourBy!.Values).ToArray() } : null;
 
-    private static EquatableList<ProfileColours> ColoursOf(IReadOnlyList<ChartSeries> all) => all.Where(s => s.ColourBy is not null).Select(s =>
+    /// <summary>What the colours of every series run over that takes them from a column: one scale for all that read the same.</summary>
+    public static EquatableList<ProfileColours> ColoursOf(IReadOnlyList<ChartSeries> all) => all.Where(s => s.ColourBy is not null).Select(s =>
     {
         var (from, to) = PointScales.Run(WholeColour(s, all)!);
         return new ProfileColours(s.Id, from, to);

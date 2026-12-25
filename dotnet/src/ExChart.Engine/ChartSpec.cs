@@ -192,7 +192,7 @@ public static class ChartSpec
     /// <summary>The version of the Chart Spec this reader reads.</summary>
     public const int Version = 1;
 
-    internal static readonly string[] RootKeys = ["version", "title", "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "matrix", "surface", "notes"];
+    internal static readonly string[] RootKeys = ["version", "title", "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "matrix", "parts", "surface", "notes"];
     internal static readonly string[] HeatMapKeys = ["centre", "title"];
     internal static readonly string[] SurfaceKeys =
         ["data", "x", "y", "z", "xTitle", "yTitle", "zTitle", "xScale", "yScale", "zScale", "centre", "flat", "contours", "method", "interpolated", "key", "triangles",
@@ -203,13 +203,19 @@ public static class ChartSpec
     internal static readonly string[] OrderKeys = ["by", "first", "most"];
     internal static readonly string[] SeriesKeys =
         ["id", "name", "kind", "data", "x", "y", "open", "high", "low", "close", "volume", "mergeTo", "label", "panel", "stack", "share", "total", "sum", "axis", "fromZero", "step", "held", "colour", "size", "key", "edges", "tooltip", "interval", "xInterval", "format",
-         "split", "line", "marker", "colourAs", "forecast", "pointLabels", "cumulative", "indicators", "form", "depth", "noRow", "whiskers", "outline", "dots", "from", "to", "ends", "target", "columns"];
+         "split", "line", "marker", "colourAs", "forecast", "pointLabels", "cumulative", "indicators", "form", "depth", "noRow", "whiskers", "outline", "dots", "from", "to", "ends", "target", "columns", "levels"];
 
     // What is said of a chart of Profiles, of its axis and of its series, which stand on scales of their own and at no positions (ADR-0949).
     internal static readonly string[] ProfileRootKeys = ["version", "title", "axis", "series", "matrix", "notes"];
     internal static readonly string[] ProfileAxisKeys = ["values", "title"];
     internal static readonly string[] ProfileSeriesKeys = ["id", "name", "kind", "data", "columns", "split", "label", "key", "colour", "line", "marker", "colourAs"];
     internal static readonly string[] ProfileColumnKeys = ["column", "title", "format", "reversed", "names"];
+
+    // What is said of a chart of Parts and of its series, whose places are a tree of names (ADR-0950).
+    internal static readonly string[] PartRootKeys = ["version", "title", "axis", "series", "parts", "notes"];
+    internal static readonly string[] PartSeriesKeys = ["id", "name", "kind", "data", "levels", "y", "colour", "key", "format"];
+    internal static readonly string[] PartLevelKeys = ["column", "title"];
+    internal static readonly string[] PartColourKeys = ["column", "scale", "centre", "title", "adds"];
     internal static readonly string[] FormKeys = ["kind", "box", "reversal", "read"];
     internal static readonly string[] DepthKeys = ["of", "within", "where"];
     internal static readonly string[] IndicatorKeys = ["kind", "periods", "width", "fast", "slow", "signal", "smoothed", "restarts"];
@@ -254,6 +260,7 @@ public static class ChartSpec
         ["distribution"] = SeriesKind.Distribution,
         ["span"] = SeriesKind.Span,
         ["profile"] = SeriesKind.Profile,
+        ["part"] = SeriesKind.Part,
     };
 
     internal static IEnumerable<string> KindNames => Kinds.Keys;
@@ -266,7 +273,8 @@ public static class ChartSpec
         + "belongs whole to one position, such as a desk's P&L: a bar from zero, one row a position, or the sum of the rows under it with the axis' drill; on an axis with bins, how many rows each bin holds, a histogram; the largest few with the axis' order, and a Pareto chart with its cumulative as well), change (what a position "
         + "adds to the ones before it, such as what a risk factor added to a book's value: a bar from where they had come to, "
         + "a waterfall, its totals marked in a column or added up by the chart), observation (one thing "
-        + "measured on two quantities, never joined), profile (one thing measured on several, whose columns take the place of x and y: a line across a scale for each) "
+        + "measured on two quantities, never joined), profile (one thing measured on several, whose columns take the place of x and y: a line across a scale for each), "
+        + "part (a quantity that adds up, with the names of what it is in, which levels take the place of x: a treemap or a sunburst, for which of many parts make up a whole) "
         + "or priceRange (open, high, low and close); a level or an observation may carry an interval "
         + "read from lower and upper columns, with its meaning. A limit, a target or an average is one of the referenceLines, "
         + "never a series, and what happened on a date is one of the eventMarks. A 3D surface is a spec with a surface in place of axis and series: "
@@ -309,7 +317,7 @@ public static class ChartSpec
         }
         var parts = new List<string> { ChartSummary.Of(reading.Definition, scene, ChartView.All, reading.Title) };
         var laidOut = $"Laid out at {size.Width.ToString("R", CultureInfo.InvariantCulture)} by {size.Height.ToString("R", CultureInfo.InvariantCulture)} pixels, where ";
-        parts.AddRange(scene.Profiles is null ? PointsSaid(reading.Definition, scene, laidOut) : RowsSaid(reading.Definition, scene, laidOut));
+        parts.AddRange(scene.Profiles is not null ? RowsSaid(reading.Definition, scene, laidOut) : scene.Parts is { } tree ? NamesSaid(tree, laidOut) : PointsSaid(reading.Definition, scene, laidOut));
         // Where a click leads is no part of what is drawn, and is said to be checked all the same (ADR-0937).
         if (reading.OpensInto.Count > 0)
             parts.Add($"A click on a bar opens it into {string.Join(", then ", reading.OpensInto)}.");
@@ -330,6 +338,16 @@ public static class ChartSpec
         // A pair that has one of its two values is drawn, and the summary counts it; a range needs both (ADR-0908).
         var missing = definition.Series.Sum(s => s.Kind == SeriesKind.Span ? s.Points.Count - Spans.Of(s).Count : s.Points.Count(p => p.Y is null));
         yield return missing == 0 ? "No point is missing." : $"{missing} {(missing == 1 ? "point is" : "points are")} missing, drawn as {(missing == 1 ? "a gap" : "gaps")}.";
+    }
+
+    // How many of a chart's Parts have their name written in them (ADR-0950). Its notes say which cannot be drawn, and why.
+    private static IEnumerable<string> NamesSaid(PlacedParts parts, string laidOut)
+    {
+        if (parts.Whole.Undrawn is not null) yield break;
+        var drawn = parts.Nodes.Where(n => n.Point is not null).ToList();
+        var named = drawn.Count(n => n.Texts.Count > 0);
+        yield return $"{laidOut}{(named == drawn.Count ? "every part drawn has its name written in it" : $"{named} of {drawn.Count} parts drawn have their names written in them")}.";
+        if (parts.Whole.Lacking == 0) yield return "No value is missing.";
     }
 
     // How many of a chart of Profiles' lines or dots stand for several rows (ADR-0949). Its notes say which columns lack a value, and how often.
@@ -491,6 +509,7 @@ public static class ChartSpec
             "round": { "enum": ["pie", "donut"], "description": "Draws a stack of shares as circles, for the few parts of a whole: every series gives stack and share, split names the column whose values are the slices, and x the column whose values are a circle each, left out for one circle. Bars compare parts better." },
             "heatMap": { "type": "object", "additionalProperties": false, "description": "Reads the chart by colour: each series a row, first at the top, and each value a cell at its x, as P&L by desk and month or a correlation matrix. One series of kind amount or level whose split names the column of the rows. {} runs from low to high in one hue; give centre where the values part at one, as 0 for a P&L or a correlation. pointLabels at all writes the values in the cells.", "properties": { "centre": { "type": "number" }, "title": { "type": "string", "description": "What the colours are; the split series' name where left out." } } },
             "matrix": { "type": "boolean", "description": "true draws profile series as a scatter plot of every two of their columns, and not as lines: for up to some six columns." },
+            "parts": { "enum": ["treemap", "sunburst"], "description": "How a part series is drawn: a treemap by default, which has room for hundreds of parts, or a sunburst, whose rings show the levels, for some tens." },
             "surface": { "$ref": "#/$defs/surface" },
             "notes": { "type": "array", "items": { "type": "string" }, "description": "Lines said under the chart, such as the data's source." }
           },
@@ -564,10 +583,10 @@ public static class ChartSpec
               "properties": {
                 "id": { "type": "string", "description": "Its identity, unique in the chart." },
                 "name": { "type": "string", "description": "Its name in the legend and the tooltip." },
-                "kind": { "enum": ["level", "rateOverInterval", "amountPerPeriod", "amount", "change", "observation", "priceRange", "distribution", "span", "profile"] },
+                "kind": { "enum": ["level", "rateOverInterval", "amountPerPeriod", "amount", "change", "observation", "priceRange", "distribution", "span", "profile", "part"] },
                 "data": { "type": "string", "description": "The Data Handle of the table its values are read from." },
                 "x": { "type": "string", "description": "The column of its positions across; left out only beside round, for one circle." },
-                "y": { "type": "string", "description": "The column of its values; every kind but priceRange, profile and a span with from and to, and left out for an amount on an axis with bins." },
+                "y": { "type": "string", "description": "The column of its values; every kind but priceRange, profile and a span with from and to, and left out for an amount on an axis with bins. A part's is its size: name a magnitude, and colour by a value of either sign." },
                 "columns": {
                   "type": "array",
                   "minItems": 2,
@@ -578,6 +597,17 @@ public static class ChartSpec
                     ]
                   },
                   "description": "A profile's columns, in the order their scales stand: each of numbers, or of a few names such as a rating. The axis is then {\"values\": \"labels\"} and says nothing else."
+                },
+                "levels": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "anyOf": [
+                      { "type": "string" },
+                      { "type": "object", "additionalProperties": false, "required": ["column"], "properties": { "column": { "type": "string" }, "title": { "type": "string" } } }
+                    ]
+                  },
+                  "description": "The columns that hold what a part is in, outermost first and its own name last, such as [\"asset_class\", \"desk\", \"issuer\"]. Rows that have every name in common are added up into one part. A chart of parts has one series, and its axis is {\"values\": \"labels\"} and says nothing else."
                 },
                 "open": { "type": "string", "description": "A priceRange's open column, optional." },
                 "high": { "type": "string", "description": "A priceRange's high column." },
@@ -846,12 +876,13 @@ public static class ChartSpec
               "type": "object",
               "additionalProperties": false,
               "required": ["column", "scale"],
-              "description": "An observation's colour read from a column, in bands; its colour bar is always drawn. Never a colour value.",
+              "description": "An observation's, a profile's or a part's colour read from a column, in bands; its colour bar is always drawn. Never a colour value.",
               "properties": {
                 "column": { "type": "string", "description": "The column of one value a point." },
                 "scale": { "enum": ["sequential", "diverging"], "description": "sequential from the lowest to the highest; diverging from a centre." },
                 "centre": { "type": "number", "description": "A diverging scale's value that means nothing, such as 0 for a P&L or 1 for a ratio." },
-                "title": { "type": "string", "description": "What the values are; by default the column's name." }
+                "title": { "type": "string", "description": "What the values are; by default the column's name." },
+                "adds": { "type": "boolean", "description": "A part's alone: true where the column's values add up as its size does, such as a P&L, and several rows are one part." }
               }
             },
             "size": {
@@ -932,6 +963,17 @@ public static class ChartSpec
             : throw new InvalidOperationException($"Internal: a bar that adds rows up was asked for \"{column}\", which it does not hold.");
     }
 
+    // A series' rows added up into Parts, a row a part (ADR-0950): the name of each at the first level, which says the series it is drawn as.
+    private sealed class PartsAddedUp(IReadOnlyList<string> columns, string level, List<string> names) : IChartData
+    {
+        public IReadOnlyList<string> Columns => columns;
+
+        public int RowCount => names.Count;
+
+        public object? Value(string column, int row) => column == level ? names[row]
+            : throw new InvalidOperationException($"Internal: a part that adds rows up was asked for \"{column}\", which it does not hold.");
+    }
+
     // The rows of a series that one of its points was read from: all of them, and those at each position and of each Row Key.
     private sealed record RowsOfPoints(List<int> All, Dictionary<double, List<int>> At, Dictionary<object, List<int>> Keyed);
 
@@ -991,7 +1033,7 @@ public static class ChartSpec
             var title = String(root, "title", "") ?? "";
             if (root.TryGetProperty("surface", out var surfaceElement))
             {
-                foreach (var other in new[] { "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "matrix" })
+                foreach (var other in new[] { "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "matrix", "parts" })
                     if (root.TryGetProperty(other, out _))
                         throw Refuse(other, $"{other} belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z.");
                 var surface = Surface(surfaceElement, "surface", Notes(root));
@@ -1018,8 +1060,12 @@ public static class ChartSpec
                 throw Refuse("series", "series is missing: a Chart Spec lists at least one series.");
             if (seriesArray.EnumerateArray().Any(SaysProfile))
                 return ProfileChart(root, axisElement, values, seriesArray, title);
+            if (seriesArray.EnumerateArray().Any(SaysPart))
+                return PartChart(root, axisElement, values, seriesArray, title);
             if (root.TryGetProperty("matrix", out _))
                 throw Refuse("matrix", "matrix draws the rows of a profile against every two of its columns, and no series here is one.");
+            if (root.TryGetProperty("parts", out _))
+                throw Refuse("parts", "parts says how the parts of a whole are drawn, and no series here is of kind \"part\".");
             RoundShape? round = root.TryGetProperty("round", out _)
                 ? Choice(root, "round", "", new Dictionary<string, RoundShape> { ["pie"] = RoundShape.Pie, ["donut"] = RoundShape.Donut }, "the shape a stack of shares is drawn in")
                 : null;
@@ -1121,6 +1167,131 @@ public static class ChartSpec
                 Shows = shows,
                 Rows = RowsUnder(placed, bins, values),
             };
+        }
+
+        // Whether a series of a spec says it is one of the parts of a whole (ADR-0950).
+        private static bool SaysPart(JsonElement s) =>
+            s.ValueKind == JsonValueKind.Object && s.TryGetProperty("kind", out var kind) && kind.ValueKind == JsonValueKind.String && kind.GetString() == "part";
+
+        // A chart of the parts of one whole (ADR-0950): one series, whose first level names the chart's own, and whose levels are the names along its axis.
+        private ChartSpecReading PartChart(JsonElement root, JsonElement axisElement, AxisValues values, JsonElement list, string title)
+        {
+            foreach (var (i, own) in list.EnumerateArray().Index())
+                if (!SaysPart(own))
+                    throw Refuse($"series[{i}].kind", $"series[{i}].kind is not \"part\": the parts of one whole fill the chart, and nothing else is drawn beside them.");
+            if (list.GetArrayLength() > 1)
+                throw Refuse("series[1]", "series[1] is a second whole, and a chart of parts draws one: the names of its first level are its series, each in a colour of its own.");
+            if (values != AxisValues.Labels)
+                throw Refuse("axis.values", "axis.values is \"labels\" where a series is of parts: the names they are under are series[0].levels.");
+            foreach (var key in RootKeys.Except(PartRootKeys))
+                if (root.TryGetProperty(key, out _))
+                    throw Refuse(key, $"{key} is not said of a chart of parts, which are read by their area or their angle and stand along no axis.");
+            foreach (var key in AxisKeys)
+                if (key != "values" && axisElement.TryGetProperty(key, out _))
+                    throw Refuse($"axis.{key}", $"axis.{key} is not said of a chart of parts, which stand along no axis: the names they are under are series[0].levels.");
+            if (_opened.Count > 0) throw NotOpened(0);
+            var shape = root.TryGetProperty("parts", out _)
+                ? Choice(root, "parts", "", new Dictionary<string, PartShape> { ["treemap"] = PartShape.Treemap, ["sunburst"] = PartShape.Sunburst }, "how the parts of a whole are drawn") : PartShape.Treemap;
+            var (read, levels) = PartsAsked(list[0], "series[0]");
+            var axis = new ChartAxis { Values = values, Labels = levels };
+            var placed = Placed([read]);
+            var notes = Notes(root);
+            notes.AddRange(_remarks);
+            return new ChartSpecReading(title,
+                Defined("series[0]", () => new ChartDefinition(axis, [.. placed.Select(p => p.Series)], notes) { Parts = new PartDrawing { As = shape, Title = read.Series.Name } }))
+            {
+                Remarks = _remarks,
+                Rows = RowsUnder(placed, null, values),
+            };
+        }
+
+        // The rows of a series of parts, those of one path added up into one part.
+        private (SeriesRead Read, List<string> Levels) PartsAsked(JsonElement s, string path)
+        {
+            Known(s, path, SeriesKeys);
+            foreach (var key in SeriesKeys.Except(PartSeriesKeys))
+                if (s.TryGetProperty(key, out _))
+                    throw Refuse($"{path}.{key}", key is "x" or "split"
+                        ? $"{path}.{key} is not a part's: the names of what it is in are the columns in levels, the first of which has a colour for each."
+                        : $"{path}.{key} is not a part's, which is a value and its place among the names: it says levels, y, colour, key and format.");
+            var id = String(s, "id", path) ?? throw Missing(path, "id", "a series' identity, unique in the chart");
+            var name = String(s, "name", path) ?? throw Missing(path, "name", "what the values are, such as Market value, said in the tooltip and beside the total");
+            var handle = String(s, "data", path) ?? throw Missing(path, "data", "the Data Handle of the table its values are read from");
+            var table = tables(handle) ?? throw Refuse($"{path}.data", $"{path}.data \"{handle}\" is not known: name a Data Handle a capability returned.");
+            var levels = PartLevels(s, path, handle, table);
+            var y = Column(s, "y", path, handle, table, required: true)!;
+            var rowKey = Column(s, "key", path, handle, table, required: false);
+            var formatCode = String(s, "format", path);
+            var colourBy = s.TryGetProperty("colour", out var colour) ? Colour(colour, $"{path}.colour", handle, table, PartColourKeys) : null;
+            var adds = colourBy is not null && Bool(colour, "adds", $"{path}.colour") == true;
+
+            var all = new OrderedDictionary<string, (List<string> Names, List<int> Rows)>(StringComparer.Ordinal);
+            for (var r = 0; r < table.RowCount; r++)
+            {
+                var names = levels.ConvertAll(l => OrBlank(RowName(table.Value(l.Column, r), l.Path, handle, r, "the names of a level")));
+                var at = Parts.KeyOf(names);
+                if (all.TryGetValue(at, out var own)) own.Rows.Add(r);
+                else all[at] = (names, [r]);
+            }
+            var parts = all.Values.ToList();
+            var isSeveral = parts.Exists(p => p.Rows.Count > 1);
+            if (isSeveral && colourBy is not null && !adds)
+            {
+                var several = parts.Find(p => p.Rows.Count > 1);
+                throw Refuse($"{path}.colour", $"{path}.colour: {Grouped(several.Rows.Count)} rows are added up into \"{Parts.WritePath(several.Names)}\", which has one colour: say \"adds\": true where \"{colourBy.Title}\" adds up too, as a P&L does, or name a level more.");
+            }
+            if (isSeveral)
+                Remark($"{name}: {Grouped(table.RowCount)} rows are added up into {Grouped(parts.Count)} {(parts.Count == 1 ? "part" : "parts")}.");
+            var values = Values(table, y, $"{path}.y", handle);
+            var lacking = parts.Count(p => p.Rows.Count > 1 && p.Rows.Exists(r => values[r] is null));
+            if (lacking > 0)
+                Remark($"{name}: {Grouped(lacking)} of {Grouped(parts.Count)} parts {(lacking == 1 ? "has" : "have")} no value, a row under {(lacking == 1 ? "it" : "each")} having none in \"{y}\".");
+            var first = levels[0].Column;
+            var stood = new PartsAddedUp(table.Columns, first, parts.ConvertAll(p => p.Names[0]));
+            // A part of several rows is none of them.
+            var series = ChartSeries.Branch(id, name, parts.Select(p => new ChartPart([.. p.Names.Skip(1)], Total(values, p.Rows),
+                rowKey is null || p.Rows.Count > 1 ? null : Key(table.Value(rowKey, p.Rows[0]), $"{path}.key", handle, p.Rows[0])))) with
+            {
+                ColourBy = colourBy is null ? null : colourBy with { Values = parts.Select(p => Total(colourBy.Values, p.Rows)).ToArray() },
+                FormatCode = formatCode,
+            };
+            return (new SeriesRead(series, SplitValues(stood, first, levels[0].Path, handle, _ => true), null, null, null, null,
+                [.. Enumerable.Range(0, parts.Count).Select(p => (double)p)], null, null, null, null, false, null, handle,
+                new SeriesOrigin(stood, null, first, null, null, null, (table, parts.ConvertAll(p => p.Rows)))), levels.ConvertAll(l => l.Title));
+
+            static string Grouped(int count) => count.ToString("N0", CultureInfo.InvariantCulture);
+
+            // What the rows of one part come to in a column: nothing where one of them has no value, as a bar's do (ADR-0937).
+            static ChartValue? Total(IReadOnlyList<ChartValue?> of, List<int> rows) => rows.Exists(r => of[r] is null) ? null : rows is [var only] ? of[only] : Bars.ExactSum(rows.Select(r => of[r]!.Value));
+        }
+
+        // The levels of a series of parts, outermost first: the columns that hold their names, each named alone or with a title.
+        private static List<(string Path, string Column, string Title)> PartLevels(JsonElement s, string path, string handle, IChartData table)
+        {
+            if (!s.TryGetProperty("levels", out var list) || list.ValueKind != JsonValueKind.Array || list.GetArrayLength() == 0)
+                throw Refuse($"{path}.levels", $"{path}.levels lists the columns that hold what a part is in, outermost first and its own name last, such as [\"desk\", \"product\", \"trade\"].");
+            var levels = list.EnumerateArray().Select((l, i) => LevelOf(l, $"{path}.levels[{i}]")).ToList();
+            for (var i = 0; i < levels.Count; i++)
+                if (levels.FindIndex(l => l.Title == levels[i].Title) is var before && before < i)
+                    throw Refuse($"{path}.levels[{i}]", $"{path}.levels[{i}] is called \"{levels[i].Title}\", as {path}.levels[{before}] is, and nothing else tells the levels apart: give it a title of its own.");
+            return levels;
+
+            (string Path, string Column, string Title) LevelOf(JsonElement l, string at)
+            {
+                if (l.ValueKind == JsonValueKind.String)
+                {
+                    var name = l.GetString()!;
+                    return table.Columns.Contains(name) ? (at, name, name) : throw Refuse(at, $"{at}: \"{handle}\" has no column \"{name}\"; its columns are {string.Join(", ", table.Columns)}.");
+                }
+                if (l.ValueKind != JsonValueKind.Object)
+                    throw Refuse(at, $"{at} is a column's name, or an object with its column and title.");
+                Known(l, at, PartLevelKeys);
+                var column = Column(l, "column", at, handle, table, required: true)!;
+                var title = String(l, "title", at);
+                if (title is not null && string.IsNullOrWhiteSpace(title))
+                    throw Refuse($"{at}.title", $"{at}.title is empty: it is what the level is called.");
+                return ($"{at}.column", column, title ?? column);
+            }
         }
 
         // Whether a series of a spec says it is one of Profiles (ADR-0949).
@@ -1292,8 +1463,8 @@ public static class ChartSpec
                     sought[seriesId] = stood = new([], [], []);
                     for (var r = 0; r < table.RowCount; r++)
                     {
-                        // A Profile stands at its place among its series' rows (ADR-0949).
-                        if ((of.Series.Kind != SeriesKind.Profile ? PlaceOf(of, r, bins, values) : IsOfSplit(of, r) ? stood.All.Count : null) is not { } at) continue;
+                        // A Profile and a Part stand at their place among their series' own (ADR-0949, ADR-0950).
+                        if ((of.Series.Kind is not (SeriesKind.Profile or SeriesKind.Part) ? PlaceOf(of, r, bins, values) : IsOfSplit(of, r) ? stood.All.Count : null) is not { } at) continue;
                         stood.All.Add(r);
                         AddTo(stood.At, at, r);
                         if (key is not null) AddTo(stood.Keyed, Key(table.Value(key, r), "", of.Own.Handle, r), r);
@@ -1856,7 +2027,8 @@ public static class ChartSpec
             SeriesInterval? Bounds(SeriesInterval? iv) => iv is null ? null : iv with { Bounds = Pick(iv.Bounds) };
             // A price range's points are its bars' closes, and a span's where each ends, which setting those makes; no other kind's are set twice.
             var own = s.Kind == SeriesKind.PriceRange ? s with { Bars = Pick(s.Bars) } : s.Spans is { } spans ? s with { Spans = Pick(spans) }
-                : s.Profiles is { } profiles ? s with { Profiles = Pick(profiles) } : s with { Points = Pick(s.Points) };
+                : s.Profiles is { } profiles ? s with { Profiles = Pick(profiles) }
+                : s.Parts is { } parts ? s with { Parts = Pick(parts), ColourBy = s.ColourBy is { } by ? by with { Values = Pick(by.Values) } : null } : s with { Points = Pick(s.Points) };
             return own with
             {
                 Interval = Bounds(s.Interval),
@@ -2904,6 +3076,8 @@ public static class ChartSpec
                 foreach (var end in new[] { "from", "to", "ends" })
                     if (s.TryGetProperty(end, out _))
                         throw Refuse($"{path}.{end}", $"{path}.{end} belongs to a span, which lies between two values; a series of kind \"{kindText}\" does not.");
+            if (s.TryGetProperty("levels", out _))
+                throw Refuse($"{path}.levels", $"{path}.levels belongs to a part, which stands in a tree of names; a series of kind \"{kindText}\" does not.");
             if (s.TryGetProperty("columns", out _))
                 throw Refuse($"{path}.columns", $"{path}.columns belongs to a profile, whose rows are read on several columns; a series of kind \"{kindText}\" is not.");
             var depth = DepthOf(s, path, kind, kindText, values, handle, table);
@@ -3396,10 +3570,10 @@ public static class ChartSpec
                 : throw Refuse($"{path}.{key}[{n}]", $"{path}.{key}[{n}] is not known: it is one of {string.Join(", ", words.Keys)}.")).ToList();
         }
 
-        private static PointColour Colour(JsonElement c, string path, string handle, IChartData table)
+        private static PointColour Colour(JsonElement c, string path, string handle, IChartData table, string[]? keys = null)
         {
             if (c.ValueKind != JsonValueKind.Object) throw Refuse(path, $"{path} is a JSON object.");
-            Known(c, path, ColourKeys);
+            Known(c, path, keys ?? ColourKeys);
             var column = Column(c, "column", path, handle, table, required: true)!;
             var diverging = Choice(c, "scale", path, new Dictionary<string, bool> { ["sequential"] = false, ["diverging"] = true }, "how the colours run");
             double? centre = null;

@@ -48,7 +48,11 @@ public class ChartSpecToolTests
         Assert.Equal(ChartSpec.RootKeys.Order(), Keys(root));
         Assert.Equal(ChartSpec.AxisKeys.Order(), Keys(root.GetProperty("$defs").GetProperty("axis")));
         Assert.Equal(ChartSpec.SeriesKeys.Order(), Keys(root.GetProperty("$defs").GetProperty("series")));
-        Assert.Equal(ChartSpec.ColourKeys.Order(), Keys(root.GetProperty("$defs").GetProperty("colour")));
+        // The colour of a part says one thing more than any other's (ADR-0950).
+        Assert.Equal(ChartSpec.PartColourKeys.Order(), Keys(root.GetProperty("$defs").GetProperty("colour")));
+        Assert.Equal(ChartSpec.ColourKeys.Append("adds").Order(), ChartSpec.PartColourKeys.Order());
+        Assert.Equal(ChartSpec.PartLevelKeys.Order(),
+            Keys(root.GetProperty("$defs").GetProperty("series").GetProperty("properties").GetProperty("levels").GetProperty("items").GetProperty("anyOf")[1]));
         Assert.Equal(ChartSpec.SizeKeys.Order(), Keys(root.GetProperty("$defs").GetProperty("size")));
         Assert.Equal(ChartSpec.EdgeKeys.Order(), Keys(root.GetProperty("$defs").GetProperty("edges")));
         Assert.Equal(ChartSpec.ForecastKeys.Order(), Keys(root.GetProperty("$defs").GetProperty("forecast")));
