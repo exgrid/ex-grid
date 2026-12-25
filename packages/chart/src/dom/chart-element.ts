@@ -424,6 +424,8 @@ export class ChartElement {
     #lastCell = '';
     // The selection's gestures (ADR-0935): the box being drawn, whether the press adds to what is chosen, and whether Select points is on.
     #box: BoxPress | null = null;
+    // A press beside the slices of a circle: a click there lets the selection go (ADR-0935).
+    #pressOff: Press | null = null;
     #adds = false;
     #selecting = false;
     // Going into a position (ADR-0937): whether the press chooses and so opens nothing, whether it is a tap on what was not read before, which reads it and no
@@ -2050,7 +2052,9 @@ export class ChartElement {
             this.#dragAt = null;
             return;
         }
-        if (index < 0 || (scene.round === null && scene.heatMap === null && index >= scene.positions.length)) {
+        const isPieces = scene.round !== null || scene.heatMap !== null;
+        if (index < 0 || (!isPieces && index >= scene.positions.length)) {
+            this.#pressOff = isPieces ? { version: this.#version, index, down: at } : null;
             return;
         }
         this.#press = { version: this.#version, index, down: at };
@@ -2081,8 +2085,11 @@ export class ChartElement {
         }
         // A finger or a pen rests nowhere once it is lifted, and has not moved over what it taps: the tap reads there and stays (ADR-0930).
         const lifted = event.pointerType === 'touch' || event.pointerType === 'pen';
-        const box = this.#box;
-        this.#box = null;
+        const [box, off] = [this.#box, this.#pressOff];
+        [this.#box, this.#pressOff] = [null, null];
+        if (off !== null && off.version === this.#version && point !== null && isNear(off.down, point) && this.#indexAt(point) < 0) {
+            this.#choose(noPoints, this.#adds);
+        }
         if (box !== null && box.at !== null) {
             this.#over = lifted ? null : point;
             if (box.version === this.#version) {
@@ -2149,6 +2156,7 @@ export class ChartElement {
         }
         this.#box = null;
         this.#press = null;
+        this.#pressOff = null;
         this.#pressAt = null;
         this.#dragAt = null;
         this.#paintPointer();

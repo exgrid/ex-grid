@@ -2095,6 +2095,13 @@ function pressAt(root: HTMLElement, across: number, down = 0.5, keys: PointerEve
     pointer('pointerup', told);
 }
 
+function dragOver(from: Told, to: Told = from): void {
+    pointer('pointermove', from);
+    pointer('pointerdown', from);
+    pointer('pointermove', to);
+    pointer('pointerup', to);
+}
+
 function boxOver(root: HTMLElement, from: readonly [number, number], to: readonly [number, number], keys: PointerEventInit = { shiftKey: true }): void {
     pointer('pointerdown', { ...at(root, ...from), ...keys });
     pointer('pointermove', { ...at(root, ...to), ...keys });
@@ -2201,6 +2208,18 @@ describe('a chart whose points the user selects', () => {
         // The cell with no value names no point: a click there lets go.
         pressAt(root, 0.5, 0.75);
         expect(raised.at(-1)).toEqual([]);
+    });
+
+    it('ADR-0935: a click where nothing stands lets the selection go beside the slices of a circle as it does over a plot, and with Ctrl or by a drag it does not', () => {
+        const pie = selectable({ definition: round() });
+        const [off, corner] = [onRing(pie.root, 0, 1.2, 1.2), onRing(pie.root, 0, -1.2, -1.2)];
+        dragOver(onRing(pie.root, 0, 0.5, 0));
+        dragOver({ ...off, ctrlKey: true });
+        dragOver(off, corner);
+        dragOver(off, onRing(pie.root, 0, 0.5, 0));
+        expect(pie.raised).toEqual([['swaps@0']]);
+        dragOver(off);
+        expect(pie.raised).toEqual([['swaps@0'], []]);
     });
 
     it('ADR-0935: the page holds the selection: a chart told nothing draws what it is handed, and one with no hearer selects nothing', () => {

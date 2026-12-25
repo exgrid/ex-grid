@@ -77,3 +77,5 @@ it does not**: pale says one thing at a time. The series is bold in the tooltip 
 
 *Note of 2026-12-25, [ADR-0938](./0938-a-chart-takes-what-came-since-and-marks-it-until-the-next.md):* a selection made on a drawing the page has since updated is raised, without the points let go of. A Selected
 Point of an Amount per period was outlined, and taken by a box, at the height of its amount; it is at that of its amount a year, where it is drawn.
+
+*Note of 2026-12-25:* a click where nothing stands let the selection go only where the chart has an axis: a press beside the slices of a circle was never taken up. It now lets go there too, as this ADR says.
