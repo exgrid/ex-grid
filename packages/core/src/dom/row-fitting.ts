@@ -175,10 +175,10 @@ export class RowFitting<Row> implements GridRowFit<Row> {
             if (resolved.wrap !== undefined) wrapped.push(wrappedColumn(terms, resolved));
         }
         if (wrapped.length === 0 && terms.cellPaint.cellLayout === undefined) return undefined;
-        return previous?.answersFor(terms, wrapped) === true ? previous : new RowFitting(terms, wrapped);
+        return previous !== undefined && previous.#answersFor(terms, wrapped) ? previous : new RowFitting(terms, wrapped);
     }
 
-    private answersFor(terms: RowFittingTerms<Row>, wrapped: readonly WrappedColumn<Row>[]): boolean {
+    #answersFor(terms: RowFittingTerms<Row>, wrapped: readonly WrappedColumn<Row>[]): boolean {
         const given = this.#given;
         const held = this.#wrapped;
         return given.rowHeightPx === terms.rowHeightPx && this.#widths === terms.widths

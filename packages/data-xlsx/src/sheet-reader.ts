@@ -769,7 +769,7 @@ export class SheetReader implements XlsxSheetReader {
             case 'date':
                 break;
             default:
-                return unreachableType(cellType);
+                unreachableType(cellType);
         }
         this.#batch.push(Object.freeze({ row: r, column: c, type: cellType, value, text, formula, styleIndex, isRichText: rich }));
     }

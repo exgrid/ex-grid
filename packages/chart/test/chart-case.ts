@@ -215,9 +215,10 @@ export class ChartCase {
     }
 
     run(): void | Promise<void> {
-        if (this.#entry['sources'] !== undefined) {
-            return this.#runThrough();
-        }
+        return this.#entry['sources'] === undefined ? this.#runAtOnce() : this.#runThrough();
+    }
+
+    #runAtOnce(): void {
         if (this.#entry['spec'] !== undefined || this.#entry['specText'] !== undefined) {
             this.#runSpec();
             return;
