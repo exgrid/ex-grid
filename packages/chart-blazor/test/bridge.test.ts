@@ -43,7 +43,7 @@ function definition(s: WireSeries = series()): WireDefinition {
         round: null,
         heatMap: null,
         profiles: null,
-        parts: null, flows: null, stages: null, nodes: null, gauge: null,
+        parts: null, flows: null, stages: null, nodes: null, gauge: null, polar: null,
         firstKeys: [],
         notes: [],
         whole: null,
@@ -193,6 +193,14 @@ describe('a definition .NET wrote', () => {
         expect(net.nodes).toEqual({ as: 'network', title: '', edges: [{ from: 'k', to: 'b' }], directed: true, across: null });
         expect(readDefinition(definition()).nodes).toBeUndefined();
         expect(readDefinition(definition()).series[0]?.nodes).toBeUndefined();
+    });
+
+    it('ADR-0960: names around a middle cross as whether their shapes are filled and the ends their scale is given', () => {
+        const wire = definition(series({ kind: 'level', x: [0, 1], y: [4.5, 2.5], names: null, rows: null }));
+        const own = { ...wire, axis: { ...wire.axis, values: 'labels' as const, labels: ['Return', 'Risk'] } };
+        expect(readDefinition({ ...own, polar: { fill: true, from: 1, to: 5 } }).polar).toEqual({ fill: true, from: 1, to: 5 });
+        expect(readDefinition({ ...own, polar: { fill: false, from: null, to: null } }).polar).toEqual({ fill: false });
+        expect(readDefinition(definition()).polar).toBeUndefined();
     });
 
     it('ADR-0959: a gauge crosses as the form it is drawn in and the ends its scale is given', () => {

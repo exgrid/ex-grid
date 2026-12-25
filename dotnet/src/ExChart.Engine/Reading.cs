@@ -426,6 +426,29 @@ public static class ChartReadings
         return new ChartReading(definition.Axis.LabelName(own.Position), new[] { line }.ToEquatableList(), 0);
     }
 
+    /// <summary>
+    /// What the tooltip says around a middle (ADR-0960): every series at the name, or of more than fit the chart the one that is pointed at and the first of the others, and
+    /// the totals of the Stacks.
+    /// </summary>
+    /// <param name="definition">The chart.</param>
+    /// <param name="scene">The scene it was laid out as.</param>
+    /// <param name="metrics">The metrics it was laid out with.</param>
+    /// <param name="piece">What is pointed at, by its place among what is drawn.</param>
+    public static ChartReading OfPolar(ChartDefinition definition, ChartScene scene, ChartMetrics metrics, int piece)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(scene);
+        ArgumentNullException.ThrowIfNull(metrics);
+        var placed = scene.Polar ?? throw new ArgumentOutOfRangeException(nameof(piece), piece, "The scene has nothing around a middle.");
+        var own = placed.Pieces[piece];
+        var panel = scene.Panels[0];
+        var (lines, totals) = HeldAt(definition, scene, own.Position, panel);
+        var room = Math.Max(1, (int)Math.Floor(panel.Plot.Height / metrics.LineHeight) - 2 - totals.Count);
+        var others = lines.Where(l => l.Id != own.SeriesId).Take(room - 1).ToHashSet();
+        var shown = lines.Count <= room ? lines : lines.FindAll(l => l.Id == own.SeriesId || others.Contains(l));
+        return new ChartReading(definition.Axis.LabelName(own.Position), shown.ToEquatableList(), lines.Count - shown.Count) { Totals = totals };
+    }
+
     // How many names a reading says of those an Edge joins a Node to.
     private const int MostJoined = 3;
 

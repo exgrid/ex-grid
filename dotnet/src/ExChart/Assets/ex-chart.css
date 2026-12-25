@@ -374,6 +374,14 @@
 .ex-chart-gauge-labels { fill: var(--_ex-chart-text); font-variant-numeric: tabular-nums; }
 .ex-chart-gauge-name, .ex-chart-gauge-value { font-weight: 600; }
 .ex-chart-gauge-scale, .ex-chart-gauge-under { fill: var(--_ex-chart-muted); }
+/* Names around a middle (ADR-0960): the rings and the spokes as faint as a grid, zero's ring as strong as an axis, a shape's fill faint enough for the ones under it to be
+   read, and the numbers over everything on a halo of the background. */
+.ex-chart-polar-spokes, .ex-chart-polar-ring { fill: none; stroke: var(--_ex-chart-grid); stroke-width: 1; }
+.ex-chart-polar-zero { stroke: var(--_ex-chart-axis); }
+.ex-chart-polar-line { fill: none; stroke-width: 1.75; }
+.ex-chart-polar-fill { fill: currentColor; fill-opacity: 0.14; stroke: none; }
+.ex-chart-polar-name { fill: var(--_ex-chart-text); }
+.ex-chart-polar-scale { fill: var(--_ex-chart-muted); stroke: var(--_ex-chart-background); stroke-width: 3; stroke-linejoin: round; paint-order: stroke; font-variant-numeric: tabular-nums; }
 
 /* Nodes that Edges join (ADR-0954): a pale box with a strong rim, so that its text reads as the page's does, or a dot; a ring is one without a value. The Edges are
    grey and under them: they are of no series. */

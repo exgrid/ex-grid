@@ -220,6 +220,12 @@ value, or as its share of its target where it has one; a Level is a needle. All 
 ([ADR-0959](./docs/adr/0959-a-value-may-be-read-on-a-dial-an-arc-as-long-as-its-share-of-a-scale-that-says-its-ends.md)).
 _Avoid_: speedometer, meter, a kind of series (it is how one is drawn), bullet chart for it (a bar against its target), progress ring
 
+**Polar Chart**:
+A way to draw a chart whose names stand around a middle, clockwise from the top, a **spoke** for each, with every value read outward on one scale that all the spokes share and
+whose round numbers are **rings**. Its Levels are shapes, one a series, which is a radar chart; its Amounts are bars that stand on a ring of their own
+([ADR-0960](./docs/adr/0960-the-names-of-an-axis-may-stand-around-a-middle-and-their-values-are-read-outward-on-one-scale.md)).
+_Avoid_: spider chart, web chart, rose (its slices widen, and bars here do not), a kind of series (it is how one is drawn), an axis a name (columns of different units are Profiles)
+
 **Node**:
 A Series Kind for things that are known by their names and joined to one another: people, companies, counterparties. A Node may have a second line and a value of
 its own, and stands at no position: the chart finds its place, the same one for the same data. What joins two of them is an **Edge**, of whichever series they are,

@@ -246,7 +246,7 @@ internal static class BoardSight
 
     // ---- A chart ----
 
-    // The names of a chart's categories that are not written under it, or beside it where they run down, for want of room.
+    // The names of a chart's categories that are not written under it, beside it where they run down, or around it where they stand around a middle, for want of room.
     private static List<string> ChartSight(BoundChartView view, int px, double height)
     {
         if (view.Thinned || view.Refusal is not null)
@@ -257,10 +257,11 @@ internal static class BoardSight
             return [];
         try
         {
-            var written = ChartScene.Build(definition, new ChartMetrics(px, height), new ChartView(view.HiddenSeries, null, null, null)).XTicks.Count(tick => tick.Label is not null);
+            var scene = ChartScene.Build(definition, new ChartMetrics(px, height), new ChartView(view.HiddenSeries, null, null, null));
             var names = definition.Axis.Labels.Count;
-            var (where, room) = definition.Axis.Down ? ("beside", $"{Math.Round(height).ToString("N0", CultureInfo.InvariantCulture)} pixels high")
-                : ("under", $"{px.ToString("N0", CultureInfo.InvariantCulture)} pixels wide");
+            var written = scene.Polar is { } polar ? names - polar.Unnamed : scene.XTicks.Count(tick => tick.Label is not null);
+            var (wide, high) = (string.Create(CultureInfo.InvariantCulture, $"{px:N0} pixels wide"), string.Create(CultureInfo.InvariantCulture, $"{Math.Round(height):N0} pixels high"));
+            var (where, room) = scene.Polar is not null ? ("around", $"{wide} and {high}") : definition.Axis.Down ? ("beside", high) : ("under", wide);
             return written >= names ? []
                 : [string.Create(CultureInfo.InvariantCulture, $"{written:N0} of its {names:N0} names are written {where} it: there is no room for the others at {room}.")];
         }

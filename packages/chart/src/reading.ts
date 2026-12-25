@@ -419,6 +419,20 @@ export function readingOfGauge({ axis, series }: ChartDefinition, scene: ChartSc
     return reading(labelName(axis, position), [Object.freeze({ ...amount, kind: 'amount' })], 0);
 }
 
+/** What the tooltip says around a middle (ADR-0960), over a piece by its place among those drawn: every series at its name, or of more than fit the chart that piece's and the first of the others, and the totals of the Stacks. */
+export function readingOfPolar(definition: ChartDefinition, scene: ChartScene, metrics: ChartMetrics, index: number): ChartReading {
+    const own = scene.polar?.pieces[index];
+    if (own === undefined) {
+        throw new RangeError(`The scene has no piece ${String(index)} around a middle; it has ${String(scene.polar === null ? 0 : scene.polar.pieces.length)}.`);
+    }
+    const panel = elementAt(scene.panels, 0);
+    const { lines, totals } = heldAt(definition, scene, own.position, panel);
+    const room = Math.max(1, Math.floor(panel.plot.height / resolveMetrics(metrics).lineHeight) - 2 - totals.length);
+    const others = lines.filter(l => l.id !== own.seriesId).slice(0, room - 1);
+    const shown = lines.length <= room ? lines : lines.filter(l => l.id === own.seriesId || others.includes(l));
+    return reading(labelName(definition.axis, own.position), shown, lines.length - shown.length, totals);
+}
+
 /** How many names a reading says of those an Edge joins a Node to. */
 const mostJoined = 3;
 

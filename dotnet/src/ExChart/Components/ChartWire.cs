@@ -210,18 +210,20 @@ internal static class ChartWire
         {
             w.WriteStartObject("gauge");
             w.WriteString("as", Camel(gauge.As));
-            foreach (var (name, end) in new[] { ("from", gauge.From), ("to", gauge.To) })
-            {
-                w.WritePropertyName(name);
-                if (end is { } at)
-                    WriteNumber(w, at);
-                else
-                    w.WriteNullValue();
-            }
+            WriteEnds(w, gauge.From, gauge.To);
             w.WriteEndObject();
         }
         else
             w.WriteNull("gauge");
+        if (definition.Polar is { } polar)
+        {
+            w.WriteStartObject("polar");
+            w.WriteBoolean("fill", polar.Fill);
+            WriteEnds(w, polar.From, polar.To);
+            w.WriteEndObject();
+        }
+        else
+            w.WriteNull("polar");
         if (definition.Nodes is { } nodes)
         {
             w.WriteStartObject("nodes");
@@ -1390,6 +1392,19 @@ internal static class ChartWire
                 if (isHeld && (reaches is null || reaches(id, at)))
                     yield return new SelectedPoint(id, at, key);
             }
+        }
+    }
+
+    // The ends asked for of a scale that no axis has, of which either may be left out.
+    private static void WriteEnds(Utf8JsonWriter w, double? from, double? to)
+    {
+        foreach (var (name, end) in new[] { ("from", from), ("to", to) })
+        {
+            w.WritePropertyName(name);
+            if (end is { } at)
+                WriteNumber(w, at);
+            else
+                w.WriteNullValue();
         }
     }
 

@@ -1,0 +1,937 @@
+{
+  "about": "A Chart Spec whose names stand around a middle (ADR-0960): the shapes of levels, one for each name of a split or for each column, the bars of amounts, the ends of the scale and lines on it, what the AI is told, and what is refused, each in the data's words.",
+  "kind": "chart",
+  "tables": {
+    "ratings": {
+      "criterion": [
+        "Return",
+        "Risk",
+        "Cost",
+        "Access",
+        "Record"
+      ],
+      "score": [
+        4.5,
+        2.5,
+        4,
+        3,
+        3.5
+      ],
+      "asked": [
+        3,
+        3,
+        2,
+        2,
+        3
+      ],
+      "note": [
+        "a",
+        "b",
+        "c",
+        "d",
+        "e"
+      ]
+    },
+    "long": {
+      "criterion": [
+        "Return",
+        "Return",
+        "Risk",
+        "Risk",
+        "Cost",
+        "Cost"
+      ],
+      "fund": [
+        "Global",
+        "Nordic",
+        "Global",
+        "Nordic",
+        "Global",
+        "Nordic"
+      ],
+      "score": [
+        4.5,
+        2.5,
+        2.5,
+        4.5,
+        4,
+        2
+      ]
+    },
+    "hours": {
+      "hour": [
+        "00:00",
+        "01:00",
+        "02:00",
+        "03:00",
+        "04:00",
+        "05:00"
+      ],
+      "venue": [
+        "A",
+        "B",
+        "A",
+        "B",
+        "A",
+        "B"
+      ],
+      "orders": [
+        12,
+        9,
+        6,
+        7,
+        11,
+        24
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "ADR-0960: the names of a column stand around a middle, a shape for each of a split",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "polar": {
+          "to": 5,
+          "fill": true
+        },
+        "series": [
+          {
+            "id": "score",
+            "name": "Score",
+            "kind": "level",
+            "data": "long",
+            "x": "criterion",
+            "y": "score",
+            "split": "fund"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.polar.to",
+          "is": 5
+        },
+        {
+          "at": "definition.polar.fill",
+          "is": true
+        },
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "Return",
+            "Risk",
+            "Cost"
+          ]
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            "Global",
+            "Nordic"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "remarks",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0960: an empty object is enough",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "polar": {},
+        "series": [
+          {
+            "id": "score",
+            "name": "Score",
+            "kind": "level",
+            "data": "ratings",
+            "x": "criterion",
+            "y": "score"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.polar.to",
+          "is": null
+        },
+        {
+          "at": "definition.series.0.kind",
+          "is": "level"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0960: two columns of one table are two shapes",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "polar": {
+          "to": 5
+        },
+        "series": [
+          {
+            "id": "score",
+            "name": "Score",
+            "kind": "level",
+            "data": "ratings",
+            "x": "criterion",
+            "y": "score"
+          },
+          {
+            "id": "asked",
+            "name": "Asked",
+            "kind": "level",
+            "data": "ratings",
+            "x": "criterion",
+            "y": "asked"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "is": [
+            "Score",
+            "Asked"
+          ],
+          "map": "name"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0960: amounts are bars, on one another where they name a stack",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "polar": {},
+        "series": [
+          {
+            "id": "score",
+            "name": "Score",
+            "kind": "amount",
+            "data": "hours",
+            "x": "hour",
+            "y": "orders",
+            "split": "venue",
+            "stack": "Orders",
+            "noRow": "zero"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "is": [
+            "Orders",
+            "Orders"
+          ],
+          "map": "stack"
+        },
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "00:00",
+            "01:00",
+            "02:00",
+            "03:00",
+            "04:00",
+            "05:00"
+          ]
+        },
+        {
+          "at": "answer.text",
+          "is": "Bars around a middle at 6 names, clockwise from 00:00, on a scale from 0 to 25. A: 00:00 12; 01:00 0; 02:00 6; 03:00 0; 04:00 11; 05:00 0. B: 00:00 0; 01:00 9; 02:00 0; 03:00 7; 04:00 0; 05:00 24. Laid out at 800 by 400 pixels, where every name is written at its spoke. No value is missing. Score: 6 of 12 values have no row in \"hours\" and are read as 0, as the Chart Spec says."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0960: the scale begins and ends where it is asked to",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "polar": {
+          "from": 1,
+          "to": 5
+        },
+        "series": [
+          {
+            "id": "score",
+            "name": "Score",
+            "kind": "level",
+            "data": "ratings",
+            "x": "criterion",
+            "y": "score"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.polar.from",
+          "is": 1
+        },
+        {
+          "at": "definition.polar.to",
+          "is": 5
+        },
+        {
+          "at": "answer.text",
+          "is": "A radar chart of 5 names, clockwise from Return, on a scale from 1 at the middle to 5. Score: Return 4.5; Risk 2.5; Cost 4; Access 3; Record 3.5. Laid out at 800 by 400 pixels, where every name is written at its spoke. No value is missing. The middle is 1 and not zero."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0960: the AI is told the names, the scale and every value",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "polar": {
+          "to": 5
+        },
+        "series": [
+          {
+            "id": "score",
+            "name": "Score",
+            "kind": "level",
+            "data": "ratings",
+            "x": "criterion",
+            "y": "score",
+            "format": "0.0"
+          }
+        ],
+        "title": "Ratings"
+      },
+      "expect": [
+        {
+          "at": "answer.text",
+          "is": "Ratings. A radar chart of 5 names, clockwise from Return, on a scale from 0.0 at the middle to 5.0. Score: Return 4.5; Risk 2.5; Cost 4.0; Access 3.0; Record 3.5. Laid out at 800 by 400 pixels, where every name is written at its spoke. No value is missing."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0960: a value past the end asked for is told",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "polar": {
+          "to": 4
+        },
+        "series": [
+          {
+            "id": "score",
+            "name": "Score",
+            "kind": "level",
+            "data": "ratings",
+            "x": "criterion",
+            "y": "score"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "answer.text",
+          "is": "A radar chart of 5 names, clockwise from Return, on a scale from 0 at the middle to 5. Score: Return 4.5; Risk 2.5; Cost 4; Access 3; Record 3.5. Laid out at 800 by 400 pixels, where every name is written at its spoke. No value is missing. The scale goes on to 5, past the 4 asked for, to hold Return."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0960: a line and a band of the scale",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "polar": {
+          "to": 5
+        },
+        "series": [
+          {
+            "id": "score",
+            "name": "Score",
+            "kind": "level",
+            "data": "ratings",
+            "x": "criterion",
+            "y": "score"
+          }
+        ],
+        "referenceLines": [
+          {
+            "name": "Asked",
+            "at": 3
+          },
+          {
+            "name": "Usual",
+            "from": 2,
+            "to": 4
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.referenceLines.0.at",
+          "is": 3
+        },
+        {
+          "at": "answer.text",
+          "is": "A radar chart of 5 names, clockwise from Return, on a scale from 0 at the middle to 5. Asked: 3. Usual: 2 to 4. Score: Return 4.5; Risk 2.5; Cost 4; Access 3; Record 3.5. Laid out at 800 by 400 pixels, where every name is written at its spoke. No value is missing. Asked: 3 is written in the Chart Spec, not read from the data. Usual: 2 and 4 are written in the Chart Spec, not read from the data. Asked: 3. Usual: 2 to 4."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0960: the names in the order of their values",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels",
+          "order": {
+            "by": "score",
+            "first": "largest"
+          }
+        },
+        "polar": {
+          "to": 5
+        },
+        "series": [
+          {
+            "id": "score",
+            "name": "Score",
+            "kind": "level",
+            "data": "ratings",
+            "x": "criterion",
+            "y": "score"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "Return",
+            "Cost",
+            "Record",
+            "Access",
+            "Risk"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0960: a word",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "polar": "radar",
+        "series": [
+          {
+            "id": "score",
+            "name": "Score",
+            "kind": "level",
+            "data": "ratings",
+            "x": "criterion",
+            "y": "score"
+          }
+        ]
+      },
+      "refused": {
+        "path": "polar",
+        "message": "polar is an object, empty or of \"fill\", which fills the shapes of levels, and of \"from\" and \"to\", what the scale begins at in the middle and ends at."
+      }
+    },
+    {
+      "name": "ADR-0960: true",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "polar": true,
+        "series": [
+          {
+            "id": "score",
+            "name": "Score",
+            "kind": "level",
+            "data": "ratings",
+            "x": "criterion",
+            "y": "score"
+          }
+        ]
+      },
+      "refused": {
+        "path": "polar",
+        "message": "polar is an object, empty or of \"fill\", which fills the shapes of levels, and of \"from\" and \"to\", what the scale begins at in the middle and ends at."
+      }
+    },
+    {
+      "name": "ADR-0960: what polar does not take",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "polar": {
+          "smooth": true
+        },
+        "series": [
+          {
+            "id": "score",
+            "name": "Score",
+            "kind": "level",
+            "data": "ratings",
+            "x": "criterion",
+            "y": "score"
+          }
+        ]
+      },
+      "refused": {
+        "path": "polar.smooth",
+        "message": "polar.smooth is not part of a Chart Spec: polar takes fill, from, to."
+      }
+    },
+    {
+      "name": "ADR-0960: an end that is no number",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "polar": {
+          "to": "5"
+        },
+        "series": [
+          {
+            "id": "score",
+            "name": "Score",
+            "kind": "level",
+            "data": "ratings",
+            "x": "criterion",
+            "y": "score"
+          }
+        ]
+      },
+      "refused": {
+        "path": "polar.to",
+        "message": "polar.to is a number of the scale: what the outermost ring is, such as 5 for ratings out of five."
+      }
+    },
+    {
+      "name": "ADR-0960: a beginning that is no number",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "polar": {
+          "from": "0"
+        },
+        "series": [
+          {
+            "id": "score",
+            "name": "Score",
+            "kind": "level",
+            "data": "ratings",
+            "x": "criterion",
+            "y": "score"
+          }
+        ]
+      },
+      "refused": {
+        "path": "polar.from",
+        "message": "polar.from is a number of the scale: what the middle is."
+      }
+    },
+    {
+      "name": "ADR-0960: a fill that is no yes or no",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "polar": {
+          "fill": "faint"
+        },
+        "series": [
+          {
+            "id": "score",
+            "name": "Score",
+            "kind": "level",
+            "data": "ratings",
+            "x": "criterion",
+            "y": "score"
+          }
+        ]
+      },
+      "refused": {
+        "path": "polar.fill",
+        "message": "polar.fill is true or false."
+      }
+    },
+    {
+      "name": "ADR-0960: a fill for bars",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "polar": {
+          "fill": true
+        },
+        "series": [
+          {
+            "id": "score",
+            "name": "Score",
+            "kind": "amount",
+            "data": "ratings",
+            "x": "criterion",
+            "y": "score"
+          }
+        ]
+      },
+      "refused": {
+        "path": "polar",
+        "message": "polar: 'Score' is an Amount, and its bars are filled as they are: fill is for the shapes of Levels."
+      }
+    },
+    {
+      "name": "ADR-0960: both kinds",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "polar": {
+          "to": 5
+        },
+        "series": [
+          {
+            "id": "score",
+            "name": "Score",
+            "kind": "level",
+            "data": "ratings",
+            "x": "criterion",
+            "y": "score"
+          },
+          {
+            "id": "b",
+            "name": "Score",
+            "kind": "amount",
+            "data": "ratings",
+            "x": "criterion",
+            "y": "score"
+          }
+        ]
+      },
+      "refused": {
+        "path": "polar",
+        "message": "polar: A polar chart draws Levels as shapes or Amounts as bars, and this chart has both, in 'Score' and 'Score'."
+      }
+    },
+    {
+      "name": "ADR-0960: another kind",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "polar": {
+          "to": 5
+        },
+        "series": [
+          {
+            "id": "score",
+            "name": "Score",
+            "kind": "change",
+            "data": "ratings",
+            "x": "criterion",
+            "y": "score"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].kind",
+        "message": "series[0].kind \"change\" does not stand around a middle: polar draws levels as the shapes of a radar chart, or amounts as bars."
+      }
+    },
+    {
+      "name": "ADR-0960: an axis of dates",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "polar": {
+          "to": 5
+        },
+        "series": [
+          {
+            "id": "score",
+            "name": "Score",
+            "kind": "level",
+            "data": "ratings",
+            "x": "criterion",
+            "y": "score"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.values",
+        "message": "axis.values is \"dates\", and polar stands a spoke for each name of an axis of labels."
+      }
+    },
+    {
+      "name": "ADR-0960: an axis that runs down",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels",
+          "down": true
+        },
+        "polar": {
+          "to": 5
+        },
+        "series": [
+          {
+            "id": "score",
+            "name": "Score",
+            "kind": "level",
+            "data": "ratings",
+            "x": "criterion",
+            "y": "score"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.down",
+        "message": "axis.down is not said beside polar: its names go around a middle and stand along no axis."
+      }
+    },
+    {
+      "name": "ADR-0960: a panel",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "polar": {
+          "to": 5
+        },
+        "series": [
+          {
+            "id": "score",
+            "name": "Score",
+            "kind": "level",
+            "data": "ratings",
+            "x": "criterion",
+            "y": "score",
+            "panel": "Below"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].panel",
+        "message": "series[0].panel is not said beside polar, which draws one value of each series at each name in x."
+      }
+    },
+    {
+      "name": "ADR-0960: a target",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "polar": {
+          "to": 5
+        },
+        "series": [
+          {
+            "id": "score",
+            "name": "Score",
+            "kind": "amount",
+            "data": "ratings",
+            "x": "criterion",
+            "y": "score",
+            "target": {
+              "name": "Asked",
+              "column": "asked"
+            }
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].target",
+        "message": "series[0].target is not said beside polar, which draws one value of each series at each name in x."
+      }
+    },
+    {
+      "name": "ADR-0960: a pie",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "polar": {
+          "to": 5
+        },
+        "series": [
+          {
+            "id": "score",
+            "name": "Score",
+            "kind": "level",
+            "data": "ratings",
+            "x": "criterion",
+            "y": "score"
+          }
+        ],
+        "round": "pie"
+      },
+      "refused": {
+        "path": "round",
+        "message": "round is not said beside polar, which stands the names around a middle and reads their values outward."
+      }
+    },
+    {
+      "name": "ADR-0960: a gauge as well",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "polar": {
+          "to": 5
+        },
+        "series": [
+          {
+            "id": "score",
+            "name": "Score",
+            "kind": "level",
+            "data": "ratings",
+            "x": "criterion",
+            "y": "score"
+          }
+        ],
+        "gauge": "dials"
+      },
+      "refused": {
+        "path": "polar",
+        "message": "polar is not said beside gauge, which reads one series on dials."
+      }
+    },
+    {
+      "name": "ADR-0960: events",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "polar": {
+          "to": 5
+        },
+        "series": [
+          {
+            "id": "score",
+            "name": "Score",
+            "kind": "level",
+            "data": "ratings",
+            "x": "criterion",
+            "y": "score"
+          }
+        ],
+        "eventMarks": []
+      },
+      "refused": {
+        "path": "eventMarks",
+        "message": "eventMarks is not said beside polar, which stands the names around a middle and reads their values outward."
+      }
+    },
+    {
+      "name": "ADR-0960: a surface",
+      "spec": {
+        "version": 1,
+        "polar": {},
+        "surface": {
+          "data": "ratings",
+          "x": "score",
+          "y": "asked",
+          "z": "score"
+        }
+      },
+      "refused": {
+        "path": "polar",
+        "message": "polar belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z."
+      }
+    },
+    {
+      "name": "ADR-0960: stages",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "polar": {
+          "to": 5
+        },
+        "series": [
+          {
+            "id": "score",
+            "name": "Score",
+            "kind": "stage",
+            "data": "ratings",
+            "x": "criterion",
+            "y": "score"
+          }
+        ]
+      },
+      "refused": {
+        "path": "polar",
+        "message": "polar is not said of a chart of stages, which are read by how wide they are and on no axis of values."
+      }
+    },
+    {
+      "name": "ADR-0960: a level in a stack",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "polar": {
+          "to": 5
+        },
+        "series": [
+          {
+            "id": "score",
+            "name": "Score",
+            "kind": "level",
+            "data": "ratings",
+            "x": "criterion",
+            "y": "score",
+            "stack": "All"
+          }
+        ]
+      },
+      "refused": {
+        "path": "polar",
+        "message": "polar: 'Score' is in a polar chart, which stacks Amounts and no Levels."
+      }
+    }
+  ]
+}

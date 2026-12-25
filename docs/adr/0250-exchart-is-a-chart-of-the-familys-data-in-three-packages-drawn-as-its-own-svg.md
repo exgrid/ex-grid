@@ -95,3 +95,5 @@ Consumer computes and may draw as a Heat Map.
 *Note of 2026-12-25, [ADR-0954](./0954-a-node-is-a-name-that-edges-join-to-others-and-the-chart-places-it-in-a-tree-or-a-network.md):* names and what joins them, as an organization chart or as a network, joined the first version's kinds. The chart counts who is under a name and whom it is joined to. It says of no name how central it is, which is a figure by a method.
 
 *Note of 2026-12-25, [ADR-0959](./0959-a-value-may-be-read-on-a-dial-an-arc-as-long-as-its-share-of-a-scale-that-says-its-ends.md):* a series of Amounts or a Level may be read on dials, a dial a name or a ring of one. It is a second way to draw those kinds and no kind of its own.
+
+*Note of 2026-12-25, [ADR-0960](./0960-the-names-of-an-axis-may-stand-around-a-middle-and-their-values-are-read-outward-on-one-scale.md):* Levels and Amounts by name may stand around a middle: the shapes of a radar chart, or bars. It is a second way to draw those kinds and no kind of its own.

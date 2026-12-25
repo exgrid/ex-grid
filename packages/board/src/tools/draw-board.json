@@ -256,6 +256,16 @@
                           ],
                           "description": "Reads one series of kind amount or level on dials, for a few figures each against a limit, a target or bands of a scale, such as how much of its limit each counterparty uses: dials, one for each name in x, or rings around one middle. An amount is an arc from zero, or beside target as long as its share of it; a level is a needle and needs from and to. Reference lines with from and to are its bands. More than some eight names compare better as bars."
                         },
+                        "polar": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "description": "Stands the names of a labels axis around a middle, clockwise from the top, with one scale for them all read outward; {} is enough. Series of kind level are the shapes of a radar chart, for comparing two to four things by the same three to ten ratings: one unit, one scale, and split for a shape each. Series of kind amount are bars, for names that go round, such as the hours of a day or the months. Values are compared less exactly than along an axis, so leave it out unless the shape or the round is the point, or the user asks. Columns of different units are a profile instead.",
+                          "properties": {
+                            "fill": { "type": "boolean", "description": "true fills the shapes of levels faintly." },
+                            "from": { "type": "number", "description": "What the middle is, for levels; zero when left out." },
+                            "to": { "type": "number", "description": "What the outermost ring is, such as 5 for ratings out of five: give it wherever the scale has an end of its own." }
+                          }
+                        },
                         "notes": {
                           "type": "array",
                           "items": { "type": "string" },

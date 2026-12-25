@@ -10,7 +10,6 @@ import { defined, elementAt } from './must';
 import { lowerBound } from './numbers';
 import type { PlacedNodes } from './node-layout';
 import type { PlacedPart } from './part-layout';
-import type { PlacedGaugeReading } from './gauge-layout';
 import type { PlacedStage } from './stage-layout';
 import { writePath } from './parts';
 import { bandsOf, dotAt, heightsOf, isInBox, linePlace, profilesOf, type PlacedProfiles } from './profiles';
@@ -247,8 +246,8 @@ export function pointsOfFlow(definition: ChartDefinition, { panels }: ChartScene
 export const pointsOfStage = (definition: ChartDefinition, { seriesId, point }: PlacedStage): ChosenPoints =>
     (holds(seriesOf(definition, seriesId), point) ? chosen([[seriesId, new Set([point])]]) : noPoints);
 
-/** The point a dial or a ring reads, where it has a value (ADR-0959). */
-export const pointsOfGauge = (definition: ChartDefinition, { seriesId, point }: PlacedGaugeReading): ChosenPoints =>
+/** The point a dial or a ring reads (ADR-0959), or that stands around a middle (ADR-0960), where it has a value. */
+export const pointsOfGauge = (definition: ChartDefinition, { seriesId, point }: { readonly seriesId: string; readonly point: number | null }): ChosenPoints =>
     (point !== null && holds(seriesOf(definition, seriesId), point) ? chosen([[seriesId, new Set([point])]]) : noPoints);
 
 /** The point of a Node, or of an Edge the two it joins (ADR-0954). */

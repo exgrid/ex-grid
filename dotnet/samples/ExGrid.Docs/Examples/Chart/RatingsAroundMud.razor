@@ -1,0 +1,28 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+@using ExChart.MudBlazor
+
+<MudStack Row="true" Spacing="4" Wrap="Wrap.Wrap" Class="mb-2">
+    <MudSwitch T="bool" Value="_fill" ValueChanged="Show" Color="Color.Primary" Label="Fill the shapes" />
+</MudStack>
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <ExChart Definition="_definition" Title="Three funds by their ratings, out of five" Width="600" Height="440"
+             Selected="_selected" OnSelectionChanged="s => _selected = s" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+<p class="docs-muted">@FundRatings.Say(_selected)</p>
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <ExChart Definition="FundRatings.Hours" Title="Orders by the hour of the day" Width="600" Height="460" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+
+@code {
+    private bool _fill;
+    private ChartDefinition _definition = FundRatings.Shapes(fill: false);
+    private ChartSelection _selected = ChartSelection.None;
+
+    private void Show(bool fill)
+    {
+        _fill = fill;
+        _definition = FundRatings.Shapes(fill);
+    }
+}

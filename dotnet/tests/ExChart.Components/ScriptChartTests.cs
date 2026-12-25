@@ -765,6 +765,17 @@ public class ScriptChartTests : BunitContext
         Assert.Equal(JsonValueKind.Null, line.GetProperty("series")[0].GetProperty("flows").ValueKind);
     }
 
+    [Fact] // ADR-0960: names around a middle cross as whether their shapes are filled and the ends their scale is given
+    public void A_polar_chart_reaches_the_browser_half_as_its_fill_and_the_ends_of_its_scale()
+    {
+        static string Polar(SeriesKind kind, PolarDrawing? drawing) =>
+            Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Categories(["Return", "Risk"]), [ChartSeries.Of("g", "Global", kind, [P(0, 4.5), P(1, 2.5)])]) { Polar = drawing }).Json).GetProperty("polar").GetRawText();
+
+        Assert.Equal("""{"fill":true,"from":1,"to":5}""", Polar(SeriesKind.Level, new PolarDrawing { Fill = true, From = 1, To = 5 }));
+        Assert.Equal("""{"fill":false,"from":null,"to":null}""", Polar(SeriesKind.Amount, new PolarDrawing()));
+        Assert.Equal("null", Polar(SeriesKind.Amount, null));
+    }
+
     [Fact] // ADR-0959: a gauge crosses as the form it is drawn in and the ends its scale is given
     public void A_gauge_reaches_the_browser_half_as_its_form_and_the_ends_of_its_scale()
     {

@@ -206,17 +206,18 @@ function widestTexts(rows: readonly ShapedRow[], column: GridColumn<ShapedRow>):
 
 // ---- A chart ----
 
-// The names of a chart's categories that are not written under it, or beside it where they run down, for want of room.
+// The names of a chart's categories that are not written under it, beside it where they run down, or around it where they stand around a middle, for want of room.
 function chartSight(view: BoundChartView, px: number, height: number): string[] {
     if (view.thinned || view.refusal !== undefined) return [];
     const { definition } = view.reading;
     // Circles, columns read together, parts of a whole and flows stand at no names along an axis, and stages, names that edges join and dials say themselves which have no room.
     if (definition.axis.values !== 'labels' || definition.round !== undefined || definition.profiles !== undefined || definition.parts !== undefined || definition.flows !== undefined || definition.stages !== undefined || definition.nodes !== undefined || definition.gauge !== undefined) return [];
     try {
-        const { xTicks } = buildScene(definition, { width: px, height }, { view: { hidden: view.hiddenSeries } });
-        const written = xTicks.filter(([, , name]) => name !== null).length;
+        const { xTicks, polar } = buildScene(definition, { width: px, height }, { view: { hidden: view.hiddenSeries } });
         const names = definition.axis.labels.length;
-        const [where, room] = definition.axis.down ? ['beside', `${grouped(Math.round(height))} pixels high`] : ['under', `${grouped(px)} pixels wide`];
+        const written = polar !== null ? names - polar.unnamed : xTicks.filter(([, , name]) => name !== null).length;
+        const [wide, high] = [`${grouped(px)} pixels wide`, `${grouped(Math.round(height))} pixels high`];
+        const [where, room] = polar !== null ? ['around', `${wide} and ${high}`] : definition.axis.down ? ['beside', high] : ['under', wide];
         return written >= names ? [] : [`${grouped(written)} of its ${grouped(names)} names are written ${where} it: there is no room for the others at ${room}.`];
     } catch (error) { // oxlint-disable-line ex-grid/no-catch -- ADR-0761: the answer's figures say that such a chart is not drawn, and why
         if (!(error instanceof ChartRefusedError)) throw error;

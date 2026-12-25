@@ -1,5 +1,6 @@
 // Which series a pointer is on, and not merely nearest to (ADR-0931).
 import { elementAt } from './must';
+import { awayFromPiece, type PlacedPolar } from './polar-layout';
 import { isInArea, standingIn, type PanelScene, type SeriesPiece } from './scene';
 import type { DrawnPoint } from './series-drawing';
 
@@ -24,6 +25,29 @@ export function seriesUnder({ series }: PanelScene, x: number, y: number, reach:
     }
     const boxed = series.findLast(piece => isInBox(piece, x, y)) ?? series.find(({ areas }) => areas.some(area => isInArea(area, x, y)));
     return boxed === undefined ? null : boxed.id;
+}
+
+/** The series whose shape is nearest to a point around a middle within `reach`, or whose bar holds it (ADR-0960); `null` beside all of them. */
+export function seriesAround(polar: PlacedPolar, x: number, y: number, reach: number): string | null {
+    let [on, away]: [string | null, number] = [null, polar.as === 'bars' ? slack : reach];
+    for (const piece of polar.pieces) {
+        const own = awayFromPiece(polar, piece, x, y);
+        if (own <= away) {
+            [on, away] = [piece.seriesId, own];
+        }
+    }
+    for (const { seriesId, lines, closed } of polar.shapes) {
+        for (const line of lines) {
+            const around = closed ? [...line, ...line.slice(0, 1)] : line;
+            for (let i = 1; i < around.length; i++) {
+                const own = awayFromStretch(elementAt(around, i - 1), elementAt(around, i), x, y);
+                if (own <= away) {
+                    [on, away] = [seriesId, own];
+                }
+            }
+        }
+    }
+    return on;
 }
 
 // How far a point is from the nearest of a series' lines and marks. A stacked Level's line is the edge between two areas, and either is as near.

@@ -12,6 +12,7 @@ import { hasValues, nodesOf, valueOf } from './nodes';
 import type { PlacedParts } from './part-layout';
 import { profilesOf } from './profiles';
 import type { PlacedGauge } from './gauge-layout';
+import type { PlacedPolar } from './polar-layout';
 import type { PlacedStages } from './stage-layout';
 import { buildScene, type ChartScene } from './scene';
 import { spansOf } from './spans';
@@ -73,7 +74,7 @@ export function answerChartSpec(
         }
         throw error;
     }
-    const parts = [chartSummary(definition, scene, reading.title), ...(scene.profiles !== null ? rowsSaid(definition, scene, metrics) : scene.parts !== null ? namesSaid(scene.parts, metrics) : scene.flows !== null ? nodesSaid(definition, scene.flows, metrics) : scene.stages !== null ? valuesSaid(scene.stages, metrics) : scene.nodes !== null ? joinedSaid(definition, scene.nodes, metrics) : scene.gauge !== null ? dialsSaid(scene.gauge, metrics) : pointsSaid(definition, scene, metrics))];
+    const parts = [chartSummary(definition, scene, reading.title), ...(scene.profiles !== null ? rowsSaid(definition, scene, metrics) : scene.parts !== null ? namesSaid(scene.parts, metrics) : scene.flows !== null ? nodesSaid(definition, scene.flows, metrics) : scene.stages !== null ? valuesSaid(scene.stages, metrics) : scene.nodes !== null ? joinedSaid(definition, scene.nodes, metrics) : scene.gauge !== null ? dialsSaid(scene.gauge, metrics) : scene.polar !== null ? spokesSaid(definition, scene.polar, metrics) : pointsSaid(definition, scene, metrics))];
     // Where a click leads is no part of what is drawn, and is said to be checked all the same (ADR-0937).
     const { opensInto } = reading;
     if (opensInto.length > 0) {
@@ -141,6 +142,13 @@ function dialsSaid({ as, readings }: PlacedGauge, metrics: ChartMetrics): readon
     const where = as === 'rings' ? ['before its ring', 'before their rings'] as const : ['in its dial', 'in their dials'] as const;
     return [...(known === 0 ? [] : [`${laidOut(metrics)} ${written === known ? `every value is written ${where[0]}` : `${String(written)} of ${String(known)} values are written ${where[1]}`}.`]),
         ...(readings.length > 0 && known === readings.length ? ['No value is missing.'] : [])];
+}
+
+// How many of the names around a middle are written (ADR-0960). Its notes say which values are missing.
+function spokesSaid({ axis: { labels } }: ChartDefinition, { spokes, unnamed, pieces }: PlacedPolar, metrics: ChartMetrics): readonly string[] {
+    const named = labels.filter(l => l.trim() !== '').length;
+    return [...(spokes.length === 0 || named === 0 ? [] : [`${laidOut(metrics)} ${unnamed === 0 ? 'every name is written at its spoke' : `${String(named - unnamed)} of ${String(named)} names are written at their spokes`}.`]),
+        ...(pieces.length > 0 && pieces.every(p => p.value !== null) ? ['No value is missing.'] : [])];
 }
 
 // How many of the Nodes that Edges join have their names written (ADR-0954). Its notes say what else has no room, and which have no value.

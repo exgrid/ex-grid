@@ -87,6 +87,8 @@ ExChart.Engine.ChartDefinition.HeatMap.get -> ExChart.Engine.HeatMap?
 ExChart.Engine.ChartDefinition.HeatMap.init -> void
 ExChart.Engine.ChartDefinition.PanelHeights.get -> System.Collections.Generic.IReadOnlyDictionary<string!, double>!
 ExChart.Engine.ChartDefinition.PanelHeights.init -> void
+ExChart.Engine.ChartDefinition.Polar.get -> ExChart.Engine.PolarDrawing?
+ExChart.Engine.ChartDefinition.Polar.init -> void
 ExChart.Engine.ChartDefinition.Round.get -> ExChart.Engine.RoundShape?
 ExChart.Engine.ChartDefinition.Round.init -> void
 ExChart.Engine.ChartDefinition.StackLabels.get -> ExChart.Engine.PointLabels?
@@ -123,6 +125,8 @@ ExChart.Engine.ChartScene.Gauge.get -> ExChart.Engine.PlacedGauge?
 ExChart.Engine.ChartScene.Gauge.init -> void
 ExChart.Engine.ChartScene.HeatMap.get -> ExChart.Engine.PlacedHeatMap?
 ExChart.Engine.ChartScene.HeatMap.init -> void
+ExChart.Engine.ChartScene.Polar.get -> ExChart.Engine.PlacedPolar?
+ExChart.Engine.ChartScene.Polar.init -> void
 ExChart.Engine.ChartScene.Rises.get -> bool
 ExChart.Engine.ChartScene.Rises.init -> void
 ExChart.Engine.ChartScene.Round.get -> ExChart.Engine.RoundShape?
@@ -769,6 +773,88 @@ ExChart.Engine.PlacedLabel.Stack.get -> string?
 ExChart.Engine.PlacedLabel.Stack.init -> void
 ExChart.Engine.PlacedLabel.Tag.get -> ExChart.Engine.Box?
 ExChart.Engine.PlacedLabel.Tag.init -> void
+ExChart.Engine.PlacedPolar
+ExChart.Engine.PlacedPolar.<Clone>$() -> ExChart.Engine.PlacedPolar!
+ExChart.Engine.PlacedPolar.As.get -> ExChart.Engine.PolarShape
+ExChart.Engine.PlacedPolar.As.init -> void
+ExChart.Engine.PlacedPolar.Centre.get -> ExChart.Engine.StageCorner
+ExChart.Engine.PlacedPolar.Centre.init -> void
+ExChart.Engine.PlacedPolar.Deconstruct(out ExChart.Engine.PolarShape As, out ExChart.Engine.StageCorner Centre, out double Radius, out double Hole, out ExChart.Engine.EquatableList<double>! Spokes, out bool Straight, out double Width, out ExChart.Engine.EquatableList<string!>! Scale, out ExChart.Engine.EquatableList<ExChart.Engine.PolarRing>! Rings, out ExChart.Engine.EquatableList<ExChart.Engine.PlacedPolarLine!>! Lines, out ExChart.Engine.EquatableList<ExChart.Engine.PolarText!>! Texts, out int Unnamed, out ExChart.Engine.EquatableList<ExChart.Engine.PlacedPolarPiece!>! Pieces, out ExChart.Engine.EquatableList<ExChart.Engine.PlacedPolarShape!>! Shapes, out bool Fill) -> void
+ExChart.Engine.PlacedPolar.Equals(ExChart.Engine.PlacedPolar? other) -> bool
+ExChart.Engine.PlacedPolar.Fill.get -> bool
+ExChart.Engine.PlacedPolar.Fill.init -> void
+ExChart.Engine.PlacedPolar.Hole.get -> double
+ExChart.Engine.PlacedPolar.Hole.init -> void
+ExChart.Engine.PlacedPolar.Lines.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedPolarLine!>!
+ExChart.Engine.PlacedPolar.Lines.init -> void
+ExChart.Engine.PlacedPolar.Pieces.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedPolarPiece!>!
+ExChart.Engine.PlacedPolar.Pieces.init -> void
+ExChart.Engine.PlacedPolar.PlacedPolar(ExChart.Engine.PolarShape As, ExChart.Engine.StageCorner Centre, double Radius, double Hole, ExChart.Engine.EquatableList<double>! Spokes, bool Straight, double Width, ExChart.Engine.EquatableList<string!>! Scale, ExChart.Engine.EquatableList<ExChart.Engine.PolarRing>! Rings, ExChart.Engine.EquatableList<ExChart.Engine.PlacedPolarLine!>! Lines, ExChart.Engine.EquatableList<ExChart.Engine.PolarText!>! Texts, int Unnamed, ExChart.Engine.EquatableList<ExChart.Engine.PlacedPolarPiece!>! Pieces, ExChart.Engine.EquatableList<ExChart.Engine.PlacedPolarShape!>! Shapes, bool Fill) -> void
+ExChart.Engine.PlacedPolar.Radius.get -> double
+ExChart.Engine.PlacedPolar.Radius.init -> void
+ExChart.Engine.PlacedPolar.Rings.get -> ExChart.Engine.EquatableList<ExChart.Engine.PolarRing>!
+ExChart.Engine.PlacedPolar.Rings.init -> void
+ExChart.Engine.PlacedPolar.Scale.get -> ExChart.Engine.EquatableList<string!>!
+ExChart.Engine.PlacedPolar.Scale.init -> void
+ExChart.Engine.PlacedPolar.Shapes.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedPolarShape!>!
+ExChart.Engine.PlacedPolar.Shapes.init -> void
+ExChart.Engine.PlacedPolar.Spokes.get -> ExChart.Engine.EquatableList<double>!
+ExChart.Engine.PlacedPolar.Spokes.init -> void
+ExChart.Engine.PlacedPolar.Straight.get -> bool
+ExChart.Engine.PlacedPolar.Straight.init -> void
+ExChart.Engine.PlacedPolar.Texts.get -> ExChart.Engine.EquatableList<ExChart.Engine.PolarText!>!
+ExChart.Engine.PlacedPolar.Texts.init -> void
+ExChart.Engine.PlacedPolar.Unnamed.get -> int
+ExChart.Engine.PlacedPolar.Unnamed.init -> void
+ExChart.Engine.PlacedPolar.Width.get -> double
+ExChart.Engine.PlacedPolar.Width.init -> void
+ExChart.Engine.PlacedPolarLine
+ExChart.Engine.PlacedPolarLine.<Clone>$() -> ExChart.Engine.PlacedPolarLine!
+ExChart.Engine.PlacedPolarLine.Band.get -> bool
+ExChart.Engine.PlacedPolarLine.Band.init -> void
+ExChart.Engine.PlacedPolarLine.Deconstruct(out string! Says, out ExChart.Engine.ReferenceTone? Tone, out bool Band, out double From, out double To) -> void
+ExChart.Engine.PlacedPolarLine.Equals(ExChart.Engine.PlacedPolarLine? other) -> bool
+ExChart.Engine.PlacedPolarLine.From.get -> double
+ExChart.Engine.PlacedPolarLine.From.init -> void
+ExChart.Engine.PlacedPolarLine.PlacedPolarLine(string! Says, ExChart.Engine.ReferenceTone? Tone, bool Band, double From, double To) -> void
+ExChart.Engine.PlacedPolarLine.Says.get -> string!
+ExChart.Engine.PlacedPolarLine.Says.init -> void
+ExChart.Engine.PlacedPolarLine.To.get -> double
+ExChart.Engine.PlacedPolarLine.To.init -> void
+ExChart.Engine.PlacedPolarLine.Tone.get -> ExChart.Engine.ReferenceTone?
+ExChart.Engine.PlacedPolarLine.Tone.init -> void
+ExChart.Engine.PlacedPolarPiece
+ExChart.Engine.PlacedPolarPiece.<Clone>$() -> ExChart.Engine.PlacedPolarPiece!
+ExChart.Engine.PlacedPolarPiece.Deconstruct(out string! SeriesId, out int Position, out int? Point, out ExChart.Engine.ChartValue? Value, out double Turn, out double? From, out double? To, out ExChart.Engine.StageCorner Middle) -> void
+ExChart.Engine.PlacedPolarPiece.Equals(ExChart.Engine.PlacedPolarPiece? other) -> bool
+ExChart.Engine.PlacedPolarPiece.From.get -> double?
+ExChart.Engine.PlacedPolarPiece.From.init -> void
+ExChart.Engine.PlacedPolarPiece.Middle.get -> ExChart.Engine.StageCorner
+ExChart.Engine.PlacedPolarPiece.Middle.init -> void
+ExChart.Engine.PlacedPolarPiece.PlacedPolarPiece(string! SeriesId, int Position, int? Point, ExChart.Engine.ChartValue? Value, double Turn, double? From, double? To, ExChart.Engine.StageCorner Middle) -> void
+ExChart.Engine.PlacedPolarPiece.Point.get -> int?
+ExChart.Engine.PlacedPolarPiece.Point.init -> void
+ExChart.Engine.PlacedPolarPiece.Position.get -> int
+ExChart.Engine.PlacedPolarPiece.Position.init -> void
+ExChart.Engine.PlacedPolarPiece.SeriesId.get -> string!
+ExChart.Engine.PlacedPolarPiece.SeriesId.init -> void
+ExChart.Engine.PlacedPolarPiece.To.get -> double?
+ExChart.Engine.PlacedPolarPiece.To.init -> void
+ExChart.Engine.PlacedPolarPiece.Turn.get -> double
+ExChart.Engine.PlacedPolarPiece.Turn.init -> void
+ExChart.Engine.PlacedPolarPiece.Value.get -> ExChart.Engine.ChartValue?
+ExChart.Engine.PlacedPolarPiece.Value.init -> void
+ExChart.Engine.PlacedPolarShape
+ExChart.Engine.PlacedPolarShape.<Clone>$() -> ExChart.Engine.PlacedPolarShape!
+ExChart.Engine.PlacedPolarShape.Closed.get -> bool
+ExChart.Engine.PlacedPolarShape.Closed.init -> void
+ExChart.Engine.PlacedPolarShape.Deconstruct(out string! SeriesId, out ExChart.Engine.EquatableList<ExChart.Engine.EquatableList<ExChart.Engine.StageCorner>!>! Lines, out bool Closed) -> void
+ExChart.Engine.PlacedPolarShape.Equals(ExChart.Engine.PlacedPolarShape? other) -> bool
+ExChart.Engine.PlacedPolarShape.Lines.get -> ExChart.Engine.EquatableList<ExChart.Engine.EquatableList<ExChart.Engine.StageCorner>!>!
+ExChart.Engine.PlacedPolarShape.Lines.init -> void
+ExChart.Engine.PlacedPolarShape.PlacedPolarShape(string! SeriesId, ExChart.Engine.EquatableList<ExChart.Engine.EquatableList<ExChart.Engine.StageCorner>!>! Lines, bool Closed) -> void
+ExChart.Engine.PlacedPolarShape.SeriesId.get -> string!
+ExChart.Engine.PlacedPolarShape.SeriesId.init -> void
 ExChart.Engine.PlacedSlice
 ExChart.Engine.PlacedSlice.Deconstruct(out string! SeriesId, out ExChart.Engine.SeriesLook Look, out double From, out double To, out bool Forecast) -> void
 ExChart.Engine.PlacedSlice.Equals(ExChart.Engine.PlacedSlice other) -> bool
@@ -833,6 +919,46 @@ ExChart.Engine.PlacedTotal.X.get -> double
 ExChart.Engine.PlacedTotal.X.init -> void
 ExChart.Engine.PlacedTotal.Y.get -> double
 ExChart.Engine.PlacedTotal.Y.init -> void
+ExChart.Engine.PolarDrawing
+ExChart.Engine.PolarDrawing.<Clone>$() -> ExChart.Engine.PolarDrawing!
+ExChart.Engine.PolarDrawing.Equals(ExChart.Engine.PolarDrawing? other) -> bool
+ExChart.Engine.PolarDrawing.Fill.get -> bool
+ExChart.Engine.PolarDrawing.Fill.init -> void
+ExChart.Engine.PolarDrawing.From.get -> double?
+ExChart.Engine.PolarDrawing.From.init -> void
+ExChart.Engine.PolarDrawing.PolarDrawing() -> void
+ExChart.Engine.PolarDrawing.To.get -> double?
+ExChart.Engine.PolarDrawing.To.init -> void
+ExChart.Engine.PolarRing
+ExChart.Engine.PolarRing.Deconstruct(out double Value, out double Radius) -> void
+ExChart.Engine.PolarRing.Equals(ExChart.Engine.PolarRing other) -> bool
+ExChart.Engine.PolarRing.PolarRing() -> void
+ExChart.Engine.PolarRing.PolarRing(double Value, double Radius) -> void
+ExChart.Engine.PolarRing.Radius.get -> double
+ExChart.Engine.PolarRing.Radius.init -> void
+ExChart.Engine.PolarRing.Value.get -> double
+ExChart.Engine.PolarRing.Value.init -> void
+ExChart.Engine.PolarSays
+ExChart.Engine.PolarSays.Name = 0 -> ExChart.Engine.PolarSays
+ExChart.Engine.PolarSays.Scale = 1 -> ExChart.Engine.PolarSays
+ExChart.Engine.PolarShape
+ExChart.Engine.PolarShape.Bars = 1 -> ExChart.Engine.PolarShape
+ExChart.Engine.PolarShape.Shapes = 0 -> ExChart.Engine.PolarShape
+ExChart.Engine.PolarText
+ExChart.Engine.PolarText.<Clone>$() -> ExChart.Engine.PolarText!
+ExChart.Engine.PolarText.Anchor.get -> ExChart.Engine.LabelAnchor
+ExChart.Engine.PolarText.Anchor.init -> void
+ExChart.Engine.PolarText.Deconstruct(out string! Text, out double X, out double Y, out ExChart.Engine.LabelAnchor Anchor, out ExChart.Engine.PolarSays Says) -> void
+ExChart.Engine.PolarText.Equals(ExChart.Engine.PolarText? other) -> bool
+ExChart.Engine.PolarText.PolarText(string! Text, double X, double Y, ExChart.Engine.LabelAnchor Anchor, ExChart.Engine.PolarSays Says) -> void
+ExChart.Engine.PolarText.Says.get -> ExChart.Engine.PolarSays
+ExChart.Engine.PolarText.Says.init -> void
+ExChart.Engine.PolarText.Text.get -> string!
+ExChart.Engine.PolarText.Text.init -> void
+ExChart.Engine.PolarText.X.get -> double
+ExChart.Engine.PolarText.X.init -> void
+ExChart.Engine.PolarText.Y.get -> double
+ExChart.Engine.PolarText.Y.init -> void
 ExChart.Engine.PriceBoxes
 ExChart.Engine.PriceBoxes.<Clone>$() -> ExChart.Engine.PriceBoxes!
 ExChart.Engine.PriceBoxes.As.get -> ExChart.Engine.BoxShape
@@ -1052,6 +1178,18 @@ override ExChart.Engine.PlacedHeatMap.Equals(object? obj) -> bool
 override ExChart.Engine.PlacedHeatMap.GetHashCode() -> int
 override ExChart.Engine.PlacedHeatMap.ToString() -> string!
 override ExChart.Engine.PlacedJoin.GetHashCode() -> int
+override ExChart.Engine.PlacedPolar.Equals(object? obj) -> bool
+override ExChart.Engine.PlacedPolar.GetHashCode() -> int
+override ExChart.Engine.PlacedPolar.ToString() -> string!
+override ExChart.Engine.PlacedPolarLine.Equals(object? obj) -> bool
+override ExChart.Engine.PlacedPolarLine.GetHashCode() -> int
+override ExChart.Engine.PlacedPolarLine.ToString() -> string!
+override ExChart.Engine.PlacedPolarPiece.Equals(object? obj) -> bool
+override ExChart.Engine.PlacedPolarPiece.GetHashCode() -> int
+override ExChart.Engine.PlacedPolarPiece.ToString() -> string!
+override ExChart.Engine.PlacedPolarShape.Equals(object? obj) -> bool
+override ExChart.Engine.PlacedPolarShape.GetHashCode() -> int
+override ExChart.Engine.PlacedPolarShape.ToString() -> string!
 override ExChart.Engine.PlacedSlice.GetHashCode() -> int
 override ExChart.Engine.PlacedSpan.Equals(object? obj) -> bool
 override ExChart.Engine.PlacedSpan.GetHashCode() -> int
@@ -1060,6 +1198,13 @@ override ExChart.Engine.PlacedTarget.Equals(object? obj) -> bool
 override ExChart.Engine.PlacedTarget.GetHashCode() -> int
 override ExChart.Engine.PlacedTarget.ToString() -> string!
 override ExChart.Engine.PlacedTotal.GetHashCode() -> int
+override ExChart.Engine.PolarDrawing.Equals(object? obj) -> bool
+override ExChart.Engine.PolarDrawing.GetHashCode() -> int
+override ExChart.Engine.PolarDrawing.ToString() -> string!
+override ExChart.Engine.PolarRing.GetHashCode() -> int
+override ExChart.Engine.PolarText.Equals(object? obj) -> bool
+override ExChart.Engine.PolarText.GetHashCode() -> int
+override ExChart.Engine.PolarText.ToString() -> string!
 override ExChart.Engine.PriceBoxes.Equals(object? obj) -> bool
 override ExChart.Engine.PriceBoxes.GetHashCode() -> int
 override ExChart.Engine.PriceBoxes.ToString() -> string!
@@ -1102,6 +1247,7 @@ static ExChart.Engine.ChartPointRows.operator !=(ExChart.Engine.ChartPointRows? 
 static ExChart.Engine.ChartPointRows.operator ==(ExChart.Engine.ChartPointRows? left, ExChart.Engine.ChartPointRows? right) -> bool
 static ExChart.Engine.ChartReadings.OfCell(ExChart.Engine.ChartDefinition! definition, ExChart.Engine.ChartScene! scene, int cell) -> ExChart.Engine.ChartReading!
 static ExChart.Engine.ChartReadings.OfGauge(ExChart.Engine.ChartDefinition! definition, ExChart.Engine.ChartScene! scene, int dial) -> ExChart.Engine.ChartReading!
+static ExChart.Engine.ChartReadings.OfPolar(ExChart.Engine.ChartDefinition! definition, ExChart.Engine.ChartScene! scene, ExChart.Engine.ChartMetrics! metrics, int piece) -> ExChart.Engine.ChartReading!
 static ExChart.Engine.ChartReadings.OfSlice(ExChart.Engine.ChartDefinition! definition, ExChart.Engine.ChartScene! scene, int slice) -> ExChart.Engine.ChartReading!
 static ExChart.Engine.ChartSeries.Between(string! id, string! name, System.Collections.Generic.IEnumerable<ExChart.Engine.ChartSpan!>! spans, ExChart.Engine.SpanEnds? ends = null) -> ExChart.Engine.ChartSeries!
 static ExChart.Engine.ChartSeries.Boxes(string! id, string! name, ExChart.Engine.Distribution! distribution) -> ExChart.Engine.ChartSeries!
@@ -1200,6 +1346,14 @@ static ExChart.Engine.PlacedHeatMap.operator !=(ExChart.Engine.PlacedHeatMap? le
 static ExChart.Engine.PlacedHeatMap.operator ==(ExChart.Engine.PlacedHeatMap? left, ExChart.Engine.PlacedHeatMap? right) -> bool
 static ExChart.Engine.PlacedJoin.operator !=(ExChart.Engine.PlacedJoin left, ExChart.Engine.PlacedJoin right) -> bool
 static ExChart.Engine.PlacedJoin.operator ==(ExChart.Engine.PlacedJoin left, ExChart.Engine.PlacedJoin right) -> bool
+static ExChart.Engine.PlacedPolar.operator !=(ExChart.Engine.PlacedPolar? left, ExChart.Engine.PlacedPolar? right) -> bool
+static ExChart.Engine.PlacedPolar.operator ==(ExChart.Engine.PlacedPolar? left, ExChart.Engine.PlacedPolar? right) -> bool
+static ExChart.Engine.PlacedPolarLine.operator !=(ExChart.Engine.PlacedPolarLine? left, ExChart.Engine.PlacedPolarLine? right) -> bool
+static ExChart.Engine.PlacedPolarLine.operator ==(ExChart.Engine.PlacedPolarLine? left, ExChart.Engine.PlacedPolarLine? right) -> bool
+static ExChart.Engine.PlacedPolarPiece.operator !=(ExChart.Engine.PlacedPolarPiece? left, ExChart.Engine.PlacedPolarPiece? right) -> bool
+static ExChart.Engine.PlacedPolarPiece.operator ==(ExChart.Engine.PlacedPolarPiece? left, ExChart.Engine.PlacedPolarPiece? right) -> bool
+static ExChart.Engine.PlacedPolarShape.operator !=(ExChart.Engine.PlacedPolarShape? left, ExChart.Engine.PlacedPolarShape? right) -> bool
+static ExChart.Engine.PlacedPolarShape.operator ==(ExChart.Engine.PlacedPolarShape? left, ExChart.Engine.PlacedPolarShape? right) -> bool
 static ExChart.Engine.PlacedSlice.operator !=(ExChart.Engine.PlacedSlice left, ExChart.Engine.PlacedSlice right) -> bool
 static ExChart.Engine.PlacedSlice.operator ==(ExChart.Engine.PlacedSlice left, ExChart.Engine.PlacedSlice right) -> bool
 static ExChart.Engine.PlacedSpan.operator !=(ExChart.Engine.PlacedSpan? left, ExChart.Engine.PlacedSpan? right) -> bool
@@ -1208,6 +1362,12 @@ static ExChart.Engine.PlacedTarget.operator !=(ExChart.Engine.PlacedTarget? left
 static ExChart.Engine.PlacedTarget.operator ==(ExChart.Engine.PlacedTarget? left, ExChart.Engine.PlacedTarget? right) -> bool
 static ExChart.Engine.PlacedTotal.operator !=(ExChart.Engine.PlacedTotal left, ExChart.Engine.PlacedTotal right) -> bool
 static ExChart.Engine.PlacedTotal.operator ==(ExChart.Engine.PlacedTotal left, ExChart.Engine.PlacedTotal right) -> bool
+static ExChart.Engine.PolarDrawing.operator !=(ExChart.Engine.PolarDrawing? left, ExChart.Engine.PolarDrawing? right) -> bool
+static ExChart.Engine.PolarDrawing.operator ==(ExChart.Engine.PolarDrawing? left, ExChart.Engine.PolarDrawing? right) -> bool
+static ExChart.Engine.PolarRing.operator !=(ExChart.Engine.PolarRing left, ExChart.Engine.PolarRing right) -> bool
+static ExChart.Engine.PolarRing.operator ==(ExChart.Engine.PolarRing left, ExChart.Engine.PolarRing right) -> bool
+static ExChart.Engine.PolarText.operator !=(ExChart.Engine.PolarText? left, ExChart.Engine.PolarText? right) -> bool
+static ExChart.Engine.PolarText.operator ==(ExChart.Engine.PolarText? left, ExChart.Engine.PolarText? right) -> bool
 static ExChart.Engine.PriceBoxes.operator !=(ExChart.Engine.PriceBoxes? left, ExChart.Engine.PriceBoxes? right) -> bool
 static ExChart.Engine.PriceBoxes.operator ==(ExChart.Engine.PriceBoxes? left, ExChart.Engine.PriceBoxes? right) -> bool
 static ExChart.Engine.PriceForm.HeikinAshi(ExChart.Engine.ChartSeries! of) -> ExChart.Engine.PriceForm!
@@ -1585,6 +1745,8 @@ static ExChart.Engine.ReferenceStroke.operator !=(ExChart.Engine.ReferenceStroke
 static ExChart.Engine.ReferenceStroke.operator ==(ExChart.Engine.ReferenceStroke left, ExChart.Engine.ReferenceStroke right) -> bool
 static ExChart.Engine.ShownEvent.operator !=(ExChart.Engine.ShownEvent? left, ExChart.Engine.ShownEvent? right) -> bool
 static ExChart.Engine.ShownEvent.operator ==(ExChart.Engine.ShownEvent? left, ExChart.Engine.ShownEvent? right) -> bool
+~override ExChart.Engine.PolarRing.Equals(object obj) -> bool
+~override ExChart.Engine.PolarRing.ToString() -> string
 ~override ExChart.Engine.ReferenceStroke.Equals(object obj) -> bool
 ~override ExChart.Engine.ReferenceStroke.ToString() -> string
 ExChart.Engine.ChartDefinition.Nodes.get -> ExChart.Engine.NodeDrawing?

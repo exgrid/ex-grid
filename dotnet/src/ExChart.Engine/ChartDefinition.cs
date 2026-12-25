@@ -26,6 +26,7 @@ public sealed record ChartDefinition
         Stages = null;
         Nodes = null;
         Gauge = null;
+        Polar = null;
         ValidatePacked();
         if (Boxes.Refusal(Axis, Series) is { } inBoxes) throw new ChartRefusedException(inBoxes);
         if (Engine.BackToBack.Refusal(Series) is { } sides) throw new ChartRefusedException(sides);
@@ -57,6 +58,7 @@ public sealed record ChartDefinition
             CheckStages(Stages);
             CheckNodes(Nodes);
             CheckGauge(Gauge);
+            CheckPolar(Polar);
             foreach (var line in value)
                 if (Engine.ReferenceLines.Refusal(line, Series) is { } refusal)
                     throw new ChartRefusedException(refusal);
@@ -92,6 +94,7 @@ public sealed record ChartDefinition
             CheckStages(Stages);
             CheckNodes(Nodes);
             CheckGauge(Gauge);
+            CheckPolar(Polar);
             foreach (var mark in value)
                 if (Engine.EventMarks.Refusal(mark, Axis, Series) is { } refusal)
                     throw new ChartRefusedException(refusal);
@@ -248,6 +251,21 @@ public sealed record ChartDefinition
     }
 
     /// <summary>
+    /// That its names stand around a middle and its values are read outward: Levels as the shapes of a radar chart, Amounts as bars (ADR-0960); null, the default, for a chart
+    /// along an axis, or drawn otherwise.
+    /// </summary>
+    /// <exception cref="ChartRefusedException">The chart cannot stand around a middle so.</exception>
+    public PolarDrawing? Polar
+    {
+        get;
+        init
+        {
+            CheckPolar(value);
+            field = Series.Count == 0 ? null : value;
+        }
+    }
+
+    /// <summary>
     /// Appearance Keys that take their looks before those of its own series, in this order (ADR-0936): those of the whole this chart
     /// draws a part of, so that what is left of it looks as it did there. None by default.
     /// </summary>
@@ -295,7 +313,7 @@ public sealed record ChartDefinition
         var own = update.Own();
         var next = new ChartDefinition(Axis, Updates.Of(Series, Axis, own), own.Notes ?? Notes)
         {
-            ReferenceLines = own.ReferenceLines ?? ReferenceLines, AxisBreaks = AxisBreaks, EventMarks = own.EventMarks ?? EventMarks, StackLabels = StackLabels, PanelHeights = PanelHeights, Round = Round, HeatMap = HeatMap, Profiles = Profiles, Parts = Parts, Flows = Flows, Stages = Stages, Nodes = Nodes, Gauge = Gauge, FirstKeys = FirstKeys,
+            ReferenceLines = own.ReferenceLines ?? ReferenceLines, AxisBreaks = AxisBreaks, EventMarks = own.EventMarks ?? EventMarks, StackLabels = StackLabels, PanelHeights = PanelHeights, Round = Round, HeatMap = HeatMap, Profiles = Profiles, Parts = Parts, Flows = Flows, Stages = Stages, Nodes = Nodes, Gauge = Gauge, Polar = Polar, FirstKeys = FirstKeys,
         };
         Descent.Record(next, this, own);
         return next;
@@ -345,9 +363,23 @@ public sealed record ChartDefinition
     {
         if (Gauges.Refusal(drawing, Axis, Series, new(ReferenceLines, EventMarks, AxisBreaks, Round, HeatMap)) is { } refusal)
             throw new ChartRefusedException(refusal);
+        CheckOneOf(drawing, Polar);
     }
 
-    // Held whichever of them is said last (ADR-0902, ADR-0906, ADR-0945, ADR-0949, ADR-0950, ADR-0951, ADR-0952, ADR-0954, ADR-0959).
+    private void CheckPolar(PolarDrawing? drawing)
+    {
+        CheckOneOf(Gauge, drawing);
+        if (Polars.Refusal(drawing, Axis, Series, new(ReferenceLines, EventMarks, AxisBreaks, Round, HeatMap)) is { } refusal)
+            throw new ChartRefusedException(refusal);
+    }
+
+    private static void CheckOneOf(GaugeDrawing? gauge, PolarDrawing? polar)
+    {
+        if (gauge is not null && polar is not null)
+            throw new ChartRefusedException("A gauge is one way to draw a series and a polar chart is another: ask for one of them.");
+    }
+
+    // Held whichever of them is said last (ADR-0902, ADR-0906, ADR-0945, ADR-0949, ADR-0950, ADR-0951, ADR-0952, ADR-0954, ADR-0959, ADR-0960).
     private void CheckDrawnAs()
     {
         CheckProfiles(Profiles);
@@ -356,6 +388,7 @@ public sealed record ChartDefinition
         CheckStages(Stages);
         CheckNodes(Nodes);
         CheckGauge(Gauge);
+        CheckPolar(Polar);
         if (ChartAxis.NavigatorRefusal(Axis.Navigator, Axis.Down, Round) is { } unnarrowed)
             throw new ChartRefusedException(unnarrowed);
         if (ChartAxis.CrosshairRefusal(Axis.Crosshair, Round, HeatMap) is { } unread)

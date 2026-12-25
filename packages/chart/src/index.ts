@@ -16,7 +16,7 @@
 export type {
     AppearanceKeys, AxisBreak, AxisClock, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxis, ChartAxisOptions, ChartEdge, ChartFlow, ChartNode, ChartPart, ChartPeriod, ChartPeriodChoice, ChartPeriodUnit, ChartPoint, ChartProfile, ChartSeries,
     ChartSeriesOptions, ChartSpan, ChartUpdate, ChartValue, Distribution, DistributionBox, EventMark, FlowDrawing, FlowShape, ForecastPart, GaugeDrawing, GaugeShape, HeatMap, IntervalBound, IntervalStyle, LabelAt, LabelText, MarkerShape, NamedPosition, NodeDrawing, NodeEdge, NodeShape, OutlinePlace, OutlineWidths, PartDrawing, PartShape, PixelSummary,
-    PointColour, PointDetail, PointLabels, PointSize, PriceBar, PriceBoxes, ProfileColumn, ProfileDrawing, ProfileShape, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, SeriesLook, SeriesSampler, SeriesTarget, SpanEnds, StageDrawing, StageShape, StepSide, TargetValue, WalkPart,
+    PointColour, PointDetail, PointLabels, PointSize, PolarDrawing, PriceBar, PriceBoxes, ProfileColumn, ProfileDrawing, ProfileShape, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, SeriesLook, SeriesSampler, SeriesTarget, SpanEnds, StageDrawing, StageShape, StepSide, TargetValue, WalkPart,
 } from './model';
 export type { LeftOut } from './axis-breaks';
 export type { BarRole } from './bars';
@@ -39,12 +39,14 @@ export type {
     PlacedBar, PlacedBox, PlacedBrick, PlacedCandle, PlacedDot, PlacedJoin, PlacedSpan, PlacedTarget, PlacedTotal, PlacedVolume, PointerPosition, SceneOptions, SeriesPiece, VerticalAxis, VerticalTick,
 } from './scene';
 export type { PlacedGroup } from './axis-groups';
-export { readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfFlow, readingOfGauge, readingOfMark, readingOfNode, readingOfPart, readingOfSlice, readingOfStage } from './reading';
+export { readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfFlow, readingOfGauge, readingOfMark, readingOfNode, readingOfPart, readingOfPolar, readingOfSlice, readingOfStage } from './reading';
 export type { FlowRibbon, RingStretch } from './ribbons';
 export type { FlowStop, FlowText, PlacedFlow, PlacedFlowNode, PlacedFlows } from './flow-layout';
 export type { FlowSide } from './flows';
 export type { GaugeArc, GaugeRim, GaugeText, PlacedDial, PlacedGauge, PlacedGaugeLine, PlacedGaugeReading } from './gauge-layout';
 export type { GaugeAsked } from './gauges';
+export type { PlacedPolar, PlacedPolarLine, PlacedPolarPiece, PlacedPolarShape, PolarRing, PolarText } from './polar-layout';
+export type { PolarShape } from './polars';
 export type { PlacedStage, PlacedStages, StageCorner, StageText } from './stage-layout';
 export type { NodePlace, NodeText, PlacedNode, PlacedNodeEdge, PlacedNodes } from './node-layout';
 export type { PartArc, PartText, PlacedPart, PlacedParts } from './part-layout';

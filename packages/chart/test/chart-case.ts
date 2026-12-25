@@ -10,7 +10,7 @@ import { grouped, roundTrip, threeSignificant, twoPlaces, upToPlaces } from '../
 import type { ChartMetrics, ChartView } from '../src/metrics';
 import type {
     AppearanceKeys, AxisBreak, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartUpdate, ChartValue, Distribution, IntervalBound, PixelSummary, PointDetail, PriceBar,
-    AxisScale, EventMark, ForecastPart, GaugeDrawing, HeatMap, NodeDrawing, PartDrawing, PointLabels, ProfileColumn, ProfileDrawing, ReferenceLine, Segment, SeriesInterval, SeriesKind, SeriesSampler, StageDrawing,
+    AxisScale, EventMark, ForecastPart, GaugeDrawing, HeatMap, NodeDrawing, PartDrawing, PointLabels, PolarDrawing, ProfileColumn, ProfileDrawing, ReferenceLine, Segment, SeriesInterval, SeriesKind, SeriesSampler, StageDrawing,
 } from '../src/model';
 import { chartCsvLong, chartCsvWide, chartTable } from '../src/csv';
 import { binsOf } from '../src/bins';
@@ -26,7 +26,7 @@ import { indicatorOf, indicatorRecipes, type IndicatorRule } from '../src/indica
 import { marketDepthOf, type DepthRow } from '../src/market-depth';
 import { priceFormKinds, priceFormOf, type PriceFormKind, type PriceFormRule } from '../src/price-forms';
 import { cumulativeOf, rankingOf } from '../src/ranking';
-import { readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfFlow, readingOfGauge, readingOfMark, readingOfNode, readingOfPart, readingOfSlice, readingOfStage } from '../src/reading';
+import { readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfFlow, readingOfGauge, readingOfMark, readingOfNode, readingOfPart, readingOfPolar, readingOfSlice, readingOfStage } from '../src/reading';
 import { cellAt } from '../src/heat-map';
 import { sliceAt } from '../src/round';
 import { chartFigures, chartSummary } from '../src/summary';
@@ -346,6 +346,10 @@ export class ChartCase {
                 if (isObject(at) && at['dial'] !== undefined) {
                     return readingOfGauge(d, laid, whole(allow(at, 'at', ['dial'])['dial'], 'dial'));
                 }
+                if (isObject(at) && at['spoke'] !== undefined) {
+                    // What every series is at the first name, and then at the next (ADR-0960).
+                    return readingOfPolar(d, laid, metrics(a['metrics']), whole(allow(at, 'at', ['spoke'])['spoke'], 'spoke'));
+                }
                 if (isObject(at) && at['node'] !== undefined) {
                     // The Nodes one after another, and then the Edges drawn between them (ADR-0954).
                     return readingOfNode(d, laid, whole(allow(at, 'at', ['node'])['node'], 'node'));
@@ -589,7 +593,7 @@ export class ChartCase {
     }
 
     #definition(given: Json | undefined): ChartDefinition {
-        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'panelHeights', 'round', 'heatMap', 'profiles', 'parts', 'flows', 'stages', 'nodes', 'gauge', 'firstKeys', 'whole', 'updates']);
+        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'panelHeights', 'round', 'heatMap', 'profiles', 'parts', 'flows', 'stages', 'nodes', 'gauge', 'polar', 'firstKeys', 'whole', 'updates']);
         const series = list(d['series'], 'series').map(s => this.#series(s));
         const definition = new ChartDefinition({
             axis: axis(d['axis']),
@@ -610,6 +614,7 @@ export class ChartCase {
             ...optionalPart('stages', optional(d, 'stages', stagesDrawn)),
             ...optionalPart('nodes', optional(d, 'nodes', nodesDrawn)),
             ...optionalPart('gauge', optional(d, 'gauge', gaugeDrawn)),
+            ...optionalPart('polar', optional(d, 'polar', polarDrawn)),
             ...optionalPart('firstKeys', optional(d, 'firstKeys', v => list(v, 'firstKeys').map(appearanceKeys))),
             ...optionalPart('whole', optional(d, 'whole', v => this.#definition(v))),
             ...optionalPart('notes', optional(d, 'notes', v => list(v, 'notes').map(n => string(n, 'a note')))),
@@ -1316,6 +1321,16 @@ function gaugeDrawn(given: Json): GaugeDrawing {
     const g = allow(given, 'gauge', ['as', 'from', 'to']);
     return {
         ...optionalPart('as', optional(g, 'as', v => oneOf(v, ['dials', 'rings'], 'GaugeShape'))),
+        ...optionalPart('from', optional(g, 'from', number)),
+        ...optionalPart('to', optional(g, 'to', number)),
+    };
+}
+
+// How names stand around a middle, and where the scale read outward from it begins and ends (ADR-0960).
+function polarDrawn(given: Json): PolarDrawing {
+    const g = allow(given, 'polar', ['fill', 'from', 'to']);
+    return {
+        ...optionalPart('fill', optional(g, 'fill', v => boolean(v, 'fill'))),
         ...optionalPart('from', optional(g, 'from', number)),
         ...optionalPart('to', optional(g, 'to', number)),
     };
