@@ -10,3 +10,10 @@ export interface DroppedAim {
     readonly chosenAction: number | undefined;
     told: boolean;
 }
+
+/** What typing was aimed at as it began: how many Selections had been dropped by then, and the one dropped before it that no
+ * paint had shown yet (ADR-0142). */
+export interface TypingAim {
+    readonly drops: number;
+    readonly dropped: DroppedAim | undefined;
+}

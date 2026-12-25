@@ -52,10 +52,7 @@ import { cell as cellPosition, sameCell, type CellPosition, type GridExtent } fr
 import { markedRows, wholeRowRuns, runsHold } from '../selection/heading-marks';
 import { HeldSelection } from '../selection/held';
 import type { MergedRanges } from '../selection/merged-ranges';
-import {
-    bottomRow, fromCorners, rangeCellCount, rangeContains, rightColumn, selectionRange, spansEveryColumn, spansEveryRow,
-    type SelectionRange,
-} from '../selection/range';
+import { bottomRow, fromCorners, rangeCellCount, rangeContains, rightColumn, selectionRange, type SelectionRange } from '../selection/range';
 import type { FillHandleCorner } from '../selection/fill-rules';
 import { selectionHandleAt, touchFillHandleAt, type SelectionHandleCorner } from '../selection/selection-handle';
 import type { ReadableEdge } from '../paint/selection-styles';
@@ -72,36 +69,29 @@ import { PageGeometry } from '../viewport/page-geometry';
 import { GroupSpanIndex } from '../viewport/group-spans';
 import { EvenRows, rowOffsetsOf, type RowHeights, type RowPlacement } from '../viewport/row-heights';
 import { ViewportGeometry } from '../viewport/viewport-geometry';
-import { settleDelayMs, type BrowserReports, type FontLoadReport, type ViewportReport } from './browser-reports';
-import { FontLedger } from './font-ledger';
-import {
-    familyNames, fontKeyText, fontReadName, measuredTextStyle, type CellWeight, type FontKey, type FontReading, type HeardFont,
-    type MeasuredFont,
-} from '../columns/measured-font';
+import { settleDelayMs, type BrowserReports, type ViewportReport } from './browser-reports';
+import { measuredTextStyle } from '../columns/measured-font';
 import { sameItems } from '../same-items';
 import { emptyLabelIds } from '../chrome/empty-words';
 import { ColumnStyles, layLine } from './column-styles';
-import { cellBox, editorAway, keyFieldBox, opensAnEdit } from './cell-editing';
+import { opensAnEdit } from './cell-editing';
 import { columnsResizedWith } from './column-gestures';
 import { fieldLines, fieldText, handOver, hasLines, builtInEditor } from './editor-lines';
-import { declaredWidthPxOf, isFirstOf, mergedClasses, mergedRowOf, type MergedPiece } from './merged-paint';
+import { isFirstOf, mergedClasses, mergedRowOf, type MergedPiece } from './merged-paint';
 import { noRepeats, RepeatedValues, type RepeatedCell, type RepeatedRow } from './repeated-values';
 import { ColumnPlaces, overhangsOf, type OverhangPiece } from './overhang';
 import { CellWidths, type TextWidths } from './cell-widths';
-import { edgePx, LineMetrics, RowFitting, textShiftPx } from './row-fitting';
+import { LineMetrics, RowFitting, textShiftPx } from './row-fitting';
 import { RowPanelSlots, type RoomEdges, type RowPanelPass } from './row-panel-slots';
-import { lineCount } from '../columns/wrapped-text';
 import { editDialogStyle, fillBarStyle, type CellBoxPx, type VisualRect } from './menu-popover';
 import { ShownSlot, SlottedEditor, type CellEditorView, type GridLoadingIndicatorSlotContext } from './grid-chrome';
 import { GridMarks, rowMarkBox } from './grid-marks';
-import {
-    headerOf, searchedColumnsOf, type GridColumn, type GridTemplate, type GridTemplateCell, type HeadingGap, type ResolvedColumn,
-} from './grid-column';
-import { moveByKey, movingKinds, type KeyReveal } from './key-moves';
+import { headerOf, searchedColumnsOf, type GridColumn, type HeadingGap, type ResolvedColumn } from './grid-column';
+import { moveByKey, movingKinds } from './key-moves';
 import { selectionLayers, type CellButtonPaint, type FillPaint, type LayerPiece, type SelectionLayers } from './selection-layers';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
 import { barElements, iconElement, markElement } from './cell-drawing';
-import { indentWithin, type CellPaint, type CellLayout, type GridCellButton, type GridVerticalAlign } from './cell-paint';
+import { indentWithin, type CellPaint, type CellLayout, type GridCellButton } from './cell-paint';
 import { checkedHeaderButton, type GridHeaderBox, type GridHeaderButton, type GridHeaderPlace } from './header-button';
 import { EmptyMessage } from './empty-message';
 import { conditionsOf, mapFilterSpecs } from '../query/filter-group';
@@ -123,7 +113,7 @@ import type { GridHost } from './grid-host';
 import { HeaderBand, headingGapClasses } from './header-band';
 import { FindAndReplace, type MatchMarks } from './find-and-replace';
 import { UserWrites, type UserWrite } from './user-writes';
-import { editorModeLabelIds, type OpenEdit, type EditDialog } from './open-edit';
+import type { OpenEdit, EditDialog } from './open-edit';
 import { OutsidePointing } from './outside-pointing';
 import { RowEdits } from './row-edits';
 import { WriteGate } from './write-gate';
@@ -144,7 +134,7 @@ import { StatusLine } from './status-line';
 import { CellMessage } from './cell-message';
 import type { OrderTaken } from './order-taken';
 import type { PressedRow } from './pressed-row';
-import type { DroppedAim } from './dropped-aim';
+import type { DroppedAim, TypingAim } from './dropped-aim';
 import { ColumnDrag } from './column-drag';
 import { RowResize } from './row-resize';
 import { TouchInput } from './touch-input';
@@ -162,57 +152,18 @@ import { BarEditing } from './bar-editing';
 import { FilterBands } from './filter-bands';
 import { Grouping } from './grouping';
 import { ChosenColumns } from './chosen-columns';
+import { rowsBoxOf, rowBandOf, type RowBand } from './row-band';
+import { keyboardTargetIn } from './keyboard-target';
+import { HoverBand } from './hover-band';
+import { Reveals } from './reveals';
+import { GridFonts } from './grid-fonts';
+import { EditorPlace } from './editor-place';
+import { KeyboardField } from './keyboard-field';
+import { TemplateCells, type MountedTemplate, type TemplatePass } from './template-cells';
+import { RowPanelKeyboard } from './row-panel-keyboard';
 
 /** Where the fill handle stands: the range it fills from and the corner it is drawn at (ADR-0050, item 5). */
 type FillHandleAt = { readonly range: SelectionRange; readonly corner: FillHandleCorner };
-
-/** One band of Pinned Rows (ADR-0600): a sticky element in the scroll content, outside the rows' translated layer
- * (a sticky element inside a transformed one is held as if it were not moved, measured 2026-12-14), holding the rows
- * it pins and the selection layers over them, as the Viewport holds the scrolling rows and theirs. */
-interface RowBand {
-    /** The edge it stands at; `held` for a group row's, under the top one (ADR-0711). */
-    readonly edge: 'top' | 'bottom' | 'held';
-    readonly element: HTMLElement;
-    /** The rows the band holds, apart from its layers and editor: the box the grid owns them by (ADR-0610). */
-    readonly rows: HTMLElement;
-    readonly shadeLayer: HTMLElement;
-    readonly pinnedLayer: HTMLElement;
-    readonly selectionLayer: HTMLElement;
-    readonly rowMarkLayer: HTMLElement;
-    readonly editorPinned: HTMLElement;
-    /** The layers' rectangles as last painted, so an unchanged pass writes nothing. */
-    painted: string | undefined;
-    shadeHolds: boolean;
-    paintedRowMarks: readonly string[];
-}
-
-// The box a set of rows stands in (ADR-0610): a `rowgroup` holding the rows and nothing else, which the grid element
-// owns by reference. Laid out as a plain block, so the rows flow, paint and stack as they did as the container's own
-// children.
-function rowsBoxOf(doc: Document, id: string): HTMLElement {
-    const box = doc.createElement('div');
-    box.className = 'ex-rows';
-    box.id = id;
-    box.setAttribute('role', 'rowgroup');
-    return box;
-}
-
-function rowBandOf(doc: Document, edge: RowBand['edge'], id: string): RowBand {
-    const made = (className: string): HTMLElement => {
-        const element = doc.createElement('div');
-        element.className = className;
-        element.setAttribute('aria-hidden', 'true');
-        return element;
-    };
-    const element = doc.createElement('div');
-    element.className = `ex-pinned-rows ex-pinned-rows-${edge}`;
-    const editorPinned = doc.createElement('div');
-    editorPinned.className = 'ex-editor-pinned';
-    return {
-        edge, element, rows: rowsBoxOf(doc, id), shadeLayer: made('ex-shade-pinned'), pinnedLayer: made('ex-selection-pinned'), selectionLayer: made('ex-selection'),
-        rowMarkLayer: made('ex-heading-marks-rows'), editorPinned, painted: undefined, shadeHolds: false, paintedRowMarks: [],
-    };
-}
 
 // The source's state, its Window checked for a row that stands twice, a null row or a null key, unless the source
 // vouches that it holds none (ADR-0141): a new Window is walked whole, once, and a Window the grid already checked is not.
@@ -388,21 +339,9 @@ interface OverhungCell {
     readonly of: number;
 }
 
-/** A Template cell's content as mounted (ADR-0020): its slot, what it was mounted with, and how to take it
- * away. `cell` is undefined while a pass owes it a mount. */
-interface MountedTemplate<Row> {
-    readonly slot: HTMLElement;
-    template: GridTemplate<Row>;
-    row: Row;
-    readonly column: string;
-    cell: GridTemplateCell<Row> | undefined;
-    unmount: (() => void) | undefined;
-}
-
-/** What a row being painted is told and gathers (ADR-0037, ADR-0020): its key, the chosen action of an
- * Interactive cell in it, the Template slots this pass has painted so far, and the ones it paints. */
-interface RowPaint<Row> {
-    readonly key: unknown;
+/** What a row being painted is told and gathers (ADR-0037, ADR-0020): with what its Template cells are painted by, the
+ * chosen action of an Interactive cell in it. */
+interface RowPaint<Row> extends TemplatePass<Row> {
     readonly chosen: { readonly column: number; readonly action: number } | undefined;
     readonly marked: boolean;
     /** Whether its toggle shows it open, or `undefined` for none (ADR-0710). */
@@ -411,8 +350,6 @@ interface RowPaint<Row> {
     readonly depth: number;
     /** The name the Consumer gave its toggle, or `undefined` for the cell's text (ADR-0801). */
     readonly toggleName: string | undefined;
-    readonly used: Set<MountedTemplate<Row>>;
-    readonly slots: MountedTemplate<Row>[];
     /** Its cells' appearance (ADR-0050, item 15). */
     readonly appearance: RowAppearance | undefined;
     /** The role it plays, asked once for the row (ADR-0024). */
@@ -445,14 +382,6 @@ interface TopShown {
     readonly intoPx: number;
 }
 
-/** A reveal's repaint under way (ADR-0012, 2026-10-08): where the reveal left the scroller, and what stops
- * the frame it waits for. */
-interface Repaint {
-    readonly top: number;
-    readonly left: number;
-    cancel: () => void;
-}
-
 // Work of the Consumer's in the Input Order (ADR-0240 sections 6 and 12, ADR-0330 section 10), from the place it took
 // until it ends.
 interface PlacedWork {
@@ -467,12 +396,6 @@ interface PlacedWork {
     readonly neverRan: () => void;
     started: boolean;
     ended: 'landed' | 'cancelled' | 'failed' | undefined;
-}
-
-// F6 taken and its panel not entered yet (ADR-0876 section 6): the row, and what lets go of the inputs made since.
-interface RowPanelEntry {
-    readonly row: number;
-    readonly entered: () => void;
 }
 
 // A press on the editing dialog's button keeps the keyboard in the field, and the software keyboard up (ADR-0700).
@@ -491,22 +414,6 @@ function toneOf<Row>(column: GridColumn<Row>, value: unknown): CellTone {
         throw new RangeError(`Column '${column.name}': its tone rule answered ${JSON.stringify(tone)} for ${JSON.stringify(value)}; a tone is none, positive or negative (ADR-0006).`);
     }
     return tone;
-}
-
-/** A page follow (ADR-0204): armed by a move for the Focus it moved to and the cell its reveal brought into
- * the Viewport, and asked once that cell is painted. `rowsKept` says the reveal left the rows where the user had
- * them, as it does for a range of whole columns (ADR-0052). */
-interface Follow {
-    readonly focus: CellPosition;
-    readonly target: CellPosition;
-    readonly rowsKept?: boolean;
-}
-
-/** A run of columns brought into view across only, the rows left where they are: a header Find found (ADR-0333 §1), or a
- * column named from outside (ADR-0058). */
-interface ColumnsReveal {
-    readonly first: number;
-    readonly last: number;
 }
 
 /** The rows the Heading Mark marks over the Row Headings, and the Selection and extent they were made for. */
@@ -628,15 +535,6 @@ export class GridView<Row> {
     #pinnedRowsToldTo: GridSource<Row> | undefined;
     // The Focus's position as the source was last told it, and the source (ADR-0051's section of 2026-12-25).
     #positionTold: { readonly source: GridSource<Row>; readonly position: number | undefined } | undefined;
-    // A Template cell's focus request (ADR-0037): pending from the Space that asked until the pass that paints
-    // the cell hands it over, then gone, so a cell mounted again later is never handed it. Dropped if the
-    // Focus moves first.
-    #focusRequest: { readonly cell: CellPosition; readonly number: number } | undefined;
-    #focusRequests = 0;
-    // The Template cells' content as mounted (ADR-0020), by row key and column: a cell painted again keeps its
-    // slot, and its content is mounted again into it only when its row instance changed or a request is handed
-    // over. Mounts wait until the rows are in the DOM.
-    readonly #templates = new Map<unknown, Map<string, MountedTemplate<Row>>>();
     // The Row Marks (ADR-0043): who holds them, the header's checkbox and the count; every painted row's
     // checkbox, with whether it was painted marked; and a press on one, from its mousedown until its click, with
     // the row it was painted in, or on the header's, with the order and source it was made under (MK-9).
@@ -646,8 +544,6 @@ export class GridView<Row> {
     // The visual viewport, reported while a frame placed against it stands, and how to stop hearing of it (ADR-0262).
     #visualViewport: VisualRect | undefined;
     #stopVisualViewport: (() => void) | undefined;
-    // The row under the pointer, while the hover band is on and the pointer is over a row (ADR-0029).
-    #hoverRow: number | undefined;
     // The next look at whether the day has turned under a period, and the Filter whose bounds were last asked for again.
     #cancelDayTurn: (() => void) | undefined;
     #staleFilter: GridFilter | undefined;
@@ -674,16 +570,6 @@ export class GridView<Row> {
     #editorFocusOwed = false;
     readonly #keyFieldLayer: HTMLElement;
     readonly #keyField: HTMLInputElement;
-    // The Keyboard Field's composition (ADR-0080): whether an IME composes there now; how much of the field's
-    // value has been handed on, so a second composition finished before the keyboard left carries only its
-    // own text; and whether a key the IME took there is still being told, from its keydown to the next keyup
-    // the root hears. The editor's request for the keyboard waits while either holds: moving DOM focus would
-    // end a composition half-typed, or carry a key that starts the next one into the editor without its
-    // romaji (the sixteenth Windows run's k6).
-    #composing = false;
-    #carried = 0;
-    #imeKeyTold = false;
-    readonly #editorPinned: HTMLElement;
     // The Chrome's loadingIndicator slot, at the root's foot while the Chrome has one (ADR-0390).
     readonly #loadingSlot: ShownSlot<GridLoadingIndicatorSlotContext>;
     // Whether the keyboard last came to the grid by a press, which a text field's :focus-visible cannot tell
@@ -699,9 +585,6 @@ export class GridView<Row> {
     // painted when it began, however many paints come before it ends (ADR-0142).
     #drops = 0;
     #lastDrop: DroppedAim | undefined;
-    // What a composition in the Keyboard Field was aimed at as it began: the drops counted by then, and the
-    // Selection dropped before it that no paint had shown yet.
-    #composedAim: { readonly drops: number; readonly dropped: DroppedAim | undefined } | undefined;
     #columnNames: readonly string[] = [];
     // The Selection the Consumer last heard.
     #raised: Selection = Selection.empty;
@@ -710,12 +593,6 @@ export class GridView<Row> {
     #tabReleased = false;
     // The inputs answered, written on the stamp by the pass that paints the answer (ADR-0220).
     #answered = 0;
-    #revealOwed: KeyReveal | ColumnsReveal | undefined;
-    #revealToken = 0;
-    #repaint: Repaint | undefined;
-    #followArmed: Follow | undefined;
-    #followToken = 0;
-    #cancelFollow: (() => void) | undefined;
     // Owed while the browser may yet tell a box the last written scroll content changed (ADR-0220).
     #cancelBoxTold: (() => void) | undefined;
     // The root's, the scroller's and the scroll content's boxes as last written, and the root's parts, whose change
@@ -762,16 +639,12 @@ export class GridView<Row> {
     #paintId = 0;
     #layoutStyles: ColumnStyles | undefined;
     #paintedLayers: string | undefined;
-    // The band the Keyboard Field and the Cell Editor stand in this pass, or none among the scrolling rows (ADR-0600).
-    #keyFieldBand: RowBand | undefined;
-    #editorBand: RowBand | undefined;
     #paintedRowMarks: readonly string[] = [];
     #visibleWidthPx = 0;
     #visibleHeightPx = 0;
     #gestureConsumedClick = false;
     // The Row Panels' slots, and the row whose panel F6 asked the keyboard into, until the pass that paints it (ADR-0876).
     readonly #rowPanels: RowPanelSlots<Row>;
-    #rowPanelFocusOwed: RowPanelEntry | undefined;
     // The key an open edit follows, and the source it was told to (ADR-0440 section 5).
     #heldEditKey: { readonly source: GridSource<Row>; readonly key: RowKey } | undefined;
     // Whether the Consumer has heard that a stretched height has no parent height (ADR-0028).
@@ -779,8 +652,6 @@ export class GridView<Row> {
     // The options last taken, which a face of the grid's font loading takes again (ADR-0630 section 4); the report that
     // asked, while they are taken again for it; and what hears the document's fonts, while the grid has a `font`.
     #lastOptions: GridOptions<Row> | undefined;
-    #fontReport: FontLoadReport | undefined;
-    #fontWatch: { readonly fonts: ReadonlyMap<string, HeardFont>; readonly stop: () => void } | undefined;
     // The Formula Bar's band (ADR-0051), made once and in the root while it is shown.
     readonly #bar: FormulaBar;
     readonly #empty = new EmptyMessage();
@@ -792,7 +663,6 @@ export class GridView<Row> {
     // The widths each cell's text is judged and broken over lines by, an editor's included (ADR-0872, ADR-0879, ADR-0875),
     // and the fonts the cells have named that were read, which the grid hears load.
     #cellWidths: CellWidths | undefined;
-    readonly #cellFonts = new Map<string, HeardFont>();
     // Where the columns a Consumer names stand, and the painted cells whose piece of an edited cell's text is not shown
     // (ADR-0874).
     #columnPlaces: ColumnPlaces<Row> | undefined;
@@ -805,8 +675,6 @@ export class GridView<Row> {
     #repeats: RepeatedValues<Row> | undefined;
     // The cells merged when the Selection was last fitted to them.
     #mergedReconciled: MergedRanges | undefined;
-    // The font they are measured in, where the grid was given none.
-    #lineKey: FontKey | undefined;
     #cappedHeights: { readonly named: RowHeights; readonly fitting: RowFitting<Row>; readonly total: number; readonly bandPx: number; readonly panels: RowHeights | undefined; readonly heights: RowHeights } | undefined;
     #appearanceStyle: OwnStyleSheet | undefined;
     #appearanceVersion = -1;
@@ -911,17 +779,20 @@ export class GridView<Row> {
             get heldRows() { return view.#heldRows; },
             get placeholderMode() { return view.#placeholderMode; },
             get scrollable() { return view.#scrollable; },
-            cellAway: (at, painted) => view.#editorAway(at, painted),
             get editing() { return view.#edit !== undefined; },
             isEditableCell: at => view.#isEditableCell(at),
+            get canEdit() { return view.#canEdit; },
             editsIn: (at, row) => view.#editsIn(at, row),
             typesInto: at => view.#typesInto(at),
+            takesTyping: at => view.#takesTyping(at),
             startEdit: (at, mode, opening, surface, onOwnText, framed) => { view.#startEdit(at, mode, opening, surface, onOwnText, framed); },
             tellEditNotOpened: at => { view.#tellEditNotOpened(at); },
             discardedAim: () => view.#discardedAim(),
             get openEdit() { return view.#edit; },
+            get editorPlace() { return view.#editorPlace; },
             away: edit => view.#away(edit),
             get editText() { return view.#editText; },
+            get colouredText() { return view.#colouredText; },
             editedOnLines: (row, given, text) => view.#editedOnLines(row, given, text),
             get point() { return view.#point; },
             get referenceOutlines() { return view.#referenceOutlines; },
@@ -929,6 +800,8 @@ export class GridView<Row> {
             get fillHandle() { return view.#fillHandle; },
             rowAt: row => view.#rowAt(row),
             heldRowAt: row => view.#heldRowAt(row),
+            rowIsPainted: row => view.#rowIsPainted(row),
+            cellIsPainted: position => view.#cellIsPainted(position),
             positionOfKey: (key, near) => view.#positionOfKey(key, near),
             rowOf: at => view.#rowOf(at),
             spanOf: at => view.#spanOf(at),
@@ -938,17 +811,25 @@ export class GridView<Row> {
             get rowHeadingStyle() { return view.#rowHeadingStyle; },
             get pressedRows() { return view.#pressedRows; },
             columnNamed: name => view.#columnNamed(name),
+            cellId: position => view.#cellId(position),
             get rowMarks() { return view.#rowMarks; },
             get markPresses() { return view.#markPresses; },
             get buttons() { return view.#buttons; },
             get viewport() { return view.#viewport; },
             get spacer() { return view.#spacer; },
             get rowPanels() { return view.#rowPanels; },
+            rowPanelHeightsNow: () => view.#rowPanelHeightsNow(),
             get keyField() { return view.#keyField; },
+            get keyFieldLayer() { return view.#keyFieldLayer; },
             get header() { return view.#header; },
             get headerPx() { return view.#headerPx; },
             get bandHeightPx() { return view.#bandHeightPx; },
+            bandOf: row => view.#bandOf(row),
+            bandRows: band => view.#bandRows(band),
             get styles() { return view.#styles; },
+            get appearances() { return view.#appearances; },
+            get widths() { return view.#widths; },
+            get autoWidths() { return view.#autoWidths; },
             fittedPx: index => view.#fittedPx(index),
             get devicePixelRatio() { return view.#devicePixelRatio; },
             get bar() { return view.#bar; },
@@ -956,14 +837,18 @@ export class GridView<Row> {
             underBar: style => view.#underBar(style),
             get formulaBarPx() { return view.#formulaBarPx; },
             cellLeftPx: column => view.#cellLeftPx(column),
+            scrollClearance: (at, pinnedColumn) => view.#scrollClearance(at, pinnedColumn),
             cellBoxPx: (row, column) => view.#cellBoxPx(row, column),
             get geometry() { return view.#geometry; },
+            get placement() { return view.#placement; },
             get scrollLeftPx() { return view.#scrollLeftPx; },
             get scrollTopPx() { return view.#scrollTopPx; },
+            readScroll: () => { view.#onScroll(); },
             get visibleWidthPx() { return view.#visibleWidthPx; },
             get visibleHeightPx() { return view.#visibleHeightPx; },
             cellUnder: event => view.#cellUnder(event),
             cellAt: (x, y) => view.#cellAt(x, y),
+            get hover() { return view.#hover; },
             pointOf: event => view.#pointOf(event),
             viewportYOf: event => view.#viewportYOf(event),
             readableEdge: (visible, geometry) => view.#readableEdge(visible, geometry),
@@ -981,7 +866,9 @@ export class GridView<Row> {
             toggles: event => view.#toggles(event),
             pointedAtNow: () => view.#pointed.now(),
             onGridKeyboard: target => view.#onGridKeyboard(target),
+            keyboardHere: toward => view.#keyboardHere(toward),
             takeKeyboard: () => { view.#takeKeyboard(); },
+            focusEditor: toward => { view.#focusEditor(toward); },
             fieldFocused: () => { view.#fieldFocused(); },
             keepTab: () => { view.#keepTab(); },
             engage: () => { view.#engage(); },
@@ -1001,26 +888,29 @@ export class GridView<Row> {
             reconcileSelection: () => { view.#reconcileSelection(); },
             get toggledFocus() { return view.#toggledFocus; },
             get aimDropped() { return view.#aimDropped; },
+            aimNow: () => view.#aimNow(),
+            typeAimed: (text, aim) => { view.#typeAimed(text, aim); },
             firstVisibleCell: () => view.#firstVisibleCell(),
             get firstVisibleColumn() { return view.#firstVisibleColumn; },
             get firstVisibleRow() { return view.#firstVisibleRow; },
             apply: next => view.#apply(next),
-            reveal: (target, toEdit) => { view.#reveal(target, toEdit); },
             focusAt: target => { view.#focusAt(target); },
-            revealAndFollow: focus => { view.#revealAndFollow(focus); },
-            revealColumns: (first, last) => { view.#revealColumns(first, last); },
-            revealReached: (target, extending) => { view.#revealReached(target, extending); },
             stepScroll: (topPx, leftPx) => view.#stepScroll(topPx, leftPx),
+            get reveals() { return view.#reveals; },
             labelOf: id => view.#labelOf(id),
             sayRefusal: words => { view.#live.sayRefusal(words); },
             refuse: (refusal, column, row) => { view.#live.refuse(refusal, column, row); },
             say: sentence => { view.#live.say(sentence); },
+            get message() { return view.#message; },
             invalidate: () => { view.#invalidate(); },
+            write: (element, key, name, value) => { view.#write(element, key, name, value); },
             resolve: () => { view.#resolve(); },
+            retakeOptions: () => { view.#retakeOptions(); },
             showFromTop: () => { view.#showFromTop(); },
             standAtFoot: band => { view.#standAtFoot(band); },
             askSummaryAgain: () => { view.#statusLine.askSummaryAgain(); },
             afterTyping: edit => { view.#afterTyping(edit); },
+            get editorTyped() { return view.#onEditorTyped; },
             get caretMoved() { return view.#onEditorCaret; },
             askReferences: () => { view.#askReferences(); },
             gateReferenceTexts: () => { view.#colouredText.gate(); },
@@ -1148,6 +1038,20 @@ export class GridView<Row> {
     readonly #grouping: Grouping<Row>;
     // The Column Panel, where the user chooses the columns shown (ADR-0856).
     readonly #chosenColumns = new ChosenColumns<Row>(this.#host);
+    // The row the pointer is over (ADR-0029).
+    readonly #hover = new HoverBand<Row>(this.#host);
+    // Cells brought into view, and the page that follows them (ADR-0012, ADR-0204).
+    readonly #reveals = new Reveals<Row>(this.#host);
+    // The fonts the grid and its cells are painted in, as the browser measured them (ADR-0630, ADR-0875).
+    readonly #fonts = new GridFonts<Row>(this.#host);
+    // Where the Cell Editor stands over its cell, and how it looks there (ADR-0010).
+    readonly #editorPlace: EditorPlace<Row>;
+    // What is typed with no edit open: the Keyboard Field, and what an IME composes in it (ADR-0080).
+    readonly #typing = new KeyboardField<Row>(this.#host);
+    // The content a Consumer's templates mount in cells (ADR-0020).
+    readonly #templateCells = new TemplateCells<Row>(this.#host);
+    // The keyboard's way into a Row Panel and back (ADR-0876 section 6).
+    readonly #panelKeyboard = new RowPanelKeyboard<Row>(this.#host);
 
     constructor(root: HTMLElement, options: GridOptions<Row>, reports: BrowserReports) {
         this.#root = root;
@@ -1232,8 +1136,7 @@ export class GridView<Row> {
         }
         this.#keyField = keyField;
         this.#keyFieldLayer.append(keyField);
-        // The sticky anchor a Cell Editor over a Pinned Column rides, as the pinned selection layer does.
-        this.#editorPinned = element('div', { class: 'ex-editor-pinned' });
+        this.#editorPlace = new EditorPlace<Row>(this.#host);
         this.#bandTop = rowBandOf(doc, 'top', `${this.#ids}rows-top`);
         this.#bandBottom = rowBandOf(doc, 'bottom', `${this.#ids}rows-bottom`);
         this.#bandFiller = element('div', { class: 'ex-pinned-rows-filler', 'aria-hidden': 'true' });
@@ -1311,9 +1214,9 @@ export class GridView<Row> {
             root.addEventListener('mousedown', this.#onRootPress, true);
             root.addEventListener('mouseup', this.#onRootRelease, true);
             root.addEventListener('focus', this.#onFocused, true);
-            keyField.addEventListener('input', this.#onKeyFieldInput);
-            keyField.addEventListener('compositionstart', this.#onKeyFieldComposing);
-            keyField.addEventListener('compositionend', this.#onKeyFieldComposed);
+            keyField.addEventListener('input', this.#typing.onInput);
+            keyField.addEventListener('compositionstart', this.#typing.onComposing);
+            keyField.addEventListener('compositionend', this.#typing.onComposed);
             root.addEventListener('keyup', this.#onKeyUp, true);
             this.#header.element.addEventListener('mousedown', this.#onHeaderPress);
             this.#header.element.addEventListener('click', this.#onHeaderClick);
@@ -1343,9 +1246,9 @@ export class GridView<Row> {
                 () => { root.removeEventListener('mousedown', this.#onRootPress, true); },
                 () => { root.removeEventListener('mouseup', this.#onRootRelease, true); },
                 () => { root.removeEventListener('focus', this.#onFocused, true); },
-                () => { keyField.removeEventListener('input', this.#onKeyFieldInput); },
-                () => { keyField.removeEventListener('compositionstart', this.#onKeyFieldComposing); },
-                () => { keyField.removeEventListener('compositionend', this.#onKeyFieldComposed); },
+                () => { keyField.removeEventListener('input', this.#typing.onInput); },
+                () => { keyField.removeEventListener('compositionstart', this.#typing.onComposing); },
+                () => { keyField.removeEventListener('compositionend', this.#typing.onComposed); },
                 () => { root.removeEventListener('keyup', this.#onKeyUp, true); },
                 () => { root.removeEventListener('focusout', this.#onFocusLeft); },
                 () => { root.removeEventListener('mouseup', this.#onDragEnd); },
@@ -1357,8 +1260,8 @@ export class GridView<Row> {
                 () => { this.#rowResize.end(); },
                 () => { this.#header.element.removeEventListener('mousemove', this.#onDrag); },
                 () => { root.removeEventListener('mouseleave', this.#onLeave); },
-                () => { root.removeEventListener('mousemove', this.#onHover); },
-                () => { root.removeEventListener('mouseleave', this.#dropHover); },
+                () => { root.removeEventListener('mousemove', this.#hover.onMove); },
+                () => { root.removeEventListener('mouseleave', this.#hover.drop); },
                 () => { root.removeEventListener('copy', this.#copies.onCopy); },
                 () => { root.removeEventListener('paste', this.#pastes.onPaste); },
             );
@@ -1395,83 +1298,9 @@ export class GridView<Row> {
         this.#invalidate();
     }
 
-    // The Measured Font of `key` in the grid's document (ADR-0630 section 2): the ledger's, read once per document, and
-    // read again once for a report of a face that loaded while the options are taken again for it.
-    #measuredFont(key: FontKey, weight?: CellWeight): MeasuredFont {
-        const ledger = FontLedger.of(this.#root.ownerDocument);
-        const read = (): FontReading => this.#reports.readFont(this.#root, key, weight);
-        const settled = (): boolean => this.#reports.fontSettled(this.#root, key, weight);
-        const report = this.#fontReport;
-        return report === undefined ? ledger.measured(key, read, settled, weight) : ledger.measuredAfter(key, report.cause, read, settled, weight);
-    }
-
-    // The font wrapped text is broken by, heard from the moment it is read: at once where the grid's options are taken
-    // already, and as they are where it was read to take them.
-    #measuredLineFont(key: FontKey): MeasuredFont {
-        const font = this.#measuredFont(key);
-        if (key === this.#lineKey) this.#alsoHearFont({ key });
-        return font;
-    }
-
-    // The font a cell names, read for its weight alone and heard from then on (ADR-0875).
-    readonly #measuredCellFont = (key: FontKey, weight: CellWeight): MeasuredFont => {
-        const font = this.#measuredFont(key, weight);
-        const heard = { key, weight };
-        this.#cellFonts.set(fontReadName(key, weight), heard);
-        this.#alsoHearFont(heard);
-        return font;
-    };
-
-    // The fonts to hear: the one the grid was given, or the one its wrapped text was broken by, now or before these options,
-    // and those its cells named while they may name any (ADR-0875).
-    #heardFonts({ fontKey, lineFont, cellPaint }: TakenOptions<Row>): readonly HeardFont[] {
-        if (cellPaint.cellAppearance === undefined) this.#cellFonts.clear();
-        const named = [...this.#cellFonts.values()];
-        if (fontKey !== undefined) return [{ key: fontKey }, ...named];
-        if (lineFont === undefined) return named;
-        const { key, metrics } = lineFont;
-        return metrics.isRead || this.#fontWatch?.fonts.has(fontKeyText(key)) === true ? [{ key }, ...named] : named;
-    }
-
-    // Hears the document's fonts while the grid has read one, and only then; another set of them hears afresh (ADR-0630
-    // section 4, ADR-0018).
-    #watchFonts(fonts: readonly HeardFont[]): void {
-        const watch = this.#fontWatch;
-        const named = new Map(fonts.map(font => [fontReadName(font.key, font.weight), font]));
-        if (watch !== undefined && watch.fonts.size === named.size && [...named.keys()].every(name => watch.fonts.has(name))) return;
-        watch?.stop();
-        this.#fontWatch = undefined;
-        if (named.size === 0 || this.#destroyed) return;
-        this.#fontWatch = { fonts: named, stop: this.#reports.observeFontLoading(this.#root, [...named.values()], report => { this.#onFontLoad(named, report); }) };
-    }
-
-    #alsoHearFont(font: HeardFont): void {
-        const heard = this.#fontWatch?.fonts;
-        if (heard?.has(fontReadName(font.key, font.weight)) !== true) this.#watchFonts([...(heard === undefined ? [] : heard.values()), font]);
-    }
-
-    // A face loaded or failed: only one of the families this grid paints in is its business. A face loaded has the options
-    // taken again, which asks the ledger for each font again for this report; a face failed is told, and the grid stays on
-    // what the browser paints (ADR-0630 section 4).
-    #onFontLoad(fonts: ReadonlyMap<string, HeardFont>, report: FontLoadReport): void {
-        if (this.#destroyed) return;
-        // One read at two weights is one font to the Consumer.
-        const ours = [...new Map([...fonts.values()].map(({ key }) => [fontKeyText(key), key])).values()].flatMap(font => {
-            const names = familyNames(font.family);
-            return [...new Set(report.families.filter(family => names.includes(family)))].map(family => ({ font, family }));
-        });
-        if (ours.length === 0) return;
-        if (report.outcome === 'failed') {
-            for (const problem of ours) this.#options.onFontProblem?.(problem);
-            return;
-        }
-        const options = defined(this.#lastOptions, 'the options last taken');
-        this.#fontReport = report;
-        try {
-            this.update(options);
-        } finally {
-            this.#fontReport = undefined;
-        }
+    // The options last taken, taken again.
+    #retakeOptions(): void {
+        this.update(defined(this.#lastOptions, 'the options last taken'));
     }
 
     // The stylesheet's notice says the Consumer's words where `commandLabel` has some, as the C# core's does. Called
@@ -1571,7 +1400,7 @@ export class GridView<Row> {
         // Revealed in the Viewport; the page is not moved for it, as a Consumer's placement is no move the grid made
         // (ADR-0204): a Name Box's Go To scrolls the grid, never the page under it.
         if (this.#apply(placed)) {
-            this.#reveal(target);
+            this.#reveals.show(target);
         }
         return true;
     }
@@ -1608,14 +1437,13 @@ export class GridView<Row> {
     destroy(): void {
         if (this.#destroyed) return;
         this.#destroyed = true;
-        this.#watchFonts([]);
+        this.#fonts.forget();
         for (const drawn of this.#heldDrawn.splice(0)) drawn();
         this.#cancelSettle?.();
         this.#live.dropOwed();
         this.#cancelBoxTold?.();
-        this.#cancelFollow?.();
+        this.#reveals.giveUp();
         this.#cancelDayTurn?.();
-        this.#repaint?.cancel();
         this.#edgeScroll.stop();
         this.#stopHighlightTimer();
         this.#copies.giveUp();
@@ -1669,10 +1497,7 @@ export class GridView<Row> {
         this.#bar.dispose();
         this.#filterBands.dispose();
         // Every Template cell's content is taken away with the grid (ADR-0020).
-        for (const byColumn of this.#templates.values()) {
-            for (const mounted of byColumn.values()) this.#unmount(mounted);
-        }
-        this.#templates.clear();
+        this.#templateCells.dispose();
         this.#rowPanels.destroy();
         this.#root.replaceChildren();
         for (const name of ['tabindex', 'dir', 'id', 'role', 'aria-multiselectable', 'data-ex-reveal', 'data-ex-follow',
@@ -1685,7 +1510,7 @@ export class GridView<Row> {
 
     // What the grid brings to the taking of its options.
     #optionsTaker(): OptionsTaker {
-        return { autoWidths: this.#autoWidths, measuredFont: key => this.#measuredFont(key), measuredLineFont: key => this.#measuredLineFont(key) };
+        return { autoWidths: this.#autoWidths, measuredFont: key => this.#fonts.measured(key), measuredLineFont: key => this.#fonts.measuredLine(key) };
     }
 
     // What the taken options ask of the sources, the last step that may refuse them: the source told its
@@ -1785,18 +1610,17 @@ export class GridView<Row> {
             // Heard only while the band is on: off, a pointer crossing the grid costs nothing (ADR-0021's fifth
             // entry, which the Script Core keeps as its own rule).
             if (taken.highlightHoverRow) {
-                this.#root.addEventListener('mousemove', this.#onHover);
-                this.#root.addEventListener('mouseleave', this.#dropHover);
+                this.#root.addEventListener('mousemove', this.#hover.onMove);
+                this.#root.addEventListener('mouseleave', this.#hover.drop);
             } else {
-                this.#root.removeEventListener('mousemove', this.#onHover);
-                this.#root.removeEventListener('mouseleave', this.#dropHover);
-                this.#hoverRow = undefined;
+                this.#root.removeEventListener('mousemove', this.#hover.onMove);
+                this.#root.removeEventListener('mouseleave', this.#hover.drop);
+                this.#hover.forget();
             }
         }
         this.#message.optionsTaken(was);
         if (taken.onRowHeightChanged === undefined) this.#rowResize.end();
-        this.#lineKey = taken.lineFont?.key;
-        this.#watchFonts(this.#heardFonts(taken));
+        this.#fonts.hearOf(taken);
         this.#toggledFocus.forgetUnheard(taken);
         // A Placeholder wears its position's heading, and is painted again with new labels.
         if (taken.rowHeadings !== was?.rowHeadings || taken.rowHeadingGaps !== was?.rowHeadingGaps) this.#placeholders = new Map();
@@ -1817,7 +1641,7 @@ export class GridView<Row> {
         const { rowHeightPx, cellMetrics } = taken.metrics;
         this.#cellWidths = CellWidths.of({
             font: taken.paintedFont, rowHeightPx, cellMetrics,
-            line: taken.lineFont?.metrics ?? LineMetrics.known(cellMetrics, taken.measuredFont), read: this.#measuredCellFont,
+            line: taken.lineFont?.metrics ?? LineMetrics.known(cellMetrics, taken.measuredFont), read: this.#fonts.measuredCell,
         }, this.#cellWidths);
         const fitting = RowFitting.of({
             rowHeightPx, cellMetrics, widths: this.#cellWidths,
@@ -1948,9 +1772,8 @@ export class GridView<Row> {
     }
 
     #onScroll(): void {
-        // A reveal's repaint is the browser's business: meanwhile the grid stands where the reveal left the
-        // scroller, and a scroll the user makes is read when the repaint yields to it (ADR-0012).
-        if (this.#repaint !== undefined) return;
+        // Read when the repaint yields to a scroll the user makes meanwhile (ADR-0012).
+        if (this.#reveals.repainting) return;
         // The offsets the browser holds, read on the scroll it reports, and at a press before it is reported
         // (#onRootPress): the one read this grid makes.
         const held = this.#scroller.scrollTop;
@@ -1960,9 +1783,7 @@ export class GridView<Row> {
         if (held !== this.#landedUntoldPx) this.#landedUntoldPx = undefined;
         const top = this.#landedUntoldPx === undefined ? held : this.#scrollTopPx;
         if (top === this.#scrollTopPx && left === this.#scrollLeftPx) return;
-        // The user scrolled away from a move whose cell is not painted yet: the page no longer follows it
-        // (ADR-0204).
-        this.#followArmed = undefined;
+        this.#reveals.scrolledAway();
         // Typing that waits for its row keeps the view at its cell: a wheel still turning would leave the row unasked for,
         // and the typing with nowhere to go (ADR-0204's section of 2026-12-25).
         const focus = this.#held.selection.focus;
@@ -1971,7 +1792,7 @@ export class GridView<Row> {
         this.#message.dropRest();
         // The rows moved under a still pointer: the band would stand on a row the pointer is no longer over. It
         // goes, and the next movement brings it back. Panning sideways moves no row under it.
-        if (top !== this.#scrollTopPx) this.#dropHover();
+        if (top !== this.#scrollTopPx) this.#hover.drop();
         const painted = this.#visible;
         const previousLeftPx = this.#scrollLeftPx;
         this.#scrolledFrom = this.#geometry === undefined ? undefined : { topPx: this.#scrollTopPx, geometry: this.#geometry };
@@ -2012,8 +1833,8 @@ export class GridView<Row> {
     #pass(): void {
         this.#reconcileSelection();
         this.#resolve();
-        const revealed = this.#stageReveal();
-        this.#stageFollow();
+        const revealed = this.#reveals.stage();
+        this.#reveals.stageFollow();
         // The cell a message is settled on is asked about the row this pass paints at it, before the paint, so the
         // message that stands is never taken down and put back for a read. The Consumer's answer may throw: the rows
         // are painted all the same, and the failure is the Consumer's to hear.
@@ -2038,8 +1859,7 @@ export class GridView<Row> {
             this.#scrolledFrom = undefined;
             if (this.#ceilingPx === undefined) this.#landedUntoldPx = this.#scroller.scrollTop;
         }
-        if (this.#movedOverCeiling) this.#repaint?.cancel();
-        if (revealed || this.#movedOverCeiling) this.#repaintAfterReveal(this.#scrollTopPx, this.#scrollLeftPx);
+        if (revealed || this.#movedOverCeiling) this.#reveals.repaintAfter(this.#scrollTopPx, this.#scrollLeftPx);
         this.#movedOverCeiling = false;
         this.#focusEditor();
         this.#colouredText.gate();
@@ -2059,9 +1879,7 @@ export class GridView<Row> {
     #lookSettled(): void {
         this.#showSettled(!this.#passOwed && this.#cancelSettle === undefined && !this.#live.owes
             && this.#cancelBoxTold === undefined && !this.#filterBands.waits
-            && this.#repaint === undefined
-            && (this.#followArmed === undefined || this.#visible === undefined)
-            && this.#cancelFollow === undefined
+            && !this.#reveals.underWay
             && !this.#copies.writing && this.#viewportReport !== undefined && this.#ceilingPx !== undefined
             && !this.#ceilingUnpainted
             && !this.#popovers.fetching
@@ -2132,7 +1950,7 @@ export class GridView<Row> {
     #showFromTop(): void {
         this.#scrollTopPx = 0;
         this.#scrollOwed = true;
-        this.#hoverRow = undefined;
+        this.#hover.forget();
         this.#message.dropRest();
     }
 
@@ -2510,7 +2328,7 @@ export class GridView<Row> {
                 } else if (fits(shown.range)) {
                     this.#held = HeldSelection.of(version, Selection.empty.place(shown.range, shown.focus, extent));
                     // A place handed with the rows is gone to, as a placement among the rows shown reveals its Focus.
-                    this.#reveal(shown.focus);
+                    this.#reveals.show(shown.focus);
                 }
             }
             // The offsets come back either way: the browser keeps them inside the rows shown.
@@ -2686,7 +2504,7 @@ export class GridView<Row> {
             if (this.#popovers.kind === 'context') this.#popovers.close(true);
             this.#apply(placed);
             // Brought into view though the Selection is the one that stood: the user may have scrolled away from it.
-            this.#reveal(target);
+            this.#reveals.show(target);
         }
         const { wentFrom } = restored;
         // Rows that went leave nothing to select, and the keyboard is not left nowhere: the row in their place has it (ADR-0858).
@@ -2712,7 +2530,7 @@ export class GridView<Row> {
         // Mid-composition an IME owns Enter, Escape and the arrows; one it takes in the Keyboard Field is told
         // until its keyup (ADR-0080). A modifier's own keydown is no key.
         if (isImeKey(event)) {
-            if (event.target === this.#keyField) this.#imeKeyTold = true;
+            if (event.target === this.#keyField) this.#typing.tellKey();
             return;
         }
         const press: KeyPress = {
@@ -2806,7 +2624,7 @@ export class GridView<Row> {
         if (edit !== undefined && event.target === this.#keyField) {
             // A declared key is the Consumer's to answer while the edit stays as it is, waiting for the keyboard too.
             if (this.#raiseDeclaredKey(event, press)) return;
-            this.#imeKeyTold = false;
+            this.#typing.endKey();
             this.#editorFocusOwed = true;
             this.#focusEditor();
             this.#onEditorKey(event, press, edit);
@@ -2838,7 +2656,7 @@ export class GridView<Row> {
                 this.#buttons.leaveCell();
                 this.#takeKeyboard();
             } else {
-                this.#leaveRowPanel(panel);
+                this.#panelKeyboard.leave(panel);
             }
             return;
         }
@@ -2847,7 +2665,7 @@ export class GridView<Row> {
             const panel = this.#rowPanels.holding(target);
             if (panel !== undefined) {
                 this.#taken(event);
-                this.#leaveRowPanel(panel);
+                this.#panelKeyboard.leave(panel);
                 return;
             }
         }
@@ -3012,7 +2830,7 @@ export class GridView<Row> {
         // F6 goes into the Row Panel open under the Focus's row (ADR-0876 section 6); with none open there the key is the
         // page's. Not past an edit left open (ED-26).
         if (this.#rowPanels.panel !== undefined && this.#edit === undefined && rowPanelKeyOf(press) === 'enter') {
-            if (this.#enterRowPanel()) this.#taken(event);
+            if (this.#panelKeyboard.enter()) this.#taken(event);
             return;
         }
         // Alt+Shift+↓ and ↑ open and close the lowest Header Group over the Focus's column that answers, on a grid
@@ -3089,10 +2907,7 @@ export class GridView<Row> {
         const move = moveByKey(action, this.#held.selection, extent, start, viewportRows, edge, this.#pager.selectAllContext(extent));
         if (move === undefined) return;
         this.#apply(move.selection);
-        this.#revealOwed = move.reveal;
-        const focus = move.selection.focus;
-        // And the page follows what the reveal brings into view (ADR-0204).
-        if (focus !== undefined) this.#followArmed = { focus, target: move.reveal.target };
+        this.#reveals.byKey(move.reveal, move.selection.focus);
     }
 
     // ---- Actions and Template cells (ADR-0020, ADR-0037, ADR-0142) --------------------------------------
@@ -3136,13 +2951,12 @@ export class GridView<Row> {
             // column: the first action the row carries is chosen, and a cell that carries none is not entered.
             // The keyboard stays on the root: what changes is which action the row paints as chosen, and what
             // aria-activedescendant names. A chosen button nobody can see is no choice, so the Focus is revealed.
-            if (this.#buttons.enterCell(focus, resolved, held.row)) this.#reveal(focus);
+            if (this.#buttons.enterCell(focus, resolved, held.row)) this.#reveals.show(focus);
         } else if (template !== undefined) {
             // Asked, never reached into: the pass that paints the cell hands the request to its content, which
             // focuses its own control (ADR-0037), so the cell has to be painted for it.
-            this.#focusRequests += 1;
-            this.#focusRequest = { cell: focus, number: this.#focusRequests };
-            this.#reveal(focus);
+            this.#templateCells.askFocus(focus);
+            this.#reveals.show(focus);
         } else if (resolved.editor?.kind === 'checkbox') {
             if (this.#isEditableCell(focus)) this.#buttons.pressCheck(pressed, resolved, resolved.column.value(held.row) !== true);
             else this.#tellEditNotOpened(focus);
@@ -3354,28 +3168,6 @@ export class GridView<Row> {
     // timer. The drag stands, and the next move without the button ends it (ADR-0008).
     readonly #onLeave = (): void => {
         this.#edgeScroll.stop();
-    };
-
-    // The hover band (ADR-0029): the pointer moving onto another row moves it, by the same arithmetic a press
-    // goes through; a move within the row it stands on paints nothing. Cells take no pointer events, so a move
-    // over the rows lands on the Viewport. Inside it but on an element of its own, the editor or a Consumer's
-    // control, the band stands; on the header, a scrollbar or a Row Panel no row is under the pointer, and it goes.
-    readonly #onHover = (event: MouseEvent): void => {
-        if (event.target !== this.#viewport) {
-            if (!(isA(event.target, 'Node') && this.#viewport.contains(event.target)) || this.#rowPanels.contains(event.target)) this.#dropHover();
-            return;
-        }
-        const row = this.#cellUnder(event)?.row;
-        if (row === this.#hoverRow) return;
-        this.#hoverRow = row;
-        this.#invalidate();
-    };
-
-    // The pointer leaving the rows, or the rows moving under it, takes the band with it.
-    readonly #dropHover = (): void => {
-        if (this.#hoverRow === undefined) return;
-        this.#hoverRow = undefined;
-        this.#invalidate();
     };
 
     // The whole text of a cell painted cut or as `####`, or of a header whose label is cut, by the widths the grid decides
@@ -3615,7 +3407,7 @@ export class GridView<Row> {
 
     // The cell typed on brought whole into the Viewport, and followed by the page (ADR-0204).
     #revealTyped(at: CellPosition): void {
-        this.#revealAndFollow(at, true);
+        this.#reveals.showAndFollow(at, true);
     }
 
     // Typing aimed at a Selection the rows or the source took away since it was painted is thrown away, never
@@ -3710,10 +3502,10 @@ export class GridView<Row> {
         // of the opening text: a key typed next lands in it whenever the pass paints, never in the Keyboard
         // Field behind it (the spine's sixth rule). The pass then sets it over its cell.
         this.#editorFocusOwed = !checks;
-        const nodes = this.#paintEditor();
+        const nodes = this.#editorPlace.paint();
         // Over a Pinned Row it is put in the row's band, where the pass holds it (ADR-0600).
         // Ahead of the rows' box, as the pass stands it, and never inside it (ADR-0610).
-        const band = this.#editorBand;
+        const band = this.#editorPlace.band;
         const container = band?.element ?? this.#viewport;
         const rowsBox = band?.rows ?? this.#rows;
         for (const node of nodes) {
@@ -3785,7 +3577,7 @@ export class GridView<Row> {
         edit.element = made;
         // Beside the old one first, so that the keyboard goes from field to field and never leaves the grid.
         was.after(made);
-        this.#paintEditor();
+        this.#editorPlace.paint();
         handOver(was, made);
         was.remove();
     }
@@ -4205,7 +3997,7 @@ export class GridView<Row> {
     // editor says it is busy (ADR-0380 section 3).
     #markPending(out: PendingCommit<Row>, pending: boolean): void {
         // The Keyboard Field goes back to what its cell takes, which the row that came meanwhile may have settled.
-        if (out.stilled !== undefined) out.stilled.readOnly = pending || (out.stilled === this.#keyField && !this.#keyFieldTakesText());
+        if (out.stilled !== undefined) out.stilled.readOnly = pending || (out.stilled === this.#keyField && !this.#typing.takesText());
         const edit = out.edit;
         if (edit === undefined) return;
         const field = this.#editText.field(edit);
@@ -5107,11 +4899,12 @@ export class GridView<Row> {
     // unseen, as before.
     #revealEditedCell(edit: OpenEdit<Row>): void {
         const visible = this.#visible;
-        if (visible === undefined || this.#editorAway(edit.cell, visible)) return;
-        this.#reveal(edit.cell, true);
+        if (visible === undefined || this.#editorPlace.isAway(edit.cell, visible)) return;
+        this.#reveals.show(edit.cell, true);
         this.#invalidate();
     }
 
+    // The field's own keys or a press inside its text may have moved its caret.
     readonly #onEditorCaret = (event: Event): void => {
         const edit = this.#edit;
         if (edit === undefined) return;
@@ -5337,7 +5130,7 @@ export class GridView<Row> {
     }
 
     // Typed in the cell: shown in the bar as well (ADR-0051).
-    // `event` is the field's input, none where the core typed the text itself (#carryKeyFieldText).
+    // `event` is the field's input, none where the core typed the text itself, as it does what the Keyboard Field carried.
     readonly #onEditorTyped = (event?: Event): void => {
         const edit = this.#edit;
         if (edit !== undefined && this.#options.formulaBar.shown) this.#bar.showText(this.#editText.of(edit));
@@ -5421,7 +5214,7 @@ export class GridView<Row> {
     // One cell selected and brought into view, where the rows it was found among have just been taken in.
     #focusAt(target: CellPosition): void {
         this.#held = HeldSelection.of(this.#sequence(), Selection.empty.click(target, this.#extent));
-        this.#reveal(target);
+        this.#reveals.show(target);
     }
 
     // Under a pager a row may stand on another page, which is turned to with the row revealed on it, as a key that reveals
@@ -5610,32 +5403,20 @@ export class GridView<Row> {
         });
     }
 
-    // The Keyboard Field's caret goes with the keyboard (ADR-0080, note of 2026-12-25). WebKit types at the document's
-    // caret, wherever the keyboard is, and can leave it in the field it was in: a digit typed at Format Cells, chosen
-    // with the mouse from MudBlazor's menu, went into the cell behind it and took the keyboard back.
-    #letCaretGo(): void {
-        if (this.#composing) return;
-        const selection = this.#root.ownerDocument.getSelection();
-        if (selection !== null && this.#keyFieldLayer.contains(selection.anchorNode)) selection.removeAllRanges();
-    }
-
     // DOM focus leaving the grid ends a release of Tab, as the C# core's key gate does (ADR-0080). The
     // Keyboard Field left takes the root's ring with it, and the keyboard back in from outside is the
     // keyboard's, whatever pressed last. An edit left for another control stands (ED-26).
     readonly #onFocusLeft = (event: FocusEvent): void => {
         const next = event.relatedTarget;
         if (event.target === this.#keyField) {
-            this.#settleKeyField();
+            this.#typing.settle();
             this.#markFocusVisible(false);
-            if (isA(next, 'Element')) this.#letCaretGo();
+            if (isA(next, 'Element')) this.#typing.letCaretGo();
         }
         // A key the IME took that is still being told ends here: its keyup, if it comes, is told wherever the
         // keyboard went, and none of it can start a composition here (ADR-0080). The editor's request that
         // waited for it is judged where the keyboard is going, since DOM focus is on nothing meanwhile.
-        if (this.#imeKeyTold) {
-            this.#imeKeyTold = false;
-            this.#focusEditor(isA(next, 'Element') ? next : undefined);
-        }
+        if (this.#typing.endKey()) this.#focusEditor(isA(next, 'Element') ? next : undefined);
         if (!isA(next, 'Node') || !this.#root.contains(next)) {
             this.#tabReleased = false;
             this.#keyboardByPress = false;
@@ -5677,7 +5458,7 @@ export class GridView<Row> {
         this.#markPresses.dropPresses();
         this.#statusLine.pressed();
         // Ended before the press is marked: the field left says the keyboard has gone (#onFocusLeft).
-        if (this.#composing && event.button === 0) this.#keyField.blur();
+        if (this.#typing.isComposing && event.button === 0) this.#keyField.blur();
         this.#keyboardByPress = true;
         // A press anywhere else in the instance dismisses a popover, and keeps its own meaning: where it lands
         // decides where the keyboard goes (ADR-0010, ADR-0039).
@@ -5704,9 +5485,7 @@ export class GridView<Row> {
     // The root's keyup: a key the IME took in the Keyboard Field has been told whole, since everything it owed
     // the page came before it, so the editor's request that waited for it is granted (ADR-0080).
     readonly #onKeyUp = (): void => {
-        if (!this.#imeKeyTold) return;
-        this.#imeKeyTold = false;
-        this.#focusEditor();
+        if (this.#typing.endKey()) this.#focusEditor();
     };
 
     // The root's ring while its Keyboard Field holds a keyboard that did not come of a press: a text field
@@ -5735,90 +5514,19 @@ export class GridView<Row> {
         else this.#table.focus({ preventScroll: true });
     }
 
-    // Text put into the Keyboard Field outside a composition (ADR-0080). What an IME inserts without composing
-    // it — a full-width space, a character some IMEs commit at once — is carried as a composition's text is;
-    // anything else — the browser's own undo, a drop — is not typing the grid takes, and goes.
-    readonly #onKeyFieldInput = (event: Event): void => {
-        if (this.#composing || (isA(event, 'InputEvent') && event.isComposing)) return;
-        if (isA(event, 'InputEvent') && (event.inputType === 'insertText' || event.inputType === 'insertReplacementText')) {
-            this.#keyField.classList.add('ex-key-field-composing');
-            this.#carryKeyFieldText();
-        } else {
-            this.#keyField.value = this.#keyField.value.slice(0, this.#carried);
-        }
-    };
-
-    // A composition starts in the Keyboard Field, which the stylesheet then draws over the Focus as the
-    // editor looks (ADR-0080). The Focus is revealed, as Excel scrolls to the active cell when typing begins;
-    // nothing else changes until it ends. DOM focus never moves while it lasts.
-    readonly #onKeyFieldComposing = (): void => {
-        this.#composing = true;
-        this.#keyField.classList.add('ex-key-field-composing');
-        if (this.#edit !== undefined) return;
-        this.#reconcileSelection();
-        this.#composedAim = { drops: this.#drops, dropped: this.#droppedAim };
-        // Whole, clear of the header band and the Pinned Columns, where a scroll left it partly under them too
-        // (ADR-0204's section of 2026-12-12). A Focus wholly in view moves nothing.
-        const focus = this.#held.selection.focus;
-        if (focus !== undefined) {
-            this.#reveal(focus);
-        }
-        // A Selection the reconcile just dropped is painted gone while the composition lasts.
-        this.#invalidate();
-    };
-
-    // A composition ends in the Keyboard Field, with its text, or with none when it was cancelled.
-    readonly #onKeyFieldComposed = (): void => {
-        this.#composing = false;
-        this.#carryKeyFieldText();
-    };
-
-    // The field's text past what has already gone (ADR-0080). With no edit open it opens Overwrite holding it,
-    // judged as a typed character is, and aimed at what was painted when the composition began: a Selection
-    // dropped since throws it away (ADR-0142). An empty text opens an empty edit, as Excel's does when Escape
-    // ends a composition. With an edit open — a second composition, finished before the editor took the
-    // keyboard — it is typed at the editor's caret. The field keeps showing it until the keyboard leaves.
-    #carryKeyFieldText(): void {
-        const field = this.#keyField;
-        const text = field.value.slice(this.#carried);
-        this.#carried = field.value.length;
-        const edit = this.#edit;
-        if (edit !== undefined) {
-            const editor = this.#editText.field(edit);
-            if (editor === undefined) {
-                // Typed before a Chrome drew the field: the field is handed it once drawn.
-                this.#editText.put(edit, this.#editText.of(edit) + text);
-            } else {
-                const start = editor.selectionStart ?? editor.value.length;
-                // oxlint-disable-next-line ex-grid/no-script-edit -- the Keyboard Field holds the keyboard here, not the editor, so the browser's editing cannot reach it
-                if (text !== '') editor.setRangeText(text, start, editor.selectionEnd ?? start, 'end');
-                // Typed by the core, with no input event: a field drawn anew is handed it too.
-                if (edit.slot !== undefined) edit.slot.text = editor.value;
-            }
-            // Typed as the field types, so the bar shows it and its References are asked again (ADR-0051, ADR-0057).
-            if (text !== '') this.#onEditorTyped();
-        } else if (!this.#destroyed && this.#canEdit) {
-            this.#answered += 1;
-            // Aimed at what was painted as it began: a Selection dropped since, or dropped before it and not
-            // yet painted then, throws the text away (ADR-0142).
-            const aim = this.#composedAim;
-            this.#reconcileSelection();
-            if (aim !== undefined) this.#droppedAim = this.#drops !== aim.drops ? this.#lastDrop : aim.dropped;
-            this.#tryOpenEdit('overwrite', text);
-            this.#invalidate();
-        }
-        this.#composedAim = undefined;
-        if (this.#edit === undefined || this.#root.ownerDocument.activeElement !== field) this.#settleKeyField();
-        this.#focusEditor();
+    // What typing begun now is aimed at: the Selections dropped so far, and the last that no paint has shown yet.
+    #aimNow(): TypingAim {
+        return { drops: this.#drops, dropped: this.#droppedAim };
     }
 
-    // The Keyboard Field unseen and empty again: once the keyboard has left it, or when its text opened
-    // nothing. Never while it composes, which would end the composition.
-    #settleKeyField(): void {
-        if (this.#composing) return;
-        this.#keyField.value = '';
-        this.#carried = 0;
-        this.#keyField.classList.remove('ex-key-field-composing');
+    // Text typed whole opens Overwrite on the Focus, aimed at what was painted as it began: a Selection dropped since, or
+    // dropped before it and not yet painted then, throws the text away (ADR-0142).
+    #typeAimed(text: string, aim: TypingAim | undefined): void {
+        this.#answered += 1;
+        this.#reconcileSelection();
+        if (aim !== undefined) this.#droppedAim = this.#drops !== aim.drops ? this.#lastDrop : aim.dropped;
+        this.#tryOpenEdit('overwrite', text);
+        this.#invalidate();
     }
 
     // A double click on the rows (ADR-0063): on a cell that edits it opens the edit on its text, in Caret;
@@ -6209,7 +5917,7 @@ export class GridView<Row> {
 
     // Whether a cell is in the DOM now: its row painted with its data, and its column pinned or in the
     // horizontal slice, never mid-fling, when the scrollable cells are skipped (ADR-0004, ADR-0033).
-    // Whether a row is among those painted now, its data in hand: the first half of #cellIsPainted.
+    // Whether a row is among those painted now, its data in hand: the first half of `#cellIsPainted`.
     #rowIsPainted(row: number): boolean {
         // A Pinned Row is painted in its band whenever it is in hand (ADR-0600).
         if (this.#bandOf(row) !== undefined) return this.#rowAt(row) !== undefined;
@@ -6238,254 +5946,6 @@ export class GridView<Row> {
         const columns = this.#scrollable === undefined ? [leftColumn] : [leftColumn, Math.min(Math.max(leftColumn, this.#scrollable.start), rightColumn(span))];
         for (const row of rows) for (const column of columns) if (this.#cellIsPainted(cellPosition(row, column))) return cellPosition(row, column);
         return undefined;
-    }
-
-    // The next pass brings a cell into view, in place of what it was to bring there before (ADR-0012); `toEdit` where the
-    // cell is shown to be edited (ADR-0877).
-    #reveal(target: CellPosition, toEdit = false): void {
-        this.#revealOwed = { target, extending: undefined, rowStart: false, stepRows: 0, ...(toEdit ? { toEdit } : {}) };
-    }
-
-    // The next pass brings into view the end that moved of a range being extended, which may be larger than the Viewport
-    // (ADR-0052).
-    #revealReached(target: CellPosition, extending: SelectionRange | undefined): void {
-        this.#revealOwed = { target, extending, rowStart: false, stepRows: 0 };
-    }
-
-    // The next pass brings a run of columns into view across only, the rows left where they are.
-    #revealColumns(first: number, last: number): void {
-        this.#revealOwed = { first, last };
-    }
-
-    // A cell the Focus stands on is brought into view, and the page follows it (ADR-0204).
-    #revealAndFollow(focus: CellPosition, toEdit = false): void {
-        this.#reveal(focus, toEdit);
-        this.#followArmed = { focus, target: focus };
-    }
-
-    // Moves the model to where a key's reveal is going, and resolves the slice there, so the pass paints
-    // the rows at the offset it then writes (ADR-0012, 2026-09-29). Whether there is an offset to write.
-    #stageReveal(): boolean {
-        // A box too small for a row has no offset to reveal at: the reveal stays owed for the pass that has one,
-        // so a key that moved the Focus meanwhile brings it into view once the box grows back (ADR-0040).
-        if (this.#geometry === undefined) return false;
-        const reveal = this.#revealOwed;
-        this.#revealOwed = undefined;
-        if (reveal === undefined) return false;
-        const columns = this.#styles.geometry;
-        if ('first' in reveal) {
-            // Its last column, then its first, so a run wider than the Viewport shows its start. A pinned column is in
-            // view already.
-            let left = this.#scrollLeftPx;
-            if (reveal.last < columns.count) left = columns.scrollLeftToReveal(reveal.last, left);
-            if (reveal.first < columns.count) left = columns.scrollLeftToReveal(reveal.first, left);
-            return this.#revealAt(this.#scrollTopPx, left);
-        }
-        const { target } = reveal;
-        if (target.row >= this.#totalRows || target.column >= columns.count) return false;
-        // While extending, an axis the range spans end to end is not scrolled for (ADR-0052, 2026-09-29).
-        const range = reveal.extending;
-        const extent = this.#extent;
-        const keepsRows = range !== undefined && spansEveryRow(range, extent);
-        // The keyboard crosses pages; dragging does not (ADR-0015): a cell carried past the page's edge turns the
-        // page, and the reveal then places it in the new one. A page turn is the pager's scroll, so an extension the
-        // view does not scroll down for turns none.
-        if (!keepsRows) this.#pager.show(target.row);
-        const geometry = defined(this.#geometry, 'the geometry a page turn resolves');
-        let top = this.#scrollTopPx;
-        if (keepsRows) {
-            const follow = this.#followArmed;
-            if (follow !== undefined) this.#followArmed = { ...follow, rowsKept: true };
-        } else {
-            // PageUp and PageDown scroll by the rows the Focus moved, through the mapping, so a compressed grid
-            // moves by rows (ADR-0053); the reveal still runs over the stepped offset.
-            const stepped = reveal.stepRows === 0
-                ? this.#scrollTopPx
-                : geometry.scrollTopStepped(this.#scrollTopPx, geometry.rows.spanPx(target.row - reveal.stepRows, target.row));
-            top = this.#scrollTopShowing(reveal, geometry, stepped);
-            // A key to the result's first or last row takes the scrolling rows to their start or end with it, where
-            // the row it reached is a Pinned Row the reveal does not move for (ADR-0600, section 4).
-            if (geometry.isPinnedRow(target.row) && reveal.resultEdge === 'start') top = 0;
-            if (geometry.isPinnedRow(target.row) && reveal.resultEdge === 'end') top = geometry.maxScrollTopPx;
-        }
-        // "Go to the beginning" is not "make this cell visible": with Pinned Columns the two come apart.
-        let left = reveal.rowStart ? 0 : this.#scrollLeftShowing(reveal, columns);
-        if (range !== undefined && spansEveryColumn(range, extent) && !reveal.rowStart) left = this.#scrollLeftPx;
-        return this.#revealAt(top, left);
-    }
-
-    // The offsets that show a reveal's cell. A Merged Cell is shown whole where there is room (ADR-0877 section 3). One there is no room
-    // for is left where it is while a row, or a column's start, of it shows, and is otherwise shown from the cell a key came to it by;
-    // to be edited it is shown from its start, where its text is written.
-    #scrollTopShowing(reveal: KeyReveal, geometry: ViewportGeometry, from: number): number {
-        const { row } = reveal.target;
-        const span = this.#revealedSpan(reveal);
-        if (span === undefined || span.rowCount === 1 || geometry.isPinnedRow(row)) return geometry.scrollTopToReveal(row, from);
-        const roomPx = geometry.viewportHeightPx - geometry.leadingBandPx - geometry.trailingBandPx;
-        const heightPx = geometry.rows.throughPx(span.topRow, bottomRow(span));
-        if (heightPx <= roomPx) return geometry.scrollTopToReveal(span.topRow, geometry.scrollTopToReveal(bottomRow(span), from));
-        if (reveal.toEdit !== true) {
-            const shownPx = geometry.contentOffsetAt(from) + geometry.leadingBandPx;
-            const topPx = geometry.offsetPxOf(span.topRow);
-            const seenPx = Math.min(topPx + heightPx, shownPx + roomPx) - Math.max(topPx, shownPx);
-            if (seenPx >= this.#options.metrics.rowHeightPx) return from;
-        }
-        return geometry.scrollTopToReveal(reveal.toEdit === true ? span.topRow : row, from);
-    }
-
-    #scrollLeftShowing(reveal: KeyReveal, columns: ColumnGeometry): number {
-        const from = this.#scrollLeftPx;
-        const { column } = reveal.target;
-        const span = this.#revealedSpan(reveal);
-        if (span === undefined || span.columnCount === 1) return columns.scrollLeftToReveal(column, from);
-        // Its part in the Pinned Columns is always shown. The editor lies over all of it, so to edit the rest is brought beside.
-        if (span.leftColumn < columns.pinnedCount) {
-            return columns.scrollLeftToReveal(reveal.toEdit === true && rightColumn(span) >= columns.pinnedCount ? columns.pinnedCount : column, from);
-        }
-        const roomPx = columns.viewportWidthPx - columns.pinnedWidthPx;
-        const leftPx = columns.offsetPxOf(span.leftColumn);
-        const rightPx = columns.offsetPxOf(rightColumn(span) + 1);
-        if (rightPx - leftPx <= roomPx) return columns.scrollLeftToReveal(span.leftColumn, columns.scrollLeftToReveal(rightColumn(span), from));
-        if (reveal.toEdit !== true) {
-            const shownPx = from + columns.pinnedWidthPx;
-            if (Math.min(rightPx, shownPx + roomPx) - Math.max(leftPx, shownPx) >= this.#options.metrics.rowHeightPx) return from;
-        }
-        return columns.scrollLeftToReveal(reveal.toEdit === true ? span.leftColumn : column, from);
-    }
-
-    // The Merged Cell a reveal is of, or none where its cell is one, where a range is being extended, whose end is followed, and
-    // under a pager, whose pages show their rows alone (ADR-0015).
-    #revealedSpan({ target, extending }: KeyReveal): SelectionRange | undefined {
-        return extending !== undefined || this.#options.pageSize !== undefined ? undefined : this.#state.mergedCells?.at(target);
-    }
-
-    // Moves the offsets a reveal asked for, whether it moved anything.
-    #revealAt(top: number, left: number): boolean {
-        if (top === this.#scrollTopPx && left === this.#scrollLeftPx) return false;
-        // A reveal that moves the rows under a still pointer takes the band, as a scroll does; this pass paints
-        // it gone.
-        if (top !== this.#scrollTopPx) this.#hoverRow = undefined;
-        this.#scrollTopPx = top;
-        this.#scrollLeftPx = left;
-        this.#revealToken += 1;
-        this.#repaint?.cancel();
-        this.#repaint = undefined;
-        this.#resolve();
-        return true;
-    }
-
-    // A reveal's repaint (ADR-0012, 2026-10-08): under Citrix with hardware acceleration off, a far reveal
-    // left the Viewport white until the offset moved once more. So the offset moves a pixel in the frame
-    // after the reveal's and back in the frame after that. The grid hears nothing of it (#onScroll), and a
-    // scroll the user makes in between stands: the move back is not made, and the offset is read again. The
-    // move back writes the value the reveal wrote, on the moved axis only.
-    #repaintAfterReveal(writtenTop: number, writtenLeft: number): void {
-        const scroller = this.#scroller;
-        const current: Repaint = { top: scroller.scrollTop, left: scroller.scrollLeft, cancel: () => { /* no frame asked yet */ } };
-        this.#repaint = current;
-        current.cancel = this.#reports.nextFrame(this.#root, () => {
-            if (this.#repaint !== current) return;
-            if (scroller.scrollTop !== current.top || scroller.scrollLeft !== current.left) {
-                this.#yieldRepaint();
-                return;
-            }
-            // Away from the edge the offset stands at, so the move is never clamped to nothing; across, where
-            // the rows cannot scroll at all.
-            scroller.scrollTop = current.top + (current.top > 0 ? -1 : 1);
-            const across = scroller.scrollTop === current.top;
-            if (across) scroller.scrollLeft = current.left + (current.left > 0 ? -1 : 1);
-            const moved = { top: scroller.scrollTop, left: scroller.scrollLeft };
-            if (moved.top === current.top && moved.left === current.left) {
-                this.#endRepaint();
-                return;
-            }
-            current.cancel = this.#reports.nextFrame(this.#root, () => {
-                if (this.#repaint !== current) return;
-                if (scroller.scrollTop !== moved.top || scroller.scrollLeft !== moved.left) {
-                    this.#yieldRepaint();
-                    return;
-                }
-                if (across) scroller.scrollLeft = writtenLeft;
-                else scroller.scrollTop = writtenTop;
-                this.#endRepaint();
-            });
-        });
-    }
-
-    // The offset is read once more: a write the browser clamped stands where it landed, not where it was
-    // asked to.
-    #endRepaint(): void {
-        this.#repaint = undefined;
-        this.#onScroll();
-        this.#lookSettled();
-    }
-
-    // The user scrolled during the repaint: their offset stands, and is read.
-    #yieldRepaint(): void {
-        this.#repaint = undefined;
-        this.#onScroll();
-        this.#lookSettled();
-    }
-
-    // Numbers a page follow once the cell it brings in is painted (ADR-0204), and asks the browser after
-    // the frame that paints it, and after a reveal's repaint. One whose Focus has moved on is dropped.
-    #stageFollow(): void {
-        const follow = this.#followArmed;
-        if (follow === undefined) return;
-        const focus = this.#held.selection.focus;
-        if (focus === undefined || !sameCell(focus, follow.focus)) {
-            this.#followArmed = undefined;
-            return;
-        }
-        if (!this.#cellIsPainted(follow.target)) {
-            // A target whose row is painted and whose column is not is one no later pass will paint on its own: the
-            // reveal moved the axis the Selection grew on and left the other where the user had it, so the Extent of
-            // whole rows is the last column, off to the right for ever (ADR-0052). Rows still on their way are the
-            // other case, and that follow stays armed for the pass that paints them. Whole columns are the same on the
-            // other axis: the reveal left the rows where the user had them, so the Extent, the last row, is one no
-            // later pass reaches either. Dropped rather than kept, or the Settled Mark would never come back
-            // (ADR-0220).
-            if (follow.rowsKept === true || this.#rowIsPainted(follow.target.row)) this.#followArmed = undefined;
-            return;
-        }
-        this.#followArmed = undefined;
-        this.#followToken += 1;
-        this.#cancelFollow?.();
-        const afterPaint = (): void => {
-            let cancelTimer: (() => void) | undefined;
-            const cancelFrame = this.#reports.nextFrame(this.#root, () => {
-                cancelTimer = this.#reports.clock.setTimer(() => {
-                    if (this.#repaint !== undefined) {
-                        afterPaint();
-                        return;
-                    }
-                    this.#cancelFollow = undefined;
-                    this.#follow(follow);
-                    this.#lookSettled();
-                }, 0);
-            });
-            this.#cancelFollow = () => {
-                cancelFrame();
-                cancelTimer?.();
-            };
-        };
-        afterPaint();
-    }
-
-    // The browser places, the grid does not measure (ADR-0204): the page moves the cell into the window at
-    // the nearest edge, only while the keyboard is still this grid's and the Focus is the one the follow
-    // was taken for. The grid's own scroller is the grid's, and is put back if the browser moved it.
-    #follow(follow: Follow): void {
-        const focus = this.#held.selection.focus;
-        if (this.#destroyed || focus === undefined || !sameCell(focus, follow.focus) || !this.#keyboardHere()) return;
-        const element = this.#root.querySelector(`#${CSS.escape(this.#cellId(follow.target))}`);
-        if (element === null) return;
-        const scroller = this.#scroller;
-        const top = scroller.scrollTop;
-        const left = scroller.scrollLeft;
-        element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-        if (scroller.scrollTop !== top) scroller.scrollTop = top;
-        if (scroller.scrollLeft !== left) scroller.scrollLeft = left;
     }
 
     // A Chrome slot's control takes the keyboard (ADR-0204, ADR-0390). A focus the grid owes, the one a menu's
@@ -6593,7 +6053,7 @@ export class GridView<Row> {
             // The Selection Handle's presentation, and an edit that takes it away (ADR-0700).
             touchHandles: this.#touch.handles, editing: this.#edit !== undefined, touchFill: this.#fillHandle.preview !== undefined,
             // A row the source has since taken away has no band; the next movement finds the row there now.
-            hoverRow: this.#hoverRow !== undefined && this.#hoverRow < this.#totalRows ? this.#hoverRow : undefined,
+            hoverRow: this.#hover.row !== undefined && this.#hover.row < this.#totalRows ? this.#hover.row : undefined,
             focusRow: this.#options.highlightFocusRow,
             focusColumn: this.#options.highlightFocusColumn,
             // Each held, so a pass that changed neither text nor columns finds them the same.
@@ -6616,7 +6076,7 @@ export class GridView<Row> {
         const extentRows = this.#totalRows;
         const extentColumns = this.#options.columns.length;
         const colouring = this.#colouring();
-        const hoverRow = this.#hoverRow !== undefined && this.#hoverRow < extentRows ? this.#hoverRow : undefined;
+        const hoverRow = this.#hover.row !== undefined && this.#hover.row < extentRows ? this.#hover.row : undefined;
         const copied = this.#copies.outline;
         return selectionLayers(this.#held.selection, copied === undefined ? [] : copied.rectangles, this.#styles.geometry, this.#placement, painted,
             { firstOpenRow, scrollLeftPx: this.#scrollLeftPx, hasHeader: underHeader },
@@ -6966,8 +6426,8 @@ export class GridView<Row> {
         // The numbers a reveal and a page follow are known by (ADR-0012, ADR-0204), the Focus a follow
         // was taken for, painted or not, and the Focus cell for assistive technology only while it is in
         // the DOM, so the attribute never names a missing id (ADR-0033).
-        this.#write(root, 'root', 'data-ex-reveal', String(this.#revealToken));
-        this.#write(root, 'root', 'data-ex-follow', String(this.#followToken));
+        this.#write(root, 'root', 'data-ex-reveal', String(this.#reveals.counts.revealed));
+        this.#write(root, 'root', 'data-ex-follow', String(this.#reveals.counts.followed));
         const focus = this.#held.selection.focus;
         this.#write(root, 'root', 'data-ex-follow-focus', focus === undefined ? undefined : this.#cellId(focus));
         // The element holding the keyboard carries it: the Keyboard Field on a grid that edits, which is then
@@ -7120,7 +6580,7 @@ export class GridView<Row> {
     // The scroller declares it as its scroll padding only while the Cell Editor stands, which is when a caret is
     // revealed in it. At any other time it would have the browser scroll the rows for a control of the header's, or
     // of a Pinned Column's, that took the keyboard: both are held in place, inside what the padding calls covered.
-    // With no edit open the Keyboard Field carries its own, as a scroll margin (#paintKeyField).
+    // With no edit open the Keyboard Field carries its own, as a scroll margin (KeyboardField).
     #scrollPadding(): string {
         const edit = this.#edit;
         return edit === undefined ? '' : `; scroll-padding: ${this.#scrollClearance(edit.cell, this.#styles.geometry.isHeld(edit.cell.column))}`;
@@ -7177,10 +6637,10 @@ export class GridView<Row> {
         // The Keyboard Field first, then the selection layers, then the Cell Editor, then the rows, as the C#
         // core's markup stands them (ADR-0080, ADR-0010). The field and the editor stand in the band of a Pinned Row
         // they are over, and so does each band's own selection layers and Heading Mark (ADR-0600).
-        const field = this.#canEdit ? [this.#paintKeyField()] : [];
-        const editor = this.#paintEditor();
-        const fieldBand = this.#keyFieldBand;
-        const editorBand = this.#editorBand;
+        const field = this.#canEdit ? [this.#typing.paint()] : [];
+        const editor = this.#editorPlace.paint();
+        const fieldBand = this.#typing.band;
+        const editorBand = this.#editorPlace.band;
         // The Row Headings' Heading Mark stands above them and below the editor, as the C# core stands it.
         const rowMarks = this.#paintRowMarks();
         // Each container holds its layers and then its rows' box, which holds the rows and nothing else: the grid element
@@ -7364,7 +6824,7 @@ export class GridView<Row> {
                 if (panelPass === undefined || heightPx === undefined) return;
                 const row = this.#rowAt(index)?.row;
                 const key: unknown = row === undefined ? undefined : distinctKeyOf(row, index, rowKey);
-                into.push(row === undefined || (this.#placeholderMode && !held && index !== this.#rowPanelFocusOwed?.row && !this.#rowPanels.isFilled(key))
+                into.push(row === undefined || (this.#placeholderMode && !held && index !== this.#panelKeyboard.awaited && !this.#rowPanels.isFilled(key))
                     ? this.#rowPanels.room(index, heightPx, panelPass) : this.#rowPanels.paint(key, row, index, heightPx, panelPass));
             };
             if (topRows !== undefined) {
@@ -7416,7 +6876,7 @@ export class GridView<Row> {
         // selection layer coming or going paints no cell.
         const isLayer = (node: ChildNode): boolean =>
             node === this.#shadeLayer || node === this.#pinnedLayer || node === this.#selectionLayer || node === this.#keyFieldLayer
-            || node === this.#rowMarkLayer || node === this.#editorPinned || node === this.#edit?.element || this.#colouredText.isLayer(node)
+            || node === this.#rowMarkLayer || node === this.#editorPlace.pinned || node === this.#edit?.element || this.#colouredText.isLayer(node)
             || node === this.#rows || this.#headingStateElements.has(node) || [this.#bandTop, this.#bandBottom, ...this.#heldBands].some(band => node === band.shadeLayer
                 || node === band.pinnedLayer || node === band.selectionLayer || node === band.rowMarkLayer || node === band.editorPinned
                 || node === band.rows);
@@ -7430,16 +6890,14 @@ export class GridView<Row> {
             const held = doc.activeElement === this.#keyField;
             this.#keyFieldLayer.remove();
             // A composition the field took with it is over, whether or not the browser says so.
-            this.#composing = false;
-            this.#imeKeyTold = false;
-            this.#settleKeyField();
+            this.#typing.gone();
             if (held) this.#table.focus({ preventScroll: true });
         }
         // Moving a focused field blurs it: the editor taken into or out of the pinned anchor keeps the keyboard.
         const editing = this.#edit;
         const editorHeld = editing !== undefined && isA(doc.activeElement, 'HTMLElement') && this.#editText.holds(editing, doc.activeElement)
             ? doc.activeElement : undefined;
-        if (!editor.includes(this.#editorPinned)) this.#editorPinned.remove();
+        if (!editor.includes(this.#editorPlace.pinned)) this.#editorPlace.pinned.remove();
         for (const band of [this.#bandTop, this.#bandBottom, ...this.#heldBands]) if (!editor.includes(band.editorPinned)) band.editorPinned.remove();
         // The Keyboard Field moved into or out of a band keeps the keyboard, as the editor does (ADR-0600, ADR-0080).
         const fieldHeld = doc.activeElement === this.#keyField;
@@ -7486,9 +6944,9 @@ export class GridView<Row> {
         if (repaint.owed) this.#paintId += 1;
         this.#write(viewport, 'viewport', 'data-ex-paint', String(this.#paintId));
         this.#pressedRows.paintingUnder(this.#orderNow());
-        this.#mountTemplates(used);
+        this.#templateCells.mountOwed(used);
         this.#rowPanels.settle();
-        this.#enterRowPanelOwed();
+        this.#panelKeyboard.enterOwed();
         // Given back once the content stands: a control mounted again in its place is a new one, and the keyboard
         // it held comes back to the grid rather than falling to the page.
         if (slotHeld !== undefined && doc.activeElement !== slotHeld) {
@@ -7534,67 +6992,6 @@ export class GridView<Row> {
         else rows.push(kept.element);
     }
 
-    // F6 with the Focus on a row whose panel is open (ADR-0876 section 6): the row is brought into view, and the pass that
-    // paints its panel puts the keyboard there, the inputs made meanwhile waiting for it (ADR-0240). A row not yet in hand is
-    // brought into view and no more: what a key typed after this one does would otherwise hang on when the row comes. Answers
-    // whether the key was the grid's.
-    #enterRowPanel(): boolean {
-        this.#reconcileSelection();
-        const focus = this.#held.selection.focus;
-        if (focus === undefined || this.#rowPanelHeightsNow()?.heightOf(focus.row) === undefined) return false;
-        this.#rowPanelFocusOwed?.entered();
-        this.#rowPanelFocusOwed = undefined;
-        if (this.#rowAt(focus.row) !== undefined) {
-            void this.inOrder(() => new Promise<void>(resolve => { this.#rowPanelFocusOwed = { row: focus.row, entered: resolve }; }));
-        }
-        this.#reveal(focus);
-        return true;
-    }
-
-    // The pass that F6 asked for has painted the panel: its first control takes the keyboard, or the panel itself where it has
-    // none, and the arrows then scroll it. The browser brings what takes it into view, below the row, which was. Content a
-    // framework still renders is waited for, the panel holding the keyboard. Rows that moved before the pass take the request
-    // with them. Whatever came of it, the inputs held since F6 are taken then.
-    #enterRowPanelOwed(): void {
-        const owed = this.#rowPanelFocusOwed;
-        if (owed === undefined) return;
-        this.#rowPanelFocusOwed = undefined;
-        const panel = this.#held.selection.focus?.row === owed.row ? this.#rowPanels.at(owed.row) : undefined;
-        if (panel === undefined || !this.#keyboardHere()) {
-            owed.entered();
-            return;
-        }
-        const { slot, rendered } = panel;
-        if (rendered === undefined) {
-            enterPanel(slot);
-            owed.entered();
-            return;
-        }
-        slot.focus();
-        const enter = async (): Promise<void> => {
-            try {
-                await rendered;
-                if (slot.ownerDocument.activeElement === slot) enterPanel(slot);
-            } finally {
-                owed.entered();
-            }
-        };
-        void enter();
-    }
-
-    // The keyboard comes back from the panel under a row: to the Focus on that row, in the column it was in (ADR-0876).
-    #leaveRowPanel(row: number): void {
-        this.#reconcileSelection();
-        const focus = this.#held.selection.focus;
-        if (focus?.row !== row && this.#options.columns.length > 0) {
-            this.#apply(Selection.empty.click(cellPosition(row, focus === undefined ? 0 : focus.column), this.#extent));
-        }
-        this.#buttons.leaveCell();
-        const target = this.#held.selection.focus;
-        if (target !== undefined) this.#reveal(target);
-        this.#takeKeyboard();
-    }
-
     // The room a held group row leaves among the scrolling rows, a row's height of nothing (ADR-0711).
     #rowRoom(place: number, heightPx: number): HTMLElement {
         for (let at = this.#rowRooms.length; at <= place; at++) {
@@ -7619,114 +7016,6 @@ export class GridView<Row> {
         element.style.lineHeight = heightPx < basePx ? height : '';
     }
 
-    // The Template cells' content, once the rows stand in the DOM (ADR-0020): a slot no longer painted has its
-    // content taken away, a slot owed a mount is mounted, and a focus request is handed to the cell it was
-    // made for on the pass that paints it, then gone (ADR-0037).
-    #mountTemplates(used: ReadonlySet<MountedTemplate<Row>>): void {
-        for (const [key, byColumn] of this.#templates) {
-            for (const [name, mounted] of byColumn) {
-                if (used.has(mounted)) continue;
-                byColumn.delete(name);
-                this.#unmount(mounted);
-            }
-            if (byColumn.size === 0) this.#templates.delete(key);
-        }
-        const handed = this.#focusRequestHanded(used);
-        for (const mounted of used) {
-            if (mounted.cell === undefined && mounted !== handed?.mounted) this.#mount(mounted, 0);
-        }
-        if (handed !== undefined) this.#mount(handed.mounted, handed.number);
-    }
-
-    // The slot this pass hands the focus request to, and the request, which is then gone: the Focus's cell,
-    // once it is painted. A Focus moved first takes the request with it: nothing may take the keyboard for a
-    // cell the user left.
-    #focusRequestHanded(used: ReadonlySet<MountedTemplate<Row>>): { readonly mounted: MountedTemplate<Row>; readonly number: number } | undefined {
-        const request = this.#focusRequest;
-        if (request === undefined) return undefined;
-        const focus = this.#held.selection.focus;
-        if (focus === undefined || !sameCell(focus, request.cell)) {
-            this.#focusRequest = undefined;
-            return undefined;
-        }
-        const held = this.#rowAt(focus.row);
-        if (held === undefined || !this.#cellIsPainted(focus)) return undefined;
-        this.#focusRequest = undefined;
-        const rowKey = this.#source.rowKey;
-        const mounted = this.#templates.get(rowKey === undefined ? held.row : rowKey(held.row))?.get(itemAt(this.#options.columns, focus.column).column.name);
-        return mounted !== undefined && used.has(mounted) ? { mounted, number: request.number } : undefined;
-    }
-
-    // Mounts a Template cell's content into its slot, taking away what was mounted there first (ADR-0020).
-    #mount(mounted: MountedTemplate<Row>, focusRequest: number): void {
-        this.#unmount(mounted);
-        const cell: GridTemplateCell<Row> = Object.freeze({
-            row: mounted.row, column: mounted.column, focusRequest, takeKeyboard: this.#takeKeyboardFor,
-        });
-        mounted.cell = cell;
-        const unmount: unknown = mounted.template(mounted.slot, cell);
-        if (!isUnmount(unmount)) {
-            throw new TypeError(`Column '${mounted.column}': a template answers the function that takes its content away, not ${typeof unmount} (ADR-0020).`);
-        }
-        mounted.unmount = unmount;
-    }
-
-    #unmount(mounted: MountedTemplate<Row>): void {
-        const unmount = mounted.unmount;
-        mounted.unmount = undefined;
-        mounted.cell = undefined;
-        unmount?.();
-    }
-
-    // A Template cell's content asking for the keyboard (ADR-0037): granted only while it is still this grid's,
-    // DOM focus inside its root or on nothing (ADR-0204). A container hands it to its first enabled text field,
-    // with its text selected, or else to its first enabled control.
-    readonly #takeKeyboardFor = (control: HTMLElement): void => {
-        if (!isA(control, 'HTMLElement')) {
-            throw new TypeError('takeKeyboard is handed the element that takes the keyboard.');
-        }
-        // Content taken away since, or a grid gone, has nothing to hand the keyboard to.
-        if (this.#destroyed || !control.isConnected) return;
-        if (!this.#viewport.contains(control)) {
-            throw new RangeError('takeKeyboard is handed a control inside its own cell: this grid hands the keyboard only within its rows.');
-        }
-        const { target, field } = keyboardTargetIn(control, 'takeKeyboard');
-        // Only while the keyboard is still the grid's (ADR-0204).
-        if (!this.#keyboardHere()) return;
-        target.focus({ preventScroll: true });
-        field?.select();
-    };
-
-    // The Keyboard Field's box and state (ADR-0080): over the Focus, or the first painted cell with none, and
-    // read-only over a cell that typing would not open, so an IME stays off there.
-    #paintKeyField(): HTMLElement {
-        const focus = this.#held.selection.focus;
-        const over = focus ?? this.#firstVisibleCell();
-        const span = over === undefined ? undefined : this.#fieldSpan(over);
-        // Over a Pinned Row the field stands in its band, laid out against the rows the band holds (ADR-0600).
-        const band = over === undefined ? undefined : this.#bandOf(over.row);
-        this.#keyFieldBand = band;
-        const box = keyFieldBox(span, this.#styles.geometry, this.#placement, band === undefined ? this.#visible : this.#bandRows(band));
-        this.#write(this.#keyFieldLayer, 'keyFieldLayer', 'class', box.pinned ? 'ex-key-field-layer ex-key-field-held' : 'ex-key-field-layer');
-        // Its scroll margin is what covers the scroller's box (#scrollClearance): the browser, scrolling the field
-        // into view as it takes the keyboard, brings the Focus in clear of the band and the Pinned Columns. Not
-        // while an edit is open, when the scroller's padding says it: the two together would clear them twice.
-        // It is in the grid's font whatever its cell's is: what an IME composes in it is the editor's at once.
-        const row = over === undefined ? undefined : this.#rowAt(over.row)?.row;
-        const style = over === undefined || row === undefined || span === undefined ? box.style : box.style
-            + this.#textPlaceStyle(row, itemAt(this.#options.columns, over.column).column, this.#placement.throughPx(span.topRow, bottomRow(span)), this.#options.metrics.rowHeightPx, this.#fieldWidthPx(over));
-        this.#write(this.#keyField, 'keyField', 'style', this.#edit === undefined ? `${style}; scroll-margin: ${this.#scrollClearance(over, box.pinned)}` : style);
-        this.#write(this.#keyField, 'keyField', 'readonly', this.#keyFieldTakesText() ? undefined : '');
-        return this.#keyFieldLayer;
-    }
-
-    // Whether the Keyboard Field takes text: with a Focus, only where typing opens an edit, so an IME stays off elsewhere. One
-    // composing keeps what it takes until it ends, when its text is judged as typed text is (ADR-0080).
-    #keyFieldTakesText(): boolean {
-        const focus = this.#held.selection.focus;
-        return this.#composing || focus === undefined || this.#takesTyping(focus);
-    }
-
     // The widths a cell's text is judged by, made as the grid took its options.
     get #widths(): CellWidths {
         return defined(this.#cellWidths, 'the widths a cell is judged by');
@@ -7736,195 +7025,6 @@ export class GridView<Row> {
     #appearanceOf(row: Row, column: GridColumn<Row>): CellAppearance | undefined {
         const { cellAppearance } = this.#options.cellPaint;
         return cellAppearance === undefined ? undefined : checkedAppearance(cellAppearance(row, column));
-    }
-
-    // The Cell Editor's Font and Fill (ADR-0050, item 15): the Consumer's editor appearance where it declares one,
-    // the cell's own otherwise, so the editor reads like the cell it covers. The Borders stay the cell's.
-    #editorLook(edit: OpenEdit<Row>): string | undefined {
-        const appearance = this.#editorAppearance(edit);
-        return appearance === undefined ? undefined : this.#appearances.styles.editorClassFor(appearance);
-    }
-
-    #editorAppearance(edit: OpenEdit<Row>): CellAppearance | undefined {
-        const declared = this.#options.cellPaint.editorAppearance ?? this.#options.cellPaint.cellAppearance;
-        if (declared === undefined) return undefined;
-        const { cell } = edit;
-        // Away, the rows shown are another set's: the look is the edit's own row's (ADR-0331 §5).
-        const row = this.#away(edit) ? edit.awayRow ?? edit.openedOn : this.#rowAt(cell.row)?.row ?? edit.openedOn;
-        return checkedAppearance(declared(row, itemAt(this.#options.columns, cell.column).column));
-    }
-
-    // The Cell Editor (ADR-0010): one input floated over its cell, never inside a row, which would break the
-    // rows' skipping (ADR-0003). Over a Pinned Column it rides a sticky anchor as the pinned layer does. A
-    // row it followed out of view leaves it open and unseen on the first painted row (ADR-0011).
-    #paintEditor(): readonly HTMLElement[] {
-        const edit = this.#edit;
-        this.#editorBand = undefined;
-        if (edit === undefined) return [];
-        const { element } = edit;
-        const layer = this.#colouredText.layerUnder(edit);
-        // Over a Pinned Row the editor stands in its band, laid out against the rows the band holds (ADR-0600).
-        const band = edit.dialog !== undefined || this.#away(edit) ? undefined : this.#bandOf(edit.cell.row);
-        this.#editorBand = band;
-        const visible = band === undefined ? this.#visible : this.#bandRows(band);
-        if (edit.dialog !== undefined) {
-            // In the editing dialog the field takes the dialog's width, wherever its cell has scrolled (ADR-0700 section 9).
-            const look = this.#editorLook(edit);
-            const base = edit.lines ? 'ex-editor ex-editor-framed ex-editor-lines' : 'ex-editor ex-editor-framed';
-            writeAttribute(element, 'class', look === undefined ? base : `${base} ${look}`);
-            writeAttribute(element, 'style', undefined);
-            writeAttribute(element, 'data-ex-cell', `${edit.cell.row} ${edit.cell.column}`);
-            if (element.parentNode !== edit.dialog.field) edit.dialog.field.append(element);
-        } else if (visible !== undefined) {
-            // Away, it takes its column's box on the first painted row, where it holds the keyboard but is neither
-            // seen nor pressed (ADR-0011's note of 2026-10-07).
-            const away = band === undefined && this.#editorAway(edit.cell, visible);
-            const at = away ? cellPosition(visible.start, edit.cell.column) : edit.cell;
-            const linePx = Math.max(this.#options.metrics.rowHeightPx, this.#editorWidths(edit).lines.heightPxFor(1));
-            const box = defined(cellBox(away ? at : this.#fieldSpan(at), this.#styles.geometry, this.#placement, visible, linePx), 'the box of a cell among the painted rows');
-            const look = this.#editorLook(edit);
-            // The coloured text's mark is its own (ColouredText), and is kept here.
-            const shown = element.classList.contains('ex-reference-text-shown') ? ' ex-reference-text-shown' : '';
-            const base = (away ? 'ex-editor ex-editor-away' : 'ex-editor') + (edit.lines ? ' ex-editor-lines' : '');
-            writeAttribute(element, 'class', `${look === undefined ? base : `${base} ${look}`}${shown}`);
-            const style = away ? box.style : box.style
-                + (edit.lines ? this.#editorLinesStyle(edit, band === undefined) : this.#editorLineStyle(edit, band === undefined));
-            writeAttribute(element, 'style', style);
-            writeAttribute(element, 'data-ex-cell', `${at.row} ${at.column}`);
-            if (layer !== undefined) {
-                // The coloured text takes the editor's box and look, so its characters stand where the field's do.
-                const under = `ex-reference-text ex-reference-text-cell${edit.lines ? ' ex-reference-text-lines' : ''}${away ? ' ex-editor-away' : ''}`;
-                writeAttribute(layer, 'class', look === undefined ? under : `${under} ${look}`);
-                writeAttribute(layer, 'style', style);
-            }
-        }
-        // A checkbox's write shows no field unless it is held: its text is the grid's own words for a boolean (ADR-0850).
-        element.classList.toggle('ex-editor-unseen', edit.error === undefined && !this.#typesInto(edit.cell));
-        // A Reject or a refusal is said at the editor's field, which the message describes (ADR-0034). The field is
-        // named by the cell it edits, which it stands outside the rows of, and described by its mode (ADR-0580): a
-        // Chrome's field as the core's own, the Chrome's words resolved by id.
-        const field = this.#editText.field(edit);
-        if (field !== undefined) {
-            writeAttribute(field, 'aria-invalid', edit.error === undefined ? undefined : 'true');
-            writeAttribute(field, 'aria-describedby', edit.error === undefined ? undefined : this.#message.element.id);
-            writeAttribute(field, 'aria-label', this.#labelOf(gridLabelIds.cellEditor)
-                .replaceAll('{column}', itemAt(this.#options.columns, edit.cell.column).header).replaceAll('{row}', this.#rowNumbered(edit.cell.row)));
-            writeAttribute(field, 'aria-description', this.#labelOf(editorModeLabelIds[edit.mode]));
-        }
-        edit.slot?.review();
-        if (edit.dialog !== undefined) return [];
-        if (this.#styles.geometry.isHeld(edit.cell.column)) {
-            const anchor = band === undefined ? this.#editorPinned : band.editorPinned;
-            if (element.parentNode !== anchor) anchor.append(element);
-            if (layer !== undefined && layer.nextSibling !== element) anchor.insertBefore(layer, element);
-            return [anchor];
-        }
-        return layer === undefined ? [element] : [layer, element];
-    }
-
-    // What the place of a cell's text adds to the box of a field laid over it (ADR-0873), so that its one line stands where
-    // the cell's does: how far down it is in a row taller than the others, and its indent. A field's text is aligned to
-    // the left whatever its cell's is, so an indent from the right moves nothing in it.
-    #textPlaceStyle(row: Row, column: GridColumn<Row>, heightPx: number, linePx: number, widthPx: number): string {
-        if (this.#options.cellPaint.cellLayout === undefined) return '';
-        const layout = this.#options.cellPaint.layoutOf(row, column);
-        const shiftPx = textShiftPx(this.#fieldVertical(layout, heightPx), heightPx, linePx);
-        const indentPx = this.#editorIndentPx(row, column, layout, widthPx);
-        return (shiftPx === 0 ? '' : `; padding-top: ${shiftPx}px; padding-bottom: ${heightPx - linePx - shiftPx}px`)
-            + (indentPx === 0 ? '' : `; padding-left: ${this.#options.metrics.cellPaddingXPx + indentPx}px`);
-    }
-
-    // What a cell's text adds to the box of the editor of one line over it. One in a font larger than its row holds is as
-    // tall as a line of it, over the rows beside its own (ADR-0875 section 6).
-    #editorLineStyle(edit: OpenEdit<Row>, grows: boolean): string {
-        const linePx = this.#editorWidths(edit).lines.heightPxFor(1);
-        const { heightPx, style } = this.#editorHeight(edit, linePx, grows);
-        const row = this.#rowAt(edit.cell.row)?.row ?? edit.openedOn;
-        return (linePx > this.#options.metrics.rowHeightPx ? `; line-height: ${Math.min(linePx, heightPx)}px` : '')
-            + this.#textPlaceStyle(row, itemAt(this.#options.columns, edit.cell.column).column, heightPx, linePx, this.#fieldWidthPx(edit.cell)) + style;
-    }
-
-    // The widths the editor's text is laid out by: those of the font it is shown in, its cell's own where that has one.
-    #editorWidths(edit: OpenEdit<Row>): TextWidths {
-        return this.#widths.of(this.#editorAppearance(edit));
-    }
-
-    // How tall an editor whose text asks for `neededPx` stands: its cell's height, or that much where it grows over the rows
-    // below and, past the Viewport's bottom edge, up. It is counted, as a row's height is, never measured. In a band of
-    // Pinned Rows, which clips, it keeps its cell's height.
-    #editorHeight(edit: OpenEdit<Row>, neededPx: number, grows: boolean): { readonly heightPx: number; readonly style: string } {
-        const span = this.#fieldSpan(edit.cell);
-        const cellPx = this.#placement.throughPx(span.topRow, bottomRow(span));
-        const geometry = this.#geometry;
-        if (!grows || geometry === undefined) return { heightPx: cellPx, style: '' };
-        const cellTopPx = geometry.viewportTopPxOf(edit.cell.row, this.#scrollTopPx);
-        const roomPx = this.#visibleHeightPx - this.#bandHeightPx;
-        const heightPx = Math.max(cellPx, Math.min(neededPx, roomPx));
-        if (heightPx === cellPx) return { heightPx, style: '' };
-        const raisedPx = Math.max(0, Math.min(cellTopPx + heightPx - roomPx, cellTopPx));
-        return { heightPx, style: `; height: ${heightPx}px${raisedPx > 0 ? `; margin-top: ${-raisedPx}px` : ''}` };
-    }
-
-    // The cells a field over the cell `at` covers: its own, or its Merged Cell's (ADR-0877). One that runs on below the Pinned
-    // Rows is covered in their band alone, which clips the field, so that what is typed never scrolls away from it.
-    #fieldSpan(at: CellPosition): SelectionRange {
-        const span = this.#spanOf(at);
-        const band = this.#bandOf(at.row);
-        const rows = band === undefined ? undefined : this.#bandRows(band);
-        if (rows === undefined) return span;
-        const rowCount = Math.min(span.rowCount, rows.start + rows.count - span.topRow);
-        return rowCount === span.rowCount ? span : { ...span, rowCount };
-    }
-
-    // Where a field's text stands down a cell `heightPx` tall: where its cell's does, and at the top of a Merged Cell taller
-    // than the room there is, whose middle and bottom are out of sight (ADR-0877).
-    #fieldVertical(layout: CellLayout, heightPx: number): GridVerticalAlign {
-        return heightPx > this.#visibleHeightPx - this.#bandHeightPx ? 'top' : layout.vertical;
-    }
-
-    // The width declared for the cell a field lies over, or for its Merged Cell (ADR-0877).
-    #fieldWidthPx(at: CellPosition): number {
-        const span = this.#state.mergedCells?.at(at);
-        return span === undefined ? itemAt(this.#options.columns, at.column).spec.resolveWidthPx(itemAt(this.#autoWidths, at.column)) : declaredWidthPxOf(span, this.#styles.geometry);
-    }
-
-    // The indent a field over a cell `widthPx` wide keeps at its left: its cell's, where the cell's text is aligned there.
-    #editorIndentPx(row: Row, column: GridColumn<Row>, layout: CellLayout, widthPx: number): number {
-        const { cellType } = this.#options.cellPaint;
-        const align = this.#options.cellPaint.alignOf(row, column);
-        const numeric = hashesWhenOverflowing(cellType === undefined ? column.type : cellType(row, column));
-        if (align !== 'left' && (align !== 'auto' || numeric)) return 0;
-        return indentWithin(this.#options.cellPaint.indentPxOf(row, column, layout), this.#options.metrics.cellMetrics.contentWidthPx(widthPx), this.#options.metrics.cellMetrics.fullWidthPx);
-    }
-
-    // What an editor of lines adds to its cell's box (ADR-0879): its lines a pitch apart from where the cell's first stands,
-    // and room for all of them; past the room there is, it scrolls.
-    #editorLinesStyle(edit: OpenEdit<Row>, grows: boolean): string {
-        const { lines, lineMetrics } = this.#editorWidths(edit);
-        const { column } = itemAt(this.#options.columns, edit.cell.column);
-        const widthPx = this.#fieldWidthPx(edit.cell);
-        const row = this.#rowAt(edit.cell.row)?.row ?? edit.openedOn;
-        const layout = this.#options.cellPaint.layoutOf(row, column);
-        const indentPx = this.#editorIndentPx(row, column, layout, widthPx);
-        const count = lineCount(this.#editText.of(edit), lineMetrics.contentWidthPx(widthPx) - indentPx - edgePx, lineMetrics, Number.POSITIVE_INFINITY);
-        const neededPx = lines.heightPxFor(count);
-        const { heightPx, style } = this.#editorHeight(edit, neededPx, grows);
-        // Where its cell's lines stand (ADR-0873), and at the top where there is no room for all of them.
-        const topPx = lines.topPxFor(count, heightPx, neededPx > heightPx ? 'top' : this.#fieldVertical(layout, heightPx));
-        return `; --ex-line-pitch: ${lines.linePitchPx}px; --ex-lines-top: ${topPx}px; padding-bottom: 0px`
-            + (indentPx === 0 ? '' : `; padding-left: ${this.#options.metrics.cellPaddingXPx + indentPx}px`) + style;
-    }
-
-    // Whether the editor, or a message, is away from the rows painted (ADR-0011), or under a pager from the page: the
-    // row just before a page is on the page before, and never scrolls into this one (ADR-0015).
-    #editorAway(at: CellPosition, painted: RowRange): boolean {
-        // Away among another set's rows, its cell is none of the rows painted (ADR-0331 §5).
-        const edit = this.#edit;
-        if (edit !== undefined && this.#away(edit)) return true;
-        // A Pinned Row stands in its band wherever the rows have scrolled (ADR-0600).
-        if (this.#bandOf(at.row) !== undefined) return false;
-        const page = this.#pager.rows();
-        return editorAway(at, painted) || (page !== undefined && (at.row < page.start || at.row >= page.start + page.count));
     }
 
     // Says that no row is there (ADR-0859), in the middle of where they would stand, and once aloud. Nothing is said while an
@@ -7956,7 +7056,7 @@ export class GridView<Row> {
     // The request waits while the Keyboard Field composes, or a key the IME took there is still being told
     // (ADR-0080); `toward` is where the keyboard is going when the field is being left.
     #focusEditor(toward?: Element): void {
-        if (!this.#editorFocusOwed || this.#composing || this.#imeKeyTold) return;
+        if (!this.#editorFocusOwed || this.#typing.busy) return;
         const edit = this.#edit;
         // A Chrome's field not yet drawn: its contents hand it over once drawn, and the request waits for them.
         if (edit !== undefined && edit.surface === 'cell' && edit.slot !== undefined && edit.slot.field() === undefined) return;
@@ -8232,10 +7332,10 @@ export class GridView<Row> {
         this.#overhangHidden = hidden;
     }
 
-    // The painted cells of the Merged Cell at `at` that a field over it does not cover (#fieldSpan).
+    // The painted cells of the Merged Cell at `at` that a field over it does not cover (EditorPlace).
     #mergedBelowField(at: CellPosition): readonly HTMLElement[] {
         const span = this.#spanOf(at);
-        const first = span.topRow + this.#fieldSpan(at).rowCount;
+        const first = span.topRow + this.#editorPlace.spanUnder(at).rowCount;
         if (first > bottomRow(span)) return [];
         return Array.from(this.#painted.values()).filter(({ index }) => index >= first && index <= bottomRow(span))
             .flatMap(({ element }) => Array.from(element.querySelectorAll<HTMLElement>('.ex-merged')))
@@ -8589,7 +7689,7 @@ export class GridView<Row> {
     #contentCell(row: Row, index: number, c: number, pinned: boolean, mark: MatchMark, paint: RowPaint<Row>): HTMLElement {
         const resolved = itemAt(this.#options.columns, c);
         const { column, numeric, actions, template } = resolved;
-        const mounted = template === undefined ? undefined : this.#templateSlot(row, resolved, template, paint);
+        const mounted = template === undefined ? undefined : this.#templateCells.slotFor(row, resolved, template, paint);
         const cell = mounted === undefined ? this.#root.ownerDocument.createElement('div') : mounted.slot;
         const state = this.#options.cellPaint.cellState === undefined ? 'normal' : this.#options.cellPaint.cellState(row, column);
         cell.className = cellClasses({ numeric, pinned, state, align: column.align ?? 'auto', mark }); // oxlint-disable-line ex-grid/no-stand-in-default -- ADR-0006: a column that declares no alignment aligns by its type
@@ -8615,32 +7715,6 @@ export class GridView<Row> {
             cell.append(box);
         }
         return cell;
-    }
-
-    // The slot of a Template cell (ADR-0020): kept by its row's key and its column while it is painted, so a
-    // row painted again keeps its content. Owed a mount when it is new, or its row instance or template
-    // changed. A key met twice in one Window paints its content once, in the first of its rows (ADR-0140):
-    // one slot cannot stand in two places.
-    #templateSlot(row: Row, resolved: ResolvedColumn<Row>, template: GridTemplate<Row>, paint: RowPaint<Row>): MountedTemplate<Row> | undefined {
-        let byColumn = this.#templates.get(paint.key);
-        if (byColumn === undefined) {
-            byColumn = new Map();
-            this.#templates.set(paint.key, byColumn);
-        }
-        const name = resolved.column.name;
-        let mounted = byColumn.get(name);
-        if (mounted !== undefined && paint.used.has(mounted)) return undefined;
-        if (mounted === undefined) {
-            mounted = { slot: this.#root.ownerDocument.createElement('div'), template, row, column: name, cell: undefined, unmount: undefined };
-            byColumn.set(name, mounted);
-        } else if (mounted.template !== template || mounted.row !== row) {
-            mounted.template = template;
-            mounted.row = row;
-            mounted.cell = undefined;
-        }
-        paint.used.add(mounted);
-        paint.slots.push(mounted);
-        return mounted;
     }
 }
 
@@ -8686,41 +7760,6 @@ function checkedType(type: ColumnType): ColumnType {
         throw new TypeError(`cellType answers text, number, date or boolean, not ${String(given)} (ADR-0050, item 6).`);
     }
     return type;
-}
-
-/** A Template's answer, checked as an untyped Consumer may give it. */
-function isUnmount(value: unknown): value is () => void {
-    return typeof value === 'function';
-}
-
-// What takes the keyboard for an element a Consumer names, as the C# core's script finds it (boxTarget): the
-// element itself when it is a control; else its first enabled text field, one with a caret, not read-only and
-// not a design system's combobox; else its first enabled control, a read-only input such as that combobox among
-// them, and no other input that is not a text field, nor an element taken out of the tab order.
-const ownControl = 'input, textarea, select, button, a[href], [tabindex]';
-const textFields = 'input:not([disabled]):not([readonly]):not([role="combobox"]):is(:not([type]), [type="text"], [type="search"], '
-    + '[type="url"], [type="tel"], [type="password"]), textarea:not([disabled]):not([readonly]):not([role="combobox"])';
-const otherControls = 'input[readonly]:not([disabled]):not([type="hidden"]), button:not([disabled]), select:not([disabled]), a[href], '
-    + '[tabindex]:not([tabindex="-1"])';
-
-// The keyboard to a Row Panel: its first control, or the panel itself where it has none (ADR-0876 section 6).
-function enterPanel(slot: HTMLElement): void {
-    const control = [...slot.querySelectorAll<HTMLElement>(tabStops)].find(each => each.tabIndex >= 0);
-    (control ?? slot).focus();
-}
-
-/** What Tab may stop at in a Row Panel's contents, whose `tabIndex` then says whether it does (ADR-0876). */
-const tabStops = 'input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), select:not([disabled]), button:not([disabled]), a[href], [tabindex]';
-
-/** The element inside `control` that takes the keyboard for it, by the rule above: a text field found inside it
- * has its text selected. One that holds none is refused, naming `asker`. */
-function keyboardTargetIn(control: HTMLElement, asker: string): { readonly target: HTMLElement; readonly field: HTMLInputElement | HTMLTextAreaElement | undefined } {
-    if (control.matches(ownControl)) return { target: control, field: undefined };
-    const field = control.querySelector<HTMLInputElement | HTMLTextAreaElement>(textFields);
-    if (field !== null) return { target: field, field };
-    const target = control.querySelector<HTMLElement>(otherControls);
-    if (target === null) throw new RangeError(`${asker} is handed an element that takes no keyboard and holds no enabled control that does.`);
-    return { target, field: undefined };
 }
 
 /** A painted cell's Match Mark as a row's record of its marks writes it: nothing for none. */

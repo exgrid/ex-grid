@@ -14,7 +14,7 @@ import type { GridHost } from './grid-host';
 /** What the error step asks of the grid. */
 export type ErrorStepHost<Row> = Pick<GridHost<Row>,
     'apply' | 'destroyed' | 'extent' | 'invalidate' | 'labelOf' | 'options' | 'pendStep' | 'reconcileSelection'
-    | 'revealAndFollow' | 'sayRefusal' | 'selection' | 'source' | 'state' | 'stepInTurn' | 'totalRows'>;
+    | 'reveals' | 'sayRefusal' | 'selection' | 'source' | 'state' | 'stepInTurn' | 'totalRows'>;
 
 /** The step to the next cell in error, asked of the Consumer. */
 export class ErrorStep<Row> {
@@ -108,7 +108,7 @@ export class ErrorStep<Row> {
         this.#grid.reconcileSelection();
         const found = cellPosition(answer.row, column);
         this.#grid.apply(this.#grid.selection.click(found, this.#grid.extent));
-        this.#grid.revealAndFollow(found);
+        this.#grid.reveals.showAndFollow(found);
         this.#grid.invalidate();
     }
 }

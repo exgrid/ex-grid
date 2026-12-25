@@ -21,9 +21,9 @@ import type { GridHost } from './grid-host';
 /** What the fields that search and filter asks of the grid. */
 export type FilterBandsHost<Row> = Pick<GridHost<Row>,
     'answer' | 'columnMenu' | 'columnNamed' | 'commitEdit' | 'fieldFocused' | 'formulaBarPx' | 'header' | 'headerPx'
-    | 'ids' | 'invalidate' | 'labelOf' | 'lookSettled' | 'options' | 'pointedAtNow' | 'popovers' | 'reports'
-    | 'revealColumns' | 'root' | 'rowHeadingStyle' | 'sayRefusal' | 'scrollable' | 'scroller' | 'source' | 'state'
-    | 'styles' | 'takeKeyboard'>;
+    | 'ids' | 'invalidate' | 'labelOf' | 'lookSettled' | 'options' | 'pointedAtNow' | 'popovers' | 'reports' | 'reveals'
+    | 'root' | 'rowHeadingStyle' | 'sayRefusal' | 'scrollable' | 'scroller' | 'source' | 'state' | 'styles'
+    | 'takeKeyboard'>;
 
 /** The fields that search and filter the rows from the grid itself: the Search Box, the Filter Row and the Filter Builder's band. */
 export class FilterBands<Row> {
@@ -169,7 +169,7 @@ export class FilterBands<Row> {
         if (to >= this.#grid.options.columns.length) {
             this.#grid.takeKeyboard();
         } else {
-            this.#grid.revealColumns(to, to);
+            this.#grid.reveals.showColumns(to, to);
             this.#fieldOwed = itemAt(this.#grid.options.columns, to).column.name;
         }
         return true;

@@ -12,7 +12,7 @@ import type { GridHost } from './grid-host';
 
 /** What the Focus a toggle remembers asks of the grid. */
 export type ToggledFocusHost<Row> = Pick<GridHost<Row>,
-    'heldRows' | 'options' | 'positionOfKey' | 'reveal' | 'rowAt' | 'selection' | 'sequence' | 'source' | 'totalRows'>;
+    'heldRows' | 'options' | 'positionOfKey' | 'reveals' | 'rowAt' | 'selection' | 'sequence' | 'source' | 'totalRows'>;
 
 // The Focus a row's toggle remembers for the rows that answer it (ADR-0710): the row by its key, or by its position, and
 // the state asked for, which tells the answer from rows that moved for another reason.
@@ -87,7 +87,7 @@ export class ToggledFocus<Row> {
         const row = byKey !== undefined ? byKey : this.#grid.sequence() === toggled.sequence ? toggled.row : undefined;
         if (row === undefined || row >= this.#grid.totalRows) return undefined;
         const kept = cellPosition(row, column);
-        this.#grid.reveal(kept);
+        this.#grid.reveals.show(kept);
         return kept;
     }
 
@@ -128,7 +128,7 @@ export class ToggledFocus<Row> {
         // Pressed where it was held under the header, its rows scrolled past: closed, it stands where the page has left
         // it, so the page goes to it (ADR-0711).
         const kept = cellPosition(at, column);
-        if (toggled.held) this.#grid.reveal(kept);
+        if (toggled.held) this.#grid.reveals.show(kept);
         return stands && !held.isEmpty ? undefined : kept;
     }
 

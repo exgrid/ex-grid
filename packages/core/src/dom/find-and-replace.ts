@@ -35,10 +35,9 @@ import type { HeaderMatches } from './header-band';
 export type FindHost<Row> = Pick<GridHost<Row>,
     'answer' | 'answerInput' | 'apply' | 'askSummaryAgain' | 'asOneStep' | 'destroyed' | 'entryContext' | 'extent'
     | 'heardNow' | 'inOrder' | 'intentAnswered' | 'invalidate' | 'labelOf' | 'noteUserWrite' | 'openingTextAt'
-    | 'options' | 'paintedTextAt' | 'pend' | 'pendStep' | 'popovers' | 'reconcileSelection' | 'revealAndFollow'
-    | 'revealColumns' | 'root' | 'rowAt' | 'rowNumbered' | 'rowNumberOf' | 'sayRefusal' | 'selection' | 'sequence'
-    | 'slotsDrawn' | 'slotsOwed' | 'source' | 'state' | 'stepInTurn' | 'supersedeFill' | 'takeChromeFocus' | 'totalRows'
-    | 'verdictOf'>;
+    | 'options' | 'paintedTextAt' | 'pend' | 'pendStep' | 'popovers' | 'reconcileSelection' | 'reveals' | 'root'
+    | 'rowAt' | 'rowNumbered' | 'rowNumberOf' | 'sayRefusal' | 'selection' | 'sequence' | 'slotsDrawn' | 'slotsOwed'
+    | 'source' | 'state' | 'stepInTurn' | 'supersedeFill' | 'takeChromeFocus' | 'totalRows' | 'verdictOf'>;
 
 // The names of columns, as a request carries them.
 function named<Row>(columns: readonly ResolvedColumn<Row>[]): readonly string[] {
@@ -289,7 +288,7 @@ export class FindAndReplace<Row> {
         this.#currentHeader = undefined;
         this.#setOutcome({ kind: 'found' });
         this.#grid.apply(this.#grid.selection.click(found, this.#grid.extent));
-        this.#grid.revealAndFollow(found);
+        this.#grid.reveals.showAndFollow(found);
     }
 
     // What the panel holds, as a step and a mark judge by it.
@@ -446,7 +445,7 @@ export class FindAndReplace<Row> {
         const held = this.#grid.selection;
         const within = request.scope !== undefined && held === selection && held.contains(found);
         this.#grid.apply(within ? held.focusOn(found, this.#grid.extent) : held.click(found, this.#grid.extent));
-        this.#grid.revealAndFollow(found);
+        this.#grid.reveals.showAndFollow(found);
     }
 
     // The headers a step may stop on, in walk order (ADR-0333 §3); none while they are not searched.
@@ -489,7 +488,7 @@ export class FindAndReplace<Row> {
         const { columns, headerLayout } = this.#grid.options;
         this.#currentHeader = { id: header.id, selection: this.#grid.selection, columns, layout: headerLayout };
         this.#setOutcome({ kind: 'foundInHeader', header: header.text });
-        this.#grid.revealColumns(header.firstColumn, header.lastColumn);
+        this.#grid.reveals.showColumns(header.firstColumn, header.lastColumn);
     }
 
     // The current match is the Focus a found step moved to only while the Focus stays there, in the order it
@@ -1133,7 +1132,7 @@ export class FindAndReplace<Row> {
             const held = this.#grid.selection;
             const within = list.request.scope !== undefined && !held.isOneCell && held.contains(found);
             this.#grid.apply(within ? held.focusOn(found, this.#grid.extent) : held.click(found, this.#grid.extent));
-            this.#grid.revealAndFollow(found);
+            this.#grid.reveals.showAndFollow(found);
         }
         list.part?.refresh();
         this.#grid.invalidate();

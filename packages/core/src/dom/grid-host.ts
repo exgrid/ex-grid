@@ -2,6 +2,7 @@
 // GridView: it holds what is its own, and asks the grid for the rest here, naming the members it takes. A part never writes
 // a field of the grid's: what it brings about in the grid is a call the grid answers.
 
+import type { AutoWidth } from '../columns/auto-width';
 import type { GridPasteIntent } from '../clipboard/paste-intent';
 import type { ColumnRange } from '../columns/column-geometry';
 import type { EditDiscardReason, EditVerdict } from '../cells/edit-intent';
@@ -15,14 +16,17 @@ import type { Selection } from '../selection/selection';
 import type { GridSource, GridSourceState } from '../source/grid-source';
 import type { RowKey } from '../source/row-key';
 import type { RowRange } from '../viewport/row-range';
+import type { RowHeights, RowPlacement } from '../viewport/row-heights';
 import type { ViewportGeometry } from '../viewport/viewport-geometry';
 import type { BrowserReports } from './browser-reports';
 import type { ColumnStyles } from './column-styles';
+import type { CellWidths } from './cell-widths';
 import type { RowPanelSlots } from './row-panel-slots';
 import type { CellBoxPx, VisualRect } from './menu-popover';
 import type { GridMarks } from './grid-marks';
 import type { ResolvedColumn } from './grid-column';
 import type { FormulaBar } from './formula-bar';
+import type { RowAppearances } from '../paint/row-appearances';
 import type { EntryContext } from './column-editor';
 import type { ReferenceOutlines } from './reference-outlines';
 import type { TakenOptions } from './taken-options';
@@ -32,8 +36,12 @@ import type { OpenEdit, ClientPoint } from './open-edit';
 import type { FillHandle } from './fill-handle';
 import type { EditText } from './edit-text';
 import type { Pointing } from './pointing';
+import type { ReferenceDrag } from './reference-drag';
+import type { ColouredText } from './coloured-text';
 import type { Pager } from './pager';
+import type { CellMessage } from './cell-message';
 import type { OrderTaken } from './order-taken';
+import type { TypingAim } from './dropped-aim';
 import type { ColumnDrag } from './column-drag';
 import type { RowResize } from './row-resize';
 import type { TouchInput } from './touch-input';
@@ -42,13 +50,16 @@ import type { ColumnMenu } from './column-menu';
 import type { PressedRows } from './pressed-rows';
 import type { MarkPresses } from './mark-presses';
 import type { RowButtons } from './row-buttons';
+import type { ToggledFocus } from './toggled-focus';
 import type { HeadingDrag } from './heading-drag';
-import type { WordedRefusal } from './grid-refusal';
-import type { GridFillIntent } from '../selection/fill-intent';
 import type { EdgeScroll } from './edge-scroll';
 import type { Grouping } from './grouping';
-import type { ToggledFocus } from './toggled-focus';
-import type { ReferenceDrag } from './reference-drag';
+import type { RowBand } from './row-band';
+import type { HoverBand } from './hover-band';
+import type { Reveals } from './reveals';
+import type { EditorPlace } from './editor-place';
+import type { WordedRefusal } from './grid-refusal';
+import type { GridFillIntent } from '../selection/fill-intent';
 
 /** What a commit under way says of itself as it is placed (ADR-0380 section 3). */
 export type PendingDetails<Row> =
@@ -101,17 +112,20 @@ export interface GridHost<Row> {
     readonly placeholderMode: boolean;
     /** The columns painted between the pinned ones, or none where nothing is painted. */
     readonly scrollable: ColumnRange | undefined;
-    /** Whether a cell is away from the rows painted (ADR-0011), or under a pager from the page (ADR-0015). */
-    cellAway(at: CellPosition, painted: RowRange): boolean;
     /** Whether an edit is open. */
     readonly editing: boolean;
     /** Whether an edit may open on a cell now: its column Editable, its row in hand and answering yes (ADR-0035,
      * ADR-0520). */
     isEditableCell(at: CellPosition): boolean;
+    /** Whether typing can open an edit here at all: some column edits and somebody hears the intent (ADR-0080). A grid
+     * where neither holds is display-only, and keeps the keyboard on its root. */
+    readonly canEdit: boolean;
     /** Whether a column takes an edit in a row, which the Window holds or the source named beyond it. */
     editsIn(at: number, row: Row): boolean;
     /** Whether an edit of the cell is typed; a cell painted as a checkbox opens no editor (ADR-0850). */
     typesInto(at: CellPosition): boolean;
+    /** Whether typing on a cell opens an edit, now or once its row is there: what the Keyboard Field takes text by. */
+    takesTyping(at: CellPosition): boolean;
     /** Opens an edit on a cell, as it was reached: typed over or in its text, and in its cell, the Formula Bar or a
      * dialog. */
     startEdit(at: CellPosition, mode: OpenEdit<Row>['mode'], opening: string, surface?: OpenEdit<Row>['surface'], onOwnText?: boolean, framed?: boolean): void;
@@ -123,10 +137,15 @@ export interface GridHost<Row> {
     discardedAim(): boolean;
     /** The edit that is open, or none. */
     readonly openEdit: OpenEdit<Row> | undefined;
+    /** Where the Cell Editor stands over its cell, and how it looks there (ADR-0010). */
+    readonly editorPlace: EditorPlace<Row>;
     /** Whether an edit is away: opened among rows another set has replaced (ADR-0331 §5). */
     away(edit: OpenEdit<Row>): boolean;
     /** The open edit's text, over both the surfaces it is typed in (ADR-0051). */
     readonly editText: EditText<Row>;
+    /** The text of the open edit in the colours of its References (ADR-0057): the layers beneath the Cell Editor and
+     * the Formula Bar's field. */
+    readonly colouredText: ColouredText<Row>;
     /** Whether a cell's text, opened as `text`, is edited on lines (ADR-0879). */
     editedOnLines(row: Row, given: ResolvedColumn<Row>, text: string): boolean;
     /** Point (ADR-0051): the outline an open edit's Reference is written by. */
@@ -142,6 +161,11 @@ export interface GridHost<Row> {
     /** The row at a position of the result, in the Window or among the rows the source names beyond it (ADR-0440
      * section 5): for the Formula Bar and an open edit, which may stand on a row not shown. */
     heldRowAt(row: number): { readonly row: Row } | undefined;
+    /** Whether a row is among those painted now, its data in hand. */
+    rowIsPainted(row: number): boolean;
+    /** Whether a cell is in the DOM now: its row painted with its data, and its column pinned or in the horizontal
+     * slice, never mid-fling, when the scrollable cells are skipped (ADR-0004, ADR-0033). */
+    cellIsPainted(position: CellPosition): boolean;
     /** Where the Window holds the row with this key now, looked for first at `near`; none for a key met more than once,
      * which names no row (ADR-0140). */
     positionOfKey(key: RowKey, near: number): number | undefined;
@@ -162,6 +186,8 @@ export interface GridHost<Row> {
     readonly pressedRows: PressedRows<Row>;
     /** Where the column of a name stands, or none where the grid shows no such column. */
     columnNamed(name: string): number | undefined;
+    /** The id a painted cell carries, by which the Focus is announced (ADR-0033). */
+    cellId(position: CellPosition): string;
     /** The Row Marks (ADR-0043): who holds them, and the header's checkbox. */
     readonly rowMarks: GridMarks<Row>;
     /** The presses on the rows' checkboxes and on the header's (ADR-0043). */
@@ -175,16 +201,31 @@ export interface GridHost<Row> {
     readonly spacer: HTMLElement;
     /** The Row Panels' slots (ADR-0876). */
     readonly rowPanels: RowPanelSlots<Row>;
+    /** The heights of the Row Panels open now (ADR-0876). Their room is painted only where something fills it: a grid
+     * given no `rowPanel` would show the reader a gap that says nothing. */
+    rowPanelHeightsNow(): RowHeights | undefined;
     /** The Keyboard Field, where a key typed on a cell lands (ADR-0080). */
     readonly keyField: HTMLInputElement;
+    /** The layer the Keyboard Field stands in, over the Focus. */
+    readonly keyFieldLayer: HTMLElement;
     /** The header band. */
     readonly header: HeaderBand<Row>;
     /** How tall its cells' part is: the Filter Row stands under it (ADR-0853). */
     readonly headerPx: number;
     /** How tall the header band is with its Filter Row. */
     readonly bandHeightPx: number;
+    /** The band a row is held in, or none for a row that scrolls (ADR-0600). */
+    bandOf(row: number): RowBand | undefined;
+    /** The rows a band holds now, or none (ADR-0600). */
+    bandRows(band: RowBand): RowRange | undefined;
     /** The columns' geometry, and what places a cell by it. */
     readonly styles: ColumnStyles;
+    /** The Cell Appearances the Consumer declared, resolved to the classes a cell wears (ADR-0050). */
+    readonly appearances: RowAppearances<Row>;
+    /** The widths a cell's text is judged by, made as the grid took its options. */
+    readonly widths: CellWidths;
+    /** The Auto widths as resolved, one for each column (ADR-0004). */
+    readonly autoWidths: readonly AutoWidth[];
     /** A column's width as a double click on its grip fits it, from the rows painted (ADR-0016). */
     fittedPx(index: number): number;
     /** How many Device Pixels a CSS pixel is, as the browser reports it (ADR-0090). */
@@ -201,15 +242,22 @@ export interface GridHost<Row> {
     /** Where a cell's left edge is in the Viewport's readable box: a Pinned Column's stands still, any other's moves
      * with the scroll. */
     cellLeftPx(column: number): number;
+    /** What covers the scroller's box, for a scroll the browser makes by itself (ADR-0204): the header band and the
+     * bands of Pinned Rows, and the Pinned Columns with the Row Headings. */
+    scrollClearance(at: CellPosition | undefined, pinnedColumn: boolean): string;
     /** A cell's box in the grid's box, from the column offsets, the row's place and the scroll the grid holds: nothing
      * is measured (ADR-0734). None while no geometry is resolved. */
     cellBoxPx(row: number, column: number): CellBoxPx | undefined;
     /** Where the rows stand, or none before the first pass. */
     readonly geometry: ViewportGeometry | undefined;
+    /** How far apart the rows stand (ADR-0870): every one at the grid's row height while no geometry is resolved. */
+    readonly placement: RowPlacement;
     /** How far the grid is scrolled across. */
     readonly scrollLeftPx: number;
     /** How far it is scrolled down, in the content's own coordinates. */
     readonly scrollTopPx: number;
+    /** Reads the scroller's offsets once more, where a write of the grid's own may have been clamped or another stands. */
+    readScroll(): void;
     /** How wide the Viewport shows its content, what a scrollbar takes left out. */
     readonly visibleWidthPx: number;
     /** How tall the Viewport shows its content, the header band counted in. */
@@ -218,6 +266,8 @@ export interface GridHost<Row> {
     cellUnder(event: MouseEvent): CellPosition | undefined;
     /** The cell at a pair of offsets into the Viewport. */
     cellAt(x: number, y: number): CellPosition | undefined;
+    /** The row under the pointer, painted as hovered (ADR-0029). */
+    readonly hover: HoverBand<Row>;
     /** Where a pointer on the rows is in the content's coordinates, or none. */
     pointOf(event: MouseEvent): { readonly x: number; readonly y: number } | undefined;
     /** Where a pointer on the Viewport stands in its readable box, down from the top of the rows; none with no rows
@@ -255,8 +305,16 @@ export interface GridHost<Row> {
     pointedAtNow(): boolean;
     /** Whether an event is on what holds the keyboard with no edit open: the grid's own, never a control's inside it. */
     onGridKeyboard(target: EventTarget | null): boolean;
+    /** Whether the keyboard is this grid's: DOM focus inside this root and not in a grid nested in it, or on nothing;
+     * or, while the keyboard is moving, where it is going. */
+    keyboardHere(toward?: Element): boolean;
     /** Puts the keyboard where the grid holds it with no edit open (ADR-0080, ADR-0610). */
     takeKeyboard(): void;
+    /** The editor takes the keyboard once it is painted, while the keyboard is this grid's: on opening, with the caret
+     * placed at the end of its text by the core, never left where the browser puts it (ADR-0010). The request waits
+     * while the Keyboard Field composes, or a key the IME took there is still being told (ADR-0080); `toward` is where
+     * the keyboard is going when the field is being left. */
+    focusEditor(toward?: Element): void;
     /** The keyboard came to a field of the grid's own beside the rows, such as the Name Box or the Search Box: an open
      * edit is committed in place, or, held by a Reject or a refusal, takes the keyboard back (ADR-0051, ADR-0034). */
     fieldFocused(): void;
@@ -302,6 +360,11 @@ export interface GridHost<Row> {
     readonly toggledFocus: ToggledFocus<Row>;
     /** Why the Selection a write would be aimed at went, while nothing has taken its place (ADR-0011), or none. */
     readonly aimDropped: EditDiscardReason | undefined;
+    /** What typing begun now is aimed at: the Selections dropped so far, and the last that no paint has shown yet. */
+    aimNow(): TypingAim;
+    /** Text typed whole opens Overwrite on the Focus, aimed at what was painted as it began: a Selection dropped since,
+     * or dropped before it and not yet painted then, throws the text away (ADR-0142). */
+    typeAimed(text: string, aim: TypingAim | undefined): void;
     /** Where the first key places the Focus while nothing is selected (ADR-0012): the first cell in view, or none. */
     firstVisibleCell(): CellPosition | undefined;
     /** The first column on screen, which the Focus lands in when a Row Heading is pressed, so the Viewport does not
@@ -312,21 +375,13 @@ export interface GridHost<Row> {
     readonly firstVisibleRow: number;
     /** Takes a gesture's Selection; whether it changed anything. */
     apply(next: Selection): boolean;
-    /** The next pass brings a cell into view, in place of what it was to bring there before (ADR-0012); `toEdit` where
-     * the cell is shown to be edited (ADR-0877). */
-    reveal(target: CellPosition, toEdit?: boolean): void;
     /** One cell selected and brought into view, where the rows it was found among have just been taken in. */
     focusAt(target: CellPosition): void;
-    /** The next pass brings the Focus's cell into view, and the page follows it (ADR-0204). */
-    revealAndFollow(focus: CellPosition): void;
-    /** The next pass brings a run of columns into view across only, the rows left where they are. */
-    revealColumns(first: number, last: number): void;
-    /** The next pass brings into view the end that moved of a range being extended, which may be larger than the
-     * Viewport (ADR-0052). */
-    revealReached(target: CellPosition, extending: SelectionRange | undefined): void;
     /** Scrolls the model to these offsets, the slice resolved there, for the next pass to write with the rows it
      * paints. Whether it moved. */
     stepScroll(topPx: number, leftPx: number): boolean;
+    /** Cells brought into view, and the page that follows them (ADR-0012, ADR-0204). */
+    readonly reveals: Reveals<Row>;
 
     // What the grid says and shows.
 
@@ -339,10 +394,16 @@ export interface GridHost<Row> {
     refuse(refusal: WordedRefusal, column?: number, row?: number): void;
     /** Any other sentence said in the live region. */
     say(sentence: string): void;
+    /** What is said at a cell in a tooltip of its own (ADR-0034, ADR-0583). */
+    readonly message: CellMessage<Row>;
     /** Another pass is owed: something it paints from has changed. */
     invalidate(): void;
+    /** Writes an attribute only when it changed, so an unchanged pass touches nothing. */
+    write(element: HTMLElement, key: string, name: string, value: string | undefined): void;
     /** Works out anew what the Viewport shows, from the box, the offset and the page as they stand. */
     resolve(): void;
+    /** The options last taken are taken again, as after a face of a font has loaded. */
+    retakeOptions(): void;
     /** Another page is shown from its top (ADR-0015): the offset is written with the rows the next pass paints. */
     showFromTop(): void;
     /** Stands a band in its place at the root's foot, where it is not: the loading indicator, the pager, the status line. */
@@ -352,6 +413,9 @@ export interface GridHost<Row> {
     /** What follows an edit's text typed, or given back by its history: pointing ends, and the References and the
      * completion are asked again (ADR-0051, ADR-0057). */
     afterTyping(edit: OpenEdit<Row>): void;
+    /** Text was typed in the cell, and the bar shows it as well (ADR-0051). `event` is the field's input, none where
+     * the core typed the text itself, as it does what the Keyboard Field carried. */
+    readonly editorTyped: (event?: Event) => void;
     /** The caret moved in a field the open edit is typed in: its history's run ends, and Point and the completion act
      * where it stands (ADR-0051). */
     readonly caretMoved: (event: Event) => void;

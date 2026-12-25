@@ -19,7 +19,7 @@ import type { OpenEdit } from './open-edit';
 /** What Point asks of the grid. */
 export type PointingHost<Row> = Pick<GridHost<Row>,
     'answerOut' | 'askReferences' | 'away' | 'closeCompletion' | 'destroyed' | 'editText' | 'extent' | 'invalidate'
-    | 'openEdit' | 'options' | 'requestCompletion' | 'revealReached' | 'selection' | 'setDragging'>;
+    | 'openEdit' | 'options' | 'requestCompletion' | 'reveals' | 'selection' | 'setDragging'>;
 
 // What the writes of one pointing join in the edit's undo history: the References written as the outline moves, by
 // press, drag or key, are one step, as is text written from outside and taken back (ADR-0380 section 3's note of
@@ -432,7 +432,7 @@ export class Pointing<Row> {
         // This grid's own cell replaces whatever a press outside it wrote.
         this.#fromOutside = false;
         this.#before = undefined;
-        if (reveal) this.#grid.revealReached(defined(pointer.extent, 'the outline\'s moving end'), pointer.focusRange);
+        if (reveal) this.#grid.reveals.showReached(defined(pointer.extent, 'the outline\'s moving end'), pointer.focusRange);
         this.#grid.closeCompletion();
         this.tell();
         this.#grid.askReferences();

@@ -21,7 +21,7 @@ import type { OrderTaken } from './order-taken';
 /** What the status line asks of the grid. */
 export type StatusLineHost<Row> = Pick<GridHost<Row>,
     'answer' | 'apply' | 'columnNames' | 'commitEdit' | 'destroyed' | 'extent' | 'invalidate' | 'labelOf'
-    | 'markPresses' | 'options' | 'orderNow' | 'pager' | 'popovers' | 'reconcileSelection' | 'reveal' | 'root'
+    | 'markPresses' | 'options' | 'orderNow' | 'pager' | 'popovers' | 'reconcileSelection' | 'reveals' | 'root'
     | 'rowMarks' | 'selection' | 'selectionInView' | 'source' | 'standAtFoot' | 'state' | 'stepToError' | 'takeKeyboard'
     | 'totalRows'>;
 
@@ -223,7 +223,7 @@ export class StatusLine<Row> {
     readonly #onGoToSelection = (): void => {
         const focus = this.#grid.selection.focus;
         if (this.#grid.destroyed || focus === undefined) return;
-        this.#grid.reveal(focus);
+        this.#grid.reveals.show(focus);
         this.#grid.takeKeyboard();
         this.#grid.invalidate();
     };

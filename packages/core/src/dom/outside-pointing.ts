@@ -12,8 +12,8 @@ import type { GridHost } from './grid-host';
 /** What pointing at the grid from outside asks of the grid. */
 export type OutsidePointingHost<Row> = Pick<GridHost<Row>,
     'answer' | 'cellUnder' | 'columnNamed' | 'columnUnderHeader' | 'destroyed' | 'editing' | 'header' | 'headerPx'
-    | 'inRowHeadings' | 'invalidate' | 'options' | 'reveal' | 'revealColumns' | 'rowAt' | 'scrollLeftPx' | 'setDragging'
-    | 'state' | 'styles' | 'totalRows' | 'viewport' | 'visible'>;
+    | 'inRowHeadings' | 'invalidate' | 'options' | 'reveals' | 'rowAt' | 'scrollLeftPx' | 'setDragging' | 'state'
+    | 'styles' | 'totalRows' | 'viewport' | 'visible'>;
 
 // A press handed over whose button is still down (ADR-0058): where it was, on a header or not, and where the pointer
 // stood, to place a header drag by its client delta.
@@ -306,7 +306,7 @@ export class OutsidePointing<Row> {
         const c = this.#grid.columnNamed(column);
         const row = this.#grid.destroyed || c === undefined ? undefined : this.#rowOf(isRow);
         if (c === undefined || row === undefined) return false;
-        this.#grid.reveal(cellPosition(row, c));
+        this.#grid.reveals.show(cellPosition(row, c));
         this.#grid.invalidate();
         return true;
     }
@@ -316,7 +316,7 @@ export class OutsidePointing<Row> {
     #revealColumn(column: string): boolean {
         const c = this.#grid.destroyed ? undefined : this.#grid.columnNamed(column);
         if (c === undefined) return false;
-        this.#grid.revealColumns(c, c);
+        this.#grid.reveals.showColumns(c, c);
         this.#grid.invalidate();
         return true;
     }

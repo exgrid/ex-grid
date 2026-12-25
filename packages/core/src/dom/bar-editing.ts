@@ -59,7 +59,6 @@ export class BarEditing<Row> {
         this.#grid = grid;
     }
 
-    // The field's own keys or a press inside its text may have moved its caret.
     // A caret moved in the bar's text field, heard on its band: the Name Box beside it is no surface of the edit.
     readonly onCaret = (event: Event): void => {
         if (event.target === this.#grid.bar.text) this.#grid.caretMoved(event);

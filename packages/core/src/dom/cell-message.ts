@@ -17,7 +17,7 @@ import type { GridHost } from './grid-host';
 
 /** What the message at a cell asks of the grid. */
 export type CellMessageHost<Row> = Pick<GridHost<Row>,
-    'bandHeightPx' | 'cellAt' | 'cellAway' | 'cellLeftPx' | 'cellUnder' | 'cutText' | 'destroyed' | 'dragging'
+    'bandHeightPx' | 'cellAt' | 'cellLeftPx' | 'cellUnder' | 'cutText' | 'destroyed' | 'dragging' | 'editorPlace'
     | 'geometry' | 'header' | 'headerColumnAt' | 'ids' | 'inRowHeadings' | 'invalidate' | 'lookSettled' | 'openEdit'
     | 'options' | 'popovers' | 'reports' | 'root' | 'rowAt' | 'rowOf' | 'scroller' | 'scrollTopPx' | 'selection'
     | 'spanOf' | 'underBar' | 'viewport' | 'visible' | 'visibleHeightPx' | 'visibleWidthPx'>;
@@ -119,7 +119,7 @@ export class CellMessage<Row> {
             // While the Consumer is still asked about the cell, its sentence is waited for rather than drawn over.
             const rests = edit !== undefined || this.#grid.dragging || this.#grid.popovers.kind !== undefined || this.#settled?.awaited === true ? undefined : this.#restsOn;
             const cut = rests === undefined ? undefined : this.#grid.cutText(rests);
-            if (rests === undefined || cut === undefined || (!('header' in rests) && this.#grid.cellAway(rests, visible))) this.#hide();
+            if (rests === undefined || cut === undefined || (!('header' in rests) && this.#grid.editorPlace.isAway(rests, visible))) this.#hide();
             else {
                 const whole = shownFullText(cut);
                 const columnAt = 'header' in rests ? rests.header : this.#grid.spanOf(rests).leftColumn;
@@ -132,7 +132,7 @@ export class CellMessage<Row> {
             }
             return;
         }
-        if (this.#grid.cellAway(said.cell, visible)) {
+        if (this.#grid.editorPlace.isAway(said.cell, visible)) {
             this.#hide();
             return;
         }
