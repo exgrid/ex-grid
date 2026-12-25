@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test, expect, alterPage, circuitQuiet, twoFrames, holdAnswers, settled } from './fixtures.mjs';
 import { painted, sameColour } from './pixels.mjs';
 import { expectActiveDescendant, gridElement } from './keyboard.mjs';
@@ -695,98 +696,25 @@ test('the Blazor error UI never appears (CON-5) @blazor', async ({ page }) => {
 });
 
 // ---------------------------------------------------------------------------------------------
-// UX-4 (ADR-0029): the classes the core paints under its root are exactly ADR-0029's — the stable
-// table, the internal list with what later ADRs entered in either there, and the internal names,
-// prefixes and families its section of 2026-10-11 lists. Transcribed from the ADR, never from the
-// stylesheet or the markup: a class the grid paints that nothing names is one a Wrapper could take
-// for a contract, or one no decision ever made, and it fails the walk by name.
+// UX-4 (ADR-0029): the classes the core paints under its root are the ones ADR-0029 gives, in the
+// stable table or as internal. Read from the ADR, never from the stylesheet or the markup: a class the
+// grid paints that nothing names is one a Wrapper could take for a contract, or one no decision ever
+// made, and it fails the walk by name. Layer 1 holds every class the core's source writes to the same
+// names (packages/core/test/class-names.test.ts); the walk judges what is worn as the grid runs.
 
-/** ADR-0029's stable table, with the entries added there by ADR-0043, ADR-0050/0051, ADR-0052,
- * ADR-0068 and ADR-0125. */
-const STABLE_CLASSES = [
-    'ex-grid', 'ex-loading',
-    'ex-header', 'ex-header-cell', 'ex-header-group',
-    'ex-align-left', 'ex-align-center', 'ex-align-right',
-    'ex-row', 'ex-placeholder', 'ex-row-group', 'ex-row-total', 'ex-row-stripe',
-    'ex-cell', 'ex-cell-numeric', 'ex-pinned',
-    'ex-state-stale', 'ex-state-missing', 'ex-state-error', 'ex-state-modified', 'ex-state-generated',
-    'ex-tone-positive', 'ex-tone-negative',
-    'ex-formula-bar-borrowed', 'ex-changed',
-    'ex-range', 'ex-focus',
-    'ex-action', 'ex-interactive', 'ex-action-chosen',
-    'ex-mark', 'ex-mark-all',
-    'ex-editor', 'ex-editing',
-    'ex-resize-guide', 'ex-drop-indicator',
-    'ex-row-heading', 'ex-headings-corner', 'ex-formula-bar', 'ex-name-box', 'ex-fill-handle',
-    'ex-size-tip',
-];
+const ADR_0029 = readFileSync(
+    new URL('../../docs/adr/0029-the-presentation-surface-is-a-short-list-of-classes-and-tokens.md', import.meta.url), 'utf8');
 
-/** ADR-0029's internal list, with the entries added there by ADR-0050/0051, ADR-0057, ADR-0058,
- * ADR-0130, ADR-0170 and ADR-0008 (2026-10-12 and 2026-10-13). */
-const INTERNAL_CLASSES = [
-    'ex-scroller', 'ex-spacer', 'ex-viewport', 'ex-gap', 'ex-selection', 'ex-selection-pinned',
-    'ex-header-groups-pinned', 'ex-focus-row', 'ex-pager', 'ex-status', 'ex-mark-count',
-    'ex-resize-grip', 'ex-menu-button', 'ex-popover', 'ex-popover-list', 'ex-popover-actions',
-    'ex-editor-pinned', 'ex-announce',
-    'ex-summary', 'ex-summary-figure', 'ex-summary-pending', 'ex-summary-declined',
-    'ex-summary-menu', 'ex-summary-menu-item', 'ex-summary-menu-shown', 'ex-summary-menu-tick',
-    'ex-formula-bar-text', 'ex-name-box-form', 'ex-fill-target',
-    'ex-completion', 'ex-completion-list', 'ex-completion-item', 'ex-completion-selected', 'ex-completion-hint',
-    'ex-point', 'ex-range-single',
-    'ex-reference-outline', ...[1, 2, 3, 4, 5, 6, 7].map((n) => `ex-reference-${n}`),
-    'ex-reference-text', 'ex-reference-text-line', 'ex-reference-text-cell', 'ex-reference-text-bar',
-    'ex-reference-text-shown', 'ex-reference-pointed',
-    'ex-pointed-at', 'ex-point-dashes',
-    'ex-copied-range',
-    // ADR-0029, "The classes UX-4's walk found unnamed" (2026-10-11): internal, every one.
-    'ex-ceiling-probe', 'ex-focus-wrap', 'ex-hashes', 'ex-hover-row', 'ex-message', 'ex-select-all', 'ex-wrapped', 'ex-editor-lines',
-    'ex-value-list', 'ex-mark-result', 'ex-editor-away', 'ex-point-on-reference',
-    'ex-key-field', 'ex-key-field-layer', 'ex-key-field-held', 'ex-key-field-composing',
-    // The same section: the selection's tint and the pinned shade layer (ADR-0206).
-    'ex-range-tint', 'ex-shade-pinned',
-    // The Focus among several ranges (ADR-0008 of 2026-10-12, entered in ADR-0029).
-    'ex-focus-among-ranges',
-    // The Heading Mark (ADR-0008 of 2026-10-13, entered in ADR-0029): each box, the edge its line is
-    // on, the header band's pinned layer and the Row Headings' layer.
-    'ex-heading-mark', 'ex-heading-mark-column', 'ex-heading-mark-row', 'ex-heading-marks-pinned', 'ex-heading-marks-rows',
-    'ex-heading-marked', 'ex-heading-whole', 'ex-heading-state', 'ex-headings-corner-marked',
-    // A Blazor Chrome's Razor fragment, moved into its slot (ADR-0410), and a paste waiting for its answer (ADR-0240
-    // section 12), both entered in ADR-0029.
-    'ex-razor-slot', 'ex-pasting',
-    // A Reference Outline's grips (ADR-0480, entered in ADR-0029): each edge's strip and corner's square.
-    'ex-reference-grip', 'ex-reference-square',
-    ...['top', 'bottom', 'left', 'right', 'topLeft', 'topRight', 'bottomLeft', 'bottomRight'].map((kind) => `ex-reference-grip-${kind}`),
-    // The Focus column band (ADR-0008 of 2026-11-03, entered in ADR-0029).
-    'ex-focus-column',
-    // A compact header's Header Box where the column has no menu button (ADR-0500, entered in ADR-0029).
-    'ex-header-state',
-    // An error's message, told from a description (ADR-0034 of 2026-12-08, entered in ADR-0029).
-    'ex-message-error',
-    // The Grid Element and the rowgroup boxes it owns (ADR-0610, entered in ADR-0029).
-    'ex-table', 'ex-rows',
-    // A heading beside rows or columns left out (ADR-0731, entered in ADR-0029).
-    'ex-heading-gap-before', 'ex-heading-gap-after',
-    // The edge between two Row Headings that sets a height (ADR-0871, entered in ADR-0029).
-    'ex-row-resize-grip', 'ex-row-resize-guide',
-    // A cell with a vertical alignment, and the Reference Text of an editor of lines (ADR-0873, entered in ADR-0029).
-    'ex-placed', 'ex-reference-text-lines',
-    // A text that runs over the empty cells beside it (ADR-0874, entered in ADR-0029).
-    'ex-overhang', 'ex-overhang-edited', 'ex-overhung', 'ex-overhung-on',
-    // A Row Panel (ADR-0876, entered in ADR-0029).
-    'ex-row-panel', 'ex-row-panel-slot', 'ex-row-panel-empty',
-    // The painted cells of a Merged Cell and its text (ADR-0877, entered in ADR-0029).
-    'ex-merged', 'ex-merged-on', 'ex-merged-down', 'ex-merged-rows', 'ex-merged-lines', 'ex-merged-text', 'ex-merged-drawing',
-    // The cells of a Value Run (ADR-0878, entered in ADR-0029).
-    'ex-repeated', 'ex-repeated-on',
-];
+/** Each class ADR-0029 gives in full. */
+const NAMED_CLASSES = new Set(ADR_0029.match(/(?<![\w-])ex-[a-z][\w-]*\w(?![\w-])/g));
 
-/** The same section's prefixes: every popover part not named above, and every part of Find. */
-const INTERNAL_PREFIXES = ['ex-popover-', 'ex-find-'];
+/** The beginnings its families share: "every class that begins `ex-find-`". */
+const FAMILIES = ADR_0029.match(/(?<=begins `)ex-[\w-]+-(?=`)/g);
 
-/** And its families, generated from a Sheet's document data: the Fill, the Font and the Border
+/** And the classes generated from a Sheet's document data: the Fill, the Font and the Border
  * sides (a side, a style and a colour), each named by its colour as six hex digits; and a Split
  * Fill, named by its two colours, upper-left then lower-right (ADR-0490). */
-const INTERNAL_FAMILIES = [
+const GENERATED = [
     /^ex-lined$/,
     /^ex-fill-[0-9a-f]{6}$/,
     /^ex-fill-[0-9a-f]{6}-[0-9a-f]{6}$/,
@@ -794,13 +722,10 @@ const INTERNAL_FAMILIES = [
     /^ex-l[trbl]-[a-z]+-[0-9a-f]{6}$/,
 ];
 
-const NAMED_CLASSES = new Set([...STABLE_CLASSES, ...INTERNAL_CLASSES]);
-
-/** Whether ADR-0029 names a class: in the stable table, by an internal name, by an internal
- * prefix, or as one of the internal families. */
+/** Whether ADR-0029 names a class: in full, by its family's beginning, or as one of the generated. */
 const named = (name) => NAMED_CLASSES.has(name)
-    || INTERNAL_PREFIXES.some((prefix) => name.startsWith(prefix))
-    || INTERNAL_FAMILIES.some((family) => family.test(name));
+    || FAMILIES.some((beginning) => name.startsWith(beginning))
+    || GENERATED.some((made) => made.test(name));
 
 /**
  * Notes every class worn under a grid root from now until the test ends, the root's own
@@ -993,12 +918,9 @@ test('every class under the root is one ADR-0029 names, stable or internal (UX-4
         'ex-heading-marked', 'ex-heading-whole', 'ex-heading-state', 'ex-headings-corner-marked'];
     expect(reached.filter((name) => !worn.has(name)), 'states the walk set out to reach and did not').toEqual([]);
 
-    // Each kind of name the section lists was met, so none of them is a pattern that matches nothing.
-    const met = (test) => [...worn.keys()].some(test);
-    expect({
-        prefixes: INTERNAL_PREFIXES.filter((prefix) => !met((name) => name.startsWith(prefix) && !NAMED_CLASSES.has(name))),
-        families: INTERNAL_FAMILIES.filter((family) => !met((name) => family.test(name))).map(String),
-    }, 'internal prefixes and families the walk never met').toEqual({ prefixes: [], families: [] });
+    // Each generated kind was met, so none of them is a pattern that matches nothing.
+    expect(GENERATED.filter((made) => ![...worn.keys()].some((name) => made.test(name))).map(String),
+        'generated classes the walk never met').toEqual([]);
 
     const unnamed = [...worn].filter(([name]) => !named(name)).map(([name, where]) => `${name} (${where})`).sort();
     expect(unnamed, 'classes painted under the root that ADR-0029 names nowhere').toEqual([]);

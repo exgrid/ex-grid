@@ -444,7 +444,7 @@ finished had one red in layer 3, a race of the test's own:
 
 ## The first hunt in lanes, 2026-12-25
 
-The hunt of `main` at cc3acff5b (run 51779326422) had seven tests red, all of them widened: a round trip of 150 ms under
+The hunt of `main` at cc3acff5b (run 51779326422) had eight tests red, all of them widened: a round trip of 150 ms under
 everything and a quarter of the CPU, now with four tests at once on a runner. One cause was the product's.
 
 1. **The box of a cut text was given all of the text** (`circuit.spec.mjs`, three large pastes, Server host, Chrome and
@@ -468,6 +468,12 @@ everything and a quarter of the CPU, now with four tests at once on a runner. On
 
 5. **Seventy-six pages did not fit in three minutes** (`navigation.spec.mjs`, RI-3, WebAssembly, Edge): the time given to
    the test stood still while the index grew. It now grows with the entries.
+
+6. **A class no document names stood under a root for a moment** (`presentation.spec.mjs`, UX-4, React host, Edge): the box
+   of a cut text again, `ex-full-text`, there only while the pointer rests on the cell, which one slow run gave it time to
+   do. The walk judges what its steps put on, and 114 more classes brought by the features since October had never been
+   met. ADR-0029 names them all now, and layer 1 reads the core's source for a class it does not name
+   (`packages/core/test/class-names.test.ts`): none of the features' own runs had been told.
 
 ## Still open
 
