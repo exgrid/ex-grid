@@ -20,6 +20,17 @@ public class ChartSpecTests
         Assert.True(points[1].Y!.Value.IsDecimal); // an integer is exact
     }
 
+    [Fact] // ADR-0811: one decimal written two ways is one value of a split, which a case cannot write
+    public void A_decimal_written_two_ways_is_one_value_of_a_split()
+    {
+        var table = ChartData.Of(("x", new object?[] { 1, 1, 2 }), ("y", new object?[] { 1, 2, 3 }), ("strike", new object?[] { 1.0m, 1.05m, 1.00m }));
+        var reading = ChartSpec.Read("""
+            { "version": 1, "axis": { "values": "numbers" },
+              "series": [ { "id": "d", "name": "D", "kind": "level", "data": "smile", "x": "x", "y": "y", "split": "strike" } ] }
+            """, h => table);
+        Assert.Equal([("1", 2), ("1.05", 1)], reading.Definition.Series.Select(s => (s.Name, s.Points.Count)));
+    }
+
     [Fact] // ADR-0320: a reference table refuses columns of different lengths
     public void A_table_refuses_columns_of_different_lengths() =>
         Assert.Throws<ArgumentException>(() => ChartData.Of(("a", new object?[] { 1 }), ("b", new object?[] { 1, 2 })));

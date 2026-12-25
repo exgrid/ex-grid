@@ -193,6 +193,12 @@ be drawn is refused with a sentence naming where and why
 ([ADR-0320](./docs/adr/0320-an-ai-draws-a-chart-by-writing-a-chart-spec-that-names-data-it-never-holds.md)).
 _Avoid_: chart config, chart JSON
 
+**Split**:
+A Chart Spec's naming of the column whose values each make a series of their own, so a long table, a row
+a date and desk, draws a line a desk. Each value's series keeps the value as its colour key
+([ADR-0811](./docs/adr/0811-a-chart-spec-splits-a-long-table-into-a-series-a-value-and-names-a-series-look.md)).
+_Avoid_: legend column, group by (nothing is aggregated), breakdown
+
 **Data Handle**:
 The name a host's capability gives a Snapshot it made, which a Chart Spec names instead of its values
 ([ADR-0320](./docs/adr/0320-an-ai-draws-a-chart-by-writing-a-chart-spec-that-names-data-it-never-holds.md)).

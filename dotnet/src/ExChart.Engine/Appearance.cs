@@ -45,10 +45,17 @@ public static class Appearance
     /// <summary>The colour slots the stylesheet defines unless a theme declares more.</summary>
     public const int DefaultColourSlots = 10;
 
+    /// <summary>The line patterns by name, in their slots' order: a line-style key that is one of them takes its slot (ADR-0811).</summary>
+    internal static readonly string[] LinePatterns = ["solid", "dashed", "dotted", "dashDotted"];
+
+    /// <summary>The marker shapes by name, in their slots' order: a marker key that is one of them takes its slot (ADR-0811).</summary>
+    internal static readonly string[] MarkerShapes = ["circle", "square", "diamond", "triangle"];
+
     /// <summary>
     /// Each series' look by its identity, and whether more colour keys than <paramref name="colourSlots"/>
-    /// made colours repeat. A series that sets no line-style key is solid; one that sets no marker key
-    /// takes a circle.
+    /// made colours repeat. A line-style key or a marker key that is a pattern's or a shape's own name
+    /// (<c>dashed</c>, <c>square</c>) takes that one, and any other the next. A series that sets no line-style key is
+    /// solid; one that sets no marker key takes a circle.
     /// </summary>
     public static (IReadOnlyDictionary<string, SeriesLook> Looks, bool ColoursRepeat) Of(ChartDefinition definition, int colourSlots = DefaultColourSlots)
     {
@@ -59,14 +66,16 @@ public static class Appearance
         var markers = new Dictionary<string, int>();
         static int Slot(Dictionary<string, int> table, string key) =>
             table.TryGetValue(key, out var i) ? i : table[key] = table.Count;
+        static int NamedSlot(string[] names, Dictionary<string, int> table, string key) =>
+            Array.IndexOf(names, key) is var named and >= 0 ? named : Slot(table, key) % names.Length;
         var looks = new Dictionary<string, SeriesLook>();
         foreach (var s in definition.Series)
         {
             var k = s.EffectiveKeys;
             looks[s.Id] = new SeriesLook(
                 Slot(colours, k.Colour) % colourSlots,
-                k.LineStyle is { } l ? Slot(lines, l) % LineStyles : 0,
-                k.Marker is { } m ? Slot(markers, m) % Markers : 0);
+                k.LineStyle is { } l ? NamedSlot(LinePatterns, lines, l) : 0,
+                k.Marker is { } m ? NamedSlot(MarkerShapes, markers, m) : 0);
         }
         return (looks, colours.Count > colourSlots);
     }

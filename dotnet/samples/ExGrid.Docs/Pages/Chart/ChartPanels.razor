@@ -26,6 +26,14 @@
             they do. Under MudBlazor the theme's Primary, Secondary and Tertiary colour the first three slots;
             Error, Warning, Success and Info never colour a series.
         </p>
+        <p>
+            A line style key and a marker key are given slots in the order they first appear, as a colour key is,
+            unless the key is the name of a look: <code>solid</code>, <code>dashed</code>, <code>dotted</code> or
+            <code>dashDotted</code> for a line, <code>circle</code>, <code>square</code>, <code>diamond</code> or
+            <code>triangle</code> for a marker. Such a key draws that look whatever the other series carry, so a limit
+            whose <code>LineStyleKey</code> is <code>dashed</code> is dashed on every chart (ADR-0811). A Chart Spec
+            says the same with <code>line</code> and <code>marker</code>.
+        </p>
     </DocsSection>
 
     <DocsSection Title="The legend">

@@ -7,6 +7,7 @@ import {
     JsonNumber, JsonTextError, decimalText, isJsonArray, isJsonObject, jsonMember, jsonMemberNames, jsonRawText, readJsonText, ticksOfTemporal,
     type JsonObject, type JsonValue, type SnapshotDecimal,
 } from '@ex-grid/data';
+import { linePatterns, markerShapes } from './appearance';
 import type { ChartData } from './chart-data';
 import type { ChartSource, ChartSourceAnswer } from './chart-source';
 import { dateOf, isoDate } from './day-numbers';
@@ -16,7 +17,7 @@ import type {
     AxisScale, AxisSide, AxisValues, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, IntervalBound, IntervalStyle,
     PointColour, PointDetail, PriceBar, SeriesInterval, SeriesKind, StepSide,
 } from './model';
-import { elementAt } from './must';
+import { elementAt, itemAt } from './must';
 import { SurfaceDefinition, checkZCode, surfaceWriter, type SurfaceAxisOptions, type SurfaceNode, type SurfaceTriangle } from './surface';
 import { ChartRefusedError, toNumber } from './values';
 
@@ -105,7 +106,7 @@ const triangleKeys = ['data', 'a', 'b', 'c'];
 const axisKeys = ['values', 'title', 'scale', 'packed', 'down', 'format'];
 const seriesKeys = [
     'id', 'name', 'kind', 'data', 'x', 'y', 'open', 'high', 'low', 'close', 'volume', 'label', 'panel', 'stack', 'total', 'sum', 'axis', 'fromZero', 'step', 'colour',
-    'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval', 'format',
+    'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval', 'format', 'split', 'line', 'marker', 'colourAs',
 ];
 const edgeKeys = ['data', 'from', 'to'];
 const colourKeys = ['column', 'scale', 'centre', 'title'];
@@ -125,6 +126,8 @@ const zScaleChoices: ReadonlyMap<string, AxisScale> = new Map([['proportional', 
 const sideChoices: ReadonlyMap<string, AxisSide> = new Map([['left', 'left'], ['right', 'right']]);
 const stepChoices: ReadonlyMap<string, StepSide> = new Map([['preceding', 'preceding'], ['following', 'following']]);
 const colourScaleChoices: ReadonlyMap<string, boolean> = new Map([['sequential', false], ['diverging', true]]);
+const lineChoices: ReadonlyMap<string, string> = new Map(linePatterns.map(p => [p, p]));
+const markerChoices: ReadonlyMap<string, string> = new Map(markerShapes.map(m => [m, m]));
 const intervalStyleChoices: ReadonlyMap<string, IntervalStyle> = new Map([['whiskers', 'whiskers'], ['band', 'band']]);
 
 /**
@@ -221,7 +224,7 @@ export async function readChartSpecThrough(text: string, sources: (handle: strin
 }
 
 // The keys a series read from a Chart Source may carry: its line, read from x and y (ADR-0344), and how it is written.
-const sourcedSeriesKeys = ['id', 'name', 'kind', 'data', 'x', 'y', 'panel', 'axis', 'fromZero', 'step', 'format'];
+const sourcedSeriesKeys = ['id', 'name', 'kind', 'data', 'x', 'y', 'panel', 'axis', 'fromZero', 'step', 'format', 'line', 'marker', 'colourAs'];
 // The kinds a thinned line stands for.
 const sourcedKinds = ['level', 'rateOverInterval', 'amountPerPeriod'];
 
@@ -278,6 +281,33 @@ interface GridValues {
     readonly kind: PlacedKind | undefined;
 }
 
+// The most series one `split` makes (ADR-0811).
+const mostSplit = 50;
+
+// The rows of one value of a `split`: the value as its series is named by it, and the rows in the table's order.
+interface SplitValue {
+    readonly value: string;
+    readonly rows: readonly number[];
+}
+
+// A series as the spec says it, before its split is drawn as a series a value and its look is chosen (ADR-0811).
+interface SeriesRead {
+    readonly series: ChartSeriesOptions;
+    readonly split: readonly SplitValue[] | undefined;
+    readonly line: string | undefined;
+    readonly marker: string | undefined;
+    readonly colourAs: string | undefined;
+    readonly sum: string | undefined;
+}
+
+// A series of the chart, and the path of the spec's series it was read from.
+interface PlacedSeries {
+    readonly series: ChartSeriesOptions;
+    readonly path: string;
+    /** The bar a walk asks to have added up after its last row (ADR-0751). */
+    readonly sum: string | undefined;
+}
+
 class Reader {
     readonly #tables: (handle: string) => ChartData | undefined;
     // A reader through Chart Sources is handed each series' answer, in the series' order (readChartSpecThrough).
@@ -286,8 +316,6 @@ class Reader {
     // A label axis' categories, in the order the data first shows them (ADR-0251).
     readonly #labels: string[] = [];
     readonly #labelIndex = new Map<string, number>();
-    // The bar each series asks to have added up after the last row, by the series' index (ADR-0751).
-    readonly #sums = new Map<number, string>();
 
     constructor(tables: (handle: string) => ChartData | undefined, answers?: readonly ChartSourceAnswer[]) {
         this.#tables = tables;
@@ -328,9 +356,7 @@ class Reader {
         if (!isJsonArray(seriesArray) || seriesArray.length === 0) {
             throw refuse('series', 'series is missing: a Chart Spec lists at least one series.');
         }
-        const read = seriesArray.map((s, i) => this.#series(s, i, values));
-        const rowLabels = new Set(this.#labels);
-        const series = read.map((own, i) => this.#summed(own, i, rowLabels));
+        const placed = this.#summed(placedSeries(seriesArray.map((s, i) => this.#series(s, `series[${String(i)}]`, values))));
         const notes = notesOf(root);
         const axisTitle = optionalString(axisElement, 'title', 'axis');
         const packed = optionalBool(axisElement, 'packed', 'axis');
@@ -348,18 +374,19 @@ class Reader {
         // A format code is refused at its own path (ADR-0810).
         defined('axis.format', () => { checkAxisCode(axis); });
         // Each series is checked on its own first, so a refusal names the series it belongs to.
-        for (let n = 0; n < series.length; n++) {
-            const own = elementAt(series, n);
-            const duplicate = series.findIndex(s => s.id === own.id);
-            if (duplicate < n) {
-                throw refuse(`series[${String(n)}].id`, `series[${String(n)}].id "${own.id}" is series[${String(duplicate)}]'s too: each series needs an identity of its own.`);
+        const first = new Map<string, string>();
+        for (const { series: own, path } of placed) {
+            const duplicate = first.get(own.id);
+            if (duplicate !== undefined) {
+                throw refuse(`${path}.id`, `${path}.id "${own.id}" is ${duplicate}'s too: each series needs an identity of its own.`);
             }
-            defined(`series[${String(n)}].format`, () => { checkSeriesCode(own); });
-            defined(`series[${String(n)}]`, () => new ChartDefinition({ axis, series: [own] }));
+            first.set(own.id, path);
+            defined(`${path}.format`, () => { checkSeriesCode(own); });
+            defined(path, () => new ChartDefinition({ axis, series: [own] }));
         }
         return new ChartSpecReading({
             title: title === undefined ? '' : title,
-            definition: defined('', () => new ChartDefinition({ axis, series, notes })),
+            definition: defined('', () => new ChartDefinition({ axis, series: placed.map(p => p.series), notes })),
         });
     }
 
@@ -531,17 +558,19 @@ class Reader {
         return surface;
     }
 
-    // A walk with the bar it asks for after the last row, which holds no value: the chart adds it up (ADR-0751).
-    #summed(series: ChartSeriesOptions, index: number, rowLabels: ReadonlySet<string>): ChartSeriesOptions {
-        const sum = this.#sums.get(index);
-        if (sum === undefined || series.points === undefined) {
-            return series;
-        }
-        if (rowLabels.has(sum)) {
-            const at = `series[${String(index)}].sum`;
-            throw refuse(at, `${at} "${sum}" is a row's label already: the bar added after the last row needs a name of its own.`);
-        }
-        return { ...series, points: [...series.points, { x: this.#labelled(sum), y: null, part: 'sum' }] };
+    // Each walk with the bar it asks for after its last row, which holds no value: the chart adds it up (ADR-0751).
+    #summed(placed: readonly PlacedSeries[]): readonly PlacedSeries[] {
+        const rowLabels = new Set(this.#labels);
+        return placed.map((own): PlacedSeries => {
+            const { series, path, sum } = own;
+            if (sum === undefined || series.points === undefined) {
+                return own;
+            }
+            if (rowLabels.has(sum)) {
+                throw refuse(`${path}.sum`, `${path}.sum "${sum}" is a row's label already: the bar added after the last row needs a name of its own.`);
+            }
+            return { ...own, series: { ...series, points: [...series.points, { x: this.#labelled(sum), y: null, part: 'sum' }] } };
+        });
     }
 
     // A label's position, one of its own from the first time it is met.
@@ -556,8 +585,7 @@ class Reader {
         return at;
     }
 
-    #series(s: JsonValue, number: number, values: AxisValues): ChartSeriesOptions {
-        const path = `series[${String(number)}]`;
+    #series(s: JsonValue, path: string, values: AxisValues): SeriesRead {
         if (!isJsonObject(s)) {
             throw refuse(path, `${path} is a JSON object.`);
         }
@@ -581,7 +609,17 @@ class Reader {
         }
         const label = optionalColumn(s, 'label', path, handle, table);
         const key = optionalColumn(s, 'key', path, handle, table);
+        const splitColumn = optionalColumn(s, 'split', path, handle, table);
+        if (splitColumn !== undefined) {
+            for (const [other, why] of splitRefuses) {
+                if (jsonMember(s, other) !== undefined) {
+                    throw refuse(`${path}.${other}`, `${path}.${other} is not said beside split: ${why}.`);
+                }
+            }
+        }
+        const split = splitColumn === undefined ? undefined : splitValues(table, splitColumn, `${path}.split`, handle);
         let points: readonly ChartPoint[] | undefined;
+        let sum: string | undefined;
         let bars: readonly PriceBar[] | undefined;
         if (kind === 'priceRange') {
             if (jsonMember(s, 'y') !== undefined) {
@@ -610,7 +648,8 @@ class Reader {
                 }
             }
             const y = requiredColumn(s, 'y', path, handle, table);
-            const total = this.#walkOf(s, number, kindText, values, handle, table);
+            const { total, sum: added } = walkOf(s, path, kindText, values, handle, table);
+            sum = added;
             const read: ChartPoint[] = [];
             for (let r = 0; r < rows; r++) {
                 const value = valueOf(cell(table, y, r, handle), `${path}.y`, handle, r);
@@ -695,7 +734,26 @@ class Reader {
         const fromZero = optionalBool(s, 'fromZero', path);
         const formatCode = optionalString(s, 'format', path);
         const step = jsonMember(s, 'step') === undefined ? 'preceding' : choice(s, 'step', path, stepChoices, 'which interval a step\'s point stands for');
-        return {
+        const line = jsonMember(s, 'line') === undefined ? undefined : choice(s, 'line', path, lineChoices, 'its line\'s pattern');
+        const drawnAsBars = kind === 'amount' || kind === 'change';
+        if (line !== undefined && drawnAsBars) {
+            throw refuse(`${path}.line`, `${path}.line is a line's pattern, and kind "${kindText}" is drawn as bars.`);
+        }
+        if (line !== undefined && (kind === 'priceRange' || (kind === 'observation' && edges === undefined))) {
+            throw refuse(`${path}.line`, `${path}.line is a line's pattern, and ${kind === 'priceRange' ? 'a priceRange' : 'an observation without edges'} draws none.`);
+        }
+        const marker = jsonMember(s, 'marker') === undefined ? undefined : choice(s, 'marker', path, markerChoices, 'its markers\' shape');
+        if (marker !== undefined && drawnAsBars) {
+            throw refuse(`${path}.marker`, `${path}.marker is a point's shape, and kind "${kindText}" is drawn as bars.`);
+        }
+        if (marker !== undefined && kind === 'priceRange') {
+            throw refuse(`${path}.marker`, `${path}.marker is a point's shape, and a priceRange draws candles.`);
+        }
+        const colourAs = optionalString(s, 'colourAs', path);
+        if (kind !== 'observation') {
+            this.#onePosition(positions, split, splitColumn, values, kindText, path, handle, answer === undefined);
+        }
+        const series: ChartSeriesOptions = {
             id, name, kind,
             ...(points === undefined ? {} : { points }),
             ...(bars === undefined ? {} : { bars }),
@@ -713,28 +771,29 @@ class Reader {
             ...(formatCode === undefined ? {} : { formatCode }),
             ...(answer === undefined ? {} : { thinned: answer.thinned }),
         };
+        return { series, split, line, marker, colourAs, sum };
     }
 
-    // What makes a series a walk (ADR-0751): the column that says which rows are totals, and the name of the bar the
-    // chart adds up after them.
-    #walkOf(s: JsonObject, number: number, kindText: string, values: AxisValues, handle: string, table: ChartData): string | undefined {
-        const path = `series[${String(number)}]`;
-        for (const key of ['total', 'sum']) {
-            if (kindText !== 'change' && jsonMember(s, key) !== undefined) {
-                throw refuse(`${path}.${key}`, `${path}.${key} belongs to a change, whose rows walk to one; a series of kind "${kindText}" has none.`);
+    // A line holds one value a position (ADR-0811): two rows at one are refused in the data's words, naming `split`,
+    // since a long table read without it is the usual cause.
+    #onePosition(positions: readonly number[], split: readonly SplitValue[] | undefined, column: string | undefined, values: AxisValues, kind: string,
+        path: string, handle: string, splittable: boolean): void {
+        const holds = `${/^[aeiou]/u.test(kind) ? 'an' : 'a'} ${kind} holds one value a position`;
+        for (const { value, rows } of split ?? [{ value: undefined, rows: positions.map((_, r) => r) }]) {
+            const seen = new Map<number, number>();
+            for (const r of rows) {
+                const x = elementAt(positions, r);
+                const before = seen.get(x);
+                if (before !== undefined) {
+                    const at = values === 'labels' ? elementAt(this.#labels, x) : writePlaced(x, values);
+                    const both = `${path}.x: rows ${String(before + 1)} and ${String(r + 1)} of "${handle}" both stand at ${at}`;
+                    throw refuse(`${path}.x`, value === undefined
+                        ? `${both}, and ${holds}: ${splittable ? 'name the column that tells such rows apart in split, or ' : ''}aggregate them first.`
+                        : `${both} with ${String(column)} "${value}", and ${holds}: split by a column that tells them apart, or aggregate them first.`);
+                }
+                seen.set(x, r);
             }
         }
-        const sum = optionalString(s, 'sum', path);
-        if (sum !== undefined) {
-            if (values !== 'labels') {
-                throw refuse(`${path}.sum`, `${path}.sum adds a bar after the last row, which only a labels axis has a place for: on ${values}, hand the total in as a row, and name its column in "total".`);
-            }
-            if (sum.trim() === '') {
-                throw refuse(`${path}.sum`, `${path}.sum is empty: it names the bar the chart adds after the last row, such as "Total".`);
-            }
-            this.#sums.set(number, sum);
-        }
-        return optionalColumn(s, 'total', path, handle, table);
     }
 
     #table(handle: string, path: string): ChartData {
@@ -766,6 +825,140 @@ class Reader {
         const expected = values === 'dates' ? 'a date' : values === 'numbers' ? 'a number' : 'a label';
         throw refuse(path, `${path}: row ${String(row + 1)} of "${handle}" holds "${cellText(value)}", but the axis is ${values} and needs ${expected}.`);
     }
+}
+
+// What makes a series a walk (ADR-0751): the column that says which rows are totals, and the name of the bar the
+// chart adds up after them.
+function walkOf(s: JsonObject, path: string, kindText: string, values: AxisValues, handle: string, table: ChartData):
+    { readonly total: string | undefined; readonly sum: string | undefined } {
+    for (const key of ['total', 'sum']) {
+        if (kindText !== 'change' && jsonMember(s, key) !== undefined) {
+            throw refuse(`${path}.${key}`, `${path}.${key} belongs to a change, whose rows walk to one; a series of kind "${kindText}" has none.`);
+        }
+    }
+    const sum = optionalString(s, 'sum', path);
+    if (sum !== undefined) {
+        if (values !== 'labels') {
+            throw refuse(`${path}.sum`, `${path}.sum adds a bar after the last row, which only a labels axis has a place for: on ${values}, hand the total in as a row, and name its column in "total".`);
+        }
+        if (sum.trim() === '') {
+            throw refuse(`${path}.sum`, `${path}.sum is empty: it names the bar the chart adds after the last row, such as "Total".`);
+        }
+    }
+    return { total: optionalColumn(s, 'total', path, handle, table), sum };
+}
+
+// What a split is not said beside, and why (ADR-0811).
+const splitRefuses: readonly (readonly [key: string, why: string])[] = [
+    ['edges', 'an edge joins nodes of one series'],
+    ['colour', 'each value of the split has a colour of its own'],
+    ['size', 'each value would be drawn on a size scale of its own'],
+];
+
+// A split column's values in the order the data first shows them, each with its rows (ADR-0811).
+function splitValues(table: ChartData, column: string, path: string, handle: string): readonly SplitValue[] {
+    const values = new Map<string, number[]>();
+    for (let r = 0; r < table.rowCount; r++) {
+        const value = splitText(cell(table, column, r, handle), path, handle, r);
+        const rows = values.get(value);
+        if (rows === undefined) {
+            values.set(value, [r]);
+        } else {
+            rows.push(r);
+        }
+    }
+    if (values.size > mostSplit) {
+        throw refuse(path, `${path}: "${column}" of "${handle}" holds ${String(values.size)} values, and a split draws at most ${String(mostSplit)} series: name a column of fewer values, or narrow the rows first.`);
+    }
+    return [...values].map(([value, rows]) => ({ value, rows }));
+}
+
+// A split's value as its series is named by it: a date as its day, a decimal without the zeros that write the same
+// number another way, and a missing or empty one `(blank)`, as ExPivot names it.
+function splitText(value: unknown, path: string, handle: string, row: number): string {
+    const date = temporalDate(value);
+    if (date !== undefined) {
+        if (date.ticks % ticksPerDay !== 0n) {
+            throw refuse(path, `${path}: row ${String(row + 1)} of "${handle}" holds ${cellText(value)}, a time of day; a split's values are text, numbers, days, or true and false.`);
+        }
+        return isoDate(dateOf(Number(date.ticks / ticksPerDay)));
+    }
+    const text = cellText(value);
+    const same = asDecimal(value) !== undefined && text.includes('.') ? text.replace(/\.?0+$/u, '') : text;
+    return same === '' ? '(blank)' : same;
+}
+
+// The chart's series: each the spec names, a split one as a series a value, with its look (ADR-0811).
+function placedSeries(read: readonly SeriesRead[]): readonly PlacedSeries[] {
+    const splitIn = new Map<string, number>();
+    return read.flatMap(({ series, split, line, marker, colourAs, sum }, i): readonly PlacedSeries[] => {
+        const path = `series[${String(i)}]`;
+        if (split === undefined) {
+            const colour = colourAs === undefined ? series.id : colourOfSeries(read, colourAs, path);
+            const keys = { colour, ...(line === undefined ? {} : { lineStyle: line }), ...(marker === undefined ? {} : { marker }) };
+            return [{ path, sum, series: colourAs === undefined && line === undefined && marker === undefined ? series : { ...series, keys } }];
+        }
+        if (colourAs !== undefined) {
+            throw refuse(`${path}.colourAs`, `${path}.colourAs is not said beside split: each value of the split has a colour of its own.`);
+        }
+        const drawnAsBars = series.kind === 'amount' || series.kind === 'change';
+        // The panel's splits of bars are counted apart from its others: a bar and a line of one colour are told apart.
+        const among = `${drawnAsBars ? 'bars' : 'lines'}/${series.panel === undefined ? '' : series.panel}`;
+        const before = splitIn.get(among);
+        const nth = before === undefined ? 0 : before;
+        splitIn.set(among, nth + 1);
+        const lineStyle = !drawnAsBars && line === undefined && nth > 0 ? elementAt(linePatterns, nth % linePatterns.length) : line;
+        // No rows, as where a Board checks a spec against what its inputs declare: the series stands, with no points.
+        if (split.length === 0) {
+            return [{ path, sum, series }];
+        }
+        return split.map(({ value, rows }) => {
+            const shape = marker === undefined && series.kind === 'observation' ? value : marker;
+            const fullName = `${series.name} · ${value}`;
+            // A bar has no pattern to tell a second split's from the first's by, so its values have colours of their own.
+            const colour = drawnAsBars && nth > 0 ? fullName : value;
+            return {
+                path,
+                sum,
+                series: {
+                    ...rowsOf(series, rows),
+                    id: `${series.id}/${value}`,
+                    name: read.length === 1 ? value : fullName,
+                    keys: { colour, ...(lineStyle === undefined ? {} : { lineStyle }), ...(shape === undefined ? {} : { marker: shape }) },
+                },
+            };
+        });
+    });
+}
+
+// The colour key of the series `id` names, for one that takes its colour (ADR-0811).
+function colourOfSeries(read: readonly SeriesRead[], id: string, path: string): string {
+    const at = `${path}.colourAs`;
+    const other = read.find(r => r.series.id === id);
+    if (other === undefined) {
+        throw refuse(at, `${at} "${id}" is no series of this chart: it names the id of the series whose colour it takes, one of ${read.map(r => r.series.id).join(', ')}.`);
+    }
+    if (other.split !== undefined) {
+        throw refuse(at, `${at} "${id}" is a split series, whose values each have a colour of their own.`);
+    }
+    if (other.colourAs !== undefined) {
+        throw refuse(at, `${at} "${id}" takes its own colour from "${other.colourAs}": name the series whose colour it is.`);
+    }
+    return other.series.id;
+}
+
+// A series over some of its rows: everything it holds one of a row goes with the row.
+function rowsOf(s: ChartSeriesOptions, rows: readonly number[]): ChartSeriesOptions {
+    const pick = <T>(of: readonly T[]): T[] => rows.map(r => itemAt(of, r));
+    const bounds = (iv: SeriesInterval): SeriesInterval => ({ ...iv, bounds: pick(iv.bounds) });
+    return {
+        ...s,
+        ...(s.points === undefined ? {} : { points: pick(s.points) }),
+        ...(s.bars === undefined ? {} : { bars: pick(s.bars) }),
+        ...(s.interval === undefined ? {} : { interval: bounds(s.interval) }),
+        ...(s.xInterval === undefined ? {} : { xInterval: bounds(s.xInterval) }),
+        ...(s.details === undefined ? {} : { details: s.details.map(d => ({ ...d, values: pick(d.values) })) }),
+    };
 }
 
 function notesOf(root: JsonObject): string[] {
