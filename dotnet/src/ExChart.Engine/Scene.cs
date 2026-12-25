@@ -272,6 +272,9 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     /// <summary>Its circles, one a position; none for a chart with axes, or where they do not fit.</summary>
     public EquatableList<PlacedCircle> Circles { get; init; } = EquatableList<PlacedCircle>.Empty;
 
+    /// <summary>Its series as rows of colours, or null for a chart read by height (ADR-0906).</summary>
+    public PlacedHeatMap? HeatMap { get; init; }
+
     /// <summary>Whether a visible series is an Observation: the pointer then finds the nearest mark, and a drag narrows both axes (ADR-0290).</summary>
     public bool Scatter { get; init; }
 
@@ -372,6 +375,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         legend ??= LegendPlacement.Default;
         if (definition.Round is { } shape)
             return RoundScene(definition, shape, metrics, view, legend);
+        if (definition.HeatMap is { } heat)
+            return HeatScene(definition, heat, metrics, view, style);
         var usual = UsualRoom(metrics);
         var (scene, end) = LayOut(definition, metrics, view, style, independentScales, legend, usual);
         // Laid out once more where a label did not fit beside the plot (ADR-0810). A narrower plot changes no tick's
@@ -456,26 +461,12 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         if (visible.Count > 0 && positions.Count == 0)
             notes.Add($"No series has a point between {axis.WritePoint(from)} and {axis.WritePoint(to)}.");
 
-        // On packed sessions a date tick (a month's start) stands at the first session on or after it (ADR-0301).
         var sessions = SessionsOf(axis, slots, from);
-        Func<double, double> sessionAt = sessions is null ? x => x : x =>
-        {
-            var i = Array.BinarySearch(sessions.Shown, x);
-            if (i < 0) i = ~i;
-            return i < sessions.Shown.Length ? sessions.Shown[i] : double.NaN;
-        };
+        var sessionAt = AtSession(sessions);
         Func<double, double> tickMap = x => map(sessionAt(x));
         var named = axis.Values == AxisValues.Labels;
-        var groups = AxisGroups.Of(axis, named ? slots.Keys.Order().ToList() : []);
-        var levels = AxisGroups.Levels(groups);
-        var xTicks = lain is not null ? BesideTicks(axis, style, from, to, points, slots, forward, metrics.EffectiveTextWidth, lh, lain.Names)
-            : named ? TickLayout.Names(slots.Keys.Order().Select(i => (i, axis.Labels[(int)i])).ToList(), style.Angle, map, metrics.EffectiveTextWidth, lh, metrics.Width, metrics.Height / 3)
-            : TickLayout.Horizontal(axis, style, from, to, points, tickMap, sessions, metrics.EffectiveTextWidth, lh, 4);
-        var xGroups = xTicks.OfDays ? AxisGroups.PlaceDays(from, to, map, sessions?.Shown, plotLeft, plotWidth, metrics.EffectiveTextWidth, xTicks.Depth + lh / 2, GroupGap)
-            : AxisGroups.Place(groups, plotLeft, plotWidth / Math.Max(1, slots.Count), metrics.EffectiveTextWidth, lain is null
-            ? (level, length) => (xTicks.Depth + lh / 2 + (levels - 1 - level) * GroupLevel * lh, Math.Max(0, length - GroupGap))
-            : (level, length) => (lain.Groups[level].Away, length < lh ? null : lain.Groups[level].Widest));
-        var ticksBand = xTicks.Depth + lh / 2 + (xTicks.OfDays ? 1 : levels) * GroupLevel * lh;
+        var (xTicks, xGroups, ticksBand) = lain is null ? TicksUnder(axis, style, from, to, points, slots, map, tickMap, sessions, (plotLeft, plotWidth), metrics)
+            : TicksBeside(axis, style, from, to, points, slots, forward, (plotLeft, plotWidth), lain, metrics);
 
         var rows = RowsWithin(lain is null ? plotWidth : lain.Width);
         double Band(int i) => BandOf(rows[i].Count);
@@ -934,6 +925,107 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         };
     }
 
+    // A chart whose series are rows of colours (ADR-0906): their names at its left, the colour bar at its right, and the positions' axis under them.
+    private static ChartScene HeatScene(ChartDefinition definition, HeatMap heat, ChartMetrics metrics, ChartView view, AxisStyle style)
+    {
+        var (looks, _) = Appearance.Of(definition, metrics.ColourSlots);
+        var lh = metrics.LineHeight;
+        var pad = metrics.Padding;
+        Func<string, double> textWidth = metrics.EffectiveTextWidth;
+        var dpr = metrics.DevicePixelRatio;
+        var notes = new List<string>(definition.Notes);
+        notes.AddRange(Unmatched(definition, view));
+        var names = VisibleOf(definition, view).ConvertAll(s => TickLayout.Cut(s.Name, metrics.Width * WidestNames, textWidth));
+        var scale = HeatMaps.ScaleOf(heat, definition.Series);
+        var code = definition.Series.Count == 0 ? null : TickWriting.SharedCode(definition.Series, definition.Series[0].Panel, AxisSide.Left);
+        EquatableList<KeyTick> KeyTicks(Box box) => scale.Run is { } run ? HeatMaps.Ticks(run, heat.Centre, box, lh, code) : EquatableList<KeyTick>.Empty;
+        // What the bar's labels take is known before the bar stands.
+        var keyWidth = scale.Run is null ? 0
+            : PointScales.BarWidth + lh / 3 + KeyTicks(new Box(0, 0, PointScales.BarWidth, metrics.Height)).Select(t => textWidth(t.Label)).DefaultIfEmpty(0).Max();
+        var (axis, visible, from, to, plotLeft, plotWidth, _, _) = Frame(definition, metrics, view,
+            new AxisRoom(names.Select(textWidth).DefaultIfEmpty(0).Max() + (names.Count == 0 ? 0 : lh / 2), 0, keyWidth == 0 ? 0 : keyWidth + lh), null);
+        if (view.Scale == AxisScale.Logarithmic)
+            notes.Add("The axis across stays proportional: each column of a heat map is a step of its own units.");
+        if (view.YScale == AxisScale.Logarithmic)
+            notes.Add("A heat map has no vertical axis to be logarithmic.");
+
+        var categories = axis.EffectiveScale == AxisScale.Categories;
+        var slots = CategorySlots(axis, from, to);
+        var step = HeatMaps.StepOf(definition.Series);
+        // Half a step is kept at each end, where the first and the last column reach past their positions; a bin's edges are the range's own.
+        var inset = categories || axis.BinWidth is not null || step is not { } apart || to == from ? 0 : plotWidth * apart / 2 / (to - from + apart);
+        var map = PositionMap(axis, slots, from, to, plotLeft, plotWidth, inset);
+        var points = visible.SelectMany(s => s.Points.Select(p => p.X)).ToHashSet();
+        var shown = (categories ? slots.Keys.Order() : points.Where(x => x >= from && x <= to).Order()).ToArray();
+        if (visible.Count > 0 && shown.Length == 0)
+            notes.Add($"No series has a point between {axis.WritePoint(from)} and {axis.WritePoint(to)}.");
+        // A date's tick stands at the first column of its step, and never between two, and a number's names a column where it is as wide as a line of text.
+        var sessions = categories || axis.Values != AxisValues.Dates ? SessionsOf(axis, slots, from) : new Sessions(shown, points.Where(x => x < from).Select(x => (double?)x).Max());
+        var sessionAt = AtSession(sessions);
+        var wide = step is { } width && plotWidth * width / (to - from + width) >= lh;
+        var named = axis.Values == AxisValues.Numbers && !categories && axis.BinWidth is null && axis.Named.Count == 0 && style.Placement == TickPlacement.Auto && wide;
+        var (ticks, groups, band) = TicksUnder(axis, named ? style with { Placement = TickPlacement.EveryPoint } : style, from, to, points, slots, map, x => map(sessionAt(x)), sessions,
+            (plotLeft, plotWidth), metrics);
+        var unwritten = ticks.Ticks.Count + groups.Count - ticks.Labelled - groups.Count(g => g.Label is not null);
+        if (axis.Values == AxisValues.Labels && unwritten > 0)
+            notes.Add($"{Grouped(unwritten)} of {Grouped(ticks.Ticks.Count + groups.Count)} names do not fit under the plot; the tooltip says each.");
+
+        var title = scale.Run is null || string.IsNullOrWhiteSpace(heat.Title) ? null : TickLayout.Cut(heat.Title, metrics.Width - 2 * pad, textWidth);
+        var top = pad + (title is null ? 0 : lh * 1.5);
+        var plot = new Box(plotLeft, top, plotWidth, Math.Max(1, metrics.Height - pad - band - top));
+        var tops = HeatMaps.Rows(visible.Count, plot, dpr);
+        var columns = tops is null ? [] : HeatMaps.Columns(new HeatMaps.Span(shown, categories, axis.BinWidth, step, map, plot, dpr));
+        var parted = tops is not null && HeatMaps.Parted(tops, columns);
+        if (tops is null)
+            notes.Add($"The {Grouped(visible.Count)} rows do not fit; hide some or make the chart taller.");
+        var written = tops is null ? null
+            : TickLayout.Fit(names.Select((name, i) => ((double)i, name)).ToList(), 0, i => (tops[(int)i].Top + tops[(int)i].Bottom) / 2, _ => lh, lh, 0);
+        if (written is not null && written.Labelled < names.Count)
+            notes.Add($"{Grouped(names.Count - written.Labelled)} of {Grouped(names.Count)} names do not fit beside the plot; the tooltip says each.");
+        var rows = tops is null ? [] : visible.Select((s, i) => new HeatRow(s.Id, written!.Ticks[i].Label, tops[i].Top, tops[i].Bottom - tops[i].Top)).ToList();
+        var (asked, left) = (0, 0);
+        var bars = Bars.Of(visible.Where(s => s.Kind == SeriesKind.Amount), []);
+        var cells = rows.SelectMany((row, i) =>
+        {
+            var s = visible[i];
+            var drawn = new SeriesDrawing([], []) { Bars = s.Kind == SeriesKind.Amount ? bars[s.Id] : [] };
+            var texts = PointLabelling.Of(s, definition.Axis, drawn, false, null, true, null, from, to, _ => true).ToDictionary(l => l.Point, l => l.Text);
+            asked += texts.Count;
+            left += texts.Count;
+            return HeatMaps.Cells(s, columns, scale).Select((cell, c) =>
+            {
+                if (cell.Count > 1 || !texts.TryGetValue(cell.Point, out var text) || row.Height < PointLabelling.LabelHeight(lh) || columns[c].Width < textWidth(text) + lh / 3)
+                    return cell;
+                left--;
+                return cell with { Label = text };
+            });
+        }).ToEquatableList();
+        if (left > 0)
+            notes.Add($"{Grouped(left)} of {Grouped(asked)} values do not fit in their cells; the tooltip says each.");
+        var empty = cells.Count(c => c.Band is null);
+        if (empty > 0)
+            notes.Add($"{(empty == 1 ? "1 cell has" : $"{Grouped(empty)} cells have")} no value{(parted ? ", crossed by a thin line" : " and no colour")}.");
+        if (columns.Exists(c => c.From != c.To))
+            notes.Add($"The columns are narrower than a pixel: of the values that share one, the {(heat.Centre is { } centre ? $"farthest from {TickWriting.Within(centre, 0, code)}" : "highest")} is shown.");
+
+        var right = metrics.Width - pad;
+        var keyX = right - keyWidth;
+        var over = title is not null && textWidth(title) > keyWidth;
+        var bar = new Box(keyX, top, PointScales.BarWidth, Math.Min(10 * lh, plot.Height));
+        var panels = definition.Series.Take(1).Select(s => new PanelScene(s.Panel, plot, null, null, null, visible.Select(v => new SeriesPiece(v.Id, v.Name, v.EffectiveKeys, looks[v.Id], v.Kind, v.Interpolated,
+            EquatableList<EquatableList<DrawnPoint>>.Empty, EquatableList<DrawnMarker>.Empty, EquatableList<(double, double)>.Empty, EquatableList<PixelSummary>.Empty)).ToEquatableList(), EquatableList<LegendEntry>.Empty));
+        return new ChartScene(panels.ToEquatableList(), ticks.Ticks.Select(t => (t.Position, map(sessionAt(t.Position)), t.Label)).Where(t => double.IsFinite(t.Item2)).ToEquatableList(), from, to,
+            notes.ToEquatableList(), columns.Select(c => (c.From, c.X + c.Width / 2)).ToEquatableList())
+        {
+            HeatMap = new PlacedHeatMap(rows.ToEquatableList(), columns.ToEquatableList(), cells, heat.Centre is not null, parted, scale.Run is not { } run ? null
+                : new HeatKey(title, over ? right : keyX, over ? HeatTitleAnchor.End : HeatTitleAnchor.Start, run.From, run.To, KeyTicks(bar), bar)),
+            XTitle = axis.Title,
+            XAngle = ticks.Angle,
+            XGroups = groups,
+            XInset = inset,
+        };
+    }
+
     // The room at the plot's right that keeps the last tick's label in the chart (ADR-0816): what stands there now, and as much more as a plot
     // narrower by it draws the label back. A label at an angle ends at its tick.
     private static double LastTicksRoom(ChartScene scene, double plotLeft, double plotWidth, double now, ChartMetrics m)
@@ -992,7 +1084,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     {
         var axis = AxisOf(definition, view);
         var keys = LegendKeys(definition.Series);
-        var visible = definition.Series.Where(s => !view.Hidden.Contains(s.Id) && !view.Hidden.Contains(keys[s.Id])).ToList();
+        var visible = VisibleOf(definition, view);
         var (from, to) = Domain(axis, visible, view);
         var pad = metrics.Padding;
         var column = legend?.Position is LegendPosition.Left or LegendPosition.Right && definition.Series.Count > 0
@@ -1005,6 +1097,12 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         var plotWidth = Math.Max(1, plotRight - plotLeft);
         return (axis, visible, from, to, plotLeft, plotWidth, (int)Math.Ceiling(plotWidth * metrics.DevicePixelRatio),
             (legend?.Position == LegendPosition.Left ? column : 0, legend?.Position == LegendPosition.Right ? column : 0));
+    }
+
+    private static List<ChartSeries> VisibleOf(ChartDefinition definition, ChartView view)
+    {
+        var keys = LegendKeys(definition.Series);
+        return definition.Series.Where(s => !view.Hidden.Contains(s.Id) && !view.Hidden.Contains(keys[s.Id])).ToList();
     }
 
     // The axis as the viewer switched it (ADR-0251). A Number or Date axis drawn as categories with
@@ -1025,7 +1123,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             return axis;
         if (scale == AxisScale.Categories && d.Series.Any(s => s.Sampler is not null || s.Kind == SeriesKind.Observation))
             return axis;
-        if (scale == AxisScale.Logarithmic && (axis.Values != AxisValues.Numbers || axis.BinWidth is not null
+        if (scale == AxisScale.Logarithmic && (axis.Values != AxisValues.Numbers || d.HeatMap is not null || axis.BinWidth is not null
                 || d.Series.Any(s => s.Points.Any(p => !(p.X > 0)) || s.Sampler is { From: <= 0 } || LowBound(s.XInterval) is not null)))
             return axis;
         if (scale == AxisScale.Categories && axis.Named.Count == 0)
@@ -1293,6 +1391,43 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         string Said(double position, string label) => ticks.OfDays ? Moments.Text(position, axis.Clock) : label;
         return ticks with { OfDays = false, Ticks = ticks.Ticks.Select(t => t.Label is { } label ? t with { Label = TickLayout.Cut(Said(t.Position, label), widest, textWidth) } : t).ToList() };
     }
+
+    // Those under the plot, which `along` starts and is as long as, with the groups or the days that stand past them, and how much of the chart they take.
+    private static (AxisTicks Ticks, EquatableList<PlacedGroup> Groups, double Band) TicksUnder(ChartAxis axis, AxisStyle style, double from, double to, IReadOnlyCollection<double> points,
+        Dictionary<double, int> slots, Func<double, double> map, Func<double, double> tickMap, Sessions? sessions, (double Start, double Length) along, ChartMetrics m)
+    {
+        var lh = m.LineHeight;
+        var named = axis.Values == AxisValues.Labels;
+        var groups = AxisGroups.Of(axis, named ? slots.Keys.Order().ToList() : []);
+        var levels = AxisGroups.Levels(groups);
+        var ticks = named ? TickLayout.Names(slots.Keys.Order().Select(i => (i, axis.Labels[(int)i])).ToList(), style.Angle, map, m.EffectiveTextWidth, lh, m.Width, m.Height / 3)
+            : TickLayout.Horizontal(axis, style, from, to, points, tickMap, sessions, m.EffectiveTextWidth, lh, 4);
+        return (ticks, ticks.OfDays
+            ? AxisGroups.PlaceDays(from, to, map, axis.EffectiveScale == AxisScale.Categories ? sessions?.Shown : null, along.Start, along.Length, m.EffectiveTextWidth, ticks.Depth + lh / 2, GroupGap)
+            : AxisGroups.Place(groups, along.Start, along.Length / Math.Max(1, slots.Count), m.EffectiveTextWidth,
+                (level, length) => (ticks.Depth + lh / 2 + (levels - 1 - level) * GroupLevel * lh, Math.Max(0, length - GroupGap))), GroupsBand(ticks, levels, lh));
+    }
+
+    // Those beside the plots of a down axis (ADR-0753).
+    private static (AxisTicks Ticks, EquatableList<PlacedGroup> Groups, double Band) TicksBeside(ChartAxis axis, AxisStyle style, double from, double to, IReadOnlyCollection<double> points,
+        Dictionary<double, int> slots, Func<double, double> map, (double Start, double Length) along, LaidDown lain, ChartMetrics m)
+    {
+        var lh = m.LineHeight;
+        var groups = AxisGroups.Of(axis, axis.Values == AxisValues.Labels ? slots.Keys.Order().ToList() : []);
+        var ticks = BesideTicks(axis, style, from, to, points, slots, map, m.EffectiveTextWidth, lh, lain.Names);
+        return (ticks, AxisGroups.Place(groups, along.Start, along.Length / Math.Max(1, slots.Count), m.EffectiveTextWidth,
+            (level, length) => (lain.Groups[level].Away, length < lh ? null : lain.Groups[level].Widest)), GroupsBand(ticks, AxisGroups.Levels(groups), lh));
+    }
+
+    private static double GroupsBand(AxisTicks ticks, int levels, double lineHeight) => ticks.Depth + lineHeight / 2 + (ticks.OfDays ? 1 : levels) * GroupLevel * lineHeight;
+
+    // The map of an axis' ticks: on packed sessions a date tick (a month's start) stands at the first session on or after it (ADR-0301).
+    private static Func<double, double> AtSession(Sessions? sessions) => sessions is null ? x => x : x =>
+    {
+        var i = Array.BinarySearch(sessions.Shown, x);
+        if (i < 0) i = ~i;
+        return i < sessions.Shown.Length ? sessions.Shown[i] : double.NaN;
+    };
 
     // The dates an axis spaces evenly, in order; null for any other axis.
     private static Sessions? SessionsOf(ChartAxis axis, Dictionary<double, int> slots, double from) =>

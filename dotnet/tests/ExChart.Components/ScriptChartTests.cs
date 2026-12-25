@@ -418,6 +418,16 @@ public class ScriptChartTests : BunitContext
         Assert.Equal("donut", Parsed(ChartWire.Definition(chart with { Round = RoundShape.Donut }).Json).GetProperty("round").GetString());
     }
 
+    [Fact] // ADR-0906: the browser half is told that a chart is read by colour, what its colours part at and what they are, and that any other is read by height
+    public void How_a_chart_is_read_by_colour_reaches_the_browser_half()
+    {
+        var chart = new ChartDefinition(ChartAxis.Numbers("Day"), [ChartSeries.Of("a", "Rates", SeriesKind.Amount, [P(0, 1), P(1, -2)])]);
+        JsonElement Sent(HeatMap? heat) => Parsed(ChartWire.Definition(chart with { HeatMap = heat }).Json).GetProperty("heatMap");
+        Assert.Equal(JsonValueKind.Null, Sent(null).ValueKind);
+        Assert.Equal("""{"centre":0,"title":"P&L"}""", Sent(new HeatMap { Centre = 0, Title = "P&L" }).GetRawText().Replace("\\u0026", "&", StringComparison.Ordinal));
+        Assert.Equal("""{"centre":null,"title":null}""", Sent(new HeatMap()).GetRawText());
+    }
+
     [Fact] // ADR-0815: an Event Mark crosses member for member, each it does not give as null
     public void Event_marks_cross_member_for_member()
     {

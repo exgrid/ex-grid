@@ -23,14 +23,15 @@ import { defined, elementAt } from '../must';
 import { roundHalfToEven, roundToDigits } from '../numbers';
 import { chartCsvWide, chartTable, type ChartTable } from '../csv';
 import { eventMarkAt, type EventStrip } from '../event-marks';
-import { readingAt, readingOfEdge, readingOfEvents, readingOfMark, readingOfSlice, type ChartReading } from '../reading';
+import { readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfMark, readingOfSlice, type ChartReading } from '../reading';
+import { cellAt, type PlacedHeatMap } from '../heat-map';
 import { pointedAt, pointedSlices, sliceAt } from '../round';
 import { buildScene, isInArea, legendMembers, positionAt, valueAt, type ChangeWords, type ChartScene, type LegendPlacement } from '../scene';
 import { chartSummary } from '../summary';
 import type { AxisStyle } from '../ticks';
 import { labelName } from '../values';
 import { ChartSlot, checkedChartChrome, type ChartChrome, type ChartCommand, type ChartFiltersSlotContext, type ChartMenuSlotContext, type ChartToolbarSlotContext } from './chart-chrome';
-import { bandMarkup, drawingParts, guideMarkup, sliceGuideMarkup, tooltipMarkup, type DrawingPart, type GuideDot, type TooltipPlace } from './chart-drawing';
+import { bandMarkup, cellGuideMarkup, drawingParts, guideMarkup, sliceGuideMarkup, tooltipMarkup, type DrawingPart, type GuideDot, type TooltipPlace } from './chart-drawing';
 import { fileName, mediaType, paintPng, save, screenTheme, svgFile, type ChartFileFormat } from './chart-files';
 import { chartWord, chartWordIds, type ChartLabel } from './chart-words';
 import { readEnd, writeEnd } from './range-text';
@@ -556,7 +557,7 @@ export class ChartElement {
 
         const scene = this.#scene;
         if (definitionChanged || !alike(previous.positions, scene.positions) || !alike(previous.marks, scene.marks)
-            || !alike(previous.edgeMarks, scene.edgeMarks) || !alike(previous.circles, scene.circles) || !alike(previous.eventStrip, scene.eventStrip) || !alike(previous.panels.map(p => p.plot), scene.panels.map(p => p.plot))) {
+            || !alike(previous.edgeMarks, scene.edgeMarks) || !alike(previous.circles, scene.circles) || !alike(previous.heatMap, scene.heatMap) || !alike(previous.eventStrip, scene.eventStrip) || !alike(previous.panels.map(p => p.plot), scene.panels.map(p => p.plot))) {
             this.#version += 1;
             this.#clearPointer();
             // A pointer at rest is read against the drawing now shown, as the Razor component's script re-reported it.
@@ -633,6 +634,10 @@ export class ChartElement {
             this.#readSlice(index);
             return;
         }
+        if (scene.heatMap !== null) {
+            this.#readCell(index);
+            return;
+        }
         if (index < 0 || index >= scene.positions.length || panel < 0 || panel >= scene.panels.length) {
             this.#clearPointer();
             return;
@@ -656,6 +661,20 @@ export class ChartElement {
         this.#pointerPanel = 0;
         this.#readingY = 0;
         this.#reading = readingOfSlice(this.#options.definition, this.#scene, index);
+        this.#dots = [];
+    }
+
+    // On a heat map the pointer is over a cell (ADR-0906).
+    #readCell(index: number): void {
+        const scene = this.#scene;
+        if (scene.heatMap === null || index < 0 || index >= scene.heatMap.cells.length) {
+            this.#clearPointer();
+            return;
+        }
+        this.#pointerIndex = index;
+        this.#pointerPanel = 0;
+        this.#readingY = 0;
+        this.#reading = readingOfCell(this.#options.definition, scene, index);
         this.#dots = [];
     }
 
@@ -786,6 +805,10 @@ export class ChartElement {
         if (this.#scene.round !== null) {
             return sliceAt(this.#scene.circles, point.x, point.y);
         }
+        if (this.#scene.heatMap !== null) {
+            // A drag reaches over the space between two columns and past the plot's edge.
+            return cellAt(this.#scene.heatMap, point.x, point.y, this.#press !== null);
+        }
         return this.#scene.scatter ? this.#nearestMark(point) : this.#nearest(this.#laid(point).x);
     }
 
@@ -884,7 +907,7 @@ export class ChartElement {
             this.#dragAt = null;
             return;
         }
-        if (index < 0 || (scene.round === null && index >= scene.positions.length)) {
+        if (index < 0 || (scene.round === null && scene.heatMap === null && index >= scene.positions.length)) {
             return;
         }
         this.#press = { version: this.#version, index };
@@ -938,6 +961,13 @@ export class ChartElement {
             }
             return;
         }
+        if (scene.heatMap !== null) {
+            this.#paintPointer();
+            if (press.version === this.#version && index >= 0) {
+                this.#releaseCell(scene.heatMap, press.index, index);
+            }
+            return;
+        }
         if (press.version !== this.#version || index < 0 || index >= scene.positions.length) {
             this.#paintPointer();
             return;
@@ -965,7 +995,31 @@ export class ChartElement {
         const a = elementAt(scene.positions, Math.min(press.index, index))[0];
         const b = elementAt(scene.positions, Math.max(press.index, index))[0];
         // Numbers rise on a down axis (ADR-0753), so the first in pixels is not always the lesser.
-        const [from, to] = [Math.min(a, b), Math.max(a, b)];
+        this.#narrow(Math.min(a, b), Math.max(a, b));
+    }
+
+    // A press let go on a heat map (ADR-0906): on its own cell a click, on another column a range, and on another row of its own column nothing.
+    #releaseCell({ rows, columns, cells }: PlacedHeatMap, pressed: number, index: number): void {
+        const [a, b] = [pressed % columns.length, index % columns.length];
+        if (a !== b) {
+            this.#narrow(elementAt(columns, Math.min(a, b)).from, elementAt(columns, Math.max(a, b)).to);
+            return;
+        }
+        const { point } = elementAt(cells, index);
+        const { from, to } = elementAt(columns, b);
+        if (pressed !== index || point < 0) {
+            return;
+        }
+        if (from === to) {
+            this.#options.onPointClick?.({ seriesId: elementAt(rows, Math.floor(index / columns.length)).seriesId, position: from });
+        } else {
+            // A cell of several positions stands for no one row: a click narrows to them, as on a merged candle (ADR-0302).
+            this.#narrow(from, to);
+        }
+    }
+
+    // Narrows the chart to the positions from one to another.
+    #narrow(from: number, to: number): void {
         const { binWidth } = this.#options.definition.axis;
         // From bin to bin is from the one's lower edge to the other's upper, which is what is shown (ADR-0903).
         this.#setRange(binWidth === undefined ? { from, to } : { from: edgesOf(from, binWidth)[0], to: edgesOf(to, binWidth)[1] });
@@ -1759,12 +1813,20 @@ export class ChartElement {
         if (this.#scene.round !== null) {
             return pointedAt(circles, elementAt(pointedSlices(circles), i))[0];
         }
+        const { heatMap } = this.#scene;
+        if (heatMap !== null) {
+            const { x, width } = elementAt(heatMap.columns, i % heatMap.columns.length);
+            return x + width / 2;
+        }
         return this.#scene.scatter ? this.#markAt(i).x : elementAt(this.#scene.positions, i)[1];
     }
 
     #guidePart(): DrawingPart {
         const i = this.#pointerIndex;
-        const { round, circles } = this.#scene;
+        const { round, circles, heatMap } = this.#scene;
+        if (heatMap !== null) {
+            return { key: 'guide', markup: i === null ? '' : cellGuideMarkup(heatMap, i) };
+        }
         if (round !== null) {
             const at = i === null ? undefined : pointedSlices(circles)[i];
             const circle = at === undefined ? undefined : elementAt(circles, at.circle);
@@ -1788,6 +1850,14 @@ export class ChartElement {
         }
         const p = this.#press;
         const i = this.#pointerIndex;
+        const { heatMap } = scene;
+        if (heatMap !== null) {
+            const { columns } = heatMap;
+            const held = p === null || p.version !== this.#version || i === null || i % columns.length === p.index % columns.length ? null
+                : [p.index, i].map(index => elementAt(columns, index % columns.length));
+            const ends = held === null ? null : [Math.min(...held.map(c => c.x)), Math.max(...held.map(c => c.x + c.width))] as const;
+            return { key: 'band', markup: bandMarkup(ends, this.#plotsStart, this.#plotsEnd, false) };
+        }
         const pressed = scene.round === null && p !== null && p.version === this.#version && i !== null && i !== p.index
             ? [elementAt(scene.positions, p.index)[1], elementAt(scene.positions, i)[1]] as const : null;
         const span = pressed === null ? null : this.#overBins(Math.min(...pressed), Math.max(...pressed));
@@ -1824,6 +1894,13 @@ export class ChartElement {
             return { width: this.#width, left: flip ? x - half : x + half, top: above ? y - half : y + half, flip, above };
         }
         const flip = x !== null && x > this.#width / 2;
+        const { heatMap } = this.#scene;
+        if (heatMap !== null && x !== null && this.#pointerIndex !== null) {
+            // Under its cell, or over it in the lower half, so that its row stays in view (ADR-0906).
+            const { y, height } = elementAt(heatMap.rows, Math.floor(this.#pointerIndex / heatMap.columns.length));
+            const above = y + height / 2 > this.#height / 2;
+            return { width: this.#width, left: flip ? x - half : x + half, top: above ? y - half / 2 : y + height + half / 2, flip, above };
+        }
         return {
             width: this.#width,
             left: x === null ? 0 : flip ? x - half : x + half,

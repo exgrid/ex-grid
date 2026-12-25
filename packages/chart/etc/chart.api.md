@@ -177,6 +177,7 @@ export class ChartDefinition {
     constructor(options: ChartDefinitionOptions);
     get axis(): ChartAxis;
     get eventMarks(): readonly EventMark[];
+    get heatMap(): HeatMap | undefined;
     get notes(): readonly string[];
     get referenceLines(): readonly ReferenceLine[];
     get round(): RoundShape | undefined;
@@ -188,6 +189,7 @@ export class ChartDefinition {
 export interface ChartDefinitionOptions {
     readonly axis: ChartAxisOptions;
     readonly eventMarks?: readonly EventMark[];
+    readonly heatMap?: HeatMap;
     readonly notes?: readonly string[];
     readonly referenceLines?: readonly ReferenceLine[];
     readonly round?: RoundShape;
@@ -342,6 +344,7 @@ export interface ChartScene {
     readonly down: boolean;
     readonly edgeMarks: readonly ChartEdgeMark[];
     readonly eventStrip: EventStrip | null;
+    readonly heatMap: PlacedHeatMap | null;
     readonly logarithmicX: boolean;
     readonly marks: readonly ChartMark[];
     readonly notes: readonly string[];
@@ -834,6 +837,48 @@ export interface GridSelectionPlacement {
 }
 
 // @public
+export interface HeatCell {
+    readonly band: number | null;
+    readonly count: number;
+    readonly label: string | null;
+    readonly point: number;
+}
+
+// @public
+export interface HeatColumn {
+    readonly from: number;
+    readonly to: number;
+    readonly width: number;
+    readonly x: number;
+}
+
+// @public
+export interface HeatKey {
+    readonly bands: number;
+    readonly box: Box;
+    readonly from: number;
+    readonly ticks: readonly KeyTick[];
+    readonly title: string | null;
+    readonly titleAnchor: 'start' | 'end';
+    readonly titleX: number;
+    readonly to: number;
+}
+
+// @public
+export interface HeatMap {
+    readonly centre?: number;
+    readonly title?: string;
+}
+
+// @public
+export interface HeatRow {
+    readonly height: number;
+    readonly name: string | null;
+    readonly seriesId: string;
+    readonly y: number;
+}
+
+// @public
 export type HorizontalTick = readonly [position: number, x: number, label: string | null];
 
 // @public
@@ -1080,6 +1125,16 @@ export interface PlacedGroup {
 }
 
 // @public
+export interface PlacedHeatMap {
+    readonly cells: readonly HeatCell[];
+    readonly columns: readonly HeatColumn[];
+    readonly diverging: boolean;
+    readonly key: HeatKey | null;
+    readonly parted: boolean;
+    readonly rows: readonly HeatRow[];
+}
+
+// @public
 export interface PlacedJoin {
     readonly from: number;
     readonly to: number;
@@ -1213,6 +1268,12 @@ export function readChartSpecThrough(text: string, sources: (handle: string) => 
 export function readingAt(definition: ChartDefinition, scene: ChartScene, metrics: ChartMetrics, position: number, panel: number, pointerY: number): ChartReading;
 
 // @public
+export interface ReadingCell {
+    readonly band: number | null;
+    readonly diverging: boolean;
+}
+
+// @public
 export interface ReadingEvent {
     readonly name: string;
     readonly position: string | null;
@@ -1222,6 +1283,7 @@ export interface ReadingEvent {
 
 // @public
 export interface ReadingLine {
+    readonly cell: ReadingCell | null;
     readonly id: string;
     readonly kind: SeriesKind;
     readonly look: SeriesLook;
@@ -1231,6 +1293,9 @@ export interface ReadingLine {
     readonly value: string | null;
     readonly y: number | null;
 }
+
+// @public
+export function readingOfCell(definition: ChartDefinition, scene: ChartScene, index: number): ChartReading;
 
 // @public
 export function readingOfEdge(definition: ChartDefinition, scene: ChartScene, edge: number): ChartReading;

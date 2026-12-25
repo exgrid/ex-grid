@@ -31,6 +31,14 @@ export type WalkPart = 'change' | 'total' | 'sum';
 /** The circle a chart draws its Stack of shares as (ADR-0902): whole, or with a hole in the middle. */
 export type RoundShape = 'pie' | 'donut';
 
+/** How a chart reads its series by colour (ADR-0906): each a row, each of its values a cell. */
+export interface HeatMap {
+    /** The value the colours diverge from, both sides alike: zero for a P&L or a correlation. Without one they run from low to high. */
+    readonly centre?: number;
+    /** What the colours are, written over the colour bar: `P&L (USD m)`. */
+    readonly title?: string;
+}
+
 /** Which interval a step's point stands for: `preceding` is (tᵢ₋₁, tᵢ], `following` is [tᵢ, tᵢ₊₁). */
 export type StepSide = 'preceding' | 'following';
 

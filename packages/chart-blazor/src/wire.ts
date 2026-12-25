@@ -15,7 +15,7 @@
 import { ChartDefinition, FittedCurve, interpolateLinear, interpolateNaturalCubicSpline, SurfaceAxis, SurfaceDefinition } from '@ex-grid/chart';
 import type {
     AppearanceKeys, AxisScale, AxisValues, CandlePeriod, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, EventMark, ForecastPart, IntervalBound,
-    IntervalStyle, NamedPosition, PixelSummary, PointColour, PointDetail, PointLabels, PointSize, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, StepSide, AxisSide, WalkPart,
+    HeatMap, IntervalStyle, NamedPosition, PixelSummary, PointColour, PointDetail, PointLabels, PointSize, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, StepSide, AxisSide, WalkPart,
     SeriesSampler, SurfaceNode, SurfaceTriangle, SurfaceValue, FitSpace,
 } from '@ex-grid/chart';
 import { keyOf, noScripts, samplerBy, writerBy, type ScriptCalls, type WireScript } from './scripts';
@@ -156,6 +156,7 @@ export interface WireDefinition {
     readonly eventMarks: readonly WireEventMark[];
     readonly stackLabels: Required<PointLabels> | null;
     readonly round: RoundShape | null;
+    readonly heatMap: { readonly centre: number | null; readonly title: string | null } | null;
     readonly notes: readonly string[];
 }
 
@@ -455,9 +456,15 @@ export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScri
         eventMarks: wire.eventMarks.map(eventMark),
         ...(wire.stackLabels === null ? {} : { stackLabels: wire.stackLabels }),
         ...(wire.round === null ? {} : { round: wire.round }),
+        ...(wire.heatMap === null ? {} : { heatMap: heatMap(wire.heatMap) }),
         notes: wire.notes,
     });
 }
+
+const heatMap = ({ centre, title }: NonNullable<WireDefinition['heatMap']>): HeatMap => ({
+    ...(centre === null ? {} : { centre }),
+    ...(title === null ? {} : { title }),
+});
 
 /** The Surface Definition .NET wrote, made again in the Script Core, which checks it as C# did, the Consumer's
  * functions it names taken from `calls`. */

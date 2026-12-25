@@ -25,6 +25,12 @@ public static class ChartSummary
         // What stands on the axis of the positions, once however many panels it runs through (ADR-0814).
         parts.AddRange(scene.Panels.SelectMany(p => p.ReferenceLines).Where(l => l.Axis == ReferenceAxis.Positions).Select(l => $"{l.Says}.").Distinct());
         if (EventMarks.Summary(definition, scene.EventStrip) is { } events) parts.Add(events);
+        if (scene.HeatMap is { } heat)
+        {
+            parts.AddRange(Heat(definition, scene, heat));
+            if (!string.IsNullOrWhiteSpace(description)) parts.Add(description.Trim());
+            return string.Join(" ", parts);
+        }
         var byId = definition.Series.ToDictionary(s => s.Id);
         foreach (var panel in scene.Panels)
         {
@@ -45,6 +51,35 @@ public static class ChartSummary
         }
         if (!string.IsNullOrWhiteSpace(description)) parts.Add(description.Trim());
         return string.Join(" ", parts);
+    }
+
+    // What a heat map shows (ADR-0906): its rows, what its colours run over, and the highest and the lowest of the cells in view, with the count of those that have no value.
+    private static IEnumerable<string> Heat(ChartDefinition definition, ChartScene scene, PlacedHeatMap heat)
+    {
+        var ids = scene.Panels.SelectMany(p => p.Series).Select(piece => piece.Id).ToHashSet();
+        var shown = definition.Series.Where(s => ids.Contains(s.Id)).ToList();
+        if (shown.Count == 0)
+        {
+            yield return "A heat map with no row.";
+            yield break;
+        }
+        yield return $"A heat map of {(shown.Count == 1 ? $"1 row, {shown[0].Name}" : $"{shown.Count} rows, {shown[0].Name} to {shown[^1].Name}")}.";
+        if (heat.Key is { } key)
+        {
+            var code = TickWriting.SharedCode(definition.Series, shown[0].Panel, AxisSide.Left);
+            yield return $"The colour is {key.Title ?? "the value"}, {TickWriting.Range(key.From, key.To, code)}{(definition.HeatMap?.Centre is { } centre ? $", on either side of {TickWriting.Within(centre, key.To - key.From, code)}" : "")}.";
+        }
+        var held = shown.SelectMany(s => s.Points.Where(p => p.Y is not null && p.X >= scene.XFrom && p.X <= scene.XTo).Select(p => (Series: s, p.X, Y: p.Y!.Value))).ToList();
+        if (held.Count == 0)
+        {
+            yield return "No value in range.";
+            yield break;
+        }
+        string At((ChartSeries Series, double X, ChartValue Y) h) => $"{h.Series.Write(h.Y)}, {h.Series.Name} at {definition.Axis.Write(h.X)}";
+        yield return $"Maximum {At(held.MaxBy(h => h.Y.ToDouble()))}; minimum {At(held.MinBy(h => h.Y.ToDouble()))}.";
+        var empty = heat.Cells.Count(c => c.Band is null);
+        if (empty > 0)
+            yield return $"{(empty == 1 ? "1 cell has" : $"{empty} cells have")} no value.";
     }
 
     // The range the chart shows, and the bins an axis divided into them has there (ADR-0903).

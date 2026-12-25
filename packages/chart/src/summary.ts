@@ -7,6 +7,7 @@ import { axisTitle } from './csv';
 import type { ChartDefinition } from './definition';
 import { summaryOfEvents } from './event-marks';
 import { forecastAt, standForecastAt, sumMeaning } from './forecast';
+import type { PlacedHeatMap } from './heat-map';
 import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, ForecastPart, RoundShape } from './model';
 import { defined, elementAt } from './must';
 import { firstBy, greatest, least } from './numbers';
@@ -14,7 +15,7 @@ import { valueRange } from './point-scales';
 import type { ChartScene } from './scene';
 import { writeShare } from './shares';
 import { isStackedLevel } from './stacked-areas';
-import { writeWithin } from './tick-writing';
+import { sharedCode, writeWithin } from './tick-writing';
 import { toNumber, writePoint, writePosition, writeValue } from './values';
 import { walkNotes, walkOf } from './walks';
 
@@ -35,6 +36,10 @@ export function chartSummary(definition: ChartDefinition, scene: ChartScene, tit
     const events = summaryOfEvents(definition.eventMarks, axis, definition.series, scene.eventStrip);
     if (events !== undefined) {
         parts.push(events);
+    }
+    if (scene.heatMap !== null) {
+        parts.push(...heat(definition, scene, scene.heatMap));
+        return [...parts, ...(description === undefined || description.trim() === '' ? [] : [description.trim()])].join(' ');
     }
     const byId = new Map(definition.series.map(s => [s.id, s] as const));
     for (const panel of scene.panels) {
@@ -62,6 +67,32 @@ export function chartSummary(definition: ChartDefinition, scene: ChartScene, tit
         parts.push(description.trim());
     }
     return parts.join(' ');
+}
+
+// What a heat map shows (ADR-0906): its rows, what its colours run over, and the highest and the lowest of the cells in view, with the count of those that have no value.
+function heat({ series: all, axis, heatMap }: ChartDefinition, { panels, xFrom, xTo }: ChartScene, { key, cells }: PlacedHeatMap): string[] {
+    const ids = new Set(panels.flatMap(p => p.series.map(piece => piece.id)));
+    const shown = all.filter(s => ids.has(s.id));
+    const [first, last] = [shown[0], shown.at(-1)];
+    if (first === undefined || last === undefined) {
+        return ['A heat map with no row.'];
+    }
+    const said = [`A heat map of ${shown.length === 1 ? `1 row, ${first.name}` : `${String(shown.length)} rows, ${first.name} to ${last.name}`}.`];
+    if (key !== null) {
+        const centre = heatMap?.centre;
+        const code = sharedCode(all, first.panel, 'left');
+        said.push(`The colour is ${key.title === null ? 'the value' : key.title}, ${range(key.from, key.to, code)}${centre === undefined ? '' : `, on either side of ${writeWithin(centre, key.to - key.from, code)}`}.`);
+    }
+    const held = shown.flatMap(s => valued(s.points.filter(p => p.x >= xFrom && p.x <= xTo)).map(p => ({ s, p })));
+    if (held.length === 0) {
+        return [...said, 'No value in range.'];
+    }
+    const at = ({ s, p }: { readonly s: ChartSeries; readonly p: Valued }): string => `${writeValue(s, p.y)}, ${s.name} at ${writePosition(axis, p.x)}`;
+    const high = firstBy(held, h => toNumber(h.p.y), (a, b) => a > b);
+    const low = firstBy(held, h => toNumber(h.p.y), (a, b) => a < b);
+    said.push(`Maximum ${at(high)}; minimum ${at(low)}.`);
+    const empty = cells.filter(c => c.band === null).length;
+    return empty === 0 ? said : [...said, `${empty === 1 ? '1 cell has' : `${String(empty)} cells have`} no value.`];
 }
 
 // The range the chart shows, and the bins an axis divided into them has there (ADR-0903).

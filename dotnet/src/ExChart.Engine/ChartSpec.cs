@@ -90,7 +90,8 @@ public static class ChartSpec
     /// <summary>The version of the Chart Spec this reader reads.</summary>
     public const int Version = 1;
 
-    internal static readonly string[] RootKeys = ["version", "title", "axis", "series", "referenceLines", "eventMarks", "stackLabels", "round", "surface", "notes"];
+    internal static readonly string[] RootKeys = ["version", "title", "axis", "series", "referenceLines", "eventMarks", "stackLabels", "round", "heatMap", "surface", "notes"];
+    internal static readonly string[] HeatMapKeys = ["centre", "title"];
     internal static readonly string[] SurfaceKeys =
         ["data", "x", "y", "z", "xTitle", "yTitle", "zTitle", "xScale", "yScale", "zScale", "centre", "method", "interpolated", "key", "triangles",
          "xFormat", "yFormat", "zFormat"];
@@ -294,6 +295,7 @@ public static class ChartSpec
             "eventMarks": { "type": "array", "items": { "$ref": "#/$defs/eventMark" }, "description": "What happened along the axis, named above the chart: a rate cut, a limit raised, two trades booked twice." },
             "stackLabels": { "$ref": "#/$defs/pointLabels", "description": "What each stack comes to, written past its end; its series is the stack's name." },
             "round": { "enum": ["pie", "donut"], "description": "Draws a stack of shares as circles, for the few parts of a whole: every series gives stack and share, split names the column whose values are the slices, and x the column whose values are a circle each, left out for one circle. Bars compare parts better." },
+            "heatMap": { "type": "object", "additionalProperties": false, "description": "Reads the chart by colour: each series a row, first at the top, and each value a cell at its x, as P&L by desk and month or a correlation matrix. One series of kind amount or level whose split names the column of the rows. {} runs from low to high in one hue; give centre where the values part at one, as 0 for a P&L or a correlation. pointLabels at all writes the values in the cells.", "properties": { "centre": { "type": "number" }, "title": { "type": "string", "description": "What the colours are; the split series' name where left out." } } },
             "surface": { "$ref": "#/$defs/surface" },
             "notes": { "type": "array", "items": { "type": "string" }, "description": "Lines said under the chart, such as the data's source." }
           },
@@ -625,7 +627,7 @@ public static class ChartSpec
             var title = String(root, "title", "") ?? "";
             if (root.TryGetProperty("surface", out var surfaceElement))
             {
-                foreach (var other in new[] { "axis", "series", "referenceLines", "eventMarks", "stackLabels", "round" })
+                foreach (var other in new[] { "axis", "series", "referenceLines", "eventMarks", "stackLabels", "round", "heatMap" })
                     if (root.TryGetProperty(other, out _))
                         throw Refuse(other, $"{other} belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z.");
                 var surface = Surface(surfaceElement, "surface", Notes(root));
@@ -654,6 +656,7 @@ public static class ChartSpec
                 : null;
             if (round is { } shape)
                 CheckRound(Round.Name(shape), root, axisElement, values, seriesArray);
+            var heatMap = root.TryGetProperty("heatMap", out var heatElement) ? HeatMapOf(heatElement, root, axisElement, scale, seriesArray) : null;
             _groupColumns = GroupColumns(axisElement, values);
             var rule = BinsOfAxis(axisElement, values, scale, seriesArray);
             var order = OrderOfAxis(axisElement, values, seriesArray);
@@ -695,6 +698,8 @@ public static class ChartSpec
             var series = placed.Select(p => p.Series).ToList();
             if (round is not null)
                 Defined("round", () => new ChartDefinition(axis, series) { Round = round });
+            if (heatMap is not null)
+                Defined("heatMap", () => new ChartDefinition(axis, series) { HeatMap = heatMap });
             IReadOnlyList<ReferenceLine> lines = root.TryGetProperty("referenceLines", out var linesElement) ? ReferenceLinesOf(linesElement, values, read, series, whole.ConvertAll(p => p.Series)) : [];
             IReadOnlyList<EventMark> events = root.TryGetProperty("eventMarks", out var eventsElement) ? EventMarksOf(eventsElement, values, read, axis, series) : [];
             notes.AddRange(_remarks);
@@ -704,7 +709,7 @@ public static class ChartSpec
                 var chart = Defined("", () => new ChartDefinition(axis, series));
                 Defined("stackLabels", () => chart with { StackLabels = totals });
             }
-            return new ChartSpecReading(title, Defined("", () => new ChartDefinition(axis, series, notes) { ReferenceLines = lines, EventMarks = events, StackLabels = totals, Round = round })) { Remarks = _remarks };
+            return new ChartSpecReading(title, Defined("", () => new ChartDefinition(axis, series, notes) { ReferenceLines = lines, EventMarks = events, StackLabels = totals, Round = round, HeatMap = heatMap })) { Remarks = _remarks };
         }
 
         // What an amount that is a count does not say beside its x (ADR-0903).
@@ -782,6 +787,53 @@ public static class ChartSpec
                 throw Refuse($"{unplaced}.x", $"{unplaced}.x is missing: other series of the chart name theirs, and every series stands in the same circles.");
             if (unplaced is not null && axis.TryGetProperty("groups", out _))
                 throw Refuse("axis.groups", "axis.groups says which groups the names in x stand in, and no series names x.");
+        }
+
+        // What a series of a heat map does not say, and why (ADR-0906).
+        private static readonly (string Key, string Why)[] HeatRefuses =
+        [
+            ("stack", "colours do not add up to one"),
+            ("cumulative", "its line would need a height"),
+            ("interval", "a colour shows one value and no bounds around it"),
+            ("forecast", "a colour does not tell an expected value from an actual one"),
+            ("fromZero", "its colours run over the values, and part at \"centre\" where that is given"),
+            ("line", "a cell has no line"),
+            ("marker", "a cell has no marker"),
+            ("colourAs", "the colour is the value's"),
+        ];
+
+        // How a spec's series are read by colour (ADR-0906), and what they cannot be read with, refused by the path that says it before its rows are read.
+        private static HeatMap HeatMapOf(JsonElement heat, JsonElement root, JsonElement axis, AxisScale? scale, JsonElement list)
+        {
+            if (heat.ValueKind != JsonValueKind.Object)
+                throw Refuse("heatMap", "heatMap is a JSON object: {} reads every series as a row of colours, and \"centre\" is the value they part at, such as 0.");
+            Known(heat, "heatMap", HeatMapKeys);
+            double? centre = null;
+            if (heat.TryGetProperty("centre", out var said))
+                centre = said.ValueKind == JsonValueKind.Number && said.TryGetDouble(out var mid) && double.IsFinite(mid) ? mid
+                    : throw Refuse("heatMap.centre", "heatMap.centre is the number the colours diverge from, such as 0.");
+            if (root.TryGetProperty("round", out _))
+                throw Refuse("round", "round is not said beside heatMap: they are two ways to draw one chart.");
+            if (Bool(axis, "down", "axis") == true)
+                throw Refuse("axis.down", "axis.down runs the positions down, where a heat map has its series: leave it out, or let split name the other column.");
+            if (scale == AxisScale.Logarithmic)
+                throw Refuse("axis.scale", "axis.scale \"logarithmic\" makes every column narrower than the last, and the columns of a heat map are each a step of the axis' own units.");
+            foreach (var key in new[] { "referenceLines", "eventMarks", "stackLabels" })
+                if (root.TryGetProperty(key, out _))
+                    throw Refuse(key, $"{key} is not said beside heatMap, which has no heights: its values are colours.");
+            var own = list.EnumerateArray().Select((s, i) => (S: s, Path: $"series[{i}]")).Where(o => o.S.ValueKind == JsonValueKind.Object).ToList();
+            foreach (var (s, path) in own)
+            {
+                if (s.TryGetProperty("kind", out var named) && named.ValueKind == JsonValueKind.String && Kinds.TryGetValue(named.GetString()!, out var kind) && kind is not (SeriesKind.Amount or SeriesKind.Level))
+                    throw Refuse($"{path}.kind", $"{path}.kind \"{named.GetString()}\" is no value a cell: the rows of a heat map are of kind amount or level.");
+                foreach (var (key, why) in HeatRefuses)
+                    if (s.TryGetProperty(key, out _))
+                        throw Refuse($"{path}.{key}", $"{path}.{key} is not said beside heatMap: {why}.");
+            }
+            // The rows of one split series are named by the column's values, so its own name says what they are.
+            var title = String(heat, "title", "heatMap")
+                ?? (list.GetArrayLength() == 1 && own is [var only] && only.S.TryGetProperty("split", out _) ? String(only.S, "name", only.Path) : null);
+            return new HeatMap { Centre = centre, Title = title };
         }
 
         private void Remark(string remark)

@@ -16,7 +16,7 @@ import { forecastAt, forecastLineStyle, forecastNotes, forecastReaches, narrowes
 import { grouped } from './invariant-text';
 import { resolveMetrics, type Box, type ChartMetrics, type ChartMetricsResolved, type ChartView } from './metrics';
 import type {
-    AppearanceKeys, AxisScale, AxisSide, CandlePeriod, ChartAxis, ChartSeries, EventMark, PixelSummary, ReferenceLine, RoundShape, SeriesInterval, SeriesKind, SeriesLook,
+    AppearanceKeys, AxisScale, AxisSide, CandlePeriod, ChartAxis, ChartSeries, EventMark, HeatMap, PixelSummary, ReferenceLine, RoundShape, SeriesInterval, SeriesKind, SeriesLook,
 } from './model';
 import { defined, elementAt, unreachable } from './must';
 import { greatest, least, lowerBound, roundToDigits } from './numbers';
@@ -24,11 +24,14 @@ import {
     DrawnColumns, labelHeight, labelNotes, labelledPoints, labelledTotals, placeLabels, type AskedLabels, type LabelCount, type LabelledPoint, type LabelRoom, type LabelSide,
     type LabelToPlace, type PlacedLabel, type Rect,
 } from './point-labels';
-import { keyColumnWidth, keyGap, maxRadius, pointKeys, pointScaleNotes, type ColourKey, type SizeKey } from './point-scales';
+import { bandCount, barWidth, keyColumnWidth, keyGap, maxRadius, pointKeys, pointScaleNotes, type ColourKey, type SizeKey } from './point-scales';
 import { candlePeriods, candlesOf, countCandles, makes, periodName, rowsApart, type DrawnCandle } from './price-ranges';
 import {
     endsOf, placeReferences, referenceNotes, sayPosition, sayReference, unlabelled, writeReference, type PlacedReferenceLine, type ReferencePiece, type ReferenceStroke,
 } from './reference-lines';
+import {
+    heatCells, heatColumns, heatKey, heatRows, heatScale, heatStep, isParted, type HeatCell, type HeatKey, type HeatRow, type PlacedHeatMap,
+} from './heat-map';
 import { placeCircles, slicesAt, type AskedCircle, type PlacedCircle } from './round';
 import { withoutShares, type Shares } from './shares';
 import { drawSeries, marker, seriesDrawing, type Bounds, type DrawnMarker, type DrawnPoint, type DrawnWhisker, type SeriesDrawing } from './series-drawing';
@@ -365,6 +368,8 @@ export interface ChartScene {
     readonly round: RoundShape | null;
     /** Its circles, one a position; none for a chart with axes, or where they do not fit. */
     readonly circles: readonly PlacedCircle[];
+    /** Its series as rows of colours, or `null` for a chart read by height (ADR-0906). */
+    readonly heatMap: PlacedHeatMap | null;
     /** The horizontal axis' ticks, each with its pixel position. */
     readonly xTicks: readonly HorizontalTick[];
     /** The first position shown. */
@@ -525,6 +530,9 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
     if (definition.round !== undefined) {
         return roundScene(definition, definition.round, m, options);
     }
+    if (definition.heatMap !== undefined) {
+        return heatScene(definition, definition.heatMap, m, options);
+    }
     const usual = usualRoom(m);
     const { scene, end } = layOut(definition, m, options, usual);
     // Laid out once more where a label did not fit beside the plot (ADR-0810). A narrower plot changes no tick's
@@ -599,7 +607,6 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
 
     const slots = categorySlots(axis, from, to);
     const points = new Set(visible.flatMap(s => s.points.map(p => p.x)));
-    const { angle: asked = 0 } = style;
     // Where the positions run down, the plots stand side by side and share their height (ADR-0753).
     const lain = !axis.down ? undefined : layDown(framed, slots, points, style, m, specs.length, beside, width => {
         const bands = greatest([0, ...rowsWithin(width).map(r => bandOf(r.length))]);
@@ -623,24 +630,13 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         notes.push(`No series has a point between ${writePoint(axis, from)} and ${writePoint(axis, to)}.`);
     }
 
-    // On packed sessions a date tick (a month's start) stands at the first session on or after it (ADR-0301).
     const sessions = sessionsOf(axis, slots, from);
-    const sessionAt: Map1 = sessions === undefined ? x => x : x => {
-        const i = lowerBound(sessions.shown, x);
-        return i < sessions.shown.length ? elementAt(sessions.shown, i) : NaN;
-    };
+    const sessionAt = atSession(sessions);
     const tickMap: Map1 = x => map(sessionAt(x));
     const named = axis.values === 'labels';
-    const groups = groupsOf(axis, named ? [...slots.keys()] : []);
-    const levels = levelsOf(groups);
-    const xTicks = lain !== undefined ? besideTicks(axis, style, from, to, points, slots, forward, m.textWidth, lh, lain.names)
-        : named ? nameTicks([...slots.keys()].map(i => [i, elementAt(axis.labels, i)] as const), asked, map, m.textWidth, lh, { width: m.width, depth: m.height / 3 })
-        : horizontalTicks(axis, style, from, to, points, tickMap, sessions, m.textWidth, lh);
-    const xGroups = xTicks.ofDays ? placeDays(from, to, map, sessions?.shown, { start: plotLeft, length: plotWidth }, m.textWidth, xTicks.depth + lh / 2, groupGap)
-        : placeGroups(groups, plotLeft, plotWidth / Math.max(1, slots.size), m.textWidth, lain === undefined
-        ? (level, length) => ({ away: xTicks.depth + lh / 2 + (levels - 1 - level) * groupLevel * lh, widest: Math.max(0, length - groupGap) })
-        : (level, length) => ({ away: elementAt(lain.groups, level).away, widest: length < lh ? undefined : elementAt(lain.groups, level).widest }));
-    const ticksBand = xTicks.depth + lh / 2 + (xTicks.ofDays ? 1 : levels) * groupLevel * lh;
+    const { ticks: xTicks, groups: xGroups, band: ticksBand } = lain === undefined
+        ? ticksUnder(axis, style, from, to, points, slots, map, tickMap, sessions, { start: plotLeft, length: plotWidth }, m)
+        : ticksBeside(axis, style, from, to, points, slots, forward, { start: plotLeft, length: plotWidth }, lain, m);
 
     const rows = rowsWithin(lain === undefined ? plotWidth : lain.width);
     const band = (i: number): number => bandOf(elementAt(rows, i).length);
@@ -1046,6 +1042,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         panels: Object.freeze(panels),
         round: null,
         circles: Object.freeze([]),
+        heatMap: null,
         xTicks: Object.freeze(xTicks.ticks
             .map(t => Object.freeze([t.position, tickMap(t.position), t.label] as const))
             .filter(t => Number.isFinite(t[1]))),
@@ -1144,7 +1141,7 @@ function roundScene(definition: ChartDefinition, shape: RoundShape, m: ChartMetr
             hidden: definition.series.filter(o => keys.get(o.id) === keys.get(item.series.id)).every(o => !ids.has(o.id)), box } as const)]
         : []));
     return Object.freeze({
-        down: false, rises: false, round: shape, circles,
+        down: false, rises: false, round: shape, circles, heatMap: null,
         panels: Object.freeze(panel === undefined ? [] : [Object.freeze({
             name: panel, plot, left: null, right: null, zeroY: null, legend: Object.freeze(legend), labels, volumeOf: null,
             series: Object.freeze(visible.map(s => pieceOf(s, lookOf(s), s.name, false, { forecastLineStyle: styleOf(s) }))),
@@ -1153,6 +1150,121 @@ function roundScene(definition: ChartDefinition, shape: RoundShape, m: ChartMetr
         xTicks: Object.freeze([]), xFrom: from, xTo: to, notes: Object.freeze(notes), positions: Object.freeze(circles.map(c => Object.freeze([c.position, c.x] as const))),
         scatter: false, marks: Object.freeze([]), edgeMarks: Object.freeze([]), eventStrip: null, logarithmicX: false, colourKeys: Object.freeze([]), sizeKeys: Object.freeze([]),
         xTitle: axis.title, xAngle: 0, xGroups: Object.freeze([]), xInset: 0,
+    });
+}
+
+// A chart whose series are rows of colours (ADR-0906): their names at its left, the colour bar at its right, and the positions' axis under them.
+function heatScene(definition: ChartDefinition, heat: HeatMap, m: ChartMetricsResolved, options: SceneOptions): ChartScene {
+    const { view = {}, style = {} } = options;
+    const { hidden: hiddenKeys = [] } = view;
+    const hidden = new Set<string>(hiddenKeys);
+    const { looks } = appearanceOf(definition, m.colourSlots);
+    const lh = m.lineHeight;
+    const pad = m.padding;
+    const notes: string[] = [...definition.notes, ...unmatched(definition, hidden)];
+    const names = visibleOf(definition, hidden, legendKeysOf(definition.series)).map(s => cut(s.name, m.width * widestNames, m.textWidth));
+    const scale = heatScale(heat, definition.series);
+    const [first] = definition.series;
+    const code = first === undefined ? undefined : sharedCode(definition.series, first.panel, 'left');
+    const keyed = (box: Box, title: Pick<HeatKey, 'title' | 'titleX' | 'titleAnchor'>): HeatKey | null => (scale.run === undefined ? null : heatKey(scale, scale.run, box, title, bandCount, lh, code));
+    // What the bar's labels take is known before the bar stands.
+    const measured = keyed({ x: 0, y: 0, width: barWidth, height: m.height }, { title: null, titleX: 0, titleAnchor: 'start' });
+    const keyWidth = measured === null ? 0 : barWidth + lh / 3 + greatest([0, ...measured.ticks.map(t => m.textWidth(t.label))]);
+    const { axis, visible, from, to, plotLeft, plotWidth } = frame(definition, m, view, hidden, 'top', englishChangeWords,
+        { left: greatest([0, ...names.map(m.textWidth)]) + (names.length === 0 ? 0 : lh / 2), right: 0, end: keyWidth === 0 ? 0 : keyWidth + lh });
+    if (view.scale === 'logarithmic') {
+        notes.push('The axis across stays proportional: each column of a heat map is a step of its own units.');
+    }
+    if (view.yScale === 'logarithmic') {
+        notes.push('A heat map has no vertical axis to be logarithmic.');
+    }
+
+    const categories = axis.effectiveScale === 'categories';
+    const slots = categorySlots(axis, from, to);
+    const step = heatStep(definition.series);
+    // Half a step is kept at each end, where the first and the last column reach past their positions; a bin's edges are the range's own.
+    const inset = categories || axis.binWidth !== undefined || step === undefined || to === from ? 0 : plotWidth * step / 2 / (to - from + step);
+    const map = positionMap(axis, slots, from, to, plotLeft, plotWidth, inset);
+    const points = new Set(visible.flatMap(s => s.points.map(p => p.x)));
+    const shown = categories ? [...slots.keys()] : [...points].filter(x => x >= from && x <= to).toSorted(byNumber);
+    if (visible.length > 0 && shown.length === 0) {
+        notes.push(`No series has a point between ${writePoint(axis, from)} and ${writePoint(axis, to)}.`);
+    }
+    // A date's tick stands at the first column of its step, and never between two, and a number's names a column where it is as wide as a line of text.
+    const sessions = categories || axis.values !== 'dates' ? sessionsOf(axis, slots, from) : { shown, before: [...points].filter(x => x < from).toSorted(byNumber).at(-1) };
+    const sessionAt = atSession(sessions);
+    const wide = step !== undefined && plotWidth * step / (to - from + step) >= lh;
+    const { placement = 'auto' } = style;
+    const named = axis.values === 'numbers' && !categories && axis.binWidth === undefined && axis.named.length === 0 && placement === 'auto' && wide;
+    const under = ticksUnder(axis, named ? { ...style, placement: 'everyPoint' } : style, from, to, points, slots, map, x => map(sessionAt(x)), sessions, { start: plotLeft, length: plotWidth }, m);
+    const unwritten = under.ticks.ticks.length + under.groups.length - under.ticks.labelled - under.groups.filter(g => g.label !== null).length;
+    if (axis.values === 'labels' && unwritten > 0) {
+        notes.push(`${grouped(unwritten)} of ${grouped(under.ticks.ticks.length + under.groups.length)} names do not fit under the plot; the tooltip says each.`);
+    }
+
+    const title = measured === null || heat.title === undefined || heat.title.trim() === '' ? null : cut(heat.title, m.width - 2 * pad, m.textWidth);
+    const top = pad + (title === null ? 0 : lh * 1.5);
+    const plot: Box = Object.freeze({ x: plotLeft, y: top, width: plotWidth, height: Math.max(1, m.height - pad - under.band - top) });
+    const tops = heatRows(visible.length, plot, m.devicePixelRatio);
+    const columns = tops === undefined ? [] : heatColumns({ positions: shown, categories, binWidth: axis.binWidth, step, map, plot, dpr: m.devicePixelRatio });
+    const parted = tops !== undefined && isParted(tops, columns);
+    if (tops === undefined) {
+        notes.push(`The ${grouped(visible.length)} rows do not fit; hide some or make the chart taller.`);
+    }
+    const written = tops === undefined ? undefined : fitLabels(names.map((name, i) => [i, name] as const), 0, i => { const [y0, y1] = elementAt(tops, i); return (y0 + y1) / 2; }, () => lh, lh, 0);
+    if (written !== undefined && written.labelled < names.length) {
+        notes.push(`${grouped(names.length - written.labelled)} of ${grouped(names.length)} names do not fit beside the plot; the tooltip says each.`);
+    }
+    const rows = tops === undefined || written === undefined ? [] : visible.map((s, i): HeatRow => {
+        const [y0, y1] = elementAt(tops, i);
+        return Object.freeze({ seriesId: s.id, name: elementAt(written.ticks, i).label, y: y0, height: y1 - y0 });
+    });
+    const labels = { asked: 0, left: 0 };
+    const bars = barsOf(visible, []);
+    const cells = rows.flatMap(({ height }, i): readonly HeatCell[] => {
+        const s = elementAt(visible, i);
+        const own = heatCells(s, columns, scale);
+        const drawn = s.kind === 'amount' ? defined(bars.get(s.id), `the bars of '${s.id}'`) : [];
+        const texts = new Map(labelledPoints(s, definition.axis, { candles: [], bars: drawn, stacked: false, standing: undefined, inside: true, wholes: undefined }, from, to, () => true)
+            .map(l => [l.point, l.text] as const));
+        labels.asked += texts.size;
+        return own.map((cell, c) => {
+            const text = texts.get(cell.point);
+            if (text === undefined || cell.count > 1 || height < labelHeight(lh) || elementAt(columns, c).width < m.textWidth(text) + lh / 3) {
+                return cell;
+            }
+            labels.left--;
+            return Object.freeze({ ...cell, label: text });
+        });
+    });
+    labels.left += labels.asked;
+    if (labels.left > 0) {
+        notes.push(`${grouped(labels.left)} of ${grouped(labels.asked)} values do not fit in their cells; the tooltip says each.`);
+    }
+    const empty = cells.filter(c => c.band === null).length;
+    if (empty > 0) {
+        notes.push(`${empty === 1 ? '1 cell has' : `${grouped(empty)} cells have`} no value${parted ? `, crossed by a thin line` : ' and no colour'}.`);
+    }
+    if (columns.some(c => c.from !== c.to)) {
+        notes.push(`The columns are narrower than a pixel: of the values that share one, the ${heat.centre === undefined ? 'highest' : `farthest from ${writeWithin(heat.centre, 0, code)}`} is shown.`);
+    }
+
+    const right = m.width - pad;
+    const keyX = right - keyWidth;
+    const over = title !== null && m.textWidth(title) > keyWidth;
+    const key = keyed(Object.freeze({ x: keyX, y: top, width: barWidth, height: Math.min(10 * lh, plot.height) }), { title, titleX: over ? right : keyX, titleAnchor: over ? 'end' : 'start' });
+    return Object.freeze({
+        down: false, rises: false, round: null, circles: Object.freeze([]),
+        heatMap: Object.freeze({ rows: Object.freeze(rows), columns, cells: Object.freeze(cells), diverging: heat.centre !== undefined, parted, key }),
+        panels: Object.freeze(definition.series.slice(0, 1).map(({ panel }) => Object.freeze({
+            name: panel, plot, left: null, right: null, zeroY: null, legend: Object.freeze([]), labels: Object.freeze([]), volumeOf: null,
+            series: Object.freeze(visible.map(s => pieceOf(s, defined(looks.get(s.id), `the look of '${s.id}'`), s.name, false, {}))),
+            changeKey: Object.freeze([]), totals: Object.freeze([]), totalLines: Object.freeze([]), referenceLines: Object.freeze([]), eventStems: Object.freeze([]), eventRings: Object.freeze([]), eventFrames: Object.freeze([]),
+        }))),
+        xTicks: Object.freeze(under.ticks.ticks.map(t => Object.freeze([t.position, map(sessionAt(t.position)), t.label] as const)).filter(t => Number.isFinite(t[1]))),
+        xFrom: from, xTo: to, notes: Object.freeze(notes), positions: Object.freeze(columns.map(c => Object.freeze([c.from, c.x + c.width / 2] as const))),
+        scatter: false, marks: Object.freeze([]), edgeMarks: Object.freeze([]), eventStrip: null, logarithmicX: false, colourKeys: Object.freeze([]), sizeKeys: Object.freeze([]),
+        xTitle: titleOf(axis, []), xAngle: under.ticks.angle, xGroups: under.groups, xInset: inset,
     });
 }
 
@@ -1264,7 +1376,7 @@ function frame(definition: ChartDefinition, m: ChartMetricsResolved, view: Chart
     room: AxisRoom): Frame {
     const axis = axisOf(definition, view);
     const keys = legendKeysOf(definition.series);
-    const visible = definition.series.filter(s => !hidden.has(s.id) && !hidden.has(defined(keys.get(s.id), s.id)));
+    const visible = visibleOf(definition, hidden, keys);
     const [from, to] = domain(axis, visible, view);
     const pad = m.padding;
     const column = (legend === 'left' || legend === 'right') && definition.series.length > 0
@@ -1278,6 +1390,9 @@ function frame(definition: ChartDefinition, m: ChartMetricsResolved, view: Chart
     return { axis, visible, from, to, plotLeft, plotWidth, devicePixels: Math.ceil(plotWidth * m.devicePixelRatio),
         column: { left: legend === 'left' ? column : 0, right: legend === 'right' ? column : 0 } };
 }
+
+const visibleOf = (definition: ChartDefinition, hidden: ReadonlySet<string>, keys: ReadonlyMap<string, string>): readonly ChartSeries[] =>
+    definition.series.filter(s => !hidden.has(s.id) && !hidden.has(defined(keys.get(s.id), s.id)));
 
 // The axis with another scale, or another list of named positions.
 function rescaled(axis: ChartAxis, scale: AxisScale, named: ChartAxis['named'] = axis.named): ChartAxis {
@@ -1303,7 +1418,7 @@ function axisOf(d: ChartDefinition, view: ChartView): ChartAxis {
     if (scale === 'categories' && d.series.some(s => s.sampler !== undefined || s.kind === 'observation')) {
         return axis;
     }
-    if (scale === 'logarithmic' && (axis.values !== 'numbers' || axis.binWidth !== undefined
+    if (scale === 'logarithmic' && (axis.values !== 'numbers' || d.heatMap !== undefined || axis.binWidth !== undefined
         || d.series.some(s => reachesZeroAcross(s) || lowBound(s.xInterval) !== undefined))) {
         return axis;
     }
@@ -1645,6 +1760,52 @@ function besideTicks(axis: ChartAxis, style: AxisStyle, from: number, to: number
         ticks: Object.freeze(ticks.ticks.map(t => (t.label === null ? t : Object.freeze({ ...t, label: cut(said(t.position, t.label), widest, textWidth) })))),
     });
 }
+
+// The ticks of the positions' axis with the groups or the days that stand past them, and how much of the chart they take.
+interface PositionTicks {
+    readonly ticks: AxisTicks;
+    readonly groups: readonly PlacedGroup[];
+    readonly band: number;
+}
+
+const groupsBand = (ticks: AxisTicks, levels: number, lineHeight: number): number => ticks.depth + lineHeight / 2 + (ticks.ofDays ? 1 : levels) * groupLevel * lineHeight;
+
+// Those under the plot, which `along` starts and is as long as.
+function ticksUnder(axis: ChartAxis, style: AxisStyle, from: number, to: number, points: ReadonlySet<number>, slots: ReadonlyMap<number, number>, map: Map1, tickMap: Map1,
+    sessions: Sessions | undefined, along: { readonly start: number; readonly length: number }, m: ChartMetricsResolved): PositionTicks {
+    const lh = m.lineHeight;
+    const { angle: asked = 0 } = style;
+    const named = axis.values === 'labels';
+    const groups = groupsOf(axis, named ? [...slots.keys()] : []);
+    const levels = levelsOf(groups);
+    const ticks = named ? nameTicks([...slots.keys()].map(i => [i, elementAt(axis.labels, i)] as const), asked, map, m.textWidth, lh, { width: m.width, depth: m.height / 3 })
+        : horizontalTicks(axis, style, from, to, points, tickMap, sessions, m.textWidth, lh);
+    return {
+        ticks, band: groupsBand(ticks, levels, lh),
+        groups: ticks.ofDays ? placeDays(from, to, map, axis.effectiveScale === 'categories' ? sessions?.shown : undefined, along, m.textWidth, ticks.depth + lh / 2, groupGap)
+            : placeGroups(groups, along.start, along.length / Math.max(1, slots.size), m.textWidth,
+                (level, length) => ({ away: ticks.depth + lh / 2 + (levels - 1 - level) * groupLevel * lh, widest: Math.max(0, length - groupGap) })),
+    };
+}
+
+// Those beside the plots of a down axis (ADR-0753).
+function ticksBeside(axis: ChartAxis, style: AxisStyle, from: number, to: number, points: ReadonlySet<number>, slots: ReadonlyMap<number, number>, map: Map1,
+    along: { readonly start: number; readonly length: number }, lain: LaidDown, m: ChartMetricsResolved): PositionTicks {
+    const lh = m.lineHeight;
+    const groups = groupsOf(axis, axis.values === 'labels' ? [...slots.keys()] : []);
+    const ticks = besideTicks(axis, style, from, to, points, slots, map, m.textWidth, lh, lain.names);
+    return {
+        ticks, band: groupsBand(ticks, levelsOf(groups), lh),
+        groups: placeGroups(groups, along.start, along.length / Math.max(1, slots.size), m.textWidth,
+            (level, length) => ({ away: elementAt(lain.groups, level).away, widest: length < lh ? undefined : elementAt(lain.groups, level).widest })),
+    };
+}
+
+// The map of an axis' ticks: on packed sessions a date tick (a month's start) stands at the first session on or after it (ADR-0301).
+const atSession = (sessions: Sessions | undefined): Map1 => (sessions === undefined ? x => x : x => {
+    const i = lowerBound(sessions.shown, x);
+    return i < sessions.shown.length ? elementAt(sessions.shown, i) : NaN;
+});
 
 // Whether every tick of an axis is labelled; an axis there is none of lacks none.
 const labelled = (axis: VerticalAxis | null): boolean => axis === null || axis.ticks.every(t => t[2] !== '');

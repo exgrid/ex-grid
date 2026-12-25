@@ -66,7 +66,8 @@ internal static class PointScales
     /// <summary>How many bands a colour is drawn in; the stylesheet's heat and diverge tokens, as the surface's (ADR-0310).</summary>
     public const int BandCount = 9;
 
-    private const double BarWidth = 12;
+    /// <summary>A colour bar's width.</summary>
+    public const double BarWidth = 12;
 
     /// <summary>The largest marker's radius, against a line's height.</summary>
     public static double MaxRadius(double lineHeight) => lineHeight * 0.6;
@@ -127,6 +128,18 @@ internal static class PointScales
     /// <summary>A value's radius as a share of the largest: its area in proportion to the value.</summary>
     public static double Share(double max, double value) => max > 0 ? Math.Sqrt(value / max) : 1;
 
+    /// <summary>The ticks of a colour bar in <paramref name="box"/> over <paramref name="run"/>, about <paramref name="count"/> of them and the centre always among them, written through <paramref name="code"/> where the values have one.</summary>
+    public static EquatableList<KeyTick> BarTicks((double From, double To) run, double? centre, Box box, int count, string? code = null)
+    {
+        var (from, to) = run;
+        var (min, max, step) = TickLayout.Nice(from, to, count);
+        var values = TickLayout.Steps(min, max, step).Where(v => v >= from - 1e-9 * (to - from) && v <= to + 1e-9 * (to - from)).ToList();
+        if (centre is { } mid && !values.Contains(mid)) values.Add(mid);
+        var digits = TickWriting.OfStep(step, from, to);
+        return values.Order().Select(v => new KeyTick(v, box.Y + box.Height * (to - v) / (to - from),
+            v == centre ? TickWriting.Within(v, to - from, code) : TickWriting.Write(v, digits, code))).ToEquatableList();
+    }
+
     /// <summary>The keys of the visible series, stacked down the column at <paramref name="x"/>.</summary>
     public static (List<ColourKey> Colours, List<SizeKey> Sizes) Keys(IEnumerable<ChartSeries> visible, double x, double top, double height, ChartMetrics m)
     {
@@ -142,13 +155,7 @@ internal static class PointScales
                 var barTop = y + lh;
                 var barHeight = Math.Max(4 * lh, Math.Min(10 * lh, height - (barTop - top) - lh));
                 var box = new Box(x, barTop, BarWidth, barHeight);
-                var (min, max, step) = TickLayout.Nice(from, to, 4);
-                var values = TickLayout.Steps(min, max, step).Where(v => v >= from - 1e-9 * (to - from) && v <= to + 1e-9 * (to - from)).ToList();
-                if (c.Centre is { } mid && !values.Contains(mid)) values.Add(mid);
-                var digits = TickWriting.OfStep(step, from, to);
-                var ticks = values.Order().Select(v => new KeyTick(v, box.Y + box.Height * (to - v) / (to - from),
-                    v == c.Centre ? TickWriting.Within(v, to - from) : TickWriting.Write(v, digits))).ToEquatableList();
-                colours.Add(new ColourKey(s.Id, c.Title, from, to, ticks, c.Centre is not null, box));
+                colours.Add(new ColourKey(s.Id, c.Title, from, to, BarTicks((from, to), c.Centre, box, 4), c.Centre is not null, box));
                 y = barTop + barHeight + lh;
             }
             if (s.SizeBy is { } z)

@@ -52,6 +52,17 @@
     --_ex-chart-heat-6: var(--ex-chart-heat-6, #f46d43);
     --_ex-chart-heat-7: var(--ex-chart-heat-7, #d73027);
     --_ex-chart-heat-8: var(--ex-chart-heat-8, #a50026);
+    /* A heat map's bands (ADR-0906): one hue, further from the page the higher the value, mixed from the first colour and the page's own, so they
+       follow a dark scheme and a host's colours. */
+    --_ex-chart-ramp-0: var(--ex-chart-ramp-0, color-mix(in srgb, var(--_ex-chart-colour-0) 16%, var(--_ex-chart-background)));
+    --_ex-chart-ramp-1: var(--ex-chart-ramp-1, color-mix(in srgb, var(--_ex-chart-colour-0) 27%, var(--_ex-chart-background)));
+    --_ex-chart-ramp-2: var(--ex-chart-ramp-2, color-mix(in srgb, var(--_ex-chart-colour-0) 39%, var(--_ex-chart-background)));
+    --_ex-chart-ramp-3: var(--ex-chart-ramp-3, color-mix(in srgb, var(--_ex-chart-colour-0) 51%, var(--_ex-chart-background)));
+    --_ex-chart-ramp-4: var(--ex-chart-ramp-4, color-mix(in srgb, var(--_ex-chart-colour-0) 65%, var(--_ex-chart-background)));
+    --_ex-chart-ramp-5: var(--ex-chart-ramp-5, color-mix(in srgb, var(--_ex-chart-colour-0) 80%, var(--_ex-chart-background)));
+    --_ex-chart-ramp-6: var(--ex-chart-ramp-6, color-mix(in srgb, var(--_ex-chart-colour-0) 90%, var(--_ex-chart-text)));
+    --_ex-chart-ramp-7: var(--ex-chart-ramp-7, color-mix(in srgb, var(--_ex-chart-colour-0) 73%, var(--_ex-chart-text)));
+    --_ex-chart-ramp-8: var(--ex-chart-ramp-8, color-mix(in srgb, var(--_ex-chart-colour-0) 54%, var(--_ex-chart-text)));
     /* The same bands when a surface's colours diverge from a centre (ADR-0310): below it red, above
        it blue, deepening alike with the distance; the middle band, which holds the centre, neutral. */
     --_ex-chart-diverge-0: var(--ex-chart-diverge-0, #b2182b);
@@ -63,6 +74,9 @@
     --_ex-chart-diverge-6: var(--ex-chart-diverge-6, #92c5de);
     --_ex-chart-diverge-7: var(--ex-chart-diverge-7, #4393c3);
     --_ex-chart-diverge-8: var(--ex-chart-diverge-8, #2166ac);
+    /* What is written on them in a heat map: on all but the two at the ends, and on those. */
+    --_ex-chart-diverge-ink: var(--ex-chart-diverge-ink, #1b1b1b);
+    --_ex-chart-diverge-ink-end: var(--ex-chart-diverge-ink-end, #ffffff);
     --_ex-chart-surface-wall: var(--ex-chart-surface-wall, color-mix(in srgb, var(--_ex-chart-text) 3%, var(--_ex-chart-background)));
     --_ex-chart-surface-mesh: var(--ex-chart-surface-mesh, color-mix(in srgb, var(--_ex-chart-text) 35%, transparent));
 
@@ -206,6 +220,17 @@
 .ex-chart-reference-end { stroke-width: 1; stroke-opacity: 0.5; }
 .ex-chart-reference-band { fill: currentColor; fill-opacity: 0.09; stroke: none; }
 
+/* A heat map (ADR-0906): cells of the scale's bands, a line through one that has no value, and the values in ink that is read on their band. */
+.ex-chart-cell { stroke: none; }
+.ex-chart-cell-missing { fill: none; stroke: var(--_ex-chart-axis); stroke-width: 1; }
+.ex-chart-tick-row { fill: var(--_ex-chart-text); }
+.ex-chart-cell-labels { fill: var(--_ex-chart-text); font-variant-numeric: tabular-nums; }
+.ex-chart-cell-labels-turned { fill: var(--_ex-chart-background); }
+.ex-chart-cell-labels-diverge { fill: var(--_ex-chart-diverge-ink); }
+.ex-chart-cell-labels-diverge.ex-chart-cell-labels-turned { fill: var(--_ex-chart-diverge-ink-end); }
+.ex-chart-cell-over { fill: none; stroke: var(--_ex-chart-text); stroke-width: 1.5; }
+.ex-chart-cell-over-halo { stroke: var(--_ex-chart-background); stroke-width: 4; }
+
 /* What happened (ADR-0815): a dot and a name in the strip above the plots, a hairline down to the axis or to a point, and a ring
    around the point. The line is faint, since a year of events draws many. */
 .ex-chart-event { color: var(--_ex-chart-event); }
@@ -347,6 +372,15 @@
 .ex-chart-heat-6 { fill: var(--_ex-chart-heat-6); }
 .ex-chart-heat-7 { fill: var(--_ex-chart-heat-7); }
 .ex-chart-heat-8 { fill: var(--_ex-chart-heat-8); }
+.ex-chart-ramp-0 { fill: var(--_ex-chart-ramp-0); }
+.ex-chart-ramp-1 { fill: var(--_ex-chart-ramp-1); }
+.ex-chart-ramp-2 { fill: var(--_ex-chart-ramp-2); }
+.ex-chart-ramp-3 { fill: var(--_ex-chart-ramp-3); }
+.ex-chart-ramp-4 { fill: var(--_ex-chart-ramp-4); }
+.ex-chart-ramp-5 { fill: var(--_ex-chart-ramp-5); }
+.ex-chart-ramp-6 { fill: var(--_ex-chart-ramp-6); }
+.ex-chart-ramp-7 { fill: var(--_ex-chart-ramp-7); }
+.ex-chart-ramp-8 { fill: var(--_ex-chart-ramp-8); }
 .ex-chart-diverge-0 { fill: var(--_ex-chart-diverge-0); }
 .ex-chart-diverge-1 { fill: var(--_ex-chart-diverge-1); }
 .ex-chart-diverge-2 { fill: var(--_ex-chart-diverge-2); }

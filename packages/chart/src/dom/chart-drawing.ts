@@ -7,13 +7,15 @@ import { isBars, type BarRole } from '../bars';
 import type { Box } from '../metrics';
 import { eventRadius, eventTextWidth, ringRadius, type EventStrip } from '../event-marks';
 import type { PlacedLabel } from '../point-labels';
-import type { ChartReading } from '../reading';
+import type { ChartReading, ReadingCell } from '../reading';
 import type { ColourKey, SizeKey } from '../point-scales';
 import type { PlacedGroup } from '../axis-groups';
+import { isInkTurned, type HeatKey, type PlacedHeatMap } from '../heat-map';
 import { onCircle, type PlacedCircle, type PlacedSlice } from '../round';
 import type { ChangeKeyEntry, ChartScene, HorizontalTick, LegendEntry, PanelScene, PlacedTotal, SeriesPiece, VerticalAxis } from '../scene';
 import type { DrawnWhisker } from '../series-drawing';
 import type { SeriesKind, ReferenceTone, SeriesLook } from '../model';
+import { elementAt } from '../must';
 import { element, escapeText, lookClasses, markerPath, n } from './svg-markup';
 
 /** One part of the drawing: the key it is kept by between drawings, and its markup. */
@@ -47,25 +49,30 @@ export function axesMarkup(panel: PanelScene, xTicks: readonly HorizontalTick[],
     if (panel.zeroY !== null) {
         out += element('line', [['class', 'ex-chart-zero'], ['x1', n(p.x)], ['x2', n(right)], ['y1', n(panel.zeroY)], ['y2', n(panel.zeroY)]]);
     }
-    if (last) {
-        // A slanted name ends under its bar, half a line below the plot, and is centred on the line it is turned about.
-        const y = bottom + (angle === 0 ? lineHeight : lineHeight / 2);
-        for (const [, x, label] of xTicks) {
-            if (label === null) {
-                continue;
-            }
-            const attributes: (readonly [string, string])[] = [
-                ['class', 'ex-chart-tick ex-chart-tick-x'], ['x', n(x)], ['y', n(y)], ['text-anchor', angle === 0 ? 'middle' : 'end'],
-            ];
-            if (angle !== 0) {
-                attributes.push(['dy', '0.35em'], ['transform', `rotate(${String(-angle)} ${n(x)} ${n(y)})`]);
-            }
-            out += element('text', attributes, escapeText(label));
+    return element('g', [['class', 'ex-chart-axes']], out + (last ? underMarkup(p, xTicks, xGroups, lineHeight, angle) : ''));
+}
+
+// What stands under the plot: the labels of the axis across, and the groups or the days under them.
+function underMarkup(p: Box, xTicks: readonly HorizontalTick[], xGroups: readonly PlacedGroup[], lineHeight: number, angle: number): string {
+    const bottom = p.y + p.height;
+    let out = '';
+    // A slanted name ends under its bar, half a line below the plot, and is centred on the line it is turned about.
+    const y = bottom + (angle === 0 ? lineHeight : lineHeight / 2);
+    for (const [, x, label] of xTicks) {
+        if (label === null) {
+            continue;
         }
-        out += groupsMarkup(xGroups, across, bottom, 1, lineHeight,
-            ({ start, end, label }, line) => tickLabel('ex-chart-tick ex-chart-tick-group', (start + end) / 2, line + lineHeight, 'middle', label));
+        const attributes: (readonly [string, string])[] = [
+            ['class', 'ex-chart-tick ex-chart-tick-x'], ['x', n(x)], ['y', n(y)], ['text-anchor', angle === 0 ? 'middle' : 'end'],
+        ];
+        if (angle !== 0) {
+            attributes.push(['dy', '0.35em'], ['transform', `rotate(${String(-angle)} ${n(x)} ${n(y)})`]);
+        }
+        out += element('text', attributes, escapeText(label));
     }
-    return element('g', [['class', 'ex-chart-axes']], out);
+    out += groupsMarkup(xGroups, across, bottom, 1, lineHeight,
+        ({ start, end, label }, line) => tickLabel('ex-chart-tick ex-chart-tick-group', (start + end) / 2, line + lineHeight, 'middle', label));
+    return out;
 }
 
 // The groups the names stand in (ADR-0755): a line as long as each group's positions, a little apart from its neighbour's,
@@ -479,31 +486,120 @@ export function legendMarkup(entries: readonly LegendEntry[], changeKey: readonl
     return element('g', [['class', 'ex-chart-legend']], written.join('') + changeKeyMarkup(changeKey, lh));
 }
 
-const keyTitle = (title: string, x: number, y: number): string =>
-    element('text', [['class', 'ex-chart-key-title'], ['x', n(x)], ['y', n(y)]], escapeText(title));
+const keyTitle = (title: string, x: number, y: number, anchor: 'start' | 'end'): string =>
+    element('text', [['class', 'ex-chart-key-title'], ['x', n(x)], ['y', n(y)], ...(anchor === 'start' ? [] : [['text-anchor', anchor] as const])], escapeText(title));
 
 /** The key of colours read from a column, beside the plot (ADR-0320): a colour bar of the bands with its ticks. */
 export function colourKeyMarkup(key: ColourKey, lineHeight: number): string {
     const lh = lineHeight;
     const box = key.box;
-    let out = keyTitle(key.title, box.x, box.y - lh / 2);
-    const band = box.height / key.bands;
-    for (let i = 0; i < key.bands; i++) {
-        out += element('rect', [['class', `ex-chart-key-band ex-chart-${key.diverging ? 'diverge' : 'heat'}-${String(i)}`],
+    return element('g', [['class', 'ex-chart-key ex-chart-colour-key'], ['data-series', key.seriesId]],
+        keyTitle(key.title, box.x, box.y - lh / 2, 'start') + colourBarMarkup(key, key.diverging ? 'diverge' : 'heat', lh));
+}
+
+// A colour bar: its bands, low at the foot, in the colours of `scale`, and its ticks beside it.
+function colourBarMarkup({ box, bands, ticks }: Pick<ColourKey, 'box' | 'bands' | 'ticks'>, scale: 'heat' | 'diverge' | 'ramp', lineHeight: number): string {
+    const band = box.height / bands;
+    let out = '';
+    for (let i = 0; i < bands; i++) {
+        out += element('rect', [['class', `ex-chart-key-band ex-chart-${scale}-${String(i)}`],
             ['x', n(box.x)], ['y', n(box.y + box.height - (i + 1) * band)], ['width', n(box.width)], ['height', n(band)]]);
     }
     out += element('rect', [['class', 'ex-chart-key-frame'], ['x', n(box.x)], ['y', n(box.y)], ['width', n(box.width)], ['height', n(box.height)]]);
-    for (const t of key.ticks) {
-        out += element('text', [['class', 'ex-chart-tick'], ['x', n(box.x + box.width + lh / 3)], ['y', n(t.y)], ['dy', '0.35em']], escapeText(t.label));
+    for (const t of ticks) {
+        out += element('text', [['class', 'ex-chart-tick'], ['x', n(box.x + box.width + lineHeight / 3)], ['y', n(t.y)], ['dy', '0.35em']], escapeText(t.label));
     }
-    return element('g', [['class', 'ex-chart-key ex-chart-colour-key'], ['data-series', key.seriesId]], out);
+    return out;
+}
+
+// A heat map's cells (ADR-0906): one path a band, so the DOM does not grow with the cells (CH-3), and one line through each that has no value. Cells
+// with nothing between them are drawn as one as far as their band goes.
+function cellsMarkup({ rows, columns, cells, diverging, parted }: PlacedHeatMap): string {
+    const gap = parted ? 1 : 0;
+    const bands = new Map<number, string[]>();
+    let crossed = '';
+    rows.forEach((row, r) => {
+        const [top, bottom] = [row.y, row.y + row.height - gap];
+        let run: { readonly band: number; readonly from: number; to: number } | null = null;
+        const end = (): void => {
+            if (run !== null) {
+                const held = bands.get(run.band);
+                const d = rect(run.from, top, run.to - gap, bottom);
+                if (held === undefined) {
+                    bands.set(run.band, [d]);
+                } else {
+                    held.push(d);
+                }
+            }
+            run = null;
+        };
+        columns.forEach(({ x, width }, c) => {
+            const { band } = elementAt(cells, r * columns.length + c);
+            if (run !== null && !parted && band === run.band && Math.abs(run.to - x) < 0.01) {
+                run.to = x + width;
+                return;
+            }
+            end();
+            if (band !== null) {
+                run = { band, from: x, to: x + width };
+            } else if (parted) {
+                crossed += `M${n(x)},${n(bottom)}L${n(x + width - gap)},${n(top)}`;
+            }
+        });
+        end();
+    });
+    const scale = diverging ? 'diverge' : 'ramp';
+    return element('g', [['class', 'ex-chart-cells']],
+        [...bands].toSorted((a, b) => a[0] - b[0]).map(([band, d]) => path(`ex-chart-cell ex-chart-${scale}-${String(band)}`, d.join(''))).join('') + path('ex-chart-cell-missing', crossed));
+}
+
+// The values written in the cells, in ink that is read on their band.
+function cellLabelsMarkup({ rows, columns, cells, diverging }: PlacedHeatMap): string {
+    const inked = (turned: boolean): string => cells.map(({ band, label }, i) => {
+        if (label === null || band === null || isInkTurned(band, diverging) !== turned) {
+            return '';
+        }
+        const { y, height } = elementAt(rows, Math.floor(i / columns.length));
+        const { x, width } = elementAt(columns, i % columns.length);
+        return element('text', [['x', n(x + width / 2)], ['y', n(y + height / 2)], ['dy', '0.35em'], ['text-anchor', 'middle']], escapeText(label));
+    }).join('');
+    const ink = diverging ? 'ex-chart-cell-labels ex-chart-cell-labels-diverge' : 'ex-chart-cell-labels';
+    return [false, true].map(turned => {
+        const labels = inked(turned);
+        return labels === '' ? '' : element('g', [['class', turned ? `${ink} ex-chart-cell-labels-turned` : ink]], labels);
+    }).join('');
+}
+
+// A heat map's names: its rows' beside it, and its positions' under it.
+function heatAxesMarkup({ rows }: PlacedHeatMap, { plot }: PanelScene, xTicks: readonly HorizontalTick[], xGroups: readonly PlacedGroup[], lineHeight: number, angle: number): string {
+    return element('g', [['class', 'ex-chart-axes']], rows.map(({ name, y, height }) =>
+        tickLabel('ex-chart-tick ex-chart-tick-row', plot.x - lineHeight / 2, y + height / 2, 'end', name, [['dy', '0.35em']])).join('') + underMarkup(plot, xTicks, xGroups, lineHeight, angle));
+}
+
+const heatKeyMarkup = (key: HeatKey, diverging: boolean, lineHeight: number): string => element('g', [['class', 'ex-chart-key ex-chart-colour-key']],
+    (key.title === null ? '' : keyTitle(key.title, key.titleX, key.box.y - lineHeight * 0.75, key.titleAnchor)) + colourBarMarkup(key, diverging ? 'diverge' : 'ramp', lineHeight));
+
+// A cell's colour beside its value in the tooltip, or the line through one that has none.
+function cellSwatchMarkup({ band, diverging }: ReadingCell, lineHeight: number): string {
+    const [x0, y0, x1, y1] = [lineHeight / 4, lineHeight * 0.2, lineHeight * 1.25, lineHeight * 0.8];
+    const box = rect(x0, y0, x1, y1);
+    return (band === null ? path('ex-chart-cell-missing', `M${n(x0)},${n(y1)}L${n(x1)},${n(y0)}`) : path(`ex-chart-cell ex-chart-${diverging ? 'diverge' : 'ramp'}-${String(band)}`, box))
+        + path('ex-chart-key-frame', box);
+}
+
+/** The outline of the cell the pointer is over (ADR-0906). */
+export function cellGuideMarkup({ rows, columns, parted }: PlacedHeatMap, index: number): string {
+    const { y, height } = elementAt(rows, Math.floor(index / columns.length));
+    const { x, width } = elementAt(columns, index % columns.length);
+    const d = rect(x, y, x + width - (parted ? 1 : 0), y + height - (parted ? 1 : 0));
+    return path('ex-chart-cell-over ex-chart-cell-over-halo', d) + path('ex-chart-cell-over', d);
 }
 
 /** The key of sizes read from a column (ADR-0320): markers at round values. */
 export function sizeKeyMarkup(key: SizeKey, lineHeight: number): string {
     const lh = lineHeight;
     const box = key.box;
-    let out = keyTitle(key.title, box.x, box.y - lh / 2);
+    let out = keyTitle(key.title, box.x, box.y - lh / 2, 'start');
     let y = box.y;
     const cx = box.x + box.width / 2;
     for (const e of key.entries) {
@@ -557,6 +653,15 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
             ...panel.series.map(piece => ({ key: `slices:${piece.id}`, markup: slicesMarkup(piece, scene.circles) })),
             ...(panel.labels.length === 0 ? [] : [{ key: `labels:${panel.name}`, markup: labelsMarkup(panel) }]),
             { key: `legend:${panel.name}`, markup: legendMarkup(panel.legend, panel.changeKey, lineHeight) },
+        ]);
+    }
+    const { heatMap } = scene;
+    if (heatMap !== null) {
+        return scene.panels.flatMap(panel => [
+            { key: `axes:${panel.name}`, markup: heatAxesMarkup(heatMap, panel, scene.xTicks, scene.xGroups, lineHeight, scene.xAngle) },
+            { key: `cells:${panel.name}`, markup: cellsMarkup(heatMap) },
+            { key: `labels:${panel.name}`, markup: cellLabelsMarkup(heatMap) },
+            ...(heatMap.key === null ? [] : [{ key: 'colour', markup: heatKeyMarkup(heatMap.key, heatMap.diverging, lineHeight) }]),
         ]);
     }
     scene.panels.forEach((panel, i) => {
@@ -674,7 +779,7 @@ export function tooltipMarkup(reading: ChartReading | null, place: TooltipPlace,
     let out = element('div', [['class', 'ex-chart-tooltip-position']], escapeText(reading.position));
     for (const line of reading.lines) {
         const swatch = element('svg', [['class', 'ex-chart-swatch'], ['width', n(lh * 1.5)], ['height', n(lh)], ['aria-hidden', 'true']],
-            swatchMarkup(line, 0, lh / 2, lh));
+            line.cell === null ? swatchMarkup(line, 0, lh / 2, lh) : cellSwatchMarkup(line.cell, lh));
         const note = line.note === null ? '' : element('span', [['class', 'ex-chart-tooltip-note']], escapeText(line.note));
         out += element('div', [['class', `ex-chart-tooltip-line ${lookClasses(line.look)}`], ['data-series', line.id]],
             swatch

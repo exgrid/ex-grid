@@ -193,6 +193,8 @@ public static class ChartSource
     {
         if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("surface", out _))
             throw new ChartSpecRefusedException("surface", "surface needs every point of its grid or its mesh, which a Chart Source does not thin; a chart read from one draws series.");
+        if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("heatMap", out _))
+            throw new ChartSpecRefusedException("heatMap", "heatMap draws a cell for each row, and a Chart Source leaves rows out; a chart read from one draws lines.");
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("axis", out var axis) || axis.ValueKind != JsonValueKind.Object
             || !root.TryGetProperty("series", out var series) || series.ValueKind != JsonValueKind.Array)
             return (AxisValues.Numbers, []);

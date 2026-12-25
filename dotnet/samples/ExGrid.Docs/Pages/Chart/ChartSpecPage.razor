@@ -26,7 +26,7 @@
             Below, a lattice priced by the page's own capability is drawn from the spec beside it. Edit the spec and
             leave the field to see the answer change, or load the spec with numbers in it to see a refusal.
         </p>
-        <DocsExample Builtin="typeof(ChartSpecLattice)" Mud="typeof(ChartSpecLatticeMud)" Files="@(["Examples/Chart/LatticeTables.cs", "Examples/Chart/VolSurface.cs", "Examples/Chart/LimitUse.cs", "Examples/Chart/DeskPnl.cs", "Examples/Chart/Outlook.cs"])" CodeOpen="true" />
+        <DocsExample Builtin="typeof(ChartSpecLattice)" Mud="typeof(ChartSpecLatticeMud)" Files="@(["Examples/Chart/LatticeTables.cs", "Examples/Chart/VolSurface.cs", "Examples/Chart/LimitUse.cs", "Examples/Chart/DeskPnl.cs", "Examples/Chart/Outlook.cs", "Examples/Chart/DeskHeat.cs"])" CodeOpen="true" />
     </DocsSection>
 
     <DocsSection Title="Percentages and dates">
@@ -109,6 +109,14 @@
             is 0 wherever another part has a row and it has none, as the "No row means zero" button shows: Birch Capital has no options and stands
             third, and without the word it is not among the eight at all. The answer and the chart's notes say how many values were read so, because the table cannot tell a desk that did nothing from one
             whose feed failed. A row that is there with an empty value stays missing.
+        </p>
+        <p>
+            Twenty desks are twenty lines nobody can follow. <code>"heatMap": {}</code> at the top of the spec reads the same split by colour, as a
+            <a href="exchart/series#heat-maps">heat map</a> (ADR-0906): a row a desk and a cell a month, as the "A heat map" button shows. With
+            <code>"centre": 0</code> the colours part at zero, as a P&amp;L or a correlation asks for, and a <code>title</code> says what they are where
+            the series' own name does not. A cell with no row has no colour and is counted in the answer, unless
+            <code>"noRow": "zero"</code> says it is a zero. A limit, an event, a stack or a forecast, which a colour cannot show, is refused in words
+            that say so.
         </p>
         <p>
             Without a split, two rows of a line at one position are refused, naming the rows, the position and
