@@ -171,24 +171,20 @@
     {
       "id": "TEXTFN-019",
       "source": "observed",
-      "description": "Refused: a fraction code is outside the cell formats' subset",
+      "description": "A fraction is the continued fraction's convergent",
       "fixture": "functionData",
       "cells": {"ZZ1000": "=TEXT(4.34,\"# ?/?\")"},
       "check": "ZZ1000",
-      "expect": {"value2": "#VALUE!"},
-      "engineDiffersByDecision": "ADR-0202 (a function that disagrees has the arguments where it disagrees refused with an Error Value) and ADR-0120 ('One renderer serves both'): TEXT shares NumberFormat's subset with cell formats, which holds no fractions; admitting them is a cell-format feature, and one fraction does not pin Excel's approximation",
-      "excelExpect": {"value2": "4 1/3", "kind": "text"}
+      "expect": {"value2": "4 1/3", "kind": "text"}
     },
     {
       "id": "TEXTFN-020",
       "source": "observed",
-      "description": "Refused: a condition is outside the cell formats' subset",
+      "description": "A condition chooses the section",
       "fixture": "functionData",
       "cells": {"ZZ1000": "=TEXT(5,\"[<=9]0;0.0\")"},
       "check": "ZZ1000",
-      "expect": {"value2": "#VALUE!"},
-      "engineDiffersByDecision": "ADR-0202 (a function that disagrees has the arguments where it disagrees refused with an Error Value) and ADR-0120 ('One renderer serves both'): TEXT shares NumberFormat's subset with cell formats, which holds no conditions; admitting them is a cell-format feature",
-      "excelExpect": {"value2": "5", "kind": "text"}
+      "expect": {"value2": "5", "kind": "text"}
     },
     {
       "id": "TEXTFN-021",

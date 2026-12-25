@@ -46,4 +46,12 @@ public enum HorizontalAlignment
 /// text is painted in <see cref="NumberFormatColours.Rgb"/> of it, and in the Font colour only
 /// where this is <see langword="null"/>.
 /// </param>
-public readonly record struct CellDisplay(string Text, HorizontalAlignment Alignment, bool IsNumber, bool CannotShow, NumberFormatColour? Colour = null);
+public readonly record struct CellDisplay(string Text, HorizontalAlignment Alignment, bool IsNumber, bool CannotShow, NumberFormatColour? Colour = null)
+{
+    /// <summary>
+    /// Where the Number Format's <c>*</c> fills the column, and with what (ADR-0830), or <see langword="null"/> where
+    /// the section that showed the Value has none. <see cref="Text"/> holds none of the characters repeated: how many
+    /// fit is the column's.
+    /// </summary>
+    public NumberFormatFill? Fill { get; init; }
+}

@@ -23,6 +23,11 @@ export function currencyDecimalDigitsOf(culture: Culture): number {
     return culture.data.currencyDecimalDigits;
 }
 
+/** Whether the culture is a Japanese one: its Date category lists the era's formats, and its Accounting puts the sign after the yen. */
+export function isJapaneseCulture(culture: Culture): boolean {
+    return /^ja(-|$)/.test(culture.name);
+}
+
 /** Whether the culture's own short time is twelve-hour: its pattern has an AM/PM designator. */
 export function hasTwelveHourTime(culture: Culture): boolean {
     return culture.data.shortTimePattern.includes('t');

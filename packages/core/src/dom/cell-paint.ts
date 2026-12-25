@@ -4,7 +4,7 @@
 // Each declaration is asked per painted cell, so it is cheap; its identity is the change signal (ADR-0003/0006),
 // so a Consumer holds each in a field and hands over a new one when its answers change.
 
-import type { CellAppearance, CellTextMeasure, EdgeBorderOf } from '../cells/cell-appearance';
+import type { CellAppearance, CellTextMeasure, EdgeBorderOf, FilledText } from '../cells/cell-appearance';
 import { defaultChangeHighlightMs } from '../cells/change-highlight';
 import type { CellChangedAt } from '../source/cell-change-times';
 import type { CellAlign, CellState } from '../paint/cell-classes';
@@ -53,9 +53,11 @@ export interface CellPaintOptions<Row> {
      * content width and the metrics the grid judges `####` by, so the Consumer can fit its text as Excel fits
      * General. A Number or Date still becomes `####` when what it answers does not fit. Only the painted cell
      * changes: copy, the editor and an Auto width read the value's own text, and where the two differ the
-     * cell's accessible name is the value's text (ADR-0016, ADR-0033).
+     * cell's accessible name is the value's text (ADR-0016, ADR-0033). A text that fills the column, as an
+     * accounting format's does, is given in its two parts with the character repeated between them
+     * ({@link FilledText}, ADR-0830).
      */
-    readonly paintedText?: (row: Row, column: GridColumn<Row>, contentWidthPx: number, metrics: CellTextMeasure) => string | undefined;
+    readonly paintedText?: (row: Row, column: GridColumn<Row>, contentWidthPx: number, metrics: CellTextMeasure) => string | FilledText | undefined;
     /** A cell's Font, Fill and Borders (ADR-0050, item 15; ADR-0071), painted through generated classes. */
     readonly cellAppearance?: (row: Row, column: GridColumn<Row>) => CellAppearance;
     /** Which line is drawn where two cells record different lines on their shared edge; the upper (left)

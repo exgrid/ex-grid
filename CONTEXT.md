@@ -2180,6 +2180,12 @@ ExSheet does not read is refused, never shown as General
 ([ADR-0047](./docs/adr/0047-the-formula-engine-is-exsheets-own-and-answers-as-excel-or-not-at-all.md)).
 _Avoid_: format string, display format (that is ExGrid's Column `Format`)
 
+**Filled Text**:
+A cell's text in two parts, one at each edge of the cell, with one character repeated between them as
+many whole times as fit: what a Number Format's `*` makes, such as an accounting format's symbol and
+amount. The repeated characters are no part of the text.
+_Avoid_: Padding, leader, justified text
+
 **Alignment**:
 Where a cell's text sits across its width: General (Excel's: numbers right, text left, booleans
 and Error Values centred), left, centre or right. Horizontal only — every row has one height, so

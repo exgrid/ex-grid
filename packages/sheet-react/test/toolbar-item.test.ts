@@ -2,8 +2,8 @@
 // useToolbarItem (ADR-0100, ADR-0390): what the hook decides for every Chrome that draws with it, run against a Chrome
 // of plain controls drawn with it alone. The slot contract's cases, which the Wrappers run, hold the toolbar's keys
 // and a choice; these hold what only the hook does: a press outside the item closes its list, handing the keyboard
-// back only when the list held it, a second press on the control it opens from closes it, a choice that cannot be made
-// is not made, and the swatches stand ten to a row.
+// back only when the list held it, a second press on the control it opens from closes it, and the swatches
+// stand ten to a row.
 import { createElement, createRef, type ReactElement } from 'react';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -94,20 +94,11 @@ describe('useToolbarItem', () => {
         expect([kept, listOf(element, 'Fill Colour')]).toEqual([true, null]);
     });
 
-    it('ADR-0100: the swatches stand ten to a row, and a choice that cannot be made says why and is not made', async () => {
-        const { element, sheet } = await mounted();
+    it('ADR-0100: the swatches stand ten to a row', async () => {
+        const { element } = await mounted();
         fireEvent.click(named(element, 'Fill Colour, more'));
         await settled();
         const rows = [...openList(element, 'Fill Colour').querySelectorAll('.hook-swatches')].map(row => row.children.length);
         expect(rows.length > 0 && rows.every(count => count === 10)).toBe(true);
-        fireEvent.mouseDown(document.body);
-        fireEvent.click(named(element, 'Number Format'));
-        await settled();
-        const refused = openList(element, 'Number Format').querySelector<HTMLElement>('[aria-disabled=true]');
-        if (refused === null) throw new Error('The Number Format list offers no choice that cannot be made.');
-        fireEvent.click(refused);
-        await settled();
-        expect([refused.title.startsWith(`${refused.textContent}: `), listOf(element, 'Number Format') !== null, sheet.cellFormatAt(CellAddress.parse('A1')).numberFormat.code])
-            .toEqual([true, true, 'General']);
     });
 });

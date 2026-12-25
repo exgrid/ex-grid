@@ -165,8 +165,8 @@ public sealed partial class Sheet
         {
             return new CellDisplay("", Resolve(GetAlignment(address), null), false, false);
         }
-        var (text, cannotShow, colour) = (GetLook(address).NumberFormat ?? GetNumberFormat(address)).Format(value, Culture, characters);
-        return new CellDisplay(cannotShow ? "" : text, Resolve(GetAlignment(address), value.Kind), value.Kind == ValueKind.Number, cannotShow, colour);
+        var (text, cannotShow, colour, fill) = (GetLook(address).NumberFormat ?? GetNumberFormat(address)).FormatIn(value, Culture, characters);
+        return new CellDisplay(cannotShow ? "" : text, Resolve(GetAlignment(address), value.Kind), value.Kind == ValueKind.Number, cannotShow, colour) { Fill = fill };
     }
 
     /// <summary>
@@ -204,7 +204,7 @@ public sealed partial class Sheet
         var format = GetNumberFormat(address);
         if (!format.ShowsNumbersAsGeneral)
         {
-            var (text, cannotShow, _) = format.Format(constant, Culture);
+            var (text, cannotShow, _, _) = format.Format(constant, Culture);
             return cannotShow ? null : text.Length;
         }
         var widest = NumberText.GeneralLimit + 1;

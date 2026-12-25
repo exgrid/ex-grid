@@ -62,7 +62,7 @@ public sealed class AlignRightItem : ToolbarItemBase;
 /// <summary>
 /// The Number Format (ADR-0100): Excel's Number Format box, KeyTip N, showing the Focus cell's category and listing
 /// Excel's categories in Excel's order. Each sets what Format Cells' Number tab sets when the category is chosen;
-/// Accounting and Fraction are shown disabled with Format Cells' reasons, and More Number Formats… opens Format Cells.
+/// More Number Formats… opens Format Cells.
 /// </summary>
 public sealed class NumberFormatItem : ToolbarItemBase;
 
@@ -70,9 +70,8 @@ public sealed class NumberFormatItem : ToolbarItemBase;
 public sealed class PercentItem : ToolbarItemBase;
 
 /// <summary>
-/// The comma style (ADR-0100), KeyTip K. Excel's Comma Style sets the built-in Comma style, whose code pads each value
-/// with <c>*</c> as Accounting does, which ExSheet does not read. So it is shown and disabled, with the reason, as
-/// Format Cells shows Accounting, rather than set as something else under Excel's name.
+/// The comma style (ADR-0100), KeyTip K. It sets the code Excel's sets under the Sheet's culture (ADR-0830):
+/// Accounting's with no currency symbol, and in Japanese the thousands with no decimals and a negative number in red.
 /// </summary>
 public sealed class CommaItem : ToolbarItemBase;
 

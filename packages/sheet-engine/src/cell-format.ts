@@ -2,7 +2,7 @@
 // CellDisplay.cs; CONTEXT.md; ADR-0047, ADR-0071). Each part is an immutable value with `equals`, and a `key` where
 // a Map or a Set must tell two equal parts apart from two different ones.
 import { hex } from './dotnet';
-import type { NumberFormat, NumberFormatColour } from './number-format';
+import type { NumberFormat, NumberFormatColour, NumberFormatFill } from './number-format';
 
 /**
  * A colour a Cell Format records (ADR-0071): `automatic`, or an RGB value. A colour picked from the theme part of a
@@ -335,4 +335,9 @@ export interface CellDisplay {
      * precedence over the cell's Font colour, as Excel's does.
      */
     readonly colour: NumberFormatColour | undefined;
+    /**
+     * Where the Number Format's `*` fills the column, and with what (ADR-0830), or `undefined` where the section that
+     * showed the Value has none. `text` holds none of the characters repeated: how many fit is the column's.
+     */
+    readonly fill: NumberFormatFill | undefined;
 }

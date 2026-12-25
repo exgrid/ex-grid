@@ -276,7 +276,7 @@ public class CultureTests
         Assert.Equal("#,##0.00", format.Code);
         Assert.True(NumberFormat.TryParseLocal("General", japanese, out format, out _));
         Assert.True(format.IsGeneral);
-        Assert.False(NumberFormat.TryParseLocal("[<0]0", japanese, out _, out var reason));
+        Assert.False(NumberFormat.TryParseLocal("[Color3]0", japanese, out _, out var reason));
         Assert.NotNull(reason);
     }
 

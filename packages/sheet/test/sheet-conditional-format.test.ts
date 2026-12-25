@@ -136,6 +136,17 @@ describe('what a rule shows is painted over the cell (ADR-0770 section 3)', () =
         await vi.waitFor(() => { expect(cellAt(element, 0, 0).textContent).toBe('9'); });
     });
 
+    it('SH-131: an accounting format a rule sets fills the cell, and goes from it on a row the edit does not name', async () => {
+        const look = new ConditionalLook({ numberFormat: NumberFormat.parse('"$"* 0;"$"* 0') });
+        const { element, sheet } = await sheetOf({ document: workbookOf([over('A1:A5', { kind: 'average', below: false, orEqual: false }, look)]) });
+        const parts = (row: number): readonly (string | null)[] => [...cellAt(element, row, 0).querySelectorAll('.ex-filled > span')].map(part => part.textContent);
+        expect(parts(3)).toEqual(['$', '', '4']);
+        expect(parts(1)).toEqual([]);
+        sheet.do(SheetEdit.enter(new CellAddress(0, 0), '100'));
+        await vi.waitFor(() => { expect(parts(3)).toEqual([]); });
+        expect(cellAt(element, 3, 0).textContent).toBe('4');
+    });
+
     it('SH-110: a rule by the day is painted again when the day changes, though no Value moves', async () => {
         const workbook = new Workbook(Culture.of('en-US'));
         workbook.do('Sheet1', SheetEdit.enter(new CellAddress(0, 0), '2026-12-25'));

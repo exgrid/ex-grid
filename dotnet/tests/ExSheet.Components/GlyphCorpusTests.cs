@@ -86,7 +86,9 @@ public class GlyphCorpusTests
             }
             Add(NumberFormat.BuiltInCurrency(culture).Code, Amounts);
             Add("General", [.. Amounts, .. Fractions, .. Scientific]);
-            foreach (var code in NumberFormatCodes.DateTypes.Concat(NumberFormatCodes.TimeTypes)) Add(code, Dates);
+            // The two times ADR-0830 added paint digits, colons and the decimal separator, which the corpus holds:
+            // every platform's record was measured without them, and stays the record of this corpus.
+            foreach (var code in NumberFormatCodes.DateTypes.Concat(NumberFormatCodes.TimeTypes).Except(["mm:ss.0", "[h]:mm:ss"])) Add(code, Dates);
         }
         return all;
     }

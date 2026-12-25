@@ -7,10 +7,10 @@
 // safe because an instance is retired the moment the Sheet reports a change on its row: while it is current,
 // what it would read has not changed since it was made.
 
-import type { CellAlign, CellAppearance, CellBar, CellBorder, CellTextMeasure, EditVerdict } from '@ex-grid/core';
+import type { CellAlign, CellAppearance, CellBar, CellBorder, CellTextMeasure, EditVerdict, FilledText } from '@ex-grid/core';
 import {
     CellAddress, Entry, FormulaSyntaxError, numberFormatColourRgb, Sheet,
-    type BorderLine, type CellColour, type CellDisplay, type CellFormat, type HorizontalAlignment, type NumberFormatColour, type ShownDataBar, type Value,
+    type BorderLine, type CellColour, type CellDisplay, type CellFormat, type HorizontalAlignment, type NumberFormatColour, type NumberFormatFill, type ShownDataBar, type Value,
 } from '@ex-grid/sheet-engine';
 import { unreachable } from './must';
 import type { SheetMarks } from './sheet-annotations';
@@ -34,6 +34,8 @@ export interface SheetCellText {
     readonly raw: string;
     readonly align: CellAlign;
     readonly colour: NumberFormatColour | undefined;
+    /** Where its Number Format's `*` fills the column (ADR-0830), or undefined where it fills nothing. */
+    readonly fill: NumberFormatFill | undefined;
 }
 
 /**
@@ -57,9 +59,9 @@ function cellTextOf(display: CellDisplay, value: Value | undefined, setting: Hor
     const raw = value === undefined ? '' : value.toString();
     const align = alignOf(display, setting);
     const toString = (): string => raw;
-    if (display.cannotShow) return Object.freeze({ text: unshowable, isNumber: true, raw, align, colour: display.colour, toString });
+    if (display.cannotShow) return Object.freeze({ text: unshowable, isNumber: true, raw, align, colour: display.colour, fill: undefined, toString });
     if (display.text === '') return undefined;
-    return Object.freeze({ text: display.text, isNumber: display.isNumber, raw, align, colour: display.colour, toString });
+    return Object.freeze({ text: display.text, isNumber: display.isNumber, raw, align, colour: display.colour, fill: display.fill, toString });
 }
 
 /** The text the cell at `address` is shown with, a `####` included, or `''` for a blank cell: what Find searches
@@ -81,7 +83,7 @@ export class SheetRow {
     readonly #sheet: Sheet;
     readonly #index: number;
     readonly #cells = new Map<number, SheetCellText | undefined>();
-    readonly #painted = new Map<number, { readonly widthPx: number; readonly metrics: CellTextMeasure; readonly text: string | undefined; readonly general: boolean; readonly hidden: boolean }>();
+    readonly #painted = new Map<number, { readonly widthPx: number; readonly metrics: CellTextMeasure; readonly text: string | FilledText | undefined; readonly fits: boolean; readonly hidden: boolean }>();
     #appearances = new Map<number, CellAppearance>();
     #appearancesRead = -1;
 
@@ -117,16 +119,17 @@ export class SheetRow {
     get showsAnotherText(): boolean {
         for (const [column, was] of this.#cells) {
             const now = this.#read(column);
-            if (was?.text !== now?.text || was?.isNumber !== now?.isNumber || was?.align !== now?.align || was?.colour !== now?.colour) return true;
+            if (was?.text !== now?.text || was?.isNumber !== now?.isNumber || was?.align !== now?.align || was?.colour !== now?.colour
+                || was?.fill?.at !== now?.fill?.at || was?.fill?.character !== now?.fill?.character) return true;
         }
-        for (const [column, was] of this.#painted) if (was.general !== this.#isGeneral(column) || was.hidden !== this.#isHidden(column)) return true;
+        for (const [column, was] of this.#painted) if (was.fits !== this.#fitsNumbers(column) || was.hidden !== this.#isHidden(column)) return true;
         return false;
     }
 
-    // Whether the cell's text is written under General, its Conditional Formats' Number Format over its own (ADR-0770).
-    #isGeneral(column: number): boolean {
+    // Whether the cell's text holds General, which is fitted to the width: its Conditional Formats' Number Format over its own (ADR-0770).
+    #fitsNumbers(column: number): boolean {
         const address = new CellAddress(this.#index, column);
-        return (this.#sheet.getLook(address).numberFormat ?? this.#sheet.getNumberFormat(address)).isGeneral;
+        return (this.#sheet.getLook(address).numberFormat ?? this.#sheet.getNumberFormat(address)).fitsNumbers;
     }
 
     // Whether a Data Bar or an Icon Set stands on the cell without its number (ADR-0772 section 4).
@@ -138,37 +141,38 @@ export class SheetRow {
      * What the cell paints in a column whose content is `contentWidthPx` wide (ADR-0047, third round; ADR-0050 item
      * 11; ticket 91): for a number in General, the widest text the engine fits to a width in characters that
      * `metrics` charge no wider than the content, so `=1/3` reads `0.333333` in a default column; or the run of `#`
-     * that becomes `####` where not even the shortest form fits. Nothing where a Data Bar or an Icon Set stands without
+     * that becomes `####` where not even the shortest form fits. General among a section's own text is fitted the same
+     * way, and a text whose format fills the column is given in the parts it fills between (ADR-0830). Nothing where a Data Bar or an Icon Set stands without
      * its number (ADR-0772). Undefined where the cell paints its value's own text.
      */
-    paintedAt(column: number, contentWidthPx: number, metrics: CellTextMeasure): string | undefined {
+    paintedAt(column: number, contentWidthPx: number, metrics: CellTextMeasure): string | FilledText | undefined {
         const shown = this.at(column);
-        if (shown?.isNumber !== true || shown.text === unshowable) return undefined;
+        if (shown === undefined || shown.text === unshowable || (!shown.isNumber && shown.fill === undefined)) return undefined;
         const cached = this.#painted.get(column);
         if (cached?.widthPx === contentWidthPx && cached.metrics === metrics) return cached.text;
-        let painted: string | undefined;
-        const general = this.#isGeneral(column);
+        const fits = this.#fitsNumbers(column);
         const hidden = this.#isHidden(column);
-        if (hidden) painted = '';
-        else if (general) {
-            const text = this.#fittedGeneral(new CellAddress(this.#index, column), contentWidthPx, metrics);
-            painted = text === shown.text ? undefined : text;
-        }
-        this.#painted.set(column, { widthPx: contentWidthPx, metrics, text: painted, general, hidden });
+        const { text, fill } = shown.isNumber && fits && !hidden
+            ? this.#fittedGeneral(new CellAddress(this.#index, column), contentWidthPx, metrics)
+            : shown;
+        const painted = hidden ? ''
+            : fill !== undefined ? Object.freeze({ before: text.slice(0, fill.at), repeated: fill.character, after: text.slice(fill.at) })
+                : text === shown.text ? undefined : text;
+        this.#painted.set(column, { widthPx: contentWidthPx, metrics, text: painted, fits, hidden });
         return painted;
     }
 
     // The widest text the engine writes for a General number at a width in characters that `metrics` charge no
     // wider than the content, each glyph at its own width (ADR-0016; ticket 91). The search starts one character
     // past the digits that fit: General's text holds at most one glyph narrower than a digit.
-    #fittedGeneral(address: CellAddress, contentWidthPx: number, metrics: CellTextMeasure): string {
+    #fittedGeneral(address: CellAddress, contentWidthPx: number, metrics: CellTextMeasure): { readonly text: string; readonly fill: NumberFormatFill | undefined } {
         const digits = Math.min(Sheet.maxColumnWidth, Math.max(0, charactersIn(contentWidthPx, metrics)));
         // The engine counts whole characters; a width that is 8 may arrive as 7.9999999.
         for (let characters = Math.floor(digits + 1e-9) + 1; characters > 0; characters--) {
             const display = this.#sheet.getDisplay(address, characters);
-            if (!display.cannotShow && metrics.textWidthPx(display.text) <= contentWidthPx) return display.text;
+            if (!display.cannotShow && metrics.textWidthPx(display.text) <= contentWidthPx) return display;
         }
-        return unshowable;
+        return { text: unshowable, fill: undefined };
     }
 
     /** The cell's address on the Sheet, as `C3`. */

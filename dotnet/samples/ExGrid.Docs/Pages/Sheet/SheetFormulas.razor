@@ -372,10 +372,10 @@
                 <b><code>TEXT</code></b> reads its code in the invariant spelling and shows what a cell in that format
                 would show, under the Sheet's culture. <code>General</code>, and <code>@@</code> alone, fit a number to 11
                 characters, as a wide column's General does, and a minus sign is not one of them:
-                <code>TEXT(-1/3,"General")</code> is <code>-0.333333333</code>. A code a cell format does not have is
-                <code>#VALUE!</code>,
-                though Excel answers it: a fraction such as <code># ?/?</code>, or a condition such as
-                <code>[&lt;=9]</code>.
+                <code>TEXT(-1/3,"General")</code> is <code>-0.333333333</code>. Fractions, conditions,
+                elapsed time and the other codes <a href="exsheet/formatting#number-formats">a cell format reads</a>
+                are read here too; a <code>*</code> fills nothing in a text, as in Excel's. A code a cell format does
+                not have, such as <code>[Color10]</code>, is <code>#VALUE!</code>, though Excel answers it.
             </li>
             <li>
                 <b>A serial below 0</b> under <code>DATEDIF</code>, <code>YEARFRAC</code>, <code>HOUR</code>,

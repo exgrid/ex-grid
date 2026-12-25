@@ -94,7 +94,10 @@ buttons:
   ```
 
   - Number Format▾ lists Excel's categories in Excel's order. Accounting and Fraction are disabled
-    with the reason, as in Format Cells.
+    with the reason, as in Format Cells. *(2026-12-24: both are offered, and Comma sets Excel's Comma Style,
+    which it had been disabled for,
+    [ADR-0830](./0830-a-number-format-reads-the-codes-practical-workbooks-carry-and-an-accounting-format-fills-its-cell.md)
+    section 3.)*
   - Increase and decrease decimal are left out. ExSheet has no command that rewrites a code's
     decimals. They are an item to add when it has one.
 - **An end user can hide and show the toolbar with Ctrl+F1**, Excel's key for the ribbon, but only

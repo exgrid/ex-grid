@@ -59,7 +59,7 @@ import { mountedSlot, type SheetFormatCellsSlot, type SheetFormatCellsSlotContex
 import { SheetChoicesPanel, type SheetToolbarChoice } from './sheet-choices';
 import { automaticColour, colourFromRgb, paintOf } from './cell-colour';
 import {
-    defaultCodeOf, recogniseNumberFormat,
+    commaStyleCode, defaultCodeOf, recogniseNumberFormat,
 } from './number-format-codes';
 import { sheetTabKeys, sheetTabStepOf } from './sheet-tab-keys';
 import { sheetFormatChangeFor, sheetFormatKeyOf, sheetFormatKeysDeclared, type SheetFormatKey } from './sheet-format-keys';
@@ -68,7 +68,7 @@ import { sheetStructureEditFor, sheetStructureKeyOf, sheetStructureKeysDeclared,
 import { sheetHidingKeyOf, sheetHidingKeysDeclared, type SheetHidingKey } from './sheet-hiding-keys';
 import { widensAsAHomeTabButtonDoes, widensAsAKeyDoes, widensAsFormatCellsOkDoes } from './sheet-widening';
 import { FormatCellsDraft } from './format-cells-draft';
-import { formatCellsOffer, isDisabledCategory, type FormatCellsTab, type NumberFormatCategory } from './format-cells-offer';
+import { formatCellsOffer, type FormatCellsTab, type NumberFormatCategory } from './format-cells-offer';
 import { FormatCellsPanel } from './format-cells-panel';
 import { linkedColumnsOf, sameLinkedColumns, sheetCompletion, sheetCycleReference, sheetMoveReference, sheetPointAt, sheetReferences, sheetReferenceTextOn } from './sheet-formula-aids';
 import { PointingScope, type LinkedColumnColour, type PointingSheet } from './pointing-scope';
@@ -3036,9 +3036,8 @@ class SheetView {
                 list: () => this.#numberFormatChoices(shown),
             }),
             percent: item('percent', 'percent', key('percent'), { shortcut: 'Ctrl+Shift+%' }),
-            // Excel's Comma Style pads with `*`, as Accounting does, which ExSheet does not read: shown, and disabled
-            // with the reason, rather than set as something else under Excel's name.
-            comma: item('comma', 'comma', undefined, { disabledReason: words.commaStyleUnread }),
+            // Excel's Comma Style: Accounting's code with no symbol (ADR-0100, ADR-0830).
+            comma: item('comma', 'comma', () => new CellFormatChange({ numberFormat: NumberFormat.parse(commaStyleCode(culture)) })),
             formatCells: item('formatCells', 'formatCells', 'formatCells', { shortcut: 'Ctrl+1' }),
             // Excel's View tab's menu (ADR-0730 section 4): not in the default row, unavailable where the Consumer's
             // counts fix the panes.
@@ -3825,8 +3824,7 @@ class SheetView {
     }
 
     // The Number Format list: Excel's categories in Excel's order, each setting what Format Cells' Number tab sets when
-    // the category is chosen with its defaults. Accounting and Fraction are shown disabled with Format Cells' reasons,
-    // Special is not on Excel's ribbon list, and More Number Formats… opens Format Cells.
+    // the category is chosen with its defaults. Special is not on Excel's ribbon list, and More Number Formats… opens Format Cells.
     #numberFormatChoices(shown: NumberFormatCategory): SheetToolbarChoice[] {
         const culture = this.#source.sheet.culture;
         const choices: SheetToolbarChoice[] = [];
@@ -3837,11 +3835,6 @@ class SheetView {
                 continue;
             }
             const label = this.#words.categoryName(category);
-            if (isDisabledCategory(category)) {
-                choices.push(this.#choice(label, () => { throw new Error(`Internal: ${category} cannot be chosen, and the list makes no choice it shows disabled.`); },
-                    { disabledReason: this.#words.categoryDisabled(category) }));
-                continue;
-            }
             const numberFormat = NumberFormat.parse(defaultCodeOf(category, culture));
             choices.push(this.#choice(label, () => {
                 this.#formatByUser(() => new CellFormatChange({ numberFormat }), widensAsAHomeTabButtonDoes);

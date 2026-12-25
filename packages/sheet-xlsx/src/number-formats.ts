@@ -17,7 +17,8 @@ import { equalsIgnoreCase } from './text-casing';
 /**
  * The built-ins whose meaning is fixed, by id, in the engine's invariant codes. 14 and 22 are the engine's built-in short
  * dates (ECMA-376 spells them `mm-dd-yy` and `m/d/yy h:mm`, and Excel shows both in the computer's short-date pattern). The
- * currencies 5 to 8 are not here: Excel shows them in the computer's currency.
+ * currencies 5 to 8, 42 and 44 are not here: Excel shows them in the computer's currency. 47 is `mm:ss.0`, as Excel lists and
+ * shows it; ECMA-376 prints it with the colon missing.
  */
 const builtIns: ReadonlyMap<number, string> = new Map([
     [0, 'General'],
@@ -45,9 +46,18 @@ const builtIns: ReadonlyMap<number, string> = new Map([
     [40, '#,##0.00;[Red](#,##0.00)'],
     [45, 'mm:ss'],
     [46, '[h]:mm:ss'],
-    [47, 'mmss.0'],
+    [47, 'mm:ss.0'],
     [48, '##0.0E+0'],
     [49, '@'],
+]);
+
+/**
+ * The two built-in accounting formats without a currency, for a file that spells neither: Excel writes the padding about
+ * them as the computer's locale has it, and the amounts are the same in every locale, so a file's own spelling is read first.
+ */
+const accounting: ReadonlyMap<number, string> = new Map([
+    [41, '_(* #,##0_);_(* (#,##0);_(* "-"_);_(@_)'],
+    [43, '_(* #,##0.00_);_(* (#,##0.00);_(* "-"??_);_(@_)'],
 ]);
 
 /** The built-ins the engine shows in the culture's own form; a code of the engine's that spells one, in any case, is it. */
@@ -85,7 +95,7 @@ export type NumberFormatRead =
  * code the part writes.
  */
 export function readNumberFormat(id: number, code: string | undefined): NumberFormatRead {
-    const builtIn = builtIns.get(id);
+    const builtIn = builtIns.get(id) ?? (code === undefined ? accounting.get(id) : undefined);
     if (builtIn !== undefined) {
         const reading = NumberFormat.tryParse(builtIn);
         if (reading.format !== undefined) return { format: reading.format };

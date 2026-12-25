@@ -10,18 +10,15 @@ import { colourFromRgb } from './cell-colour';
 export type FormatCellsTab = 'number' | 'alignment' | 'font' | 'border' | 'fill' | 'protection';
 
 /**
- * The Number tab's categories, in Excel's order (ADR-0071; the eleventh Windows run, case 22). Accounting,
- * Fraction and Special are offered disabled ({@link DisabledNumberFormatCategory}).
+ * The Number tab's categories, in Excel's order (ADR-0071; the eleventh Windows run, case 22). Special is
+ * offered disabled ({@link DisabledNumberFormatCategory}).
  */
 export type NumberFormatCategory =
     | 'general' | 'number' | 'currency' | 'accounting' | 'date' | 'time' | 'percentage' | 'fraction'
     | 'scientific' | 'text' | 'special' | 'custom';
 
-/**
- * The categories Format Cells shows disabled, each with its reason: Accounting pads with `*`, Fraction is not
- * among the codes ExSheet reads, and Special's formats depend on the locale (ADR-0071).
- */
-export type DisabledNumberFormatCategory = 'accounting' | 'fraction' | 'special';
+/** The categories Format Cells shows disabled, each with its reason: Special's formats depend on the locale (ADR-0071). */
+export type DisabledNumberFormatCategory = 'special';
 
 /** The Font tab's styles, as Excel lists them: emphasis as one choice of four. */
 export type FontStyle = 'regular' | 'italic' | 'bold' | 'boldItalic';
@@ -76,7 +73,7 @@ export interface NumberFormatCategoryOffer {
 
 /** Whether a category is one Format Cells shows disabled. */
 export function isDisabledCategory(category: NumberFormatCategory): category is DisabledNumberFormatCategory {
-    return category === 'accounting' || category === 'fraction' || category === 'special';
+    return category === 'special';
 }
 
 function swatch(name: ThemeColourName | StandardColourName, rgb: number, shade?: SwatchStep): PaletteSwatch {

@@ -70,6 +70,20 @@ export interface CellAppearance {
 export type EdgeBorderOf = (upperOrLeft: CellBorder, lowerOrRight: CellBorder) => CellBorder;
 
 /**
+ * A text that fills its cell from edge to edge, as an accounting format's does (ADR-0830): `before` at the start,
+ * `after` at the end, and between them `repeated` as many whole times as fit. The two parts are what the grid judges
+ * `####` by; the character between them takes only the room they leave, and none where there is none.
+ */
+export interface FilledText {
+    /** The text at the cell's start, a currency's symbol in an accounting format. */
+    readonly before: string;
+    /** The one character repeated between the two, a space more often than not. */
+    readonly repeated: string;
+    /** The text at the cell's end. */
+    readonly after: string;
+}
+
+/**
  * The widths a Consumer's painted text is fitted with (ADR-0050, item 11): the Cell Metrics the grid judges
  * `####` by, so a text fitted to them is a text the grid shows whole.
  */

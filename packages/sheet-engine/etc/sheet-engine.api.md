@@ -181,6 +181,7 @@ export interface CellDisplay {
     readonly alignment: Exclude<HorizontalAlignment, 'general'>;
     readonly cannotShow: boolean;
     readonly colour: NumberFormatColour | undefined;
+    readonly fill: NumberFormatFill | undefined;
     readonly isNumber: boolean;
     readonly text: string;
 }
@@ -901,7 +902,9 @@ export class NumberFormat {
     get code(): string;
     equals(other: NumberFormat): boolean;
     // @internal
-    format(value: Value, culture: Culture): FormattedValue;
+    get fitsNumbers(): boolean;
+    // @internal
+    format(value: Value, culture: Culture, characters?: number): FormattedValue;
     // Warning: (ae-forgotten-export) The symbol "FormattedValue" needs to be exported by the entry point index.d.ts
     //
     // @internal
@@ -933,6 +936,12 @@ export type NumberFormatColour = 'black' | 'blue' | 'cyan' | 'green' | 'magenta'
 
 // @public
 export function numberFormatColourRgb(colour: NumberFormatColour): number;
+
+// @public
+export interface NumberFormatFill {
+    readonly at: number;
+    readonly character: string;
+}
 
 // @public
 export type NumberFormatReading = {

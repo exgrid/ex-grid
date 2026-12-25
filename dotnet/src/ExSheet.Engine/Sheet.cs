@@ -184,7 +184,7 @@ public sealed partial class Sheet
     {
         if (!double.IsFinite(number))
             return null;
-        var (text, cannotShow, _) = GetNumberFormat(address).Format(Value.FromNumber(number), Culture);
+        var (text, cannotShow, _, _) = GetNumberFormat(address).Format(Value.FromNumber(number), Culture);
         return cannotShow ? null : text;
     }
 
@@ -222,8 +222,8 @@ public sealed partial class Sheet
         {
             return new CellDisplay("", Resolve(GetAlignment(address), null), false, false);
         }
-        var (text, cannotShow, colour) = (GetLook(address).NumberFormat ?? GetNumberFormat(address)).Format(value, Culture);
-        return new CellDisplay(cannotShow ? "" : text, Resolve(GetAlignment(address), value.Kind), value.Kind == ValueKind.Number, cannotShow, colour);
+        var (text, cannotShow, colour, fill) = (GetLook(address).NumberFormat ?? GetNumberFormat(address)).Format(value, Culture);
+        return new CellDisplay(cannotShow ? "" : text, Resolve(GetAlignment(address), value.Kind), value.Kind == ValueKind.Number, cannotShow, colour) { Fill = fill };
     }
 
     /// <summary>
@@ -238,8 +238,8 @@ public sealed partial class Sheet
     {
         ArgumentNullException.ThrowIfNull(culture);
         if (!_cells.TryGetValue(address, out var cell) || cell.Value is not { } value) return GetDisplay(address);
-        var (text, cannotShow, colour) = (GetLook(address).NumberFormat ?? GetNumberFormat(address)).Format(value, HeldCulture.Of(culture));
-        return new CellDisplay(cannotShow ? "" : text, Resolve(GetAlignment(address), value.Kind), value.Kind == ValueKind.Number, cannotShow, colour);
+        var (text, cannotShow, colour, fill) = (GetLook(address).NumberFormat ?? GetNumberFormat(address)).Format(value, HeldCulture.Of(culture));
+        return new CellDisplay(cannotShow ? "" : text, Resolve(GetAlignment(address), value.Kind), value.Kind == ValueKind.Number, cannotShow, colour) { Fill = fill };
     }
 
     private static HorizontalAlignment Resolve(HorizontalAlignment alignment, ValueKind? kind) =>

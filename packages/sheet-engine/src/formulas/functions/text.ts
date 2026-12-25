@@ -142,6 +142,8 @@ export function formatAsText(call: FunctionCall): Operand {
         return general === undefined ? Operand.ofError('#VALUE!') : textResult(general);
     }
     const formatted = format.format(shown, culture);
+    // How Excel's TEXT fits General among a section's text is not known, so it is not answered (ADR-0830).
+    if (shown.kind === 'number' && format.fitsNumbers) return call.evaluator.refuse();
     return formatted.cannotShow ? Operand.ofError('#VALUE!') : textResult(formatted.text);
 }
 

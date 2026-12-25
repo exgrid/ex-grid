@@ -24,7 +24,8 @@ internal static class XlsxNumberFormats
     /// <summary>
     /// The built-ins whose meaning is fixed, by id, in the engine's invariant codes. 14 and 22 are the engine's built-in short
     /// dates (ECMA-376 spells them <c>mm-dd-yy</c> and <c>m/d/yy h:mm</c>, and Excel shows both in the computer's short-date
-    /// pattern). The currencies 5 to 8 are not here: Excel shows them in the computer's currency.
+    /// pattern). The currencies 5 to 8, 42 and 44 are not here: Excel shows them in the computer's currency. 47 is
+    /// <c>mm:ss.0</c>, as Excel lists and shows it; ECMA-376 prints it with the colon missing.
     /// </summary>
     private static readonly Dictionary<int, string> BuiltIns = new()
     {
@@ -53,9 +54,19 @@ internal static class XlsxNumberFormats
         [40] = "#,##0.00;[Red](#,##0.00)",
         [45] = "mm:ss",
         [46] = "[h]:mm:ss",
-        [47] = "mmss.0",
+        [47] = "mm:ss.0",
         [48] = "##0.0E+0",
         [49] = "@",
+    };
+
+    /// <summary>
+    /// The two built-in accounting formats without a currency, for a file that spells neither: Excel writes the padding about
+    /// them as the computer's locale has it, and the amounts are the same in every locale, so a file's own spelling is read first.
+    /// </summary>
+    private static readonly Dictionary<int, string> Accounting = new()
+    {
+        [41] = "_(* #,##0_);_(* (#,##0);_(* \"-\"_);_(@_)",
+        [43] = "_(* #,##0.00_);_(* (#,##0.00);_(* \"-\"??_);_(@_)",
     };
 
     /// <summary>The built-ins the engine shows in the culture's own form; a code of the engine's that spells one, in any case, is it.</summary>
@@ -96,7 +107,7 @@ internal static class XlsxNumberFormats
     public static bool TryRead(int id, string? code, [NotNullWhen(true)] out NumberFormat? format, [NotNullWhen(false)] out string? reason, [NotNullWhen(false)] out string? held)
     {
         format = null;
-        if (BuiltIns.TryGetValue(id, out var builtIn))
+        if (BuiltIns.TryGetValue(id, out var builtIn) || (code is null && Accounting.TryGetValue(id, out builtIn)))
         {
             held = builtIn;
             if (NumberFormat.TryParse(builtIn, out format, out var why))

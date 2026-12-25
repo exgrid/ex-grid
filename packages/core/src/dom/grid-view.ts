@@ -56,6 +56,7 @@ import { HeldTextCommit } from './held-text-commit';
 import { EditHistory, isHistoryInput, type EditState } from './edit-history';
 import { checkedHeaderDisplay, GridMetrics, type GridDensity, type GridHeaderDisplay } from '../grid-metrics';
 import { GridPresentationDefaults } from '../grid-presentation-defaults';
+import type { CellTextMeasure, FilledText } from '../cells/cell-appearance';
 import { CellTextMetrics } from '../columns/cell-text-metrics';
 import { inScope, matcherOf, patternOf, type GridFindPattern, type GridFindRequest, type GridFindResult } from '../finding/find';
 import type { GridFindAllMatch, GridFindAllPage, GridFindAllRequest } from '../finding/find-all';
@@ -1293,6 +1294,8 @@ interface CellFit {
     readonly text: string;
     /** What it paints where that fits: the text, or what the Consumer paints in its place (ADR-0050). */
     readonly painted: string;
+    /** What it paints in two parts, with a character repeated between them (ADR-0830). */
+    readonly filled: FilledText | undefined;
     readonly numeric: boolean;
     readonly toggles: boolean;
     readonly button: GridCellButton | undefined;
@@ -17382,8 +17385,10 @@ export class GridView<Row> {
         const button = this.#cellButtonOf(row, itemAt(this.#columns, c));
         const widthPx = this.#styles.geometry.declaredWidthPxOf(c) - (toggles ? this.#toggleRoomPx(column.name, row) : 0)
             - (button === undefined || button.atFocus === true ? 0 : this.#metrics.menuButtonBandPx) - (drawing?.icon === undefined ? 0 : this.#metrics.cellIconRoomPx);
-        const painted = cellPaint.paintedText?.(row, column, metrics.contentWidthPx(widthPx), metrics) ?? text;
-        return { value, text, painted, numeric, toggles, button, metrics, widthPx, decision: decideOverflow(type, painted, widthPx, metrics) };
+        const given = cellPaint.paintedText?.(row, column, metrics.contentWidthPx(widthPx), metrics) ?? text;
+        const filled = typeof given === 'string' ? undefined : given;
+        const painted = typeof given === 'string' ? given : given.before + given.after;
+        return { value, text, painted, filled, numeric, toggles, button, metrics, widthPx, decision: decideOverflow(type, painted, widthPx, metrics) };
     }
 
     #cell(row: Row, index: number, c: number, pinned: boolean, marks: MatchMarks<Row> | undefined,
@@ -17395,7 +17400,7 @@ export class GridView<Row> {
         }
         const cellPaint = this.#cellPaint;
         const { appearance } = paint;
-        const { value, text, numeric, toggles, button, decision } = this.#fitOf(row, c, appearance);
+        const { value, text, filled, numeric, toggles, button, metrics, widthPx, decision } = this.#fitOf(row, c, appearance);
         const drawing = appearance?.drawingOf(c);
         const mark = this.#markOf(row, c, marks, current, text);
         const cell = this.#root.ownerDocument.createElement('div');
@@ -17412,12 +17417,14 @@ export class GridView<Row> {
         cell.setAttribute('id', `${this.#ids}r${index}c${c}`);
         cell.setAttribute('aria-colindex', String(c + 1));
         // The accessible name is the value wherever what is painted is not (ADR-0016, ADR-0033).
-        if (decision.isHashed || decision.displayText !== text) cell.setAttribute('aria-label', text);
+        if (decision.isHashed || decision.displayText !== text || filled !== undefined) cell.setAttribute('aria-label', text);
         if (decision.isHashed) {
             const hashes = this.#root.ownerDocument.createElement('span');
             hashes.className = 'ex-hashes';
             hashes.textContent = decision.displayText;
             cell.append(hashes);
+        } else if (filled !== undefined) {
+            cell.append(this.#filledText(filled, metrics.contentWidthPx(widthPx), metrics));
         } else {
             cell.textContent = decision.displayText;
         }
@@ -17472,6 +17479,26 @@ export class GridView<Row> {
         if (icon !== undefined || mark !== undefined) {
             cell.setAttribute('aria-label', [text, icon?.label, mark?.label].filter(word => word !== undefined && word !== '').join(', '));
         }
+    }
+
+    // A text that fills its cell (ADR-0830): its two parts at the cell's two edges, and between them the repeated
+    // character as many whole times as fit. How many that is the browser finds as it breaks the line, and the style
+    // sheet shows the first line alone, so nothing is measured: the widths the cell was judged by are the most a glyph
+    // takes, and three times what they leave room for reaches the edge in any face. A space needs none written: the
+    // room between the two parts is what it would paint.
+    #filledText(text: FilledText, contentWidthPx: number, metrics: CellTextMeasure): HTMLElement {
+        const make = (className: string, content: string): HTMLElement => {
+            const element = this.#root.ownerDocument.createElement('span');
+            element.className = className;
+            element.textContent = content;
+            return element;
+        };
+        const room = contentWidthPx - metrics.textWidthPx(text.before + text.after);
+        const each = text.repeated === ' ' ? 0 : metrics.textWidthPx(text.repeated);
+        const element = make('ex-filled', '');
+        element.append(make('ex-filled-text', text.before), make('ex-filled-run', each > 0 && room > 0 ? text.repeated.repeat(Math.ceil(room / each) * 3) : ''),
+            make('ex-filled-text', text.after));
+        return element;
     }
 
     // Whether a value cell wears the Change Highlight at the pass's time (ADR-0068): one question to the Consumer per

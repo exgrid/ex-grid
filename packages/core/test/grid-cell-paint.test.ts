@@ -37,6 +37,10 @@ function keyOn(name: string): void {
     target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
 }
 
+/** Every number painted as `$` and `1.00` at its cell's edges, a character repeated between them. */
+const filled = (repeated: string): NonNullable<GridOptions<Line>['paintedText']> => (line, column) =>
+    (typeof line.cells[indexOf(column)] === 'number' ? { before: '$', repeated, after: '1.00' } : undefined);
+
 function sheet(lines: readonly Line[], options: Partial<GridOptions<Line>> = {}): HTMLElement {
     return mount({ columns: sheetColumns, rows: lines, rowHeight: 24, viewportHeight: 480, ...options }).root;
 }
@@ -125,6 +129,22 @@ describe('Per-cell declarations (ADR-0050)', () => {
         // The column's width less the cell's padding on both sides.
         expect(widths[0]).toBeLessThan(80);
         expect(widths[0]).toBeGreaterThan(60);
+    });
+
+    it('ADR-0830: a text that fills its cell is painted in its two parts, the repeated character as many whole times as fit, and is judged by the parts alone', async () => {
+        const spaces = sheet([{ cells: ['a', 1] }], { cellType, paintedText: filled(' ') });
+        const dashes = sheet([{ cells: ['a', 1] }], { cellType, paintedText: filled('-') });
+        const narrow = sheet([{ cells: ['a', 1] }], { cellType, paintedText: filled('-'), columns: sheetColumns.map(column => ({ ...column, width: 40 })) });
+        await painted();
+        const parts = (root: HTMLElement): (string | null)[] => [...q(cellAt(root, 0, 1), '.ex-filled').children].map(part => part.textContent);
+        expect(parts(spaces)).toEqual(['$', '', '1.00']);
+        expect(cellAt(spaces, 0, 1).getAttribute('aria-label')).toBe('1');
+        const [before, run, after] = parts(dashes);
+        expect([before, after]).toEqual(['$', '1.00']);
+        expect(run).toMatch(/^-+$/u);
+        // Where the two parts alone do not fit, the cell says so as any number does.
+        expect(cellAt(narrow, 0, 1).querySelector('.ex-filled')).toBeNull();
+        expect(cellAt(narrow, 0, 1).textContent).toMatch(/^#+$/u);
     });
 
     it('ADR-0071, ADR-0590: a Font and a Fill are interned classes whose rules the generated stylesheet, adopted by the document, holds', async () => {

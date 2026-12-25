@@ -18,7 +18,7 @@ import {
 } from './format-cells-offer';
 import { unreachable } from './must';
 import {
-    currencyCode, currencyNegativeStyles, customTypesIn, dateTypes, defaultPlaces, mostDecimalPlaces, numberCode,
+    accountingCode, currencyCode, currencyNegativeStyles, customTypesIn, dateTypes, dateTypesIn, defaultPlaces, fractionTypes, mostDecimalPlaces, numberCode,
     numberNegativeStyles, percentageCode, recogniseNumberFormat, scientificCode, timeTypes, type RecognisedNumberFormat,
 } from './number-format-codes';
 import { SheetWords, type FormatCellsRefusal } from './sheet-words';
@@ -234,7 +234,7 @@ export class FormatCellsDraft {
         return this.#negativeNumber;
     }
 
-    /** The Date or Time format chosen, or the Custom code as typed; empty under any other category. */
+    /** The Date, Time or Fraction format chosen, or the Custom code as typed; empty under any other category. */
     get typeCode(): string {
         return this.#typeCode;
     }
@@ -255,17 +255,18 @@ export class FormatCellsDraft {
         }
     }
 
-    /** The formats the chosen category lists: Date's, Time's, or the codes Custom starts from. */
+    /** The formats the chosen category lists: Date's, Time's, Fraction's, or the codes Custom starts from. */
     get types(): readonly string[] {
         switch (this.#category) {
-            case 'date': return dateTypes;
+            case 'date': return dateTypesIn(this.#culture);
             case 'time': return timeTypes;
+            case 'fraction': return fractionTypes;
             case 'custom': {
                 const listed = this.#listedCustomTypes();
                 const opening = this.#openingNumber;
                 return opening.category === 'custom' && !listed.includes(opening.type) ? Object.freeze([opening.type, ...listed]) : listed;
             }
-            case 'general': case 'number': case 'currency': case 'accounting': case 'percentage': case 'fraction':
+            case 'general': case 'number': case 'currency': case 'accounting': case 'percentage':
             case 'scientific': case 'text': case 'special':
                 return Object.freeze([]);
             default: return unreachable(this.#category);
@@ -278,14 +279,14 @@ export class FormatCellsDraft {
         return this.#customTypes;
     }
 
-    /** The Sheet culture's currency symbol, which Currency writes. */
+    /** The Sheet culture's currency symbol, which Currency and Accounting write. */
     get currencySymbol(): string {
         return currencySymbolOf(this.#culture);
     }
 
     /** Whether the chosen category takes decimal places. */
     get takesDecimalPlaces(): boolean {
-        return this.#category === 'number' || this.#category === 'currency' || this.#category === 'percentage' || this.#category === 'scientific';
+        return this.#category === 'number' || this.#category === 'currency' || this.#category === 'accounting' || this.#category === 'percentage' || this.#category === 'scientific';
     }
 
     /**
@@ -298,10 +299,10 @@ export class FormatCellsDraft {
             case 'general': return NumberFormat.general.code;
             case 'number': return numberCode(this.#decimalPlaces, this.#thousandsSeparator, this.#negativeNumber);
             case 'currency': return currencyCode(this.#decimalPlaces, this.#negativeNumber, this.#culture);
+            case 'accounting': return accountingCode(this.#decimalPlaces, this.#culture);
             case 'percentage': return percentageCode(this.#decimalPlaces);
             case 'scientific': return scientificCode(this.#decimalPlaces);
             case 'text': return '@';
-            case 'accounting':
             case 'date':
             case 'time':
             case 'fraction':
@@ -343,6 +344,7 @@ export class FormatCellsDraft {
         this.#negativeNumber = 0;
         this.#typeCode = category === 'date' ? firstOf(dateTypes)
             : category === 'time' ? firstOf(timeTypes)
+                : category === 'fraction' ? firstOf(fractionTypes)
                 : category === 'custom' ? shown : '';
     }
 
@@ -370,7 +372,7 @@ export class FormatCellsDraft {
         this.#negativeNumber = index;
     }
 
-    /** Chooses a Date or Time format, or types the Custom code. */
+    /** Chooses a Date, Time or Fraction format, or types the Custom code. */
     setType(code: string): void {
         if (typeof code !== 'string') throw new TypeError('A format code is text.');
         this.#numberTouched = true;

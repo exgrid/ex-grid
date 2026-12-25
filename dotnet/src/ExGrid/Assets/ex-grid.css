@@ -245,6 +245,13 @@
    break is line-break's: WebKit breaks no run of # for word-break: break-all, so in Safari the run
    stayed on one line and ended in an ellipsis. */
 .ex-hashes { white-space: normal; line-break: anywhere; }
+/* A text that fills its cell from edge to edge (ADR-0830), as an accounting format's symbol at the start and amount at the
+   end do: two parts, and between them the repeated characters that fit, or nothing where the character is a space. Its
+   spaces are the format's own padding, so they are kept. */
+.ex-filled { display: flex; white-space: pre; }
+.ex-filled-text { flex: none; }
+/* Its first line alone: the browser breaks the run where no further whole character fits, so none is cut. */
+.ex-filled-run { flex: 1 1 0; min-width: 0; max-height: 1lh; overflow: hidden; line-break: anywhere; text-align: right; white-space: normal; }
 /* The header is the delegated click target the way .ex-viewport is for the rows: its
    cells and gap spacer are transparent to the mouse, so the sort click's offsets are
    measured from the header's own left edge and the column is read from the geometry
@@ -288,6 +295,9 @@
    other, set on every cell so that a grid inside a cell inherits none. A right border's rule gives
    its width back out of what is left (AppearanceStyles). */
 .ex-cell { --ex-number-dp: 0px; }
+/* A number keeps the spaces its format gives it, which line up the digits of a column: the room of a closing bracket, a
+   fraction's empty places (ADR-0830). They were already charged to its width (ADR-0016). */
+.ex-cell-numeric { white-space: pre; }
 .ex-cell-numeric { --ex-number-dp: var(--ex-dp); padding-right: calc(var(--ex-cell-padding-x, 8px) - var(--ex-number-dp)); }
 /* A Header Group's rectangle (ADR-0032): a caption over its members, centred, on the
    header's own ground. Absolutely positioned from the geometry, so it stands whether

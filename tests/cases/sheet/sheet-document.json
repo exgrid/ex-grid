@@ -106,9 +106,9 @@
       ]
     },
     {
-      "name": "ADR-0048 (SH-12): a document that does not say its version, or holds anything its version does not define, is refused: {\"version\":1,\"culture\":\"en-US\",\"cells\":[{\"at\":\"A1\",\"number\":1,\"format\":\"[<10]0\"}]}",
+      "name": "ADR-0048 (SH-12): a document that does not say its version, or holds anything its version does not define, is refused: {\"version\":1,\"culture\":\"en-US\",\"cells\":[{\"at\":\"A1\",\"number\":1,\"format\":\"[Color3]0\"}]}",
       "steps": [
-        {"reopen": {"sheetJson": "{\"version\":1,\"culture\":\"en-US\",\"cells\":[{\"at\":\"A1\",\"number\":1,\"format\":\"[<10]0\"}]}"}, "expect": {"throws": {"refusal": "document"}}}
+        {"reopen": {"sheetJson": "{\"version\":1,\"culture\":\"en-US\",\"cells\":[{\"at\":\"A1\",\"number\":1,\"format\":\"[Color3]0\"}]}"}, "expect": {"throws": {"refusal": "document"}}}
       ]
     },
     {

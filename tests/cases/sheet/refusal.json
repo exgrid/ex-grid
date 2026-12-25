@@ -132,19 +132,19 @@
       ]
     },
     {
-      "name": "ADR-0047 (2026-10-12): each kind of refusal is the Formula's, which nothing in it can catch: a code outside the cell formats' subset (TEXTFN-019): TEXT(4.34,\"# ?/?\")",
+      "name": "ADR-0047 (2026-10-12): each kind of refusal is the Formula's, which nothing in it can catch: a code outside the cell formats' subset: TEXT(4.34,\"[Color3]0\")",
       "steps": [
         {"setSeed": 20261012},
         {"enterAll": {"A1": "a", "A2": "b", "D1": "1", "D3": "2", "G1": "30", "G2": "10", "G3": "20", "G4": "50", "G5": "40", "H1": "1", "H2": "2", "H3": "3", "H4": "4", "H5": "5", "J1": "100", "J2": "200", "K1": "45000", "K2": "45100"}},
-        {"enter": {"B2": "=TEXT(4.34,\"# ?/?\")", "B3": "=IFERROR(TEXT(4.34,\"# ?/?\"),0)", "B4": "=ISERROR(TEXT(4.34,\"# ?/?\"))", "B5": "=ERROR.TYPE(TEXT(4.34,\"# ?/?\"))", "B6": "=COUNTA(TEXT(4.34,\"# ?/?\"),1)"}, "expect": {"values": {"B2": {"error": "#VALUE!", "refused": true}, "B3": {"error": "#VALUE!", "refused": true}, "B4": {"error": "#VALUE!", "refused": true}, "B5": {"error": "#VALUE!", "refused": true}, "B6": {"error": "#VALUE!", "refused": true}}}}
+        {"enter": {"B2": "=TEXT(4.34,\"[Color3]0\")", "B3": "=IFERROR(TEXT(4.34,\"[Color3]0\"),0)", "B4": "=ISERROR(TEXT(4.34,\"[Color3]0\"))", "B5": "=ERROR.TYPE(TEXT(4.34,\"[Color3]0\"))", "B6": "=COUNTA(TEXT(4.34,\"[Color3]0\"),1)"}, "expect": {"values": {"B2": {"error": "#VALUE!", "refused": true}, "B3": {"error": "#VALUE!", "refused": true}, "B4": {"error": "#VALUE!", "refused": true}, "B5": {"error": "#VALUE!", "refused": true}, "B6": {"error": "#VALUE!", "refused": true}}}}
       ]
     },
     {
-      "name": "ADR-0047 (2026-10-12): a refused cell refuses every Formula that reads it, whatever it does with it: a code outside the cell formats' subset (TEXTFN-019): TEXT(4.34,\"# ?/?\")",
+      "name": "ADR-0047 (2026-10-12): a refused cell refuses every Formula that reads it, whatever it does with it: a code outside the cell formats' subset: TEXT(4.34,\"[Color3]0\")",
       "steps": [
         {"setSeed": 20261012},
         {"enterAll": {"A1": "a", "A2": "b", "D1": "1", "D3": "2", "G1": "30", "G2": "10", "G3": "20", "G4": "50", "G5": "40", "H1": "1", "H2": "2", "H3": "3", "H4": "4", "H5": "5", "J1": "100", "J2": "200", "K1": "45000", "K2": "45100"}},
-        {"enter": {"B1": "=TEXT(4.34,\"# ?/?\")", "C1": "=IFERROR(B1,0)", "C2": "=ISERROR(B1)"}, "expect": {"values": {"B1": {"error": "#VALUE!", "refused": true}, "C1": {"error": "#VALUE!", "refused": true}, "C2": {"error": "#VALUE!", "refused": true}}}}
+        {"enter": {"B1": "=TEXT(4.34,\"[Color3]0\")", "C1": "=IFERROR(B1,0)", "C2": "=ISERROR(B1)"}, "expect": {"values": {"B1": {"error": "#VALUE!", "refused": true}, "C1": {"error": "#VALUE!", "refused": true}, "C2": {"error": "#VALUE!", "refused": true}}}}
       ]
     },
     {

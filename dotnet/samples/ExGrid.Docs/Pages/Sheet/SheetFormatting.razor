@@ -54,6 +54,46 @@
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="Number Formats">
+        <p>
+            A Number Format is an Excel code, and the codes a workbook from Excel carries are read and shown as Excel
+            shows them. Select a figure below and open Format Cells (Ctrl+1): Accounting, Date, Time and Fraction list
+            theirs, and Custom shows the code.
+        </p>
+        <ul>
+            <li>
+                <b>Accounting</b> puts the currency's symbol at the cell's edge and the amount at the other, zero as a
+                dash, and lines the amounts up. <code>*</code> followed by a character fills what is left between them
+                with that character, however wide the column is made. The toolbar's Comma Style is the same with no
+                symbol.
+            </li>
+            <li>
+                <b>Conditions</b>, <code>[&gt;=1000]</code>, choose the section a number is shown by. A number no
+                section is for shows <code>####</code>.
+            </li>
+            <li>
+                <b>Elapsed time</b>, <code>[h]:mm</code>, counts past a day: 1.75 days are 42:00. A negative time shows
+                <code>####</code>, as a negative date does.
+            </li>
+            <li>
+                <b>Fractions</b>, <code># ?/?</code>, show the fraction Excel shows for the digits the code gives it,
+                and <code># ??/16</code> counts in sixteenths.
+            </li>
+            <li>
+                <b>A locale and a currency</b> in brackets, <code>[$-411]</code>, <code>[$€-407]</code>, give the format
+                its own names and symbol whatever the Sheet's culture; the Japanese era is read with
+                <code>ggge</code>.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(NumberFormats)" Mud="typeof(NumberFormatsMud)" Files="@(["Examples/Sheet/FormatCodes.cs"])">
+            Widen column B: the symbol, the dots and the amount keep to the cell's edges.
+        </DocsExample>
+        <p>
+            Refused by name, and never shown some other way: an indexed colour (<code>[Color10]</code>), and a locale
+            whose names, calendar or digits the Sheet does not hold where the code needs them.
+        </p>
+    </DocsSection>
+
     <DocsSection Title="The Paper and the Ink">
         <p>
             The ground the cells lie on is the <b>Paper</b>, Excel's white, and text in the Automatic colour is the
