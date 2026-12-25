@@ -2250,6 +2250,9 @@ export const invariantMarker = "data-ex-grid=\"invariant\"";
 export const japaneseGridWords: (id: string) => string | undefined;
 
 // @public
+export function joinInputRoot(inputRoot: HTMLElement, surface: HTMLElement): () => void;
+
+// @public
 export const markAttribute = "data-ex-mark";
 
 // @public

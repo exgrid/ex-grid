@@ -846,3 +846,10 @@ the same day), so an Escape aborts the signal and the commit stays pending, hold
 said which happened; the core then says it: cancelled, with the editor kept, or already made, with the edit ended on
 it, and a paste or a fill the same of itself. Nothing reads a clock: what decides is which of the cancel and the
 handler's turn .NET reached first, and the browser says that.
+
+## Note, 2026-12-24: a surface joins an Input Root of the Script Core
+
+A part of the product drawn elsewhere on the page joins its Input Root by `joinInputRoot(inputRoot, surface)`
+([ADR-0784](./0784-the-field-list-stands-at-a-place-the-consumer-gives-and-stays-the-pivots.md)), as section 6 and
+ticket 06 had it for the C# core: the grid of that root hears it as it hears a surface inside, now and for a grid drawn
+later, until the join is ended. ExPivot's Field List at its place on the page is the first to.

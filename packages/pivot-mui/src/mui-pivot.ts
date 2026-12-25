@@ -4,7 +4,7 @@
 // A theme without CSS variables is refused, since its colours exist only in script and the pivot would be drawn in
 // colours that are not the theme's (ADR-0390 section 5).
 
-import { createElement, useMemo, type CSSProperties, type ReactElement } from 'react';
+import { createElement, useMemo, type CSSProperties, type ReactElement, type Ref } from 'react';
 import { Paper } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { MuiSizeContext, muiChrome, muiSizeOf, refuseThemeWithoutVariables } from '@ex-grid/mui';
@@ -52,4 +52,40 @@ export function MuiPivot(props: MuiPivotProps): ReactElement {
         ...(square === undefined ? {} : { square }),
     }, createElement(MuiSizeContext.Provider, { value: muiSizeOf(density) },
         createElement(ExPivot, { ...pivot, chrome: slots })));
+}
+
+/** A MuiPivotFieldList's props: the Paper's, and where its element goes. */
+export interface MuiPivotFieldListProps {
+    /** Handed the Paper's element, for the pivot's `fieldListPlace`: a state's setter, usually. */
+    readonly ref: Ref<HTMLDivElement>;
+    /** The Paper's variant: `outlined`, the default here, draws a border; `elevation` a shadow. */
+    readonly variant?: 'elevation' | 'outlined';
+    /** The Paper's shadow depth, 0 to 24, under the `elevation` variant. */
+    readonly elevation?: number;
+    /** Square corners: the Paper's own word, and the Field List set square in it with no inset. */
+    readonly square?: boolean;
+    /** A class for the Paper. */
+    readonly className?: string;
+    /** A style for the Paper. */
+    readonly style?: CSSProperties;
+}
+
+/**
+ * A place on the page for a MuiPivot's Field List (ADR-0784), in a side panel or a drawer: a Paper with the pivot's
+ * Visual Tokens on the theme, as tall as what it stands in, whose element is handed to the pivot as `fieldListPlace`.
+ */
+export function MuiPivotFieldList(props: MuiPivotFieldListProps): ReactElement {
+    const { ref, variant = 'outlined', elevation, square, className, style } = props;
+    refuseThemeWithoutVariables(useTheme(), 'MuiPivotFieldList');
+    const classes = ['mui-ex-grid', 'mui-ex-grid-stretch', 'mui-ex-pivot', 'mui-ex-pivot-place'];
+    if (square === true) classes.push('mui-ex-grid-square');
+    if (className !== undefined) classes.push(className);
+    return createElement(Paper, {
+        ref,
+        className: classes.join(' '),
+        variant,
+        ...(style === undefined ? {} : { style }),
+        ...(elevation === undefined ? {} : { elevation }),
+        ...(square === undefined ? {} : { square }),
+    });
 }

@@ -81,6 +81,44 @@
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="The Field List elsewhere on the page">
+        <p>
+            The Field List can stand in a side panel, a drawer or a column of your page instead of beside the report, which
+            then has the pivot's whole width. It stays that pivot's: a field dragged from it onto the report is removed,
+            its menus and panels open in it, and the Pivot Toolbar's <em>Field List</em> button shows and hides it.
+        </p>
+        <ul class="docs-list">
+            <li>
+                <strong>In React</strong>, hand the pivot the element as <code>fieldListPlace</code>, usually from a state's
+                setter given to the element as its <code>ref</code>. <code>null</code> is a place that is not on the page
+                now, and leaving the option out puts the Field List back beside the report. Under Mantine and MUI,
+                <code>MantinePivotFieldList</code> and <code>MuiPivotFieldList</code> are that element in the theme's colours.
+            </li>
+            <li>
+                <strong>In Blazor</strong>, make one <code>PivotFieldListPlace</code> for each pivot, and hand it to the
+                pivot's <code>FieldListPlace</code> and to an <code>ExPivotFieldList</code> where you want it. Under
+                MudBlazor, put that in a <code>MudExGridPaper</code>, as the pivot is.
+            </li>
+            <li>
+                <strong>It fills its place</strong>: as wide as it, and as tall where it has a height. In a place with no
+                height it is as tall as its fields and Areas need. <code>FieldListWidth</code> says nothing there.
+            </li>
+            <li>
+                <strong>For a drawer, bind <code>ShowFieldList</code></strong> (<code>showFieldList</code> with
+                <code>onShowFieldListChanged</code>) to whether it is open. <em>Group…</em> chosen in the report then
+                opens the drawer, and its panel takes the keyboard once the drawer is there.
+            </li>
+        </ul>
+        <p>
+            Render nothing of your own in the element. It is an element of the same document, outside the pivot; any other
+            is refused by name (ADR-0784).
+        </p>
+        <DocsExample Builtin="typeof(FieldListPlace)" Mud="typeof(FieldListPlaceMud)" Files="@(["Examples/Pivot/Sales.cs"])">
+            The Field List in the page's own panel, on the left. Drag Category from Rows onto the report to remove it, and
+            close the panel with its × or the toolbar's <em>Field List</em>.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Drawing a part yourself">
         <p>
             <code>Chrome</code> takes an <code>IPivotChrome</code>, which draws the pane, the Pivot Toolbar, the

@@ -41,6 +41,9 @@ export interface WireOptions extends Partial<Pick<PivotViewOptions, PassedOption
     /** A Wrapper's cascaded defaults (ADR-0030): the widths of the font it sets, its Density, hover band and Row Stripes. */
     readonly presentationDefaults?: WirePresentationDefaults;
     readonly hears: readonly HeardKind[];
+    /** Whether the Consumer gave the Field List a place on the page (ADR-0784), whose element .NET hands to
+     * {@link BlazorPivot.placeFieldList}. */
+    readonly fieldListPlaced?: boolean;
     /** The stylesheets the Consumer's Chrome brings (ADR-0123), whose notices the pivot's root renders: none where absent. */
     readonly stylesheets?: readonly PivotChromeStylesheet[];
 }
@@ -84,6 +87,8 @@ export interface BlazorPivot {
     /** Takes what the source of `generation` said, a `PivotSourceChanged` in PivotJson. A source the Consumer has
      * since replaced is heard of no more. */
     changed(generation: number, json: string): void;
+    /** The Field List's place on the page (ADR-0784), once .NET rendered it; `null` once it took it away. */
+    placeFieldList(place: HTMLElement | null): void;
     /** The call held as `held`, too large for a message of its own, as the stream .NET reads it from. Taken once. */
     take(held: number): Promise<Uint8Array<ArrayBuffer>>;
     /** .NET rendered the contents of the Razor slot `id` for the data numbered `version` in `contents` (ADR-0410). */
@@ -151,7 +156,13 @@ export function attach(root: HTMLElement, dotnet: DotNetHandle, json: string, ma
     const slots = init.razorSlots === null ? undefined : new RazorPivotSlots(bridge, init.razorSlots, grids);
     const chrome = dressedChrome(slots?.chrome());
     const metrics = new WireMetrics();
-    const pivot: PivotHandle = createPivot(root, pivotOptions(init.options, source, layout, label, heard, chrome(init.options), metrics));
+    let wire = init.options;
+    let place: HTMLElement | null = null;
+    const optionsOf = (next: WireOptions, asked: DotNetPivotSource, shown: PivotLayout | undefined, words: PivotLabel | undefined): PivotViewOptions => ({
+        ...pivotOptions(next, asked, shown, words, heard, chrome(next), metrics),
+        ...(next.fieldListPlaced === true ? { fieldListPlace: place } : {}),
+    });
+    const pivot: PivotHandle = createPivot(root, optionsOf(wire, source, layout, label));
     made.pivot = pivot;
     for (const hold of early.splice(0)) if (!hold.gone) hold.release = pivot.holdSettled(hold.element);
     return Object.freeze({
@@ -161,7 +172,8 @@ export function attach(root: HTMLElement, dotnet: DotNetHandle, json: string, ma
             const nextSource = next.source === undefined ? source : sourceOf(next.source);
             const nextLayout = next.layout === undefined ? layout : readPivotLayoutJson(next.layout);
             const nextLabel = next.words === undefined ? label : labelOf(next.words);
-            pivot.update(pivotOptions(next.options, nextSource, nextLayout, nextLabel, heard, chrome(next.options), metrics));
+            pivot.update(optionsOf(next.options, nextSource, nextLayout, nextLabel));
+            wire = next.options;
             source = nextSource;
             layout = nextLayout;
             label = nextLabel;
@@ -169,6 +181,10 @@ export function attach(root: HTMLElement, dotnet: DotNetHandle, json: string, ma
         },
         changed: (generation: number, text: string) => {
             if (generation === source.generation) source.hear(text);
+        },
+        placeFieldList: (given: HTMLElement | null) => {
+            place = given;
+            pivot.update(optionsOf(wire, source, layout, label));
         },
         take: (number: number) => held.take(number),
         slotRendered: (id: number, version: number, contents: HTMLElement | null) => { slots?.rendered(id, version, contents); },

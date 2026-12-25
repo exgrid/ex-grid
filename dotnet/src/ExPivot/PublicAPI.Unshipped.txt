@@ -70,6 +70,15 @@ ExPivot.Chrome.PivotValueFieldSettingsView.BaseField.get -> ExPivot.Chrome.Pivot
 ExPivot.Chrome.PivotValueFieldSettingsView.BaseField.init -> void
 ExPivot.Chrome.PivotValueFieldSettingsView.BaseItem.get -> ExPivot.Chrome.PivotBaseChoiceView?
 ExPivot.Chrome.PivotValueFieldSettingsView.BaseItem.init -> void
+ExPivot.Components.ExPivot.FieldListPlace.get -> ExPivot.Components.PivotFieldListPlace?
+ExPivot.Components.ExPivot.FieldListPlace.set -> void
+ExPivot.Components.ExPivotFieldList
+ExPivot.Components.ExPivotFieldList.Dispose() -> void
+ExPivot.Components.ExPivotFieldList.ExPivotFieldList() -> void
+ExPivot.Components.ExPivotFieldList.Place.get -> ExPivot.Components.PivotFieldListPlace!
+ExPivot.Components.ExPivotFieldList.Place.set -> void
+ExPivot.Components.PivotFieldListPlace
+ExPivot.Components.PivotFieldListPlace.PivotFieldListPlace() -> void
 override ExPivot.Chrome.PivotBaseChoiceView.Equals(object? obj) -> bool
 override ExPivot.Chrome.PivotBaseChoiceView.GetHashCode() -> int
 override ExPivot.Chrome.PivotBaseChoiceView.ToString() -> string!

@@ -54,7 +54,8 @@ interface Details {
  * by the bundled source, the Field List with its drag and drop, collapsing by its button or a double-click, saving the
  * layout and Excel's Japanese words (ADR-0059, ADR-0061, ADR-0370 section 3). ?details=dialog opens Show Details in a
  * dialog, and ?details=page hands the records to the page (ADR-0063); ?second=1 adds a second pivot over the same
- * trades (ADR-0061); ?first=held holds the source's answers until "Answer the first report" is pressed (ADR-0360). */
+ * trades (ADR-0061); ?first=held holds the source's answers until "Answer the first report" is pressed (ADR-0360);
+ * ?place=side stands the Field List in a panel of the page's own, at the left, while it is shown (ADR-0784). */
 export function Pivot(): ReactElement {
     const asked = useQuery('trades');
     const tradeCount = asked === undefined ? demoPivotTradeCount : Number(asked);
@@ -62,6 +63,8 @@ export function Pivot(): ReactElement {
     const detailsAsked = useQuery('details');
     const secondOn = useQuery('second') === '1';
     const firstHeld = useQuery('first') === 'held';
+    const placed = useQuery('place') === 'side';
+    const [place, setPlace] = useState<HTMLElement | null>(null);
     // Made once, with the page: the button releases it, and the report is asked again by nothing else.
     const [gate] = useState(() => {
         if (!firstHeld) return undefined;
@@ -163,9 +166,12 @@ export function Pivot(): ReactElement {
                 </span>{' '}
                 <span id="pivot-field-list-status">Field List shown: {showFieldList ? 'True' : 'False'}</span>
             </p>
+            {placed && showFieldList ? <aside id="pivot-place" ref={setPlace} style={{ float: 'left', width: 280, height: 500 }} /> : null}
+            <div style={placed ? { marginLeft: 292 } : {}}>
             <ExPivot
                 source={source}
                 layout={layout}
+                {...(placed ? { fieldListPlace: place } : {})}
                 onLayoutChanged={({ layout: next }) => { setLayout(next); setChanges(made => made + 1); }}
                 showFieldList={showFieldList}
                 onShowFieldListChanged={({ shown }) => { setShowFieldList(shown); }}
@@ -175,6 +181,7 @@ export function Pivot(): ReactElement {
                 locale="en-US"
                 viewportHeight={460}
             />
+            </div>
             {secondOn ? (
                 <>
                     <h2>A second pivot</h2>

@@ -696,7 +696,7 @@ _Avoid_: event queue, input pipeline, serialised input
 **Input Root**:
 The outermost element of a product instance, where its Input Order is heard: a grid's root for an
 ExGrid on its own, the Sheet's for an ExSheet, the pivot's for an ExPivot. A surface rendered outside
-it (a Wrapper's dialog) is heard with it only while it is open
+it (a Wrapper's dialog, a Field List at its Field List Place) is heard with it only while it joins it
 ([ADR-0240](./docs/adr/0240-input-to-one-product-instance-is-taken-in-one-order.md)).
 _Avoid_: host element, container
 
@@ -1702,7 +1702,14 @@ The pane where the user builds the report: every Pivot Field with a checkbox and
 four Areas, with drag and drop and each placed field's menu — Excel's "PivotTable Fields". ExPivot
 decides what each gesture means; its Chrome draws it
 ([ADR-0061](./docs/adr/0061-the-field-list-is-excels-pane-and-the-core-decides-what-a-move-means.md)).
+It stands beside the report, or at its **Field List Place**
 _Avoid_: field chooser, designer, pivot panel
+
+**Field List Place**:
+The element of the Consumer's page, outside the pivot, that a pivot's Field List stands in instead of
+beside the report: a side panel's, a drawer's. It may leave the page and come back; the Field List
+stays the pivot's ([ADR-0784](./docs/adr/0784-the-field-list-stands-at-a-place-the-consumer-gives-and-stays-the-pivots.md)).
+_Avoid_: host, container, docked or floating Field List
 
 **Pivot Toolbar**:
 The band above a Pivot Report: the report filter band on its left, and on its right Layout ▾

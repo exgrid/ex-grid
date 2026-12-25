@@ -4228,3 +4228,128 @@ describe('the Field List by touch (ADR-0045 Q8/Q12, ADR-0700 section 13)', () =>
         expect([down.defaultPrevented, root.querySelector('.ex-pivot-dragging')]).toEqual([false, null]);
     });
 });
+
+/** What the page holds, or a failure naming it. */
+function onPage<T>(found: T | null, what: string): T {
+    if (found === null) throw new Error(`${what} is not on the page.`);
+    return found;
+}
+
+/** An element of the page beside the pivot, as a side panel's. */
+function sidePanel(): HTMLElement {
+    const place = document.createElement('aside');
+    document.body.append(place);
+    return place;
+}
+
+const fieldListIn = (within: HTMLElement): HTMLElement | null => within.querySelector<HTMLElement>('.ex-pivot-field-list');
+
+describe('A Field List at its place on the page (ADR-0784)', () => {
+    it('PV-75: the Field List stands in the place given and changes the report from there; taken back, the same list stands beside the report', async () => {
+        const place = sidePanel();
+        const options: PivotViewOptions = { source: local(), layout: byRegion };
+        const { root, view } = mount({ ...options, fieldListPlace: place });
+        await settled();
+        const list = onPage(fieldListIn(place), 'the Field List');
+        expect([fieldListIn(root), list.classList.contains('ex-pivot-field-list-placed')]).toEqual([null, true]);
+        tick(place, 'Desk');
+        await settled();
+        expect(rowFields(view.shownLayout)).toEqual(['Region', 'Desk']);
+        const typedIn = onPage(place.querySelector<HTMLInputElement>('.ex-pivot-search'), 'the search');
+        typedIn.focus();
+        typedIn.value = 'Reg';
+        view.update({ ...options });
+        expect([fieldListIn(place), fieldListIn(root) === list, list.classList.contains('ex-pivot-field-list-placed')]).toEqual([null, true, false]);
+        expect([document.activeElement === typedIn, typedIn.value]).toEqual([true, 'Reg']);
+    });
+
+    it('PV-75: a field menu there takes and gives back the keyboard, and a press or focus elsewhere in the pivot closes it', async () => {
+        const place = sidePanel();
+        const { root } = mount({ source: local(), layout: byRegion, fieldListPlace: place });
+        await settled();
+        entryButton(place, 'rows', 0).click();
+        expect(menu(place).contains(document.activeElement)).toBe(true);
+        menu(place).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        expect(document.activeElement).toBe(entryButton(place, 'rows', 0));
+        entryButton(place, 'rows', 0).click();
+        layoutButton(root).dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        expect(place.querySelector('.ex-pivot-popup')).toBeNull();
+        entryButton(place, 'rows', 0).click();
+        field(place, 'Desk').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        expect(place.querySelector('.ex-pivot-popup')).toBeNull();
+        // A press on the list closes a menu open from the Pivot Toolbar, whose backdrop a drawer may stand above.
+        layoutButton(root).click();
+        expect(menu(root)).toBeDefined();
+        field(place, 'Desk').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        expect(root.querySelector('.ex-pivot-popup')).toBeNull();
+    });
+
+    it('PV-75: an entry dragged from there onto the report is removed, and a drag that goes to neither leaves no Area marked', async () => {
+        const place = sidePanel();
+        const { root, view } = mount({ source: local(), layout: createPivotLayout({ rows: ['Region', 'Desk'], values: ['Amount'] }), fieldListPlace: place });
+        await settled();
+        const entry = defined(place.querySelectorAll('.ex-pivot-entry')[1], 'the second entry');
+        drag(entry, 'dragstart');
+        drag(area(place, 'columns'), 'dragenter');
+        expect(place.querySelectorAll('.ex-pivot-drop-target')).toHaveLength(1);
+        const leave = new DragEvent('dragleave', { bubbles: true });
+        Object.defineProperty(leave, 'relatedTarget', { value: document.body });
+        area(place, 'columns').dispatchEvent(leave);
+        expect(place.querySelectorAll('.ex-pivot-drop-target')).toHaveLength(0);
+        drag(area(place, 'columns'), 'dragenter');
+        const sheet = onPage(root.querySelector('.ex-pivot-sheet'), 'the report');
+        drag(sheet, 'dragenter');
+        expect(place.querySelectorAll('.ex-pivot-drop-target')).toHaveLength(0);
+        drag(sheet, 'drop');
+        await settled();
+        expect(rowFields(view.shownLayout)).toEqual(['Region']);
+    });
+
+    it('PV-76: while its place is not on the page the Field List stands nowhere; what the report opens in it waits for the place, then takes the keyboard', async () => {
+        const shown: boolean[] = [];
+        const options: PivotViewOptions = {
+            source: peopleSource(), layout: createPivotLayout({ rows: ['Age'], values: [{ field: 'Name', aggregation: 'count' }] }),
+            onShowFieldListChanged: event => { shown.push(event.shown); },
+        };
+        const { root, view, grid } = mount({ ...options, showFieldList: false, fieldListPlace: null });
+        await settled();
+        expect(document.querySelector('.ex-pivot-field-list')).toBeNull();
+        run(await contextMenu(grid, 0, 0), 'group');
+        await settled();
+        expect(shown).toEqual([true]);
+        const place = sidePanel();
+        view.update({ ...options, showFieldList: true, fieldListPlace: place });
+        expect(panel(place).getAttribute('aria-label')).toBe('Group…');
+        expect(document.activeElement).toBe(panelText(place, 0));
+        // The drawer closed: what stood open in the list went with it, and the keyboard is the pivot's.
+        view.update({ ...options, showFieldList: false, fieldListPlace: null });
+        expect(document.activeElement).toBe(root.querySelector('.ex-pivot-field-list-toggle'));
+        view.update({ ...options, showFieldList: true, fieldListPlace: place });
+        expect([fieldListIn(place) === null, place.querySelector('.ex-pivot-popup')]).toEqual([false, null]);
+    });
+
+    it('PV-77: a place inside the pivot, around it, in another document or no element at all is refused by name, and nothing moves', async () => {
+        const options: PivotViewOptions = { source: local(), layout: byRegion };
+        const { root, view } = mount(options);
+        await settled();
+        const other = document.implementation.createHTMLDocument('');
+        expect(() => { view.update({ ...options, fieldListPlace: onPage(root.querySelector<HTMLElement>('.ex-pivot-sheet'), 'the report') }); }).toThrow('is inside it');
+        expect(() => { view.update({ ...options, fieldListPlace: document.body }); }).toThrow('holds the pivot');
+        expect(() => { view.update({ ...options, fieldListPlace: other.createElement('div') }); }).toThrow('own document');
+        expect(() => { view.update({ ...options, fieldListPlace: 'aside' as unknown as HTMLElement }); }).toThrow('is the element');
+        expect(fieldListIn(root)).not.toBeNull();
+    });
+
+    it('PV-77: a pivot destroyed takes its Field List from the place and leaves the rest of it', async () => {
+        const place = sidePanel();
+        const { view } = mount({ source: local(), layout: byRegion, fieldListPlace: place });
+        const other = mount({ source: local(), fieldListPlace: place });
+        await settled();
+        expect(place.children).toHaveLength(2);
+        view.destroy();
+        expect(place.children).toHaveLength(1);
+        tick(place, 'Desk');
+        await settled();
+        expect(rowFields(other.view.shownLayout)).toEqual(['Desk']);
+    });
+});

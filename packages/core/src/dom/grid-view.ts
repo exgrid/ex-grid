@@ -2120,6 +2120,39 @@ export function gridInputRoot(root: HTMLElement): HTMLElement {
     return around?.hasAttribute('data-ex-input-root') === true ? around : root;
 }
 
+/** The surfaces that joined an Input Root from elsewhere on the page, and the grids that hear them there. */
+interface JoinedSurfaces {
+    readonly surfaces: Set<HTMLElement>;
+    readonly heardBy: Set<(surface: HTMLElement, joined: boolean) => void>;
+}
+
+const joinedSurfaces = new WeakMap<HTMLElement, JoinedSurfaces>();
+
+function joinedTo(inputRoot: HTMLElement): JoinedSurfaces {
+    let joined = joinedSurfaces.get(inputRoot);
+    if (joined === undefined) joinedSurfaces.set(inputRoot, joined = { surfaces: new Set(), heardBy: new Set() });
+    return joined;
+}
+
+/**
+ * Joins `surface`, a part of the product drawn elsewhere on the page, to `inputRoot`, the product's Input Root (ADR-0240
+ * section 6, ADR-0784): an input made on it takes its place in the Input Order of the grid that hears that root, as one
+ * made on a surface inside it does, and one of a grid drawn there later too. Answers the function that takes it away.
+ */
+export function joinInputRoot(inputRoot: HTMLElement, surface: HTMLElement): () => void {
+    if (inputRoot.contains(surface) || surface.contains(inputRoot)) throw new Error('A surface joins an Input Root from outside it: this one stands inside it, or around it.');
+    const joined = joinedTo(inputRoot);
+    if (joined.surfaces.has(surface)) throw new Error('This surface joined this Input Root already.');
+    joined.surfaces.add(surface);
+    surface.setAttribute('data-ex-input-surface', '');
+    for (const hear of joined.heardBy) hear(surface, true);
+    return () => {
+        if (!joined.surfaces.delete(surface)) return;
+        surface.removeAttribute('data-ex-input-surface');
+        for (const hear of joined.heardBy) hear(surface, false);
+    };
+}
+
 /**
  * One grid in one element. Made by `createGrid`, which hands back its handle; nothing outside the core
  * holds it.
@@ -2917,9 +2950,22 @@ export class GridView<Row> {
             // Every input, heard on the Input Root ahead of the grid's own listeners, so a Pending Commit holds it first
             // (ADR-0380 section 3), and holds what is made on the product's surfaces around the grid too (ADR-0240).
             const inputRoot = this.#inputRoot;
-            for (const type of heldEventTypes) inputRoot.addEventListener(type, this.#onInput, true);
-            inputRoot.addEventListener('focusin', this.#onPressFocused, true);
-            inputRoot.addEventListener('dragstart', this.#onDragStarted, true);
+            const hearInputs = (around: HTMLElement, hear: boolean): void => {
+                if (hear) {
+                    for (const type of heldEventTypes) around.addEventListener(type, this.#onInput, true);
+                    around.addEventListener('focusin', this.#onPressFocused, true);
+                    around.addEventListener('dragstart', this.#onDragStarted, true);
+                    return;
+                }
+                for (const type of heldEventTypes) around.removeEventListener(type, this.#onInput, true);
+                around.removeEventListener('focusin', this.#onPressFocused, true);
+                around.removeEventListener('dragstart', this.#onDragStarted, true);
+            };
+            hearInputs(inputRoot, true);
+            // The surfaces that joined it from elsewhere on the page (ADR-0784), now and while the grid stands.
+            const { surfaces, heardBy } = joinedTo(inputRoot);
+            for (const surface of surfaces) hearInputs(surface, true);
+            heardBy.add(hearInputs);
             // The keys, heard on the root in the capture phase, ahead of anything inside it (ADR-0018).
             root.addEventListener('keydown', this.#onKeyDown, true);
             this.#viewport.addEventListener('mousedown', this.#onPress);
@@ -2969,9 +3015,10 @@ export class GridView<Row> {
                     root.removeEventListener('pointerdown', this.#onPointerKind, true);
                     this.#gestures.stop();
                 },
-                () => { for (const type of heldEventTypes) inputRoot.removeEventListener(type, this.#onInput, true); },
-                () => { inputRoot.removeEventListener('focusin', this.#onPressFocused, true); },
-                () => { inputRoot.removeEventListener('dragstart', this.#onDragStarted, true); },
+                () => {
+                    heardBy.delete(hearInputs);
+                    for (const around of [inputRoot, ...surfaces]) hearInputs(around, false);
+                },
                 () => { root.removeEventListener('keydown', this.#onKeyDown, true); },
                 () => { this.#viewport.removeEventListener('mousedown', this.#onPress); },
                 () => { this.#spacer.removeEventListener('mousedown', this.#onContentPress); },
@@ -6718,7 +6765,7 @@ export class GridView<Row> {
         if (!isA(target, 'Element') || !target.isConnected) {
             const doc = this.#root.ownerDocument;
             const under = isA(event, 'MouseEvent') && typeof doc.elementFromPoint === 'function' ? doc.elementFromPoint(event.clientX, event.clientY) : null;
-            target = under !== null && this.#inputRoot.contains(under) ? under : null;
+            target = under !== null && this.#inInputRoot(under) ? under : null;
             // Its offsets were into what it pressed: into what stands there now, the browser works them out from the point.
             again = eventAgain(event, undefined);
         }
@@ -6734,7 +6781,7 @@ export class GridView<Row> {
         // the keyboard there already, the product hears now the focus it was kept from (ADR-0362).
         const doc = this.#root.ownerDocument;
         const active = doc.activeElement;
-        if (active !== null && active !== doc.body && !this.#inputRoot.contains(active)) return true;
+        if (active !== null && active !== doc.body && !this.#inInputRoot(active)) return true;
         const control = labelledControl(target);
         if (control === undefined) return true;
         const told = letThrough.kept && control === active;
@@ -6813,7 +6860,7 @@ export class GridView<Row> {
         // A press the browser may drag from keeps its default, from which the browser starts the drag: a press whose
         // default is prevented starts none. The product hears it, and the focus its default made, only at its turn
         // (ADR-0362 and its note of 2026-10-26).
-        if (startsDrag(event, this.#inputRoot)) {
+        if (startsDrag(event, within => this.#inInputRoot(within))) {
             const press: LetThroughPress = { from: this.#root.ownerDocument.activeElement, control: pressedControl(event.target), kept: false };
             this.#letThrough.set(event, press);
             this.#pressesWaiting.push(press);
@@ -6942,15 +6989,21 @@ export class GridView<Row> {
         if (!isA(event, 'MouseEvent')) return true;
         const element = isA(target, 'Element') ? target : target.parentElement;
         const claimant = element?.closest('[data-ex-claims]');
-        return claimant !== null && claimant !== undefined && this.#inputRoot.contains(claimant);
+        return claimant !== null && claimant !== undefined && this.#inInputRoot(claimant);
     }
 
-    // Whether a node stands on a surface of the product's own around the grid: in its Input Root, and in no other
-    // grid or Input Root inside it.
+    // Whether a node stands in the Input Root, or on a surface that joined it from elsewhere on the page.
+    #inInputRoot(node: Node): boolean {
+        return this.#inputRoot.contains(node) || [...joinedTo(this.#inputRoot).surfaces].some(surface => surface.contains(node));
+    }
+
+    // Whether a node stands on a surface of the product's own around the grid: in its Input Root or on one that joined
+    // it, and in no other grid, Input Root or other product's surface inside it.
     #inProductSurface(node: Node): boolean {
-        if (this.#inputRoot === this.#root || !this.#inputRoot.contains(node)) return false;
+        if (this.#inputRoot === this.#root || !this.#inInputRoot(node)) return false;
         const element = isA(node, 'Element') ? node : node.parentElement;
-        return element?.closest('[data-ex-input-root], .ex-grid') === this.#inputRoot;
+        const nearest = element?.closest<HTMLElement>('[data-ex-input-root], [data-ex-input-surface], .ex-grid');
+        return nearest === this.#inputRoot || (nearest !== null && nearest !== undefined && joinedTo(this.#inputRoot).surfaces.has(nearest));
     }
 
     // Escape on a Pending Commit (ADR-0380 section 3). Its keydown saw the stamp, so the answer has not been taken:
@@ -16112,11 +16165,11 @@ interface LetThroughPress {
 
 /** Whether `event` is a press the browser may start a drag from: the primary button's, on an element of the Input Root
  * marked draggable (ADR-0362). */
-function startsDrag(event: Event, inputRoot: HTMLElement): boolean {
+function startsDrag(event: Event, within: (element: Element) => boolean): boolean {
     if (!isA(event, 'MouseEvent') || event.type !== 'mousedown' || event.button !== 0) return false;
     const element = isA(event.target, 'Element') ? event.target : null;
     const draggable = element?.closest<HTMLElement>('[draggable="true"]');
-    return draggable !== null && draggable !== undefined && inputRoot.contains(draggable);
+    return draggable !== null && draggable !== undefined && within(draggable);
 }
 
 /** The control a press on `target` focuses by its default: the nearest focusable element around it. */

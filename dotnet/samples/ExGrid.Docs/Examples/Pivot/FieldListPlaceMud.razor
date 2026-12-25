@@ -1,0 +1,34 @@
+@using ExPivot.Components
+@using ExPivot.Engine
+@using ExPivot.MudBlazor
+
+<div style="display: flex; gap: 12px">
+    @* The page's own side panel, which goes when the Field List is hidden. Its paper is the theme's, as the pivot's is. *@
+    @if (_shown)
+    {
+        <MudExGridPaper Class="docs-stretch-paper" Style="flex: 0 0 280px; width: auto; height: 700px" Elevation="0" Outlined="true">
+            <ExPivotFieldList Place="_place" />
+        </MudExGridPaper>
+    }
+    <div style="flex: 1 1 0; min-width: 0">
+        <MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+            <ExPivot Source="_source" @bind-Layout="_layout" Chrome="MudPivotChrome.Default"
+                     FieldListPlace="_place" @bind-ShowFieldList="_shown" ViewportHeight="640" />
+        </MudExGridPaper>
+    </div>
+</div>
+
+@code {
+    private readonly PivotSource _source = PivotSource.From(Sales.Sample(), Sales.Fields);
+
+    // One place, handed to the pivot and to the ExPivotFieldList that renders it.
+    private readonly PivotFieldListPlace _place = new();
+    private bool _shown = true;
+
+    private PivotLayout _layout = new()
+    {
+        Rows = [new PivotFieldPlacement("Region"), new PivotFieldPlacement("Category")],
+        Columns = [new PivotFieldPlacement("Year")],
+        Values = [new PivotValueField("Revenue", PivotAggregation.Sum) { NumberFormat = "#,##0" }],
+    };
+}

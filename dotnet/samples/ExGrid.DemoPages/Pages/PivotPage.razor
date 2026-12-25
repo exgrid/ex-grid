@@ -18,7 +18,8 @@
    (ADR-0059). ?words=ja speaks Excel's Japanese edition's words (ADR-0060). ?second=1 adds a second
    pivot over the same trades under the first, so a field dragged from one can be dropped on the
    other, which takes nothing from it (ADR-0061). ?first=held holds the source's answers until "Answer
-   the first report" is pressed, so the pane stands with no report drawn (ADR-0360). *@
+   the first report" is pressed, so the pane stands with no report drawn (ADR-0360). ?place=side stands
+   the Field List in a panel of the page's own, at the left, while it is shown (ADR-0784). *@
 <DemoChromeAssets Name="@ChromeName" Paper="true" Dark="_dark">
     <Head>
         <ExPivotStylesheet />
@@ -79,11 +80,23 @@
 
 @if (DemoChrome.IsMud(ChromeName))
 {
-    <MudExGridPaper Elevation="1" Class="demo-stretch-paper">@Pivot</MudExGridPaper>
+    @if (PlaceOn && _showFieldList)
+    {
+        <MudExGridPaper Elevation="1" Class="demo-stretch-paper" Style="float: left; width: 280px; height: 540px">
+            <ExPivot.Components.ExPivotFieldList Place="_place" />
+        </MudExGridPaper>
+    }
+    <MudExGridPaper Elevation="1" Class="demo-stretch-paper" Style="@(PlaceOn ? "margin-left: 292px; width: auto" : null)">@Pivot</MudExGridPaper>
 }
 else
 {
-    @Pivot
+    @if (PlaceOn && _showFieldList)
+    {
+        <aside id="pivot-place" style="float: left; width: 280px; height: 500px">
+            <ExPivot.Components.ExPivotFieldList Place="_place" />
+        </aside>
+    }
+    <div style="@(PlaceOn ? "margin-left: 292px" : null)">@Pivot</div>
 }
 
 @if (SecondOn)
@@ -181,6 +194,13 @@ else
     [SupplyParameterFromQuery(Name = "first")]
     public string? FirstName { get; set; }
 
+    [SupplyParameterFromQuery(Name = "place")]
+    public string? PlaceName { get; set; }
+
+    private bool PlaceOn => PlaceName == "side";
+
+    private readonly PivotFieldListPlace _place = new();
+
     // ?first=held: the source's answers wait for the page's button, so no report is drawn until then.
     private TaskCompletionSource? _firstHeld;
 
@@ -215,6 +235,7 @@ else
 
     private RenderFragment Pivot => @<ExPivot.Components.ExPivot Source="_source" @bind-Layout="_layout" @bind-Layout:after="Changed"
                                                              @bind-ShowFieldList="_showFieldList" Chrome="_pivotChrome"
+                                                             FieldListPlace="@(PlaceOn ? _place : null)"
                                                              OnShowDetails="_showDetails" DetailsView="DetailsView" Label="Words"
                                                              Culture="Culture" ViewportHeight="460" />;
 

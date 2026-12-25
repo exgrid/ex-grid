@@ -8,4 +8,4 @@
  * @packageDocumentation
  */
 export { muiPivotChrome } from './pivot-chrome';
-export { MuiPivot, type MuiPivotProps } from './mui-pivot';
+export { MuiPivot, MuiPivotFieldList, type MuiPivotFieldListProps, type MuiPivotProps } from './mui-pivot';

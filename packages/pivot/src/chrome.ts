@@ -12,7 +12,7 @@
 
 import type { GridChrome } from '@ex-grid/core';
 import type { PivotAggregation, PivotArea, PivotEntry, PivotItemKey, PivotShowValuesAs } from '@ex-grid/pivot-engine';
-import { keyboardIsThePivots } from './parts';
+import { keyboardIsThePivots, pivotAround } from './parts';
 
 /**
  * A Chrome slot's mount function (ADR-0350 section 9): it draws the part into `slot`, the element the pivot made for
@@ -891,8 +891,8 @@ export class SlotMount<Context> {
         if (!this.#live || !control.isConnected) return;
         const owed = this.#owed;
         this.#owed = false;
-        const pivot = this.element.closest('.ex-pivot');
-        if (owed || (pivot !== null && keyboardIsThePivots(pivot))) control.focus();
+        const pivot = pivotAround(this.element);
+        if (owed || (pivot !== undefined && keyboardIsThePivots(pivot))) control.focus();
     };
 
     // Contents that cannot be drawn close the part, rather than leave it standing empty.

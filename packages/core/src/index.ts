@@ -11,7 +11,7 @@ export { createGrid } from './dom/create-grid';
 export type { GridHandle } from './dom/create-grid';
 export type { GridPopoverContext, GridPopoverPlace } from './dom/consumer-popover';
 export type { FontProblem, GridDeclaredKeyPress, GridHeaderGroup, GridOptions, GridTurn, GridViewRead, ViewPlace, ViewportSize } from './dom/grid-view';
-export { gridInputRoot } from './dom/grid-view';
+export { gridInputRoot, joinInputRoot } from './dom/grid-view';
 export type { HeaderGroupToggle, HiddenMark } from './columns/header-groups';
 export { cellTextMeasure, type CellPaintOptions, type GridCellButton } from './dom/cell-paint';
 export { formulaBarHeight, type FormulaBarOptions } from './dom/formula-bar';
