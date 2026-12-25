@@ -359,8 +359,8 @@ It is a popover inside the Sheet's box, which scrolls when the box is small, und
 where it stands, Escape, a press elsewhere, Tab wrapping inside it and the keyboard back on the grid
 as it closes are the grid's. A Chrome that implements `ISheetChrome` and names
 `SheetScriptSlots.FormatCells` draws its contents in Razor from a `SheetFormatCellsView`, every tab's
-controls marked with `SheetScriptSlotAttributes` and no handler of their own; what ExSheet offers is
-in `FormatCellsOffer`, so every Chrome sets the same parts. In a MudBlazor application,
+controls marked with `SheetScriptSlotAttributes` and no handler of their own; the view carries every
+choice ExSheet offers, so every Chrome sets the same parts. In a MudBlazor application,
 [ExSheet.MudBlazor](https://www.nuget.org/packages/ExSheet.MudBlazor)'s `MudSheetChrome` is that
 Chrome: Format Cells in MudBlazor's controls, and ExGrid.MudBlazor's controls in the grid.
 

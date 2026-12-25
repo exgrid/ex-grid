@@ -1,12 +1,11 @@
 // What Format Cells offers, in Excel's order (ADR-0071; the eleventh Windows run, cases 22 and 23): the same
-// under every Chrome. The C# counterpart is FormatCellsOffer and the enums beside it in FormatCells.cs; what
-// each offer is called is a word (sheet-words.ts), resolved from its name as ADR-0370 section 10 has it, so a
-// Chrome in another language names the same offers.
+// under every Chrome. What each offer is called is a word (sheet-words.ts), resolved from its name as ADR-0370
+// section 10 has it, so a Chrome in another language names the same offers.
 
 import { listedFontSizes, type BorderLineStyle, type CellColour, type HorizontalAlignment, type VerticalAlignment } from '@ex-grid/sheet-engine';
 import { colourFromRgb } from './cell-colour';
 
-/** Format Cells' tabs, in Excel's order: five of Excel's six, Protection left out (ADR-0071). */
+/** Format Cells' tabs, Excel's six in its order (ADR-0071, ADR-0650). */
 export type FormatCellsTab = 'number' | 'alignment' | 'font' | 'border' | 'fill' | 'protection';
 
 /**

@@ -1,9 +1,9 @@
-// What Format Cells opens on, and what the user has touched since (ADR-0071, SH-45), the counterpart of C#'s
-// FormatCellsDraft and FormatCellsSpread: the rules every Chrome's Format Cells sets its controls by, so that
-// what a choice means and what OK sets are ExSheet's under every Chrome.
+// What Format Cells opens on, and what the user has touched since (ADR-0071, SH-45): the rules every Chrome's
+// Format Cells sets its controls by, a Blazor one's too (ADR-0410), so that what a choice means and what OK sets
+// are ExSheet's under every Chrome.
 //
-// The draft is the dialog's state while it is open, changed in place by each choice as the C# draft is: a
-// Chrome reads it after each call. What it hands out — the change OK sets, the lists it offers — is frozen.
+// The draft is the dialog's state while it is open, changed in place by each choice: a Chrome reads it after each
+// call. What it hands out — the change OK sets, the lists it offers — is frozen.
 
 import {
     BorderChange, BorderLine, CellAddress, CellFill, CellFormatChange, CellRange, NumberFormat, isFontName, maxIndent,

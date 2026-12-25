@@ -19,6 +19,8 @@ tickets 82 and 83). This folder holds the evidence and the tool that makes it.
 
 ## What reads them
 
+- **@ex-grid/sheet, `glyph-corpus.test.ts`**: every text Format Cells' formats paint, under the cultures the
+  Script Core's engine holds, is in the corpus.
 - **ExSheet.Components, `GlyphCorpusTests`**: the corpus is still what the built-in formats paint.
   A format that changes its output fails it, and the corpus it makes is written beside the test
   binary as `corpus.generated.json`.
