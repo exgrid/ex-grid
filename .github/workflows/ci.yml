@@ -1176,10 +1176,14 @@ jobs:
           retention-days: 30
 
   # The one check main's ruleset asks for, green only when every job of the run was, or was left out for a reason
-  # the changes job gives. It runs whatever became of them: a job its `if` skips counts as passed for a required check,
-  # so a run with a red job would otherwise read as green. Only a run that is called off does without it: the check then
-  # says cancelled, which counts as not passed, and the run is over, where it waited for a runner and held back the run
-  # that replaced it. A job that ran out of time or got no machine calls no run off, and is red here (ADR-0920 section 9).
+  # the changes job gives. A job its `if` skips counts as passed for a required check, so it runs whatever became of the
+  # others: a run with a red job would otherwise read as green. Two kinds of run do without it.
+  # - One that is called off: the check then says cancelled, which counts as not passed, and the run is over, where it
+  #   waited for a runner and held back the run that replaced it. A job that ran out of time or got no machine calls no run
+  #   off, and is red here (ADR-0920 section 9).
+  # - One whose changes job passed and left the judging to another run, with nothing here to wait for: the check is then
+  #   skipped, and no runner is asked for to say so. The queue has five runs of a stack under way at a time and goes on up
+  #   it as they end, so each job of theirs is a wait for a runner on the way to the top (its section 8).
   # The job carries the name the ruleset has asked for since the merge queue was turned on (ADR-0690), when it judged
   # the React host's shards alone, and the queue merged while the other hosts were still running. A ruleset is changed
   # by hand, and every open pull request reports this name: it is renamed when the ruleset is (ADR-0920).
@@ -1201,7 +1205,7 @@ jobs:
       - mudblazor-floor-hosts
       - mudblazor-floor
       - mudblazor-range
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.rest != 'false' || needs.changes.outputs.waits == 'true') }}
     runs-on: ubuntu-24.04
     # In the queue it may wait for the top of its stack, whose run may wait for runners.
     timeout-minutes: ${{ needs.changes.outputs.waits && 180 || 5 }}

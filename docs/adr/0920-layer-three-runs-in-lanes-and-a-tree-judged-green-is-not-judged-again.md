@@ -174,6 +174,14 @@ the top is said by `tools/scripts/judged-by.mjs`, in the first job of each run.
 - **In the queue**, GitHub starts a run for every pull request of a stack, has five of them unfinished at a time, and
   merges none before those in front of it are green. So **the lowest waits for the run of the highest, and those between
   are green at once**, which lets the queue go on up the stack. One runner waits, however tall the stack is.
+- **A run that judges nothing, and waits for nothing, is one job long.** Its verdict is skipped, and GitHub counts a
+  required check whose job was left out by its condition as passed, without a runner. While every runner is busy each job is
+  a wait for one: of the stack of seventeen that joined the queue on 2026-12-25 (#694 to #778), the fifteen between waited 26
+  minutes in all for their first job and 31 for a verdict that said nothing, five at a time, and the top's run began
+  eighteen and a half minutes after the stack had joined. The verdict is left out only where the `changes` job passed and
+  said who judges. Where that job failed the check is red, and where the run was called off it is cancelled, which does not
+  count as passed: tried on a scratch branch (runs 51735522398 and 51735522382), and held by a test of the condition as
+  `ci.yml` has it.
 - **`main` still takes nothing that nobody judged.** The lowest is green only when the top's run is green, the top is
   still in the queue, and a run has judged that very tree whole. Anything else makes it red, and GitHub takes the whole
   stack out. Where nothing above it is in the queue, a pull request judges itself. One gap of seconds is left: a top that
@@ -188,7 +196,7 @@ the top is said by `tools/scripts/judged-by.mjs`, in the first job of each run.
   `git bisect` may meet; and a red at the top does not say which pull request caused it. Each was judged on its own while
   it was the top, where it was pushed before the next one stood on it. The train had this rule (ADR-0690: ready pull
   requests merge together, and CI judges them once).
-- **A green check on a lower pull request says only that another is to be read**, and its run's summary names it. The
+- **The check of a lower pull request is skipped, and says nothing of it.** Its run's summary names the one to read. The
   bypass, which merges a pull request green on its head, is for one that nothing stands on.
 - **It is for stacks of this repository's branches bound for `main`**, because the queue stands behind it. A pull request
   into a release branch, or one that only a fork's stands on, judges itself.

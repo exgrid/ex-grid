@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
+import vm from 'node:vm';
 import { groupOf, HOSTS, LEFT, lookAtPull, lookInQueue, REPEATS, repeatedUpTo, repeatsPassed, waitForTop } from './judged-by.mjs';
 
 const UNFINISHED = 5; // the groups GitHub has under way at once, by main's ruleset
@@ -266,6 +267,22 @@ await test('ADR-0056: a run that repeated what one push had changed says nothing
     assert.equal(repeatsPassed([{ ...changes, steps: [{ name: 'The spec files to repeat', conclusion: 'success' }] }, ...others]), false);
     // A run that has nothing for layer 3 to judge leaves the step out.
     assert.equal(repeatsPassed([{ ...changes, steps: [{ name: LEFT, conclusion: 'skipped' }] }, ...others]), false);
+});
+
+await test('ADR-0920: the required check is left out, and so passed, only where the first job passed and gave the judging to another run', () => {
+    const workflow = fs.readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+    const condition = /^ {2}verdict:$[^]*?^ {4}if: \$\{\{ (.+) \}\}$/m.exec(workflow)?.[1];
+    assert.ok(condition !== undefined);
+    /** GitHub reads these operators as JavaScript does. @param {string} result @param {string} rest @param {string} waits */
+    const runs = (result, rest, waits, off = false) => vm.runInNewContext(condition, { cancelled: () => off, needs: { changes: { result, outputs: { rest, waits } } } });
+    assert.equal(runs('success', 'false', ''), false);
+    assert.equal(runs('success', 'false', 'true'), true);
+    assert.equal(runs('success', 'true', ''), true);
+    // A first job that failed may have written what it found before that, or nothing.
+    for (const result of ['failure', 'skipped', 'abandoned']) for (const rest of ['', 'false', 'true']) assert.equal(runs(result, rest, ''), true);
+    // A run that is called off says cancelled, which is not passed.
+    assert.equal(runs('cancelled', '', '', true), false);
+    assert.equal(runs('success', 'true', '', true), false);
 });
 
 await test('ADR-0920: a group is named for its pull request and the commit it stands on, and nothing else is read as one', () => {
