@@ -102,7 +102,7 @@ import { cellBox, editorAway, keyFieldBox, opensAnEdit } from './cell-editing';
 import {
     boundaryLeftPx, columnsResizedWith, dragThresholdPx, dropBoundaries, grabbedAt, guideLeftPx, nearestBoundary, type ColumnGesture,
 } from './column-gestures';
-import { fieldLines, fieldText, handOver, hasLines, oneLine, builtInEditor, type EditorField } from './editor-lines';
+import { fieldLines, fieldText, handOver, hasLines, oneLine, builtInEditor } from './editor-lines';
 import { declaredWidthPxOf, isFirstOf, mergedClasses, mergedRowOf, type MergedPiece } from './merged-paint';
 import { noRepeats, RepeatedValues, type RepeatedCell, type RepeatedRow } from './repeated-values';
 import { ColumnPlaces, overhangsOf, type OverhangPiece } from './overhang';
@@ -158,7 +158,6 @@ import { isBlank } from '../query/query-engine';
 import { browserDay, periodCondition } from '../chrome/period-condition';
 import { ReferenceOutlines, withinExtent } from './reference-outlines';
 import { OwnStyleSheet, writeStyle, writeAttribute } from './own-styles';
-import { ReferenceHighlights, ReferenceTextLayer, type ColouredStretch } from './reference-text';
 import type { ReferenceColouring } from '../cells/reference-colouring';
 import { isImeKey } from './ime-key';
 import type { ViewportSize, GridDeclaredKeyPress, GridViewRead, ViewPlace, GridOptions } from './grid-options';
@@ -183,6 +182,7 @@ import { EditText } from './edit-text';
 import { Pointing } from './pointing';
 import { ReferenceDrag } from './reference-drag';
 import { EntryHelp } from './entry-help';
+import { ColouredText } from './coloured-text';
 
 /** Where the fill handle stands: the range it fills from and the corner it is drawn at (ADR-0050, item 5). */
 type FillHandleAt = { readonly range: SelectionRange; readonly corner: FillHandleCorner };
@@ -696,14 +696,6 @@ interface Repaint {
     readonly top: number;
     readonly left: number;
     cancel: () => void;
-}
-
-// The coloured text's layers of one grid (ADR-0057).
-interface ReferenceTextLayers {
-    readonly highlights: ReferenceHighlights;
-    readonly style: OwnStyleSheet;
-    readonly cell: ReferenceTextLayer;
-    readonly bar: ReferenceTextLayer;
 }
 
 // Work of the Consumer's in the Input Order (ADR-0240 sections 6 and 12, ADR-0330 section 10), from the place it took
@@ -1334,11 +1326,6 @@ export class GridView<Row> {
     #layerInputs: Readonly<Record<string, unknown>> | undefined;
     // The References coloured and outlined (ADR-0057): the colouring, the columns and the key colours.
     readonly #referenceOutlines = new ReferenceOutlines();
-    // The coloured text (ADR-0057): the grid's highlights and their stylesheet, and the layers beneath the Cell Editor
-    // and the Formula Bar's field, made the first time a References function is declared.
-    #referenceText: ReferenceTextLayers | undefined;
-    // The editor surface an IME composes in, which its layer never shows over.
-    #composingIn: EditorField | undefined;
     #shadeHolds = false;
 
     // The Settled Mark (ADR-0220).
@@ -1453,7 +1440,7 @@ export class GridView<Row> {
             commitCancelled: (edit, column) => { view.#commitCancelled(edit, column); },
             holdEdit: (edit, message) => { view.#holdEdit(edit, message); },
             commitEdit: (retake, judged) => view.#commitEdit(retake, judged),
-            gateReferenceTexts: () => { view.#gateReferenceTexts(); },
+            gateReferenceTexts: () => { view.#colouredText.gate(); },
             get formulaBarPx() { return view.#formulaBarPx; },
             get barPx() { return view.#barPx; },
             get bandHeightPx() { return view.#bandHeightPx; },
@@ -1494,6 +1481,8 @@ export class GridView<Row> {
     readonly #referenceDrag = new ReferenceDrag<Row>(this.#host);
     // What stands under an editor while its text is typed: completion, choices, a calendar (ADR-0051, ADR-0850, ADR-0851).
     readonly #help: EntryHelp<Row>;
+    // The text of the open edit in the colours of its References (ADR-0057): the layers beneath the Cell Editor and the Formula Bar's field.
+    readonly #colouredText = new ColouredText<Row>(this.#host);
 
     constructor(root: HTMLElement, options: GridOptions<Row>, reports: BrowserReports) {
         this.#root = root;
@@ -1638,7 +1627,7 @@ export class GridView<Row> {
         this.#bar.band.addEventListener('keyup', this.#onBarCaret);
         this.#bar.band.addEventListener('mouseup', this.#onBarCaret);
         this.#bar.band.addEventListener('compositionend', this.#editText.onComposed);
-        this.#hearSurface(this.#bar.band);
+        this.#colouredText.hear(this.#bar.band);
         this.#filterRow = new FilterRow(doc, `${this.#ids}filters`, reports.clock, {
             ask: (name, spec) => {
                 this.#source.setFilter(filterWith(this.#state.filter, name, spec));
@@ -2091,9 +2080,8 @@ export class GridView<Row> {
         this.#pointed.bind(undefined);
         // The keys go with the edit: a Consumer outlining a table's column for them hears that none is read (ADR-0057).
         this.#referenceOutlines.tellKeys(this.#colouring(), this.#options.referenceOutlines.onReferenceKeyColoursChanged);
-        // The coloured text's highlights are this grid's own, and go with it, as do its stylesheets (ADR-0590).
-        this.#referenceText?.highlights.unregister();
-        this.#referenceText?.style.remove();
+        // The grid's stylesheets are its own, and go with it (ADR-0590).
+        this.#colouredText.dispose();
         this.#appearanceStyle?.remove();
         // A Chrome slot's contents are taken away with the grid, as a Template cell's are.
         const popover = this.#popover;
@@ -2560,7 +2548,7 @@ export class GridView<Row> {
         if (revealed || this.#movedOverCeiling) this.#repaintAfterReveal(this.#scrollTopPx, this.#scrollLeftPx);
         this.#movedOverCeiling = false;
         this.#focusEditor();
-        this.#gateReferenceTexts();
+        this.#colouredText.gate();
         this.#tellHeldPosition();
         this.#raiseRangeIfUncovered();
         this.#lookForFocusRow();
@@ -5094,7 +5082,7 @@ export class GridView<Row> {
         // A composition ended in either surface is a step of the edit's history of its own.
         element.addEventListener('compositionend', this.#editText.onComposed);
         // The coloured text is laid over the core's own field only, whose text it is measured to match (ADR-0057).
-        if (slot === undefined) this.#hearSurface(builtInEditor(element));
+        if (slot === undefined) this.#colouredText.hear(builtInEditor(element));
     }
 
     // Alt+Enter in an edit (ADR-0879): a line break where its text stands on lines, and where the Consumer wraps the cell
@@ -6346,7 +6334,7 @@ export class GridView<Row> {
     #untouched(edit: OpenEdit<Row>): boolean {
         if (edit.untypedText === undefined) return false;
         const field = this.#editText.surface(edit);
-        return field !== undefined && this.#composingIn !== field && fieldText(field, edit.untypedText) === edit.untypedText;
+        return field !== undefined && !this.#colouredText.composesIn(field) && fieldText(field, edit.untypedText) === edit.untypedText;
     }
 
     // Holds the editor (ADR-0034, ADR-0142): the typing stays, the keyboard stays in it, and the Consumer's
@@ -6492,10 +6480,7 @@ export class GridView<Row> {
             edit.dialog.frame.remove();
             this.#releaseVisualViewport();
         }
-        this.#referenceText?.cell.element.remove();
-        // A composition the editor took with it is over, whether or not the browser says so.
-        this.#composingIn = undefined;
-        this.#gateReferenceTexts();
+        this.#colouredText.ended();
         this.#invalidate();
         if (endedIn !== undefined) endedIn();
         if (discarded !== undefined) this.#options.onEditDiscarded?.(discarded);
@@ -6605,121 +6590,6 @@ export class GridView<Row> {
     takeBackPointedText(): boolean {
         return this.#point.takeBackFromOutside();
     }
-
-    // ---- The coloured text (ADR-0057) -----------------------------------------------------------------------
-
-    // The layers, made the first time a References function is declared: the bar's stands in the band before its
-    // field from then on, empty while no edit is open; the cell's is placed with the editor. None while no function is
-    // declared, and those made before are taken away.
-    #referenceTextLayers(): ReferenceTextLayers | undefined {
-        const made = this.#referenceText;
-        if (this.#options.referenceOutlines.referencesIn === undefined) {
-            if (made !== undefined) {
-                this.#referenceText = undefined;
-                this.#bar.text?.classList.remove('ex-reference-text-shown');
-                this.#edit?.element.classList.remove('ex-reference-text-shown');
-                made.cell.uncolour();
-                made.bar.uncolour();
-                made.highlights.unregister();
-                made.cell.element.remove();
-                made.bar.element.remove();
-                made.style.remove();
-            }
-            return undefined;
-        }
-        const doc = this.#root.ownerDocument;
-        const layers = made ?? this.#makeReferenceTextLayers(doc);
-        layers.style.follow();
-        // Before the bar's text box, which a Chrome's field may be drawn in: the gate shows the colours over the core's own only.
-        const textBox = this.#bar.textBox;
-        if (layers.bar.element.nextSibling !== textBox && textBox.parentNode === this.#bar.band) this.#bar.band.insertBefore(layers.bar.element, textBox);
-        return layers;
-    }
-
-    #makeReferenceTextLayers(doc: Document): ReferenceTextLayers {
-        const highlights = new ReferenceHighlights(this.#ids);
-        const style = new OwnStyleSheet(this.#root);
-        style.replace(highlights.css);
-        const layers: ReferenceTextLayers = {
-            highlights, style,
-            cell: new ReferenceTextLayer(doc, 'ex-reference-text ex-reference-text-cell'),
-            bar: new ReferenceTextLayer(doc, 'ex-reference-text ex-reference-text-bar'),
-        };
-        this.#referenceText = layers;
-        return layers;
-    }
-
-    // The coloured text shown in the surface the edit is in, the field holding DOM focus, as Excel colours only that
-    // one, while the layer's text is the field's value and no IME composes there; the other surface keeps its plain
-    // text. Both layers carry the text, so the colours follow a press from one surface into the other.
-    // The References are not asked here: they were asked of the text in the input or the pass that changed it, where a
-    // refused answer is refused. A text not yet asked about is not coloured.
-    #gateReferenceTexts(): void {
-        if (this.#destroyed) return;
-        const layers = this.#referenceTextLayers();
-        if (layers === undefined) return;
-        const edit = this.#edit;
-        const outlines = this.#referenceOutlines;
-        const text = edit === undefined ? '' : this.#editText.of(edit);
-        const stretches = edit === undefined || outlines.askedFor !== text ? [] : layers.highlights.coloursOf(outlines.asked, this.#point.span(edit));
-        // The core's own field only: a Chrome's field is drawn in a look the layer is not measured against (ADR-0057).
-        const cellField = edit === undefined || edit.slot !== undefined ? undefined : builtInEditor(edit.element);
-        this.#gateReferenceText(layers, layers.cell, cellField, text, stretches);
-        const barShown = edit !== undefined && this.#options.formulaBar.shown;
-        writeAttribute(layers.bar.element, 'style', `left: ${this.#options.metrics.nameBoxWidthPx}px`);
-        this.#gateReferenceText(layers, layers.bar, this.#bar.builtInText, barShown ? text : '', barShown ? stretches : []);
-    }
-
-    #gateReferenceText(layers: ReferenceTextLayers, layer: ReferenceTextLayer, field: EditorField | undefined, text: string,
-        stretches: readonly ColouredStretch[]): void {
-        const written = layer.write(text, stretches);
-        // Beneath a text area the text breaks where the field breaks it (ADR-0879).
-        layer.element.classList.toggle('ex-reference-text-lines', isA(field, 'HTMLTextAreaElement'));
-        const shown = field !== undefined && this.#edit !== undefined && field.ownerDocument.activeElement === field
-            && this.#composingIn !== field && field.value === text;
-        if (field !== undefined) {
-            const was = field.classList.contains('ex-reference-text-shown');
-            if (shown !== was) field.classList.toggle('ex-reference-text-shown', shown);
-            // Read only when the text or the look changed: the field's own scroll is heard as it happens.
-            if (shown && (written || !was)) layer.scrollTo(field.scrollLeft, field.scrollTop);
-        }
-        if (shown) layer.colour(layers.highlights);
-        else layer.uncolour();
-    }
-
-    // An editor surface's own events the coloured text follows: the keyboard leaving it, a composition, and its text
-    // scrolled sideways.
-    // Heard on the field, or on the band that holds whichever field stands: the keyboard's moves and the
-    // compositions rise to it, and its scroll is heard in the capture phase, as a scroll does not rise.
-    #hearSurface(holder: HTMLElement): void {
-        holder.addEventListener('focusout', this.#onSurfaceChanged);
-        holder.addEventListener('focusin', this.#onSurfaceChanged);
-        holder.addEventListener('compositionstart', this.#onCompositionStarted);
-        holder.addEventListener('compositionend', this.#onCompositionEnded);
-        holder.addEventListener('scroll', this.#onSurfaceScrolled, true);
-    }
-
-    readonly #onSurfaceChanged = (): void => {
-        this.#gateReferenceTexts();
-    };
-
-    readonly #onCompositionStarted = (event: Event): void => {
-        if (isA(event.target, 'HTMLInputElement') || isA(event.target, 'HTMLTextAreaElement')) this.#composingIn = event.target;
-        this.#gateReferenceTexts();
-    };
-
-    readonly #onCompositionEnded = (): void => {
-        this.#composingIn = undefined;
-        this.#gateReferenceTexts();
-    };
-
-    readonly #onSurfaceScrolled = (event: Event): void => {
-        const field = event.target;
-        const layers = this.#referenceText;
-        if (layers === undefined || (!isA(field, 'HTMLInputElement') && !isA(field, 'HTMLTextAreaElement'))) return;
-        if (field === this.#bar.builtInText) layers.bar.scrollTo(field.scrollLeft, field.scrollTop);
-        else if (field === this.#edit?.element) layers.cell.scrollTo(field.scrollLeft, field.scrollTop);
-    };
 
     // ---- The Formula Bar (ADR-0051) ---------------------------------------------------------------------------
 
@@ -6937,7 +6807,7 @@ export class GridView<Row> {
     #afterTyping(edit: OpenEdit<Row>): void {
         this.#point.typed(edit);
         this.#askReferences();
-        this.#gateReferenceTexts();
+        this.#colouredText.gate();
         // Last: a Consumer's completion that throws leaves the References asked and the gate told.
         this.#help.ask(edit);
     }
@@ -11358,7 +11228,7 @@ export class GridView<Row> {
         // selection layer coming or going paints no cell.
         const isLayer = (node: ChildNode): boolean =>
             node === this.#shadeLayer || node === this.#pinnedLayer || node === this.#selectionLayer || node === this.#keyFieldLayer
-            || node === this.#rowMarkLayer || node === this.#editorPinned || node === this.#edit?.element || node === this.#referenceText?.cell.element
+            || node === this.#rowMarkLayer || node === this.#editorPinned || node === this.#edit?.element || this.#colouredText.isLayer(node)
             || node === this.#rows || this.#headingStateElements.has(node) || [this.#bandTop, this.#bandBottom, ...this.#heldBands].some(band => node === band.shadeLayer
                 || node === band.pinnedLayer || node === band.selectionLayer || node === band.rowMarkLayer || node === band.editorPinned
                 || node === band.rows);
@@ -11704,10 +11574,7 @@ export class GridView<Row> {
         this.#editorBand = undefined;
         if (edit === undefined) return [];
         const { element } = edit;
-        // The coloured text stands under the core's own field only: a Chrome's field is drawn in a look the layer is not
-        // measured against (ADR-0057, ADR-0390).
-        const layers = this.#referenceTextLayers();
-        const layer = edit.slot === undefined ? layers?.cell.element : undefined;
+        const layer = this.#colouredText.layerUnder(edit);
         // Over a Pinned Row the editor stands in its band, laid out against the rows the band holds (ADR-0600).
         const band = edit.dialog !== undefined || this.#away(edit) ? undefined : this.#bandOf(edit.cell.row);
         this.#editorBand = band;
@@ -11728,7 +11595,7 @@ export class GridView<Row> {
             const linePx = Math.max(this.#options.metrics.rowHeightPx, this.#editorWidths(edit).lines.heightPxFor(1));
             const box = defined(cellBox(away ? at : this.#fieldSpan(at), this.#styles.geometry, this.#placement, visible, linePx), 'the box of a cell among the painted rows');
             const look = this.#editorLook(edit);
-            // The coloured text's mark is the gate's (#gateReferenceTexts), and is kept here.
+            // The coloured text's mark is its own (ColouredText), and is kept here.
             const shown = element.classList.contains('ex-reference-text-shown') ? ' ex-reference-text-shown' : '';
             const base = (away ? 'ex-editor ex-editor-away' : 'ex-editor') + (edit.lines ? ' ex-editor-lines' : '');
             writeAttribute(element, 'class', `${look === undefined ? base : `${base} ${look}`}${shown}`);
