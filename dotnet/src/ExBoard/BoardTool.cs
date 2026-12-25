@@ -44,7 +44,7 @@ public static partial class BoardSpec
         + "without you. A Board that cannot be drawn is refused with the path and the reason; an accepted one is answered with the "
         + "Board said in words, to check against what was meant, and with the figures its views show: a figure, a pivot's report, a grid's sums and its groups', what a sheet's formulas come to and a "
         + "chart's first, last, least and greatest values. Answer the user from those figures, and never state one you worked out yourself; a large pivot or grouped grid is told by its first ten items, "
-        + "so sort it by its value to be told the greatest. Where it finds cells of a sheet worth checking, correct what is a mistake of yours before you answer. To change a Board you drew, send it again whole: what the user changed since is kept where you set nothing anew, "
+        + "so sort it by its value to be told the greatest. Where it finds cells of a sheet worth checking, correct what is a mistake of yours before you answer. You cannot see the screen: where it says that something is cut or out of sight, make the column, the row or the view larger and send the Board again before you answer. To change a Board you drew, send it again whole: what the user changed since is kept where you set nothing anew, "
         + "and the answer says what was kept and dropped; name views or a sheet's cells in 'reset' to drop the user's changes on them.",
         Schema);
 
@@ -110,6 +110,22 @@ public static partial class BoardSpec
     /// <param name="drawn">The Board <paramref name="diff"/> was made on, the one the host drew last.</param>
     /// <param name="figures">Whether the answer ends with the key figures of what was drawn, so that the AI can say them.</param>
     public static BoardSpecAnswer Answer(string json, Func<string, Snapshot?> tables, CultureInfo? culture, BoardDiff? diff, BoardReading? drawn, bool figures)
+        => Answer(json, tables, culture, diff, drawn, figures, width: null);
+
+    /// <summary>
+    /// Reads the tool's input and answers as <see cref="Answer(string, Func{string, Snapshot?}, CultureInfo?, BoardDiff?, BoardReading?, bool)"/>
+    /// does, told the width the Board is drawn at (ADR-0892), so that the answer says which columns of a sheet lie past its right edge
+    /// and how many of a chart's names are written.
+    /// </summary>
+    /// <param name="json">The tool's input: <c>{"board": {…}, "data": {…}, "reset": ["table"]}</c>.</param>
+    /// <param name="tables">The host's lookup from a Data Handle to its table, null for a handle it does not know.</param>
+    /// <param name="culture">The culture a grid's text is written in.</param>
+    /// <param name="diff">What the user has changed, as the Board last raised it; null for nothing.</param>
+    /// <param name="drawn">The Board <paramref name="diff"/> was made on, the one the host drew last.</param>
+    /// <param name="figures">Whether the answer ends with the key figures of what was drawn, so that the AI can say them.</param>
+    /// <param name="width">The width the Board is drawn at, in CSS pixels, as <c>ExBoard</c>'s own <c>Width</c>; null to say nothing of
+    /// what depends on it.</param>
+    public static BoardSpecAnswer Answer(string json, Func<string, Snapshot?> tables, CultureInfo? culture, BoardDiff? diff, BoardReading? drawn, bool figures, double? width)
     {
         ArgumentNullException.ThrowIfNull(json);
         ArgumentNullException.ThrowIfNull(tables);
@@ -146,7 +162,7 @@ public static partial class BoardSpec
                 .Select(view => (View: view, Cells: revisions.Where(cell => cell.View == view.View.Id).ToList()))
                 .Where(sheet => sheet.Cells.Count > 0)
                 .Select(sheet => $" {SheetRevision.Say(sheet.View.View.Id, sheet.Cells, sheet.View.Document.Sheets.Count > 1)}"));
-            return new BoardSpecAnswer(true, SayCall(Say(bound), data, byValue) + reverted + revised + told, board, bound) { Revisions = revisions };
+            return new BoardSpecAnswer(true, SayCall(Say(bound), data, byValue) + reverted + revised + BoardSight.Say(bound, width) + told, board, bound) { Revisions = revisions };
         }
         catch (BoardRefusedException e)
         {

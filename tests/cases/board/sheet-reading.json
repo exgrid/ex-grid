@@ -73,7 +73,7 @@
       "name": "ADR-0805: a long range is told by how many of each kind it holds",
       "board": "{\"board\":{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Q\",\"cells\":{\"A1:A20\":1,\"A21\":\"x\",\"A22:A30\":\"=ROW()\",\"C1\":\"=SUM(A1:A30)\",\"C2\":\"=SUM(A:A)\"}}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{}}",
       "call": "{\"cells\":\"plan!C1\"}",
-      "said": "The Board: 1 view in 1 row. plan (\"Budget\") is a sheet: Q, A1:C30 with 11 Formulas. No view narrows another, and nothing is handed on.\nFigures, as the views show them:\n- plan (\"Budget\"): C1 254; C2 254; A22 22; A23 23; A24 24; A25 25; A26 26; A27 27; A28 28; A29 29; A30 30.",
+      "said": "The Board: 1 view in 1 row. plan (\"Budget\") is a sheet: Q, A1:C30 with 11 Formulas. No view narrows another, and nothing is handed on.\nCut or out of sight, as it is drawn:\n- plan (\"Budget\"): Rows 10 to 30 are reached only by scrolling: a height of 908 shows all 30.\nFigures, as the views show them:\n- plan (\"Budget\"): C1 254; C2 254; A22 22; A23 23; A24 24; A25 25; A26 26; A27 27; A28 28; A29 29; A30 30.",
       "accepted": true,
       "text": "plan!C1 and what it comes from:\n- C1 =SUM(A1:A30) is 254\n- A1:A30 holds 29 numbers and 1 text"
     },
@@ -195,7 +195,7 @@
       "name": "ADR-0805: more cells than an answer tells are counted",
       "board": "{\"board\":{\"version\":1,\"inputs\":{},\"views\":[{\"id\":\"plan\",\"title\":\"Budget\",\"sheet\":{\"sheets\":[{\"name\":\"Q\",\"cells\":{\"A1:A130\":1}}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{}}",
       "call": "{\"cells\":\"plan\"}",
-      "said": "The Board: 1 view in 1 row. plan (\"Budget\") is a sheet: Q, A1:A130 with no Formula. No view narrows another, and nothing is handed on.\nFigures, as the views show them:\n- plan (\"Budget\"): no Formula.",
+      "said": "The Board: 1 view in 1 row. plan (\"Budget\") is a sheet: Q, A1:A130 with no Formula. No view narrows another, and nothing is handed on.\nCut or out of sight, as it is drawn:\n- plan (\"Budget\"): Rows 10 to 130 are reached only by scrolling.\nFigures, as the views show them:\n- plan (\"Budget\"): no Formula.",
       "accepted": true,
       "text": "plan, 130 cells in use:\n- A1 1\n- A2 1\n- A3 1\n- A4 1\n- A5 1\n- A6 1\n- A7 1\n- A8 1\n- A9 1\n- A10 1\n- A11 1\n- A12 1\n- A13 1\n- A14 1\n- A15 1\n- A16 1\n- A17 1\n- A18 1\n- A19 1\n- A20 1\n- A21 1\n- A22 1\n- A23 1\n- A24 1\n- A25 1\n- A26 1\n- A27 1\n- A28 1\n- A29 1\n- A30 1\n- A31 1\n- A32 1\n- A33 1\n- A34 1\n- A35 1\n- A36 1\n- A37 1\n- A38 1\n- A39 1\n- A40 1\n- A41 1\n- A42 1\n- A43 1\n- A44 1\n- A45 1\n- A46 1\n- A47 1\n- A48 1\n- A49 1\n- A50 1\n- A51 1\n- A52 1\n- A53 1\n- A54 1\n- A55 1\n- A56 1\n- A57 1\n- A58 1\n- A59 1\n- A60 1\n- A61 1\n- A62 1\n- A63 1\n- A64 1\n- A65 1\n- A66 1\n- A67 1\n- A68 1\n- A69 1\n- A70 1\n- A71 1\n- A72 1\n- A73 1\n- A74 1\n- A75 1\n- A76 1\n- A77 1\n- A78 1\n- A79 1\n- A80 1\n- A81 1\n- A82 1\n- A83 1\n- A84 1\n- A85 1\n- A86 1\n- A87 1\n- A88 1\n- A89 1\n- A90 1\n- A91 1\n- A92 1\n- A93 1\n- A94 1\n- A95 1\n- A96 1\n- A97 1\n- A98 1\n- A99 1\n- A100 1\n- A101 1\n- A102 1\n- A103 1\n- A104 1\n- A105 1\n- A106 1\n- A107 1\n- A108 1\n- A109 1\n- A110 1\n- A111 1\n- A112 1\n- A113 1\n- A114 1\n- A115 1\n- A116 1\n- A117 1\n- A118 1\n- A119 1\n- A120 1\n- and 10 more: name fewer cells to read them"
     },

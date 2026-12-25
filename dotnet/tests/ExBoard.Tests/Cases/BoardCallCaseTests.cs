@@ -35,7 +35,7 @@ public class BoardCallCaseTests
         // A case with `drawn` and `diff` answers a Board sent again over one the user changed (ADR-0722).
         var drawn = entry["drawn"] is { } previous ? BoardSpec.Answer((string)previous!, _ => null).Board : null;
         var diff = entry["diff"] is { } changed ? BoardDiff.Read((string)changed!) : null;
-        var answer = BoardSpec.Answer((string)entry["call"]!, _ => null, null, diff, drawn);
+        var answer = BoardSpec.Answer((string)entry["call"]!, _ => null, null, diff, drawn, figures: true, (double?)entry["width"]);
         Assert.Equal((string)entry["text"]!, answer.Text);
         Assert.Equal((bool)entry["accepted"]!, answer.Accepted);
         // What the host is told of the cells the call changes (ADR-0890).

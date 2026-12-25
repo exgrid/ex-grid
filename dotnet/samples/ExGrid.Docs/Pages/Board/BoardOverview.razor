@@ -141,7 +141,7 @@
         <p>
             Asked why a cell shows what it shows, the model reads it with a tool of its own, <code>read_sheet</code>
             (<code>BoardSpec.ReadSheetTool</code>, <code>readSheetTool</code> in TypeScript), whose input names the cells:
-            <code>{"{"}"cells": "plan!E3"{"}"}</code>, a range, or <code>"plan"</code> for the whole sheet. One cell is answered with
+            <code>{"cells": "plan!E3"}</code>, a range, or <code>"plan"</code> for the whole sheet. One cell is answered with
             its formula and each cell and input it comes from, down to the figures typed; what the user set is told with
             what the Board had written there. The host passes the Board as the user has it, bound with their Diff, to
             <code>BoardSpec.ReadSheet(call, bound)</code>, <code>answerReadSheet(call, bound)</code> in TypeScript.
@@ -278,7 +278,7 @@
             series with what each series kind means (the Chart Spec's own definitions, word for word), a pivot's layout,
             its fields' sorts, Hidden Items, Label and Value Filters and its values' Aggregations, a figure with each of
             its parts, and a sheet's cells, formats and formulas. A model given <code>draw_board</code> alone has what it needs to write any of the five. It costs about
-            28,900 characters, some 7,200 tokens, on each turn that offers the tool, the same on every turn, which a provider's prompt cache holds.
+            29,100 characters, some 7,300 tokens, on each turn that offers the tool, the same on every turn, which a provider's prompt cache holds.
             <code>@@ex-grid/board</code>'s <code>boardSpecTool</code> is the same definition, word for word.
         </p>
         <p>
@@ -307,7 +307,7 @@
             grand total, and a grid of many groups by its first ten and their total, so the answer's length is bounded and no row of the data is in it. A host that has promised that no
             figure of its data reaches the model leaves them out:
             <code>BoardSpec.Answer(call, tables, culture, diff, drawn, figures: false)</code>,
-            <code>answerBoardSpec(call, tables, {"{"} figures: false {"}"})</code> in TypeScript.
+            <code>answerBoardSpec(call, tables, { figures: false })</code> in TypeScript.
             <code>BoardSpec.SayFigures(bound)</code> and <code>sayFigures(bound)</code> say them on their own, for what a Board
             shows after the user has narrowed it.
         </p>
@@ -375,6 +375,24 @@
             columns and leave the field, to read what the model is told.
         </DocsExample>
         <p>
+            A model cannot look at the screen, so the answer tells it <strong>what is cut or out of sight</strong>: a column whose width it wrote
+            and whose numbers show <code>####</code> or whose text is cut, with the width that shows them; the rows of a sheet reached only by
+            scrolling, with the height that shows them all; the columns past the right edge; the names a chart has no room for. The tool's
+            definition asks it to put that right and send the Board again, and small models do. Nothing is drawn and no picture is
+            sent: it is worked out from the widths of the letters, so it is told on a server too, at no cost in tokens where all is seen.
+        </p>
+        <p>
+            What depends on the Board's width is told only when you say it: <code>width</code> of <code>BoardSpec.Answer</code>
+            (<code>answerBoardSpec</code>'s <code>width</code> in TypeScript), the same as <code>ExBoard</code>'s. A column the user made
+            narrow is left as they want it, and so is not told.
+        </p>
+        <DocsExample Title="What the model cannot see" Builtin="typeof(SightBoardBuiltin)" Mud="typeof(SightBoardMud)"
+                     Files="@(["Examples/Board/SightBoard.cs"])">
+            Do what the answer says: in the call, take the line of <code>"widths"</code> out, write <code>"height": 460</code>, and give each view a row of
+            its own, <code>"layout": [{"views": ["plan"], "height": 460}, {"views": ["chart"]}]</code>. Nothing is
+            left to tell, and the chart's names stand whole under it.
+        </DocsExample>
+        <p>
             "Show the variance against budget, and the margin" asks for two columns the table does not have. The model writes them
             as <strong>computed columns</strong> of the input, each a name and a formula over the row, as a column of an Excel table is
             written: <code>"computed": [{"name": "variance", "formula": "=[@@pnl]-[@@budget]"}, {"name": "margin", "formula":
@@ -440,7 +458,7 @@
             whole, through the same tool: the data travels by name, so the Board costs the few hundred tokens of its
             instructions, and no second tool sits in the model's context. The host hands the answer what the user has
             changed since, the last Board Diff the Board raised, and the Board it drew:
-            <code>BoardSpec.Answer(call, tables, culture, diff, drawn)</code>, <code>answerBoardSpec(call, tables, {"{"} diff, drawn {"}"})</code>
+            <code>BoardSpec.Answer(call, tables, culture, diff, drawn)</code>, <code>answerBoardSpec(call, tables, { diff, drawn })</code>
             in TypeScript. What the user changed is kept wherever the new Board sets nothing anew, and the new Board wins
             where it does: a sort, a filter, the columns' order, a width or a pin, what a grid groups by, a pivot's layout, a chart's axis. The
             answer says both, <code>Kept of the user's changes: table sorted by P&amp;L descending.</code> and
@@ -449,7 +467,7 @@
             user's changes there, the way to show again a column the user hid; in a sheet it may name cells,
             <code>"plan!D2:D4"</code>. The host then draws the Board bound with
             its Diff. Below, sort or hide a column of the Board, then send the call again; add
-            <code>"sorts": [{"{"}"column": "day", "direction": "Ascending"{"}"}]</code> to the grid, or
+            <code>"sorts": [{"column": "day", "direction": "Ascending"}]</code> to the grid, or
             <code>"reset": ["table"]</code> beside <code>"data"</code>, and send it once more.
         </p>
         <DocsExample Builtin="typeof(BoardRedrawBuiltin)" Mud="typeof(BoardRedrawMud)" Files="@(["Examples/Board/BoardToolCall.cs"])" />

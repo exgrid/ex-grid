@@ -280,6 +280,7 @@ static ExBoard.BoardSheetView.operator !=(ExBoard.BoardSheetView? left, ExBoard.
 static ExBoard.BoardSheetView.operator ==(ExBoard.BoardSheetView? left, ExBoard.BoardSheetView? right) -> bool
 static ExBoard.BoardSpec.Answer(string! json, System.Func<string!, ExGrid.Data.Snapshot?>! tables, System.Globalization.CultureInfo? culture, ExBoard.BoardDiff? diff, ExBoard.BoardReading? drawn) -> ExBoard.BoardSpecAnswer!
 static ExBoard.BoardSpec.Answer(string! json, System.Func<string!, ExGrid.Data.Snapshot?>! tables, System.Globalization.CultureInfo? culture, ExBoard.BoardDiff? diff, ExBoard.BoardReading? drawn, bool figures) -> ExBoard.BoardSpecAnswer!
+static ExBoard.BoardSpec.Answer(string! json, System.Func<string!, ExGrid.Data.Snapshot?>! tables, System.Globalization.CultureInfo? culture, ExBoard.BoardDiff? diff, ExBoard.BoardReading? drawn, bool figures, double? width) -> ExBoard.BoardSpecAnswer!
 static ExBoard.BoardSpec.Describe(ExGrid.Data.Snapshot! snapshot) -> string!
 static ExBoard.BoardSpec.Describe(string! json, System.Func<string!, ExGrid.Data.Snapshot?>! tables) -> ExBoard.DataDescriptionAnswer!
 static ExBoard.BoardSpec.DescribeTool.get -> ExBoard.DescribeDataTool!

@@ -31,7 +31,7 @@
       "name": "ADR-0891: a width the Board gives a column is kept, and long text widens one to 60 characters at most",
       "call": "{\"board\":{\"version\":1,\"inputs\":{\"results\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"at\",\"type\":\"date\"},{\"name\":\"pnl\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"plan\",\"title\":\"Next year\",\"sheet\":{\"data\":[\"results\"],\"sheets\":[{\"name\":\"Plan\",\"cells\":{\"A1\":\"A note of what the plan assumes, which goes on for longer than any column of a sheet is made for\",\"B1\":1234567890},\"formats\":[{\"range\":\"B1\",\"number\":\"#,##0.00\"}],\"widths\":{\"B\":6}}]}}],\"layout\":[{\"views\":[\"plan\"]}]},\"data\":{\"results\":[[\"Rates and long-dated options\",\"2026-12-24\",\"2026-12-24T09:30:00\",\"1234567890.25\"],[\"FX\",\"2026-12-25\",\"2026-12-25T00:00:00\",\"-12\"]]}}",
       "accepted": true,
-      "text": "The Board: 1 view in 1 row. results, by value: 2 rows; pnl sums to 1234567878.25. plan (\"Next year\") is a sheet over results: Plan, A1:B1 with no Formula. No view narrows another, and nothing is handed on.\nFigures, as the views show them:\n- plan (\"Next year\"): no Formula.",
+      "text": "The Board: 1 view in 1 row. results, by value: 2 rows; pnl sums to 1234567878.25. plan (\"Next year\") is a sheet over results: Plan, A1:B1 with no Formula. No view narrows another, and nothing is handed on.\nCut or out of sight, as it is drawn:\n- plan (\"Next year\"): Column B, 6 wide, shows #### in B1: 15 shows it whole.\nFigures, as the views show them:\n- plan (\"Next year\"): no Formula.",
       "file": {
         "view": "plan",
         "widths": {

@@ -1,5 +1,5 @@
 import { useState, type ReactElement } from 'react';
-import { BoardDiff, bindBoard, boardInput, readBoard } from '@ex-grid/board';
+import { answerBoardSpec, BoardDiff, bindBoard, boardInput, readBoard } from '@ex-grid/board';
 import { ExBoard } from '@ex-grid/board-react';
 import { DemoNav } from '../demo-nav';
 
@@ -34,15 +34,33 @@ const data = Object.freeze({
         {"desk": "Rates", "month": "Aug", "pnl": 738000.75}, {"desk": "FX", "month": "Aug", "pnl": -236000}, {"desk": "Credit", "month": "Aug", "pnl": 330450.1}]`),
 });
 
+// The same sheet as an AI that cannot see it might write it: its columns too narrow, its last rows under the edge, in a view its last columns
+// do not fit (ADR-0892).
+const narrow = answerBoardSpec(`{"board": ${written.replace('"frozen": {"rows": 1}', '"frozen": {"rows": 1}, "widths": {"A": 12, "B:C": 6}').replace('"height": 340', '"height": 240')},
+ "data": {"trades": "trades"}}`, handle => (handle === 'trades' ? data.trades : undefined), { width: 700 });
+
 /** A Board whose sheet an AI wrote (ADR-0800): Excel's Formulas over the Board's input, which the user works in. What the
  * user changes is written as its Board Diff, and "Draw again" binds the Board afresh with it laid over. "The AI changes the
  * sheet" lays its next Board over what the user typed, in the sheet where it stands (ADR-0804), and marks each cell it changes for the user to keep or put back (ADR-0890). */
 export function BoardSheet(): ReactElement {
     // `?fit=1` stands the Board in an element as wide as what it holds, as a Wrapper's surface is.
     const [fit] = useState(() => new URLSearchParams(window.location.search).get('fit') === '1');
+    // `?narrow=1` draws the narrow one, with what the answer tells of it.
+    const [isNarrow] = useState(() => new URLSearchParams(window.location.search).get('narrow') === '1');
     const [raised, setRaised] = useState('');
     const [laid, setLaid] = useState<{ readonly diff: BoardDiff | undefined; readonly times: number }>({ diff: undefined, times: 0 });
     const [drawn, setDrawn] = useState(board);
+    if (isNarrow) {
+        if (!narrow.accepted) throw new Error(narrow.text);
+        return (
+            <>
+                <DemoNav route="board-sheet" />
+                <h1>A sheet on a Board, as it does not fit</h1>
+                <div style={{ width: 700 }}><ExBoard board={narrow.board} data={data} width={700} /></div>
+                <pre id="answer" style={{ whiteSpace: 'pre-wrap' }}>{narrow.text}</pre>
+            </>
+        );
+    }
     return (
         <>
             <DemoNav route="board-sheet" />
