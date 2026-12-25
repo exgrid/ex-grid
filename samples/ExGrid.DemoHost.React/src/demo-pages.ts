@@ -159,6 +159,10 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         description: 'A P&L by day and a volatility by week of different widths, read together: what is pointed at on one stands on the other at its date, and a range dragged on one narrows both, on a page of its own and on a Board (ADR-0932).',
     },
     {
+        route: 'chart-zoom', title: 'Charts zoomed and moved', group: 'ExChart',
+        description: 'Two years of prices, forty desks and a scatter, zoomed about the pointer by Ctrl with the wheel, by two fingers and by the plus and minus keys, and moved along by the names under them, on a page that a plain wheel still scrolls (ADR-0933).',
+    },
+    {
         route: 'chart-bridge', title: 'Charting a selection', group: 'ExChart',
         description: 'A curve history charted from the grid\'s context menu: series in columns along the dates or in rows across the tenors, Add to chart, a refusal by name, a chart that keeps its rows through a recalculation and a deleted row, and a click that moves the grid\'s Focus (ADR-0258).',
     },

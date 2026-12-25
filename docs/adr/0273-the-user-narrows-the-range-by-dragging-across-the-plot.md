@@ -20,6 +20,8 @@ axis' own values (dates, numbers, categories).
   draws a box and selects**, where the page hears a selection. A plain drag narrows on every chart, as before.
 - *(2026-12-24, [ADR-0932](./0932-charts-that-share-a-chart-sync-are-read-and-narrowed-together.md))* **A range the user narrows, by any of these ways, narrows
   every chart of the same Chart Sync**, and each raises its own.
+- *(2026-12-24, [ADR-0933](./0933-a-chart-is-zoomed-about-the-pointer-and-moved-along-its-axis.md))* **The range is stretched and moved too**: by the wheel
+  with Ctrl held, two fingers, the keys, and a drag along the names under the plots, once it is narrowed.
 
 ## Considered
 

@@ -26,6 +26,22 @@ public sealed record ChartRange(double? From, double? To, double? YFrom = null, 
 /// <param name="Hidden">Whether it is now hidden.</param>
 public sealed record SeriesVisibility(string Key, bool Hidden);
 
+/// <summary>
+/// What zooms a chart about the pointer beside its keys (ADR-0933). Whatever is chosen, <c>+</c> and <c>-</c> zoom about the position read, Shift with an
+/// arrow moves a narrowed chart along, and so does a drag along the names under its plots.
+/// </summary>
+public enum ChartZoom
+{
+    /// <summary>The wheel with Ctrl or Cmd held, and two fingers. A plain wheel, and one finger up or down, scroll the page.</summary>
+    WithCtrl,
+
+    /// <summary>The plain wheel too, for a chart that is the page: the page is not scrolled from it.</summary>
+    Wheel,
+
+    /// <summary>Neither: the wheel and two fingers are left to the browser.</summary>
+    None,
+}
+
 /// <summary>A click on a point of a chart (ADR-0258, M3-Q6): the series nearest the pointer, at the position clicked.</summary>
 /// <param name="SeriesId">The series' identity, as the Chart Definition gives it.</param>
 /// <param name="Position">The position clicked, in the axis' own values.</param>

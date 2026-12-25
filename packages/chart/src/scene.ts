@@ -1474,9 +1474,11 @@ function rescaled(axis: ChartAxis, scale: AxisScale, named: ChartAxis['named'] =
     return Object.freeze({ ...axis, scale, effectiveScale: scale, named });
 }
 
-// The axis as the viewer switched it (ADR-0251). A Number or Date axis drawn as categories with no named
-// positions takes each position a series has, written as the axis writes it.
-function axisOf(d: ChartDefinition, view: ChartView): ChartAxis {
+/**
+ * The axis as the viewer switched it (ADR-0251). A Number or Date axis drawn as categories with no named
+ * positions takes each position a series has, written as the axis writes it.
+ */
+export function axisOf(d: ChartDefinition, view: ChartView): ChartAxis {
     let axis = d.axis;
     // A packed axis is the candles' positions as categories (ADR-0301).
     if (axis.packed && view.scale !== 'proportional') {

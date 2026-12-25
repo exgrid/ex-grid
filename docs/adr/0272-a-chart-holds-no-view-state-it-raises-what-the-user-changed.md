@@ -36,6 +36,8 @@ indices or pixels. So:
   their names when new data move these.
 - *(2026-12-24, [ADR-0937](./0937-a-position-opens-into-what-is-under-it-and-the-trail-above-the-plot-is-the-way-back.md))* **So is what was opened**, the
   names gone into, and going in or back raises the whole range and an empty selection before it.
+- *(2026-12-24, [ADR-0933](./0933-a-chart-is-zoomed-about-the-pointer-and-moved-along-its-axis.md))* **A gesture that moves the range many times raises it
+  once, when it is over.** Until then the chart is ahead of its page, and the range last raised, handed back, does not undo it.
 
 ## Considered
 

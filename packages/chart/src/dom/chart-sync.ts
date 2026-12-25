@@ -24,14 +24,18 @@ export interface SharedRange {
 export interface SyncedChart {
     /** Another chart whose axis holds `values` reads there now, or none does. */
     readonly follow: (values: AxisValues, reading: SharedReading | null) => void;
-    /** Another chart was narrowed to there, or returned to the whole. */
-    readonly narrowWith: (range: SharedRange | null) => void;
+    /** Another chart was narrowed to there, or returned to the whole; `told` once its gesture is over, and until then only shown (ADR-0933). */
+    readonly narrowWith: (range: SharedRange | null, told: boolean) => void;
+    /** The range shown is told to its page now, where it has not been. */
+    readonly settle: () => void;
 }
 
 /** What a Chart Sync holds: its charts, and what is read on them, one reading for those whose axes hold the same values. */
 export class SyncGroup {
     readonly #charts = new Set<SyncedChart>();
     readonly #readings = new Map<AxisValues, { readonly leader: SyncedChart; readonly reading: SharedReading }>();
+    // The chart whose user is zooming or moving it, and has not been heard to stop (ADR-0933).
+    #zoomed: SyncedChart | null = null;
 
     /** What is read on the charts whose axes hold `values`. */
     readingOf(values: AxisValues): SharedReading | null {
@@ -43,10 +47,11 @@ export class SyncGroup {
         this.#charts.add(chart);
     }
 
-    /** Takes a chart out; what it was reading is let go of. */
+    /** Takes a chart out; what it was reading is let go of, and where it was being zoomed the others stand where it left them, and say so. */
     leave(chart: SyncedChart): void {
         this.read(chart, null);
         this.#charts.delete(chart);
+        this.end(chart);
     }
 
     /** `chart` reads there, and the others show it; or it reads nothing, which matters only where the reading was its own. */
@@ -80,14 +85,36 @@ export class SyncGroup {
         }
     }
 
-    /** `chart` was narrowed there by its user, or returned to the whole, and the others with it. */
-    narrow(chart: SyncedChart, range: SharedRange | null): void {
+    /** `chart` is about to be narrowed: a gesture on another is over with that, and is told before anything of this one is. */
+    lead(chart: SyncedChart): void {
+        const zoomed = this.#zoomed;
+        if (zoomed !== null && zoomed !== chart) {
+            this.#zoomed = null;
+            zoomed.settle();
+        }
+    }
+
+    /** The gesture on `chart` is over, with nothing of its own to tell: the others say where they stand, where that is not what they were told last. */
+    end(chart: SyncedChart): void {
+        if (this.#zoomed === chart) {
+            this.#zoomed = null;
+            for (const other of this.#charts) {
+                if (other !== chart) {
+                    other.settle();
+                }
+            }
+        }
+    }
+
+    /** `chart` was narrowed there by its user, or returned to the whole, and the others with it: `told`, or only shown while the gesture lasts. */
+    narrow(chart: SyncedChart, range: SharedRange | null, told: boolean): void {
         if (!this.#charts.has(chart)) {
             return;
         }
+        this.#zoomed = told ? null : chart;
         for (const other of this.#charts) {
             if (other !== chart) {
-                other.narrowWith(range);
+                other.narrowWith(range, told);
             }
         }
     }

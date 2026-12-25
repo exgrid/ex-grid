@@ -170,6 +170,10 @@
 .ex-chart-hit-selecting { touch-action: none; }
 /* A click there goes into the position (ADR-0937). */
 .ex-chart-hit-opens { cursor: pointer; }
+/* The names under the plots, or beside them, are a handle the chart is moved along by while it is narrowed (ADR-0933). A finger up or down scrolls the page. */
+.ex-chart-along { position: absolute; cursor: grab; touch-action: pan-y pinch-zoom; -webkit-user-select: none; user-select: none; }
+.ex-chart-along-down { touch-action: auto; }
+.ex-chart-along-held { cursor: grabbing; }
 /* The tab stop the arrow keys read the chart from (ADR-0930): over the plots, and never in the pointer's way. */
 .ex-chart-reader { position: absolute; pointer-events: none; }
 .ex-chart-reader:focus { outline: none; }

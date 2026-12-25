@@ -1,0 +1,22 @@
+@using ExChart
+@using ExChart.Components
+
+<ExChart Definition="IndexCloses.Definition" Title="An index, daily close" Width="720" Height="300"
+         Range="_range" OnRangeChanged="Told" />
+<p class="docs-muted">@_said</p>
+
+@code {
+    private ChartRange? _range;
+    private int _times;
+    private string _said = "Hold Ctrl and turn the wheel over the fall of August 2025, then drag the dates under the plot.";
+
+    // Told once a gesture, when it is over, however far it moved the chart.
+    private void Told(ChartRange? range)
+    {
+        _range = range;
+        _times += 1;
+        _said = range is { From: { } from, To: { } to }
+            ? $"Told so far: {_times}. Shown: {IndexCloses.Day(from)} to {IndexCloses.Day(to)}."
+            : $"Told so far: {_times}. Shown: all of it.";
+    }
+}

@@ -17,7 +17,7 @@ import { densityText, type DensityText, type GridDensity } from '@ex-grid/core';
 import { standsBeside } from '../bars';
 import { edgesOf } from '../bin-edges';
 import { ChartDefinition } from '../definition';
-import { resolveMetrics, type ChartMetrics, type ChartView } from '../metrics';
+import { resolveMetrics, type Box, type ChartMetrics, type ChartView } from '../metrics';
 import type { AxisScale, AxisValues, ChartAxis } from '../model';
 import { defined, elementAt } from '../must';
 import { roundHalfToEven, roundToDigits } from '../numbers';
@@ -35,9 +35,13 @@ import { buildScene, isInArea, legendMembers, positionAt, standingIn, valueAt, t
 import { chartSummary } from '../summary';
 import type { AxisStyle } from '../ticks';
 import { labelName } from '../values';
+import { zoomAxesOf, rangeIn, runOf, sharesAt, windowIn, type Stretch, type ZoomAxes, type ZoomShares, type ZoomWindow } from '../zoom';
 import { ChartSlot, checkedChartChrome, type ChartChrome, type ChartCommand, type ChartFiltersSlotContext, type ChartMenuSlotContext, type ChartToolbarSlotContext } from './chart-chrome';
 import { bandMarkup, boxRefusalMarkup, cellGuideMarkup, drawingParts, guideMarkup, sliceGuideMarkup, tooltipMarkup, type DrawingPart, type GuideDot, type TooltipPlace } from './chart-drawing';
 import { fileName, mediaType, paintPng, save, screenTheme, svgFile, type ChartFileFormat } from './chart-files';
+import {
+    fingersAt, goesOn, keyFactor, keyShare, movedAlong, pinched, pinchFrom, wheelRests, wheelTurn, zoomedAbout, type AlongDrag, type ChartZoom, type Pinch, type Pixel,
+} from './chart-gestures';
 import { chartWord, chartWordIds, type ChartLabel } from './chart-words';
 import { ChartSync, groupOf, indexRead, isReadAlong, rangeHere, type SharedRange, type SharedReading, type SyncedChart, type SyncGroup } from './chart-sync';
 import { readEnd, writeEnd } from './range-text';
@@ -108,8 +112,13 @@ export interface ChartOptions {
     readonly onSeriesVisibilityChanged?: (change: SeriesVisibility) => void;
     /** The range shown, taken back from `onRangeChanged`; absent or `null` for the whole range. */
     readonly range?: ChartRange | null;
-    /** Hears the user narrow the range, or return it to the whole (`null`). */
+    /** Hears the user narrow the range, or return it to the whole (`null`): once a gesture, when it is over, however long it moved the chart (ADR-0933). */
     readonly onRangeChanged?: (range: ChartRange | null) => void;
+    /**
+     * What zooms it beside its keys (ADR-0933): `withCtrl` unless given, the wheel with Ctrl or Cmd held and two fingers; `wheel`, the plain wheel too, for a
+     * chart that is the page, since the page is then not scrolled from it; `none`, neither, which leaves both to the browser.
+     */
+    readonly zoom?: ChartZoom;
     /** The charts it is read and narrowed together with (ADR-0932): those handed the same one. None unless given. */
     readonly sync?: ChartSync;
     /** The scale the horizontal axis is switched to, taken back from `onScaleChanged`; absent for the declared one. */
@@ -250,6 +259,24 @@ function isSelectedPoint(value: unknown): boolean {
     return typeof seriesId === 'string' && typeof position === 'number' && Number.isFinite(position);
 }
 
+// Two windows alike, but for what a sum of fractions leaves.
+const sameStretch = (a: Stretch, b: Stretch): boolean => Math.abs(a.from - b.from) + Math.abs(a.to - b.to) <= (b.to - b.from) * 1e-9;
+
+// A layer over the drawing, carrying the offsets an event's own are added to.
+function placeLayer(layer: HTMLElement, { x, y, width, height }: Box): void {
+    layer.setAttribute('data-ex-x', n(x));
+    layer.setAttribute('data-ex-y', n(y));
+    layer.style.cssText = `left:${n(x)}px;top:${n(y)}px;width:${n(width)}px;height:${n(height)}px`;
+}
+
+function pixelOn(layer: Element, event: MouseEvent): Pixel {
+    const [left, top] = [Number(layer.getAttribute('data-ex-x')), Number(layer.getAttribute('data-ex-y'))];
+    if (!Number.isFinite(left) || !Number.isFinite(top)) {
+        throw new Error('Internal: a layer over the drawing carries no offsets of its own.');
+    }
+    return { x: left + event.offsetX, y: top + event.offsetY };
+}
+
 const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => a.size === b.size && [...a].every(k => b.has(k));
 
 /** Two plain values alike: numbers, strings, arrays, sets and objects of them, compared by what they hold. */
@@ -338,7 +365,23 @@ export class ChartElement {
     #stopTap: (() => void) | null = null;
     // The charts it is read and narrowed together with (ADR-0932), and how they reach it.
     #sync: SyncGroup | null = null;
-    readonly #synced: SyncedChart = { follow: (values, reading) => { this.#follow(values, reading); }, narrowWith: range => { this.#narrowWith(range); } };
+    readonly #synced: SyncedChart = {
+        follow: (values, reading) => { this.#follow(values, reading); }, narrowWith: (range, told) => { this.#narrowWith(range, told); }, settle: () => { this.#settle(); },
+    };
+    // Zoomed and moved (ADR-0933): the range the page last heard or handed, which the one shown is ahead of while a gesture lasts; how far the gesture has
+    // come, which the range, with its ends on positions, does not say; the axes it goes along, while what they are made from stands; and how far the chart
+    // was seen to reach with nothing narrowed.
+    #told: ChartRange | null = null;
+    #zoomed: { readonly axes: ZoomAxes; readonly window: ZoomWindow; readonly range: ChartRange | null; readonly isWhole: boolean } | null = null;
+    #zoomAxesFrom: { readonly from: readonly unknown[]; readonly axes: ZoomAxes | null } | null = null;
+    #seen: Stretch | null = null;
+    #reach: { readonly definition: ChartDefinition; readonly from: number; readonly to: number } | null = null;
+    // A wheel that has not rested yet, and what is heard meanwhile; the fingers down on the plots, and what two of them do; and a drag along the names.
+    #stopWheel: (() => void) | null = null;
+    readonly #fingers = new Map<number, Pixel>();
+    #pinch: Pinch | null = null;
+    #isSpent = false;
+    #alongDrag: AlongDrag | null = null;
     // Where on the screen the pointer last moved to. A browser reports a move under a pointer at rest when the page changes beneath it.
     #movedTo = '';
 
@@ -374,8 +417,9 @@ export class ChartElement {
     #tableCaption = '';
     #tableNotice = '';
     #parts: readonly (DrawingPart & { readonly nodes: readonly ChildNode[] })[] = [];
-    #hits: readonly HTMLDivElement[] = [];
+    #hits: ReadonlyMap<number, HTMLDivElement> = new Map();
     #hitPlots = '';
+    #along: HTMLDivElement | null = null;
     #tooltip: Element | null = null;
     #tooltipMarkup = '';
     // The reading Escape dismissed the tooltip at (WCAG 1.4.13, ADR-0583): it stays away until the pointer reads
@@ -429,7 +473,7 @@ export class ChartElement {
         listen('pointerdown', e => { this.#onDown(e); });
         listen('mousedown', e => { this.#onMouseDown(e); });
         listen('pointerup', e => { this.#onUp(e); });
-        listen('pointercancel', () => { this.#onCancel(); });
+        listen('pointercancel', e => { this.#onCancel(e); });
         listen('pointerleave', () => { this.#onLeave(); });
         listen('click', e => { this.#onClick(e); });
         listen('dblclick', e => { this.#onDoubleClick(e); });
@@ -447,10 +491,25 @@ export class ChartElement {
         listen('contextmenu', e => { this.#onContextMenu(e); });
         listen('input', e => { this.#onInput(e); });
         listen('change', e => { this.#onChange(e); });
+        // Heard on the stage alone, and not passively: what the chart takes of the wheel and of two fingers is kept from the page, the rest left to it (ADR-0933).
+        const take = <K extends 'wheel' | 'touchstart' | 'touchmove'>(type: K, handle: (event: HTMLElementEventMap[K]) => void): void => {
+            const stage = this.#stage;
+            stage.addEventListener(type, handle, { passive: false });
+            unlisten.push(() => { stage.removeEventListener(type, handle); });
+        };
+        take('wheel', e => { this.#onWheel(e); });
+        for (const type of ['touchstart', 'touchmove'] as const) {
+            take(type, e => {
+                if (this.#pinch !== null && e.cancelable) {
+                    e.preventDefault();
+                }
+            });
+        }
         this.#unlisten = unlisten;
         this.#take(this.#options);
         this.#builtFrom = this.#inputs();
         this.#built = this.#layout();
+        this.#see();
         this.#version = 1;
         // A chart its Chrome cannot draw is not made: what it attached is taken back, and the error thrown on.
         try {
@@ -498,8 +557,10 @@ export class ChartElement {
     dropRange(): void {
         this.#alive();
         if (this.#range !== null) {
+            this.#endGesture();
+            this.#told = null;
             this.#showRange(null);
-            this.#sync?.narrow(this.#synced, null);
+            this.#sync?.narrow(this.#synced, null, true);
         }
     }
 
@@ -509,6 +570,8 @@ export class ChartElement {
             return;
         }
         this.#destroyed = true;
+        // A gesture that was not over is told to nobody here: the page has let the chart go.
+        this.#endGesture();
         this.#sync?.leave(this.#synced);
         for (const stop of this.#unlisten) {
             stop();
@@ -562,10 +625,11 @@ export class ChartElement {
 
     static #checked(options: ChartOptions): ChartOptions {
         // An untyped caller's options are checked here, at the boundary (CONVENTIONS.md).
-        const { definition, width, height, onSeriesVisibilityChanged, onRangeChanged, onScaleChanged, onPointClick, onSelectionChanged, onOpenedChanged, selected, opened, label, chrome, sync }: {
+        const { definition, width, height, onSeriesVisibilityChanged, onRangeChanged, onScaleChanged, onPointClick, onSelectionChanged, onOpenedChanged, selected, opened, label, chrome, sync, zoom }: {
             readonly definition?: unknown; readonly width?: unknown; readonly height?: unknown; readonly onSeriesVisibilityChanged?: unknown;
             readonly onRangeChanged?: unknown; readonly onScaleChanged?: unknown; readonly onPointClick?: unknown; readonly onSelectionChanged?: unknown;
             readonly onOpenedChanged?: unknown; readonly selected?: unknown; readonly opened?: unknown; readonly label?: unknown; readonly chrome?: unknown; readonly sync?: unknown;
+            readonly zoom?: unknown;
         } = options;
         checkedChartChrome(chrome);
         if (!(definition instanceof ChartDefinition)) {
@@ -584,6 +648,9 @@ export class ChartElement {
         }
         if (sync !== undefined && !(sync instanceof ChartSync)) {
             throw new TypeError('An ExChart\'s sync is a ChartSync, the same one as the charts it is read and narrowed with (ADR-0932).');
+        }
+        if (zoom !== undefined && zoom !== 'withCtrl' && zoom !== 'wheel' && zoom !== 'none') {
+            throw new RangeError('An ExChart\'s zoom is \'withCtrl\', \'wheel\' or \'none\' (ADR-0933).');
         }
         if (selected !== undefined && !(Array.isArray(selected) && selected.every(isSelectedPoint))) {
             throw new TypeError('An ExChart\'s selected is a list of the points chosen, each its seriesId, a text, and its position, a finite number (ADR-0935).');
@@ -605,8 +672,11 @@ export class ChartElement {
         if (taken === undefined || !sameSet(taken.hidden, hidden)) {
             this.#hidden = hidden;
         }
-        if (taken === undefined || !sameRange(taken.range, range)) {
+        // The range last raised, handed back, is no news, whatever a gesture has done since; one of the page's own ends the gesture and stands (ADR-0933).
+        if (taken === undefined || (!sameRange(taken.range, range) && !sameRange(range, this.#told))) {
+            this.#endGesture();
             this.#range = range;
+            this.#told = range;
         }
         if (taken === undefined || taken.scale !== options.scale) {
             this.#scale = options.scale;
@@ -693,6 +763,7 @@ export class ChartElement {
         this.#builtFrom = builtFrom;
         const previous = this.#scene;
         this.#built = this.#layout();
+        this.#see();
         this.#table = this.#tableOpen && !this.#thinnedAtSource ? chartTable(this.#options.definition, this.#metrics, this.#view) : null;
 
         const scene = this.#scene;
@@ -722,7 +793,7 @@ export class ChartElement {
         }
     }
 
-    #layout(): Built {
+    #layout(range: ChartRange | null = this.#range): Built {
         const o = this.#options;
         const density = this.#density;
         if (this.#text === undefined || this.#textDensity !== density) {
@@ -738,7 +809,6 @@ export class ChartElement {
             width: this.#width, height: this.#height, devicePixelRatio: 2, lineHeight, padding: roundHalfToEven(font * 0.6),
             panelGap: roundHalfToEven(font * 1.2), textWidth: s => text.textWidthPx(s), ...(o.colourSlots === undefined ? {} : { colourSlots: o.colourSlots }),
         };
-        const range = this.#range;
         const view: ChartView = {
             hidden: this.#hidden,
             ...(range?.from === undefined ? {} : { from: range.from }),
@@ -1173,8 +1243,9 @@ export class ChartElement {
         return { axis: definition.axis, position };
     }
 
-    // Another chart was narrowed there, or returned to the whole. What a scatter's rectangle narrowed of its axis up is its own.
-    #narrowWith(range: SharedRange | null): void {
+    // Another chart was narrowed there, or returned to the whole. What a scatter's rectangle narrowed of its axis up is its own. While that chart's gesture
+    // lasts this one shows it, and tells its page when that one does (ADR-0933).
+    #narrowWith(range: SharedRange | null, told: boolean): void {
         const own = range === null ? null : rangeHere(range, this.#options.definition.axis);
         if (own === undefined || this.#scene.round !== null) {
             return;
@@ -1184,7 +1255,11 @@ export class ChartElement {
             ...own, ...(held?.yFrom === undefined ? {} : { yFrom: held.yFrom }), ...(held?.yTo === undefined ? {} : { yTo: held.yTo }),
         };
         if (!sameRange(next, held)) {
+            this.#endGesture();
             this.#showRange(next);
+        }
+        if (told && !sameRange(next, this.#told)) {
+            this.#told = next;
             this.#options.onRangeChanged?.(next);
         }
     }
@@ -1239,6 +1314,9 @@ export class ChartElement {
             if (!event.repeat) {
                 this.#openTo(this.#opened.slice(0, -1));
             }
+            return;
+        }
+        if (!event.ctrlKey && !event.metaKey && !event.altKey && this.#onZoomKey(event)) {
             return;
         }
         // With Ctrl or Cmd held, Enter chooses one more point or one less (ADR-0935).
@@ -1446,13 +1524,17 @@ export class ChartElement {
         if (layer === null || !this.#root.contains(layer)) {
             return null;
         }
-        const left = Number(layer.getAttribute('data-ex-x'));
-        const top = Number(layer.getAttribute('data-ex-y'));
         const panel = Number(layer.getAttribute('data-ex-panel'));
-        if (!Number.isFinite(left) || !Number.isFinite(top) || !Number.isInteger(panel)) {
-            throw new Error('Internal: a hit layer carries no offsets of its own.');
+        if (!Number.isInteger(panel)) {
+            throw new Error('Internal: a hit layer does not say which plot it is over.');
         }
-        return { x: left + event.offsetX, y: top + event.offsetY, panel };
+        return { ...pixelOn(layer, event), panel };
+    }
+
+    // Where on the drawing an event over it is, on a plot, the names under them or beside; `null` over what has a use of its own, such as a legend.
+    #pixelOf(event: MouseEvent): Pixel | null {
+        const { target } = event;
+        return target === this.#svg ? { x: event.offsetX, y: event.offsetY } : target === this.#along && this.#along !== null ? pixelOn(this.#along, event) : this.#locate(event);
     }
 
     readonly #snap = (value: number): number => (Math.floor(value / dragCell) + 0.5) * dragCell;
@@ -1489,6 +1571,9 @@ export class ChartElement {
     }
 
     #onMove(event: PointerEvent): void {
+        if (this.#onAlongMove(event) || this.#onFingerMove(event)) {
+            return;
+        }
         const point = this.#locate(event);
         const pressed = this.#pressed;
         if (point === null) {
@@ -1531,10 +1616,13 @@ export class ChartElement {
     }
 
     #onDown(event: PointerEvent): void {
-        if (event.button !== 0) {
+        if (event.button !== 0 || this.#onAlongDown(event)) {
             return;
         }
         const at = this.#locate(event);
+        if (event.pointerType === 'touch' && at !== null && this.#onFinger(event, at)) {
+            return;
+        }
         // What a finger or a pen taps opens where it was read before; until then the tap reads it (ADR-0937). A mouse reads as it moves.
         const taps = event.pointerType === 'touch' || event.pointerType === 'pen';
         const read = taps ? this.#openingRead : undefined;
@@ -1589,6 +1677,9 @@ export class ChartElement {
     }
 
     #onUp(event: PointerEvent): void {
+        if (this.#onAlongGone(event) || this.#onFingerGone(event)) {
+            return;
+        }
         const point = this.#locate(event);
         // A finger or a pen rests nowhere once it is lifted, and has not moved over what it taps: the tap reads there and stays (ADR-0930).
         const lifted = event.pointerType === 'touch' || event.pointerType === 'pen';
@@ -1642,8 +1733,8 @@ export class ChartElement {
 
     // The browser took the gesture (a system gesture, a scroll): the press is dropped, never released, so
     // nothing is narrowed or clicked by a pointer that did not let go here.
-    #onCancel(): void {
-        if (!this.#pressed) {
+    #onCancel(event: PointerEvent): void {
+        if (this.#onAlongGone(event) || this.#onFingerGone(event) || !this.#pressed) {
             return;
         }
         this.#box = null;
@@ -1838,14 +1929,374 @@ export class ChartElement {
     // ---- What the user changes ----
 
     #setRange(range: ChartRange | null): void {
-        const { axis } = this.#options.definition;
-        const [sync, along] = [this.#sync, this.#scene.round === null];
-        this.#showRange(range);
-        this.#options.onRangeChanged?.(range);
-        // The others, once the page has heard this one: what it raises for them is what it raises for this one (ADR-0932).
-        if (along) {
-            sync?.narrow(this.#synced, range === null ? null : { axis, ...(range.from === undefined ? {} : { from: range.from }), ...(range.to === undefined ? {} : { to: range.to }) });
+        this.#sync?.lead(this.#synced);
+        if (this.#destroyed) {
+            return;
         }
+        this.#endGesture();
+        this.#showRange(range);
+        this.#tellRange();
+    }
+
+    // Raises the range shown, and then has the others told, once the page has heard this one: what it raises for them is what it raises for this one (ADR-0932).
+    #tellRange(): void {
+        const [sync, shared, range] = [this.#sync, this.#sharedRange, this.#range];
+        this.#told = range;
+        this.#options.onRangeChanged?.(range);
+        if (shared !== undefined) {
+            sync?.narrow(this.#synced, shared, true);
+        }
+    }
+
+    // The range shown as the others take it; `undefined` for a chart of circles, whose range narrows none.
+    get #sharedRange(): SharedRange | null | undefined {
+        const range = this.#range;
+        return this.#scene.round !== null ? undefined : range === null ? null : {
+            axis: this.#options.definition.axis, ...(range.from === undefined ? {} : { from: range.from }), ...(range.to === undefined ? {} : { to: range.to }),
+        };
+    }
+
+    // ---- Zoomed and moved (ADR-0933) ----
+
+    // What the chart is zoomed along, from what it is with nothing narrowed: kept while that stands. `null` where there is nothing to zoom.
+    get #zoomAxes(): ZoomAxes | null {
+        const o = this.#options;
+        const seen = this.#seenHere;
+        const from = [o.definition, this.#hidden, this.#scale, o.yScale, this.#width, this.#height, this.#density, o.independentScales, seen?.from, seen?.to];
+        const kept = this.#zoomAxesFrom;
+        if (kept !== null && from.every((v, i) => alike(v, kept.from[i]))) {
+            return kept.axes;
+        }
+        const { view, scene: whole } = this.#range === null ? this.#built : this.#layout(null);
+        const axes = zoomAxesOf(o.definition, view, whole, seen);
+        this.#zoomAxesFrom = { from, axes };
+        return axes;
+    }
+
+    // How far the chart was seen to reach, where the definition holds the range's positions alone, as one read through a Chart Source for it does (ADR-0344).
+    get #seenHere(): Stretch | null {
+        const [range, { definition }] = [this.#range, this.#options];
+        if (range === null || definition.axis.values === 'labels') {
+            return null;
+        }
+        if (this.#reach === null || this.#reach.definition !== definition) {
+            const xs = definition.series.flatMap(s => s.points.map(p => p.x));
+            this.#reach = { definition, from: xs.reduce((a, b) => Math.min(a, b), Infinity), to: xs.reduce((a, b) => Math.max(a, b), -Infinity) };
+        }
+        const { from, to } = this.#reach;
+        return (range.from === undefined || from >= range.from) && (range.to === undefined || to <= range.to) ? this.#seen : null;
+    }
+
+    // Remembers how far the chart reaches while nothing is narrowed.
+    #see(): void {
+        if (this.#range === null) {
+            const { xFrom, xTo } = this.#scene;
+            this.#seen = { from: xFrom, to: xTo };
+        }
+    }
+
+    // The window shown, which a gesture goes on from: how far the last one came, where its range is still the one shown.
+    #windowNow(axes: ZoomAxes): ZoomWindow {
+        const kept = this.#zoomed;
+        return kept !== null && sameRange(kept.range, this.#range) && goesOn(kept.axes, axes) ? kept.window : windowIn(axes, this.#range, this.#scene);
+    }
+
+    // Shows `window`, here and on the others, and tells nobody's page yet. False where the range is the one shown already.
+    #showWindow(axes: ZoomAxes, window: ZoomWindow): boolean {
+        const asked = rangeIn(axes, window, this.#range);
+        // Of a chart that holds less than there is, everything is shown as what it will be until its page is asked for it: what it holds alone would fill the plot.
+        const range = asked === null ? axes.along.beyond : asked;
+        const isNew = !sameRange(range, this.#range);
+        this.#zoomed = { axes, window, range, isWhole: asked === null };
+        if (isNew) {
+            this.#showRange(range);
+            const shared = this.#sharedRange;
+            if (shared !== undefined) {
+                this.#sync?.narrow(this.#synced, shared, false);
+            }
+        }
+        return isNew;
+    }
+
+    // A gesture is over: what it came to is told, where that is not what the page heard last.
+    #settle(): void {
+        this.#stopWheel?.();
+        if (this.#destroyed) {
+            return;
+        }
+        if (this.#zoomed !== null && this.#zoomed.isWhole && this.#range !== null && sameRange(this.#range, this.#zoomed.range)) {
+            this.#zoomed = null;
+            this.#showRange(null);
+        }
+        if (sameRange(this.#range, this.#told)) {
+            this.#sync?.end(this.#synced);
+        } else {
+            this.#tellRange();
+        }
+    }
+
+    // Lets go of a gesture and tells nothing: another range stands, or the chart is gone.
+    #endGesture(): void {
+        this.#stopWheel?.();
+        this.#pinch = null;
+        this.#alongDrag = null;
+        this.#zoomed = null;
+    }
+
+    // Whether the page itself is zoomed by a pinch: then the next one is its own, or nobody could zoom out again over a chart that fills their screen.
+    get #isPageZoomed(): boolean {
+        const viewport = this.#root.ownerDocument.defaultView?.visualViewport;
+        return viewport !== undefined && viewport !== null && viewport.scale > 1;
+    }
+
+    get #zoom(): ChartZoom {
+        const { zoom = 'withCtrl' } = this.#options;
+        return zoom;
+    }
+
+    // Whether what is shown of the positions' axis is less than there is of it.
+    get #isNarrowedAlong(): boolean {
+        const range = this.#range;
+        return range !== null && (range.from !== undefined || range.to !== undefined) && this.#scene.round === null && this.#scene.panels.length > 0;
+    }
+
+    #onWheel(event: WheelEvent): void {
+        const turn = event.defaultPrevented ? null : wheelTurn(event, this.#zoom, this.#isNarrowedAlong, this.#height);
+        const at = turn === null ? null : this.#pixelOf(event);
+        if (turn === null || at === null || (event.ctrlKey && this.#isPageZoomed)) {
+            return;
+        }
+        // The one before it is over where it was on another chart, and its page may answer it with other data.
+        this.#sync?.lead(this.#synced);
+        const axes = this.#destroyed ? null : this.#zoomAxes;
+        if (axes === null) {
+            return;
+        }
+        event.preventDefault();
+        if (this.#pressed || this.#pinch !== null || this.#alongDrag !== null) {
+            return;
+        }
+        const scene = this.#scene;
+        const window = this.#windowNow(axes);
+        if ('factor' in turn) {
+            this.#showWindow(axes, zoomedAbout(axes, window, sharesAt(axes, scene, at), turn.factor));
+        } else {
+            const { length, way } = runOf(axes, scene);
+            this.#showWindow(axes, movedAlong(axes, window, way * turn.pixels / length));
+        }
+        this.#awaitRest();
+    }
+
+    // No browser says when a wheel is let go. It is over once it has rested, or as soon as anything else is done on the page, which is heard before whoever it
+    // is done to: what is told, and in what order, does not depend on how fast it was done (spine rule 6). A key is over when it is let go, however often it
+    // repeats until then. Heard on the document only while the range is owed.
+    #awaitRest(): void {
+        this.#stopWheel?.();
+        if (sameRange(this.#range, this.#told)) {
+            return;
+        }
+        const doc = this.#root.ownerDocument;
+        const done = (event: Event): void => {
+            // A key held down says so again and again, the one held to turn the wheel too.
+            if (event.type !== 'keydown' || !(event instanceof KeyboardEvent) || !(event.repeat || ['Control', 'Meta', 'Shift', 'Alt'].includes(event.key))) {
+                this.#settle();
+            }
+        };
+        const heard = ['pointerdown', 'keydown', 'keyup', 'click'] as const;
+        for (const type of heard) {
+            doc.addEventListener(type, done, true);
+        }
+        const rest = setTimeout(() => { this.#settle(); }, wheelRests);
+        this.#stopWheel = () => {
+            this.#stopWheel = null;
+            clearTimeout(rest);
+            for (const type of heard) {
+                doc.removeEventListener(type, done, true);
+            }
+        };
+    }
+
+    // A finger down on a plot. The second takes the press the first began, and the two zoom and move the chart together; true where they do.
+    #onFinger(event: PointerEvent, at: Pointer): boolean {
+        if (event.isPrimary) {
+            // The first on the screen: one before it that nobody saw lifted is gone.
+            this.#fingers.clear();
+            this.#isSpent = false;
+        }
+        this.#fingers.set(event.pointerId, at);
+        const [a, b, ...more] = [...this.#fingers.values()];
+        if (this.#isSpent) {
+            return true;
+        }
+        if (a === undefined || b === undefined || more.length > 0 || this.#zoom === 'none' || this.#isPageZoomed) {
+            return false;
+        }
+        this.#sync?.lead(this.#synced);
+        const axes = this.#destroyed ? null : this.#zoomAxes;
+        if (axes === null) {
+            return false;
+        }
+        [this.#press, this.#pressAt, this.#box, this.#dragAt] = [null, null, null, null];
+        const { between, apart } = fingersAt(a, b);
+        this.#pinch = pinchFrom(axes, this.#windowNow(axes), sharesAt(axes, this.#scene, between), apart);
+        this.#isSpent = true;
+        this.#over = null;
+        this.#setHeldBy('pointer');
+        this.#clearPointer();
+        this.#paintPointer();
+        return true;
+    }
+
+    // A finger moved; true where it is one of two, or one left of them, which reads nothing.
+    #onFingerMove(event: PointerEvent): boolean {
+        if (!this.#fingers.has(event.pointerId)) {
+            return false;
+        }
+        const at = this.#locate(event);
+        if (at !== null) {
+            this.#fingers.set(event.pointerId, at);
+        }
+        const [a, b] = [...this.#fingers.values()];
+        const [pinch, axes] = [this.#pinch, this.#pinch === null ? null : this.#zoomAxes];
+        if (pinch !== null && a !== undefined && b !== undefined) {
+            if (axes === null || !goesOn(pinch.axes, axes)) {
+                // Other names stand there now: what was between the fingers is gone.
+                this.#pinch = null;
+                this.#settle();
+            } else {
+                const { between, apart } = fingersAt(a, b);
+                this.#showWindow(axes, pinched(pinch, axes, sharesAt(axes, this.#scene, between), apart));
+            }
+        }
+        return this.#isSpent;
+    }
+
+    // A finger lifted, or taken by the browser; true where it was one of two, which tap nothing. The gesture is over with the first of them.
+    #onFingerGone(event: PointerEvent): boolean {
+        if (!this.#fingers.delete(event.pointerId) || !this.#isSpent) {
+            return false;
+        }
+        this.#isSpent = this.#fingers.size > 0;
+        if (this.#pinch !== null) {
+            this.#pinch = null;
+            this.#settle();
+        }
+        return true;
+    }
+
+    // A press on the names under the plots, which are a handle while there is anywhere to move the chart to.
+    #onAlongDown(event: PointerEvent): boolean {
+        if (this.#along === null || event.target !== this.#along) {
+            return false;
+        }
+        this.#sync?.lead(this.#synced);
+        const axes = this.#destroyed ? null : this.#zoomAxes;
+        const pressed = this.#pixelOf(event);
+        // A finger up or down the names of a chart whose positions run down scrolls the page, as it does from its plots.
+        if (axes !== null && pressed !== null && this.#alongDrag === null && !(this.#scene.down && event.pointerType === 'touch')) {
+            this.#along.setPointerCapture(event.pointerId);
+            this.#alongDrag = { pointer: event.pointerId, pressed, axes, window: this.#windowNow(axes) };
+            this.#along.classList.add('ex-chart-along-held');
+        }
+        return true;
+    }
+
+    #onAlongMove(event: PointerEvent): boolean {
+        const drag = this.#alongDrag;
+        if (drag === null || drag.pointer !== event.pointerId) {
+            return false;
+        }
+        const [at, axes] = [this.#pixelOf(event), this.#zoomAxes];
+        if (axes === null || !goesOn(drag.axes, axes)) {
+            this.#onAlongGone(event);
+        } else if (at !== null) {
+            const { length, way } = runOf(axes, this.#scene);
+            const along = this.#scene.down ? at.y - drag.pressed.y : at.x - drag.pressed.x;
+            this.#showWindow(axes, movedAlong(axes, drag.window, -way * along / length));
+        }
+        return true;
+    }
+
+    #onAlongGone(event: PointerEvent): boolean {
+        if (this.#alongDrag === null || this.#alongDrag.pointer !== event.pointerId) {
+            return false;
+        }
+        this.#alongDrag = null;
+        this.#paintAlong();
+        this.#settle();
+        return true;
+    }
+
+    // A key that zooms about the position read, or moves the chart along: at least one position on, where there is one, and told when the key is let go.
+    #onZoomKey(event: KeyboardEvent): boolean {
+        const factor = event.key === '+' || event.key === '=' ? 1 / keyFactor : event.key === '-' || event.key === '_' ? keyFactor : null;
+        const { down, rises } = this.#scene;
+        const way = !event.shiftKey ? 0 : event.key === (down ? (rises ? 'ArrowUp' : 'ArrowDown') : 'ArrowRight') ? 1 : event.key === (down ? (rises ? 'ArrowDown' : 'ArrowUp') : 'ArrowLeft') ? -1 : 0;
+        const axes = factor === null && way === 0 ? null : this.#zoomAxes;
+        if (axes === null) {
+            return false;
+        }
+        event.preventDefault();
+        this.#sync?.lead(this.#synced);
+        if (this.#destroyed) {
+            return true;
+        }
+        const shares = factor === null ? null : this.#sharesRead(axes);
+        let window = this.#windowNow(axes);
+        for (;;) {
+            const next = shares === null || factor === null ? movedAlong(axes, window, way * keyShare) : zoomedAbout(axes, window, shares, factor);
+            const isLast = sameStretch(next.along, window.along) && (next.up === null || window.up === null || sameStretch(next.up, window.up));
+            window = next;
+            if (this.#showWindow(axes, window) || isLast) {
+                break;
+            }
+        }
+        this.#awaitRest();
+        return true;
+    }
+
+    // Where along the axes what is read stands: the middle where nothing is.
+    #sharesRead(axes: ZoomAxes): ZoomShares {
+        const [scene, i, at] = [this.#scene, this.#pointerIndex, this.#guideAt];
+        if (i === null || at === null) {
+            return { along: 0.5, up: 0.5 };
+        }
+        const mark = scene.scatter && this.#pointedStrip === null ? this.#markAt(i) : { x: at, y: 0 };
+        return sharesAt(axes, scene, scene.down ? { x: mark.y, y: mark.x } : mark);
+    }
+
+    // The names under the plots, or beside them where the positions run down, as a handle to move the chart by: there while it is narrowed, and while it is held.
+    #paintAlong(): void {
+        const box = this.#isNarrowedAlong || this.#alongDrag !== null ? this.#alongBox : null;
+        if (box === null) {
+            this.#along?.remove();
+            this.#along = null;
+            return;
+        }
+        if (this.#along === null) {
+            this.#along = document.createElement('div');
+            this.#svg.after(this.#along);
+        }
+        this.#along.className = `ex-chart-along${this.#scene.down ? ' ex-chart-along-down' : ''}${this.#alongDrag === null ? '' : ' ex-chart-along-held'}`;
+        placeLayer(this.#along, box);
+    }
+
+    get #alongBox(): Box | null {
+        const scene = this.#scene;
+        const last = scene.panels.at(-1);
+        if (last === undefined) {
+            return null;
+        }
+        const { plot } = last;
+        const legends = scene.panels.flatMap(p => [...p.legend.map(e => e.box), ...p.changeKey.map(e => e.box)]);
+        if (scene.down) {
+            const { x: edge, y, height } = elementAt(scene.panels, 0).plot;
+            const x = Math.max(0, ...legends.map(b => b.x + b.width).filter(right => right <= edge));
+            return edge - x < 1 ? null : { x, y, width: edge - x, height };
+        }
+        const y = plot.y + plot.height;
+        const foot = Math.min(this.#height, ...legends.map(b => b.y).filter(top => top >= y));
+        return foot - y < 1 ? null : { x: plot.x, y, width: plot.width, height: foot - y };
     }
 
     #showRange(range: ChartRange | null): void {
@@ -2480,19 +2931,30 @@ export class ChartElement {
         const round = this.#scene.round !== null;
         const plots = [String(round), ...layers.map(([i, box]) => `${String(i)},${n(box.x)},${n(box.y)},${n(box.width)},${n(box.height)}`)].join(';');
         if (plots !== this.#hitPlots) {
-            this.#hits.forEach(hit => { hit.remove(); });
-            this.#hits = layers.map(([i, box]) => {
-                const hit = document.createElement('div');
+            // Each stays the element it is wherever its plot goes: two fingers are on it while the plots move under them (ADR-0933).
+            const old = this.#hits;
+            this.#hits = new Map(layers.map(([i, box]) => {
+                const hit = old.get(i) ?? document.createElement('div');
                 hit.className = i === stripPanel ? 'ex-chart-hit ex-chart-hit-events' : round ? 'ex-chart-hit ex-chart-hit-round' : 'ex-chart-hit';
                 hit.setAttribute('data-ex-panel', String(i));
-                hit.setAttribute('data-ex-x', n(box.x));
-                hit.setAttribute('data-ex-y', n(box.y));
-                hit.style.cssText = `left:${n(box.x)}px;top:${n(box.y)}px;width:${n(box.width)}px;height:${n(box.height)}px`;
-                return hit;
-            });
-            svg.after(...this.#hits);
+                placeLayer(hit, box);
+                return [i, hit];
+            }));
+            for (const [i, hit] of old) {
+                if (!this.#hits.has(i)) {
+                    hit.remove();
+                }
+            }
+            let before: Element = this.#along ?? svg;
+            for (const hit of this.#hits.values()) {
+                if (before.nextElementSibling !== hit) {
+                    before.after(hit);
+                }
+                before = hit;
+            }
             this.#hitPlots = plots;
         }
+        this.#paintAlong();
         // A finger draws the box whichever way it goes, so the page does not scroll from a plot while Select points is on.
         this.#hits.forEach(hit => { hit.classList.toggle('ex-chart-hit-selecting', this.#selecting && !round && !hit.classList.contains('ex-chart-hit-events')); });
         this.#paintReader();

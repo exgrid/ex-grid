@@ -8,6 +8,10 @@ ExChart.ChartSelection.Points.get -> ExChart.Engine.EquatableList<ExChart.Select
 ExChart.ChartSelection.Points.init -> void
 ExChart.ChartSync
 ExChart.ChartSync.ChartSync() -> void
+ExChart.ChartZoom
+ExChart.ChartZoom.None = 2 -> ExChart.ChartZoom
+ExChart.ChartZoom.Wheel = 1 -> ExChart.ChartZoom
+ExChart.ChartZoom.WithCtrl = 0 -> ExChart.ChartZoom
 ExChart.Chrome.ChartCommandView.Pressed.get -> bool?
 ExChart.Chrome.ChartCommandView.Pressed.init -> void
 ExChart.Components.ExChart.OnOpenedChanged.get -> Microsoft.AspNetCore.Components.EventCallback<System.Collections.Generic.IReadOnlyList<string!>!>
@@ -20,6 +24,8 @@ ExChart.Components.ExChart.Selected.get -> ExChart.ChartSelection?
 ExChart.Components.ExChart.Selected.set -> void
 ExChart.Components.ExChart.Sync.get -> ExChart.ChartSync?
 ExChart.Components.ExChart.Sync.set -> void
+ExChart.Components.ExChart.Zoom.get -> ExChart.ChartZoom
+ExChart.Components.ExChart.Zoom.set -> void
 ExChart.SelectedPoint
 ExChart.SelectedPoint.<Clone>$() -> ExChart.SelectedPoint!
 ExChart.SelectedPoint.Deconstruct(out string! SeriesId, out double Position, out object? Row) -> void

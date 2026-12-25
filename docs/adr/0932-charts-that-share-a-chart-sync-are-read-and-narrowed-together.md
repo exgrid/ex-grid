@@ -27,6 +27,7 @@ one, remembered a date and looked for it on the other. A range narrowed on one l
 **A range the user narrows on one narrows the others to the same positions, and one returned to the whole returns them all.** Each chart raises its own `onRangeChanged`, as though the user had narrowed it: the page holds each chart's range as before ([ADR-0272](0272-a-chart-holds-no-view-state-it-raises-what-the-user-changed.md)), and a page that shares one
 between them hears the same range from each.
 
+- *(2026-12-24, [ADR-0933](0933-a-chart-is-zoomed-about-the-pointer-and-moved-along-its-axis.md))* A range zoomed or moved is followed as it moves, and each chart raises its own once, when the gesture is over.
 - A chart whose data end before the range begins shows nothing in it, and says so: it is the same window.
 - **A range of days is the whole of each of those days on a chart of moments**, and a range of moments the days they lie in.
 - **On an axis of names the names are what is narrowed to**, and a chart that does not hold those names one after the other, in that order, keeps its range. There is no range of it that would be the same.
