@@ -418,6 +418,45 @@ test('the Modified mark is a triangle in the top right corner alone, in the colo
     expect(position).toBe('sticky');
 });
 
+// The Generated mark (ADR-0893): a value an AI wrote is told from one the user changed by the mark's shape, not by its colour
+// alone. The star is 9px, a pixel in from the corner; each arm is about a pixel wide halfway out, so what lies between two arms
+// is the cell's ground, which a triangle, a square or a disc in that corner would cover.
+test('the Generated mark is a four-pointed star in the top right corner, in the colour its token names (UX-20, ADR-0893) @behaviour', async ({ page }) => {
+    await page.goto('/board-asked');
+    const list = page.locator(`[data-ex-view="list"]`);
+    const team = (id) => list.locator('.ex-viewport [role=row]').filter({ has: page.getByText(id, { exact: true }) }).locator('[aria-colindex="3"]');
+    await list.getByRole('button', { name: 'Have the AI fill in Team' }).click();
+    await page.locator('#answer').click();
+    await expect(team('C-1')).toHaveClass(/ex-state-generated/);
+    await expect(team('C-5')).not.toHaveClass(/ex-state-/);
+    // Out of the cells, so that no row is painted as the pointer's.
+    await page.mouse.move(0, 0);
+    await alterPage(page, () => {
+        document.body.style.setProperty('--ex-state-generated-mark', 'rgb(0, 160, 0)');
+        return () => document.body.style.removeProperty('--ex-state-generated-mark');
+    });
+
+    const centre = (box) => [box.x + box.width - 5.5, box.y + 5.5];
+    const from = (dx, dy) => (box) => { const [x, y] = centre(box); return [x + dx, y + dy]; };
+    const star = { centre: from(0, 0), 'the arm up': from(0, -2), 'the arm right': from(2, 0), 'the arm down': from(0, 2), 'the arm left': from(-2, 0) };
+    const ground = {
+        'between up and right': from(3, -3), 'between right and down': from(3, 3), 'between down and left': from(-3, 3), 'between left and up': from(-3, -3),
+        'the top edge, halfway': (box) => [box.x + box.width / 2, box.y + 1.5],
+        'the right edge, halfway': (box) => [box.x + box.width - 1.5, box.y + box.height / 2],
+    };
+    // The same spots of a cell nobody has filled in, so that the column's rule is in both and only the mark can differ.
+    const read = async (id, spots) => {
+        const box = await team(id).boundingBox();
+        const region = await painted(page, box);
+        return Object.fromEntries(Object.entries(spots).map(([name, at]) => [name, region.at(...at(box))]));
+    };
+    const [marked, beside, plain] = [await read('C-1', star), await read('C-1', ground), await read('C-5', { ...star, ...ground })];
+    expect(sameColour(marked.centre, [0, 160, 0], 8), `the centre takes its token's colour: ${marked.centre}`).toBe(true);
+    // An arm is narrower than a pixel at its edges, so it is judged by being green, not by the token's exact colour.
+    for (const name of Object.keys(star)) expect(sameColour(marked[name], plain[name], 60), `${name}: ${marked[name]} against ${plain[name]}`).toBe(false);
+    for (const name of Object.keys(ground)) expect(sameColour(beside[name], plain[name], 2), `${name}: ${beside[name]} against ${plain[name]}`).toBe(true);
+});
+
 test('under a dark scheme the untouched grid stays readable (UX-8) @behaviour', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await open(page);
