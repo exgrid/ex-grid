@@ -30,7 +30,7 @@ export type { BorderStyle, CellAppearance, CellBorder, CellTextMeasure, EdgeBord
 export type { CellBar, CellBarAxis, CellIcon, CellIconPath, CellMark } from './cells/cell-drawing';
 export type { CheckboxEditor, ChoiceEditor, ColumnEditor, DateEditor, NumberEditor } from './dom/column-editor';
 export { columnEditorLabelIds } from './chrome/column-editor-words';
-export type { ActionRefusalReason, FindRefusalReason, GridRefusal, PlacementRefusalReason } from './dom/grid-refusal';
+export type { ActionRefusalReason, FindRefusalReason, GridRefusal, HistoryRefusalReason, PlacementRefusalReason } from './dom/grid-refusal';
 export type { GridColumnWidthChange } from './dom/column-gestures';
 export type { GridCommand, GridContextMenuContext } from './dom/grid-command';
 export { builtInCommandLabel, builtInLabelIds } from './chrome/command-labels';
@@ -124,7 +124,11 @@ export { defaultSummaryFigures, summaryFigureOrder, type AggregateResult, type S
 export type { CellChangedAt } from './source/cell-change-times';
 export type { FetchFailedEvent, FetchingSourceState, QueryInForce } from './source/fetching-source';
 export type { FilterSpec } from './query/filter';
-export type { GridChangeBatch } from './source/change-batch';
+export type { GridChangeBatch, GridChangeBy, GridChangeOptions } from './source/change-batch';
+export { historyLabelIds, type StepLabelIds } from './chrome/history-words';
+export type { GridHistory, GridStepDirection, GridStepOutcome, GridStepRefusal } from './history/grid-history';
+export { GridUndoStack, type GridUndoStackOptions, type GridUndoStep } from './history/undo-stack';
+export type { GridRestored, GridRestoredCells, GridRestoredRow } from './history/restored';
 export { systemClock, type GridClock } from './source/grid-clock';
 export { defaultChangeHighlightMs } from './cells/change-highlight';
 export type { GridFindPattern } from './finding/find';

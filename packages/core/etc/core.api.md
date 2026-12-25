@@ -1102,6 +1102,14 @@ export interface GridChangeBatch<Row> {
 }
 
 // @public
+export type GridChangeBy = 'user' | 'undo' | 'redo';
+
+// @public
+export interface GridChangeOptions {
+    readonly by?: GridChangeBy;
+}
+
+// @public
 export interface GridChrome<Row> {
     readonly cellEditor?: GridChromeSlot<GridCellEditorSlotContext>;
     readonly cellMessage?: GridChromeSlot<GridCellMessageSlotContext>;
@@ -1596,6 +1604,15 @@ export function gridHeaderRequiredPx(label: string, options: GridTextOptions & {
 }): number;
 
 // @public
+export interface GridHistory {
+    asOneStep?<T>(write: () => T): T;
+    readonly canRedo: boolean;
+    readonly canUndo: boolean;
+    redo(): GridStepOutcome | void | PromiseLike<GridStepOutcome | void>;
+    undo(): GridStepOutcome | void | PromiseLike<GridStepOutcome | void>;
+}
+
+// @public
 export function gridInputRoot(root: HTMLElement): HTMLElement;
 
 // @public
@@ -1768,6 +1785,7 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly highlightFocusColumn?: boolean;
     readonly highlightFocusRow?: boolean;
     readonly highlightHoverRow?: boolean;
+    readonly history?: GridHistory;
     readonly locale?: string;
     readonly marks?: RowMarks<Row>;
     readonly moveReference?: (reference: string, range: SelectionRange) => string;
@@ -2077,6 +2095,17 @@ export type GridRefusal<Row = unknown> =
 | {
     readonly kind: 'rows';
     readonly reason: RowsRefusalReason;
+}
+/** An undo or a redo the grid's `history` refused, and dropped (ADR-0790 section 6): what the step wrote has been
+* changed since. The row and the column that stopped it are named where the history named them, and `message` is
+* the history's own words, a server's answer say, where it gave some. */
+| {
+    readonly kind: 'history';
+    readonly reason: HistoryRefusalReason;
+    readonly direction: GridStepDirection;
+    readonly row: Row | undefined;
+    readonly column: string | undefined;
+    readonly message: string | undefined;
 };
 
 // @public
@@ -2125,6 +2154,26 @@ export type GridReplaceWrite<Row> = {
 } | {
     readonly refusal: string;
 };
+
+// @public
+export interface GridRestored<Row> {
+    readonly cells?: GridRestoredCells;
+    readonly direction: GridStepDirection;
+    readonly rows: readonly GridRestoredRow<Row>[];
+    readonly wentFrom?: number;
+}
+
+// @public
+export interface GridRestoredCells {
+    readonly hidden: boolean;
+    readonly ranges: readonly SelectionRange[];
+}
+
+// @public
+export interface GridRestoredRow<Row> {
+    readonly after?: Row;
+    readonly before?: Row;
+}
 
 // @public
 export interface GridRowGroup<Row> {
@@ -2274,11 +2323,30 @@ export interface GridSourceState<Row> {
     readonly lastError?: unknown;
     readonly loading: boolean;
     readonly pinned?: readonly BeyondRow<Row>[];
+    readonly restored?: GridRestored<Row>;
     readonly rowSequenceVersion: number;
     readonly sorts: readonly SortSpec[];
     readonly totalCount: number | undefined;
     readonly window: readonly Row[];
     readonly windowStart: number;
+}
+
+// @public
+export type GridStepDirection = 'undo' | 'redo';
+
+// @public
+export type GridStepOutcome = {
+    readonly kind: 'done';
+} | {
+    readonly kind: 'nothing';
+} | GridStepRefusal;
+
+// @public
+export interface GridStepRefusal {
+    readonly column?: string;
+    readonly kind: 'refused';
+    readonly message?: string;
+    readonly row?: unknown;
 }
 
 // @public
@@ -2357,6 +2425,38 @@ export interface GridTreeNode<Row> {
 export interface GridTurn {
     cancellableInOrder(handling: (signal: AbortSignal) => void | PromiseLike<void>, cancelledTooLate: (landed: boolean) => void): Promise<boolean>;
     inOrder(handling: (turn: GridTurn) => void | PromiseLike<void>): Promise<void>;
+}
+
+// @public
+export class GridUndoStack implements GridHistory {
+    constructor(input?: GridUndoStackOptions);
+    asOneStep<T>(write: () => T): T;
+    get canRedo(): boolean;
+    get canUndo(): boolean;
+    clear(): void;
+    // Warning: (ae-forgotten-export) The symbol "StepPart" needs to be exported by the entry point index.d.ts
+    //
+    // @internal
+    get openParts(): readonly StepPart[];
+    record(step: GridUndoStep): void;
+    // @internal
+    recordPart(part: StepPart): void;
+    // @internal
+    get records(): boolean;
+    redo(): GridStepOutcome | Promise<GridStepOutcome>;
+    readonly subscribe: (listener: () => void) => (() => void);
+    undo(): GridStepOutcome | Promise<GridStepOutcome>;
+}
+
+// @public
+export interface GridUndoStackOptions {
+    readonly limit?: number;
+}
+
+// @public
+export interface GridUndoStep {
+    redo(): GridStepRefusal | void | PromiseLike<GridStepRefusal | void>;
+    undo(): GridStepRefusal | void | PromiseLike<GridStepRefusal | void>;
 }
 
 // @public
@@ -2453,8 +2553,14 @@ export interface HiddenMark {
 }
 
 // @public
+export const historyLabelIds: Readonly<Record<GridStepDirection, StepLabelIds>>;
+
+// @public
+export type HistoryRefusalReason = 'stepRefused';
+
+// @public
 export class InMemoryGridSource<Row> implements GridSource<Row> {
-    apply(batch: GridChangeBatch<Row>): void;
+    apply(batch: GridChangeBatch<Row>, options?: GridChangeOptions): void;
     get cellChangedAt(): CellChangedAt<Row> | undefined;
     get changeTimesKeptFor(): number;
     set changeTimesKeptFor(milliseconds: number);
@@ -2469,11 +2575,14 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
     insertRows(rows: readonly Row[], place?: GridRowPlace<Row>): void;
     get marks(): InMemoryRowMarks<Row>;
     needRange(range: RowRange): Promise<void>;
+    // @internal
+    ownRowOf(row: Row): Row;
     ownRowsAt(ranges: readonly RowRange[], rowSequenceVersion: number): readonly Row[];
     publishGathered(): void;
     replace(request: GridReplaceRequest, write: (row: Row, column: string, text: string) => GridReplaceWrite<Row>, entryOf?: (row: Row, column: string) => string | undefined, editableColumns?: readonly EditableDeclaration<Row>[]): GridReplaceAnswer<Row>;
-    replaceAll(rows: readonly Row[]): void;
+    replaceAll(rows: readonly Row[], options?: GridChangeOptions): void;
     replaceRow(row: Row, replacement: Row): void;
+    replaceRows(changes: readonly GridReplacedRow<Row>[]): void;
     get rowKey(): RowKeyOf<Row> | undefined;
     rows(range: RowRange, signal: AbortSignal): Promise<readonly Row[]>;
     setColumns(columns: readonly QueryColumn<Row>[]): void;
@@ -2511,6 +2620,9 @@ export interface InMemorySourceOptions<Row> {
     readonly clock?: GridClock;
     readonly findAllRowLabel?: (row: Row) => string;
     readonly grouping?: GridRowGrouping<Row>;
+    readonly history?: GridUndoStack;
+    readonly onRestored?: (restored: GridRestored<Row>) => void;
+    readonly restoreRow?: (now: Row, from: Row, to: Row) => Row | undefined;
     readonly rowKey?: RowKeyOf<Row>;
     readonly trackUnsaved?: boolean | {
         readonly rebase: RebaseRow<Row>;
@@ -2933,6 +3045,18 @@ export interface SourceCell {
 }
 
 // @public
+export interface StepLabelIds {
+    readonly cells: string;
+    readonly done: string;
+    readonly hidden: string;
+    readonly nothing: string;
+    readonly partHidden: string;
+    readonly refused: string;
+    readonly refusedCell: string;
+    readonly refusedColumn: string;
+}
+
+// @public
 export type SummaryFigure = 'average' | 'count' | 'numericalCount' | 'min' | 'max' | 'sum';
 
 // @public
@@ -3033,6 +3157,8 @@ export class UnsavedChanges<Row> {
     //
     // @internal
     constructor(host: UnsavedHost<Row>, rebase?: RebaseRow<Row>);
+    // @internal
+    broughtBack(key: RowKey, row: Row): Row;
     get cellState(): (row: Row, column: GridColumn<Row>) => CellState;
     get current(): UnsavedRows<Row>;
     // @internal

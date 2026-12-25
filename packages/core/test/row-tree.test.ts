@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { defined } from '../src/must';
 import type { QueryColumn } from '../src/query/columns';
 import type { GridFilter } from '../src/query/filter';
+import { GridUndoStack } from '../src/history/undo-stack';
 import { GridSource } from '../src/source/grid-source';
 import type { InMemorySourceOptions, TreeGridSource } from '../src/source/in-memory-source';
 import type { GridRowTree } from '../src/source/row-tree';
@@ -289,5 +290,58 @@ describe('what a tree is asked with', () => {
         }, (row, column, text) => ({ row: column === 'Name' ? { ...row, name: text } : { ...row, amount: Number(text) } }));
         expect(answer.changes.map(({ before, after }) => [before.id, before.amount, after.name, after.amount])).toEqual([['A', undefined, '41 accounts', undefined], ['Y', 40, 'Yen', 41]]);
         expect(rowOf(source, 'A').amount).toBe(41);
+    });
+});
+
+const undoable = (tree: Partial<GridRowTree<Account>> = {}): { readonly source: Source; readonly history: GridUndoStack } => {
+    const history = new GridUndoStack();
+    return { source: sourceOf(tree, accounts(), { history }), history };
+};
+
+describe('undo in a tree (ADR-0790)', () => {
+    it('ADR-0790 section 5: a branch taken out comes back whole, each row under its parent and where it stood', () => {
+        const { source, history } = undoable({ parentRow: rolledUp });
+        const cash = rowOf(source, 'C');
+        source.deleteRows([cash, rowOf(source, 'D'), rowOf(source, 'Y')]);
+        expect(ids(source)).toBe('ALIF');
+        expect(rowOf(source, 'A').amount).toBe(5);
+        expect(history.undo()).toEqual({ kind: 'done' });
+        expect(ids(source)).toBe('ACYDLIF');
+        expect(rowOf(source, 'A').amount).toBe(45);
+        // The rows held come back, never the ones parentRow made of them.
+        expect(defined(source.tree.nodeOf(rowOf(source, 'C')), 'Cash').row.amount).toBeUndefined();
+        expect(history.redo()).toEqual({ kind: 'done' });
+        expect(ids(source)).toBe('ALIF');
+    });
+
+    it('ADR-0790 section 6: a row that a live change has put another under since is not taken out from over it', () => {
+        const { source, history } = undoable();
+        source.insertRows([account('P', 'I', 'Pensions')]);
+        source.apply({ added: [account('Q', 'P', 'Of the state', 3)] });
+        const answer = history.undo();
+        expect(answer).toEqual({ kind: 'refused', row: rowOf(source, 'Q') });
+        expect(ids(source)).toBe('ACYDLIFPQ');
+        expect(history.canUndo).toBe(false);
+    });
+
+    it('ADR-0790 section 6: a row whose parent a live change has taken away since does not come back alone', () => {
+        const { source, history } = undoable();
+        source.deleteRows([rowOf(source, 'F')]);
+        source.apply({ removedKeys: ['I'] });
+        expect(history.undo()).toEqual({ kind: 'refused' });
+        expect(ids(source)).toBe('ACYDL');
+    });
+
+    it('ADR-0790 section 6: an edit that moved a row under another is undone, and is refused once its parent has gone', () => {
+        const { source, history } = undoable();
+        const loans = rowOf(source, 'L');
+        source.replaceRow(loans, { ...loans, under: 'I' });
+        expect(ids(source)).toBe('ACYDILF');
+        expect(history.undo()).toEqual({ kind: 'done' });
+        expect(ids(source)).toBe('ACYDLIF');
+        expect(history.redo()).toEqual({ kind: 'done' });
+        source.apply({ removedKeys: ['A', 'C', 'Y', 'D'] });
+        expect(history.undo()).toEqual({ kind: 'refused', row: rowOf(source, 'L') });
+        expect(ids(source)).toBe('ILF');
     });
 });

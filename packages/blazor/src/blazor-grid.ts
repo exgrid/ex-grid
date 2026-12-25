@@ -7,8 +7,8 @@
 import {
     createGrid, EditorCompletion, EditorHint, gridInputRoot, type AggregateResult, type CellAppearance, type CellPosition, type CompletionCandidate, type CellState, type EditVerdict,
     type GridChromeStylesheet, type GridColumn, type GridCommand, type GridContextMenuContext, type GridCopyAnswer, type GridCopyRequest, type GridDeclaredKeyPress, type GridDirection, type GridErrorCount, type GridErrorCountRequest, type GridErrorStepRequest, type GridEditorReference,
-    type GridEditorRewrite, type GridFindAllMatch, type GridFindAllPage, type GridFindAllRequest, type GridFindPattern, type GridFindResult, type GridHandle, type GridOptions, type GridPointedAt, type GridRefusal, type GridReplaceRequest, type GridReplaceResult,
-    type GridSelection, type GridSummaryRequest, type GridSummaryResult, type RowKind, type RowMarkCounts, type RowMarkIntent, type RowMarks, type SelectionRange, type SelectionSummary,
+    type GridEditorRewrite, type GridFindAllMatch, type GridFindAllPage, type GridFindAllRequest, type GridFindPattern, type GridFindResult, type GridHandle, type GridHistory, type GridOptions, type GridPointedAt, type GridRefusal, type GridReplaceRequest, type GridReplaceResult,
+    type GridSelection, type GridStepDirection, type GridStepOutcome, type GridSummaryRequest, type GridSummaryResult, type RowKind, type RowMarkCounts, type RowMarkIntent, type RowMarks, type SelectionRange, type SelectionSummary,
     type SummaryFigure, type GridPopoverContext, type GridTurn, type GridViewRead, type ViewPlace, findAllPage, findMatches, textOf,
 } from '@ex-grid/core';
 import {
@@ -29,7 +29,7 @@ export type HeardKind =
     | 'selectionChanged' | 'edit' | 'paste' | 'fill' | 'clear' | 'undo' | 'redo' | 'refused' | 'columnWidthChanged' | 'computedColumnChanged' | 'columnOrderChanged' | 'groupedByChanged' | 'columnsChosen'
     | 'columnHidden' | 'pinnedCountChanged' | 'pinnedTrailingCountChanged' | 'headerGroupToggled' | 'rowToggled' | 'editingChanged' | 'editDiscarded' | 'editNotOpened' | 'cellDoubleClick' | 'leave' | 'overwriteNotice'
     | 'action' | 'nameBoxEntered' | 'referenceKeyColoursChanged' | 'declaredKey' | 'selectionSummaryChanged' | 'summaryFiguresChanged'
-    | 'replace' | 'mark' | 'parentWithoutHeight' | 'fontProblem' | 'insertRows' | 'deleteRows';
+    | 'replace' | 'mark' | 'parentWithoutHeight' | 'fontProblem' | 'insertRows' | 'deleteRows' | 'step';
 
 /** The component's parameters, as the core's options are spelt. .NET sends only what the Consumer set, and the
  * core's own default stands for the rest, so a default is written once, in the core. */
@@ -90,6 +90,8 @@ export interface WireOptions extends Partial<Pick<GridOptions<BlazorRow>, Passed
     readonly copies?: true;
     /** Whether the Consumer answers Replace All, asked of .NET (ADR-0332). */
     readonly replaces?: true;
+    /** Whether the component has a `History`, which .NET asks for each undo and redo (ADR-0790). */
+    readonly history?: true;
     /** Whether the component's `OnSummarize` answers the Selection Summary, asked of .NET (ADR-0130). */
     readonly summarizes?: true;
 }
@@ -513,7 +515,7 @@ export function attach(
     const menus = contextMenus(numbered, () => ({ generation: source.generation, columnsVersion: columns.version }));
     const metrics = new WireMetrics();
     const marks = new WireMarks(() => source, write);
-    const asked = askedThrough(numbered, asking, marks, summarize, write);
+    const asked = askedThrough(numbered, asking, marks, summarize, write, numbers);
     // A key or press made while a numbered call is unanswered may wait on one lost, which nothing numbered follows
     // while it waits: .NET is told how far the numbers have gone, and finds any that never arrived (ADR-0240 section 11).
     // Heard on the grid's Input Root, as the core finds it, in the capture phase and before the grid's own listeners
@@ -823,7 +825,8 @@ function handlers(dotnet: DotNetHandle, numbers: InputNumbers, write: Write, ask
         },
         onUndo: () => { carry('undo', null); },
         onRedo: () => { carry('redo', null); },
-        onRefused: (refusal: GridRefusal<BlazorRow>) => { send('refused', wireRefusal(refusal)); },
+        // A step .NET's history refused is .NET's to raise, with the row the history named, which may not be here.
+        onRefused: (refusal: GridRefusal<BlazorRow>) => { if (refusal.kind !== 'history') send('refused', wireRefusal(refusal)); },
         onColumnWidthChanged: change => { send('columnWidthChanged', change); },
         onComputedColumnChanged: change => { send('computedColumnChanged', change); },
         onColumnOrderChanged: order => { send('columnOrderChanged', order); },
@@ -846,6 +849,15 @@ function handlers(dotnet: DotNetHandle, numbers: InputNumbers, write: Write, ask
         onNameBoxEntered: typed => { carry('nameBoxEntered', typed); },
         onReferenceKeyColoursChanged: keys => { send('referenceKeyColoursChanged', keys); },
     });
+}
+
+/** What .NET answered an undo or a redo (ADR-0790): `message` is a refusal's words, the grid's or the history's own. */
+function stepOutcomeOf(answer: unknown): GridStepOutcome {
+    if (typeof answer !== 'string') throw new TypeError('Internal: .NET answered a step with something other than its outcome.');
+    const { kind, message } = parsed<{ readonly kind: unknown; readonly message?: unknown }>(answer);
+    if (kind === 'done' || kind === 'nothing') return { kind };
+    if (kind !== 'refused' || typeof message !== 'string') throw new TypeError(`Internal: .NET answered a step with ${answer}.`);
+    return { kind, message };
 }
 
 /** What .NET answered an edit, a paste or a fill of the user's own (ADR-0380 sections 3 and 5): taken, or refused with
@@ -1143,6 +1155,7 @@ function gridOptions(
         ...(wire.copies === true ? { copyAnswerAsync: asked.copyAnswerAsync } : {}),
         ...(wire.replaces === true ? { onReplace: asked.onReplace } : {}),
         ...(wire.summarizes === true ? { onSummarize: asked.onSummarize } : {}),
+        ...(wire.history === true ? { history: asked.history } : {}),
         ...(hears.has('declaredKey') ? { onDeclaredKey: asked.onDeclaredKey } : {}),
         ...(hears.has('selectionSummaryChanged') ? { onSelectionSummaryChanged: asked.onSelectionSummaryChanged } : {}),
         ...(hears.has('summaryFiguresChanged') ? { onSummaryFiguresChanged: asked.onSummaryFiguresChanged } : {}),
@@ -1312,7 +1325,7 @@ export function wireSelection(selection: GridSelection): unknown {
 }
 
 /** A refusal as .NET reads it back: a row it names by its id, or `null` where the Window no longer holds it. */
-function wireRefusal(refusal: GridRefusal<BlazorRow>): unknown {
+function wireRefusal(refusal: Exclude<GridRefusal<BlazorRow>, { readonly kind: 'history' }>): unknown {
     switch (refusal.kind) {
         case 'action':
         case 'rowToggle': return { ...refusal, row: refusal.row === undefined ? null : refusal.row.id };
@@ -1336,6 +1349,7 @@ interface Asked {
     readonly copyAnswerAsync: NonNullable<GridOptions<BlazorRow>['copyAnswerAsync']>;
     readonly onReplace: NonNullable<GridOptions<BlazorRow>['onReplace']>;
     readonly onSummarize: NonNullable<GridOptions<BlazorRow>['onSummarize']>;
+    readonly history: GridHistory;
     readonly onDeclaredKey: NonNullable<GridOptions<BlazorRow>['onDeclaredKey']>;
     readonly onSelectionSummaryChanged: NonNullable<GridOptions<BlazorRow>['onSelectionSummaryChanged']>;
     readonly onSummaryFiguresChanged: NonNullable<GridOptions<BlazorRow>['onSummaryFiguresChanged']>;
@@ -1343,11 +1357,18 @@ interface Asked {
 
 // A declared key, a Replace All and a marking gesture are writes of the user's: each goes by `write`, which holds what
 // .NET sends until .NET has handled it, and the core holds the input after it until it has (ADR-0240's note of
-// 2026-10-19, ADR-0142). A copy's answer and a summary are questions, numbered so a newer one calls off the older.
+// 2026-10-19, ADR-0142). An undo is numbered as they are, and holds the input after it, but not what .NET sends: a history
+// that asks a server may take a while, and live data goes on meanwhile (ADR-0790). A copy's answer and a summary are questions, numbered so a newer one calls off the older.
 function askedThrough(
-    dotnet: DotNetCalls, asking: Asking, marks: WireMarks, summarize: SummarizeOf, write: Write,
+    dotnet: DotNetCalls, asking: Asking, marks: WireMarks, summarize: SummarizeOf, write: Write, numbers: InputNumbers,
 ): Asked {
     const send = (kind: HeardKind, payload: unknown): void => { void dotnet.invokeMethodAsync('Heard', kind, payload); };
+    const stepOf = async (direction: GridStepDirection): Promise<GridStepOutcome> => {
+        const answer = await numbers.call('Heard', ['step', direction], true);
+        // Never reached .NET: nothing was done, and the user hears why.
+        if (answer instanceof LostCall) return { kind: 'refused', message: answer.words };
+        return stepOutcomeOf(answer);
+    };
     return Object.freeze({
         marks,
         copyAnswerAsync: (request: GridCopyRequest, signal: AbortSignal) => asking(signal, async number => {
@@ -1362,6 +1383,12 @@ function askedThrough(
             return replaceResultOf(answer);
         },
         onSummarize: (request: GridSummaryRequest, signal: AbortSignal) => summarize(undefined, request, signal),
+        // The history is .NET's: whether there is a step is its answer too, so every press is asked, in its turn. What a
+        // gesture writes is one step there, where the handlers run.
+        history: Object.freeze({
+            canUndo: true, canRedo: true,
+            undo: () => stepOf('undo'), redo: () => stepOf('redo'),
+        }),
         onDeclaredKey: async (press: GridDeclaredKeyPress) => {
             await write('declaredKey', { key: press.key, editOpen: press.editOpen, selection: wireSelection(press.selection), rowSequenceVersion: press.rowSequenceVersion });
         },

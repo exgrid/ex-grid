@@ -370,7 +370,7 @@
                 replacement, the scope, the visible columns, which of them are Editable, which of those ask the
                 row (<code>RowEditableColumns</code>), and the
                 <code>RowSequenceVersion</code> it was read in. The grid writes nothing: you write every match
-                <strong>or none</strong>, as one step of your undo stack, and answer with the count
+                <strong>or none</strong>, as one step of <a href="exgrid/editing#undo-and-redo">your history</a>, and answer with the count
                 (<code>GridReplaceResult.Replaced</code>) or the cells you could not write and why
                 (<code>GridReplaceResult.Refused</code>). There is no cap. The panel says "Replaced 40 cells.", or
                 "Nothing was replaced." and names the first five cells, counting the rest. You answer under the
@@ -381,7 +381,8 @@
                 <strong><code>GridSource.From</code> answers it for you</strong>: hand its <code>Replace</code> the
                 request and your write of one cell — the same write your <code>OnEdit</code> makes, returning a
                 new row instance or a refusal — and it plans every match, applies the rewritten rows at once if
-                none refused, and gives you the result for the grid and the rows it changed for your undo stack.
+                none refused, and gives you the result for the grid and the rows it changed. A source given a
+                <code>GridUndoStack</code> records them as one step.
                 <code>GridReplace.Plan</code> is that reference implementation, for a server that answers itself.
                 Where a column asks the row, hand <code>Replace</code> your columns as well: a match in a cell
                 whose row answers no then refuses the whole of it, naming the cell, and a request that names such

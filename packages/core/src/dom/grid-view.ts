@@ -30,6 +30,9 @@ import { selectionLabelIds } from '../chrome/selection-words';
 import { findOutcomeText, findPanelLabelIds, type FindOutcome, type FindPanelRefusedCell } from '../chrome/find-panel-labels';
 import { gridCommandIds, gridLabelIds, reloadNoticeLabelIds } from '../chrome/command-ids';
 import { filledWords } from '../chrome/filled-words';
+import { historyLabelIds } from '../chrome/history-words';
+import type { GridHistory, GridStepDirection, GridStepOutcome } from '../history/grid-history';
+import { restoredCells, type GridRestored } from '../history/restored';
 import { letterOf, menuLetter, resolveColumnMenuKey, resolveMenuKey } from '../chrome/menu-keys';
 import { canApply } from '../chrome/filter-panel-choices';
 import { FilterPanelModel } from '../chrome/filter-panel-model';
@@ -60,6 +63,7 @@ import { columnHeaderId, findHeaders, groupHeaderId, matchingHeaders, sameHeader
 import { headerAfterAnswer, headerBeforeAsking } from '../finding/header-find-walk';
 import { replacedEntry, type GridReplaceRequest, type GridReplaceResult } from '../finding/replace';
 import { defined, elementAt, itemAt, unreachable } from '../must';
+import { isThenable } from '../thenable';
 import { editingKeysByMode } from '../keys/editing-keys';
 import {
     canonicalKey, copiesWithHeaders, copyWithHeadersKeys, declareKeys, errorStepOf, headerGroupKeyOf, headerGroupKeys, insertRowsKeys, deleteRowsKeys, resolveKey, rowEditKeyOf, type GridKeyAction,
@@ -157,7 +161,6 @@ import { ConsumerPopoverFrame, type GridPopoverContext, type GridPopoverPlace } 
 import { formulaReads, type ComputedColumnChange, type ComputedColumnDefinition } from '../columns/computed-columns';
 import { ColumnWidthForm } from './column-width-form';
 import { ComputedColumnForm, type ComputedFormColumn } from './computed-column-form';
-import { isThenable } from '../thenable';
 import { columnEditorLabelIds } from '../chrome/column-editor-words';
 import {
     checkedChoices, choiceNamed, choicesFor, choicesOf, dayOfEntry, entryOfDay, mostChoicesListed, openingEntry, readEntry, steppedText, type EntryContext, type EntryReading,
@@ -415,6 +418,17 @@ function paintedKey<Row>(row: Row, index: number, rowKey: RowKeyOf<Row> | undefi
     const first = painted.get(key);
     if (first !== undefined) refuseRepeatedRow(first.index, index, key, rowKey !== undefined);
     return key;
+}
+
+// The history a grid is given (ADR-0790): one owner for the keys, and an object that answers for itself.
+function checkHistory({ history, onUndo, onRedo }: { readonly history?: unknown; readonly onUndo?: unknown; readonly onRedo?: unknown }): void {
+    if (history === undefined) return;
+    if (typeof history !== 'object' || history === null || typeof Reflect.get(history, 'undo') !== 'function' || typeof Reflect.get(history, 'redo') !== 'function') {
+        throw new TypeError('history is an object with canUndo, canRedo, undo() and redo(): a GridUndoStack, or a store\'s own (ADR-0790).');
+    }
+    if (onUndo !== undefined || onRedo !== undefined) {
+        throw new TypeError('A grid given history takes no onUndo or onRedo: Ctrl+Z and Ctrl+Y ask the history, and one key has one owner (ADR-0790).');
+    }
 }
 
 // Whether a placement names a list of ranges, placed as handed, and not the one range a click leaves (ADR-0050 item 4).
@@ -703,6 +717,14 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     /** Ctrl+Y and Ctrl+Shift+Z, forwarded like `onUndo` (ADR-0007), both of Excel's spellings, on every
      * platform. */
     readonly onRedo?: () => void;
+    /**
+     * The history Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z ask (ADR-0790): the `GridUndoStack` the source records in, or a store's
+     * own. Given one, the grid takes those keys always, save in an open Cell Editor, where they undo the typing, and says
+     * when there is nothing to undo; runs each gesture that writes as one step of it; and holds the inputs made while an
+     * answer is out. The cells a step put back are selected and brought into view where the source says them in its
+     * state's `restored`, whoever asked for the step. Not given beside `onUndo` or `onRedo`, whose keys these are.
+     */
+    readonly history?: GridHistory;
     /**
      * Hears the Edit Intent each Cell Editor commit raises (ADR-0007): the row, the column and the text as the
      * user entered it. The grid writes nothing; the screen changes when the source hands over a new row
@@ -1175,7 +1197,6 @@ function headerOf<Row>(column: ResolvedColumn<Row>): string {
     return column.header.trim() === '' ? column.column.name : column.header;
 }
 
-/** Whether a Consumer answered later rather than now. */
 // A commit's gesture that will not be taken again, as its commit did not land: a held row command it was stops being
 // followed (ADR-0240's note of 2026-10-19).
 function dropTrigger(trigger: HeldInput | undefined): void {
@@ -1451,6 +1472,7 @@ interface Taken<Row> {
     readonly onDeleteRows: ((intent: GridDeleteRowsIntent) => void | PromiseLike<void>) | undefined;
     readonly onUndo: (() => void) | undefined;
     readonly onRedo: (() => void) | undefined;
+    readonly history: GridHistory | undefined;
     readonly onEdit: ((intent: GridEditIntent<Row>) => void | PromiseLike<void>) | undefined;
     readonly onEditingChanged: ((open: boolean) => void) | undefined;
     readonly onEditDiscarded: ((reason: EditDiscardReason) => void) | undefined;
@@ -2109,6 +2131,10 @@ type RowsDone<Row> =
     | { readonly kind: 'added'; readonly said: RowsAdded<Row>; readonly column: number }
     | { readonly kind: 'deleted'; readonly count: number; readonly row: number; readonly column: number };
 
+function isInMemory<Row>(source: GridSource<Row>): source is InMemoryGridSource<Row> {
+    return source instanceof InMemoryGridSource;
+}
+
 /** The same, with what the gesture was made over, until the rows it left arrive. */
 interface RowsPlaced<Row> {
     readonly source: GridSource<Row>;
@@ -2533,6 +2559,11 @@ export class GridView<Row> {
     #rowsPlaced: RowsPlaced<Row> | undefined;
     #onUndo: (() => void) | undefined;
     #onRedo: (() => void) | undefined;
+    #history: GridHistory | undefined;
+    // What a step put back, as the source's state last said it, and the one still to be shown (ADR-0790 section 3). One
+    // the state already held as the source was taken is an earlier step's, and is not shown.
+    #restoredSeen: GridRestored<Row> | undefined;
+    #restoredOwed: GridRestored<Row> | undefined;
     // A fill key's rows asked of the source, while they are: a newer fill, or the grid destroyed, stops it.
     #fill: AbortController | undefined;
     // The Copied Range (ADR-0170): the copy outlined, and the ledger every grid of the document counts the
@@ -3814,6 +3845,7 @@ export class GridView<Row> {
         if (onRedo !== undefined && typeof onRedo !== 'function') {
             throw new TypeError('onRedo is a function of nothing: the history is the Consumer\'s.');
         }
+        checkHistory(options);
         if (onEdit !== undefined && typeof onEdit !== 'function') {
             throw new TypeError('onEdit is a function of the edit\'s intent.');
         }
@@ -3985,7 +4017,7 @@ export class GridView<Row> {
             stripeRows: (options.stripeRows ?? options.presentationDefaults?.stripeRows) === true, pageSize: options.pageSize, rowKind: options.rowKind,
             // oxlint-disable-next-line ex-grid/no-stand-in-default -- ADR-0183: the margin is 0 until whoever reads ahead sets it
             rangeRequestMargin: options.rangeRequestMargin ?? 0,
-            onUndo: options.onUndo, onRedo: options.onRedo,
+            onUndo: options.onUndo, onRedo: options.onRedo, history: options.history,
             onEdit: options.onEdit, onEditingChanged: options.onEditingChanged, onEditDiscarded: options.onEditDiscarded,
             onEditNotOpened: options.onEditNotOpened,
             onOverwriteNotice: options.onOverwriteNotice, onCellDoubleClick: options.onCellDoubleClick, onLeave: options.onLeave,
@@ -4146,6 +4178,8 @@ export class GridView<Row> {
             this.#unsubscribe = source.subscribe(this.#onSource);
             const { window, windowStart } = this.#state;
             this.#state = checkedState(source, undefined);
+            this.#restoredSeen = this.#state.restored;
+            this.#restoredOwed = undefined;
             this.#sequenceOffset = shown === undefined ? 0 : shown + 1 - this.#state.rowSequenceVersion;
             this.#lastRaised = undefined;
             this.#userWritesTakenIn(window, windowStart);
@@ -4291,6 +4325,7 @@ export class GridView<Row> {
         this.#onDeleteRows = taken.onDeleteRows;
         this.#onUndo = taken.onUndo;
         this.#onRedo = taken.onRedo;
+        this.#history = taken.history;
         this.#editHeard = taken.onEdit;
         this.#onEditingChanged = taken.onEditingChanged;
         this.#onEditDiscarded = taken.onEditDiscarded;
@@ -4401,6 +4436,11 @@ export class GridView<Row> {
         const previous = this.#state;
         const { window, windowStart } = previous;
         this.#state = checkedState(this.#source, previous);
+        const { restored } = this.#state;
+        if (restored !== undefined && restored !== this.#restoredSeen) {
+            this.#restoredSeen = restored;
+            this.#restoredOwed = restored;
+        }
         this.#noteRowsLeft();
         this.#noteRowsForSummary(previous);
         this.#userWritesTakenIn(window, windowStart);
@@ -4936,6 +4976,7 @@ export class GridView<Row> {
             this.#rowsPlaced = undefined;
             if (!columnsMoved) this.#placeRows(placed, was);
         }
+        this.#showRestored(was);
         if (!was.isEmpty && this.#held.selection.isEmpty) {
             const interactive = this.#interactive;
             this.#droppedAim = {
@@ -5103,6 +5144,110 @@ export class GridView<Row> {
         this.#describesSelection = false;
         this.#describesMode = false;
         this.#announce.textContent = sentence;
+    }
+
+    // ---- Undo and redo through the Consumer's history (ADR-0790) -------------------------------------------
+
+    // Everything `write` writes is one step of the history, where it has a way to say so. What a Consumer's own history
+    // does with it is its own; that the handler ran is not.
+    #asOneStep<T>(write: () => T): T {
+        const history = this.#history;
+        if (history?.asOneStep === undefined) return write();
+        let ran: { readonly answer: T } | undefined;
+        history.asOneStep(() => {
+            if (ran !== undefined) throw new Error('The grid\'s history ran a write twice: asOneStep runs it once (ADR-0790).');
+            const answer = write();
+            ran = { answer };
+            return answer;
+        });
+        // Read back through a function: the assignment above is inside one, which the type does not follow.
+        const read = (): { readonly answer: T } | undefined => ran;
+        const written = read();
+        if (written === undefined) throw new Error('The grid\'s history did not run a write it was handed: asOneStep runs it before it answers (ADR-0790).');
+        return written.answer;
+    }
+
+    // Ctrl+Z or Ctrl+Y asked of the history. One answered later is waited for in the Input Order, as a declared key's
+    // answer is: the inputs made meanwhile land where they would had it come at once.
+    #step(history: GridHistory, direction: GridStepDirection): void {
+        // What a live source gathered is on screen first, as before a commit (ADR-0142 D5): a cell a step is refused over is
+        // one the user can see.
+        this.#source.publishGathered?.();
+        const can: unknown = direction === 'undo' ? history.canUndo : history.canRedo;
+        if (typeof can !== 'boolean') {
+            throw new TypeError(`The grid's history answered ${String(can)} for ${direction === 'undo' ? 'canUndo' : 'canRedo'}: it is true or false (ADR-0790).`);
+        }
+        if (!can) {
+            this.#sayOver(this.#labelOf(historyLabelIds[direction].nothing));
+            return;
+        }
+        const seen = this.#restoredSeen;
+        const answer = direction === 'undo' ? history.undo() : history.redo();
+        if (isThenable(answer)) void this.#placeWork(async () => { this.#stepped(direction, await answer, seen); }, undefined, undefined);
+        else this.#stepped(direction, answer, seen);
+    }
+
+    // What became of a step. One that the source has said more of, by the cells it put back, is said by those.
+    #stepped(direction: GridStepDirection, outcome: GridStepOutcome | void, seen: GridRestored<Row> | undefined): void {
+        if (this.#destroyed) return;
+        const ids = historyLabelIds[direction];
+        if (typeof outcome !== 'object' || outcome.kind === 'done') {
+            if (this.#restoredSeen === seen) this.#sayOver(this.#labelOf(ids.done));
+            return;
+        }
+        if (outcome.kind === 'nothing') {
+            this.#sayOver(this.#labelOf(ids.nothing));
+            return;
+        }
+        const { row, column, message } = outcome;
+        const { window, windowStart } = this.#state;
+        const at = window.indexOf(row as Row); // oxlint-disable-line typescript/no-unsafe-type-assertion -- looked for among the rows, not read as one
+        const named = column === undefined ? undefined : this.#columns.find(each => each.column.name === column);
+        this.#sayOver(message ?? (named === undefined ? this.#labelOf(ids.refused)
+            : filledWords(this.#labelOf(at < 0 ? ids.refusedColumn : ids.refusedCell), { column: headerOf(named), row: String(windowStart + at + 1) })));
+        this.#onRefused?.({ kind: 'history', reason: 'stepRefused', direction, row: at < 0 ? undefined : window[at], column, message });
+    }
+
+    // Shows what a step put back (ADR-0790 section 3), whoever asked for it: its cells selected, the first of them brought
+    // into view, and the step said. An edit open keeps the Selection where it is, and the step is said over it.
+    #showRestored(was: Selection): void {
+        const restored = this.#restoredOwed;
+        if (restored === undefined) return;
+        this.#restoredOwed = undefined;
+        const { window, windowStart } = this.#state;
+        const { ranges, hidden } = restored.cells === undefined
+            ? restoredCells(restored.rows, this.#columns.map(({ column, editable }) => ({ value: column.value, editable })), this.#rowsHeld(window), windowStart)
+            : restored.cells;
+        const first = ranges[0];
+        if (first !== undefined && this.#edit === undefined) {
+            const target = cellPosition(first.topRow, first.leftColumn);
+            const placed = Selection.empty.placeRanges(ranges, target, this.#extent);
+            // As a Consumer's placement does: a drag's next move does not reshape the place from the old anchor, and the
+            // Context Menu's commands were opened over other cells. The find panel stands.
+            this.#setDragging(false);
+            this.#interactive = undefined;
+            if (this.#popover?.kind === 'context') this.#closePopover(true);
+            this.#apply(placed);
+            // Brought into view though the Selection is the one that stood: the user may have scrolled away from it.
+            this.#revealOwed = { target, extending: undefined, rowStart: false, stepRows: 0 };
+            this.#revealHeaderOwed = undefined;
+        }
+        const { wentFrom } = restored;
+        // Rows that went leave nothing to select, and the keyboard is not left nowhere: the row in their place has it (ADR-0858).
+        if (first === undefined && wentFrom !== undefined && this.#edit === undefined && this.#totalRows > 0 && this.#columns.length > 0) {
+            const column = was.focus === undefined ? 0 : Math.min(was.focus.column, this.#columns.length - 1);
+            this.#focusAt(cellPosition(Math.min(wentFrom, this.#totalRows - 1), column));
+        }
+        const ids = historyLabelIds[restored.direction];
+        const count = ranges.reduce((cells, range) => cells + rangeCellCount(range), 0);
+        this.#sayOver(filledWords(this.#labelOf(count === 0 ? hidden ? ids.hidden : ids.done : hidden ? ids.partHidden : ids.cells), { count: String(count) }));
+    }
+
+    // The Window as the source holds it: a tree's parent is painted with the figures of the rows under it (ADR-0861), and a
+    // step puts back the row held.
+    #rowsHeld(window: readonly Row[]): readonly Row[] {
+        const source = this.#source;
+        return isInMemory(source) && source.tree !== undefined ? window.map(row => source.ownRowOf(row)) : window;
     }
 
     // The extent in one sentence, naming the corners by index (ADR-0033), as the C# core words it.
@@ -5329,15 +5474,23 @@ export class GridView<Row> {
             this.#tryOpenEdit('overwrite', '');
             return;
         }
-        // Ctrl+Z and Ctrl+Y are forwarded and nothing else, while the Consumer listens (ADR-0007): the history,
-        // and what the screen shows afterwards, are the Consumer's, and arrive as new row instances.
+        // Ctrl+Z and Ctrl+Y ask the history the grid was given (ADR-0790), or are forwarded and nothing else, while the
+        // Consumer listens (ADR-0007): the history, and what the screen shows afterwards, are the Consumer's, and arrive
+        // as new row instances.
         // An edit left open while the keyboard went elsewhere (ED-26) is answered first: none of these keys
         // writes past it, or undoes under it.
-        const history = this.#edit !== undefined ? undefined : action.kind === 'undo' ? this.#onUndo : action.kind === 'redo' ? this.#onRedo : undefined;
-        if (history !== undefined) {
-            this.#taken(event);
-            history();
-            return;
+        if (this.#edit === undefined && (action.kind === 'undo' || action.kind === 'redo')) {
+            if (this.#history !== undefined) {
+                this.#taken(event);
+                this.#step(this.#history, action.kind);
+                return;
+            }
+            const heard = action.kind === 'undo' ? this.#onUndo : this.#onRedo;
+            if (heard !== undefined) {
+                this.#taken(event);
+                heard();
+                return;
+            }
         }
         // Delete clears, and Ctrl+D and Ctrl+R fill, on a grid that hears the write (ADR-0054, ADR-0035).
         const fills = action.kind === 'fillDown' || action.kind === 'fillRight';
@@ -5674,7 +5827,8 @@ export class GridView<Row> {
             this.#onRefused?.({ kind: 'action', reason: 'actionWithheld', row: now.row, column, action: action.name });
             return;
         }
-        this.#onAction?.({ row: now.row, column, action: action.name });
+        const heard = this.#onAction;
+        if (heard !== undefined) this.#asOneStep(() => { heard({ row: now.row, column, action: action.name }); });
     }
 
     // A row's toggle pressed, or Space in its cell (ADR-0710): the state asked for is raised on the row as it is now, or
@@ -5751,7 +5905,7 @@ export class GridView<Row> {
         const heard = this.#onCellButtonPress;
         if (heard === undefined) return;
         const row = now.row;
-        heard(Object.freeze({
+        const press = Object.freeze({
             row, column,
             openPopover: (content: (context: GridPopoverContext) => HTMLElement, label: string, closed?: () => void): boolean => {
                 if (this.#destroyed) throw new Error('This grid was destroyed.');
@@ -5764,7 +5918,8 @@ export class GridView<Row> {
                 this.#standFrame(content, label, false, closed, box === undefined ? undefined : { row, column, box });
                 return true;
             },
-        }));
+        });
+        this.#asOneStep(() => { heard(press); });
     }
 
     // Where the Header Button `element` is stands; none for any other element.
@@ -6371,7 +6526,9 @@ export class GridView<Row> {
     #restOn(target: CellPosition | { readonly header: number } | undefined): void {
         if (this.#restsOn === target) return;
         this.#restsOn = target;
-        this.#invalidate();
+        // Where no whole text stands and none is to, nothing on screen moves: a pass would take the Settled Mark off for a
+        // pointer at rest, at whatever moment its delay ran out (ADR-0220).
+        if (this.#stopEscape !== undefined || (target !== undefined && this.#cutText(target) !== undefined)) this.#invalidate();
     }
 
     // A text on hover is dismissed without moving the pointer (WCAG 1.4.13, ADR-0583), wherever the keyboard is: the document
@@ -7262,7 +7419,7 @@ export class GridView<Row> {
         let answer: unknown;
         let returned = false;
         try {
-            answer = hear();
+            answer = this.#asOneStep(hear);
             returned = true;
         } finally {
             if (!returned || !isThenable(answer)) answered(!returned);
@@ -10573,7 +10730,7 @@ export class GridView<Row> {
             const written = this.#noteUserWrite(targets);
             let returned = false;
             try {
-                hears(new GridClearIntent(targets, this.#handedVersion()));
+                this.#asOneStep(() => { hears(new GridClearIntent(targets, this.#handedVersion())); });
                 returned = true;
             } finally {
                 // What the source gathered while the Consumer wrote is put out as its handler returns (D5).
@@ -10637,7 +10794,7 @@ export class GridView<Row> {
             this.#reconcileSelection();
             this.#invalidate();
         };
-        const answer = raise();
+        const answer = this.#asOneStep(raise);
         if (isThenable(answer)) void this.#placeWork(async () => { await answer; answered(); }, undefined, undefined);
         else answered();
     }
@@ -10663,10 +10820,7 @@ export class GridView<Row> {
         const { row, hidden } = done.kind === 'added' ? placeOfAdded(done.said, window, windowStart)
             : { row: this.#totalRows === 0 ? undefined : Math.min(done.row, this.#totalRows - 1), hidden: false };
         if ((was === selection || was.isEmpty) && row !== undefined && row < this.#totalRows && done.column < this.#columns.length) {
-            const target = cellPosition(row, done.column);
-            this.#held = HeldSelection.of(this.#sequence(), Selection.empty.click(target, this.#extent));
-            this.#revealOwed = { target, extending: undefined, rowStart: false, stepRows: 0 };
-            this.#revealHeaderOwed = undefined;
+            this.#focusAt(cellPosition(row, done.column));
         }
         if (done.kind === 'deleted') {
             this.#sayRefusal(filledWords(this.#labelOf(rowLabelIds.deleted), { count: String(done.count) }));
@@ -10677,6 +10831,13 @@ export class GridView<Row> {
             const count = 'position' in done.said ? done.said.count : done.said.rows.length;
             this.#sayRefusal(filledWords(this.#labelOf(hidden && known ? rowLabelIds.addedHidden : rowLabelIds.added), { count: String(count) }));
         }
+    }
+
+    // One cell selected and brought into view, where the rows it was found among have just been taken in.
+    #focusAt(target: CellPosition): void {
+        this.#held = HeldSelection.of(this.#sequence(), Selection.empty.click(target, this.#extent));
+        this.#revealOwed = { target, extending: undefined, rowStart: false, stepRows: 0 };
+        this.#revealHeaderOwed = undefined;
     }
 
     // Ctrl+D and Ctrl+R (ADR-0035): the source row or column read in its raw, locale-free form, never the
@@ -12556,7 +12717,7 @@ export class GridView<Row> {
             rowSequenceVersion: this.#state.rowSequenceVersion,
         });
         const source = this.#source;
-        const answer = replace(request);
+        const answer = this.#asOneStep(() => replace(request));
         if (!isThenable(answer)) {
             this.#replaceAnswered(request, answer, source);
             return;
@@ -13346,6 +13507,11 @@ export class GridView<Row> {
     // refusal is still raised by name.
     #sayRefusal(words: string): void {
         if (words !== '' && this.#edit !== undefined) this.#refusedInEdit = true;
+        this.#sayOver(words);
+    }
+
+    // Says a sentence over a description of the Selection still owed, and says it again where it is the one last said.
+    #sayOver(words: string): void {
         this.#announcedRanges = this.#held.selection.ranges;
         this.#cancelAnnounce?.();
         this.#cancelAnnounce = undefined;

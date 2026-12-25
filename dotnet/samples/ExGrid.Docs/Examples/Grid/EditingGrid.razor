@@ -2,19 +2,21 @@
 @using ExGrid.Cells
 @using ExGrid.Clipboard
 @using ExGrid.Columns
+@using ExGrid.Finding
 @using ExGrid.Selection
+@using ExGrid.Undo
 @using ExGrid.Validation
 
 <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 12px; font-size: 14px">
-    <button type="button" disabled="@(_undo.Count == 0)" @onclick="Undo">Undo</button>
-    <button type="button" disabled="@(_redo.Count == 0)" @onclick="Redo">Redo</button>
+    <button type="button" disabled="@(!_history.CanUndo)" @onclick="_history.UndoAsync">Undo</button>
+    <button type="button" disabled="@(!_history.CanRedo)" @onclick="_history.RedoAsync">Redo</button>
     <span>@_message</span>
 </div>
 
 <ExGrid TRow="Position" Source="_source" Columns="_columns" PinnedColumnCount="1" ShowFillHandle="true"
         CellState="_rules.State" CellMessageOf="_rules.Message"
         OnEdit="OnEdit" OnPaste="OnPaste" OnFill="OnFill" OnClear="OnClear" OnRefused="OnRefused"
-        OnUndo="Undo" OnRedo="Redo"
+        History="_history"
         ViewportHeight="300" ViewportWidth="ViewportSize.Stretch" />
 
 @code {
@@ -28,15 +30,19 @@
     private readonly GridRuleset<Position> _rules = new();
     private readonly GridColumn<Position>[] _columns;
 
-    // One step per gesture — an edit, a paste, a fill or a clear — so one Ctrl+Z undoes it.
-    private readonly Stack<List<(Position Before, Position After)>> _undo = new();
-    private readonly Stack<List<(Position Before, Position After)>> _redo = new();
+    // The source records in it what the handlers write, and the grid is given the same one: it makes each gesture (an
+    // edit, a paste, a fill or a clear) one step, and asks for them on Ctrl+Z and Ctrl+Y.
+    private readonly GridUndoStack _history = new();
     private string _message = "Type into Trader, Quantity or Price.";
 
     public EditingGrid()
     {
         var positions = Position.Sample();
-        _source = GridSource.From(positions);
+        _source = GridSource.From(positions, p => p.Id);
+        _source.History = _history;
+        _source.RowsRestored += OnRowsRestored;
+        // The keys reach the stack through the grid, so this page hears from it what the buttons now offer.
+        _history.Changed += StateHasChanged;
         _book = positions.ToDictionary(p => p.Id);
         // Text that is not a number is rejected and the editor stays open; a number the desk
         // would query is accepted and flagged.
@@ -102,12 +108,11 @@
     // An edit and a clear pass no refusal: the column's rule has read the edit's text, and a trader can be blank.
     private void Apply(IReadOnlyList<(Position Row, string Column, string Text)> cells, Action? refuse = null)
     {
+        // A row written in several cells is replaced once.
         var latest = new Dictionary<Position, Position>(ReferenceEqualityComparer.Instance);
-        var step = new List<(Position, Position)>();
         foreach (var (row, column, text) in cells)
         {
-            var current = latest.GetValueOrDefault(row, row);
-            if (Edited(current, column, text) is not { } replacement)
+            if (Edited(latest.GetValueOrDefault(row, row), column, text) is not { } replacement)
             {
                 if (refuse is null)
                     throw new InvalidOperationException($"'{text}' passed the rule for {column}, which cannot hold it.");
@@ -115,18 +120,11 @@
                 _message = $"Nothing written: '{text}' is not a {(column == "Quantity" ? "whole number" : "price")}.";
                 return;
             }
-            step.Add((current, replacement));
             latest[row] = replacement;
         }
-        foreach (var (before, after) in step)
-            Replace(before, after);
-        if (step.Count > 0)
-        {
-            _undo.Push(step);
-            _redo.Clear();
-        }
-        _rules.Evaluate(_book.Values, _columns);
-        _message = $"{step.Count} cell(s) written.";
+        _source.ReplaceRows([.. latest.Select(change => new GridReplacedRow<Position>(change.Key, change.Value))]);
+        Judge(latest.Values);
+        _message = $"{cells.Count} cell(s) written.";
     }
 
     // A new instance with one value changed: the new instance is what repaints the row.
@@ -138,29 +136,19 @@
         _ => null,
     };
 
-    private void Undo() => Replay(_undo, _redo, "Undone");
-
-    private void Redo() => Replay(_redo, _undo, "Redone");
-
-    private void Replay(Stack<List<(Position Before, Position After)>> from, Stack<List<(Position Before, Position After)>> to, string verb)
+    // No handler runs for an undo, so the rules judge what it put back from here.
+    private void OnRowsRestored(GridRestored<Position> restored)
     {
-        if (!from.TryPop(out var step))
-            return;
-        var reversed = new List<(Position, Position)>();
-        for (var i = step.Count - 1; i >= 0; i--)
-        {
-            Replace(step[i].After, step[i].Before);
-            reversed.Add((step[i].After, step[i].Before));
-        }
-        to.Push(reversed);
-        _rules.Evaluate(_book.Values, _columns);
-        _message = $"{verb}: {step.Count} cell(s).";
+        Judge(restored.Rows.Select(row => row.After!));
+        _message = $"{(restored.Direction == GridStepDirection.Undo ? "Undone" : "Redone")}: {restored.Rows.Count} row(s).";
+        StateHasChanged();
     }
 
-    private void Replace(Position before, Position after)
+    private void Judge(IEnumerable<Position> written)
     {
-        _source.ReplaceRow(before, after);
-        _book[after.Id] = after;
+        foreach (var position in written)
+            _book[position.Id] = position;
+        _rules.Evaluate(_book.Values, _columns);
     }
 
     private Position Row(CellPosition cell) => _source.Window[cell.Row];

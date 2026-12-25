@@ -1093,6 +1093,105 @@ describe('input lost while the circuit is down (ADR-0240 section 11)', () => {
     });
 });
 
+const said = (root: HTMLElement): string | null | undefined => root.querySelector('.ex-announce')?.textContent;
+
+describe('undo and redo through .NET\'s history (ADR-0790)', () => {
+    const history = { rowHeight: 24, history: true, hears: ['refused', 'edit'] } as const;
+    const putBack = { direction: 'undo', ranges: [{ topRow: 1, leftColumn: 0, rowCount: 1, columnCount: 2 }], hidden: false } as const;
+
+    it('ADR-0790: each press is asked of .NET, numbered, and what .NET sent before its answer is what the grid shows and says', async () => {
+        const dotnet = new FakeDotNet();
+        const { root, grid } = mount({ options: options({ ...history, hears: ['refused', 'selectionChanged'] }) }, dotnet);
+        await turns();
+        press(root, 10, 5);
+        await turns();
+        dotnet.answer = (method, args) => {
+            if (method !== 'Heard' || args[0] !== 'step') return null;
+            grid.state(JSON.stringify({ ...state(2, [rates, { i: 3, c: ['Swaps', 1500], t: [null, '1,500.00'] }]), restored: putBack }));
+            return '{"kind":"done"}';
+        };
+        key('z', { ctrlKey: true });
+        await turns();
+        await new Promise(resolve => { requestAnimationFrame(() => { resolve(undefined); }); });
+        await turns();
+        expect([dotnet.heard('step'), dotnet.numbers]).toEqual([['undo'], [1]]);
+        expect(said(root)).toBe('Undone. Cells: 2');
+        expect(focusHeard(dotnet)).toEqual({ row: 1, column: 0 });
+
+        // The next state says no step, and the one already shown is not shown again.
+        press(root, 10, 5);
+        grid.state(JSON.stringify(state(3, [rates, credit])));
+        await turns();
+        expect(focusHeard(dotnet)).toEqual({ row: 0, column: 0 });
+    });
+
+    it('ADR-0790: where a step only took rows out, the Focus goes to where .NET says the first of them stood, in its own column', async () => {
+        const dotnet = new FakeDotNet();
+        const { root, grid } = mount({ options: options({ ...history, hears: ['refused', 'selectionChanged'] }) }, dotnet);
+        await turns();
+        press(root, 120, 5);
+        await turns();
+        expect(focusHeard(dotnet)).toEqual({ row: 0, column: 1 });
+        grid.state(JSON.stringify({ ...state(2, [rates, credit]), restored: { direction: 'undo', ranges: [], hidden: false, wentFrom: 1 } }));
+        await turns();
+        expect(focusHeard(dotnet)).toEqual({ row: 1, column: 1 });
+    });
+
+    it('ADR-0790: .NET says when there is nothing to redo, in the grid\'s words, and why a step was refused, in its own; neither is raised back to it', async () => {
+        const dotnet = new FakeDotNet();
+        dotnet.answer = (method, args) => (method === 'Heard' && args[0] === 'step'
+            ? args[1] === 'redo' ? '{"kind":"nothing"}' : '{"kind":"refused","message":"Trade 7 was settled."}'
+            : null);
+        const { root } = mount({ options: options(history) }, dotnet);
+        await turns();
+        press(root, 10, 5);
+        key('y', { ctrlKey: true });
+        await turns();
+        expect(said(root)).toBe('There is nothing to redo.');
+        key('z', { ctrlKey: true });
+        await turns();
+        expect(said(root)).toBe('Trade 7 was settled.');
+        expect(dotnet.heard('refused')).toEqual([]);
+    });
+
+    it('ADR-0790, ADR-0240: an undo lost on the way did nothing, and is said once as lost', async () => {
+        const words = 'Input made while the connection to the server was lost was not carried out. Make it again.';
+        const dotnet = new FakeDotNet();
+        const { root, grid } = mount({ options: options(history) }, dotnet);
+        await turns();
+        press(root, 10, 5);
+        dotnet.down = true;
+        key('z', { ctrlKey: true });
+        await turns();
+        dotnet.down = false;
+        grid.inputsLost(1, 1, words);
+        await turns();
+        expect(said(root)).toBe(words);
+        expect(dotnet.heard('refused')).toEqual([]);
+    });
+
+    it('ADR-0790: a history that is slow to answer holds the next key, and not the live data .NET sends', async () => {
+        const dotnet = new FakeDotNet();
+        let undone: ((answer: string) => void) | undefined;
+        dotnet.answer = (method, args) => (method === 'Heard' && args[0] === 'step' ? new Promise(resolve => { undone = resolve; }) : null);
+        const { root, grid } = mount({ options: options(history) }, dotnet);
+        await turns();
+        press(root, 10, 5);
+        key('z', { ctrlKey: true });
+        key('F2');
+        await turns();
+        grid.state(JSON.stringify(state(2, [{ i: 3, c: ['Swaps', 1500], t: [null, '1,500.00'] }, credit])));
+        await turns();
+        expect(root.querySelector('.ex-row .ex-cell')?.textContent).toBe('Swaps');
+        expect(editorOf(root)).toBeNull();
+        if (undone === undefined) throw new Error('The undo crossed to .NET.');
+        undone('{"kind":"done"}');
+        await turns();
+        expect(editorOf(root)?.value).toBe('Swaps');
+        expect(said(root)).toBe('Undone.');
+    });
+});
+
 const focusHeard = (dotnet: FakeDotNet): unknown => Reflect.get(dotnet.heard('selectionChanged').at(-1) as object, 'focus');
 
 describe('the error step .NET answers (ADR-0381 section 3)', () => {

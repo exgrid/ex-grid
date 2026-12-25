@@ -59,6 +59,10 @@ to take a collection of rows, that composition would have been the grid's job.
   driving are the Consumer's, but the Consumer should not have to write it (the same reasoning as
   bundling `GridSource` in ADR-0001). Without it, a component claiming Excel-like operability
   would ship with Ctrl+Z doing nothing by default.
+  *(2026-12-24: built. The user asked for it, which is the trigger the Definition of Done held it for.
+  [ADR-0790](./0790-undo-is-any-history-the-consumer-hands-the-grid-and-the-grid-shows-what-a-step-put-back.md)
+  says how: the grid takes any history the Consumer hands it, the bundled `GridUndoStack` or a store's own, and shows
+  the cells a step put back. Ownership is unchanged. The Overlay application, below, is still reserved.)*
 - **Ctrl+Z inside the editor is a different thing.** It undoes uncommitted typing and has nothing
   to do with scenario history. The line above applies unchanged.
 

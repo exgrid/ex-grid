@@ -278,6 +278,23 @@ export const japaneseGridWordTable: ReadonlyMap<string, string> = new Map([
     ['error-count-pending', 'エラーを数えています…'],
     ['error-count-failed', 'エラー: 数えられませんでした'],
     ['error-count-step', '次のエラーへ移動 (F8)'],
+
+    ['undo-nothing', '元に戻す操作はありません。'],
+    ['undo-done', '元に戻しました。'],
+    ['undo-cells', '元に戻しました。セル: {count} 個'],
+    ['undo-part-hidden', '元に戻しました。セル: {count} 個。変更の一部は表示されていません。'],
+    ['undo-hidden', '元に戻しました。変更された箇所は表示されていません。'],
+    ['undo-refused', '元に戻せませんでした: その後にデータが変更されています。'],
+    ['undo-refused-column', '元に戻せませんでした: {column} がその後に変更されています。'],
+    ['undo-refused-cell', '元に戻せませんでした: {row} 行目の {column} がその後に変更されています。'],
+    ['redo-nothing', 'やり直す操作はありません。'],
+    ['redo-done', 'やり直しました。'],
+    ['redo-cells', 'やり直しました。セル: {count} 個'],
+    ['redo-part-hidden', 'やり直しました。セル: {count} 個。変更の一部は表示されていません。'],
+    ['redo-hidden', 'やり直しました。変更された箇所は表示されていません。'],
+    ['redo-refused', 'やり直せませんでした: その後にデータが変更されています。'],
+    ['redo-refused-column', 'やり直せませんでした: {column} がその後に変更されています。'],
+    ['redo-refused-cell', 'やり直せませんでした: {row} 行目の {column} がその後に変更されています。'],
 ]);
 
 /** The built-in Chrome's words in Japanese: `昇順で並べ替え`, `(すべて選択)`, `{count} 個のセルを選択中`, `合計`. Handed

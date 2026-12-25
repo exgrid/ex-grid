@@ -55,6 +55,10 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         description: 'Columns that say how their cells are written: a list to choose from, a list each row decides, a number with bounds and a step, and a checkbox (ADR-0850).',
     },
     {
+        route: 'undo', title: 'Undo', group: 'Interaction',
+        description: 'An undo stack over live lines: Ctrl+Z takes one edit back, selects its cell and brings it into view; a cell written in since is named and left, and a step a server holds is waited for (ADR-0790).',
+    },
+    {
         route: 'group-toggle', title: 'Header Groups that open and close', group: 'Interaction',
         description: 'A Header Group\'s toggle and Alt+Shift+Up/Down ask the page to show or hide its columns, and a closed group\'s Hidden Mark says what they hold (ADR-0400).',
     },

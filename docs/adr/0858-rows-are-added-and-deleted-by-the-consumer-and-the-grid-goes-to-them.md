@@ -89,7 +89,8 @@ the source already holds the user's values, and only what the server knows is re
 - **An empty row at the end that becomes a row when typed in**, as a database's grid has. It is a row that is not in the data, and every count, copy and total would have to say whether it is there.
 - **The grid asking "Delete 3 rows?"** It cannot know what a deletion costs.
 
-## What this leaves open
+## What this left open
 
-Undo (ADR-0790) is on a branch of its own as this is written. An insertion and a deletion are steps of that history as an edit is: whichever lands second records them. An undo is a write of the
-user's own, so the Unsaved Changes follow it.
+Nothing. An insertion and a deletion are steps of the undo history as an edit is, and an undo is a write of the user's own,
+so the Unsaved Changes follow it: [ADR-0790](./0790-undo-is-any-history-the-consumer-hands-the-grid-and-the-grid-shows-what-a-step-put-back.md)
+sections 5 to 7, which landed after this and records them.

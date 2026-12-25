@@ -977,6 +977,25 @@ against a **Refusal**, which judges the operation
 _Avoid_: validation result, error (that is a Cell State), refusal (that judges the operation),
 Data Validation (that is a Sheet's rule, below)
 
+**History**:
+What a grid asks on Ctrl+Z and Ctrl+Y: whether there is a step to undo or redo, and to take it. The Consumer hands it over
+and owns it; it is the bundled **Undo Stack** or its own store's
+([ADR-0790](./docs/adr/0790-undo-is-any-history-the-consumer-hands-the-grid-and-the-grid-shows-what-a-step-put-back.md)).
+_Avoid_: undo manager, command history
+
+**Undo Stack**:
+The History the library bundles: the steps taken, in the order they were done, and those undone. A step is one gesture's
+writes, however many rows they reach, or one thing the Consumer did elsewhere and recorded. An ExSheet keeps one of its own
+([ADR-0048](./docs/adr/0048-a-sheet-document-holds-entries-and-exsheet-holds-the-one-undo-stack.md)).
+_Avoid_: undo log, transaction (nothing is held open)
+
+**Restored**:
+What the last undo or redo put back, said by the Grid Source beside the rows. The grid selects those cells, brings the
+first into view and says how many there are; where the step only took rows out, it goes to where they stood. A live change
+is never Restored
+([ADR-0790](./docs/adr/0790-undo-is-any-history-the-consumer-hands-the-grid-and-the-grid-shows-what-a-step-put-back.md)).
+_Avoid_: reverted, rolled back
+
 **Pending Commit**:
 A commit whose Edit Verdict, or whose Edit Intent's refusal, the Consumer has not answered yet. The
 Cell Editor stands with the text, nothing is applied, and every input made meanwhile waits to be taken

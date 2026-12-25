@@ -1,0 +1,147 @@
+@page "/undo"
+@using System.Globalization
+@using ExGrid.Undo
+
+<DemoNav />
+
+<h1>Undo</h1>
+
+<p>
+    Two hundred lines over one undo stack (ADR-0790). An edit, and rows added with Ctrl+Shift++ or deleted with Ctrl+-,
+    are one step each, and Ctrl+Z and Ctrl+Y take it back and do it again, selecting its cells and bringing them into view. Prices moved meanwhile stay. A cell somebody else has
+    written in since is named and left as it is, and a step a server holds is waited for.
+</p>
+
+<p>
+    <button type="button" id="undo" disabled="@(!_history.CanUndo)" @onclick="_history.UndoAsync">Undo</button>
+    <button type="button" id="redo" disabled="@(!_history.CanRedo)" @onclick="_history.RedoAsync">Redo</button>
+    <button type="button" id="move-prices" @onclick="MovePrices">Move every price</button>
+    <button type="button" id="write-over" @onclick="WriteOver">Somebody else writes 999 there</button>
+    <button type="button" id="record-held" @onclick="RecordHeld">Record a step a server holds</button>
+    <button type="button" id="answer-done" @onclick="() => Say(GridStepOutcome.Done)">The server does it</button>
+    <button type="button" id="answer-refused" @onclick="@(() => Say(GridStepOutcome.Refused(message: "The order has been settled.")))">The server refuses it</button>
+</p>
+
+<p class="demo-status">
+    @* The grid's live region has said the refusal: this shows what the page was told, and is not a live region. *@
+    <span id="history-refused">Refused: @_refused</span>
+</p>
+
+<ExGrid TRow="UndoLine"
+        Source="_source"
+        Columns="Columns"
+        History="_history"
+        OnEdit="OnEdit"
+        OnInsertRows="OnInsertRows"
+        OnDeleteRows="OnDeleteRows"
+        OnRefused="OnRefused"
+        CellChangedAt="_source.CellChangedAt"
+        RowHeight="28"
+        ViewportHeight="340"
+        ViewportWidth="620" />
+
+@code {
+    /// <summary>A line of this page: the user writes the trader and the quantity, the feed the price.</summary>
+    public sealed record UndoLine(int Id, string Trader, int Quantity, int Price)
+    {
+        public int Value => Quantity * Price;
+    }
+
+    private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+    private static readonly string[] Traders = ["Ishikawa", "Novak", "Osei", "Laurent", "Haddad"];
+
+    // Held once, never rebuilt per render (ADR-0003).
+    private static readonly GridColumn<UndoLine>[] Columns =
+    [
+        new("Id", ColumnType.Number, l => l.Id, width: Fixed(70)),
+        new("Trader", ColumnType.Text, l => l.Trader, width: Fixed(120), editable: true),
+        new("Quantity", ColumnType.Number, l => l.Quantity, width: Fixed(110), editable: true),
+        new("Price", ColumnType.Number, l => l.Price, width: Fixed(90)),
+        new("Value", ColumnType.Number, l => l.Value, width: Fixed(120)),
+    ];
+
+    private readonly GridUndoStack _history = new();
+
+    // 200 lines, every value computed from the line's number, as undo.tsx makes them.
+    private readonly InMemoryGridSource<UndoLine> _source = GridSource.From(
+        Enumerable.Range(0, 200).Select(at => new UndoLine(at + 1, Traders[at % Traders.Length], 100 * (at + 1), 10 + at % 7)).ToArray(),
+        line => line.Id);
+
+    private string _refused = "—";
+    private int _written = 1;
+    private int _next = 201;
+    private TaskCompletionSource<GridStepOutcome>? _answer;
+
+    protected override void OnInitialized()
+    {
+        _source.History = _history;
+        _source.RestoreRow = RestoreRow;
+        _history.Changed += StateHasChanged;
+    }
+
+    private void OnEdit(GridEditIntent<UndoLine> edit)
+    {
+        _written = edit.Row.Id;
+        if (edit.Column == "Trader")
+            _source.ReplaceRow(edit.Row, edit.Row with { Trader = edit.Value });
+        else if (int.TryParse(edit.Value, NumberStyles.None, Invariant, out var quantity))
+            _source.ReplaceRow(edit.Row, edit.Row with { Quantity = quantity });
+        else
+            edit.Refuse($"'{edit.Value}' is not a quantity.");
+    }
+
+    // Answered a moment later, as over a connection.
+    private async Task OnInsertRows(GridInsertRowsIntent<UndoLine> intent)
+    {
+        await Task.Delay(100);
+        UndoLine[] added = [.. Enumerable.Range(0, intent.Count).Select(_ => new UndoLine(_next++, "New", 0, 10))];
+        if (intent.Side == RowSide.Above)
+            _source.InsertRowsBefore(added, intent.Beside);
+        else
+            _source.InsertRowsAfter(added, intent.Beside);
+        intent.Added(added);
+    }
+
+    private void OnDeleteRows(GridDeleteRowsIntent intent)
+    {
+        _source.DeleteRows(_source.OwnRowsAt(intent.Ranges, intent.RowSequenceVersion));
+        intent.Deleted();
+    }
+
+    /// <summary>The line as it is now with what the step wrote taken back, or null where that no longer stands
+    /// (ADR-0790 section 6).</summary>
+    private static UndoLine? RestoreRow(UndoLine now, UndoLine from, UndoLine to)
+        => (from.Trader != to.Trader && now.Trader != from.Trader) || (from.Quantity != to.Quantity && now.Quantity != from.Quantity)
+            ? null
+            : now with
+            {
+                Trader = from.Trader != to.Trader ? to.Trader : now.Trader,
+                Quantity = from.Quantity != to.Quantity ? to.Quantity : now.Quantity,
+            };
+
+    private void OnRefused(GridRefusal<UndoLine> refusal)
+    {
+        if (refusal is GridRefusal<UndoLine>.History history)
+            _refused = string.Join(", ", new[] { history.Direction.ToString().ToLowerInvariant(), history.Row is { } row ? $"line {row.Id}" : null, history.Column, history.Message }.OfType<string>());
+    }
+
+    // Live data: every price up by one, and nothing of it a step.
+    private void MovePrices()
+        => _source.Apply(new GridChangeBatch<UndoLine>(changed: [.. _source.Window.Select(line => line with { Price = line.Price + 1 })]));
+
+    // Somebody else writes in the cell the user wrote in last.
+    private void WriteOver()
+        => _source.Apply(new GridChangeBatch<UndoLine>(changed: [_source.Window.Single(line => line.Id == _written) with { Quantity = 999 }]));
+
+    // A step a server holds: its undo waits until one of the two buttons answers it.
+    private void RecordHeld()
+    {
+        Task<GridStepOutcome> Held() => (_answer = new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+        _history.Record(Held, Held);
+    }
+
+    private void Say(GridStepOutcome said)
+        => (_answer ?? throw new InvalidOperationException("No step is waiting for an answer.")).SetResult(said);
+
+    private static ColumnWidthSpec Fixed(double px) => new(ColumnWidth.Fixed(px));
+}

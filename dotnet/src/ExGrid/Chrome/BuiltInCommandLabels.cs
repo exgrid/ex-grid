@@ -246,6 +246,24 @@ public static class BuiltInCommandLabels
         RefusalLabelIds.CopyClipboardUnavailable =>
             "Nothing was copied: the browser refused the clipboard, which still holds what it held before.",
         RefusalLabelIds.CopyRefusedByConsumer => "Nothing was copied.",
+        HistoryLabelIds.UndoNothing => "There is nothing to undo.",
+        HistoryLabelIds.UndoDone => "Undone.",
+        HistoryLabelIds.UndoCells => "Undone. Cells: " + HistoryLabelIds.CountPlaceholder,
+        HistoryLabelIds.UndoPartHidden => "Undone. Cells: " + HistoryLabelIds.CountPlaceholder + ". Some of what changed is not shown.",
+        HistoryLabelIds.UndoHidden => "Undone. What changed is not shown.",
+        HistoryLabelIds.UndoRefused => "Nothing was undone: the data has changed since.",
+        HistoryLabelIds.UndoRefusedColumn => "Nothing was undone: " + HistoryLabelIds.ColumnPlaceholder + " has changed since.",
+        HistoryLabelIds.UndoRefusedCell =>
+            "Nothing was undone: " + HistoryLabelIds.ColumnPlaceholder + " in row " + HistoryLabelIds.RowPlaceholder + " has changed since.",
+        HistoryLabelIds.RedoNothing => "There is nothing to redo.",
+        HistoryLabelIds.RedoDone => "Redone.",
+        HistoryLabelIds.RedoCells => "Redone. Cells: " + HistoryLabelIds.CountPlaceholder,
+        HistoryLabelIds.RedoPartHidden => "Redone. Cells: " + HistoryLabelIds.CountPlaceholder + ". Some of what changed is not shown.",
+        HistoryLabelIds.RedoHidden => "Redone. What changed is not shown.",
+        HistoryLabelIds.RedoRefused => "Nothing was redone: the data has changed since.",
+        HistoryLabelIds.RedoRefusedColumn => "Nothing was redone: " + HistoryLabelIds.ColumnPlaceholder + " has changed since.",
+        HistoryLabelIds.RedoRefusedCell =>
+            "Nothing was redone: " + HistoryLabelIds.ColumnPlaceholder + " in row " + HistoryLabelIds.RowPlaceholder + " has changed since.",
         _ => id,
     };
 }

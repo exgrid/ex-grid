@@ -16,6 +16,7 @@ internal static class KeyboardByHand
     private const string Selection = "exgrid/selection#the-keyboard";
     private const string Editing = "exgrid/editing#editable-columns-and-the-edit-intent";
     private const string Bulk = "exgrid/editing#bulk-changes--delete-and-undo";
+    private const string Undo = "exgrid/editing#undo-and-redo";
 
     /// <summary>ExGrid's keys, which ExSheet's and ExPivot's grids answer too.</summary>
     public static IReadOnlyList<KeyRow> ExGrid { get; } =
@@ -63,8 +64,8 @@ internal static class KeyboardByHand
         new("Editing", "[Ctrl] + [Shift] + [+]", "Add rows above the selection, as many as it has, forwarded as OnInsertRows. The number pad's [+] needs no [Shift].",
             "exgrid/editing#adding-and-deleting-rows", ["ADR-0858"]),
         new("Editing", "[Ctrl] + [-]", "Delete the rows the selection touches, forwarded as OnDeleteRows.", "exgrid/editing#adding-and-deleting-rows", ["ADR-0858"]),
-        new("Editing", "[Ctrl] + [Z]", "Undo, forwarded to your application as OnUndo. While editing, it undoes the typing instead, from the edit's own history.", Bulk, ["ADR-0007", "ADR-0380"], Canonical: ["Control+z"]),
-        new("Editing", "[Ctrl] + [Y] / [Ctrl] + [Shift] + [Z]", "Redo, forwarded to your application as OnRedo. While editing, it redoes the typing undone instead.", Bulk, ["ADR-0007", "ADR-0380"], Canonical: ["Control+y", "Control+Shift+z"]),
+        new("Editing", "[Ctrl] + [Z]", "Undo the last step of the history you give the grid, and select the cells it put back; without one, forwarded as OnUndo. While editing, it undoes the typing instead, from the edit's own history.", Undo, ["ADR-0007", "ADR-0790", "ADR-0380"], Canonical: ["Control+z"]),
+        new("Editing", "[Ctrl] + [Y] / [Ctrl] + [Shift] + [Z]", "Redo the step last undone, or forwarded as OnRedo. While editing, it redoes the typing undone instead.", Undo, ["ADR-0007", "ADR-0790", "ADR-0380"], Canonical: ["Control+y", "Control+Shift+z"]),
         new("Clipboard", "[Ctrl] + [C] / [Ctrl] + [Insert]",
             "Copy the selection: the text each cell shows, and its full values for Excel. Rows off screen are copied too, or the copy is refused.",
             "exgrid/clipboard#copy", ["ADR-0005"], Canonical: ["Control+c", "Control+Insert"]),
