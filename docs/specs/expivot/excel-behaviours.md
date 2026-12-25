@@ -259,4 +259,17 @@ cell.
     its subtotal at the bottom, shows it.
 78. **The words** in the Japanese edition: `データのないアイテムを表示する`, `空白セルに表示する値`.
 
+## Added by ADR-0889 (a report as a PivotTable of Excel's own)
+
+79. **Opening the file**: no repair is offered, the PivotTable is computed at once, and in Protected View it stands as the cells
+    written until editing is enabled. The definition holds no `rowItems` or `colItems` and the cache no records.
+80. **The cells after it is computed** are where the file had them, in the three forms, with report filters, several Value Fields and
+    no column field; the frozen panes still fit, and the figures are the report's.
+81. **The filters written** stand in their menus: a Label Filter that compares, over a field of numbers; a Date Filter's days and its
+    periods; a Value Filter and Top 10 naming the right Value Field; two on one field.
+82. **Show Values As** stands in Value Field Settings with its Base Field and Item, *(previous)* and *(next)* included, and the ones
+    Excel 2010 added: % of Parent, % Running Total, the ranks, Index.
+83. **Collapsed Items, hidden Items and a report filter's one Item** stand as written, and an Item added to `Data` appears after Refresh.
+84. **A date part's labels** keep the calendar's order after Refresh.
+
 ## Comments

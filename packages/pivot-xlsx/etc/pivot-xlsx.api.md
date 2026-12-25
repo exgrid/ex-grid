@@ -13,6 +13,26 @@ import { PivotReportSource } from '@ex-grid/pivot-engine';
 export { excelFormatCode }
 
 // @public
+export type PivotTableXlsxLoss = 'slicer' | 'format' | 'itemsWithNoData';
+
+// @public
+export interface PivotTableXlsxNotCarried {
+    readonly field: string;
+    readonly what: PivotTableXlsxLoss;
+}
+
+// @public
+export interface PivotTableXlsxOptions extends PivotXlsxOptions {
+    readonly dataSheetName?: string;
+}
+
+// @public
+export interface PivotTableXlsxResult extends PivotXlsxResult {
+    readonly fieldsNotCarried: readonly PivotTableXlsxNotCarried[];
+    readonly recordCount: number;
+}
+
+// @public
 export class PivotXlsxError extends Error {
     constructor(reason: PivotXlsxRefusal, message: string, sourceRefusal?: PivotReportRefusal);
     readonly reason: PivotXlsxRefusal;
@@ -45,7 +65,10 @@ export type PivotXlsxRefusal =
 | 'tooManyColumns'
 /** A label, a header or a caption is longer than the 32,767 characters a cell of Excel holds, or holds half of a
 * surrogate pair, which a file cannot carry. */
-| 'text';
+| 'text'
+/** A PivotTable of Excel would not show what the report shows (ADR-0889 section 4): an Aggregation Excel has not, Items
+* Excel would take for one, a date before Excel's calendar. The message names it. */
+| 'pivotTable';
 
 // @public
 export interface PivotXlsxResult {
@@ -58,6 +81,9 @@ export interface PivotXlsxResult {
 
 // @public
 export function writePivotReportXlsx(source: PivotReportSource, layout: PivotLayout, options?: PivotXlsxOptions): Promise<PivotXlsxResult>;
+
+// @public
+export function writePivotTableXlsx(source: PivotReportSource, layout: PivotLayout, options?: PivotTableXlsxOptions): Promise<PivotTableXlsxResult>;
 
 // (No @packageDocumentation comment for this package)
 

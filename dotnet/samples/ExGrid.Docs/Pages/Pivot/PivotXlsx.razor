@@ -29,8 +29,9 @@
         <p>
             Excel opens plain cells: the numbers on the sheet are the ones ExPivot computed, under its own rules for
             Items, exact money and Error Values. Nothing is refreshed when the file opens, and the file holds no
-            records, so it is the same for a Pivot Source in the browser and for one a server answers. A reader cannot
-            pivot it again in Excel.
+            records, so it is the same for a Pivot Source in the browser and for one a server answers. For a reader who
+            will pivot it again in Excel, write it <a href="expivot/xlsx#as-a-pivottable-of-excel">as a PivotTable of
+            Excel's own</a> instead.
         </p>
         <ul>
             <li>
@@ -142,6 +143,47 @@
         <DocsExample Builtin="typeof(ReportXlsx)" Mud="typeof(ReportXlsxMud)" Files="@(["Examples/Pivot/Sales.cs"])" CodeOpen="true" />
     </DocsSection>
 
+    <DocsSection Title="As a PivotTable of Excel">
+        <p>
+            <code>PivotTableXlsxWriter.WriteAsync</code> (<code>writePivotTableXlsx</code>) takes the same source, layout
+            and settings, and writes a file a reader goes on pivoting in Excel. The first sheet holds the report's cells
+            under a <b>PivotTable of Excel's own</b>, its fields in the layout's areas. The second holds the
+            <b>records</b>, as an Excel Table the PivotTable reads; Excel computes the PivotTable from them when it opens
+            the file, and again on Refresh.
+        </p>
+        <ul>
+            <li>
+                <b>Every record is in the file, those the report filters out included</b>, as in Excel's own, because the
+                reader may take a filter off. Give it to people who may see them all; the report as cells holds no records.
+            </li>
+            <li>
+                <b>Carried:</b> the areas and Σ Values' place, the form, subtotals and grand totals, order, hidden and
+                collapsed Items, the filters, every Show Values As with its base, captions, words and number formats. A
+                part of a date and a field in groups are columns of their labels beside the date or the number.
+            </li>
+            <li>
+                <b>Refused, rather than another figure:</b> a Distinct Count, a Median, an aggregation of your own, a sum
+                over part of a date, two Items with one label, a date before March 1900, a Date Filter by a day over
+                dates with a time, a report with no Value Field or no field in Rows or Columns, and more records than a
+                worksheet has rows. The <code>PivotXlsxException</code> names it, its reason <code>PivotTable</code> for
+                all but the last; the report can still be written as cells.
+            </li>
+            <li>
+                <b>Not carried, and said:</b> a slicer, a label format Excel has no code for, and Items with no data of
+                part of a date or a group, in <code>FieldsNotCarried</code>. No figure depends on any.
+            </li>
+            <li>
+                <b>A source that a server answers</b> is written too where it answers its records whole
+                (<code>DetailsAsync</code>), a page at a time.
+            </li>
+        </ul>
+        <p>
+            Drag a field, collapse a region or filter the channel, then write it and open the file in Excel. Choose Distinct
+            Count for the value to see a refusal.
+        </p>
+        <DocsExample Builtin="typeof(ReportPivotTable)" Mud="typeof(ReportPivotTableMud)" Files="@(["Examples/Pivot/Sales.cs"])" />
+    </DocsSection>
+
     <DocsSection Title="On a server">
         <p>
             The same call writes a file with no component: a report source over your Pivot Source, a layout read from
@@ -152,8 +194,11 @@
 
     <DocsSection Title="API">
         <ApiTable Type="typeof(global::ExPivot.Xlsx.PivotReportXlsxWriter)" />
+        <ApiTable Type="typeof(global::ExPivot.Xlsx.PivotTableXlsxWriter)" />
         <ApiTable Type="typeof(global::ExPivot.Xlsx.PivotXlsxOptions)" />
         <ApiTable Type="typeof(global::ExPivot.Xlsx.PivotXlsxResult)" />
+        <ApiTable Type="typeof(global::ExPivot.Xlsx.PivotTableXlsxOptions)" />
+        <ApiTable Type="typeof(global::ExPivot.Xlsx.PivotTableXlsxResult)" />
         <ApiTable Type="typeof(global::ExPivot.Xlsx.ExcelFormatCode)" />
     </DocsSection>
 </DocsPage>

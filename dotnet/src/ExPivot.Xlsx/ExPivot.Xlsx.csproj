@@ -3,7 +3,7 @@
   <PropertyGroup>
     <!-- One target per runtime the packages are tested on (ADR-0022). -->
     <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
-    <Description>ExPivot's .xlsx output: the report a Pivot Layout makes of a report source's data, written to a file as the cells it shows. Report filters above, one row per header tier, labels as text and values as numbers in the Excel format code of each Value Field's number format, the header rows and label columns frozen. A report that does not fit a worksheet, or that the source refuses, is refused by name and nothing is written. No component, so a server writes the file with no Blazor in the process. Ships at the same version as ExPivot.Engine and ExGrid.Data.Xlsx, and depends on exactly those versions.</Description>
+    <Description>ExPivot's .xlsx output: the report a Pivot Layout makes of a report source's data, written to a file as the cells it shows. Report filters above, one row per header tier, labels as text and values as numbers in the Excel format code of each Value Field's number format, the header rows and label columns frozen. A report that does not fit a worksheet, or that the source refuses, is refused by name and nothing is written. The report is also written as a PivotTable of Excel's own, over its records on a second sheet. No component, so a server writes the file with no Blazor in the process. Ships at the same version as ExPivot.Engine and ExGrid.Data.Xlsx, and depends on exactly those versions.</Description>
     <PackageTags>excel;xlsx;pivot;pivottable;report;export;openxml</PackageTags>
     <IsTrimmable>true</IsTrimmable>
   </PropertyGroup>

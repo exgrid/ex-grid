@@ -8367,6 +8367,171 @@
           ]
         }
       }
+    },
+    {
+      "name": "ADR-0889 §6: a PivotTable is its two parts as they are given, related from its worksheet beside its Tables, and its cache named by the workbook",
+      "steps": [
+        {
+          "addSheet": "Report"
+        },
+        {
+          "addTable": {
+            "name": "T",
+            "headerRow": 0,
+            "firstColumn": 0,
+            "columns": [
+              "A"
+            ],
+            "dataRows": 1
+          }
+        },
+        {
+          "addPivotTable": {
+            "definition": "<pivotTableDefinition xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" name=\"P\" cacheId=\"1\"><location ref=\"A1:B3\"/></pivotTableDefinition>",
+            "cache": "<pivotCacheDefinition xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" saveData=\"0\"><cacheFields count=\"0\"/></pivotCacheDefinition>"
+          }
+        },
+        {
+          "write": {
+            "at": "A1",
+            "type": "inlineString",
+            "text": "A"
+          }
+        },
+        {
+          "addSheet": "Data"
+        },
+        {
+          "complete": true
+        }
+      ],
+      "parts": true,
+      "expect": {
+        "create": null,
+        "outcomes": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "parts": [
+          [
+            "xl/worksheets/sheet1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>A</t></is></c></row></sheetData><tableParts count=\"1\"><tablePart r:id=\"rId1\" /></tableParts></worksheet>"
+          ],
+          [
+            "xl/worksheets/sheet2.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><sheetData /></worksheet>"
+          ],
+          [
+            "xl/styles.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><fonts count=\"1\"><font><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\" /></fill><fill><patternFill patternType=\"gray125\" /></fill></fills><borders count=\"1\"><border><left /><right /><top /><bottom /><diagonal /></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs><cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles></styleSheet>"
+          ],
+          [
+            "xl/tables/table1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><table id=\"1\" name=\"T\" displayName=\"T\" ref=\"A1:A2\" totalsRowShown=\"0\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><autoFilter ref=\"A1:A2\" /><tableColumns count=\"1\"><tableColumn id=\"1\" name=\"A\" /></tableColumns><tableStyleInfo name=\"TableStyleMedium2\" showFirstColumn=\"0\" showLastColumn=\"0\" showRowStripes=\"1\" showColumnStripes=\"0\" /></table>"
+          ],
+          [
+            "xl/pivotCache/pivotCacheDefinition1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotCacheDefinition xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" saveData=\"0\"><cacheFields count=\"0\"/></pivotCacheDefinition>"
+          ],
+          [
+            "xl/pivotTables/pivotTable1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotTableDefinition xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" name=\"P\" cacheId=\"1\"><location ref=\"A1:B3\"/></pivotTableDefinition>"
+          ],
+          [
+            "xl/pivotTables/_rels/pivotTable1.xml.rels",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/pivotCacheDefinition\" Target=\"../pivotCache/pivotCacheDefinition1.xml\" /></Relationships>"
+          ],
+          [
+            "xl/worksheets/_rels/sheet1.xml.rels",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/table\" Target=\"../tables/table1.xml\" /><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/pivotTable\" Target=\"../pivotTables/pivotTable1.xml\" /></Relationships>"
+          ],
+          [
+            "xl/workbook.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><workbook xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><bookViews><workbookView /></bookViews><sheets><sheet name=\"Report\" sheetId=\"1\" r:id=\"rId1\" /><sheet name=\"Data\" sheetId=\"2\" r:id=\"rId2\" /></sheets><calcPr calcId=\"191029\" /><pivotCaches><pivotCache cacheId=\"1\" r:id=\"rId4\" /></pivotCaches></workbook>"
+          ],
+          [
+            "xl/_rels/workbook.xml.rels",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\" /><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet2.xml\" /><Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\" /><Relationship Id=\"rId4\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/pivotCacheDefinition\" Target=\"pivotCache/pivotCacheDefinition1.xml\" /></Relationships>"
+          ],
+          [
+            "_rels/.rels",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\" /></Relationships>"
+          ],
+          [
+            "[Content_Types].xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\" /><Default Extension=\"xml\" ContentType=\"application/xml\" /><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\" /><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\" /><Override PartName=\"/xl/worksheets/sheet2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\" /><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\" /><Override PartName=\"/xl/tables/table1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml\" /><Override PartName=\"/xl/pivotCache/pivotCacheDefinition1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.pivotCacheDefinition+xml\" /><Override PartName=\"/xl/pivotTables/pivotTable1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.pivotTable+xml\" /></Types>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-0889 §6: a part that is another element's, or holds what XML cannot carry, is refused, and one after the workbook is complete",
+      "steps": [
+        {
+          "addSheet": "Report"
+        },
+        {
+          "addPivotTable": {
+            "definition": "<pivotCacheDefinition xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" saveData=\"0\"><cacheFields count=\"0\"/></pivotCacheDefinition>",
+            "cache": "<pivotCacheDefinition xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" saveData=\"0\"><cacheFields count=\"0\"/></pivotCacheDefinition>"
+          }
+        },
+        {
+          "addPivotTable": {
+            "definition": "<pivotTableDefinition xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" name=\"P\" cacheId=\"1\"><location ref=\"A1:B3\"/></pivotTableDefinition>",
+            "cache": "<pivotTableDefinition xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" name=\"P\" cacheId=\"1\"><location ref=\"A1:B3\"/></pivotTableDefinition>"
+          }
+        },
+        {
+          "addPivotTable": {
+            "definition": "<pivotTableDefinition xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" name=\"\u0001\" cacheId=\"1\"><location ref=\"A1:B3\"/></pivotTableDefinition>",
+            "cache": "<pivotCacheDefinition xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" saveData=\"0\"><cacheFields count=\"0\"/></pivotCacheDefinition>"
+          }
+        },
+        {
+          "addPivotTable": {
+            "definition": "<pivotTableDefinition xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" name=\"P\" cacheId=\"1\"><location ref=\"A1:B3\"/></pivotTableDefinition>",
+            "cache": "<pivotCacheDefinition xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" saveData=\"0\"><cacheFields count=\"0\"/></pivotCacheDefinition>"
+          }
+        },
+        {
+          "complete": true
+        },
+        {
+          "addPivotTable": {
+            "definition": "<pivotTableDefinition xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" name=\"P\" cacheId=\"1\"><location ref=\"A1:B3\"/></pivotTableDefinition>",
+            "cache": "<pivotCacheDefinition xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" saveData=\"0\"><cacheFields count=\"0\"/></pivotCacheDefinition>"
+          }
+        }
+      ],
+      "expect": {
+        "create": null,
+        "outcomes": [
+          null,
+          {
+            "kind": "argument",
+            "message": "A PivotTable's part is one pivotTableDefinition element."
+          },
+          {
+            "kind": "argument",
+            "message": "A PivotTable's part is one pivotCacheDefinition element."
+          },
+          {
+            "kind": "argument",
+            "message": "The PivotTable's pivotTableDefinition holds a character XML cannot carry."
+          },
+          null,
+          null,
+          {
+            "kind": "invalidOperation",
+            "message": "The sheet 'Report' is ended: another sheet was begun, or the workbook completed."
+          }
+        ]
+      }
     }
   ]
 }

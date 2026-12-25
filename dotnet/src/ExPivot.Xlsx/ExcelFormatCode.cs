@@ -31,4 +31,29 @@ public static class ExcelFormatCode
     /// <param name="format">The .NET format string, standard or custom.</param>
     /// <param name="numbers">The number conventions the report writes numbers under.</param>
     public static string? Of(string format, NumberFormatInfo numbers) => PivotNumberFormat.ExcelCode(format, numbers);
+
+    /// <summary>The Excel format code that shows a day as a .NET format string does, for a custom format of days, months, years
+    /// and the marks between them, or null for any other (ADR-0889 §5). Names of days and months are Excel's own locale's.</summary>
+    internal static string? OfDate(string format)
+    {
+        if (format.Length < 2)
+            return null;
+        for (var i = 0; i < format.Length;)
+        {
+            var end = i;
+            while (end < format.Length && format[end] == format[i])
+                end++;
+            var known = format[i] switch
+            {
+                'd' or 'M' => end - i <= 4,
+                'y' => end - i is 2 or 4,
+                '-' or '.' or '/' or ',' or ' ' => true,
+                _ => false,
+            };
+            if (!known)
+                return null;
+            i = end;
+        }
+        return format.Replace('M', 'm');
+    }
 }

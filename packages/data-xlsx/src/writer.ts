@@ -15,11 +15,11 @@ import { checkedDataValidation, writeDataValidations, writeExtensionDataValidati
 import { equalsIgnoreCase, grouped, roundTrip } from './invariant';
 import {
     autoFilterReference, isValidTableName, tableReference,
-    type XlsxAutoFilter, type XlsxCellInput, type XlsxColumnInput, type XlsxFormulaInput, type XlsxFrozenPanes, type XlsxOutline, type XlsxOutlineRun, type XlsxRow, type XlsxRowRun, type XlsxSheetVisibility, type XlsxTable,
+    type XlsxAutoFilter, type XlsxCellInput, type XlsxColumnInput, type XlsxFormulaInput, type XlsxFrozenPanes, type XlsxOutline, type XlsxOutlineRun, type XlsxPivotTable, type XlsxRow, type XlsxRowRun, type XlsxSheetVisibility, type XlsxTable,
 } from './model';
 import {
     commentsContent, commentsType, contentTypesNamespace, dynamicArrayExtension, mainNamespace, officeDocumentType, packageRelationshipsNamespace,
-    personContent, personType, relationshipsContent, relationshipsNamespace, sharedStringsContent, sharedStringsType, sheetMetadataContent,
+    personContent, personType, pivotCacheContent, pivotCacheType, pivotTableContent, pivotTableType, relationshipsContent, relationshipsNamespace, sharedStringsContent, sharedStringsType, sheetMetadataContent,
     sheetMetadataType, stylesContent, stylesType, tableContent, tableType, threadedCommentsContent, threadedCommentType, vmlDrawingContent,
     vmlDrawingType, workbookContent, worksheetContent, worksheetType,
 } from './names';
@@ -99,6 +99,7 @@ interface WorkbookSide {
     takeCommentIds(ids: readonly string[], at: string): void;
     /** Records what a sheet says about its cells, once it ends: the id of the relationship its `legacyDrawing` names. */
     addComments(comments: SheetComments): string;
+    addPivotTable(sheet: number, table: XlsxPivotTable): void;
     /** Records the AutoFilter of the sheet `sheet`, whose `_xlnm._FilterDatabase` the workbook part names. */
     addAutoFilter(sheet: number, filter: XlsxAutoFilter): void;
     /** The index `format` has among the styles' differential formats, added where it is new. */
@@ -160,6 +161,12 @@ export interface XlsxSheetWriter {
      * another table of the sheet, is refused.
      */
     addTable(table: XlsxTable): void;
+    /**
+     * Adds a PivotTable to this sheet, at any time before it ends: its definition's part, its cache's, and what names them
+     * in the sheet and the workbook. The cells under it are written as any others: a reader that does not compute it shows
+     * them. A part whose text is not one element of the kind it is given as is refused.
+     */
+    addPivotTable(table: XlsxPivotTable): void;
     /**
      * Gives the sheet its AutoFilter, at any time before it ends (ECMA-376 Part 1, §18.3.1.2): an `autoFilter` element
      * after the cells, and the hidden `_xlnm._FilterDatabase` Excel names its range by. The rows it filters out are the
@@ -225,6 +232,7 @@ class WorkbookWriter implements XlsxWriter {
     readonly #tables: { readonly sheet: number; readonly table: XlsxTable }[] = [];
     readonly #comments: SheetComments[] = [];
     readonly #commentIds = new Set<string>();
+    readonly #pivots: { readonly sheet: number; readonly table: XlsxPivotTable }[] = [];
     readonly #autoFilters = new Map<number, XlsxAutoFilter>();
     readonly #differential: XlsxDifferentialFormat[] = [];
     readonly #differentialAt = new Map<string, number>();
@@ -281,6 +289,11 @@ class WorkbookWriter implements XlsxWriter {
             addComments: comments => {
                 this.#comments.push(comments);
                 return `rId${String(this.#tables.filter(t => t.sheet === comments.sheet).length + 1)}`;
+            },
+            addPivotTable: (sheet, table) => {
+                checkPivotPart(table.definition, 'pivotTableDefinition');
+                checkPivotPart(table.cache, 'pivotCacheDefinition');
+                this.#pivots.push({ sheet, table });
             },
             addAutoFilter: (sheet, filter) => {
                 if (this.#definedNames.some(n => equalsIgnoreCase(n.name, filterDatabase) && n.localSheet === sheet)) {
@@ -410,8 +423,14 @@ class WorkbookWriter implements XlsxWriter {
             const id = i + 1;
             this.#part(`xl/tables/table${String(id)}.xml`, w => writeTable(w, table, id));
         });
+        this.#pivots.forEach(({ table }, i) => {
+            const id = String(i + 1);
+            this.#part(`xl/pivotCache/pivotCacheDefinition${id}.xml`, w => w.raw(table.cache));
+            this.#part(`xl/pivotTables/pivotTable${id}.xml`, w => w.raw(table.definition));
+            this.#part(`xl/pivotTables/_rels/pivotTable${id}.xml.rels`, w => writeRelationships(w, [[pivotCacheType, `../pivotCache/pivotCacheDefinition${id}.xml`]]));
+        });
         this.#writeComments();
-        for (const sheet of new Set([...this.#tables, ...this.#comments].map(t => t.sheet))) {
+        for (const sheet of new Set([...this.#tables, ...this.#comments, ...this.#pivots].map(t => t.sheet))) {
             this.#part(`xl/worksheets/_rels/sheet${String(sheet + 1)}.xml.rels`, w => this.#writeSheetRelationships(w, sheet));
         }
         this.#part('xl/workbook.xml', w => this.#writeWorkbook(w));
@@ -520,27 +539,22 @@ class WorkbookWriter implements XlsxWriter {
     }
 
     #writeSheetRelationships(w: XmlTextWriter, sheet: number): void {
-        w.start('Relationships', packageRelationshipsNamespace);
-        let id = 1;
-        const relationship = (type: string, target: string): void => {
-            w.start('Relationship');
-            w.attribute('Id', `rId${String(id++)}`);
-            w.attribute('Type', type);
-            w.attribute('Target', target);
-            w.end();
-        };
+        // The tables come first: a sheet's tablePart names its own by the id it was given.
+        const targets: (readonly [string, string])[] = [];
         this.#tables.forEach((t, i) => {
-            if (t.sheet === sheet) relationship(tableType, `../tables/table${String(i + 1)}.xml`);
+            if (t.sheet === sheet) targets.push([tableType, `../tables/table${String(i + 1)}.xml`]);
         });
         // The drawing first of the comments' parts: the sheet names it by the id after its tables'.
         const at = this.#comments.findIndex(comments => comments.sheet === sheet);
         if (at >= 0) {
-            relationship(vmlDrawingType, `../drawings/vmlDrawing${String(at + 1)}.vml`);
-            relationship(commentsType, `../comments${String(at + 1)}.xml`);
+            targets.push([vmlDrawingType, `../drawings/vmlDrawing${String(at + 1)}.vml`], [commentsType, `../comments${String(at + 1)}.xml`]);
             const threads = this.#comments.slice(0, at + 1).filter(hasThreads).length;
-            if (hasThreads(elementAt(this.#comments, at))) relationship(threadedCommentType, `../threadedComments/threadedComment${String(threads)}.xml`);
+            if (hasThreads(elementAt(this.#comments, at))) targets.push([threadedCommentType, `../threadedComments/threadedComment${String(threads)}.xml`]);
         }
-        w.end();
+        this.#pivots.forEach((p, i) => {
+            if (p.sheet === sheet) targets.push([pivotTableType, `../pivotTables/pivotTable${String(i + 1)}.xml`]);
+        });
+        writeRelationships(w, targets);
     }
 
     #writeWorkbook(w: XmlTextWriter): void {
@@ -588,25 +602,29 @@ class WorkbookWriter implements XlsxWriter {
         w.attribute('calcId', '191029');
         if (this.#fullCalculation) w.attribute('fullCalcOnLoad', '1');
         w.end();
+        if (this.#pivots.length > 0) {
+            // The caches' relationships follow every other the workbook part has.
+            const first = this.#sheets.length + 2 + (this.#shared.length > 0 ? 1 : 0) + (this.#dynamic ? 1 : 0);
+            w.start('pivotCaches');
+            this.#pivots.forEach((_, i) => {
+                w.start('pivotCache');
+                w.attribute('cacheId', String(i + 1));
+                w.attribute('r:id', `rId${String(first + i)}`);
+                w.end();
+            });
+            w.end();
+        }
         w.end();
     }
 
     #writeWorkbookRelationships(w: XmlTextWriter, dynamic: boolean): void {
-        w.start('Relationships', packageRelationshipsNamespace);
-        let id = 1;
-        const relationship = (type: string, target: string): void => {
-            w.start('Relationship');
-            w.attribute('Id', `rId${String(id++)}`);
-            w.attribute('Type', type);
-            w.attribute('Target', target);
-            w.end();
-        };
-        this.#sheets.forEach((_, i) => relationship(worksheetType, `worksheets/sheet${String(i + 1)}.xml`));
-        relationship(stylesType, 'styles.xml');
-        if (this.#shared.length > 0) relationship(sharedStringsType, 'sharedStrings.xml');
-        if (dynamic) relationship(sheetMetadataType, 'metadata.xml');
-        if (this.#comments.some(hasThreads)) relationship(personType, 'persons/person.xml');
-        w.end();
+        const targets: (readonly [string, string])[] = this.#sheets.map((_, i) => [worksheetType, `worksheets/sheet${String(i + 1)}.xml`]);
+        targets.push([stylesType, 'styles.xml']);
+        if (this.#shared.length > 0) targets.push([sharedStringsType, 'sharedStrings.xml']);
+        if (dynamic) targets.push([sheetMetadataType, 'metadata.xml']);
+        if (this.#comments.some(hasThreads)) targets.push([personType, 'persons/person.xml']);
+        this.#pivots.forEach((_, i) => targets.push([pivotCacheType, `pivotCache/pivotCacheDefinition${String(i + 1)}.xml`]));
+        writeRelationships(w, targets);
     }
 
     #writeContentTypes(w: XmlTextWriter, dynamic: boolean): void {
@@ -630,6 +648,10 @@ class WorkbookWriter implements XlsxWriter {
         const threads = this.#comments.filter(hasThreads);
         threads.forEach((_, i) => entry('Override', 'PartName', `/xl/threadedComments/threadedComment${String(i + 1)}.xml`, threadedCommentsContent));
         if (threads.length > 0) entry('Override', 'PartName', '/xl/persons/person.xml', personContent);
+        this.#pivots.forEach((_, i) => {
+            entry('Override', 'PartName', `/xl/pivotCache/pivotCacheDefinition${String(i + 1)}.xml`, pivotCacheContent);
+            entry('Override', 'PartName', `/xl/pivotTables/pivotTable${String(i + 1)}.xml`, pivotTableContent);
+        });
         w.end();
     }
 }
@@ -645,14 +667,29 @@ function overlaps(a: XlsxTable, b: XlsxTable): boolean {
         && a.firstColumn < b.firstColumn + b.columns.length && b.firstColumn < a.firstColumn + a.columns.length;
 }
 
-function writeRootRelationships(w: XmlTextWriter): void {
+// A part's relationships, in order: `rId1` the first.
+function writeRelationships(w: XmlTextWriter, targets: readonly (readonly [type: string, target: string])[]): void {
     w.start('Relationships', packageRelationshipsNamespace);
-    w.start('Relationship');
-    w.attribute('Id', 'rId1');
-    w.attribute('Type', officeDocumentType);
-    w.attribute('Target', 'xl/workbook.xml');
+    targets.forEach(([type, target], i) => {
+        w.start('Relationship');
+        w.attribute('Id', `rId${String(i + 1)}`);
+        w.attribute('Type', type);
+        w.attribute('Target', target);
+        w.end();
+    });
     w.end();
-    w.end();
+}
+
+function writeRootRelationships(w: XmlTextWriter): void {
+    writeRelationships(w, [[officeDocumentType, 'xl/workbook.xml']]);
+}
+
+// The caller makes the text; this refuses one that is plainly another element's, or that XML cannot carry.
+function checkPivotPart(text: string, element: string): void {
+    if (typeof text !== 'string' || !text.startsWith(`<${element} `) || !text.endsWith(`</${element}>`)) {
+        throw new TypeError(`A PivotTable's part is one ${element} element.`);
+    }
+    if (!carries(text, false)) throw new TypeError(`The PivotTable's ${element} holds a character XML cannot carry.`);
 }
 
 function writeMetadata(w: XmlTextWriter): void {
@@ -1081,6 +1118,12 @@ class SheetWriter implements XlsxSheetWriter {
         }
         const id = this.#owner.addTable(this.#index, copy);
         this.#tables.push({ table: copy, id, written: 0 });
+    }
+
+    /** Adds a PivotTable to this sheet, at any time before it ends. */
+    addPivotTable(table: XlsxPivotTable): void {
+        this.#checkOpen();
+        this.#owner.addPivotTable(this.#index, table);
     }
 
     /**

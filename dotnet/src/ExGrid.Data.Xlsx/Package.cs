@@ -27,6 +27,8 @@ internal static class Names
     public const string VmlDrawingType = Relationships + "/vmlDrawing";
     public const string ThreadedCommentType = "http://schemas.microsoft.com/office/2017/10/relationships/threadedComment";
     public const string PersonType = "http://schemas.microsoft.com/office/2017/10/relationships/person";
+    public const string PivotTableType = Relationships + "/pivotTable";
+    public const string PivotCacheType = Relationships + "/pivotCacheDefinition";
 
     public const string WorkbookContent = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml";
     public const string TemplateContent = "application/vnd.openxmlformats-officedocument.spreadsheetml.template.main+xml";
@@ -40,6 +42,8 @@ internal static class Names
     public const string VmlDrawingContent = "application/vnd.openxmlformats-officedocument.vmlDrawing";
     public const string ThreadedCommentsContent = "application/vnd.ms-excel.threadedcomments+xml";
     public const string PersonContent = "application/vnd.ms-excel.person+xml";
+    public const string PivotTableContent = "application/vnd.openxmlformats-officedocument.spreadsheetml.pivotTable+xml";
+    public const string PivotCacheContent = "application/vnd.openxmlformats-officedocument.spreadsheetml.pivotCacheDefinition+xml";
     public const string RelationshipsContent = "application/vnd.openxmlformats-package.relationships+xml";
     public const string VbaProjectContent = "application/vnd.ms-office.vbaProject";
 

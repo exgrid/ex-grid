@@ -64,6 +64,7 @@ public sealed class XlsxWriter : IAsyncDisposable
     private readonly List<(int Sheet, XlsxTable Table)> tables = [];
     private readonly List<SheetComments> comments = [];
     private readonly HashSet<string> commentIds = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<(int Sheet, XlsxPivotTable Table)> pivots = [];
     private readonly SortedDictionary<int, XlsxAutoFilter> autoFilters = [];
     private readonly List<XlsxDifferentialFormat> differential = [];
     private readonly Dictionary<string, int> differentialAt = new(StringComparer.Ordinal);
@@ -277,8 +278,16 @@ public sealed class XlsxWriter : IAsyncDisposable
             var id = i + 1;
             Part($"xl/tables/table{id}.xml", w => WriteTable(w, table, id));
         }
+        for (var i = 0; i < pivots.Count; i++)
+        {
+            var (_, table) = pivots[i];
+            var id = i + 1;
+            Part($"xl/pivotCache/pivotCacheDefinition{id}.xml", table.Cache);
+            Part($"xl/pivotTables/pivotTable{id}.xml", table.Definition);
+            Part($"xl/pivotTables/_rels/pivotTable{id}.xml.rels", w => WriteRelationships(w, [(Names.PivotCacheType, $"../pivotCache/pivotCacheDefinition{id}.xml")]));
+        }
         WriteComments();
-        foreach (var sheet in tables.Select(t => t.Sheet).Concat(comments.Select(c => c.Sheet)).Distinct())
+        foreach (var sheet in tables.Select(t => t.Sheet).Concat(comments.Select(c => c.Sheet)).Concat(pivots.Select(p => p.Sheet)).Distinct())
             Part($"xl/worksheets/_rels/sheet{sheet + 1}.xml.rels", w => WriteSheetRelationships(w, sheet));
         Part("xl/workbook.xml", WriteWorkbook);
         Part("xl/_rels/workbook.xml.rels", w => WriteWorkbookRelationships(w, dynamic));
@@ -364,6 +373,24 @@ public sealed class XlsxWriter : IAsyncDisposable
     {
         comments.Add(said);
         return "rId" + (tables.Count(t => t.Sheet == said.Sheet) + 1).ToString(CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Records a PivotTable on the sheet <paramref name="sheet"/>. The caller makes its parts' text; one that is
+    /// plainly another element's, or that XML cannot carry, is refused.</summary>
+    internal void AddPivotTable(int sheet, XlsxPivotTable table)
+    {
+        CheckPivotPart(table.Definition, "pivotTableDefinition", nameof(table));
+        CheckPivotPart(table.Cache, "pivotCacheDefinition", nameof(table));
+        pivots.Add((sheet, table));
+    }
+
+    private static void CheckPivotPart(string text, string element, string name)
+    {
+        ArgumentNullException.ThrowIfNull(text, name);
+        if (!text.StartsWith($"<{element} ", StringComparison.Ordinal) || !text.EndsWith($"</{element}>", StringComparison.Ordinal))
+            throw new ArgumentException($"A PivotTable's part is one {element} element.", name);
+        if (!XString.Carries(text, encoded: false))
+            throw new ArgumentException($"The PivotTable's {element} holds a character XML cannot carry.", name);
     }
 
     /// <summary>Records the AutoFilter of the sheet <paramref name="sheet"/>, whose <c>_xlnm._FilterDatabase</c> the workbook part names.</summary>
@@ -476,6 +503,15 @@ public sealed class XlsxWriter : IAsyncDisposable
         writer.WriteEndDocument();
     }
 
+    // A part whose one element is given as text. An XmlWriter does not know that text for a root, so it cannot end
+    // the document it wrote it into.
+    private void Part(string name, string element)
+    {
+        using var writer = new StreamWriter(new CountedPart(this, zip.CreateEntry(name, CompressionLevel.Optimal).Open(), name, null), new UTF8Encoding(false));
+        writer.Write("<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?>");
+        writer.Write(element);
+    }
+
     private void WriteSharedStrings(XmlWriter w)
     {
         w.WriteStartElement("sst", Names.Main);
@@ -580,32 +616,44 @@ public sealed class XlsxWriter : IAsyncDisposable
         w.WriteEndElement();
     }
 
-    /// <summary>A worksheet's relationships: one to each of its tables, in the order they were added, and to the parts of its Notes and
-    /// threads, the drawing first, which the worksheet names by the id after its tables'.</summary>
+    /// <summary>A worksheet's relationships: one to each of its tables, in the order they were added, then to the parts of its Notes
+    /// and threads, the drawing first, which the worksheet names by the id after its tables', and then one to each of its
+    /// PivotTables.</summary>
     private void WriteSheetRelationships(XmlWriter w, int sheet)
     {
-        w.WriteStartElement("Relationships", Names.PackageRelationships);
-        var id = 1;
-        void Relationship(string type, string target)
-        {
-            w.WriteStartElement("Relationship");
-            w.WriteAttributeString("Id", "rId" + id++.ToString(CultureInfo.InvariantCulture));
-            w.WriteAttributeString("Type", type);
-            w.WriteAttributeString("Target", target);
-            w.WriteEndElement();
-        }
+        var targets = new List<(string Type, string Target)>();
         for (var i = 0; i < tables.Count; i++)
         {
             if (tables[i].Sheet == sheet)
-                Relationship(Names.TableType, $"../tables/table{i + 1}.xml");
+                targets.Add((Names.TableType, $"../tables/table{i + 1}.xml"));
         }
         var at = comments.FindIndex(said => said.Sheet == sheet);
         if (at >= 0)
         {
-            Relationship(Names.VmlDrawingType, $"../drawings/vmlDrawing{at + 1}.vml");
-            Relationship(Names.CommentsType, $"../comments{at + 1}.xml");
+            targets.Add((Names.VmlDrawingType, $"../drawings/vmlDrawing{at + 1}.vml"));
+            targets.Add((Names.CommentsType, $"../comments{at + 1}.xml"));
             if (comments[at].HasThreads)
-                Relationship(Names.ThreadedCommentType, $"../threadedComments/threadedComment{comments.Take(at + 1).Count(said => said.HasThreads)}.xml");
+                targets.Add((Names.ThreadedCommentType, $"../threadedComments/threadedComment{comments.Take(at + 1).Count(said => said.HasThreads)}.xml"));
+        }
+        for (var i = 0; i < pivots.Count; i++)
+        {
+            if (pivots[i].Sheet == sheet)
+                targets.Add((Names.PivotTableType, $"../pivotTables/pivotTable{i + 1}.xml"));
+        }
+        WriteRelationships(w, targets);
+    }
+
+    /// <summary>A part's relationships, in order: <c>rId1</c> the first.</summary>
+    private static void WriteRelationships(XmlWriter w, IReadOnlyList<(string Type, string Target)> targets)
+    {
+        w.WriteStartElement("Relationships", Names.PackageRelationships);
+        for (var i = 0; i < targets.Count; i++)
+        {
+            w.WriteStartElement("Relationship");
+            w.WriteAttributeString("Id", "rId" + (i + 1).ToString(CultureInfo.InvariantCulture));
+            w.WriteAttributeString("Type", targets[i].Type);
+            w.WriteAttributeString("Target", targets[i].Target);
+            w.WriteEndElement();
         }
         w.WriteEndElement();
     }
@@ -665,43 +713,42 @@ public sealed class XlsxWriter : IAsyncDisposable
         if (options.FullCalculationOnLoad)
             w.WriteAttributeString("fullCalcOnLoad", "1");
         w.WriteEndElement();
+        if (pivots.Count > 0)
+        {
+            // The caches' relationships follow every other the workbook part has.
+            var first = sheets.Count + 2 + (shared.Count > 0 ? 1 : 0) + (HasDynamicArrays ? 1 : 0);
+            w.WriteStartElement("pivotCaches");
+            for (var i = 0; i < pivots.Count; i++)
+            {
+                w.WriteStartElement("pivotCache");
+                w.WriteAttributeString("cacheId", (i + 1).ToString(CultureInfo.InvariantCulture));
+                w.WriteAttributeString("id", Names.Relationships, "rId" + (first + i).ToString(CultureInfo.InvariantCulture));
+                w.WriteEndElement();
+            }
+            w.WriteEndElement();
+        }
         w.WriteEndElement();
     }
 
     private void WriteWorkbookRelationships(XmlWriter w, bool dynamic)
     {
-        w.WriteStartElement("Relationships", Names.PackageRelationships);
-        var id = 1;
-        void Relationship(string type, string target)
-        {
-            w.WriteStartElement("Relationship");
-            w.WriteAttributeString("Id", "rId" + id++.ToString(CultureInfo.InvariantCulture));
-            w.WriteAttributeString("Type", type);
-            w.WriteAttributeString("Target", target);
-            w.WriteEndElement();
-        }
+        var targets = new List<(string Type, string Target)>();
         for (var i = 0; i < sheets.Count; i++)
-            Relationship(Names.WorksheetType, $"worksheets/sheet{i + 1}.xml");
-        Relationship(Names.StylesType, "styles.xml");
+            targets.Add((Names.WorksheetType, $"worksheets/sheet{i + 1}.xml"));
+        targets.Add((Names.StylesType, "styles.xml"));
         if (shared.Count > 0)
-            Relationship(Names.SharedStringsType, "sharedStrings.xml");
+            targets.Add((Names.SharedStringsType, "sharedStrings.xml"));
         if (dynamic)
-            Relationship(Names.SheetMetadataType, "metadata.xml");
+            targets.Add((Names.SheetMetadataType, "metadata.xml"));
         if (comments.Exists(said => said.HasThreads))
-            Relationship(Names.PersonType, "persons/person.xml");
-        w.WriteEndElement();
+            targets.Add((Names.PersonType, "persons/person.xml"));
+        for (var i = 0; i < pivots.Count; i++)
+            targets.Add((Names.PivotCacheType, $"pivotCache/pivotCacheDefinition{i + 1}.xml"));
+        WriteRelationships(w, targets);
     }
 
     private static void WriteRootRelationships(XmlWriter w)
-    {
-        w.WriteStartElement("Relationships", Names.PackageRelationships);
-        w.WriteStartElement("Relationship");
-        w.WriteAttributeString("Id", "rId1");
-        w.WriteAttributeString("Type", Names.OfficeDocumentType);
-        w.WriteAttributeString("Target", "xl/workbook.xml");
-        w.WriteEndElement();
-        w.WriteEndElement();
-    }
+        => WriteRelationships(w, [(Names.OfficeDocumentType, "xl/workbook.xml")]);
 
     private void WriteContentTypes(XmlWriter w, bool dynamic)
     {
@@ -741,6 +788,11 @@ public sealed class XlsxWriter : IAsyncDisposable
             Override($"/xl/threadedComments/threadedComment{i + 1}.xml", Names.ThreadedCommentsContent);
         if (threads > 0)
             Override("/xl/persons/person.xml", Names.PersonContent);
+        for (var i = 0; i < pivots.Count; i++)
+        {
+            Override($"/xl/pivotCache/pivotCacheDefinition{i + 1}.xml", Names.PivotCacheContent);
+            Override($"/xl/pivotTables/pivotTable{i + 1}.xml", Names.PivotTableContent);
+        }
         w.WriteEndElement();
     }
 
@@ -1005,6 +1057,22 @@ public sealed class XlsxSheetWriter
         }
         var id = owner.AddTable(index, table);
         tables.Add((table, id, new int[1]));
+    }
+
+    /// <summary>
+    /// Adds a PivotTable to this sheet, at any time before it ends: its definition's part, its cache's, and what names them in
+    /// the sheet and the workbook. The cells under it are written as any others: a reader that does not compute it shows them.
+    /// </summary>
+    /// <param name="table">The PivotTable.</param>
+    /// <exception cref="InvalidOperationException">The sheet is ended.</exception>
+    /// <exception cref="ArgumentException">A part's text is not one element of the kind it is given as, or holds a character
+    /// XML cannot carry.</exception>
+    public void AddPivotTable(XlsxPivotTable table)
+    {
+        if (ended)
+            throw new InvalidOperationException($"The sheet '{Name}' is ended: another sheet was begun, or the workbook completed.");
+        ArgumentNullException.ThrowIfNull(table);
+        owner.AddPivotTable(index, table);
     }
 
     /// <summary>

@@ -698,6 +698,9 @@ export function pivotItemKeyAt(column: SnapshotColumn, row: number, group?: Pivo
 export function pivotItemKeyId(key: PivotItemKey): string;
 
 // @public
+export function pivotItemKeyOf(value: PivotDetailValue, group?: PivotFieldGroup): PivotItemKey;
+
+// @public
 export type PivotItemKind = 'number' | 'date' | 'text' | 'boolean' | 'error' | 'blank';
 
 // @public

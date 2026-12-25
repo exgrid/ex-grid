@@ -1,7 +1,7 @@
 {
   "name": "@ex-grid/pivot-xlsx",
   "version": "0.0.0-dev",
-  "description": "An ExPivot report written to .xlsx as the cells it shows, as ExPivot.Xlsx writes it, over @ex-grid/data-xlsx: labels, header tiers, values as numbers with the formats Excel has, report filters said above the report, and every refusal by name.",
+  "description": "An ExPivot report written to .xlsx as the cells it shows, as ExPivot.Xlsx writes it, over @ex-grid/data-xlsx: labels, header tiers, values as numbers with the formats Excel has, report filters said above the report, and every refusal by name; or as a PivotTable of Excel's own over the records.",
   "license": "MIT",
   "repository": {
     "type": "git",

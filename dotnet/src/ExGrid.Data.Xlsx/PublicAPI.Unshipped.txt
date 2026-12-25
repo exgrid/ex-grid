@@ -412,6 +412,15 @@ ExGrid.Data.Xlsx.XlsxPerson.UserId.get -> string?
 ExGrid.Data.Xlsx.XlsxPerson.UserId.init -> void
 ExGrid.Data.Xlsx.XlsxPerson.XlsxPerson(string! Name, string? UserId = null, string? ProviderId = null) -> void
 ExGrid.Data.Xlsx.XlsxReader.ReadComments(int index) -> ExGrid.Data.Xlsx.XlsxCommentsRead!
+ExGrid.Data.Xlsx.XlsxPivotTable
+ExGrid.Data.Xlsx.XlsxPivotTable.<Clone>$() -> ExGrid.Data.Xlsx.XlsxPivotTable!
+ExGrid.Data.Xlsx.XlsxPivotTable.Cache.get -> string!
+ExGrid.Data.Xlsx.XlsxPivotTable.Cache.init -> void
+ExGrid.Data.Xlsx.XlsxPivotTable.Deconstruct(out string! Definition, out string! Cache) -> void
+ExGrid.Data.Xlsx.XlsxPivotTable.Definition.get -> string!
+ExGrid.Data.Xlsx.XlsxPivotTable.Definition.init -> void
+ExGrid.Data.Xlsx.XlsxPivotTable.Equals(ExGrid.Data.Xlsx.XlsxPivotTable? other) -> bool
+ExGrid.Data.Xlsx.XlsxPivotTable.XlsxPivotTable(string! Definition, string! Cache) -> void
 ExGrid.Data.Xlsx.XlsxRowRun
 ExGrid.Data.Xlsx.XlsxRowRun.<Clone>$() -> ExGrid.Data.Xlsx.XlsxRowRun!
 ExGrid.Data.Xlsx.XlsxRowRun.Deconstruct(out int First, out int Last) -> void
@@ -429,6 +438,7 @@ ExGrid.Data.Xlsx.XlsxSheetWriter.AddCommentThread(ExGrid.Data.Xlsx.XlsxCommentTh
 ExGrid.Data.Xlsx.XlsxSheetWriter.AddConditionalFormat(ExGrid.Data.Xlsx.XlsxConditionalFormat! format) -> void
 ExGrid.Data.Xlsx.XlsxSheetWriter.AddDataValidation(ExGrid.Data.Xlsx.XlsxDataValidation! validation) -> void
 ExGrid.Data.Xlsx.XlsxSheetWriter.AddNote(ExGrid.Data.Xlsx.XlsxNote! note) -> void
+ExGrid.Data.Xlsx.XlsxSheetWriter.AddPivotTable(ExGrid.Data.Xlsx.XlsxPivotTable! table) -> void
 ExGrid.Data.Xlsx.XlsxSheetWriter.AutoFilter(ExGrid.Data.Xlsx.XlsxAutoFilter! filter) -> void
 ExGrid.Data.Xlsx.XlsxTimePeriod
 ExGrid.Data.Xlsx.XlsxTimePeriod.Last7Days = 3 -> ExGrid.Data.Xlsx.XlsxTimePeriod
@@ -515,6 +525,9 @@ override ExGrid.Data.Xlsx.XlsxNote.ToString() -> string!
 override ExGrid.Data.Xlsx.XlsxPerson.Equals(object? obj) -> bool
 override ExGrid.Data.Xlsx.XlsxPerson.GetHashCode() -> int
 override ExGrid.Data.Xlsx.XlsxPerson.ToString() -> string!
+override ExGrid.Data.Xlsx.XlsxPivotTable.Equals(object? obj) -> bool
+override ExGrid.Data.Xlsx.XlsxPivotTable.GetHashCode() -> int
+override ExGrid.Data.Xlsx.XlsxPivotTable.ToString() -> string!
 override ExGrid.Data.Xlsx.XlsxRowRun.Equals(object? obj) -> bool
 override ExGrid.Data.Xlsx.XlsxRowRun.GetHashCode() -> int
 override ExGrid.Data.Xlsx.XlsxRowRun.ToString() -> string!
@@ -566,6 +579,8 @@ static ExGrid.Data.Xlsx.XlsxNote.operator !=(ExGrid.Data.Xlsx.XlsxNote? left, Ex
 static ExGrid.Data.Xlsx.XlsxNote.operator ==(ExGrid.Data.Xlsx.XlsxNote? left, ExGrid.Data.Xlsx.XlsxNote? right) -> bool
 static ExGrid.Data.Xlsx.XlsxPerson.operator !=(ExGrid.Data.Xlsx.XlsxPerson? left, ExGrid.Data.Xlsx.XlsxPerson? right) -> bool
 static ExGrid.Data.Xlsx.XlsxPerson.operator ==(ExGrid.Data.Xlsx.XlsxPerson? left, ExGrid.Data.Xlsx.XlsxPerson? right) -> bool
+static ExGrid.Data.Xlsx.XlsxPivotTable.operator !=(ExGrid.Data.Xlsx.XlsxPivotTable? left, ExGrid.Data.Xlsx.XlsxPivotTable? right) -> bool
+static ExGrid.Data.Xlsx.XlsxPivotTable.operator ==(ExGrid.Data.Xlsx.XlsxPivotTable? left, ExGrid.Data.Xlsx.XlsxPivotTable? right) -> bool
 static ExGrid.Data.Xlsx.XlsxRowRun.operator !=(ExGrid.Data.Xlsx.XlsxRowRun? left, ExGrid.Data.Xlsx.XlsxRowRun? right) -> bool
 static ExGrid.Data.Xlsx.XlsxRowRun.operator ==(ExGrid.Data.Xlsx.XlsxRowRun? left, ExGrid.Data.Xlsx.XlsxRowRun? right) -> bool
 static ExGrid.Data.Xlsx.XlsxValueFilter.operator !=(ExGrid.Data.Xlsx.XlsxValueFilter? left, ExGrid.Data.Xlsx.XlsxValueFilter? right) -> bool

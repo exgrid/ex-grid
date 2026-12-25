@@ -608,6 +608,12 @@ export interface XlsxPerson {
 }
 
 // @public
+export interface XlsxPivotTable {
+    readonly cache: string;
+    readonly definition: string;
+}
+
+// @public
 export interface XlsxPlace {
     readonly cell?: string | undefined;
     readonly part?: string | undefined;
@@ -760,6 +766,7 @@ export interface XlsxSheetWriter {
     addConditionalFormat(format: XlsxConditionalFormat): void;
     addDataValidation(validation: XlsxDataValidation): void;
     addNote(note: XlsxNote): void;
+    addPivotTable(table: XlsxPivotTable): void;
     addTable(table: XlsxTable): void;
     autoFilter(filter: XlsxAutoFilter): void;
     flush(): Promise<void>;

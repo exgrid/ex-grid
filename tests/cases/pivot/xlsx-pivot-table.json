@@ -1,0 +1,1331 @@
+{
+  "about": "A Pivot Report written to .xlsx as a PivotTable of Excel's own over its records (ADR-0889): the PivotTable's definition and its cache's, the cells under it, the records' sheet and Table, what is said not to be carried, and the refusals. A case is answered by the counts, what was not carried and the parts it holds (the two parts of the PivotTable where it names none), or by how the write was refused. The answers are ExPivot.Xlsx's.",
+  "kind": "pivotTableXlsx",
+  "data": "sales",
+  "locale": "en-US",
+  "words": "english",
+  "cases": [
+    {
+      "name": "ADR-0889 §1: a PivotTable stands over the report's cells, and the records stand on a sheet of their own as the Table it reads",
+      "holds": [
+        "xl/pivotCache/pivotCacheDefinition1.xml",
+        "xl/pivotTables/pivotTable1.xml",
+        "xl/pivotTables/_rels/pivotTable1.xml.rels",
+        "xl/worksheets/_rels/sheet1.xml.rels",
+        "xl/worksheets/_rels/sheet2.xml.rels",
+        "xl/workbook.xml",
+        "xl/_rels/workbook.xml.rels",
+        "[Content_Types].xml",
+        "xl/worksheets/sheet1.xml",
+        "xl/worksheets/sheet2.xml",
+        "xl/tables/table1.xml",
+        "xl/styles.xml",
+        "xl/sharedStrings.xml"
+      ],
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          },
+          {
+            "field": "Product"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "numberFormat": "N2"
+          }
+        ]
+      },
+      "expect": {
+        "rowCount": 11,
+        "columnCount": 2,
+        "recordCount": 7,
+        "notCarried": [],
+        "fieldsNotCarried": [],
+        "parts": [
+          [
+            "xl/worksheets/sheet1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\"><pane xSplit=\"1\" ySplit=\"1\" topLeftCell=\"B2\" activePane=\"bottomRight\" state=\"frozen\" /><selection pane=\"bottomRight\" /></sheetView></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><cols><col min=\"1\" max=\"1\" width=\"13\" customWidth=\"1\" bestFit=\"1\" /><col min=\"2\" max=\"2\" width=\"15\" customWidth=\"1\" bestFit=\"1\" /></cols><sheetData><row r=\"1\"><c r=\"A1\" s=\"1\" t=\"s\"><v>0</v></c><c r=\"B1\" s=\"1\" t=\"s\"><v>1</v></c></row><row r=\"2\"><c r=\"A2\" s=\"1\" t=\"s\"><v>2</v></c><c r=\"B2\" s=\"2\"><v>180</v></c></row><row r=\"3\"><c r=\"A3\" s=\"3\" t=\"s\"><v>3</v></c><c r=\"B3\" s=\"4\"><v>130</v></c></row><row r=\"4\"><c r=\"A4\" s=\"3\" t=\"s\"><v>4</v></c><c r=\"B4\" s=\"4\"><v>50</v></c></row><row r=\"5\"><c r=\"A5\" s=\"1\" t=\"s\"><v>5</v></c><c r=\"B5\" s=\"2\"><v>10</v></c></row><row r=\"6\"><c r=\"A6\" s=\"3\" t=\"s\"><v>4</v></c><c r=\"B6\" s=\"4\"><v>10</v></c></row><row r=\"7\"><c r=\"A7\" s=\"1\" t=\"s\"><v>6</v></c><c r=\"B7\" s=\"2\"><v>90</v></c></row><row r=\"8\"><c r=\"A8\" s=\"3\" t=\"s\"><v>3</v></c><c r=\"B8\" s=\"4\"><v>70</v></c></row><row r=\"9\"><c r=\"A9\" s=\"3\" t=\"s\"><v>7</v></c><c r=\"B9\" s=\"4\"><v>20</v></c></row><row r=\"10\"><c r=\"A10\" s=\"1\" t=\"s\"><v>8</v></c><c r=\"B10\" s=\"2\"><v>5</v></c></row><row r=\"11\"><c r=\"A11\" s=\"3\" t=\"s\"><v>7</v></c><c r=\"B11\" s=\"4\"><v>5</v></c></row><row r=\"12\"><c r=\"A12\" s=\"1\" t=\"s\"><v>9</v></c><c r=\"B12\" s=\"2\"><v>285</v></c></row></sheetData></worksheet>"
+          ],
+          [
+            "xl/worksheets/sheet2.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><selection pane=\"bottomLeft\" /></sheetView></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><cols><col min=\"1\" max=\"1\" width=\"12\" customWidth=\"1\" /><col min=\"2\" max=\"2\" width=\"12\" customWidth=\"1\" /><col min=\"3\" max=\"3\" width=\"12\" customWidth=\"1\" /><col min=\"4\" max=\"4\" width=\"12\" customWidth=\"1\" /><col min=\"5\" max=\"5\" width=\"12\" customWidth=\"1\" /><col min=\"6\" max=\"6\" width=\"12\" customWidth=\"1\" /></cols><sheetData><row r=\"1\"><c r=\"A1\" s=\"1\" t=\"s\"><v>10</v></c><c r=\"B1\" s=\"1\" t=\"s\"><v>11</v></c><c r=\"C1\" s=\"1\" t=\"s\"><v>12</v></c><c r=\"D1\" s=\"1\" t=\"s\"><v>13</v></c><c r=\"E1\" s=\"1\" t=\"s\"><v>14</v></c><c r=\"F1\" s=\"1\" t=\"s\"><v>15</v></c></row><row r=\"2\"><c r=\"A2\" t=\"s\"><v>2</v></c><c r=\"B2\" t=\"s\"><v>3</v></c><c r=\"C2\" s=\"5\"><v>46032</v></c><c r=\"D2\"><v>100</v></c><c r=\"E2\"><v>10</v></c><c r=\"F2\" t=\"b\"><v>1</v></c></row><row r=\"3\"><c r=\"A3\" t=\"s\"><v>2</v></c><c r=\"B3\" t=\"s\"><v>4</v></c><c r=\"C3\" s=\"5\"><v>46034</v></c><c r=\"D3\"><v>50</v></c><c r=\"E3\"><v>5</v></c><c r=\"F3\" t=\"b\"><v>0</v></c></row><row r=\"4\"><c r=\"A4\" t=\"s\"><v>2</v></c><c r=\"B4\" t=\"s\"><v>3</v></c><c r=\"C4\" s=\"5\"><v>46056</v></c><c r=\"D4\"><v>30</v></c><c r=\"E4\"><v>3</v></c><c r=\"F4\" t=\"b\"><v>1</v></c></row><row r=\"5\"><c r=\"A5\" t=\"s\"><v>6</v></c><c r=\"B5\" t=\"s\"><v>3</v></c><c r=\"C5\" s=\"5\"><v>46042</v></c><c r=\"D5\"><v>70</v></c><c r=\"E5\"><v>7</v></c><c r=\"F5\" t=\"b\"><v>0</v></c></row><row r=\"6\"><c r=\"A6\" t=\"s\"><v>6</v></c><c r=\"B6\" t=\"s\"><v>7</v></c><c r=\"C6\" s=\"5\"><v>46068</v></c><c r=\"D6\"><v>20</v></c><c r=\"E6\"><v>2</v></c><c r=\"F6\" t=\"b\"><v>1</v></c></row><row r=\"7\"><c r=\"A7\" t=\"s\"><v>5</v></c><c r=\"B7\" t=\"s\"><v>4</v></c><c r=\"C7\" s=\"5\"><v>46071</v></c><c r=\"D7\"><v>10</v></c><c r=\"E7\"><v>1</v></c><c r=\"F7\" t=\"b\"><v>0</v></c></row><row r=\"8\"><c r=\"B8\" t=\"s\"><v>7</v></c><c r=\"C8\" s=\"5\"><v>46082</v></c><c r=\"D8\"><v>5</v></c><c r=\"E8\"><v>1</v></c><c r=\"F8\" t=\"b\"><v>1</v></c></row></sheetData><tableParts count=\"1\"><tablePart r:id=\"rId1\" /></tableParts></worksheet>"
+          ],
+          [
+            "xl/sharedStrings.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><sst count=\"32\" uniqueCount=\"16\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><si><t>Row Labels</t></si><si><t>Sum of Amount</t></si><si><t>East</t></si><si><t>Apples</t></si><si><t>Pears</t></si><si><t>North</t></si><si><t>West</t></si><si><t>Plums</t></si><si><t>(blank)</t></si><si><t>Grand Total</t></si><si><t>Region</t></si><si><t>Product</t></si><si><t>Date</t></si><si><t>Amount</t></si><si><t>Quantity</t></si><si><t>Online</t></si></sst>"
+          ],
+          [
+            "xl/styles.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><numFmts count=\"1\"><numFmt numFmtId=\"164\" formatCode=\"#,##0.00\" /></numFmts><fonts count=\"2\"><font><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font><font><b /><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\" /></fill><fill><patternFill patternType=\"gray125\" /></fill></fills><borders count=\"1\"><border><left /><right /><top /><bottom /><diagonal /></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs><cellXfs count=\"7\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" /><xf numFmtId=\"164\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" /><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyAlignment=\"1\"><alignment horizontal=\"left\" indent=\"1\" /></xf><xf numFmtId=\"164\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" /><xf numFmtId=\"14\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" /><xf numFmtId=\"22\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" /></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles></styleSheet>"
+          ],
+          [
+            "xl/tables/table1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><table id=\"1\" name=\"PivotData\" displayName=\"PivotData\" ref=\"A1:F8\" totalsRowShown=\"0\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><autoFilter ref=\"A1:F8\" /><tableColumns count=\"6\"><tableColumn id=\"1\" name=\"Region\" /><tableColumn id=\"2\" name=\"Product\" /><tableColumn id=\"3\" name=\"Date\" /><tableColumn id=\"4\" name=\"Amount\" /><tableColumn id=\"5\" name=\"Quantity\" /><tableColumn id=\"6\" name=\"Online\" /></tableColumns><tableStyleInfo name=\"TableStyleMedium2\" showFirstColumn=\"0\" showLastColumn=\"0\" showRowStripes=\"1\" showColumnStripes=\"0\" /></table>"
+          ],
+          [
+            "xl/pivotCache/pivotCacheDefinition1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotCacheDefinition saveData=\"0\" refreshOnLoad=\"1\" refreshedBy=\"ExPivot\" createdVersion=\"6\" refreshedVersion=\"6\" minRefreshableVersion=\"3\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><cacheSource type=\"worksheet\"><worksheetSource name=\"PivotData\" /></cacheSource><cacheFields count=\"6\"><cacheField name=\"Region\" numFmtId=\"0\"><sharedItems containsBlank=\"1\" count=\"4\"><s v=\"East\" /><s v=\"North\" /><s v=\"West\" /><m /></sharedItems></cacheField><cacheField name=\"Product\" numFmtId=\"0\"><sharedItems count=\"3\"><s v=\"Apples\" /><s v=\"Pears\" /><s v=\"Plums\" /></sharedItems></cacheField><cacheField name=\"Date\" numFmtId=\"14\"><sharedItems /></cacheField><cacheField name=\"Amount\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Quantity\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Online\" numFmtId=\"0\"><sharedItems /></cacheField></cacheFields></pivotCacheDefinition>"
+          ],
+          [
+            "xl/pivotTables/pivotTable1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotTableDefinition name=\"PivotTable1\" cacheId=\"1\" applyNumberFormats=\"0\" applyBorderFormats=\"0\" applyFontFormats=\"0\" applyPatternFormats=\"0\" applyAlignmentFormats=\"0\" applyWidthHeightFormats=\"1\" dataCaption=\"Values\" grandTotalCaption=\"Grand Total\" updatedVersion=\"6\" minRefreshableVersion=\"3\" useAutoFormatting=\"1\" itemPrintTitles=\"1\" createdVersion=\"6\" indent=\"0\" outline=\"1\" outlineData=\"1\" multipleFieldFilters=\"0\" rowHeaderCaption=\"Row Labels\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><location ref=\"A1:B12\" firstHeaderRow=\"1\" firstDataRow=\"1\" firstDataCol=\"1\" /><pivotFields count=\"6\"><pivotField axis=\"axisRow\" showAll=\"0\" sortType=\"ascending\"><items count=\"5\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item x=\"3\" /><item t=\"default\" /></items></pivotField><pivotField axis=\"axisRow\" showAll=\"0\" sortType=\"ascending\"><items count=\"4\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item t=\"default\" /></items></pivotField><pivotField numFmtId=\"14\" showAll=\"0\" /><pivotField dataField=\"1\" showAll=\"0\" /><pivotField showAll=\"0\" /><pivotField showAll=\"0\" /></pivotFields><rowFields count=\"2\"><field x=\"0\" /><field x=\"1\" /></rowFields><dataFields count=\"1\"><dataField name=\"Sum of Amount\" fld=\"3\" baseField=\"0\" baseItem=\"0\" numFmtId=\"164\" /></dataFields><pivotTableStyleInfo name=\"PivotStyleLight16\" showRowHeaders=\"1\" showColHeaders=\"1\" showRowStripes=\"0\" showColStripes=\"0\" showLastColumn=\"1\" /></pivotTableDefinition>"
+          ],
+          [
+            "xl/pivotTables/_rels/pivotTable1.xml.rels",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/pivotCacheDefinition\" Target=\"../pivotCache/pivotCacheDefinition1.xml\" /></Relationships>"
+          ],
+          [
+            "xl/worksheets/_rels/sheet2.xml.rels",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/table\" Target=\"../tables/table1.xml\" /></Relationships>"
+          ],
+          [
+            "xl/worksheets/_rels/sheet1.xml.rels",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/pivotTable\" Target=\"../pivotTables/pivotTable1.xml\" /></Relationships>"
+          ],
+          [
+            "xl/workbook.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><workbook xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><bookViews><workbookView /></bookViews><sheets><sheet name=\"Pivot Report\" sheetId=\"1\" r:id=\"rId1\" /><sheet name=\"Data\" sheetId=\"2\" r:id=\"rId2\" /></sheets><calcPr calcId=\"191029\" /><pivotCaches><pivotCache cacheId=\"1\" r:id=\"rId5\" /></pivotCaches></workbook>"
+          ],
+          [
+            "xl/_rels/workbook.xml.rels",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\" /><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet2.xml\" /><Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\" /><Relationship Id=\"rId4\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings\" Target=\"sharedStrings.xml\" /><Relationship Id=\"rId5\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/pivotCacheDefinition\" Target=\"pivotCache/pivotCacheDefinition1.xml\" /></Relationships>"
+          ],
+          [
+            "[Content_Types].xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\" /><Default Extension=\"xml\" ContentType=\"application/xml\" /><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\" /><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\" /><Override PartName=\"/xl/worksheets/sheet2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\" /><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\" /><Override PartName=\"/xl/sharedStrings.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml\" /><Override PartName=\"/xl/tables/table1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml\" /><Override PartName=\"/xl/pivotCache/pivotCacheDefinition1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.pivotCacheDefinition+xml\" /><Override PartName=\"/xl/pivotTables/pivotTable1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.pivotTable+xml\" /></Types>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-0889 §3: report filters say one Item by its place, or the Items they hide, and a column field's header has Excel's line above it",
+      "holds": [
+        "xl/pivotCache/pivotCacheDefinition1.xml",
+        "xl/pivotTables/pivotTable1.xml",
+        "xl/worksheets/sheet1.xml"
+      ],
+      "layout": {
+        "filters": [
+          {
+            "field": "Online",
+            "hiddenItems": [
+              {
+                "kind": "boolean",
+                "value": "FALSE"
+              }
+            ]
+          },
+          {
+            "field": "Region",
+            "hiddenItems": [
+              {
+                "kind": "text",
+                "value": "East"
+              }
+            ]
+          }
+        ],
+        "rows": [
+          {
+            "field": "Product"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Date"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum"
+          }
+        ]
+      },
+      "expect": {
+        "rowCount": 2,
+        "columnCount": 4,
+        "recordCount": 7,
+        "notCarried": [],
+        "fieldsNotCarried": [],
+        "parts": [
+          [
+            "xl/worksheets/sheet1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\"><pane xSplit=\"1\" ySplit=\"5\" topLeftCell=\"B6\" activePane=\"bottomRight\" state=\"frozen\" /><selection pane=\"bottomRight\" /></sheetView></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><cols><col min=\"1\" max=\"1\" width=\"15\" customWidth=\"1\" bestFit=\"1\" /><col min=\"2\" max=\"2\" width=\"18\" customWidth=\"1\" bestFit=\"1\" /><col min=\"3\" max=\"3\" width=\"10\" customWidth=\"1\" bestFit=\"1\" /><col min=\"4\" max=\"4\" width=\"13\" customWidth=\"1\" bestFit=\"1\" /></cols><sheetData><row r=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\" t=\"s\"><v>1</v></c></row><row r=\"2\"><c r=\"A2\" t=\"s\"><v>2</v></c><c r=\"B2\" t=\"s\"><v>3</v></c></row><row r=\"4\"><c r=\"A4\" s=\"1\" t=\"s\"><v>4</v></c></row><row r=\"5\"><c r=\"A5\" s=\"1\" t=\"s\"><v>5</v></c><c r=\"B5\" s=\"1\" t=\"s\"><v>6</v></c><c r=\"C5\" s=\"1\" t=\"s\"><v>7</v></c><c r=\"D5\" s=\"1\" t=\"s\"><v>8</v></c></row><row r=\"6\"><c r=\"A6\" t=\"s\"><v>9</v></c><c r=\"B6\"><v>20</v></c><c r=\"C6\"><v>5</v></c><c r=\"D6\"><v>25</v></c></row><row r=\"7\"><c r=\"A7\" s=\"1\" t=\"s\"><v>8</v></c><c r=\"B7\" s=\"1\"><v>20</v></c><c r=\"C7\" s=\"1\"><v>5</v></c><c r=\"D7\" s=\"1\"><v>25</v></c></row></sheetData></worksheet>"
+          ],
+          [
+            "xl/pivotCache/pivotCacheDefinition1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotCacheDefinition saveData=\"0\" refreshOnLoad=\"1\" refreshedBy=\"ExPivot\" createdVersion=\"6\" refreshedVersion=\"6\" minRefreshableVersion=\"3\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><cacheSource type=\"worksheet\"><worksheetSource name=\"PivotData\" /></cacheSource><cacheFields count=\"6\"><cacheField name=\"Region\" numFmtId=\"0\"><sharedItems containsBlank=\"1\" count=\"4\"><s v=\"East\" /><s v=\"North\" /><s v=\"West\" /><m /></sharedItems></cacheField><cacheField name=\"Product\" numFmtId=\"0\"><sharedItems count=\"3\"><s v=\"Apples\" /><s v=\"Pears\" /><s v=\"Plums\" /></sharedItems></cacheField><cacheField name=\"Date\" numFmtId=\"14\"><sharedItems containsSemiMixedTypes=\"0\" containsNonDate=\"0\" containsDate=\"1\" containsString=\"0\" minDate=\"2026-01-10T00:00:00\" maxDate=\"2026-03-01T00:00:00\" count=\"7\"><d v=\"2026-01-10T00:00:00\" /><d v=\"2026-01-12T00:00:00\" /><d v=\"2026-01-20T00:00:00\" /><d v=\"2026-02-03T00:00:00\" /><d v=\"2026-02-15T00:00:00\" /><d v=\"2026-02-18T00:00:00\" /><d v=\"2026-03-01T00:00:00\" /></sharedItems></cacheField><cacheField name=\"Amount\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Quantity\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Online\" numFmtId=\"0\"><sharedItems count=\"2\"><b v=\"0\" /><b v=\"1\" /></sharedItems></cacheField></cacheFields></pivotCacheDefinition>"
+          ],
+          [
+            "xl/pivotTables/pivotTable1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotTableDefinition name=\"PivotTable1\" cacheId=\"1\" applyNumberFormats=\"0\" applyBorderFormats=\"0\" applyFontFormats=\"0\" applyPatternFormats=\"0\" applyAlignmentFormats=\"0\" applyWidthHeightFormats=\"1\" dataCaption=\"Values\" grandTotalCaption=\"Grand Total\" updatedVersion=\"6\" minRefreshableVersion=\"3\" useAutoFormatting=\"1\" itemPrintTitles=\"1\" createdVersion=\"6\" indent=\"0\" outline=\"1\" outlineData=\"1\" multipleFieldFilters=\"0\" rowHeaderCaption=\"Row Labels\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><location ref=\"A4:D7\" firstHeaderRow=\"1\" firstDataRow=\"2\" firstDataCol=\"1\" rowPageCount=\"2\" colPageCount=\"1\" /><pivotFields count=\"6\"><pivotField axis=\"axisPage\" multipleItemSelectionAllowed=\"1\" showAll=\"0\" sortType=\"ascending\"><items count=\"5\"><item h=\"1\" x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item x=\"3\" /><item t=\"default\" /></items></pivotField><pivotField axis=\"axisRow\" showAll=\"0\" sortType=\"ascending\"><items count=\"4\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item t=\"default\" /></items></pivotField><pivotField axis=\"axisCol\" numFmtId=\"14\" showAll=\"0\" sortType=\"ascending\"><items count=\"8\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item x=\"3\" /><item x=\"4\" /><item x=\"5\" /><item x=\"6\" /><item t=\"default\" /></items></pivotField><pivotField dataField=\"1\" showAll=\"0\" /><pivotField showAll=\"0\" /><pivotField axis=\"axisPage\" showAll=\"0\" sortType=\"ascending\"><items count=\"3\"><item x=\"0\" /><item x=\"1\" /><item t=\"default\" /></items></pivotField></pivotFields><rowFields count=\"1\"><field x=\"1\" /></rowFields><colFields count=\"1\"><field x=\"2\" /></colFields><pageFields count=\"2\"><pageField fld=\"5\" item=\"1\" hier=\"-1\" /><pageField fld=\"0\" hier=\"-1\" /></pageFields><dataFields count=\"1\"><dataField name=\"Sum of Amount\" fld=\"3\" baseField=\"0\" baseItem=\"0\" /></dataFields><pivotTableStyleInfo name=\"PivotStyleLight16\" showRowHeaders=\"1\" showColHeaders=\"1\" showRowStripes=\"0\" showColStripes=\"0\" showLastColumn=\"1\" /></pivotTableDefinition>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-0889 §3: several Value Fields stand in Columns, at the place Σ Values has",
+      "holds": [
+        "xl/pivotCache/pivotCacheDefinition1.xml",
+        "xl/pivotTables/pivotTable1.xml",
+        "xl/worksheets/sheet1.xml"
+      ],
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Product"
+          }
+        ],
+        "valuesPosition": 0,
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum"
+          },
+          {
+            "field": "Quantity",
+            "aggregation": "average",
+            "numberFormat": "0.0"
+          }
+        ]
+      },
+      "expect": {
+        "rowCount": 5,
+        "columnCount": 9,
+        "recordCount": 7,
+        "notCarried": [],
+        "fieldsNotCarried": [],
+        "parts": [
+          [
+            "xl/worksheets/sheet1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\"><pane xSplit=\"1\" ySplit=\"3\" topLeftCell=\"B4\" activePane=\"bottomRight\" state=\"frozen\" /><selection pane=\"bottomRight\" /></sheetView></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><cols><col min=\"1\" max=\"1\" width=\"13\" customWidth=\"1\" bestFit=\"1\" /><col min=\"2\" max=\"2\" width=\"8\" customWidth=\"1\" bestFit=\"1\" /><col min=\"3\" max=\"3\" width=\"7\" customWidth=\"1\" bestFit=\"1\" /><col min=\"4\" max=\"4\" width=\"7\" customWidth=\"1\" bestFit=\"1\" /><col min=\"5\" max=\"5\" width=\"9\" customWidth=\"1\" bestFit=\"1\" /><col min=\"6\" max=\"6\" width=\"9\" customWidth=\"1\" bestFit=\"1\" /><col min=\"7\" max=\"7\" width=\"9\" customWidth=\"1\" bestFit=\"1\" /><col min=\"8\" max=\"8\" width=\"21\" customWidth=\"1\" bestFit=\"1\" /><col min=\"9\" max=\"9\" width=\"27\" customWidth=\"1\" bestFit=\"1\" /></cols><sheetData><row r=\"2\"><c r=\"B2\" s=\"1\" t=\"s\"><v>0</v></c><c r=\"E2\" s=\"1\" t=\"s\"><v>1</v></c></row><row r=\"3\"><c r=\"A3\" s=\"1\" t=\"s\"><v>2</v></c><c r=\"B3\" s=\"1\" t=\"s\"><v>3</v></c><c r=\"C3\" s=\"1\" t=\"s\"><v>4</v></c><c r=\"D3\" s=\"1\" t=\"s\"><v>5</v></c><c r=\"E3\" s=\"1\" t=\"s\"><v>3</v></c><c r=\"F3\" s=\"1\" t=\"s\"><v>4</v></c><c r=\"G3\" s=\"1\" t=\"s\"><v>5</v></c><c r=\"H3\" s=\"1\" t=\"s\"><v>6</v></c><c r=\"I3\" s=\"1\" t=\"s\"><v>7</v></c></row><row r=\"4\"><c r=\"A4\" t=\"s\"><v>8</v></c><c r=\"B4\"><v>130</v></c><c r=\"C4\"><v>50</v></c><c r=\"E4\" s=\"2\"><v>6.5</v></c><c r=\"F4\" s=\"2\"><v>5</v></c><c r=\"H4\"><v>180</v></c><c r=\"I4\" s=\"2\"><v>6</v></c></row><row r=\"5\"><c r=\"A5\" t=\"s\"><v>9</v></c><c r=\"C5\"><v>10</v></c><c r=\"F5\" s=\"2\"><v>1</v></c><c r=\"H5\"><v>10</v></c><c r=\"I5\" s=\"2\"><v>1</v></c></row><row r=\"6\"><c r=\"A6\" t=\"s\"><v>10</v></c><c r=\"B6\"><v>70</v></c><c r=\"D6\"><v>20</v></c><c r=\"E6\" s=\"2\"><v>7</v></c><c r=\"G6\" s=\"2\"><v>2</v></c><c r=\"H6\"><v>90</v></c><c r=\"I6\" s=\"2\"><v>4.5</v></c></row><row r=\"7\"><c r=\"A7\" t=\"s\"><v>11</v></c><c r=\"D7\"><v>5</v></c><c r=\"G7\" s=\"2\"><v>1</v></c><c r=\"H7\"><v>5</v></c><c r=\"I7\" s=\"2\"><v>1</v></c></row><row r=\"8\"><c r=\"A8\" s=\"1\" t=\"s\"><v>12</v></c><c r=\"B8\" s=\"1\"><v>200</v></c><c r=\"C8\" s=\"1\"><v>60</v></c><c r=\"D8\" s=\"1\"><v>25</v></c><c r=\"E8\" s=\"3\"><v>6.6666666666666666666666666667</v></c><c r=\"F8\" s=\"3\"><v>3</v></c><c r=\"G8\" s=\"3\"><v>1.5</v></c><c r=\"H8\" s=\"1\"><v>285</v></c><c r=\"I8\" s=\"3\"><v>4.1428571428571428571428571429</v></c></row></sheetData></worksheet>"
+          ],
+          [
+            "xl/pivotCache/pivotCacheDefinition1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotCacheDefinition saveData=\"0\" refreshOnLoad=\"1\" refreshedBy=\"ExPivot\" createdVersion=\"6\" refreshedVersion=\"6\" minRefreshableVersion=\"3\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><cacheSource type=\"worksheet\"><worksheetSource name=\"PivotData\" /></cacheSource><cacheFields count=\"6\"><cacheField name=\"Region\" numFmtId=\"0\"><sharedItems containsBlank=\"1\" count=\"4\"><s v=\"East\" /><s v=\"North\" /><s v=\"West\" /><m /></sharedItems></cacheField><cacheField name=\"Product\" numFmtId=\"0\"><sharedItems count=\"3\"><s v=\"Apples\" /><s v=\"Pears\" /><s v=\"Plums\" /></sharedItems></cacheField><cacheField name=\"Date\" numFmtId=\"14\"><sharedItems /></cacheField><cacheField name=\"Amount\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Quantity\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Online\" numFmtId=\"0\"><sharedItems /></cacheField></cacheFields></pivotCacheDefinition>"
+          ],
+          [
+            "xl/pivotTables/pivotTable1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotTableDefinition name=\"PivotTable1\" cacheId=\"1\" dataPosition=\"0\" applyNumberFormats=\"0\" applyBorderFormats=\"0\" applyFontFormats=\"0\" applyPatternFormats=\"0\" applyAlignmentFormats=\"0\" applyWidthHeightFormats=\"1\" dataCaption=\"Values\" grandTotalCaption=\"Grand Total\" updatedVersion=\"6\" minRefreshableVersion=\"3\" useAutoFormatting=\"1\" itemPrintTitles=\"1\" createdVersion=\"6\" indent=\"0\" outline=\"1\" outlineData=\"1\" multipleFieldFilters=\"0\" rowHeaderCaption=\"Row Labels\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><location ref=\"A1:I8\" firstHeaderRow=\"1\" firstDataRow=\"3\" firstDataCol=\"1\" /><pivotFields count=\"6\"><pivotField axis=\"axisRow\" showAll=\"0\" sortType=\"ascending\"><items count=\"5\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item x=\"3\" /><item t=\"default\" /></items></pivotField><pivotField axis=\"axisCol\" showAll=\"0\" sortType=\"ascending\"><items count=\"4\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item t=\"default\" /></items></pivotField><pivotField numFmtId=\"14\" showAll=\"0\" /><pivotField dataField=\"1\" showAll=\"0\" /><pivotField dataField=\"1\" showAll=\"0\" /><pivotField showAll=\"0\" /></pivotFields><rowFields count=\"1\"><field x=\"0\" /></rowFields><colFields count=\"2\"><field x=\"-2\" /><field x=\"1\" /></colFields><dataFields count=\"2\"><dataField name=\"Sum of Amount\" fld=\"3\" baseField=\"0\" baseItem=\"0\" /><dataField name=\"Average of Quantity\" fld=\"4\" subtotal=\"average\" baseField=\"0\" baseItem=\"0\" numFmtId=\"164\" /></dataFields><pivotTableStyleInfo name=\"PivotStyleLight16\" showRowHeaders=\"1\" showColHeaders=\"1\" showRowStripes=\"0\" showColStripes=\"0\" showLastColumn=\"1\" /></pivotTableDefinition>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-0889 §3: several Value Fields with no column field start on the header's first row",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum"
+          },
+          {
+            "field": "Amount",
+            "aggregation": "count"
+          }
+        ]
+      },
+      "expect": {
+        "rowCount": 5,
+        "columnCount": 3,
+        "recordCount": 7,
+        "notCarried": [],
+        "fieldsNotCarried": [],
+        "parts": [
+          [
+            "xl/pivotCache/pivotCacheDefinition1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotCacheDefinition saveData=\"0\" refreshOnLoad=\"1\" refreshedBy=\"ExPivot\" createdVersion=\"6\" refreshedVersion=\"6\" minRefreshableVersion=\"3\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><cacheSource type=\"worksheet\"><worksheetSource name=\"PivotData\" /></cacheSource><cacheFields count=\"6\"><cacheField name=\"Region\" numFmtId=\"0\"><sharedItems containsBlank=\"1\" count=\"4\"><s v=\"East\" /><s v=\"North\" /><s v=\"West\" /><m /></sharedItems></cacheField><cacheField name=\"Product\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Date\" numFmtId=\"14\"><sharedItems /></cacheField><cacheField name=\"Amount\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Quantity\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Online\" numFmtId=\"0\"><sharedItems /></cacheField></cacheFields></pivotCacheDefinition>"
+          ],
+          [
+            "xl/pivotTables/pivotTable1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotTableDefinition name=\"PivotTable1\" cacheId=\"1\" applyNumberFormats=\"0\" applyBorderFormats=\"0\" applyFontFormats=\"0\" applyPatternFormats=\"0\" applyAlignmentFormats=\"0\" applyWidthHeightFormats=\"1\" dataCaption=\"Values\" grandTotalCaption=\"Grand Total\" updatedVersion=\"6\" minRefreshableVersion=\"3\" useAutoFormatting=\"1\" itemPrintTitles=\"1\" createdVersion=\"6\" indent=\"0\" outline=\"1\" outlineData=\"1\" multipleFieldFilters=\"0\" rowHeaderCaption=\"Row Labels\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><location ref=\"A1:C6\" firstHeaderRow=\"0\" firstDataRow=\"1\" firstDataCol=\"1\" /><pivotFields count=\"6\"><pivotField axis=\"axisRow\" showAll=\"0\" sortType=\"ascending\"><items count=\"5\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item x=\"3\" /><item t=\"default\" /></items></pivotField><pivotField showAll=\"0\" /><pivotField numFmtId=\"14\" showAll=\"0\" /><pivotField dataField=\"1\" showAll=\"0\" /><pivotField showAll=\"0\" /><pivotField showAll=\"0\" /></pivotFields><rowFields count=\"1\"><field x=\"0\" /></rowFields><colFields count=\"1\"><field x=\"-2\" /></colFields><dataFields count=\"2\"><dataField name=\"Sum of Amount\" fld=\"3\" baseField=\"0\" baseItem=\"0\" /><dataField name=\"Count of Amount\" fld=\"3\" subtotal=\"count\" baseField=\"0\" baseItem=\"0\" /></dataFields><pivotTableStyleInfo name=\"PivotStyleLight16\" showRowHeaders=\"1\" showColHeaders=\"1\" showRowStripes=\"0\" showColStripes=\"0\" showLastColumn=\"1\" /></pivotTableDefinition>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-0889 §3: Σ Values in Rows, outermost",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "valuesAxis": "rows",
+        "valuesPosition": 0,
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum"
+          },
+          {
+            "field": "Quantity",
+            "aggregation": "sum"
+          }
+        ]
+      },
+      "expect": {
+        "rowCount": 12,
+        "columnCount": 2,
+        "recordCount": 7,
+        "notCarried": [],
+        "fieldsNotCarried": [],
+        "parts": [
+          [
+            "xl/pivotCache/pivotCacheDefinition1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotCacheDefinition saveData=\"0\" refreshOnLoad=\"1\" refreshedBy=\"ExPivot\" createdVersion=\"6\" refreshedVersion=\"6\" minRefreshableVersion=\"3\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><cacheSource type=\"worksheet\"><worksheetSource name=\"PivotData\" /></cacheSource><cacheFields count=\"6\"><cacheField name=\"Region\" numFmtId=\"0\"><sharedItems containsBlank=\"1\" count=\"4\"><s v=\"East\" /><s v=\"North\" /><s v=\"West\" /><m /></sharedItems></cacheField><cacheField name=\"Product\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Date\" numFmtId=\"14\"><sharedItems /></cacheField><cacheField name=\"Amount\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Quantity\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Online\" numFmtId=\"0\"><sharedItems /></cacheField></cacheFields></pivotCacheDefinition>"
+          ],
+          [
+            "xl/pivotTables/pivotTable1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotTableDefinition name=\"PivotTable1\" cacheId=\"1\" dataOnRows=\"1\" dataPosition=\"0\" applyNumberFormats=\"0\" applyBorderFormats=\"0\" applyFontFormats=\"0\" applyPatternFormats=\"0\" applyAlignmentFormats=\"0\" applyWidthHeightFormats=\"1\" dataCaption=\"Values\" grandTotalCaption=\"Grand Total\" updatedVersion=\"6\" minRefreshableVersion=\"3\" useAutoFormatting=\"1\" itemPrintTitles=\"1\" createdVersion=\"6\" indent=\"0\" outline=\"1\" outlineData=\"1\" multipleFieldFilters=\"0\" rowHeaderCaption=\"Row Labels\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><location ref=\"A1:B13\" firstHeaderRow=\"1\" firstDataRow=\"1\" firstDataCol=\"1\" /><pivotFields count=\"6\"><pivotField axis=\"axisRow\" showAll=\"0\" sortType=\"ascending\"><items count=\"5\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item x=\"3\" /><item t=\"default\" /></items></pivotField><pivotField showAll=\"0\" /><pivotField numFmtId=\"14\" showAll=\"0\" /><pivotField dataField=\"1\" showAll=\"0\" /><pivotField dataField=\"1\" showAll=\"0\" /><pivotField showAll=\"0\" /></pivotFields><rowFields count=\"2\"><field x=\"-2\" /><field x=\"0\" /></rowFields><dataFields count=\"2\"><dataField name=\"Sum of Amount\" fld=\"3\" baseField=\"0\" baseItem=\"0\" /><dataField name=\"Sum of Quantity\" fld=\"4\" baseField=\"0\" baseItem=\"0\" /></dataFields><pivotTableStyleInfo name=\"PivotStyleLight16\" showRowHeaders=\"1\" showColHeaders=\"1\" showRowStripes=\"0\" showColStripes=\"0\" showLastColumn=\"1\" /></pivotTableDefinition>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-0889 §3: the Tabular form, its labels repeated, no grand totals, a field with no subtotals, an Item collapsed",
+      "holds": [
+        "xl/pivotCache/pivotCacheDefinition1.xml",
+        "xl/pivotTables/pivotTable1.xml",
+        "xl/worksheets/sheet1.xml"
+      ],
+      "layout": {
+        "form": "tabular",
+        "repeatItemLabels": true,
+        "grandTotalRow": false,
+        "grandTotalColumn": false,
+        "rows": [
+          {
+            "field": "Region",
+            "subtotals": false,
+            "toggledItems": [
+              {
+                "kind": "text",
+                "value": "West"
+              }
+            ]
+          },
+          {
+            "field": "Product"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Online"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum"
+          }
+        ]
+      },
+      "expect": {
+        "rowCount": 5,
+        "columnCount": 4,
+        "recordCount": 7,
+        "notCarried": [],
+        "fieldsNotCarried": [],
+        "parts": [
+          [
+            "xl/worksheets/sheet1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\"><pane xSplit=\"2\" ySplit=\"2\" topLeftCell=\"C3\" activePane=\"bottomRight\" state=\"frozen\" /><selection pane=\"bottomRight\" /></sheetView></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><cols><col min=\"1\" max=\"1\" width=\"15\" customWidth=\"1\" bestFit=\"1\" /><col min=\"2\" max=\"2\" width=\"9\" customWidth=\"1\" bestFit=\"1\" /><col min=\"3\" max=\"3\" width=\"8\" customWidth=\"1\" bestFit=\"1\" /><col min=\"4\" max=\"4\" width=\"6\" customWidth=\"1\" bestFit=\"1\" /></cols><sheetData><row r=\"1\"><c r=\"A1\" s=\"1\" t=\"s\"><v>0</v></c><c r=\"C1\" s=\"1\" t=\"s\"><v>1</v></c></row><row r=\"2\"><c r=\"A2\" s=\"1\" t=\"s\"><v>2</v></c><c r=\"B2\" s=\"1\" t=\"s\"><v>3</v></c><c r=\"C2\" s=\"1\" t=\"s\"><v>4</v></c><c r=\"D2\" s=\"1\" t=\"s\"><v>5</v></c></row><row r=\"3\"><c r=\"A3\" t=\"s\"><v>6</v></c><c r=\"B3\" t=\"s\"><v>7</v></c><c r=\"D3\"><v>130</v></c></row><row r=\"4\"><c r=\"A4\" t=\"s\"><v>6</v></c><c r=\"B4\" t=\"s\"><v>8</v></c><c r=\"C4\"><v>50</v></c></row><row r=\"5\"><c r=\"A5\" t=\"s\"><v>9</v></c><c r=\"B5\" t=\"s\"><v>8</v></c><c r=\"C5\"><v>10</v></c></row><row r=\"6\"><c r=\"A6\" s=\"1\" t=\"s\"><v>10</v></c><c r=\"C6\" s=\"1\"><v>70</v></c><c r=\"D6\" s=\"1\"><v>20</v></c></row><row r=\"7\"><c r=\"A7\" t=\"s\"><v>11</v></c><c r=\"B7\" t=\"s\"><v>12</v></c><c r=\"D7\"><v>5</v></c></row></sheetData></worksheet>"
+          ],
+          [
+            "xl/pivotCache/pivotCacheDefinition1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotCacheDefinition saveData=\"0\" refreshOnLoad=\"1\" refreshedBy=\"ExPivot\" createdVersion=\"6\" refreshedVersion=\"6\" minRefreshableVersion=\"3\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><cacheSource type=\"worksheet\"><worksheetSource name=\"PivotData\" /></cacheSource><cacheFields count=\"6\"><cacheField name=\"Region\" numFmtId=\"0\"><sharedItems containsBlank=\"1\" count=\"4\"><s v=\"East\" /><s v=\"North\" /><s v=\"West\" /><m /></sharedItems></cacheField><cacheField name=\"Product\" numFmtId=\"0\"><sharedItems count=\"3\"><s v=\"Apples\" /><s v=\"Pears\" /><s v=\"Plums\" /></sharedItems></cacheField><cacheField name=\"Date\" numFmtId=\"14\"><sharedItems /></cacheField><cacheField name=\"Amount\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Quantity\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Online\" numFmtId=\"0\"><sharedItems count=\"2\"><b v=\"0\" /><b v=\"1\" /></sharedItems></cacheField></cacheFields></pivotCacheDefinition>"
+          ],
+          [
+            "xl/pivotTables/pivotTable1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotTableDefinition name=\"PivotTable1\" cacheId=\"1\" applyNumberFormats=\"0\" applyBorderFormats=\"0\" applyFontFormats=\"0\" applyPatternFormats=\"0\" applyAlignmentFormats=\"0\" applyWidthHeightFormats=\"1\" dataCaption=\"Values\" grandTotalCaption=\"Grand Total\" updatedVersion=\"6\" minRefreshableVersion=\"3\" useAutoFormatting=\"1\" rowGrandTotals=\"0\" colGrandTotals=\"0\" itemPrintTitles=\"1\" createdVersion=\"6\" indent=\"0\" compact=\"0\" compactData=\"0\" multipleFieldFilters=\"0\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><location ref=\"A1:D7\" firstHeaderRow=\"1\" firstDataRow=\"2\" firstDataCol=\"2\" /><pivotFields count=\"6\"><pivotField axis=\"axisRow\" compact=\"0\" outline=\"0\" subtotalTop=\"0\" showAll=\"0\" sortType=\"ascending\" defaultSubtotal=\"0\"><items count=\"4\"><item x=\"0\" /><item x=\"1\" /><item sd=\"0\" x=\"2\" /><item x=\"3\" /></items><extLst><ext uri=\"{2946ED86-A175-432a-8AC1-64E0C546D7DE}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:pivotField fillDownLabels=\"1\" /></ext></extLst></pivotField><pivotField axis=\"axisRow\" compact=\"0\" outline=\"0\" subtotalTop=\"0\" showAll=\"0\" sortType=\"ascending\"><items count=\"4\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item t=\"default\" /></items><extLst><ext uri=\"{2946ED86-A175-432a-8AC1-64E0C546D7DE}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:pivotField fillDownLabels=\"1\" /></ext></extLst></pivotField><pivotField compact=\"0\" numFmtId=\"14\" outline=\"0\" showAll=\"0\" /><pivotField dataField=\"1\" compact=\"0\" outline=\"0\" showAll=\"0\" /><pivotField compact=\"0\" outline=\"0\" showAll=\"0\" /><pivotField axis=\"axisCol\" compact=\"0\" outline=\"0\" subtotalTop=\"0\" showAll=\"0\" sortType=\"ascending\"><items count=\"3\"><item x=\"0\" /><item x=\"1\" /><item t=\"default\" /></items></pivotField></pivotFields><rowFields count=\"2\"><field x=\"0\" /><field x=\"1\" /></rowFields><colFields count=\"1\"><field x=\"5\" /></colFields><dataFields count=\"1\"><dataField name=\"Sum of Amount\" fld=\"3\" baseField=\"0\" baseItem=\"0\" /></dataFields><pivotTableStyleInfo name=\"PivotStyleLight16\" showRowHeaders=\"1\" showColHeaders=\"1\" showRowStripes=\"0\" showColStripes=\"0\" showLastColumn=\"1\" /></pivotTableDefinition>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-0889 §3: the Outline form with subtotals at the bottom, an empty cell's text, Items with no data",
+      "layout": {
+        "form": "outline",
+        "subtotalsAtTop": false,
+        "emptyCells": "-",
+        "rows": [
+          {
+            "field": "Region"
+          },
+          {
+            "field": "Product",
+            "showItemsWithNoData": true
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum"
+          }
+        ]
+      },
+      "expect": {
+        "rowCount": 21,
+        "columnCount": 3,
+        "recordCount": 7,
+        "notCarried": [],
+        "fieldsNotCarried": [],
+        "parts": [
+          [
+            "xl/pivotCache/pivotCacheDefinition1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotCacheDefinition saveData=\"0\" refreshOnLoad=\"1\" refreshedBy=\"ExPivot\" createdVersion=\"6\" refreshedVersion=\"6\" minRefreshableVersion=\"3\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><cacheSource type=\"worksheet\"><worksheetSource name=\"PivotData\" /></cacheSource><cacheFields count=\"6\"><cacheField name=\"Region\" numFmtId=\"0\"><sharedItems containsBlank=\"1\" count=\"4\"><s v=\"East\" /><s v=\"North\" /><s v=\"West\" /><m /></sharedItems></cacheField><cacheField name=\"Product\" numFmtId=\"0\"><sharedItems count=\"3\"><s v=\"Apples\" /><s v=\"Pears\" /><s v=\"Plums\" /></sharedItems></cacheField><cacheField name=\"Date\" numFmtId=\"14\"><sharedItems /></cacheField><cacheField name=\"Amount\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Quantity\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Online\" numFmtId=\"0\"><sharedItems /></cacheField></cacheFields></pivotCacheDefinition>"
+          ],
+          [
+            "xl/pivotTables/pivotTable1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotTableDefinition name=\"PivotTable1\" cacheId=\"1\" applyNumberFormats=\"0\" applyBorderFormats=\"0\" applyFontFormats=\"0\" applyPatternFormats=\"0\" applyAlignmentFormats=\"0\" applyWidthHeightFormats=\"1\" dataCaption=\"Values\" grandTotalCaption=\"Grand Total\" missingCaption=\"-\" updatedVersion=\"6\" minRefreshableVersion=\"3\" useAutoFormatting=\"1\" itemPrintTitles=\"1\" createdVersion=\"6\" indent=\"0\" compact=\"0\" compactData=\"0\" outline=\"1\" outlineData=\"1\" multipleFieldFilters=\"0\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><location ref=\"A1:C22\" firstHeaderRow=\"1\" firstDataRow=\"1\" firstDataCol=\"2\" /><pivotFields count=\"6\"><pivotField axis=\"axisRow\" compact=\"0\" subtotalTop=\"0\" showAll=\"0\" sortType=\"ascending\"><items count=\"5\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item x=\"3\" /><item t=\"default\" /></items></pivotField><pivotField axis=\"axisRow\" compact=\"0\" subtotalTop=\"0\" showAll=\"1\" sortType=\"ascending\"><items count=\"4\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item t=\"default\" /></items></pivotField><pivotField compact=\"0\" numFmtId=\"14\" showAll=\"0\" /><pivotField dataField=\"1\" compact=\"0\" showAll=\"0\" /><pivotField compact=\"0\" showAll=\"0\" /><pivotField compact=\"0\" showAll=\"0\" /></pivotFields><rowFields count=\"2\"><field x=\"0\" /><field x=\"1\" /></rowFields><dataFields count=\"1\"><dataField name=\"Sum of Amount\" fld=\"3\" baseField=\"0\" baseItem=\"0\" /></dataFields><pivotTableStyleInfo name=\"PivotStyleLight16\" showRowHeaders=\"1\" showColHeaders=\"1\" showRowStripes=\"0\" showColStripes=\"0\" showLastColumn=\"1\" /></pivotTableDefinition>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-0889 §3: Items ordered by a value, and by label downwards",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region",
+            "sort": {
+              "direction": "descending",
+              "byValue": 0
+            }
+          },
+          {
+            "field": "Product",
+            "sort": {
+              "direction": "descending"
+            }
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum"
+          }
+        ]
+      },
+      "expect": {
+        "rowCount": 11,
+        "columnCount": 2,
+        "recordCount": 7,
+        "notCarried": [],
+        "fieldsNotCarried": [],
+        "parts": [
+          [
+            "xl/pivotCache/pivotCacheDefinition1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotCacheDefinition saveData=\"0\" refreshOnLoad=\"1\" refreshedBy=\"ExPivot\" createdVersion=\"6\" refreshedVersion=\"6\" minRefreshableVersion=\"3\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><cacheSource type=\"worksheet\"><worksheetSource name=\"PivotData\" /></cacheSource><cacheFields count=\"6\"><cacheField name=\"Region\" numFmtId=\"0\"><sharedItems containsBlank=\"1\" count=\"4\"><s v=\"East\" /><s v=\"North\" /><s v=\"West\" /><m /></sharedItems></cacheField><cacheField name=\"Product\" numFmtId=\"0\"><sharedItems count=\"3\"><s v=\"Plums\" /><s v=\"Pears\" /><s v=\"Apples\" /></sharedItems></cacheField><cacheField name=\"Date\" numFmtId=\"14\"><sharedItems /></cacheField><cacheField name=\"Amount\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Quantity\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Online\" numFmtId=\"0\"><sharedItems /></cacheField></cacheFields></pivotCacheDefinition>"
+          ],
+          [
+            "xl/pivotTables/pivotTable1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotTableDefinition name=\"PivotTable1\" cacheId=\"1\" applyNumberFormats=\"0\" applyBorderFormats=\"0\" applyFontFormats=\"0\" applyPatternFormats=\"0\" applyAlignmentFormats=\"0\" applyWidthHeightFormats=\"1\" dataCaption=\"Values\" grandTotalCaption=\"Grand Total\" updatedVersion=\"6\" minRefreshableVersion=\"3\" useAutoFormatting=\"1\" itemPrintTitles=\"1\" createdVersion=\"6\" indent=\"0\" outline=\"1\" outlineData=\"1\" multipleFieldFilters=\"0\" rowHeaderCaption=\"Row Labels\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><location ref=\"A1:B12\" firstHeaderRow=\"1\" firstDataRow=\"1\" firstDataCol=\"1\" /><pivotFields count=\"6\"><pivotField axis=\"axisRow\" showAll=\"0\" sortType=\"descending\"><items count=\"5\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item x=\"3\" /><item t=\"default\" /></items><autoSortScope><pivotArea dataOnly=\"0\" outline=\"0\" fieldPosition=\"0\"><references count=\"1\"><reference field=\"4294967294\" count=\"1\" selected=\"0\"><x v=\"0\" /></reference></references></pivotArea></autoSortScope></pivotField><pivotField axis=\"axisRow\" showAll=\"0\" sortType=\"descending\"><items count=\"4\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item t=\"default\" /></items></pivotField><pivotField numFmtId=\"14\" showAll=\"0\" /><pivotField dataField=\"1\" showAll=\"0\" /><pivotField showAll=\"0\" /><pivotField showAll=\"0\" /></pivotFields><rowFields count=\"2\"><field x=\"0\" /><field x=\"1\" /></rowFields><dataFields count=\"1\"><dataField name=\"Sum of Amount\" fld=\"3\" baseField=\"0\" baseItem=\"0\" /></dataFields><pivotTableStyleInfo name=\"PivotStyleLight16\" showRowHeaders=\"1\" showColHeaders=\"1\" showRowStripes=\"0\" showColStripes=\"0\" showLastColumn=\"1\" /></pivotTableDefinition>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-0889 §3: each Show Values As that takes no Base Field",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Product"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "percentOfGrandTotal"
+          },
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "percentOfColumnTotal"
+          },
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "percentOfRowTotal"
+          },
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "percentOfParentRowTotal"
+          },
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "percentOfParentColumnTotal"
+          },
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "index"
+          }
+        ]
+      },
+      "expect": {
+        "rowCount": 5,
+        "columnCount": 25,
+        "recordCount": 7,
+        "notCarried": [],
+        "fieldsNotCarried": [],
+        "parts": [
+          [
+            "xl/pivotCache/pivotCacheDefinition1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotCacheDefinition saveData=\"0\" refreshOnLoad=\"1\" refreshedBy=\"ExPivot\" createdVersion=\"6\" refreshedVersion=\"6\" minRefreshableVersion=\"3\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><cacheSource type=\"worksheet\"><worksheetSource name=\"PivotData\" /></cacheSource><cacheFields count=\"6\"><cacheField name=\"Region\" numFmtId=\"0\"><sharedItems containsBlank=\"1\" count=\"4\"><s v=\"East\" /><s v=\"North\" /><s v=\"West\" /><m /></sharedItems></cacheField><cacheField name=\"Product\" numFmtId=\"0\"><sharedItems count=\"3\"><s v=\"Apples\" /><s v=\"Pears\" /><s v=\"Plums\" /></sharedItems></cacheField><cacheField name=\"Date\" numFmtId=\"14\"><sharedItems /></cacheField><cacheField name=\"Amount\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Quantity\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Online\" numFmtId=\"0\"><sharedItems /></cacheField></cacheFields></pivotCacheDefinition>"
+          ],
+          [
+            "xl/pivotTables/pivotTable1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotTableDefinition name=\"PivotTable1\" cacheId=\"1\" applyNumberFormats=\"0\" applyBorderFormats=\"0\" applyFontFormats=\"0\" applyPatternFormats=\"0\" applyAlignmentFormats=\"0\" applyWidthHeightFormats=\"1\" dataCaption=\"Values\" grandTotalCaption=\"Grand Total\" updatedVersion=\"6\" minRefreshableVersion=\"3\" useAutoFormatting=\"1\" itemPrintTitles=\"1\" createdVersion=\"6\" indent=\"0\" outline=\"1\" outlineData=\"1\" multipleFieldFilters=\"0\" rowHeaderCaption=\"Row Labels\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><location ref=\"A1:Y8\" firstHeaderRow=\"1\" firstDataRow=\"3\" firstDataCol=\"1\" /><pivotFields count=\"6\"><pivotField axis=\"axisRow\" showAll=\"0\" sortType=\"ascending\"><items count=\"5\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item x=\"3\" /><item t=\"default\" /></items></pivotField><pivotField axis=\"axisCol\" showAll=\"0\" sortType=\"ascending\"><items count=\"4\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item t=\"default\" /></items></pivotField><pivotField numFmtId=\"14\" showAll=\"0\" /><pivotField dataField=\"1\" showAll=\"0\" /><pivotField showAll=\"0\" /><pivotField showAll=\"0\" /></pivotFields><rowFields count=\"1\"><field x=\"0\" /></rowFields><colFields count=\"2\"><field x=\"1\" /><field x=\"-2\" /></colFields><dataFields count=\"6\"><dataField name=\"Sum of Amount\" fld=\"3\" showDataAs=\"percentOfTotal\" baseField=\"0\" baseItem=\"0\" numFmtId=\"164\" /><dataField name=\"Sum of Amount2\" fld=\"3\" showDataAs=\"percentOfCol\" baseField=\"0\" baseItem=\"0\" numFmtId=\"164\" /><dataField name=\"Sum of Amount3\" fld=\"3\" showDataAs=\"percentOfRow\" baseField=\"0\" baseItem=\"0\" numFmtId=\"164\" /><dataField name=\"Sum of Amount4\" fld=\"3\" baseField=\"0\" baseItem=\"0\" numFmtId=\"164\"><extLst><ext uri=\"{E15A36E0-9728-4e99-A89B-3F7291B0FE68}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:dataField pivotShowAs=\"percentOfParentRow\" /></ext></extLst></dataField><dataField name=\"Sum of Amount5\" fld=\"3\" baseField=\"0\" baseItem=\"0\" numFmtId=\"164\"><extLst><ext uri=\"{E15A36E0-9728-4e99-A89B-3F7291B0FE68}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:dataField pivotShowAs=\"percentOfParentCol\" /></ext></extLst></dataField><dataField name=\"Sum of Amount6\" fld=\"3\" showDataAs=\"index\" baseField=\"0\" baseItem=\"0\" /></dataFields><pivotTableStyleInfo name=\"PivotStyleLight16\" showRowHeaders=\"1\" showColHeaders=\"1\" showRowStripes=\"0\" showColStripes=\"0\" showLastColumn=\"1\" /></pivotTableDefinition>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-0889 §3: each Show Values As in a Base Field, against a Base Item where it takes one",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          },
+          {
+            "field": "Product"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "percentOf",
+            "baseField": "Product",
+            "baseItem": {
+              "kind": "text",
+              "value": "Pears"
+            }
+          },
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "differenceFrom",
+            "baseField": "Product",
+            "baseItem": "previous"
+          },
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "percentDifferenceFrom",
+            "baseField": "Product",
+            "baseItem": "next"
+          },
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "percentOfParentTotal",
+            "baseField": "Product"
+          },
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "runningTotalIn",
+            "baseField": "Product"
+          },
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "percentRunningTotalIn",
+            "baseField": "Product"
+          },
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "rankSmallestToLargest",
+            "baseField": "Product"
+          },
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "showValuesAs": "rankLargestToSmallest",
+            "baseField": "Product"
+          }
+        ]
+      },
+      "expect": {
+        "rowCount": 11,
+        "columnCount": 9,
+        "recordCount": 7,
+        "notCarried": [],
+        "fieldsNotCarried": [],
+        "parts": [
+          [
+            "xl/pivotCache/pivotCacheDefinition1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotCacheDefinition saveData=\"0\" refreshOnLoad=\"1\" refreshedBy=\"ExPivot\" createdVersion=\"6\" refreshedVersion=\"6\" minRefreshableVersion=\"3\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><cacheSource type=\"worksheet\"><worksheetSource name=\"PivotData\" /></cacheSource><cacheFields count=\"6\"><cacheField name=\"Region\" numFmtId=\"0\"><sharedItems containsBlank=\"1\" count=\"4\"><s v=\"East\" /><s v=\"North\" /><s v=\"West\" /><m /></sharedItems></cacheField><cacheField name=\"Product\" numFmtId=\"0\"><sharedItems count=\"3\"><s v=\"Apples\" /><s v=\"Pears\" /><s v=\"Plums\" /></sharedItems></cacheField><cacheField name=\"Date\" numFmtId=\"14\"><sharedItems /></cacheField><cacheField name=\"Amount\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Quantity\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Online\" numFmtId=\"0\"><sharedItems /></cacheField></cacheFields></pivotCacheDefinition>"
+          ],
+          [
+            "xl/pivotTables/pivotTable1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotTableDefinition name=\"PivotTable1\" cacheId=\"1\" applyNumberFormats=\"0\" applyBorderFormats=\"0\" applyFontFormats=\"0\" applyPatternFormats=\"0\" applyAlignmentFormats=\"0\" applyWidthHeightFormats=\"1\" dataCaption=\"Values\" grandTotalCaption=\"Grand Total\" updatedVersion=\"6\" minRefreshableVersion=\"3\" useAutoFormatting=\"1\" itemPrintTitles=\"1\" createdVersion=\"6\" indent=\"0\" outline=\"1\" outlineData=\"1\" multipleFieldFilters=\"0\" rowHeaderCaption=\"Row Labels\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><location ref=\"A1:I12\" firstHeaderRow=\"0\" firstDataRow=\"1\" firstDataCol=\"1\" /><pivotFields count=\"6\"><pivotField axis=\"axisRow\" showAll=\"0\" sortType=\"ascending\"><items count=\"5\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item x=\"3\" /><item t=\"default\" /></items></pivotField><pivotField axis=\"axisRow\" showAll=\"0\" sortType=\"ascending\"><items count=\"4\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item t=\"default\" /></items></pivotField><pivotField numFmtId=\"14\" showAll=\"0\" /><pivotField dataField=\"1\" showAll=\"0\" /><pivotField showAll=\"0\" /><pivotField showAll=\"0\" /></pivotFields><rowFields count=\"2\"><field x=\"0\" /><field x=\"1\" /></rowFields><colFields count=\"1\"><field x=\"-2\" /></colFields><dataFields count=\"8\"><dataField name=\"Sum of Amount\" fld=\"3\" showDataAs=\"percent\" baseField=\"1\" baseItem=\"1\" numFmtId=\"164\" /><dataField name=\"Sum of Amount2\" fld=\"3\" showDataAs=\"difference\" baseField=\"1\" baseItem=\"1048828\" /><dataField name=\"Sum of Amount3\" fld=\"3\" showDataAs=\"percentDiff\" baseField=\"1\" baseItem=\"1048829\" numFmtId=\"164\" /><dataField name=\"Sum of Amount4\" fld=\"3\" baseField=\"1\" baseItem=\"0\" numFmtId=\"164\"><extLst><ext uri=\"{E15A36E0-9728-4e99-A89B-3F7291B0FE68}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:dataField pivotShowAs=\"percentOfParent\" /></ext></extLst></dataField><dataField name=\"Sum of Amount5\" fld=\"3\" showDataAs=\"runTotal\" baseField=\"1\" baseItem=\"0\" /><dataField name=\"Sum of Amount6\" fld=\"3\" baseField=\"1\" baseItem=\"0\" numFmtId=\"164\"><extLst><ext uri=\"{E15A36E0-9728-4e99-A89B-3F7291B0FE68}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:dataField pivotShowAs=\"percentOfRunningTotal\" /></ext></extLst></dataField><dataField name=\"Sum of Amount7\" fld=\"3\" baseField=\"1\" baseItem=\"0\"><extLst><ext uri=\"{E15A36E0-9728-4e99-A89B-3F7291B0FE68}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:dataField pivotShowAs=\"rankAscending\" /></ext></extLst></dataField><dataField name=\"Sum of Amount8\" fld=\"3\" baseField=\"1\" baseItem=\"0\"><extLst><ext uri=\"{E15A36E0-9728-4e99-A89B-3F7291B0FE68}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:dataField pivotShowAs=\"rankDescending\" /></ext></extLst></dataField></dataFields><pivotTableStyleInfo name=\"PivotStyleLight16\" showRowHeaders=\"1\" showColHeaders=\"1\" showRowStripes=\"0\" showColStripes=\"0\" showLastColumn=\"1\" /></pivotTableDefinition>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-0889 §3: each Aggregation Excel has",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum"
+          },
+          {
+            "field": "Amount",
+            "aggregation": "count"
+          },
+          {
+            "field": "Amount",
+            "aggregation": "average"
+          },
+          {
+            "field": "Amount",
+            "aggregation": "max"
+          },
+          {
+            "field": "Amount",
+            "aggregation": "min"
+          },
+          {
+            "field": "Amount",
+            "aggregation": "product"
+          },
+          {
+            "field": "Amount",
+            "aggregation": "countNumbers"
+          },
+          {
+            "field": "Amount",
+            "aggregation": "stdDev"
+          },
+          {
+            "field": "Amount",
+            "aggregation": "stdDevp"
+          },
+          {
+            "field": "Amount",
+            "aggregation": "var"
+          },
+          {
+            "field": "Amount",
+            "aggregation": "varp"
+          }
+        ]
+      },
+      "expect": {
+        "rowCount": 5,
+        "columnCount": 12,
+        "recordCount": 7,
+        "notCarried": [],
+        "fieldsNotCarried": [],
+        "parts": [
+          [
+            "xl/pivotCache/pivotCacheDefinition1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotCacheDefinition saveData=\"0\" refreshOnLoad=\"1\" refreshedBy=\"ExPivot\" createdVersion=\"6\" refreshedVersion=\"6\" minRefreshableVersion=\"3\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><cacheSource type=\"worksheet\"><worksheetSource name=\"PivotData\" /></cacheSource><cacheFields count=\"6\"><cacheField name=\"Region\" numFmtId=\"0\"><sharedItems containsBlank=\"1\" count=\"4\"><s v=\"East\" /><s v=\"North\" /><s v=\"West\" /><m /></sharedItems></cacheField><cacheField name=\"Product\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Date\" numFmtId=\"14\"><sharedItems /></cacheField><cacheField name=\"Amount\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Quantity\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Online\" numFmtId=\"0\"><sharedItems /></cacheField></cacheFields></pivotCacheDefinition>"
+          ],
+          [
+            "xl/pivotTables/pivotTable1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotTableDefinition name=\"PivotTable1\" cacheId=\"1\" applyNumberFormats=\"0\" applyBorderFormats=\"0\" applyFontFormats=\"0\" applyPatternFormats=\"0\" applyAlignmentFormats=\"0\" applyWidthHeightFormats=\"1\" dataCaption=\"Values\" grandTotalCaption=\"Grand Total\" updatedVersion=\"6\" minRefreshableVersion=\"3\" useAutoFormatting=\"1\" itemPrintTitles=\"1\" createdVersion=\"6\" indent=\"0\" outline=\"1\" outlineData=\"1\" multipleFieldFilters=\"0\" rowHeaderCaption=\"Row Labels\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><location ref=\"A1:L6\" firstHeaderRow=\"0\" firstDataRow=\"1\" firstDataCol=\"1\" /><pivotFields count=\"6\"><pivotField axis=\"axisRow\" showAll=\"0\" sortType=\"ascending\"><items count=\"5\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item x=\"3\" /><item t=\"default\" /></items></pivotField><pivotField showAll=\"0\" /><pivotField numFmtId=\"14\" showAll=\"0\" /><pivotField dataField=\"1\" showAll=\"0\" /><pivotField showAll=\"0\" /><pivotField showAll=\"0\" /></pivotFields><rowFields count=\"1\"><field x=\"0\" /></rowFields><colFields count=\"1\"><field x=\"-2\" /></colFields><dataFields count=\"11\"><dataField name=\"Sum of Amount\" fld=\"3\" baseField=\"0\" baseItem=\"0\" /><dataField name=\"Count of Amount\" fld=\"3\" subtotal=\"count\" baseField=\"0\" baseItem=\"0\" /><dataField name=\"Average of Amount\" fld=\"3\" subtotal=\"average\" baseField=\"0\" baseItem=\"0\" /><dataField name=\"Max of Amount\" fld=\"3\" subtotal=\"max\" baseField=\"0\" baseItem=\"0\" /><dataField name=\"Min of Amount\" fld=\"3\" subtotal=\"min\" baseField=\"0\" baseItem=\"0\" /><dataField name=\"Product of Amount\" fld=\"3\" subtotal=\"product\" baseField=\"0\" baseItem=\"0\" /><dataField name=\"Count of Amount2\" fld=\"3\" subtotal=\"countNums\" baseField=\"0\" baseItem=\"0\" /><dataField name=\"StdDev of Amount\" fld=\"3\" subtotal=\"stdDev\" baseField=\"0\" baseItem=\"0\" /><dataField name=\"StdDevp of Amount\" fld=\"3\" subtotal=\"stdDevp\" baseField=\"0\" baseItem=\"0\" /><dataField name=\"Var of Amount\" fld=\"3\" subtotal=\"var\" baseField=\"0\" baseItem=\"0\" /><dataField name=\"Varp of Amount\" fld=\"3\" subtotal=\"varp\" baseField=\"0\" baseItem=\"0\" /></dataFields><pivotTableStyleInfo name=\"PivotStyleLight16\" showRowHeaders=\"1\" showColHeaders=\"1\" showRowStripes=\"0\" showColStripes=\"0\" showLastColumn=\"1\" /></pivotTableDefinition>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-0889 §3: Label Filters that read a part of the label, a comparison and a between",
+      "layout": {
+        "multipleFilters": true,
+        "rows": [
+          {
+            "field": "Region",
+            "labelFilter": {
+              "comparison": "doesNotContain",
+              "value": "o"
+            }
+          },
+          {
+            "field": "Product",
+            "labelFilter": {
+              "comparison": "between",
+              "value": "A",
+              "value2": "Pf"
+            }
+          }
+        ],
+        "columns": [
+          {
+            "field": "Online",
+            "labelFilter": {
+              "comparison": "beginsWith",
+              "value": "T"
+            }
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum"
+          }
+        ]
+      },
+      "expect": {
+        "rowCount": 3,
+        "columnCount": 3,
+        "recordCount": 7,
+        "notCarried": [],
+        "fieldsNotCarried": [],
+        "parts": [
+          [
+            "xl/pivotCache/pivotCacheDefinition1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotCacheDefinition saveData=\"0\" refreshOnLoad=\"1\" refreshedBy=\"ExPivot\" createdVersion=\"6\" refreshedVersion=\"6\" minRefreshableVersion=\"3\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><cacheSource type=\"worksheet\"><worksheetSource name=\"PivotData\" /></cacheSource><cacheFields count=\"6\"><cacheField name=\"Region\" numFmtId=\"0\"><sharedItems containsBlank=\"1\" count=\"4\"><s v=\"East\" /><s v=\"North\" /><s v=\"West\" /><m /></sharedItems></cacheField><cacheField name=\"Product\" numFmtId=\"0\"><sharedItems count=\"3\"><s v=\"Apples\" /><s v=\"Pears\" /><s v=\"Plums\" /></sharedItems></cacheField><cacheField name=\"Date\" numFmtId=\"14\"><sharedItems /></cacheField><cacheField name=\"Amount\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Quantity\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Online\" numFmtId=\"0\"><sharedItems count=\"2\"><b v=\"0\" /><b v=\"1\" /></sharedItems></cacheField></cacheFields></pivotCacheDefinition>"
+          ],
+          [
+            "xl/pivotTables/pivotTable1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotTableDefinition name=\"PivotTable1\" cacheId=\"1\" applyNumberFormats=\"0\" applyBorderFormats=\"0\" applyFontFormats=\"0\" applyPatternFormats=\"0\" applyAlignmentFormats=\"0\" applyWidthHeightFormats=\"1\" dataCaption=\"Values\" grandTotalCaption=\"Grand Total\" updatedVersion=\"6\" minRefreshableVersion=\"3\" useAutoFormatting=\"1\" itemPrintTitles=\"1\" createdVersion=\"6\" indent=\"0\" outline=\"1\" outlineData=\"1\" rowHeaderCaption=\"Row Labels\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><location ref=\"A1:C5\" firstHeaderRow=\"1\" firstDataRow=\"2\" firstDataCol=\"1\" /><pivotFields count=\"6\"><pivotField axis=\"axisRow\" showAll=\"0\" sortType=\"ascending\"><items count=\"5\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item x=\"3\" /><item t=\"default\" /></items></pivotField><pivotField axis=\"axisRow\" showAll=\"0\" sortType=\"ascending\"><items count=\"4\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item t=\"default\" /></items></pivotField><pivotField numFmtId=\"14\" showAll=\"0\" /><pivotField dataField=\"1\" showAll=\"0\" /><pivotField showAll=\"0\" /><pivotField axis=\"axisCol\" showAll=\"0\" sortType=\"ascending\"><items count=\"3\"><item x=\"0\" /><item x=\"1\" /><item t=\"default\" /></items></pivotField></pivotFields><rowFields count=\"2\"><field x=\"0\" /><field x=\"1\" /></rowFields><colFields count=\"1\"><field x=\"5\" /></colFields><dataFields count=\"1\"><dataField name=\"Sum of Amount\" fld=\"3\" baseField=\"0\" baseItem=\"0\" /></dataFields><pivotTableStyleInfo name=\"PivotStyleLight16\" showRowHeaders=\"1\" showColHeaders=\"1\" showRowStripes=\"0\" showColStripes=\"0\" showLastColumn=\"1\" /><filters count=\"3\"><filter fld=\"0\" type=\"captionNotContains\" evalOrder=\"-1\" id=\"1\" stringValue1=\"o\"><autoFilter ref=\"A1\"><filterColumn colId=\"0\"><customFilters><customFilter operator=\"notEqual\" val=\"*o*\" /></customFilters></filterColumn></autoFilter></filter><filter fld=\"1\" type=\"captionBetween\" evalOrder=\"-1\" id=\"2\" stringValue1=\"A\" stringValue2=\"Pf\"><autoFilter ref=\"A1\"><filterColumn colId=\"0\"><customFilters and=\"1\"><customFilter operator=\"greaterThanOrEqual\" val=\"A\" /><customFilter operator=\"lessThanOrEqual\" val=\"Pf\" /></customFilters></filterColumn></autoFilter></filter><filter fld=\"5\" type=\"captionBeginsWith\" evalOrder=\"-1\" id=\"3\" stringValue1=\"T\"><autoFilter ref=\"A1\"><filterColumn colId=\"0\"><customFilters><customFilter val=\"T*\" /></customFilters></filterColumn></autoFilter></filter></filters></pivotTableDefinition>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-0889 §3: Top 10 and a Value Filter, each naming the Value Field it reads",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region",
+            "valueFilter": {
+              "value": 1,
+              "comparison": "top",
+              "operand": 2,
+              "basis": "items"
+            }
+          },
+          {
+            "field": "Product",
+            "valueFilter": {
+              "value": 0,
+              "comparison": "notBetween",
+              "operand": 10,
+              "operand2": 20.5
+            }
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum"
+          },
+          {
+            "field": "Quantity",
+            "aggregation": "sum"
+          }
+        ]
+      },
+      "expect": {
+        "rowCount": 6,
+        "columnCount": 3,
+        "recordCount": 7,
+        "notCarried": [],
+        "fieldsNotCarried": [],
+        "parts": [
+          [
+            "xl/pivotCache/pivotCacheDefinition1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotCacheDefinition saveData=\"0\" refreshOnLoad=\"1\" refreshedBy=\"ExPivot\" createdVersion=\"6\" refreshedVersion=\"6\" minRefreshableVersion=\"3\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><cacheSource type=\"worksheet\"><worksheetSource name=\"PivotData\" /></cacheSource><cacheFields count=\"6\"><cacheField name=\"Region\" numFmtId=\"0\"><sharedItems containsBlank=\"1\" count=\"4\"><s v=\"East\" /><s v=\"North\" /><s v=\"West\" /><m /></sharedItems></cacheField><cacheField name=\"Product\" numFmtId=\"0\"><sharedItems count=\"3\"><s v=\"Apples\" /><s v=\"Pears\" /><s v=\"Plums\" /></sharedItems></cacheField><cacheField name=\"Date\" numFmtId=\"14\"><sharedItems /></cacheField><cacheField name=\"Amount\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Quantity\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Online\" numFmtId=\"0\"><sharedItems /></cacheField></cacheFields></pivotCacheDefinition>"
+          ],
+          [
+            "xl/pivotTables/pivotTable1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotTableDefinition name=\"PivotTable1\" cacheId=\"1\" applyNumberFormats=\"0\" applyBorderFormats=\"0\" applyFontFormats=\"0\" applyPatternFormats=\"0\" applyAlignmentFormats=\"0\" applyWidthHeightFormats=\"1\" dataCaption=\"Values\" grandTotalCaption=\"Grand Total\" updatedVersion=\"6\" minRefreshableVersion=\"3\" useAutoFormatting=\"1\" itemPrintTitles=\"1\" createdVersion=\"6\" indent=\"0\" outline=\"1\" outlineData=\"1\" multipleFieldFilters=\"0\" rowHeaderCaption=\"Row Labels\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><location ref=\"A1:C7\" firstHeaderRow=\"0\" firstDataRow=\"1\" firstDataCol=\"1\" /><pivotFields count=\"6\"><pivotField axis=\"axisRow\" showAll=\"0\" sortType=\"ascending\"><items count=\"5\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item x=\"3\" /><item t=\"default\" /></items></pivotField><pivotField axis=\"axisRow\" showAll=\"0\" sortType=\"ascending\"><items count=\"4\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item t=\"default\" /></items></pivotField><pivotField numFmtId=\"14\" showAll=\"0\" /><pivotField dataField=\"1\" showAll=\"0\" /><pivotField dataField=\"1\" showAll=\"0\" /><pivotField showAll=\"0\" /></pivotFields><rowFields count=\"2\"><field x=\"0\" /><field x=\"1\" /></rowFields><colFields count=\"1\"><field x=\"-2\" /></colFields><dataFields count=\"2\"><dataField name=\"Sum of Amount\" fld=\"3\" baseField=\"0\" baseItem=\"0\" /><dataField name=\"Sum of Quantity\" fld=\"4\" baseField=\"0\" baseItem=\"0\" /></dataFields><pivotTableStyleInfo name=\"PivotStyleLight16\" showRowHeaders=\"1\" showColHeaders=\"1\" showRowStripes=\"0\" showColStripes=\"0\" showLastColumn=\"1\" /><filters count=\"2\"><filter fld=\"0\" type=\"count\" evalOrder=\"-1\" id=\"1\" iMeasureFld=\"1\"><autoFilter ref=\"A1\"><filterColumn colId=\"0\"><top10 val=\"2\" /></filterColumn></autoFilter></filter><filter fld=\"1\" type=\"valueNotBetween\" evalOrder=\"-1\" id=\"2\" iMeasureFld=\"0\"><autoFilter ref=\"A1\"><filterColumn colId=\"0\"><customFilters><customFilter operator=\"lessThan\" val=\"10\" /><customFilter operator=\"greaterThan\" val=\"20.5\" /></customFilters></filterColumn></autoFilter></filter></filters></pivotTableDefinition>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-0889 §3: a Date Filter between two days is Excel's serial numbers",
+      "layout": {
+        "rows": [
+          {
+            "field": "Date",
+            "dateFilter": {
+              "comparison": "between",
+              "value": "2026-01-10",
+              "value2": "2026-02-03"
+            }
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum"
+          }
+        ]
+      },
+      "expect": {
+        "rowCount": 5,
+        "columnCount": 2,
+        "recordCount": 7,
+        "notCarried": [],
+        "fieldsNotCarried": [],
+        "parts": [
+          [
+            "xl/pivotCache/pivotCacheDefinition1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotCacheDefinition saveData=\"0\" refreshOnLoad=\"1\" refreshedBy=\"ExPivot\" createdVersion=\"6\" refreshedVersion=\"6\" minRefreshableVersion=\"3\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><cacheSource type=\"worksheet\"><worksheetSource name=\"PivotData\" /></cacheSource><cacheFields count=\"6\"><cacheField name=\"Region\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Product\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Date\" numFmtId=\"14\"><sharedItems containsSemiMixedTypes=\"0\" containsNonDate=\"0\" containsDate=\"1\" containsString=\"0\" minDate=\"2026-01-10T00:00:00\" maxDate=\"2026-03-01T00:00:00\" count=\"7\"><d v=\"2026-01-10T00:00:00\" /><d v=\"2026-01-12T00:00:00\" /><d v=\"2026-01-20T00:00:00\" /><d v=\"2026-02-03T00:00:00\" /><d v=\"2026-02-15T00:00:00\" /><d v=\"2026-02-18T00:00:00\" /><d v=\"2026-03-01T00:00:00\" /></sharedItems></cacheField><cacheField name=\"Amount\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Quantity\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Online\" numFmtId=\"0\"><sharedItems /></cacheField></cacheFields></pivotCacheDefinition>"
+          ],
+          [
+            "xl/pivotTables/pivotTable1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotTableDefinition name=\"PivotTable1\" cacheId=\"1\" applyNumberFormats=\"0\" applyBorderFormats=\"0\" applyFontFormats=\"0\" applyPatternFormats=\"0\" applyAlignmentFormats=\"0\" applyWidthHeightFormats=\"1\" dataCaption=\"Values\" grandTotalCaption=\"Grand Total\" updatedVersion=\"6\" minRefreshableVersion=\"3\" useAutoFormatting=\"1\" itemPrintTitles=\"1\" createdVersion=\"6\" indent=\"0\" outline=\"1\" outlineData=\"1\" multipleFieldFilters=\"0\" rowHeaderCaption=\"Row Labels\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><location ref=\"A1:B6\" firstHeaderRow=\"1\" firstDataRow=\"1\" firstDataCol=\"1\" /><pivotFields count=\"6\"><pivotField showAll=\"0\" /><pivotField showAll=\"0\" /><pivotField axis=\"axisRow\" numFmtId=\"14\" showAll=\"0\" sortType=\"ascending\"><items count=\"8\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item x=\"3\" /><item x=\"4\" /><item x=\"5\" /><item x=\"6\" /><item t=\"default\" /></items></pivotField><pivotField dataField=\"1\" showAll=\"0\" /><pivotField showAll=\"0\" /><pivotField showAll=\"0\" /></pivotFields><rowFields count=\"1\"><field x=\"2\" /></rowFields><dataFields count=\"1\"><dataField name=\"Sum of Amount\" fld=\"3\" baseField=\"0\" baseItem=\"0\" /></dataFields><pivotTableStyleInfo name=\"PivotStyleLight16\" showRowHeaders=\"1\" showColHeaders=\"1\" showRowStripes=\"0\" showColStripes=\"0\" showLastColumn=\"1\" /><filters count=\"1\"><filter fld=\"2\" type=\"dateBetween\" evalOrder=\"-1\" id=\"1\"><autoFilter ref=\"A1\"><filterColumn colId=\"0\"><customFilters and=\"1\"><customFilter operator=\"greaterThanOrEqual\" val=\"46032\" /><customFilter operator=\"lessThanOrEqual\" val=\"46056\" /></customFilters></filterColumn></autoFilter></filter></filters></pivotTableDefinition>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-0889 §3: a Date Filter of one month of any year",
+      "layout": {
+        "rows": [
+          {
+            "field": "Date",
+            "dateFilter": {
+              "comparison": "january"
+            }
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum"
+          }
+        ]
+      },
+      "expect": {
+        "rowCount": 4,
+        "columnCount": 2,
+        "recordCount": 7,
+        "notCarried": [],
+        "fieldsNotCarried": [],
+        "parts": [
+          [
+            "xl/pivotCache/pivotCacheDefinition1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotCacheDefinition saveData=\"0\" refreshOnLoad=\"1\" refreshedBy=\"ExPivot\" createdVersion=\"6\" refreshedVersion=\"6\" minRefreshableVersion=\"3\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><cacheSource type=\"worksheet\"><worksheetSource name=\"PivotData\" /></cacheSource><cacheFields count=\"6\"><cacheField name=\"Region\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Product\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Date\" numFmtId=\"14\"><sharedItems containsSemiMixedTypes=\"0\" containsNonDate=\"0\" containsDate=\"1\" containsString=\"0\" minDate=\"2026-01-10T00:00:00\" maxDate=\"2026-03-01T00:00:00\" count=\"7\"><d v=\"2026-01-10T00:00:00\" /><d v=\"2026-01-12T00:00:00\" /><d v=\"2026-01-20T00:00:00\" /><d v=\"2026-02-03T00:00:00\" /><d v=\"2026-02-15T00:00:00\" /><d v=\"2026-02-18T00:00:00\" /><d v=\"2026-03-01T00:00:00\" /></sharedItems></cacheField><cacheField name=\"Amount\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Quantity\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Online\" numFmtId=\"0\"><sharedItems /></cacheField></cacheFields></pivotCacheDefinition>"
+          ],
+          [
+            "xl/pivotTables/pivotTable1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotTableDefinition name=\"PivotTable1\" cacheId=\"1\" applyNumberFormats=\"0\" applyBorderFormats=\"0\" applyFontFormats=\"0\" applyPatternFormats=\"0\" applyAlignmentFormats=\"0\" applyWidthHeightFormats=\"1\" dataCaption=\"Values\" grandTotalCaption=\"Grand Total\" updatedVersion=\"6\" minRefreshableVersion=\"3\" useAutoFormatting=\"1\" itemPrintTitles=\"1\" createdVersion=\"6\" indent=\"0\" outline=\"1\" outlineData=\"1\" multipleFieldFilters=\"0\" rowHeaderCaption=\"Row Labels\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><location ref=\"A1:B5\" firstHeaderRow=\"1\" firstDataRow=\"1\" firstDataCol=\"1\" /><pivotFields count=\"6\"><pivotField showAll=\"0\" /><pivotField showAll=\"0\" /><pivotField axis=\"axisRow\" numFmtId=\"14\" showAll=\"0\" sortType=\"ascending\"><items count=\"8\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item x=\"3\" /><item x=\"4\" /><item x=\"5\" /><item x=\"6\" /><item t=\"default\" /></items></pivotField><pivotField dataField=\"1\" showAll=\"0\" /><pivotField showAll=\"0\" /><pivotField showAll=\"0\" /></pivotFields><rowFields count=\"1\"><field x=\"2\" /></rowFields><dataFields count=\"1\"><dataField name=\"Sum of Amount\" fld=\"3\" baseField=\"0\" baseItem=\"0\" /></dataFields><pivotTableStyleInfo name=\"PivotStyleLight16\" showRowHeaders=\"1\" showColHeaders=\"1\" showRowStripes=\"0\" showColStripes=\"0\" showLastColumn=\"1\" /><filters count=\"1\"><filter fld=\"2\" type=\"M1\" evalOrder=\"-1\" id=\"1\"><autoFilter ref=\"A1\"><filterColumn colId=\"0\"><dynamicFilter type=\"M1\" /></filterColumn></autoFilter></filter></filters></pivotTableDefinition>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-0889 §3: a Date Filter on a report filter, which Excel has none of, hides the Items it leaves out",
+      "layout": {
+        "filters": [
+          {
+            "field": "Date",
+            "dateFilter": {
+              "comparison": "before",
+              "value": "2026-01-31"
+            }
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum"
+          }
+        ]
+      },
+      "expect": {
+        "rowCount": 3,
+        "columnCount": 2,
+        "recordCount": 7,
+        "notCarried": [],
+        "fieldsNotCarried": [],
+        "parts": [
+          [
+            "xl/pivotCache/pivotCacheDefinition1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotCacheDefinition saveData=\"0\" refreshOnLoad=\"1\" refreshedBy=\"ExPivot\" createdVersion=\"6\" refreshedVersion=\"6\" minRefreshableVersion=\"3\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><cacheSource type=\"worksheet\"><worksheetSource name=\"PivotData\" /></cacheSource><cacheFields count=\"6\"><cacheField name=\"Region\" numFmtId=\"0\"><sharedItems containsBlank=\"1\" count=\"4\"><s v=\"East\" /><s v=\"North\" /><s v=\"West\" /><m /></sharedItems></cacheField><cacheField name=\"Product\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Date\" numFmtId=\"14\"><sharedItems containsSemiMixedTypes=\"0\" containsNonDate=\"0\" containsDate=\"1\" containsString=\"0\" minDate=\"2026-01-10T00:00:00\" maxDate=\"2026-03-01T00:00:00\" count=\"7\"><d v=\"2026-01-10T00:00:00\" /><d v=\"2026-01-12T00:00:00\" /><d v=\"2026-01-20T00:00:00\" /><d v=\"2026-02-03T00:00:00\" /><d v=\"2026-02-15T00:00:00\" /><d v=\"2026-02-18T00:00:00\" /><d v=\"2026-03-01T00:00:00\" /></sharedItems></cacheField><cacheField name=\"Amount\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Quantity\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Online\" numFmtId=\"0\"><sharedItems /></cacheField></cacheFields></pivotCacheDefinition>"
+          ],
+          [
+            "xl/pivotTables/pivotTable1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotTableDefinition name=\"PivotTable1\" cacheId=\"1\" applyNumberFormats=\"0\" applyBorderFormats=\"0\" applyFontFormats=\"0\" applyPatternFormats=\"0\" applyAlignmentFormats=\"0\" applyWidthHeightFormats=\"1\" dataCaption=\"Values\" grandTotalCaption=\"Grand Total\" updatedVersion=\"6\" minRefreshableVersion=\"3\" useAutoFormatting=\"1\" itemPrintTitles=\"1\" createdVersion=\"6\" indent=\"0\" outline=\"1\" outlineData=\"1\" multipleFieldFilters=\"0\" rowHeaderCaption=\"Row Labels\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><location ref=\"A3:B6\" firstHeaderRow=\"1\" firstDataRow=\"1\" firstDataCol=\"1\" rowPageCount=\"1\" colPageCount=\"1\" /><pivotFields count=\"6\"><pivotField axis=\"axisRow\" showAll=\"0\" sortType=\"ascending\"><items count=\"5\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item x=\"3\" /><item t=\"default\" /></items></pivotField><pivotField showAll=\"0\" /><pivotField axis=\"axisPage\" numFmtId=\"14\" multipleItemSelectionAllowed=\"1\" showAll=\"0\" sortType=\"ascending\"><items count=\"8\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item h=\"1\" x=\"3\" /><item h=\"1\" x=\"4\" /><item h=\"1\" x=\"5\" /><item h=\"1\" x=\"6\" /><item t=\"default\" /></items></pivotField><pivotField dataField=\"1\" showAll=\"0\" /><pivotField showAll=\"0\" /><pivotField showAll=\"0\" /></pivotFields><rowFields count=\"1\"><field x=\"0\" /></rowFields><pageFields count=\"1\"><pageField fld=\"2\" hier=\"-1\" /></pageFields><dataFields count=\"1\"><dataField name=\"Sum of Amount\" fld=\"3\" baseField=\"0\" baseItem=\"0\" /></dataFields><pivotTableStyleInfo name=\"PivotStyleLight16\" showRowHeaders=\"1\" showColHeaders=\"1\" showRowStripes=\"0\" showColStripes=\"0\" showLastColumn=\"1\" /></pivotTableDefinition>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-0889 §2: a date part is a column of its labels, in the calendar's order",
+      "data": "trades",
+      "holds": [
+        "xl/pivotCache/pivotCacheDefinition1.xml",
+        "xl/pivotTables/pivotTable1.xml",
+        "xl/worksheets/sheet2.xml",
+        "xl/sharedStrings.xml"
+      ],
+      "layout": {
+        "rows": [
+          {
+            "field": "Year"
+          },
+          {
+            "field": "Quarter"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Month"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum"
+          }
+        ]
+      },
+      "expect": {
+        "rowCount": 10,
+        "columnCount": 8,
+        "recordCount": 7,
+        "notCarried": [],
+        "fieldsNotCarried": [],
+        "parts": [
+          [
+            "xl/worksheets/sheet2.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><selection pane=\"bottomLeft\" /></sheetView></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><cols><col min=\"1\" max=\"1\" width=\"14\" customWidth=\"1\" /><col min=\"2\" max=\"2\" width=\"12\" customWidth=\"1\" /><col min=\"3\" max=\"3\" width=\"12\" customWidth=\"1\" /><col min=\"4\" max=\"4\" width=\"18\" customWidth=\"1\" /><col min=\"5\" max=\"5\" width=\"12\" customWidth=\"1\" /></cols><sheetData><row r=\"1\"><c r=\"A1\" s=\"1\" t=\"s\"><v>15</v></c><c r=\"B1\" s=\"1\" t=\"s\"><v>16</v></c><c r=\"C1\" s=\"1\" t=\"s\"><v>17</v></c><c r=\"D1\" s=\"1\" t=\"s\"><v>18</v></c><c r=\"E1\" s=\"1\" t=\"s\"><v>19</v></c></row><row r=\"2\"><c r=\"A2\" s=\"3\"><v>46295</v></c><c r=\"B2\" t=\"s\"><v>12</v></c><c r=\"C2\" t=\"s\"><v>11</v></c><c r=\"D2\" t=\"s\"><v>5</v></c><c r=\"E2\"><v>1</v></c></row><row r=\"3\"><c r=\"A3\" s=\"3\"><v>46037</v></c><c r=\"B3\" t=\"s\"><v>12</v></c><c r=\"C3\" t=\"s\"><v>13</v></c><c r=\"D3\" t=\"s\"><v>2</v></c><c r=\"E3\"><v>2</v></c></row><row r=\"4\"><c r=\"A4\" s=\"3\"><v>45748</v></c><c r=\"B4\" t=\"s\"><v>9</v></c><c r=\"C4\" t=\"s\"><v>10</v></c><c r=\"D4\" t=\"s\"><v>3</v></c><c r=\"E4\"><v>4</v></c></row><row r=\"5\"><c r=\"A5\" s=\"4\"><v>46387.99930555555</v></c><c r=\"B5\" t=\"s\"><v>12</v></c><c r=\"C5\" t=\"s\"><v>14</v></c><c r=\"D5\" t=\"s\"><v>6</v></c><c r=\"E5\"><v>8</v></c></row><row r=\"6\"><c r=\"E6\"><v>16</v></c></row><row r=\"7\"><c r=\"A7\" s=\"3\"><v>46236</v></c><c r=\"B7\" t=\"s\"><v>12</v></c><c r=\"C7\" t=\"s\"><v>11</v></c><c r=\"D7\" t=\"s\"><v>4</v></c><c r=\"E7\"><v>32</v></c></row><row r=\"8\"><c r=\"A8\" s=\"3\"><v>45901</v></c><c r=\"B8\" t=\"s\"><v>9</v></c><c r=\"C8\" t=\"s\"><v>11</v></c><c r=\"D8\" t=\"s\"><v>5</v></c><c r=\"E8\"><v>64</v></c></row></sheetData><tableParts count=\"1\"><tablePart r:id=\"rId1\" /></tableParts></worksheet>"
+          ],
+          [
+            "xl/sharedStrings.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><sst count=\"42\" uniqueCount=\"20\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><si><t>Sum of Amount</t></si><si><t>Row Labels</t></si><si><t>Jan</t></si><si><t>Apr</t></si><si><t>Aug</t></si><si><t>Sep</t></si><si><t>Dec</t></si><si><t>(blank)</t></si><si><t>Grand Total</t></si><si><t>2025</t></si><si><t>Qtr2</t></si><si><t>Qtr3</t></si><si><t>2026</t></si><si><t>Qtr1</t></si><si><t>Qtr4</t></si><si><t>Trade date</t></si><si><t>Year</t></si><si><t>Quarter</t></si><si><t>Month of trade</t></si><si><t>Amount</t></si></sst>"
+          ],
+          [
+            "xl/pivotCache/pivotCacheDefinition1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotCacheDefinition saveData=\"0\" refreshOnLoad=\"1\" refreshedBy=\"ExPivot\" createdVersion=\"6\" refreshedVersion=\"6\" minRefreshableVersion=\"3\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><cacheSource type=\"worksheet\"><worksheetSource name=\"PivotData\" /></cacheSource><cacheFields count=\"5\"><cacheField name=\"Trade date\" numFmtId=\"14\"><sharedItems /></cacheField><cacheField name=\"Year\" numFmtId=\"0\"><sharedItems containsBlank=\"1\" count=\"3\"><s v=\"2025\" /><s v=\"2026\" /><m /></sharedItems></cacheField><cacheField name=\"Quarter\" numFmtId=\"0\"><sharedItems containsBlank=\"1\" count=\"5\"><s v=\"Qtr1\" /><s v=\"Qtr2\" /><s v=\"Qtr3\" /><s v=\"Qtr4\" /><m /></sharedItems></cacheField><cacheField name=\"Month of trade\" numFmtId=\"0\"><sharedItems containsBlank=\"1\" count=\"6\"><s v=\"Jan\" /><s v=\"Apr\" /><s v=\"Aug\" /><s v=\"Sep\" /><s v=\"Dec\" /><m /></sharedItems></cacheField><cacheField name=\"Amount\" numFmtId=\"0\"><sharedItems /></cacheField></cacheFields></pivotCacheDefinition>"
+          ],
+          [
+            "xl/pivotTables/pivotTable1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotTableDefinition name=\"PivotTable1\" cacheId=\"1\" applyNumberFormats=\"0\" applyBorderFormats=\"0\" applyFontFormats=\"0\" applyPatternFormats=\"0\" applyAlignmentFormats=\"0\" applyWidthHeightFormats=\"1\" dataCaption=\"Values\" grandTotalCaption=\"Grand Total\" updatedVersion=\"6\" minRefreshableVersion=\"3\" useAutoFormatting=\"1\" itemPrintTitles=\"1\" createdVersion=\"6\" indent=\"0\" outline=\"1\" outlineData=\"1\" multipleFieldFilters=\"0\" rowHeaderCaption=\"Row Labels\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><location ref=\"A1:H12\" firstHeaderRow=\"1\" firstDataRow=\"2\" firstDataCol=\"1\" /><pivotFields count=\"5\"><pivotField numFmtId=\"14\" showAll=\"0\" /><pivotField axis=\"axisRow\" showAll=\"0\"><items count=\"4\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item t=\"default\" /></items></pivotField><pivotField axis=\"axisRow\" showAll=\"0\"><items count=\"6\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item x=\"3\" /><item x=\"4\" /><item t=\"default\" /></items></pivotField><pivotField axis=\"axisCol\" showAll=\"0\"><items count=\"7\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item x=\"3\" /><item x=\"4\" /><item x=\"5\" /><item t=\"default\" /></items></pivotField><pivotField dataField=\"1\" showAll=\"0\" /></pivotFields><rowFields count=\"2\"><field x=\"1\" /><field x=\"2\" /></rowFields><colFields count=\"1\"><field x=\"3\" /></colFields><dataFields count=\"1\"><dataField name=\"Sum of Amount\" fld=\"4\" baseField=\"0\" baseItem=\"0\" /></dataFields><pivotTableStyleInfo name=\"PivotStyleLight16\" showRowHeaders=\"1\" showColHeaders=\"1\" showRowStripes=\"0\" showColStripes=\"0\" showLastColumn=\"1\" /></pivotTableDefinition>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-0889 §2: a field in groups is a column of its groups' labels beside its own",
+      "holds": [
+        "xl/pivotCache/pivotCacheDefinition1.xml",
+        "xl/pivotTables/pivotTable1.xml",
+        "xl/worksheets/sheet2.xml",
+        "xl/tables/table1.xml"
+      ],
+      "layout": {
+        "groups": [
+          {
+            "name": "Quantity",
+            "field": "Quantity",
+            "kind": "range",
+            "width": 5,
+            "start": 0
+          },
+          {
+            "name": "Months",
+            "field": "Date",
+            "kind": "date",
+            "unit": "month"
+          }
+        ],
+        "rows": [
+          {
+            "field": "Quantity"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Months"
+          }
+        ],
+        "values": [
+          {
+            "field": "Quantity",
+            "aggregation": "sum"
+          }
+        ]
+      },
+      "expect": {
+        "rowCount": 4,
+        "columnCount": 5,
+        "recordCount": 7,
+        "notCarried": [],
+        "fieldsNotCarried": [],
+        "parts": [
+          [
+            "xl/worksheets/sheet2.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView workbookViewId=\"0\"><pane ySplit=\"1\" topLeftCell=\"A2\" activePane=\"bottomLeft\" state=\"frozen\" /><selection pane=\"bottomLeft\" /></sheetView></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><cols><col min=\"1\" max=\"1\" width=\"12\" customWidth=\"1\" /><col min=\"2\" max=\"2\" width=\"12\" customWidth=\"1\" /><col min=\"3\" max=\"3\" width=\"12\" customWidth=\"1\" /><col min=\"4\" max=\"4\" width=\"12\" customWidth=\"1\" /><col min=\"5\" max=\"5\" width=\"12\" customWidth=\"1\" /><col min=\"6\" max=\"6\" width=\"12\" customWidth=\"1\" /><col min=\"7\" max=\"7\" width=\"12\" customWidth=\"1\" /><col min=\"8\" max=\"8\" width=\"13\" customWidth=\"1\" /></cols><sheetData><row r=\"1\"><c r=\"A1\" s=\"1\" t=\"s\"><v>9</v></c><c r=\"B1\" s=\"1\" t=\"s\"><v>10</v></c><c r=\"C1\" s=\"1\" t=\"s\"><v>11</v></c><c r=\"D1\" s=\"1\" t=\"s\"><v>12</v></c><c r=\"E1\" s=\"1\" t=\"s\"><v>13</v></c><c r=\"F1\" s=\"1\" t=\"s\"><v>14</v></c><c r=\"G1\" s=\"1\" t=\"s\"><v>15</v></c><c r=\"H1\" s=\"1\" t=\"s\"><v>16</v></c></row><row r=\"2\"><c r=\"A2\" t=\"s\"><v>17</v></c><c r=\"B2\" t=\"s\"><v>18</v></c><c r=\"C2\" s=\"2\"><v>46032</v></c><c r=\"D2\"><v>100</v></c><c r=\"E2\"><v>10</v></c><c r=\"F2\" t=\"b\"><v>1</v></c><c r=\"G2\" t=\"s\"><v>2</v></c><c r=\"H2\" t=\"s\"><v>8</v></c></row><row r=\"3\"><c r=\"A3\" t=\"s\"><v>17</v></c><c r=\"B3\" t=\"s\"><v>19</v></c><c r=\"C3\" s=\"2\"><v>46034</v></c><c r=\"D3\"><v>50</v></c><c r=\"E3\"><v>5</v></c><c r=\"F3\" t=\"b\"><v>0</v></c><c r=\"G3\" t=\"s\"><v>2</v></c><c r=\"H3\" t=\"s\"><v>7</v></c></row><row r=\"4\"><c r=\"A4\" t=\"s\"><v>17</v></c><c r=\"B4\" t=\"s\"><v>18</v></c><c r=\"C4\" s=\"2\"><v>46056</v></c><c r=\"D4\"><v>30</v></c><c r=\"E4\"><v>3</v></c><c r=\"F4\" t=\"b\"><v>1</v></c><c r=\"G4\" t=\"s\"><v>3</v></c><c r=\"H4\" t=\"s\"><v>6</v></c></row><row r=\"5\"><c r=\"A5\" t=\"s\"><v>20</v></c><c r=\"B5\" t=\"s\"><v>18</v></c><c r=\"C5\" s=\"2\"><v>46042</v></c><c r=\"D5\"><v>70</v></c><c r=\"E5\"><v>7</v></c><c r=\"F5\" t=\"b\"><v>0</v></c><c r=\"G5\" t=\"s\"><v>2</v></c><c r=\"H5\" t=\"s\"><v>7</v></c></row><row r=\"6\"><c r=\"A6\" t=\"s\"><v>20</v></c><c r=\"B6\" t=\"s\"><v>21</v></c><c r=\"C6\" s=\"2\"><v>46068</v></c><c r=\"D6\"><v>20</v></c><c r=\"E6\"><v>2</v></c><c r=\"F6\" t=\"b\"><v>1</v></c><c r=\"G6\" t=\"s\"><v>3</v></c><c r=\"H6\" t=\"s\"><v>6</v></c></row><row r=\"7\"><c r=\"A7\" t=\"s\"><v>22</v></c><c r=\"B7\" t=\"s\"><v>19</v></c><c r=\"C7\" s=\"2\"><v>46071</v></c><c r=\"D7\"><v>10</v></c><c r=\"E7\"><v>1</v></c><c r=\"F7\" t=\"b\"><v>0</v></c><c r=\"G7\" t=\"s\"><v>3</v></c><c r=\"H7\" t=\"s\"><v>6</v></c></row><row r=\"8\"><c r=\"B8\" t=\"s\"><v>21</v></c><c r=\"C8\" s=\"2\"><v>46082</v></c><c r=\"D8\"><v>5</v></c><c r=\"E8\"><v>1</v></c><c r=\"F8\" t=\"b\"><v>1</v></c><c r=\"G8\" t=\"s\"><v>4</v></c><c r=\"H8\" t=\"s\"><v>6</v></c></row></sheetData><tableParts count=\"1\"><tablePart r:id=\"rId1\" /></tableParts></worksheet>"
+          ],
+          [
+            "xl/tables/table1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><table id=\"1\" name=\"PivotData\" displayName=\"PivotData\" ref=\"A1:H8\" totalsRowShown=\"0\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><autoFilter ref=\"A1:H8\" /><tableColumns count=\"8\"><tableColumn id=\"1\" name=\"Region\" /><tableColumn id=\"2\" name=\"Product\" /><tableColumn id=\"3\" name=\"Date\" /><tableColumn id=\"4\" name=\"Amount\" /><tableColumn id=\"5\" name=\"Quantity\" /><tableColumn id=\"6\" name=\"Online\" /><tableColumn id=\"7\" name=\"Months\" /><tableColumn id=\"8\" name=\"Quantity2\" /></tableColumns><tableStyleInfo name=\"TableStyleMedium2\" showFirstColumn=\"0\" showLastColumn=\"0\" showRowStripes=\"1\" showColumnStripes=\"0\" /></table>"
+          ],
+          [
+            "xl/pivotCache/pivotCacheDefinition1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotCacheDefinition saveData=\"0\" refreshOnLoad=\"1\" refreshedBy=\"ExPivot\" createdVersion=\"6\" refreshedVersion=\"6\" minRefreshableVersion=\"3\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><cacheSource type=\"worksheet\"><worksheetSource name=\"PivotData\" /></cacheSource><cacheFields count=\"8\"><cacheField name=\"Region\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Product\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Date\" numFmtId=\"14\"><sharedItems /></cacheField><cacheField name=\"Amount\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Quantity\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Online\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Months\" numFmtId=\"0\"><sharedItems count=\"3\"><s v=\"Jan\" /><s v=\"Feb\" /><s v=\"Mar\" /></sharedItems></cacheField><cacheField name=\"Quantity2\" numFmtId=\"0\"><sharedItems count=\"3\"><s v=\"0-4\" /><s v=\"5-9\" /><s v=\"10-14\" /></sharedItems></cacheField></cacheFields></pivotCacheDefinition>"
+          ],
+          [
+            "xl/pivotTables/pivotTable1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotTableDefinition name=\"PivotTable1\" cacheId=\"1\" applyNumberFormats=\"0\" applyBorderFormats=\"0\" applyFontFormats=\"0\" applyPatternFormats=\"0\" applyAlignmentFormats=\"0\" applyWidthHeightFormats=\"1\" dataCaption=\"Values\" grandTotalCaption=\"Grand Total\" updatedVersion=\"6\" minRefreshableVersion=\"3\" useAutoFormatting=\"1\" itemPrintTitles=\"1\" createdVersion=\"6\" indent=\"0\" outline=\"1\" outlineData=\"1\" multipleFieldFilters=\"0\" rowHeaderCaption=\"Row Labels\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><location ref=\"A1:E6\" firstHeaderRow=\"1\" firstDataRow=\"2\" firstDataCol=\"1\" /><pivotFields count=\"8\"><pivotField showAll=\"0\" /><pivotField showAll=\"0\" /><pivotField numFmtId=\"14\" showAll=\"0\" /><pivotField showAll=\"0\" /><pivotField dataField=\"1\" showAll=\"0\" /><pivotField showAll=\"0\" /><pivotField axis=\"axisCol\" showAll=\"0\"><items count=\"4\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item t=\"default\" /></items></pivotField><pivotField axis=\"axisRow\" showAll=\"0\"><items count=\"4\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item t=\"default\" /></items></pivotField></pivotFields><rowFields count=\"1\"><field x=\"7\" /></rowFields><colFields count=\"1\"><field x=\"6\" /></colFields><dataFields count=\"1\"><dataField name=\"Sum of Quantity\" fld=\"4\" baseField=\"0\" baseItem=\"0\" /></dataFields><pivotTableStyleInfo name=\"PivotStyleLight16\" showRowHeaders=\"1\" showColHeaders=\"1\" showRowStripes=\"0\" showColStripes=\"0\" showLastColumn=\"1\" /></pivotTableDefinition>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-0889 §3: a Value Field with the name of the column its groups are written in has a space after it",
+      "layout": {
+        "groups": [
+          {
+            "name": "Quantity",
+            "field": "Quantity",
+            "kind": "range",
+            "width": 5,
+            "start": 0
+          }
+        ],
+        "rows": [
+          {
+            "field": "Quantity"
+          }
+        ],
+        "values": [
+          {
+            "field": "Quantity",
+            "aggregation": "sum",
+            "caption": "Quantity2"
+          }
+        ]
+      },
+      "expect": {
+        "rowCount": 4,
+        "columnCount": 2,
+        "recordCount": 7,
+        "notCarried": [],
+        "fieldsNotCarried": [],
+        "parts": [
+          [
+            "xl/pivotCache/pivotCacheDefinition1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotCacheDefinition saveData=\"0\" refreshOnLoad=\"1\" refreshedBy=\"ExPivot\" createdVersion=\"6\" refreshedVersion=\"6\" minRefreshableVersion=\"3\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><cacheSource type=\"worksheet\"><worksheetSource name=\"PivotData\" /></cacheSource><cacheFields count=\"7\"><cacheField name=\"Region\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Product\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Date\" numFmtId=\"14\"><sharedItems /></cacheField><cacheField name=\"Amount\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Quantity\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Online\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Quantity2\" numFmtId=\"0\"><sharedItems count=\"3\"><s v=\"0-4\" /><s v=\"5-9\" /><s v=\"10-14\" /></sharedItems></cacheField></cacheFields></pivotCacheDefinition>"
+          ],
+          [
+            "xl/pivotTables/pivotTable1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotTableDefinition name=\"PivotTable1\" cacheId=\"1\" applyNumberFormats=\"0\" applyBorderFormats=\"0\" applyFontFormats=\"0\" applyPatternFormats=\"0\" applyAlignmentFormats=\"0\" applyWidthHeightFormats=\"1\" dataCaption=\"Values\" grandTotalCaption=\"Grand Total\" updatedVersion=\"6\" minRefreshableVersion=\"3\" useAutoFormatting=\"1\" itemPrintTitles=\"1\" createdVersion=\"6\" indent=\"0\" outline=\"1\" outlineData=\"1\" multipleFieldFilters=\"0\" rowHeaderCaption=\"Row Labels\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><location ref=\"A1:B5\" firstHeaderRow=\"1\" firstDataRow=\"1\" firstDataCol=\"1\" /><pivotFields count=\"7\"><pivotField showAll=\"0\" /><pivotField showAll=\"0\" /><pivotField numFmtId=\"14\" showAll=\"0\" /><pivotField showAll=\"0\" /><pivotField dataField=\"1\" showAll=\"0\" /><pivotField showAll=\"0\" /><pivotField axis=\"axisRow\" showAll=\"0\"><items count=\"4\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item t=\"default\" /></items></pivotField></pivotFields><rowFields count=\"1\"><field x=\"6\" /></rowFields><dataFields count=\"1\"><dataField name=\"Quantity2 \" fld=\"4\" baseField=\"0\" baseItem=\"0\" /></dataFields><pivotTableStyleInfo name=\"PivotStyleLight16\" showRowHeaders=\"1\" showColHeaders=\"1\" showRowStripes=\"0\" showColStripes=\"0\" showLastColumn=\"1\" /></pivotTableDefinition>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-0889 §5: a slicer and the Items with no data of a date part are said, not carried",
+      "data": "trades",
+      "layout": {
+        "filters": [
+          {
+            "field": "Year",
+            "slicer": "buttons"
+          }
+        ],
+        "rows": [
+          {
+            "field": "Month",
+            "showItemsWithNoData": true
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum",
+            "numberFormat": "G4"
+          }
+        ]
+      },
+      "expect": {
+        "rowCount": 14,
+        "columnCount": 2,
+        "recordCount": 7,
+        "notCarried": [
+          {
+            "valueField": 0,
+            "caption": "Sum of Amount",
+            "format": "G4"
+          }
+        ],
+        "fieldsNotCarried": [
+          {
+            "field": "Year",
+            "what": "slicer"
+          },
+          {
+            "field": "Month",
+            "what": "itemsWithNoData"
+          }
+        ],
+        "parts": [
+          [
+            "xl/pivotCache/pivotCacheDefinition1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotCacheDefinition saveData=\"0\" refreshOnLoad=\"1\" refreshedBy=\"ExPivot\" createdVersion=\"6\" refreshedVersion=\"6\" minRefreshableVersion=\"3\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><cacheSource type=\"worksheet\"><worksheetSource name=\"PivotData\" /></cacheSource><cacheFields count=\"5\"><cacheField name=\"Trade date\" numFmtId=\"14\"><sharedItems /></cacheField><cacheField name=\"Year\" numFmtId=\"0\"><sharedItems containsBlank=\"1\" count=\"3\"><s v=\"2025\" /><s v=\"2026\" /><m /></sharedItems></cacheField><cacheField name=\"Quarter\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Month of trade\" numFmtId=\"0\"><sharedItems containsBlank=\"1\" count=\"6\"><s v=\"Jan\" /><s v=\"Apr\" /><s v=\"Aug\" /><s v=\"Sep\" /><s v=\"Dec\" /><m /></sharedItems></cacheField><cacheField name=\"Amount\" numFmtId=\"0\"><sharedItems /></cacheField></cacheFields></pivotCacheDefinition>"
+          ],
+          [
+            "xl/pivotTables/pivotTable1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotTableDefinition name=\"PivotTable1\" cacheId=\"1\" applyNumberFormats=\"0\" applyBorderFormats=\"0\" applyFontFormats=\"0\" applyPatternFormats=\"0\" applyAlignmentFormats=\"0\" applyWidthHeightFormats=\"1\" dataCaption=\"Values\" grandTotalCaption=\"Grand Total\" updatedVersion=\"6\" minRefreshableVersion=\"3\" useAutoFormatting=\"1\" itemPrintTitles=\"1\" createdVersion=\"6\" indent=\"0\" outline=\"1\" outlineData=\"1\" multipleFieldFilters=\"0\" rowHeaderCaption=\"Row Labels\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><location ref=\"A3:B17\" firstHeaderRow=\"1\" firstDataRow=\"1\" firstDataCol=\"1\" rowPageCount=\"1\" colPageCount=\"1\" /><pivotFields count=\"5\"><pivotField numFmtId=\"14\" showAll=\"0\" /><pivotField axis=\"axisPage\" showAll=\"0\"><items count=\"4\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item t=\"default\" /></items></pivotField><pivotField showAll=\"0\" /><pivotField axis=\"axisRow\" showAll=\"1\"><items count=\"7\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item x=\"3\" /><item x=\"4\" /><item x=\"5\" /><item t=\"default\" /></items></pivotField><pivotField dataField=\"1\" showAll=\"0\" /></pivotFields><rowFields count=\"1\"><field x=\"3\" /></rowFields><pageFields count=\"1\"><pageField fld=\"1\" hier=\"-1\" /></pageFields><dataFields count=\"1\"><dataField name=\"Sum of Amount\" fld=\"4\" baseField=\"0\" baseItem=\"0\" /></dataFields><pivotTableStyleInfo name=\"PivotStyleLight16\" showRowHeaders=\"1\" showColHeaders=\"1\" showRowStripes=\"0\" showColStripes=\"0\" showLastColumn=\"1\" /></pivotTableDefinition>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-0889 §3: the words are the report's own",
+      "words": "japanese",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "columns": [
+          {
+            "field": "Online"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum"
+          }
+        ]
+      },
+      "expect": {
+        "rowCount": 5,
+        "columnCount": 4,
+        "recordCount": 7,
+        "notCarried": [],
+        "fieldsNotCarried": [],
+        "parts": [
+          [
+            "xl/pivotCache/pivotCacheDefinition1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotCacheDefinition saveData=\"0\" refreshOnLoad=\"1\" refreshedBy=\"ExPivot\" createdVersion=\"6\" refreshedVersion=\"6\" minRefreshableVersion=\"3\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><cacheSource type=\"worksheet\"><worksheetSource name=\"PivotData\" /></cacheSource><cacheFields count=\"6\"><cacheField name=\"Region\" numFmtId=\"0\"><sharedItems containsBlank=\"1\" count=\"4\"><s v=\"East\" /><s v=\"North\" /><s v=\"West\" /><m /></sharedItems></cacheField><cacheField name=\"Product\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Date\" numFmtId=\"14\"><sharedItems /></cacheField><cacheField name=\"Amount\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Quantity\" numFmtId=\"0\"><sharedItems /></cacheField><cacheField name=\"Online\" numFmtId=\"0\"><sharedItems count=\"2\"><b v=\"0\" /><b v=\"1\" /></sharedItems></cacheField></cacheFields></pivotCacheDefinition>"
+          ],
+          [
+            "xl/pivotTables/pivotTable1.xml",
+            "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><pivotTableDefinition name=\"PivotTable1\" cacheId=\"1\" applyNumberFormats=\"0\" applyBorderFormats=\"0\" applyFontFormats=\"0\" applyPatternFormats=\"0\" applyAlignmentFormats=\"0\" applyWidthHeightFormats=\"1\" dataCaption=\"値\" grandTotalCaption=\"総計\" updatedVersion=\"6\" minRefreshableVersion=\"3\" useAutoFormatting=\"1\" itemPrintTitles=\"1\" createdVersion=\"6\" indent=\"0\" outline=\"1\" outlineData=\"1\" multipleFieldFilters=\"0\" rowHeaderCaption=\"行ラベル\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><location ref=\"A1:D7\" firstHeaderRow=\"1\" firstDataRow=\"2\" firstDataCol=\"1\" /><pivotFields count=\"6\"><pivotField axis=\"axisRow\" showAll=\"0\" sortType=\"ascending\"><items count=\"5\"><item x=\"0\" /><item x=\"1\" /><item x=\"2\" /><item x=\"3\" /><item t=\"default\" /></items></pivotField><pivotField showAll=\"0\" /><pivotField numFmtId=\"14\" showAll=\"0\" /><pivotField dataField=\"1\" showAll=\"0\" /><pivotField showAll=\"0\" /><pivotField axis=\"axisCol\" showAll=\"0\" sortType=\"ascending\"><items count=\"3\"><item x=\"0\" /><item x=\"1\" /><item t=\"default\" /></items></pivotField></pivotFields><rowFields count=\"1\"><field x=\"0\" /></rowFields><colFields count=\"1\"><field x=\"5\" /></colFields><dataFields count=\"1\"><dataField name=\"合計 / Amount\" fld=\"3\" baseField=\"0\" baseItem=\"0\" /></dataFields><pivotTableStyleInfo name=\"PivotStyleLight16\" showRowHeaders=\"1\" showColHeaders=\"1\" showRowStripes=\"0\" showColStripes=\"0\" showLastColumn=\"1\" /></pivotTableDefinition>"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "ADR-0889 §4: a Distinct Count is refused",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Product",
+            "aggregation": "distinctCount"
+          }
+        ]
+      },
+      "expect": {
+        "refused": "pivotTable",
+        "saying": "Product is summarised by Distinct Count, which a PivotTable over a worksheet's records does not have."
+      }
+    },
+    {
+      "name": "ADR-0889 §4: a Median is refused",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "median"
+          }
+        ]
+      },
+      "expect": {
+        "refused": "pivotTable",
+        "saying": "Amount is summarised by Median, which a PivotTable over a worksheet's records does not have."
+      }
+    },
+    {
+      "name": "ADR-0889 §4: a Custom Aggregation is refused by its name",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "customAggregation": {
+              "name": "Price",
+              "expression": {
+                "divide": [
+                  "sum",
+                  {
+                    "sum": "Quantity"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "expect": {
+        "refused": "pivotTable",
+        "saying": "Amount is summarised by Price, an aggregation of the application's own, which a PivotTable does not have."
+      }
+    },
+    {
+      "name": "ADR-0889 §4: the sum of a date part is refused, and its count is not",
+      "data": "trades",
+      "layout": {
+        "rows": [
+          {
+            "field": "Year"
+          }
+        ],
+        "values": [
+          {
+            "field": "Month",
+            "aggregation": "sum"
+          }
+        ]
+      },
+      "expect": {
+        "refused": "pivotTable",
+        "saying": "Month of trade is part of a date, which the file holds as its label, and a PivotTable only counts labels."
+      }
+    },
+    {
+      "name": "ADR-0889 §4: a report with no Value Field is refused",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": []
+      },
+      "expect": {
+        "refused": "pivotTable",
+        "saying": "A PivotTable is written for a report with a Value Field and a field in Rows or Columns."
+      }
+    },
+    {
+      "name": "ADR-0889 §4: a report filter that hides every Item is refused",
+      "layout": {
+        "filters": [
+          {
+            "field": "Date",
+            "dateFilter": {
+              "comparison": "before",
+              "value": "2020-01-31"
+            }
+          }
+        ],
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum"
+          }
+        ]
+      },
+      "expect": {
+        "refused": "pivotTable",
+        "saying": "Every Item of Date is hidden, and a PivotTable shows at least one."
+      }
+    },
+    {
+      "name": "ADR-0889 §4: a report the source refuses is refused with the source's own words",
+      "maxLeaves": 1,
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum"
+          }
+        ]
+      },
+      "expect": {
+        "refused": "source",
+        "saying": "This layout needs more than 1 cells.",
+        "source": "sourceRefused"
+      }
+    },
+    {
+      "name": "ADR-0889 §4: a data sheet's name Excel would not take is refused by the file layer, and nothing is written",
+      "dataSheetName": "a/b",
+      "layout": {
+        "rows": [
+          {
+            "field": "Region"
+          }
+        ],
+        "values": [
+          {
+            "field": "Amount",
+            "aggregation": "sum"
+          }
+        ]
+      },
+      "expect": {
+        "refusal": "argument",
+        "saying": "A sheet's name holds none of [ ] : * ? / \\; 'a/b' does."
+      }
+    }
+  ]
+}

@@ -324,6 +324,19 @@ export interface XlsxDefinedName {
 }
 
 /**
+ * A PivotTable of a worksheet (ECMA-376 Part 1, §18.10), as a sheet writer's `addPivotTable` writes it: the two parts it is
+ * made of, each the text of its root element, which the caller makes. The file layer gives them their parts, their
+ * relationships and their place in the workbook; it does not read what they say (ADR-0889).
+ */
+export interface XlsxPivotTable {
+    /** The table's definition: a `pivotTableDefinition` element, whose `cacheId` is the workbook's count of PivotTables with
+     * this one, 1 for the first. */
+    readonly definition: string;
+    /** The definition of its cache: a `pivotCacheDefinition` element, with no records part (`saveData` 0). */
+    readonly cache: string;
+}
+
+/**
  * An Excel Table on a worksheet (ECMA-376 Part 1, §18.5), as a sheet writer's `addTable` writes it: a header row holding
  * each column's name, its rows of data below, an AutoFilter over them and Excel's default table style.
  */

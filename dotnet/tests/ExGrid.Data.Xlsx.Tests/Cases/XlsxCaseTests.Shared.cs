@@ -51,6 +51,9 @@ public partial class XlsxCaseTests
             case "addTable":
                 Last(writer).AddTable(TableInput(argument!.AsObject()));
                 return false;
+            case "addPivotTable":
+                Last(writer).AddPivotTable(new XlsxPivotTable(Text(Must(argument!.AsObject(), "definition")), Text(Must(argument.AsObject(), "cache"))));
+                return false;
             case "autoFilter":
                 Last(writer).AutoFilter(AutoFilterInput(argument!.AsObject()));
                 return false;
