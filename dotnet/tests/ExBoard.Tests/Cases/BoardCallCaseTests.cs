@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using ExSheet.Engine;
 
 namespace ExBoard.Tests.Cases;
 
@@ -27,9 +28,9 @@ public class BoardCallCaseTests
     }
 
     [Theory, MemberData(nameof(Cases))] // ADR-0720: a call bound by value is answered alike on both sides
-    public void Board_call(string file, string name)
+    public void Board_call(string path, string name)
     {
-        var entry = Read(Path.Combine(Root, file))["cases"]!.AsArray().Single(c => (string?)c!["name"] == name)!.AsObject();
+        var entry = Read(Path.Combine(Root, path))["cases"]!.AsArray().Single(c => (string?)c!["name"] == name)!.AsObject();
         // These cases' host knows no Data Handle: every input is bound by value, or refused.
         // A case with `drawn` and `diff` answers a Board sent again over one the user changed (ADR-0722).
         var drawn = entry["drawn"] is { } previous ? BoardSpec.Answer((string)previous!, _ => null).Board : null;
@@ -42,6 +43,19 @@ public class BoardCallCaseTests
         {
             Assert.Equal(revisions.AsArray().Select(cell => new BoardCellRevision((string)cell!["view"]!, (string)cell["sheet"]!, (string)cell["at"]!,
                 (string)cell["before"]!, (string)cell["after"]!, (bool)cell["restyled"]!)), answer.Revisions);
+        }
+        // The sheet as a file writes it (ADR-0891): each column's width, what cells show, and the format each table's column takes.
+        if (entry["file"] is { } file)
+        {
+            var view = (BoundSheetView)answer.Bound![(string)file["view"]!];
+            var workbook = view.ToWorkbook((DateTime?)file["now"]);
+            var widths = workbook.Sheets.SelectMany(sheet => Enumerable.Range(0, 26).Where(column => sheet.GetColumnWidth(column) is not null)
+                .Select(column => KeyValuePair.Create($"{sheet.Name}!{CellAddress.ColumnName(column)}", Math.Round(sheet.GetColumnWidth(column)!.Value.Width, 6)))).ToDictionary();
+            Assert.Equal(file["widths"]!.AsObject().ToDictionary(one => one.Key, one => (double)one.Value!), widths);
+            foreach (var (at, shown) in file["shown"]!.AsObject())
+                Assert.Equal((string)shown!, workbook.Sheets[0].GetDisplay(CellAddress.Parse(at), 60).Text);
+            foreach (var (column, format) in file["formats"]!.AsObject())
+                Assert.Equal((string?)format, view.LinkedTableFormat(column.Split('.')[0], column.Split('.')[1])?.Code);
         }
     }
 

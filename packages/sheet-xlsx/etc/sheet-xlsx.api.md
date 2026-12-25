@@ -5,6 +5,7 @@
 ```ts
 
 import { Culture } from '@ex-grid/sheet-engine';
+import type { NumberFormat } from '@ex-grid/sheet-engine';
 import { Workbook } from '@ex-grid/sheet-engine';
 import type { WorkbookDocument } from '@ex-grid/sheet-engine';
 import { XlsxError } from '@ex-grid/data-xlsx';
@@ -217,6 +218,7 @@ export class XlsxSaveError extends Error {
 
 // @public
 export interface XlsxSaveOptions {
+    readonly linkedTableFormat?: (table: string, column: string) => NumberFormat | undefined;
     readonly maxCells?: number;
     readonly maxUncompressedBytes?: number;
     readonly onProgress?: (progress: XlsxSaveProgress) => void;

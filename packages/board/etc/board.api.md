@@ -47,6 +47,7 @@ import { RowKind } from '@ex-grid/core';
 import type { ShapedSource } from '@ex-grid/data';
 import { SheetChrome } from '@ex-grid/sheet';
 import { SheetHandle } from '@ex-grid/sheet';
+import { SheetMoment } from '@ex-grid/sheet-engine';
 import { SheetOptions } from '@ex-grid/sheet';
 import { Snapshot } from '@ex-grid/data';
 import { SnapshotDecimal } from '@ex-grid/data';
@@ -647,11 +648,13 @@ export class BoundSheetView {
     // @internal
     get isNarrowed(): boolean;
     readonly kind = "sheet";
+    readonly linkedTableFormat: (table: string, column: string) => NumberFormat | undefined;
     // @internal
     narrowTo(conditions: readonly LinkCondition[]): void;
     // @internal
     refresh(): void;
     get tables(): ReadonlyMap<string, SheetTableRows>;
+    toWorkbook(now?: SheetMoment): Workbook;
     get unheld(): readonly {
         readonly column: string;
         readonly count: number;

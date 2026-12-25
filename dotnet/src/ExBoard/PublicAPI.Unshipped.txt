@@ -79,7 +79,9 @@ ExBoard.BoundSheetView.Change.get -> ExBoard.BoardSheetChange?
 ExBoard.BoundSheetView.Document.get -> ExSheet.Engine.WorkbookDocument!
 ExBoard.BoundSheetView.Edit(ExSheet.Engine.WorkbookDocument! document) -> void
 ExBoard.BoundSheetView.Edit(ExSheet.Engine.WorkbookDocument! document, bool moved) -> void
+ExBoard.BoundSheetView.LinkedTableFormat(string! table, string! column) -> ExSheet.Engine.NumberFormat?
 ExBoard.BoundSheetView.Tables.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<ExSheet.Engine.Value?>!>!>!
+ExBoard.BoundSheetView.ToWorkbook(System.DateTime? now = null) -> ExSheet.Engine.Workbook!
 ExBoard.BoundSheetView.Written.get -> ExSheet.Engine.WorkbookDocument!
 ExBoard.Components.ExBoard.ReviewChanges.get -> bool
 ExBoard.Components.ExBoard.ReviewChanges.set -> void

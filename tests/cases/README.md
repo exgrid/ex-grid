@@ -782,7 +782,8 @@ runner takes on the Workbook as it stands:
   a part; each must change something. Its answer is `{document, report}`, the Workbook Document's JSON read back as an object
   (`"document": false` leaves it out) and the report's `isEmpty`, `notCarried` (each `{kind, sheet, detail, description}`) and
   `unsupportedFunctions` (each `{sheet, cell, functions}`), or `{"refused": {reason, sheet, cell, held, message, fileRefusal}}`.
-- `{"save": options}` writes the Workbook (`maxCells`, `maxUncompressedBytes`); its answer is `{partNames}` with `parts` when the
+- `{"save": options}` writes the Workbook (`maxCells`, `maxUncompressedBytes`, and `linkedTableFormats`, a Number Format's code by
+  `Table.Column`, ADR-0891); its answer is `{partNames}` with `parts` when the
   step asks for them (`true`, or a list of names) and `file`, the `xlsxRead` aspects of the bytes read back; or
   `{"refused": {reason, sheet, cell, held, message}}`, after which nothing reached the stream; or `{"outOfRange": message}`.
 - `{"workbook": document}` opens a Workbook Document written as JSON; `{"entries": {cell: text | {"formula": text}}}` sets
@@ -883,7 +884,11 @@ A case with `drawn` and `diff` answers a Board sent again
 ([ADR-0722](../../docs/adr/0722-an-ai-redraws-a-board-whole-and-keeps-what-the-user-changed-unless-it-changed-it-too.md)):
 `drawn` is the call drawn before, read as `call` is, and `diff` the Board Diff the user made on it, as the host hands both
 to the answer. `revisions`, where a case has it, is the cells the call changes, whole
-([ADR-0890](../../docs/adr/0890-what-an-ai-changes-of-a-sheet-is-told-marked-and-kept-or-put-back.md)).
+([ADR-0890](../../docs/adr/0890-what-an-ai-changes-of-a-sheet-is-told-marked-and-kept-or-put-back.md)). `file`, where a case has it,
+is the sheet `view` made into a Workbook for a file at `now`
+([ADR-0891](../../docs/adr/0891-a-boards-sheet-is-written-as-an-excel-file-where-nothing-draws-it.md)): `widths` is every column
+given a width, by `Sheet!Column`, in characters to six places; `shown` what cells of its first Sheet show; `formats` the Number
+Format's code the writer is told for a table's column, by `table.column`, or `null` for General.
 
 ## `dataDescription`
 

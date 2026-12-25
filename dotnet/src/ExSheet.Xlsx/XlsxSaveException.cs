@@ -1,4 +1,5 @@
 using ExGrid.Data.Xlsx;
+using ExSheet.Engine;
 
 namespace ExSheet.Xlsx;
 
@@ -136,6 +137,13 @@ public sealed class XlsxSaveOptions
     /// name (<see cref="XlsxSaveRefusal.TooLarge"/>) before anything is written.
     /// </summary>
     public long MaxUncompressedBytes { get; init; } = XlsxReadOptions.DefaultMaxUncompressedBytes;
+
+    /// <summary>
+    /// The Number Format the numbers of a Linked Table's column are written with, given the table's name and the column's, or
+    /// null for General (ADR-0891). A Linked Table holds a date as its serial and says of no column that it is one, so
+    /// without this a date column is written as numbers such as <c>46380</c>. Left out, every column is General.
+    /// </summary>
+    public Func<string, string, NumberFormat?>? LinkedTableFormat { get; init; }
 
     /// <summary>
     /// Told how far the write has come after every slice, and once more when every element is written. It is told on the

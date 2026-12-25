@@ -205,6 +205,7 @@ public static class XlsxWorkbookWriter
             sheets.Add((sheet, plan, recorded, Spills(sheet)));
         }
 
+        var layouts = tables.ConvertAll(t => LinkedTableLayout.Of(t.Table, t.Columns, options.LinkedTableFormat, styles, snapshot.Culture));
         pacer.Total = cells;
         pacer.Sheet = 0;
         var writer = XlsxWriter.Create(stream, new XlsxWriteOptions
@@ -247,9 +248,9 @@ public static class XlsxWorkbookWriter
                 AnnotationFile.Write(document.Annotations, sheet.Name, commentIds, added);
                 pacer.Sheet++;
             }
-            foreach (var table in tables)
+            foreach (var (table, layout) in tables.Zip(layouts))
             {
-                await WriteTableAsync(writer, table, pacer).ConfigureAwait(false);
+                await WriteTableAsync(writer, table, layout, pacer).ConfigureAwait(false);
                 pacer.Sheet++;
             }
             pacer.Sheet = Math.Max(0, pacer.Sheets - 1);
@@ -344,10 +345,10 @@ public static class XlsxWorkbookWriter
     }
 
     /// <summary>A Linked Table's worksheet: its header at A1, each column's name, and its rows below as they stand, as an Excel Table of its name.</summary>
-    private static async ValueTask WriteTableAsync(XlsxWriter writer, PlannedTable planned, SavePacer pacer)
+    private static async ValueTask WriteTableAsync(XlsxWriter writer, PlannedTable planned, LinkedTableLayout layout, SavePacer pacer)
     {
         var (table, columns) = planned;
-        var sheet = writer.AddSheet(table.Name);
+        var sheet = writer.AddSheet(table.Name, layout.Columns);
         sheet.AddTable(new XlsxTable(table.Name, 0, 0, table.Columns, table.RowCount));
         for (var c = 0; c < table.Columns.Count; c++)
         {
@@ -362,7 +363,7 @@ public static class XlsxWorkbookWriter
                 var cell = new XlsxCell(r + 1, c, XlsxCellType.Number, null);
                 sheet.Write(value.Kind switch
                 {
-                    ValueKind.Number => cell with { Value = value.Number.ToString("R", CultureInfo.InvariantCulture) },
+                    ValueKind.Number => cell with { StyleIndex = layout.Styles[c], Value = value.Number.ToString("R", CultureInfo.InvariantCulture) },
                     ValueKind.Text => cell with { Type = XlsxCellType.SharedString, Text = value.Text },
                     ValueKind.Boolean => cell with { Type = XlsxCellType.Boolean, Value = value.Boolean ? "1" : "0" },
                     _ => cell with { Type = XlsxCellType.Error, Value = value.ToString() },

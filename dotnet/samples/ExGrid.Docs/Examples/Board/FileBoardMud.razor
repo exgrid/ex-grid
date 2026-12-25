@@ -1,0 +1,45 @@
+@using ExBoard
+@using ExSheet.Xlsx
+
+<MudTextField T="string" Label="draw_board call" Lines="17" Variant="Variant.Outlined" @bind-Value="_call" @bind-Value:after="Answer" />
+<MudAlert Severity="@(_answer.Accepted ? Severity.Info : Severity.Warning)" Dense="true" Class="my-2" Style="white-space: pre-wrap" role="status">@_answer.Text</MudAlert>
+@if (_answer.Bound is { } bound)
+{
+    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
+        <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="() => WriteAsync(bound)">Write the .xlsx</MudButton>
+        @if (_file is not null)
+        {
+            <MudLink Href="@_file" download="next-year.xlsx" Typo="Typo.body2">Download next-year.xlsx</MudLink>
+        }
+        <MudText Typo="Typo.body2">@_said</MudText>
+    </MudStack>
+}
+
+@code {
+    private const string Xlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+    private string _call = FileBoard.Call;
+    private BoardSpecAnswer _answer = FileBoard.Answer(FileBoard.Call);
+    private string _said = "";
+    private string? _file;
+
+    // What the tool answers the model: the key figures of the sheet it wrote, or one sentence naming the path and the reason.
+    private void Answer() => (_answer, _file, _said) = (FileBoard.Answer(_call), null, "");
+
+    // Nothing is drawn. A browser application hands the bytes to a link; a server would write them to a response.
+    private async Task WriteAsync(BoundBoard bound)
+    {
+        using var file = new MemoryStream();
+        try
+        {
+            await FileBoard.WriteAsync(bound, DateTime.Now, file);
+            _file = $"data:{Xlsx};base64,{Convert.ToBase64String(file.ToArray())}";
+            _said = $"Wrote {file.Length:N0} bytes.";
+        }
+        catch (XlsxSaveException refused)
+        {
+            // Nothing was written: the file cannot hold something, named by its cell.
+            (_file, _said) = (null, refused.Message);
+        }
+    }
+}

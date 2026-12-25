@@ -1,3 +1,4 @@
+import type { NumberFormat } from '@ex-grid/sheet-engine';
 import { formatted } from './open-error';
 
 // A Workbook not written, refused by name (ADR-0330 §6), as ExSheet.Xlsx's XlsxSaveException refuses it: the reason, the
@@ -127,6 +128,12 @@ export interface XlsxSaveOptions {
      * out, the most a file is read with by default. Beyond it the write is refused by name (`tooLarge`).
      */
     readonly maxUncompressedBytes?: number;
+    /**
+     * The Number Format the numbers of a Linked Table's column are written with, given the table's name and the column's, or
+     * `undefined` for General (ADR-0891). A Linked Table holds a date as its serial and says of no column that it is one, so
+     * without this a date column is written as numbers such as `46380`. Left out, every column is General.
+     */
+    readonly linkedTableFormat?: (table: string, column: string) => NumberFormat | undefined;
     /** Told how far the write has come after every slice, and once more when every element is written. */
     readonly onProgress?: (progress: XlsxSaveProgress) => void;
     /** How long one slice works, in milliseconds, before the write yields; 30 when left out, a read's. A slice always does

@@ -264,10 +264,17 @@ async function edited(file: Uint8Array, edits: readonly Json[]): Promise<Uint8Ar
 
 async function save(step: JsonObject, workbook: Workbook): Promise<{ readonly answer: Json; readonly saved: Uint8Array | undefined }> {
     const given = step['save'] === undefined ? {} : object(step['save']);
-    known(given, 'maxUncompressedBytes', 'maxCells');
+    known(given, 'maxUncompressedBytes', 'maxCells', 'linkedTableFormats');
+    const formats = given['linkedTableFormats'];
     const options: XlsxSaveOptions = {
         ...(given['maxUncompressedBytes'] === undefined ? {} : { maxUncompressedBytes: number(given['maxUncompressedBytes']) }),
         ...(given['maxCells'] === undefined ? {} : { maxCells: number(given['maxCells']) }),
+        ...(formats === undefined ? {} : {
+            linkedTableFormat: (table: string, column: string): NumberFormat | undefined => {
+                const code = object(formats)[`${table}[${column}]`];
+                return code === undefined ? undefined : NumberFormat.parse(string(code));
+            },
+        }),
     };
     let file: Blob;
     try {

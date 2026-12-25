@@ -1,0 +1,45 @@
+@using ExBoard
+@using ExSheet.Xlsx
+
+<textarea rows="17" style="width: 100%; font-family: monospace; font-size: 12px" aria-label="draw_board call" @bind="_call" @bind:after="Answer"></textarea>
+<p role="status" style="font-size: 13px; white-space: pre-wrap">@_answer.Text</p>
+@if (_answer.Bound is { } bound)
+{
+    <div class="d-flex gap-2 align-center flex-wrap">
+        <button type="button" @onclick="() => WriteAsync(bound)">Write the .xlsx</button>
+        @if (_file is not null)
+        {
+            <a href="@_file" download="next-year.xlsx">Download next-year.xlsx</a>
+        }
+        <span>@_said</span>
+    </div>
+}
+
+@code {
+    private const string Xlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+    private string _call = FileBoard.Call;
+    private BoardSpecAnswer _answer = FileBoard.Answer(FileBoard.Call);
+    private string _said = "";
+    private string? _file;
+
+    // What the tool answers the model: the key figures of the sheet it wrote, or one sentence naming the path and the reason.
+    private void Answer() => (_answer, _file, _said) = (FileBoard.Answer(_call), null, "");
+
+    // Nothing is drawn. A browser application hands the bytes to a link; a server would write them to a response.
+    private async Task WriteAsync(BoundBoard bound)
+    {
+        using var file = new MemoryStream();
+        try
+        {
+            await FileBoard.WriteAsync(bound, DateTime.Now, file);
+            _file = $"data:{Xlsx};base64,{Convert.ToBase64String(file.ToArray())}";
+            _said = $"Wrote {file.Length:N0} bytes.";
+        }
+        catch (XlsxSaveException refused)
+        {
+            // Nothing was written: the file cannot hold something, named by its cell.
+            (_file, _said) = (null, refused.Message);
+        }
+    }
+}
