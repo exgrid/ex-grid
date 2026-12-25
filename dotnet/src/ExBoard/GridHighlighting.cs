@@ -127,14 +127,12 @@ internal static class GridHighlighting
         var columns = ColumnsOf(entry, grid, path);
         if (!painted)
         {
-            var named = Named<GridLook>(look, Written)
-                ?? throw new BoardRefusedException($"{path}.look", "A look is \"bad\", \"warning\" or \"good\": what the row is, and never a colour.");
+            var named = LookNamed(look, path, "row");
             var when = FigureSpec.HighlightWhere(entry, path, grid.Data, shape);
             return when.Count > 0 ? new GridLookHighlight(named, when, columns)
                 : throw new BoardRefusedException($"{path}.when", "A look says which rows it falls on in 'when', by column, as a grid's 'where' does.");
         }
-        var how = Named<GridPaint>(paint, Written)
-            ?? throw new BoardRefusedException($"{path}.paint", "A paint is \"bar\", \"highGood\", red up to green, \"lowGood\", green up to red, or \"strength\", white up to blue.");
+        var how = PaintNamed(paint, path);
         if (entry.TryGetProperty("when", out _))
             throw new BoardRefusedException($"{path}.when", "A paint shows every number against the others, so it takes no 'when'; a 'look' does.");
         if (columns is null)
@@ -147,6 +145,15 @@ internal static class GridHighlighting
         }
         return new GridPaintHighlight(how, columns);
     }
+
+    /// <summary>The look <paramref name="written"/> names, in an entry at <paramref name="path"/> whose looks fall on a
+    /// <paramref name="what"/>, a row or a cell.</summary>
+    public static GridLook LookNamed(JsonElement written, string path, string what) => Named<GridLook>(written, Written)
+        ?? throw new BoardRefusedException($"{path}.look", $"A look is \"bad\", \"warning\" or \"good\": what the {what} is, and never a colour.");
+
+    /// <summary>The paint <paramref name="written"/> names, in an entry at <paramref name="path"/>.</summary>
+    public static GridPaint PaintNamed(JsonElement written, string path) => Named<GridPaint>(written, Written)
+        ?? throw new BoardRefusedException($"{path}.paint", "A paint is \"bar\", \"highGood\", red up to green, \"lowGood\", green up to red, or \"strength\", white up to blue.");
 
     private static T? Named<T>(JsonElement written, Func<T, string> name)
         where T : struct, Enum
@@ -209,7 +216,8 @@ internal static class GridHighlighting
         }
     });
 
-    private static string Painted(GridPaint paint) => paint switch
+    /// <summary>What a paint does to its cells, in words.</summary>
+    public static string Painted(GridPaint paint) => paint switch
     {
         GridPaint.Bar => "with a bar in each cell",
         GridPaint.HighGood => "coloured from red, the lowest, up to green",

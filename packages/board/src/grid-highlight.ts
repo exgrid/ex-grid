@@ -69,10 +69,7 @@ function readEntry(entry: JsonValue, grid: GridViewSpecReading, shape: DataShape
     }
     const columns = columnsOf(entry, grid, path);
     if (paint !== undefined) {
-        const named = paints.find(one => one === paint);
-        if (named === undefined) {
-            throw new BoardRefusedError(`${path}.paint`, "A paint is \"bar\", \"highGood\", red up to green, \"lowGood\", green up to red, or \"strength\", white up to blue.");
-        }
+        const named = paintNamed(paint, path);
         if (jsonMember(entry, 'when') !== undefined) throw new BoardRefusedError(`${path}.when`, "A paint shows every number against the others, so it takes no 'when'; a 'look' does.");
         if (columns === undefined) throw new BoardRefusedError(`${path}.columns`, "A paint names the columns of numbers it is of in 'columns'.");
         columns.forEach((name, i) => {
@@ -81,13 +78,26 @@ function readEntry(entry: JsonValue, grid: GridViewSpecReading, shape: DataShape
         });
         return Object.freeze({ paint: named, columns });
     }
-    const named = looks.find(one => one === look);
-    if (named === undefined) {
-        throw new BoardRefusedError(`${path}.look`, 'A look is "bad", "warning" or "good": what the row is, and never a colour.');
-    }
+    const named = lookNamed(look, path, 'row');
     const when = highlightWhere(entry, path, grid.data, shape);
     if (when.length === 0) throw new BoardRefusedError(`${path}.when`, "A look says which rows it falls on in 'when', by column, as a grid's 'where' does.");
     return Object.freeze({ look: named, when, columns });
+}
+
+/** The look `written` names, in an entry at `path` whose looks fall on a `what`. */
+export function lookNamed(written: JsonValue | undefined, path: string, what: 'row' | 'cell'): GridLook {
+    const named = looks.find(one => one === written);
+    if (named === undefined) throw new BoardRefusedError(`${path}.look`, `A look is "bad", "warning" or "good": what the ${what} is, and never a colour.`);
+    return named;
+}
+
+/** The paint `written` names, in an entry at `path`. */
+export function paintNamed(written: JsonValue, path: string): GridPaint {
+    const named = paints.find(one => one === written);
+    if (named === undefined) {
+        throw new BoardRefusedError(`${path}.paint`, "A paint is \"bar\", \"highGood\", red up to green, \"lowGood\", green up to red, or \"strength\", white up to blue.");
+    }
+    return named;
 }
 
 function columnsOf(entry: JsonObject, grid: GridViewSpecReading, path: string): readonly string[] | undefined {
@@ -118,7 +128,8 @@ export function rowsHeld(when: readonly FigureCondition[], snapshot: Snapshot): 
     return count;
 }
 
-const painted: Readonly<Record<GridPaint, string>> = Object.freeze({
+/** What a paint does to its cells, in words. */
+export const painted: Readonly<Record<GridPaint, string>> = Object.freeze({
     bar: 'with a bar in each cell', highGood: 'coloured from red, the lowest, up to green', lowGood: 'coloured from green, the lowest, up to red',
     strength: 'coloured from white, the lowest, up to blue',
 });
@@ -145,16 +156,19 @@ function rowTest(when: readonly FigureCondition[], snapshot: Snapshot): (row: nu
 
 // ---- What a cell is painted with ----
 
-const lookPaint: Readonly<Record<GridLook, CellAppearance>> = Object.freeze({
+/** The colours of a look, Excel's own. */
+export const lookPaint: Readonly<Record<GridLook, { readonly fontColour: number; readonly fill: number }>> = Object.freeze({
     bad: Object.freeze({ fontColour: 0x9C0006, fill: 0xFFC7CE }),
     warning: Object.freeze({ fontColour: 0x9C5700, fill: 0xFFEB9C }),
     good: Object.freeze({ fontColour: 0x006100, fill: 0xC6EFCE }),
 });
 const [red, yellow, green, white, blue] = [0xF8696B, 0xFFEB84, 0x63BE7B, 0xFFFFFF, 0x5A8AC6];
-const scales: Readonly<Record<Exclude<GridPaint, 'bar'>, readonly number[]>> = Object.freeze({
+/** The colours of a ground, from the lowest number to the highest. */
+export const scales: Readonly<Record<Exclude<GridPaint, 'bar'>, readonly number[]>> = Object.freeze({
     highGood: Object.freeze([red, yellow, green]), lowGood: Object.freeze([green, yellow, red]), strength: Object.freeze([white, blue]),
 });
-const [barColour, barBelowZero, barAxis] = [0x638EC6, 0xF8696B, 0x7F7F7F];
+/** The colours of a bar above zero and below it, and of the line between. */
+export const barColours = Object.freeze({ above: 0x638EC6, below: 0xF8696B, axis: 0x7F7F7F });
 const nothing: CellAppearance = Object.freeze({});
 
 /** The numbers of a column its paint measures against. */
@@ -240,8 +254,8 @@ function barOf(value: number, { low, high }: Extent): CellBar | undefined {
     const place = (number: number): number => Math.min(1, Math.max(0, to === 0 ? 1 - number / from : share(number)));
     const [zero, end] = [place(0), place(value)];
     return {
-        from: Math.min(zero, end), to: Math.max(zero, end), colour: value < 0 ? barBelowZero : barColour, fade: value < 0 ? 'left' : 'right',
-        ...(from < 0 && to > 0 ? { axis: { at: zero, colour: barAxis } } : {}),
+        from: Math.min(zero, end), to: Math.max(zero, end), colour: value < 0 ? barColours.below : barColours.above, fade: value < 0 ? 'left' : 'right',
+        ...(from < 0 && to > 0 ? { axis: { at: zero, colour: barColours.axis } } : {}),
     };
 }
 

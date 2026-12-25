@@ -309,6 +309,7 @@ ExBoard.SheetSpec.Cells.get -> System.Collections.Generic.IReadOnlyList<ExBoard.
 ExBoard.SheetSpec.Formats.get -> System.Collections.Generic.IReadOnlyList<ExBoard.SheetSpecFormat!>!
 ExBoard.SheetSpec.FrozenColumns.get -> int
 ExBoard.SheetSpec.FrozenRows.get -> int
+ExBoard.SheetSpec.Highlight.get -> System.Collections.Generic.IReadOnlyList<ExBoard.SheetSpecHighlight!>!
 ExBoard.SheetSpec.Name.get -> string!
 ExBoard.SheetSpec.Widths.get -> System.Collections.Generic.IReadOnlyList<ExBoard.SheetSpecWidth!>!
 ExBoard.SheetSpecCell
@@ -318,6 +319,11 @@ ExBoard.SheetSpecCell.Entry.get -> ExSheet.Engine.Entry!
 ExBoard.SheetSpecFormat
 ExBoard.SheetSpecFormat.Change.get -> ExSheet.Engine.CellFormatChange!
 ExBoard.SheetSpecFormat.Range.get -> ExSheet.Engine.CellRange
+ExBoard.SheetSpecHighlight
+ExBoard.SheetSpecHighlight.Look.get -> ExBoard.GridLook?
+ExBoard.SheetSpecHighlight.Paint.get -> ExBoard.GridPaint?
+ExBoard.SheetSpecHighlight.Rule.get -> ExSheet.Engine.ConditionalFormat!
+ExBoard.SheetSpecHighlight.When.get -> string?
 ExBoard.SheetSpecWidth
 ExBoard.SheetSpecWidth.Columns.get -> ExSheet.Engine.CellRange
 ExBoard.SheetSpecWidth.Width.get -> double

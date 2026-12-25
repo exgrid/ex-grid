@@ -2,7 +2,8 @@
 // for them, which the first (index.ts) imports once a Board or a Board Diff holds a sheet, and never for one that holds none.
 
 export {
-    BorderChange, BorderLine, CellAddress, CellColour, CellFill, CellFormatChange, CellRange, Culture, Entry, FormulaSyntaxError, NumberFormat, Sheet,
+    BorderChange, BorderLine, CellAddress, CellColour, CellFill, CellFormatChange, CellRange, ConditionalFormat, ConditionalLook, Culture, DataBar, Entry,
+    FormulaSyntaxError, NumberFormat, Sheet,
     SheetDocumentError, SheetEdit, Value, Workbook, WorkbookDocument, formulaReferences, referenceText, serialFromDate,
 } from '@ex-grid/sheet-engine';
 export { createSheet } from '@ex-grid/sheet';

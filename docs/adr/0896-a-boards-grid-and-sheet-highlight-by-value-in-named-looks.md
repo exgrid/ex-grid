@@ -62,17 +62,28 @@ not in the page the grid holds. It is refused so.
 
 ### 3. In a sheet
 
-Decided here and built after the grid's half: a revised Sheet has to carry its Conditional Formats first
-([ADR-0804](0804-an-ai-changes-a-sheet-in-place-and-what-the-user-typed-stays.md)). Until then a sheet's `highlight` is refused as a member it does not have.
-
 An entry names a `range`, and its `when` is a Formula written for the range's first cell, `"=C2<-B2"`, as Excel's rule by formula
-is. Each becomes a Conditional Format of the Sheet, in Excel's order: judged by the engine, following what the user types, listed
-in the Rules Manager for the user to change, and written to `.xlsx`.
+is. Each becomes a Conditional Format of the Sheet, in Excel's order: judged by the engine, following what the user types, and
+written to `.xlsx`, where Excel's Rules Manager lists it. A Board's sheet shows no toolbar, so ExSheet's own Rules Manager is not reached
+there; an ExSheet that opens the same document with one lists them too.
+
+- **The looks stand before the paints**, whatever order they are written in, so that a look shows over a ground here as in a grid. Among
+  the looks the first that holds decides.
+- **A Formula reads cells and no input**, as every rule's does (ADR-0770): it is refused with the way round, a cell that holds what the
+  input comes to. What else it names is checked as a cell's Formula is (ADR-0800), so a name that is nowhere is refused, not judged false.
+- **The user's rules and the Board's are two lists in one.** Where the Board writes its highlights otherwise than before, the user's own
+  rules stay, before the Board's, as one added in the Rules Manager stands first; one of the Board's that the user removed stays
+  away; and one the user changed is theirs from then on. Where it writes them as before, the Sheet's rules are left as the user has them
+  ([ADR-0804](0804-an-ai-changes-a-sheet-in-place-and-what-the-user-typed-stays.md)).
 
 ### 4. What the answer says
 
 `draw_board`'s answer says each entry in words and **how many rows it holds on**: `the whole row marked bad where pnl: up to -100000
 (3 of 48 rows)`. An AI that wrote the limit the wrong way round reads 45 of 48, and one that holds on nothing is told `none of 48 rows`.
+
+A sheet's says the cells that hold anything, `D2:D9 marked bad where =D2<0 (3 of 8 cells)`, and beside them the empty ones a look falls on,
+since an empty cell is 0 to a Formula and a range drawn too long colours what is not there. Each look is counted alone, whichever shows. One
+that waits for the day, `TODAY` or `NOW`, is said without a count: the answer does not know the day the screen will.
 
 ### 5. The colours
 

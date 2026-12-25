@@ -133,7 +133,7 @@ function mergedSheet(was: Json, mine: Json, now: Json, conflicts: SheetConflict[
         const runs = mergedRuns(runsOf(was, key), runsOf(mine, key), runsOf(now, key));
         return runs.length === 0 ? [] : [[key, runs.map(([first, last, parts]) => ({ at: key === 'rows' ? `${first}:${last}` : `${columnName(first)}:${columnName(last)}`, ...parts }))]];
     }));
-    const merged = { ...others(was, mine, now, ['name', 'cells', ...axisKeys]), name: sheet, ...axes, cells: inOrder(cells) };
+    const merged = { ...others(was, mine, now, ['name', 'cells', 'conditionalFormats', ...axisKeys]), name: sheet, ...axes, ...mergedRules(was, mine, now), cells: inOrder(cells) };
     return withNotes(merged, notesOf(merged).filter(note => {
         const at = String(note['at']);
         const [wrote, writes] = [contentOf(before.at(at)), contentOf(sent.at(at))];
@@ -143,6 +143,17 @@ function mergedSheet(was: Json, mine: Json, now: Json, conflicts: SheetConflict[
         conflicts.push({ kind: 'note', sheet, at, what: 'note' in note ? 'note' : 'comment', ...moved });
         return false;
     }));
+}
+
+// The Conditional Formats (ADR-0896): the user's own stand first, as one added in the Rules Manager does, then the Board's but those
+// the user took away. One the user changed is their own, and the Board's it was made from one they took away.
+function mergedRules(was: Json, mine: Json, now: Json): Json {
+    const key = 'conditionalFormats';
+    const [wrote, held, writes] = [objects(was[key]), objects(mine[key]), objects(now[key])];
+    const among = (rules: readonly Json[], rule: Json): boolean => rules.some(one => same(one, rule));
+    const rules = same(wrote, writes) ? held
+        : [...held.filter(rule => !among(wrote, rule)), ...writes.filter(rule => among(held, rule) || !among(wrote, rule))];
+    return rules.length === 0 ? noParts : { [key]: rules };
 }
 
 // Each member but `except`: the Board's where it writes it otherwise than before, else the user's.

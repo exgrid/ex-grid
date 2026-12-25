@@ -321,6 +321,21 @@
                 "description": "Applied in order, each setting what it names and leaving the rest.",
                 "items": { "$ref": "#/$defs/sheetFormat" }
               },
+              "highlight": {
+                "type": "array",
+                "description": "What stands out by value and keeps to it as the user types: each entry a look on the cells of its range its 'when' holds on, or a paint of the range's numbers. The first look that holds on a cell decides.",
+                "items": {
+                  "type": "object",
+                  "required": ["range"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "range": { "type": "string", "description": "D2:D9; A2:D9 for whole rows of a table. Leave its header and its total out." },
+                    "look": { "enum": ["bad", "warning", "good"], "description": "What the cell is, and never a colour." },
+                    "when": { "type": "string", "description": "For a look: a formula that is true or false, written for the range's first cell and moved for the others as a fill moves it: \"=D2<0\", or \"=$D2<0\" over A2:D9 to mark each row by its column D. It reads cells, never an input." },
+                    "paint": { "enum": ["bar", "highGood", "lowGood", "strength"], "description": "In place of a look: a bar as long as the number, or the cell's ground, red up to green, green up to red, or white up to blue." }
+                  }
+                }
+              },
               "widths": {
                 "type": "object",
                 "description": "In characters, by column (A) or columns (B:D); a column left out is as wide as what it shows.",

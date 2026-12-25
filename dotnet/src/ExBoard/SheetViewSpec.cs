@@ -25,12 +25,13 @@ public sealed class SheetViewSpecReading
 /// <summary>One Sheet a sheet view writes (ADR-0800).</summary>
 public sealed class SheetSpec
 {
-    internal SheetSpec(string name, IReadOnlyList<SheetSpecCell> cells, IReadOnlyList<SheetSpecFormat> formats, IReadOnlyList<SheetSpecWidth> widths,
-        int frozenRows, int frozenColumns)
+    internal SheetSpec(string name, IReadOnlyList<SheetSpecCell> cells, IReadOnlyList<SheetSpecFormat> formats,
+        IReadOnlyList<SheetSpecHighlight> highlight, IReadOnlyList<SheetSpecWidth> widths, int frozenRows, int frozenColumns)
     {
         Name = name;
         Cells = cells;
         Formats = formats;
+        Highlight = highlight;
         Widths = widths;
         FrozenRows = frozenRows;
         FrozenColumns = frozenColumns;
@@ -44,6 +45,9 @@ public sealed class SheetSpec
 
     /// <summary>Its formats, in the order they are applied.</summary>
     public IReadOnlyList<SheetSpecFormat> Formats { get; }
+
+    /// <summary>What it highlights by value, in the order written, each a Conditional Format of the Sheet (ADR-0896).</summary>
+    public IReadOnlyList<SheetSpecHighlight> Highlight { get; }
 
     /// <summary>The widths written, in Excel's characters, each on the whole columns of its range.</summary>
     public IReadOnlyList<SheetSpecWidth> Widths { get; }
@@ -123,7 +127,7 @@ internal static partial class SheetViewSpec
     private const int MostFrozenColumns = 10;
 
     private static readonly string[] SpecKeys = ["data", "sheets"];
-    private static readonly string[] SheetKeys = ["name", "cells", "formats", "widths", "frozen"];
+    private static readonly string[] SheetKeys = ["name", "cells", "formats", "highlight", "widths", "frozen"];
     private static readonly string[] TextKeys = ["text"];
     private static readonly string[] FrozenKeys = ["rows", "columns"];
     private static readonly string[] FormatKeys = ["range", "number", "align", "bold", "italic", "underline", "strikethrough", "colour", "fill", "borders"];
@@ -190,9 +194,16 @@ internal static partial class SheetViewSpec
         var sheets = written.Select(one =>
         {
             var (frozenRows, frozenColumns) = ReadFrozen(one.Sheet, $"{one.Path}.frozen");
+            var scope = new Scope(one.Name, names, data, inputs);
             return new SheetSpec(one.Name,
-                ReadCells(one.Sheet, new Scope(one.Name, names, data, inputs), $"{one.Path}.cells"),
+                ReadCells(one.Sheet, scope, $"{one.Path}.cells"),
                 ReadFormats(one.Sheet, $"{one.Path}.formats"),
+                SheetHighlighting.Read(one.Sheet, one.Name, $"{one.Path}.highlight", RangeOf, (text, path) =>
+                {
+                    var entry = FormulaOf(text, path);
+                    CheckFormula(entry, scope, path);
+                    return entry;
+                }),
                 ReadWidths(one.Sheet, $"{one.Path}.widths"),
                 frozenRows, frozenColumns);
         }).ToList();

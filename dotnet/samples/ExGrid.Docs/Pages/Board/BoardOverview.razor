@@ -1,4 +1,8 @@
 @page "/exboard"
+@using System.Globalization
+@using System.Text.Encodings.Web
+@using System.Text.Json
+@using ExBoard
 @using ExGrid.Docs.Examples.Board
 
 <DocsPage Product="ExBoard" Title="Overview"
@@ -310,7 +314,7 @@
             series with what each series kind means (the Chart Spec's own definitions, word for word), a pivot's layout,
             its groups of numbers and dates, its fields' sorts, Hidden Items, Label, Date and Value Filters and Slicers, its values' Aggregations, a figure with each of
             its parts, and a sheet's cells, formats and formulas. A model given <code>draw_board</code> alone has what it needs to write any of the five. It costs about
-            37,400 characters, some 9,300 tokens, on each turn that offers the tool, the same on every turn, which a provider's prompt cache holds.
+            @ToolLength characters, some @ToolTokens tokens, on each turn that offers the tool, the same on every turn, which a provider's prompt cache holds.
             <code>@@ex-grid/board</code>'s <code>boardSpecTool</code> is the same definition, word for word.
         </p>
         <p>
@@ -573,6 +577,30 @@
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="A sheet that highlights by value">
+        <p>
+            A sheet takes <code>highlight</code> too, with the same looks and paints. An entry names a <code>range</code>, and its
+            <code>when</code> is a formula that is true or false, written for the range's first cell and moved for the others as a
+            fill moves it: <code>{"range": "D2:D9", "when": "=D2&lt;0", "look": "bad"}</code>, or <code>"=$D2&lt;0"</code> over
+            <code>A2:D9</code> to mark each row by its column D.
+        </p>
+        <p>
+            Each is a <a href="exsheet/formatting#conditional-formatting">conditional format</a> of the sheet, so the colours follow
+            what the user types, and a file saved from the sheet holds them as Excel's own rules, to change there. The formula reads cells, those of another Sheet among them, and no input: write what an input comes to in a
+            cell, and read that. The first look that holds on a cell decides, over a ground and beside a bar.
+        </p>
+        <p>
+            The answer says how many cells each look falls on, and how many empty ones besides, which is how a formula written
+            for the wrong cell is seen. When the model draws the sheet anew, the rules the user added stay, before its own, and one
+            of its own the user removed stays away.
+        </p>
+        <DocsExample Title="Limits to work in" Builtin="typeof(HighlightSheetBuiltin)" Mud="typeof(HighlightSheetMud)"
+                     Files="@(["Examples/Board/HighlightSheet.cs"])">
+            Type 500000 as Bob's exposure, in <strong>D3</strong>: nothing is marked, since there is room. Type 700000, and the row
+            turns red.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="A Chart Spec is a Board of one view">
         <p>
             A Board's chart view is a <a href="exchart/spec">Chart Spec</a> whose series name the Board's inputs. It is
@@ -815,3 +843,15 @@ const output = bound.confirm('chosen');                         // the values ch
         <ApiTable Type="typeof(global::ExBoard.Components.ExBoard)" />
     </DocsSection>
 </DocsPage>
+
+@code {
+    // What draw_board costs, measured on the definition a provider is sent, so that no change of the tool leaves the page behind.
+    private static readonly int Characters = JsonSerializer.Serialize(
+        new { BoardSpec.Tool.Name, BoardSpec.Tool.Description, InputSchema = JsonSerializer.Deserialize<JsonElement>(BoardSpec.Tool.InputSchema) },
+        new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }).Length;
+
+    private static readonly string ToolLength = Hundreds(Characters);
+    private static readonly string ToolTokens = Hundreds(Characters / 4.0);
+
+    private static string Hundreds(double value) => (Math.Round(value / 100) * 100).ToString("N0", CultureInfo.InvariantCulture);
+}

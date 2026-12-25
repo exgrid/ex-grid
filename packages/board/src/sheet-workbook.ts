@@ -6,6 +6,7 @@ import { Culture, SheetEdit, Value, Workbook, type CellAddress, type Sheet, type
 import type { BoardReading, BoardSheetView } from './board-spec';
 import { BoardSheetChange } from './board-diff';
 import { defined, elementAt, unreachable } from './must';
+import { highlightRules } from './sheet-highlight';
 import { mergeWorkbooks, type SheetConflict } from './sheet-merge';
 import { readsAsText, type SheetViewSpecReading } from './sheet-view-spec';
 
@@ -32,7 +33,8 @@ const march1900 = 599_317_056_000_000_000n;
 const january1900 = 599_266_080_000_000_000n;
 
 /** What a sheet view writes, as the Workbook Document it is opened from: the constants, then the Formulas as typing them
- * enters them, so one over dates is shown as a date, then the formats in the order written. */
+ * enters them, so one over dates is shown as a date, then the formats in the order written and what is highlighted
+ * by value. */
 export function writtenBy(spec: SheetViewSpecReading, inputs: ReadonlyMap<string, BoardInput>, culture: Culture): WorkbookDocument {
     const { sheets, data } = spec;
     const workbook = new Workbook(culture, sheets.map(sheet => sheet.name));
@@ -45,10 +47,11 @@ export function writtenBy(spec: SheetViewSpecReading, inputs: ReadonlyMap<string
         }
     }
     // Every Sheet's constants stand before any Formula is entered, since a Formula may read another Sheet's.
-    for (const { name, cells, formats, widths, frozenRows, frozenColumns } of sheets) {
+    for (const { name, cells, formats, highlight, widths, frozenRows, frozenColumns } of sheets) {
         const formulas = cells.flatMap(cell => (cell.entry.formula === undefined ? [] : [[cell.address, cell.entry.formula] as const]));
         if (formulas.length > 0) workbook.do(name, SheetEdit.enterMany(formulas));
         for (const { range, change } of formats) workbook.do(name, SheetEdit.setCellFormat([range], change));
+        if (highlight.length > 0) workbook.do(name, SheetEdit.setConditionalFormats(highlightRules(highlight)));
         for (const { columns, width } of widths) workbook.do(name, SheetEdit.setColumnWidth(columns, width));
         if (frozenRows > 0 || frozenColumns > 0) workbook.freezePanes(name, frozenRows, frozenColumns);
     }
