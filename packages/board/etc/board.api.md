@@ -374,6 +374,24 @@ export class BoardPivotChange {
 }
 
 // @public
+export interface BoardPivotChartSpec {
+    readonly across: 'names' | 'values';
+    readonly down: boolean;
+    readonly kind: 'amount' | 'level';
+    readonly pivot: string;
+    readonly stack: boolean;
+}
+
+// @public
+export interface BoardPivotChartView {
+    readonly chart: BoardPivotChartSpec;
+    readonly data: readonly string[];
+    readonly id: string;
+    readonly kind: 'pivotChart';
+    readonly title: string;
+}
+
+// @public
 export interface BoardPivotView {
     readonly data: readonly string[];
     readonly id: string;
@@ -485,7 +503,7 @@ export type BoardValue = string | SnapshotDecimal | number | bigint | boolean | 
 export const boardVersion = 1;
 
 // @public
-export type BoardView = BoardGridView | BoardPivotView | BoardChartView | BoardFigureView | BoardSheetView;
+export type BoardView = BoardGridView | BoardPivotView | BoardChartView | BoardPivotChartView | BoardFigureView | BoardSheetView;
 
 // @public
 export function boardView(board: BoardReading, id: string): BoardView | undefined;
@@ -664,6 +682,28 @@ export class BoundGridView {
 }
 
 // @public
+export class BoundPivotChartView {
+    // @internal
+    constructor(view: BoardPivotChartView);
+    get change(): BoardChartChange | undefined;
+    changeRange(range: ChartRange | undefined): void;
+    changeScale(scale: AxisScale): void;
+    changeVisibility(key: string, hidden: boolean): void;
+    // @internal
+    follow(pivot: BoundPivotView): void;
+    hiddenSeries: readonly string[];
+    readonly kind = "pivotChart";
+    // @internal
+    laidOut(): void;
+    // @internal
+    layOver(change: BoardChartChange): void;
+    get pivot(): BoundPivotView;
+    range: ChartRange | undefined;
+    scale: AxisScale | undefined;
+    readonly view: BoardPivotChartView;
+}
+
+// @public
 export class BoundPivotView {
     // @internal
     constructor(view: BoardPivotView, shape: DataShape, snapshot: Snapshot | undefined, served: PivotSource | undefined);
@@ -687,6 +727,8 @@ export class BoundPivotView {
     shownData(): Snapshot;
     get snapshot(): Snapshot | undefined;
     source: PivotSource;
+    // @internal
+    tells(chart: BoundPivotChartView): void;
     readonly view: BoardPivotView;
 }
 
@@ -717,7 +759,7 @@ export class BoundSheetView {
 }
 
 // @public
-export type BoundView = BoundGridView | BoundPivotView | BoundChartView | BoundFigureView | BoundSheetView;
+export type BoundView = BoundGridView | BoundPivotView | BoundChartView | BoundPivotChartView | BoundFigureView | BoundSheetView;
 
 // @public
 export function checkShapedPage(page: Snapshot, spec: GridViewSpecReading, alsoRead?: readonly DataShapeColumn[]): void;

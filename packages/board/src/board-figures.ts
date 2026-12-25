@@ -70,6 +70,8 @@ function told(view: BoundView): string {
         case 'grid': return grid(view);
         case 'pivot': return pivot(view);
         case 'chart': return chart(view);
+        // Said once, under the pivot (ADR-0895).
+        case 'pivotChart': return `: the figures of ${oneLine(view.view.chart.pivot)}.`;
         case 'figure': return figure(view);
         case 'sheet': return sheetFigures(view);
         default: return unreachable(view);

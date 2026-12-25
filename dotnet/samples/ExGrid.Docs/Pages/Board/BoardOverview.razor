@@ -278,7 +278,7 @@
             series with what each series kind means (the Chart Spec's own definitions, word for word), a pivot's layout,
             its fields' sorts, Hidden Items, Label and Value Filters and its values' Aggregations, a figure with each of
             its parts, and a sheet's cells, formats and formulas. A model given <code>draw_board</code> alone has what it needs to write any of the five. It costs about
-            29,600 characters, some 7,400 tokens, on each turn that offers the tool, the same on every turn, which a provider's prompt cache holds.
+            30,600 characters, some 7,600 tokens, on each turn that offers the tool, the same on every turn, which a provider's prompt cache holds.
             <code>@@ex-grid/board</code>'s <code>boardSpecTool</code> is the same definition, word for word.
         </p>
         <p>
@@ -530,6 +530,31 @@
             <code>boardChartViewId</code>.
         </p>
         <DocsExample Builtin="typeof(ChartSpecBoardBuiltin)" Mud="typeof(ChartSpecBoardMud)" Files="@(["Examples/Board/ChartSpecBoard.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="The chart of a pivot">
+        <p>
+            <strong>"P&L by month and desk, with a chart"</strong> is a pivot and a chart that names it:
+            <code>"chart": {"pivot": "byMonth", "stack": true}</code>. It takes no axis and no series, because both are the
+            pivot's: each of its rows has a place on the axis, each column a series, each value a panel, and its totals are left
+            out. What the user does to the pivot, the chart shows: drag another field in, filter an Item, collapse a level, or
+            select in a view linked to it. A Chart Spec beside a pivot adds nothing up and follows nothing, so a table and its
+            chart are written this way.
+        </p>
+        <p>
+            Bars stand side by side unless <code>"stack": true</code> puts a value's columns on top of one another;
+            <code>"down": true</code> lays them across, with long names beside them; <code>"kind": "level"</code> draws lines, for
+            a rate or a balance; and <code>"across": "values"</code> places a single row field of dates or numbers at its values.
+            Stacking an average, or anything else that does not add up across the columns, is refused with what to write
+            instead; so is a link <code>to</code> the chart, which would part it from its pivot: link to the pivot. The answer says
+            of which pivot the chart is, and tells the figures once, under the pivot.
+        </p>
+        <DocsExample Title="A pivot and its chart" Builtin="typeof(PivotChartBoardBuiltin)" Mud="typeof(PivotChartBoardMud)"
+                     Files="@(["Examples/Board/PivotChartBoard.cs"])">
+            Open the pivot's <em>Field List</em> and clear <code>desk</code>: the chart shows one bar a month. Select a trader
+            below, and both show that trader's months. In the call, change <code>"stack"</code> to false, or <code>"sum"</code> to
+            <code>"average"</code>, and leave the field.
+        </DocsExample>
     </DocsSection>
 
     <DocsSection Title="A Board over a server">

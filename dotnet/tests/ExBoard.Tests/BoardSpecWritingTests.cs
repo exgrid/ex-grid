@@ -34,6 +34,7 @@ public class BoardSpecWritingTests
             + $"by {string.Join(",", grid.Grid.GroupBy)} open {grid.Grid.OpenLevels} total {grid.Grid.GrandTotalRow}",
         BoardPivotView pivot => $"{view.Id}|{view.Title}|pivot {pivot.Input} {PivotLayoutJson.Write(pivot.Layout)}",
         BoardChartView chart => $"{view.Id}|{view.Title}|chart {chart.Spec}",
+        BoardPivotChartView chart => $"{chart.Chart} of {string.Join(",", chart.Data)}",
         BoardFigureView figure => $"{view.Id}|{view.Title}|figure {Cases.BoardSpecCaseTests.Figure(figure.Figure).ToJsonString()}",
         BoardSheetView sheet => $"{view.Id}|{view.Title}|sheet {string.Join(",", sheet.Data)} {Cases.BoardSpecCaseTests.Sheets(sheet.Sheet).ToJsonString()}",
         _ => throw new InvalidOperationException(view.GetType().Name),

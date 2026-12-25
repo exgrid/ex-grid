@@ -27,6 +27,7 @@ function view(shown: BoardView): Json {
                 ...base, rows: shown.layout.rows.map(f => f.field), columns: shown.layout.columns.map(f => f.field), values: shown.layout.values.map(f => f.field),
             };
         case 'chart': return base;
+        case 'pivotChart': return { ...base, chart: { ...shown.chart } };
         case 'figure': {
             const { format, tone, compare, trend } = shown.figure;
             return { ...base, figure: { ...part(shown.figure), format, ...(tone === undefined ? {} : { tone }),

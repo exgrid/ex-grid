@@ -6,9 +6,10 @@
  * @packageDocumentation
  */
 export type {
-    BoardCell, BoardChartView, BoardFigureView, BoardGridView, BoardLink, BoardOutputDeclaration, BoardPivotView, BoardReading, BoardRow, BoardSheetView,
+    BoardCell, BoardChartView, BoardFigureView, BoardGridView, BoardLink, BoardOutputDeclaration, BoardPivotChartView, BoardPivotView, BoardReading, BoardRow, BoardSheetView,
     BoardView,
 } from './board-spec';
+export type { BoardPivotChartSpec } from './pivot-chart-spec';
 export { boardDefaultRowHeight, boardInput, boardVersion, boardView, readBoard } from './board-spec';
 export type { GridViewSpecReading, ShapedAggregation, ShapedColumn, ShapedTone } from './grid-view-spec';
 export { readGridViewSpec } from './grid-view-spec';
@@ -28,7 +29,7 @@ export type { BoardValue } from './link-condition';
 export { LinkCondition, narrowedPositions, narrowedSnapshot } from './link-condition';
 export { BoardOutput } from './board-output';
 export type { BindBoardOptions, BindBoardThroughOptions, BoundView, SelectedRows } from './bound-board';
-export { BoundBoard, BoundChartView, BoundFigureView, BoundGridView, BoundPivotView, bindBoard, bindBoardThrough, boardChartPixels } from './bound-board';
+export { BoundBoard, BoundChartView, BoundFigureView, BoundGridView, BoundPivotChartView, BoundPivotView, bindBoard, bindBoardThrough, boardChartPixels } from './bound-board';
 export { BoundSheetView } from './bound-sheet';
 export type { BoardEntry } from './entered-input';
 export type { TypedReading } from './entered-text';

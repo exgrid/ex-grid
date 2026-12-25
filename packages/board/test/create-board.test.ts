@@ -810,6 +810,17 @@ describe('a sheet view drawn (ADR-0800)', () => {
         expect(asked()).toBeLessThanOrEqual(300);
     });
 
+    it('asks of every view its share of the Board\'s width, whatever the view holds, so one that narrows draws nothing in around another', () => {
+        const { element, view, options } = draw({ board: board(), width: 1000 });
+        const asked = () => [...element.querySelectorAll<HTMLElement>('.ex-board-row')].map(line => [...line.querySelectorAll<HTMLElement>('.ex-board-view')]
+            .reduce((sum, { style }) => sum + Number.parseFloat(style.getPropertyValue('contain-intrinsic-inline-size')), Number.parseFloat(line.style.gap) * (line.children.length - 1)));
+
+        for (const width of asked()) { expect(width).toBeGreaterThan(995); expect(width).toBeLessThanOrEqual(1000); }
+        for (const { style } of element.querySelectorAll<HTMLElement>('.ex-board-view')) expect(style.getPropertyValue('contain')).toBe('inline-size');
+        view.update({ ...options, width: 600 });
+        for (const width of asked()) { expect(width).toBeGreaterThan(595); expect(width).toBeLessThanOrEqual(600); }
+    });
+
     it('takes the sheets\' Chrome, and the grids\' where none is named', () => {
         const grid = { contextMenu: slot() };
         const sheet = { contextMenu: slot() };

@@ -77,6 +77,24 @@ ExBoard.BoardOutput.Entered.get -> System.Collections.Generic.IReadOnlyList<stri
 ExBoard.BoardOutput.FromAi.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<string!>!>!
 ExBoard.BoardOutputDeclaration.Entered.get -> bool
 ExBoard.BoardOutputDeclaration.Entered.init -> void
+ExBoard.BoardPivotChartSpec
+ExBoard.BoardPivotChartSpec.<Clone>$() -> ExBoard.BoardPivotChartSpec!
+ExBoard.BoardPivotChartSpec.BoardPivotChartSpec(string! Pivot, bool Lines, bool Stack, bool Down, bool ByValue) -> void
+ExBoard.BoardPivotChartSpec.ByValue.get -> bool
+ExBoard.BoardPivotChartSpec.ByValue.init -> void
+ExBoard.BoardPivotChartSpec.Deconstruct(out string! Pivot, out bool Lines, out bool Stack, out bool Down, out bool ByValue) -> void
+ExBoard.BoardPivotChartSpec.Down.get -> bool
+ExBoard.BoardPivotChartSpec.Down.init -> void
+ExBoard.BoardPivotChartSpec.Equals(ExBoard.BoardPivotChartSpec? other) -> bool
+ExBoard.BoardPivotChartSpec.Lines.get -> bool
+ExBoard.BoardPivotChartSpec.Lines.init -> void
+ExBoard.BoardPivotChartSpec.Pivot.get -> string!
+ExBoard.BoardPivotChartSpec.Pivot.init -> void
+ExBoard.BoardPivotChartSpec.Stack.get -> bool
+ExBoard.BoardPivotChartSpec.Stack.init -> void
+ExBoard.BoardPivotChartView
+ExBoard.BoardPivotChartView.Chart.get -> ExBoard.BoardPivotChartSpec!
+ExBoard.BoardPivotChartView.Equals(ExBoard.BoardPivotChartView? other) -> bool
 ExBoard.BoardRange
 ExBoard.BoardRange.Before.get -> object?
 ExBoard.BoardRange.BoardRange(string! column, object? from = null, object? to = null, object? before = null) -> void
@@ -108,6 +126,14 @@ ExBoard.BoundFigureView.Figure.get -> ExBoard.FigureSpecReading!
 ExBoard.BoundFigureView.Served.get -> bool
 ExBoard.BoundFigureView.Shown.get -> ExBoard.FigureShown?
 ExBoard.BoundGridView.Withheld.get -> string?
+ExBoard.BoundPivotChartView
+ExBoard.BoundPivotChartView.Change.get -> ExBoard.BoardChartChange?
+ExBoard.BoundPivotChartView.ChangeRange(ExChart.ChartRange? range) -> void
+ExBoard.BoundPivotChartView.ChangeScale(ExChart.Engine.AxisScale scale) -> void
+ExBoard.BoundPivotChartView.ChangeVisibility(ExChart.SeriesVisibility! change) -> void
+ExBoard.BoundPivotChartView.HiddenSeries.get -> System.Collections.Generic.IReadOnlySet<string!>!
+ExBoard.BoundPivotChartView.Range.get -> ExChart.ChartRange?
+ExBoard.BoundPivotChartView.Scale.get -> ExChart.Engine.AxisScale?
 ExBoard.BoundSheetView
 ExBoard.BoundSheetView.Change.get -> ExBoard.BoardSheetChange?
 ExBoard.BoundSheetView.Document.get -> ExSheet.Engine.WorkbookDocument!
@@ -280,6 +306,14 @@ override ExBoard.BoardFigureView.Data.get -> System.Collections.Generic.IReadOnl
 override ExBoard.BoardFigureView.Equals(object? obj) -> bool
 override ExBoard.BoardFigureView.GetHashCode() -> int
 override ExBoard.BoardFigureView.ToString() -> string!
+override ExBoard.BoardPivotChartSpec.Equals(object? obj) -> bool
+override ExBoard.BoardPivotChartSpec.GetHashCode() -> int
+override ExBoard.BoardPivotChartSpec.ToString() -> string!
+override ExBoard.BoardPivotChartView.<Clone>$() -> ExBoard.BoardPivotChartView!
+override ExBoard.BoardPivotChartView.Data.get -> System.Collections.Generic.IReadOnlyList<string!>!
+override ExBoard.BoardPivotChartView.Equals(object? obj) -> bool
+override ExBoard.BoardPivotChartView.GetHashCode() -> int
+override ExBoard.BoardPivotChartView.ToString() -> string!
 override ExBoard.BoardSheetView.<Clone>$() -> ExBoard.BoardSheetView!
 override ExBoard.BoardSheetView.Data.get -> System.Collections.Generic.IReadOnlyList<string!>!
 override ExBoard.BoardSheetView.Equals(object? obj) -> bool
@@ -310,6 +344,7 @@ override ExBoard.SheetReadingAnswer.Equals(object? obj) -> bool
 override ExBoard.SheetReadingAnswer.GetHashCode() -> int
 override ExBoard.SheetReadingAnswer.ToString() -> string!
 override sealed ExBoard.BoardFigureView.Equals(ExBoard.BoardView? other) -> bool
+override sealed ExBoard.BoardPivotChartView.Equals(ExBoard.BoardView? other) -> bool
 override sealed ExBoard.BoardSheetView.Equals(ExBoard.BoardView? other) -> bool
 static ExBoard.BoardAsk.operator !=(ExBoard.BoardAsk? left, ExBoard.BoardAsk? right) -> bool
 static ExBoard.BoardAsk.operator ==(ExBoard.BoardAsk? left, ExBoard.BoardAsk? right) -> bool
@@ -317,6 +352,10 @@ static ExBoard.BoardCellRevision.operator !=(ExBoard.BoardCellRevision? left, Ex
 static ExBoard.BoardCellRevision.operator ==(ExBoard.BoardCellRevision? left, ExBoard.BoardCellRevision? right) -> bool
 static ExBoard.BoardFigureView.operator !=(ExBoard.BoardFigureView? left, ExBoard.BoardFigureView? right) -> bool
 static ExBoard.BoardFigureView.operator ==(ExBoard.BoardFigureView? left, ExBoard.BoardFigureView? right) -> bool
+static ExBoard.BoardPivotChartSpec.operator !=(ExBoard.BoardPivotChartSpec? left, ExBoard.BoardPivotChartSpec? right) -> bool
+static ExBoard.BoardPivotChartSpec.operator ==(ExBoard.BoardPivotChartSpec? left, ExBoard.BoardPivotChartSpec? right) -> bool
+static ExBoard.BoardPivotChartView.operator !=(ExBoard.BoardPivotChartView? left, ExBoard.BoardPivotChartView? right) -> bool
+static ExBoard.BoardPivotChartView.operator ==(ExBoard.BoardPivotChartView? left, ExBoard.BoardPivotChartView? right) -> bool
 static ExBoard.BoardSheetView.operator !=(ExBoard.BoardSheetView? left, ExBoard.BoardSheetView? right) -> bool
 static ExBoard.BoardSheetView.operator ==(ExBoard.BoardSheetView? left, ExBoard.BoardSheetView? right) -> bool
 static ExBoard.BoardSpec.Answer(string! json, System.Func<string!, ExGrid.Data.Snapshot?>! tables, System.Globalization.CultureInfo? culture, ExBoard.BoardDiff? diff, ExBoard.BoardReading? drawn) -> ExBoard.BoardSpecAnswer!

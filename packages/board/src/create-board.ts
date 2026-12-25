@@ -5,6 +5,8 @@
 import { createChart, type ChartChrome, type ChartHandle, type ChartOptions } from '@ex-grid/chart';
 import { createGrid, EditorCompletion, type GridChrome, type GridHandle, type GridOptions, type PasteRefusalReason, type SelectionRange, type TemporalLike } from '@ex-grid/core';
 import { BoardRefusedError, type Snapshot } from '@ex-grid/data';
+import { followPivotChart, type PivotChart, type PivotChartFollowing } from '@ex-grid/pivot-chart';
+import { LocalPivotReportSource } from '@ex-grid/pivot-engine';
 import { createPivot, type PivotChrome, type PivotHandle, type PivotSelectionChangedEvent, type PivotViewOptions } from '@ex-grid/pivot';
 import { createSheet, type SheetChrome, type SheetHandle, type SheetOptions } from '@ex-grid/sheet';
 import type { WorkbookDocument } from '@ex-grid/sheet-engine';
@@ -13,7 +15,7 @@ import type { BoardOutput } from './board-output';
 import type { BoardSource } from './board-source';
 import { boardGap, shareOf } from './board-sight';
 import type { BoardCell, BoardReading, BoardRow } from './board-spec';
-import { bindBoard, bindBoardThrough, type BoundBoard, type BoundChartView, type BoundFigureView, type BoundGridView, type BoundPivotView } from './bound-board';
+import { bindBoard, bindBoardThrough, type BoundBoard, type BoundChartView, type BoundFigureView, type BoundGridView, type BoundPivotChartView, type BoundPivotView } from './bound-board';
 import type { BoundSheetView } from './bound-sheet';
 import { askColumn, type BoardAi } from './board-ask';
 import type { BoardEntry } from './entered-input';
@@ -183,6 +185,7 @@ export class BoardDrawing {
     readonly #element: HTMLElement;
     readonly #mounts: BoardMounts;
     #options: BoardOptions;
+    #pivotCharts: Mounted[] = [];
     #laidPivot: { readonly from: BoardChrome | undefined; readonly pivot: PivotChrome | undefined } | undefined;
     #bound: BoundBoard | undefined;
     // The Diff last handed in: one handed again is not new, and one that differs from it is, even an earlier one.
@@ -193,6 +196,8 @@ export class BoardDrawing {
     // The Board last bound, on which the user's changes kept are made, through a refusal between too (ADR-0722).
     #drawn: BoardReading | undefined;
     #mounted: Mounted[] = [];
+    // Each view's section told its share of the Board's width again, where the width changes.
+    #placed: (() => void)[] = [];
     // The Sheets drawn, and those of the Board before while the next is bound.
     #sheets: KeptSheet[] = [];
     #kept: KeptSheet[] = [];
@@ -241,7 +246,10 @@ export class BoardDrawing {
             && options.locale === was.locale && options.temporal === was.temporal && (!newDiff || shown())) {
             if (options.chrome !== was.chrome) for (const mounted of this.#mounted) mounted.dress();
             if (options.ai !== was.ai) this.#sayAsks();
-            if (options.width !== was.width) for (const mounted of this.#mounted) mounted.redraw();
+            if (options.width !== was.width) {
+                for (const place of this.#placed) place();
+                for (const mounted of this.#mounted) mounted.redraw();
+            }
             return;
         }
         // Bound again for a new Board or new data, the user's changes since are kept, through a refusal between too (the
@@ -272,6 +280,7 @@ export class BoardDrawing {
         this.#unsubscribe = [];
         for (const mounted of this.#mounted) mounted.destroy();
         this.#mounted = [];
+        this.#placed = [];
         this.#element.replaceChildren();
         // The Board shown lets go of its questions to its sources.
         this.#bound?.dispose();
@@ -461,6 +470,13 @@ export class BoardDrawing {
         const name = view.view.title === '' && view.kind === 'figure' ? figureName(view.view.figure) : view.view.title;
         section.setAttribute('aria-label', name === '' ? cell.view : name);
         Object.assign(section.style, { flex: `${cell.width} 1 0`, minWidth: '0', display: 'flex', flexDirection: 'column' });
+        // In an element as wide as what it holds, as the Wrappers' is, a view asks for its share of the Board's width and no more
+        // and no less: a pivot that lost its columns would draw the Board in, and leave the chart beside it, which is drawn
+        // at its share, standing out of it.
+        const place = (): void => { section.style.setProperty('contain-intrinsic-inline-size', `${this.#share(row, cell, shares)}px`); };
+        section.style.setProperty('contain', 'inline-size');
+        this.#placed.push(place);
+        place();
         if (name !== '') {
             const title = made('h3', 'ex-board-view-title', name);
             Object.assign(title.style, {
@@ -475,6 +491,7 @@ export class BoardDrawing {
             case 'grid': this.#mounted.push(this.#grid(bound, view, row, host, section)); break;
             case 'pivot': this.#mounted.push(this.#pivot(bound, view, row, host, section)); break;
             case 'chart': this.#mounted.push(this.#chart(bound, view, row, cell, shares, host)); break;
+            case 'pivotChart': this.#mounted.push(this.#pivotChart(bound, view, row, cell, shares, host)); break;
             case 'figure': this.#mounted.push(drawnFigure(view, host, () => this.#share(row, cell, shares))); break;
             case 'sheet': this.#mounted.push(this.#sheet(bound, view, row, cell, shares, host, section)); break;
             default: throw new Error(`Internal: ${String(view satisfies never)} is not a view.`);
@@ -794,6 +811,8 @@ export class BoardDrawing {
                 // An empty selection asks no source, so it is done here and now.
                 void bound.selectCellsThrough(id, []);
                 pivot.update(options());
+                // Its charts are of the report as laid out now (ADR-0895).
+                for (const chart of this.#pivotCharts) chart.redraw();
                 this.#changed();
             },
         });
@@ -818,6 +837,98 @@ export class BoardDrawing {
         return shareOf(width, cell.width, shares, row.cells.length);
     }
 
+    // What a chart is given beside its definition and its title, whichever of the two it is.
+    #chartOptions(bound: BoundBoard, view: BoundChartView | BoundPivotChartView, row: BoardRow, width: number, changed: () => void): Omit<ChartOptions, 'definition' | 'title'> {
+        return {
+            width,
+            height: row.height,
+            hiddenSeries: view.hiddenSeries,
+            // The chart's whole range is null; the view's, undefined.
+            range: view.range === undefined ? null : view.range,
+            ...(view.scale === undefined ? {} : { scale: view.scale }),
+            sanitizeFormulas: this.#options.sanitizeFormulas === true,
+            ...(this.#options.chrome?.chart === undefined ? {} : { chrome: this.#options.chrome.chart }),
+            onSeriesVisibilityChanged: ({ key, hidden }) => { if (this.#bound === bound) view.changeVisibility(key, hidden); changed(); },
+            onRangeChanged: range => { if (this.#bound === bound) view.changeRange(range === null ? undefined : range); changed(); },
+            onScaleChanged: scale => { if (this.#bound === bound) view.changeScale(scale); changed(); },
+        };
+    }
+
+    // The chart of a pivot of the Board (ADR-0895), made of a report source of its own over the pivot's source, and again as
+    // that source or the layout moves. Until the first is made the room is empty; until the next is, the last one stands.
+    #pivotChart(bound: BoundBoard, view: BoundPivotChartView, row: BoardRow, cell: BoardCell, shares: number, host: HTMLElement): Mounted {
+        const { pivot: _, ...drawing } = view.view.chart;
+        const refusal = made('div', 'ex-board-refusal');
+        refusal.setAttribute('role', 'alert');
+        refusal.style.height = `${row.height}px`;
+        const stage = made('div', 'ex-board-chart');
+        host.style.minHeight = `${row.height}px`;
+        let chart: ChartHandle | undefined;
+        let shown: PivotChart | undefined;
+        let following: { readonly pivots: BoundPivotView['source']; readonly reports: LocalPivotReportSource; readonly charts: PivotChartFollowing } | undefined;
+        let laid: BoundPivotView['layout'] | undefined;
+        const draw = (): void => {
+            if (shown === undefined) return;
+            const options: ChartOptions = {
+                definition: shown.definition,
+                title: shown.title,
+                ...this.#chartOptions(bound, view, row, this.#share(row, cell, shares), () => {
+                    if (this.#bound !== bound) return;
+                    draw();
+                    this.#changed();
+                }),
+            };
+            if (chart === undefined) chart = this.#mounts.chart(stage, options);
+            else chart.update(options);
+        };
+        const stop = (): void => {
+            following?.charts.stop();
+            following?.reports.dispose();
+        };
+        const follow = (): void => {
+            const { source, layout } = view.pivot;
+            if (following?.pivots !== source) {
+                stop();
+                const reports = new LocalPivotReportSource(source);
+                laid = undefined;
+                following = {
+                    pivots: source,
+                    reports,
+                    charts: followPivotChart(reports, {
+                        onChart: next => {
+                            shown = next;
+                            draw();
+                            host.replaceChildren(stage);
+                        },
+                        // The last chart is of another report than the pivot's now, so it does not stand beside it (spine rule 1).
+                        onFailed: error => {
+                            refusal.textContent = `The chart cannot be made: ${messageOf(error)}`;
+                            host.replaceChildren(refusal);
+                        },
+                    }),
+                };
+            }
+            if (laid === layout) return;
+            laid = layout;
+            following.charts.follow(layout, { ...drawing, settings: { locale: this.#locale() } });
+        };
+        follow();
+        const mounted: Mounted = {
+            destroy: () => {
+                stop();
+                chart?.destroy();
+                this.#pivotCharts = this.#pivotCharts.filter(other => other !== mounted);
+            },
+            redraw: () => {
+                follow();
+                draw();
+            },
+            dress: draw,
+        };
+        this.#pivotCharts.push(mounted);
+        return mounted;
+    }
+
     #chart(bound: BoundBoard, view: BoundChartView, row: BoardRow, cell: BoardCell, shares: number, host: HTMLElement): Mounted {
         const refusal = made('div', 'ex-board-refusal');
         refusal.setAttribute('role', 'alert');
@@ -832,17 +943,7 @@ export class BoardDrawing {
             return {
                 definition: view.reading.definition,
                 title: view.reading.title,
-                width: this.#share(row, cell, shares),
-                height: row.height,
-                hiddenSeries: view.hiddenSeries,
-                // The chart's whole range is null; the view's, undefined.
-                range: view.range === undefined ? null : view.range,
-                ...(view.scale === undefined ? {} : { scale: view.scale }),
-                sanitizeFormulas: this.#options.sanitizeFormulas === true,
-                ...(this.#options.chrome?.chart === undefined ? {} : { chrome: this.#options.chrome.chart }),
-                onSeriesVisibilityChanged: ({ key, hidden }) => { if (this.#bound === bound) view.changeVisibility(key, hidden); changed(); },
-                onRangeChanged: range => { if (this.#bound === bound) view.changeRange(range === null ? undefined : range); changed(); },
-                onScaleChanged: scale => { if (this.#bound === bound) view.changeScale(scale); changed(); },
+                ...this.#chartOptions(bound, view, row, this.#share(row, cell, shares), changed),
             };
         };
         const chart = this.#mounts.chart(stage, options());

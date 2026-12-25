@@ -866,8 +866,9 @@ Board with ExBoard.Spec as a browser reads it.
 `id`, `kind`, `title` and the inputs it reads (`data`), a grid's
 `columns` (`column`, `kind`, `header`, `format` or `null`, a `tone` and an `aggregation` where it has one, and `computed`, the formula of one
 the input computes) and, where it has them, its `groupBy`, its `openLevels` and its `grandTotalRow`
-([ADR-0801](../../docs/adr/0801-a-boards-grid-gathers-its-rows-into-groups-and-totals-them-by-the-boards-word.md)), a pivot's `rows`, `columns` and `values` fields, and a `figure`
-whole ([ADR-0760](../../docs/adr/0760-a-board-shows-one-figure-large-with-what-it-is-compared-with.md)), its `per`, each of its
+([ADR-0801](../../docs/adr/0801-a-boards-grid-gathers-its-rows-into-groups-and-totals-them-by-the-boards-word.md)), a pivot's `rows`, `columns` and `values` fields, a
+`pivotChart`'s `chart`, how it draws the pivot it names
+([ADR-0895](../../docs/adr/0895-a-boards-chart-may-be-the-chart-of-one-of-its-pivots.md)), and a `figure` whole ([ADR-0760](../../docs/adr/0760-a-board-shows-one-figure-large-with-what-it-is-compared-with.md)), its `per`, each of its
 `compare` and its `trend` with what they took from the figure, each `where` as the list of what it keeps of a `column`:
 `values`, or `from` and `to`, a date's `{"day": …}` where it was written without a time; the
 a `sheet`'s `sheets` whole ([ADR-0800](../../docs/adr/0800-an-ai-makes-a-sheet-as-a-view-of-a-board.md)), each with its
