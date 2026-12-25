@@ -135,8 +135,10 @@
 .mui-ex-pivot-pane-body > * { flex: none; }
 .mui-ex-pivot-pane-heading { display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0 8px 0 12px; }
 .mui-ex-pivot-pane-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The Paper a Field List stands in at its place on the page (ADR-0784): as tall as what holds it. */
+.mui-ex-pivot-place { box-sizing: border-box; height: 100%; }
 .mui-ex-pivot-pane-body > .mui-ex-pivot-fields {
-    flex: 1 1 0;
+    flex: 1 1 var(--ex-pivot-fields-basis);
     display: flex;
     flex-direction: column;
     min-height: 4.5em;

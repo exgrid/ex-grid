@@ -14,7 +14,8 @@ three things, each marked **Changed when decided** below:*
   was built.)*
 
 The **Field List** is where a user builds a report: Excel's "PivotTable Fields" pane. It is
-ExPivot's own UI, not ExGrid's, and it stands beside the report, on the right by default.
+ExPivot's own UI, not ExGrid's, and it stands beside the report, on the right by default. *(Note, 2026-12-24: or at a
+place the Consumer gives it on the page, [ADR-0784](./0784-the-field-list-stands-at-a-place-the-consumer-gives-and-stays-the-pivots.md).)*
 
 - **At the top**, it lists every Pivot Field the source offers, each with a checkbox, and a search.
 - **Below that**, it shows the four **Areas** — Filters, Columns, Rows and Values — each listing the

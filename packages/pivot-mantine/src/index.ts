@@ -8,4 +8,4 @@
  * @packageDocumentation
  */
 export { mantinePivotChrome } from './pivot-chrome';
-export { MantinePivot, type MantinePivotProps } from './mantine-pivot';
+export { MantinePivot, MantinePivotFieldList, type MantinePivotFieldListProps, type MantinePivotProps } from './mantine-pivot';

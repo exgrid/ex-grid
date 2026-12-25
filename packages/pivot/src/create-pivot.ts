@@ -1,5 +1,6 @@
 import { createGrid, type GridHandle, type GridOptions } from '@ex-grid/core';
 import type { PivotShowDetailsEvent } from './details';
+import { pivotContains } from './parts';
 import { PivotView, type PivotViewOptions } from './pivot-view';
 
 /** An ExPivot drawn into an element, handed back by {@link createPivot}. */
@@ -124,6 +125,8 @@ export class PivotGrids {
     // The Input Root an element stands in: the pivot's, or a Show Details grid's; undefined for one outside the pivot,
     // or not yet in the document.
     #inputRootOf(element: Element): HTMLElement | undefined {
+        // The Field List at its place on the page is the pivot's Input Root's (ADR-0784).
+        if (!this.#pivot.contains(element) && pivotContains(this.#pivot, element)) return this.#pivot;
         const around = element.parentElement?.closest<HTMLElement>('[data-ex-input-root]');
         return around === null || around === undefined || !this.#pivot.contains(around) ? undefined : around;
     }

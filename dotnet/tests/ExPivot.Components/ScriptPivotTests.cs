@@ -551,4 +551,31 @@ public class ScriptPivotTests : BunitContext
         var options = Parsed(Assert.Single(_module.Invocations["attach"]).Arguments[2]).GetProperty("options");
         Assert.Equal("de-CH-x-exgrid-pmrg45ln-mjsxeir2-pmrgo4tp-ovyceorc-e4rh27i", options.GetProperty("locale").GetString());
     }
+
+    [Fact] // ADR-0784
+    public async Task The_Field_Lists_place_reaches_the_browser_in_either_order_and_when_it_leaves()
+    {
+        _pivot.SetupVoid("placeFieldList", _ => true).SetVoidResult();
+        var place = new PivotFieldListPlace();
+        var source = PivotSource.From(SalesData.Records, SalesData.Fields);
+
+        // The place first, then the pivot, which says it was given one as it attaches.
+        var list = Render<ExPivotFieldList>(ps => ps.Add(p => p.Place, place));
+        var pivot = Pivot(source, ps => ps.Add(p => p.FieldListPlace, place));
+        pivot.WaitForAssertion(() => Assert.Single(_pivot.Invocations["placeFieldList"]));
+        Assert.True(Parsed(Assert.Single(_module.Invocations["attach"]).Arguments[2]).GetProperty("options").GetProperty("fieldListPlaced").GetBoolean());
+        Assert.NotNull(_pivot.Invocations["placeFieldList"][0].Arguments[0]);
+
+        // A second component takes the place over before the first is gone, whose going then says nothing.
+        var again = Render<ExPivotFieldList>(ps => ps.Add(p => p.Place, place));
+        pivot.WaitForAssertion(() => Assert.Equal(2, _pivot.Invocations["placeFieldList"].Count));
+        await list.InvokeAsync(list.Instance.Dispose);
+        await again.InvokeAsync(again.Instance.Dispose);
+        pivot.WaitForAssertion(() => Assert.Equal(3, _pivot.Invocations["placeFieldList"].Count));
+        Assert.Null(_pivot.Invocations["placeFieldList"][2].Arguments[0]);
+
+        // Without a place, the browser is told to stand it beside the report again.
+        pivot.Render(ps => ps.Add(p => p.FieldListPlace, null));
+        pivot.WaitForAssertion(() => Assert.False(Parsed(_pivot.Invocations["update"][^1].Arguments[0]).GetProperty("options").TryGetProperty("fieldListPlaced", out _)));
+    }
 }

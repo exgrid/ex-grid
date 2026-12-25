@@ -2,7 +2,7 @@
 // in Mantine's components and its Visual Tokens mapped onto the Mantine theme by the Wrapper's stylesheet. It owns no
 // geometry, no DOM inside the pivot's root and no state: it hands the pivot its Chrome, and the pivot decides the rest.
 
-import { createElement, useMemo, type CSSProperties, type ReactElement } from 'react';
+import { createElement, useMemo, type CSSProperties, type ReactElement, type Ref } from 'react';
 import { Paper, type MantineRadius, type MantineShadow } from '@mantine/core';
 import { MantineSizeContext, mantineChrome, mantineSizeOf } from '@ex-grid/mantine';
 import { ExPivot, layPivotChrome, type ExPivotProps } from '@ex-grid/pivot-react';
@@ -45,4 +45,36 @@ export function MantinePivot(props: MantinePivotProps): ReactElement {
         ...(shadow === undefined ? {} : { shadow }),
     }, createElement(MantineSizeContext.Provider, { value: mantineSizeOf(density) },
         createElement(ExPivot, { ...pivot, chrome: slots })));
+}
+
+/** A MantinePivotFieldList's props: the Paper's, and where its element goes. */
+export interface MantinePivotFieldListProps {
+    /** Handed the Paper's element, for the pivot's `fieldListPlace`: a state's setter, usually. */
+    readonly ref: Ref<HTMLDivElement>;
+    /** The Paper's border, Mantine's `withBorder`. */
+    readonly withBorder?: boolean;
+    /** The Paper's corner radius, a theme radius or a CSS length. */
+    readonly radius?: MantineRadius;
+    /** The Paper's shadow. */
+    readonly shadow?: MantineShadow;
+    /** A class for the Paper. */
+    readonly className?: string;
+    /** A style for the Paper. */
+    readonly style?: CSSProperties;
+}
+
+/**
+ * A place on the page for a MantinePivot's Field List (ADR-0784), in a side panel or a drawer: a Paper with the pivot's
+ * Visual Tokens on the theme, as tall as what it stands in, whose element is handed to the pivot as `fieldListPlace`.
+ */
+export function MantinePivotFieldList(props: MantinePivotFieldListProps): ReactElement {
+    const { ref, withBorder, radius, shadow, className, style } = props;
+    return createElement(Paper<'div'>, {
+        ref,
+        className: ['mantine-ex-grid', 'mantine-ex-grid-stretch', 'mantine-ex-pivot', 'mantine-ex-pivot-place', ...(className === undefined ? [] : [className])].join(' '),
+        ...(style === undefined ? {} : { style }),
+        ...(withBorder === undefined ? {} : { withBorder }),
+        ...(radius === undefined ? {} : { radius }),
+        ...(shadow === undefined ? {} : { shadow }),
+    });
 }

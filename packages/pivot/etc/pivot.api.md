@@ -538,6 +538,7 @@ export interface PivotViewOptions {
     readonly chrome?: PivotChrome;
     readonly density?: GridDensity;
     readonly detailsView?: PivotDetailsView;
+    readonly fieldListPlace?: HTMLElement | null;
     readonly fieldListWidth?: number;
     readonly font?: GridFont;
     readonly label?: PivotLabel;

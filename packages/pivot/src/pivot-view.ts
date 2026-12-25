@@ -12,6 +12,7 @@
 
 import { machineLocale } from '@ex-grid/data';
 import {
+    joinInputRoot,
     CellTextMetrics, GridMetrics, GridPresentationDefaults, gridCellMetrics, gridTextGeometry, onGridFontLoaded, type FontProblem, type GridFont, type GridColumnWidthChange, type GridDensity, type GridHandle, type GridOptions,
     type GridSelection, type GridTextGeometry, type GridTextOptions,
     type CellPosition, type GridCommand, type GridContextMenuContext,
@@ -45,7 +46,7 @@ import { defined, elementAt, unreachable } from './must';
 import { groupExtent } from './group-extent';
 import { groupPanel } from './group-panel';
 import { fieldSettingsPanel, labelFilterPanel, valueFieldSettingsPanel, valueFilterPanel, type PivotPanel } from './panels';
-import { checkedName, PartElements, swap, type PartRefs } from './parts';
+import { boxAway, checkedName, keyboardIsThePivots, PartElements, pivotContains, swap, type PartRefs } from './parts';
 import { cellItems, ReportColumns, reportMatch, reportRowKind, reportRows, ReportToggles, type PivotCellItems, type ReportColumnSet } from './report-grid';
 import type { ReportFindGivenUp } from './report-find';
 import { captionOfRemove, removeNamedFieldId, reportMenuCommands, valueFieldAt } from './report-menu';
@@ -128,9 +129,17 @@ export interface PivotViewOptions {
     /** Raised when the report's selection changes, with what its cells stand for: what a Board reads its links
      * by (ADR-0340). */
     readonly onSelectionChanged?: (event: PivotSelectionChangedEvent) => void;
+    /**
+     * The element of the page the Field List stands in, a side panel's or a drawer's, instead of beside the report
+     * (ADR-0784): an empty element outside the pivot, in its document. The Field List fills it, and stays the pivot's:
+     * dragging, menus, panels and `showFieldList` do there what they do beside the report. `null` is a place that is not
+     * on the page now, as a closed drawer's: the Field List then stands nowhere until it is given. Beside the report
+     * where not given.
+     */
+    readonly fieldListPlace?: HTMLElement | null;
     /** Raised when the user shows or hides the Field List. */
     readonly onShowFieldListChanged?: (event: PivotFieldListShownEvent) => void;
-    /** The Field List's width in pixels; 300 unless given. */
+    /** The Field List's width in pixels; 300 unless given. At its place on the page it is as wide as that place. */
     readonly fieldListWidth?: number;
     /** The report grid's height, header included: pixels, or `stretch` for the parent's; 400 unless given. */
     readonly viewportHeight?: ViewportSize;
@@ -427,6 +436,14 @@ function sameGeometry(a: GridTextGeometry, b: GridTextGeometry): boolean {
     return glyphs.length === Object.keys(b.glyphWidths).length && glyphs.every(point => a.glyphWidths[Number(point)] === b.glyphWidths[Number(point)]);
 }
 
+// A place inside the pivot is drawn over by the pivot, and one in another document lacks what the pivot asks of its own.
+function checkedPlace(root: HTMLElement, place: HTMLElement | null | undefined): void {
+    if (place === undefined || place === null) return;
+    if (root.contains(place)) throw new RangeError('fieldListPlace stands outside the pivot: this element is inside it (ADR-0784).');
+    if (place.contains(root)) throw new RangeError('fieldListPlace is an empty element of its own: this one holds the pivot (ADR-0784).');
+    if (place.ownerDocument !== root.ownerDocument) throw new RangeError('fieldListPlace is an element of the pivot\'s own document (ADR-0784).');
+}
+
 function checkedOptions(options: PivotViewOptions): PivotViewOptions {
     // Checked as an untyped caller may hand them, where they arrive (CONVENTIONS.md).
     const given: Readonly<Record<string, unknown>> = { ...options };
@@ -437,6 +454,10 @@ function checkedOptions(options: PivotViewOptions): PivotViewOptions {
     const width = given['fieldListWidth'];
     if (width !== undefined && (typeof width !== 'number' || !Number.isFinite(width) || width <= 0 || width >= 10_000)) {
         throw new RangeError(`fieldListWidth is a width in pixels above zero, not ${JSON.stringify(width)}.`);
+    }
+    const place = given['fieldListPlace'];
+    if (place !== undefined && place !== null && !(place instanceof HTMLElement)) {
+        throw new TypeError('fieldListPlace is the element the Field List stands in, or null while it is not on the page (ADR-0784).');
     }
     const redrawInterval = given['redrawInterval'];
     if (redrawInterval !== undefined && (typeof redrawInterval !== 'number' || !Number.isFinite(redrawInterval) || redrawInterval < 0)) {
@@ -553,6 +574,12 @@ export class PivotView {
     readonly #dropRemove: HTMLElement;
     readonly #fieldListBox: HTMLElement;
     readonly #fieldListScroll: HTMLElement;
+    // Where the Field List's box stands: beside the report, or in the place the Consumer gave it, nowhere while that is
+    // not on the page (ADR-0784); and what ends its standing there.
+    #fieldListPlace: HTMLElement | null | undefined = undefined;
+    #leavePlace: (() => void) | undefined;
+    // What opened in the Field List while it stood nowhere: it takes the keyboard once the list is on the page.
+    #owedKeyboard: OpenSurface | undefined;
     readonly #builtInFieldList: FieldListView;
     // The Field List a Chrome draws (ADR-0390), in the built-in pane's place while it stands.
     readonly #slottedFieldList: SlottedFieldList;
@@ -669,6 +696,7 @@ export class PivotView {
         this.#geometry = checkedGeometry(this.#options, root.ownerDocument);
         this.#columns = this.#columnsOf(options);
         this.#settings = this.#settingsOf(options);
+        checkedPlace(root, options.fieldListPlace);
         this.#fieldListShown = options.showFieldList !== false;
         this.#layoutGiven = options.layout;
         if (options.layout !== undefined) validateLayout(options.layout, this.#declared(options.source));
@@ -820,11 +848,6 @@ export class PivotView {
         this.#gridRoot.addEventListener('keydown', event => {
             if (!event.isComposing && !inertKeys.has(event.key)) gestured();
         }, { capture: true, ...listening });
-        root.addEventListener('dragenter', event => { this.#fieldList.dragEntered(event.target); }, listening);
-        root.addEventListener('dragleave', event => {
-            const to = event.relatedTarget;
-            if (to instanceof Node && !root.contains(to)) this.#fieldList.leaveTargets();
-        }, listening);
         // A press, or focus coming in, anywhere in the pivot outside an open field menu and its entry dismisses the
         // menu, and leaves the keyboard where it went (ADR-0061). A panel keeps its draft until OK or Cancel.
         const outside = (event: Event): void => {
@@ -833,8 +856,26 @@ export class PivotView {
             if (event.target instanceof Node && this.#within(open, event.target)) return;
             this.#close('stay');
         };
-        root.addEventListener('mousedown', outside, listening);
-        root.addEventListener('focusin', outside, listening);
+        // The Field List's box hears for itself while it stands at its place on the page (ADR-0784); inside the root, the
+        // root hears it.
+        for (const around of [root, this.#fieldListBox]) {
+            const own = (heard: (event: Event) => void) => (event: Event): void => {
+                if (around === root || !root.contains(around)) heard(event);
+            };
+            around.addEventListener('dragenter', own(event => { this.#fieldList.dragEntered(event.target); }), listening);
+            around.addEventListener('dragleave', own(event => {
+                const to = event instanceof DragEvent ? event.relatedTarget : null;
+                if (to instanceof Node && !pivotContains(root, to)) this.#fieldList.leaveTargets();
+            }), listening);
+            around.addEventListener('mousedown', own(outside), listening);
+            around.addEventListener('focusin', own(outside), listening);
+        }
+        // The backdrop under what is open from the Pivot Toolbar does not cover a place the page draws above it, as a
+        // drawer's: a press there closes it as one on the backdrop does.
+        this.#fieldListBox.addEventListener('mousedown', () => {
+            const open = this.#open;
+            if (!root.contains(this.#fieldListBox) && (open?.kind === 'layout' || open?.kind === 'band')) this.#close('stay');
+        }, listening);
 
         this.#askCounts();
         // Heard once the pivot is whole: a construction that throws leaves no listener on the Consumer's source.
@@ -879,6 +920,7 @@ export class PivotView {
         if (asked !== undefined) validateLayout(asked, this.#declared(options.source));
         // A font whose line does not fit the row is refused here too, before anything changes (ADR-0630).
         const geometry = checkedGeometry(options, this.#root.ownerDocument);
+        checkedPlace(this.#root, options.fieldListPlace);
         this.#options = options;
         if (layoutMoved) this.#layoutGiven = options.layout;
         // The Consumer's layout replaces the user's, a pending one too. A pending layout placing a field the new source
@@ -1012,6 +1054,9 @@ export class PivotView {
         this.#shownReportSource = undefined;
         asked.dispose();
         if (read !== asked) read?.dispose();
+        this.#leavePlace?.();
+        this.#leavePlace = undefined;
+        this.#fieldListBox.remove();
         this.#root.replaceChildren();
         this.#root.classList.remove('ex-pivot');
         this.#root.removeAttribute('data-ex-input-root');
@@ -2178,7 +2223,10 @@ export class PivotView {
         this.#takeDown();
         this.#open = open;
         this.#draw();
-        open.popup.takeKeyboard();
+        // Opened from the report while the Field List's place is not on the page, as a drawer the Consumer is opening for
+        // it: the keyboard is given once it is.
+        if (open.popup.element.isConnected) open.popup.takeKeyboard();
+        else this.#owedKeyboard = open;
     }
 
     // Closed by Escape, by its button, by the backdrop or by Cancel, the keyboard goes back to what opened it.
@@ -2669,8 +2717,47 @@ export class PivotView {
         return this.#asked !== undefined && this.#asked.cause !== 'live';
     }
 
+    // The Field List's box beside the report, or at the place the Consumer gave it on the page (ADR-0784). It is one box
+    // wherever it stands, so a search typed, a draft and a pending layout go with it.
+    #moveFieldList(): void {
+        const place = this.#options.fieldListPlace;
+        if (place === this.#fieldListPlace && (place !== undefined || this.#fieldListBox.parentNode === this.#root)) return;
+        const box = this.#fieldListBox;
+        const active = this.#root.ownerDocument.activeElement;
+        const held = active instanceof HTMLElement && box.contains(active) ? active : undefined;
+        this.#leavePlace?.();
+        this.#leavePlace = undefined;
+        // What was open in a list taken off the page is closed with it, as in one hidden.
+        const open = this.#open;
+        if (place === null && this.#fieldListPlace !== null && (open?.kind === 'entry' || open?.kind === 'panel')) this.#takeDown();
+        this.#fieldListPlace = place;
+        box.classList.toggle('ex-pivot-field-list-placed', place !== undefined);
+        if (place === undefined) this.#report.after(box);
+        else if (place === null) box.remove();
+        else {
+            place.append(box);
+            const leaves = [boxAway(this.#root, box), joinInputRoot(this.#root, box)];
+            this.#leavePlace = () => { for (const leave of leaves) leave(); };
+        }
+        if (held === undefined) return;
+        if (box.isConnected) held.focus({ preventScroll: true });
+        else this.#parts.focus('field-list');
+    }
+
+    // Gives the keyboard to what opened in the Field List before the list was on the page, unless it has gone or the
+    // keyboard has moved on. A drawer that opened holds the keyboard around the place.
+    #giveOwedKeyboard(): void {
+        const open = this.#owedKeyboard;
+        if (open === undefined) return;
+        if (open === this.#open && !open.popup.element.isConnected) return;
+        this.#owedKeyboard = undefined;
+        const active = this.#root.ownerDocument.activeElement;
+        if (open === this.#open && (keyboardIsThePivots(this.#root) || active?.contains(this.#fieldListBox) === true)) open.popup.takeKeyboard();
+    }
+
     // The Field List: a Chrome's in the pane's place while one is given and can be drawn, else the built-in pane.
     #placeFieldList(): void {
+        this.#moveFieldList();
         const mount = this.#chrome?.fieldList;
         const slotted = mount !== undefined && this.#answered(this.#slottedFieldList.show(mount, id => this.#words.word(id)));
         if (!slotted) this.#slottedFieldList.hide();
@@ -2747,6 +2834,9 @@ export class PivotView {
         // A question for the newer data the source told of is asked quietly, so a live report is not busy every interval.
         if (this.#loading()) this.#root.setAttribute('aria-busy', 'true');
         else this.#root.removeAttribute('aria-busy');
+        // The list at its place on the page says it for itself (ADR-0784): the root's word does not cover it there.
+        if (this.#loading() && !this.#root.contains(this.#fieldListBox)) this.#fieldListBox.setAttribute('aria-busy', 'true');
+        else this.#fieldListBox.removeAttribute('aria-busy');
         this.#drawStale(words);
         writeStyle(this.#sheet, stretch ? 'display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0' : '');
         const answered = this.#reportDrawn;
@@ -2798,6 +2888,7 @@ export class PivotView {
         const left = this.#keyboardAfterDraw;
         this.#keyboardAfterDraw = undefined;
         if (left !== undefined) this.#returnKeyboard(left, this.#entryNow(left));
+        this.#giveOwedKeyboard();
         this.#throwRefused();
     }
 

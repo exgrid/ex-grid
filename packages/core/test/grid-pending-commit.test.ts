@@ -3,13 +3,13 @@
 // it is out the editor stands read-only, every input made meanwhile waits and is taken after the answer, and Escape
 // cancels. Each answer here is held by the test and given when the test says, so "typed at once" and "typed after
 // each answer" are the two orders spine rule 6 says must end the same.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defined } from '../src/must';
 import { elementDefault, selectionOf } from '../src/dom/pending-commit';
 import type { EditVerdict, GridEditIntent } from '../src/cells/edit-intent';
 import type { GridPasteIntent } from '../src/clipboard/paste-intent';
 import type { GridColumn } from '../src/dom/grid-column';
-import type { GridOptions } from '../src/dom/grid-view';
+import { joinInputRoot, type GridOptions } from '../src/dom/grid-view';
 import type { GridRefusal } from '../src/dom/grid-refusal';
 import type { GridSelection } from '../src/selection/selection';
 import { mount, painted, q, trades, unmountAll, type Told, type Trade } from './grid-harness';
@@ -757,6 +757,28 @@ describe('held text in a field that commits on change', () => {
         field.focus();
         field.blur();
         expect(changes).toEqual(['abc']);
+    });
+
+    it('ADR-0784: a surface that joined the Input Root from elsewhere on the page is held in the same order, and is its own again once it left', async () => {
+        const away = document.createElement('div');
+        const other = document.createElement('input');
+        away.append(other);
+        document.body.append(away);
+        const { asked, surface, field } = await pendingBeside();
+        const leave = joinInputRoot(surface, away);
+        other.focus();
+        keys('abc');
+        expect(other.value).toBe('');
+        await answerAll(asked, domain);
+        expect([other.value, field.value]).toEqual(['abc', '']);
+        expect(() => joinInputRoot(surface, away)).toThrow('joined this Input Root already');
+        expect(() => joinInputRoot(surface, field)).toThrow('from outside it');
+        leave();
+        const heard = vi.fn<(event: KeyboardEvent) => void>();
+        other.addEventListener('keydown', heard);
+        key('x');
+        expect([heard.mock.calls.length, away.hasAttribute('data-ex-input-surface')]).toEqual([1, false]);
+        away.remove();
     });
 
     it('ADR-0210: a change of the field\'s own first is not sent again, and held keys that change nothing commit nothing', async () => {

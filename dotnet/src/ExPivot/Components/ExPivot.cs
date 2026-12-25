@@ -57,6 +57,12 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
     /// <summary>Whether the Field List stands beside the report; true unless set.</summary>
     [Parameter] public bool ShowFieldList { get; set; } = true;
 
+    /// <summary>The place on the page the Field List stands in, a side panel's or a drawer's, instead of beside the
+    /// report (ADR-0784): the <see cref="ExPivotFieldList"/> handed the same object renders it. The Field List stays this
+    /// pivot's, and <see cref="ShowFieldList"/> shows and hides it there. While no component renders the place, as in a
+    /// closed drawer, the Field List stands nowhere. Null, as unless set, is beside the report.</summary>
+    [Parameter] public PivotFieldListPlace? FieldListPlace { get; set; }
+
     /// <summary>The report's accessible name, in the Consumer's words, which its grid carries on its root (ADR-0620).
     /// Unless set, the grid's words for its id <c>grid</c>, through <c>Label</c>, else "Grid". A blank name is
     /// refused.</summary>
@@ -224,6 +230,10 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
     private readonly Queue<Func<Task>> _heard = new();
     private bool _hearing;
 
+    // The Field List's place as last set, and the id of its element the browser holds, none while it holds none.
+    private PivotFieldListPlace? _place;
+    private string? _sentPlace;
+
     private ElementReference _root;
     private IJSObjectReference? _module;
     private IJSObjectReference? _pivot;
@@ -300,6 +310,14 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
                 snapshot.Batched += _hearBatch;
             }
         }
+        if (!ReferenceEquals(FieldListPlace, _place))
+        {
+            if (_place is { } left)
+                left.Moved -= OnPlaceMoved;
+            _place = FieldListPlace;
+            if (_place is { } taken)
+                taken.Moved += OnPlaceMoved;
+        }
         if (!ReferenceEquals(Layout, _layoutParameter))
         {
             _layoutParameter = Layout;
@@ -315,8 +333,32 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
     /// <inheritdoc />
     protected override async Task OnParametersSetAsync()
     {
-        if (_attached)
-            await SendUpdateAsync();
+        if (!_attached)
+            return;
+        await SendUpdateAsync();
+        await SendPlaceAsync();
+    }
+
+    // A place rendered or taken away, told on its own component's render, which is this one's dispatcher.
+    private void OnPlaceMoved() => _ = InvokeAsync(SendPlaceAsync);
+
+    // The element of the Field List's place, when it is another than the browser holds.
+    private async Task SendPlaceAsync()
+    {
+        if (_pivot is not { } pivot || _disposed)
+            return;
+        var element = _place?.Element;
+        if (element?.Id == _sentPlace)
+            return;
+        _sentPlace = element?.Id;
+        try
+        {
+            await pivot.InvokeVoidAsync("placeFieldList", element);
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or OperationCanceledException)
+        {
+            // The circuit is gone, and the browser's pivot with it.
+        }
     }
 
     /// <inheritdoc />
@@ -452,6 +494,7 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
         // A slot the pivot mounted as it attached may have been drawn already, before there was a pivot to hand it to.
         await ReportSlotsAsync();
         await SendUpdateAsync();
+        await SendPlaceAsync();
         if (_noticeOwed is var (generation, notice))
         {
             // A source replaced meanwhile went with its notice: the update sent the next, which is asked afresh.
@@ -587,6 +630,8 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
         var culture = global::ExGrid.Data.HeldCultures.NameOf(Culture ?? CultureInfo.CurrentCulture);
         json.WriteString("locale", culture.Length == 0 ? "invariant" : culture);
         json.WriteBoolean("showFieldList", ShowFieldList);
+        if (FieldListPlace is not null)
+            json.WriteBoolean("fieldListPlaced", true);
         if (AriaLabel is { } ariaLabel)
             json.WriteString("ariaLabel", ariaLabel);
         if (FieldListWidth is { } fieldListWidth)
@@ -1097,6 +1142,8 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
         _disposed = true;
         if (_source is not null)
             Unhear(_source);
+        if (_place is { } place)
+            place.Moved -= OnPlaceMoved;
         // While it attaches, the pivot it makes is stopped once it is made, the bridge let go after it, and what it
         // asked meanwhile is called off then (CallOff).
         if (_attaching)
