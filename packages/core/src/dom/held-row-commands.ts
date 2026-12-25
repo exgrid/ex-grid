@@ -30,11 +30,11 @@ export class HeldRowCommands<Row> {
         this.#grid = grid;
     }
 
-    // A row Action or row Mark click held behind earlier input (ADR-0240's note of 2026-10-19): its row is noted now,
-    // at the click, with a Mark's painted state, as is the row of its press, and followed while it waits; at its turn it
-    // acts on that row, or is refused where the row left the Window meanwhile. Never looked for again in the DOM,
-    // where another row's button may stand by then. Its press and release are held as any are, and mean nothing more
-    // at their turn. True where the click was one of these, and is taken care of.
+    /** A row Action or row Mark click held behind earlier input (ADR-0240's note of 2026-10-19): its row is noted now,
+     * at the click, with a Mark's painted state, as is the row of its press, and followed while it waits; at its turn it
+     * acts on that row, or is refused where the row left the Window meanwhile. Never looked for again in the DOM,
+     * where another row's button may stand by then. Its press and release are held as any are, and mean nothing more
+     * at their turn. True where the click was one of these, and is taken care of. */
     hold(event: MouseEvent, pending: PendingCommit<Row>): boolean {
         const target = event.target;
         if (!isA(target, 'Element')) return false;
@@ -75,13 +75,13 @@ export class HeldRowCommands<Row> {
         return turn;
     }
 
-    // The grid goes, and what waited with it.
+    /** The grid goes, and what waited with it. */
     forget(): void {
         this.#held.clear();
     }
 
-    // A new Window: a held row command whose row it no longer holds has lost it for good (ADR-0240's note of
-    // 2026-10-19). One made on what a replaced source painted is refused as that at its turn.
+    /** A new Window: a held row command whose row it no longer holds has lost it for good (ADR-0240's note of
+     * 2026-10-19). One made on what a replaced source painted is refused as that at its turn. */
     noteRowsLeft(): void {
         for (const command of this.#held) {
             if (!command.left && this.#grid.pressedRows.hasLeft(command.pressed)) command.left = true;

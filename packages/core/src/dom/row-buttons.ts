@@ -65,10 +65,10 @@ export class RowButtons<Row> {
         this.#grid = grid;
     }
 
-    // Space aimed with a Selection an order move or a replaced source has dropped since (ADR-0142, LV-12,
-    // LV-20): an action it would have fired is refused, naming no row, since the grid kept no row and no Row
-    // Key of that Selection (ADR-0160). One action fires on Space; of several, the one chosen in the cell, and
-    // none before one was.
+    /** Space aimed with a Selection an order move or a replaced source has dropped since (ADR-0142, LV-12,
+     * LV-20): an action it would have fired is refused, naming no row, since the grid kept no row and no Row
+     * Key of that Selection (ADR-0160). One action fires on Space; of several, the one chosen in the cell, and
+     * none before one was. */
     refuseDropped(dropped: DroppedAim): void {
         const focus = dropped.focus;
         if (focus === undefined || focus.column >= this.#grid.options.columns.length) return;
@@ -89,10 +89,10 @@ export class RowButtons<Row> {
         this.#grid.options.onRefused?.(refusal);
     }
 
-    // An action pressed, by pointer or by Space, raised on the row it was pressed on as that row is now
-    // (ADR-0142, LV-12), or refused. Acted on the newest rows the source holds: one that gathers live changes
-    // puts them out first (D5). Nothing else is done, not even to the keyboard (ADR-0037, amended): a press
-    // never focused the button, and what the handler opens is the Consumer's.
+    /** An action pressed, by pointer or by Space, raised on the row it was pressed on as that row is now
+     * (ADR-0142, LV-12), or refused. Acted on the newest rows the source holds: one that gathers live changes
+     * puts them out first (D5). Nothing else is done, not even to the keyboard (ADR-0037, amended): a press
+     * never focused the button, and what the handler opens is the Consumer's. */
     pressAction(pressed: PressedRow<Row>, resolved: ResolvedColumn<Row>, action: GridAction, left = false): void {
         // Pointed at from outside, a press on the rows or the header is handed over instead (ADR-0058): the
         // stylesheet lets it through to them, and this is the guard behind it, for a click no press came before.
@@ -113,9 +113,9 @@ export class RowButtons<Row> {
         if (heard !== undefined) this.#grid.gate.asOneStep(() => { heard({ row: now.row, column, action: action.name }); });
     }
 
-    // A row's toggle pressed, or Space in its cell (ADR-0710): the state asked for is raised on the row as it is now, or
-    // refused as an action's press is (pressAction), and the Focus goes to its cell. Nothing on screen opens or closes
-    // here: the rows are the source's.
+    /** A row's toggle pressed, or Space in its cell (ADR-0710): the state asked for is raised on the row as it is now, or
+     * refused as an action's press is (pressAction), and the Focus goes to its cell. Nothing on screen opens or closes
+     * here: the rows are the source's. */
     pressToggle(pressed: PressedRow<Row>, resolved: ResolvedColumn<Row>, opens: boolean, left = false): void {
         if (this.#grid.pointed.now()) return;
         const column = resolved.column.name;
@@ -142,9 +142,9 @@ export class RowButtons<Row> {
         toggles.heard(Object.freeze({ row: now.row, open: opens }));
     }
 
-    // A Cell Button pressed, by a pointer, a script's click, a tap or Alt+↓ (ADR-0734): heard on the row as it is now, or
-    // refused as an action's press is (pressAction). Neither the Focus nor the Selection moves; what opens is the
-    // Consumer's, under the cell, by the press's openPopover.
+    /** A Cell Button pressed, by a pointer, a script's click, a tap or Alt+↓ (ADR-0734): heard on the row as it is now, or
+     * refused as an action's press is (pressAction). Neither the Focus nor the Selection moves; what opens is the
+     * Consumer's, under the cell, by the press's openPopover. */
     pressCellButton(pressed: PressedRow<Row>, resolved: ResolvedColumn<Row>, left = false): void {
         if (this.#grid.pointed.now()) return;
         const column = resolved.column.name;
@@ -175,7 +175,7 @@ export class RowButtons<Row> {
         this.#grid.gate.asOneStep(() => { heard(press); });
     }
 
-    // The Focus's row, where its cell carries a Cell Button (ADR-0734 section 4): none over a row not in hand.
+    /** The Focus's row, where its cell carries a Cell Button (ADR-0734 section 4): none over a row not in hand. */
     atFocus(): { readonly pressed: PressedRow<Row>; readonly resolved: ResolvedColumn<Row> } | undefined {
         this.#grid.kept.reconcile();
         const focus = this.#grid.kept.selection.focus;
@@ -186,7 +186,7 @@ export class RowButtons<Row> {
         return { pressed: { row: held.row, index: focus.row, sequence: this.#grid.sequence(), source: this.#grid.source }, resolved };
     }
 
-    // The Cell Button a cell carries (ADR-0734), checked as an untyped Consumer may answer it.
+    /** The Cell Button a cell carries (ADR-0734), checked as an untyped Consumer may answer it. */
     cellButtonOf(row: Row, resolved: ResolvedColumn<Row>): GridCellButton | undefined {
         const declared = this.#grid.options.cellPaint.cellButton;
         if (declared === undefined || !resolved.paintsValue) return undefined;
@@ -201,15 +201,15 @@ export class RowButtons<Row> {
         return answer as GridCellButton; // oxlint-disable-line typescript/no-unsafe-type-assertion -- every member was checked above
     }
 
-    // The room a Cell Button takes from its cell's text (ADR-0734 section 2): the column menu's band; none for one that
-    // stands beside its cell (ADR-0774).
+    /** The room a Cell Button takes from its cell's text (ADR-0734 section 2): the column menu's band; none for one that
+     * stands beside its cell (ADR-0774). */
     roomPx(row: Row, resolved: ResolvedColumn<Row>): number {
         const button = this.cellButtonOf(row, resolved);
         return button === undefined || button.atFocus === true ? 0 : this.#grid.options.metrics.menuButtonBandPx;
     }
 
-    // The Cell Button drawn beside the Focus now (ADR-0774), with the row it was asked for: none while an edit is open,
-    // whose editor covers the cell.
+    /** The Cell Button drawn beside the Focus now (ADR-0774), with the row it was asked for: none while an edit is open,
+     * whose editor covers the cell. */
     besideFocus(): { readonly row: Row; readonly cell: CellPosition; readonly column: ResolvedColumn<Row>; readonly declared: GridCellButton } | undefined {
         const focus = this.#grid.kept.selection.focus;
         if (this.#grid.options.cellPaint.cellButton === undefined || focus === undefined || this.#grid.editor.open !== undefined || focus.column >= this.#grid.options.columns.length) return undefined;
@@ -219,9 +219,9 @@ export class RowButtons<Row> {
         return held === undefined || declared?.atFocus !== true ? undefined : { row: held.row, cell: focus, column, declared };
     }
 
-    // A cell's checkbox pressed, or Space in its cell (ADR-0850): the value asked for is written to the row as it is now, by
-    // the commit an edit of the same text would make, so the verdict, a promise and a refusal are met as anywhere. A
-    // Reject leaves the editor open on it, with its message.
+    /** A cell's checkbox pressed, or Space in its cell (ADR-0850): the value asked for is written to the row as it is now, by
+     * the commit an edit of the same text would make, so the verdict, a promise and a refusal are met as anywhere. A
+     * Reject leaves the editor open on it, with its message. */
     pressCheck(pressed: PressedRow<Row>, resolved: ResolvedColumn<Row>, checks: boolean, left = false): void {
         if (this.#grid.pointed.now()) return;
         const column = resolved.column.name;
@@ -264,9 +264,9 @@ export class RowButtons<Row> {
         else this.pressCellButton(pressed, stands.column, left);
     }
 
-    // The chosen action of the Interactive cell, or none, including when the field is stale: Interactive
-    // belongs to the Focus, so a Focus moved or dropped since, by a press, a sort or new columns, has ended it,
-    // whatever the field still says (ADR-0037).
+    /** The chosen action of the Interactive cell, or none, including when the field is stale: Interactive
+     * belongs to the Focus, so a Focus moved or dropped since, by a press, a sort or new columns, has ended it,
+     * whatever the field still says (ADR-0037). */
     choice(): ChosenAction | undefined {
         const interactive = this.#interactive;
         const focus = this.#grid.kept.selection.focus;
@@ -283,8 +283,8 @@ export class RowButtons<Row> {
         return held === undefined || resolved.offers(held.row, itemAt(actions, interactive.action)) ? interactive : undefined;
     }
 
-    // A key inside an Interactive cell (ADR-0037): whether it chose another action. Any other but Space and Escape, which
-    // are answered on their own, leaves the cell first and keeps the meaning it has everywhere else.
+    /** A key inside an Interactive cell (ADR-0037): whether it chose another action. Any other but Space and Escape, which
+     * are answered on their own, leaves the cell first and keeps the meaning it has everywhere else. */
     chooseByKey(action: GridKeyAction): boolean {
         const choice = this.choice();
         if (choice === undefined) return false;
@@ -300,26 +300,26 @@ export class RowButtons<Row> {
         return false;
     }
 
-    // Makes the cell Interactive, the first of its actions its row carries chosen; none where it carries none.
+    /** Makes the cell Interactive, the first of its actions its row carries chosen; none where it carries none. */
     enterCell(cell: CellPosition, resolved: ResolvedColumn<Row>, row: Row): boolean {
         const first = resolved.actions.findIndex(action => resolved.offers(row, action));
         if (first !== -1) this.#interactive = { cell, action: first };
         return first !== -1;
     }
 
-    // The Interactive cell is left, the keyboard back on the whole grid.
+    /** The Interactive cell is left, the keyboard back on the whole grid. */
     leaveCell(): void {
         this.#interactive = undefined;
     }
 
-    // The action chosen in a cell while it is Interactive, whatever the field says of a Focus moved since.
+    /** The action chosen in a cell while it is Interactive, whatever the field says of a Focus moved since. */
     chosenAt(cell: CellPosition): number | undefined {
         const interactive = this.#interactive;
         return interactive !== undefined && sameCell(interactive.cell, cell) ? interactive.action : undefined;
     }
 
-    // A press anywhere on the rows or the header leaves an Interactive cell, and keeps its own meaning (ADR-0037): the
-    // chosen button's paint goes even where the press moves nothing.
+    /** A press anywhere on the rows or the header leaves an Interactive cell, and keeps its own meaning (ADR-0037): the
+     * chosen button's paint goes even where the press moves nothing. */
     leaveCellPressed(target: EventTarget | null): void {
         if (this.#interactive === undefined || !isA(target, 'Node') || !this.#grid.scroller.contains(target)) return;
         this.#interactive = undefined;
@@ -344,12 +344,12 @@ export class RowButtons<Row> {
         return next ?? choice.action;
     }
 
-    // A press begun is over: a new one, or a click held behind earlier input that has taken it.
+    /** A press begun is over: a new one, or a click held behind earlier input that has taken it. */
     dropPress(): void {
         this.#press = undefined;
     }
 
-    // What a click on a button does, held behind earlier input: on the row of its press. None where the click is on none.
+    /** What a click on a button does, held behind earlier input: on the row of its press. None where the click is on none. */
     clicked(target: Element): HeldClick<Row> | undefined {
         const stands = this.#made.get(target);
         return stands === undefined ? undefined : {
@@ -358,10 +358,10 @@ export class RowButtons<Row> {
         };
     }
 
-    // A press on an action's button (ADR-0020). Its default is prevented, so the button never takes the
-    // keyboard: a press dragged off it, the platform's way to cancel a click, would leave it focused, and Enter
-    // would then fire it natively, the key that never fires (ADR-0037). What it stood for is noted for its
-    // click, as the row was painted when it was pressed.
+    /** A press on an action's button (ADR-0020). Its default is prevented, so the button never takes the
+     * keyboard: a press dragged off it, the platform's way to cancel a click, would leave it focused, and Enter
+     * would then fire it natively, the key that never fires (ADR-0037). What it stood for is noted for its
+     * click, as the row was painted when it was pressed. */
     readonly onPress = (event: MouseEvent): void => {
         const button = event.target;
         const stands = isA(button, 'Element') ? this.#made.get(button) : undefined;
@@ -372,8 +372,8 @@ export class RowButtons<Row> {
         this.#press = pressed === undefined ? undefined : { ...stands, button, pressed };
     };
 
-    // The click on an action's button: acted on the row it was pressed on (ADR-0142). A click no press of
-    // the pointer came before, one a script made, is taken on the row as painted now.
+    /** The click on an action's button: acted on the row it was pressed on (ADR-0142). A click no press of
+     * the pointer came before, one a script made, is taken on the row as painted now. */
     readonly onClick = (event: MouseEvent): void => {
         const press = this.#press;
         this.#press = undefined;
@@ -388,10 +388,10 @@ export class RowButtons<Row> {
         this.#answer(pressed, press !== undefined && press.button === button ? press : stands);
     };
 
-    // A press whose button a pass took away before its release, as a row the source handed over again is
-    // painted anew: the browser clicks no button then, so the press is answered at its release, over the
-    // button that stands in its place, for the same action of the same row. A release anywhere else is the
-    // platform's cancel, and ends the press. No press is lost, and none fires twice (ADR-0142).
+    /** A press whose button a pass took away before its release, as a row the source handed over again is
+     * painted anew: the browser clicks no button then, so the press is answered at its release, over the
+     * button that stands in its place, for the same action of the same row. A release anywhere else is the
+     * platform's cancel, and ends the press. No press is lost, and none fires twice (ADR-0142). */
     release(event: MouseEvent): void {
         const press = this.#press;
         const target = event.target;
@@ -409,10 +409,10 @@ export class RowButtons<Row> {
         this.#answer(press.pressed, press);
     }
 
-    // One action's button (ADR-0020): the label its text, or its name where a class paints an icon. Never
-    // holding the keyboard (ADR-0033, ADR-0037): out of the tab sequence, since the root is the grid's one tab
-    // stop, and its press prevented. The chosen one of an Interactive cell is painted as the Focus is, and
-    // carries the only id the root ever names a button by.
+    /** One action's button (ADR-0020): the label its text, or its name where a class paints an icon. Never
+     * holding the keyboard (ADR-0033, ADR-0037): out of the tab sequence, since the root is the grid's one tab
+     * stop, and its press prevented. The chosen one of an Interactive cell is painted as the Focus is, and
+     * carries the only id the root ever names a button by. */
     actionButton(column: ResolvedColumn<Row>, action: GridAction, chosenId: string | undefined): HTMLElement {
         const button = this.#grid.root.ownerDocument.createElement('button');
         button.type = 'button';
@@ -429,8 +429,8 @@ export class RowButtons<Row> {
         return button;
     }
 
-    // A Cell Button (ADR-0734): a button of the grid's own at the cell's right edge, its picture the column menu's ▾,
-    // ADR-0501's funnel or ADR-0500's arrows; pressed and never reached by Tab, and its press an action's (onPress).
+    /** A Cell Button (ADR-0734): a button of the grid's own at the cell's right edge, its picture the column menu's ▾,
+     * ADR-0501's funnel or ADR-0500's arrows; pressed and never reached by Tab, and its press an action's (onPress). */
     cellButtonElement(column: ResolvedColumn<Row>, declared: GridCellButton, open: boolean): HTMLElement {
         const button = this.#grid.root.ownerDocument.createElement('button');
         button.type = 'button';
@@ -446,8 +446,8 @@ export class RowButtons<Row> {
         return button;
     }
 
-    // The Cell Button beside the Focus (ADR-0774). Hidden from assistive technology, as every piece of its layer is: it
-    // stands in no cell, and what it does is said by its cell and done by Alt+↓.
+    /** The Cell Button beside the Focus (ADR-0774). Hidden from assistive technology, as every piece of its layer is: it
+     * stands in no cell, and what it does is said by its cell and done by Alt+↓. */
     besideFocusElement(declared: GridCellButton): HTMLElement {
         const { row, column } = defined(this.besideFocus(), 'the Cell Button beside the Focus');
         const button = this.cellButtonElement(column, declared, this.#grid.popovers.standsUnder(row, column.column.name));
@@ -455,8 +455,8 @@ export class RowButtons<Row> {
         return button;
     }
 
-    // Notes the cell the Cell Button beside the Focus stands for, in every pass that leaves it painted: its element is
-    // kept while its place and its declaration are the same, though the row under it may be a new version of itself.
+    /** Notes the cell the Cell Button beside the Focus stands for, in every pass that leaves it painted: its element is
+     * kept while its place and its declaration are the same, though the row under it may be a new version of itself. */
     noteBesideFocus(...layers: readonly HTMLElement[]): void {
         const beside = this.besideFocus();
         if (beside === undefined) return;
@@ -470,8 +470,8 @@ export class RowButtons<Row> {
         }
     }
 
-    // Writes aria-expanded on the Cell Buttons painted now, as the popover one opened stands or goes: a row painted
-    // later reads it as it paints (Popovers.standsUnder).
+    /** Writes aria-expanded on the Cell Buttons painted now, as the popover one opened stands or goes: a row painted
+     * later reads it as it paints (Popovers.standsUnder). */
     showOpen(): void {
         for (const button of this.#grid.root.querySelectorAll('.ex-cell-button')) {
             const stands = this.#made.get(button);
@@ -481,8 +481,8 @@ export class RowButtons<Row> {
         }
     }
 
-    // A cell's checkbox (ADR-0850), drawn as a row's mark is; its press is an action's (onPress). Where the row takes
-    // no write it is painted disabled, stands for no press, and lets one through to its cell.
+    /** A cell's checkbox (ADR-0850), drawn as a row's mark is; its press is an action's (onPress). Where the row takes
+     * no write it is painted disabled, stands for no press, and lets one through to its cell. */
     checkBox(column: ResolvedColumn<Row>, row: Row, value: boolean | null | undefined, label: string): HTMLElement {
         const box = rowMarkBox(this.#grid.root.ownerDocument, value === true, label);
         box.classList.add('ex-check');
@@ -492,8 +492,8 @@ export class RowButtons<Row> {
         return box;
     }
 
-    // A row's toggle (ADR-0710): a button of the grid's own as a Header Group's is, with its picture, its words and its
-    // width; pressed and never reached by Tab, and its press an action's (onPress).
+    /** A row's toggle (ADR-0710): a button of the grid's own as a Header Group's is, with its picture, its words and its
+     * width; pressed and never reached by Tab, and its press an action's (onPress). */
     rowToggleButton(column: ResolvedColumn<Row>, open: boolean, label: string): HTMLElement {
         const button = this.#grid.root.ownerDocument.createElement('button');
         button.type = 'button';
@@ -506,10 +506,10 @@ export class RowButtons<Row> {
         return button;
     }
 
-    // The place of an action its row withholds, in a cell that carries another (ADR-0020's note of 2026-12-10): as
-    // wide as its button, laid out by the browser from the same label and class, and nothing else of it. Hidden, so
-    // it is not painted, not pressed, a press there reaching the cell as on any empty part of it, and not in the
-    // accessibility tree; it stands for no action, so no press or click finds one by it.
+    /** The place of an action its row withholds, in a cell that carries another (ADR-0020's note of 2026-12-10): as
+     * wide as its button, laid out by the browser from the same label and class, and nothing else of it. Hidden, so
+     * it is not painted, not pressed, a press there reaching the cell as on any empty part of it, and not in the
+     * accessibility tree; it stands for no action, so no press or click finds one by it. */
     withheldPlace(action: GridAction): HTMLElement {
         const place = this.#grid.root.ownerDocument.createElement('button');
         place.type = 'button';

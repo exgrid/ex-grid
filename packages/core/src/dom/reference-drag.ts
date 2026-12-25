@@ -83,8 +83,8 @@ export class ReferenceDrag<Row> {
         this.#grid = grid;
     }
 
-    // Whether the open edit's outlines carry grips: a Reference can be dragged while an edit is open whose References
-    // the Consumer answers and rewrites, its commit not waiting on a verdict.
+    /** Whether the open edit's outlines carry grips: a Reference can be dragged while an edit is open whose References
+     * the Consumer answers and rewrites, its commit not waiting on a verdict. */
     gripsShown(): boolean {
         const { referencesIn, moveReference } = this.#grid.options.referenceOutlines;
         // While cells are chosen for a Reference by touch, the outline's own handle extends it, and no grip stands over
@@ -93,22 +93,22 @@ export class ReferenceDrag<Row> {
             && this.#grid.editor.open.dialog?.stage === undefined;
     }
 
-    // A grip was drawn as `element`: a press on it is read by where it was drawn, without the layout.
+    /** A grip was drawn as `element`: a press on it is read by where it was drawn, without the layout. */
     noteDrawn(element: Element, drawn: DrawnGrip): void {
         this.#drawn.set(element, drawn);
     }
 
-    // The grip an event is on, or none.
+    /** The grip an event is on, or none. */
     gripAt(target: EventTarget | null): DrawnGrip | undefined {
         return isA(target, 'Element') ? this.#drawn.get(target) : undefined;
     }
 
-    // Whether a grip is being dragged.
+    /** Whether a grip is being dragged. */
     get dragging(): boolean {
         return this.#drag !== undefined;
     }
 
-    // The outlines that carry grips, by their place among the colouring's outlines, as they are drawn on the grid.
+    /** The outlines that carry grips, by their place among the colouring's outlines, as they are drawn on the grid. */
     paint(colouring: ReferenceColouring, rowCount: number, columnCount: number): GripPaint | undefined {
         const visible = this.#grid.scroll.visible;
         const geometry = this.#grid.scroll.geometry;
@@ -125,11 +125,11 @@ export class ReferenceDrag<Row> {
         };
     }
 
-    // The cell under a press on a grip, from where the grip was drawn and the press's offset inside it: a pinned
-    // layer's coordinates are the Viewport's less the scroll offset, as it is held against the Viewport's left edge.
-    // `along` reads an edge's strip only along its edge: across it, half the strip lies outside the range, past the
-    // last row or column where the range ends there, and the drag holds the edge's own row or column (edgeCellOf),
-    // so the axis across is not read and is answered as 0.
+    /** The cell under a press on a grip, from where the grip was drawn and the press's offset inside it: a pinned
+     * layer's coordinates are the Viewport's less the scroll offset, as it is held against the Viewport's left edge.
+     * `along` reads an edge's strip only along its edge: across it, half the strip lies outside the range, past the
+     * last row or column where the range ends there, and the drag holds the edge's own row or column (edgeCellOf),
+     * so the axis across is not read and is answered as 0. */
     cellAt(event: MouseEvent, drawn: DrawnGrip, along = false): CellPosition | undefined {
         const geometry = this.#grid.scroll.geometry;
         const visible = this.#grid.scroll.visible;
@@ -231,10 +231,10 @@ export class ReferenceDrag<Row> {
         return true;
     }
 
-    // Escape mid-drag (ADR-0480, section 6): the edit as the press found it, its text, caret, mode and pointing, and
-    // the drag over. The edit stays open. Text typed since the drag last wrote has ended the drag already, as the
-    // next move would find (move): the drag is over, nothing is put back, and the Escape is not the drag's.
-    // Whether the Escape was the drag's.
+    /** Escape mid-drag (ADR-0480, section 6): the edit as the press found it, its text, caret, mode and pointing, and
+     * the drag over. The edit stays open. Text typed since the drag last wrote has ended the drag already, as the
+     * next move would find (move): the drag is over, nothing is put back, and the Escape is not the drag's.
+     * Whether the Escape was the drag's. */
     cancel(): boolean {
         const drag = this.#drag;
         const edit = this.#grid.editor.open;
@@ -251,7 +251,7 @@ export class ReferenceDrag<Row> {
         return true;
     }
 
-    // The drag is over, wherever it reached: the root's cursor and the grips' pointer events come back.
+    /** The drag is over, wherever it reached: the root's cursor and the grips' pointer events come back. */
     endDrag(): void {
         if (this.#drag === undefined) return;
         this.#drag = undefined;

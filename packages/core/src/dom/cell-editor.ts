@@ -43,9 +43,9 @@ export class CellEditor<Row> {
         return this.#open;
     }
 
-    // Opens the Cell Editor on the Focus, placing one by the first key's rule where there is none (ADR-0012),
-    // holding `typed`, or the cell's text where none was typed. A cell that does not edit opens nothing.
-    // Whether the key is answered: opened, or thrown away with the Selection it was aimed at.
+    /** Opens the Cell Editor on the Focus, placing one by the first key's rule where there is none (ADR-0012),
+     * holding `typed`, or the cell's text where none was typed. A cell that does not edit opens nothing.
+     * Whether the key is answered: opened, or thrown away with the Selection it was aimed at. */
     tryOpen(mode: OpenEdit<Row>['mode'], typed: string | undefined): boolean {
         this.#grid.kept.reconcile();
         if (this.#grid.aims.discarded()) return true;
@@ -75,8 +75,8 @@ export class CellEditor<Row> {
         return true;
     }
 
-    // Text typed whole opens Overwrite on the Focus, aimed at what was painted as it began: a Selection dropped since, or
-    // dropped before it and not yet painted then, throws the text away (ADR-0142).
+    /** Text typed whole opens Overwrite on the Focus, aimed at what was painted as it began: a Selection dropped since, or
+     * dropped before it and not yet painted then, throws the text away (ADR-0142). */
     openTyped(text: string, aim: TypingAim | undefined): void {
         this.#grid.inputOrder.count();
         this.#grid.kept.reconcile();
@@ -85,9 +85,9 @@ export class CellEditor<Row> {
         this.#grid.invalidate();
     }
 
-    // Whether a cell's text, opened as `text`, is edited on lines (ADR-0879): in a wrapped column always, and elsewhere
-    // where the text has a line break, which an input would drop. An entry its column reads (a choice, a day, a number of
-    // ADR-0850) is one line, wrapped or not.
+    /** Whether a cell's text, opened as `text`, is edited on lines (ADR-0879): in a wrapped column always, and elsewhere
+     * where the text has a line break, which an input would drop. An entry its column reads (a choice, a day, a number of
+     * ADR-0850) is one line, wrapped or not. */
     editedOnLines(row: Row, { column, editor }: ResolvedColumn<Row>, text: string): boolean {
         return hasLines(text) || (editor === undefined && this.#grid.textFit.fitting?.wrapsCell(row, column.name) === true);
     }
@@ -205,9 +205,9 @@ export class CellEditor<Row> {
         if (slot === undefined) this.#grid.colouredText.hear(builtInEditor(element));
     }
 
-    // Alt+Enter in an edit (ADR-0879): a line break where its text stands on lines, and where the Consumer wraps the cell
-    // that takes one (ADR-0873), the edit then becoming one of lines. It is asked for by the key alone, so no composition
-    // stands in the field that goes.
+    /** Alt+Enter in an edit (ADR-0879): a line break where its text stands on lines, and where the Consumer wraps the cell
+     * that takes one (ADR-0873), the edit then becoming one of lines. It is asked for by the key alone, so no composition
+     * stands in the field that goes. */
     breakLine(edit: OpenEdit<Row>): void {
         if (!edit.lines) {
             edit.lines = true;
@@ -244,8 +244,8 @@ export class CellEditor<Row> {
         was.remove();
     }
 
-    // Holds the editor (ADR-0034, ADR-0142): the typing stays, the keyboard stays in it, and the Consumer's
-    // sentence, where there is one, is shown at it and said in the live region. Escape is the way out.
+    /** Holds the editor (ADR-0034, ADR-0142): the typing stays, the keyboard stays in it, and the Consumer's
+     * sentence, where there is one, is shown at it and said in the live region. Escape is the way out. */
     hold(edit: OpenEdit<Row>, message: string | undefined): void {
         edit.error = message;
         this.#focusOwed = true;
@@ -310,7 +310,7 @@ export class CellEditor<Row> {
         this.#grid.invalidate();
     }
 
-    // The field's own keys or a press inside its text may have moved its caret.
+    /** The field's own keys or a press inside its text may have moved its caret. */
     readonly onCaret = (event: Event): void => {
         const edit = this.#open;
         if (edit === undefined) return;
@@ -322,15 +322,15 @@ export class CellEditor<Row> {
         this.#grid.point.tell();
     };
 
-    // The field an open edit is typed in: the bar's text where it was typed there and the field stands, else the
-    // cell's editor.
+    /** The field an open edit is typed in: the bar's text where it was typed there and the field stands, else the
+     * cell's editor. */
     surfaceOf(edit: OpenEdit<Row>): HTMLElement {
         const bar = edit.surface === 'bar' ? this.#grid.bar.text : undefined;
         return bar?.isConnected === true ? bar : this.#grid.editText.field(edit) ?? edit.element;
     }
 
-    // What follows the edit's text typed or given back by its history: Point ends, the References are asked again,
-    // and the completion with them (ADR-0051, ADR-0057).
+    /** What follows the edit's text typed or given back by its history: Point ends, the References are asked again,
+     * and the completion with them (ADR-0051, ADR-0057). */
     afterTyping(edit: OpenEdit<Row>): void {
         this.#grid.point.typed(edit);
         this.#grid.askReferences();
@@ -339,8 +339,8 @@ export class CellEditor<Row> {
         this.#grid.help.ask(edit);
     }
 
-    // Typed in the cell: shown in the bar as well (ADR-0051).
-    // `event` is the field's input, none where the core typed the text itself, as it does what the Keyboard Field carried.
+    /** Typed in the cell: shown in the bar as well (ADR-0051).
+     * `event` is the field's input, none where the core typed the text itself, as it does what the Keyboard Field carried. */
     readonly onTyped = (event?: Event): void => {
         const edit = this.#open;
         if (edit !== undefined && this.#grid.options.formulaBar.shown) this.#grid.bar.showText(this.#grid.editText.of(edit));
@@ -357,7 +357,7 @@ export class CellEditor<Row> {
         if (edit !== undefined) edit.surface = 'cell';
     };
 
-    // The Consumer hears whether an edit is open when that is not what it last heard (ADR-0050 section 6).
+    /** The Consumer hears whether an edit is open when that is not what it last heard (ADR-0050 section 6). */
     tell(): void {
         this.#grid.editedRow.holdKey();
         const open = this.#open !== undefined;
@@ -366,24 +366,24 @@ export class CellEditor<Row> {
         this.#grid.options.onEditingChanged?.(open);
     }
 
-    // The grid goes with an edit open: it ends with it, and the Consumer hears the end of every open (ADR-0050 section 6). The
-    // typing goes with the grid, which is the Consumer's own doing.
+    /** The grid goes with an edit open: it ends with it, and the Consumer hears the end of every open (ADR-0050 section 6). The
+     * typing goes with the grid, which is the Consumer's own doing. */
     giveUp(): void {
         this.#open?.slot?.dispose();
         this.#open = undefined;
         this.tell();
     }
 
-    // The editor is asked to take the keyboard, and takes it now where it can.
+    /** The editor is asked to take the keyboard, and takes it now where it can. */
     takeKeyboard(): void {
         this.#focusOwed = true;
         this.focus();
     }
 
-    // The editor takes the keyboard once it is painted, while the keyboard is this grid's: on opening, with
-    // the caret placed at the end of its text by the core, never left where the browser puts it (ADR-0010).
-    // The request waits while the Keyboard Field composes, or a key the IME took there is still being told
-    // (ADR-0080); `toward` is where the keyboard is going when the field is being left.
+    /** The editor takes the keyboard once it is painted, while the keyboard is this grid's: on opening, with
+     * the caret placed at the end of its text by the core, never left where the browser puts it (ADR-0010).
+     * The request waits while the Keyboard Field composes, or a key the IME took there is still being told
+     * (ADR-0080); `toward` is where the keyboard is going when the field is being left. */
     focus(toward?: Element): void {
         if (!this.#focusOwed || this.#grid.typing.busy) return;
         const edit = this.#open;

@@ -55,64 +55,64 @@ export class Reveals<Row> {
         this.#grid = grid;
     }
 
-    // The next pass brings a cell into view, in place of what it was to bring there before (ADR-0012); `toEdit` where the
-    // cell is shown to be edited (ADR-0877).
+    /** The next pass brings a cell into view, in place of what it was to bring there before (ADR-0012); `toEdit` where the
+     * cell is shown to be edited (ADR-0877). */
     show(target: CellPosition, toEdit = false): void {
         this.#owed = { target, extending: undefined, rowStart: false, stepRows: 0, ...(toEdit ? { toEdit } : {}) };
     }
 
-    // The next pass brings into view the end that moved of a range being extended, which may be larger than the Viewport
-    // (ADR-0052).
+    /** The next pass brings into view the end that moved of a range being extended, which may be larger than the Viewport
+     * (ADR-0052). */
     showReached(target: CellPosition, extending: SelectionRange | undefined): void {
         this.#owed = { target, extending, rowStart: false, stepRows: 0 };
     }
 
-    // The next pass brings a run of columns into view across only, the rows left where they are.
+    /** The next pass brings a run of columns into view across only, the rows left where they are. */
     showColumns(first: number, last: number): void {
         this.#owed = { first, last };
     }
 
-    // A cell the Focus stands on is brought into view, and the page follows it (ADR-0204).
+    /** A cell the Focus stands on is brought into view, and the page follows it (ADR-0204). */
     showAndFollow(focus: CellPosition, toEdit = false): void {
         this.show(focus, toEdit);
         this.#armed = { focus, target: focus };
     }
 
-    // What a key moved the Focus or the Extent to is brought into view, and the page follows it (ADR-0204).
+    /** What a key moved the Focus or the Extent to is brought into view, and the page follows it (ADR-0204). */
     byKey(reveal: KeyReveal, focus: CellPosition | undefined): void {
         this.#owed = reveal;
         if (focus !== undefined) this.#armed = { focus, target: reveal.target };
     }
 
-    // The user scrolled away from a move whose cell is not painted yet: the page no longer follows it (ADR-0204).
+    /** The user scrolled away from a move whose cell is not painted yet: the page no longer follows it (ADR-0204). */
     scrolledAway(): void {
         this.#armed = undefined;
     }
 
-    // Whether a reveal's repaint is under way, or a page follow is still to come: none is owed while the box holds no row,
-    // since what a follow then waits for is the browser's to bring (ADR-0220).
+    /** Whether a reveal's repaint is under way, or a page follow is still to come: none is owed while the box holds no row,
+     * since what a follow then waits for is the browser's to bring (ADR-0220). */
     get underWay(): boolean {
         return this.repainting || this.#cancelFollow !== undefined || (this.#armed !== undefined && this.#grid.scroll.visible !== undefined);
     }
 
-    // A reveal's repaint is the browser's business: meanwhile the grid stands where the reveal left the scroller (ADR-0012).
+    /** A reveal's repaint is the browser's business: meanwhile the grid stands where the reveal left the scroller (ADR-0012). */
     get repainting(): boolean {
         return this.#repaint !== undefined;
     }
 
-    // How many reveals and page follows there have been, which the root says for a test to wait on.
+    /** How many reveals and page follows there have been, which the root says for a test to wait on. */
     get counts(): { readonly revealed: number; readonly followed: number } {
         return { revealed: this.#revealed, followed: this.#followed };
     }
 
-    // The grid goes: neither the repaint nor the follow under way is finished.
+    /** The grid goes: neither the repaint nor the follow under way is finished. */
     giveUp(): void {
         this.#cancelFollow?.();
         this.#repaint?.cancel();
     }
 
-    // Moves the model to where a key's reveal is going, and resolves the slice there, so the pass paints
-    // the rows at the offset it then writes (ADR-0012, 2026-09-29). Whether there is an offset to write.
+    /** Moves the model to where a key's reveal is going, and resolves the slice there, so the pass paints
+     * the rows at the offset it then writes (ADR-0012, 2026-09-29). Whether there is an offset to write. */
     stage(): boolean {
         // A box too small for a row has no offset to reveal at: the reveal stays owed for the pass that has one,
         // so a key that moved the Focus meanwhile brings it into view once the box grows back (ADR-0040).
@@ -219,11 +219,11 @@ export class Reveals<Row> {
         return this.#grid.scroll.step(top, left);
     }
 
-    // A reveal's repaint (ADR-0012, 2026-10-08): under Citrix with hardware acceleration off, a far reveal
-    // left the Viewport white until the offset moved once more. So the offset moves a pixel in the frame
-    // after the reveal's and back in the frame after that. The grid hears nothing of it (repainting), and a
-    // scroll the user makes in between stands: the move back is not made, and the offset is read again. The
-    // move back writes the value the reveal wrote, on the moved axis only.
+    /** A reveal's repaint (ADR-0012, 2026-10-08): under Citrix with hardware acceleration off, a far reveal
+     * left the Viewport white until the offset moved once more. So the offset moves a pixel in the frame
+     * after the reveal's and back in the frame after that. The grid hears nothing of it (repainting), and a
+     * scroll the user makes in between stands: the move back is not made, and the offset is read again. The
+     * move back writes the value the reveal wrote, on the moved axis only. */
     repaintAfter(writtenTop: number, writtenLeft: number): void {
         this.#repaint?.cancel();
         const scroller = this.#grid.scroller;
@@ -266,8 +266,8 @@ export class Reveals<Row> {
         this.#grid.settled.look();
     }
 
-    // Numbers a page follow once the cell it brings in is painted (ADR-0204), and asks the browser after
-    // the frame that paints it, and after a reveal's repaint. One whose Focus has moved on is dropped.
+    /** Numbers a page follow once the cell it brings in is painted (ADR-0204), and asks the browser after
+     * the frame that paints it, and after a reveal's repaint. One whose Focus has moved on is dropped. */
     stageFollow(): void {
         const follow = this.#armed;
         if (follow === undefined) return;

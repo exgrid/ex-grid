@@ -27,15 +27,15 @@ export class ChosenColumns<Row> {
             this.#grid.columnWidths.styles.geometry.requestedPinnedTrailingCount]);
     }
 
-    // A Column Panel answers for the columns it was opened on: over others it closes, as a Cancel (ADR-0856). One whose
-    // frame is no longer the popover stands no more.
+    /** A Column Panel answers for the columns it was opened on: over others it closes, as a Cancel (ADR-0856). One whose
+     * frame is no longer the popover stands no more. */
     review(): void {
         const standing = this.#standing;
         if (standing === undefined || this.#grid.popovers.standing?.element !== standing.frame) return;
         if (standing.on !== this.#subject()) this.#grid.popovers.close(true);
     }
 
-    // Stands the panel over the columns as they are now. False where an open edit could not be committed first.
+    /** Stands the panel over the columns as they are now. False where an open edit could not be committed first. */
     open(declared: NonNullable<TakenOptions<Row>['columnPanel']>): boolean {
         this.#grid.inputOrder.answer();
         if (this.#grid.pointed.now() || !this.#grid.commits.commit()) return false;

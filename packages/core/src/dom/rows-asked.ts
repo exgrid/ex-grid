@@ -24,8 +24,8 @@ export class RowsAsked<Row> {
         this.#grid = grid;
     }
 
-    // The source names the Focus's row wherever its Window stands, where it can (ADR-0051's section of 2026-12-25). Told
-    // before the pass asks for rows, so the state whose Window no longer holds the row names it.
+    /** The source names the Focus's row wherever its Window stands, where it can (ADR-0051's section of 2026-12-25). Told
+     * before the pass asks for rows, so the state whose Window no longer holds the row names it. */
     tellPosition(): void {
         const source = this.#grid.source;
         const position = this.#grid.kept.selection.focus?.row;
@@ -34,7 +34,7 @@ export class RowsAsked<Row> {
         source.holdPosition?.(position);
     }
 
-    // A source let go of names no row for this grid any more: it may outlive it.
+    /** A source let go of names no row for this grid any more: it may outlive it. */
     letGoOfPosition(): void {
         const told = this.#positionTold;
         this.#positionTold = undefined;

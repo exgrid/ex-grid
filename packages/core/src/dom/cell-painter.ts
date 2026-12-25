@@ -107,7 +107,7 @@ export class CellPainter<Row> {
         return c === current ? 'current' : 'match';
     }
 
-    // The marks a row's painted cells wear, written as they are gathered while a row is painted.
+    /** The marks a row's painted cells wear, written as they are gathered while a row is painted. */
     matchedIn(row: Row, scrollable: ColumnRange | undefined, marks: MatchMarks<Row> | undefined, current: number,
         merged: ReadonlyMap<number, MergedPiece>): string {
         let matched = '';
@@ -140,7 +140,7 @@ export class CellPainter<Row> {
         return element;
     }
 
-    // What a cell that paints its value holds, and whether that fits the room its column gives it.
+    /** What a cell that paints its value holds, and whether that fits the room its column gives it. */
     fitOf(row: Row, c: number, appearance: RowAppearance | undefined, merged: MergedPiece | undefined): CellFit {
         const { column, numeric: columnNumeric } = itemAt(this.#grid.options.columns, c);
         const cellPaint = this.#grid.options.cellPaint;
@@ -179,7 +179,7 @@ export class CellPainter<Row> {
         return { value, text, painted, filled, numeric, toggles, button, layout, indentPx: decision.isHashed ? 0 : indentPx, widths, columnPx, besidePx, widthPx, decision };
     }
 
-    // A cell of a row being painted, and the Match Mark it wears.
+    /** A cell of a row being painted, and the Match Mark it wears. */
     paint(c: number, pinned: boolean, paint: RowPaint<Row>): { readonly element: HTMLElement; readonly mark: MatchMark } {
         const { row, index, appearance, open, depth, toggleName } = paint.look;
         const { marks, current } = paint;

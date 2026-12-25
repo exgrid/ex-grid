@@ -20,7 +20,7 @@ export class FocusKeys<Row> {
         this.#grid = grid;
     }
 
-    // The Focus or the Extent moved by a key's action, `key` as it was pressed.
+    /** The Focus or the Extent moved by a key's action, `key` as it was pressed. */
     move(action: GridKeyAction, key: string): void {
         this.#grid.kept.reconcile();
         const geometry = this.#grid.scroll.geometry;
@@ -44,11 +44,11 @@ export class FocusKeys<Row> {
         this.#grid.reveals.byKey(move.reveal, move.selection.focus);
     }
 
-    // Space on the Focus cell (ADR-0020, completed by ADR-0037): fires a single action; enters a cell with
-    // several, the first one chosen; asks a Template cell's content to take the keyboard; and opens Overwrite
-    // on a cell that edits, the space already in it. Inside an Interactive cell it fires the chosen action, and
-    // leaves: an action changes the row under it, and staying would leave the chosen action over whatever row
-    // slid into its place, one Space from firing on that. A Focus over a row not in hand engages nothing.
+    /** Space on the Focus cell (ADR-0020, completed by ADR-0037): fires a single action; enters a cell with
+     * several, the first one chosen; asks a Template cell's content to take the keyboard; and opens Overwrite
+     * on a cell that edits, the space already in it. Inside an Interactive cell it fires the chosen action, and
+     * leaves: an action changes the row under it, and staying would leave the chosen action over whatever row
+     * slid into its place, one Space from firing on that. A Focus over a row not in hand engages nothing. */
     engage(): void {
         const focus = defined(this.#grid.kept.selection.focus, 'the Focus Space engages');
         const resolved = itemAt(this.#grid.options.columns, focus.column);

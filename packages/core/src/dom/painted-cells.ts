@@ -17,12 +17,12 @@ export class PaintedCells<Row> {
         this.#grid = grid;
     }
 
-    // The id a cell's element carries while it is painted, which the Keyboard Field names the Focus by (ADR-0033).
+    /** The id a cell's element carries while it is painted, which the Keyboard Field names the Focus by (ADR-0033). */
     idOf(position: CellPosition): string {
         return `${this.#grid.ids}r${position.row}c${position.column}`;
     }
 
-    // Whether a row is among those painted now, its data in hand.
+    /** Whether a row is among those painted now, its data in hand. */
     hasRow(row: number): boolean {
         // A Pinned Row is painted in its band whenever it is in hand (ADR-0600).
         if (this.#grid.bands.bandOf(row) !== undefined) return this.#grid.inHand.at(row) !== undefined;
@@ -32,8 +32,8 @@ export class PaintedCells<Row> {
         return slice >= 0 && slice < this.#grid.state.window.length;
     }
 
-    // Whether a cell is in the DOM now: its row painted with its data, and its column pinned or in the horizontal slice,
-    // never mid-fling, when the scrollable cells are skipped (ADR-0004, ADR-0033).
+    /** Whether a cell is in the DOM now: its row painted with its data, and its column pinned or in the horizontal slice,
+     * never mid-fling, when the scrollable cells are skipped (ADR-0004, ADR-0033). */
     hasCell(position: CellPosition): boolean {
         if (!this.hasRow(position.row)) return false;
         if (this.#grid.columnWidths.styles.geometry.isHeld(position.column)) return true;
@@ -42,8 +42,8 @@ export class PaintedCells<Row> {
             && position.column >= columns.start && position.column < columns.start + columns.count;
     }
 
-    // The painted cell that stands for the Focus to assistive technology: its own, or, on a Merged Cell whose first cell is
-    // scrolled away, the first of its cells on screen (ADR-0877 section 5). Undefined where none of it is painted.
+    /** The painted cell that stands for the Focus to assistive technology: its own, or, on a Merged Cell whose first cell is
+     * scrolled away, the first of its cells on screen (ADR-0877 section 5). Undefined where none of it is painted. */
     naming(focus: CellPosition): CellPosition | undefined {
         if (this.hasCell(focus)) return focus;
         const span = spanOf(focus, this.#grid.extent);

@@ -39,7 +39,7 @@ export class Pager<Row> {
         return button;
     }
 
-    // The count and the buttons, each disabled at its end.
+    /** The count and the buttons, each disabled at its end. */
     paint(): void {
         if (this.#grid.options.pageSize === undefined) return;
         const count = this.#count;
@@ -54,13 +54,13 @@ export class Pager<Row> {
         return size === undefined ? 1 : Math.max(1, Math.ceil(this.#grid.totalRows / size));
     }
 
-    // The first row of the page shown, as a position in the whole result: the result's first while no pager stands.
+    /** The first row of the page shown, as a position in the whole result: the result's first while no pager stands. */
     get firstRow(): number {
         const size = this.#grid.options.pageSize;
         return size === undefined ? 0 : this.#index * size;
     }
 
-    // The rows of the page shown: none while no pager stands or the page is empty.
+    /** The rows of the page shown: none while no pager stands or the page is empty. */
     rows(): RowRange | undefined {
         const size = this.#grid.options.pageSize;
         if (size === undefined) return undefined;
@@ -68,7 +68,7 @@ export class Pager<Row> {
         return count > 0 ? rowRange(this.firstRow, count) : undefined;
     }
 
-    // What Ctrl+A and the corner select under a pager: the page, which reads as the world; with none, every row.
+    /** What Ctrl+A and the corner select under a pager: the page, which reads as the world; with none, every row. */
     selectAllContext(extent: GridExtent): { readonly firstRow: number; readonly rowCount: number } | undefined {
         const size = this.#grid.options.pageSize;
         if (size === undefined) return undefined;
@@ -78,9 +78,9 @@ export class Pager<Row> {
         return { firstRow, rowCount: Math.min(extent.rowCount - firstRow, size) };
     }
 
-    // A page of another size, or a pager come or gone: the first row shown before (the page's first, or the first painted
-    // without a pager) is shown at the top of the page that holds it, kept inside the pages there are as the geometry is
-    // made. Nothing painted yet shows no row, and the first page is shown from its top. Answers that row.
+    /** A page of another size, or a pager come or gone: the first row shown before (the page's first, or the first painted
+     * without a pager) is shown at the top of the page that holds it, kept inside the pages there are as the geometry is
+     * made. Nothing painted yet shows no row, and the first page is shown from its top. Answers that row. */
     resized(wasSize: number | undefined): number | undefined {
         const size = this.#grid.options.pageSize;
         const first = wasSize === undefined ? this.#grid.scroll.visible?.start : this.#index * wasSize;
@@ -90,14 +90,14 @@ export class Pager<Row> {
         return first;
     }
 
-    // A result that shrank under the page shown: its new last page is shown from its top, as a turn shows it.
+    /** A result that shrank under the page shown: its new last page is shown from its top, as a turn shows it. */
     keepInResult(): void {
         if (this.#grid.options.pageSize === undefined || this.#index <= this.#count - 1) return;
         this.#index = this.#count - 1;
         this.#grid.scroll.showFromTop();
     }
 
-    // Shows the page that holds a row, from its top. Whether the page turned.
+    /** Shows the page that holds a row, from its top. Whether the page turned. */
     show(row: number): boolean {
         const size = this.#grid.options.pageSize;
         return size !== undefined && this.#turnTo(Math.floor(row / size));

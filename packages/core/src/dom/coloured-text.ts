@@ -35,11 +35,11 @@ export class ColouredText<Row> {
         this.#grid = grid;
     }
 
-    // The coloured text shown in the surface the edit is in, the field holding DOM focus, as Excel colours only that
-    // one, while the layer's text is the field's value and no IME composes there; the other surface keeps its plain
-    // text. Both layers carry the text, so the colours follow a press from one surface into the other.
-    // The References are not asked here: they were asked of the text in the input or the pass that changed it, where a
-    // refused answer is refused. A text not yet asked about is not coloured.
+    /** The coloured text shown in the surface the edit is in, the field holding DOM focus, as Excel colours only that
+     * one, while the layer's text is the field's value and no IME composes there; the other surface keeps its plain
+     * text. Both layers carry the text, so the colours follow a press from one surface into the other.
+     * The References are not asked here: they were asked of the text in the input or the pass that changed it, where a
+     * refused answer is refused. A text not yet asked about is not coloured. */
     gate(): void {
         if (this.#grid.destroyed) return;
         const layers = this.#layers();
@@ -73,24 +73,24 @@ export class ColouredText<Row> {
         else layer.uncolour();
     }
 
-    // The layer to stand under the Cell Editor, made or taken away as a References function now asks. The core's own
-    // field only has one: a Chrome's field is drawn in a look the layer is not measured against (ADR-0057, ADR-0390).
+    /** The layer to stand under the Cell Editor, made or taken away as a References function now asks. The core's own
+     * field only has one: a Chrome's field is drawn in a look the layer is not measured against (ADR-0057, ADR-0390). */
     layerUnder(edit: OpenEdit<Row>): HTMLElement | undefined {
         const layers = this.#layers();
         return edit.slot === undefined ? layers?.cell.element : undefined;
     }
 
-    // Whether a node of the grid's is the layer under the Cell Editor.
+    /** Whether a node of the grid's is the layer under the Cell Editor. */
     isLayer(node: ChildNode): boolean {
         return node === this.#made?.cell.element;
     }
 
-    // Whether an IME composes in a field.
+    /** Whether an IME composes in a field. */
     composesIn(field: EditorField): boolean {
         return this.#composingIn === field;
     }
 
-    // The edit is over: its editor's layer goes with it.
+    /** The edit is over: its editor's layer goes with it. */
     ended(): void {
         this.#made?.cell.element.remove();
         // A composition the editor took with it is over, whether or not the browser says so.
@@ -98,16 +98,16 @@ export class ColouredText<Row> {
         this.gate();
     }
 
-    // The grid goes: the highlights are its own in the document's registry, and their stylesheet with them (ADR-0590).
+    /** The grid goes: the highlights are its own in the document's registry, and their stylesheet with them (ADR-0590). */
     dispose(): void {
         this.#made?.highlights.unregister();
         this.#made?.style.remove();
     }
 
-    // An editor surface's own events the coloured text follows: the keyboard leaving it, a composition, and its text
-    // scrolled sideways.
-    // Heard on the field, or on the band that holds whichever field stands: the keyboard's moves and the
-    // compositions rise to it, and its scroll is heard in the capture phase, as a scroll does not rise.
+    /** An editor surface's own events the coloured text follows: the keyboard leaving it, a composition, and its text
+     * scrolled sideways.
+     * Heard on the field, or on the band that holds whichever field stands: the keyboard's moves and the
+     * compositions rise to it, and its scroll is heard in the capture phase, as a scroll does not rise. */
     hear(holder: HTMLElement): void {
         holder.addEventListener('focusout', this.#onSurfaceChanged);
         holder.addEventListener('focusin', this.#onSurfaceChanged);

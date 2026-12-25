@@ -54,11 +54,11 @@ export class Copies<Row> {
         this.#grid = grid;
     }
 
-    // A copy the browser's command asked for. Refused, the clipboard stays as it was: the default copy of a
-    // user-select: none root carries nothing, so the event is left alone. Approved, a Selection the Window
-    // holds is written on the event itself, which needs no permission; one that runs past it starts the
-    // asynchronous write now, inside the gesture, and gathers the rows while the browser waits. Each copy
-    // supersedes the one before it, so a slow copy still gathering never lands over a newer one.
+    /** A copy the browser's command asked for. Refused, the clipboard stays as it was: the default copy of a
+     * user-select: none root carries nothing, so the event is left alone. Approved, a Selection the Window
+     * holds is written on the event itself, which needs no permission; one that runs past it starts the
+     * asynchronous write now, inside the gesture, and gathers the rows while the browser waits. Each copy
+     * supersedes the one before it, so a slow copy still gathering never lands over a newer one. */
     readonly onCopy = (event: ClipboardEvent): void => {
         // Only when the grid itself holds the keyboard, on its root or its Keyboard Field: a control inside the
         // grid, the Cell Editor among them, keeps its own clipboard (ADR-0080).
@@ -109,9 +109,9 @@ export class Copies<Row> {
         event.preventDefault();
     };
 
-    // The Context Menu's copy and Ctrl+Shift+C (ADR-0005, ADR-0036): neither a menu item's click nor a taken key fires
-    // a copy event, so it always takes the asynchronous route, whatever the Selection's size, started inside the
-    // gesture that chose it. With headers, the header row counts against the cap and goes into both flavours.
+    /** The Context Menu's copy and Ctrl+Shift+C (ADR-0005, ADR-0036): neither a menu item's click nor a taken key fires
+     * a copy event, so it always takes the asynchronous route, whatever the Selection's size, started inside the
+     * gesture that chose it. With headers, the header row counts against the cap and goes into both flavours. */
     command(withHeaders: boolean): void {
         this.giveUp();
         this.#grid.kept.reconcile();
@@ -229,8 +229,8 @@ export class Copies<Row> {
         this.#grid.invalidate();
     }
 
-    // Hears of the clipboard's changes where the browser reports them, and counts this grid's writes from then on. What it
-    // answers stops that.
+    /** Hears of the clipboard's changes where the browser reports them, and counts this grid's writes from then on. What it
+     * answers stops that. */
     watch(): () => void {
         const stop = this.#grid.reports.observeClipboard(this.#grid.root, this.#onClipboardChange);
         if (stop === undefined) return () => undefined;
@@ -243,7 +243,7 @@ export class Copies<Row> {
         };
     }
 
-    // The copy outlined, or none.
+    /** The copy outlined, or none. */
     get outline(): CopiedRange<Row> | undefined {
         return this.#outlined;
     }
@@ -252,8 +252,8 @@ export class Copies<Row> {
         this.#outlined = undefined;
     }
 
-    // As the grid takes in rows and columns: the Copied Range is written in the Selection's coordinates and dropped on the
-    // same triggers. It also goes when a copied cell the Window holds comes to read otherwise (ADR-0170).
+    /** As the grid takes in rows and columns: the Copied Range is written in the Selection's coordinates and dropped on the
+     * same triggers. It also goes when a copied cell the Window holds comes to read otherwise (ADR-0170). */
     reviewOutline(): void {
         const copied = this.#outlined;
         if (copied === undefined) return;
@@ -264,12 +264,12 @@ export class Copies<Row> {
         }
     }
 
-    // Whether the asynchronous route is still writing a copy, which the grid is not settled without (ADR-0220).
+    /** Whether the asynchronous route is still writing a copy, which the grid is not settled without (ADR-0220). */
     get writing(): boolean {
         return this.#writes > 0;
     }
 
-    // The latest copy's reads stop: another copy supersedes it, or the grid goes.
+    /** The latest copy's reads stop: another copy supersedes it, or the grid goes. */
     giveUp(): void {
         this.#latest?.abort();
         this.#latest = undefined;

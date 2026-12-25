@@ -24,8 +24,8 @@ export class VisualViewport<Row> {
         return this.#rect;
     }
 
-    // The visual viewport is heard while a frame placed against it stands, a touch's menu or the editing dialog, and
-    // only then (ADR-0262, RT-15): its first report places the frame, and each later one places it again.
+    /** The visual viewport is heard while a frame placed against it stands, a touch's menu or the editing dialog, and
+     * only then (ADR-0262, RT-15): its first report places the frame, and each later one places it again. */
     hear(): void {
         this.#stop ??= this.#grid.reports.observeVisualViewport(this.#grid.root, rect => {
             this.#rect = rect;
@@ -35,7 +35,7 @@ export class VisualViewport<Row> {
         });
     }
 
-    // Stops hearing it once the last frame placed against it is gone.
+    /** Stops hearing it once the last frame placed against it is gone. */
     release(): void {
         if (this.#grid.popovers.framed || this.#grid.editor.open?.dialog !== undefined || this.#grid.fillHandle.preview !== undefined) return;
         this.forget();

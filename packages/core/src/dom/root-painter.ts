@@ -63,7 +63,7 @@ export class RootPainter<Row> {
         this.#paintParts();
     }
 
-    // The grid goes: the Chrome's loading indicator goes with it.
+    /** The grid goes: the Chrome's loading indicator goes with it. */
     dispose(): void {
         this.#loadingSlot.hide();
     }
@@ -199,8 +199,8 @@ export class RootPainter<Row> {
         this.standAtFoot(box);
     }
 
-    // Stands a band in its place at the root's foot, where it is not: the Chrome's loading indicator, the pager and the
-    // status line, and the live region after them all (ADR-0010, ADR-0014, ADR-0015).
+    /** Stands a band in its place at the root's foot, where it is not: the Chrome's loading indicator, the pager and the
+     * status line, and the live region after them all (ADR-0010, ADR-0014, ADR-0015). */
     standAtFoot(band: HTMLElement): void {
         const bands: readonly HTMLElement[] = [this.#loadingSlot.element, this.#grid.pager.element, this.#grid.statusLine.element];
         const before = bands.slice(bands.indexOf(band) + 1).find(other => other.parentNode === this.#grid.root) ?? this.#grid.live.element;

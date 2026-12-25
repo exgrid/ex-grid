@@ -30,13 +30,13 @@ export class HeadingDrag<Row> {
         this.#grid = grid;
     }
 
-    // Whether a Heading drag takes this move or release: the Column Headings are what one over the header band is
-    // over, so a Row Heading drag learns nothing there, as the C# core refuses it (ADR-0050, item 1).
+    /** Whether a Heading drag takes this move or release: the Column Headings are what one over the header band is
+     * over, so a Row Heading drag learns nothing there, as the C# core refuses it (ADR-0050, item 1). */
     hears(event: MouseEvent): boolean {
         return this.#axis !== 'rows' || !(isA(event.target, 'Node') && this.#grid.header.element.contains(event.target));
     }
 
-    // Nothing of a Heading gesture stands: it ended, or another began.
+    /** Nothing of a Heading gesture stands: it ended, or another began. */
     forget(): void {
         this.#dragging = false;
         this.#pressed = undefined;
@@ -46,8 +46,8 @@ export class HeadingDrag<Row> {
         this.#grid.edgeScroll.stop();
     }
 
-    // A press on a Column Heading: a new gesture on its own axis, as a press on a Row Heading is, so nothing of the last
-    // Heading drag stands.
+    /** A press on a Column Heading: a new gesture on its own axis, as a press on a Row Heading is, so nothing of the last
+     * Heading drag stands. */
     pressColumn(event: MouseEvent, column: number): void {
         this.forget();
         this.#origin = {
@@ -65,21 +65,21 @@ export class HeadingDrag<Row> {
         this.#dragging = true;
     }
 
-    // The axis a Heading drag runs along, or none while none does.
+    /** The axis a Heading drag runs along, or none while none does. */
     get along(): 'columns' | 'rows' | undefined {
         return this.#dragging ? this.#axis : undefined;
     }
 
-    // A click on the header while a press on it still stands, its release unheard: whether the pointer reached another
-    // column, which makes the click a drag's tail (ADR-0012, 2026-09-29). None where no press stands.
+    /** A click on the header while a press on it still stands, its release unheard: whether the pointer reached another
+     * column, which makes the click a drag's tail (ADR-0012, 2026-09-29). None where no press stands. */
     draggedAtClick(event: MouseEvent): boolean | undefined {
         if (this.#pressed === undefined) return undefined;
         this.move(event);
         return !this.#pending;
     }
 
-    // The Extent on the Heading at this row or column, along the drag's axis: the page scrolls under a pointer that rests at
-    // the grid's edge. Whether the Selection changed.
+    /** The Extent on the Heading at this row or column, along the drag's axis: the page scrolls under a pointer that rests at
+     * the grid's edge. Whether the Selection changed. */
     extendTo(row: number, column: number): boolean {
         const current = this.#grid.kept.selection;
         return this.#grid.kept.apply(this.#axis === 'rows' ? current.extendToRow(row, this.#grid.extent, this.#grid.places.firstColumn)
@@ -92,11 +92,11 @@ export class HeadingDrag<Row> {
         return this.#pressed !== undefined;
     }
 
-    // A press on a Row Heading (ADR-0050, item 1): the whole row, with Shift whole rows from the Focus's, with Ctrl
-    // the row added or taken out, and then a Heading drag whose moves extend by row; a cell drag's would extend by
-    // cell and collapse the whole rows. The band stands outside the column index space, so the Focus lands in the
-    // first column on screen, where the Viewport already is. An open edit commits first (ED-26), and one the edit
-    // holds selects nothing (ADR-0034).
+    /** A press on a Row Heading (ADR-0050, item 1): the whole row, with Shift whole rows from the Focus's, with Ctrl
+     * the row added or taken out, and then a Heading drag whose moves extend by row; a cell drag's would extend by
+     * cell and collapse the whole rows. The band stands outside the column index space, so the Focus lands in the
+     * first column on screen, where the Viewport already is. An open edit commits first (ED-26), and one the edit
+     * holds selects nothing (ADR-0034). */
     pressRow(event: MouseEvent, row: number): void {
         this.#grid.inputOrder.answer();
         if (!this.#grid.commits.commit()) {
@@ -158,11 +158,11 @@ export class HeadingDrag<Row> {
         this.#dragging = true;
     }
 
-    // The pointer moved during a Heading gesture, over the header or the cells: the Extent goes to its
-    // column, whatever row it is over. A press becomes a drag when the pointer reaches another column, and
-    // from then on never sorts, even released back over the column it started on (ADR-0012). Every event is
-    // placed by its client delta from the press, whatever element it fired on: nothing is measured
-    // (ADR-0021).
+    /** The pointer moved during a Heading gesture, over the header or the cells: the Extent goes to its
+     * column, whatever row it is over. A press becomes a drag when the pointer reaches another column, and
+     * from then on never sorts, even released back over the column it started on (ADR-0012). Every event is
+     * placed by its client delta from the press, whatever element it fired on: nothing is measured
+     * (ADR-0021). */
     move(event: MouseEvent): void {
         const press = this.#origin;
         const x = press.x + (event.clientX - press.clientX);
@@ -191,9 +191,9 @@ export class HeadingDrag<Row> {
         this.#grid.edgeScroll.pointerAt(x, y);
     }
 
-    // The Size Tip's text (ADR-0052, 2026-09-29): the Consumer's size label for the range, while a Heading drag covers
-    // more than one column or row. None otherwise, over one, without a label or with no answer: then nothing is
-    // painted and the Name Box names the Focus.
+    /** The Size Tip's text (ADR-0052, 2026-09-29): the Consumer's size label for the range, while a Heading drag covers
+     * more than one column or row. None otherwise, over one, without a label or with no answer: then nothing is
+     * painted and the Name Box names the Focus. */
     tipText(): string | undefined {
         const label = this.#grid.options.formulaBar.nameBoxSizeLabel;
         const range = this.#grid.kept.selection.focusRange;
@@ -204,11 +204,11 @@ export class HeadingDrag<Row> {
         return size === undefined ? undefined : nameBoxWords(size, 'nameBoxSizeLabel');
     }
 
-    // The Size Tip (ADR-0052, 2026-09-29), at the Heading the Extent is on: beneath its Column Heading, or beside its
-    // Row Heading, inside the grid's box. It follows the Extent's Heading, not the pointer, so it is written only when
-    // the Extent moves to another; its width is the Cell Metrics' estimate of its text, so nothing is measured
-    // (ADR-0021). Under the root and outside the scroll container, as a popover is (ADR-0040); paint only, taking no
-    // pointer and saying nothing to assistive technology, to which the live region describes the range (ADR-0033).
+    /** The Size Tip (ADR-0052, 2026-09-29), at the Heading the Extent is on: beneath its Column Heading, or beside its
+     * Row Heading, inside the grid's box. It follows the Extent's Heading, not the pointer, so it is written only when
+     * the Extent moves to another; its width is the Cell Metrics' estimate of its text, so nothing is measured
+     * (ADR-0021). Under the root and outside the scroll container, as a popover is (ADR-0040); paint only, taking no
+     * pointer and saying nothing to assistive technology, to which the live region describes the range (ADR-0033). */
     paintTip(): void {
         const text = this.tipText();
         const extent = this.#grid.kept.selection.extent;

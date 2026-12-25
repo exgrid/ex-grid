@@ -63,9 +63,9 @@ export class EditorPlace<Row> {
         return checkedAppearance(declared(row, itemAt(this.#grid.options.columns, cell.column).column));
     }
 
-    // The Cell Editor (ADR-0010): one input floated over its cell, never inside a row, which would break the
-    // rows' skipping (ADR-0003). Over a Pinned Column it rides a sticky anchor as the pinned layer does. A
-    // row it followed out of view leaves it open and unseen on the first painted row (ADR-0011).
+    /** The Cell Editor (ADR-0010): one input floated over its cell, never inside a row, which would break the
+     * rows' skipping (ADR-0003). Over a Pinned Column it rides a sticky anchor as the pinned layer does. A
+     * row it followed out of view leaves it open and unseen on the first painted row (ADR-0011). */
     paint(): readonly HTMLElement[] {
         const edit = this.#grid.editor.open;
         this.#band = undefined;
@@ -131,9 +131,9 @@ export class EditorPlace<Row> {
         return layer === undefined ? [element] : [layer, element];
     }
 
-    // What the place of a cell's text adds to the box of a field laid over it (ADR-0873), so that its one line stands where
-    // the cell's does: how far down it is in a row taller than the others, and its indent. A field's text is aligned to
-    // the left whatever its cell's is, so an indent from the right moves nothing in it.
+    /** What the place of a cell's text adds to the box of a field laid over it (ADR-0873), so that its one line stands where
+     * the cell's does: how far down it is in a row taller than the others, and its indent. A field's text is aligned to
+     * the left whatever its cell's is, so an indent from the right moves nothing in it. */
     textStyle(row: Row, column: GridColumn<Row>, heightPx: number, linePx: number, widthPx: number): string {
         if (this.#grid.options.cellPaint.cellLayout === undefined) return '';
         const layout = this.#grid.options.cellPaint.layoutOf(row, column);
@@ -174,8 +174,8 @@ export class EditorPlace<Row> {
         return { heightPx, style: `; height: ${heightPx}px${raisedPx > 0 ? `; margin-top: ${-raisedPx}px` : ''}` };
     }
 
-    // The cells a field over the cell `at` covers: its own, or its Merged Cell's (ADR-0877). One that runs on below the Pinned
-    // Rows is covered in their band alone, which clips the field, so that what is typed never scrolls away from it.
+    /** The cells a field over the cell `at` covers: its own, or its Merged Cell's (ADR-0877). One that runs on below the Pinned
+     * Rows is covered in their band alone, which clips the field, so that what is typed never scrolls away from it. */
     spanUnder(at: CellPosition): SelectionRange {
         const span = spanOf(at, this.#grid.extent);
         const band = this.#grid.bands.bandOf(at.row);
@@ -191,7 +191,7 @@ export class EditorPlace<Row> {
         return heightPx > this.#grid.scroll.visibleHeightPx - this.#grid.bandHeightPx ? 'top' : layout.vertical;
     }
 
-    // The width declared for the cell a field lies over, or for its Merged Cell (ADR-0877).
+    /** The width declared for the cell a field lies over, or for its Merged Cell (ADR-0877). */
     widthPxUnder(at: CellPosition): number {
         const span = this.#grid.state.mergedCells?.at(at);
         return span === undefined ? itemAt(this.#grid.options.columns, at.column).spec.resolveWidthPx(itemAt(this.#grid.columnWidths.autoWidths, at.column)) : declaredWidthPxOf(span, this.#grid.columnWidths.styles.geometry);
@@ -224,8 +224,8 @@ export class EditorPlace<Row> {
             + (indentPx === 0 ? '' : `; padding-left: ${this.#grid.options.metrics.cellPaddingXPx + indentPx}px`) + style;
     }
 
-    // Whether the editor, or a message, is away from the rows painted (ADR-0011), or under a pager from the page: the
-    // row just before a page is on the page before, and never scrolls into this one (ADR-0015).
+    /** Whether the editor, or a message, is away from the rows painted (ADR-0011), or under a pager from the page: the
+     * row just before a page is on the page before, and never scrolls into this one (ADR-0015). */
     isAway(at: CellPosition, painted: RowRange): boolean {
         // Away among another set's rows, its cell is none of the rows painted (ADR-0331 §5).
         const edit = this.#grid.editor.open;

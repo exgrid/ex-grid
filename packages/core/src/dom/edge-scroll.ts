@@ -24,9 +24,9 @@ export class EdgeScroll<Row> {
         this.#grid = grid;
     }
 
-    // The pointer of a drag is at (x, y) in the Viewport's readable box: scrolling begins, goes on at another rate, or ends. Sideways the unit is a row
-    // height a rate step: columns are of unequal width, and the band has no column unit. A Heading drag
-    // scrolls along its Heading's axis only (ADR-0050, item 1).
+    /** The pointer of a drag is at (x, y) in the Viewport's readable box: scrolling begins, goes on at another rate, or ends. Sideways the unit is a row
+     * height a rate step: columns are of unequal width, and the band has no column unit. A Heading drag
+     * scrolls along its Heading's axis only (ADR-0050, item 1). */
     pointerAt(viewportX: number, viewportY: number): void {
         const geometry = this.#grid.scroll.geometry;
         if (geometry === undefined || this.#grid.scroll.visible === undefined) return;
@@ -41,7 +41,7 @@ export class EdgeScroll<Row> {
         this.#cancelTick ??= this.#grid.reports.clock.setTimer(this.#onTick, edgeScrollTickMs);
     }
 
-    // The drag ended, or its pointer left the band or the grid.
+    /** The drag ended, or its pointer left the band or the grid. */
     stop(): void {
         this.#cancelTick?.();
         this.#cancelTick = undefined;

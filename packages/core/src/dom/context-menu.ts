@@ -52,10 +52,10 @@ export class ContextMenu<Row> {
         this.#grid = grid;
     }
 
-    // A secondary click on the rows. Outside the Selection it collapses it onto the cell it lands on, so what a
-    // command will act on is what the user can see; inside it, the Selection stands. The browser's own menu
-    // never appears over the rows. A press past an open editor commits it first; a Reject or a refusal holds
-    // it, and the click opens nothing (ADR-0010, ADR-0034).
+    /** A secondary click on the rows. Outside the Selection it collapses it onto the cell it lands on, so what a
+     * command will act on is what the user can see; inside it, the Selection stands. The browser's own menu
+     * never appears over the rows. A press past an open editor commits it first; a Reject or a refusal holds
+     * it, and the click opens nothing (ADR-0010, ADR-0034). */
     readonly onContextMenu = (event: MouseEvent): void => {
         // The browser's own menu for a finger held on the Selection Handle is not the user's (ADR-0700).
         if (this.#grid.touch.onControl(event.target)) {
@@ -87,21 +87,21 @@ export class ContextMenu<Row> {
         this.open(at, pressed === undefined ? event.offsetX - this.#grid.scroll.leftPx : pressed.leftPx, topPx);
     };
 
-    // Notes a press that raises the menu, where it was made; any other ends the one before it.
+    /** Notes a press that raises the menu, where it was made; any other ends the one before it. */
     pressed(event: MouseEvent, secondary: boolean): void {
         this.#press = !secondary ? undefined
             : event.target === this.#grid.viewport ? { at: this.#grid.pointer.cellUnder(event), leftPx: event.offsetX - this.#grid.scroll.leftPx, topPx: this.#grid.pointer.viewportYOf(event) }
                 : this.#grid.rowResize.gripPoint(event);
     }
 
-    // A press released where no menu follows it is no press a later one was raised by.
+    /** A press released where no menu follows it is no press a later one was raised by. */
     released(): void {
         this.#press = undefined;
     }
 
-    // The Context Menu from the keyboard, on the Focus, which is inside the Selection by construction, so
-    // nothing about the Selection changes. It opens at the Focus cell's corner, where the user's attention
-    // already is (ADR-0036).
+    /** The Context Menu from the keyboard, on the Focus, which is inside the Selection by construction, so
+     * nothing about the Selection changes. It opens at the Focus cell's corner, where the user's attention
+     * already is (ADR-0036). */
     openAtFocus(): void {
         this.#grid.kept.reconcile();
         const focus = this.#grid.kept.selection.focus;
@@ -111,11 +111,11 @@ export class ContextMenu<Row> {
         this.open(focus, this.#grid.places.leftPxOf(focus.column), geometry.viewportTopPxOf(focus.row, this.#grid.scroll.topPx));
     }
 
-    // Opens the Context Menu on `cell`, at (leftPx, topPx) in the Viewport's readable box: the core's commands,
-    // then the Consumer's, asked for now. Its first enabled item takes the keyboard (ADR-0039). A cell whose
-    // row the Window does not hold opens nothing: there is no row to hand the commands. Commands answered later
-    // take the menu's place in the Input Order (ADR-0421): it stands once they come, and what was typed meanwhile
-    // reaches it then.
+    /** Opens the Context Menu on `cell`, at (leftPx, topPx) in the Viewport's readable box: the core's commands,
+     * then the Consumer's, asked for now. Its first enabled item takes the keyboard (ADR-0039). A cell whose
+     * row the Window does not hold opens nothing: there is no row to hand the commands. Commands answered later
+     * take the menu's place in the Input Order (ADR-0421): it stands once they come, and what was typed meanwhile
+     * reaches it then. */
     open(cell: CellPosition, leftPx: number, topPx: number, client?: ClientPoint): void {
         const { window, windowStart } = this.#grid.state;
         const slice = cell.row - windowStart;

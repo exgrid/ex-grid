@@ -54,7 +54,7 @@ export class ToggledFocus<Row> {
         this.#grid = grid;
     }
 
-    // A toggle or a move no longer heard remembers no Focus for an answer that will not come.
+    /** A toggle or a move no longer heard remembers no Focus for an answer that will not come. */
     forgetUnheard(taken: TakenOptions<Row>): void {
         const kept = this.#columns;
         if (kept !== undefined && ('moved' in kept.toggle ? taken.onColumnOrderChanged : taken.onHeaderGroupToggled) === undefined) {
@@ -62,16 +62,16 @@ export class ToggledFocus<Row> {
         }
     }
 
-    // A toggle's Focus is let go once anything else has placed or dropped the Focus, or the source is another.
+    /** A toggle's Focus is let go once anything else has placed or dropped the Focus, or the source is another. */
     review(standing: Selection): void {
         const toggled = this.#columns;
         if (toggled !== undefined && (toggled.selection !== standing || toggled.source !== this.#grid.source)) this.#columns = undefined;
     }
 
-    // Where the Focus a Header Group's toggle remembered stands in the columns that came (ADR-0011, ADR-0400 section 9), and
-    // the page goes to it: in its column by name, or the group's first member, on its row by Row Key, or by position while
-    // the order it was taken in holds. The first columns push after a toggle answers it, whatever it shows: only the Focus
-    // comes back, by name, never the Selection.
+    /** Where the Focus a Header Group's toggle remembered stands in the columns that came (ADR-0011, ADR-0400 section 9), and
+     * the page goes to it: in its column by name, or the group's first member, on its row by Row Key, or by position while
+     * the order it was taken in holds. The first columns push after a toggle answers it, whatever it shows: only the Focus
+     * comes back, by name, never the Selection. */
     afterColumns(names: readonly string[]): CellPosition | undefined {
         const toggled = this.#columns;
         this.#columns = undefined;
@@ -91,8 +91,8 @@ export class ToggledFocus<Row> {
         return kept;
     }
 
-    // The Focus a row's toggle remembers for the rows that answer it (ADR-0710), standing in the toggle's cell now: the
-    // row by its key where the source keys its rows. None where no answer will come.
+    /** The Focus a row's toggle remembers for the rows that answer it (ADR-0710), standing in the toggle's cell now: the
+     * row by its key where the source keys its rows. None where no answer will come. */
     keepOnRow(toggled: { readonly column: string; readonly index: number; readonly row: Row; readonly open: boolean } | undefined): void {
         const rowKey = this.#grid.source.rowKey;
         this.#row = toggled === undefined ? undefined : {
@@ -101,11 +101,11 @@ export class ToggledFocus<Row> {
         };
     }
 
-    // The Focus a row's toggle remembered, where the rows that came answer it and have dropped the Selection (ADR-0710,
-    // ADR-0011); none where they do not, or the Selection stands. The rows below a toggled row come and go; the row
-    // itself stays, found by its Row Key, or by its position where the source has none. Rows that move for another reason
-    // first drop the Selection as they always do, and the Focus comes back with the answer, so what is left does not
-    // depend on which came first.
+    /** The Focus a row's toggle remembered, where the rows that came answer it and have dropped the Selection (ADR-0710,
+     * ADR-0011); none where they do not, or the Selection stands. The rows below a toggled row come and go; the row
+     * itself stays, found by its Row Key, or by its position where the source has none. Rows that move for another reason
+     * first drop the Selection as they always do, and the Focus comes back with the answer, so what is left does not
+     * depend on which came first. */
     afterRows(): CellPosition | undefined {
         const toggled = this.#row;
         const held = this.#grid.kept.selection;
@@ -132,8 +132,8 @@ export class ToggledFocus<Row> {
         return stands && !held.isEmpty ? undefined : kept;
     }
 
-    // The Focus a toggle or a move remembers for the columns push that answers it: the Focus's row, by its key where the
-    // source keys its rows; none where there is no Focus. The Selection must be reconciled first.
+    /** The Focus a toggle or a move remembers for the columns push that answers it: the Focus's row, by its key where the
+     * source keys its rows; none where there is no Focus. The Selection must be reconciled first. */
     keepForColumns(toggle: ToggleFocus['toggle']): void {
         const selection = this.#grid.kept.selection;
         const { focus } = selection;

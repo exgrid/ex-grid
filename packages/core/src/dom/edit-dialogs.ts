@@ -28,11 +28,11 @@ export class EditDialogs<Row> {
         this.#grid = grid;
     }
 
-    // The editing dialog for an edit opened by touch on `at` (ADR-0045 Q11, ADR-0700 section 9): named as the field is,
-    // by its cell; the field goes in its middle, a message about the edit below it, and Cancel and OK after. A press on
-    // a button keeps the keyboard where it is, in the field, so the software keyboard stays up; its click then cancels
-    // as Escape does, or commits as Enter does without moving the Focus. The buttons' clicks take their turn as every
-    // click does (ADR-0240).
+    /** The editing dialog for an edit opened by touch on `at` (ADR-0045 Q11, ADR-0700 section 9): named as the field is,
+     * by its cell; the field goes in its middle, a message about the edit below it, and Cancel and OK after. A press on
+     * a button keeps the keyboard where it is, in the field, so the software keyboard stays up; its click then cancels
+     * as Escape does, or commits as Enter does without moving the Focus. The buttons' clicks take their turn as every
+     * click does (ADR-0240). */
     make(at: CellPosition): EditDialog {
         const doc = this.#grid.root.ownerDocument;
         const frame = frameBox(doc, 'ex-edit-dialog');
@@ -74,9 +74,9 @@ export class EditDialogs<Row> {
         return { frame, field, said, title, name, actions, point, ordinary, staged, stage: undefined, openedFrom: this.#grid.touch.framedFrom };
     }
 
-    // Select cells: the editing dialog stands aside across the bottom, the software keyboard goes down, and a tap on a
-    // cell points at it as a press does, the edit staying open and the Focus on its cell. Only where a Reference can go
-    // at the caret.
+    /** Select cells: the editing dialog stands aside across the bottom, the software keyboard goes down, and a tap on a
+     * cell points at it as a press does, the edit staying open and the Focus on its cell. Only where a Reference can go
+     * at the caret. */
     enterStage(): void {
         const edit = this.#grid.editor.open;
         const dialog = edit?.dialog;
@@ -94,8 +94,8 @@ export class EditDialogs<Row> {
         this.#grid.invalidate();
     }
 
-    // Done keeps what was pointed, Cancel puts back the text and caret the stage began with (Q21): either way the edit
-    // goes on in its dialog, the field asking for the software keyboard again.
+    /** Done keeps what was pointed, Cancel puts back the text and caret the stage began with (Q21): either way the edit
+     * goes on in its dialog, the field asking for the software keyboard again. */
     leaveStage(keep: boolean): void {
         const edit = this.#grid.editor.open;
         const dialog = edit?.dialog;
@@ -122,8 +122,8 @@ export class EditDialogs<Row> {
         this.#grid.invalidate();
     }
 
-    // The editing dialog stands across the top of the visual viewport, where a software keyboard, which rises from the
-    // bottom, leaves it in view, and no taller than the room it leaves (ADR-0700 section 9).
+    /** The editing dialog stands across the top of the visual viewport, where a software keyboard, which rises from the
+     * bottom, leaves it in view, and no taller than the room it leaves (ADR-0700 section 9). */
     place(): void {
         const dialog = this.#grid.editor.open?.dialog;
         const rect = this.#grid.visualViewport.rect;

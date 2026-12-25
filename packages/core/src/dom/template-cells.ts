@@ -53,13 +53,13 @@ export class TemplateCells<Row> {
         this.#grid = grid;
     }
 
-    // Asks the content of the cell for the keyboard: the pass that paints the cell hands it the request (ADR-0037).
+    /** Asks the content of the cell for the keyboard: the pass that paints the cell hands it the request (ADR-0037). */
     askFocus(cell: CellPosition): void {
         this.#requests += 1;
         this.#request = { cell, number: this.#requests };
     }
 
-    // Every cell's content is taken away with the grid.
+    /** Every cell's content is taken away with the grid. */
     dispose(): void {
         for (const byColumn of this.#mounted.values()) {
             for (const mounted of byColumn.values()) this.#unmount(mounted);
@@ -67,9 +67,9 @@ export class TemplateCells<Row> {
         this.#mounted.clear();
     }
 
-    // The Template cells' content, once the rows stand in the DOM (ADR-0020): a slot no longer painted has its
-    // content taken away, a slot owed a mount is mounted, and a focus request is handed to the cell it was
-    // made for on the pass that paints it, then gone (ADR-0037).
+    /** The Template cells' content, once the rows stand in the DOM (ADR-0020): a slot no longer painted has its
+     * content taken away, a slot owed a mount is mounted, and a focus request is handed to the cell it was
+     * made for on the pass that paints it, then gone (ADR-0037). */
     mountOwed(used: ReadonlySet<MountedTemplate<Row>>): void {
         for (const [key, byColumn] of this.#mounted) {
             for (const [name, mounted] of byColumn) {
@@ -145,10 +145,10 @@ export class TemplateCells<Row> {
         field?.select();
     };
 
-    // The slot of a Template cell (ADR-0020): kept by its row's key and its column while it is painted, so a
-    // row painted again keeps its content. Owed a mount when it is new, or its row instance or template
-    // changed. A key met twice in one Window paints its content once, in the first of its rows (ADR-0140):
-    // one slot cannot stand in two places.
+    /** The slot of a Template cell (ADR-0020): kept by its row's key and its column while it is painted, so a
+     * row painted again keeps its content. Owed a mount when it is new, or its row instance or template
+     * changed. A key met twice in one Window paints its content once, in the first of its rows (ADR-0140):
+     * one slot cannot stand in two places. */
     slotFor(row: Row, resolved: ResolvedColumn<Row>, template: GridTemplate<Row>, paint: TemplatePass<Row>): MountedTemplate<Row> | undefined {
         let byColumn = this.#mounted.get(paint.key);
         if (byColumn === undefined) {

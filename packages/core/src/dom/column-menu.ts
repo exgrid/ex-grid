@@ -41,9 +41,9 @@ export class ColumnMenu<Row> {
         this.#grid = grid;
     }
 
-    // The ▾ is a toggle: pressed on the column whose menu stands, it closes it, as a Cancel; on another column,
-    // that column's menu takes the place of whatever popover stood. A press past an open editor commits it
-    // first, and one the edit holds opens nothing (ADR-0010, ADR-0034).
+    /** The ▾ is a toggle: pressed on the column whose menu stands, it closes it, as a Cancel; on another column,
+     * that column's menu takes the place of whatever popover stood. A press past an open editor commits it
+     * first, and one the edit holds opens nothing (ADR-0010, ADR-0034). */
     toggle(name: string): void {
         this.#grid.inputOrder.answer();
         // Pointed at from outside, no column menu opens (ADR-0058), as no row's checkbox is pressed.
@@ -58,7 +58,7 @@ export class ColumnMenu<Row> {
         if (column >= 0) this.open(column);
     }
 
-    // Alt+↓ (ADR-0039): the Focus's column's menu, opened, never toggled shut. With no Focus it does nothing.
+    /** Alt+↓ (ADR-0039): the Focus's column's menu, opened, never toggled shut. With no Focus it does nothing. */
     openAtFocus(): void {
         this.#grid.kept.reconcile();
         const focus = this.#grid.kept.selection.focus;
@@ -68,11 +68,11 @@ export class ColumnMenu<Row> {
         this.open(focus.column);
     }
 
-    // The column's popover (ADR-0044), as Excel's drop-down: its commands, which the core decides (ADR-0010),
-    // and below them, where the column can be filtered, its filter (ADR-0009), Tab wrapping through both by a
-    // sentinel either side of the filter. Named by the column's own header, the Consumer's words, so the core
-    // holds no sentence (ADR-0039): a dialog holding the menu and the filter, the menu alone where there is no
-    // filter. Its first enabled command takes the keyboard.
+    /** The column's popover (ADR-0044), as Excel's drop-down: its commands, which the core decides (ADR-0010),
+     * and below them, where the column can be filtered, its filter (ADR-0009), Tab wrapping through both by a
+     * sentinel either side of the filter. Named by the column's own header, the Consumer's words, so the core
+     * holds no sentence (ADR-0039): a dialog holding the menu and the filter, the menu alone where there is no
+     * filter. Its first enabled command takes the keyboard. */
     open(column: number): void {
         const { column: declared, header, filterUi } = itemAt(this.#grid.options.columns, column);
         const commands = this.commands(column);
@@ -133,7 +133,7 @@ export class ColumnMenu<Row> {
             (control, preventScroll, owed) => { this.#grid.keyboard.giveToChrome(control, preventScroll, owed); });
     }
 
-    // Tab, Shift+Tab and E on a command (ADR-0044): the keyboard goes into the filter below.
+    /** Tab, Shift+Tab and E on a command (ADR-0044): the keyboard goes into the filter below. */
     toFilter(where: 'filterFirst' | 'filterLast' | 'filterSearch'): void {
         const popover = this.#grid.popovers.standing;
         const panel = popover?.kind === 'column' ? popover.panel : undefined;
@@ -176,9 +176,9 @@ export class ColumnMenu<Row> {
         this.#grid.invalidate();
     }
 
-    // The column's commands (ADR-0010, ADR-0044): every one moves View State, so each ends in the source or in
-    // a Consumer's callback. A command nobody hears is shown disabled rather than left out, so every Chrome lays
-    // out the same list. The Sort and the Filter are the source's to apply.
+    /** The column's commands (ADR-0010, ADR-0044): every one moves View State, so each ends in the source or in
+     * a Consumer's callback. A command nobody hears is shown disabled rather than left out, so every Chrome lays
+     * out the same list. The Sort and the Filter are the source's to apply. */
     commands(column: number): readonly GridCommand[] {
         const { column: declared } = itemAt(this.#grid.options.columns, column);
         const name = declared.name;

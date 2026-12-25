@@ -75,7 +75,7 @@ export class KeptSelection<Row> {
         return this.#held;
     }
 
-    // Places what a Consumer asks for, or says why it cannot be (ADR-0050, item 4). Whether it was placed.
+    /** Places what a Consumer asks for, or says why it cannot be (ADR-0050, item 4). Whether it was placed. */
     place(ranges: SelectionRange | readonly SelectionRange[], focus: CellPosition, rowSequenceVersion: number): boolean {
         // Changes a live source gathered are the order's before the check, as a commit's are (ADR-0142 D5).
         this.#grid.source.publishGathered?.();
@@ -136,9 +136,9 @@ export class KeptSelection<Row> {
         return true;
     }
 
-    // Drops the Selection when the positions it is written in stop meaning what they meant (ADR-0011): the
-    // Row Sequence Version for the rows, which moves on with another source too, and the columns by name,
-    // in order, never the array's identity, which a Framework Adapter hands afresh on every render.
+    /** Drops the Selection when the positions it is written in stop meaning what they meant (ADR-0011): the
+     * Row Sequence Version for the rows, which moves on with another source too, and the columns by name,
+     * in order, never the array's identity, which a Framework Adapter hands afresh on every render. */
     reconcile(): void {
         const left = this.#reconciledState;
         this.#reconciledState = this.#grid.state;
@@ -197,7 +197,7 @@ export class KeptSelection<Row> {
         this.#grid.copies.reviewOutline();
     }
 
-    // Takes a gesture's Selection; whether it changed anything.
+    /** Takes a gesture's Selection; whether it changed anything. */
     apply(next: Selection): boolean {
         this.#grid.aims.taken();
         if (next.equals(this.selection)) return false;
@@ -205,13 +205,13 @@ export class KeptSelection<Row> {
         return true;
     }
 
-    // The set of rows a view handed back is about to show (ADR-0331), or none.
+    /** The set of rows a view handed back is about to show (ADR-0331), or none. */
     get rowSetAhead(): number | undefined {
         return this.#viewAhead?.set;
     }
 
-    // The Consumer hears the Selection the pass painted, once however many gestures made it, and the live
-    // region is armed for it (ADR-0033).
+    /** The Consumer hears the Selection the pass painted, once however many gestures made it, and the live
+     * region is armed for it (ADR-0033). */
     raise(): void {
         const selection = this.selection;
         if (selection === this.#raised) return;
@@ -223,7 +223,7 @@ export class KeptSelection<Row> {
         this.#grid.options.onSelectionChanged?.(selection);
     }
 
-    // The view as it stands, known again when it is handed back.
+    /** The view as it stands, known again when it is handed back. */
     read(): GridViewRead {
         this.reconcile();
         const selection = this.selection;
@@ -234,7 +234,7 @@ export class KeptSelection<Row> {
         return view;
     }
 
-    // A view this grid read is shown once the grid takes rows under `rowSequenceVersion`, with `place` in place of its Selection.
+    /** A view this grid read is shown once the grid takes rows under `rowSequenceVersion`, with `place` in place of its Selection. */
     showRead(view: GridViewRead, rowSequenceVersion: number, place: ViewPlace | undefined): void {
         const read = this.#viewsRead.get(view);
         if (read === undefined) throw new TypeError('A view handed back is one this grid read with readView (ADR-0331).');
@@ -246,7 +246,7 @@ export class KeptSelection<Row> {
         this.#grid.invalidate();
     }
 
-    // Rows this grid holds no view of are shown from their start once the grid takes them under `rowSequenceVersion`.
+    /** Rows this grid holds no view of are shown from their start once the grid takes them under `rowSequenceVersion`. */
     showUnread(rowSequenceVersion: number, place: ViewPlace | undefined): void {
         if (!Number.isInteger(rowSequenceVersion)) throw new TypeError('rowSequenceVersion is a whole number.');
         if (place !== undefined) checkPlace(place);
@@ -254,7 +254,7 @@ export class KeptSelection<Row> {
         this.#grid.invalidate();
     }
 
-    // One cell selected and brought into view, where the rows it was found among have just been taken in.
+    /** One cell selected and brought into view, where the rows it was found among have just been taken in. */
     focusAt(target: CellPosition): void {
         this.#held = HeldSelection.of(this.#grid.sequence(), Selection.empty.click(target, this.#grid.extent));
         this.#grid.reveals.show(target);

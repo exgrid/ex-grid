@@ -26,12 +26,12 @@ export class ErrorStep<Row> {
         this.#grid = grid;
     }
 
-    // Whether a step's answer is out, which the grid is not settled without (ADR-0220).
+    /** Whether a step's answer is out, which the grid is not settled without (ADR-0220). */
     get out(): boolean {
         return this.#stepping !== undefined;
     }
 
-    // A step still out is nobody's any more.
+    /** A step still out is nobody's any more. */
     giveUp(): void {
         this.#stepping?.abort();
         this.#stepping = undefined;

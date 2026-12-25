@@ -21,14 +21,14 @@ export class WriteKeys<Row> {
         this.#grid = grid;
     }
 
-    // A fill whose rows are still asked for goes with the grid.
+    /** A fill whose rows are still asked for goes with the grid. */
     abandon(): void {
         this.#reading?.abort();
     }
 
-    // A write raised while a fill's rows are still asked for comes after the fill in the user's order, so the
-    // fill, which would land later over it, is given up and said to be (the spine's sixth rule): the newer
-    // write stands whatever the source's round trip took.
+    /** A write raised while a fill's rows are still asked for comes after the fill in the user's order, so the
+     * fill, which would land later over it, is given up and said to be (the spine's sixth rule): the newer
+     * write stands whatever the source's round trip took. */
     supersede(): void {
         const fill = this.#reading;
         if (fill === undefined) return;
@@ -37,9 +37,9 @@ export class WriteKeys<Row> {
         this.#grid.live.refuse({ kind: 'paste', reason: 'cancelled' });
     }
 
-    // Delete (ADR-0054): one Clear Intent over the whole Selection, judged by the paste's gate as a 1×1 block,
-    // so only the empty Selection and the Editable declaration can refuse it, in ADR-0035's order. No verdict
-    // runs: there is no value to judge.
+    /** Delete (ADR-0054): one Clear Intent over the whole Selection, judged by the paste's gate as a 1×1 block,
+     * so only the empty Selection and the Editable declaration can refuse it, in ADR-0035's order. No verdict
+     * runs: there is no value to judge. */
     clear(): void {
         const target = this.#grid.gate.target();
         const heard = this.#grid.options.onClear;
@@ -71,10 +71,10 @@ export class WriteKeys<Row> {
         });
     }
 
-    // Ctrl+D and Ctrl+R (ADR-0035): the source row or column read in its raw, locale-free form, never the
-    // displayed text, which may be rounded or ####, and raised as one paste intent. Rows the Window holds are
-    // read from it at once; the rest are asked of the source, and anything short of the whole source refuses
-    // the fill rather than filling from a guess.
+    /** Ctrl+D and Ctrl+R (ADR-0035): the source row or column read in its raw, locale-free form, never the
+     * displayed text, which may be rounded or ####, and raised as one paste intent. Rows the Window holds are
+     * read from it at once; the rest are asked of the source, and anything short of the whole source refuses
+     * the fill rather than filling from a guess. */
     fill(direction: 'down' | 'right'): void {
         const target = this.#grid.gate.target();
         const heard = this.#grid.options.onPaste;

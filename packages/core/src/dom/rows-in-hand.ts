@@ -17,12 +17,12 @@ export class RowsInHand<Row> {
         this.#grid = grid;
     }
 
-    // The row an edit on a cell would be of: none while the rows fly past, but for a Pinned Row's (ADR-0004, ADR-0600).
+    /** The row an edit on a cell would be of: none while the rows fly past, but for a Pinned Row's (ADR-0004, ADR-0600). */
     forEdit(at: CellPosition): { readonly row: Row } | undefined {
         return this.#grid.scroll.placeholderMode && this.#grid.bands.bandOf(at.row) === undefined ? undefined : this.of(at);
     }
 
-    // The row the Window holds at a position, or a Pinned Row the source hands beside it, or none.
+    /** The row the Window holds at a position, or a Pinned Row the source hands beside it, or none. */
     at(row: number): { readonly row: Row } | undefined {
         const slice = row - this.#grid.state.windowStart;
         if (slice >= 0 && slice < this.#grid.state.window.length) return { row: itemAt(this.#grid.state.window, slice) };
@@ -34,10 +34,10 @@ export class RowsInHand<Row> {
         return group === undefined ? undefined : { row: group };
     }
 
-    // The row at a position of the result: in the Window, or among the rows the source names beyond the rows it hands over,
-    // the one an open edit's key follows (ADR-0440 section 5) and the Focus's (ADR-0051's section of 2026-12-25). The Formula
-    // Bar shows a cell there, an edit of it is read and lands there, and a Merged Cell is read there (`of`); nothing else of
-    // the grid reads a row it does not show.
+    /** The row at a position of the result: in the Window, or among the rows the source names beyond the rows it hands over,
+     * the one an open edit's key follows (ADR-0440 section 5) and the Focus's (ADR-0051's section of 2026-12-25). The Formula
+     * Bar shows a cell there, an edit of it is read and lands there, and a Merged Cell is read there (`of`); nothing else of
+     * the grid reads a row it does not show. */
     heldAt(row: number): { readonly row: Row } | undefined {
         const held = this.at(row);
         if (held !== undefined) return held;
@@ -45,9 +45,9 @@ export class RowsInHand<Row> {
         return beyond === undefined ? undefined : { row: beyond.row };
     }
 
-    // The row in hand that answers for the cell at a position: its own, or, for a Merged Cell that runs on into the Window from a
-    // first row above it, that row as the source hands it beyond the Window (ADR-0877 section 4). The cell is in sight then, so
-    // the Formula Bar shows it and typing opens it, as they do any other's.
+    /** The row in hand that answers for the cell at a position: its own, or, for a Merged Cell that runs on into the Window from a
+     * first row above it, that row as the source hands it beyond the Window (ADR-0877 section 4). The cell is in sight then, so
+     * the Formula Bar shows it and typing opens it, as they do any other's. */
     of(at: CellPosition): { readonly row: Row } | undefined {
         return this.#grid.state.mergedCells?.at(at) === undefined ? this.at(at.row) : this.heldAt(at.row);
     }

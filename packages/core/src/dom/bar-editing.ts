@@ -44,7 +44,7 @@ interface BarReading<Row> {
 export class BarEditing<Row> {
     readonly #grid: BarEditingHost<Row>;
     #read: BarReading<Row> | undefined;
-    // What the bar hears, handed to each bar made.
+    /** What the bar hears, handed to each bar made. */
     readonly hooks: FormulaBarHooks = {
         textTyped: (text, inputType) => { this.#onTyped(text, inputType); },
         textInputAsked: inputType => this.#inputAsked(inputType),
@@ -58,7 +58,7 @@ export class BarEditing<Row> {
         this.#grid = grid;
     }
 
-    // A caret moved in the bar's text field, heard on its band: the Name Box beside it is no surface of the edit.
+    /** A caret moved in the bar's text field, heard on its band: the Name Box beside it is no surface of the edit. */
     readonly onCaret = (event: Event): void => {
         if (event.target === this.#grid.bar.text) this.#grid.editor.onCaret(event);
     };
@@ -138,9 +138,9 @@ export class BarEditing<Row> {
         this.#grid.inputOrder.answer();
     }
 
-    // The bar shows the Focus: the Name Box names it in the Consumer's words, and the text field holds the text an
-    // edit would open on, the Entry on a Sheet, or, while an edit stands, its uncommitted text (ADR-0051). A cell
-    // whose own text is empty may show the Consumer's borrowed text, dimmed and read only (ADR-0125).
+    /** The bar shows the Focus: the Name Box names it in the Consumer's words, and the text field holds the text an
+     * edit would open on, the Entry on a Sheet, or, while an edit stands, its uncommitted text (ADR-0051). A cell
+     * whose own text is empty may show the Consumer's borrowed text, dimmed and read only (ADR-0125). */
     paint(): void {
         const declared = this.#grid.options.formulaBar;
         const bar = this.#grid.bar;

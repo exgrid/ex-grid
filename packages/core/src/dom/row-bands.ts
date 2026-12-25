@@ -95,7 +95,7 @@ export class RowBands<Row> {
         this.#filler.setAttribute('aria-hidden', 'true');
     }
 
-    // The group rows held under the header now, the outermost first (ADR-0711).
+    /** The group rows held under the header now, the outermost first (ADR-0711). */
     get heldRows(): readonly number[] {
         return this.#rows;
     }
@@ -104,12 +104,12 @@ export class RowBands<Row> {
         this.#rows = rows;
     }
 
-    // The place of a group row's band among those held, counted from the outermost, or -1 for a band of Pinned Rows.
+    /** The place of a group row's band among those held, counted from the outermost, or -1 for a band of Pinned Rows. */
     placeOf(band: RowBand): number {
         return this.#held.indexOf(band);
     }
 
-    // The row at `px` down from the top of a band holding `band`, or none past its rows (ADR-0600).
+    /** The row at `px` down from the top of a band holding `band`, or none past its rows (ADR-0600). */
     rowAt(band: RowRange, px: number): number | undefined {
         if (px < 0) return undefined;
         const placement = this.#grid.scroll.placement;
@@ -118,7 +118,7 @@ export class RowBands<Row> {
         return undefined;
     }
 
-    // The rows a band holds now, or none (ADR-0600).
+    /** The rows a band holds now, or none (ADR-0600). */
     rowsOf(band: RowBand): RowRange | undefined {
         const geometry = this.#grid.scroll.geometry;
         if (geometry === undefined) return undefined;
@@ -130,7 +130,7 @@ export class RowBands<Row> {
         return geometry.trailingPinnedCount === 0 ? undefined : rowRange(geometry.firstTrailingRow, geometry.trailingPinnedCount);
     }
 
-    // The band a row is held in, or none for a row that scrolls (ADR-0600).
+    /** The band a row is held in, or none for a row that scrolls (ADR-0600). */
     bandOf(row: number): RowBand | undefined {
         const geometry = this.#grid.scroll.geometry;
         const place = this.#rows.indexOf(row);
@@ -149,20 +149,20 @@ export class RowBands<Row> {
         return itemAt(this.#held, place);
     }
 
-    // Every band there is, a group row's no longer held among them.
+    /** Every band there is, a group row's no longer held among them. */
     get all(): readonly RowBand[] {
         return [this.top, this.bottom, ...this.#held];
     }
 
-    // The bands that hold a row now, the group rows' among them.
+    /** The bands that hold a row now, the group rows' among them. */
     get heldNow(): readonly RowBand[] {
         return this.#rows.map((_, place) => this.#heldAt(place));
     }
 
-    // The bands in the scroll content's flow (ADR-0600): the top one after the header, where its sticky offset holds it
-    // under the header; the bottom one after a filler as tall as the rows between, so its place in the flow is the
-    // rows' end and its sticky offset holds it at the Viewport's bottom edge until the end is reached. Neither adds to
-    // the content's height, which the spacer states.
+    /** The bands in the scroll content's flow (ADR-0600): the top one after the header, where its sticky offset holds it
+     * under the header; the bottom one after a filler as tall as the rows between, so its place in the flow is the
+     * rows' end and its sticky offset holds it at the Viewport's bottom edge until the end is reached. Neither adds to
+     * the content's height, which the spacer states. */
     place(top: RowRange | undefined, bottom: RowRange | undefined): void {
         const spacer = this.#grid.spacer;
         const viewport = this.#grid.viewport;

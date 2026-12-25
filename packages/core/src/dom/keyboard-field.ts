@@ -42,18 +42,18 @@ export class KeyboardField<Row> {
         return this.#band;
     }
 
-    // The Keyboard Field's caret goes with the keyboard (ADR-0080, note of 2026-12-25). WebKit types at the document's
-    // caret, wherever the keyboard is, and can leave it in the field it was in: a digit typed at Format Cells, chosen
-    // with the mouse from MudBlazor's menu, went into the cell behind it and took the keyboard back.
+    /** The Keyboard Field's caret goes with the keyboard (ADR-0080, note of 2026-12-25). WebKit types at the document's
+     * caret, wherever the keyboard is, and can leave it in the field it was in: a digit typed at Format Cells, chosen
+     * with the mouse from MudBlazor's menu, went into the cell behind it and took the keyboard back. */
     letCaretGo(): void {
         if (this.#composing) return;
         const selection = this.#grid.root.ownerDocument.getSelection();
         if (selection !== null && this.#grid.keyFieldLayer.contains(selection.anchorNode)) selection.removeAllRanges();
     }
 
-    // Text put into the Keyboard Field outside a composition (ADR-0080). What an IME inserts without composing
-    // it — a full-width space, a character some IMEs commit at once — is carried as a composition's text is;
-    // anything else — the browser's own undo, a drop — is not typing the grid takes, and goes.
+    /** Text put into the Keyboard Field outside a composition (ADR-0080). What an IME inserts without composing
+     * it — a full-width space, a character some IMEs commit at once — is carried as a composition's text is;
+     * anything else — the browser's own undo, a drop — is not typing the grid takes, and goes. */
     readonly onInput = (event: Event): void => {
         if (this.#composing || (isA(event, 'InputEvent') && event.isComposing)) return;
         if (isA(event, 'InputEvent') && (event.inputType === 'insertText' || event.inputType === 'insertReplacementText')) {
@@ -64,38 +64,38 @@ export class KeyboardField<Row> {
         }
     };
 
-    // Whether a composition is under way in the field.
+    /** Whether a composition is under way in the field. */
     get isComposing(): boolean {
         return this.#composing;
     }
 
-    // Whether the IME has the field: it composes, or a key it took there is still being told.
+    /** Whether the IME has the field: it composes, or a key it took there is still being told. */
     get busy(): boolean {
         return this.#composing || this.#keyTold;
     }
 
-    // The IME took a key in the field, which is told until its keyup.
+    /** The IME took a key in the field, which is told until its keyup. */
     tellKey(): void {
         this.#keyTold = true;
     }
 
-    // The key the IME took has been told whole. Whether there was one.
+    /** The key the IME took has been told whole. Whether there was one. */
     endKey(): boolean {
         const told = this.#keyTold;
         this.#keyTold = false;
         return told;
     }
 
-    // The field has left the grid, and a composition with it, whether or not the browser says so.
+    /** The field has left the grid, and a composition with it, whether or not the browser says so. */
     gone(): void {
         this.#composing = false;
         this.#keyTold = false;
         this.settle();
     }
 
-    // A composition starts in the Keyboard Field, which the stylesheet then draws over the Focus as the
-    // editor looks (ADR-0080). The Focus is revealed, as Excel scrolls to the active cell when typing begins;
-    // nothing else changes until it ends. DOM focus never moves while it lasts.
+    /** A composition starts in the Keyboard Field, which the stylesheet then draws over the Focus as the
+     * editor looks (ADR-0080). The Focus is revealed, as Excel scrolls to the active cell when typing begins;
+     * nothing else changes until it ends. DOM focus never moves while it lasts. */
     readonly onComposing = (): void => {
         this.#composing = true;
         this.#grid.keyField.classList.add('ex-key-field-composing');
@@ -110,7 +110,7 @@ export class KeyboardField<Row> {
         this.#grid.invalidate();
     };
 
-    // A composition ends in the Keyboard Field, with its text, or with none when it was cancelled.
+    /** A composition ends in the Keyboard Field, with its text, or with none when it was cancelled. */
     readonly onComposed = (): void => {
         this.#composing = false;
         this.#carry();
@@ -148,8 +148,8 @@ export class KeyboardField<Row> {
         this.#grid.editor.focus();
     }
 
-    // The Keyboard Field unseen and empty again: once the keyboard has left it, or when its text opened
-    // nothing. Never while it composes, which would end the composition.
+    /** The Keyboard Field unseen and empty again: once the keyboard has left it, or when its text opened
+     * nothing. Never while it composes, which would end the composition. */
     settle(): void {
         if (this.#composing) return;
         this.#grid.keyField.value = '';
@@ -157,8 +157,8 @@ export class KeyboardField<Row> {
         this.#grid.keyField.classList.remove('ex-key-field-composing');
     }
 
-    // The Keyboard Field's box and state (ADR-0080): over the Focus, or the first painted cell with none, and
-    // read-only over a cell that typing would not open, so an IME stays off there.
+    /** The Keyboard Field's box and state (ADR-0080): over the Focus, or the first painted cell with none, and
+     * read-only over a cell that typing would not open, so an IME stays off there. */
     paint(): HTMLElement {
         const focus = this.#grid.kept.selection.focus;
         const over = focus ?? this.#grid.places.firstCell();
@@ -180,8 +180,8 @@ export class KeyboardField<Row> {
         return this.#grid.keyFieldLayer;
     }
 
-    // Whether the Keyboard Field takes text: with a Focus, only where typing opens an edit, so an IME stays off elsewhere. One
-    // composing keeps what it takes until it ends, when its text is judged as typed text is (ADR-0080).
+    /** Whether the Keyboard Field takes text: with a Focus, only where typing opens an edit, so an IME stays off elsewhere. One
+     * composing keeps what it takes until it ends, when its text is judged as typed text is (ADR-0080). */
     takesText(): boolean {
         const focus = this.#grid.kept.selection.focus;
         return this.#composing || focus === undefined || this.#grid.entries.takesTyping(focus);

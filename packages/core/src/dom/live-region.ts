@@ -37,20 +37,20 @@ export class LiveRegion<Row> {
         this.element.setAttribute('role', 'status');
     }
 
-    // Whether a sentence is still owed, which the grid is not settled without (ADR-0220).
+    /** Whether a sentence is still owed, which the grid is not settled without (ADR-0220). */
     get owes(): boolean {
         return this.#cancelOwed !== undefined;
     }
 
-    // Nothing owed is said any more: another sentence takes its place, or the grid goes.
+    /** Nothing owed is said any more: another sentence takes its place, or the grid goes. */
     dropOwed(): void {
         this.#cancelOwed?.();
         this.#cancelOwed = undefined;
     }
 
-    // The Selection a pass painted is described only when its ranges moved: a Focus move announces nothing,
-    // aria-activedescendant moved with it. A 1×1 or empty Selection is not described, and a sentence describing the one it
-    // replaced is emptied, silently (A11Y-10). The rest is said once the Selection has stood still for the settle delay.
+    /** The Selection a pass painted is described only when its ranges moved: a Focus move announces nothing,
+     * aria-activedescendant moved with it. A 1×1 or empty Selection is not described, and a sentence describing the one it
+     * replaced is emptied, silently (A11Y-10). The rest is said once the Selection has stood still for the settle delay. */
     follow(selection: Selection): void {
         const { ranges } = selection;
         if (sameRanges(ranges, this.#described)) return;
@@ -94,8 +94,8 @@ export class LiveRegion<Row> {
         this.element.textContent = sentence;
     }
 
-    // Says a sentence over a description of the Selection still owed, and says it again where it is the one last said: it is
-    // emptied first and said in the next frame, since the same text written again is no change (A11Y-16).
+    /** Says a sentence over a description of the Selection still owed, and says it again where it is the one last said: it is
+     * emptied first and said in the next frame, since the same text written again is no change (A11Y-16). */
     sayOver(words: string): void {
         this.#described = this.#grid.kept.selection.ranges;
         this.dropOwed();
@@ -116,16 +116,16 @@ export class LiveRegion<Row> {
         this.#grid.settled.look();
     }
 
-    // A sentence a refusal or a held edit says (A11Y-15, A11Y-16). The Consumer's empty words silence it (ADR-0203): the
-    // Consumer owns saying it, so what the grid still owed saying stands down too.
+    /** A sentence a refusal or a held edit says (A11Y-15, A11Y-16). The Consumer's empty words silence it (ADR-0203): the
+     * Consumer owns saying it, so what the grid still owed saying stands down too. */
     sayRefusal(words: string): void {
         if (words !== '' && this.#grid.editor.open !== undefined) this.#refusedInEdit = true;
         this.sayOver(words);
     }
 
-    // A refused copy or write is said and raised by name (ADR-0005, ADR-0203). `column`, for a paste refused over a column
-    // that is not Editable, is the column its words name; with `row`, the cell of one refused because its row answers no
-    // (ADR-0520).
+    /** A refused copy or write is said and raised by name (ADR-0005, ADR-0203). `column`, for a paste refused over a column
+     * that is not Editable, is the column its words name; with `row`, the cell of one refused because its row answers no
+     * (ADR-0520). */
     refuse(refusal: WordedRefusal, column?: number, row?: number): void {
         this.sayRefusal(this.#wordsFor(refusal, column, row));
         this.#grid.options.onRefused?.(refusal);
@@ -146,20 +146,20 @@ export class LiveRegion<Row> {
         return numbered.replaceAll(columnPlaceholder, () => refused);
     }
 
-    // An edit opens, and no refusal has been said while it stands.
+    /** An edit opens, and no refusal has been said while it stands. */
     editOpened(): void {
         this.#refusedInEdit = false;
     }
 
-    // The mode F2 put the edit in, which nothing on screen but the field's look says (ADR-0580): said once per press, unless a
-    // refusal was said while the edit stood, which is what the user must hear; the field's description says the mode anyway.
+    /** The mode F2 put the edit in, which nothing on screen but the field's look says (ADR-0580): said once per press, unless a
+     * refusal was said while the edit stood, which is what the user must hear; the field's description says the mode anyway. */
     sayMode(mode: keyof typeof editorModeLabelIds): void {
         if (this.#refusedInEdit) return;
         this.say(this.#grid.labelOf(editorModeLabelIds[mode]));
         this.#saysMode = true;
     }
 
-    // A mode named for an editor that is gone is no longer true: emptied, silently (ADR-0580, as A11Y-10's range).
+    /** A mode named for an editor that is gone is no longer true: emptied, silently (ADR-0580, as A11Y-10's range). */
     editEnded(): void {
         if (this.#saysMode) this.say('');
     }

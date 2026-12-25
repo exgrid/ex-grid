@@ -25,9 +25,9 @@ export class EditorKeys<Row> {
         this.#grid = grid;
     }
 
-    // A key typed in the Cell Editor: the mode's own keys are the grid's, and every other is the field's
-    // (ADR-0010). Escape cancels, F2 switches the mode, Ctrl+Enter fills, and the rest commit and then do what
-    // they do with no edit open: Enter and Tab cycle, and Overwrite's arrows move or extend (ED-2).
+    /** A key typed in the Cell Editor: the mode's own keys are the grid's, and every other is the field's
+     * (ADR-0010). Escape cancels, F2 switches the mode, Ctrl+Enter fills, and the rest commit and then do what
+     * they do with no edit open: Enter and Tab cycle, and Overwrite's arrows move or extend (ED-2). */
     key(event: KeyboardEvent, press: KeyPress, edit: OpenEdit<Row>): void {
         const canonical = canonicalKey(press);
         // A caret the field moved since Point wrote ends pointing before the key is decided (ADR-0051).

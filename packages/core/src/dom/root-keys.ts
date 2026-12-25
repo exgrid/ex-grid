@@ -421,8 +421,8 @@ export class RootKeys<Row> {
         this.#grid.options.onLeave?.();
     }
 
-    // A key the grid answers: the browser's own meaning is prevented, nothing inside hears it, and the pass
-    // that paints the answer is asked for.
+    /** A key the grid answers: the browser's own meaning is prevented, nothing inside hears it, and the pass
+     * that paints the answer is asked for. */
     taken(event: KeyboardEvent): void {
         event.preventDefault();
         event.stopPropagation();
@@ -431,7 +431,7 @@ export class RootKeys<Row> {
         this.#grid.invalidate();
     }
 
-    // An Escape answered ahead of its turn, which no key handler of the grid's hears: it is counted, and its repeats are its own.
+    /** An Escape answered ahead of its turn, which no key handler of the grid's hears: it is counted, and its repeats are its own. */
     answerEscape(): void {
         this.#escapeAnswered = true;
         this.#grid.inputOrder.count();

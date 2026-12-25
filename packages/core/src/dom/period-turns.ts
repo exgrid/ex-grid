@@ -27,9 +27,9 @@ export class PeriodTurns<Row> {
         this.#grid = grid;
     }
 
-    // Holds each period in the Filter to its bounds as they are today (ADR-0854): asked for again where the source's are
-    // another day's, as in a view saved last month or as midnight passes. One the source answers with the same bounds is
-    // not asked for twice.
+    /** Holds each period in the Filter to its bounds as they are today (ADR-0854): asked for again where the source's are
+     * another day's, as in a view saved last month or as midnight passes. One the source answers with the same bounds is
+     * not asked for twice. */
     renew(): void {
         this.#cancelDayTurn?.();
         this.#cancelDayTurn = undefined;
@@ -56,7 +56,7 @@ export class PeriodTurns<Row> {
         }
     }
 
-    // The grid goes: no period is asked for again.
+    /** The grid goes: no period is asked for again. */
     giveUp(): void {
         this.#cancelDayTurn?.();
     }

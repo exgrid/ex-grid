@@ -85,9 +85,9 @@ export class StatusLine<Row> {
         this.#errorCountBox = new ErrorCountBox(doc, this.#onErrorCountPressed);
     }
 
-    // The header's checkbox and the marks' count, from the counts the Consumer answers, standing while it says something
-    // (ADR-0043), and the Selection Summary, standing whenever the grid can summarise, figures or none, so the strip does
-    // not come and go with every selection (ADR-0130).
+    /** The header's checkbox and the marks' count, from the counts the Consumer answers, standing while it says something
+     * (ADR-0043), and the Selection Summary, standing whenever the grid can summarise, figures or none, so the strip does
+     * not come and go with every selection (ADR-0130). */
     paint(): void {
         const paged = this.#grid.options.pageSize !== undefined;
         const count = this.#grid.rowMarks.marks === undefined ? undefined
@@ -227,12 +227,12 @@ export class StatusLine<Row> {
         this.#grid.invalidate();
     };
 
-    // A press anywhere in the grid ends one whose release went unheard, before the button notes its own.
+    /** A press anywhere in the grid ends one whose release went unheard, before the button notes its own. */
     pressed(): void {
         this.#markResultPress = undefined;
     }
 
-    // A release elsewhere raises no click on the button, and ends its press.
+    /** A release elsewhere raises no click on the button, and ends its press. */
     released(target: EventTarget | null): void {
         if (target !== this.#markResult) this.#markResultPress = undefined;
     }
@@ -253,12 +253,12 @@ export class StatusLine<Row> {
         this.#grid.markPresses.raise(marks, { kind: 'allRows', marked: true, rowSequenceVersion: this.#grid.state.rowSequenceVersion });
     };
 
-    // The marks have said they changed: the page's checkbox is asked again.
+    /** The marks have said they changed: the page's checkbox is asked again. */
     marksChanged(): void {
         this.#marksStamp += 1;
     }
 
-    // Whether anything can answer a Selection Summary: the Consumer, or a source that summarises.
+    /** Whether anything can answer a Selection Summary: the Consumer, or a source that summarises. */
     get canSummarize(): boolean {
         return this.#grid.options.onSummarize !== undefined || this.#grid.source.summarize !== undefined;
     }
@@ -285,15 +285,15 @@ export class StatusLine<Row> {
         } : undefined);
     }
 
-    // Asks what the pass just painted asks: the figures of the Selection, and the count of errors.
+    /** Asks what the pass just painted asks: the figures of the Selection, and the count of errors. */
     ask(): void {
         void this.#summary.settle(() => this.#summaryAnswerer, this.#grid.options.onSelectionSummaryChanged);
         void this.#errorCount.settle(this.#grid.options.countErrors);
     }
 
-    // Notes whether the rows moved under the figures (ADR-0130). Walked only while a question stands, of this source
-    // and under this order; with none, nothing on screen can be wrong, and the stamp moves so that the next question
-    // asks afresh. A question asked under another order or of another source goes with the Selection (ADR-0011).
+    /** Notes whether the rows moved under the figures (ADR-0130). Walked only while a question stands, of this source
+     * and under this order; with none, nothing on screen can be wrong, and the stamp moves so that the next question
+     * asks afresh. A question asked under another order or of another source goes with the Selection (ADR-0011). */
     rowsHanded(previous: GridSourceState<Row>): void {
         const question = this.#summary.standing;
         if (question === undefined || question.binding !== this.#grid.source || question.rowSequenceVersion !== this.#grid.state.rowSequenceVersion
@@ -302,20 +302,20 @@ export class StatusLine<Row> {
         }
     }
 
-    // The values under the figures may have moved unseen: they are asked for again, where any stand or are asked for.
+    /** The values under the figures may have moved unseen: they are asked for again, where any stand or are asked for. */
     refreshSummary(): void {
         if (this.#grid.destroyed || this.#summary.standing === undefined) return;
         this.askSummaryAgain();
     }
 
-    // The values summed may have moved, an edit the grid handed over or a change it was told of: the next pass clears
-    // the figures and asks again.
+    /** The values summed may have moved, an edit the grid handed over or a change it was told of: the next pass clears
+     * the figures and asks again. */
     askSummaryAgain(): void {
         this.#rowsStamp += 1;
         this.#grid.invalidate();
     }
 
-    // The Consumer handed other figures back: the next press builds on those.
+    /** The Consumer handed other figures back: the next press builds on those. */
     figuresHandedBack(): void {
         this.#summaryChoice = undefined;
     }
@@ -367,7 +367,7 @@ export class StatusLine<Row> {
         });
     }
 
-    // Whether the count of errors is being asked for, which the grid is not settled without (ADR-0220).
+    /** Whether the count of errors is being asked for, which the grid is not settled without (ADR-0220). */
     get countingErrors(): boolean {
         return this.#errorCount.asking;
     }
@@ -381,7 +381,7 @@ export class StatusLine<Row> {
         this.#grid.errorStep.take(false);
     };
 
-    // The grid goes: nothing is asked for any more, and a Chrome's contents of the line go with it.
+    /** The grid goes: nothing is asked for any more, and a Chrome's contents of the line go with it. */
     dispose(): void {
         this.#summary.destroy();
         this.#errorCount.destroy();

@@ -179,15 +179,13 @@ export class GridView<Row> {
     // The source last told how many rows are pinned (ADR-0600).
     #pinnedRowsToldTo: GridSource<Row> | undefined;
     // The Row Marks (ADR-0043): who holds them, the header's checkbox and the count; every painted row's
-    // checkbox, with whether it was painted marked; and a press on one, from its mousedown until its click, with
-    // the row it was painted in, or on the header's, with the order and source it was made under (MK-9).
+    // checkbox, with whether it was painted marked.
     readonly #rowMarks: GridMarks<Row>;
     readonly #keyFieldLayer: HTMLElement;
     readonly #keyField: HTMLInputElement;
     // The Row Panels' slots, and the row whose panel F6 asked the keyboard into, until the pass that paints it (ADR-0876).
     readonly #rowPanels: RowPanelSlots<Row>;
-    // The options last taken, which a face of the grid's font loading takes again (ADR-0630 section 4); the report that
-    // asked, while they are taken again for it; and what hears the document's fonts, while the grid has a `font`.
+    // The options last taken, which a face of the grid's font loading takes again (ADR-0630 section 4).
     #lastOptions: GridOptions<Row> | undefined;
     // The Formula Bar's band (ADR-0051), made once and in the root while it is shown.
     readonly #bar: FormulaBar;
@@ -195,7 +193,7 @@ export class GridView<Row> {
     // The References coloured and outlined (ADR-0057): the colouring, the columns and the key colours.
     readonly #referenceOutlines = new ReferenceOutlines();
 
-    // The Settled Mark (ADR-0220).
+    // Whether a pass stands in a microtask, which everything changed before it runs waits for.
     #passOwed = false;
     #destroyed = false;
 
@@ -967,8 +965,6 @@ export class GridView<Row> {
         this.#settled.look();
     }
 
-    // ---- Resolving (the C# core's PrepareRender) ------------------------------------------------------
-
     // The header band: the header row and a tier per level of Header Groups above it (ADR-0032).
     get #bandHeightPx(): number {
         return this.#headerPx + (this.#options.showFilterRow ? this.#options.metrics.headerHeightPx : 0);
@@ -1007,8 +1003,7 @@ export class GridView<Row> {
         return this.#state.totalCount ?? this.#state.windowStart + this.#state.window.length;
     }
 
-    // ---- The Selection, the keys and the press (ADR-0011, ADR-0012, ADR-0052) ----------------------------
-
+    // The rows and the columns there are, and the merges inside them, which every place in the grid is read against.
     get #extent(): GridExtent {
         const { mergedCells } = this.#state;
         const extent = { rowCount: this.#totalRows, columnCount: this.#options.columns.length };
@@ -1066,8 +1061,6 @@ export class GridView<Row> {
     takeBackPointedText(): boolean {
         return this.#point.takeBackFromOutside();
     }
-
-    // ---- The Formula Bar (ADR-0051) ---------------------------------------------------------------------------
 
     /** A key press in the grid's canonical form (ADR-0012), as this grid reads its own keys. */
     keyName(event: KeyboardEvent): string {

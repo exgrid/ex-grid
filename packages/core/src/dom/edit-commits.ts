@@ -137,8 +137,8 @@ export class EditCommits<Row> {
         return this.#landed(edit, intent, landing.cell);
     }
 
-    // A column's verdict on `text` for `row` (ADR-0034), or none yet: answered with a promise, the commit is pending,
-    // and `again` takes it up with the verdict once it comes, against the rows as they stand then (ADR-0380).
+    /** A column's verdict on `text` for `row` (ADR-0034), or none yet: answered with a promise, the commit is pending,
+     * and `again` takes it up with the verdict once it comes, against the rows as they stand then (ADR-0380). */
     verdictOf(column: ResolvedColumn<Row>, row: Row, text: string, controller: AbortController,
         pending: Pick<PendingCommit<Row>, 'edit' | 'cancelled'>, retake: boolean, again: (verdict: EditVerdict) => boolean): EditVerdict | undefined {
         const { validate, name } = column.column;
@@ -169,17 +169,17 @@ export class EditCommits<Row> {
         return false;
     }
 
-    // A commit the user cancelled while its answer was out (ADR-0380 section 3): the editor stays with the text, and
-    // the cancel is said aloud and raised, as a refused commit is.
+    /** A commit the user cancelled while its answer was out (ADR-0380 section 3): the editor stays with the text, and
+     * the cancel is said aloud and raised, as a refused commit is. */
     cancelled(edit: OpenEdit<Row>, column: string): void {
         if (this.#grid.editor.open === edit) this.#grid.editor.hold(edit, undefined);
         this.#grid.live.sayRefusal(this.#grid.labelOf(commitCancelledId));
         this.#grid.options.onRefused?.({ kind: 'commit', reason: 'cancelled', cell: edit.cell, column });
     }
 
-    // A click on a row command, answered: the stamp counts it, and an open edit is committed first, as any click away
-    // does. False where a Reject, a refusal or an answer still out holds the edit, and the click keeps no meaning of its
-    // own, or waits for that answer.
+    /** A click on a row command, answered: the stamp counts it, and an open edit is committed first, as any click away
+     * does. False where a Reject, a refusal or an answer still out holds the edit, and the click keeps no meaning of its
+     * own, or waits for that answer. */
     forRowCommand(): boolean {
         this.#grid.inputOrder.count();
         this.#grid.invalidate();
@@ -193,11 +193,11 @@ export class EditCommits<Row> {
         this.#grid.options.onOverwriteNotice?.({ cell, column, seenText, replacedText });
     }
 
-    // Ctrl+Enter fills the Selection with the editor's text (ADR-0007, ADR-0035): one paste intent carrying
-    // every cell, judged by the paste's gate over the whole Selection, not the one cell the editor opened on.
-    // A refusal judges the operation and never the text, so the editor stays with the typing in it. `judged` is a
-    // verdict answered later (ADR-0380): the gate is passed again, and the verdict not asked again.
-    // `asked` says the target's rows have answered for their cells (ADR-0520): they are not asked again.
+    /** Ctrl+Enter fills the Selection with the editor's text (ADR-0007, ADR-0035): one paste intent carrying
+     * every cell, judged by the paste's gate over the whole Selection, not the one cell the editor opened on.
+     * A refusal judges the operation and never the text, so the editor stays with the typing in it. `judged` is a
+     * verdict answered later (ADR-0380): the gate is passed again, and the verdict not asked again.
+     * `asked` says the target's rows have answered for their cells (ADR-0520): they are not asked again. */
     fill(edit: OpenEdit<Row>, judged?: { readonly verdict: EditVerdict; readonly controller: AbortController }, asked = false): void {
         if (this.#grid.inputOrder.answerOut) return;
         this.#grid.source.publishGathered?.();
@@ -282,9 +282,9 @@ export class EditCommits<Row> {
         else this.#grid.gate.pend(answer, intent, controller, written, landed);
     }
 
-    // The keyboard came to a field of the grid's own beside the rows, such as the Name Box or the Search Box: an edit standing
-    // is committed in place, as Excel's is; one a Reject or a refusal holds takes the keyboard back to where it was typed
-    // (ADR-0051, ADR-0034).
+    /** The keyboard came to a field of the grid's own beside the rows, such as the Name Box or the Search Box: an edit standing
+     * is committed in place, as Excel's is; one a Reject or a refusal holds takes the keyboard back to where it was typed
+     * (ADR-0051, ADR-0034). */
     fieldFocused(): void {
         const edit = this.#grid.editor.open;
         // A commit pending lands in place too, the keyboard left where the user put it (ADR-0380).

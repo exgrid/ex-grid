@@ -76,29 +76,29 @@ export class Pointing<Row> {
         return this.#grid.editText;
     }
 
-    // Whether the pointer's drag extends the outline.
+    /** Whether the pointer's drag extends the outline. */
     get dragging(): boolean {
         return this.#dragging;
     }
 
-    // Whether what stands was written from outside the grid (ADR-0058).
+    /** Whether what stands was written from outside the grid (ADR-0058). */
     get fromOutside(): boolean {
         return this.#fromOutside;
     }
 
-    // The outline pointed, while an edit is open: one range whose Focus and Extent are its own, or none.
+    /** The outline pointed, while an edit is open: one range whose Focus and Extent are its own, or none. */
     get outline(): Selection | undefined {
         return this.#grid.editor.open === undefined ? undefined : this.#pointer;
     }
 
-    // Whether what Point wrote stands, its outline over this grid's cells or text written from outside, the
-    // editor's text is still the text it was written into, and the caret still stands after it.
+    /** Whether what Point wrote stands, its outline over this grid's cells or text written from outside, the
+     * editor's text is still the text it was written into, and the caret still stands after it. */
     continues(edit: OpenEdit<Row>): boolean {
         return (this.#pointer !== undefined || this.#fromOutside || this.#aside) && this.#text.of(edit) === this.#written
             && this.#text.caret(edit) === this.#start + this.#length;
     }
 
-    // Whether the grid can write a Reference at the caret, and the Consumer says one can go there.
+    /** Whether the grid can write a Reference at the caret, and the Consumer says one can go there. */
     canPoint(edit: OpenEdit<Row>): boolean {
         const { pointAt, referenceText } = this.#grid.options.point;
         if (pointAt === undefined || referenceText === undefined) return false;
@@ -107,7 +107,7 @@ export class Pointing<Row> {
         return caret >= 0 && caret <= text.length && pointAt(text, caret);
     }
 
-    // Where the open edit stands with respect to Point (ADR-0058).
+    /** Where the open edit stands with respect to Point (ADR-0058). */
     state(): GridPointState {
         const edit = this.#grid.editor.open;
         const { pointAt } = this.#grid.options.point;
@@ -118,7 +118,7 @@ export class Pointing<Row> {
         return caret >= 0 && caret <= text.length && pointAt(text, caret) ? 'inPoint' : 'none';
     }
 
-    // Tells the Consumer the Point state when it is not what the Consumer last heard.
+    /** Tells the Consumer the Point state when it is not what the Consumer last heard. */
     tell(): void {
         // A Chrome's cell editor hears the mode where it changed, Point's steps among them (ADR-0390).
         this.#grid.editor.open?.slot?.review();
@@ -133,8 +133,8 @@ export class Pointing<Row> {
         told(state);
     }
 
-    // The options in force are new. Pointing taken away mid-edit: what it wrote stays, and the edit goes on as typing
-    // leaves it. The Consumer hears where Point stands under them as the pass ends.
+    /** The options in force are new. Pointing taken away mid-edit: what it wrote stays, and the edit goes on as typing
+     * leaves it. The Consumer hears where Point stands under them as the pass ends. */
     review(): void {
         const edit = this.#grid.editor.open;
         const { pointAt, referenceText } = this.#grid.options.point;
@@ -146,29 +146,29 @@ export class Pointing<Row> {
         this.#owed = edit !== undefined;
     }
 
-    // Tells where Point stands under options taken since the last pass.
+    /** Tells where Point stands under options taken since the last pass. */
     tellOwed(): void {
         if (!this.#owed) return;
         this.#owed = false;
         this.tell();
     }
 
-    // Where what Point wrote stands, shown selected (ADR-0051, ADR-0058): the Reference Point is writing, or the text a
-    // press outside the grid wrote, while pointing; none otherwise. A look only: the field's text is never selected.
+    /** Where what Point wrote stands, shown selected (ADR-0051, ADR-0058): the Reference Point is writing, or the text a
+     * press outside the grid wrote, while pointing; none otherwise. A look only: the field's text is never selected. */
     span(edit: OpenEdit<Row>): PointedSpan | undefined {
         return this.continues(edit) ? { start: this.#start, length: this.#length } : undefined;
     }
 
-    // Point's outline (ADR-0051, ADR-0057): dashes in the Focus outline's colour. Where the text names the range it
-    // points at, that range has its Reference Outline, and the dashes lie just inside its line; where it does not, or
-    // where no References function is given, the dashes are Point's own look.
+    /** Point's outline (ADR-0051, ADR-0057): dashes in the Focus outline's colour. Where the text names the range it
+     * points at, that range has its Reference Outline, and the dashes lie just inside its line; where it does not, or
+     * where no References function is given, the dashes are Point's own look. */
     paint(colouring: ReferenceColouring): PointPaint | undefined {
         const range = this.outline?.ranges[0];
         if (range === undefined) return undefined;
         return { range, className: colouring.colourOf(range) === undefined ? 'ex-point' : 'ex-point ex-point-on-reference' };
     }
 
-    // The outline goes; the text written stays. Whether anything stood.
+    /** The outline goes; the text written stays. Whether anything stood. */
     end(): boolean {
         const stood = this.#pointer !== undefined || this.#fromOutside || this.#written !== undefined;
         this.#pointer = undefined;
@@ -180,9 +180,9 @@ export class Pointing<Row> {
         return stood;
     }
 
-    // Typing ends pointing: the outline goes, and Point gives way to Overwrite, whose arrows point again wherever
-    // the Consumer says a Reference can go, or to Caret in the Formula Bar, which is never in Overwrite (ADR-0051,
-    // 2026-09-30; ED-29).
+    /** Typing ends pointing: the outline goes, and Point gives way to Overwrite, whose arrows point again wherever
+     * the Consumer says a Reference can go, or to Caret in the Formula Bar, which is never in Overwrite (ADR-0051,
+     * 2026-09-30; ED-29). */
     typed(edit: OpenEdit<Row>): void {
         const stood = this.end();
         if (edit.mode === 'point') edit.mode = this.#modeAfter(edit);
@@ -196,9 +196,9 @@ export class Pointing<Row> {
         return edit.surface === 'bar' ? 'caret' : 'overwrite';
     }
 
-    // A caret moved away from what Point wrote ends pointing, as typing ends it, and the edit is in Caret: the user
-    // has taken the caret into the text (ADR-0051's third round).
-    // In Point that has written nothing yet, as F2 leaves it, the caret moved from where it stood ends Point so too.
+    /** A caret moved away from what Point wrote ends pointing, as typing ends it, and the edit is in Caret: the user
+     * has taken the caret into the text (ADR-0051's third round).
+     * In Point that has written nothing yet, as F2 leaves it, the caret moved from where it stood ends Point so too. */
     settleCaret(edit: OpenEdit<Row>): void {
         if (this.#written === undefined) {
             if (edit.mode === 'point' && this.#text.caret(edit) !== this.#start) {
@@ -217,15 +217,15 @@ export class Pointing<Row> {
         this.#grid.invalidate();
     }
 
-    // The rows its outline stands over are replaced by another set's (ADR-0331 §5): the outline goes, whether or not it
-    // still stood, and what it wrote stays for the next point.
+    /** The rows its outline stands over are replaced by another set's (ADR-0331 §5): the outline goes, whether or not it
+     * still stood, and what it wrote stays for the next point. */
     setAside(edit: OpenEdit<Row>): void {
         if (this.#pointer === undefined) return;
         this.#aside = this.continues(edit);
         this.#pointer = undefined;
     }
 
-    // The pointer's drag is over: what it pointed stays.
+    /** The pointer's drag is over: what it pointed stays. */
     endDrag(): void {
         this.#dragging = false;
     }
@@ -327,7 +327,7 @@ export class Pointing<Row> {
         return true;
     }
 
-    // The pointing drag moved onto `at`: the outline extends to it.
+    /** The pointing drag moved onto `at`: the outline extends to it. */
     drag(at: CellPosition): void {
         const edit = this.#grid.editor.open;
         const pointer = this.#pointer;
@@ -338,8 +338,8 @@ export class Pointing<Row> {
         this.#write(edit, false);
     }
 
-    // The outline's handle reached `at`: the outline extends to it from its Focus, as a Selection's handle extends a
-    // Selection, and the Reference written for it is written again.
+    /** The outline's handle reached `at`: the outline extends to it from its Focus, as a Selection's handle extends a
+     * Selection, and the Reference written for it is written again. */
     moveHandle(edit: OpenEdit<Row>, at: CellPosition): boolean {
         const pointer = this.#pointer;
         if (pointer === undefined || !this.continues(edit)) {
@@ -355,9 +355,9 @@ export class Pointing<Row> {
         return true;
     }
 
-    // F2 moves between the states (ADR-0010), and where pointing is declared between Caret and Point: from Caret it
-    // points where the Consumer says a Reference can go at the caret, and from Point it moves the caret again, the
-    // outline gone and its Reference left written (ADR-0051).
+    /** F2 moves between the states (ADR-0010), and where pointing is declared between Caret and Point: from Caret it
+     * points where the Consumer says a Reference can go at the caret, and from Point it moves the caret again, the
+     * outline gone and its Reference left written (ADR-0051). */
     f2(edit: OpenEdit<Row>): void {
         const caret = this.#text.caret(edit);
         const points = this.canPoint(edit);
@@ -439,12 +439,12 @@ export class Pointing<Row> {
         this.#grid.invalidate();
     }
 
-    // What Point has written as it stands, for a drag that may be taken back (ADR-0480, section 6).
+    /** What Point has written as it stands, for a drag that may be taken back (ADR-0480, section 6). */
     get pointed(): PointedText {
         return { outline: this.#pointer, start: this.#start, length: this.#length, written: this.#written };
     }
 
-    // What Point had written stands again, as a drag found it; where it had written nothing, nothing is put back.
+    /** What Point had written stands again, as a drag found it; where it had written nothing, nothing is put back. */
     putBack(was: PointedText): void {
         if (was.written !== undefined) this.#stand(was);
     }
@@ -456,8 +456,8 @@ export class Pointing<Row> {
         this.#written = was.written;
     }
 
-    // A drag is about to write a Reference of the edit's text again (ADR-0480), `length` long, over the range it `reached`:
-    // pointing goes on, over that range where the Reference is the one Point writes, its span moved otherwise.
+    /** A drag is about to write a Reference of the edit's text again (ADR-0480), `length` long, over the range it `reached`:
+     * pointing goes on, over that range where the Reference is the one Point writes, its span moved otherwise. */
     referenceMoved(edit: OpenEdit<Row>, was: { readonly start: number; readonly length: number }, length: number, reached: SelectionRange, text: string): void {
         if (this.#written === undefined || !this.continues(edit)) return;
         const extent = this.#grid.extent;
@@ -471,8 +471,8 @@ export class Pointing<Row> {
         this.#written = text;
     }
 
-    // Writes a text a press outside the grid stands for, where the last such text or the outline's Reference stands, or at
-    // the caret (ADR-0058). Whether it was written.
+    /** Writes a text a press outside the grid stands for, where the last such text or the outline's Reference stands, or at
+     * the caret (ADR-0058). Whether it was written. */
     writeFromOutside(text: string): boolean {
         const given: unknown = text;
         if (typeof given !== 'string' || given === '') throw new TypeError('A text written from outside is a non-empty string (ADR-0058).');
@@ -503,7 +503,7 @@ export class Pointing<Row> {
         return true;
     }
 
-    // Takes such a write back, while it still stands: the edit is as it was before it. Whether it was.
+    /** Takes such a write back, while it still stands: the edit is as it was before it. Whether it was. */
     takeBackFromOutside(): boolean {
         const edit = this.#grid.editor.open;
         const before = this.#before;

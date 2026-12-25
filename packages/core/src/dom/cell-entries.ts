@@ -22,34 +22,34 @@ export class CellEntries<Row> {
         this.#grid = grid;
     }
 
-    // Whether typing can open an edit here: some column edits and somebody hears the intent (ADR-0080). A grid
-    // where neither holds is display-only, and keeps the keyboard on its root.
+    /** Whether typing can open an edit here: some column edits and somebody hears the intent (ADR-0080). A grid
+     * where neither holds is display-only, and keeps the keyboard on its root. */
     get canEdit(): boolean {
         return this.#grid.options.onEdit !== undefined && this.#grid.options.columns.some(({ editable }) => editable);
     }
 
-    // A cell an edit may open on: its column Editable and its row in hand, never mid-fling (ADR-0035), and, where
-    // the column asks the row, the row answering yes (ADR-0520).
+    /** A cell an edit may open on: its column Editable and its row in hand, never mid-fling (ADR-0035), and, where
+     * the column asks the row, the row answering yes (ADR-0520). */
     isEditableCell(at: CellPosition): boolean {
         const held = this.#grid.inHand.forEdit(at);
         return held !== undefined && this.editsIn(at.column, held.row);
     }
 
-    // Whether a column takes an edit in a row: what the Formula Bar asks of the Focus's row, in the Window or named beyond it.
+    /** Whether a column takes an edit in a row: what the Formula Bar asks of the Focus's row, in the Window or named beyond it. */
     editsIn(at: number, row: Row): boolean {
         if (this.#grid.options.onEdit === undefined || at < 0 || at >= this.#grid.options.columns.length) return false;
         const { editable, editableOf } = itemAt(this.#grid.options.columns, at);
         return editable && (editableOf === undefined || editableOf(row));
     }
 
-    // Whether typing on a cell opens an edit, now or once its row is there: what the Keyboard Field takes text by.
+    /** Whether typing on a cell opens an edit, now or once its row is there: what the Keyboard Field takes text by. */
     takesTyping(at: CellPosition): boolean {
         return (this.isEditableCell(at) || this.#grid.aims.waitsFor(at)) && this.typesInto(at);
     }
 
-    // Tells the Consumer that an edit was asked for on a cell whose column is Editable and whose row answers no
-    // (ADR-0650 section 7). A cell that does not edit for any other reason, its column not Editable or its row not
-    // in hand, is not told: it looks display-only, and is.
+    /** Tells the Consumer that an edit was asked for on a cell whose column is Editable and whose row answers no
+     * (ADR-0650 section 7). A cell that does not edit for any other reason, its column not Editable or its row not
+     * in hand, is not told: it looks display-only, and is. */
     tellEditNotOpened(at: CellPosition): void {
         const heard = this.#grid.options.onEditNotOpened;
         if (heard === undefined || this.#grid.options.onEdit === undefined || at.column < 0 || at.column >= this.#grid.options.columns.length) return;
@@ -60,8 +60,8 @@ export class CellEntries<Row> {
         heard(at);
     }
 
-    // The text an edit opens on: the Consumer's where it declares one, as a Sheet's Entry (ADR-0051), and the
-    // value's own otherwise.
+    /** The text an edit opens on: the Consumer's where it declares one, as a Sheet's Entry (ADR-0051), and the
+     * value's own otherwise. */
     openingTextAt(at: CellPosition): string {
         const declared = this.#grid.options.cellPaint.editorText;
         const held = declared === undefined ? undefined : this.#grid.inHand.heldAt(at.row);
@@ -73,19 +73,19 @@ export class CellEntries<Row> {
         return entry ?? this.#entryAt(at);
     }
 
-    // Whether an edit of the cell is typed: a cell painted as a checkbox opens no editor, and is written by a press on it
-    // or Space (ADR-0850).
+    /** Whether an edit of the cell is typed: a cell painted as a checkbox opens no editor, and is written by a press on it
+     * or Space (ADR-0850). */
     typesInto(at: CellPosition): boolean {
         return itemAt(this.#grid.options.columns, at.column).editor?.kind !== 'checkbox';
     }
 
-    // What reading an entry needs of the grid (ADR-0850).
+    /** What reading an entry needs of the grid (ADR-0850). */
     entryContext(choices: readonly string[] | undefined): EntryContext {
         return { culture: this.#grid.options.culture, temporal: this.#grid.options.temporal, words: id => this.#grid.labelOf(id), choices };
     }
 
-    // What the edit's text reads as, where its column declares its editor (ADR-0850). The text it opened on is never
-    // refused: a cell that held it before is not made wrong by an edit that changed nothing.
+    /** What the edit's text reads as, where its column declares its editor (ADR-0850). The text it opened on is never
+     * refused: a cell that held it before is not made wrong by an edit that changed nothing. */
     entryReading(edit: OpenEdit<Row>, column: ResolvedColumn<Row>, text: string): EntryReading | undefined {
         if (column.editor === undefined) return undefined;
         const reading = readEntry(column.editor, column.column, text, this.entryContext(edit.choices?.listed));
@@ -101,7 +101,7 @@ export class CellEntries<Row> {
         return entryFor(column, column.value(held.row));
     }
 
-    // The text a cell paints: what an edit opens on in Caret, and what a commit is told it saw and replaced.
+    /** The text a cell paints: what an edit opens on in Caret, and what a commit is told it saw and replaced. */
     paintedTextAt(at: CellPosition): string {
         const held = this.#grid.inHand.heldAt(at.row);
         if (held === undefined) return '';

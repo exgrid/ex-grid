@@ -22,9 +22,9 @@ export class HighlightTimer<Row> {
         this.#grid = grid;
     }
 
-    // Arms the one timer for the earliest end among the Change Highlights painted now (ADR-0068), after every pass
-    // that can paint or drop a mark. With no mark painted, no timer stands. When it fires, the rows are painted
-    // again, and only those whose marks ended by then are rebuilt.
+    /** Arms the one timer for the earliest end among the Change Highlights painted now (ADR-0068), after every pass
+     * that can paint or drop a mark. With no mark painted, no timer stands. When it fires, the rows are painted
+     * again, and only those whose marks ended by then are rebuilt. */
     arm(earliest: number | undefined): void {
         if (earliest === undefined || this.#grid.destroyed) {
             this.stop();

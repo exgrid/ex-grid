@@ -52,7 +52,7 @@ export class ColumnWidths<Row> {
         return this.#styles;
     }
 
-    // What the options just taken leave of the widths learnt: other columns start from their own.
+    /** What the options just taken leave of the widths learnt: other columns start from their own. */
     optionsTaken(taken: TakenOptions<Row>, was: TakenOptions<Row> | undefined): void {
         if (taken.columns !== was?.columns) {
             this.#autoWidths = taken.autoWidths;
@@ -68,9 +68,9 @@ export class ColumnWidths<Row> {
         }
     }
 
-    // Auto widths grow from what has been painted, every column observed so the horizontal axis stays
-    // still, and only the rows newly on screen read (ADR-0016). Nothing is painted mid-fling, so nothing is
-    // measured then.
+    /** Auto widths grow from what has been painted, every column observed so the horizontal axis stays
+     * still, and only the rows newly on screen read (ADR-0016). Nothing is painted mid-fling, so nothing is
+     * measured then. */
     observe(): void {
         const { window, windowStart, mergedCells } = this.#grid.state;
         const sameWindow = this.#measuredWindow === window && this.#measuredWindowStart === windowStart;
@@ -99,8 +99,8 @@ export class ColumnWidths<Row> {
         this.#autoWidths = widths;
     }
 
-    // The room a row's toggle takes in its column's cells (ADR-0710): kept in every one of them, as wide as a Header
-    // Group's, and as much again for each level its row stands in (ADR-0860).
+    /** The room a row's toggle takes in its column's cells (ADR-0710): kept in every one of them, as wide as a Header
+     * Group's, and as much again for each level its row stands in (ADR-0860). */
     toggleRoomPx(column: string, row: Row): number {
         return this.#grid.options.rowToggle?.column === column ? this.#grid.options.metrics.headerGroupToggleWidthPx * (1 + depthOf(this.#grid.options.rowToggle, row)) : 0;
     }
@@ -115,9 +115,9 @@ export class ColumnWidths<Row> {
         });
     }
 
-    // What the header of the column at `index` needs now (ADR-0016): its label and what stands beside it under the
-    // grid's Header Display, and a box for the funnel while the Filter names the column, charged only to a header
-    // that has no box already (ADR-0500, ADR-0502). Read from what the grid is told, never from a layout.
+    /** What the header of the column at `index` needs now (ADR-0016): its label and what stands beside it under the
+     * grid's Header Display, and a box for the funnel while the Filter names the column, charged only to a header
+     * that has no box already (ADR-0500, ADR-0502). Read from what the grid is told, never from a layout. */
     headerNeedPx(index: number): number {
         const { column, header } = itemAt(this.#grid.options.columns, index);
         return this.#grid.options.metrics.headerRequiredPx({
@@ -126,9 +126,9 @@ export class ColumnWidths<Row> {
         });
     }
 
-    // The names of the columns whose header marks a Filter: those the Filter the grid is given holds a spec for
-    // (ADR-0501), and none while the grid paints no header. It is what a header with no box for the mark is charged
-    // for, so a mark that is not painted is never charged (ADR-0502).
+    /** The names of the columns whose header marks a Filter: those the Filter the grid is given holds a spec for
+     * (ADR-0501), and none while the grid paints no header. It is what a header with no box for the mark is charged
+     * for, so a mark that is not painted is never charged (ADR-0502). */
     filteredColumns(): readonly string[] {
         const filter = this.#grid.state.filter;
         return filter === undefined || this.#grid.options.hideHeader ? [] : Object.keys(filter.columns);
@@ -153,9 +153,9 @@ export class ColumnWidths<Row> {
         });
     }
 
-    // A new geometry only when something it is made of moved, so an unchanged layout keeps its instance and
-    // the rows keep skipping (ADR-0003). The Auto widths it reads take their headers' charge first, here, so
-    // no geometry is ever resolved from a width whose header was not counted.
+    /** A new geometry only when something it is made of moved, so an unchanged layout keeps its instance and
+     * the rows keep skipping (ADR-0003). The Auto widths it reads take their headers' charge first, here, so
+     * no geometry is ever resolved from a width whose header was not counted. */
     resolve(viewportWidthPx: number): void {
         this.#chargeHeaders();
         const widths = this.#grid.options.columns.map(({ spec }, c) => spec.resolveWidthPx(itemAt(this.#autoWidths, c)));
@@ -179,12 +179,12 @@ export class ColumnWidths<Row> {
         if (this.#grid.rowHeadings.restyle(leadPx)) this.#grid.rowPainter.forgetPlaceholders();
     }
 
-    // The room a Cell Icon takes from its cell's text (ADR-0771 section 3).
+    /** The room a Cell Icon takes from its cell's text (ADR-0771 section 3). */
     cellIconRoomPx(row: Row, column: GridColumn<Row>): number {
         return this.#grid.options.cellPaint.cellAppearance?.(row, column).icon === undefined ? 0 : this.#grid.options.metrics.cellIconRoomPx;
     }
 
-    // The width that fits a column to what the Window holds of it and to its header, as a double press on its edge asks (ADR-0016).
+    /** The width that fits a column to what the Window holds of it and to its header, as a double press on its edge asks (ADR-0016). */
     fittedPx(index: number): number {
         const { column, spec } = itemAt(this.#grid.options.columns, index);
         // The header as it stands, its funnel's box included where it takes one for a Filter (ADR-0502).

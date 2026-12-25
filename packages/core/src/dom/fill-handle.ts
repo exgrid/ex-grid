@@ -52,28 +52,28 @@ export class FillHandle<Row> {
         this.#grid = grid;
     }
 
-    // Whether the mouse drags the handle.
+    /** Whether the mouse drags the handle. */
     get dragging(): boolean {
         return this.#drag !== undefined;
     }
 
-    // What the drag, or the Fill by touch standing, reaches now: outlined.
+    /** What the drag, or the Fill by touch standing, reaches now: outlined. */
     get outline(): SelectionRange | undefined {
         return this.#dragOutline ?? this.#touch?.outline;
     }
 
-    // The Fill by touch standing (ADR-0700 section 11): its source and what it reaches.
+    /** The Fill by touch standing (ADR-0700 section 11): its source and what it reaches. */
     get preview(): { readonly source: SelectionRange; readonly outline: SelectionRange | undefined } | undefined {
         return this.#touch;
     }
 
-    // Whether a node is in that Fill's bar.
+    /** Whether a node is in that Fill's bar. */
     barHolds(target: EventTarget | null): boolean {
         return this.#touch !== undefined && isA(target, 'Node') && this.#touch.bar.contains(target);
     }
 
-    // The handle where it is painted: declared, with no edit open, on a Selection of one range that is not every
-    // cell, at the corner that range's shape names.
+    /** The handle where it is painted: declared, with no edit open, on a Selection of one range that is not every
+     * cell, at the corner that range's shape names. */
     stands(): { readonly range: SelectionRange; readonly corner: FillHandleCorner } | undefined {
         if (!this.#grid.options.showFillHandle || this.#grid.touch.handles || this.#grid.editor.open !== undefined) return undefined;
         const range = fillHandleRange(this.#grid.kept.selection);
@@ -81,10 +81,10 @@ export class FillHandle<Row> {
         return range === undefined || corner === undefined ? undefined : { range, corner };
     }
 
-    // The range whose fill handle a press lands on, or `undefined`: arithmetic, as every other press on the rows is
-    // (ADR-0008), at the place the handle is painted, with a grab box twice its side about its centre. A handle
-    // not painted, or scrolled under the Pinned Columns at either edge or the Row Headings, cannot be grabbed, as it cannot be
-    // seen; and a press on a Row Heading is the Heading's, though a whole row's handle stands beside it.
+    /** The range whose fill handle a press lands on, or `undefined`: arithmetic, as every other press on the rows is
+     * (ADR-0008), at the place the handle is painted, with a grab box twice its side about its centre. A handle
+     * not painted, or scrolled under the Pinned Columns at either edge or the Row Headings, cannot be grabbed, as it cannot be
+     * seen; and a press on a Row Heading is the Heading's, though a whole row's handle stands beside it. */
     under(event: MouseEvent): SelectionRange | undefined {
         const handle = this.stands();
         const visible = this.#grid.scroll.visible;
@@ -108,9 +108,9 @@ export class FillHandle<Row> {
         return Math.abs(point.x - centreX) <= size && Math.abs(point.y - y) <= size ? handle.range : undefined;
     }
 
-    // A press on the handle of `grabbed` starts a fill drag, not a selection: the Selection stays as it is, and the
-    // moves reach out from it along one axis. Whether one started: a Selection the press's reconcile changed is
-    // not the one whose handle the user grabbed.
+    /** A press on the handle of `grabbed` starts a fill drag, not a selection: the Selection stays as it is, and the
+     * moves reach out from it along one axis. Whether one started: a Selection the press's reconcile changed is
+     * not the one whose handle the user grabbed. */
     start(grabbed: SelectionRange): boolean {
         const source = fillHandleRange(this.#grid.kept.selection);
         if (source === undefined || !sameSelectionRange(source, grabbed)) return false;
@@ -122,8 +122,8 @@ export class FillHandle<Row> {
         return true;
     }
 
-    // The drag's pointer moved onto `cell`. Whether what is painted changes: the outline moves only when what the
-    // drag reaches does.
+    /** The drag's pointer moved onto `cell`. Whether what is painted changes: the outline moves only when what the
+     * drag reaches does. */
     move(cell: CellPosition): boolean {
         const drag = this.#drag;
         if (drag === undefined || (this.#reached !== undefined && sameCell(cell, this.#reached))) return false;
@@ -136,7 +136,7 @@ export class FillHandle<Row> {
         return true;
     }
 
-    // A fill drag over, raised or not: its outline goes.
+    /** A fill drag over, raised or not: its outline goes. */
     endDrag(): void {
         if (this.#drag === undefined) return;
         this.#drag = undefined;
@@ -145,11 +145,11 @@ export class FillHandle<Row> {
         this.#grid.invalidate();
     }
 
-    // The drag's release (ADR-0050, item 5): exactly one Fill Intent, or one refusal, or nothing when the pointer
-    // came back inside the source. Editable is judged on the target before anything is raised (ADR-0035). Judged
-    // on the newest rows the source holds (ADR-0142 D5): positions taken under an order that has moved since, or
-    // on what a source since replaced painted, name other rows, so such a drag is refused, as a paste aimed under
-    // another order is (ADR-0011).
+    /** The drag's release (ADR-0050, item 5): exactly one Fill Intent, or one refusal, or nothing when the pointer
+     * came back inside the source. Editable is judged on the target before anything is raised (ADR-0035). Judged
+     * on the newest rows the source holds (ADR-0142 D5): positions taken under an order that has moved since, or
+     * on what a source since replaced painted, name other rows, so such a drag is refused, as a paste aimed under
+     * another order is (ADR-0011). */
     finish(releasedOn: CellPosition | undefined): void {
         const drag = this.#drag;
         const pointer = releasedOn ?? this.#reached;
@@ -188,10 +188,10 @@ export class FillHandle<Row> {
         this.#grid.gate.askRows([extension.target], undefined, () => { this.#raised(drag, extension); });
     }
 
-    // Fill, chosen from the Context Menu while touch is the input (ADR-0045 Q10, ADR-0700 section 11): the Selection's one
-    // range is the source, taken with the order and the source it was chosen under. Its handle stands where the
-    // Selection Handle stood, a drag of it previews the cells the Fill would write, and a bar across the bottom of the
-    // visual viewport says so and holds Cancel and Apply. Nothing is written until Apply.
+    /** Fill, chosen from the Context Menu while touch is the input (ADR-0045 Q10, ADR-0700 section 11): the Selection's one
+     * range is the source, taken with the order and the source it was chosen under. Its handle stands where the
+     * Selection Handle stood, a drag of it previews the cells the Fill would write, and a bar across the bottom of the
+     * visual viewport says so and holds Cancel and Apply. Nothing is written until Apply. */
     enterPreview(): void {
         this.#grid.kept.reconcile();
         const source = fillHandleRange(this.#grid.kept.selection);
@@ -225,8 +225,8 @@ export class FillHandle<Row> {
         this.#grid.invalidate();
     }
 
-    // The Fill's handle reached `at`: the preview is the source and the cells the Fill would write, as the mouse's
-    // drag outlines them (ADR-0050, item 5). An order moved under the drag ends it, and Apply will refuse.
+    /** The Fill's handle reached `at`: the preview is the source and the cells the Fill would write, as the mouse's
+     * drag outlines them (ADR-0050, item 5). An order moved under the drag ends it, and Apply will refuse. */
     movePreview(version: number, at: CellPosition): boolean {
         const fill = this.#touch;
         if (fill === undefined) return false;
@@ -255,7 +255,7 @@ export class FillHandle<Row> {
         this.#raise(fill, reached);
     }
 
-    // The Fill ends, written nothing: Cancel, Escape, a contact elsewhere or an interrupted drag.
+    /** The Fill ends, written nothing: Cancel, Escape, a contact elsewhere or an interrupted drag. */
     cancelPreview(): void {
         const fill = this.#touch;
         if (fill === undefined) return;
@@ -265,12 +265,12 @@ export class FillHandle<Row> {
         this.#grid.invalidate();
     }
 
-    // The grid goes, and the frame with it.
+    /** The grid goes, and the frame with it. */
     forget(): void {
         this.#touch = undefined;
     }
 
-    // The bar stands across the bottom of the visual viewport, clear of the cells a finger drags over above it.
+    /** The bar stands across the bottom of the visual viewport, clear of the cells a finger drags over above it. */
     placeBar(): void {
         const fill = this.#touch;
         const rect = this.#grid.visualViewport.rect;

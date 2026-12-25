@@ -25,13 +25,13 @@ export class GridPresses<Row> {
         return this.#dragging;
     }
 
-    // A press the browser aimed at the scroll content itself, which the rows did not cover yet. Pointed at from outside, a press is
-    // handed over from the rows' box alone (ADR-0058).
+    /** A press the browser aimed at the scroll content itself, which the rows did not cover yet. Pointed at from outside, a press is
+     * handed over from the rows' box alone (ADR-0058). */
     readonly onContentPress = (event: MouseEvent): void => {
         if (event.target === this.#grid.spacer && !this.#grid.pointed.now()) this.onPress(event);
     };
 
-    // A press on the rows, on a band of held rows' grips, or on the scroll content beneath them.
+    /** A press on the rows, on a band of held rows' grips, or on the scroll content beneath them. */
     readonly onPress = (event: MouseEvent): void => {
         // Pointed at from outside, the press is handed over and means nothing here (ADR-0058).
         if (this.#grid.pointed.takesRowsPress(event)) return;
@@ -137,8 +137,8 @@ export class GridPresses<Row> {
         if (y !== undefined) this.#grid.edgeScroll.pointerAt(event.offsetX - this.#grid.scroll.leftPx, y);
     };
 
-    // A release on the rows is an input answered too, wherever its press was, as the C# core counts it
-    // (ADR-0220): it ends a drag begun there or on the header.
+    /** A release on the rows is an input answered too, wherever its press was, as the C# core counts it
+     * (ADR-0220): it ends a drag begun there or on the header. */
     readonly onRelease = (event: MouseEvent): void => {
         if (event.button !== 0) return;
         this.#grid.inputOrder.count();
@@ -173,10 +173,10 @@ export class GridPresses<Row> {
         this.#grid.edgeScroll.stop();
     };
 
-    // A press anywhere in the root says the keyboard comes by the pointer now (KB-12). A press while the
-    // Keyboard Field composes ends the composition first, so its text is the grid's ahead of the press: by
-    // its default the press would end it after moving the Focus, and the text would open an edit there
-    // (ADR-0080).
+    /** A press anywhere in the root says the keyboard comes by the pointer now (KB-12). A press while the
+     * Keyboard Field composes ends the composition first, so its text is the grid's ahead of the press: by
+     * its default the press would end it after moving the Focus, and the text would open an edit there
+     * (ADR-0080). */
     readonly onRootPress = (event: MouseEvent): void => {
         // A scroll the browser has not reported yet, written by a script just before the press, is read now: the
         // browser reports it at its next frame, after this press, and the cell under the pointer is where the content
@@ -202,7 +202,7 @@ export class GridPresses<Row> {
         this.#grid.buttons.leaveCellPressed(event.target);
     };
 
-    // A release anywhere in the root, heard ahead of what it lands on.
+    /** A release anywhere in the root, heard ahead of what it lands on. */
     readonly onRootRelease = (event: MouseEvent): void => {
         this.#grid.markPresses.releasedAt(event.target);
         this.#grid.statusLine.released(event.target);
@@ -213,9 +213,9 @@ export class GridPresses<Row> {
         if (event.button === 0 && !this.#grid.inputOrder.answerOut) this.#grid.contextMenu.released();
     };
 
-    // A double click on the rows (ADR-0063): on a cell that edits it opens the edit on its text, in Caret;
-    // elsewhere the Consumer hears it, with the Focus its presses placed. While an edit is open it is the
-    // editor's, and the editor's own takes no part here.
+    /** A double click on the rows (ADR-0063): on a cell that edits it opens the edit on its text, in Caret;
+     * elsewhere the Consumer hears it, with the Focus its presses placed. While an edit is open it is the
+     * editor's, and the editor's own takes no part here. */
     readonly onDoubleClick = (event: MouseEvent): void => {
         if (event.button === 0 && this.#grid.rowResize.fit(event)) return;
         // A double click on a Row Heading is two presses on it, and opens nothing (ADR-0050, item 1).
@@ -235,8 +235,8 @@ export class GridPresses<Row> {
         this.#grid.options.onCellDoubleClick?.(at);
     };
 
-    // The move listeners stand only while a drag runs, so a pointer passing over costs nothing. Whatever
-    // ends a drag ends a Heading drag, a press on the header and the edge band with it.
+    /** The move listeners stand only while a drag runs, so a pointer passing over costs nothing. Whatever
+     * ends a drag ends a Heading drag, a press on the header and the edge band with it. */
     setDragging(dragging: boolean): void {
         if (!dragging) {
             this.#grid.headings.forget();
@@ -263,7 +263,7 @@ export class GridPresses<Row> {
         }
     }
 
-    // A drag's moves, its release and the pointer leaving are heard no more: it ended, or the grid goes with it.
+    /** A drag's moves, its release and the pointer leaving are heard no more: it ended, or the grid goes with it. */
     stopHearingDrag(): void {
         this.#grid.viewport.removeEventListener('mousemove', this.#onDrag);
         this.#grid.header.element.removeEventListener('mousemove', this.#onDrag);
@@ -271,8 +271,8 @@ export class GridPresses<Row> {
         this.#grid.root.removeEventListener('mouseleave', this.#onLeave);
     }
 
-    // The row a drag under way began on, which alone it reads among the group rows held (ADR-0711); none while no drag
-    // is, when a held row's pixels are its own.
+    /** The row a drag under way began on, which alone it reads among the group rows held (ADR-0711); none while no drag
+     * is, when a held row's pixels are its own. */
     get draggedFrom(): number | undefined {
         if (!this.#dragging) return undefined;
         return this.#grid.kept.selection.focus?.row ?? -1; // oxlint-disable-line ex-grid/no-stand-in-default -- a drag with no Focus began on no row, and no row is held at -1

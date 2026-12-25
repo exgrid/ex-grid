@@ -82,32 +82,32 @@ export class Popovers<Row> {
         this.#grid = grid;
     }
 
-    // What stands, if anything does.
+    /** What stands, if anything does. */
     get standing(): OpenPopover | undefined {
         return this.#standing;
     }
 
-    // Which kind of popover stands.
+    /** Which kind of popover stands. */
     get kind(): OpenPopover['kind'] | undefined {
         return this.#standing?.kind;
     }
 
-    // The find panel, while it is the popover that stands.
+    /** The find panel, while it is the popover that stands. */
     get findPlace(): FindPlace | undefined {
         return this.#standing?.kind === 'find' ? this.#standing.panel : undefined;
     }
 
-    // Whether what stands is placed against the visual viewport, as a touch's Context Menu is (ADR-0262).
+    /** Whether what stands is placed against the visual viewport, as a touch's Context Menu is (ADR-0262). */
     get framed(): boolean {
         return this.#standing?.kind === 'context' && this.#standing.client !== undefined;
     }
 
-    // Whether a column menu's filter is still being answered its values.
+    /** Whether a column menu's filter is still being answered its values. */
     get fetching(): boolean {
         return this.#standing?.kind === 'column' && this.#standing.panel?.fetching === true;
     }
 
-    // Whether what stands has a popup of its own open, whose Escape the key is.
+    /** Whether what stands has a popup of its own open, whose Escape the key is. */
     get innerPopupOpen(): boolean {
         const popover = this.#standing;
         if (popover?.kind === 'consumer') return popover.frame.innerPopupOpen;
@@ -115,16 +115,16 @@ export class Popovers<Row> {
         return popover !== undefined && (popover.items.innerPopupOpen || (popover.kind === 'column' && popover.panel?.innerPopupOpen === true));
     }
 
-    // Whether the popover a Cell Button opened stands under this cell now (ADR-0734 section 5).
+    /** Whether the popover a Cell Button opened stands under this cell now (ADR-0734 section 5). */
     standsUnder(row: Row, column: string): boolean {
         const popover = this.#standing;
         return popover?.kind === 'consumer' && popover.stands.under !== undefined && popover.stands.under.row === row && popover.stands.under.column === column;
     }
 
-    // Stands a menu's popover: its items in `container`, inside the popover's element, placed under the root
-    // after the scroller, and its first enabled item taking the keyboard (ADR-0039). `lettered` marks Excel's
-    // letters, the column menu's (ADR-0044). Where a Chrome slot is filled, its contents draw the items in
-    // `container` instead, mounted once the popover stands, and answer through the same table (ADR-0390).
+    /** Stands a menu's popover: its items in `container`, inside the popover's element, placed under the root
+     * after the scroller, and its first enabled item taking the keyboard (ADR-0039). `lettered` marks Excel's
+     * letters, the column menu's (ADR-0044). Where a Chrome slot is filled, its contents draw the items in
+     * `container` instead, mounted once the popover stands, and answer through the same table (ADR-0390). */
     standMenu<Extra extends object>(popover: StandingPopover, container: HTMLElement, table: MenuKeyTable, lettered: boolean,
         slot?: { readonly name: string; readonly mount: GridChromeSlot<GridMenuSlotContext & Extra>; readonly extra: Extra }): void {
         const label = (id: string): string => this.#grid.labelOf(id);
@@ -158,9 +158,9 @@ export class Popovers<Row> {
         this.#grid.invalidate();
     }
 
-    // A command chosen: the menu closes and the keyboard is back on the grid before it runs, so a command may
-    // move the keyboard on itself, and the keys typed after it are the grid's (ADR-0039, ADR-0044's note of
-    // 2026-10-12).
+    /** A command chosen: the menu closes and the keyboard is back on the grid before it runs, so a command may
+     * move the keyboard on itself, and the keys typed after it are the grid's (ADR-0039, ADR-0044's note of
+     * 2026-10-12). */
     run(index: number): void {
         const popover = this.#standing;
         if (popover === undefined || popover.kind === 'find' || popover.kind === 'consumer') return;
@@ -190,15 +190,15 @@ export class Popovers<Row> {
         this.#grid.invalidate();
     }
 
-    // Stands a find panel as the popover, where none stands.
+    /** Stands a find panel as the popover, where none stands. */
     standFindPlace(panel: FindPlace): void {
         this.#standing = { kind: 'find', element: panel.element, panel };
         this.place();
         this.#grid.scroller.after(panel.element);
     }
 
-    // Stands a Consumer's own contents, checked as a script may hand them, whatever their types say; false while an edit
-    // is open. `where` answers where they stand, asked once nothing refuses them.
+    /** Stands a Consumer's own contents, checked as a script may hand them, whatever their types say; false while an edit
+     * is open. `where` answers where they stand, asked once nothing refuses them. */
     openConsumers(content: (context: GridPopoverContext) => HTMLElement, label: string, closed: (() => void) | undefined,
         where: () => Pick<FrameStands, 'under' | 'beside'>): boolean {
         if (this.#grid.destroyed) throw new Error('This grid was destroyed.');
@@ -211,14 +211,14 @@ export class Popovers<Row> {
         return true;
     }
 
-    // Closes the Consumer's own contents, and none of the grid's. Whether they stood.
+    /** Closes the Consumer's own contents, and none of the grid's. Whether they stood. */
     closeConsumers(): boolean {
         if (this.#standing?.kind !== 'consumer' || this.#standing.stands.consumers !== true) return false;
         this.close(true);
         return true;
     }
 
-    // Stands contents in the popover frame, the Consumer's or the grid's own, in place of any popover that stands.
+    /** Stands contents in the popover frame, the Consumer's or the grid's own, in place of any popover that stands. */
     standFrame(content: (context: GridPopoverContext) => HTMLElement, label: string, stands: FrameStands = {}): void {
         // The context speaks for this opening only: once another popover stands, its close closes nothing.
         const opening = {};
@@ -246,11 +246,11 @@ export class Popovers<Row> {
         this.#grid.inputOrder.answer();
     }
 
-    // Closes the popover standing. However the core closes it, the keyboard comes back to the grid
-    // (`giveBack`, ADR-0039); a press that dismisses it keeps its own meaning, and where it lands decides.
-    // Taken back only while it is still this grid's, or on nothing, as the C# core's reclaimFocus takes it:
-    // a menu an order or a shrink closes after the user has put the keyboard on another grid or a field of
-    // the page's must not take it from there mid-typing (ADR-0018).
+    /** Closes the popover standing. However the core closes it, the keyboard comes back to the grid
+     * (`giveBack`, ADR-0039); a press that dismisses it keeps its own meaning, and where it lands decides.
+     * Taken back only while it is still this grid's, or on nothing, as the C# core's reclaimFocus takes it:
+     * a menu an order or a shrink closes after the user has put the keyboard on another grid or a field of
+     * the page's must not take it from there mid-typing (ADR-0018). */
     close(giveBack: boolean): void {
         const popover = this.#standing;
         if (popover === undefined) return;
@@ -286,26 +286,26 @@ export class Popovers<Row> {
         this.#grid.invalidate();
     }
 
-    // Closes the frame that holds an element, as Escape does, where that is what stands.
+    /** Closes the frame that holds an element, as Escape does, where that is what stands. */
     closeFrameAround(element: HTMLElement): void {
         const popover = this.#standing;
         if (popover?.kind === 'consumer' && popover.element.contains(element)) this.close(true);
     }
 
-    // A box that shrinks until the popover has less than a row of room would leave it showing no item, and still holding
-    // the keyboard: it closes as a Cancel. Only a shrink does: one opened in a box that small is the Consumer's box, not a
-    // change (ADR-0040).
+    /** A box that shrinks until the popover has less than a row of room would leave it showing no item, and still holding
+     * the keyboard: it closes as a Cancel. Only a shrink does: one opened in a box that small is the Consumer's box, not a
+     * change (ADR-0040). */
     boxShrunk(visibleHeightPx: number): void {
         const popover = this.#standing;
         if (popover !== undefined && this.#roomPx(popover, visibleHeightPx) < this.#grid.options.metrics.rowHeightPx) this.close(true);
     }
 
-    // The Context Menu's commands act on the Selection it was opened over; an order, columns or a source that moved took
-    // that Selection, and the menu goes with it, as a Cancel (ADR-0011, ADR-0036). A column's menu follows its column
-    // wherever it moved, and goes with it, or with the ▾ when the column menu is hidden.
-    // The find panel stands through both: a step's answer is judged against the order it was asked under. So does a
-    // Consumer's popover: what it acts on is the Consumer's to judge (ADR-0050, item 16). The grid's own Row height form
-    // names its row by position, and goes with the order it was opened under (ADR-0871).
+    /** The Context Menu's commands act on the Selection it was opened over; an order, columns or a source that moved took
+     * that Selection, and the menu goes with it, as a Cancel (ADR-0011, ADR-0036). A column's menu follows its column
+     * wherever it moved, and goes with it, or with the ▾ when the column menu is hidden.
+     * The find panel stands through both: a step's answer is judged against the order it was asked under. So does a
+     * Consumer's popover: what it acts on is the Consumer's to judge (ADR-0050, item 16). The grid's own Row height form
+     * names its row by position, and goes with the order it was opened under (ADR-0871). */
     reconcile(columnsMoved: boolean): void {
         const popover = this.#standing;
         if (popover === undefined || popover.kind === 'find') return;
@@ -315,8 +315,8 @@ export class Popovers<Row> {
         if (goes) this.close(true);
     }
 
-    // Writes the popover's place and bounds, from the geometry the grid already holds (ADR-0040): again as the box
-    // changes, never measured.
+    /** Writes the popover's place and bounds, from the geometry the grid already holds (ADR-0040): again as the box
+     * changes, never measured. */
     place(): void {
         const popover = this.#standing;
         if (popover === undefined) return;
@@ -375,8 +375,8 @@ export class Popovers<Row> {
             : Math.max(0, visibleHeightPx - this.#grid.bandHeightPx);
     }
 
-    // Takes what stands away with the grid, a Chrome slot's contents as a Template cell's are, and answers what the
-    // opener's closed threw, which the grid throws once the rest of it has gone.
+    /** Takes what stands away with the grid, a Chrome slot's contents as a Template cell's are, and answers what the
+     * opener's closed threw, which the grid throws once the rest of it has gone. */
     dispose(): { readonly error: unknown } | undefined {
         const popover = this.#standing;
         this.#standing = undefined;

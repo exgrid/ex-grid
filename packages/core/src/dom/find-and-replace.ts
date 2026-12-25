@@ -179,11 +179,11 @@ export class FindAndReplace<Row> {
         return this.#grid.options.onReplace !== undefined && this.#grid.options.columns.some(({ editable }) => editable) && this.#canFind;
     }
 
-    // Ctrl+F, and Ctrl+H with `replace` (ADR-0055, ADR-0332 §2): the find panel in the place of whatever popover
-    // stood, taking the keyboard as every popover does (ADR-0039); or, where nothing can search or no Replace
-    // can land, a refusal and nothing opened, because the browser's own find would look complete and see only
-    // the painted rows. The panel already open stays, only what it shows changing: Ctrl+F turns it back into Find
-    // alone, and Ctrl+H shows Replace. Either way its field takes the keyboard with its text selected.
+    /** Ctrl+F, and Ctrl+H with `replace` (ADR-0055, ADR-0332 §2): the find panel in the place of whatever popover
+     * stood, taking the keyboard as every popover does (ADR-0039); or, where nothing can search or no Replace
+     * can land, a refusal and nothing opened, because the browser's own find would look complete and see only
+     * the painted rows. The panel already open stays, only what it shows changing: Ctrl+F turns it back into Find
+     * alone, and Ctrl+H shows Replace. Either way its field takes the keyboard with its text selected. */
     open(replace: boolean): void {
         if (!this.#canFind || (replace && !this.#canReplace)) {
             this.#grid.options.onRefused?.({ kind: 'find', reason: replace ? 'replaceUnavailable' : 'unavailable' });
@@ -231,8 +231,8 @@ export class FindAndReplace<Row> {
             (control, preventScroll, owed) => { this.#grid.keyboard.giveToChrome(control, preventScroll, owed); });
     }
 
-    // A panel over a source that no longer finds closes, as a Cancel: nothing could answer its steps
-    // (ADR-0055). One offering Replace where none can land any more offers Find alone (ADR-0332 §2).
+    /** A panel over a source that no longer finds closes, as a Cancel: nothing could answer its steps
+     * (ADR-0055). One offering Replace where none can land any more offers Find alone (ADR-0332 §2). */
     reviewPanel(): void {
         const panel = this.#grid.popovers.findPlace;
         if (panel === undefined) return;
@@ -245,8 +245,8 @@ export class FindAndReplace<Row> {
         }
     }
 
-    // In each pass, before it paints: what the Focus or the order has moved off is no longer the current match, nor marked
-    // as one (ADR-0332 §4), and the list follows (ADR-0470).
+    /** In each pass, before it paints: what the Focus or the order has moved off is no longer the current match, nor marked
+     * as one (ADR-0332 §4), and the list follows (ADR-0470). */
     followFocus(): void {
         this.#forgetMatchOffFocus();
         this.#forgetListOffSequence();
@@ -254,31 +254,31 @@ export class FindAndReplace<Row> {
         this.#grid.popovers.findPlace?.offerFindAll(this.#canFindAll);
     }
 
-    // Whether an answer is out that the grid is not settled without (ADR-0220): a step's, or a Replace All's.
+    /** Whether an answer is out that the grid is not settled without (ADR-0220): a step's, or a Replace All's. */
     get out(): boolean {
         return this.#stepping !== undefined || this.#replacing > 0;
     }
 
-    // The cell that is the current match, or none.
+    /** The cell that is the current match, or none. */
     get currentCell(): CellPosition | undefined {
         return this.#current?.cell;
     }
 
-    // A step still out is nobody's any more.
+    /** A step still out is nobody's any more. */
     giveUpStep(): void {
         this.#stepping?.abort();
         this.#stepping = undefined;
     }
 
-    // The panel is gone, and its list with it (ADR-0470 §5): a step still out is nobody's (ADR-0055).
+    /** The panel is gone, and its list with it (ADR-0470 §5): a step still out is nobody's (ADR-0055). */
     panelGone(): void {
         this.giveUpStep();
         this.#dropList();
     }
 
-    // A cell placed as the current match (ADR-0332 §5) lands as a step's own answer does: the find panel stays open with
-    // the keyboard where it is. A step still out is answered by it, so what that step's source says afterwards, a give-up
-    // included, changes nothing.
+    /** A cell placed as the current match (ADR-0332 §5) lands as a step's own answer does: the find panel stays open with
+     * the keyboard where it is. A step still out is answered by it, so what that step's source says afterwards, a give-up
+     * included, changes nothing. */
     place(found: CellPosition): void {
         this.giveUpStep();
         this.#grid.kept.reconcile();
@@ -511,9 +511,9 @@ export class FindAndReplace<Row> {
         if (focus === undefined || !sameCell(focus, current.cell) || current.version !== this.#grid.sequence()) this.#current = undefined;
     }
 
-    // What the painted cells are judged by in this pass (ADR-0332 §4), or none while the panel is closed, holds
-    // no text, or nobody can judge: the Consumer's rule, else the reference rule where `GridSource.from`'s
-    // source answers Find by it. The same instance while nothing it holds changed.
+    /** What the painted cells are judged by in this pass (ADR-0332 §4), or none while the panel is closed, holds
+     * no text, or nobody can judge: the Consumer's rule, else the reference rule where `GridSource.from`'s
+     * source answers Find by it. The same instance while nothing it holds changed. */
     marks(): MatchMarks<Row> | undefined {
         const held = this.#held;
         const rule = this.#grid.options.findMatch;
@@ -527,9 +527,9 @@ export class FindAndReplace<Row> {
         return this.#matchMarks;
     }
 
-    // What the header band marks in this pass (ADR-0333 §1), or none while the panel is closed, holds no text,
-    // or the headers are not searched. Judged by the reference rule over the text the header shows, whoever
-    // answers Find: the grid holds that text. The same instance while nothing it holds changed.
+    /** What the header band marks in this pass (ADR-0333 §1), or none while the panel is closed, holds no text,
+     * or the headers are not searched. Judged by the reference rule over the text the header shows, whoever
+     * answers Find: the grid holds that text. The same instance while nothing it holds changed. */
     headerMatches(): HeaderMatches | undefined {
         const held = this.#held;
         const { findsHeaders, columns, headerLayout } = this.#grid.options;

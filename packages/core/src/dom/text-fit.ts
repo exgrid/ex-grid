@@ -35,18 +35,18 @@ export class TextFit<Row> {
         this.#grid = grid;
     }
 
-    // What counts the lines of the columns that wrap, or none where none does.
+    /** What counts the lines of the columns that wrap, or none where none does. */
     get fitting(): RowFitting<Row> | undefined {
         return this.#fitting;
     }
 
-    // The widths a cell's text is judged by, made as the grid took its options.
+    /** The widths a cell's text is judged by, made as the grid took its options. */
     get widths(): CellWidths {
         return defined(this.#widths, 'the widths a cell is judged by');
     }
 
-    // The wrapped columns laid out by what was just taken, and the source told how tall their rows stand (ADR-0872). Only
-    // where something it answers by moved: a source asks every row again for a new fit.
+    /** The wrapped columns laid out by what was just taken, and the source told how tall their rows stand (ADR-0872). Only
+     * where something it answers by moved: a source asks every row again for a new fit. */
     fit(source: GridSource<Row>, taken: TakenOptions<Row>): void {
         const toggles = this.#grid.options.rowToggle;
         const { rowHeightPx, cellMetrics } = taken.metrics;
@@ -67,17 +67,17 @@ export class TextFit<Row> {
         source.setRowFit?.(fitting);
     }
 
-    // A source let go fits its rows to nothing: it may outlive the grid, or be shown by one whose columns do not wrap.
+    /** A source let go fits its rows to nothing: it may outlive the grid, or be shown by one whose columns do not wrap. */
     letGo(): void {
         const told = this.#toldTo;
         this.#toldTo = undefined;
         if (this.#fitting !== undefined) told?.setRowFit?.(undefined);
     }
 
-    // The heights the source names, kept to what a grid can scroll where they were counted from its text (ADR-0872): a
-    // column dragged narrow over a very long result asks for more, and its rows then all stop at the lines there is room
-    // for, each saying it is cut, rather than the grid refusing to be drawn. Heights nobody counted are refused as they
-    // are (ADR-0870).
+    /** The heights the source names, kept to what a grid can scroll where they were counted from its text (ADR-0872): a
+     * column dragged narrow over a very long result asks for more, and its rows then all stop at the lines there is room
+     * for, each saying it is cut, rather than the grid refusing to be drawn. Heights nobody counted are refused as they
+     * are (ADR-0870). */
     rowHeights(): RowHeights | undefined {
         const named = this.#grid.state.rowHeights;
         const fitting = this.#fitting;
@@ -96,8 +96,8 @@ export class TextFit<Row> {
         return heights;
     }
 
-    // The heights of the Row Panels open now (ADR-0876). Their room is painted only where something fills it: a grid given
-    // no `rowPanel` would show the reader a gap that says nothing.
+    /** The heights of the Row Panels open now (ADR-0876). Their room is painted only where something fills it: a grid given
+     * no `rowPanel` would show the reader a gap that says nothing. */
     panelHeights(): RowHeights | undefined {
         const heights = this.#grid.state.rowPanelHeights;
         const [first] = heights === undefined || this.#grid.rowPanels.panel !== undefined ? [] : heights.runs();
@@ -105,8 +105,8 @@ export class TextFit<Row> {
         return heights;
     }
 
-    // The whole text of a cell painted cut or as `####`, or of a header whose label is cut, by the widths the grid decides
-    // both from, never by a measurement (ADR-0016, ADR-0021): an estimate errs wide, so a text that is cut is never missed.
+    /** The whole text of a cell painted cut or as `####`, or of a header whose label is cut, by the widths the grid decides
+     * both from, never by a measurement (ADR-0016, ADR-0021): an estimate errs wide, so a text that is cut is never missed. */
     cutText(target: CellPosition | { readonly header: number }): string | undefined {
         if ('header' in target) {
             const column = this.#grid.options.columns[target.header];

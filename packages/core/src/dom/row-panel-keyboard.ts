@@ -26,15 +26,15 @@ export class RowPanelKeyboard<Row> {
         this.#grid = grid;
     }
 
-    // The row whose panel the keyboard is to go into once it is painted, or none.
+    /** The row whose panel the keyboard is to go into once it is painted, or none. */
     get awaited(): number | undefined {
         return this.#owed?.row;
     }
 
-    // F6 with the Focus on a row whose panel is open (ADR-0876 section 6): the row is brought into view, and the pass that
-    // paints its panel puts the keyboard there, the inputs made meanwhile waiting for it (ADR-0240). A row not yet in hand is
-    // brought into view and no more: what a key typed after this one does would otherwise hang on when the row comes. Answers
-    // whether the key was the grid's.
+    /** F6 with the Focus on a row whose panel is open (ADR-0876 section 6): the row is brought into view, and the pass that
+     * paints its panel puts the keyboard there, the inputs made meanwhile waiting for it (ADR-0240). A row not yet in hand is
+     * brought into view and no more: what a key typed after this one does would otherwise hang on when the row comes. Answers
+     * whether the key was the grid's. */
     enter(): boolean {
         this.#grid.kept.reconcile();
         const focus = this.#grid.kept.selection.focus;
@@ -48,10 +48,10 @@ export class RowPanelKeyboard<Row> {
         return true;
     }
 
-    // The pass that F6 asked for has painted the panel: its first control takes the keyboard, or the panel itself where it has
-    // none, and the arrows then scroll it. The browser brings what takes it into view, below the row, which was. Content a
-    // framework still renders is waited for, the panel holding the keyboard. Rows that moved before the pass take the request
-    // with them. Whatever came of it, the inputs held since F6 are taken then.
+    /** The pass that F6 asked for has painted the panel: its first control takes the keyboard, or the panel itself where it has
+     * none, and the arrows then scroll it. The browser brings what takes it into view, below the row, which was. Content a
+     * framework still renders is waited for, the panel holding the keyboard. Rows that moved before the pass take the request
+     * with them. Whatever came of it, the inputs held since F6 are taken then. */
     enterOwed(): void {
         const owed = this.#owed;
         if (owed === undefined) return;
@@ -79,7 +79,7 @@ export class RowPanelKeyboard<Row> {
         void enter();
     }
 
-    // The keyboard comes back from the panel under a row: to the Focus on that row, in the column it was in (ADR-0876).
+    /** The keyboard comes back from the panel under a row: to the Focus on that row, in the column it was in (ADR-0876). */
     leave(row: number): void {
         this.#grid.kept.reconcile();
         const focus = this.#grid.kept.selection.focus;

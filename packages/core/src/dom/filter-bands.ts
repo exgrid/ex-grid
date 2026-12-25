@@ -66,7 +66,7 @@ export class FilterBands<Row> {
         });
     }
 
-    // Hands the source its Filter with a Search of the words over the columns shown.
+    /** Hands the source its Filter with a Search of the words over the columns shown. */
     search(text: string): void {
         if (typeof text !== 'string') throw new TypeError('search is handed the text to search the rows for.');
         const searched = searchWords(text).length > 0;
@@ -79,22 +79,22 @@ export class FilterBands<Row> {
         this.#grid.invalidate();
     }
 
-    // Whether something of these is still to come: words typed and not asked for yet, or a field owed the keyboard.
+    /** Whether something of these is still to come: words typed and not asked for yet, or a field owed the keyboard. */
     get waits(): boolean {
         return this.#searchBox.waiting || this.#filterRow.waiting || this.#fieldOwed !== undefined;
     }
 
-    // Whether an element is the Search Box's field, the conditions' button or one of the Filter Row's fields.
+    /** Whether an element is the Search Box's field, the conditions' button or one of the Filter Row's fields. */
     owns(target: EventTarget | null): boolean {
         return target !== null && (target === this.#searchBox.field || target === this.#builderBand.button || this.#filterRow.owns(target));
     }
 
-    // The Filter Row's element, a row the grid element owns while it stands.
+    /** The Filter Row's element, a row the grid element owns while it stands. */
     get rowElement(): HTMLElement {
         return this.#filterRow.element;
     }
 
-    // The bands above the header: the Search Box, and the conditions across columns.
+    /** The bands above the header: the Search Box, and the conditions across columns. */
     paint(): void {
         this.#paintSearchBox();
         this.#paintBuilder();
@@ -106,12 +106,12 @@ export class FilterBands<Row> {
         this.#filterRow.dispose();
     }
 
-    // The columns a Search of the grid's own names: those shown that the source may be asked about.
+    /** The columns a Search of the grid's own names: those shown that the source may be asked about. */
     get searched(): readonly string[] {
         return searchedColumnsOf(this.#grid.options.columns);
     }
 
-    // The Filter Row's fields stand over the columns the header paints, and show each column's condition in force (ADR-0853).
+    /** The Filter Row's fields stand over the columns the header paints, and show each column's condition in force (ADR-0853). */
     paintRow(): void {
         const row = this.#filterRow;
         if (!this.#grid.options.showFilterRow) {

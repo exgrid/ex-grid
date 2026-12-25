@@ -24,10 +24,10 @@ export class Pastes<Row> {
         this.#grid = grid;
     }
 
-    // The Context Menu's Paste (ADR-0700 section 5): the clipboard read by the asynchronous route, started now, in the
-    // tap or click that chose it, and pasted as Ctrl+V pastes it. Its answer takes the command's place in the Input
-    // Order, so what is typed meanwhile is taken against what the paste left. A read the browser refuses is a paste
-    // refused as unreadable.
+    /** The Context Menu's Paste (ADR-0700 section 5): the clipboard read by the asynchronous route, started now, in the
+     * tap or click that chose it, and pasted as Ctrl+V pastes it. Its answer takes the command's place in the Input
+     * Order, so what is typed meanwhile is taken against what the paste left. A read the browser refuses is a paste
+     * refused as unreadable. */
     command(): Promise<void> {
         return this.#grid.reports.readClipboard(this.#grid.root).then(read => {
             if (this.#grid.destroyed) return;
@@ -39,10 +39,10 @@ export class Pastes<Row> {
         });
     }
 
-    // A paste the browser's command fired on the root (ADR-0014). The flavours are readable only inside the
-    // event, so both are read here; past the byte cap the paste is refused whole, and a clipboard holding
-    // nothing tabular is no paste at all. The default is prevented either way: pasting into an element that
-    // is not editable does nothing, and must not start doing something later.
+    /** A paste the browser's command fired on the root (ADR-0014). The flavours are readable only inside the
+     * event, so both are read here; past the byte cap the paste is refused whole, and a clipboard holding
+     * nothing tabular is no paste at all. The default is prevented either way: pasting into an element that
+     * is not editable does nothing, and must not start doing something later. */
     readonly onPaste = (event: ClipboardEvent): void => {
         // Only when the grid itself holds the keyboard, on its root or its Keyboard Field: a control inside the
         // grid, the Cell Editor among them, keeps its own clipboard (ADR-0080).
@@ -56,7 +56,7 @@ export class Pastes<Row> {
         this.flavours(data.getData('text/plain'), data.getData('text/html'));
     };
 
-    // A paste's two flavours, read in its event, or kept from it while a commit was pending (ADR-0380).
+    /** A paste's two flavours, read in its event, or kept from it while a commit was pending (ADR-0380). */
     flavours(text: string, html: string): void {
         if (exceedsUtf8([text, html], this.#grid.options.pasteByteCap)) {
             this.#grid.live.refuse({ kind: 'paste', reason: 'tooLarge' });

@@ -66,8 +66,8 @@ export class SelectionPainter<Row> {
         };
     }
 
-    // The Selection Handle where it is painted (ADR-0045 Q6/Q17, ADR-0700): while touch is the presentation, with no edit
-    // open, on a Selection of one range that is not every cell.
+    /** The Selection Handle where it is painted (ADR-0045 Q6/Q17, ADR-0700): while touch is the presentation, with no edit
+     * open, on a Selection of one range that is not every cell. */
     selectionHandle(): { readonly range: SelectionRange; readonly corner: SelectionHandleCorner } | undefined {
         // A Fill by touch stands its handle on the preview's far corner instead (ADR-0700 section 11).
         const fill = this.#grid.fillHandle.preview;
@@ -81,8 +81,8 @@ export class SelectionPainter<Row> {
         return !this.#grid.touch.handles || this.#grid.editor.open !== undefined ? undefined : selectionHandleAt(this.#grid.kept.selection, this.#grid.extent);
     }
 
-    // The selection layers' rectangles over the painted rows, written only when they changed. The layers
-    // the Viewport holds first, in order.
+    /** The selection layers' rectangles over the painted rows, written only when they changed. The layers
+     * the Viewport holds first, in order. */
     paint(): readonly HTMLElement[] {
         const visible = this.#grid.scroll.visible;
         const geometry = this.#grid.scroll.geometry;
@@ -114,7 +114,7 @@ export class SelectionPainter<Row> {
         return this.#grid.places.readableEdge(visible, geometry);
     }
 
-    // Whether an element is one of the layers painted here, which come and go without any cell being painted.
+    /** Whether an element is one of the layers painted here, which come and go without any cell being painted. */
     isLayer(node: ChildNode): boolean {
         return [this.#own, ...this.#grid.bands.all].some(({ shadeLayer, pinnedLayer, selectionLayer, rowMarkLayer }) =>
             node === shadeLayer || node === pinnedLayer || node === selectionLayer || node === rowMarkLayer);
@@ -242,9 +242,9 @@ export class SelectionPainter<Row> {
         return [pinnedLayer, selectionLayer];
     }
 
-    // A band's selection layers (ADR-0600): the same rectangles over the rows it holds, cut to them by the band. Its
-    // first row's top edge meets the header as the first row's does at the top of the result, a held row's under
-    // another band meets that band (ADR-0711), and a bottom band's meets nothing.
+    /** A band's selection layers (ADR-0600): the same rectangles over the rows it holds, cut to them by the band. Its
+     * first row's top edge meets the header as the first row's does at the top of the result, a held row's under
+     * another band meets that band (ADR-0711), and a bottom band's meets nothing. */
     paintBand(band: RowBand, held: RowRange): readonly HTMLElement[] {
         const geometry = this.#grid.scroll.geometry;
         const handle = this.#grid.fillHandle.stands();
@@ -277,8 +277,8 @@ export class SelectionPainter<Row> {
         });
     }
 
-    // The rows the Heading Mark marks, made once per Selection and extent, or none while no Row Headings stand
-    // (ADR-0008, 2026-10-13).
+    /** The rows the Heading Mark marks, made once per Selection and extent, or none while no Row Headings stand
+     * (ADR-0008, 2026-10-13). */
     headingMarks(): RowHeadingMarks | undefined {
         if (this.#grid.rowHeadings.style === undefined) return undefined;
         const { extent } = this.#grid;
@@ -292,12 +292,12 @@ export class SelectionPainter<Row> {
         return marks;
     }
 
-    // The Heading Mark over the Row Headings of the scrolling rows.
+    /** The Heading Mark over the Row Headings of the scrolling rows. */
     paintRowMarks(): readonly HTMLElement[] {
         return this.#paintMarks(this.#own, this.#grid.scroll.visible);
     }
 
-    // A band's Heading Mark over its Row Headings (ADR-0600).
+    /** A band's Heading Mark over its Row Headings (ADR-0600). */
     paintBandRowMarks(band: RowBand, held: RowRange): readonly HTMLElement[] {
         return this.#paintMarks(band, held);
     }

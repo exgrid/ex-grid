@@ -29,8 +29,8 @@ export class GridFonts<Row> {
         this.#grid = grid;
     }
 
-    // The Measured Font of `key` in the grid's document (ADR-0630 section 2): the ledger's, read once per document, and
-    // read again once for a report of a face that loaded while the options are taken again for it.
+    /** The Measured Font of `key` in the grid's document (ADR-0630 section 2): the ledger's, read once per document, and
+     * read again once for a report of a face that loaded while the options are taken again for it. */
     measured(key: FontKey, weight?: CellWeight): MeasuredFont {
         const ledger = FontLedger.of(this.#grid.root.ownerDocument);
         const read = (): FontReading => this.#grid.reports.readFont(this.#grid.root, key, weight);
@@ -39,15 +39,15 @@ export class GridFonts<Row> {
         return report === undefined ? ledger.measured(key, read, settled, weight) : ledger.measuredAfter(key, report.cause, read, settled, weight);
     }
 
-    // The font wrapped text is broken by, heard from the moment it is read: at once where the grid's options are taken
-    // already, and as they are where it was read to take them.
+    /** The font wrapped text is broken by, heard from the moment it is read: at once where the grid's options are taken
+     * already, and as they are where it was read to take them. */
     measuredLine(key: FontKey): MeasuredFont {
         const font = this.measured(key);
         if (key === this.#lineKey) this.#alsoHear({ key });
         return font;
     }
 
-    // The font a cell names, read for its weight alone and heard from then on (ADR-0875).
+    /** The font a cell names, read for its weight alone and heard from then on (ADR-0875). */
     readonly measuredCell = (key: FontKey, weight: CellWeight): MeasuredFont => {
         const font = this.measured(key, weight);
         const heard = { key, weight };
@@ -56,13 +56,13 @@ export class GridFonts<Row> {
         return font;
     };
 
-    // The options were taken: the fonts they and the cells name are heard from here on.
+    /** The options were taken: the fonts they and the cells name are heard from here on. */
     hearOf(taken: TakenOptions<Row>): void {
         this.#lineKey = taken.lineFont?.key;
         this.#hear(this.#heardOf(taken));
     }
 
-    // The grid goes, and hears no font any more.
+    /** The grid goes, and hears no font any more. */
     forget(): void {
         this.#hear([]);
     }

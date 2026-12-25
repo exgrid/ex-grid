@@ -56,8 +56,8 @@ export class UserWrites<Row> {
         this.#grid = grid;
     }
 
-    // Notes a write as it is raised, before the Consumer hears it: the cells of it the Window holds, the
-    // painted rows first, as far as the bound.
+    /** Notes a write as it is raised, before the Consumer hears it: the cells of it the Window holds, the
+     * painted rows first, as far as the bound. */
     note(targets: readonly SelectionRange[]): UserWrite {
         const write: UserWrite = {
             source: this.#grid.source, sequence: this.#grid.sequence(), columnNames: this.#grid.kept.columnNames, cells: new Map(), cellCount: 0,
@@ -99,17 +99,17 @@ export class UserWrites<Row> {
         }
     }
 
-    // The unsettled writes of the user's own over a cell an editor opens on, under the source, the order and
-    // the columns now.
+    /** The unsettled writes of the user's own over a cell an editor opens on, under the source, the order and
+     * the columns now. */
     over(at: CellPosition): Set<UserWrite> {
         const sequence = this.#grid.sequence();
         return new Set(this.#kept.filter(write => write.source === this.#grid.source && write.sequence === sequence
             && sameItems(write.columnNames, this.#grid.kept.columnNames) && write.cells.get(at.row)?.has(at.column) === true));
     }
 
-    // A write's handler is done (D1, D5), after the source put out what it gathered. One refused, or whose
-    // handler threw, is taken back: nothing says it wrote. An accepted one settles now if a new Window was
-    // taken in since it was raised, and otherwise with the first one taken in after this.
+    /** A write's handler is done (D1, D5), after the source put out what it gathered. One refused, or whose
+     * handler threw, is taken back: nothing says it wrote. An accepted one settles now if a new Window was
+     * taken in since it was raised, and otherwise with the first one taken in after this. */
     answered(write: UserWrite, refused: boolean): void {
         const kept = this.#kept.indexOf(write);
         if (refused) {
@@ -123,10 +123,10 @@ export class UserWrites<Row> {
         this.#grid.editedRow.awaitNoMore(write, true);
     }
 
-    // The user's own writes against the Window just taken in (D1). Under another source or another order a
-    // write's positions name other rows, and it goes. A new Window lets go of the cells whose rows it no
-    // longer holds, and is the one a write waits for: one whose handler has returned settles. The same
-    // Window again settles nothing.
+    /** The user's own writes against the Window just taken in (D1). Under another source or another order a
+     * write's positions name other rows, and it goes. A new Window lets go of the cells whose rows it no
+     * longer holds, and is the one a write waits for: one whose handler has returned settles. The same
+     * Window again settles nothing. */
     takenIn(previous: readonly Row[], previousStart: number): void {
         if (this.#kept.length === 0) return;
         const { window, windowStart } = this.#grid.state;

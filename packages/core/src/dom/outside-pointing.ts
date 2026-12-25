@@ -70,12 +70,12 @@ export class OutsidePointing<Row> {
         this.#grid = grid;
     }
 
-    // Whether the grid is pointed at now: declared so, and holding no open edit of its own, which a press goes to.
+    /** Whether the grid is pointed at now: declared so, and holding no open edit of its own, which a press goes to. */
     now(): boolean {
         return this.#declared?.isPointedAt === true && this.#grid.editor.open === undefined;
     }
 
-    // Hears the declaration passed, and answers its steps; stops hearing one no longer passed.
+    /** Hears the declaration passed, and answers its steps; stops hearing one no longer passed. */
     bind(declared: GridPointedAt<Row> | undefined): void {
         if (declared === this.#declared) return;
         this.#stop?.();
@@ -90,21 +90,21 @@ export class OutsidePointing<Row> {
         };
     }
 
-    // Takes a press on the rows where the grid is pointed at. Whether it did: one it leaves is the grid's own.
+    /** Takes a press on the rows where the grid is pointed at. Whether it did: one it leaves is the grid's own. */
     takesRowsPress(event: MouseEvent): boolean {
         this.#pressTaken = this.now();
         if (this.#pressTaken) this.#handOverOnRows(event);
         return this.#pressTaken;
     }
 
-    // The same for a press on the header.
+    /** The same for a press on the header. */
     takesHeaderPress(event: MouseEvent): boolean {
         this.#pressTaken = this.now();
         if (this.#pressTaken) this.#handOverOnHeader(event);
         return this.#pressTaken;
     }
 
-    // Takes a move made while a press handed over is held. Whether it did: none is held otherwise.
+    /** Takes a move made while a press handed over is held. Whether it did: none is held otherwise. */
     takesMove(event: MouseEvent): boolean {
         const drag = this.#drag;
         if (drag === undefined) return false;
@@ -112,7 +112,7 @@ export class OutsidePointing<Row> {
         return true;
     }
 
-    // The press handed over is held no more, or its drag was handed over.
+    /** The press handed over is held no more, or its drag was handed over. */
     endDrag(): void {
         this.#drag = undefined;
     }
@@ -188,8 +188,8 @@ export class OutsidePointing<Row> {
         this.#handOver(pointedAt, press);
     }
 
-    // Whether a click, a double click or a context menu on the rows or the header means nothing here: its press was
-    // handed over, or, a click no press came before, the grid is pointed at now.
+    /** Whether a click, a double click or a context menu on the rows or the header means nothing here: its press was
+     * handed over, or, a click no press came before, the grid is pointed at now. */
     tookPress(): boolean {
         return this.#pressTaken || this.now();
     }
@@ -320,10 +320,10 @@ export class OutsidePointing<Row> {
         return true;
     }
 
-    // The dashes the declaration asks for, as the range they are drawn over: the named column's body across all its
-    // rows, or its cell in the first painted row the declaration names. None for no dashes asked, a column the grid
-    // does not show, or a row that is not painted: the grid never scrolls to show one. The same range while it is.
-    // Asked again only when what it reads changed, since a row's dashes ask the Consumer about every painted row.
+    /** The dashes the declaration asks for, as the range they are drawn over: the named column's body across all its
+     * rows, or its cell in the first painted row the declaration names. None for no dashes asked, a column the grid
+     * does not show, or a row that is not painted: the grid never scrolls to show one. The same range while it is.
+     * Asked again only when what it reads changed, since a row's dashes ask the Consumer about every painted row. */
     dashes(): SelectionRange | undefined {
         const dashes = this.#declared?.dashes;
         const visible = this.#grid.scroll.visible;
@@ -349,7 +349,7 @@ export class OutsidePointing<Row> {
         return painted;
     }
 
-    // The columns outlined: the Consumer's own, then the declaration's, the same list while neither changed.
+    /** The columns outlined: the Consumer's own, then the declaration's, the same list while neither changed. */
     outlinedColumns(): readonly GridOutlinedColumn[] | undefined {
         const own = this.#grid.options.referenceOutlines.outlinedColumns;
         const declared = this.#declared?.outlinedColumns;

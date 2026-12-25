@@ -17,14 +17,14 @@ export class PointerPlace<Row> {
         this.#grid = grid;
     }
 
-    // Whether a press adds or takes out (ADR-0012): Ctrl, or Meta where Meta is Command; Shift outranks it.
+    /** Whether a press adds or takes out (ADR-0012): Ctrl, or Meta where Meta is Command; Shift outranks it. */
     toggles(event: MouseEvent): boolean {
         return !event.shiftKey && (event.ctrlKey || (event.metaKey && this.#grid.metaIsPrimary));
     }
 
-    // The column a press or a click on the header names, or none: the corner where the Headings meet names
-    // none, nor does the dead space past the last column, where columnAt would clamp for a drag, nor a Header
-    // Group's rectangle, which is not the leaf under it (ADR-0032).
+    /** The column a press or a click on the header names, or none: the corner where the Headings meet names
+     * none, nor does the dead space past the last column, where columnAt would clamp for a drag, nor a Header
+     * Group's rectangle, which is not the leaf under it (ADR-0032). */
     headerColumnAt(event: MouseEvent): number | undefined {
         const column = this.columnUnderHeader(event);
         if (column === undefined) return undefined;
@@ -35,8 +35,8 @@ export class PointerPlace<Row> {
         return column;
     }
 
-    // The column under a press on the header, whatever tier it is in: none in the corner where the Headings
-    // meet, or past the last column, where columnAt would clamp for a drag.
+    /** The column under a press on the header, whatever tier it is in: none in the corner where the Headings
+     * meet, or past the last column, where columnAt would clamp for a drag. */
     columnUnderHeader(event: MouseEvent): number | undefined {
         const geometry = this.#grid.columnWidths.styles.geometry;
         const x = event.offsetX;
@@ -45,13 +45,13 @@ export class PointerPlace<Row> {
         return geometry.columnAt(x, this.#grid.scroll.leftPx);
     }
 
-    // Whether a pointer on the rows or the header is over the Row Headings' strip, which names no column (ADR-0050, item 1).
+    /** Whether a pointer on the rows or the header is over the Row Headings' strip, which names no column (ADR-0050, item 1). */
     inRowHeadings(at: { readonly offsetX: number }): boolean {
         return this.#grid.rowHeadings.style !== undefined && this.#grid.columnWidths.styles.geometry.isInLead(at.offsetX, this.#grid.scroll.leftPx);
     }
 
-    // Where a pointer on the Viewport stands in its readable box, down from the top of the rows, or none
-    // with no rows painted to read it against.
+    /** Where a pointer on the Viewport stands in its readable box, down from the top of the rows, or none
+     * with no rows painted to read it against. */
     viewportYOf(event: MouseEvent): number | undefined {
         const geometry = this.#grid.scroll.geometry;
         const visible = this.#grid.scroll.visible;
@@ -61,18 +61,18 @@ export class PointerPlace<Row> {
             : point.y + geometry.offsetPxOf(visible.start) - geometry.contentOffsetAt(this.#grid.scroll.topPx);
     }
 
-    // The cell under a pointer on the Viewport, by arithmetic on its offsets (ADR-0012): rows counted from
-    // the row painted first, columns from the content's left edge.
+    /** The cell under a pointer on the Viewport, by arithmetic on its offsets (ADR-0012): rows counted from
+     * the row painted first, columns from the content's left edge. */
     cellUnder(event: MouseEvent): CellPosition | undefined {
         const point = this.pointOf(event);
         return point === undefined ? undefined : this.cellAt(point.x, point.y);
     }
 
-    // Where a pointer event is, in offsets into the Viewport. A press on the scroll content itself is one the browser
-    // aimed before the grid had painted at a scroll it had not reported yet: GridPresses.onRootPress reads that scroll first, and
-    // the press is then read where it was made, from the content's own offsets, the scroll offset and the header band,
-    // as the Viewport's offsets would read it (ADR-0012, 2026-10-29 and 2026-12-14). Its place in the content is the
-    // browser's fact, not a measurement. Outside the readable box there is no cell to read.
+    /** Where a pointer event is, in offsets into the Viewport. A press on the scroll content itself is one the browser
+     * aimed before the grid had painted at a scroll it had not reported yet: GridPresses.onRootPress reads that scroll first, and
+     * the press is then read where it was made, from the content's own offsets, the scroll offset and the header band,
+     * as the Viewport's offsets would read it (ADR-0012, 2026-10-29 and 2026-12-14). Its place in the content is the
+     * browser's fact, not a measurement. Outside the readable box there is no cell to read. */
     pointOf(event: MouseEvent): { readonly x: number; readonly y: number } | undefined {
         if (event.target !== this.#grid.spacer) return { x: event.offsetX, y: event.offsetY };
         const geometry = this.#grid.scroll.geometry;
@@ -83,7 +83,7 @@ export class PointerPlace<Row> {
         return { x: event.offsetX, y: readable - geometry.offsetPxOf(visible.start) + geometry.contentOffsetAt(this.#grid.scroll.topPx) };
     }
 
-    // The cell at a pair of offsets into the Viewport, whose top edge is the first painted row's.
+    /** The cell at a pair of offsets into the Viewport, whose top edge is the first painted row's. */
     cellAt(x: number, y: number): CellPosition | undefined {
         const geometry = this.#grid.scroll.geometry;
         const visible = this.#grid.scroll.visible;

@@ -83,8 +83,8 @@ export class CellMessage<Row> {
         this.#slot = new ShownSlot('cellMessage', doc.createElement('span'));
     }
 
-    // The message an editor is held with, or the one a flagged cell says while no edit is open (ADR-0034): below
-    // its cell, never over the value it complains about, and only while that cell is painted.
+    /** The message an editor is held with, or the one a flagged cell says while no edit is open (ADR-0034): below
+     * its cell, never over the value it complains about, and only while that cell is painted. */
     paint(): void {
         const edit = this.#grid.editor.open;
         const geometry = this.#grid.scroll.geometry;
@@ -197,9 +197,9 @@ export class CellMessage<Row> {
         }
     }
 
-    // The Focus moved: a message open belongs to the cell left and goes at once, and the cell reached is asked
-    // about only once the Focus has stood on it for the delay, so a run of arrows across flagged cells asks
-    // nothing. Until the delay has run the grid is not settled: whether a message opens is known only then.
+    /** The Focus moved: a message open belongs to the cell left and goes at once, and the cell reached is asked
+     * about only once the Focus has stood on it for the delay, so a run of arrows across flagged cells asks
+     * nothing. Until the delay has run the grid is not settled: whether a message opens is known only then. */
     focusMoved(target: CellPosition | undefined): void {
         if (this.close()) this.#grid.invalidate();
         this.#cancelDelay?.();
@@ -269,29 +269,29 @@ export class CellMessage<Row> {
         return this.#grid.inHand.at(settled.cell.row)?.row === settled.row && this.#grid.options.columns[settled.cell.column]?.column.name === settled.column;
     }
 
-    // Rows or columns read again under the cell settled on (ADR-0034's note of 2026-12-09): it is asked about what it
-    // holds now, at once, since the Focus or the pointer has already stood there for the delay. So what a user or a
-    // script reads under a Focus that did not move never depends on when a read landed (issue #587). Asked once for
-    // each row or column that comes to stand there, in the pass that paints it and before its paint.
+    /** Rows or columns read again under the cell settled on (ADR-0034's note of 2026-12-09): it is asked about what it
+     * holds now, at once, since the Focus or the pointer has already stood there for the delay. So what a user or a
+     * script reads under a Focus that did not move never depends on when a read landed (issue #587). Asked once for
+     * each row or column that comes to stand there, in the pass that paints it and before its paint. */
     follow(): void {
         const settled = this.#settled;
         if (settled === undefined || this.#isCurrent(settled)) return;
         this.#ask(settled.cell);
     }
 
-    // Whether a message was open, or asked about, which it no longer is.
+    /** Whether a message was open, or asked about, which it no longer is. */
     close(): boolean {
         const settled = this.#settled;
         this.#settled = undefined;
         return settled !== undefined && (settled.text !== undefined || settled.awaited);
     }
 
-    // A drag has ended. A cell settled on is not asked mid-drag: read again meanwhile, it is asked in the pass this brings.
+    /** A drag has ended. A cell settled on is not asked mid-drag: read again meanwhile, it is asked in the pass this brings. */
     dragEnded(): void {
         if (this.#settled !== undefined) this.#grid.invalidate();
     }
 
-    // The options were taken, `was` those before them.
+    /** The options were taken, `was` those before them. */
     optionsTaken(was: TakenOptions<Row> | undefined): void {
         // The pointer is heard for a rest while its cell's whole text may be shown, or somebody asks why (ADR-0021's fifth entry).
         const taken = this.#grid.options;
@@ -327,8 +327,8 @@ export class CellMessage<Row> {
         }
     }
 
-    // Whether a message is still waited for, the Focus's delay or the Consumer's answer, which the grid is not settled
-    // without (ADR-0220).
+    /** Whether a message is still waited for, the Focus's delay or the Consumer's answer, which the grid is not settled
+     * without (ADR-0220). */
     get owed(): boolean {
         return this.#cancelDelay !== undefined || this.#settled?.awaited === true;
     }
@@ -442,7 +442,7 @@ export class CellMessage<Row> {
         this.#stopEscape = () => { doc.removeEventListener('keydown', heard, true); };
     }
 
-    // The grid goes: nothing is waited for or heard any more, and a Chrome's contents of the message go with it.
+    /** The grid goes: nothing is waited for or heard any more, and a Chrome's contents of the message go with it. */
     dispose(): void {
         this.#hearEscape(false);
         this.#cancelDelay?.();

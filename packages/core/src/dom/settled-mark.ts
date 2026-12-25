@@ -23,9 +23,9 @@ export class SettledMark<Row> {
         this.#grid = grid;
     }
 
-    // Settled while nothing is owed: no pass, no fling's settle, no announcement, no reveal's repaint and
-    // no page follow, and the browser has told the box and the ceiling (ADR-0220). A follow armed while the box
-    // holds no row waits on the browser to grow the box, which nothing the grid does brings, so it is not owed.
+    /** Settled while nothing is owed: no pass, no fling's settle, no announcement, no reveal's repaint and
+     * no page follow, and the browser has told the box and the ceiling (ADR-0220). A follow armed while the box
+     * holds no row waits on the browser to grow the box, which nothing the grid does brings, so it is not owed. */
     look(): void {
         this.show(!this.#grid.passOwed && !this.#grid.scroll.owes && !this.#grid.layoutTold.owed && !this.#grid.live.owes && !this.#grid.filterBands.waits
             && !this.#grid.reveals.underWay && !this.#grid.copies.writing && !this.#grid.popovers.fetching
@@ -39,7 +39,7 @@ export class SettledMark<Row> {
         this.#grid.root.toggleAttribute('data-ex-settled', settled);
     }
 
-    // Holds the mark until the answer is called, once.
+    /** Holds the mark until the answer is called, once. */
     hold(): () => void {
         this.#holds += 1;
         this.show(false);
@@ -54,17 +54,17 @@ export class SettledMark<Row> {
         };
     }
 
-    // What waited for the slots' contents waits no more: they stand, or the grid goes.
+    /** What waited for the slots' contents waits no more: they stand, or the grid goes. */
     tellDrawn(): void {
         for (const drawn of this.#waiting.splice(0)) drawn();
     }
 
-    // Whether a Framework Adapter still owes the page a slot's contents, drawn a round trip away (ADR-0410 section 5).
+    /** Whether a Framework Adapter still owes the page a slot's contents, drawn a round trip away (ADR-0410 section 5). */
     get slotsOwed(): boolean {
         return this.#holds > 0;
     }
 
-    // Answers once every slot's contents a Framework Adapter owes the page stand (ADR-0410 section 5), or the grid goes.
+    /** Answers once every slot's contents a Framework Adapter owes the page stand (ADR-0410 section 5), or the grid goes. */
     slotsDrawn(): Promise<void> {
         return new Promise(resolve => {
             if (this.#holds === 0 || this.#grid.destroyed) resolve();

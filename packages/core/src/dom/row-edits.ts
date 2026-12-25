@@ -100,8 +100,8 @@ export class RowEdits<Row> {
         else answered();
     }
 
-    // As the grid takes in rows: once those the Consumer's answer left are among them, the Focus has its place, except where
-    // the columns moved with them. `was` is the Selection before they came.
+    /** As the grid takes in rows: once those the Consumer's answer left are among them, the Focus has its place, except where
+     * the columns moved with them. `was` is the Selection before they came. */
     takenIn(was: Selection, columnsMoved: boolean): void {
         const placed = this.#placed;
         if (placed === undefined || !this.#arrived(placed)) return;

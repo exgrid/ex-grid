@@ -23,8 +23,8 @@ export class HeaderPresses<Row> {
         this.#grid = grid;
     }
 
-    // A press on the header. The click sorts on a plain grid, so the press selects nothing until the
-    // pointer reaches another column; released where it was pressed, it is a click (ADR-0012, 2026-09-29).
+    /** A press on the header. The click sorts on a plain grid, so the press selects nothing until the
+     * pointer reaches another column; released where it was pressed, it is a click (ADR-0012, 2026-09-29). */
     readonly onPress = (event: MouseEvent): void => {
         this.#grid.inputOrder.count();
         this.#grid.invalidate();
@@ -76,14 +76,14 @@ export class HeaderPresses<Row> {
         this.#grid.headings.pressColumn(event, column);
     };
 
-    // The click that ends a gesture on the header is its tail, which has been answered: it sorts nothing.
+    /** The click that ends a gesture on the header is its tail, which has been answered: it sorts nothing. */
     consumeClick(): void {
         this.#gestureConsumedClick = true;
     }
 
-    // Clicking a column header sorts, and never selects the column; Shift+click selects whole columns and
-    // Ctrl+click adds or takes one out, and neither sorts (ADR-0012). What the Sort does to the rows is the
-    // source's (ADR-0001, ADR-0011).
+    /** Clicking a column header sorts, and never selects the column; Shift+click selects whole columns and
+     * Ctrl+click adds or takes one out, and neither sorts (ADR-0012). What the Sort does to the rows is the
+     * source's (ADR-0001, ADR-0011). */
     readonly onClick = (event: MouseEvent): void => {
         this.#grid.inputOrder.count();
         this.#grid.invalidate();
@@ -153,9 +153,9 @@ export class HeaderPresses<Row> {
         this.#grid.source.setSorts(nextSort(this.#grid.state.sorts, declared.name));
     };
 
-    // A double click on a grip is Size to fit (ADR-0016, FN-12a): each column it acts on is fixed at its
-    // header's need and every value the grid holds, not only the painted rows, or a column fitted a moment ago
-    // shows #### a few rows down; bounded by the declaration.
+    /** A double click on a grip is Size to fit (ADR-0016, FN-12a): each column it acts on is fixed at its
+     * header's need and every value the grid holds, not only the painted rows, or a column fitted a moment ago
+     * shows #### a few rows down; bounded by the declaration. */
     readonly onDoubleClick = (event: MouseEvent): void => {
         const part = this.#grid.header.partAt(event.target);
         const heard = this.#grid.options.onColumnWidthChanged;

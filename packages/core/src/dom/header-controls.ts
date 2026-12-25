@@ -18,8 +18,8 @@ export class HeaderControls<Row> {
         this.#grid = grid;
     }
 
-    // A Header Group's toggle pressed, or its key typed, in its turn (ADR-0400 sections 1 and 5): the opposite of what
-    // the group shows now is notified, and the Focus remembered for the push that answers it. Nothing on screen changes.
+    /** A Header Group's toggle pressed, or its key typed, in its turn (ADR-0400 sections 1 and 5): the opposite of what
+     * the group shows now is notified, and the Focus remembered for the push that answers it. Nothing on screen changes. */
     toggleGroup(group: HeaderGroup): void {
         const heard = defined(this.#grid.options.onHeaderGroupToggled, 'the toggle\'s onHeaderGroupToggled');
         this.#grid.kept.reconcile();
@@ -29,12 +29,12 @@ export class HeaderControls<Row> {
         heard(toggle);
     }
 
-    // The Header Button at a place, as the Consumer declares it now (ADR-0911).
+    /** The Header Button at a place, as the Consumer declares it now (ADR-0911). */
     buttonAt(place: GridHeaderPlace): GridHeaderButton | undefined {
         return checkedHeaderButton(this.#grid.options.headerButton?.(Object.freeze(place)));
     }
 
-    // The header of the Focus's column, where it carries a Header Button; none while the header is hidden.
+    /** The header of the Focus's column, where it carries a Header Button; none while the header is hidden. */
     placeAtFocus(): GridHeaderPlace | undefined {
         this.#grid.kept.reconcile();
         const focus = this.#grid.kept.selection.focus;
@@ -43,7 +43,7 @@ export class HeaderControls<Row> {
         return this.buttonAt(place) === undefined ? undefined : place;
     }
 
-    // A Header Button pressed (ADR-0911): heard for the header as it stands now, or nothing once it has gone or carries none.
+    /** A Header Button pressed (ADR-0911): heard for the header as it stands now, or nothing once it has gone or carries none. */
     press(place: GridHeaderPlace): void {
         if (this.#grid.pointed.now()) return;
         const box = this.#boxPx(place);

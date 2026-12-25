@@ -28,8 +28,8 @@ export class WriteGate<Row> {
         this.#grid = grid;
     }
 
-    // Everything `write` writes is one step of the history, where it has a way to say so. What a Consumer's own history
-    // does with it is its own; that the handler ran is not.
+    /** Everything `write` writes is one step of the history, where it has a way to say so. What a Consumer's own history
+     * does with it is its own; that the handler ran is not. */
     asOneStep<T>(write: () => T): T {
         const history = this.#grid.options.history;
         if (history?.asOneStep === undefined) return write();
@@ -47,8 +47,8 @@ export class WriteGate<Row> {
         return written.answer;
     }
 
-    // Raises a paste's or a fill's intent, which `hear` hands to the Consumer: a write of the user's own over `targets` from
-    // here on (ADR-0142, D1). `landed` runs once the Consumer has answered, now or later, refused or not.
+    /** Raises a paste's or a fill's intent, which `hear` hands to the Consumer: a write of the user's own over `targets` from
+     * here on (ADR-0142, D1). `landed` runs once the Consumer has answered, now or later, refused or not. */
     raise(intent: GridPasteIntent | GridFillIntent, controller: AbortController, targets: readonly SelectionRange[], hear: () => unknown, landed: () => void): void {
         const written = this.#grid.userWrites.note(targets);
         const answer = this.hear(hear, failed => { this.answered(intent, written, failed); });
@@ -56,9 +56,9 @@ export class WriteGate<Row> {
         else this.pend(answer, intent, controller, written, landed);
     }
 
-    // A Consumer's handler heard (ADR-0142, ADR-0380 section 2): answered now, `answered` ends the time to refuse in
-    // at once, told whether the handler threw; answered with a promise, that is handed back, and the caller ends it
-    // once the promise settles.
+    /** A Consumer's handler heard (ADR-0142, ADR-0380 section 2): answered now, `answered` ends the time to refuse in
+     * at once, told whether the handler threw; answered with a promise, that is handed back, and the caller ends it
+     * once the promise settles. */
     hear(hear: () => unknown, answered: (failed: boolean) => void): PromiseLike<unknown> | undefined {
         let answer: unknown;
         let returned = false;
@@ -71,17 +71,17 @@ export class WriteGate<Row> {
         return isThenable(answer) ? answer : undefined;
     }
 
-    // The Consumer has answered an Edit Intent, a paste intent or a fill intent: the time to refuse in ends, what the source gathered
-    // while it wrote is put out (D5), and the user's write is taken back where it was refused, cancelled or its handler
-    // failed.
+    /** The Consumer has answered an Edit Intent, a paste intent or a fill intent: the time to refuse in ends, what the source gathered
+     * while it wrote is put out (D5), and the user's write is taken back where it was refused, cancelled or its handler
+     * failed. */
     answered(intent: { seal(): void; readonly refused: boolean }, written: UserWrite, failed: boolean): void {
         intent.seal();
         this.#grid.source.publishGathered?.();
         this.#grid.userWrites.answered(written, failed || intent.refused);
     }
 
-    // A paste's or a fill's intent answered later (ADR-0380 section 2): it is pending with no editor, and an Escape
-    // cancels it aloud. `landed` runs once the Consumer has answered, refused or not.
+    /** A paste's or a fill's intent answered later (ADR-0380 section 2): it is pending with no editor, and an Escape
+     * cancels it aloud. `landed` runs once the Consumer has answered, refused or not. */
     pend(
         answer: PromiseLike<unknown>, intent: GridPasteIntent | GridFillIntent, controller: AbortController, written: UserWrite, landed: () => void,
     ): void {
@@ -102,21 +102,21 @@ export class WriteGate<Row> {
         if (this.#grid.inputOrder.underWay) this.#grid.live.say(this.#grid.labelOf(pasteUnderWayId));
     }
 
-    // Whether a write key is the grid's: someone hears the write, and some column takes one.
+    /** Whether a write key is the grid's: someone hears the write, and some column takes one. */
     hasTaker(heard: ((intent: never) => unknown) | undefined): boolean {
         return heard !== undefined && this.#grid.options.columns.some(({ editable }) => editable);
     }
 
-    // Whether a write heard by `heard` may land in a column: declared Editable, and heard (ADR-0035).
+    /** Whether a write heard by `heard` may land in a column: declared Editable, and heard (ADR-0035). */
     columnTakes(column: number, heard: unknown): boolean {
         const columns = this.#grid.options.columns;
         return heard !== undefined && column >= 0 && column < columns.length && itemAt(columns, column).editable;
     }
 
-    // The Selection a write key is aimed at, judged on the newest rows the source holds (ADR-0142 D5). One the
-    // rows or the source took away since it was painted refuses the write aloud, never writing over rows the
-    // user did not select (ADR-0011); with nothing selected the key only places the Focus, as any first key
-    // does (ADR-0012). `undefined` once answered.
+    /** The Selection a write key is aimed at, judged on the newest rows the source holds (ADR-0142 D5). One the
+     * rows or the source took away since it was painted refuses the write aloud, never writing over rows the
+     * user did not select (ADR-0011); with nothing selected the key only places the Focus, as any first key
+     * does (ADR-0012). `undefined` once answered. */
     target(): Selection | undefined {
         this.#grid.source.publishGathered?.();
         this.#grid.kept.reconcile();
@@ -132,13 +132,13 @@ export class WriteGate<Row> {
         return undefined;
     }
 
-    // The last test of a write's gate (ADR-0520 sections 3 and 4): the cells of its planned target in the columns
-    // whose `editable` asks the row. `then` raises the write, and runs at once where no column of the target asks, or
-    // where the Window holds every row to ask and each answers yes. Rows beyond the Window are read from the source
-    // first, as a copy reads them (ADR-0005), and the write is pending meanwhile (ADR-0380 section 3): the inputs made
-    // behind it wait, and an Escape cancels it, said by `cancelled`. A cell whose row answers no refuses the write
-    // whole and is named; so do more cells to ask than a copy carries, and rows that could not all be had. `then`
-    // does not run for a write refused here.
+    /** The last test of a write's gate (ADR-0520 sections 3 and 4): the cells of its planned target in the columns
+     * whose `editable` asks the row. `then` raises the write, and runs at once where no column of the target asks, or
+     * where the Window holds every row to ask and each answers yes. Rows beyond the Window are read from the source
+     * first, as a copy reads them (ADR-0005), and the write is pending meanwhile (ADR-0380 section 3): the inputs made
+     * behind it wait, and an Escape cancels it, said by `cancelled`. A cell whose row answers no refuses the write
+     * whole and is named; so do more cells to ask than a copy carries, and rows that could not all be had. `then`
+     * does not run for a write refused here. */
     askRows(targets: readonly SelectionRange[], edit: OpenEdit<Row> | undefined, then: () => void, cancelled?: () => void): void {
         const columns = this.#grid.options.columns;
         const ask = targetRowsToAsk(targets, column => itemAt(columns, column).editableOf !== undefined);

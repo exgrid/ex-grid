@@ -336,7 +336,7 @@ function presentationOf<Row>(options: GridOptions<Row>, was: TakenOptions<Row> |
 // 2026-10-13).
 //
 // What a header needs is not charged here. A ▾ that comes or goes changes it, and so do the header's display and the
-// Filter's columns; it is charged where the grid lays its columns out (#chargeHeaders), which knows all three, and an Auto
+// Filter's columns; it is charged where the grid lays its columns out (`ColumnWidths`), which knows all three, and an Auto
 // width carried from here keeps what its values taught it (ADR-0016, ADR-0500, ADR-0502).
 function columnsOf<Row>(
     declared: readonly GridColumn<Row>[], metrics: GridMetrics, was: TakenOptions<Row> | undefined, widthsNow: readonly AutoWidth[],

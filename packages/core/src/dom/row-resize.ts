@@ -44,8 +44,8 @@ export class RowResize<Row> {
         this.#grid = grid;
     }
 
-    // A press on the grip of a Row Heading begins a resize, as a header's does (ADR-0016): applied on release, and never
-    // the heading's own press. Whether the press was a grip's.
+    /** A press on the grip of a Row Heading begins a resize, as a header's does (ADR-0016): applied on release, and never
+     * the heading's own press. Whether the press was a grip's. */
     begin(event: MouseEvent): boolean {
         const grip = event.target;
         if (!isA(grip, 'Element') || !this.#grips.has(grip)) return false;
@@ -64,8 +64,8 @@ export class RowResize<Row> {
         return true;
     }
 
-    // Where a press on a Row Heading's grip is, as the Viewport reads one beside it: its row, in the first column on
-    // screen, as a press on the heading itself. None where the press is not a grip's.
+    /** Where a press on a Row Heading's grip is, as the Viewport reads one beside it: its row, in the first column on
+     * screen, as a press on the heading itself. None where the press is not a grip's. */
     gripPoint(event: MouseEvent): { readonly at: CellPosition; readonly leftPx: number; readonly topPx: number } | undefined {
         const grip = event.target;
         const geometry = this.#grid.scroll.geometry;
@@ -76,7 +76,7 @@ export class RowResize<Row> {
         return { at: cellPosition(pressed.index, this.#grid.places.firstColumn), leftPx: event.offsetX, topPx: endPx - this.#grid.options.metrics.resizeGripWidthPx + event.offsetY };
     }
 
-    // The drag goes, and nothing is asked for.
+    /** The drag goes, and nothing is asked for. */
     end(): void {
         this.#gesture = undefined;
         this.#guide?.remove();
@@ -105,7 +105,7 @@ export class RowResize<Row> {
         this.hear(gesture.row, draggedRowHeightPx(gesture, event.clientY), gesture.against);
     };
 
-    // A double click on a grip asks for the height the row needs (ADR-0871). Whether it was a grip's.
+    /** A double click on a grip asks for the height the row needs (ADR-0871). Whether it was a grip's. */
     fit(event: MouseEvent): boolean {
         const grip = event.target;
         if (!isA(grip, 'Element') || !this.#grips.has(grip)) return false;
@@ -115,8 +115,8 @@ export class RowResize<Row> {
         return true;
     }
 
-    // The line where the dragged row would end, across the grid's box: painted beside the scroller as a message is, so
-    // it adds nothing to what scrolls, and placed in the pass, so it stays on its row as the rows scroll under it.
+    /** The line where the dragged row would end, across the grid's box: painted beside the scroller as a message is, so
+     * it adds nothing to what scrolls, and placed in the pass, so it stays on its row as the rows scroll under it. */
     paint(): void {
         const gesture = this.#gesture;
         if (gesture !== undefined && !this.#grid.stillUnder(gesture.against)) this.end();
@@ -140,7 +140,7 @@ export class RowResize<Row> {
             `top: ${ColumnGeometry.onDevicePixel(this.#grid.bandHeightPx + top, this.#grid.scroll.devicePixelRatio)}px; width: ${this.#grid.scroll.visibleWidthPx}px`));
     }
 
-    // The grip at a Row Heading's lower edge.
+    /** The grip at a Row Heading's lower edge. */
     grip(): HTMLElement {
         const grip = this.#grid.root.ownerDocument.createElement('div');
         grip.className = 'ex-row-resize-grip';
@@ -148,8 +148,8 @@ export class RowResize<Row> {
         return grip;
     }
 
-    // Row height… (ADR-0871): a column width's form for a row, its field holding the height it is painted at. It names the row by
-    // position, so it goes with the order it was opened under.
+    /** Row height… (ADR-0871): a column width's form for a row, its field holding the height it is painted at. It names the row by
+     * position, so it goes with the order it was opened under. */
     openForm(row: number, against: OrderTaken): void {
         const geometry = this.#grid.scroll.geometry;
         if (geometry === undefined || !this.#grid.stillUnder(against)) return;
@@ -169,9 +169,9 @@ export class RowResize<Row> {
         form.field.select();
     }
 
-    // The user's height for the row at `row`, or for every whole row selected where it is one of them, said once
-    // (ADR-0871): `undefined` is the height each needs. The rows move when the Consumer's source names their height. An
-    // order that moved since the row was named makes its position another row's, and nothing is said (ADR-0011).
+    /** The user's height for the row at `row`, or for every whole row selected where it is one of them, said once
+     * (ADR-0871): `undefined` is the height each needs. The rows move when the Consumer's source names their height. An
+     * order that moved since the row was named makes its position another row's, and nothing is said (ADR-0011). */
     hear(row: number, heightPx: number | undefined, against: OrderTaken): void {
         const heard = this.#grid.options.onRowHeightChanged;
         if (heard === undefined || !this.#grid.stillUnder(against)) return;

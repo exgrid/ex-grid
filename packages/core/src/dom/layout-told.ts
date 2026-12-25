@@ -20,19 +20,19 @@ export class LayoutTold<Row> {
         this.#grid = grid;
     }
 
-    // Whether the browser may yet tell another box for what was last laid out (ADR-0220).
+    /** Whether the browser may yet tell another box for what was last laid out (ADR-0220). */
     get owed(): boolean {
         return this.#cancel !== undefined;
     }
 
-    // The grid goes: nothing waits for the browser's next layout.
+    /** The grid goes: nothing waits for the browser's next layout. */
     giveUp(): void {
         this.#cancel?.();
     }
 
-    // A box or scroll content written may change the box the browser tells: content that comes to overflow shows a
-    // scrollbar, which takes its strip out of the Viewport (ADR-0013). Until the browser has laid it out and told
-    // any such change the grid is not settled: a reading taken before would see a band built again (ADR-0220).
+    /** A box or scroll content written may change the box the browser tells: content that comes to overflow shows a
+     * scrollbar, which takes its strip out of the Viewport (ADR-0013). Until the browser has laid it out and told
+     * any such change the grid is not settled: a reading taken before would see a band built again (ADR-0220). */
     look(): void {
         // The scroller's box alone: what it declares to a scroll of the browser's own (`CellPlaces.clearance`) changes none.
         const layout = `${this.#grid.root.getAttribute('style')}|${this.scrollerStyle}|${this.#grid.spacer.getAttribute('style')}|`
@@ -63,7 +63,7 @@ export class LayoutTold<Row> {
         }
     }
 
-    // The scroller's box as the options declare it, beside the bands above it (ADR-0013, ADR-0028).
+    /** The scroller's box as the options declare it, beside the bands above it (ADR-0013, ADR-0028). */
     get scrollerStyle(): string {
         const width = this.#grid.options.width;
         const height = this.#grid.options.height === 'stretch' ? 'stretch' : this.#grid.options.height - this.#grid.barPx;

@@ -53,8 +53,8 @@ export class ColumnDrag<Row> {
         this.#grid = grid;
     }
 
-    // The guide starts at the width the column declares, not the one painted on Device Pixels (ADR-0090): a
-    // resize reports the declared width moved by the drag, never a rounding the Consumer did not ask for.
+    /** The guide starts at the width the column declares, not the one painted on Device Pixels (ADR-0090): a
+     * resize reports the declared width moved by the drag, never a rounding the Consumer did not ask for. */
     beginResize(column: number, event: MouseEvent): void {
         const geometry = this.#grid.columnWidths.styles.geometry;
         const startWidthPx = geometry.declaredWidthPxOf(column);
@@ -62,8 +62,8 @@ export class ColumnDrag<Row> {
         this.#showLine('ex-resize-guide', guideLeftPx(geometry, column, startWidthPx, this.#grid.scroll.leftPx));
     }
 
-    // What a press grabs is the unit that moves (ADR-0032): the leaf under it, or the rectangle standing over it
-    // in a tier above. Nothing moves until the pointer passes the threshold, so a plain click stays a sort.
+    /** What a press grabs is the unit that moves (ADR-0032): the leaf under it, or the rectangle standing over it
+     * in a tier above. Nothing moves until the pointer passes the threshold, so a plain click stays a sort. */
     beginReorder(event: MouseEvent): void {
         const column = this.#grid.pointer.columnUnderHeader(event);
         if (column === undefined) return;
@@ -78,12 +78,12 @@ export class ColumnDrag<Row> {
         });
     }
 
-    // A chip of the Group Panel is dragged to another place in it (ADR-0862).
+    /** A chip of the Group Panel is dragged to another place in it (ADR-0862). */
     beginChip(name: string, event: MouseEvent): void {
         this.#begin({ kind: 'grouped', name, startClientX: event.clientX, place: undefined });
     }
 
-    // The column a drag holds that can go into the Group Panel, and the place it would take there while it is over it.
+    /** The column a drag holds that can go into the Group Panel, and the place it would take there while it is over it. */
     get held(): { readonly name: string | undefined; readonly place: GroupPanelPlace | undefined } {
         const gesture = this.#gesture;
         return gesture === undefined || gesture.kind === 'resize' ? { name: undefined, place: undefined } : { name: gesture.name, place: gesture.place };
@@ -224,7 +224,7 @@ export class ColumnDrag<Row> {
         this.#grid.invalidate();
     };
 
-    // The drag goes with what it paints, and nothing is reported.
+    /** The drag goes with what it paints, and nothing is reported. */
     end(): void {
         const over = this.#gesture !== undefined && this.#gesture.kind !== 'resize' && this.#gesture.place !== undefined;
         this.#gesture = undefined;
@@ -263,8 +263,8 @@ export class ColumnDrag<Row> {
         return sameItems(names, this.#grid.options.columns.map(({ column }) => column.name));
     }
 
-    // Resize by dragging or Move by dragging (ADR-0700 section 10): the column's handle stands in the header band until
-    // a drag of it ends, a contact anywhere else in the grid, or Escape.
+    /** Resize by dragging or Move by dragging (ADR-0700 section 10): the column's handle stands in the header band until
+     * a drag of it ends, a contact anywhere else in the grid, or Escape. */
     standHandle(kind: ColumnHandle['kind'], name: string): void {
         this.#dropHandle();
         const element = this.#grid.root.ownerDocument.createElement('div');
@@ -277,9 +277,9 @@ export class ColumnDrag<Row> {
         this.#grid.invalidate();
     }
 
-    // The handle stands in the header band, which sticks to the scroller's top: on the column's right edge for a resize,
-    // on its middle for a move, and under the finger's place while it is dragged. Placed from the geometry, never
-    // measured; a column gone takes the handle with it.
+    /** The handle stands in the header band, which sticks to the scroller's top: on the column's right edge for a resize,
+     * on its middle for a move, and under the finger's place while it is dragged. Placed from the geometry, never
+     * measured; a column gone takes the handle with it. */
     placeHandle(): void {
         const handle = this.#handle;
         if (handle === undefined) return;
@@ -336,7 +336,7 @@ export class ColumnDrag<Row> {
         handle.dragging = true;
     };
 
-    // A contact anywhere else in the grid takes a standing handle away (ADR-0700 section 10).
+    /** A contact anywhere else in the grid takes a standing handle away (ADR-0700 section 10). */
     contactAt(target: EventTarget | null): void {
         const handle = this.#handle;
         if (handle === undefined || target === handle.element || this.#gesture !== undefined) return;
@@ -344,7 +344,7 @@ export class ColumnDrag<Row> {
         this.#grid.invalidate();
     }
 
-    // Escape takes a standing handle away, and a drag of it applies nothing. Whether one stood.
+    /** Escape takes a standing handle away, and a drag of it applies nothing. Whether one stood. */
     cancelHandle(): boolean {
         if (this.#handle === undefined) return false;
         this.end();

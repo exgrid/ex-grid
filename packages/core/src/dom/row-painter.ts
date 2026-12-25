@@ -135,8 +135,8 @@ export class RowPainter<Row> {
         this.#grid = grid;
     }
 
-    // The rows of this pass: the scrolling ones, the Pinned Rows and the group rows held, each painted anew only where what it
-    // shows has changed (ADR-0003).
+    /** The rows of this pass: the scrolling ones, the Pinned Rows and the group rows held, each painted anew only where what it
+     * shows has changed (ADR-0003). */
     paint(topRows: RowRange | undefined, bottomRows: RowRange | undefined): PaintedRows<Row> {
         const visible = this.#grid.scroll.visible;
         const scrolling: HTMLElement[] = [];
@@ -343,17 +343,17 @@ export class RowPainter<Row> {
         return slice < 0 || slice >= window.length ? undefined : itemAt(window, slice);
     }
 
-    // The grid's stylesheets are its own, and go with it (ADR-0590).
+    /** The grid's stylesheets are its own, and go with it (ADR-0590). */
     dispose(): void {
         this.#appearanceStyle?.remove();
     }
 
-    // The row painted at a position, or none.
+    /** The row painted at a position, or none. */
     at(index: number): PaintedRow<Row> | undefined {
         return Array.from(this.#painted.values()).find(({ look }) => look.index === index);
     }
 
-    // Every row is painted again in the next pass.
+    /** Every row is painted again in the next pass. */
     forget(): void {
         this.#painted = new Map();
         this.forgetPlaceholders();
@@ -536,8 +536,8 @@ export class RowPainter<Row> {
         return row;
     }
 
-    // The pieces of the texts that run over the row's cells (ADR-0874). A cell that wraps, that holds a toggle, a Cell
-    // Button, a Cell Icon or a checkbox beside its text or for it, or that is in a Cell State, keeps its text to itself, and so does a Merged Cell (ADR-0877).
+    /** The pieces of the texts that run over the row's cells (ADR-0874). A cell that wraps, that holds a toggle, a Cell
+     * Button, a Cell Icon or a checkbox beside its text or for it, or that is in a Cell State, keeps its text to itself, and so does a Merged Cell (ADR-0877). */
     overhangs(row: Row, index: number, scrollable: ColumnRange | undefined): ReadonlyMap<number, OverhangPiece> {
         const cellPaint = this.#grid.options.cellPaint;
         if (cellPaint.nearestHeldCell === undefined) return noOverhangs;

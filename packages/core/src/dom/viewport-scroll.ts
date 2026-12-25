@@ -118,7 +118,7 @@ export class ViewportScroll<Row> {
         return this.#visibleHeightPx;
     }
 
-    // The scroll the browser holds taken in, as it reports it or as a press finds it.
+    /** The scroll the browser holds taken in, as it reports it or as a press finds it. */
     read(): void {
         // Read when the repaint yields to a scroll the user makes meanwhile (ADR-0012).
         if (this.#grid.reveals.repainting) return;
@@ -164,7 +164,7 @@ export class ViewportScroll<Row> {
         this.#grid.invalidate();
     };
 
-    // The offsets the slice was painted at, written where a reveal or the grid moved them.
+    /** The offsets the slice was painted at, written where a reveal or the grid moved them. */
     write(revealed: boolean): void {
         const moved = this.#moved;
         this.#moved = false;
@@ -181,32 +181,32 @@ export class ViewportScroll<Row> {
         this.#movedOverCeiling = false;
     }
 
-    // The row the next resolve brings to the top edge, or none, with the offsets kept inside the rows then shown.
+    /** The row the next resolve brings to the top edge, or none, with the offsets kept inside the rows then shown. */
     bringToTop(row: number | undefined): void {
         this.#topRowOwed = row;
         this.#unclamped = true;
     }
 
-    // The browser told the box's size and the room its scrollbars take (ADR-0013).
+    /** The browser told the box's size and the room its scrollbars take (ADR-0013). */
     hearBox(report: ViewportReport): void {
         this.#report = report;
         this.#nameParentWithoutHeight(report.contentHeightPx);
         this.#grid.invalidate();
     }
 
-    // The browser told how many device pixels a pixel is (ADR-0090).
+    /** The browser told how many device pixels a pixel is (ADR-0090). */
     hearDevicePixel(ratio: number): void {
         this.#devicePixelRatio = ratio;
         this.#grid.invalidate();
     }
 
-    // Whether something is still to come before the offsets and the sizes stand: the browser's first word of either, a pass
-    // that takes the ceiling in, or a fling's settling (ADR-0220).
+    /** Whether something is still to come before the offsets and the sizes stand: the browser's first word of either, a pass
+     * that takes the ceiling in, or a fling's settling (ADR-0220). */
     get owes(): boolean {
         return this.#cancelSettle !== undefined || this.#report === undefined || this.#ceilingPx === undefined || this.#ceilingUnpainted;
     }
 
-    // The grid goes: a fling settles no more.
+    /** The grid goes: a fling settles no more. */
     giveUp(): void {
         this.#cancelSettle?.();
     }
@@ -227,8 +227,8 @@ export class ViewportScroll<Row> {
         this.#grid.options.onParentWithoutHeight?.();
     }
 
-    // Another page is shown from its top (ADR-0015): the offset is written with the rows the pass paints, and the
-    // pointer's band and rest go with the rows that moved from under it.
+    /** Another page is shown from its top (ADR-0015): the offset is written with the rows the pass paints, and the
+     * pointer's band and rest go with the rows that moved from under it. */
     showFromTop(): void {
         this.#topPx = 0;
         this.#moved = true;
@@ -236,7 +236,7 @@ export class ViewportScroll<Row> {
         this.#grid.message.dropRest();
     }
 
-    // Works out what is in view from what the browser told, the options and the source's state as they stand now.
+    /** Works out what is in view from what the browser told, the options and the source's state as they stand now. */
     resolve(): void {
         this.#resolveBox();
         if (this.#visibleHeightPx <= this.#grid.bandHeightPx || this.#visibleWidthPx <= 0) this.#resolveNoRoom();
@@ -353,8 +353,8 @@ export class ViewportScroll<Row> {
         return row === undefined ? undefined : { row, intoPx: offset - was.offsetPxOf(row) };
     }
 
-    // The browser lays a box out no taller than `ceilingPx` from here on (ADR-0053). The rows in view stay in view: the
-    // next pass works the offset out again from the row at the top edge.
+    /** The browser lays a box out no taller than `ceilingPx` from here on (ADR-0053). The rows in view stay in view: the
+     * next pass works the offset out again from the row at the top edge. */
     hearCeiling(ceilingPx: number): void {
         const first = this.#ceilingPx === undefined;
         const placed = this.#landedUntoldPx !== undefined;
@@ -410,7 +410,7 @@ export class ViewportScroll<Row> {
         this.#mergedChecked = { mergedCells, rows, columns };
     }
 
-    // The offsets a view handed back stood at, which the next resolve keeps inside the rows shown, and the pass writes (ADR-0331).
+    /** The offsets a view handed back stood at, which the next resolve keeps inside the rows shown, and the pass writes (ADR-0331). */
     standAt(topPx: number, leftPx: number): void {
         this.#topPx = topPx;
         this.#leftPx = leftPx;
@@ -418,8 +418,8 @@ export class ViewportScroll<Row> {
         this.#unclamped = true;
     }
 
-    // Under a pager a row may stand on another page, which is turned to with the row revealed on it, as a key that reveals
-    // the Focus does (ADR-0015).
+    /** Under a pager a row may stand on another page, which is turned to with the row revealed on it, as a key that reveals
+     * the Focus does (ADR-0015). */
     turnPageTo(row: number): void {
         if (!this.#grid.pager.show(row)) return;
         this.#topPx = defined(this.#geometry, 'the geometry a page turn resolves').scrollTopToReveal(row, 0);
@@ -427,8 +427,8 @@ export class ViewportScroll<Row> {
         this.#grid.invalidate();
     }
 
-    // The model scrolled a step, which the next pass writes with the rows it paints there, and the slice resolved at it.
-    // Whether it moved.
+    /** The model scrolled a step, which the next pass writes with the rows it paints there, and the slice resolved at it.
+     * Whether it moved. */
     step(topPx: number, leftPx: number): boolean {
         if (topPx === this.#topPx && leftPx === this.#leftPx) return false;
         this.#topPx = topPx;
@@ -438,7 +438,7 @@ export class ViewportScroll<Row> {
         return true;
     }
 
-    // How far apart the rows stand (ADR-0870): every one at the grid's row height while no geometry is resolved.
+    /** How far apart the rows stand (ADR-0870): every one at the grid's row height while no geometry is resolved. */
     get placement(): RowPlacement {
         return this.#geometry?.rows ?? new EvenRows(this.#grid.options.metrics.rowHeightPx);
     }

@@ -38,8 +38,8 @@ export class EditedRow<Row> {
         return this.#set;
     }
 
-    // A write of the user's own is followed no further, and an editor that awaited it awaits it no more: where the write
-    // settled, it reads its cell again, once it has followed its row.
+    /** A write of the user's own is followed no further, and an editor that awaited it awaits it no more: where the write
+     * settled, it reads its cell again, once it has followed its row. */
     awaitNoMore(write: UserWrite, settled: boolean): void {
         const edit = this.#grid.editor.open;
         if (edit === undefined || !edit.awaits.delete(write) || !settled) return;
@@ -64,10 +64,10 @@ export class EditedRow<Row> {
         if (own) edit.seenText = this.#grid.entries.paintedTextAt(edit.cell);
     }
 
-    // Where a commit lands (ADR-0142, LV-20): on the row the editor opened on, by its Row Key wherever the
-    // Window holds it now, or, without one, at the editor's position while the order it opened under holds, in the Window
-    // or as the source names the Focus's row beyond it. Without a Row Key, a row that left the Window of a source that
-    // names none takes the typing with it (ED-21).
+    /** Where a commit lands (ADR-0142, LV-20): on the row the editor opened on, by its Row Key wherever the
+     * Window holds it now, or, without one, at the editor's position while the order it opened under holds, in the Window
+     * or as the source names the Focus's row beyond it. Without a Row Key, a row that left the Window of a source that
+     * names none takes the typing with it (ED-21). */
     landingOf(edit: OpenEdit<Row>):
         | { readonly kind: 'row'; readonly row: Row; readonly cell: CellPosition }
         | { readonly kind: 'refused'; readonly reason: 'rowLeftTheWindow' | 'orderMoved' }
@@ -89,8 +89,8 @@ export class EditedRow<Row> {
         return held === undefined ? { kind: 'discard', reason: 'rowLeftTheWindow' } : { kind: 'row', row: held.row, cell: edit.cell };
     }
 
-    // Where the Window holds the row with `key` now, looked for first where it stood: a row met under its key
-    // more than once cannot be told apart from another, and is not followed (ADR-0140).
+    /** Where the Window holds the row with `key` now, looked for first where it stood: a row met under its key
+     * more than once cannot be told apart from another, and is not followed (ADR-0140). */
     positionOfKey(key: RowKey, near: number): number | undefined {
         const rowKey = this.#grid.source.rowKey;
         if (rowKey === undefined) return undefined;
@@ -112,21 +112,21 @@ export class EditedRow<Row> {
         return found;
     }
 
-    // Whether the open edit is away: opened among rows another set has replaced (ADR-0331 §5).
+    /** Whether the open edit is away: opened among rows another set has replaced (ADR-0331 §5). */
     away(edit: OpenEdit<Row>): boolean {
         return edit.set !== this.#set;
     }
 
-    // The rows of `set` are shown now (ADR-0331 §5). An open edit leaving its own set is set aside with them: its row
-    // as last held, and Point's outline, which stood over the rows left, goes while what it wrote stays, for the next
-    // point to replace. Back among its own set, the edit stands over its cell under the version they are shown under
-    // now, as when it was opened: the Consumer vouches that a view handed back is of the same rows in the same order.
-    //
-    // `left` is the state the grid last reconciled under, the edit's own rows: the edited row is read from its Window,
-    // the one row the grid holds beyond its Window while the edit is away (ADR-0160), by its key, or without one at
-    // its position while the order it opened under holds. A Window that no longer held it leaves none, and a commit
-    // away then has no row to land on (ED-21); an order that had moved leaves its position naming no row of its own,
-    // back among those rows too, so the commit there is refused as before (LV-20).
+    /** The rows of `set` are shown now (ADR-0331 §5). An open edit leaving its own set is set aside with them: its row
+     * as last held, and Point's outline, which stood over the rows left, goes while what it wrote stays, for the next
+     * point to replace. Back among its own set, the edit stands over its cell under the version they are shown under
+     * now, as when it was opened: the Consumer vouches that a view handed back is of the same rows in the same order.
+     * 
+     * `left` is the state the grid last reconciled under, the edit's own rows: the edited row is read from its Window,
+     * the one row the grid holds beyond its Window while the edit is away (ADR-0160), by its key, or without one at
+     * its position while the order it opened under holds. A Window that no longer held it leaves none, and a commit
+     * away then has no row to land on (ED-21); an order that had moved leaves its position naming no row of its own,
+     * back among those rows too, so the commit there is refused as before (LV-20). */
     showSet(shown: number | undefined, left: GridSourceState<Row> | undefined): void {
         const set = shown ?? ++this.#setsGiven;
         if (set === this.#set) return;
@@ -161,7 +161,7 @@ export class EditedRow<Row> {
         return slice >= 0 && slice < window.length ? itemAt(window, slice) : state.beyond?.find(held => held.position === edit.cell.row)?.row;
     }
 
-    // What took the open edit's rows or columns away: another source, or other columns (ADR-0011, ADR-0142).
+    /** What took the open edit's rows or columns away: another source, or other columns (ADR-0011, ADR-0142). */
     outlivedBy(edit: OpenEdit<Row>): EditDiscardReason | undefined {
         if (edit.source !== this.#grid.source) return 'sourceChanged';
         // The columns in force, not as last reconciled: a handler may have handed over others just now.
@@ -169,10 +169,10 @@ export class EditedRow<Row> {
         return undefined;
     }
 
-    // Answers what the rows and columns did to an open edit, as the Selection is answered (ADR-0011): taken
-    // away with another source or other columns, and, with a Row Key, followed to where its row stands now,
-    // the Focus with it, while the Selection the order move dropped stays dropped. The grid does not scroll
-    // to follow it; a row the Window no longer holds leaves the editor where it is.
+    /** Answers what the rows and columns did to an open edit, as the Selection is answered (ADR-0011): taken
+     * away with another source or other columns, and, with a Row Key, followed to where its row stands now,
+     * the Focus with it, while the Selection the order move dropped stays dropped. The grid does not scroll
+     * to follow it; a row the Window no longer holds leaves the editor where it is. */
     reconcile(): void {
         const edit = this.#grid.editor.open;
         if (edit === undefined) return;
@@ -220,8 +220,8 @@ export class EditedRow<Row> {
         return field !== undefined && !this.#grid.colouredText.composesIn(field) && fieldText(field, edit.untypedText) === edit.untypedText;
     }
 
-    // The key an open edit follows, told to the source it was opened over, and taken back as the edit ends: a source
-    // that hands over a slice of its Window then names that row wherever its Window holds it (ADR-0440 section 5).
+    /** The key an open edit follows, told to the source it was opened over, and taken back as the edit ends: a source
+     * that hands over a slice of its Window then names that row wherever its Window holds it (ADR-0440 section 5). */
     holdKey(): void {
         const edit = this.#grid.editor.open;
         const held = this.#heldKey;

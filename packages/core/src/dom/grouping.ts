@@ -26,18 +26,18 @@ export class Grouping<Row> {
         });
     }
 
-    // Where the panel's top is in the grid's box: under the Formula Bar and the band of the Search Box and the conditions.
+    /** Where the panel's top is in the grid's box: under the Formula Bar and the band of the Search Box and the conditions. */
     get topPx(): number {
         return this.#grid.formulaBarPx + (this.#grid.options.showSearchBox || this.#grid.options.showFilterBuilder ? this.#grid.options.metrics.headerHeightPx : 0);
     }
 
-    // Where a column let go over the Group Panel would go in it: nowhere outside it (ADR-0862).
+    /** Where a column let go over the Group Panel would go in it: nowhere outside it (ADR-0862). */
     placeAt(target: EventTarget | null): GroupPanelPlace | undefined {
         return this.#panel.placeAt(target);
     }
 
-    // The Group Panel (ADR-0862): a chip per column grouped by, in its header's words, or the name where the grid has no
-    // such column.
+    /** The Group Panel (ADR-0862): a chip per column grouped by, in its header's words, or the name where the grid has no
+     * such column. */
     paint(): void {
         const grouping = this.#grid.options.grouping;
         const panel = this.#panel;
@@ -59,13 +59,13 @@ export class Grouping<Row> {
         });
     }
 
-    // Whether the user may group by a column (ADR-0862): one with values to group by, unless it is declared otherwise.
+    /** Whether the user may group by a column (ADR-0862): one with values to group by, unless it is declared otherwise. */
     groupable(column: number): boolean {
         const { column: { queryable, groupable } } = itemAt(this.#grid.options.columns, column);
         return queryable !== false && groupable !== false;
     }
 
-    // What the user asked to group by, said to the Consumer; nothing where it is nothing new.
+    /** What the user asked to group by, said to the Consumer; nothing where it is nothing new. */
     ask(by: readonly string[] | undefined): void {
         const grouping = this.#grid.options.grouping;
         if (grouping === undefined || by === undefined || sameItems(by, grouping.by)) return;

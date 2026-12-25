@@ -43,9 +43,9 @@ export class EntryHelp<Row> {
         this.#calendar = new CalendarBox(doc, grid.ids, day => { this.#chooseDay(day); }, months => { this.#turnCalendar(months); });
     }
 
-    // An edit has opened on `text`. A character `typed` onto the cell is typing, and is asked about; an edit opened on the
-    // cell's text is not, until the user types or moves the caret in it (ADR-0051). Opened by a press into the Formula
-    // Bar, the caret is where the press put it, not known until the field reports it.
+    /** An edit has opened on `text`. A character `typed` onto the cell is typing, and is asked about; an edit opened on the
+     * cell's text is not, until the user types or moves the caret in it (ADR-0051). Opened by a press into the Formula
+     * Bar, the caret is where the press put it, not known until the field reports it. */
     opened(edit: OpenEdit<Row>, text: string, typed: boolean): void {
         if (edit.choices !== undefined) {
             this.showChoices(edit, text);
@@ -57,21 +57,21 @@ export class EntryHelp<Row> {
         }
     }
 
-    // The edit is over: the list, the hint and the calendar answer it, and go with it (ADR-0051).
+    /** The edit is over: the list, the hint and the calendar answer it, and go with it (ADR-0051). */
     ended(): void {
         this.#calendar.element.remove();
         this.close();
         this.#seen = undefined;
     }
 
-    // The grid goes: a Chrome's contents of the list go first.
+    /** The grid goes: a Chrome's contents of the list go first. */
     dispose(): void {
         this.#list.hide();
     }
 
-    // The list and the hint, and what the editor surfaces say of them to assistive technology: `aria-autocomplete`
-    // where completion is declared, and while a list is shown, the list it controls and the chosen candidate on the
-    // surface typed in.
+    /** The list and the hint, and what the editor surfaces say of them to assistive technology: `aria-autocomplete`
+     * where completion is declared, and while a list is shown, the list it controls and the chosen candidate on the
+     * surface typed in. */
     paint(): void {
         const edit = this.#grid.editor.open;
         const shown = this.#completion;
@@ -98,21 +98,21 @@ export class EntryHelp<Row> {
         this.#paintCalendar();
     }
 
-    // Whether a list of candidates is showing, the state in which ↑, ↓, Tab and Escape are the list's. A hint alone
-    // takes no key.
+    /** Whether a list of candidates is showing, the state in which ↑, ↓, Tab and Escape are the list's. A hint alone
+     * takes no key. */
     listOpen(): boolean {
         const shown = this.#completion;
         return this.#grid.editor.open !== undefined && shown !== undefined && shown.answer.candidates.length > 0;
     }
 
-    // Whether the list is open over Point (ADR-0058, "What the tenth Windows run settled"): the caret stands where the
-    // Consumer says a Reference can go, outside Caret, whose arrows are the editor's. ←, →, Home, End and the
-    // Shift+arrows then point, as they would without the list, where in a list of names they are the editor's.
+    /** Whether the list is open over Point (ADR-0058, "What the tenth Windows run settled"): the caret stands where the
+     * Consumer says a Reference can go, outside Caret, whose arrows are the editor's. ←, →, Home, End and the
+     * Shift+arrows then point, as they would without the list, where in a list of names they are the editor's. */
     overPoint(edit: OpenEdit<Row>): boolean {
         return edit.mode !== 'caret' && this.#grid.point.canPoint(edit);
     }
 
-    // Whether the field's text or caret is not the one the core last saw.
+    /** Whether the field's text or caret is not the one the core last saw. */
     moved(edit: OpenEdit<Row>): boolean {
         const seen = this.#seen;
         return seen === undefined || seen.text !== this.#grid.editText.of(edit) || seen.caret !== this.#grid.editText.caret(edit);
@@ -178,8 +178,8 @@ export class EntryHelp<Row> {
         this.#grid.invalidate();
     }
 
-    // Takes the list and the hint down, and makes any answer still on its way stale. The text and caret it leaves
-    // are seen: a caret that stays where it is asks nothing again.
+    /** Takes the list and the hint down, and makes any answer still on its way stale. The text and caret it leaves
+     * are seen: a caret that stays where it is asks nothing again. */
     close(): void {
         if (this.#completion !== undefined) this.#grid.invalidate();
         this.#completion = undefined;
@@ -188,8 +188,8 @@ export class EntryHelp<Row> {
         if (edit !== undefined) this.#seen = { text: this.#grid.editText.of(edit), caret: this.#grid.editText.caret(edit) };
     }
 
-    // A key typed while a list is open (ADR-0051): whether it was the list's. Closed over Point by ←, →, Home, End
-    // or a Shift+arrow, the list lets the key point. Tab is the edit's as well where a candidate is the whole entry.
+    /** A key typed while a list is open (ADR-0051): whether it was the list's. Closed over Point by ←, →, Home, End
+     * or a Shift+arrow, the list lets the key point. Tab is the edit's as well where a candidate is the whole entry. */
     listKey(canonical: string, overPoint: boolean): boolean {
         const shown = defined(this.#completion, 'the list a key is typed in');
         const last = shown.answer.candidates.length - 1;
@@ -266,7 +266,7 @@ export class EntryHelp<Row> {
         }
     }
 
-    // Asks for the choices of the row an edit opens on (ADR-0850), once: answered later, the list is shown as they come.
+    /** Asks for the choices of the row an edit opens on (ADR-0850), once: answered later, the list is shown as they come. */
     choicesAt(at: CellPosition, row: Row): EditChoices | undefined {
         const { editor, column } = itemAt(this.#grid.options.columns, at.column);
         if (editor?.kind !== 'choice') return undefined;
@@ -285,9 +285,9 @@ export class EntryHelp<Row> {
         return choices;
     }
 
-    // Shows the choices `text` narrows the list to, and marks the one a commit would write (ADR-0850): the one the text
-    // names, else the first where nothing else may be written. An empty text marks none, so Enter over it writes a
-    // Blank; and the text the edit opened on narrows nothing, so the list opens whole.
+    /** Shows the choices `text` narrows the list to, and marks the one a commit would write (ADR-0850): the one the text
+     * names, else the first where nothing else may be written. An empty text marks none, so Enter over it writes a
+     * Blank; and the text the edit opened on narrows nothing, so the list opens whole. */
     showChoices(edit: OpenEdit<Row>, text: string): void {
         this.#seen = { text, caret: this.#grid.editText.caret(edit) };
         this.#completion = undefined;
@@ -311,9 +311,9 @@ export class EntryHelp<Row> {
         this.#completion = { answer: new EditorCompletion(hint === undefined ? { candidates } : { candidates, hint }), selected: at === -1 ? -1 : at - from };
     }
 
-    // Puts the choice a commit writes into the editor (ADR-0850): the one the list marks, or the one the text names but
-    // for its letters' case. False while the choices are still on their way: the commit is pending, and `again` makes it
-    // once they have come.
+    /** Puts the choice a commit writes into the editor (ADR-0850): the one the list marks, or the one the text names but
+     * for its letters' case. False while the choices are still on their way: the commit is pending, and `again` makes it
+     * once they have come. */
     settleChoice(edit: OpenEdit<Row>, retake: boolean, again: () => boolean): boolean {
         const { choices } = edit;
         if (choices === undefined) return true;
@@ -337,7 +337,7 @@ export class EntryHelp<Row> {
         return true;
     }
 
-    // ↑ or ↓ in a number's editor that declares a step (ADR-0850): whether it stepped, or had a step to refuse.
+    /** ↑ or ↓ in a number's editor that declares a step (ADR-0850): whether it stepped, or had a step to refuse. */
     stepNumber(edit: OpenEdit<Row>, up: boolean): boolean {
         const { editor } = itemAt(this.#grid.options.columns, edit.cell.column);
         if (editor?.kind !== 'number' || editor.step === undefined) return false;
@@ -347,9 +347,9 @@ export class EntryHelp<Row> {
         return true;
     }
 
-    // A key while a date is edited: Alt+↓ chooses from the calendar, opened again if it was closed, and the arrows and
-    // their kin then move the day, which is written to the field as they go; Escape ends it, giving back the text it
-    // began on. Every other key ends the choosing and is the editor's own. Whether the key was the calendar's.
+    /** A key while a date is edited: Alt+↓ chooses from the calendar, opened again if it was closed, and the arrows and
+     * their kin then move the day, which is written to the field as they go; Escape ends it, giving back the text it
+     * began on. Every other key ends the choosing and is the editor's own. Whether the key was the calendar's. */
     calendarKey(edit: OpenEdit<Row>, canonical: string): boolean {
         const { calendar } = edit;
         const { editor, column } = itemAt(this.#grid.options.columns, edit.cell.column);
