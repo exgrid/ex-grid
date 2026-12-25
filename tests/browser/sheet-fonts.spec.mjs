@@ -1,4 +1,5 @@
-import { test, expect, settled } from './fixtures.mjs';
+import { readFileSync } from 'node:fs';
+import { test, expect, alterPage, settled } from './fixtures.mjs';
 import { sheet, openSheet, cell, pressCell, boxOf } from './sheet-helpers.mjs';
 
 // Cells in fonts of their own in a Sheet (ADR-0875), on /sheet, whose cells right of column F are empty. Which widths judge
@@ -52,8 +53,9 @@ async function write(page, grid, address, text) {
     await pressCell(grid, address);
 }
 
-/** Sets the Focus cell's typeface and size in Format Cells: a string is typed, `{ listed }` picked from the box's list. */
-async function setFont(page, grid, { name, size }) {
+/** Sets the Focus cell's typeface and size in Format Cells: a string is typed, `{ listed }` picked from the box's list.
+ * `isHeld` says that the test holds the typeface's file back, so there is no waiting for the faces here. */
+async function setFont(page, grid, { name, size, isHeld = false }) {
     await page.locator('#sheet-format-cells').click();
     const frame = grid.locator('.ex-popover-consumer');
     await expect(frame).toBeVisible();
@@ -68,7 +70,7 @@ async function setFont(page, grid, { name, size }) {
     await expect(frame).toHaveCount(0);
     // Reading the typeface's widths asks for faces of the page's own fonts, for the signs it lacks, and the grid is drawn
     // again as they arrive (ADR-0630), after it said it had settled: a cell found before that is no longer in the page.
-    await page.evaluate(() => document.fonts.ready);
+    if (!isHeld) await page.evaluate(() => document.fonts.ready);
     await settled(grid);
 }
 
@@ -90,11 +92,58 @@ test('SH-224: a title of 28 points stands whole in a row that grew to it, the Ro
     await expect.poll(async () => (await boxOf(cell(grid, 'G3'))).height).toBeCloseTo(ROW, 1);
 });
 
+test('SH-224: a web font that arrives after a number was set in it widens the number\'s column once more, and one undo takes back the font and both widths (ADR-0875 section 3) @behaviour', async ({ page }) => {
+    // The face's file is on its way until the test lets it come. It is half as wide again as its letters, so the number
+    // that fits in the font painted meanwhile does not fit in it.
+    let arrive;
+    const sent = new Promise((resolve) => { arrive = resolve; });
+    await page.route('**/late-wide.woff2', async (route) => {
+        await sent;
+        await route.fulfill({ contentType: 'font/woff2', body: readFileSync(new URL('../../dotnet/samples/ExGrid.DemoPages/wwwroot/fonts/roboto/roboto-latin.woff2', import.meta.url)) });
+    });
+    await openSheet(page);
+    await alterPage(page, () => {
+        const style = document.createElement('style');
+        style.textContent = '@font-face { font-family: "Late Wide"; src: url("/late-wide.woff2") format("woff2"); font-display: swap; size-adjust: 150%; }';
+        document.head.append(style);
+        return () => { style.remove(); };
+    });
+    const grid = sheet(page);
+    await write(page, grid, 'G3', '1,234,567.25');
+    // Found and measured in one step: a render between the two may paint the row anew.
+    const width = () => cell(grid, 'G3').evaluate((element) => element.getBoundingClientRect().width);
+    const before = await width();
+    await setFont(page, grid, { name: 'Late Wide', isHeld: true });
+    await expect(cell(grid, 'G3')).toHaveText('1,234,567.25');
+    const meanwhile = await width();
+
+    arrive();
+    await expect.poll(width).toBeGreaterThan(meanwhile);
+    await page.evaluate(() => document.fonts.ready);
+    await settled(grid);
+    const number = await painted(grid, 'G3');
+    expect(number.family).toMatch(/^"?Late Wide"?,/);
+    expect(number.text, 'whole, in the face that arrived').toBe('1,234,567.25');
+    expect(number.spare, 'the room left beside the digits').toBeGreaterThanOrEqual(-0.5);
+    expect(number.spare, 'past what its characters are charged').toBeLessThan(number.narrower + PX * 11);
+
+    await page.keyboard.press('ControlOrMeta+Z');
+    await expect.poll(width).toBeCloseTo(before, 1);
+    expect((await painted(grid, 'G3')).family).not.toContain('Late Wide');
+});
+
 for (const [chrome, host] of [['builtin', '@behaviour'], ['mud', '@blazor']]) {
     test(`SH-224/SH-225: a typeface picked from its list and a size typed in Format Cells paint a number in them, its column as wide as that font's own digits need and no wider, under the ${chrome} Chrome (ADR-0875, ADR-0016) ${host}`, async ({ page }) => {
         await openSheet(page, chrome);
         const grid = sheet(page);
         await write(page, grid, 'G3', '12,345,678.25');
+        // The signs Courier New lacks are painted in the page's own faces, which the browser fetches once a sign asks for them.
+        // They are here before the widths are read: a column only grows, so one charged by a wider stand-in stays as wide.
+        await cell(grid, 'G3').evaluate((element) => {
+            const { fontFamily } = getComputedStyle(element);
+            return Promise.all([400, 600, 700].map((weight) => document.fonts.load(`${weight} 16px ${fontFamily}`, '0123456789$£¥₹₺₫E.,()/:')));
+        });
+        await settled(grid);
         await setFont(page, grid, { name: { listed: 'Courier New' }, size: '19.5' });
         const number = await painted(grid, 'G3');
         expect(number.family).toMatch(/^"?Courier New"?,/);
@@ -104,8 +153,8 @@ for (const [chrome, host] of [['builtin', '@behaviour'], ['mud', '@blazor']]) {
         // Whole, where digits charged by the page's own font would have left it `####` or cut.
         expect(number.text).toBe('12,345,678.25');
         expect(number.spare, 'the room left beside the digits').toBeGreaterThanOrEqual(-0.5);
-        // Within a character of its charge: a sign the typeface lacks may be read from another face while the page's own load.
-        expect(number.spare, 'past what its characters are charged').toBeLessThan(number.narrower + 19.5 * PX);
+        // The column is rounded up twice, to a pixel and to a width in characters.
+        expect(number.spare, 'past what its characters are charged').toBeLessThan(number.narrower + 4);
         expect(Math.min(number.above, number.below), 'past the row').toBeGreaterThanOrEqual(-0.5);
     });
 }

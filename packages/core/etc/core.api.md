@@ -2883,6 +2883,9 @@ export interface NumberEditor {
 }
 
 // @public
+export function onGridCellFontLoaded(element: HTMLElement, options: GridTextOptions, appearance: Pick<CellAppearance, 'font' | 'bold'>, loaded: () => void): (() => void) | undefined;
+
+// @public
 export function onGridFontLoaded(element: HTMLElement, options: GridTextOptions, loaded: () => void): () => void;
 
 // @public

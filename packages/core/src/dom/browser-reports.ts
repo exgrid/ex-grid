@@ -135,6 +135,24 @@ function windowOf(element: HTMLElement, lacking: string): Window & typeof global
     return view;
 }
 
+/** Whether `element`'s browser tells that a face loaded or failed to. Safari has `onloadingdone` and never fires it
+ * (webkit.org/b/304091). */
+const saysAFaceLoaded = (element: HTMLElement): boolean =>
+    typeof Reflect.get(windowOf(element, 'no font loads there'), 'FontFaceSetLoadEvent') === 'function';
+
+/**
+ * Whether a face of `key` may still arrive in `element`'s document and move its widths, at `weight` alone where it is given
+ * (ADR-0875 section 3). One declared for some signs alone counts while it loads, which `fontSettled` does not see. So does one
+ * Safari calls failed, since it says so of a face it paints a fallback for meanwhile, and `check` then says that all is
+ * loaded: it never tells such a face from one that will not come.
+ */
+export function fontAwaited(element: HTMLElement, key: FontKey, weight?: CellWeight): boolean {
+    if (!browserReports.fontSettled(element, key, weight)) return true;
+    const names = familyNames(key.family);
+    const isOnItsWay = (status: FontFaceLoadStatus): boolean => status === 'loading' || (status === 'error' && !saysAFaceLoaded(element));
+    return Array.from(element.ownerDocument.fonts).some(({ family, status }) => isOnItsWay(status) && familyNames(family).some(name => names.includes(name)));
+}
+
 interface FontProbe {
     readonly heard: Set<(report: FontLoadReport) => void>;
     readonly remove: () => void;
@@ -143,8 +161,8 @@ interface FontProbe {
 const fontProbes = new WeakMap<Document, Map<string, FontProbe>>();
 
 /**
- * Tells that a face of `key` loaded where the browser never says so: Safari has `onloadingdone` and never fires it
- * (webkit.org/b/304091), and a grid left on the fallback's widths would cut a figure rather than show `####`. A hidden
+ * Tells that a face of `key` loaded where the browser never says so ({@link saysAFaceLoaded}): a grid left on the
+ * fallback's widths would cut a figure rather than show `####`. A hidden
  * line in the font is laid out as the font's own reading laid it out, and a ResizeObserver tells its width: another one
  * than the reading's is what a face arriving does to it. One line per reading of a font and document, as the font is
  * measured, at the weights it is read at, so every grid that hears it is told one cause; it goes with the last of them.
@@ -427,8 +445,7 @@ export const browserReports: BrowserReports = Object.freeze({
         const failed = heard('failed');
         faces.addEventListener('loadingdone', loaded);
         faces.addEventListener('loadingerror', failed);
-        const stopProbing = typeof Reflect.get(windowOf(element, 'no font loads there'), 'FontFaceSetLoadEvent') === 'function'
-            ? [] : fonts.map(font => probeFont(doc, font, tell));
+        const stopProbing = saysAFaceLoaded(element) ? [] : fonts.map(font => probeFont(doc, font, tell));
         return () => {
             faces.removeEventListener('loadingdone', loaded);
             faces.removeEventListener('loadingerror', failed);

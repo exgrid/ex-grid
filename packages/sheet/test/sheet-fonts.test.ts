@@ -17,8 +17,13 @@ import { fontsLikeABrowser } from './fonts-like-a-browser';
 
 const mounted: SheetHandle[] = [];
 let browser: ReturnType<typeof fontsLikeABrowser>;
+// What a glyph is laid out at, in ems: half, until a test has a face of another width arrive.
+let share: number;
 
-beforeEach(() => { browser = fontsLikeABrowser((text, sizePx) => Array.from(text).length * sizePx * 0.5); });
+beforeEach(() => {
+    share = 0.5;
+    browser = fontsLikeABrowser((text, sizePx) => Array.from(text).length * sizePx * share);
+});
 afterEach(() => {
     for (const sheet of mounted.splice(0)) sheet.destroy();
     document.body.replaceChildren();
@@ -185,6 +190,126 @@ describe('a column a larger font no longer fits (ADR-0875 section 5)', () => {
         chooseFrom(element, 'Font Size', '28');
         await vi.waitFor(() => { expect(sizeOf(sheet, 'A1')).toBe(28); });
         expect(widthOf(element, 0)).toBe(narrow);
+    });
+});
+
+describe('a web font that arrives late (ADR-0875 section 3)', () => {
+    // Ten digits in a face not loaded yet, laid out at half the em, 7px each, until it arrives, and at 1.2 ems, 16.8px, from then on.
+    // A name of its own for each test: a face read once stays read in the document they share (ADR-0630).
+    let face: string;
+    let faces = 0;
+    beforeEach(() => { face = `Late Face ${String(++faces)}`; });
+    const chosen = async (options: SheetOptions = {}): Promise<{ readonly element: HTMLElement; readonly sheet: SheetHandle; readonly px: () => number }> => {
+        const shown = await sheetOf([enter('A1', '1234567890'), font('A1', { numberFormat: NumberFormat.parse('0') })], { ...fontItems, fontNames: [face], ...options });
+        browser.late.add(face);
+        press(shown.element);
+        chooseFrom(shown.element, 'Font', face);
+        return { ...shown, px: () => Number.parseFloat(String(widthOf(shown.element, 0))) };
+    };
+    const arrives = (): void => {
+        share = 1.2;
+        browser.arrives(face);
+    };
+
+    it('ADR-0875 section 3, principle 6: widens the column again for the number, in the one step that set the font, and the document is told', async () => {
+        const told: WorkbookDocument[] = [];
+        const { sheet, px } = await chosen({ onWorkbookChanged: document => { told.push(document); } });
+        const [before, heard] = [px(), told.length];
+        expect(before).toBeLessThan(100);
+
+        arrives();
+
+        await vi.waitFor(() => { expect(px()).toBeGreaterThanOrEqual(168); });
+        const after = px();
+        expect(told).toHaveLength(heard + 1);
+        expect(told.at(-1)?.toJson()).toBe(sheet.workbook.toDocument().toJson());
+        expect(sheet.undo()).toBe(true);
+        await vi.waitFor(() => { expect([nameOf(sheet, 'A1'), px()]).toEqual([undefined, before]); });
+        expect(sheet.canUndo).toBe(false);
+        expect(sheet.redo()).toBe(true);
+        await vi.waitFor(() => { expect([nameOf(sheet, 'A1'), px()]).toEqual([face, after]); });
+        // It is judged once: the faces are the grid's own to hear from here.
+        browser.arrives(face);
+        expect(told).toHaveLength(heard + 3);
+    });
+
+    it('ADR-0875 section 3: one undone while the face loads is widened when it is done again', async () => {
+        const { sheet, px } = await chosen();
+        sheet.undo();
+        const standard = px();
+        arrives();
+        await vi.waitFor(() => { expect(px()).toBe(standard); });
+        sheet.redo();
+        await vi.waitFor(() => { expect(px()).toBeGreaterThanOrEqual(168); });
+        sheet.undo();
+        await vi.waitFor(() => { expect(px()).toBe(standard); });
+    });
+
+    it('ADR-0875 section 3: an undo of a later operation leaves the column as wide as the one before it needs', async () => {
+        const { element, sheet, px } = await chosen();
+        sheet.do('Sheet1', enter('A2', '12345678901234'));
+        sheet.do('Sheet1', font('A2', { numberFormat: NumberFormat.parse('0') }));
+        key('ArrowDown');
+        chooseFrom(element, 'Font', face);
+        const before = px();
+        arrives();
+        await vi.waitFor(() => { expect(px()).toBeGreaterThan(before); });
+        const both = px();
+
+        sheet.undo();
+        await vi.waitFor(() => { expect([nameOf(sheet, 'A2'), px() < both]).toEqual([undefined, true]); });
+        expect(px()).toBeGreaterThanOrEqual(168);
+        sheet.redo();
+        await vi.waitFor(() => { expect(px()).toBe(both); });
+        while (sheet.canUndo) sheet.undo();
+        expect([nameOf(sheet, 'A1'), sheet.workbook.shown.getColumnWidth(0)]).toEqual([undefined, undefined]);
+    });
+
+    it('ADR-0875 section 3: leaves a column the user has sized since, one of a Protected Sheet, and one whose cells have moved', async () => {
+        const sized = await chosen();
+        sized.sheet.do('Sheet1', SheetEdit.setColumnWidth(CellRange.parse('A:A'), 5));
+        const guarded = await chosen();
+        guarded.sheet.protectSheet();
+        const moved = await chosen();
+        moved.sheet.do('Sheet1', SheetEdit.insertColumns(0, 1));
+        const all = [sized, guarded, moved];
+        await vi.waitFor(() => { expect(sized.px()).toBeLessThan(guarded.px()); });
+        const before = all.map(({ px }) => px());
+
+        arrives();
+
+        await vi.waitFor(() => { expect(all.map(({ px }) => px())).toEqual(before); });
+        expect(moved.sheet.workbook.shown.getColumnWidth(1)).toBeUndefined();
+        // Once the cells are back where they were, it is widened.
+        moved.sheet.undo();
+        await vi.waitFor(() => { expect(moved.px()).toBeGreaterThanOrEqual(168); });
+    });
+
+    it('ADR-0875 section 3, ADR-0800: a Board\'s fitting is done again, no step to undo and nothing told', async () => {
+        browser.late.add(face);
+        const told: WorkbookDocument[] = [];
+        const { sheet } = await sheetOf([enter('A1', 'Rates and credit'), font('A1', { fontName: face })], { onWorkbookChanged: document => { told.push(document); } });
+        sheet.fitColumns();
+        const width = (): number | undefined => sheet.workbook.shown.getColumnWidth(0)?.width;
+        const before = Number(width());
+        arrives();
+        expect(width()).toBeGreaterThan(before * 2);
+        expect([sheet.canUndo, told.length]).toEqual([false, 0]);
+    });
+
+    it('ADR-0875 section 3, ADR-0018: hears the face while it is owed, and no longer than the Sheet stands', async () => {
+        const settled = await sheetOf([enter('A1', '1')], fontItems);
+        const none = browser.listeners();
+        const { sheet } = await chosen();
+        const waiting = browser.listeners();
+        arrives();
+        expect(browser.listeners()).toBeLessThan(waiting);
+        browser.late.add(face);
+        sheet.do('Sheet1', enter('B1', '1'));
+        sheet.destroy();
+        expect(browser.listeners()).toBe(none);
+        settled.sheet.destroy();
+        expect(browser.listeners()).toBe(0);
     });
 });
 

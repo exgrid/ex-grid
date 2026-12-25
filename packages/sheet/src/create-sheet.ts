@@ -26,7 +26,7 @@ import { elementAt, unreachable } from './must';
 import { browserTimeZone, checkTimeZone, dayOf, momentIn, sameDay, untilTheDayIsReadAgainMs, untilTheMinuteTurnsMs } from './sheet-moment';
 import { exactNumberFor, isTooNarrowToShow, refusedIn, typedFor } from './sheet-clipboard';
 import { sheetCopyAnswer, type SheetOwnCopy } from './sheet-copy';
-import { appearanceLookup, charactersOfColumn, editorAppearanceLookup, heldLookup, indexOf, layoutLookup, SheetColumns, sheetCellPaint, unreadMessage, unreadState } from './sheet-columns';
+import { appearanceLookup, charactersOfColumn, editorAppearanceLookup, heldLookup, indexOf, layoutLookup, SheetColumns, sheetCellPaint, unreadMessage, unreadState, type ColumnFit } from './sheet-columns';
 import { SheetHistory, type SheetOperationStepped } from './sheet-history';
 import { brokenTextsIn, pointsOf, sheetRowsOf } from './sheet-heights';
 import { SheetRow, shownTextOf } from './sheet-row';
@@ -68,6 +68,7 @@ import { sheetContextCommands, sheetCommandWord, type SheetContextActions } from
 import { sheetStructureEditFor, sheetStructureKeyOf, sheetStructureKeysDeclared, type SheetStructureKey } from './sheet-structure-keys';
 import { sheetHidingKeyOf, sheetHidingKeysDeclared, type SheetHidingKey } from './sheet-hiding-keys';
 import { SheetFonts } from './sheet-fonts';
+import { LateFonts } from './sheet-late-fonts';
 import { widensAsAHomeTabButtonDoes, widensAsAKeyDoes, widensAsFormatCellsOkDoes } from './sheet-widening';
 import { FormatCellsDraft } from './format-cells-draft';
 import { checkFontNames, fontSizeShown, offeredFontNames, sameFontName } from './font-choices';
@@ -923,6 +924,8 @@ class SheetView {
     #fonts: SheetFonts;
     // Stops hearing the faces of the Sheet's font, while it has one (ADR-0630 section 4).
     #fontWatch: (() => void) | undefined;
+    // What was widened before a face it is painted in had loaded, judged again once it has (ADR-0875 section 3).
+    readonly #lateFonts: LateFonts;
     #reading = 0;
     #appearance: ReturnType<typeof appearanceLookup>;
     // The icons of the Sheet's Icon Sets, named in its words (ADR-0772).
@@ -1046,6 +1049,7 @@ class SheetView {
 
     constructor(element: HTMLElement, options: SheetOptions) {
         this.#element = element;
+        this.#lateFonts = new LateFonts(element, () => { this.#faceLoaded(); });
         this.#options = SheetView.#checked(options);
         this.#words = new SheetWords({ japanese: this.#options.japanese, label: this.#options.label });
         this.#unreadMessage = unreadMessage(this.#words);
@@ -1169,6 +1173,7 @@ class SheetView {
         // An edit open may stand on a cell past a smaller edge, so a smaller size waits for it, as a command does.
         if (!reopening && shrinks) this.#refuseWhileEditing();
         const resized = reopening || size.equals(before) ? undefined : this.#workbook.resize(size);
+        const fontsBefore = this.#fonts;
         this.#readFonts(next);
         if (!metrics.equals(this.#columnMetrics)) {
             this.#columnMetrics = metrics;
@@ -1234,6 +1239,11 @@ class SheetView {
             this.#armTheMinute();
         }
         this.#grid?.update(this.#gridOptions());
+        // The faces to wait for are the font's given now.
+        if (this.#fonts !== fontsBefore) {
+            this.#lateFonts.stop();
+            this.#faceLoaded();
+        }
         // A summary declined over a refused cell says why in the words that stand.
         if (wordsMoved) this.#grid?.refreshSummary();
         this.#bindPointingScope();
@@ -1936,7 +1946,9 @@ class SheetView {
         this.#alive();
         for (const sheet of this.#workbook.sheets) {
             if (sheet.isProtected) continue;
-            for (const [column, characters] of this.#columns.fittedTo(sheet, this.#fonts)) {
+            const { widths, fonts } = this.#columns.fittedTo(sheet, this.#fonts);
+            this.#lateFonts.fitted(fonts, this.#workbook.normalFont, this.#fonts);
+            for (const [column, characters] of widths) {
                 const change = sheet.setAutomaticColumnWidth(CellRange.wholeColumns(column, column), characters);
                 if (sheet === this.#source.sheet) this.#sheetChanged([change], false);
             }
@@ -2091,6 +2103,7 @@ class SheetView {
         this.#fileOpened = fromFile;
         this.#workbook = opened;
         this.#history.clear(true);
+        this.#lateFonts.clear();
         this.#raiseHistory();
         this.#showSheet(opened.shown);
         this.#armTheDay();
@@ -2174,6 +2187,7 @@ class SheetView {
         grid?.destroy();
         this.#fontWatch?.();
         this.#fontWatch = undefined;
+        this.#lateFonts.clear();
         // A Chrome's toolbar contents and tab faces go with the Sheet.
         this.#toolbar.dispose();
         this.#tabs.dispose();
@@ -4690,9 +4704,7 @@ class SheetView {
         for (const [sheet, addresses] of bySheet) {
             // A Protected Sheet's widths stay as they are (ADR-0650 section 4).
             if (sheet.isProtected) continue;
-            for (const [column, characters] of this.#columns.widenedBy(sheet, addresses.map(address => new CellRange(address)), this.#fonts)) {
-                steps.push(this.#workbook.do(sheet.name, SheetEdit.setAutomaticColumnWidth(CellRange.wholeColumns(column, column), characters)));
-            }
+            steps.push(...this.#widen(elementAt(steps, 0), sheet, addresses.map(address => new CellRange(address))));
         }
         this.#history.record(steps, from);
         this.#changed(steps.map(step => step.change));
@@ -5258,15 +5270,48 @@ class SheetView {
         const steps: WorkbookStep[] = [done()];
         // An entry does not widen its column on a Protected Sheet: a width is refused there (ADR-0650 section 4).
         if (widenOver !== undefined && !sheet.isProtected) {
-            for (const [column, characters] of this.#columns.widenedBy(sheet, widenOver, this.#fonts)) {
-                steps.push(this.#workbook.do(sheet.name, SheetEdit.setAutomaticColumnWidth(CellRange.wholeColumns(column, column), characters)));
-            }
+            steps.push(...this.#widen(elementAt(steps, 0), sheet, widenOver));
         }
         // Nor does it wrap its cell there: a format is refused too.
         const broken = typedInto === undefined || sheet.isProtected ? [] : brokenTextsIn(sheet, typedInto);
         if (broken.length > 0) steps.push(this.#workbook.do(sheet.name, SheetEdit.setCellFormat(broken, new CellFormatChange({ wrap: true }))));
         this.#history.record(steps, sheet, selects);
         this.#changed(steps.map(step => step.change));
+    }
+
+    // The columns the numbers of `cells` no longer fit, widened in the operation that began with `first`; and widened again in
+    // it once a face they are painted in that is still to load has (ADR-0875 section 3).
+    #widen(first: WorkbookStep, sheet: Sheet, cells: readonly CellRange[]): readonly WorkbookStep[] {
+        const { widths, fonts } = this.#columns.widenedBy(sheet, cells, this.#fonts);
+        this.#lateFonts.entered({ first, sheet, cells }, fonts, this.#fonts);
+        return this.#widenTo(sheet, widths);
+    }
+
+    #widenTo(sheet: Sheet, widths: ColumnFit['widths']): readonly WorkbookStep[] {
+        return widths.map(([column, characters]) => this.#workbook.do(sheet.name, SheetEdit.setAutomaticColumnWidth(CellRange.wholeColumns(column, column), characters)));
+    }
+
+    // What waited for a face, judged again once it has loaded: the Sheet's own columns first, whose characters may be its.
+    #faceLoaded(): void {
+        this.#fontLoaded();
+        this.#widenLate();
+        if (this.#lateFonts.takeFits()) this.fitColumns();
+    }
+
+    // The columns of the entries that waited for a face, judged by the faces there now. A column only grows, as in the entry,
+    // and one the user has sized since stays; the wider width is a part of the entry's operation, so one undo puts back both.
+    #widenLate(): void {
+        const changes: WorkbookChange[] = [];
+        for (const { first, sheet, cells } of this.#lateFonts.entriesOn(this.#history)) {
+            if (sheet.isProtected || !this.#workbook.sheets.includes(sheet)) continue;
+            const { widths, fonts } = this.#columns.widenedBy(sheet, cells, this.#fonts);
+            this.#lateFonts.wait(fonts, this.#workbook.normalFont, this.#fonts);
+            for (const step of this.#widenTo(sheet, widths)) {
+                this.#history.extend(first, step);
+                changes.push(step.change);
+            }
+        }
+        if (changes.length > 0) this.#changed(changes, true, false);
     }
 
     /** `edit` checked before anything is written: a refusal is told to the grid, which leaves the Selection where
@@ -5315,6 +5360,9 @@ class SheetView {
         // Excel selects what the step changed (ADR-0048), on the Sheet it changed it on.
         const selects = target === stepped.operation.from ? stepped.operation.selects() : undefined;
         if (selects !== undefined) this.#select(selects);
+        // A width from before a face loaded may be back: one undone meanwhile is done again as wide as the fallback asked
+        // for, and the undo of a later one gives a column the width it had then.
+        this.#widenLate();
     }
 
     /**

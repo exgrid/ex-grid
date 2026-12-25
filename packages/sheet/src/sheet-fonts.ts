@@ -1,7 +1,7 @@
 // The font each cell of a Sheet is painted in (ADR-0875 section 2): text in the Workbook's Normal Font in the Sheet's own
 // font, whatever typeface the Normal Font names, and a Font that names a typeface or a size of its own beside it.
 
-import { gridCellTextMeasure, gridPaintedFont, type CellTextMeasure, type FontKey, type GridFont, type GridTextOptions } from '@ex-grid/core';
+import { gridCellTextMeasure, gridPaintedFont, onGridCellFontLoaded, type CellTextMeasure, type FontKey, type GridFont, type GridTextOptions } from '@ex-grid/core';
 import type { CellFont, NormalFont } from '@ex-grid/sheet-engine';
 
 /** What a Font's typeface and size are painted as on one Sheet, whose grid is drawn with `options`. */
@@ -45,8 +45,18 @@ export class SheetFonts {
 
     /** What the text of a cell in `font` is charged by. */
     measureOf(font: CellFont, normal: NormalFont): CellTextMeasure {
+        return gridCellTextMeasure(this.#options, this.#looks(font, normal));
+    }
+
+    /** Hears a face that a cell in `font` is painted in load, where one is still to: `loaded` is called once `measureOf` answers
+     * by it. Returns the function that stops hearing, or `undefined` where there is nothing to wait for. */
+    onLoaded(element: HTMLElement, font: CellFont, normal: NormalFont, loaded: () => void): (() => void) | undefined {
+        return onGridCellFontLoaded(element, this.#options, this.#looks(font, normal), loaded);
+    }
+
+    #looks(font: CellFont, normal: NormalFont): { readonly bold: boolean; readonly font?: GridFont } {
         const own = this.of(font, normal);
-        return gridCellTextMeasure(this.#options, { bold: font.bold, ...(own === undefined ? {} : { font: own }) });
+        return { bold: font.bold, ...(own === undefined ? {} : { font: own }) };
     }
 }
 

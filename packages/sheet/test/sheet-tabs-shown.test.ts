@@ -4,7 +4,7 @@
 // (tests/cases/sheet/sheet-tabs.json); here, that the tab's menu colours, hides and unhides, that a hidden Sheet's tab is
 // not drawn and the keys, the Name Box and Find pass it by, that an undo on it leaves the Sheet shown, and the handle.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CellAddress, Culture, SheetEdit, SheetRefusedError, Workbook, type WorkbookDocument } from '@ex-grid/sheet-engine';
+import { CellAddress, CellRange, Culture, SheetEdit, SheetRefusedError, Workbook, type WorkbookDocument } from '@ex-grid/sheet-engine';
 import { createSheet, type SheetHandle, type SheetOptions } from '../src/create-sheet';
 
 const mounted: SheetHandle[] = [];
@@ -191,6 +191,24 @@ describe('hiding a Sheet (ADR-0735 sections 3 and 4)', () => {
         findPanel(element, 'button.ex-find-replace-all').click();
         const entries = (): (string | undefined)[] => ['One', 'Two', 'Three'].map(name => sheet.workbook.find(name)?.getEntryText(CellAddress.parse('B2')));
         await vi.waitFor(() => { expect(entries()).toEqual(['price', 'rate', 'price']); });
+    });
+
+    it.each([40, 9])('ADR-0332 §5, ADR-0047: a Replace All over the Workbook widens a column of another Sheet by that Sheet\'s own width, never by the %i characters of the one shown', async shown => {
+        const workbook = new Workbook(Culture.of('en-US'), ['One', 'Two', 'Three']);
+        for (const name of ['One', 'Two', 'Three']) workbook.do(name, SheetEdit.enter(CellAddress.parse('B2'), '7'));
+        workbook.do('One', SheetEdit.setColumnWidth(CellRange.parse('B:B'), shown));
+        workbook.do('Three', SheetEdit.setAutomaticColumnWidth(CellRange.parse('B:B'), 50));
+        const { element, sheet } = await sheetOf({ document: workbook.toDocument() });
+        element.querySelector<HTMLElement>('.ex-scroller')?.focus();
+        key('h', { ctrlKey: true });
+        await vi.waitFor(() => { expect(element.querySelector('.ex-popover-find input.ex-find-replace-field')).not.toBeNull(); });
+        typeInFind(element, 'input.ex-find-field', '7');
+        typeInFind(element, 'input.ex-find-replace-field', '12345678901');
+        findPanel(element, 'input.ex-sheet-find-within-workbook').click();
+        findPanel(element, 'button.ex-find-replace-all').click();
+        const widths = (): (number | undefined)[] => ['One', 'Two', 'Three'].map(name => sheet.workbook.find(name)?.getColumnWidth(1)?.width);
+        await vi.waitFor(() => { expect(sheet.workbook.find('Three')?.getEntryText(CellAddress.parse('B2'))).toBe('12345678901'); });
+        expect(widths()).toEqual([shown, expect.closeTo(11, 0), 50]);
     });
 
     it('SH-107: an undo of a step on a hidden Sheet is done where it stands, the Sheet shown staying', async () => {
