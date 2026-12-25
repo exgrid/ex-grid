@@ -5,6 +5,15 @@
 ```ts
 
 // @public
+export interface AnnotatedCell {
+    readonly address: CellAddress;
+    readonly annotation: CellAnnotation;
+}
+
+// @public
+export const annotationTextLimit = 32767;
+
+// @public
 export interface ArgumentHint {
     readonly argumentIndex: number;
     readonly currentArgument: string | undefined;
@@ -118,6 +127,9 @@ export class CellAddress {
 }
 
 // @public
+export type CellAnnotation = CellNote | CommentThread;
+
+// @public
 export class CellBorders {
     constructor(sides?: {
         top?: BorderLine;
@@ -154,6 +166,14 @@ export class CellColour {
     get key(): number;
     get rgb(): number;
     toString(): string;
+}
+
+// @public
+export interface CellComment {
+    readonly author: CommentAuthor;
+    readonly id?: string;
+    readonly posted: string;
+    readonly text: string;
 }
 
 // @public
@@ -262,6 +282,13 @@ export interface CellFormatChangeParts {
 }
 
 // @public
+export interface CellNote {
+    readonly author: string;
+    readonly kind: 'note';
+    readonly text: string;
+}
+
+// @public
 export class CellRange {
     constructor(corner1: CellAddress, corner2?: CellAddress);
     get cellCount(): number;
@@ -300,6 +327,20 @@ export type ColourScalePoint = {
 
 // @public
 export const columnCount = 16384;
+
+// @public
+export interface CommentAuthor {
+    readonly name: string;
+    readonly providerId?: string;
+    readonly userId?: string;
+}
+
+// @public
+export interface CommentThread {
+    readonly comments: readonly CellComment[];
+    readonly kind: 'thread';
+    readonly resolved: boolean;
+}
 
 // @public
 export function completeFormula(text: string, caret: number, linkedTables: Iterable<string>, columnsOf?: (name: string) => readonly string[] | undefined, customFunctions?: readonly DeclaredFunction[]): FormulaCompletion | undefined;
@@ -952,6 +993,12 @@ export class RepeatedKeyError extends Error {
 export const rowCount = 1048576;
 
 // @public
+export function sameAnnotation(a: CellAnnotation, b: CellAnnotation): boolean;
+
+// @public
+export function sameCommentAuthor(a: CommentAuthor, b: CommentAuthor): boolean;
+
+// @public
 export type ScalePlace = {
     readonly at: 'min' | 'max';
 } | {
@@ -979,6 +1026,8 @@ export class Sheet {
     //
     // @internal
     get anchors(): SheetCell[];
+    annotationAt(address: CellAddress): CellAnnotation | undefined;
+    get annotations(): readonly AnnotatedCell[];
     // Warning: (ae-forgotten-export) The symbol "CellFormatOutcome" needs to be exported by the entry point index.d.ts
     //
     // @internal
@@ -1182,6 +1231,10 @@ export class Sheet {
     protectedRefusal(): SheetRefusal;
     // @internal
     pushLinkedTable(name: string, rows: Iterable<readonly (Value | undefined)[]>): SheetChange;
+    // Warning: (ae-forgotten-export) The symbol "Annotations" needs to be exported by the entry point index.d.ts
+    //
+    // @internal
+    putAnnotations(annotations: Annotations): SheetChange;
     // @internal
     putConditionalFormats(rules: readonly ConditionalFormat[]): SheetChange;
     // @internal
@@ -1335,6 +1388,7 @@ export class SheetAutoFilter {
 export class SheetBlock {
     // @internal
     constructor(source: CellRange, cells: readonly CellState[], rules?: SheetRules);
+    readonly annotations: readonly AnnotatedCell[];
     // @internal
     at(row: number, column: number): CellState;
     cellFormatAt(row: number, column: number): CellFormat;
@@ -1398,6 +1452,7 @@ export interface SheetDay {
 export class SheetDocument {
     // @internal
     constructor(culture: string, name: string, linkedTables: readonly SheetDocumentTable[], cells: readonly SheetDocumentCell[], layout?: SheetDocumentLayout);
+    readonly annotations: readonly AnnotatedCell[];
     readonly autoFilter: SheetAutoFilter | undefined;
     // @internal
     static cellJson(cell: SheetDocumentCell): string;
@@ -1406,7 +1461,7 @@ export class SheetDocument {
     readonly columnWidths: readonly SheetDocumentColumnWidth[];
     readonly conditionalFormats: readonly ConditionalFormat[];
     readonly culture: string;
-    static readonly currentVersion = 17;
+    static readonly currentVersion = 18;
     readonly dataValidations: readonly DataValidation[];
     readonly filteredRows: HiddenPositions;
     static fromJson(text: string): SheetDocument;
@@ -1489,6 +1544,7 @@ export class SheetDocumentError extends Error {
 
 // @public
 export interface SheetDocumentLayout {
+    readonly annotations?: readonly AnnotatedCell[];
     readonly autoFilter?: SheetAutoFilter | undefined;
     readonly columns?: readonly SheetDocumentAxisFormat[];
     readonly columnWidths?: readonly SheetDocumentColumnWidth[];
@@ -1519,6 +1575,7 @@ export abstract class SheetEdit {
     // @internal
     protected constructor();
     static addConditionalFormat(rule: ConditionalFormat): SheetEdit;
+    static annotate(address: CellAddress, annotation: CellAnnotation): SheetEdit;
     // @internal
     abstract apply(sheet: Sheet): SheetStep;
     // @internal
@@ -1528,6 +1585,7 @@ export abstract class SheetEdit {
     // @internal
     checkProtected(_sheet: Sheet): SheetRefusal | undefined;
     static clear(ranges: Iterable<CellRange>): SheetEdit;
+    static clearAnnotations(ranges?: Iterable<CellRange>): SheetEdit;
     static clearConditionalFormats(ranges?: Iterable<CellRange>): SheetEdit;
     static clearDataValidations(ranges?: Iterable<CellRange>): SheetEdit;
     static copySheet(index?: number): SheetEdit;
@@ -1551,6 +1609,7 @@ export abstract class SheetEdit {
     static rename(name: string): SheetEdit;
     static setAlignment(range: CellRange, alignment: HorizontalAlignment): SheetEdit;
     static setAlignmentOf(addresses: Iterable<CellAddress>, alignment: HorizontalAlignment): SheetEdit;
+    static setAnnotations(cells: Iterable<AnnotatedCell>): SheetEdit;
     static setAutomaticColumnWidth(columns: CellRange, width: number): SheetEdit;
     static setCellFormat(ranges: Iterable<CellRange>, change: CellFormatChange): SheetEdit;
     static setColumnWidth(columns: CellRange, width: number | undefined): SheetEdit;
