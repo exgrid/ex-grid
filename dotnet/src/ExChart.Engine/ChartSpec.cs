@@ -95,7 +95,7 @@ public static class ChartSpec
         ["data", "x", "y", "z", "xTitle", "yTitle", "zTitle", "xScale", "yScale", "zScale", "centre", "method", "interpolated", "key", "triangles",
          "xFormat", "yFormat", "zFormat"];
     internal static readonly string[] TriangleKeys = ["data", "a", "b", "c"];
-    internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed", "down", "format"];
+    internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed", "down", "format", "groups"];
     internal static readonly string[] SeriesKeys =
         ["id", "name", "kind", "data", "x", "y", "open", "high", "low", "close", "volume", "mergeTo", "label", "panel", "stack", "total", "sum", "axis", "fromZero", "step", "colour", "size", "key", "edges", "tooltip", "interval", "xInterval", "format",
          "split", "line", "marker", "colourAs", "forecast", "pointLabels"];
@@ -343,7 +343,8 @@ public static class ChartSpec
                 "scale": { "enum": ["proportional", "categories", "logarithmic"], "description": "How positions are placed; by default labels are categories and the rest proportional." },
                 "packed": { "type": "boolean", "description": "A dates axis with a priceRange: one slot a session, the days nobody traded skipped." },
                 "down": { "type": "boolean", "description": "Runs the positions down the left side, each name whole beside its row, so that amounts and changes lie as horizontal bars: for long names, or for more than about ten. Takes amount, change and level series only." },
-                "format": { "type": "string", "description": "An Excel format code the positions are written by: a date code across dates, such as mmm yyyy or hh:mm, or a number code across numbers." }
+                "format": { "type": "string", "description": "An Excel format code the positions are written by: a date code across dates, such as mmm yyyy or hh:mm, or a number code across numbers." },
+                "groups": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Columns that say which groups the labels stand in, outermost first, such as [\"Region\"] with x \"Country\": each group's positions stand together, its name said once under them; a change's rows keep their own order. Not x itself. Every series' table holds them, and a position is then named whole as \"Europe / Italy\"." }
               }
             },
             "series": {
@@ -588,9 +589,12 @@ public static class ChartSpec
     {
         private int _series;
 
-        // A label axis' categories, in the order the data first shows them (ADR-0251).
-        private readonly List<string> _labels = [];
-        private readonly Dictionary<string, int> _labelIndex = new(StringComparer.Ordinal);
+        // A label axis' categories, in the order the data first shows them (ADR-0251), and the columns of the groups they stand in (ADR-0755).
+        private readonly LabelPositions _labels = new();
+        private List<string> _groupColumns = [];
+
+        // Whether the groups' rows were gathered, so that the axis runs in another order than they do.
+        private bool _gathered;
 
         // What the reading's remarks say, each once (ADR-0812).
         private readonly List<string> _remarks = [];
@@ -631,6 +635,8 @@ public static class ChartSpec
                 : null;
             if (!root.TryGetProperty("series", out var seriesArray) || seriesArray.ValueKind != JsonValueKind.Array || seriesArray.GetArrayLength() == 0)
                 throw Refuse("series", "series is missing: a Chart Spec lists at least one series.");
+            _groupColumns = GroupColumns(axisElement, values);
+            Gather(seriesArray);
             var read = new List<SeriesRead>();
             foreach (var s in seriesArray.EnumerateArray())
                 read.Add(Series(s, $"series[{read.Count}]", values));
@@ -641,7 +647,8 @@ public static class ChartSpec
                 Values = values,
                 Title = String(axisElement, "title", "axis") ?? "",
                 Scale = scale,
-                Labels = _labels.ToArray(),
+                Labels = _labels.Labels,
+                Groups = _groupColumns.Count == 0 ? [] : _labels.Groups,
                 Packed = Bool(axisElement, "packed", "axis") ?? false,
                 Down = Bool(axisElement, "down", "axis") ?? false,
                 FormatCode = String(axisElement, "format", "axis"),
@@ -806,6 +813,7 @@ public static class ChartSpec
             var where = Where(m, path, handle, table);
             var marks = new List<EventMark>();
             var nowhere = new List<(string Name, string Label)>();
+            var several = new List<(string Name, string Label)>();
             var (meant, nameless) = (0, 0);
             for (var r = 0; r < table.RowCount; r++)
             {
@@ -819,22 +827,26 @@ public static class ChartSpec
                     continue;
                 }
                 var value = table.Value(x, r);
-                if (values == AxisValues.Labels && value is string category && !_labelIndex.ContainsKey(category))
+                var category = values == AxisValues.Labels ? value as string : null;
+                var found = category is null ? [] : _labels.Named(category);
+                if (category is not null && found.Count != 1)
                 {
-                    nowhere.Add((name, category));
+                    (found.Count == 0 ? nowhere : several).Add((name, category));
                     continue;
                 }
-                marks.Add(new EventMark(Position(value, values, $"{path}.x", handle, r), name) { Text = textColumn is null ? null : Said(textColumn) });
+                var at = category is null ? Position(value, values, $"{path}.x", handle, r) : found[0];
+                marks.Add(new EventMark(at, name) { Text = textColumn is null ? null : Said(textColumn) });
             }
             if (where is { } narrowed && meant == 0)
                 Remark($"No event of \"{handle}\" is shown: no row's \"{narrowed.Column}\" is \"{narrowed.Value}\".");
             if (nameless > 0)
                 Remark($"{nameless.ToString("N0", CultureInfo.InvariantCulture)} {(nameless == 1 ? "row" : "rows")} of \"{handle}\" with no \"{label}\" {(nameless == 1 ? "is" : "are")} not shown.");
-            if (nowhere.Count > 3)
-                Remark($"{nowhere.Count.ToString("N0", CultureInfo.InvariantCulture)} events of \"{handle}\" are not shown: no point stands at their \"{x}\".");
-            else
-                foreach (var (name, at) in nowhere)
-                    Category(at, name);
+            foreach (var (events, why) in new[] { (nowhere, "no point stands at their"), (several, "more than one position is named by their") })
+                if (events.Count > 3)
+                    Remark($"{events.Count.ToString("N0", CultureInfo.InvariantCulture)} events of \"{handle}\" are not shown: {why} \"{x}\".");
+                else
+                    foreach (var (name, at) in events)
+                        Category(at, name);
             return marks;
         }
 
@@ -896,11 +908,14 @@ public static class ChartSpec
             }
         }
 
+        // Where a category named alone or whole, "Europe / Other", stands. One name of several positions says none of them.
         private double? Category(string label, string name)
         {
-            if (_labelIndex.TryGetValue(label, out var at))
-                return at;
-            Remark($"{name} is not shown: no point stands at \"{label}\".");
+            var found = _labels.Named(label);
+            if (found.Count == 1)
+                return found[0];
+            Remark(found.Count == 0 ? $"{name} is not shown: no point stands at \"{label}\"."
+                : $"{name} is not shown: {found.Count} positions are named \"{label}\"; name one whole, such as \"{_labels.NameOf(found[0])}\".");
             return null;
         }
 
@@ -1052,17 +1067,18 @@ public static class ChartSpec
 
         // A split's value as its series is named by it: a date as its day, a decimal without the zeros that write the
         // same number another way, and a missing or empty one (blank), as ExPivot names it.
-        private static string SplitText(object? value, string path, string handle, int row)
+        private static string SplitText(object? value, string path, string handle, int row) => OrBlank(RowName(value, path, handle, row, "a split's values"));
+
+        private static string OrBlank(string name) => name.Length == 0 ? "(blank)" : name;
+
+        // A value as the name of what its row belongs to; what is said where it is a time of day.
+        private static string RowName(object? value, string path, string handle, int row, string what) => value switch
         {
-            var text = value switch
-            {
-                DateOnly d => Write(d),
-                DateTime t when t.TimeOfDay == TimeSpan.Zero => Write(DateOnly.FromDateTime(t)),
-                DateTime => throw Refuse(path, $"{path}: row {row + 1} of \"{handle}\" holds {Text(value)}, a time of day; a split's values are text, numbers, days, or true and false."),
-                _ => ColumnText(value),
-            };
-            return text.Length == 0 ? "(blank)" : text;
-        }
+            DateOnly d => Write(d),
+            DateTime t when t.TimeOfDay == TimeSpan.Zero => Write(DateOnly.FromDateTime(t)),
+            DateTime => throw Refuse(path, $"{path}: row {row + 1} of \"{handle}\" holds {Text(value)}, a time of day; {what} are text, numbers, days, or true and false."),
+            _ => ColumnText(value),
+        };
 
         // A value as a spec names it: a decimal without the zeros that write the same number another way.
         private static string ColumnText(object? value) =>
@@ -1137,6 +1153,8 @@ public static class ChartSpec
         private void OnePosition(double[] positions, List<SplitValue>? split, string? column, AxisValues values, string kind, string path, string handle, bool splittable)
         {
             var holds = $"{("aeiou".Contains(kind[0]) ? "an" : "a")} {kind} holds one value a position";
+            // Two rows of one label may be two series' or two positions': the Other of two regions (ADR-0755).
+            var apart = values == AxisValues.Labels && _groupColumns.Count == 0 ? "in split, or in axis.groups where they are two positions" : "in split";
             IEnumerable<(string? Value, IEnumerable<int> Rows)> lines =
                 split is null ? [(null, Enumerable.Range(0, positions.Length))] : split.Select(v => ((string?)v.Value, (IEnumerable<int>)v.Rows));
             foreach (var (value, rows) in lines)
@@ -1149,12 +1167,12 @@ public static class ChartSpec
                     object at = values switch
                     {
                         AxisValues.Dates => Moments.Text(positions[r], Moments.ClockOf(positions[r])),
-                        AxisValues.Labels => _labels[(int)positions[r]],
+                        AxisValues.Labels => _labels.NameOf((int)positions[r]),
                         _ => positions[r],
                     };
                     var both = $"{path}.x: rows {seen[positions[r]] + 1} and {r + 1} of \"{handle}\" both stand at {Write(at)}";
                     throw Refuse($"{path}.x", value is null
-                        ? $"{both}, and {holds}: {(splittable ? "name the column that tells such rows apart in split, or " : "")}aggregate them first."
+                        ? $"{both}, and {holds}: {(splittable ? $"name the column that tells such rows apart {apart}, or " : "")}aggregate them first."
                         : $"{both} with {column} \"{value}\", and {holds}: split by a column that tells them apart, or aggregate them first.");
                 }
             }
@@ -1345,24 +1363,87 @@ public static class ChartSpec
         // Each walk with the bar it asks for after its last row, which holds no value: the chart adds it up (ADR-0751).
         private List<PlacedSeries> Summed(List<PlacedSeries> placed)
         {
-            var rowLabels = _labels.ToHashSet(StringComparer.Ordinal);
+            var taken = placed.Where(own => own.Sum is { } sum && _labels.Has([sum])).Select(own => own.Sum).ToHashSet(StringComparer.Ordinal);
             return placed.ConvertAll(own =>
             {
                 if (own.Sum is not { } sum) return own;
-                if (rowLabels.Contains(sum))
+                if (taken.Contains(sum))
                     throw Refuse($"{own.Path}.sum", $"{own.Path}.sum \"{sum}\" is a row's label already: the bar added after the last row needs a name of its own.");
-                return own with { Series = own.Series with { Points = [.. own.Series.Points, new ChartPoint(Labelled(sum), null) { Part = WalkPart.Sum }] } };
+                return own with { Series = own.Series with { Points = [.. own.Series.Points, new ChartPoint(_labels.At([sum]), null) { Part = WalkPart.Sum }] } };
             });
         }
 
-        // A label's position, one of its own from the first time it is met.
-        private int Labelled(string label)
+        // Meets the positions a group at a time, so that a group is one run of them wherever its rows stand (ADR-0755). A walk's rows keep
+        // their order, which is what they add up in. What a series says wrongly is refused where the series is read.
+        private void Gather(JsonElement list)
         {
-            if (_labelIndex.TryGetValue(label, out var at)) return at;
-            at = _labels.Count;
-            _labels.Add(label);
-            _labelIndex[label] = at;
-            return at;
+            var series = list.EnumerateArray().Where(s => s.ValueKind == JsonValueKind.Object).ToList();
+            if (_groupColumns.Count == 0 || series.Exists(s => Said(s, "kind") == "change")) return;
+            var paths = new List<string[]>();
+            foreach (var s in series)
+            {
+                if (Said(s, "data") is not { } handle || Said(s, "x") is not { } x || tables(handle) is not { } table) continue;
+                if (!_groupColumns.Append(x).All(table.Columns.Contains)) continue;
+                for (var r = 0; r < table.RowCount; r++)
+                    if (table.Value(x, r) is string label)
+                        paths.Add([.. GroupNames(table, r, handle), label]);
+            }
+            foreach (var path in LabelPositions.Gathered(paths))
+                _labels.At(path);
+            _gathered = true;
+
+            static string? Said(JsonElement s, string key) =>
+                s.TryGetProperty(key, out var said) && said.ValueKind == JsonValueKind.String ? said.GetString() : null;
+        }
+
+        // A series and its split with their rows along the axis, where the groups gathered it: a line joins its neighbours there (ADR-0755).
+        private (ChartSeries Series, List<SplitValue>? Split) Along(ChartSeries series, List<SplitValue>? split, double[] positions)
+        {
+            if (!_gathered || series.Kind is SeriesKind.Observation or SeriesKind.Amount) return (series, split);
+            List<int> InOrder(IEnumerable<int> rows) => rows.OrderBy(r => positions[r]).ToList();
+            return split is null ? (RowsOf(series, InOrder(Enumerable.Range(0, positions.Length))), split)
+                : (series, split.ConvertAll(own => own with { Rows = InOrder(own.Rows) }));
+        }
+
+        // The table a series reads says which groups its rows stand in (ADR-0755).
+        private void CheckGroups(IChartData table, string x, string path, string handle)
+        {
+            for (var i = 0; i < _groupColumns.Count; i++)
+            {
+                var (at, column) = ($"axis.groups[{i}]", _groupColumns[i]);
+                if (column == x)
+                    throw Refuse(at, $"{at} \"{column}\" is {path}.x itself: groups names the columns outside it, the outermost first.");
+                if (!table.Columns.Contains(column))
+                    throw Refuse(at, $"{at}: \"{handle}\", which {path} reads, has no column \"{column}\"; its columns are {string.Join(", ", table.Columns)}. The rows of every series say which groups they stand in.");
+            }
+        }
+
+        // The columns that say which groups a labels axis' positions stand in, outermost first (ADR-0755).
+        private static List<string> GroupColumns(JsonElement axis, AxisValues values)
+        {
+            if (!axis.TryGetProperty("groups", out var list)) return [];
+            if (values != AxisValues.Labels)
+                throw Refuse("axis.groups", $"axis.groups: the axis places {(values == AxisValues.Dates ? "dates" : "numbers")}, which stand in no groups; only labels do.");
+            if (list.ValueKind != JsonValueKind.Array || list.GetArrayLength() == 0)
+                throw Refuse("axis.groups", "axis.groups is a list of columns, the outermost first, such as [\"Region\"].");
+            var columns = new List<string>();
+            foreach (var element in list.EnumerateArray())
+            {
+                var at = $"axis.groups[{columns.Count}]";
+                if (element.ValueKind != JsonValueKind.String) throw Refuse(at, $"{at} is a column's name.");
+                var column = element.GetString()!;
+                if (columns.Contains(column)) throw Refuse(at, $"{at} \"{column}\" is named twice: each level of groups has a column of its own.");
+                columns.Add(column);
+            }
+            return columns;
+        }
+
+        // The names of the groups a row stands in, outermost first. A row that names none of the innermost ones stands in fewer; one that
+        // leaves out a group round another says so, as a split does.
+        private IEnumerable<string> GroupNames(IChartData table, int row, string handle)
+        {
+            var names = _groupColumns.Select((c, i) => RowName(table.Value(c, row), $"axis.groups[{i}]", handle, row, "the names of groups")).ToList();
+            return names.Take(names.FindLastIndex(name => name.Length > 0) + 1).Select(OrBlank);
         }
 
         // What makes a series a walk (ADR-0751): the column that says which rows are totals, and the name of the bar the
@@ -1406,10 +1487,13 @@ public static class ChartSpec
             var answer = answers?[_series++];
             var table = answer?.Points ?? tables(handle) ?? throw Refuse($"{path}.data", $"{path}.data \"{handle}\" is not known: name a Data Handle a capability returned.");
             var x = Column(s, "x", path, handle, table, required: true)!;
+            CheckGroups(table, x, path, handle);
             var rows = table.RowCount;
             var positions = new double[rows];
             for (var r = 0; r < rows; r++)
-                positions[r] = Position(table.Value(x, r), values, $"{path}.x", handle, r);
+                positions[r] = values == AxisValues.Labels && table.Value(x, r) is string category
+                    ? _labels.At([.. GroupNames(table, r, handle), category])
+                    : Position(table.Value(x, r), values, $"{path}.x", handle, r);
             string? label = Column(s, "label", path, handle, table, required: false);
             string? key = Column(s, "key", path, handle, table, required: false);
             var splitColumn = Column(s, "split", path, handle, table, required: false);
@@ -1544,7 +1628,8 @@ public static class ChartSpec
                 OnePosition(positions, split, splitColumn, values, kindText, path, handle, splittable: answer is null);
             if (expected is not null)
                 result = result with { Forecasts = ForecastParts(positions, Enumerable.Range(0, positions.Length), expected) };
-            return new SeriesRead(result, split, line, marker, colourAs, sum, positions, expected);
+            var (own, ofSplit) = Along(result, split, positions);
+            return new SeriesRead(own, ofSplit, line, marker, colourAs, sum, positions, expected);
         }
 
         // The labels a series writes beside its points (ADR-0813), refused where its kind has no such point.
@@ -1667,9 +1752,6 @@ public static class ChartSpec
                     break;
                 case AxisValues.Numbers:
                     if (ValueOf(value, path, handle, row) is { } n) return n.ToDouble();
-                    break;
-                default:
-                    if (value is string s) return Labelled(s);
                     break;
             }
             if (value is null)

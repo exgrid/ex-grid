@@ -18,6 +18,7 @@ import type {
     AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, EventMark, ForecastPart, IntervalBound,
     IntervalStyle, LabelAt, LabelText, PointColour, PointDetail, PointLabels, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, SeriesInterval, SeriesKind, StepSide,
 } from './model';
+import { LabelPositions, gathered } from './label-positions';
 import { elementAt, itemAt } from './must';
 import { candlePeriods } from './price-ranges';
 import { SurfaceDefinition, checkZCode, surfaceWriter, type SurfaceAxisOptions, type SurfaceNode, type SurfaceTriangle } from './surface';
@@ -118,7 +119,7 @@ const surfaceKeys = [
     'xFormat', 'yFormat', 'zFormat',
 ];
 const triangleKeys = ['data', 'a', 'b', 'c'];
-const axisKeys = ['values', 'title', 'scale', 'packed', 'down', 'format'];
+const axisKeys = ['values', 'title', 'scale', 'packed', 'down', 'format', 'groups'];
 const seriesKeys = [
     'id', 'name', 'kind', 'data', 'x', 'y', 'open', 'high', 'low', 'close', 'volume', 'mergeTo', 'label', 'panel', 'stack', 'total', 'sum', 'axis', 'fromZero', 'step', 'colour',
     'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval', 'format', 'split', 'line', 'marker', 'colourAs', 'forecast', 'pointLabels',
@@ -365,11 +366,13 @@ class Reader {
     // A reader through Chart Sources is handed each series' answer, in the series' order (readChartSpecThrough).
     readonly #answers: readonly ChartSourceAnswer[] | undefined;
     #answered = 0;
-    // A label axis' categories, in the order the data first shows them (ADR-0251).
-    readonly #labels: string[] = [];
+    // A label axis' categories, in the order the data first shows them (ADR-0251), and the columns of the groups they stand in (ADR-0755).
+    readonly #labels = new LabelPositions();
+    #groupColumns: readonly string[] = [];
+    // Whether the groups' rows were gathered, so that the axis runs in another order than they do.
+    #gathered = false;
     // What the reading's remarks say, each once (ADR-0812).
     readonly #remarks = new Set<string>();
-    readonly #labelIndex = new Map<string, number>();
 
     constructor(tables: (handle: string) => ChartData | undefined, answers?: readonly ChartSourceAnswer[]) {
         this.#tables = tables;
@@ -410,6 +413,8 @@ class Reader {
         if (!isJsonArray(seriesArray) || seriesArray.length === 0) {
             throw refuse('series', 'series is missing: a Chart Spec lists at least one series.');
         }
+        this.#groupColumns = groupColumnsOf(axisElement, values);
+        this.#gather(seriesArray);
         const read = seriesArray.map((s, i) => this.#series(s, `series[${String(i)}]`, values));
         const placed = this.#summed(placedSeries(read));
         const notes = notesOf(root);
@@ -421,7 +426,8 @@ class Reader {
             values,
             title: axisTitle === undefined ? '' : axisTitle,
             ...(scale === undefined ? {} : { scale }),
-            labels: [...this.#labels],
+            labels: this.#labels.labels,
+            ...(this.#groupColumns.length === 0 ? {} : { groups: this.#labels.groups }),
             packed: packed === undefined ? false : packed,
             down: down === undefined ? false : down,
             ...(formatCode === undefined ? {} : { formatCode }),
@@ -560,6 +566,7 @@ class Reader {
         const where = whereOf(m, path, handle, table);
         const marks: Pick<EventMark, 'at' | 'name' | 'text'>[] = [];
         const nowhere: (readonly [name: string, label: string])[] = [];
+        const several: (readonly [name: string, label: string])[] = [];
         let meant = 0;
         let nameless = 0;
         for (let r = 0; r < table.rowCount; r++) {
@@ -578,9 +585,10 @@ class Reader {
                 continue;
             }
             const value = cell(table, x, r, handle);
-            const at = values === 'labels' && typeof value === 'string' ? this.#labelIndex.get(value) : this.#position(value, values, `${path}.x`, handle, r);
-            if (at === undefined) {
-                nowhere.push([name, cellText(value)]);
+            const found = values === 'labels' && typeof value === 'string' ? this.#labels.named(value) : [this.#position(value, values, `${path}.x`, handle, r)];
+            const [at] = found;
+            if (at === undefined || found.length > 1) {
+                (at === undefined ? nowhere : several).push([name, cellText(value)]);
                 continue;
             }
             const text = textColumn === undefined ? undefined : said(textColumn);
@@ -592,11 +600,13 @@ class Reader {
         if (nameless > 0) {
             this.#remarks.add(`${grouped(nameless)} ${nameless === 1 ? 'row' : 'rows'} of "${handle}" with no "${label}" ${nameless === 1 ? 'is' : 'are'} not shown.`);
         }
-        if (nowhere.length > 3) {
-            this.#remarks.add(`${grouped(nowhere.length)} events of "${handle}" are not shown: no point stands at their "${x}".`);
-        } else {
-            for (const [name, at] of nowhere) {
-                this.#category(at, name);
+        for (const [events, why] of [[nowhere, 'no point stands at their'], [several, 'more than one position is named by their']] as const) {
+            if (events.length > 3) {
+                this.#remarks.add(`${grouped(events.length)} events of "${handle}" are not shown: ${why} "${x}".`);
+            } else {
+                for (const [name, at] of events) {
+                    this.#category(at, name);
+                }
             }
         }
         return marks;
@@ -665,10 +675,17 @@ class Reader {
         return e.double;
     }
 
+    // Where a category named alone or whole, `Europe / Other`, stands. One name of several positions says none of them.
     #category(label: string, name: string): number | undefined {
-        const at = this.#labelIndex.get(label);
+        const found = this.#labels.named(label);
+        const [at] = found;
         if (at === undefined) {
             this.#remarks.add(`${name} is not shown: no point stands at "${label}".`);
+            return undefined;
+        }
+        if (found.length > 1) {
+            this.#remarks.add(`${name} is not shown: ${String(found.length)} positions are named "${label}"; name one whole, such as "${this.#labels.nameOf(at)}".`);
+            return undefined;
         }
         return at;
     }
@@ -877,29 +894,66 @@ class Reader {
 
     // Each walk with the bar it asks for after its last row, which holds no value: the chart adds it up (ADR-0751).
     #summed(placed: readonly PlacedSeries[]): readonly PlacedSeries[] {
-        const rowLabels = new Set(this.#labels);
+        const taken = new Set(placed.flatMap(({ sum }) => (sum !== undefined && this.#labels.has([sum]) ? [sum] : [])));
         return placed.map((own): PlacedSeries => {
             const { series, path, sum } = own;
             if (sum === undefined || series.points === undefined) {
                 return own;
             }
-            if (rowLabels.has(sum)) {
+            if (taken.has(sum)) {
                 throw refuse(`${path}.sum`, `${path}.sum "${sum}" is a row's label already: the bar added after the last row needs a name of its own.`);
             }
-            return { ...own, series: { ...series, points: [...series.points, { x: this.#labelled(sum), y: null, part: 'sum' }] } };
+            return { ...own, series: { ...series, points: [...series.points, { x: this.#labels.at([sum]), y: null, part: 'sum' }] } };
         });
     }
 
-    // A label's position, one of its own from the first time it is met.
-    #labelled(label: string): number {
-        const met = this.#labelIndex.get(label);
-        if (met !== undefined) {
-            return met;
+    // Meets the positions a group at a time, so that a group is one run of them wherever its rows stand (ADR-0755). A walk's rows keep
+    // their order, which is what they add up in. What a series says wrongly is refused where the series is read.
+    #gather(list: readonly JsonValue[]): void {
+        const columns = this.#groupColumns;
+        const series = list.filter(isJsonObject);
+        if (columns.length === 0 || series.some(s => jsonMember(s, 'kind') === 'change')) {
+            return;
         }
-        const at = this.#labels.length;
-        this.#labels.push(label);
-        this.#labelIndex.set(label, at);
-        return at;
+        const paths = series.flatMap(s => {
+            const handle = jsonMember(s, 'data');
+            const x = jsonMember(s, 'x');
+            const table = typeof handle === 'string' ? this.#tables(handle) : undefined;
+            if (typeof handle !== 'string' || typeof x !== 'string' || table === undefined || ![x, ...columns].every(c => table.columns.includes(c))) {
+                return [];
+            }
+            return Array.from({ length: table.rowCount }, (_, r) => r).flatMap(r => {
+                const label = cell(table, x, r, handle);
+                return typeof label === 'string' ? [[...groupNames(table, columns, r, handle), label]] : [];
+            });
+        });
+        for (const path of gathered(paths)) {
+            this.#labels.at(path);
+        }
+        this.#gathered = true;
+    }
+
+    // A series and its split with their rows along the axis, where the groups gathered it: a line joins its neighbours there (ADR-0755).
+    #along(series: ChartSeriesOptions, split: readonly SplitValue[] | undefined, positions: readonly number[]): Pick<SeriesRead, 'series' | 'split'> {
+        if (!this.#gathered || series.kind === 'observation' || series.kind === 'amount') {
+            return { series, split };
+        }
+        const along = (rows: readonly number[]): readonly number[] => rows.toSorted((a, b) => elementAt(positions, a) - elementAt(positions, b));
+        return split === undefined ? { series: rowsOf(series, along(positions.map((_, r) => r))), split }
+            : { series, split: split.map(({ value, rows }) => ({ value, rows: along(rows) })) };
+    }
+
+    // The table a series reads says which groups its rows stand in (ADR-0755).
+    #checkGroups(table: ChartData, x: string, path: string, handle: string): void {
+        for (const [i, column] of this.#groupColumns.entries()) {
+            const at = `axis.groups[${String(i)}]`;
+            if (column === x) {
+                throw refuse(at, `${at} "${column}" is ${path}.x itself: groups names the columns outside it, the outermost first.`);
+            }
+            if (!table.columns.includes(column)) {
+                throw refuse(at, `${at}: "${handle}", which ${path} reads, has no column "${column}"; its columns are ${table.columns.join(', ')}. The rows of every series say which groups they stand in.`);
+            }
+        }
     }
 
     #series(s: JsonValue, path: string, values: AxisValues): SeriesRead {
@@ -919,10 +973,14 @@ class Reader {
         const answer = this.#answers?.[this.#answered++];
         const table = answer === undefined ? this.#table(handle, `${path}.data`) : answer.points;
         const x = requiredColumn(s, 'x', path, handle, table);
+        this.#checkGroups(table, x, path, handle);
         const rows = table.rowCount;
         const positions: number[] = [];
         for (let r = 0; r < rows; r++) {
-            positions.push(this.#position(cell(table, x, r, handle), values, `${path}.x`, handle, r));
+            const value = cell(table, x, r, handle);
+            positions.push(values === 'labels' && typeof value === 'string'
+                ? this.#labels.at([...groupNames(table, this.#groupColumns, r, handle), value])
+                : this.#position(value, values, `${path}.x`, handle, r));
         }
         const label = optionalColumn(s, 'label', path, handle, table);
         const key = optionalColumn(s, 'key', path, handle, table);
@@ -1099,7 +1157,7 @@ class Reader {
             ...(expected === undefined ? {} : { forecasts: forecastParts(positions, positions.keys(), expected) }),
             ...(pointLabels === undefined ? {} : { pointLabels }),
         };
-        return { series, split, line, marker, colourAs, sum, positions, expected };
+        return { ...this.#along(series, split, positions), line, marker, colourAs, sum, positions, expected };
     }
 
     // What each row's value is where it is a forecast (ADR-0812), and `undefined` where it was measured. A value no row
@@ -1150,16 +1208,18 @@ class Reader {
     #onePosition(positions: readonly number[], split: readonly SplitValue[] | undefined, column: string | undefined, values: AxisValues, kind: string,
         path: string, handle: string, splittable: boolean): void {
         const holds = `${/^[aeiou]/u.test(kind) ? 'an' : 'a'} ${kind} holds one value a position`;
+        // Two rows of one label may be two series' or two positions': the Other of two regions (ADR-0755).
+        const apart = values === 'labels' && this.#groupColumns.length === 0 ? 'in split, or in axis.groups where they are two positions' : 'in split';
         for (const { value, rows } of split ?? [{ value: undefined, rows: positions.map((_, r) => r) }]) {
             const seen = new Map<number, number>();
             for (const r of rows) {
                 const x = elementAt(positions, r);
                 const before = seen.get(x);
                 if (before !== undefined) {
-                    const at = values === 'labels' ? elementAt(this.#labels, x) : writePlaced(x, values);
+                    const at = values === 'labels' ? this.#labels.nameOf(x) : writePlaced(x, values);
                     const both = `${path}.x: rows ${String(before + 1)} and ${String(r + 1)} of "${handle}" both stand at ${at}`;
                     throw refuse(`${path}.x`, value === undefined
-                        ? `${both}, and ${holds}: ${splittable ? 'name the column that tells such rows apart in split, or ' : ''}aggregate them first.`
+                        ? `${both}, and ${holds}: ${splittable ? `name the column that tells such rows apart ${apart}, or ` : ''}aggregate them first.`
                         : `${both} with ${String(column)} "${value}", and ${holds}: split by a column that tells them apart, or aggregate them first.`);
                 }
                 seen.set(x, r);
@@ -1187,15 +1247,46 @@ class Reader {
         if (n !== null) {
             return toNumber(n);
         }
-        if (values === 'labels' && typeof value === 'string') {
-            return this.#labelled(value);
-        }
         if (value === null) {
             throw refuse(path, `${path}: row ${String(row + 1)} of "${handle}" has no position; a point needs one across.`);
         }
         const expected = values === 'dates' ? 'a date' : values === 'numbers' ? 'a number' : 'a label';
         throw refuse(path, `${path}: row ${String(row + 1)} of "${handle}" holds "${cellText(value)}", but the axis is ${values} and needs ${expected}.`);
     }
+}
+
+// The columns that say which groups a labels axis' positions stand in, outermost first (ADR-0755).
+function groupColumnsOf(axis: JsonObject, values: AxisValues): readonly string[] {
+    const list = jsonMember(axis, 'groups');
+    if (list === undefined) {
+        return [];
+    }
+    if (values !== 'labels') {
+        throw refuse('axis.groups', `axis.groups: the axis places ${values}, which stand in no groups; only labels do.`);
+    }
+    if (!isJsonArray(list) || list.length === 0) {
+        throw refuse('axis.groups', 'axis.groups is a list of columns, the outermost first, such as ["Region"].');
+    }
+    const columns: string[] = [];
+    for (const [i, column] of list.entries()) {
+        const at = `axis.groups[${String(i)}]`;
+        if (typeof column !== 'string') {
+            throw refuse(at, `${at} is a column's name.`);
+        }
+        if (columns.includes(column)) {
+            throw refuse(at, `${at} "${column}" is named twice: each level of groups has a column of its own.`);
+        }
+        columns.push(column);
+    }
+    return columns;
+}
+
+// The names of the groups a row stands in, outermost first. A row that names none of the innermost ones stands in fewer; one that
+// leaves out a group round another says so, as a split does.
+function groupNames(table: ChartData, columns: readonly string[], row: number, handle: string): readonly string[] {
+    const names = columns.map((c, i) => rowName(cell(table, c, row, handle), `axis.groups[${String(i)}]`, handle, row, 'the names of groups'));
+    const count = names.findLastIndex(name => name !== '') + 1;
+    return names.slice(0, count).map(orBlank);
 }
 
 // What makes a series a walk (ADR-0751): the column that says which rows are totals, and the name of the bar the
@@ -1246,16 +1337,20 @@ function splitValues(table: ChartData, column: string, path: string, handle: str
 
 // A split's value as its series is named by it: a date as its day, a decimal without the zeros that write the same
 // number another way, and a missing or empty one `(blank)`, as ExPivot names it.
-function splitText(value: unknown, path: string, handle: string, row: number): string {
+const splitText = (value: unknown, path: string, handle: string, row: number): string => orBlank(rowName(value, path, handle, row, 'a split\'s values'));
+
+const orBlank = (name: string): string => (name === '' ? '(blank)' : name);
+
+// A value as the name of what its row belongs to; `what` is said where it is a time of day.
+function rowName(value: unknown, path: string, handle: string, row: number, what: string): string {
     const date = temporalDate(value);
-    if (date !== undefined) {
-        if (date.ticks % ticksPerDay !== 0n) {
-            throw refuse(path, `${path}: row ${String(row + 1)} of "${handle}" holds ${cellText(value)}, a time of day; a split's values are text, numbers, days, or true and false.`);
-        }
-        return isoDate(dateOf(Number(date.ticks / ticksPerDay)));
+    if (date === undefined) {
+        return columnText(value);
     }
-    const text = columnText(value);
-    return text === '' ? '(blank)' : text;
+    if (date.ticks % ticksPerDay !== 0n) {
+        throw refuse(path, `${path}: row ${String(row + 1)} of "${handle}" holds ${cellText(value)}, a time of day; ${what} are text, numbers, days, or true and false.`);
+    }
+    return isoDate(dateOf(Number(date.ticks / ticksPerDay)));
 }
 
 // A value as a spec names it: a decimal without the zeros that write the same number another way.

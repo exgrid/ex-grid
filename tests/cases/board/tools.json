@@ -476,6 +476,12 @@
               "format": {
                 "type": "string",
                 "description": "An Excel format code the positions are written by: a date code across dates, such as mmm yyyy or hh:mm, or a number code across numbers."
+              },
+              "groups": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string" },
+                "description": "Columns that say which groups the labels stand in, outermost first, such as [\"Region\"] with x \"Country\": each group's positions stand together, its name said once under them; a change's rows keep their own order. Not x itself. Every series' table holds them, and a position is then named whole as \"Europe / Italy\"."
               }
             }
           },

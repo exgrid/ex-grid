@@ -64,6 +64,26 @@ A position of a Pivot Chart is named by its innermost Item and stands in the gro
 position under its own name, in the groups of the Items above it, if any: closing Europe puts `Europe` under its one bar,
 where the reader's eye already is for a name, and not on the regions' line, where one bar's width would cut it.
 
+### A Chart Spec names the groups' columns (2026-12-24)
+
+`"groups": ["region", "desk"]` on a labels axis names the columns that say which groups a row's position stands in, outermost
+first ([ADR-0320](0320-an-ai-draws-a-chart-by-writing-a-chart-spec-that-names-data-it-never-holds.md)). The table of every
+series holds them; `x` itself is not one of them.
+
+- **The reader gathers each group's positions**, in the order the rows first show the groups, and the positions within each.
+  A definition's order is the Consumer's, as above. A spec's is not: its labels stand in the order the rows first show them,
+  which the reader made, and an AI cannot reorder a table it never holds. Rows ranked by size would part every region, and a
+  long table would put a country first seen in February after the last region. A line's points then run along the axis and
+  not down the table.
+- **A `change` is not gathered.** Its rows' order is what it adds up in, and moving one across a total would change what the
+  total says. Its groups stand where its rows do.
+- **A position is its groups and its label together**, so `Other` of two regions is two positions. A Reference Line or an
+  Event Mark names one by its label where one position has it, and whole where several do: `Asia / Other`. A name that says
+  several marks none of them, and a remark says how to name one. It is no refusal, as a chart drawn again over tomorrow's
+  rows may hold a second `Other`.
+- **A row whose innermost groups are empty stands in fewer**, in none where all are. An empty one round a named one is
+  `(blank)`, as a split's value is ([ADR-0811](0811-a-chart-spec-splits-a-long-table-into-a-series-a-value-and-names-a-series-look.md)).
+
 ## Rejected
 
 - **Lines between the groups, from the axis down**, as Excel draws them: they cross names at 45 degrees, and at 90 say no more
@@ -75,4 +95,4 @@ where the reader's eye already is for a name, and not on the regions' line, wher
 
 ## Later
 
-Groups in a Chart Spec, so that an AI names the columns of the outer levels; and a click on a group's name.
+A click on a group's name; and an events' table that says its positions' groups in columns, where it now says a name whole.

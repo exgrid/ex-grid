@@ -34,6 +34,7 @@ public static class LatticeTables
         "news" => News,
         "fills" => Fills,
         "notional" => Notional,
+        "countries" => Countries,
         _ => null,
     };
 
@@ -69,6 +70,12 @@ public static class LatticeTables
         ("currency", new object?[] { "USD", "USD", "USD", "EUR", "EUR", "EUR", "GBP", "GBP", "GBP", "JPY", "JPY", "JPY" }),
         ("product", new object?[] { "Swaps", "Options", "Futures", "Swaps", "Options", "Futures", "Swaps", "Options", "Futures", "Swaps", "Options", "Futures" }),
         ("amount", new object?[] { 820m, 410m, 260m, 640m, 280m, 190m, 310m, 110m, 95m, 280m, 80m, 40m }));
+
+    /// <summary>A ninth table: profit by country, the largest first, as a query that ranks them answers. Two regions have an Other.</summary>
+    public static readonly IChartData Countries = global::ExChart.Engine.ChartData.Of(
+        ("region", new object?[] { "Europe", "Americas", "Asia", "Europe", "Asia", "Americas", "Europe", "Asia", "Americas", "Europe" }),
+        ("country", new object?[] { "Germany", "United States", "Japan", "France", "Singapore", "Canada", "Other", "Other", "Brazil", "Italy" }),
+        ("pnl", new object?[] { 8_400_000m, 7_900_000m, 5_200_000m, 4_100_000m, 2_600_000m, 1_800_000m, 1_200_000m, 700_000m, -600_000m, -1_500_000m }));
 
     private static IChartData MakeFills()
     {
@@ -201,6 +208,22 @@ public static class LatticeTables
               "split": "product", "stack": "Notional", "format": "#,##0", "pointLabels": { "at": ["all"] } }
           ],
           "stackLabels": { "at": ["all"] }
+        }
+        """;
+
+    /// <summary>Profit by country, each region's countries together though the table ranks them all; one of the two Others is named whole.</summary>
+    public const string RegionsSpec = """
+        {
+          "version": 1,
+          "title": "P&L by region and country",
+          "axis": { "values": "labels", "title": "Region / Country", "groups": ["region"] },
+          "series": [
+            { "id": "pnl", "name": "P&L", "kind": "amount", "data": "countries", "x": "country", "y": "pnl",
+              "format": "$#,##0,\"K\"" }
+          ],
+          "eventMarks": [
+            { "at": "Asia / Other", "name": "Office opened", "series": "pnl" }
+          ]
         }
         """;
 

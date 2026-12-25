@@ -1,0 +1,383 @@
+{
+  "about": "A Chart Spec names the columns that say which groups a labels axis' positions stand in (ADR-0755): each group's positions stand together, and a name of several positions is said whole.",
+  "kind": "chart",
+  "tables": {
+    "pnl": {
+      "region": ["Europe", "North America", "Europe", "Asia", "North America"],
+      "country": ["France", "Canada", "Italy", "Other", "Other"],
+      "amount": [5, 7, -2, 3, 1],
+      "budget": [4, 6, 1, 2, 2],
+      "low": [3, 5, 0, 1, 1.5]
+    },
+    "deep": {
+      "book": ["Rates", "Rates", "Credit", "Rates"],
+      "region": ["Europe", "Asia", "Europe", "Europe"],
+      "desk": ["Swaps", "Swaps", "Bonds", "Options"],
+      "amount": [1, 2, 3, 4]
+    },
+    "ragged": {
+      "region": ["Europe", null, "", "Asia"],
+      "sub": ["North", null, "East", null],
+      "country": ["Norway", "Total", "Elsewhere", "Japan"],
+      "amount": [1, 2, 3, 4]
+    },
+    "years": {
+      "year": [2025, 2025, 2026],
+      "when": [{"date": "2025-01-01"}, {"date": "2025-01-01"}, {"date": "2026-01-01"}],
+      "quarter": ["Q3", "Q4", "Q1"],
+      "amount": [1, 2, 3]
+    },
+    "plain": {"country": ["France", "Peru"], "amount": [1, 2]},
+    "months": {
+      "month": ["Jan", "Jan", "Feb", "Feb", "Feb"],
+      "region": ["Europe", "Asia", "Europe", "Europe", "Asia"],
+      "country": ["France", "Japan", "France", "Italy", "Japan"],
+      "amount": [1, 2, 3, 4, 5]
+    },
+    "walk": {"region": ["Europe", "Asia", "Europe"], "country": ["France", "Japan", "Italy"], "amount": [5, -2, 4]},
+    "caps": {"country": ["France", "Other", "Asia / Other", "Peru"], "cap": [1, 2, 3, 4], "what": ["Vote", "Strike", "Storm", "Flood"]},
+    "many": {"country": ["Other", "Other", "Other", "Other"], "what": ["a", "b", "c", "d"]},
+    "times": {"region": [{"dateTime": "2026-01-01T09:30:00"}], "country": ["France"], "amount": [1]},
+    "none": {"region": [], "country": [], "amount": []}
+  },
+  "cases": [
+    {
+      "name": "ADR-0755: a labels axis names the columns its groups are read from, and a group's positions stand together wherever its rows do",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels", "groups": ["region"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "pnl", "x": "country", "y": "amount"}]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["France", "Italy", "Canada", "Other", "Other"]},
+        {"at": "definition.axis.groups", "is": [["Europe"], ["Europe"], ["North America"], ["North America"], ["Asia"]]},
+        {"at": "definition.series.0.points", "map": "x", "is": [0, 2, 1, 4, 3]},
+        {"at": "definition.series.0.points", "map": "y", "is": [5, 7, -2, 3, 1]}
+      ]
+    },
+    {
+      "name": "ADR-0755: levels of groups are named outermost first, and each is gathered within the one round it",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels", "groups": ["book", "region"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "deep", "x": "desk", "y": "amount"}]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["Swaps", "Options", "Swaps", "Bonds"]},
+        {"at": "definition.axis.groups", "is": [["Rates", "Europe"], ["Rates", "Europe"], ["Rates", "Asia"], ["Credit", "Europe"]]},
+        {"at": "definition.series.0.points", "map": "x", "is": [0, 2, 3, 1]}
+      ]
+    },
+    {
+      "name": "ADR-0755: one label in two groups is two positions",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels", "groups": ["region"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "pnl", "x": "country", "y": "amount"}]
+      },
+      "expect": [{"at": "definition.axis.labels", "count": true, "is": 5}, {"at": "definition.series.0.points", "map": "x", "is": [0, 2, 1, 4, 3]}]
+    },
+    {
+      "name": "ADR-0755: a series read later finds the positions of its own rows",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels", "groups": ["region"]},
+        "series": [
+          {"id": "p", "name": "P&L", "kind": "amount", "data": "pnl", "x": "country", "y": "amount"},
+          {"id": "b", "name": "Budget", "kind": "level", "data": "pnl", "x": "country", "y": "budget"}
+        ]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["France", "Italy", "Canada", "Other", "Other"]},
+        {"at": "definition.series.1.points", "map": "x", "is": [0, 1, 2, 3, 4]},
+        {"at": "definition.series.1.points", "map": "y", "is": [4, 1, 6, 2, 2]}
+      ]
+    },
+    {
+      "name": "ADR-0755: a split's rows stand at the positions of their labels, one met late among its group's",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels", "groups": ["region"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "months", "x": "country", "y": "amount", "split": "month"}]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["France", "Italy", "Japan"]},
+        {"at": "definition.axis.groups", "is": [["Europe"], ["Europe"], ["Asia"]]},
+        {"at": "definition.series.0.points", "map": "x", "is": [0, 2]},
+        {"at": "definition.series.1.points", "map": "x", "is": [0, 1, 2]}
+      ]
+    },
+    {
+      "name": "ADR-0755: a row that names no inner group stands in fewer, and one that leaves out an outer one says so",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels", "groups": ["region", "sub"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "ragged", "x": "country", "y": "amount"}]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["Norway", "Total", "Elsewhere", "Japan"]},
+        {"at": "definition.axis.groups", "is": [["Europe", "North"], [], ["(blank)", "East"], ["Asia"]]}
+      ]
+    },
+    {
+      "name": "ADR-0755: a group is named by a number or a day as a split's series is",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels", "groups": ["year", "when"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "years", "x": "quarter", "y": "amount"}]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["Q3", "Q4", "Q1"]},
+        {"at": "definition.axis.groups", "is": [["2025", "2025-01-01"], ["2025", "2025-01-01"], ["2026", "2026-01-01"]]}
+      ]
+    },
+    {
+      "name": "ADR-0755: a walk's rows keep their order, which is what they add up in, and its added bar stands in no group",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels", "groups": ["region"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "change", "data": "walk", "x": "country", "y": "amount", "sum": "Total"}]
+      },
+      "expect": [
+        {"at": "definition.axis.labels", "is": ["France", "Japan", "Italy", "Total"]},
+        {"at": "definition.axis.groups", "is": [["Europe"], ["Asia"], ["Europe"], []]},
+        {"at": "definition.series.0.points", "map": "x", "is": [0, 1, 2, 3]}
+      ]
+    },
+    {
+      "name": "ADR-0755: a line's bounds go with its rows",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels", "groups": ["region"]},
+        "series": [
+          {
+            "id": "b",
+            "name": "Budget",
+            "kind": "level",
+            "data": "pnl",
+            "x": "country",
+            "y": "budget",
+            "interval": {"lower": "low", "upper": "budget", "meaning": "Room"}
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.series.0.interval.bounds", "map": "x", "is": [0, 1, 2, 3, 4]},
+        {"at": "definition.series.0.interval.bounds", "map": "lower", "is": [3, 0, 5, 1.5, 1]}
+      ]
+    },
+    {
+      "name": "ADR-0755: each line of a split runs along the axis",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels", "groups": ["region"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "level", "data": "months", "x": "country", "y": "amount", "split": "month"}]
+      },
+      "expect": [{"at": "definition.series.1.points", "map": "x", "is": [0, 1, 2]}, {"at": "definition.series.1.points", "map": "y", "is": [3, 4, 5]}]
+    },
+    {
+      "name": "ADR-0755: no rows are no positions",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels", "groups": ["region"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "none", "x": "country", "y": "amount"}]
+      },
+      "expect": [{"at": "definition.axis.labels", "empty": true}, {"at": "definition.axis.groups", "empty": true}]
+    },
+    {
+      "name": "ADR-0755: a line is placed by a name alone where one position has it, and whole where several do",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels", "groups": ["region"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "pnl", "x": "country", "y": "amount"}],
+        "referenceLines": [{"name": "Cut", "axis": "positions", "at": "Italy"}, {"name": "Rest", "axis": "positions", "at": "Asia / Other"}]
+      },
+      "expect": [{"at": "definition.referenceLines", "map": "at", "is": [1, 4]}, {"at": "remarks", "empty": true}]
+    },
+    {
+      "name": "ADR-0755: a name of several positions places nothing, and the remark says how to name one",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels", "groups": ["region"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "pnl", "x": "country", "y": "amount"}],
+        "referenceLines": [{"name": "Rest", "axis": "positions", "at": "Other"}],
+        "eventMarks": [{"name": "Strike", "at": "Other"}]
+      },
+      "expect": [
+        {"at": "definition.referenceLines", "empty": true},
+        {"at": "definition.eventMarks", "empty": true},
+        {
+          "at": "remarks",
+          "is": [
+            "Rest is not shown: 2 positions are named \"Other\"; name one whole, such as \"North America / Other\".",
+            "Strike is not shown: 2 positions are named \"Other\"; name one whole, such as \"North America / Other\"."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0755: the events of a table are placed the same way",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels", "groups": ["region"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "pnl", "x": "country", "y": "amount"}],
+        "eventMarks": [{"data": "caps", "x": "country", "label": "what"}]
+      },
+      "expect": [
+        {"at": "definition.eventMarks", "map": "at", "is": [0, 4]},
+        {
+          "at": "remarks",
+          "is": [
+            "Flood is not shown: no point stands at \"Peru\".",
+            "Strike is not shown: 2 positions are named \"Other\"; name one whole, such as \"North America / Other\"."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0755: more than three with a name of several are counted",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels", "groups": ["region"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "pnl", "x": "country", "y": "amount"}],
+        "eventMarks": [{"data": "many", "x": "country", "label": "what"}]
+      },
+      "expect": [
+        {"at": "definition.eventMarks", "empty": true},
+        {"at": "remarks", "is": ["4 events of \"many\" are not shown: more than one position is named by their \"country\"."]}
+      ]
+    },
+    {
+      "name": "ADR-0755: a line reads a category's name from its column",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels", "groups": ["region"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "pnl", "x": "country", "y": "amount"}],
+        "referenceLines": [{"name": "Cap", "axis": "positions", "at": {"data": "caps", "column": "country", "where": {"column": "what", "equals": "Storm"}}}]
+      },
+      "expect": [{"at": "definition.referenceLines", "map": "at", "is": [4]}, {"at": "remarks", "empty": true}]
+    },
+    {
+      "name": "ADR-0755: the answer says a position whole",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels", "groups": ["region"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "pnl", "x": "country", "y": "amount"}]
+      },
+      "expect": [
+        {
+          "at": "answer.text",
+          "is": "X, Europe / France to Asia / Other. Left axis, -2 to 8. P&L: maximum 7 at North America / Canada, minimum -2 at Europe / Italy. Laid out at 800 by 400 pixels, where no pixel holds more than one point. No point is missing."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0755: groups belong to a labels axis",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "numbers", "groups": ["region"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "level", "data": "pnl", "x": "amount", "y": "amount"}]
+      },
+      "refused": {"path": "axis.groups", "message": "axis.groups: the axis places numbers, which stand in no groups; only labels do."}
+    },
+    {
+      "name": "ADR-0755: groups is a list of columns",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels", "groups": "region"},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "pnl", "x": "country", "y": "amount"}]
+      },
+      "refused": {"path": "axis.groups", "message": "axis.groups is a list of columns, the outermost first, such as [\"Region\"]."}
+    },
+    {
+      "name": "ADR-0755: groups names at least one column",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels", "groups": []},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "pnl", "x": "country", "y": "amount"}]
+      },
+      "refused": {"path": "axis.groups", "message": "axis.groups is a list of columns, the outermost first, such as [\"Region\"]."}
+    },
+    {
+      "name": "ADR-0755: a column is named by its name",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels", "groups": [1]},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "pnl", "x": "country", "y": "amount"}]
+      },
+      "refused": {"path": "axis.groups[0]", "message": "axis.groups[0] is a column's name."}
+    },
+    {
+      "name": "ADR-0755: a level has a column of its own",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels", "groups": ["region", "region"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "pnl", "x": "country", "y": "amount"}]
+      },
+      "refused": {"path": "axis.groups[1]", "message": "axis.groups[1] \"region\" is named twice: each level of groups has a column of its own."}
+    },
+    {
+      "name": "ADR-0755: the labels' own column is no group round them",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels", "groups": ["region", "country"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "pnl", "x": "country", "y": "amount"}]
+      },
+      "refused": {
+        "path": "axis.groups[1]",
+        "message": "axis.groups[1] \"country\" is series[0].x itself: groups names the columns outside it, the outermost first."
+      }
+    },
+    {
+      "name": "ADR-0755: every series' table holds the groups",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels", "groups": ["region"]},
+        "series": [
+          {"id": "p", "name": "P&L", "kind": "amount", "data": "pnl", "x": "country", "y": "amount"},
+          {"id": "b", "name": "Plain", "kind": "amount", "data": "plain", "x": "country", "y": "amount"}
+        ]
+      },
+      "refused": {
+        "path": "axis.groups[0]",
+        "message": "axis.groups[0]: \"plain\", which series[1] reads, has no column \"region\"; its columns are country, amount. The rows of every series say which groups they stand in."
+      }
+    },
+    {
+      "name": "ADR-0755: a time of day names no group",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels", "groups": ["region"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "times", "x": "country", "y": "amount"}]
+      },
+      "refused": {
+        "path": "axis.groups[0]",
+        "message": "axis.groups[0]: row 1 of \"times\" holds 01/01/2026 09:30:00, a time of day; the names of groups are text, numbers, days, or true and false."
+      }
+    },
+    {
+      "name": "ADR-0755: two rows at one position are named whole",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels", "groups": ["region"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "amount", "data": "months", "x": "country", "y": "amount"}]
+      },
+      "refused": {
+        "path": "series[0].x",
+        "message": "series[0].x: rows 1 and 3 of \"months\" both stand at Europe / France, and an amount holds one value a position: name the column that tells such rows apart in split, or aggregate them first."
+      }
+    },
+    {
+      "name": "ADR-0755: an added bar's name is refused where a position in no group has it",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels", "groups": ["region", "sub"]},
+        "series": [{"id": "p", "name": "P&L", "kind": "change", "data": "ragged", "x": "country", "y": "amount", "sum": "Total"}]
+      },
+      "refused": {
+        "path": "series[0].sum",
+        "message": "series[0].sum \"Total\" is a row's label already: the bar added after the last row needs a name of its own."
+      }
+    }
+  ]
+}
