@@ -146,6 +146,11 @@ internal static class PivotSourceCases
                 listed["wholeNumbers"] = true;
             return listed;
         }
+        if (step["rowsShown"] is { } showing)
+        {
+            var shown = PivotEngine.RowsShown(((SnapshotPivotSource)source).Snapshot, PivotCases.Layout(showing), options);
+            return new JsonObject { ["rows"] = new JsonArray([.. shown.Select(row => (JsonNode)row)]) };
+        }
         if (step["itemCounts"] is not null)
         {
             var counted = await source.ItemCountsAsync(ct);

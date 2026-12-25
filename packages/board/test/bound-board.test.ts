@@ -192,6 +192,107 @@ describe('a link (ADR-0340 Q5)', () => {
     });
 });
 
+const filterable = (filters: string) => `{"id": "byDesk", "pivot": {"data": "trades", "layout": {"version": 5, "rows": [{"field": "desk"}], "values": [{"field": "pnl", "aggregation": "sum"}]${filters}}}}`;
+
+function boardFiltered(filters: string, links: string): BoundBoard {
+    const reading = readBoard(`{"version": 1, ${inputs}, "views": [${blotter}, ${other}, ${limits}, ${filterable(filters)}, ${chart}],
+      "layout": [{"views": ["blotter", "other", "limits", "byDesk", "curve"]}], "links": [${links}]}`);
+    return bindBoard(reading, data(reading));
+}
+
+function pivotOf(bound: BoundBoard) {
+    const view = bound.view('byDesk');
+    if (view.kind !== 'pivot') throw new Error('Not a pivot.');
+    return view;
+}
+
+function days(bound: BoundBoard): number {
+    const view = bound.view('curve');
+    if (view.kind !== 'chart') throw new Error('Not a chart.');
+    const [series] = view.reading.definition.series;
+    if (series === undefined || !('points' in series)) throw new Error('No points.');
+    return series.points.length;
+}
+
+const january6 = ', "filters": [{"field": "day", "dateFilter": {"comparison": "after", "value": "2026-01-06"}}]';
+
+describe('a link by a pivot\'s filters (ADR-0884)', () => {
+    const everything = '{"from": "byDesk", "to": ["blotter", "curve"], "on": ["day"], "by": "filters"}';
+
+    it('narrows from the start by the rows the pivot\'s filters let through, on any column of its input', () => {
+        const bound = boardFiltered(january6, everything);
+        expect(desks(bound, 'blotter')).toEqual(['Rates', 'Credit', 'FX']);
+        expect(days(bound)).toBe(3);
+        expect(desks(bound, 'other')).toHaveLength(5);
+    });
+
+    it('follows the filters as the layout changes, and narrows nothing once none is left', () => {
+        const bound = boardFiltered('', everything);
+        const report = pivotOf(bound);
+        const unfiltered = report.layout;
+        expect(bound.conditionOf(link(bound.board))).toBeUndefined();
+        expect(bound.applyFilters('byDesk')).toBe(false);
+
+        report.changeLayout(pivotOf(boardFiltered(january6, '')).layout);
+        expect(bound.applyFilters('byDesk')).toBe(true);
+        expect(desks(bound, 'blotter')).toEqual(['Rates', 'Credit', 'FX']);
+        expect(bound.applyFilters('byDesk')).toBe(false);
+
+        report.changeLayout(unfiltered);
+        expect(bound.applyFilters('byDesk')).toBe(true);
+        expect(desks(bound, 'blotter')).toHaveLength(5);
+    });
+
+    it('stays as the pivot\'s cells are selected and let go, which narrow along their own links', () => {
+        const bound = boardFiltered(january6, `${everything}, {"from": "byDesk", "to": ["other"], "on": ["desk"]}`);
+        const fx = { row: [{ field: 'desk', item: textItemKey('FX') }], column: [] };
+        expect(bound.selectCells('byDesk', [fx])).toBe(true);
+        expect(desks(bound, 'other')).toEqual(['FX']);
+        expect(desks(bound, 'blotter')).toHaveLength(3);
+        bound.selectCells('byDesk', []);
+        expect(desks(bound, 'other')).toHaveLength(5);
+        expect(desks(bound, 'blotter')).toHaveLength(3);
+        expect(() => bound.cellCondition(link(bound.board), [fx])).toThrow(RangeError);
+    });
+
+    it('is judged again as another link narrows the pivot', () => {
+        const bound = boardFiltered('', '{"from": "other", "to": ["byDesk"], "on": ["month"]}, {"from": "byDesk", "to": ["limits"], "on": ["desk"], "by": "filters"}');
+        const report = pivotOf(bound);
+        const [desk] = report.layout.rows;
+        if (desk === undefined) throw new Error('No desk.');
+        report.changeLayout({ ...report.layout, rows: [{ ...desk, valueFilter: { value: 0, comparison: 'top', operand: 1, basis: 'items' } }] });
+        bound.applyFilters('byDesk');
+        expect(desks(bound, 'limits')).toEqual(['Credit']);
+        // January's rows alone: FX's 500 is above Credit's 400.
+        bound.select('other', rows(0));
+        expect(desks(bound, 'limits')).toEqual(['FX']);
+        bound.select('other', none);
+        expect(desks(bound, 'limits')).toEqual(['Credit']);
+    });
+
+    it('says why in the pivot\'s place where its filters cannot be judged, and narrows nothing by them', () => {
+        const bound = boardFiltered(january6, everything);
+        const report = pivotOf(bound);
+        const { layout } = report;
+        const [desk] = layout.rows;
+        const [day] = layout.filters;
+        if (desk === undefined || day?.dateFilter === undefined) throw new Error('No fields.');
+        report.changeLayout({ ...layout, rows: [{ ...desk, dateFilter: day.dateFilter }], filters: [] });
+        bound.applyFilters('byDesk');
+        expect(report.filterFailure).toMatch(/^The pivot's filters cannot be judged, so they narrow nothing: 'desk' carries a Date Filter/);
+        expect(desks(bound, 'blotter')).toHaveLength(5);
+        report.changeLayout(layout);
+        bound.applyFilters('byDesk');
+        expect(report.filterFailure).toBeUndefined();
+        expect(desks(bound, 'blotter')).toHaveLength(3);
+    });
+
+    it('ADR-0641: a pivot\'s cells stand for no row its filters leave out', () => {
+        const bound = boardFiltered(january6.replace('01-06', '01-07'), '{"from": "byDesk", "to": ["blotter"], "on": ["desk"]}');
+        expect(bound.cellCondition(link(bound.board), [{ row: [], column: [] }])?.values).toEqual([['Credit'], ['FX']]);
+    });
+});
+
 function withGrid(spec: string): BoardReading {
     return readBoard(`{"version": 1, ${inputs}, "views": [{"id": "blotter", "grid": ${spec}}], "layout": [{"views": ["blotter"]}]}`);
 }

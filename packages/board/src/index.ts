@@ -6,8 +6,8 @@
  * @packageDocumentation
  */
 export type {
-    BoardCell, BoardChartView, BoardFigureView, BoardGridView, BoardLink, BoardOutputDeclaration, BoardPivotChartView, BoardPivotView, BoardReading, BoardRow, BoardSheetView,
-    BoardView,
+    BoardCell, BoardChartView, BoardFigureView, BoardGridView, BoardLink, BoardLinkBy, BoardOutputDeclaration, BoardPivotChartView, BoardPivotView, BoardReading, BoardRow,
+    BoardSheetView, BoardView,
 } from './board-spec';
 export type { BoardPivotChartSpec } from './pivot-chart-spec';
 export { boardDefaultRowHeight, boardInput, boardVersion, boardView, readBoard } from './board-spec';

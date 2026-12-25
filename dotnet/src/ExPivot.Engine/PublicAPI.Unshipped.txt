@@ -217,6 +217,7 @@ static ExPivot.Engine.PivotDateFilter.operator !=(ExPivot.Engine.PivotDateFilter
 static ExPivot.Engine.PivotDateFilter.operator ==(ExPivot.Engine.PivotDateFilter? left, ExPivot.Engine.PivotDateFilter? right) -> bool
 static ExPivot.Engine.PivotDateGrouping.operator !=(ExPivot.Engine.PivotDateGrouping? left, ExPivot.Engine.PivotDateGrouping? right) -> bool
 static ExPivot.Engine.PivotDateGrouping.operator ==(ExPivot.Engine.PivotDateGrouping? left, ExPivot.Engine.PivotDateGrouping? right) -> bool
+static ExPivot.Engine.PivotEngine.RowsShown(ExGrid.Data.Snapshot! data, ExPivot.Engine.PivotLayout! layout, ExPivot.Engine.PivotOptions? options = null) -> System.Collections.Generic.IReadOnlyList<int>!
 static ExPivot.Engine.PivotGrouping.operator !=(ExPivot.Engine.PivotGrouping? left, ExPivot.Engine.PivotGrouping? right) -> bool
 static ExPivot.Engine.PivotGrouping.operator ==(ExPivot.Engine.PivotGrouping? left, ExPivot.Engine.PivotGrouping? right) -> bool
 static ExPivot.Engine.PivotItemKey.For(object? value, ExPivot.Engine.PivotFieldGroup? group) -> ExPivot.Engine.PivotItemKey!

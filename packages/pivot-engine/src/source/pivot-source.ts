@@ -768,6 +768,13 @@ export interface PresentSource {
     itemsNow(field: string, group: PivotFieldGroup | undefined): FieldItems;
 }
 
+/** @internal A Snapshot as a {@link PresentSource}, which also says the rows a question's filters let through. */
+export interface PresentSnapshot extends PresentSource {
+    /** The rows no Hidden Item and no hidden path of a question leaves out, ascending; a field the Snapshot does not hold is
+     * refused by name. */
+    rowsNow(query: PivotDetailsQuery): readonly number[];
+}
+
 /** @internal Records in memory as a {@link PresentSource}. */
 export function presentRecords<TRecord>(records: readonly TRecord[], fields: readonly PivotRecordField<TRecord>[]): PresentSource {
     const source = new RecordPivotSource(records, fields);
@@ -775,7 +782,7 @@ export function presentRecords<TRecord>(records: readonly TRecord[], fields: rea
 }
 
 /** @internal A Snapshot as a {@link PresentSource}, one field per column. */
-export function presentSnapshot(snapshot: Snapshot): PresentSource {
+export function presentSnapshot(snapshot: Snapshot): PresentSnapshot {
     const { fields, bindings } = bindSnapshot(snapshot, undefined);
     const version = newIdentity();
     return {
@@ -785,6 +792,11 @@ export function presentSnapshot(snapshot: Snapshot): PresentSource {
             return refusal === undefined ? answerNow(snapshot, bindings, query, version) : PivotAnswer.refused(refusal);
         },
         itemsNow: (field, group) => itemsOfField(snapshot, defined(bindingsUnder(bindings, group === undefined ? undefined : [group]).get(field), `the field '${field}' is bound`)),
+        rowsNow: query => {
+            const refusal = detailsRefusal(fields, PivotSourceFeatures.all, query);
+            if (refusal !== undefined) throw new Error(refusal.message);
+            return rowsBehind(snapshot, bindings, query).rows;
+        },
     };
 }
 

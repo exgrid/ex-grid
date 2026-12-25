@@ -51,6 +51,10 @@ ExBoard.BoardDiff.BoardDiff(System.Collections.Generic.IReadOnlyDictionary<strin
 ExBoard.BoardDiff.Has(string! id) -> bool
 ExBoard.BoardDiff.Inputs.get -> System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardEnteredChange!>!
 ExBoard.BoardDiff.Sheets.get -> System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardSheetChange!>!
+ExBoard.BoardCellsQuery.Culture.get -> System.Globalization.CultureInfo!
+ExBoard.BoardCellsQuery.Culture.init -> void
+ExBoard.BoardCellsQuery.Today.get -> System.DateOnly?
+ExBoard.BoardCellsQuery.Today.init -> void
 ExBoard.BoardDiff.Since(ExBoard.BoardReading! drawn, ExBoard.BoardReading! board) -> ExBoard.BoardDiffReading!
 ExBoard.BoardDiff.Without(System.Collections.Generic.IEnumerable<string!>! ids) -> ExBoard.BoardDiff!
 ExBoard.BoardEnteredChange
@@ -149,6 +153,14 @@ ExBoard.Components.ExBoard.Ai.get -> ExBoard.BoardAi?
 ExBoard.Components.ExBoard.Ai.set -> void
 ExBoard.Components.ExBoard.ReviewChanges.get -> bool
 ExBoard.Components.ExBoard.ReviewChanges.set -> void
+ExBoard.BoardLink.By.get -> ExBoard.BoardLinkBy
+ExBoard.BoardLink.By.init -> void
+ExBoard.BoardLinkBy
+ExBoard.BoardLinkBy.Filters = 1 -> ExBoard.BoardLinkBy
+ExBoard.BoardLinkBy.Selection = 0 -> ExBoard.BoardLinkBy
+ExBoard.BoundBoard.ApplyFilters(string! from) -> bool
+ExBoard.BoundBoard.ApplyFiltersAsync(string! from, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
+ExBoard.BoundPivotView.FilterFailure.get -> string?
 ExBoard.DataDescriptionAnswer
 ExBoard.DataDescriptionAnswer.<Clone>$() -> ExBoard.DataDescriptionAnswer!
 ExBoard.DataDescriptionAnswer.Accepted.get -> bool

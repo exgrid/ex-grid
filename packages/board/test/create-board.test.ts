@@ -481,6 +481,29 @@ describe('createBoard (ADR-0340)', () => {
         expect(points()).toEqual([3]);
     });
 
+    it('narrows a chart by a pivot\'s filters from the start and as its layout changes, and says why where they cannot be judged (ADR-0884)', () => {
+        const byFilters = board(', "links": [{"from": "byDesk", "to": ["curve"], "on": ["desk"], "by": "filters"}]');
+        const { element, mounts } = draw({ board: byFilters });
+        const pivot = only(mounts.pivots);
+        const chart = only(mounts.charts);
+        const status = element.querySelector('[data-ex-view="byDesk"] .ex-board-link-status');
+        const points = () => chart.options.definition.series.map(series => series.points.length);
+        const { layout } = pivot.options;
+        if (layout === undefined) throw new Error('No layout.');
+        const [desk] = layout.rows;
+        if (desk === undefined) throw new Error('No desk.');
+        expect(pivot.options.onSelectionChanged).toBeUndefined();
+        expect(points()).toEqual([3]);
+
+        call(pivot.options.onLayoutChanged, { layout: { ...layout, rows: [{ ...desk, hiddenItems: [textItemKey('FX')], slicer: 'buttons' }] } });
+        expect(points()).toEqual([2]);
+        call(pivot.options.onLayoutChanged, { layout: { ...layout, rows: [{ ...desk, dateFilter: { comparison: 'thisYear' } }] } });
+        expect(status?.textContent).toMatch(/^The pivot's filters cannot be judged, so they narrow nothing: /);
+        expect(points()).toEqual([3]);
+        call(pivot.options.onLayoutChanged, { layout });
+        expect(status?.textContent).toBe('');
+    });
+
     it('hears no selection from a pivot no link leaves', () => {
         expect(only(draw({ board: board() }).mounts.pivots).options.onSelectionChanged).toBeUndefined();
     });

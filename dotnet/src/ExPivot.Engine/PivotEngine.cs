@@ -1,4 +1,5 @@
 using System.Globalization;
+using ExGrid.Data;
 
 namespace ExPivot.Engine;
 
@@ -27,32 +28,79 @@ public static class PivotEngine
         var filtered = PivotEffectiveLayout.Filtered(layout);
         if (filtered.Length == 0 && !PivotValueFilters.Any(layout))
             return Report(Aggregate(records, fields, layout), layout, options);
-        // A layout with Label or Value Filters is computed as its effective layout (ADR-0641): the
-        // Items that fail each Label Filter, judged over all the records under the report's culture,
-        // are its Hidden Items; then each Value Filter, outermost first, from a cube of its own over
-        // what the filters before it left.
         var meta = FieldMeta.Of(fields);
         Validate(layout, meta);
         var source = new RecordPivotSource<TRecord>(records, fields, PivotSlicing.Default);
-        var resolved = options ?? PivotOptions.Default;
-        var today = PivotDateFilters.TodayOf(resolved);
-        var hidden = filtered.ToDictionary(p => p.Field,
+        var effective = Judged(layout, meta, options ?? PivotOptions.Default, field => source.AllItems(field, layout.Groups), asked => Aggregate(records, fields, asked));
+        return Report(Aggregate(records, fields, effective), effective, options);
+    }
+
+    // A layout with filters as its effective layout (ADR-0641): the Items that fail each Label or Date Filter, judged
+    // over all the data under the options' culture and day, are its Hidden Items; then each Value Filter's, outermost
+    // first, from a cube of its own over what the filters before it left.
+    private static PivotLayout Judged(PivotLayout layout, IReadOnlyDictionary<string, FieldMeta> meta, PivotOptions options,
+        Func<string, FieldItems> itemsOf, Func<PivotLayout, PivotCube> cubeOf)
+    {
+        var today = PivotDateFilters.TodayOf(options);
+        var hidden = PivotEffectiveLayout.Filtered(layout).ToDictionary(p => p.Field,
             p =>
             {
-                var (keys, wholeNumbers, refusal) = source.AllItems(p.Field, layout.Groups);
+                var (keys, wholeNumbers, refusal) = itemsOf(p.Field);
                 if (refusal is not null)
                     throw new InvalidOperationException(refusal.Message);
                 return (IReadOnlyList<PivotItemKey>)PivotEffectiveLayout.Failing(p, keys.Select(key => key.ToPublic()),
-                    FieldMeta.Under(meta, layout.Groups, _ => wholeNumbers)[p.Field], resolved, today);
+                    FieldMeta.Under(meta, layout.Groups, _ => wholeNumbers)[p.Field], options, today);
             },
             StringComparer.Ordinal);
         var effective = PivotEffectiveLayout.Of(layout, hidden);
         foreach (var step in PivotValueFilters.Steps(effective))
         {
             var question = PivotValueFilters.Question(effective, step, PivotQuery.DefaultMaxLeaves);
-            effective = PivotValueFilters.WithJudged(effective, step, PivotValueFilters.Failing(effective, step, Aggregate(records, fields, question.Layout)));
+            effective = PivotValueFilters.WithJudged(effective, step, PivotValueFilters.Failing(effective, step, cubeOf(question.Layout)));
         }
-        return Report(Aggregate(records, fields, effective), effective, options);
+        return effective;
+    }
+
+    /// <summary>
+    /// The rows of <paramref name="data"/> a pivot under <paramref name="layout"/> shows, by their positions in
+    /// <see cref="Snapshot.Rows"/>, ascending (ADR-0884): those no Hidden Item leaves out and every Label, Date and Value
+    /// Filter lets through, as a report over the Snapshot judges them. Every row where the layout hides nothing. What a
+    /// host narrows another view of the same data by, or a server answers a dashboard's question with.
+    /// </summary>
+    /// <param name="data">The Snapshot, a field per column.</param>
+    /// <param name="layout">The layout.</param>
+    /// <param name="options">The culture labels are judged in and the day periods are told from; <see cref="PivotOptions.Default"/>
+    /// when left out.</param>
+    /// <exception cref="InvalidOperationException">The Snapshot does not hold a field the layout names, or a filter does not
+    /// fit its field.</exception>
+    public static IReadOnlyList<int> RowsShown(Snapshot data, PivotLayout layout, PivotOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        ArgumentNullException.ThrowIfNull(layout);
+        var (fields, bindings) = FieldBinding.Of(data, null);
+        var meta = FieldMeta.Of(fields);
+        Validate(layout, meta);
+        FieldItems ItemsOf(string field)
+        {
+            var pass = new ItemsPass(data, FieldBinding.Under(bindings, layout.Groups.Named(field) is { } group ? [group] : [])[field], null);
+            return pass.Step(0, pass.RowCount) ? new(pass.Keys(), pass.WholeNumbers, null) : new([], false, pass.Refusal);
+        }
+        PivotCube CubeOf(PivotLayout asked)
+        {
+            var query = PivotQuery.For(asked, int.MaxValue);
+            var pass = new AggregationPass(data, bindings, query, keepRows: false, null);
+            pass.Step(0, pass.RowCount);
+            pass.Complete();
+            var answer = pass.Answer("");
+            if (answer.IsRefused)
+                throw new InvalidOperationException(answer.Refusal!.Message);
+            return PivotCube.Build(query, answer, meta);
+        }
+        var shown = PivotQuery.For(Judged(layout, meta, options ?? PivotOptions.Default, ItemsOf, CubeOf));
+        var (hidden, paths) = PivotValueFilters.DetailsHiding(shown);
+        var rows = new DetailsPass(data, bindings, new PivotDetailsQuery("", hiddenItems: hidden) { HiddenPaths = paths, Groups = shown.Groups }, null);
+        rows.Step(0, rows.RowCount);
+        return [.. rows.Matches.Select(match => match.Position)];
     }
 
     /// <summary>

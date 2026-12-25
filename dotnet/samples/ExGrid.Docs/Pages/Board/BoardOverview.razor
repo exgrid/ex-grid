@@ -216,7 +216,7 @@
         <p>
             A link from a pivot narrows by the cells selected in its report. A cell stands for the rows under it: a
             trader's cell for that trader's trades, a subtotal for every Item below it, a grand total for every row the
-            pivot shows. An Item the pivot hides is under no cell. In the Board above, the pivot links to the chart on
+            pivot shows. A row any of the pivot's filters leaves out is under no cell. In the Board above, the pivot links to the chart on
             <code>trader</code>: select Chen's cell and the chart shows Chen's day alone. A pivot's link compares only
             fields placed in its rows or columns, since those are what a cell names. When another link narrows the
             pivot, its report is computed again, its selection is dropped, and what its cells narrowed is let go. A
@@ -227,6 +227,32 @@
             Reading refuses a link that starts at a chart, compares a field a pivot does not place in its rows or
             columns, narrows its own view, names a view or a column that is not there, compares a column of one type with one of another, or
             would close a loop: links run one way.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Slicers for the whole Board">
+        <p>
+            A link that says <code>"by": "filters"</code> narrows by what its pivot is filtered to, not by the cells
+            selected in it. Give the pivot <a href="expivot/layout#slicers">slicers</a> and a
+            <a href="expivot/layout#timelines">timeline</a>, link it so to the other views, and its buttons filter them all:
+            <code>{"from": "byTrader", "to": ["blotter", "daily"], "on": ["desk", "day"], "by": "filters"}</code>. Press a
+            desk or a month below, and the trades and the chart follow the report. Any filter of the pivot counts, a Label,
+            Date or Value Filter too, however it is set; with none, nothing is narrowed.
+        </p>
+        <DocsExample Builtin="typeof(SlicerBoardBuiltin)" Mud="typeof(SlicerBoardMud)" Files="@(["Examples/Board/SlicerBoard.cs"])" />
+        <p>
+            This link narrows by values as well: the other views show the rows whose values in the <code>on</code>
+            columns are among those of the rows the pivot shows. <strong>Name in <code>on</code> each column the user can
+            filter by.</strong> Linked on <code>desk</code> alone, a press on a month would leave every day of the desks that
+            traded in that month. Unlike a selection's, this link may compare any column the pivot's input declares, placed
+            in the pivot or not. Only a pivot may start one.
+        </p>
+        <p>
+            It narrows from the moment the Board is drawn, by the filters its layout is written with, and again when the
+            user changes the layout or another link narrows the pivot. The change is the pivot's layout, so <code>OnDiff</code>
+            keeps it. Over a source held on a server, the source is asked for the values
+            (<code>BoardSource.Under</code>, <code>under</code> in TypeScript); where it does not answer, the Board says so
+            under the pivot and narrows nothing by its filters.
         </p>
     </DocsSection>
 

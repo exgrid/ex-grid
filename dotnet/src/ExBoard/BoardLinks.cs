@@ -2,6 +2,17 @@ using ExGrid.Data;
 
 namespace ExBoard;
 
+/// <summary>What of a view narrows along a link (ADR-0340, ADR-0884).</summary>
+public enum BoardLinkBy
+{
+    /// <summary>The selection the user makes in the view: a grid's rows, or a pivot's cells.</summary>
+    Selection,
+
+    /// <summary>The filters of a pivot's layout: its Hidden Items and its Label, Date and Value Filters, those a
+    /// slicer or a timeline writes among them.</summary>
+    Filters,
+}
+
 /// <summary>
 /// A link (ADR-0340, Q5): a selection in view <paramref name="From"/> narrows each view of
 /// <paramref name="To"/> to the rows whose values in the columns <paramref name="On"/> are those the
@@ -19,9 +30,12 @@ public sealed record BoardLink(string From, IReadOnlyList<string> To, IReadOnlyL
     /// <summary>The columns it compares, as given when it was made; held as a copy no one can change.</summary>
     public IReadOnlyList<string> On { get; init; } = Array.AsReadOnly([.. On]);
 
+    /// <summary>What of the view narrows: its selection, unless the Board says <c>"by": "filters"</c>.</summary>
+    public BoardLinkBy By { get; init; }
+
     /// <summary>Whether <paramref name="other"/> is the same link: the same view, the same views
-    /// narrowed and the same columns, in the same order.</summary>
-    public bool Equals(BoardLink? other) => other is not null && From == other.From
+    /// narrowed and the same columns, in the same order, by the same of the view.</summary>
+    public bool Equals(BoardLink? other) => other is not null && From == other.From && By == other.By
         && To.SequenceEqual(other.To, StringComparer.Ordinal) && On.SequenceEqual(other.On, StringComparer.Ordinal);
 
     /// <inheritdoc />
@@ -29,6 +43,7 @@ public sealed record BoardLink(string From, IReadOnlyList<string> To, IReadOnlyL
     {
         var hash = new HashCode();
         hash.Add(From, StringComparer.Ordinal);
+        hash.Add(By);
         foreach (var to in To)
             hash.Add(to, StringComparer.Ordinal);
         foreach (var on in On)

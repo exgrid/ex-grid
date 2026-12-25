@@ -240,9 +240,10 @@ is kept with what the user filled in until the question or the row's values move
 _Avoid_: AI function (no Formula asks a model), generated column (a database's computed one), prompt column
 
 **Link**:
-A Board's statement that a selection in one view narrows others to the rows whose values in named
-columns are the selected rows' own, compared as tuples, never as a list per column
-([ADR-0340](./docs/adr/0340-an-ai-composes-a-board-once-and-a-workflow-reuses-it-without-ai.md)).
+A Board's statement that a selection in one view, or the filters of a pivot, narrow others to the rows whose
+values in named columns are those of the rows selected or shown, compared as tuples, never as a list per column
+([ADR-0340](./docs/adr/0340-an-ai-composes-a-board-once-and-a-workflow-reuses-it-without-ai.md),
+[ADR-0884](./docs/adr/0884-a-link-may-narrow-by-a-pivots-filters-so-its-slicers-filter-the-board.md)).
 _Avoid_: filter link, cross-filter, master-detail
 
 **Board Diff**:

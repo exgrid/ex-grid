@@ -279,16 +279,20 @@ describe('a Board over a source held on a server (ADR-0343)', () => {
         const pnlOnly = '{"id": "blotter", "grid": {"data": "trades", "columns": [{"column": "pnl", "format": "#,##0"}]}}';
         const source = server.source();
         let heard = 0;
+        // Answered once the Board is listened to: a page that came before it is in the grid's failure as the Board is handed back.
+        const listening = Promise.withResolvers<undefined>();
         const bound = await bindBoardThrough(board(`${pnlOnly}, ${other}`, '{"from": "blotter", "to": ["other"], "on": ["desk"]}'), {}, {
             trades: {
                 ...source,
                 fetch: async (query, signal) => {
                     const page = await source.fetch(query, signal);
+                    await listening.promise;
                     return { ...page, rows: createSnapshot({ version: 7, columns: [{ name: 'pnl', kind: 'decimal', values: [] }] }), totalCount: 0, start: 0 };
                 },
             },
         });
         bound.subscribe(() => { heard++; });
+        listening.resolve(undefined);
 
         await desks(bound, 'blotter');
 
@@ -394,6 +398,57 @@ describe('a pivot over a source held on a server (ADR-0345)', () => {
         expect(await first).toBe(false);
 
         expect(bound.conditionOf(firstLink(reading))?.values).toEqual([['FX']]);
+    });
+
+    const byDay = `{"id": "byDesk", "pivot": {"data": "trades", "layout": {"version": 5, "rows": [{"field": "desk"}], "values": [{"field": "pnl", "aggregation": "sum"}],
+        "filters": [{"field": "day", "dateFilter": {"comparison": "after", "value": "2026-10-20"}}]}}}`;
+    const byFilters = '{"from": "byDesk", "to": ["blotter", "curve"], "on": ["day"], "by": "filters"}';
+
+    it('ADR-0884: a pivot\'s filters narrow before the Board is handed back, a chart\'s first reading with them', async () => {
+        const server = new Server();
+        const bound = await bind(board(`${byDay}, ${blotter}, ${chart}`, byFilters), server);
+
+        const [asked] = server.cells;
+        expect(server.cells).toHaveLength(1);
+        expect(asked).toMatchObject({ view: 'byDesk', cells: [{ row: [], column: [] }], on: ['day'], narrowing: [], locale: 'invariant' });
+        expect(asked?.today).toMatch(/^\d{4}-\d\d-\d\d$/);
+        expect(server.charted).toHaveLength(1);
+        expect(server.charted[0]?.narrowing).toHaveLength(1);
+        expect(await desks(bound, 'blotter')).toEqual(['Rates', 'Credit']);
+        expect(() => bound.applyFilters('byDesk')).toThrow(Error);
+    });
+
+    it('ADR-0884: only the newest filters\' answer narrows, and a pivot unfiltered again asks nothing', async () => {
+        const server = new Server();
+        const bound = await bind(board(`${byDay}, ${blotter}`, '{"from": "byDesk", "to": ["blotter"], "on": ["day"], "by": "filters"}'), server);
+        const report = pivotOf(bound);
+        const { layout } = report;
+        const hold = gate();
+        server.holdCells = () => hold.passed;
+
+        const first = bound.applyFiltersThrough('byDesk');
+        report.changeLayout({ ...layout, filters: [] });
+        expect(await bound.applyFiltersThrough('byDesk')).toBe(true);
+        hold.pass();
+        expect(await first).toBe(false);
+
+        expect(server.cells).toHaveLength(2);
+        expect(bound.conditionOf(firstLink(bound.board))).toBeUndefined();
+        expect(await desks(bound, 'blotter')).toHaveLength(4);
+    });
+
+    it('ADR-0884: a source that fails for the filters lets their link go and says so in the pivot\'s place', async () => {
+        const server = new Server();
+        const bound = await bind(board(`${byDay}, ${blotter}`, '{"from": "byDesk", "to": ["blotter"], "on": ["day"], "by": "filters"}'), server);
+        let heard = 0;
+        bound.subscribe(() => { heard++; });
+        server.holdCells = () => Promise.reject(new Error('the server is down'));
+
+        expect(await bound.applyFiltersThrough('byDesk')).toBe(true);
+
+        expect(pivotOf(bound).filterFailure).toBe("The source did not answer for the pivot's filters, so they narrow nothing: the server is down");
+        expect(bound.conditionOf(firstLink(bound.board))).toBeUndefined();
+        expect(heard).toBe(1);
     });
 
     it('reads a total under the reference, and leaves out the Items the layout hides', () => {

@@ -195,7 +195,7 @@ public static partial class BoardSpec
 
     private static readonly string[] RootKeys = ["version", "title", "inputs", "views", "layout", "links", "outputs"];
     private static readonly string[] OutputKeys = ["from", "on", "entered", "confirm"];
-    private static readonly string[] LinkKeys = ["from", "to", "on"];
+    private static readonly string[] LinkKeys = ["from", "to", "on", "by"];
     private static readonly string[] ViewKeys = ["id", "title", "grid", "pivot", "chart", "figure", "sheet"];
     private static readonly string[] Kinds = ["grid", "pivot", "chart", "figure", "sheet"];
     private static readonly string[] PivotKeys = ["data", "layout"];
@@ -450,6 +450,16 @@ public static partial class BoardSpec
                     $"The link starts at view '{fromId}', a {KindOf(from)}; a link starts at a grid, whose selected rows narrow, or a pivot, whose selected cells do."),
             };
 
+            var by = !link.TryGetProperty("by", out var narrows) ? BoardLinkBy.Selection
+                : (narrows.ValueKind == JsonValueKind.String ? narrows.GetString() : null) switch
+                {
+                    "selection" => BoardLinkBy.Selection,
+                    "filters" => BoardLinkBy.Filters,
+                    _ => throw new BoardRefusedException($"{path}.by", "A link narrows by 'selection', the view's own unless it says otherwise, or by 'filters', a pivot's."),
+                };
+            if (by == BoardLinkBy.Filters && from is not BoardPivotView)
+                throw new BoardRefusedException($"{path}.by", $"The link narrows by the filters of view '{fromId}', a {KindOf(from)}; only a pivot's filters narrow other views.");
+
             var to = Names(link, "to", $"{path}.to", "A link names the views it narrows, in 'to'.");
             for (var t = 0; t < to.Count; t++)
             {
@@ -471,8 +481,9 @@ public static partial class BoardSpec
                 if (!fromShape.TryGetColumn(on[c], out var kind))
                     throw new BoardRefusedException($"{path}.on[{c}]", $"The link compares column '{on[c]}', which input '{fromData}' of view '{fromId}' does not declare.");
                 // A pivot's cell names the Items of its rows and columns, never of a value or a filter:
-                // a link on one would narrow by nothing the cell says (ADR-0340, Q5).
-                if (from is BoardPivotView fromPivot && !fromPivot.Layout.Rows.Concat(fromPivot.Layout.Columns).Any(f => BoardDiff.SourceField(fromPivot.Layout, f.Field) == on[c]))
+                // a link on one would narrow by nothing the cell says (ADR-0340, Q5). A link by filters reads
+                // whole rows, so any column does.
+                if (by == BoardLinkBy.Selection && from is BoardPivotView fromPivot && !fromPivot.Layout.Rows.Concat(fromPivot.Layout.Columns).Any(f => BoardDiff.SourceField(fromPivot.Layout, f.Field) == on[c]))
                 {
                     throw new BoardRefusedException($"{path}.on[{c}]", $"The link compares field '{on[c]}', which pivot '{fromId}' does not place in its rows or columns; "
                         + "a pivot's cell names the items of its rows and columns.");
@@ -491,7 +502,7 @@ public static partial class BoardSpec
                     }
                 }
             }
-            links.Add(new BoardLink(fromId, to, on));
+            links.Add(new BoardLink(fromId, to, on) { By = by });
 
             // Links run one way: a view narrowed, directly or along other links, by the view it would
             // narrow would drop its own selection each time it narrowed, and never settle.

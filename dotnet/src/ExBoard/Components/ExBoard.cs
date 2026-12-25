@@ -839,7 +839,11 @@ public sealed class ExBoard : ComponentBase, IAsyncDisposable
         var root = document.RootElement;
         var cells = root.GetProperty("cells").EnumerateArray().Select(cell => PivotJson.ReadDetailsQuery(Text(cell))).Select(path => new PivotCellItems(path.RowItems, path.ColumnItems)).ToArray();
         var on = root.GetProperty("on").EnumerateArray().Select(Text).ToArray();
-        var query = new BoardCellsQuery(Text(root.GetProperty("view")), PivotLayoutJson.Read(Text(root.GetProperty("layout"))), cells, on, NarrowingOf(held, root.GetProperty("narrowing")));
+        var query = new BoardCellsQuery(Text(root.GetProperty("view")), PivotLayoutJson.Read(Text(root.GetProperty("layout"))), cells, on, NarrowingOf(held, root.GetProperty("narrowing")))
+        {
+            Culture = root.TryGetProperty("locale", out var locale) && Text(locale) is not "invariant" and var named ? global::ExGrid.Data.HeldCultures.Named(named) : CultureInfo.InvariantCulture,
+            Today = root.TryGetProperty("today", out var today) ? DateOnly.FromDateTime(DateReading.Exact(Text(today), "yyyy-MM-dd", CultureInfo.InvariantCulture)) : null,
+        };
         if (on.Distinct(StringComparer.Ordinal).Count() != on.Length)
             throw new InvalidOperationException($"Internal: a link from pivot '{query.View}' compares a column twice.");
         var condition = await under(query, token);

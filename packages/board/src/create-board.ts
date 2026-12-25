@@ -777,8 +777,15 @@ export class BoardDrawing {
         const status = made('span', 'ex-board-link-status');
         status.setAttribute('role', 'status');
         section.append(status);
-        const linked = bound.board.links.some(link => link.from === id);
+        const linked = bound.board.links.some(link => link.from === id && link.by === 'selection');
         let shown = view.source;
+        // What a selection could not do is said until the next one; what the source did not answer for the filters, until it does.
+        let ofSelection = '';
+        const say = (selection: string) => {
+            ofSelection = selection;
+            status.textContent = [selection, view.filterFailure].filter(said => said !== undefined && said !== '').join(' ');
+        };
+        say('');
         const options = (): PivotViewOptions => ({
             source: view.source,
             layout: view.layout,
@@ -793,7 +800,7 @@ export class BoardDrawing {
                 onSelectionChanged: (event: PivotSelectionChangedEvent) => {
                     if (this.#bound !== bound) return;
                     const cells = event.selection.ranges.length === 0 ? [] : event.items;
-                    status.textContent = cells === undefined ? 'The selection cannot be read from the report as drawn, so it narrows nothing.' : '';
+                    say(cells === undefined ? 'The selection cannot be read from the report as drawn, so it narrows nothing.' : '');
                     if (!view.served) {
                         bound.selectCells(id, cells);
                         return;
@@ -802,7 +809,7 @@ export class BoardDrawing {
                     // answer says so here, and the views it reached are let go.
                     bound.selectCellsThrough(id, cells).catch((error: unknown) => { // oxlint-disable-line ex-grid/no-catch -- the source's failure is said in the pivot's place
                         if (this.#bound !== bound) return;
-                        status.textContent = `The source did not answer for the cells selected, so they narrow nothing: ${messageOf(error)}`;
+                        say(`The source did not answer for the cells selected, so they narrow nothing: ${messageOf(error)}`);
                     });
                 },
             } : {}),
@@ -813,6 +820,8 @@ export class BoardDrawing {
                 view.changeLayout(layout);
                 // An empty selection asks no source, so it is done here and now.
                 void bound.selectCellsThrough(id, []);
+                // Its filters may have changed with it: the views its links by filters reach follow them (ADR-0884).
+                void bound.applyFiltersThrough(id);
                 pivot.update(options());
                 // Its charts are of the report as laid out now (ADR-0895).
                 for (const chart of this.#pivotCharts) chart.redraw();
@@ -825,9 +834,12 @@ export class BoardDrawing {
             redraw: () => {
                 // A new source is a refresh: the rows a link lets through now. The report drawn again holds no
                 // selection (ADR-0011), so what was said of one goes with it.
-                if (view.source === shown) return;
+                if (view.source === shown) {
+                    say(ofSelection);
+                    return;
+                }
                 shown = view.source;
-                status.textContent = '';
+                say('');
                 pivot.update(options());
             },
             dress: () => { pivot.update(options()); },

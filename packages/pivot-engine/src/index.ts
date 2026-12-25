@@ -82,7 +82,7 @@ export type { PivotHeaderSpan, PivotLabelColumn, PivotRowLabel, PivotToggle } fr
 export { PivotReport, PivotReportColumn, PivotReportRow, PivotRowKey } from './report/report';
 export type { PivotItemInfo } from './engine';
 export {
-    aggregatePivot, computePivot, computeSnapshotPivot, itemsOfCube, itemsOfPage, pivotCube, pivotCubeAsync, pivotReport, pivotReportAsync, recordsBehind, validateLayout,
+    aggregatePivot, computePivot, computeSnapshotPivot, itemsOfCube, itemsOfPage, pivotCube, pivotCubeAsync, pivotReport, pivotReportAsync, recordsBehind, rowsShown, validateLayout,
 } from './engine';
 export type {
     PivotDisplayColumn, PivotDisplayRow, PivotReportAnswer, PivotReportCopyBlock, PivotReportCopyCell, PivotReportCopyQuery, PivotReportCopyResult,
