@@ -128,6 +128,83 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
 
     Rows.IRowMarks<TRow>? IGridSource<TRow>.Marks => Marks;
 
+    /// <summary>What the user has changed in this source and not saved (ADR-0858); null until
+    /// <see cref="TrackUnsaved"/> is called.</summary>
+    public Rows.UnsavedChanges<TRow>? Unsaved { get; private set; }
+
+    /// <summary>
+    /// Keeps, from now on, what the user changes and has not saved (ADR-0858): every <see cref="ReplaceRow"/>, Replace All,
+    /// insertion and <see cref="DeleteRows"/>, so the changes can be saved together, marked in the grid and put back. Live
+    /// changes are the server's and are not unsaved. Needs a Row Key, and is called once, before the user's first change.
+    /// </summary>
+    /// <param name="rebase">Makes one row where live data has changed a row the user has changed too: the user's version, the
+    /// version it was made from, and the server's newest, which it answers with the user's own values in it, as in
+    /// <c>(mine, start, theirs) => theirs with { Price = mine.Price == start.Price ? theirs.Price : mine.Price }</c>. Answer
+    /// the server's row itself where nothing of the user's is left. It is called under the source's lock, so it reads
+    /// nothing but the rows. Null is for a source without live data: a live change that meets the user's is then refused,
+    /// with an <see cref="InvalidOperationException"/>, rather than either being lost.</param>
+    /// <exception cref="InvalidOperationException">The source was given no Row Key, or tracks already.</exception>
+    public Rows.UnsavedChanges<TRow> TrackUnsaved(Func<TRow, TRow, TRow, TRow>? rebase = null)
+    {
+        if (_keyed is null)
+            throw NoKey(nameof(TrackUnsaved));
+        if (Unsaved is not null)
+            throw new InvalidOperationException("This source tracks what is unsaved already: read Unsaved (ADR-0858).");
+        return Unsaved = new Rows.UnsavedChanges<TRow>(this, _gate, rebase);
+    }
+
+    internal object KeyOfRow(TRow row) => _keyed!.KeyOf(row, "The row");
+
+    /// <summary>Puts rows back as one change of the user's own (ADR-0858): <paramref name="plan"/> is read under the lock,
+    /// and <paramref name="taken"/> called under it once the change is in.</summary>
+    internal void PutBack(Func<Rows.UnsavedChanges<TRow>.PutBackPlan> plan, Action taken)
+    {
+        var keyed = _keyed!;
+        bool raise;
+        lock (_gate)
+        {
+            var (changed, removed, restored) = plan();
+            var change = new ChangePlan([.. restored.Select(row => (row.Key, row.Row))], changed, removed, []);
+            if (restored.Count > 0)
+                change = change with { Order = OrderPutBack(OrderedKeys(keyed).Where(key => !removed.Contains(key)), restored) };
+            Fold(keyed, change, byUser: true);
+            taken();
+            raise = PublishPending();
+        }
+        Published(raise);
+    }
+
+    /// <summary>Puts deleted keys back where they stood: each after the key it followed, once that one is there, the last
+    /// deleted first.</summary>
+    private static object[] OrderPutBack(IEnumerable<object> held, List<(object Key, TRow Row, object? After)> restored)
+    {
+        var order = held.ToList();
+        var waiting = restored;
+        while (waiting.Count > 0)
+        {
+            var left = new List<(object Key, TRow Row, object? After)>();
+            foreach (var row in waiting)
+            {
+                var at = row.After is null ? 0 : order.IndexOf(row.After) + 1;
+                if (row.After is not null && at == 0)
+                    left.Add(row);
+                else
+                    order.Insert(at, row.Key);
+            }
+            if (left.Count == waiting.Count)
+            {
+                // What they followed is gone for good: they come back at the end.
+                order.AddRange(left.Select(row => row.Key).Reverse());
+                break;
+            }
+            waiting = left;
+        }
+        return [.. order];
+    }
+
+    /// <summary>The keys held, in the source's order.</summary>
+    private static List<object> OrderedKeys(KeyedRows<TRow> keyed) => [.. keyed.Snapshot().Rows.Select(row => keyed.KeyOf(row, "The row"))];
+
     /// <summary>The Row Key this source was given (ADR-0140/0141), or null for none. The grid
     /// pairs a row's next version with the one it painted by it.</summary>
     public Func<TRow, object>? RowKey => _key;
@@ -409,11 +486,13 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
                 {
                     // At the end is where a row added goes already; elsewhere the keys say the order.
                     var named = HeldKey(keyed, beside, nameof(beside));
-                    var keys = keyed.Snapshot().Rows.Select(row => keyed.KeyOf(row, "The row")).ToList();
+                    var keys = OrderedKeys(keyed);
                     keys.InsertRange(keys.IndexOf(named) + step, plan.Added.Select(added => added.Key));
                     plan = plan with { Order = [.. keys] };
                 }
                 Fold(keyed, plan, byUser: true);
+                foreach (var (key, row) in plan.Added)
+                    Unsaved?.Inserted(key, row);
                 raise = PublishPending();
             }
             Published(raise);
@@ -446,7 +525,10 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
                 var removed = rows.Select(row => HeldKey(keyed, row, nameof(rows))).ToList();
                 if (removed.Distinct().Count() != removed.Count)
                     throw new ArgumentException("A row is deleted twice in one change (ADR-0858).", nameof(rows));
+                var order = Unsaved is null ? null : OrderedKeys(keyed);
                 Fold(keyed, new ChangePlan([], [], removed, []), byUser: true);
+                if (order is not null)
+                    TrackDeleted(Unsaved!, order, removed, rows);
                 raise = PublishPending();
             }
             Published(raise);
@@ -455,6 +537,23 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         foreach (var row in rows)
             IndexOf(row, nameof(rows));
         Rearrange([.. _rows.Where(row => !gone.Contains(row))], nameof(rows));
+    }
+
+    /// <summary>Tells the Unsaved Changes of rows deleted, in the source's order, so those deleted together come back in it.</summary>
+    private void TrackDeleted(Rows.UnsavedChanges<TRow> unsaved, List<object> order, List<object> removed, IReadOnlyList<TRow> rows)
+    {
+        var taken = new Dictionary<object, TRow>(removed.Count);
+        for (var i = 0; i < removed.Count; i++)
+            taken.Add(removed[i], OwnOf(rows[i]));
+        object? last = null;
+        foreach (var key in order)
+        {
+            var added = unsaved.IsAdded(key);
+            if (taken.TryGetValue(key, out var row))
+                unsaved.Deleted(key, row, last);
+            if (!added)
+                last = key;
+        }
     }
 
     /// <summary>
@@ -489,7 +588,7 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
 
     /// <summary>The row of this source a painted row stands for: what a tree's <c>ParentRow</c> made stands for the row it was
     /// made of (ADR-0861), and any other row for itself.</summary>
-    private TRow OwnOf(TRow row) => _tree is { } tree && tree.IsMade(row, out var of) ? of : row;
+    internal TRow OwnOf(TRow row) => _tree is { } tree && tree.IsMade(row, out var of) ? of : row;
 
     /// <summary>The key of a row this source holds, in this version of it.</summary>
     private object HeldKey(KeyedRows<TRow> keyed, TRow row, string paramName)
@@ -558,11 +657,9 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         bool ask;
         lock (_gate)
         {
-            var plan = PlanOf(keyed, batch);
-            if (plan.IsEmpty)
-                return;
-            Fold(keyed, plan, byUser: false);
-            ask = Decide();
+            var (taken, commit) = Unsaved?.RebasedBatch(batch) ?? (batch, static () => { });
+            var plan = PlanOf(keyed, taken);
+            ask = Take(keyed, plan, commit);
         }
         if (ask)
             Dispatch();
@@ -593,11 +690,9 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         bool ask;
         lock (_gate)
         {
-            var plan = PairWithHeld(keyed, rows);
-            if (plan.IsEmpty)
-                return;
-            Fold(keyed, plan, byUser: false);
-            ask = Decide();
+            var (taken, commit) = Unsaved?.RebasedList(rows, OrderedKeys(keyed)) ?? (rows, static () => { });
+            var plan = PairWithHeld(keyed, taken);
+            ask = Take(keyed, plan, commit);
         }
         if (ask)
             Dispatch();
@@ -861,6 +956,8 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
                 }
                 CheckValues(replacements);
                 Fold(keyed, new ChangePlan([], changed, [], []), byUser: true);
+                for (var i = 0; i < changed.Count; i++)
+                    Unsaved?.Edited(changed[i].Key, changes[i].Before, changed[i].Row);
                 raise = PublishPending();
             }
             Published(raise);
@@ -1250,6 +1347,24 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
         }
     }
 
+    /// <summary>Under the lock: takes a live change in, and answers whether to publish now. One that leaves every row as it
+    /// is, because it brought back what the user has here already, may still have moved what is unsaved.</summary>
+    private bool Take(KeyedRows<TRow> keyed, ChangePlan plan, Action commit)
+    {
+        if (!plan.IsEmpty)
+        {
+            // What is unsaved moves once the change is taken in: one that would leave no tree is refused here (ADR-0861).
+            Fold(keyed, plan, byUser: false);
+            commit();
+            return Decide();
+        }
+        commit();
+        if (_publishing || Unsaved is not { Owes: true })
+            return false;
+        _publishing = true;
+        return true;
+    }
+
     private Pending Remember(KeyedRows<TRow> keyed, object key)
     {
         if (!_pending.TryGetValue(key, out var pending))
@@ -1471,6 +1586,7 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
             RequireColumns();
             CheckValues([replacement]);
             Fold(keyed, new ChangePlan([], [(key, replacement)], [], []), byUser: true);
+            Unsaved?.Edited(key, row, replacement);
             raise = PublishPending();
         }
         Published(raise);
@@ -1767,12 +1883,14 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
     }
 
     /// <summary>Outside the lock, after a publication: the grid hears the new state when there is
-    /// one, and the marks' own listeners hear a mark that went with its row.</summary>
+    /// one, the marks' own listeners a mark that went with its row, and those of the Unsaved Changes
+    /// what moved of them.</summary>
     private void Published(bool raise)
     {
         if (raise)
             StateChanged?.Invoke();
         Marks.AnnounceRemovals();
+        Unsaved?.Tell();
     }
 
     /// <summary>The rows held now, in base order.</summary>

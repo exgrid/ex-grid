@@ -904,6 +904,12 @@ deletes nothing: the Consumer writes its data and says what it did, and the grid
 ([ADR-0858](./docs/adr/0858-rows-are-added-and-deleted-by-the-consumer-and-the-grid-goes-to-them.md)).
 _Avoid_: insert or delete of cells (nothing shifts), Clear Intent (that empties cells and keeps the rows)
 
+**Unsaved Changes**:
+What the user has changed in a Consumer's rows and the server has not been told yet: per row, the version the server is known
+to hold beside the user's own. The source keeps them, never the grid, and live data is not among them
+([ADR-0858](./docs/adr/0858-rows-are-added-and-deleted-by-the-consumer-and-the-grid-goes-to-them.md)).
+_Avoid_: dirty rows, draft, batch edit (nothing is held back from the source), history (that is the order of the edits, and Undo's)
+
 **Edit Verdict**:
 The Consumer's judgement on one commit, asked by the grid at the moment of committing —
 **Accept** / **Flag** (applied, painted as Error with a message) / **Reject** (the editor stays

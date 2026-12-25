@@ -1,0 +1,105 @@
+@using System.Globalization
+@using ExGrid.Cells
+@using ExGrid.Columns
+@using ExGrid.Rows
+@implements IDisposable
+
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ToolBarContent>
+        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="_saving" OnClick="SaveAsync">Save</MudButton>
+        <MudButton Size="Size.Small" Variant="Variant.Outlined" Class="ml-2" Disabled="Nothing" OnClick="_unsaved.Discard">Discard</MudButton>
+        <MudText Typo="Typo.body2" Class="ml-4" role="status">@Said</MudText>
+    </ToolBarContent>
+    <ChildContent>
+        <ExGrid @ref="_grid" TRow="Order" Source="_source" Columns="Columns" CellState="_unsaved.CellState" PinnedColumnCount="1" Chrome="_chrome"
+                OnEdit="OnEdit" OnInsertRows="OnInsertRows" OnDeleteRows="OnDeleteRows"
+                ViewportHeight="320" ViewportWidth="ViewportSize.Stretch" />
+    </ChildContent>
+</MudExGridPaper>
+
+@code {
+    private static readonly MudGridChrome _chrome = new();
+    private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+
+    private static readonly GridColumn<Order>[] Columns =
+    [
+        new("Id", ColumnType.Number, o => o.Id, width: Fixed(80), align: CellAlign.Left),
+        new("Instrument", ColumnType.Text, o => o.Instrument, width: Fixed(150), editable: true),
+        new("Trader", ColumnType.Text, o => o.Trader, width: Fixed(130), editable: true),
+        new("Quantity", ColumnType.Number, o => o.Quantity, width: Fixed(120), editable: true, format: v => ((int)v).ToString("N0", Invariant)),
+        new("Price", ColumnType.Number, o => o.Price, width: Fixed(110), editable: true, format: v => ((decimal)v).ToString("N2", Invariant)),
+    ];
+
+    private readonly InMemoryGridSource<Order> _source = GridSource.From(Order.Sample(), order => order.Id);
+    private ExGrid<Order> _grid = default!;
+    private UnsavedChanges<Order> _unsaved = default!;
+    private bool _saving;
+    private int _next = 21;
+
+    protected override void OnInitialized()
+    {
+        _unsaved = _source.TrackUnsaved();
+        _unsaved.Changed += Render;
+    }
+
+    private void Render() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => _unsaved.Changed -= Render;
+
+    private bool Nothing => _saving || _unsaved.Current.Count == 0;
+
+    private string Said => _saving ? "Saving…"
+        : _unsaved.Current is { Count: > 0 } now ? $"Not saved yet: {now.Added.Count} new, {now.Changed.Count} changed, {now.Deleted.Count} deleted"
+        : "Everything is saved";
+
+    // The user goes on typing while the server answers: what they change meanwhile stays unsaved.
+    private async Task SaveAsync()
+    {
+        // What stands in the editor is part of the save. One the grid refuses stays open, and nothing is sent.
+        if (!await _grid.CommitEditAsync())
+            return;
+        var taken = _unsaved.Current;
+        if (taken.Count == 0)
+            return;
+        _saving = true;
+        StateHasChanged();
+        try
+        {
+            // Send taken.Added, taken.Changed and taken.Deleted here, in one request and one transaction.
+            await Task.Delay(1200);
+            _unsaved.Saved(taken);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    // The key is made here, so the row can be told from every other before a server has seen it.
+    private void OnInsertRows(GridInsertRowsIntent<Order> intent)
+    {
+        Order[] added = [.. Enumerable.Range(0, intent.Count).Select(_ => new Order(_next++))];
+        if (intent.Side == RowSide.Above)
+            _source.InsertRowsBefore(added, intent.Beside);
+        else
+            _source.InsertRowsAfter(added, intent.Beside);
+        intent.Added(added);
+    }
+
+    // Ask the user first here, if your rows are worth asking about, and call Deleted only once they have gone.
+    private void OnDeleteRows(GridDeleteRowsIntent intent)
+    {
+        _source.DeleteRows(_source.OwnRowsAt(intent.Ranges, intent.RowSequenceVersion));
+        intent.Deleted();
+    }
+
+    private void OnEdit(GridEditIntent<Order> edit)
+    {
+        if (edit.Row.With(edit.Column, edit.Value) is { } after)
+            _source.ReplaceRow(edit.Row, after);
+        else
+            edit.Refuse($"'{edit.Value}' is not a number");
+    }
+
+    private static ColumnWidthSpec Fixed(double px) => new(ColumnWidth.Fixed(px));
+}

@@ -186,6 +186,8 @@ export interface BlazorGrid {
     /** Opens the Consumer's popover of the opening .NET numbered, its contents a Razor slot .NET draws (ADR-0441
      * section 4): false where the core refuses it, an edit being open. .NET hears it close (`PopoverClosed`). */
     openPopover(opening: number, label: string): boolean;
+    /** Commits the open edit, and answers once it has landed: false where the editor stays open (ADR-0858 section 5). */
+    commitEdit(): Promise<boolean>;
     /** Opens the Column Panel (ADR-0856): false where an open edit could not be committed. */
     openColumnPanel(): boolean;
     /** Closes the Consumer's popover where one stands. */
@@ -674,6 +676,10 @@ export function attach(
                 standing?.unmount();
                 if (!stopped) void dotnet.invokeMethodAsync('PopoverClosed', opening);
             });
+        },
+        commitEdit: () => {
+            gate.flush();
+            return grid.commitEdit();
         },
         openColumnPanel: () => {
             gate.flush();

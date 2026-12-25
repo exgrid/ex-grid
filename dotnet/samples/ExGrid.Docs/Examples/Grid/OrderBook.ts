@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { GridSource, type GridColumn, type GridDeleteRowsIntent, type GridEditIntent, type GridInsertRowsIntent, type InMemoryGridSource } from '@ex-grid/core';
+import type { GridColumn, GridDeleteRowsIntent, GridEditIntent, GridInsertRowsIntent, InMemoryGridSource } from '@ex-grid/core';
 import { typedNumber, typedWholeNumber } from './TypedNumber';
 
 /** An order being entered: a new one has only its id. */
@@ -34,18 +34,21 @@ function edited(order: Order, column: string, text: string): Order | undefined {
     }
 }
 
-/** Twenty orders, and what the grid asks for as rows are added, deleted and typed in. */
-export function useOrderBook(): {
-    readonly source: InMemoryGridSource<Order>;
+/** Twenty orders, the same on every call. */
+export const sampleOrders = (): readonly Order[] => Array.from({ length: 20 }, (_, i): Order => ({
+    id: i + 1, instrument: instruments[i % 6]!, trader: traders[i % 4]!, quantity: (i % 7 + 1) * 5_000, price: 95 + (i * 37 % 90) / 10,
+}));
+
+/** The source, and what the grid asks for as rows are added, deleted and typed in. */
+export function useOrderBook<Source extends InMemoryGridSource<Order>>(makeSource: () => Source): {
+    readonly source: Source;
     readonly onInsertRows: (intent: GridInsertRowsIntent<Order>) => void;
     readonly onDeleteRows: (intent: GridDeleteRowsIntent) => void;
     readonly onEdit: (edit: GridEditIntent<Order>) => void;
 } {
     const [book] = useState(() => ({
         next: 21,
-        source: GridSource.from(Array.from({ length: 20 }, (_, i): Order => ({
-            id: i + 1, instrument: instruments[i % 6]!, trader: traders[i % 4]!, quantity: (i % 7 + 1) * 5_000, price: 95 + (i * 37 % 90) / 10,
-        })), { rowKey: order => order.id }),
+        source: makeSource(),
     }));
 
     // The key is made here, so the row can be told from every other before a server has seen it.

@@ -67,7 +67,7 @@ async function opened(over: Over = {}, rows = trades(20)): Promise<Opened> {
         onRefused: refusal => { refused.push(refusal); },
     };
     const given: Over = { ...options, ...over };
-    const { root, view } = mount<Trade>(Object.fromEntries(Object.entries(given).filter(([, value]) => value !== undefined)) as unknown as GridOptions<Trade>); // oxlint-disable-line typescript/no-unsafe-type-assertion -- the options above, less the handlers a test takes away
+    const { root, view } = mount<Trade>(Object.fromEntries(Object.entries(given).filter(([, value]) => value !== undefined)) as unknown as GridOptions<Trade>);
     await painted();
     return { root, view, source, inserts, deletes, refused };
 }

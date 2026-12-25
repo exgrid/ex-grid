@@ -10127,6 +10127,16 @@ export class GridView<Row> {
         return standing !== undefined && this.#popover?.element === standing.frame ? standing : undefined;
     }
 
+    /** Commits the open edit in its place in the Input Order, and answers once it has landed (ADR-0858 section 5). */
+    async commitEdit(): Promise<boolean> {
+        const placed = (): Promise<void> => this.inOrder(() => undefined);
+        // One commit at a time: one the user has made already, or work of the Consumer's, lands first.
+        await placed();
+        this.#commitEdit(false);
+        await placed();
+        return this.#edit === undefined;
+    }
+
     /**
      * Opens the Column Panel (ADR-0856), as the column menu's `Columns…` does: an open edit is committed first. False where the
      * edit could not be, and the panel does not open. Throws where no `columnChoices` are declared.

@@ -58,6 +58,10 @@ export interface GridHandle<Row> {
      * must be in some column the grid shows, as it is displayed. The source is handed its Filter with the Search beside
      * the columns' own conditions; a text of no word takes the Search away. Throws where no column can be searched. */
     search(text: string): void;
+    /** Commits the open edit, as Enter would without moving the Focus, for a press of the Consumer's own outside the grid
+     * that reads the rows: a Save (ADR-0858 section 5). The answer comes once the commit has landed, behind every input
+     * made before it: false where a refusal or a Reject keeps the editor open, and true with no edit open. */
+    commitEdit(): Promise<boolean>;
     /** Opens the Column Panel (ADR-0856), as the column menu's `Columns…` does, for a button of the Consumer's own. An open edit is
      * committed first: false, and nothing opened, where it could not be. Throws where no `columnChoices` are declared. */
     openColumnPanel(): boolean;
@@ -198,6 +202,7 @@ export function createGrid<Row>(element: HTMLElement, options: GridOptions<Row>)
         },
         readEditText: () => view.readEditText(),
         search: (text: string) => { view.search(text); },
+        commitEdit: () => view.commitEdit(),
         openColumnPanel: () => view.openColumnPanel(),
         focus: () => { view.focus(); },
         returnKeyboard: (from?: Element) => { view.returnKeyboard(from); },

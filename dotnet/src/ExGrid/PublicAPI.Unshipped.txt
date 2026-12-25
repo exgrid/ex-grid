@@ -329,6 +329,7 @@ ExGrid.ColumnCondition.Spec.get -> ExGrid.FilterSpec!
 ExGrid.ColumnCondition.Spec.init -> void
 ExGrid.ColumnEditor<TRow>
 ExGrid.ColumnsChosen
+ExGrid.Components.ExGrid<TRow>.CommitEditAsync() -> System.Threading.Tasks.Task<bool>!
 ExGrid.Components.ExGrid<TRow>.OnDeleteRows.get -> Microsoft.AspNetCore.Components.EventCallback<ExGrid.Rows.GridDeleteRowsIntent!>
 ExGrid.Components.ExGrid<TRow>.OnDeleteRows.set -> void
 ExGrid.Components.ExGrid<TRow>.OnInsertRows.get -> Microsoft.AspNetCore.Components.EventCallback<ExGrid.Rows.GridInsertRowsIntent<TRow!>!>
@@ -343,6 +344,8 @@ ExGrid.InMemoryGridSource<TRow>.InsertRows(System.Collections.Generic.IReadOnlyL
 ExGrid.InMemoryGridSource<TRow>.InsertRowsAfter(System.Collections.Generic.IReadOnlyList<TRow>! rows, TRow? beside) -> void
 ExGrid.InMemoryGridSource<TRow>.InsertRowsBefore(System.Collections.Generic.IReadOnlyList<TRow>! rows, TRow? beside) -> void
 ExGrid.InMemoryGridSource<TRow>.OwnRowsAt(System.Collections.Generic.IReadOnlyList<ExGrid.RowRange>! ranges, int rowSequenceVersion) -> System.Collections.Generic.IReadOnlyList<TRow>!
+ExGrid.InMemoryGridSource<TRow>.TrackUnsaved(System.Func<TRow, TRow, TRow, TRow>? rebase = null) -> ExGrid.Rows.UnsavedChanges<TRow>!
+ExGrid.InMemoryGridSource<TRow>.Unsaved.get -> ExGrid.Rows.UnsavedChanges<TRow>?
 ExGrid.Rows.GridDeleteRowsIntent
 ExGrid.Rows.GridDeleteRowsIntent.Count.get -> int
 ExGrid.Rows.GridDeleteRowsIntent.Deleted(int? count = null) -> void
@@ -362,9 +365,35 @@ ExGrid.Rows.RowSide.Below = 1 -> ExGrid.Rows.RowSide
 ExGrid.Rows.RowsRefusalReason
 ExGrid.Rows.RowsRefusalReason.EmptySelection = 0 -> ExGrid.Rows.RowsRefusalReason
 ExGrid.Rows.RowsRefusalReason.WholeColumns = 1 -> ExGrid.Rows.RowsRefusalReason
+ExGrid.Rows.UnsavedChanges<TRow>
+ExGrid.Rows.UnsavedChanges<TRow>.CellState.get -> ExGrid.Cells.CellStateOf<TRow>!
+ExGrid.Rows.UnsavedChanges<TRow>.Changed -> System.Action?
+ExGrid.Rows.UnsavedChanges<TRow>.Current.get -> ExGrid.Rows.UnsavedRows<TRow>!
+ExGrid.Rows.UnsavedChanges<TRow>.Discard() -> void
+ExGrid.Rows.UnsavedChanges<TRow>.Saved(ExGrid.Rows.UnsavedRows<TRow>! taken) -> void
+ExGrid.Rows.UnsavedRow<TRow>
+ExGrid.Rows.UnsavedRow<TRow>.<Clone>$() -> ExGrid.Rows.UnsavedRow<TRow>!
+ExGrid.Rows.UnsavedRow<TRow>.After.get -> TRow
+ExGrid.Rows.UnsavedRow<TRow>.After.init -> void
+ExGrid.Rows.UnsavedRow<TRow>.Before.get -> TRow
+ExGrid.Rows.UnsavedRow<TRow>.Before.init -> void
+ExGrid.Rows.UnsavedRow<TRow>.Deconstruct(out TRow Before, out TRow After, out bool Overtaken) -> void
+ExGrid.Rows.UnsavedRow<TRow>.Equals(ExGrid.Rows.UnsavedRow<TRow>? other) -> bool
+ExGrid.Rows.UnsavedRow<TRow>.Overtaken.get -> bool
+ExGrid.Rows.UnsavedRow<TRow>.Overtaken.init -> void
+ExGrid.Rows.UnsavedRow<TRow>.UnsavedRow(TRow Before, TRow After, bool Overtaken) -> void
+ExGrid.Rows.UnsavedRows<TRow>
+ExGrid.Rows.UnsavedRows<TRow>.Added.get -> System.Collections.Generic.IReadOnlyList<TRow>!
+ExGrid.Rows.UnsavedRows<TRow>.Changed.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Rows.UnsavedRow<TRow>!>!
+ExGrid.Rows.UnsavedRows<TRow>.Count.get -> int
+ExGrid.Rows.UnsavedRows<TRow>.Deleted.get -> System.Collections.Generic.IReadOnlyList<TRow>!
+ExGrid.Rows.UnsavedRows<TRow>.Lost.get -> System.Collections.Generic.IReadOnlyList<TRow>!
 override ExGrid.Components.GridRefusal<TRow>.Rows.Equals(object? obj) -> bool
 override ExGrid.Components.GridRefusal<TRow>.Rows.GetHashCode() -> int
 override ExGrid.Components.GridRefusal<TRow>.Rows.ToString() -> string!
+override ExGrid.Rows.UnsavedRow<TRow>.Equals(object? obj) -> bool
+override ExGrid.Rows.UnsavedRow<TRow>.GetHashCode() -> int
+override ExGrid.Rows.UnsavedRow<TRow>.ToString() -> string!
 override sealed ExGrid.Components.GridRefusal<TRow>.Rows.Equals(ExGrid.Components.GridRefusal<TRow!>? other) -> bool
 static ExGrid.ColumnsChosen.operator ==(ExGrid.ColumnsChosen? left, ExGrid.ColumnsChosen? right) -> bool
 static ExGrid.ColumnsChosen.operator !=(ExGrid.ColumnsChosen? left, ExGrid.ColumnsChosen? right) -> bool
@@ -681,6 +710,8 @@ static ExGrid.ShapedGrid.KindOf.get -> System.Func<ExGrid.ShapedRow!, ExGrid.Row
 virtual ExGrid.ComputedColumnChange.EqualityContract.get -> System.Type!
 virtual ExGrid.ComputedColumnChange.Equals(ExGrid.ComputedColumnChange? other) -> bool
 virtual ExGrid.ComputedColumnChange.PrintMembers(System.Text.StringBuilder! builder) -> bool
+static ExGrid.Rows.UnsavedRow<TRow>.operator !=(ExGrid.Rows.UnsavedRow<TRow>? left, ExGrid.Rows.UnsavedRow<TRow>? right) -> bool
+static ExGrid.Rows.UnsavedRow<TRow>.operator ==(ExGrid.Rows.UnsavedRow<TRow>? left, ExGrid.Rows.UnsavedRow<TRow>? right) -> bool
 virtual ExGrid.FilterCondition.EqualityContract.get -> System.Type!
 virtual ExGrid.FilterCondition.Equals(ExGrid.FilterCondition? other) -> bool
 virtual ExGrid.FilterCondition.PrintMembers(System.Text.StringBuilder! builder) -> bool
