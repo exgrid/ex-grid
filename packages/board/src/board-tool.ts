@@ -21,7 +21,7 @@ import { members } from './json-members';
 import {
     figureName, keptText, measureName, trendAxis, whereText, type DifferenceTone, type FigureMeasure, type FigurePart,
 } from './figure-spec';
-import { specColumn } from './grid-view-spec';
+import { specColumn, type GridViewSpecReading } from './grid-view-spec';
 import { plainHeader } from './entered-text';
 import { defined, elementAt, unreachable } from './must';
 import { revertCells, type SheetConflict } from './sheet-merge';
@@ -482,7 +482,7 @@ function sayKept(bound: BoundBoard, view: BoundView): string | undefined {
             const change = diff.grids.get(id);
             if (change === undefined) return undefined;
             const spec = view.view.grid;
-            const header = (name: string) => defined(spec.columns.find(column => column.column === name), `column '${name}'`).header;
+            const header = (name: string) => headerOf(spec, name);
             const parts: string[] = [];
             const { sorts, filter } = change.viewState;
             if (!sameSorts(sorts, spec.viewState.sorts)) {
@@ -517,6 +517,18 @@ function sayKept(bound: BoundBoard, view: BoundView): string | undefined {
     }
 }
 
+// A column's header in a grid, or its own name where the grid narrows by one it does not show.
+function headerOf(spec: GridViewSpecReading, name: string): string {
+    const shown = spec.columns.find(column => column.column === name);
+    return shown === undefined ? name : shown.header;
+}
+
+// What a grid opens filtered on (ADR-0807); its figures say how many rows that leaves.
+function openedOn(spec: GridViewSpecReading): string {
+    const { filter } = spec.viewState;
+    return filter === undefined || Object.keys(filter.columns).length === 0 ? '' : `; opened filtered on ${and(Object.keys(filter.columns).map(name => headerOf(spec, name)))}`;
+}
+
 function sayView(view: BoundView): string {
     const { id, title } = view.view;
     const named = title === '' ? id : `${id} ("${title}")`;
@@ -527,7 +539,7 @@ function sayView(view: BoundView): string {
             // A tone is said, since a host whose theme sets no tone colour shows none (ADR-0721).
             const tones = view.view.grid.columns.flatMap(column => column.tone === undefined ? []
                 : [`${column.header} ${toned(column.tone)}`]);
-            return `${named} is a grid of ${rows} over ${view.view.grid.data}, showing ${and(headers)}${tones.length === 0 ? '' : `; ${and(tones)}`}${gathered(view)}.`;
+            return `${named} is a grid of ${rows} over ${view.view.grid.data}, showing ${and(headers)}${tones.length === 0 ? '' : `; ${and(tones)}`}${openedOn(view.view.grid)}${gathered(view)}.`;
         }
         case 'pivot': {
             const layout = view.layout;
@@ -729,7 +741,8 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
                       "properties": { "column": { "type": "string" }, "direction": { "enum": ["Ascending", "Descending"] } }
                     }
                   },
-                  "filter": { "type": "object", "description": "A grid filter, in the View State's JSON." },
+                  "where": { "$ref": "#/$defs/figureWhere", "description": "The rows it opens with, as a figure's where; the user can lift it. Left out, every row." },
+                  "filter": { "type": "object", "description": "In place of 'where', a saved view's filter as it was handed to you; never written by you." },
                   "groupBy": {
                     "type": "array",
                     "minItems": 1,

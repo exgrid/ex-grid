@@ -499,20 +499,20 @@ internal static class FigureSpec
 
     // The conditions `where` writes, and the columns whose condition among `lifts` it lifts, written null; the figure's
     // own has none to lift, `lifts` null.
-    private static Where WhereOf(JsonElement spec, string at, string data, DataShape shape, IReadOnlyList<FigureCondition>? lifts)
+    private static Where WhereOf(JsonElement spec, string at, string data, DataShape shape, IReadOnlyList<FigureCondition>? lifts, string of = "figure")
     {
         if (!spec.TryGetProperty("where", out var where))
             return Where.Nowhere;
         var path = $"{at}.where";
         if (where.ValueKind != JsonValueKind.Object)
-            throw new BoardRefusedException(path, "A figure's 'where' is an object of columns, each with the values or the range it keeps.");
+            throw new BoardRefusedException(path, $"A {of}'s 'where' is an object of columns, each with the values or the range it keeps.");
         var kept = new List<FigureCondition>();
         var lifted = new List<string>();
         foreach (var member in where.EnumerateObject())
         {
             var (name, written) = (member.Name, member.Value);
             if (!shape.TryGetColumn(name, out var declared))
-                throw new BoardRefusedException($"{path}.{name}", $"The figure keeps rows by column '{name}', which input '{data}' does not declare.");
+                throw new BoardRefusedException($"{path}.{name}", $"The {of} keeps rows by column '{name}', which input '{data}' does not declare.");
             var kind = declared.Kind;
             if (written.ValueKind == JsonValueKind.Null && lifts is not null)
             {
@@ -539,6 +539,10 @@ internal static class FigureSpec
         }
         return new Where(kept, lifted);
     }
+
+    /// <summary>What a grid's <c>where</c> keeps (ADR-0807), read as a figure's is; empty where it writes none.</summary>
+    internal static IReadOnlyList<FigureCondition> GridWhere(JsonElement spec, string at, string data, DataShape shape) =>
+        WhereOf(spec, at, data, shape, null, "grid").Kept;
 
     private static FigureRange RangeOf(JsonElement written, string name, SnapshotKind kind, string path)
     {

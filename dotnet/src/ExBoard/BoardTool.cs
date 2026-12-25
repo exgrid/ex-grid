@@ -409,7 +409,7 @@ public static partial class BoardSpec
             case BoundGridView grid when diff.Grids.TryGetValue(id, out var change):
             {
                 var spec = grid.Spec;
-                string Header(string name) => spec.Columns.First(c => c.Column == name).Header;
+                string Header(string name) => HeaderOf(spec, name);
                 var parts = new List<string>();
                 var state = change.ViewState;
                 if (!state.Sorts.SequenceEqual(spec.ViewState.Sorts))
@@ -459,6 +459,14 @@ public static partial class BoardSpec
             + (figures.Count == 0 ? "" : $", each group {(spec.GrandTotalRow ? "and a total row " : "")}showing {And(figures)}");
     }
 
+    // A column's header in a grid, or its own name where the grid narrows by one it does not show.
+    private static string HeaderOf(GridViewSpecReading spec, string name) => spec.Columns.FirstOrDefault(c => c.Column == name)?.Header ?? name;
+
+    // What a grid opens filtered on (ADR-0807); its figures say how many rows that leaves.
+    private static string OpenedOn(GridViewSpecReading spec) => spec.ViewState.Filter is { Columns.Count: > 0 } filter
+        ? $"; opened filtered on {And(filter.Columns.Keys.Select(name => HeaderOf(spec, name)))}"
+        : "";
+
     private static string SayView(BoundView view)
     {
         var id = view.View.Id;
@@ -469,7 +477,7 @@ public static partial class BoardSpec
                 // A tone is said, since a host whose theme sets no tone colour shows none (ADR-0721).
                 var tones = grid.Spec.Columns.Where(c => c.Tone is not null)
                     .Select(c => $"{c.Header} {Toned(c.Tone == ShapedTone.Sign ? DifferenceTone.Sign : DifferenceTone.Negative)}").ToList();
-                return $"{named} is a grid of {(grid.Grid is { } held ? Count(held.Snapshot.RowCount, "row") : "rows fetched")} over {grid.View.Data[0]}, showing {And(grid.Columns.Select(c => c.Header))}{(tones.Count == 0 ? "" : $"; {And(tones)}")}{Gathered(grid)}.";
+                return $"{named} is a grid of {(grid.Grid is { } held ? Count(held.Snapshot.RowCount, "row") : "rows fetched")} over {grid.View.Data[0]}, showing {And(grid.Columns.Select(c => c.Header))}{(tones.Count == 0 ? "" : $"; {And(tones)}")}{OpenedOn(grid.Spec)}{Gathered(grid)}.";
             case BoundPivotView pivot:
                 var layout = pivot.Layout;
                 var parts = new List<string>();
@@ -759,7 +767,8 @@ public static partial class BoardSpec
                               "properties": { "column": { "type": "string" }, "direction": { "enum": ["Ascending", "Descending"] } }
                             }
                           },
-                          "filter": { "type": "object", "description": "A grid filter, in the View State's JSON." },
+                          "where": { "$ref": "#/$defs/figureWhere", "description": "The rows it opens with, as a figure's where; the user can lift it. Left out, every row." },
+                          "filter": { "type": "object", "description": "In place of 'where', a saved view's filter as it was handed to you; never written by you." },
                           "groupBy": {
                             "type": "array",
                             "minItems": 1,

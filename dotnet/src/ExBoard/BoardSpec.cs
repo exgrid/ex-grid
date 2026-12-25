@@ -541,7 +541,7 @@ public static partial class BoardSpec
         var spec = view.GetProperty(kinds[0]);
         return kinds[0] switch
         {
-            "grid" => new BoardGridView(id, title, GridViewSpec.Read(spec, shape, at)),
+            "grid" => new BoardGridView(id, title, GridViewSpec.Read(GridWhere.AsFilter(spec, shape, at), shape, at)),
             "pivot" => ReadPivot(id, title, spec, at, shape),
             "figure" => new BoardFigureView(id, title, FigureSpec.Read(spec, at, shape)),
             "sheet" => new BoardSheetView(id, title, spec.GetRawText(), SheetViewSpec.Read(spec, at, shape)),
