@@ -463,10 +463,16 @@ than its spelling, Blazor's surface follows it under section 14.
     Temporal in its place, as it passes the browser's language (ADR-0370 section 10): where one browser
     has Temporal and another does not, the same page would mount on the first and be refused on the
     second, a failure the Consumer never sees in development. Given or not, every browser answers alike.
-  - *(Added 2026-10-26.)* Blazor's adapter passes the browser's own Temporal, where React's does not:
-    a C# Consumer has no JavaScript namespace to hand over, and the browsers a Blazor product serves,
-    Chrome and Edge (ADR-0017), all ship one. In a browser without it the core refuses the column by
-    name, as it does for a React Consumer who passed none.
+  - *(Added 2026-10-26, rewritten 2026-12-25.)* Blazor's adapter hands the core makers of its own: `PlainDate`,
+    `PlainDateTime` and `ZonedDateTime`, whose `from` makes the value the bridge already makes of the same date from
+    .NET's ticks (`packages/blazor/src/bridge-temporal.ts`, which ExBoard's adapter hands over too). A C# Consumer has no
+    JavaScript namespace to hand over, and the global one is never read, so every browser answers alike under Blazor as
+    under React. It passed the browser's own until 2026-12-25, on the ground that the browsers a Blazor product serves,
+    Chrome and Edge (ADR-0017), all ship one. That had stopped being true: iPhone and iPad Safari joined the target on
+    2026-10-19, its two most recent major versions, and Safari has Temporal from 27.3 only (2026-12-14). In every Safari
+    before it the core refused the column as the grid was drawn, which .NET meets as an unhandled exception: ex-grid.com's
+    first page showed Blazor's error bar and no grid. Rejected: asking the C# Consumer to load a polyfill, which is a script
+    on their page for a date the bridge can already write; and bundling one, 19 kB compressed, for three functions.
   - *(Added 2026-10-25.)* A typed date is read in ADR-0023's ISO forms and in the culture's numeric
     order, with a 24-hour time. C#'s `DateTime.TryParse` also reads a month's name, a 12-hour clock
     and a two-digit year by .NET's own culture data; the Script Core refuses those as not readable
