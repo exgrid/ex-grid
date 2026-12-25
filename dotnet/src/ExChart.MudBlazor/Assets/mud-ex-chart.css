@@ -17,6 +17,8 @@
     --ex-chart-text: var(--mud-palette-text-primary);
     --ex-chart-background: var(--mud-palette-surface);
     --ex-chart-error: var(--mud-palette-error);
+    --ex-chart-negative: var(--mud-palette-error);
+    --ex-chart-positive: var(--mud-palette-success);
     --ex-font-family: var(--mud-typography-default-family);
 }
 

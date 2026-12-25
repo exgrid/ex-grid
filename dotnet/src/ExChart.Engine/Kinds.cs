@@ -173,6 +173,29 @@ public enum LabelText
     Value,
 }
 
+/// <summary>The axis a Reference Line stands on (ADR-0814).</summary>
+public enum ReferenceAxis
+{
+    /// <summary>The left axis of its panel.</summary>
+    Left,
+
+    /// <summary>The right axis of its panel.</summary>
+    Right,
+
+    /// <summary>The axis of the positions, across: a date, a number or a category.</summary>
+    Positions,
+}
+
+/// <summary>What a Reference Line means, in the grid's own words (ADR-0006), which the theme gives a look (ADR-0814).</summary>
+public enum ReferenceTone
+{
+    /// <summary>What is to be stayed clear of, such as a limit's breach.</summary>
+    Negative,
+
+    /// <summary>What is aimed at.</summary>
+    Positive,
+}
+
 /// <summary>Which part of a label's text stands at its place across (ADR-0813).</summary>
 public enum LabelAnchor
 {

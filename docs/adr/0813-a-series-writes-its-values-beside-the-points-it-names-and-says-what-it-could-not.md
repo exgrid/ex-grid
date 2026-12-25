@@ -32,7 +32,7 @@ some and says nothing, and all of them write every point by default, which past 
 
 - **A label stands above, below or beside its point**: above a peak, below a trough, and where that is taken, on the side
   where it crosses the fewest lines, the line at zero among them. It stays inside the plot, its letters in a halo of the
-  background and its spaces on a patch of it: a line that shows through the space of `FX: $600K` reads as a minus sign.
+  background wide enough to close a space: a line that shows through the space of `FX: $600K` reads as a minus sign.
 - **It never covers a mark, and stands nearer its own point than any other.** Two series a few pixels apart, `112` and `110`, are
   the case: a label squeezed between them reads as the other one's figure, so it goes to a side where only its own point is
   near, or nowhere.

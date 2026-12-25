@@ -358,25 +358,50 @@ function changeKeyMarkup(entries: readonly ChangeKeyEntry[], lh: number): string
     }).join(''));
 }
 
+/** The boxes of a panel's bands (ADR-0814), under everything its series draw. */
+function referenceBandsMarkup(panel: PanelScene): string {
+    return panel.referenceLines.map(({ tone, band }) => (band === null ? '' : element('g', [['class', referenceClass(tone)]],
+        element('rect', [['class', 'ex-chart-reference-band'], ['x', n(band.x)], ['y', n(band.y)], ['width', n(band.width)], ['height', n(band.height)]])))).join('');
+}
+
+/** The Reference Lines of a panel and its bands' ends (ADR-0814), over its bars, which would hide them, and under its lines and marks. */
+function referencesMarkup(panel: PanelScene): string {
+    return panel.referenceLines.map(({ tone, band, lines }) => (lines.length === 0 ? '' : element('g', [['class', referenceClass(tone)]],
+        lines.map(({ x1, y1, x2, y2 }) => element('line', [
+            ['class', band === null ? 'ex-chart-reference-line' : 'ex-chart-reference-line ex-chart-reference-end'], ['x1', n(x1)], ['x2', n(x2)], ['y1', n(y1)], ['y2', n(y2)],
+        ])).join('')))).join('');
+}
+
+const referenceClass = (tone: PanelScene['referenceLines'][number]['tone']): string => `ex-chart-reference${tone === null ? '' : ` ex-chart-reference-${tone}`}`;
+
+interface WrittenLabel {
+    readonly text: string;
+    readonly x: number;
+    readonly y: number;
+    readonly anchor: 'start' | 'middle' | 'end';
+}
+
+// Labels as they are written over lines (ADR-0813): the stylesheet gives the letters a halo of the background, wide enough to close a space
+// between two of them, since a line that shows through the space of `FX: $600K` reads as a minus sign.
+function writtenLabels(labels: readonly WrittenLabel[]): string {
+    return labels.map(l => element('text', [['class', 'ex-chart-label'], ['x', n(l.x)], ['y', n(l.y)], ['dy', '0.35em'], ['text-anchor', l.anchor]], escapeText(l.text))).join('');
+}
+
+/** The labels of a panel's Reference Lines, over its series (ADR-0814). */
+export function referenceLabelsMarkup(panel: PanelScene): string {
+    return panel.referenceLines.map(({ tone, label }) => (label === null ? '' : element('g', [['class', referenceClass(tone)]], writtenLabels([label])))).join('');
+}
+
 /**
  * A panel's labels, over its lines and marks (ADR-0813): each series' in a group of its own, a line of the series' colour to
- * one that stands away from its point. The letters keep a halo of the background, and a text with a space in it a patch behind
- * its middle, since a line that shows through the space of `FX: $600K` reads as a minus sign.
+ * one that stands away from its point.
  */
-export function labelsMarkup(panel: PanelScene, lineHeight: number): string {
+export function labelsMarkup(panel: PanelScene): string {
     return panel.series.map(piece => {
         const own = panel.labels.filter(l => l.seriesId === piece.id);
         const leaders = own.flatMap(({ leader }) => (leader === null ? [] : [`M${n(leader.x1)},${n(leader.y1)}L${n(leader.x2)},${n(leader.y2)}`])).join('');
-        // From inside its first letter to inside its last, and no higher than they are, so it hides no mark and no frame beside the text.
-        const inset = lineHeight / 2;
-        const backs = own.filter(l => l.text.includes(' ') && l.width > lineHeight).map(l => element('rect', [
-            ['class', 'ex-chart-label-back'],
-            ['x', n((l.anchor === 'start' ? l.x : l.anchor === 'end' ? l.x - l.width : l.x - l.width / 2) + inset)], ['y', n(l.y - inset / 2)],
-            ['width', n(l.width - lineHeight)], ['height', n(inset)],
-        ]));
-        const texts = own.map(l => element('text', [['class', 'ex-chart-label'], ['x', n(l.x)], ['y', n(l.y)], ['dy', '0.35em'], ['text-anchor', l.anchor]], escapeText(l.text)));
         return own.length === 0 ? ''
-            : element('g', [['class', `ex-chart-labels ${lookClasses(piece.look)}`], ['data-series', piece.id]], path('ex-chart-label-leader', leaders) + backs.join('') + texts.join(''));
+            : element('g', [['class', `ex-chart-labels ${lookClasses(piece.look)}`], ['data-series', piece.id]], path('ex-chart-label-leader', leaders) + writtenLabels(own));
     }).join('');
 }
 
@@ -446,6 +471,9 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
         parts.push({ key: `axes:${panel.name}`, markup: scene.down
             ? lyingAxesMarkup(panel, scene.xTicks, scene.xGroups, i === 0, lineHeight)
             : axesMarkup(panel, scene.xTicks, scene.xGroups, i === scene.panels.length - 1, lineHeight, scene.xAngle) });
+        if (panel.referenceLines.some(l => l.band !== null)) {
+            parts.push({ key: `reference-bands:${panel.name}`, markup: referenceBandsMarkup(panel) });
+        }
         // Bars first, so that no bar covers a line or a mark of its panel (ADR-0750).
         const bars = panel.series.filter(isBars);
         parts.push(...bars.filter(p => p.joins.length > 0).map(p => ({ key: `joins:${p.id}`, markup: joinsMarkup(p, scene.down) })));
@@ -455,9 +483,15 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
         if (panel.totals.length > 0) {
             parts.push({ key: `totals:${panel.name}`, markup: totalsMarkup(panel.totals, scene.down) });
         }
+        if (panel.referenceLines.length > 0) {
+            parts.push({ key: `references:${panel.name}`, markup: referencesMarkup(panel) });
+        }
         parts.push(...panel.series.filter(p => !isBars(p)).map(drawn));
+        if (panel.referenceLines.some(l => l.label !== null)) {
+            parts.push({ key: `reference-labels:${panel.name}`, markup: referenceLabelsMarkup(panel) });
+        }
         if (panel.labels.length > 0) {
-            parts.push({ key: `labels:${panel.name}`, markup: labelsMarkup(panel, lineHeight) });
+            parts.push({ key: `labels:${panel.name}`, markup: labelsMarkup(panel) });
         }
         parts.push({ key: `legend:${panel.name}`, markup: legendMarkup(panel.legend, panel.changeKey, lineHeight) });
     });

@@ -33,6 +33,10 @@
     --_ex-chart-band: var(--ex-chart-band, color-mix(in srgb, var(--_ex-chart-colour-0) 15%, transparent));
     --_ex-chart-extrapolated: var(--ex-chart-extrapolated, color-mix(in srgb, var(--_ex-chart-text) 6%, transparent));
     --_ex-chart-error: var(--ex-chart-error, var(--ex-state-error-color, #b3261e));
+    /* A Reference Line and its tones (ADR-0814), the tones by default those the grid's cells take. */
+    --_ex-chart-reference: var(--ex-chart-reference, color-mix(in srgb, var(--_ex-chart-text) 75%, transparent));
+    --_ex-chart-negative: var(--ex-chart-negative, var(--ex-tone-negative-color, #c62828));
+    --_ex-chart-positive: var(--ex-chart-positive, var(--ex-tone-positive-color, #2e7d32));
     /* A candle's and a Change's rise and fall colours (ADR-0300, ADR-0751): by default the series' own, so shape alone tells
        them apart; a Consumer or the Wrapper sets Japan's, the West's or China's. */
     --_ex-chart-rise: var(--ex-chart-rise, currentColor);
@@ -172,12 +176,19 @@
 .ex-chart-interval-band { fill: currentColor; fill-opacity: 0.18; stroke: none; }
 .ex-chart-extrapolated { fill: var(--_ex-chart-extrapolated); }
 
-/* A label beside a point (ADR-0813): text over lines, which its halo and the patch behind its spaces part from it. */
-.ex-chart-label-back { fill: var(--_ex-chart-background); }
+/* A Reference Line (ADR-0814): thinner than a series and never dashed, a band faint between its ends. */
+.ex-chart-reference { color: var(--_ex-chart-reference); }
+.ex-chart-reference-negative { color: var(--_ex-chart-negative); }
+.ex-chart-reference-positive { color: var(--_ex-chart-positive); }
+.ex-chart-reference-line { stroke: currentColor; stroke-width: 1.25; }
+.ex-chart-reference-end { stroke-width: 1; stroke-opacity: 0.5; }
+.ex-chart-reference-band { fill: currentColor; fill-opacity: 0.09; stroke: none; }
+
+/* A label beside a point (ADR-0813): text over lines, which its halo parts from it, wide enough to close the space between two words. */
 .ex-chart-label {
     fill: var(--_ex-chart-text);
     stroke: var(--_ex-chart-background);
-    stroke-width: 3;
+    stroke-width: 0.45em;
     stroke-linejoin: round;
     paint-order: stroke;
     font-variant-numeric: tabular-nums;
@@ -321,6 +332,9 @@
         --_ex-chart-guide: CanvasText;
         --_ex-chart-band: Highlight;
         --_ex-chart-error: LinkText;
+        --_ex-chart-reference: CanvasText;
+        --_ex-chart-negative: CanvasText;
+        --_ex-chart-positive: CanvasText;
         --_ex-chart-surface-wall: Canvas;
         --_ex-chart-surface-mesh: CanvasText;
     }

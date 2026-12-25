@@ -26,6 +26,8 @@ export function chartSummary(definition: ChartDefinition, scene: ChartScene, tit
         parts.push(`${title.trim().replace(/\.+$/, '')}.`);
     }
     parts.push(`${axisTitle(axis)}, ${writePosition(axis, scene.xFrom)} to ${writePosition(axis, scene.xTo)}.`);
+    // What stands on the axis of the positions, once however many panels it runs through (ADR-0814).
+    parts.push(...new Set(scene.panels.flatMap(p => p.referenceLines.filter(l => l.axis === 'positions').map(l => `${l.says}.`))));
     const byId = new Map(definition.series.map(s => [s.id, s] as const));
     for (const panel of scene.panels) {
         const named = scene.panels.length > 1 && panel.name.length > 0 ? `${panel.name}: ` : '';
@@ -33,6 +35,9 @@ export function chartSummary(definition: ChartDefinition, scene: ChartScene, tit
             if (v !== null) {
                 parts.push(`${named}${v.side === 'left' ? 'Left' : 'Right'} axis, ${range(v.min, v.max, v.formatCode)}.`);
             }
+        }
+        for (const line of panel.referenceLines.filter(l => l.axis !== 'positions')) {
+            parts.push(`${named}${line.says}.`);
         }
         for (const piece of panel.series) {
             const s = defined(byId.get(piece.id), `the series '${piece.id}'`);

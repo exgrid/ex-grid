@@ -31,7 +31,10 @@ colour bar, a marker's size, and a legend hidden by the page's stylesheet.
   the binding for data the AI did not write. *Clarified while implementing (2026-10-20):* "numbers" means the data.
   A setting of the drawing that is not data, such as a diverging colour's `centre` (0 for a P&L, as
   [ADR-0310](0310-a-surface-shows-its-colour-bar-and-its-colours-may-diverge-from-a-centre.md) takes it) or the spec's `version`, is written in the spec; a refusal of an unknown key
-  speaks of numbers only when numbers were written in it.
+  speaks of numbers only when numbers were written in it. *Changed on 2026-12-24 by
+  [ADR-0814](0814-a-chart-draws-the-lines-its-values-are-read-against-and-says-each-ones-name-and-value.md), the user choosing
+  "both" over "only from the data" and "only written":* a Reference Line's value may be read from a column or written in the spec,
+  and the Notes and the answer say a written one was written. No series' value ever is.
 - **The AI writes every series' `kind`, with no default** ([ADR-0253](0253-every-series-declares-its-series-kind-and-its-drawing-follows.md)). *The user chose this over the
   recommendation that the capability put the meaning on the Snapshot's columns:* existing
   capabilities do not know ExChart's vocabulary, and the selection bridge already has the chart's

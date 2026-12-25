@@ -1,5 +1,5 @@
 // A Board's chart view (ADR-0320 as rewritten by ADR-0340, Q4), read as ExBoard's BoardSpec reads it: the inputs its
-// series name are checked in the Board's words, and the rest is the Chart Spec's reader's, read against the
+// series and its lines name are checked in the Board's words, and the rest is the Chart Spec's reader's, read against the
 // declarations alone so that a column an input does not declare is refused with the rest of the Board.
 
 import { BoardRefusedError, isJsonArray, isJsonObject, jsonMember, jsonRawText, type DataShape, type JsonObject, type JsonValue } from '@ex-grid/data';
@@ -9,7 +9,7 @@ import { ChartSpecRefusedError, readChartSpec, type ChartData } from '@ex-grid/c
 export const surfaceRefusal =
     "A Board's chart view draws series; a Chart Spec of a 3D surface is drawn on its own, by ExSurface, and is not yet a view of a Board.";
 
-/** Reads a chart view's spec standing at `path`, and returns the inputs its series read, in the order first named. */
+/** Reads a chart view's spec standing at `path`, and returns the inputs its series and its lines read, in the order first named. */
 export function readChartView(spec: JsonValue, path: string, shape: (name: string) => DataShape | undefined): readonly string[] {
     if (!isJsonObject(spec)) throw new BoardRefusedError(path, 'A chart is a Chart Spec, an object.');
     // A Board draws a chart of series; a spec of a 3D surface is drawn by ExSurface on its own.
@@ -23,6 +23,15 @@ export function readChartView(spec: JsonValue, path: string, shape: (name: strin
             checkData(one, at, shape, data);
             const edges = jsonMember(one, 'edges');
             if (isJsonObject(edges)) checkData(edges, `${at}.edges`, shape, data);
+        });
+    }
+    const lines = jsonMember(spec, 'referenceLines');
+    if (isJsonArray(lines)) {
+        lines.forEach((line, i) => {
+            for (const end of ['at', 'from', 'to']) {
+                const value = isJsonObject(line) ? jsonMember(line, end) : undefined;
+                if (isJsonObject(value)) checkData(value, `${path}.referenceLines[${i}].${end}`, shape, data);
+            }
         });
     }
     try {

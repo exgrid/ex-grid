@@ -175,6 +175,13 @@ None lies over another or over another point's mark, and the Notes count those l
 ([ADR-0813](./docs/adr/0813-a-series-writes-its-values-beside-the-points-it-names-and-says-what-it-could-not.md)).
 _Avoid_: data label, annotation, callout; label alone, where an axis' or a Chart Spec's `label` column could be meant
 
+**Reference Line**:
+A line a chart's values are read against, at one value, or a band between two or on one side of one, with a
+required name that says what it is (`Limit`, `Target`, `Quarter 3`). It stands on a panel's value axis or on the axis
+of the positions, is no series, and is said in the Notes where the chart does not show it
+([ADR-0814](./docs/adr/0814-a-chart-draws-the-lines-its-values-are-read-against-and-says-each-ones-name-and-value.md)).
+_Avoid_: plot line, plot band, cross line, strip line, threshold; Reference alone, which is a formula's
+
 **Interpolation Helper**:
 A general interpolation method in `ExChart.Engine.Interpolation` — linear, bilinear, natural cubic
 spline, linear on triangles — that a Consumer calls explicitly; its result names its method, which the
@@ -202,8 +209,8 @@ _Avoid_: chart settings, zoom state
 
 **Chart Spec**:
 A chart said in JSON, as an AI writes it: the Data Handles and columns it reads, each series' Series
-Kind, and its Notes, against a published schema with a version. It holds no numbers; one that cannot
-be drawn is refused with a sentence naming where and why
+Kind, and its Notes, against a published schema with a version. It holds no data; a Reference Line's value
+may be written in it, which the chart then says. One that cannot be drawn is refused with a sentence naming where and why
 ([ADR-0320](./docs/adr/0320-an-ai-draws-a-chart-by-writing-a-chart-spec-that-names-data-it-never-holds.md)).
 _Avoid_: chart config, chart JSON
 

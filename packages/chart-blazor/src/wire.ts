@@ -15,7 +15,7 @@
 import { ChartDefinition, FittedCurve, interpolateLinear, interpolateNaturalCubicSpline, SurfaceAxis, SurfaceDefinition } from '@ex-grid/chart';
 import type {
     AppearanceKeys, AxisScale, AxisValues, CandlePeriod, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, ForecastPart, IntervalBound,
-    IntervalStyle, NamedPosition, PixelSummary, PointColour, PointDetail, PointLabels, PointSize, PriceBar, Segment, SeriesInterval, SeriesKind, StepSide, AxisSide, WalkPart,
+    IntervalStyle, NamedPosition, PixelSummary, PointColour, PointDetail, PointLabels, PointSize, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, Segment, SeriesInterval, SeriesKind, StepSide, AxisSide, WalkPart,
     SeriesSampler, SurfaceNode, SurfaceTriangle, SurfaceValue, FitSpace,
 } from '@ex-grid/chart';
 import { keyOf, noScripts, samplerBy, writerBy, type ScriptCalls, type WireScript } from './scripts';
@@ -122,10 +122,25 @@ export interface WireSeries {
     readonly texts: WireTexts | null;
 }
 
+/** A line the chart's values are read against (ADR-0814). */
+export interface WireReferenceLine {
+    readonly name: string;
+    /** The value it stands at, or `null` for a band. */
+    readonly at: WireValue;
+    readonly from: WireValue;
+    readonly to: WireValue;
+    readonly axis: ReferenceAxis;
+    readonly panel: string | null;
+    readonly tone: ReferenceTone | null;
+    readonly reach: boolean;
+    readonly method: string | null;
+}
+
 /** A Chart Definition. */
 export interface WireDefinition {
     readonly axis: WireAxis;
     readonly series: readonly WireSeries[];
+    readonly referenceLines: readonly WireReferenceLine[];
     readonly notes: readonly string[];
 }
 
@@ -384,6 +399,15 @@ function distinct(scripts: readonly (WireScript | null | undefined)[]): WireScri
     return [...seen.values()];
 }
 
+function referenceLine(l: WireReferenceLine): ReferenceLine {
+    const [at, from, to] = [wireValue(l.at), wireValue(l.from), wireValue(l.to)];
+    return {
+        name: l.name, axis: l.axis, reach: l.reach,
+        ...(at === null ? {} : { at }), ...(from === null ? {} : { from }), ...(to === null ? {} : { to }),
+        ...(l.panel === null ? {} : { panel: l.panel }), ...(l.tone === null ? {} : { tone: l.tone }), ...(l.method === null ? {} : { method: l.method }),
+    };
+}
+
 /** The Chart Definition .NET wrote, made again in the Script Core, which checks it as C# did, the Consumer's functions it
  * names taken from `calls`. */
 export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScripts): ChartDefinition {
@@ -403,6 +427,7 @@ export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScri
             ...(wire.axis.formatScript === null ? {} : { format: writerBy(calls, wire.axis.formatScript, 'the position') }),
         },
         series: wire.series.map(s => series(s, calls)),
+        referenceLines: wire.referenceLines.map(referenceLine),
         notes: wire.notes,
     });
 }

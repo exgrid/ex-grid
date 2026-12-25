@@ -278,9 +278,32 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
     {
         if (e.ValueKind == JsonValueKind.String)
             e = file.GetProperty("definitions").GetProperty(e.GetString()!);
-        Allow(e, "a definition", "axis", "series", "notes");
-        return new ChartDefinition(Axis(e.GetProperty("axis")), e.GetProperty("series").EnumerateArray().Select(Series).ToList(),
+        Allow(e, "a definition", "axis", "series", "notes", "referenceLines");
+        var definition = new ChartDefinition(Axis(e.GetProperty("axis")), e.GetProperty("series").EnumerateArray().Select(Series).ToList(),
             e.TryGetProperty("notes", out var notes) ? notes.EnumerateArray().Select(n => n.GetString()!).ToList() : null);
+        return e.TryGetProperty("referenceLines", out var lines)
+            ? definition with { ReferenceLines = lines.EnumerateArray().Select(l => Reference(l, definition.Series)).ToList() } : definition;
+    }
+
+    // A Reference Line (ADR-0814), or one a helper answers of the series at an index.
+    private static ReferenceLine Reference(JsonElement e, IReadOnlyList<ChartSeries> series)
+    {
+        Allow(e, "a reference line", "name", "at", "from", "to", "axis", "panel", "tone", "reach", "method", "meanOf", "medianOf");
+        var name = e.GetProperty("name").GetString()!;
+        if (e.TryGetProperty("meanOf", out var mean)) return ReferenceLine.Mean(series[mean.GetInt32()], name);
+        if (e.TryGetProperty("medianOf", out var median)) return ReferenceLine.Median(series[median.GetInt32()], name);
+        ChartValue? End(string key) => e.TryGetProperty(key, out var v) ? Position(v) : null;
+        return new ReferenceLine(name)
+        {
+            At = End("at"),
+            From = End("from"),
+            To = End("to"),
+            Axis = e.TryGetProperty("axis", out var axis) ? Enum<ReferenceAxis>(axis) : default,
+            Panel = Text(e, "panel"),
+            Tone = e.TryGetProperty("tone", out var tone) ? Enum<ReferenceTone>(tone) : null,
+            Reach = !e.TryGetProperty("reach", out var reach) || reach.GetBoolean(),
+            Method = Text(e, "method"),
+        };
     }
 
     // ---- A surface (ADR-0274, ADR-0311) ----

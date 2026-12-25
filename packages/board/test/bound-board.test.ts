@@ -146,6 +146,27 @@ describe('a link (ADR-0340 Q5)', () => {
         expect(curve.kind === 'chart' && curve.reading.definition.series[0]?.points).toHaveLength(0);
     });
 
+    it("narrows a chart's limit with its points, so one desk's limit is never read against another's (ADR-0814)", () => {
+        const limited = `${chart.slice(0, -2)}, "referenceLines": [{"name": "Credit limit",
+            "at": {"data": "limits", "column": "limit", "where": {"column": "desk", "equals": "Credit"}}}]}}`;
+        const reading = readBoard(`{"version": 1, ${inputs}, "views": [${blotter}, ${limited}], "layout": [{"views": ["blotter", "curve"]}],
+          "links": [{"from": "blotter", "to": ["curve"], "on": ["desk"]}]}`);
+        const bound = bindBoard(reading, data(reading));
+        const curve = bound.view('curve');
+        if (curve.kind !== 'chart') throw new Error("'curve' is no chart.");
+        const drawn = () => curve.reading.definition.referenceLines.map(l => Number(l.at));
+
+        expect(drawn()).toEqual([2000]);
+
+        bound.select('blotter', rows(1));
+        expect(drawn()).toEqual([2000]);
+
+        bound.select('blotter', rows(0));
+        expect(curve.refusal).toBeUndefined();
+        expect(drawn()).toEqual([]);
+        expect(curve.reading.definition.notes).toEqual(['Credit limit is not shown: "limit" of "limits" holds no value where "desk" is "Credit".']);
+    });
+
     it('narrows nothing again for a selection that moves within the same values', () => {
         const reading = board('{"from": "blotter", "to": ["other"], "on": ["desk"]}');
         const bound = bindBoard(reading, data(reading));

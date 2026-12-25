@@ -82,15 +82,15 @@ public sealed record ChartSpecAnswer(bool Accepted, string Text, ChartSpecReadin
 
 /// <summary>
 /// The Chart Spec (ADR-0320): a chart said in JSON, as an AI writes it. It names Data Handles and their
-/// columns and never holds a number; each series says its Series Kind; what cannot be drawn is refused
-/// with the path and the reason.
+/// columns and holds none of their values; a limit or a target may be written in it, which the chart then says (ADR-0814); each
+/// series says its Series Kind; what cannot be drawn is refused with the path and the reason.
 /// </summary>
 public static class ChartSpec
 {
     /// <summary>The version of the Chart Spec this reader reads.</summary>
     public const int Version = 1;
 
-    internal static readonly string[] RootKeys = ["version", "title", "axis", "series", "surface", "notes"];
+    internal static readonly string[] RootKeys = ["version", "title", "axis", "series", "referenceLines", "surface", "notes"];
     internal static readonly string[] SurfaceKeys =
         ["data", "x", "y", "z", "xTitle", "yTitle", "zTitle", "xScale", "yScale", "zScale", "centre", "method", "interpolated", "key", "triangles",
          "xFormat", "yFormat", "zFormat"];
@@ -110,6 +110,10 @@ public static class ChartSpec
         ["all"] = LabelAt.All,
     };
     private static readonly Dictionary<string, LabelText> LabelTexts = new() { ["series"] = LabelText.Series, ["name"] = LabelText.Name, ["value"] = LabelText.Value };
+    internal static readonly string[] ReferenceLineKeys = ["name", "at", "from", "to", "axis", "panel", "tone", "reach"];
+    internal static readonly string[] LineEnds = ["at", "from", "to"];
+    internal static readonly string[] CellKeys = ["data", "column", "where"];
+    internal static readonly string[] WhereKeys = ["column", "equals"];
     internal static readonly string[] EdgeKeys = ["data", "from", "to"];
     internal static readonly string[] ColourKeys = ["column", "scale", "centre", "title"];
     internal static readonly string[] SizeKeys = ["column", "title"];
@@ -132,13 +136,14 @@ public static class ChartSpec
     /// <summary>The tool an AI calls to draw a chart: its name, what it does, and the JSON Schema of its input.</summary>
     public static ChartSpecTool Tool { get; } = new("draw_chart",
         "Draws a chart of data a capability already made. Name each table by the Data Handle the capability returned, and its columns; "
-        + "never write the values themselves. Every series says its kind: level (a quantity at an instant), rateOverInterval "
+        + "never copy its values into the spec. Every series says its kind: level (a quantity at an instant), rateOverInterval "
         + "(a rate constant over an interval), amountPerPeriod (a total over its interval), amount (a quantity that "
         + "belongs whole to one position, such as a desk's P&L: a bar from zero, one row a position), change (what a position "
         + "adds to the ones before it, such as what a risk factor added to a book's value: a bar from where they had come to, "
         + "a waterfall, its totals marked in a column or added up by the chart), observation (one thing "
         + "measured on two quantities, never joined) or priceRange (open, high, low and close); a level or an observation may carry an interval "
-        + "read from lower and upper columns, with its meaning. A 3D surface is a spec with a surface in place of axis and series: "
+        + "read from lower and upper columns, with its meaning. A limit, a target or an average is one of the referenceLines, "
+        + "never a series. A 3D surface is a spec with a surface in place of axis and series: "
         + "its x, y and z columns on a grid, or a mesh of the nodes' keys and a table of triangles. A spec that cannot be drawn is refused "
         + "with the path and the reason; an accepted one is answered with the chart said in words, to check against what was meant.",
         Schema);
@@ -276,6 +281,7 @@ public static class ChartSpec
             "title": { "type": "string", "description": "The chart's title." },
             "axis": { "$ref": "#/$defs/axis" },
             "series": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/series" } },
+            "referenceLines": { "type": "array", "items": { "$ref": "#/$defs/referenceLine" }, "description": "What the values are read against: a limit, a target, an average, a quarter. Never a series of equal points." },
             "surface": { "$ref": "#/$defs/surface" },
             "notes": { "type": "array", "items": { "type": "string" }, "description": "Lines said under the chart, such as the data's source." }
           },
@@ -364,7 +370,7 @@ public static class ChartSpec
                 "xInterval": { "$ref": "#/$defs/interval", "description": "An observation's horizontal interval, its bounds in the units across." },
                 "format": { "type": "string", "description": "An Excel number format code its values and its vertical axis are written by, such as 0.0% for shares held as 0.85; without one they are plain numbers." },
                 "split": { "type": "string", "description": "A column whose values each become a series, such as desk in a table of date, desk and pnl: a line or a bar a desk, named and coloured by it, at most 50. Needed wherever rows share an x; not beside edges, colour or size." },
-                "line": { "enum": ["solid", "dashed", "dotted", "dashDotted"], "description": "The line's pattern, such as dashed for a limit or a plan; by default solid." },
+                "line": { "enum": ["solid", "dashed", "dotted", "dashDotted"], "description": "The line's pattern, such as dashed for a plan; by default solid." },
                 "marker": { "enum": ["circle", "square", "diamond", "triangle"], "description": "The markers' shape; by default a circle." },
                 "colourAs": { "type": "string", "description": "The id of another series, whose colour this one takes, such as a plan dashed in its actual's colour. Never a colour's name." },
                 "forecast": { "$ref": "#/$defs/forecast" },
@@ -417,6 +423,59 @@ public static class ChartSpec
                   "description": "What each says, by default its value; name is the point's label column, or its position."
                 }
               }
+            },
+            "referenceLine": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name"],
+              "description": "A line at one value, or a band between two or open on one side. The axis reaches it, and the chart writes the value after its name.",
+              "properties": {
+                "name": { "type": "string", "description": "What it is, without its value: Limit, Target, Quarter 3." },
+                "at": {
+                  "anyOf": [
+                    { "$ref": "#/$defs/lineValue" },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "minProperties": 1,
+                      "maxProperties": 1,
+                      "description": "The mean or the median of the level, the amount or the observation of this id.",
+                      "properties": { "mean": { "type": "string" }, "median": { "type": "string" } }
+                    }
+                  ]
+                },
+                "from": { "$ref": "#/$defs/lineValue", "description": "A band's lower end; left out, it is open there." },
+                "to": { "$ref": "#/$defs/lineValue" },
+                "axis": { "enum": ["left", "right", "positions"], "description": "By default left; positions for a date, a category or an x." },
+                "panel": { "type": "string", "description": "The panel it is drawn in; on positions, every one by default." },
+                "tone": { "enum": ["negative", "positive"], "description": "negative for a limit not to pass, positive for a target." },
+                "reach": { "type": "boolean", "description": "false to leave the axis where the series put it; a line past its end is said, not drawn." }
+              }
+            },
+            "lineValue": {
+              "description": "Read from its column where a table holds it; a number only where none does, such as a limit the user said, which the chart then says was written. On positions a date as \"2026-07-01\", or a category's name.",
+              "anyOf": [
+                { "type": ["number", "string"] },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["data", "column"],
+                  "properties": {
+                    "data": { "type": "string", "description": "The Data Handle of its table." },
+                    "column": { "type": "string" },
+                    "where": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["column", "equals"],
+                      "description": "The rows meant, which hold one value, such as one desk's.",
+                      "properties": {
+                        "column": { "type": "string" },
+                        "equals": { "type": ["string", "boolean"], "description": "A number or a date as its text." }
+                      }
+                    }
+                  }
+                }
+              ]
             },
             "edges": {
               "type": "object",
@@ -505,7 +564,7 @@ public static class ChartSpec
             var title = String(root, "title", "") ?? "";
             if (root.TryGetProperty("surface", out var surfaceElement))
             {
-                foreach (var other in new[] { "axis", "series" })
+                foreach (var other in new[] { "axis", "series", "referenceLines" })
                     if (root.TryGetProperty(other, out _))
                         throw Refuse(other, $"{other} belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z.");
                 var surface = Surface(surfaceElement, "surface", Notes(root));
@@ -534,7 +593,6 @@ public static class ChartSpec
                 read.Add(Series(s, $"series[{read.Count}]", values));
             var placed = Summed(Placed(read));
             var notes = Notes(root);
-            notes.AddRange(_remarks);
             var axis = new ChartAxis
             {
                 Values = values,
@@ -556,8 +614,187 @@ public static class ChartSpec
                 Defined($"{path}.format", () => ChartCodes.CheckSeries(own));
                 Defined(path, () => new ChartDefinition(axis, [own]));
             }
-            return new ChartSpecReading(title, Defined("", () => new ChartDefinition(axis, placed.Select(p => p.Series).ToList(), notes))) { Remarks = _remarks };
+            var series = placed.Select(p => p.Series).ToList();
+            IReadOnlyList<ReferenceLine> lines = root.TryGetProperty("referenceLines", out var linesElement) ? ReferenceLinesOf(linesElement, values, read, series) : [];
+            notes.AddRange(_remarks);
+            return new ChartSpecReading(title, Defined("", () => new ChartDefinition(axis, series, notes) { ReferenceLines = lines })) { Remarks = _remarks };
         }
+
+        private void Remark(string remark)
+        {
+            if (!_remarks.Contains(remark))
+                _remarks.Add(remark);
+        }
+
+        // The lines the chart's values are read against (ADR-0814). One whose value the data does not hold is a remark and no
+        // refusal: a saved chart is drawn again over rows that may hold it no more.
+        private List<ReferenceLine> ReferenceLinesOf(JsonElement list, AxisValues values, List<SeriesRead> read, List<ChartSeries> series)
+        {
+            if (list.ValueKind != JsonValueKind.Array)
+                throw Refuse("referenceLines", "referenceLines is a list of lines, each with its name and where it stands.");
+            var lines = new List<ReferenceLine>();
+            var i = 0;
+            foreach (var l in list.EnumerateArray())
+            {
+                var path = $"referenceLines[{i++}]";
+                if (l.ValueKind != JsonValueKind.Object)
+                    throw Refuse(path, $"{path} is a JSON object.");
+                Known(l, path, ReferenceLineKeys);
+                var name = String(l, "name", path) ?? throw Missing(path, "name", "what the line is, such as Limit or Target");
+                var axis = l.TryGetProperty("axis", out _)
+                    ? Choice(l, "axis", path, new Dictionary<string, ReferenceAxis>
+                    {
+                        ["left"] = ReferenceAxis.Left,
+                        ["right"] = ReferenceAxis.Right,
+                        ["positions"] = ReferenceAxis.Positions,
+                    }, "the axis it stands on")
+                    : ReferenceAxis.Left;
+                var panel = String(l, "panel", path);
+                ReferenceTone? tone = l.TryGetProperty("tone", out _)
+                    ? Choice(l, "tone", path, new Dictionary<string, ReferenceTone> { ["negative"] = ReferenceTone.Negative, ["positive"] = ReferenceTone.Positive }, "what the line means")
+                    : null;
+                var reach = Bool(l, "reach", path) ?? true;
+                if (l.TryGetProperty("at", out var at) && at.ValueKind == JsonValueKind.Object
+                    && new[] { "mean", "median" }.FirstOrDefault(s => at.TryGetProperty(s, out _)) is { } statistic)
+                {
+                    if (Statistic(l, at, statistic, name, path, read, series) is { } computed)
+                        lines.Add(computed with { Tone = tone, Reach = reach });
+                    continue;
+                }
+                var written = new List<string>();
+                var held = true;
+                ChartValue? End(string key)
+                {
+                    if (!l.TryGetProperty(key, out var e))
+                        return null;
+                    var value = LineValue(e, $"{path}.{key}", name, axis == ReferenceAxis.Positions ? values : null, written);
+                    held &= value is not null;
+                    return value;
+                }
+                var line = new ReferenceLine(name) { At = End("at"), From = End("from"), To = End("to"), Axis = axis, Panel = panel, Tone = tone, Reach = reach };
+                // A band whose one end is not there is no band open to that side, so the line is left out. What it says of itself and of
+                // its axis is held to the chart all the same: a Board reads its charts over no rows, where no column holds a value.
+                var both = l.TryGetProperty("at", out _) && (l.TryGetProperty("from", out _) || l.TryGetProperty("to", out _));
+                if (ReferenceLines.Refusal(held ? line : line with { At = 0.0, From = both ? 0.0 : null, To = null }, series) is { } refusal)
+                    throw Refuse(path, $"{path}: {refusal}");
+                if (!held)
+                    continue;
+                if (written.Count > 0)
+                    Remark($"{name}: {string.Join(" and ", written)} {(written.Count == 1 ? "is" : "are")} written in the Chart Spec, not read from the data.");
+                lines.Add(line);
+            }
+            return lines;
+        }
+
+        // The line at a statistic of one of the chart's series, on that series' own axis; null where it has no value.
+        private ReferenceLine? Statistic(JsonElement l, JsonElement at, string statistic, string name, string path, List<SeriesRead> read, List<ChartSeries> series)
+        {
+            Known(at, $"{path}.at", [statistic]);
+            var id = String(at, statistic, $"{path}.at") ?? throw Missing($"{path}.at", statistic, "the id of the series it is of");
+            var where = $"{path}.at.{statistic}";
+            var of = read.Find(r => r.Series.Id == id)
+                ?? throw Refuse(where, $"{where} \"{id}\" is no series of this chart: it names the id of a series, one of {string.Join(", ", read.Select(r => r.Series.Id))}.");
+            if (of.Split is not null)
+                throw Refuse(where, $"{where} \"{id}\" is a split series, each of whose values has a {statistic} of its own.");
+            foreach (var key in new[] { "from", "to", "axis", "panel" })
+                if (l.TryGetProperty(key, out _))
+                    throw Refuse($"{path}.{key}", $"{path}.{key} is not said beside a {statistic}: the line stands at one value, on the axis of its series.");
+            var own = series.First(s => s.Id == id);
+            if (own.Kind is SeriesKind.Level or SeriesKind.Observation && own.Points.All(p => p.Y is null))
+            {
+                Remark($"{name} is not shown: \"{own.Name}\" has no value to take the {statistic} of.");
+                return null;
+            }
+            return Defined(where, () => statistic == "mean" ? ReferenceLine.Mean(own, name) : ReferenceLine.Median(own, name));
+        }
+
+        // Where a Reference Line stands: a number the spec writes, which `written` keeps; a date or a category across; or a
+        // column's one value. `across` is what the positions are, for a line on their axis; null is answered where the data holds
+        // no such value.
+        private ChartValue? LineValue(JsonElement e, string path, string name, AxisValues? across, List<string> written)
+        {
+            if (e.ValueKind == JsonValueKind.Object)
+                return Cell(e, path, name, across);
+            switch (across)
+            {
+                case AxisValues.Labels:
+                    return e.ValueKind == JsonValueKind.String ? Category(e.GetString()!, name)
+                        : throw Refuse(path, $"{path} is a category's name, or the column it is read from: {{\"data\": …, \"column\": …}}.");
+                case AxisValues.Dates:
+                    return e.ValueKind == JsonValueKind.String && DateReading.TryExact(e.GetString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime day)
+                        ? ChartValue.Of((double)DateOnly.FromDateTime(day).DayNumber)
+                        : throw Refuse(path, $"{path} is a date, such as \"2026-07-01\", or the column it is read from: {{\"data\": …, \"column\": …}}.");
+                default:
+                    if (e.ValueKind != JsonValueKind.Number || !e.TryGetDouble(out var n) || !double.IsFinite(n))
+                        throw Refuse(path, $"{path} is a number, or the column it is read from: {{\"data\": …, \"column\": …}}.");
+                    written.Add(n.ToString("R", CultureInfo.InvariantCulture));
+                    return ChartValue.Of(n);
+            }
+        }
+
+        private ChartValue? Category(string label, string name)
+        {
+            if (_labelIndex.TryGetValue(label, out var at))
+                return ChartValue.Of((double)at);
+            Remark($"{name} is not shown: no point stands at \"{label}\".");
+            return null;
+        }
+
+        // The one value a column holds in the rows meant; null where no row holds one.
+        private ChartValue? Cell(JsonElement e, string path, string name, AxisValues? across)
+        {
+            Known(e, path, CellKeys);
+            var handle = String(e, "data", path) ?? throw Missing(path, "data", "the Data Handle of the table the value is read from");
+            var table = tables(handle) ?? throw Refuse($"{path}.data", $"{path}.data \"{handle}\" is not known: name a Data Handle a capability returned.");
+            var column = Column(e, "column", path, handle, table, required: true)!;
+            (string Column, string Value)? where = null;
+            if (e.TryGetProperty("where", out var whereElement))
+            {
+                var at = $"{path}.where";
+                if (whereElement.ValueKind != JsonValueKind.Object)
+                    throw Refuse(at, $"{at} is a JSON object: a column, and what it equals in the rows meant.");
+                Known(whereElement, at, WhereKeys);
+                var own = Column(whereElement, "column", at, handle, table, required: true)!;
+                where = (own, whereElement.TryGetProperty("equals", out var equals) ? equals.ValueKind switch
+                {
+                    JsonValueKind.String => equals.GetString()!,
+                    JsonValueKind.True or JsonValueKind.False => Text(equals.GetBoolean()),
+                    _ => throw NoText(),
+                } : throw NoText());
+                ChartSpecRefusedException NoText() =>
+                    Refuse($"{at}.equals", $"{at}.equals is text, or true or false: a number the column holds is written as text, such as \"1\", and a date as \"2026-07-01\".");
+            }
+            // Each value once, a category as its text.
+            var found = new Dictionary<object, ChartValue>();
+            for (var r = 0; r < table.RowCount; r++)
+            {
+                if ((where is { } w && WhereText(table.Value(w.Column, r)) != w.Value) || table.Value(column, r) is not { } value)
+                    continue;
+                if (across == AxisValues.Labels && value is string label)
+                    found[label] = default;
+                else if ((across is { } positions ? ChartValue.Of(Position(value, positions, $"{path}.column", handle, r)) : ValueOf(value, $"{path}.column", handle, r)) is { } read)
+                    found[read.ToDouble()] = read;
+            }
+            var rows = where is { } narrowed ? $" where \"{narrowed.Column}\" is \"{narrowed.Value}\"" : "";
+            if (found.Count > 1)
+                throw Refuse($"{path}.column", $"{path}.column: \"{column}\" of \"{handle}\" holds {found.Count} values{rows}, and a line stands at one: "
+                    + $"{(where is null ? "say in where which rows are meant" : "name a column in where that tells the row apart")}.");
+            if (found.Count == 0)
+            {
+                Remark($"{name} is not shown: \"{column}\" of \"{handle}\" holds no value{rows}.");
+                return null;
+            }
+            var (key, only) = found.First();
+            return key is string category ? Category(category, name) : only;
+        }
+
+        // A value as a `where` names it: a date as its day, and any other as a `forecast` names it.
+        private static string WhereText(object? value) => value switch
+        {
+            DateOnly d => Write(d),
+            DateTime t when t.TimeOfDay == TimeSpan.Zero => Write(DateOnly.FromDateTime(t)),
+            _ => ColumnText(value),
+        };
 
         // The chart's series: each the spec names, a split one as a series a value, with its look (ADR-0811).
         private static List<PlacedSeries> Placed(List<SeriesRead> read)
@@ -703,9 +940,7 @@ public static class ChartSpec
             var shown = string.Join(", ", held.Take(MostHeld).Select(h => $"\"{h}\""));
             foreach (var value in wanted.Where(w => !known.Contains(w)))
             {
-                var remark = $"No row's \"{column}\" is \"{value}\": it holds {shown}{(held.Count > MostHeld ? $" and {held.Count - MostHeld} more" : "")}.";
-                if (!_remarks.Contains(remark))
-                    _remarks.Add(remark);
+                Remark($"No row's \"{column}\" is \"{value}\": it holds {shown}{(held.Count > MostHeld ? $" and {held.Count - MostHeld} more" : "")}.");
             }
             return expected;
         }
@@ -1318,8 +1553,9 @@ public static class ChartSpec
                 if (!keys.Contains(p.Name))
                 {
                     var at = path.Length == 0 ? p.Name : $"{path}.{p.Name}";
-                    var numbers = p.Value.ValueKind is JsonValueKind.Number or JsonValueKind.Array
-                        ? " a spec holds no numbers, only the columns they are read from;" : "";
+                    // A Reference Line's own places take a number the spec writes (ADR-0814), so there the sentence would send an AI the wrong way.
+                    var numbers = !path.StartsWith("referenceLines[", StringComparison.Ordinal) && p.Value.ValueKind is JsonValueKind.Number or JsonValueKind.Array
+                        ? " a spec holds no values of the data, only the columns they are read from;" : "";
                     throw Refuse(at, $"{at} is not part of a Chart Spec:{numbers} {(path.Length == 0 ? "a spec" : path)} takes {string.Join(", ", keys)}.");
                 }
         }

@@ -13,5 +13,8 @@ public class ChartDefinitionTests
         Assert.True(ChartValue.Of(1234567.89m).IsDecimal);
         Assert.Equal("0.1", ChartValue.Of(0.1).ToInvariantString());
         Assert.Equal(1234567.89, ChartValue.Of(1234567.89m).ToDouble());
+        ChartValue whole = int.MaxValue;
+        Assert.True(whole.IsDecimal);
+        Assert.Equal("2147483647", whole.ToInvariantString());
     }
 }

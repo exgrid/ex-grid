@@ -159,9 +159,31 @@ public sealed record LabelLeader(double X1, double Y1, double X2, double Y2);
 /// <param name="X">Where the text starts, is centred or ends, as <paramref name="Anchor"/> says.</param>
 /// <param name="Y">The middle of the text's height.</param>
 /// <param name="Anchor">Which part of the text stands at <paramref name="X"/>.</param>
-/// <param name="Width">The text's estimated width, over which no line shows through it.</param>
 /// <param name="Leader">The line from its point, where it had to stand away from it, or null.</param>
-public sealed record PlacedLabel(string SeriesId, int Point, string Text, double X, double Y, LabelAnchor Anchor, double Width, LabelLeader? Leader);
+public sealed record PlacedLabel(string SeriesId, int Point, string Text, double X, double Y, LabelAnchor Anchor, LabelLeader? Leader);
+
+/// <summary>A line from one place to another, in pixels.</summary>
+/// <param name="X1">Its start across.</param>
+/// <param name="Y1">Its start's height.</param>
+/// <param name="X2">Its end across.</param>
+/// <param name="Y2">Its end's height.</param>
+public readonly record struct ReferenceStroke(double X1, double Y1, double X2, double Y2);
+
+/// <summary>A Reference Line's label as written on the chart (ADR-0814), in pixels.</summary>
+/// <param name="Text">What it says.</param>
+/// <param name="X">Where the text starts or ends, as <paramref name="Anchor"/> says.</param>
+/// <param name="Y">The middle of the text's height.</param>
+/// <param name="Anchor">Which part of the text stands at <paramref name="X"/>.</param>
+public sealed record ReferenceLabel(string Text, double X, double Y, LabelAnchor Anchor);
+
+/// <summary>A Reference Line as one panel draws it (ADR-0814), in pixels, cut to the plot.</summary>
+/// <param name="Axis">The axis it stands on.</param>
+/// <param name="Says">Its name, and where it stands, as the summary says it.</param>
+/// <param name="Tone">Its tone, or null.</param>
+/// <param name="Band">A band's box, or null for a line at one value.</param>
+/// <param name="Lines">The line, or a band's ends that the plot shows.</param>
+/// <param name="Label">Its label, or null where it found no place, or stands in a panel above.</param>
+public sealed record PlacedReferenceLine(ReferenceAxis Axis, string Says, ReferenceTone? Tone, Box? Band, EquatableList<ReferenceStroke> Lines, ReferenceLabel? Label);
 
 /// <summary>A panel: its plot's box, its vertical axes and its series.</summary>
 /// <param name="Name">The panel's name.</param>
@@ -184,6 +206,9 @@ public sealed record PanelScene(string Name, Box Plot, VerticalAxis? Left, Verti
 
     /// <summary>The labels written beside its series' points, over every line and mark (ADR-0813).</summary>
     public EquatableList<PlacedLabel> Labels { get; init; } = EquatableList<PlacedLabel>.Empty;
+
+    /// <summary>The Reference Lines it shows, drawn under its series and labelled over them (ADR-0814).</summary>
+    public EquatableList<PlacedReferenceLine> ReferenceLines { get; init; } = EquatableList<PlacedReferenceLine>.Empty;
 }
 
 /// <summary>
@@ -337,7 +362,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         else if (view.Scale == AxisScale.Logarithmic && !logX)
             notes.Add(NotLogarithmic(visible.FirstOrDefault(s => s.Points.Any(p => !(p.X > 0)) || s.Sampler is { From: <= 0 } || LowBound(s.XInterval) is not null), way, axis.Values != AxisValues.Numbers));
         var logY = view.YScale == AxisScale.Logarithmic;
-        if (logY && LogarithmicRefusal(visible, axis, from, to, framed.DevicePixels) is { } refusal)
+        if (logY && (LogarithmicRefusal(visible, axis, from, to, framed.DevicePixels) ?? ReferenceBelowZero(definition.ReferenceLines, visible, axis.Down)) is { } refusal)
         {
             notes.Add(refusal);
             logY = false;
@@ -438,6 +463,21 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         var marks = new List<ChartMark>();
         var edgeMarks = new List<ChartEdgeMark>();
         var labelCounts = new List<PointLabelling.Count>();
+        var outside = new List<string>();
+        var unnamed = new List<string>();
+        // What the Reference Lines the chart shows say of how they were made (ADR-0814).
+        var stated = new List<ReferenceLine>();
+        var onPositions = new List<PositionLine>();
+        foreach (var line in visible.Count == 0 ? [] : definition.ReferenceLines.Where(l => l.Axis == ReferenceAxis.Positions))
+        {
+            var says = Engine.ReferenceLines.Say(line, definition.Axis.Write);
+            stated.Add(line);
+            if (AlongPositions(line, says, from, to, map, categories ? slots.Keys.Order().ToList() : null, plotWidth) is { } shown)
+                onPositions.Add(shown);
+            else
+                outside.Add(says);
+        }
+        var labelled = new HashSet<ReferenceLine>(ReferenceEqualityComparer.Instance);
         var atRight = RightRoom(visible, beside);
         var end = 0d;
         var y = pad;
@@ -470,7 +510,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 : new Box(lain.Left + pi * (lain.Width + lain.Gap), plotY, lain.Width, lain.Height);
             if (volumeOf is not null)
             {
-                panels.Add(VolumePanel(name, volumeOf, looks[volumeOf.Id], merged[volumeOf.Id].Candles, map, rowWidth, plot));
+                panels.Add(VolumePanel(name, volumeOf, looks[volumeOf.Id], merged[volumeOf.Id].Candles, map, rowWidth, plot,
+                    onPositions.Where(u => u.Line.OwnPanel is null).Select(u => OnPositions(u, plot, false, axis.Down).Unlabelled)));
                 continue;
             }
             var members = visible.Where(s => s.Panel == name).ToList();
@@ -484,7 +525,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 PointLabelling.Of(s, definition.Axis, s.Kind == SeriesKind.PriceRange ? merged[s.Id].Candles : [], from, to, shown);
             (VerticalAxis? Left, VerticalAxis? Right, bool Independent) Axes(int count) =>
                 VerticalAxes(members, drawings, from, to, plot, independentScales?.Contains(name) == true, logY, view.YFrom, view.YTo, axis.Down, count,
-                    side => TickWriting.SharedCode(definition.Series, name, side), s => LabelsOf(s, _ => true), s => LabelReach(s, lh) + PointLabelling.LabelHeight(lh));
+                    side => TickWriting.SharedCode(definition.Series, name, side), s => LabelsOf(s, _ => true), s => LabelReach(s, lh) + PointLabelling.LabelHeight(lh),
+                side => definition.ReferenceLines.Where(l => l.Axis != ReferenceAxis.Positions && Engine.ReferenceLines.Side(l) == side && l.OwnPanel == name && l.Reach).SelectMany(Engine.ReferenceLines.Values));
             var (left, right, independent) = lain is null ? Axes(UsualSteps) : LyingAxes(Axes, metrics.EffectiveTextWidth, lh);
             var apart = axis.Down ? "places" : "heights";
             if (independent)
@@ -517,9 +559,36 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 }).ToList());
             }).ToList();
             var zero = left is { } l && l.Min <= 0 && l.Max >= 0 ? YOf(l, 0, plot) : right is { } r && r.Min <= 0 && r.Max >= 0 ? YOf(r, 0, plot) : (double?)null;
-            var drawnPieces = asked.Count == 0 ? EquatableList<SeriesPiece>.Empty : pieces;
-            var (labels, panelEnd, counts) = PointLabelling.PlaceAll(asked, new PointLabelling.Room(plot, DrawnColumns(drawnPieces, plot, zero), MarkColumns(drawnPieces, plot, lh),
-                right is null ? atRight : 0, right is not null || (categories && !axis.Packed), lh, metrics.EffectiveTextWidth));
+            var references = new List<ReferenceLines.Piece>();
+            foreach (var line in definition.ReferenceLines.Where(l => l.Axis != ReferenceAxis.Positions && l.OwnPanel == name))
+            {
+                if ((line.Axis == ReferenceAxis.Right ? right : left) is not { } own)
+                    continue;
+                stated.Add(line);
+                var piece = OnValues(line, own, plot);
+                if (piece.Lines.Count == 0 && piece.Band is null)
+                    outside.Add(piece.Says);
+                else
+                    references.Add(piece);
+            }
+            foreach (var u in onPositions.Where(u => u.Line.OwnPanel is null || u.Line.OwnPanel == name))
+                references.Add(OnPositions(u, plot, labelled.Add(u.Line), axis.Down));
+            var drawnPieces = asked.Count == 0 && references.Count == 0 ? EquatableList<SeriesPiece>.Empty : pieces;
+            var columns = DrawnColumns(drawnPieces, plot, zero, axis.Down);
+            foreach (var stroke in references.SelectMany(p => p.Lines))
+                columns.Line([new DrawnPoint(stroke.X1, stroke.Y1), new DrawnPoint(stroke.X2, stroke.Y2)]);
+            var covered = MarkColumns(drawnPieces, plot, lh, axis.Down);
+            // A point whose series draws no marker is kept clear as one that has it.
+            foreach (var p in asked.SelectMany(a => a.Item2))
+                covered.Box(p.X - p.Reach, p.Y - p.Reach, p.X + p.Reach, p.Y + p.Reach);
+            var labelRoom = new PointLabelling.Room(plot, columns, covered, right is null ? atRight : 0, right is not null || (categories && !axis.Packed), lh, metrics.EffectiveTextWidth);
+            var referenceLines = EquatableList<PlacedReferenceLine>.Empty;
+            var (labels, panelEnd, counts) = PointLabelling.PlaceAll(asked, labelRoom, taken =>
+            {
+                (referenceLines, var boxes, var unplaced) = Engine.ReferenceLines.Place(references, labelRoom, taken);
+                unnamed.AddRange(unplaced);
+                return boxes;
+            });
             labelCounts.AddRange(counts);
             end = Math.Max(end, panelEnd);
             if (scatter)
@@ -541,7 +610,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 else if (item.Series is { } s)
                     entries.Add(new LegendEntry(legendKeys[s.Id], item.Name, looks[s.Id],
                         definition.Series.Where(o => legendKeys[o.Id] == legendKeys[s.Id]).All(o => !visible.Contains(o)), box) { Kind = s.Kind });
-            panels.Add(new PanelScene(name, plot, left, right, zero, pieces, entries.ToEquatableList()) { Totals = totals.ToEquatableList(), ChangeKey = changeKey.ToEquatableList(), Labels = labels.ToEquatableList() });
+            panels.Add(new PanelScene(name, plot, left, right, zero, pieces, entries.ToEquatableList()) { Totals = totals.ToEquatableList(), ChangeKey = changeKey.ToEquatableList(), Labels = labels.ToEquatableList(), ReferenceLines = referenceLines });
         }
 
         foreach (var s in visible.Where(s => s.Segments.Count > 0))
@@ -550,6 +619,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         notes.AddRange(Forecasts.Notes(visible, s => Forecasts.LineStyle(s, definition.Series, looks), x => XLabel(axis, x)));
         foreach (var s in visible)
             notes.AddRange(PointScales.Notes(s));
+        notes.AddRange(Engine.ReferenceLines.Notes(outside, unnamed, stated));
         notes.AddRange(PointLabelling.Notes(labelCounts));
         var plots = panels.Where(p => p.VolumeOf is null).ToList();
         var (colourKeys, sizeKeys) = plots.Count == 0 ? ([], []) : PointScales.Keys(visible,
@@ -588,7 +658,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     // always reaches zero (ADR-0290). A value is never dropped to make the axis fit.
     private static string? LogarithmicRefusal(List<ChartSeries> visible, ChartAxis axis, double from, double to, int devicePixels)
     {
-        var upright = axis.Down ? "The values' axis" : "The vertical axis";
+        var upright = ValuesAxis(axis.Down);
         foreach (var s in visible)
         {
             if (s.Kind == SeriesKind.AmountPerPeriod)
@@ -948,7 +1018,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
 
     private static (VerticalAxis? Left, VerticalAxis? Right, bool Independent) VerticalAxes(List<ChartSeries> members, Dictionary<string, SeriesDrawing> drawings, double from, double to, Box plot, bool declaredIndependent,
         bool logarithmic, double? yFrom, double? yTo, bool lies, int count, Func<AxisSide, string?> codeOf,
-        Func<ChartSeries, List<PointLabelling.LabelledPoint>> labelsOf, Func<ChartSeries, double> labelRoom)
+        Func<ChartSeries, List<PointLabelling.LabelledPoint>> labelsOf, Func<ChartSeries, double> labelRoom, Func<AxisSide, IEnumerable<double>> reaching)
     {
         (double Lo, double Hi, double Step, bool Zero)? Range(AxisSide side)
         {
@@ -959,7 +1029,9 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 .Concat(drawings[s.Id].Candles.SelectMany(c => new[] { c.Low, c.High }))
                 // A walk that may leave zero is not held to it by its totals (ADR-0751).
                 .Concat(drawings[s.Id].Bars.Where(b => b.X >= from && b.X <= to).SelectMany(b => b.Role == BarRole.Total && !s.ReachesZero ? new[] { b.End } : [b.Base, b.End]))
-                .Concat(drawings[s.Id].Whiskers.Concat(drawings[s.Id].Bands.SelectMany(b => b)).Where(w => w.X >= from && w.X <= to).SelectMany(w => new[] { w.Lower, w.Upper }))).ToList();
+                .Concat(drawings[s.Id].Whiskers.Concat(drawings[s.Id].Bands.SelectMany(b => b)).Where(w => w.X >= from && w.X <= to).SelectMany(w => new[] { w.Lower, w.Upper })))
+                // A line the values are read against is on the chart however far from them it lies (ADR-0814).
+                .Concat(reaching(side)).ToList();
             var lo = ys.Count > 0 ? ys.Min() : logarithmic ? 1 : 0;
             var hi = ys.Count > 0 ? ys.Max() : logarithmic ? 10 : 1;
             // The left axis narrowed by a rectangle shows what was asked, unrounded (ADR-0290).
@@ -1036,35 +1108,126 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         return height >= axis.Min - reach && height <= axis.Max + reach;
     }
 
-    // The panel's marks, by pixel column, which its labels never cover (ADR-0813).
-    private static PointLabelling.DrawnColumns MarkColumns(IEnumerable<SeriesPiece> pieces, Box plot, double lineHeight)
+    // A Reference Line at zero or below, which a logarithmic axis that must reach it cannot place (ADR-0814).
+    private static string? ReferenceBelowZero(IReadOnlyList<ReferenceLine> lines, List<ChartSeries> visible, bool down)
+    {
+        foreach (var line in lines.Where(l => l.Axis != ReferenceAxis.Positions && l.Reach && visible.Any(s => s.Panel == l.OwnPanel && s.Axis == Engine.ReferenceLines.Side(l))))
+            foreach (var value in Engine.ReferenceLines.Values(line).Where(v => !(v > 0)))
+                return $"{ValuesAxis(down)} stays proportional: '{line.Name}' stands at {Engine.ReferenceLines.Write(line, value, Math.Abs(value), null)}, which a logarithmic axis cannot place.";
+        return null;
+    }
+
+    // The axis the values stand along, as a sentence names it.
+    private static string ValuesAxis(bool down) => down ? "The values' axis" : "The vertical axis";
+
+    // The box between two places along an axis that runs across or, `standing`, up the plot, whichever of the two is the greater.
+    private static Box BandBox(bool standing, double a, double b, Box plot) => standing
+        ? new Box(Math.Min(a, b), plot.Y, Math.Abs(b - a), plot.Height)
+        : new Box(plot.X, Math.Min(a, b), plot.Width, Math.Abs(b - a));
+
+    // A line through the whole plot at `at`: from its head to its foot where it stands, or from side to side.
+    private static ReferenceStroke ThroughPlot(bool standing, double at, Box plot) => standing
+        ? new(at, plot.Y, at, plot.Y + plot.Height)
+        : new(plot.X, at, plot.X + plot.Width, at);
+
+    // A Reference Line of a value axis on `plot`, which stands where the values run across (ADR-0753); with neither a line nor
+    // a band where the axis shows none of it.
+    private static ReferenceLines.Piece OnValues(ReferenceLine line, VerticalAxis axis, Box plot)
+    {
+        var (from, to) = Engine.ReferenceLines.Ends(line);
+        var says = Engine.ReferenceLines.Say(line, v => Engine.ReferenceLines.Write(line, v, axis.Max - axis.Min, axis.FormatCode));
+        var lines = Engine.ReferenceLines.Values(line).Where(v => OnAxis(axis, v))
+            .Select(v => ThroughPlot(axis.Lies, YOf(axis, v, plot), plot)).ToEquatableList();
+        var away = lines.Count == 0 && (from > axis.Max || to < axis.Min);
+        double Inside(double v) => YOf(axis, Math.Min(Math.Max(v, axis.Min), axis.Max), plot);
+        return new(line, says, says, axis.Lies, line.At is not null || away ? null : BandBox(axis.Lies, Inside(to ?? axis.Max), Inside(from ?? axis.Min), plot), lines);
+    }
+
+    // A Reference Line on the axis of the positions, in pixels along it: a band's reach, or null for a line at one position, and
+    // the line, or a band's ends the range shows.
+    private readonly record struct PositionLine(ReferenceLine Line, string Says, (double First, double Last)? Band, EquatableList<double> Xs);
+
+    // Where a line stands along the positions' axis, or null where the range shows none of it: a position is a category's slot, the whole of it for
+    // a band, on an axis of categories.
+    private static PositionLine? AlongPositions(ReferenceLine line, string says, double first, double last, Func<double, double> map, List<double>? categories, double plotWidth)
+    {
+        var (from, to) = Engine.ReferenceLines.Ends(line);
+        (double First, double Last) band;
+        if (categories is not null)
+        {
+            var own = categories.Where(x => !(x < from) && !(x > to)).ToList();
+            if (own.Count == 0)
+                return null;
+            if (line.At is not null)
+                return new(line, says, null, new[] { map(own[0]) }.ToEquatableList());
+            var half = plotWidth / categories.Count / 2;
+            band = (map(own[0]) - half, map(own[^1]) + half);
+        }
+        else
+        {
+            if (from > last || to < first)
+                return null;
+            double Inside(double x) => map(Math.Min(Math.Max(x, first), last));
+            band = (Inside(from ?? first), Inside(to ?? last));
+            if (line.At is not null)
+                return new(line, says, null, new[] { band.First }.ToEquatableList());
+        }
+        double[] ends = [.. from >= first ? [band.First] : Array.Empty<double>(), .. to <= last ? [band.Last] : Array.Empty<double>()];
+        return new(line, says, band, ends.ToEquatableList());
+    }
+
+    // One on the axis of the positions, which stands but where they run down.
+    private static ReferenceLines.Piece OnPositions(PositionLine u, Box plot, bool labels, bool down) =>
+        new(u.Line, u.Says, labels ? u.Line.Name : null, !down, u.Band is { } b ? BandBox(!down, b.First, b.Last, plot) : null,
+            u.Xs.Select(x => ThroughPlot(!down, x, plot)).ToEquatableList());
+
+    // The panel's marks, by pixel column, which its labels never cover (ADR-0813): its markers, and the end of each bar, which
+    // says what the bar's value is.
+    private static PointLabelling.DrawnColumns MarkColumns(IEnumerable<SeriesPiece> pieces, Box plot, double lineHeight, bool down)
     {
         var columns = new PointLabelling.DrawnColumns(plot);
-        foreach (var m in pieces.SelectMany(p => p.Markers))
+        foreach (var p in pieces)
         {
-            var r = m.Radius ?? lineHeight / 5;
-            columns.Box(m.X - r, m.Y - r, m.X + r, m.Y + r);
+            foreach (var m in p.Markers)
+            {
+                var r = m.Radius ?? lineHeight / 5;
+                BoxOn(columns, down, m.X - r, m.Y - r, m.X + r, m.Y + r);
+            }
+            foreach (var b in p.Bars)
+                BoxOn(columns, down, b.X - b.HalfWidth, b.EndY - 1, b.X + b.HalfWidth, b.EndY + 1);
         }
         return columns;
     }
 
+    // A box on the columns by its reach along the positions' axis and along the values', which change places on a down axis (ADR-0753).
+    private static void BoxOn(PointLabelling.DrawnColumns columns, bool down, double x0, double y0, double x1, double y1)
+    {
+        if (down) columns.Box(Math.Min(y0, y1), x0, Math.Max(y0, y1), x1);
+        else columns.Box(x0, y0, x1, y1);
+    }
+
     // What the panel's series draw and its line at zero, by pixel column, for its labels to cross the least of (ADR-0813).
-    private static PointLabelling.DrawnColumns DrawnColumns(EquatableList<SeriesPiece> pieces, Box plot, double? zeroY)
+    private static PointLabelling.DrawnColumns DrawnColumns(EquatableList<SeriesPiece> pieces, Box plot, double? zeroY, bool down)
     {
         var columns = new PointLabelling.DrawnColumns(plot);
         if (pieces.Count > 0 && zeroY is { } zero)
-            columns.Line([new DrawnPoint(plot.X, zero), new DrawnPoint(plot.X + plot.Width, zero)]);
+        {
+            var stroke = ThroughPlot(down, zero, plot);
+            columns.Line([new DrawnPoint(stroke.X1, stroke.Y1), new DrawnPoint(stroke.X2, stroke.Y2)]);
+        }
         foreach (var p in pieces)
         {
             foreach (var l in p.Lines.Concat(p.ForecastLines))
-                columns.Line(l);
+                columns.Line(down ? l.Select(at => new DrawnPoint(at.Y, at.X)).ToEquatableList() : l);
+            foreach (var b in p.Bars)
+                BoxOn(columns, down, b.X - b.HalfWidth, b.BaseY, b.X + b.HalfWidth, b.EndY);
             foreach (var c in p.Candles)
             {
                 columns.Box(c.X, c.HighY, c.X, c.LowY);
                 columns.Box(c.X - c.HalfWidth, c.OpenY ?? c.CloseY, c.X + c.HalfWidth, c.CloseY);
             }
             foreach (var w in p.Whiskers)
-                columns.Box(w.X, w.Lower, w.X, w.Upper);
+                BoxOn(columns, down, w.X, w.Lower, w.X, w.Upper);
             foreach (var e in p.Edges)
                 columns.Line([new DrawnPoint(e.X1, e.Y1), new DrawnPoint(e.X2, e.Y2)]);
         }
@@ -1384,7 +1547,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         return ([], CandlePeriod.Year, $"{s.Name}: {c.Count.ToString("N0", CultureInfo.InvariantCulture)} yearly candles do not fit; narrow the range or widen the chart.");
     }
 
-    private static PanelScene VolumePanel(string name, ChartSeries s, SeriesLook look, List<DrawnCandle> candles, Func<double, double> map, double rowWidth, Box plot)
+    private static PanelScene VolumePanel(string name, ChartSeries s, SeriesLook look, List<DrawnCandle> candles, Func<double, double> map, double rowWidth, Box plot,
+        IEnumerable<PlacedReferenceLine> across)
     {
         var max = candles.Count == 0 ? 1 : Math.Max(candles.Max(c => c.Volume ?? 0), 0);
         var (lo, hi, step) = TickLayout.Nice(0, max == 0 ? 1 : max);
@@ -1397,7 +1561,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         }).ToEquatableList();
         var piece = new SeriesPiece(s.Id, name, s.EffectiveKeys, look, s.Kind, false, EquatableList<EquatableList<DrawnPoint>>.Empty,
             EquatableList<DrawnMarker>.Empty, EquatableList<(double, double)>.Empty, EquatableList<PixelSummary>.Empty) { Volumes = bars };
-        return new PanelScene(name, plot, axis, null, YOf(axis, 0, plot), new[] { piece }.ToEquatableList(), EquatableList<LegendEntry>.Empty) { VolumeOf = s.Id };
+        return new PanelScene(name, plot, axis, null, YOf(axis, 0, plot), new[] { piece }.ToEquatableList(), EquatableList<LegendEntry>.Empty) { VolumeOf = s.Id, ReferenceLines = across.ToEquatableList() };
     }
 
     private static string TitleOf(ChartAxis axis, IEnumerable<(CandlePeriod Period, bool Fixed)> periods)

@@ -171,6 +171,11 @@
                             "title": { "type": "string", "description": "The chart's title." },
                             "axis": { "$ref": "#/$defs/axis" },
                             "series": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/series" } },
+                            "referenceLines": {
+                              "type": "array",
+                              "items": { "$ref": "#/$defs/referenceLine" },
+                              "description": "What the values are read against: a limit, a target, an average, a quarter. Never a series of equal points."
+                            },
                             "notes": {
                               "type": "array",
                               "items": { "type": "string" },
@@ -513,7 +518,7 @@
               },
               "line": {
                 "enum": ["solid", "dashed", "dotted", "dashDotted"],
-                "description": "The line's pattern, such as dashed for a limit or a plan; by default solid."
+                "description": "The line's pattern, such as dashed for a plan; by default solid."
               },
               "marker": { "enum": ["circle", "square", "diamond", "triangle"], "description": "The markers' shape; by default a circle." },
               "colourAs": {
@@ -576,6 +581,62 @@
                 "description": "What each says, by default its value; name is the point's label column, or its position."
               }
             }
+          },
+          "referenceLine": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name"],
+            "description": "A line at one value, or a band between two or open on one side. The axis reaches it, and the chart writes the value after its name.",
+            "properties": {
+              "name": { "type": "string", "description": "What it is, without its value: Limit, Target, Quarter 3." },
+              "at": {
+                "anyOf": [
+                  { "$ref": "#/$defs/lineValue" },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "minProperties": 1,
+                    "maxProperties": 1,
+                    "description": "The mean or the median of the level, the amount or the observation of this id.",
+                    "properties": {
+                      "mean": { "type": "string" },
+                      "median": { "type": "string" }
+                    }
+                  }
+                ]
+              },
+              "from": { "$ref": "#/$defs/lineValue", "description": "A band's lower end; left out, it is open there." },
+              "to": { "$ref": "#/$defs/lineValue" },
+              "axis": { "enum": ["left", "right", "positions"], "description": "By default left; positions for a date, a category or an x." },
+              "panel": { "type": "string", "description": "The panel it is drawn in; on positions, every one by default." },
+              "tone": { "enum": ["negative", "positive"], "description": "negative for a limit not to pass, positive for a target." },
+              "reach": { "type": "boolean", "description": "false to leave the axis where the series put it; a line past its end is said, not drawn." }
+            }
+          },
+          "lineValue": {
+            "description": "Read from its column where a table holds it; a number only where none does, such as a limit the user said, which the chart then says was written. On positions a date as \"2026-07-01\", or a category's name.",
+            "anyOf": [
+              { "type": ["number", "string"] },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["data", "column"],
+                "properties": {
+                  "data": { "type": "string", "description": "The Data Handle of its table." },
+                  "column": { "type": "string" },
+                  "where": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["column", "equals"],
+                    "description": "The rows meant, which hold one value, such as one desk's.",
+                    "properties": {
+                      "column": { "type": "string" },
+                      "equals": { "type": ["string", "boolean"], "description": "A number or a date as its text." }
+                    }
+                  }
+                }
+              }
+            ]
           },
           "edges": {
             "type": "object",

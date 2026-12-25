@@ -271,6 +271,37 @@ export interface ChartAxis {
     readonly effectiveScale: AxisScale;
 }
 
+/** The axis a Reference Line stands on (ADR-0814): a value axis of its panel, or the axis of the positions. */
+export type ReferenceAxis = 'left' | 'right' | 'positions';
+
+/** What a Reference Line means, in the grid's own words (ADR-0006), which the theme gives a look (ADR-0814). */
+export type ReferenceTone = 'negative' | 'positive';
+
+/**
+ * A line a chart's values are read against (ADR-0814): at one value, or a band between two or on one side of one. Its
+ * name says what it is, and the chart writes the value after it.
+ */
+export interface ReferenceLine {
+    /** What it is, as its label, the summary and the Notes say it: "Limit", "Target", "Quarter 3"; required. */
+    readonly name: string;
+    /** The value or the position it stands at; a band gives `from` and `to` in its place. */
+    readonly at?: ChartValue;
+    /** A band's lower end; absent for every value below `to`. */
+    readonly from?: ChartValue;
+    /** A band's upper end; absent for every value above `from`. */
+    readonly to?: ChartValue;
+    /** The axis it stands on; `left` by default. */
+    readonly axis?: ReferenceAxis;
+    /** Its panel; on a value axis the one of no name by default, and on the positions' every panel. */
+    readonly panel?: string;
+    /** Its tone, if any. */
+    readonly tone?: ReferenceTone;
+    /** Whether its value axis reaches it, however far it lies; `true` by default. */
+    readonly reach?: boolean;
+    /** How a value that was computed was made, which the Notes say. */
+    readonly method?: string;
+}
+
 /** One series as a Consumer declares it, in the data's own terms (ADR-0251). */
 export interface ChartSeriesOptions {
     /** The series' identity in the chart: unique, and stable through a sort or a recalculation. */

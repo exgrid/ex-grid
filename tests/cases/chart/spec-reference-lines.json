@@ -1,0 +1,790 @@
+{
+  "about": "A Chart Spec's `referenceLines` (ADR-0814): a value read from a column's one row or written in the spec, a date or a category across, a mean or a median of a series, what is said of a value written and of one the data does not hold, and the refusals.",
+  "kind": "chart",
+  "tables": {
+    "var": {
+      "day": [{"date": "2026-10-01"}, {"date": "2026-10-02"}, {"date": "2026-10-05"}, {"date": "2026-10-06"}],
+      "var": [4, 6, 5, 9],
+      "flat": [null, null, null, null],
+      "limit": [8, 8, 8, 8],
+      "mixed": [8, 8, 7, 7]
+    },
+    "limits": {
+      "desk": ["Rates", "FX", "Equity"],
+      "limit": [8, null, 5],
+      "floor": [2, 1, 1],
+      "note": ["a", "b", "c"],
+      "active": [true, false, false],
+      "level": [1, 2, 3],
+      "from": [{"date": "2026-10-02"}, {"date": "2026-10-05"}, {"date": "2026-10-06"}],
+      "until": [{"date": "2026-10-05"}, {"date": "2026-10-06"}, {"date": "2026-10-06"}]
+    },
+    "desks": {
+      "day": [{"date": "2026-10-01"}, {"date": "2026-10-01"}, {"date": "2026-10-02"}, {"date": "2026-10-02"}],
+      "desk": ["Rates", "FX", "Rates", "FX"],
+      "pnl": [1, 10, 2, 20]
+    },
+    "months": {"month": ["Jan", "Feb", "Mar"], "pnl": [3, 1, 2], "freeze": ["Feb", "Feb", "Feb"]},
+    "ladder": {"n": [0, 1, 2, 3], "pnl": [1, 2, 4, 8]}
+  },
+  "cases": [
+    {
+      "name": "ADR-0814: a limit is read from the row meant of a table of its own, and nothing is said of it",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [
+          {
+            "name": "Limit",
+            "at": {"data": "limits", "column": "limit", "where": {"column": "desk", "equals": "Rates"}},
+            "tone": "negative",
+            "reach": true
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.referenceLines", "map": "name", "is": ["Limit"]},
+        {"at": "definition.referenceLines", "map": "axis", "is": ["left"]},
+        {"at": "definition.referenceLines", "map": "at", "is": [8]},
+        {"at": "definition.referenceLines", "map": "tone", "is": ["negative"]},
+        {"at": "definition.referenceLines", "map": "reach", "is": [true]},
+        {"at": "remarks", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0814: a value the spec writes is drawn, and the Notes say it was written and not read",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Limit", "at": 8.5}],
+        "notes": ["Closed books only."]
+      },
+      "expect": [
+        {"at": "definition.referenceLines", "map": "name", "is": ["Limit"]},
+        {"at": "definition.referenceLines", "map": "at", "is": [8.5]},
+        {"at": "remarks", "is": ["Limit: 8.5 is written in the Chart Spec, not read from the data."]},
+        {"at": "definition.notes", "is": ["Closed books only.", "Limit: 8.5 is written in the Chart Spec, not read from the data."]},
+        {"at": "answer.text", "has": "Limit: 8.5 is written in the Chart Spec, not read from the data."}
+      ]
+    },
+    {
+      "name": "ADR-0814: a column whose rows all hold one value needs no row named",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Limit", "at": {"data": "var", "column": "limit"}}]
+      },
+      "expect": [{"at": "definition.referenceLines", "map": "at", "is": [8]}, {"at": "remarks", "empty": true}]
+    },
+    {
+      "name": "ADR-0814: a row is meant by a column of true and false",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Limit", "at": {"data": "limits", "column": "limit", "where": {"column": "active", "equals": true}}}]
+      },
+      "expect": [{"at": "definition.referenceLines", "map": "at", "is": [8]}, {"at": "remarks", "empty": true}]
+    },
+    {
+      "name": "ADR-0814: a row is meant by a number, written as text",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Limit", "at": {"data": "limits", "column": "limit", "where": {"column": "level", "equals": "1"}}}]
+      },
+      "expect": [{"at": "definition.referenceLines", "map": "at", "is": [8]}, {"at": "remarks", "empty": true}]
+    },
+    {
+      "name": "ADR-0814: a row is meant by its date",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Limit", "at": {"data": "limits", "column": "limit", "where": {"column": "from", "equals": "2026-10-06"}}}]
+      },
+      "expect": [{"at": "definition.referenceLines", "map": "at", "is": [5]}, {"at": "remarks", "empty": true}]
+    },
+    {
+      "name": "ADR-0814: a band takes an end from the data and an end written",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [
+          {
+            "name": "Target range",
+            "from": {"data": "limits", "column": "floor", "where": {"column": "desk", "equals": "Rates"}},
+            "to": 6,
+            "tone": "positive"
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.referenceLines", "map": "from", "is": [2]},
+        {"at": "definition.referenceLines", "map": "to", "is": [6]},
+        {"at": "definition.referenceLines", "map": "tone", "is": ["positive"]},
+        {"at": "remarks", "is": ["Target range: 6 is written in the Chart Spec, not read from the data."]}
+      ]
+    },
+    {
+      "name": "ADR-0814: two ends written are said at once, as the spec writes them",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Target range", "from": 2, "to": 5000000}]
+      },
+      "expect": [
+        {"at": "definition.referenceLines", "map": "from", "is": [2]},
+        {"at": "definition.referenceLines", "map": "to", "is": [5000000]},
+        {"at": "remarks", "is": ["Target range: 2 and 5000000 are written in the Chart Spec, not read from the data."]}
+      ]
+    },
+    {
+      "name": "ADR-0814: a band with one end is open to the other side",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Over the limit", "from": {"data": "limits", "column": "limit", "where": {"column": "desk", "equals": "Rates"}}}]
+      },
+      "expect": [
+        {"at": "definition.referenceLines", "map": "from", "is": [8]},
+        {"at": "definition.referenceLines.0.to", "is": null},
+        {"at": "remarks", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0814: a date across is written as a date, and is no value to doubt",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Quarter end", "axis": "positions", "at": "2026-10-02"}]
+      },
+      "expect": [
+        {"at": "definition.referenceLines", "map": "axis", "is": ["positions"]},
+        {"at": "definition.referenceLines", "map": "at", "is": [739890]},
+        {"at": "remarks", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0814: dates across are read from the data too",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [
+          {
+            "name": "Holiday",
+            "axis": "positions",
+            "from": {"data": "limits", "column": "from", "where": {"column": "desk", "equals": "Rates"}},
+            "to": {"data": "limits", "column": "until", "where": {"column": "desk", "equals": "Rates"}}
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.referenceLines", "map": "from", "is": [739890]},
+        {"at": "definition.referenceLines", "map": "to", "is": [739893]},
+        {"at": "remarks", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0814: a category across is named, and stands where its point does",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels"},
+        "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "months", "x": "month", "y": "pnl"}],
+        "referenceLines": [{"name": "Freeze", "axis": "positions", "at": "Feb"}]
+      },
+      "expect": [{"at": "definition.referenceLines", "map": "at", "is": [1]}, {"at": "remarks", "empty": true}]
+    },
+    {
+      "name": "ADR-0814: a category across is read from the data",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels"},
+        "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "months", "x": "month", "y": "pnl"}],
+        "referenceLines": [{"name": "Freeze", "axis": "positions", "at": {"data": "months", "column": "freeze"}}]
+      },
+      "expect": [{"at": "definition.referenceLines", "map": "at", "is": [1]}, {"at": "remarks", "empty": true}]
+    },
+    {
+      "name": "ADR-0814: a number across is written as any other value is, and said so",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "numbers"},
+        "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "ladder", "x": "n", "y": "pnl"}],
+        "referenceLines": [{"name": "Knee", "axis": "positions", "at": 2}]
+      },
+      "expect": [
+        {"at": "definition.referenceLines", "map": "at", "is": [2]},
+        {"at": "remarks", "is": ["Knee: 2 is written in the Chart Spec, not read from the data."]}
+      ]
+    },
+    {
+      "name": "ADR-0814: a mean is the chart's own arithmetic, named by its method",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Average", "at": {"mean": "var"}}]
+      },
+      "expect": [
+        {"at": "definition.referenceLines", "map": "name", "is": ["Average"]},
+        {"at": "definition.referenceLines", "map": "at", "is": [6]},
+        {"at": "definition.referenceLines", "map": "axis", "is": ["left"]},
+        {"at": "definition.referenceLines", "map": "method", "is": ["the mean of the 4 values of VaR"]},
+        {"at": "remarks", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0814: a median is as well, on the axis its series reads",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var", "axis": "right"}],
+        "referenceLines": [{"name": "Median", "at": {"median": "var"}, "tone": "positive"}]
+      },
+      "expect": [
+        {"at": "definition.referenceLines", "map": "at", "is": [5.5]},
+        {"at": "definition.referenceLines", "map": "axis", "is": ["right"]},
+        {"at": "definition.referenceLines", "map": "method", "is": ["the median of the 4 values of VaR"]},
+        {"at": "definition.referenceLines", "map": "tone", "is": ["positive"]},
+        {"at": "remarks", "empty": true}
+      ]
+    },
+    {
+      "name": "ADR-0814: a value the data does not hold leaves the line out, and the chart is drawn and says so",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [
+          {"name": "Limit", "at": {"data": "limits", "column": "limit", "where": {"column": "desk", "equals": "Credit"}}},
+          {"name": "Floor", "at": {"data": "limits", "column": "floor", "where": {"column": "desk", "equals": "FX"}}}
+        ]
+      },
+      "expect": [
+        {"at": "definition.referenceLines", "map": "name", "is": ["Floor"]},
+        {"at": "definition.referenceLines", "map": "at", "is": [1]},
+        {"at": "remarks", "is": ["Limit is not shown: \"limit\" of \"limits\" holds no value where \"desk\" is \"Credit\"."]},
+        {"at": "definition.notes", "is": ["Limit is not shown: \"limit\" of \"limits\" holds no value where \"desk\" is \"Credit\"."]},
+        {"at": "answer.text", "has": "Limit is not shown: \"limit\" of \"limits\" holds no value where \"desk\" is \"Credit\"."}
+      ]
+    },
+    {
+      "name": "ADR-0814: an empty cell is no value either, and a band one of whose ends is not there is no band open to that side",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [
+          {
+            "name": "Range",
+            "from": {"data": "limits", "column": "floor", "where": {"column": "desk", "equals": "FX"}},
+            "to": {"data": "limits", "column": "limit", "where": {"column": "desk", "equals": "FX"}}
+          }
+        ]
+      },
+      "expect": [
+        {"at": "definition.referenceLines", "empty": true},
+        {"at": "remarks", "is": ["Range is not shown: \"limit\" of \"limits\" holds no value where \"desk\" is \"FX\"."]}
+      ]
+    },
+    {
+      "name": "ADR-0814: a category no point stands at leaves the line out",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels"},
+        "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "months", "x": "month", "y": "pnl"}],
+        "referenceLines": [{"name": "Freeze", "axis": "positions", "at": "Apr"}]
+      },
+      "expect": [{"at": "definition.referenceLines", "empty": true}, {"at": "remarks", "is": ["Freeze is not shown: no point stands at \"Apr\"."]}]
+    },
+    {
+      "name": "ADR-0814: a series with no value has no mean, and the line is left out",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "flat"}],
+        "referenceLines": [{"name": "Average", "at": {"mean": "var"}}]
+      },
+      "expect": [
+        {"at": "definition.referenceLines", "empty": true},
+        {"at": "remarks", "is": ["Average is not shown: \"VaR\" has no value to take the mean of."]}
+      ]
+    },
+    {
+      "name": "ADR-0814: a line written stands on a chart read through a Chart Source",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "numbers"},
+        "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "ladder", "x": "n", "y": "pnl"}],
+        "referenceLines": [{"name": "Limit", "at": 7}]
+      },
+      "sources": {"pixels": 100, "versions": {"ladder": [1]}},
+      "expect": [
+        {"at": "definition.referenceLines", "map": "at", "is": [7]},
+        {"at": "definition.notes", "is": ["Limit: 7 is written in the Chart Spec, not read from the data."]}
+      ]
+    },
+    {
+      "name": "ADR-0814: the lines are a list",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": {"name": "Limit", "at": 8}
+      },
+      "refused": {"path": "referenceLines", "message": "referenceLines is a list of lines, each with its name and where it stands."}
+    },
+    {
+      "name": "ADR-0814: each is an object",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [8]
+      },
+      "refused": {"path": "referenceLines[0]", "message": "referenceLines[0] is a JSON object."}
+    },
+    {
+      "name": "ADR-0814: its keys are known",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Limit", "value": 8}]
+      },
+      "refused": {
+        "path": "referenceLines[0].value",
+        "message": "referenceLines[0].value is not part of a Chart Spec: referenceLines[0] takes name, at, from, to, axis, panel, tone, reach."
+      }
+    },
+    {
+      "name": "ADR-0814: a line has a name",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"at": 8}]
+      },
+      "refused": {"path": "referenceLines[0].name", "message": "referenceLines[0].name is missing: what the line is, such as Limit or Target."}
+    },
+    {
+      "name": "ADR-0814: it stands somewhere",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Limit"}]
+      },
+      "refused": {
+        "path": "referenceLines[0]",
+        "message": "referenceLines[0]: 'Limit' has no value: a line stands at one, and a band runs from one, to one, or between two."
+      }
+    },
+    {
+      "name": "ADR-0814: at one value or over a range, never both",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Limit", "at": 8, "to": 9}]
+      },
+      "refused": {
+        "path": "referenceLines[0]",
+        "message": "referenceLines[0]: 'Limit' stands at a value and has a band's ends too: it is a line or a band."
+      }
+    },
+    {
+      "name": "ADR-0814: a value on an axis of numbers is a number, never text",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Limit", "at": "8"}]
+      },
+      "refused": {
+        "path": "referenceLines[0].at",
+        "message": "referenceLines[0].at is a number, or the column it is read from: {\"data\": …, \"column\": …}."
+      }
+    },
+    {
+      "name": "ADR-0814: a date is no value of an axis of numbers",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Quarter end", "at": "2026-10-02"}]
+      },
+      "refused": {
+        "path": "referenceLines[0].at",
+        "message": "referenceLines[0].at is a number, or the column it is read from: {\"data\": …, \"column\": …}."
+      }
+    },
+    {
+      "name": "ADR-0814: a number is no date",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Quarter end", "axis": "positions", "at": 20261002}]
+      },
+      "refused": {
+        "path": "referenceLines[0].at",
+        "message": "referenceLines[0].at is a date, such as \"2026-07-01\", or the column it is read from: {\"data\": …, \"column\": …}."
+      }
+    },
+    {
+      "name": "ADR-0814: a day the calendar does not have is no date",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Quarter end", "axis": "positions", "at": "2026-02-30"}]
+      },
+      "refused": {
+        "path": "referenceLines[0].at",
+        "message": "referenceLines[0].at is a date, such as \"2026-07-01\", or the column it is read from: {\"data\": …, \"column\": …}."
+      }
+    },
+    {
+      "name": "ADR-0814: a number is no category",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "labels"},
+        "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "months", "x": "month", "y": "pnl"}],
+        "referenceLines": [{"name": "Freeze", "axis": "positions", "at": 1}]
+      },
+      "refused": {
+        "path": "referenceLines[0].at",
+        "message": "referenceLines[0].at is a category's name, or the column it is read from: {\"data\": …, \"column\": …}."
+      }
+    },
+    {
+      "name": "ADR-0814: the axis is one of three",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Limit", "axis": "top", "at": 8}]
+      },
+      "refused": {"path": "referenceLines[0].axis", "message": "referenceLines[0].axis \"top\" is not known: it is one of left, right, positions."}
+    },
+    {
+      "name": "ADR-0814: the tone is one of two",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Limit", "tone": "warning", "at": 8}]
+      },
+      "refused": {"path": "referenceLines[0].tone", "message": "referenceLines[0].tone \"warning\" is not known: it is one of negative, positive."}
+    },
+    {
+      "name": "ADR-0814: an axis no series reads is refused with where the line would stand",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Limit", "axis": "right", "at": 8}]
+      },
+      "refused": {"path": "referenceLines[0]", "message": "referenceLines[0]: 'Limit' stands on the right axis, which no series reads on."}
+    },
+    {
+      "name": "ADR-0814: a line on an axis one panel lacks names the panel that has it",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [
+          {"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"},
+          {"id": "r", "name": "Rate", "kind": "level", "data": "var", "x": "day", "y": "var", "panel": "Rates", "axis": "right"}
+        ],
+        "referenceLines": [{"name": "Limit", "axis": "right", "at": 8}]
+      },
+      "refused": {
+        "path": "referenceLines[0]",
+        "message": "referenceLines[0]: 'Limit' stands on the right axis, which no series reads on: name its panel, 'Rates'."
+      }
+    },
+    {
+      "name": "ADR-0814: a panel the chart has not is refused",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Limit", "panel": "Rates", "at": 8}]
+      },
+      "refused": {
+        "path": "referenceLines[0]",
+        "message": "referenceLines[0]: 'Limit' stands on the left axis of the panel 'Rates', which no series reads on: leave its panel out."
+      }
+    },
+    {
+      "name": "ADR-0814: a panel the chart has not is refused with those it has",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [
+          {"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"},
+          {"id": "r", "name": "Rate", "kind": "level", "data": "var", "x": "day", "y": "var", "panel": "Rates"}
+        ],
+        "referenceLines": [{"name": "Limit", "panel": "P&L", "at": 8}]
+      },
+      "refused": {
+        "path": "referenceLines[0]",
+        "message": "referenceLines[0]: 'Limit' stands on the left axis of the panel 'P&L', which no series reads on: leave its panel out, or name 'Rates'."
+      }
+    },
+    {
+      "name": "ADR-0814: where a line would stand is held to the chart though the data holds no value for it",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Limit", "axis": "right", "at": {"data": "limits", "column": "limit", "where": {"column": "desk", "equals": "FX"}}}]
+      },
+      "refused": {"path": "referenceLines[0]", "message": "referenceLines[0]: 'Limit' stands on the right axis, which no series reads on."}
+    },
+    {
+      "name": "ADR-0814: and so is a line that is a band too",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Limit", "at": {"data": "limits", "column": "limit", "where": {"column": "desk", "equals": "FX"}}, "to": 9}]
+      },
+      "refused": {
+        "path": "referenceLines[0]",
+        "message": "referenceLines[0]: 'Limit' stands at a value and has a band's ends too: it is a line or a band."
+      }
+    },
+    {
+      "name": "ADR-0814: a column's value names its keys",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Limit", "at": {"data": "limits", "column": "limit", "row": 1}}]
+      },
+      "refused": {
+        "path": "referenceLines[0].at.row",
+        "message": "referenceLines[0].at.row is not part of a Chart Spec: referenceLines[0].at takes data, column, where."
+      }
+    },
+    {
+      "name": "ADR-0814: its table is known",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Limit", "at": {"data": "limit", "column": "limit"}}]
+      },
+      "refused": {
+        "path": "referenceLines[0].at.data",
+        "message": "referenceLines[0].at.data \"limit\" is not known: name a Data Handle a capability returned."
+      }
+    },
+    {
+      "name": "ADR-0814: its column is one of the table's",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Limit", "at": {"data": "limits", "column": "cap"}}]
+      },
+      "refused": {
+        "path": "referenceLines[0].at.column",
+        "message": "referenceLines[0].at.column: \"limits\" has no column \"cap\"; its columns are desk, limit, floor, note, active, level, from, until."
+      }
+    },
+    {
+      "name": "ADR-0814: its column holds numbers",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Limit", "at": {"data": "limits", "column": "note", "where": {"column": "desk", "equals": "Rates"}}}]
+      },
+      "refused": {
+        "path": "referenceLines[0].at.column",
+        "message": "referenceLines[0].at.column: row 1 of \"limits\" holds \"a\", which is not a number."
+      }
+    },
+    {
+      "name": "ADR-0814: several values are no one line, and a where says which rows are meant",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Limit", "at": {"data": "limits", "column": "floor"}}]
+      },
+      "refused": {
+        "path": "referenceLines[0].at.column",
+        "message": "referenceLines[0].at.column: \"floor\" of \"limits\" holds 2 values, and a line stands at one: say in where which rows are meant."
+      }
+    },
+    {
+      "name": "ADR-0814: nor are several in the rows a where means",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Limit", "at": {"data": "var", "column": "mixed", "where": {"column": "limit", "equals": "8"}}}]
+      },
+      "refused": {
+        "path": "referenceLines[0].at.column",
+        "message": "referenceLines[0].at.column: \"mixed\" of \"var\" holds 2 values where \"limit\" is \"8\", and a line stands at one: name a column in where that tells the row apart."
+      }
+    },
+    {
+      "name": "ADR-0814: a where is an object",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Limit", "at": {"data": "limits", "column": "limit", "where": "Rates"}}]
+      },
+      "refused": {
+        "path": "referenceLines[0].at.where",
+        "message": "referenceLines[0].at.where is a JSON object: a column, and what it equals in the rows meant."
+      }
+    },
+    {
+      "name": "ADR-0814: its keys are known too",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Limit", "at": {"data": "limits", "column": "limit", "where": {"column": "desk", "is": "Rates"}}}]
+      },
+      "refused": {
+        "path": "referenceLines[0].at.where.is",
+        "message": "referenceLines[0].at.where.is is not part of a Chart Spec: referenceLines[0].at.where takes column, equals."
+      }
+    },
+    {
+      "name": "ADR-0814: what a row holds is written as text",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Limit", "at": {"data": "limits", "column": "limit", "where": {"column": "level", "equals": 1}}}]
+      },
+      "refused": {
+        "path": "referenceLines[0].at.where.equals",
+        "message": "referenceLines[0].at.where.equals is text, or true or false: a number the column holds is written as text, such as \"1\", and a date as \"2026-07-01\"."
+      }
+    },
+    {
+      "name": "ADR-0814: a statistic is of a series of the chart",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Average", "at": {"mean": "pnl"}}]
+      },
+      "refused": {
+        "path": "referenceLines[0].at.mean",
+        "message": "referenceLines[0].at.mean \"pnl\" is no series of this chart: it names the id of a series, one of var."
+      }
+    },
+    {
+      "name": "ADR-0814: and of one series, which a split is not",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "desks", "x": "day", "y": "pnl", "split": "desk"}],
+        "referenceLines": [{"name": "Average", "at": {"mean": "pnl"}}]
+      },
+      "refused": {
+        "path": "referenceLines[0].at.mean",
+        "message": "referenceLines[0].at.mean \"pnl\" is a split series, each of whose values has a mean of its own."
+      }
+    },
+    {
+      "name": "ADR-0814: and stands on that series' own axis",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Average", "at": {"mean": "var"}, "axis": "right"}]
+      },
+      "refused": {
+        "path": "referenceLines[0].axis",
+        "message": "referenceLines[0].axis is not said beside a mean: the line stands at one value, on the axis of its series."
+      }
+    },
+    {
+      "name": "ADR-0814: and is one statistic",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Average", "at": {"mean": "var", "median": "var"}}]
+      },
+      "refused": {
+        "path": "referenceLines[0].at.median",
+        "message": "referenceLines[0].at.median is not part of a Chart Spec: referenceLines[0].at takes mean."
+      }
+    },
+    {
+      "name": "ADR-0814: a band has no statistic for an end",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "dates"},
+        "series": [{"id": "var", "name": "VaR", "kind": "level", "data": "var", "x": "day", "y": "var"}],
+        "referenceLines": [{"name": "Range", "from": {"mean": "var"}, "to": 9}]
+      },
+      "refused": {
+        "path": "referenceLines[0].from.mean",
+        "message": "referenceLines[0].from.mean is not part of a Chart Spec: referenceLines[0].from takes data, column, where."
+      }
+    },
+    {
+      "name": "ADR-0814: a column is every row's, which a Chart Source does not answer",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "numbers"},
+        "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "ladder", "x": "n", "y": "pnl"}],
+        "referenceLines": [{"name": "Limit", "at": {"data": "ladder", "column": "pnl"}}]
+      },
+      "sources": {"pixels": 100, "versions": {"ladder": [1]}},
+      "refused": {
+        "path": "referenceLines[0].at",
+        "message": "referenceLines[0].at is read from every row of its data, and a Chart Source answers only the points of a line it keeps: write the value itself.",
+        "asked": 0
+      }
+    },
+    {
+      "name": "ADR-0814: and so is a mean",
+      "spec": {
+        "version": 1,
+        "axis": {"values": "numbers"},
+        "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "ladder", "x": "n", "y": "pnl"}],
+        "referenceLines": [{"name": "Average", "at": {"mean": "pnl"}}]
+      },
+      "sources": {"pixels": 100, "versions": {"ladder": [1]}},
+      "refused": {
+        "path": "referenceLines[0].at",
+        "message": "referenceLines[0].at is read from every row of its data, and a Chart Source answers only the points of a line it keeps: write the value itself.",
+        "asked": 0
+      }
+    },
+    {
+      "name": "ADR-0814: a surface has no such lines",
+      "spec": {"version": 1, "surface": {}, "referenceLines": []},
+      "refused": {
+        "path": "referenceLines",
+        "message": "referenceLines belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z."
+      }
+    }
+  ]
+}

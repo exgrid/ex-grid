@@ -30,6 +30,7 @@ public static class LatticeTables
         "limit" => Limit,
         "desks" => DeskPnl.Table,
         "outlook" => Outlook.Table,
+        "targets" => Targets,
         _ => null,
     };
 
@@ -40,6 +41,11 @@ public static class LatticeTables
     public static readonly IChartData Limit = global::ExChart.Engine.ChartData.Of(
         ("month", LimitUse.Months.Select(m => m.Date).ToArray()),
         ("used", LimitUse.Months.Select(m => m.Exposure / m.Limit).ToArray()));
+
+    /// <summary>A fifth table: what each year is to bring, a row a year.</summary>
+    public static readonly IChartData Targets = global::ExChart.Engine.ChartData.Of(
+        ("year", new object?[] { 2025, 2026, 2027 }),
+        ("target", new object?[] { 14_000_000m, 16_000_000m, 18_500_000m }));
 
     private static IChartData MakeNodes()
     {
@@ -149,6 +155,28 @@ public static class LatticeTables
             { "id": "pnl", "name": "P&L", "kind": "level", "data": "desks", "x": "month", "y": "pnl",
               "split": "desk", "format": "$#,##0,\"K\"",
               "pointLabels": { "at": ["last"], "text": ["series", "value"] } }
+          ]
+        }
+        """;
+
+    /// <summary>
+    /// A year against its target, read from the targets' table, and against a floor nobody holds in a table: the user said it, the
+    /// spec writes it, and the Notes say so.
+    /// </summary>
+    public const string TargetSpec = """
+        {
+          "version": 1,
+          "title": "P&L to date, against target",
+          "axis": { "values": "dates", "title": "Month end", "format": "mmm yyyy" },
+          "series": [
+            { "id": "pnl", "name": "P&L", "kind": "level", "data": "outlook", "x": "month", "y": "pnl",
+              "format": "$#,##0,\"K\"", "pointLabels": { "at": ["last"] } }
+          ],
+          "referenceLines": [
+            { "name": "Target", "tone": "positive",
+              "at": { "data": "targets", "column": "target", "where": { "column": "year", "equals": "2026" } } },
+            { "name": "Floor", "at": 2500000, "tone": "negative" },
+            { "name": "Half year", "axis": "positions", "at": "2026-06-30" }
           ]
         }
         """;

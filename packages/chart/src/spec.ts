@@ -1,6 +1,7 @@
 // The Chart Spec (ADR-0320): a chart said in JSON, as an AI writes it and as a Board holds it as one of its
-// views (ADR-0340). It names Data Handles and their columns and never holds a number; each series says its
-// Series Kind; what cannot be drawn is refused with the path and the reason. The port of the C# engine's
+// views (ADR-0340). It names Data Handles and their columns and holds none of their values; a limit or a target may be
+// written in it, which the chart then says (ADR-0814); each series says its Series Kind; what cannot be drawn is refused
+// with the path and the reason. The port of the C# engine's
 // `ChartSpec.Read`, held to it by the shared cases under tests/cases/chart/ (ADR-0370, sections 2 and 3):
 // the same refusals, at the same paths, in the same words, checked in the same order.
 import {
@@ -10,12 +11,12 @@ import {
 import { linePatterns, markerShapes } from './appearance';
 import type { ChartData } from './chart-data';
 import type { ChartSource, ChartSourceAnswer } from './chart-source';
-import { dateOf, isoDate } from './day-numbers';
-import { ChartDefinition, checkAxisCode, checkSeriesCode } from './definition';
+import { dateOf, dayNumber, isoDate } from './day-numbers';
+import { ChartDefinition, checkAxisCode, checkSeriesCode, checkedReferenceLine, meanLine, medianLine } from './definition';
 import { roundTrip } from './invariant-text';
 import type {
     AxisScale, AxisSide, AxisValues, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, ForecastPart, IntervalBound,
-    IntervalStyle, LabelAt, LabelText, PointColour, PointDetail, PointLabels, PriceBar, SeriesInterval, SeriesKind, StepSide,
+    IntervalStyle, LabelAt, LabelText, PointColour, PointDetail, PointLabels, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, SeriesInterval, SeriesKind, StepSide,
 } from './model';
 import { elementAt, itemAt } from './must';
 import { SurfaceDefinition, checkZCode, surfaceWriter, type SurfaceAxisOptions, type SurfaceNode, type SurfaceTriangle } from './surface';
@@ -110,7 +111,7 @@ export class ChartSpecReading {
 /** The version of the Chart Spec this reader reads. */
 export const chartSpecVersion = 1;
 
-const rootKeys = ['version', 'title', 'axis', 'series', 'surface', 'notes'];
+const rootKeys = ['version', 'title', 'axis', 'series', 'referenceLines', 'surface', 'notes'];
 const surfaceKeys = [
     'data', 'x', 'y', 'z', 'xTitle', 'yTitle', 'zTitle', 'xScale', 'yScale', 'zScale', 'centre', 'method', 'interpolated', 'key', 'triangles',
     'xFormat', 'yFormat', 'zFormat',
@@ -125,6 +126,9 @@ const forecastKeys = ['column', 'values', 'meaning'];
 const pointLabelKeys = ['at', 'text'];
 const labelAts: readonly LabelAt[] = ['first', 'last', 'highest', 'lowest', 'all'];
 const labelTexts: readonly LabelText[] = ['series', 'name', 'value'];
+const referenceLineKeys = ['name', 'at', 'from', 'to', 'axis', 'panel', 'tone', 'reach'];
+const cellKeys = ['data', 'column', 'where'];
+const whereKeys = ['column', 'equals'];
 const edgeKeys = ['data', 'from', 'to'];
 const colourKeys = ['column', 'scale', 'centre', 'title'];
 const sizeKeys = ['column', 'title'];
@@ -145,6 +149,8 @@ const stepChoices: ReadonlyMap<string, StepSide> = new Map([['preceding', 'prece
 const colourScaleChoices: ReadonlyMap<string, boolean> = new Map([['sequential', false], ['diverging', true]]);
 const lineChoices: ReadonlyMap<string, string> = new Map(linePatterns.map(p => [p, p]));
 const markerChoices: ReadonlyMap<string, string> = new Map(markerShapes.map(m => [m, m]));
+const referenceAxisChoices: ReadonlyMap<string, ReferenceAxis> = new Map([['left', 'left'], ['right', 'right'], ['positions', 'positions']]);
+const toneChoices: ReadonlyMap<string, ReferenceTone> = new Map([['negative', 'negative'], ['positive', 'positive']]);
 const intervalStyleChoices: ReadonlyMap<string, IntervalStyle> = new Map([['whiskers', 'whiskers'], ['band', 'band']]);
 
 /**
@@ -284,6 +290,15 @@ function askedOf(root: JsonValue): { readonly values: AxisValues; readonly serie
         };
         return Object.freeze({ data: column('data'), x: column('x'), y: column('y') });
     });
+    const lines = isJsonObject(root) ? jsonMember(root, 'referenceLines') : undefined;
+    (isJsonArray(lines) ? lines : []).forEach((l, i) => {
+        for (const key of ['at', 'from', 'to']) {
+            if (isJsonObject(l) && isJsonObject(jsonMember(l, key))) {
+                const path = `referenceLines[${String(i)}].${key}`;
+                throw refuse(path, `${path} is read from every row of its data, and a Chart Source answers only the points of a line it keeps: write the value itself.`);
+            }
+        }
+    });
     return { values: values === 'dates' ? 'dates' : 'numbers', series: asked };
 }
 
@@ -362,7 +377,7 @@ class Reader {
         const title = optionalString(root, 'title', '');
         const surfaceElement = jsonMember(root, 'surface');
         if (surfaceElement !== undefined) {
-            for (const other of ['axis', 'series']) {
+            for (const other of ['axis', 'series', 'referenceLines']) {
                 if (jsonMember(root, other) !== undefined) {
                     throw refuse(other, `${other} belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z.`);
                 }
@@ -381,9 +396,9 @@ class Reader {
         if (!isJsonArray(seriesArray) || seriesArray.length === 0) {
             throw refuse('series', 'series is missing: a Chart Spec lists at least one series.');
         }
-        const placed = this.#summed(placedSeries(seriesArray.map((s, i) => this.#series(s, `series[${String(i)}]`, values))));
-        const remarks = [...this.#remarks];
-        const notes = [...notesOf(root), ...remarks];
+        const read = seriesArray.map((s, i) => this.#series(s, `series[${String(i)}]`, values));
+        const placed = this.#summed(placedSeries(read));
+        const notes = notesOf(root);
         const axisTitle = optionalString(axisElement, 'title', 'axis');
         const packed = optionalBool(axisElement, 'packed', 'axis');
         const down = optionalBool(axisElement, 'down', 'axis');
@@ -410,11 +425,174 @@ class Reader {
             defined(`${path}.format`, () => { checkSeriesCode(own); });
             defined(path, () => new ChartDefinition({ axis, series: [own] }));
         }
+        const series = placed.map(p => p.series);
+        const linesElement = jsonMember(root, 'referenceLines');
+        const referenceLines = linesElement === undefined ? [] : this.#referenceLines(linesElement, values, read, series, defined('', () => new ChartDefinition({ axis, series })));
+        const remarks = [...this.#remarks];
         return new ChartSpecReading({
             title: title === undefined ? '' : title,
-            definition: defined('', () => new ChartDefinition({ axis, series: placed.map(p => p.series), notes })),
+            definition: defined('', () => new ChartDefinition({ axis, series, notes: [...notes, ...remarks], referenceLines })),
             remarks,
         });
+    }
+
+    // The lines the chart's values are read against (ADR-0814). One whose value the data does not hold is a remark and no
+    // refusal: a saved chart is drawn again over rows that may hold it no more.
+    #referenceLines(list: JsonValue, values: AxisValues, read: readonly SeriesRead[], series: readonly ChartSeriesOptions[], chart: ChartDefinition): ReferenceLine[] {
+        if (!isJsonArray(list)) {
+            throw refuse('referenceLines', 'referenceLines is a list of lines, each with its name and where it stands.');
+        }
+        return list.flatMap((l, i): ReferenceLine[] => {
+            const path = `referenceLines[${String(i)}]`;
+            if (!isJsonObject(l)) {
+                throw refuse(path, `${path} is a JSON object.`);
+            }
+            known(l, path, referenceLineKeys);
+            const name = requiredString(l, 'name', path, 'what the line is, such as Limit or Target');
+            const axis = jsonMember(l, 'axis') === undefined ? 'left' : choice(l, 'axis', path, referenceAxisChoices, 'the axis it stands on');
+            const panel = optionalString(l, 'panel', path);
+            const tone = jsonMember(l, 'tone') === undefined ? undefined : choice(l, 'tone', path, toneChoices, 'what the line means');
+            const reach = optionalBool(l, 'reach', path);
+            const said = { ...(tone === undefined ? {} : { tone }), ...(reach === undefined ? {} : { reach }) };
+            const at = jsonMember(l, 'at');
+            const statistic = isJsonObject(at) ? (['mean', 'median'] as const).find(s => jsonMember(at, s) !== undefined) : undefined;
+            if (isJsonObject(at) && statistic !== undefined) {
+                const line = this.#statistic(l, at, statistic, name, path, read, series);
+                return line === undefined ? [] : [{ ...line, ...said }];
+            }
+            const written: string[] = [];
+            const ends = (['at', 'from', 'to'] as const).flatMap((key): (readonly [key: string, value: ChartValue | undefined])[] => {
+                const e = jsonMember(l, key);
+                return e === undefined ? [] : [[key, this.#lineValue(e, `${path}.${key}`, name, axis === 'positions' ? values : undefined, written)]];
+            });
+            // A band whose one end is not there is no band open to that side, so the line is left out. What it says of itself and of
+            // its axis is held to the chart all the same: a Board reads its charts over no rows, where no column holds a value.
+            const held = ends.every(([, value]) => value !== undefined);
+            const both = ends.length > 1 && ends.some(([key]) => key === 'at');
+            const line: ReferenceLine = {
+                name, axis, ...(panel === undefined ? {} : { panel }), ...said, ...(held ? Object.fromEntries(ends) : { at: 0, ...(both ? { from: 0 } : {}) }),
+            };
+            const checked = defined(path, () => checkedReferenceLine(line, chart.series));
+            if (!held) {
+                return [];
+            }
+            if (written.length > 0) {
+                this.#remarks.add(`${name}: ${written.join(' and ')} ${written.length === 1 ? 'is' : 'are'} written in the Chart Spec, not read from the data.`);
+            }
+            return [checked];
+        });
+    }
+
+    // The line at a statistic of one of the chart's series, on that series' own axis; `undefined` where it has no value.
+    #statistic(l: JsonObject, at: JsonObject, statistic: 'mean' | 'median', name: string, path: string, read: readonly SeriesRead[], series: readonly ChartSeriesOptions[]):
+        ReferenceLine | undefined {
+        known(at, `${path}.at`, [statistic]);
+        const id = requiredString(at, statistic, `${path}.at`, 'the id of the series it is of');
+        const where = `${path}.at.${statistic}`;
+        const of = read.find(r => r.series.id === id);
+        if (of === undefined) {
+            throw refuse(where, `${where} "${id}" is no series of this chart: it names the id of a series, one of ${read.map(r => r.series.id).join(', ')}.`);
+        }
+        if (of.split !== undefined) {
+            throw refuse(where, `${where} "${id}" is a split series, each of whose values has a ${statistic} of its own.`);
+        }
+        for (const key of ['from', 'to', 'axis', 'panel']) {
+            if (jsonMember(l, key) !== undefined) {
+                throw refuse(`${path}.${key}`, `${path}.${key} is not said beside a ${statistic}: the line stands at one value, on the axis of its series.`);
+            }
+        }
+        const own = series.find(s => s.id === id);
+        if (own === undefined) {
+            throw new Error(`Internal: the series "${id}" was read and not placed.`);
+        }
+        if ((own.kind === 'level' || own.kind === 'observation') && own.points?.every(p => p.y === null) === true) {
+            this.#remarks.add(`${name} is not shown: "${own.name}" has no value to take the ${statistic} of.`);
+            return undefined;
+        }
+        return defined(where, () => (statistic === 'mean' ? meanLine : medianLine)(own, name));
+    }
+
+    // Where a Reference Line stands: a number the spec writes, which `written` keeps; a date or a category across; or a
+    // column's one value. `across` is what the positions are, for a line on their axis; `undefined` where the data holds no such value.
+    #lineValue(e: JsonValue, path: string, name: string, across: AxisValues | undefined, written: string[]): ChartValue | undefined {
+        if (isJsonObject(e)) {
+            const found = this.#cell(e, path, name, across);
+            return typeof found === 'string' ? this.#category(found, name) : found;
+        }
+        if (across === 'labels') {
+            if (typeof e === 'string') {
+                return this.#category(e, name);
+            }
+            throw refuse(path, `${path} is a category's name, or the column it is read from: {"data": …, "column": …}.`);
+        }
+        if (across === 'dates') {
+            const day = typeof e === 'string' ? isoDayNumber(e) : undefined;
+            if (day === undefined) {
+                throw refuse(path, `${path} is a date, such as "2026-07-01", or the column it is read from: {"data": …, "column": …}.`);
+            }
+            return day;
+        }
+        if (!(e instanceof JsonNumber) || !Number.isFinite(e.double)) {
+            throw refuse(path, `${path} is a number, or the column it is read from: {"data": …, "column": …}.`);
+        }
+        written.push(roundTrip(e.double));
+        return e.double;
+    }
+
+    #category(label: string, name: string): number | undefined {
+        const at = this.#labelIndex.get(label);
+        if (at === undefined) {
+            this.#remarks.add(`${name} is not shown: no point stands at "${label}".`);
+        }
+        return at;
+    }
+
+    // The one value a column holds in the rows meant: a category as its text; `undefined` where no row holds one.
+    #cell(e: JsonObject, path: string, name: string, across: AxisValues | undefined): ChartValue | string | undefined {
+        known(e, path, cellKeys);
+        const handle = requiredString(e, 'data', path, 'the Data Handle of the table the value is read from');
+        const table = this.#table(handle, `${path}.data`);
+        const column = requiredColumn(e, 'column', path, handle, table);
+        const whereElement = jsonMember(e, 'where');
+        let where: { readonly column: string; readonly equals: string } | undefined;
+        if (whereElement !== undefined) {
+            const at = `${path}.where`;
+            if (!isJsonObject(whereElement)) {
+                throw refuse(at, `${at} is a JSON object: a column, and what it equals in the rows meant.`);
+            }
+            known(whereElement, at, whereKeys);
+            const own = requiredColumn(whereElement, 'column', at, handle, table);
+            const equals = jsonMember(whereElement, 'equals');
+            if (typeof equals !== 'string' && typeof equals !== 'boolean') {
+                throw refuse(`${at}.equals`, `${at}.equals is text, or true or false: a number the column holds is written as text, such as "1", and a date as "2026-07-01".`);
+            }
+            where = { column: own, equals: typeof equals === 'string' ? equals : cellText(equals) };
+        }
+        const found = new Map<number | string, ChartValue | string>();
+        for (let r = 0; r < table.rowCount; r++) {
+            if (where !== undefined && whereText(cell(table, where.column, r, handle)) !== where.equals) {
+                continue;
+            }
+            const value = cell(table, column, r, handle);
+            if (value === null) {
+                continue;
+            }
+            const read = across === 'labels' && typeof value === 'string' ? value
+                : across === undefined ? valueOf(value, `${path}.column`, handle, r) : this.#position(value, across, `${path}.column`, handle, r);
+            if (read !== null) {
+                found.set(typeof read === 'string' ? read : toNumber(read), read);
+            }
+        }
+        const rows = where === undefined ? '' : ` where "${where.column}" is "${where.equals}"`;
+        if (found.size > 1) {
+            throw refuse(`${path}.column`, `${path}.column: "${column}" of "${handle}" holds ${String(found.size)} values${rows}, and a line stands at one: ${
+                where === undefined ? 'say in where which rows are meant' : 'name a column in where that tells the row apart'}.`);
+        }
+        const [only] = found.values();
+        if (only === undefined) {
+            this.#remarks.add(`${name} is not shown: "${column}" of "${handle}" holds no value${rows}.`);
+        }
+        return only;
     }
 
     // A 3D surface (ADR-0274): a grid its rows lie on, or the Consumer's triangles over keyed nodes (ADR-0311);
@@ -972,6 +1150,22 @@ function columnText(value: unknown): string {
     return asDecimal(value) !== undefined && text.includes('.') ? text.replace(/\.?0+$/u, '') : text;
 }
 
+// A value as a `where` names it: a date as its day, and any other as a `forecast` names it.
+function whereText(value: unknown): string {
+    const date = temporalDate(value);
+    return date === undefined || date.ticks % ticksPerDay !== 0n ? columnText(value) : isoDate(dateOf(Number(date.ticks / ticksPerDay)));
+}
+
+// The day number of a date written `2026-07-01`, or `undefined` where the text is no such date.
+function isoDayNumber(text: string): number | undefined {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(text);
+    if (match === null || match[1] === '0000') {
+        return undefined;
+    }
+    const day = dayNumber(Number(match[1]), Number(match[2]), Number(match[3]));
+    return isoDate(dateOf(day)) === text ? day : undefined;
+}
+
 // The Forecast Parts of a series drawn from these rows (ADR-0812): the rows after one another whose values are one thing.
 function forecastParts(positions: readonly number[], rows: Iterable<number>, expected: readonly (string | undefined)[]): readonly ForecastPart[] {
     const parts: ForecastPart[] = [];
@@ -1457,7 +1651,8 @@ function known(o: JsonObject, path: string, keys: readonly string[]): void {
         if (!keys.includes(name)) {
             const at = path === '' ? name : `${path}.${name}`;
             const value = jsonMember(o, name);
-            const numbers = value instanceof JsonNumber || isJsonArray(value) ? ' a spec holds no numbers, only the columns they are read from;' : '';
+            // A Reference Line's own places take a number the spec writes (ADR-0814), so there the sentence would send an AI the wrong way.
+            const numbers = !path.startsWith('referenceLines[') && (value instanceof JsonNumber || isJsonArray(value)) ? ' a spec holds no values of the data, only the columns they are read from;' : '';
             throw refuse(at, `${at} is not part of a Chart Spec:${numbers} ${path === '' ? 'a spec' : path} takes ${keys.join(', ')}.`);
         }
     }

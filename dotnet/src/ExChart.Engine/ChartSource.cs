@@ -222,6 +222,17 @@ public static class ChartSource
             var (data, x, y) = (Text("data"), Text("x"), Text("y"));
             asked.Add((data, x, y));
         }
+        if (root.TryGetProperty("referenceLines", out var lines) && lines.ValueKind == JsonValueKind.Array)
+        {
+            i = 0;
+            foreach (var l in lines.EnumerateArray())
+            {
+                foreach (var key in l.ValueKind == JsonValueKind.Object ? ChartSpec.LineEnds : [])
+                    if (l.TryGetProperty(key, out var e) && e.ValueKind == JsonValueKind.Object)
+                        throw new ChartSpecRefusedException($"referenceLines[{i}].{key}", $"referenceLines[{i}].{key} is read from every row of its data, and a Chart Source answers only the points of a line it keeps: write the value itself.");
+                i++;
+            }
+        }
         return (values == "dates" ? AxisValues.Dates : AxisValues.Numbers, asked);
     }
 }

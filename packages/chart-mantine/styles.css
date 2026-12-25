@@ -14,6 +14,8 @@
     --ex-chart-text: var(--mantine-color-text);
     --ex-chart-background: var(--mantine-color-body);
     --ex-chart-error: var(--mantine-color-error);
+    --ex-chart-negative: var(--mantine-color-error);
+    --ex-chart-positive: var(--mantine-color-success);
 }
 
 /* The toolbar and Chart Filters, above the plot. */

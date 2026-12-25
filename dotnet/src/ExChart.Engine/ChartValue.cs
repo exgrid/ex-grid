@@ -42,6 +42,9 @@ public readonly record struct ChartValue
     /// <summary>A value handed in as a <see cref="double"/>.</summary>
     public static implicit operator ChartValue(double value) => Of(value);
 
+    /// <summary>A whole number, such as a limit of 5 or a <see cref="DateOnly.DayNumber"/>, kept exactly.</summary>
+    public static implicit operator ChartValue(int value) => Of((decimal)value);
+
     /// <summary>The value written invariantly, with every digit it was handed in with.</summary>
     public string ToInvariantString() =>
         IsDecimal ? _decimal.ToString(CultureInfo.InvariantCulture) : _double.ToString("R", CultureInfo.InvariantCulture);
