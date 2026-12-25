@@ -1088,7 +1088,7 @@ function run(given: Json | undefined, what: string): number[] {
 }
 
 function axis(given: Json | undefined): ChartAxisOptions {
-    const e = allow(given, 'an axis', ['values', 'title', 'scale', 'labels', 'groups', 'named', 'daysPerYear', 'packed', 'down', 'binWidth', 'opens', 'periods', 'navigator', 'formatCode']);
+    const e = allow(given, 'an axis', ['values', 'title', 'scale', 'labels', 'groups', 'named', 'daysPerYear', 'packed', 'down', 'binWidth', 'opens', 'periods', 'navigator', 'crosshair', 'formatCode']);
     return {
         values: oneOf(e['values'], ['dates', 'numbers', 'labels'], 'AxisValues'),
         ...optionalPart('title', optional(e, 'title', v => string(v, 'title'))),
@@ -1106,6 +1106,7 @@ function axis(given: Json | undefined): ChartAxisOptions {
         ...optionalPart('opens', optional(e, 'opens', v => list(v, 'opens').map(number))),
         ...optionalPart('periods', optional(e, 'periods', v => list(v, 'periods').map(periodChoice))),
         ...optionalPart('navigator', optional(e, 'navigator', v => boolean(v, 'navigator'))),
+        ...optionalPart('crosshair', optional(e, 'crosshair', v => boolean(v, 'crosshair'))),
         ...optionalPart('formatCode', optional(e, 'formatCode', v => string(v, 'formatCode'))),
     };
 }

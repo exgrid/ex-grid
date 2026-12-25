@@ -102,6 +102,7 @@ export type ChangeWords = Readonly<Record<ChangeKeyEntry['role'], string>>;
 export interface ChartAxis {
     readonly binWidth?: number;
     readonly clock: AxisClock;
+    readonly crosshair: boolean;
     readonly daysPerYear: number;
     readonly down: boolean;
     readonly effectiveScale: AxisScale;
@@ -123,6 +124,7 @@ export interface ChartAxis {
 // @public
 export interface ChartAxisOptions {
     readonly binWidth?: number;
+    readonly crosshair?: boolean;
     readonly daysPerYear?: number;
     readonly down?: boolean;
     readonly format?: (position: number) => string;

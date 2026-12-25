@@ -1261,6 +1261,10 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
         "navigator": {
           "type": "boolean",
           "description": "Draws the whole small under the chart, with a frame round the part shown that the reader drags: for a long series. Hand in all the rows."
+        },
+        "crosshair": {
+          "type": "boolean",
+          "description": "Writes on the axes the value and the position under the pointer, with a line across at its height: where levels are compared, as of prices, rates and spreads."
         }
       }
     },

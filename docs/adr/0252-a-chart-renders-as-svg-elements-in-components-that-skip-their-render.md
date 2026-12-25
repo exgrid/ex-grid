@@ -23,6 +23,8 @@ as it diffs HTML:
   at (ADR-0255 reports it), not prewritten for every date (1,618 of 1,875 nodes at 67 dates).
 - *(2026-12-24, [ADR-0931](./0931-the-series-the-user-points-at-stands-out-from-the-others.md))* **A series picked out is a class on the others**, put on and taken off their
   groups as the pointer comes onto a line and leaves it. No path is written again, and the elements stay the ones they were.
+- *(2026-12-24, [ADR-0818](./0818-a-crosshair-writes-the-pointers-place-on-the-axes-as-finely-as-a-pixel-tells-it.md))* **The Crosshair is drawn with the guide**, in the one part a move of the pointer
+  writes again: at most two lines and three boxes, whatever the chart holds.
 - **`MarkupString` is not used for drawing.**
 
 Bounded by decimation (ADR-0254), a series' path holds about two points per pixel of the plot's

@@ -80,6 +80,12 @@ public sealed record ChartAxis
     public bool Navigator { get; init; }
 
     /// <summary>
+    /// Whether the pointer's place is written on the axes (ADR-0818): a level line at its height, with the value there in a box over the ticks of each vertical
+    /// axis, and its position in one under the guide, as finely as a pixel tells them. False by default. Refused over a heat map and circles.
+    /// </summary>
+    public bool Crosshair { get; init; }
+
+    /// <summary>
     /// Writes a position, as the column the positions came from writes it (ADR-0250). Null writes a
     /// date as <c>yyyy-MM-dd</c>, a label as itself, a named position by its name and a number
     /// invariantly.
@@ -255,6 +261,13 @@ public sealed record ChartAxis
         !navigator ? null
         : down ? "A Navigator lies under the plots, and these positions run down their side."
         : round is not null ? "A Navigator narrows an axis, and circles have none."
+        : null;
+
+    // Why this axis takes no Crosshair (ADR-0818), or null where it does or asks for none.
+    internal static string? CrosshairRefusal(bool crosshair, RoundShape? round, HeatMap? heat) =>
+        !crosshair ? null
+        : round is not null ? "A Crosshair is read against axes, and circles have none."
+        : heat is not null ? "A Crosshair is read against an axis of values, and the values of a heat map are colours."
         : null;
 
     /// <summary>The scale, defaults applied.</summary>

@@ -51,6 +51,8 @@ export interface WireAxis {
     readonly periods: readonly ChartPeriodChoice[];
     /** Whether a Navigator stands under the plots (ADR-0934). */
     readonly navigator: boolean;
+    /** Whether the pointer's place is written on the axes (ADR-0818). */
+    readonly crosshair: boolean;
     /** How wide the bins are that it is divided into; null for none (ADR-0903). */
     readonly binWidth: number | null;
     /** The Excel format code its positions are written by, which the Script Core reads as C# does (ADR-0420). */
@@ -478,6 +480,7 @@ export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScri
             opens: wire.axis.opens,
             periods: wire.axis.periods,
             navigator: wire.axis.navigator,
+            crosshair: wire.axis.crosshair,
             ...(wire.axis.binWidth === null ? {} : { binWidth: wire.axis.binWidth }),
             ...(wire.axis.formatCode === null ? {} : { formatCode: wire.axis.formatCode }),
             ...(wire.axis.formatScript === null ? {} : { format: writerBy(calls, wire.axis.formatScript, 'the position') }),

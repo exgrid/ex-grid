@@ -335,6 +335,14 @@
 .ex-chart-hidden { opacity: 0.38; }
 
 .ex-chart-guide-line { stroke: var(--_ex-chart-guide); stroke-width: 1; }
+/* The pointer's place on the axes (ADR-0818): the level dashed, apart from the lines the data draw, and what is written over the ticks in a tag of the text's colour. */
+.ex-chart-crosshair { pointer-events: none; }
+.ex-chart-crosshair-line { stroke: var(--_ex-chart-guide); stroke-width: 1; stroke-dasharray: 4 3; }
+/* Over every tick's label the box stands on a part of, since a label cut short reads as more of what is in the box, and under the box: a theme's text, which it is filled
+   with, may let through what is under it, as MudBlazor's does. */
+.ex-chart-crosshair-ground { fill: var(--_ex-chart-background); }
+.ex-chart-crosshair-box { fill: var(--_ex-chart-text); }
+.ex-chart-crosshair-text { fill: var(--_ex-chart-background); }
 .ex-chart-dot { fill: currentColor; stroke: var(--_ex-chart-background); stroke-width: 1.5; }
 .ex-chart-band { fill: var(--_ex-chart-band); }
 

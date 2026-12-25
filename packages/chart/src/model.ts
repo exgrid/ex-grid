@@ -359,6 +359,11 @@ export interface ChartAxisOptions {
      * default. Refused where the positions run down the side, and over circles.
      */
     readonly navigator?: boolean;
+    /**
+     * Whether the pointer's place is written on the axes (ADR-0818): a level line at its height, with the value there in a box over the ticks of each vertical
+     * axis, and its position in one under the guide, as finely as a pixel tells them. `false` by default. Refused over a heat map and circles.
+     */
+    readonly crosshair?: boolean;
     /** Writes a position, as the column the positions came from writes it (ADR-0250). */
     readonly format?: (position: number) => string;
     /**
@@ -397,6 +402,8 @@ export interface ChartAxis {
     readonly periods: readonly ChartPeriodChoice[];
     /** Whether a Navigator stands under the plots (ADR-0934). */
     readonly navigator: boolean;
+    /** Whether the pointer's place is written on the axes (ADR-0818). */
+    readonly crosshair: boolean;
     /** The Consumer's writer of a position, if any. */
     readonly format?: (position: number) => string;
     /** The format code that writes its positions, if any (ADR-0420). */

@@ -142,6 +142,8 @@ public sealed record ChartDefinition
     {
         if (ChartAxis.NavigatorRefusal(Axis.Navigator, Axis.Down, Round) is { } unnarrowed)
             throw new ChartRefusedException(unnarrowed);
+        if (ChartAxis.CrosshairRefusal(Axis.Crosshair, Round, HeatMap) is { } unread)
+            throw new ChartRefusedException(unread);
         if (Round is { } shape && Engine.Round.Refusal(shape, Axis, Series, ReferenceLines, EventMarks) is { } unround)
             throw new ChartRefusedException(unround);
         if (HeatMap is { } heat && HeatMaps.Refusal(heat, Axis, Series, ReferenceLines, EventMarks, Round) is { } refusal)

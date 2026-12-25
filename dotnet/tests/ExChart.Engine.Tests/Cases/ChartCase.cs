@@ -582,7 +582,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
 
     private static ChartAxis Axis(JsonElement e)
     {
-        Allow(e, "an axis", "values", "title", "scale", "labels", "groups", "named", "daysPerYear", "packed", "down", "binWidth", "opens", "periods", "navigator", "formatCode");
+        Allow(e, "an axis", "values", "title", "scale", "labels", "groups", "named", "daysPerYear", "packed", "down", "binWidth", "opens", "periods", "navigator", "crosshair", "formatCode");
         var axis = new ChartAxis { Values = Enum<AxisValues>(e.GetProperty("values")) };
         if (e.TryGetProperty("title", out var title)) axis = axis with { Title = title.GetString()! };
         if (e.TryGetProperty("scale", out var scale)) axis = axis with { Scale = Enum<AxisScale>(scale) };
@@ -594,6 +594,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         if (e.TryGetProperty("down", out var down)) axis = axis with { Down = down.GetBoolean() };
         if (e.TryGetProperty("binWidth", out var bin)) axis = axis with { BinWidth = Number(bin) };
         if (e.TryGetProperty("navigator", out var navigator)) axis = axis with { Navigator = navigator.GetBoolean() };
+        if (e.TryGetProperty("crosshair", out var crosshair)) axis = axis with { Crosshair = crosshair.GetBoolean() };
         if (e.TryGetProperty("periods", out var periods)) axis = axis with { Periods = [.. periods.EnumerateArray().Select(p => ChartPeriod.Parse(p.GetString()!))] };
         if (e.TryGetProperty("opens", out var opens)) axis = axis with { Opens = [.. opens.EnumerateArray().Select(at => at.GetInt32())] };
         if (e.TryGetProperty("formatCode", out var code)) axis = axis with { FormatCode = code.GetString()! };

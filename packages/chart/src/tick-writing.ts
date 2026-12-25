@@ -80,6 +80,11 @@ export function writeWithin(value: number, span: number, code?: string): string 
     return writeTick(value, { places: span > 0 ? Math.min(own, 2 - powerOf(span)) : own, power: powerOf(value) }, code);
 }
 
+/** A value read off a scale `span` long that no code writes, by the height it is drawn at: with its own decimals, to a thousandth of the span's own size at the finest (ADR-0818). */
+export function writeReadValue(value: number, span: number): string {
+    return writeTick(value, { places: Math.min(placesOf(value), 3 - powerOf(span)), power: powerOf(value) });
+}
+
 /** A value the chart worked out itself, beside one it was given, on a scale `span` long: as a plain number, to a thousandth of the span's own size at the finest. */
 export function writeComputed(value: number, span: number): string {
     return upToPlaces(value, Math.max(0, 3 - powerOf(span)));

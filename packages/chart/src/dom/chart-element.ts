@@ -16,9 +16,10 @@
 import { densityText, type DensityText, type GridDensity } from '@ex-grid/core';
 import { standsBeside } from '../bars';
 import { edgesOf } from '../bin-edges';
+import { crosshairReadings, type CrosshairPlace } from '../crosshair';
 import { ChartDefinition } from '../definition';
 import { resolveMetrics, type Box, type ChartMetrics, type ChartView } from '../metrics';
-import type { AxisScale, AxisValues, ChartAxis, ChartPeriod, ChartPeriodChoice, ChartPeriodUnit } from '../model';
+import type { AxisScale, AxisSide, AxisValues, ChartAxis, ChartPeriod, ChartPeriodChoice, ChartPeriodUnit, ChartSeries } from '../model';
 import { defined, elementAt } from '../must';
 import { roundHalfToEven, roundToDigits } from '../numbers';
 import { chartCsvWide, chartTable, type ChartTable } from '../csv';
@@ -39,7 +40,7 @@ import type { AxisStyle } from '../ticks';
 import { labelName } from '../values';
 import { zoomAxesOf, rangeIn, runOf, sharesAt, windowIn, type Stretch, type ZoomAxes, type ZoomShares, type ZoomWindow } from '../zoom';
 import { ChartSlot, checkedChartChrome, type ChartChrome, type ChartCommand, type ChartFiltersSlotContext, type ChartMenuSlotContext, type ChartToolbarSlotContext } from './chart-chrome';
-import { bandMarkup, boxRefusalMarkup, cellGuideMarkup, drawingParts, guideMarkup, sliceGuideMarkup, tooltipMarkup, type DrawingPart, type GuideDot, type TooltipPlace } from './chart-drawing';
+import { bandMarkup, boxRefusalMarkup, cellGuideMarkup, crosshairMarkup, drawingParts, guideMarkup, sliceGuideMarkup, tooltipMarkup, type DrawingPart, type GuideDot, type TooltipPlace } from './chart-drawing';
 import { fileName, mediaType, paintPng, save, screenTheme, svgFile, type ChartFileFormat } from './chart-files';
 import {
     drawsFrom, fingersAt, framed, goesOn, keyFactor, keyShare, movedAlong, pinched, pinchFrom, steppedBy, wheelRests, wheelTurn, zoomedAbout,
@@ -3589,7 +3590,45 @@ export class ChartElement {
         const scatter = this.#scene.scatter && i !== null && this.#pointedStrip === null;
         const start = scatter ? this.#markAt(i).y : this.#plotsStart;
         const end = scatter ? this.#markAt(i).y : this.#plotsEnd;
-        return { key: 'guide', markup: guideMarkup(this.#guideAt, start, end, this.#dots.map(d => ({ ...d, current: d.id === this.#current })), this.#lineHeight, this.#scene.down) };
+        const place = this.#crosshairPlace();
+        // Under the guide, whose dots stand over the level line.
+        const crosshair = place === null ? '' : crosshairMarkup(elementAt(this.#scene.panels, place.panel).plot, { x: this.#scene.scatter ? place.x : null, y: place.y },
+            crosshairReadings(this.#options.definition, this.#scene, this.#metrics, place), this.#scene.down);
+        return {
+            key: 'guide',
+            markup: crosshair + guideMarkup(this.#guideAt, start, end, this.#dots.map(d => ({ ...d, current: d.id === this.#current })), this.#lineHeight, this.#scene.down),
+        };
+    }
+
+    // Where the Crosshair stands (ADR-0818): at the position read and the pointer's height, through what is read where that is a value, or nowhere.
+    #crosshairPlace(): CrosshairPlace | null {
+        const { definition } = this.#options;
+        const scene = this.#scene;
+        const i = this.#pointerIndex;
+        if (!definition.axis.crosshair || this.#pointedStrip !== null) {
+            return null;
+        }
+        const over = this.#heldBy === 'pointer' && !this.#pressed && this.#over !== null && this.#over.panel !== stripPanel ? this.#over : null;
+        const seriesOf = (id: string): ChartSeries => defined(definition.series.find(s => s.id === id), `series "${id}"`);
+        const sideOf = (id: string): AxisSide => seriesOf(id).axis;
+        if (scene.scatter) {
+            const mark = i === null || i >= scene.marks.length || this.#pressed ? undefined : scene.marks[i];
+            if (mark !== undefined) {
+                return { panel: mark.panel, x: mark.x, position: elementAt(seriesOf(mark.seriesId).points, mark.point).x, y: mark.y, read: sideOf(mark.seriesId) };
+            }
+            return over === null ? null : { panel: over.panel, x: over.x, position: null, y: over.y, read: null };
+        }
+        if (i === null) {
+            return null;
+        }
+        const [position, x] = elementAt(scene.positions, i);
+        const at = { panel: this.#pointerPanel, x, position };
+        if (this.#held !== null && (this.#heldBy === 'keys' || this.#heldBy === 'tap')) {
+            const id = this.#current ?? this.#held.place.series;
+            const line = this.#reading?.lines.find(l => l.id === id);
+            return line === undefined || line.y === null ? { ...at, y: null, read: null } : { ...at, y: line.y, read: sideOf(line.id) };
+        }
+        return { ...at, y: over === null ? null : this.#laid(over).y, read: null };
     }
 
     #bandPart(): DrawingPart {
