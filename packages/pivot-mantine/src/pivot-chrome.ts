@@ -238,7 +238,7 @@ function MantineCalculatedField({ context }: { readonly context: PivotCalculated
         createElement('div', { role: 'group', 'aria-label': view.fieldsLabel, className: 'mantine-ex-pivot-format-rules' },
             view.fields.length === 0 ? createElement(Text<'div'>, { size, c: 'dimmed' }, view.none) : null,
             ...view.fields.map(field => createElement(Button<'button'>, {
-                key: field.name, type: 'button', size, variant: field.selected ? 'light' : 'subtle', 'aria-pressed': field.selected,
+                key: field.name, type: 'button', size, variant: field.selected ? 'light' : 'subtle', justify: 'flex-start', 'aria-pressed': field.selected,
                 className: 'mantine-ex-pivot-format-rule', onClick: () => { context.select(field.name); }, ...claimsClick,
             }, createElement('span', null, field.name, ' ', createElement('span', { className: 'mantine-ex-pivot-calculated-says' }, field.formula))))),
         createElement(TextInput, {

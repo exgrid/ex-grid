@@ -63,4 +63,6 @@ name, or `held`.
   record where the records are.
 - **A percentile**: it needs a cell's distinct values, which Median has (ADR-0880) and Level Aggregates do not send. It would be an
   Aggregation, not arithmetic over them.
-- **A calculation the user writes on the screen**: Excel's Calculated Field, which waits for its own decision.
+- **A calculation the user writes on the screen**: Excel's Calculated Field, which waits for its own decision. *(2026-12-25: it is ADR-0914's, a formula read into this
+  record's expression. For it the expression gained comparisons, `and`, `or`, `not`, `if`, `ifError`, `round`, `roundUp`, `roundDown` and
+  `int`, which an application may write too; a layout that uses one is version 9.)*

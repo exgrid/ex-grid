@@ -54,7 +54,7 @@ class ShownNames {
     }
 }
 
-const nothingTyped = '=';
+const begins = '=';
 
 /** Calculated Field…'s draft (ADR-0914). */
 export class CalculatedFieldDraft implements PanelDraft<PivotCalculatedFieldView> {
@@ -64,7 +64,7 @@ export class CalculatedFieldDraft implements PanelDraft<PivotCalculatedFieldView
     #layout: PivotLayout;
     #names: ShownNames;
     #name = '';
-    #formula = nothingTyped;
+    #formula = '';
     #view: PivotCalculatedFieldView;
 
     constructor(model: CalculatedFieldModel, handlers: PanelHandlers) {
@@ -101,13 +101,13 @@ export class CalculatedFieldDraft implements PanelDraft<PivotCalculatedFieldView
     }
 
     /** Puts a field into the formula in place of the characters from `start` to `end`, at its end where neither is given, and says
-     * where the text goes on. Nothing goes before the `=`. */
+     * where the text goes on. Nothing goes before the `=`, which a formula not begun is given. */
     insert(name: string, start: number = this.#formula.length, end: number = start): void {
         if (!this.#view.insertable.some(field => field.name === name)) throw new RangeError(`insert is handed one of the panel's fields, not '${name}'.`);
-        const text = this.#formula;
+        const text = this.#formula === '' ? begins : this.#formula;
         if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start) throw new RangeError(`insert is handed where in the formula the field goes, not ${start} to ${end}.`);
         // The box may say where the keyboard stood in a formula since made shorter.
-        const first = text.startsWith(nothingTyped) ? 1 : 0;
+        const first = text.startsWith(begins) ? 1 : 0;
         const [from, to] = [Math.max(first, Math.min(start, text.length)), Math.max(first, Math.min(end, text.length))];
         const written = pivotFormulaName(this.#names.shown(name));
         this.#formula = text.slice(0, from) + written + text.slice(to);
@@ -131,7 +131,7 @@ export class CalculatedFieldDraft implements PanelDraft<PivotCalculatedFieldView
         }
         this.#take(removeCalculatedField(this.#layout, name));
         this.#name = '';
-        this.#formula = nothingTyped;
+        this.#formula = '';
         this.#say(undefined);
     }
 
@@ -157,7 +157,7 @@ export class CalculatedFieldDraft implements PanelDraft<PivotCalculatedFieldView
     #unwritten(): boolean {
         const standing = this.#standing();
         if (standing !== undefined) return this.#stored() !== standing.formula;
-        return this.#name.trim() !== '' || !['', nothingTyped].includes(this.#formula.trim());
+        return this.#name.trim() !== '' || !['', begins].includes(this.#formula.trim());
     }
 
     // The formula as the layout holds it.
@@ -251,6 +251,9 @@ export class CalculatedFieldDraft implements PanelDraft<PivotCalculatedFieldView
     }
 }
 
+// The panel is nearly as tall as the pane, and its button stands halfway down: from there its refusal and OK would be out of sight.
+const fromTop = 'ex-pivot-popup-top';
+
 /** Calculated Field… (ADR-0914) in its frame, drawn by `mount` where a Chrome gives one. What cannot be added or deleted is
  * refused, the sentence said in the panel. */
 export function calculatedFieldPanel(document: Document, model: CalculatedFieldModel, handlers: PanelHandlers, mount?: PivotChromeSlot<PivotCalculatedFieldSlotContext>): PivotPanel {
@@ -258,16 +261,19 @@ export function calculatedFieldPanel(document: Document, model: CalculatedFieldM
     const draft = new CalculatedFieldDraft(model, handlers);
     const name = words.word('calculated-field-title');
     if (mount !== undefined) {
-        return slottedPanel(document, name, 'field-list', 'calculatedField', mount, draft, handlers.cancel, words, input => ({
+        const slotted = slottedPanel(document, name, 'field-list', 'calculatedField', mount, draft, handlers.cancel, words, input => ({
             select: input((field: string) => { draft.select(field); }),
             setName: input((typed: string) => { draft.setName(typed); }),
             setFormula: input((typed: string) => { draft.setFormula(typed); }),
             insert: input((field: string, start?: number, end?: number) => { draft.insert(field, start, end); }),
             press: input((command: PivotCalculatedFieldCommandId) => { draft.press(command); }),
         }));
+        slotted.element.classList.add(fromTop);
+        return slotted;
     }
     const frame = popupFrame(document, 'field-list', 'dialog', handlers.cancel);
     frame.setAttribute('aria-label', name);
+    frame.classList.add(fromTop);
     const panel = element(document, 'div', 'ex-pivot-panel ex-pivot-calculated-panel');
     const { view } = draft;
     const title = element(document, 'div', 'ex-pivot-panel-title');

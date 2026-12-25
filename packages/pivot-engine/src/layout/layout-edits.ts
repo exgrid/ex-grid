@@ -282,7 +282,7 @@ function ringsBack(fields: readonly PivotCalculatedField[], name: string): boole
 }
 
 /** The layout with the calculated field, in the place of the one of its name where there is one: a Value Field of it then
- * computes the new formula. Refused by name where {@link calculatedFieldProblem} finds a problem is the caller's to ask. */
+ * computes the new formula. Refused by name where {@link pivotCalculatedFieldProblem} finds a problem is the caller's to ask. */
 export function setCalculatedField(layout: PivotLayout, field: PivotCalculatedField): PivotLayout {
     const held = layout.calculatedFields ?? []; // oxlint-disable-line ex-grid/no-stand-in-default -- a layout with none has none to keep
     const at = held.findIndex(each => each.name === field.name);

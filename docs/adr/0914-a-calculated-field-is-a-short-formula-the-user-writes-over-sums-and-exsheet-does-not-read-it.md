@@ -69,7 +69,8 @@ name, and so is one that comes to over 1,000 parts, or nests over 32 deep.
 ## What the user sees
 
 **Calculated Field…** stands in the field list, beside the fields, in every Pivot Chrome. Its panel lists the ones there are, and has a
-name, a formula, and the fields to put into it with a press. Add adds one and places it in Values; Modify changes a formula; Delete
+name, a formula, and the fields to put into it with a press. The panel's changes are kept until OK, which takes what is
+typed and not yet added too; Cancel drops them. Add adds one and places it in Values; Modify changes a formula; Delete
 takes one away with the Value Fields that show it. One that another formula reads is not deleted, and the panel names the other.
 
 An application that wants none says `showCalculatedFields` false (`ShowCalculatedFields`): the panel is then not offered, and a layout

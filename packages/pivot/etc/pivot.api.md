@@ -42,6 +42,49 @@ export function createPivot(element: HTMLElement, options: PivotViewOptions): Pi
 export type PivotAggregationChoice = PivotAggregation | `custom:${string}` | 'held';
 
 // @public
+export type PivotCalculatedFieldCommandId = 'add' | 'modify' | 'delete';
+
+// @public
+export interface PivotCalculatedFieldSlotContext extends PivotPanelSlotContext {
+    readonly insert: (name: string, start?: number, end?: number) => void;
+    readonly press: (command: PivotCalculatedFieldCommandId) => void;
+    readonly select: (name: string) => void;
+    readonly setFormula: (formula: string) => void;
+    readonly setName: (name: string) => void;
+    readonly view: () => PivotCalculatedFieldView;
+}
+
+// @public
+export interface PivotCalculatedFieldView {
+    readonly caret?: number;
+    readonly commands: readonly {
+        readonly id: PivotCalculatedFieldCommandId;
+        readonly label: string;
+        readonly enabled: boolean;
+    }[];
+    readonly fields: readonly {
+        readonly name: string;
+        readonly formula: string;
+        readonly selected: boolean;
+    }[];
+    readonly fieldsLabel: string;
+    readonly formula: string;
+    readonly formulaLabel: string;
+    readonly insertable: readonly {
+        readonly name: string;
+        readonly label: string;
+        readonly insertLabel: string;
+    }[];
+    readonly insertLabel: string;
+    readonly name: string;
+    readonly nameLabel: string;
+    readonly none: string;
+    readonly note: string;
+    readonly refusal?: string;
+    readonly title: string;
+}
+
+// @public
 export interface PivotCellItems {
     readonly column: readonly PivotFieldItem[];
     readonly row: readonly PivotFieldItem[];
@@ -57,6 +100,7 @@ export interface PivotChoice<T> {
 
 // @public
 export interface PivotChrome {
+    readonly calculatedField?: PivotChromeSlot<PivotCalculatedFieldSlotContext>;
     readonly conditionalFormats?: PivotChromeSlot<PivotConditionalFormatsSlotContext>;
     readonly detailsDialog?: PivotChromeSlot<PivotDetailsDialogSlotContext>;
     readonly detailsTabs?: PivotChromeSlot<PivotDetailsTabsSlotContext>;
@@ -268,6 +312,7 @@ export interface PivotFieldListSlotContext extends PivotStandingSlotContext<Pivo
     readonly setSearch: (text: string) => void;
     readonly startDrag: (event: DragEvent, subject: PivotDragSubject) => void;
     readonly toggle: (field: string) => void;
+    readonly toggleCalculatedField: () => void;
     readonly toggleFolder: (key: string) => void;
     readonly update: () => void;
 }
@@ -275,6 +320,10 @@ export interface PivotFieldListSlotContext extends PivotStandingSlotContext<Pivo
 // @public
 export interface PivotFieldListView {
     readonly areas: readonly PivotFieldListAreaView[];
+    readonly calculatedField?: {
+        readonly label: string;
+        readonly open: boolean;
+    };
     readonly chooseCaption: string;
     readonly defer: {
         readonly label: string;
@@ -741,6 +790,7 @@ export interface PivotViewOptions {
     readonly redrawInterval?: number;
     readonly rowHeight?: number;
     readonly savedReports?: readonly PivotSavedReport[];
+    readonly showCalculatedFields?: boolean;
     readonly showFieldList?: boolean;
     readonly showHeaderDropdowns?: boolean;
     readonly showSelectionSummary?: boolean;
