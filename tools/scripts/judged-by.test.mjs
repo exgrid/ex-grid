@@ -4,10 +4,13 @@
 // merges a pull request as soon as its run and those in front of it are green. GitHub's merges a stack in one go, which
 // is the easier of the two for the rule, and nothing here leans on it.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
 import vm from 'node:vm';
-import { groupOf, HOSTS, LEFT, lookAtPull, lookInQueue, REPEATS, repeatedUpTo, repeatsPassed, waitForTop } from './judged-by.mjs';
+import { conflictsOf, groupOf, HOSTS, LEFT, lookAtPull, lookInQueue, REPEATS, repeatedUpTo, repeatsPassed, waitForTop } from './judged-by.mjs';
 
 const UNFINISHED = 5; // the groups GitHub has under way at once, by main's ruleset
 
@@ -29,6 +32,7 @@ function randomOf(seed) {
  * @property {Array<[number, number]>} joins when it joins the queue, in seconds, and up to which pull request of it
  * @property {number[]} [judged] the pull requests that a run found green on their own branches, main being where it is
  * @property {number} [breaks] the one that turns every tree it is in red
+ * @property {number} [conflicts] the one that does not merge on what is in front of it in the queue
  * @property {[number, number]} [out] when a user takes one out of the queue, and which
  * @param {Stack[]} stacks @param {number} seed how long everything takes
  */
@@ -45,10 +49,11 @@ async function queueOf(stacks, seed) {
     const runs = new Map(); // by a group's commit
     const judged = new Set(); // the trees that a run found green, each as the pull requests in it
     const broken = [];
+    const conflicting = [];
     let queue = [];
     let main = { sha: 'main', tree: '' };
     let commits = 0;
-    const result = { judging: 0, merged: [], unjudged: [] };
+    const result = { judging: 0, merged: [], unjudged: [], said: [], emptied: 0 };
 
     const answer = async (value) => {
         await delay(0.1, 1.5);
@@ -60,12 +65,28 @@ async function queueOf(stacks, seed) {
         groups: () => answer(() => queue.filter((group) => runs.has(group.sha)).map((group) => ({ ...group }))),
         run: (sha) => answer(() => (runs.has(sha) ? { ...runs.get(sha) } : null)),
         judged: (tree) => answer(() => (judged.has(tree) ? 'run' : null)),
+        // Asked of any other than the one it stands on, it says nothing, and the queue here would stand still.
+        conflicts: (_, under, above) => answer(() => (under === above - 1 && conflicting.includes(above) ? ['a file'] : null)),
     };
 
-    /** New commits for the groups from this place on, over what is in front of them now. */
+    /**
+     * New commits for the groups from this place on, over what is in front of them now. One that conflicts gets none, nor
+     * do those that stand on it: GitHub keeps them in the queue, says nothing, and builds the next one that merges.
+     */
     const build = (from) => {
-        queue = queue.slice(0, from).concat(queue.slice(from).map(({ number }) => ({ number, sha: `commit ${++commits}` })));
-        queue.forEach((group, i) => Object.assign(group, i === 0 ? { parent: main.sha, tree: `${main.tree} ${group.number}` } : { parent: queue[i - 1].sha, tree: `${queue[i - 1].tree} ${group.number}` }));
+        /** @param {number} number @returns {boolean} */
+        const merges = (number) => {
+            if (conflicting.includes(number)) return false;
+            const { base } = pulls.find((pull) => pull.number === number);
+            return base === 'main' || merges(pulls.find((pull) => pull.branch === base).number);
+        };
+        const before = queue.slice(0, from);
+        let front = before.findLast((group) => group.sha !== null) ?? main;
+        queue = before.concat(queue.slice(from).map(({ number }) => {
+            if (!merges(number)) return { number, sha: null };
+            front = { number, parent: front.sha, sha: `commit ${++commits}`, tree: `${front.tree} ${number}` };
+            return front;
+        }));
     };
     const join = (numbers) => {
         for (const number of numbers) joined.set(number, time());
@@ -99,6 +120,7 @@ async function queueOf(stacks, seed) {
             // It throws where the job would end red.
             const [end] = await Promise.allSettled([waitForTop(github, own, pause)]);
             green = end.status === 'fulfilled';
+            if (end.status === 'rejected') result.said.push(end.reason.message);
         }
         Object.assign(run, { status: 'completed', conclusion: green ? 'success' : 'failure' });
     };
@@ -106,6 +128,8 @@ async function queueOf(stacks, seed) {
     const turn = () => {
         const red = queue.find((group) => state(group) === 'failure');
         if (red !== undefined) takeOut(red.number);
+        // Once nothing is in front of it.
+        if (queue[0]?.sha === null) takeOut(queue[0].number);
         while (queue.length > 0 && state(queue[0]) === 'success') {
             const [group] = queue.splice(0, 1);
             const pull = pulls.find((other) => other.number === group.number);
@@ -117,14 +141,15 @@ async function queueOf(stacks, seed) {
             if (![...judged].some((tree) => `${tree} `.startsWith(`${main.tree} `))) result.unjudged.push(group.number);
         }
         const free = UNFINISHED - queue.filter((group) => state(group) === null).length;
-        for (const group of queue.filter((other) => !runs.has(other.sha)).slice(0, Math.max(free, 0))) void start(group);
+        for (const group of queue.filter((other) => other.sha !== null && !runs.has(other.sha)).slice(0, Math.max(free, 0))) void start(group);
     };
 
     const acts = [];
-    for (const { height, joins, judged: before = [], breaks, out } of stacks) {
+    for (const { height, joins, judged: before = [], breaks, conflicts, out } of stacks) {
         const numbers = Array.from({ length: height }, (_, i) => pulls.length + i + 1);
         for (const number of numbers) pulls.push({ number, branch: `of ${number}`, base: number === numbers[0] ? 'main' : `of ${number - 1}`, open: true });
         if (breaks !== undefined) broken.push(numbers[breaks - 1]);
+        if (conflicts !== undefined) conflicting.push(numbers[conflicts - 1]);
         for (const top of before) if (breaks === undefined || top < breaks) judged.add(` ${numbers.slice(0, top).join(' ')}`);
         for (const [i, [at, upTo]] of joins.entries()) {
             const from = i === 0 ? 0 : joins[i - 1][1];
@@ -140,6 +165,7 @@ async function queueOf(stacks, seed) {
     const last = Math.max(...acts.map(({ at }) => at));
     const turns = async () => {
         for (; clock.now <= last || queue.length > 0; await delay(3)) turn();
+        result.emptied = clock.now;
         // Longer than any run judges: one that is still under way waits for what does not come.
         await delay(1000);
         clock.over = true;
@@ -177,6 +203,47 @@ await test('ADR-0920: nothing of a stack reaches main where its top is red', asy
     assert.deepEqual([red.merged, red.judging], [[], 1]);
 });
 
+await test('ADR-0920: a stack of which one conflicts with what is in front of it is red at once, and says which one and where', async () => {
+    // As #691 to #799 stood in the queue on 2026-12-25, the fourteenth conflicting, alone and with #803 behind them.
+    for (let seed = 1; seed <= 20; seed++) {
+        for (const behind of [[], [{ height: 1, joins: [[66, 1]] }]]) {
+            const queue = await queueOf([{ height: 17, joins: [[0, 17]], conflicts: 14 }, ...behind], seed);
+            assert.deepEqual(queue.merged, behind.map(() => 18));
+            assert.match(queue.said[0], /^#14 conflicts with what is in front of it in the queue, in a file\./);
+            if (behind.length === 0) assert.ok(queue.emptied < 600, `after ${queue.emptied} seconds`);
+        }
+    }
+});
+
+await test('ADR-0920: whether a pull request merges is asked of git as the queue asks it: what it changes over the one under it', () => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'judged-by-'));
+    /** @param {string[]} args */
+    const git = (...args) => execFileSync('git', ['-C', folder, '-c', 'user.name=x', '-c', 'user.email=x@localhost', '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf8' }).trim();
+    /** @param {string} name @param {string} from @param {Record<string, string>} files */
+    const commit = (name, from, files) => {
+        git('checkout', '--quiet', ...(from === '' ? ['--orphan', name] : ['-b', name, from]));
+        for (const [file, text] of Object.entries(files)) fs.writeFileSync(path.join(folder, file), text);
+        git('add', '.');
+        git('commit', '--quiet', '--message', name);
+        return git('rev-parse', 'HEAD');
+    };
+    try {
+        git('init', '--quiet');
+        const start = commit('start', '', { 'a.md': 'one\ntwo\n', 'b.md': 'one\n' });
+        const under = commit('under', start, { 'a.md': 'first\ntwo\n' });
+        const above = commit('above', under, { 'a.md': 'the first\ntwo\n' });
+        // What the queue has in front of `above`: the one under it as one commit, on a main that changed something else, and
+        // on one that changed what `above` changes.
+        assert.deepEqual(conflictsOf(commit('beside', start, { 'a.md': 'first\ntwo\n', 'b.md': 'two\n' }), under, above, folder), null);
+        const across = commit('across', start, { 'a.md': 'first of all\ntwo\n', 'b.md': 'two\n' });
+        assert.deepEqual(conflictsOf(across, under, above, folder), ['a.md']);
+        // One that git does not have is not one that conflicts, nor one that merges.
+        assert.throws(() => conflictsOf(across, under, 'f'.repeat(40), folder), /^Error: git cannot merge f{40} on /);
+    } finally {
+        fs.rmSync(folder, { recursive: true });
+    }
+});
+
 await test('ADR-0920: where one of a stack is taken out, those under it reach main only if one of them was judged for all', async () => {
     for (const [height, out] of [[2, 2], [12, 6], [12, 9], [12, 12]]) {
         for (let at = 10; at < 400; at += 10) {
@@ -197,6 +264,7 @@ await test('ADR-0920: whatever joins the queue and leaves it, nothing reaches ma
             const stack = { height, joins: [[at, height]], judged: random() < 0.5 ? [1, height] : [] };
             if (random() < 0.4) stack.joins = [[at, some(height)], [at + random() * 900, height]];
             if (random() < 0.3) stack.breaks = some(height);
+            if (random() < 0.2) stack.conflicts = some(height);
             if (random() < 0.2) stack.out = [at + random() * 900, some(height)];
             return stack;
         });

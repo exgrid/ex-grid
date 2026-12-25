@@ -192,6 +192,14 @@ the top is said by `tools/scripts/judged-by.mjs`, in the first job of each run.
   two times that GitHub wrote down and never moves, when a pull request joined the queue and when a group's run began
   (the spine's sixth rule). `tools/scripts/judged-by.test.mjs` runs the rule in a made-up queue, where stacks join
   whole and in parts, are red, and lose a pull request on the way.
+- **Where one of a stack conflicts with what is in front of it, the lowest says so.** GitHub builds no group for that one,
+  nor for those that stand on it. It keeps them all in the queue, says nothing, and builds what was queued behind the
+  stack in their place. That stopped a stack of seventeen twice on 2026-12-25 (#691 to #799): #802 had reached `main` in
+  the minute the stack was queued, and #796 changes the same line. The first time the lowest found #803 where #796
+  belonged and asked for the stack to be queued again as it was; the second time it waited for a top that could not come,
+  and would have for three hours. So where the next of its stack has no group, the lowest merges it as the queue does,
+  what it changes over the one under it (`git merge-tree`, which makes the same tree as each of the thirteen groups
+  GitHub had built of that stack). Where that conflicts, its check is red and names the pull request and the files.
 - **What it gives up.** A commit of `main` from inside a stack has passed nothing by itself, not even a build, which a
   `git bisect` may meet; and a red at the top does not say which pull request caused it. Each was judged on its own while
   it was the top, where it was pushed before the next one stood on it. The train had this rule (ADR-0690: ready pull
