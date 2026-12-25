@@ -171,8 +171,8 @@ nix develop -c bash -c 'cd dotnet && dotnet test ExGrid.slnx'
 **CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml),
 [ADR-0041](docs/adr/0041-ci-runs-every-layer-and-layer-three-gates-on-linux.md)) runs all
 three on every push to `main` and on every pull request. Layer 3 runs
-on Linux, headed under xvfb, on the runner's installed Chrome and Edge, against the React host and
-both Blazor hosts. The soak and ST-1 at 10⁶ rows run weekly, or on demand from the Actions tab.
+on Linux, headed under xvfb, on the runner's installed Chrome, against the React host and
+both Blazor hosts; Edge runs it every day, in [`hunt.yml`](.github/workflows/hunt.yml), and before a release. The soak and ST-1 at 10⁶ rows run weekly, or on demand from the Actions tab.
 A run on a tree an earlier run judged green judges nothing and names that run
 ([ADR-0920](docs/adr/0920-layer-three-runs-in-lanes-and-a-tree-judged-green-is-not-judged-again.md)).
 Coverage counts the shipped code only, and is reported, never gated: `main`'s runs carry the
