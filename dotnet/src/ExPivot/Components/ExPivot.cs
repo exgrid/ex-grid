@@ -58,6 +58,11 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
     /// of one name. One the user chooses goes into the layout whole; a layout needs none of them listed to be shown.</summary>
     [Parameter] public IReadOnlyList<PivotOfferedAggregation>? CustomAggregations { get; set; }
 
+    /// <summary>The Field List's folders (ADR-0910): the source's fields arranged under names, in the order given, the fields no
+    /// folder names after them. A folder is where a field is looked for and nothing else: no layout knows of one. Left out,
+    /// the list is flat.</summary>
+    [Parameter] public IReadOnlyList<PivotFieldFolder>? FieldFolders { get; set; }
+
     /// <summary>The Saved Reports the Pivot Toolbar's Reports ▾ lists (ADR-0887), the Consumer's to keep: in the order given,
     /// no two of one name. An empty list has the button too; null, as unless set, has none.</summary>
     [Parameter] public IReadOnlyList<PivotSavedReport>? SavedReports { get; set; }
@@ -741,6 +746,11 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
             }
             json.WriteEndArray();
         }
+        if (FieldFolders is { } folders)
+        {
+            json.WritePropertyName("fieldFolders");
+            WriteFolders(json, folders);
+        }
         // Read each time, since a list may be changed in place; a layout, which is immutable, is written once.
         if (SavedReports is { } saved)
         {
@@ -1336,5 +1346,24 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
             // The circuit is gone, or is closing and has called off what it had sent the browser, and the browser's
             // pivot goes with it: nothing is left there to stop.
         }
+    }
+
+    private static void WriteFolders(Utf8JsonWriter json, IReadOnlyList<PivotFieldFolder> folders)
+    {
+        json.WriteStartArray();
+        foreach (var folder in folders)
+        {
+            json.WriteStartObject();
+            json.WriteString("name", folder.Name);
+            json.WriteStartArray("fields");
+            foreach (var field in folder.Fields)
+                json.WriteStringValue(field);
+            json.WriteEndArray();
+            json.WritePropertyName("folders");
+            WriteFolders(json, folder.Folders);
+            json.WriteBoolean("open", folder.Open);
+            json.WriteEndObject();
+        }
+        json.WriteEndArray();
     }
 }

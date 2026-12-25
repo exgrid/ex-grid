@@ -94,6 +94,18 @@ describe('MantinePivot', () => {
         expect(within(paper).queryAllByRole('tab')).toEqual([]);
     });
 
+    it('ADR-0910 (PV-109): the Wrapper\'s Field List draws the folders, and a press opens one over its fields', async () => {
+        const paper = await mounted({ fieldFolders: [{ name: 'Trade', fields: ['Region'] }] });
+        const button = within(paper).getByRole('button', { name: /^Trade/ });
+        expect(button.getAttribute('aria-expanded')).toBe('false');
+        expect(within(button).getByRole('img', { name: '1 of 1 fields in the report' }).textContent).toBe('1/1');
+        const inside = (): Element | null => paper.querySelector('.mantine-ex-pivot-fields > .mantine-ex-pivot-field[aria-level="2"]');
+        expect(inside()).toBeNull();
+        await act(async () => { button.click(); await Promise.resolve(); });
+        expect(button.getAttribute('aria-expanded')).toBe('true');
+        expect(inside()?.textContent).toContain('Region');
+    });
+
     it('ADR-0784 (PV-75): the Field List stands in the mantine paper it is given, in the Wrapper\'s own slot, and not beside the report', async () => {
         const { container } = render(createElement(PlacedPage), { wrapper });
         await settled();

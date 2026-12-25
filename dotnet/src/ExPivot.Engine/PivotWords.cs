@@ -486,6 +486,7 @@ public static class PivotWords
         // dragged field is over, where the counts bound the layout past the leaf cap, {0} the cap (ADR-0370
         // section 3).
         ["field-item-count"] = "{0} items",
+        ["field-folder-use"] = "{0} of {1} fields in the report",
         ["drop-over-cap"] = "More than {0} combinations, the most server data allows",
         ["aggregation-not-offered"] = "The source does not answer {0}.",
         ["aggregation-as-saved"] = "{0} (as saved)",
@@ -855,6 +856,7 @@ public static class PivotWords
         ["refused-too-many-combinations-counted"] = "{2}に {0} ({1} 個のアイテム) を置くと、組み合わせがサーバーのデータで扱える上限の {3} を超えます。",
         ["refused-too-many-combinations-remedy"] = "{0} をフィルターに置くか、先に {0} を絞り込んでください。",
         ["field-item-count"] = "{0} 個のアイテム",
+        ["field-folder-use"] = "{1} 個中 {0} 個のフィールドがレポートにあります",
         ["drop-over-cap"] = "組み合わせがサーバーのデータで扱える上限の {0} を超えます",
         ["aggregation-not-offered"] = "ソースは {0} に対応していません。",
         ["aggregation-as-saved"] = "{0} (保存時の計算)",

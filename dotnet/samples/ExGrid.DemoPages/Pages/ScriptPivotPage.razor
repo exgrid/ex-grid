@@ -62,6 +62,7 @@
                         OnSelectionSummaryChanged="ShowSummary"
                         Chrome="@(DemoChrome.IsMud(ChromeName) ? MudPivotChrome.Default : null)"
                         CustomAggregations="@(CustomQuery is null ? null : _customAggregations)"
+                        FieldFolders="@(FoldersQuery is null ? null : _fieldFolders)"
                         SavedReports="@(ReportsQuery is null ? null : _reports)"
                         OnSaveReport="@(ReportsQuery is null ? default : _saveReport)"
                         OnDeleteReport="@(ReportsQuery is null ? default : _deleteReport)"
@@ -121,6 +122,10 @@
             : "Sum: no text, as the Focus value has no number format",
         _ => $"No summary ({summary.Status})",
     };
+
+    // `?folders=1` stands the Field List's fields in folders of the page's own (ADR-0910).
+    [SupplyParameterFromQuery(Name = "folders")] public string? FoldersQuery { get; set; }
+    private readonly PivotFieldFolder[] _fieldFolders = [new("Trade") { Folders = [new("Where", "Region")] }];
 
     // `?custom=1` offers a Custom Aggregation of the page's own (ADR-0888).
     [SupplyParameterFromQuery(Name = "custom")] public string? CustomQuery { get; set; }

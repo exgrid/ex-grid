@@ -81,6 +81,39 @@
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="Folders in the Field List">
+        <p>
+            A source of a hundred fields is hard to look through in one flat list. <code>FieldFolders</code>
+            (<code>fieldFolders</code>) arranges them under names of yours, folders within folders where you want them, up to five
+            deep.
+        </p>
+        <ul>
+            <li>
+                <strong>A press on a folder opens or closes it</strong>, as do Enter and Space. Folders are closed at first,
+                except those you say are open, and what the user opened stays open while the pivot is on the page.
+            </li>
+            <li>
+                <strong>Each folder says how many of its fields the report has</strong>: <em>2/12</em>. One with any is written
+                strongly, so a field in use is found without opening every folder.
+            </li>
+            <li>
+                <strong>The search looks in every folder</strong> and opens those with a match. A folder whose own name matches
+                shows everything in it. Clear the search and the folders stand as they did.
+            </li>
+            <li>
+                <strong>A folder is only where a field is looked for.</strong> It is in no layout, so a saved report opens under
+                other folders, or none. A field no folder names stands after them; one the source lacks is passed over; one named
+                twice is refused.
+            </li>
+            <li>
+                <strong>A field <em>Group…</em> makes</strong> stands beside the field it groups.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(FieldFolders)" Mud="typeof(FieldFoldersMud)" Files="@(["Examples/Pivot/Positions.cs"])">
+            113 fields. Open Risk's <em>Vega</em>, where 2 of 12 are in the report, then type <em>dec</em> in the search.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="The Field List elsewhere on the page">
         <p>
             The Field List can stand in a side panel, a drawer or a column of your page instead of beside the report, which

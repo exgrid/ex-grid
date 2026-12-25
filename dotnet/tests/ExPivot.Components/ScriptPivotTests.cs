@@ -656,6 +656,19 @@ public class ScriptPivotTests : BunitContext
             options.GetProperty("customAggregations").GetRawText());
     }
 
+    [Fact] // ADR-0910 (PV-109)
+    public void ADR0910_the_field_lists_folders_cross_in_their_order_and_with_the_folders_in_them()
+    {
+        Pivot(SalesData.Bundled(), ps => ps.Add(p => p.FieldFolders,
+        [
+            new("Trade", "Units") { Open = true, Folders = [new("Where", "Region")] },
+        ]));
+        var options = Parsed(Assert.Single(_module.Invocations["attach"]).Arguments[2]).GetProperty("options");
+        Assert.Equal(
+            """[{"name":"Trade","fields":["Units"],"folders":[{"name":"Where","fields":["Region"],"folders":[],"open":false}],"open":true}]""",
+            options.GetProperty("fieldFolders").GetRawText());
+    }
+
     [Fact] // ADR-0887
     public async Task ADR0887_saved_reports_cross_with_their_layouts_and_what_the_user_asks_comes_back()
     {

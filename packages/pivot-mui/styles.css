@@ -149,6 +149,19 @@
 }
 .mui-ex-pivot-field { display: flex; align-items: center; gap: 4px; cursor: grab; }
 .mui-ex-pivot-field .mui-ex-pivot-label { flex: 1 1 auto; min-width: 0; margin-right: 0; }
+/* The Field List's folders (ADR-0910): a name that opens and closes, and each level a step in. The step is by aria-level,
+   so no style is written inline. */
+.mui-ex-pivot-folder-button { display: flex; align-items: center; gap: 4px; width: 100%; padding: 2px; justify-content: flex-start; text-align: start; cursor: pointer; font: inherit; color: inherit; background: transparent; border: 0; }
+.mui-ex-pivot-folder-button:not([aria-disabled="true"]):hover { background: var(--mui-palette-action-hover); }
+.mui-ex-pivot-folder-button[aria-disabled="true"] { cursor: default; }
+.mui-ex-pivot-folder-arrow { flex: none; width: 1em; text-align: center; }
+.mui-ex-pivot-folder-button[aria-expanded="true"] > .mui-ex-pivot-folder-arrow { transform: rotate(90deg); }
+.mui-ex-pivot-folder-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mui-ex-pivot-fields > [aria-level="2"] { padding-left: 16px; }
+.mui-ex-pivot-fields > [aria-level="3"] { padding-left: 32px; }
+.mui-ex-pivot-fields > [aria-level="4"] { padding-left: 48px; }
+.mui-ex-pivot-fields > [aria-level="5"] { padding-left: 64px; }
+.mui-ex-pivot-fields > [aria-level="6"] { padding-left: 80px; }
 .mui-ex-pivot-fields.mui-ex-pivot-drop-remove { outline: 2px dashed var(--mui-palette-primary-main); outline-offset: -2px; }
 .mui-ex-pivot-dragging { opacity: 0.5; }
 

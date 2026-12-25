@@ -162,6 +162,14 @@ export interface PivotFailedEvent {
 }
 
 // @public
+export interface PivotFieldFolder {
+    readonly fields?: readonly string[];
+    readonly folders?: readonly PivotFieldFolder[];
+    readonly name: string;
+    readonly open?: boolean;
+}
+
+// @public
 export interface PivotFieldListAreaView {
     readonly area: PivotArea;
     readonly dropTarget: boolean;
@@ -198,6 +206,28 @@ export interface PivotFieldListFieldView {
 }
 
 // @public
+export interface PivotFieldListFolderView {
+    readonly inUse: boolean;
+    readonly key: string;
+    readonly name: string;
+    readonly open: boolean;
+    readonly toggles: boolean;
+    readonly used: string;
+    readonly usedLabel: string;
+}
+
+// @public
+export type PivotFieldListRowView = {
+    readonly level?: number;
+} & ({
+    readonly field: PivotFieldListFieldView;
+    readonly folder?: undefined;
+} | {
+    readonly folder: PivotFieldListFolderView;
+    readonly field?: undefined;
+});
+
+// @public
 export interface PivotFieldListShownEvent {
     readonly shown: boolean;
 }
@@ -218,6 +248,7 @@ export interface PivotFieldListSlotContext extends PivotStandingSlotContext<Pivo
     readonly setSearch: (text: string) => void;
     readonly startDrag: (event: DragEvent, subject: PivotDragSubject) => void;
     readonly toggle: (field: string) => void;
+    readonly toggleFolder: (key: string) => void;
     readonly update: () => void;
 }
 
@@ -233,6 +264,7 @@ export interface PivotFieldListView {
     readonly dropRemoves: boolean;
     readonly fields: readonly PivotFieldListFieldView[];
     readonly hideLabel: string;
+    readonly rows: readonly PivotFieldListRowView[];
     readonly search: string;
     readonly searchLabel: string;
     readonly title: string;
@@ -618,6 +650,7 @@ export interface PivotViewOptions {
     readonly customAggregations?: readonly PivotOfferedAggregation[];
     readonly density?: GridDensity;
     readonly detailsView?: PivotDetailsView;
+    readonly fieldFolders?: readonly PivotFieldFolder[];
     readonly fieldListPlace?: HTMLElement | null;
     readonly fieldListWidth?: number;
     readonly font?: GridFont;

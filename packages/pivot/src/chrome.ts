@@ -579,6 +579,30 @@ export interface PivotFieldListFieldView {
     readonly dragging: boolean;
 }
 
+/** A folder in the Field List (ADR-0910). */
+export interface PivotFieldListFolderView {
+    /** What `toggleFolder` takes. */
+    readonly key: string;
+    /** What it is called. */
+    readonly name: string;
+    /** Whether what it holds is listed under it. */
+    readonly open: boolean;
+    /** Whether a press opens or closes it: not while a search stands, which opens every folder it leaves. */
+    readonly toggles: boolean;
+    /** Whether the report has any field of it, or of its folders. */
+    readonly inUse: boolean;
+    /** How many of its fields the report has: "2/14". */
+    readonly used: string;
+    /** The same as said: "2 of 14 fields in the report". */
+    readonly usedLabel: string;
+}
+
+/** A row of the Field List's list: a field, or a folder (ADR-0910). */
+export type PivotFieldListRowView = {
+    /** Its level, from 1, for `aria-level` and the indent; absent where the list has no folders. */
+    readonly level?: number;
+} & ({ readonly field: PivotFieldListFieldView; readonly folder?: undefined } | { readonly folder: PivotFieldListFolderView; readonly field?: undefined });
+
 /** A placed entry of an Area (ADR-0061). */
 export interface PivotFieldListEntryView {
     /** Which entry it is: its Area and index there, −1 for Σ Values. */
@@ -634,8 +658,11 @@ export interface PivotFieldListView {
     readonly searchLabel: string;
     /** The search as typed. */
     readonly search: string;
-    /** The declared fields the search leaves, in declaration order. */
+    /** The declared fields the search leaves, in declaration order, whatever folder they stand in. */
     readonly fields: readonly PivotFieldListFieldView[];
+    /** The rows to draw: the folders and, of the open ones and outside every folder, the fields (ADR-0910). Where the list has
+     * no folders, a row for each of `fields`. */
+    readonly rows: readonly PivotFieldListRowView[];
     /** The caption above the Areas: "Drag fields between areas below:". */
     readonly dragCaption: string;
     /** The four Areas, in Excel's order: Filters, Columns, Rows, Values. */
@@ -666,6 +693,8 @@ export interface PivotFieldListSlotContext extends PivotStandingSlotContext<Pivo
     readonly setSearch: (text: string) => void;
     /** A field's tick box pressed: ticks it into the layout, or takes it out. */
     readonly toggle: (field: string) => void;
+    /** A folder pressed, by its `key`: opens it, or closes it; nothing while a search stands (ADR-0910). */
+    readonly toggleFolder: (key: string) => void;
     /** An entry's button pressed: opens its menu, or closes the one standing under it. */
     readonly openMenu: (entry: PivotEntry) => void;
     /** The heading's close button pressed: hides the Field List, keeping the layout and any pending one. */

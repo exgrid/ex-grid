@@ -115,21 +115,23 @@ internal static class PivotRazorSlot
     {
         var defer = json.GetProperty("defer");
         var update = json.GetProperty("update");
+        IReadOnlyList<PivotFieldListFieldView> fields = [.. json.GetProperty("fields").EnumerateArray().Select(field => new PivotFieldListFieldView(
+            ScriptJson.Text(field, "name"),
+            ScriptJson.Text(field, "key"),
+            ScriptJson.Text(field, "caption"),
+            field.GetProperty("placed").GetBoolean(),
+            field.GetProperty("filtered").GetBoolean(),
+            TextOrNull(field, "count"),
+            TextOrNull(field, "countLabel"),
+            field.GetProperty("dragging").GetBoolean()))];
+        var byName = fields.ToDictionary(field => field.Name, StringComparer.Ordinal);
         return new PivotFieldListView(
             ScriptJson.Text(json, "title"),
             ScriptJson.Text(json, "hideLabel"),
             ScriptJson.Text(json, "chooseCaption"),
             ScriptJson.Text(json, "searchLabel"),
             ScriptJson.Text(json, "search"),
-            [.. json.GetProperty("fields").EnumerateArray().Select(field => new PivotFieldListFieldView(
-                ScriptJson.Text(field, "name"),
-                ScriptJson.Text(field, "key"),
-                ScriptJson.Text(field, "caption"),
-                field.GetProperty("placed").GetBoolean(),
-                field.GetProperty("filtered").GetBoolean(),
-                TextOrNull(field, "count"),
-                TextOrNull(field, "countLabel"),
-                field.GetProperty("dragging").GetBoolean()))],
+            fields,
             ScriptJson.Text(json, "dragCaption"),
             [.. json.GetProperty("areas").EnumerateArray().Select(area => new PivotFieldListAreaView(
                 ScriptJson.Member<PivotArea>(area.GetProperty("area")),
@@ -150,8 +152,23 @@ internal static class PivotRazorSlot
             ScriptJson.Text(defer, "label"),
             defer.GetProperty("ticked").GetBoolean(),
             ScriptJson.Text(update, "label"),
-            update.GetProperty("enabled").GetBoolean());
+            update.GetProperty("enabled").GetBoolean())
+        {
+            Rows = [.. json.GetProperty("rows").EnumerateArray().Select(row => new PivotFieldListRowView(
+                row.GetProperty("level") is { ValueKind: JsonValueKind.Number } level ? level.GetInt32() : null,
+                row.GetProperty("folder") is { ValueKind: JsonValueKind.Object } folder ? FolderViewOf(folder) : null,
+                TextOrNull(row, "field") is { } field ? byName[field] : null))],
+        };
     }
+
+    private static PivotFieldListFolderView FolderViewOf(JsonElement json) => new(
+        ScriptJson.Text(json, "key"),
+        ScriptJson.Text(json, "name"),
+        json.GetProperty("open").GetBoolean(),
+        json.GetProperty("toggles").GetBoolean(),
+        json.GetProperty("inUse").GetBoolean(),
+        ScriptJson.Text(json, "used"),
+        ScriptJson.Text(json, "usedLabel"));
 
     private static PivotItemFilterView ItemFilterViewOf(JsonElement json)
     {

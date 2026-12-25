@@ -173,6 +173,26 @@ test('PV-99 / ADR-0887, ADR-0410: a report saved under MudBlazor crosses to .NET
     await expect(item('With books')).toHaveCount(0);
 });
 
+test('PV-109 / ADR-0910, ADR-0410: folders handed in .NET open under MudBlazor by a press and by the keyboard, and a field in one is ticked @blazor', async ({ page }) => {
+    await open(page, '/script-pivot?chrome=mud&folders=1');
+    const folder = name => pane(page).getByRole('button', { name: new RegExp(`^${name}`) });
+    const region = pane(page).getByRole('checkbox', { name: 'Region', exact: true });
+    await expect(folder('Trade')).toHaveAttribute('aria-expanded', 'false');
+    await expect(region).toHaveCount(0);
+    await folder('Trade').click();
+    // The folder in it, opened by the keyboard, keeps the keyboard.
+    await folder('Where').focus();
+    await page.keyboard.press('Enter');
+    await expect(folder('Where')).toHaveAttribute('aria-expanded', 'true');
+    await expect(folder('Where')).toBeFocused();
+    const before = await region.isChecked();
+    await region.click();
+    await settled(report(page));
+    await circuitQuiet();
+    expect(await region.isChecked()).toBe(!before);
+    await expect(folder('Trade').getByRole('img')).toHaveText(before ? '0/1' : '1/1');
+});
+
 test('PV-105 / ADR-0888, ADR-0410: a Custom Aggregation offered in .NET is chosen in MudBlazor\'s select, its number format written into the field, and every total is computed from its own records @blazor', async ({ page }) => {
     await open(page, '/script-pivot?chrome=mud&custom=1');
     const settings = async () => {

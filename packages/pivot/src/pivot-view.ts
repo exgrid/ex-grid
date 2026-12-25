@@ -54,6 +54,7 @@ import { cellItems, ReportColumns, reportMatch, reportRowKind, reportRows, Repor
 import type { ReportFindGivenUp } from './report-find';
 import { captionOfRemove, removeNamedFieldId, reportMenuCommands, valueFieldAt } from './report-menu';
 import { checkedCustomAggregations, type PivotOfferedAggregation } from './custom-aggregations';
+import { checkedFieldFolders, FieldFolders, type PivotFieldFolder } from './field-folders';
 import { checkedSavedReports, saveReportPanel, type PivotDeleteReportEvent, type PivotSavedReport } from './saved-reports';
 import { valuesPlaceOn } from './values-place';
 import { layoutChoiceId, PivotScreenWords } from './words';
@@ -116,6 +117,9 @@ export interface PivotViewOptions {
     /** The Custom Aggregations Value Field Settings… offers after Excel's own (ADR-0888), in the order given, no two of one
      * name. One the user chooses goes into the layout whole; a layout needs none of them listed to be shown. */
     readonly customAggregations?: readonly PivotOfferedAggregation[];
+    /** The folders the Field List shows the fields in (ADR-0910), before those no folder names: closed until the user opens
+     * them, unless they say `open`. A search looks in every one. Left out, the fields stand in one list. */
+    readonly fieldFolders?: readonly PivotFieldFolder[];
     /** The Saved Reports the Pivot Toolbar's Reports ▾ lists (ADR-0887), the Consumer's to keep: in the order given, no two
      * of one name. An empty list has the button too; left out, there is none. */
     readonly savedReports?: readonly PivotSavedReport[];
@@ -544,6 +548,7 @@ function checkedOptions(options: PivotViewOptions): PivotViewOptions {
         throw new TypeError(`detailsView is 'tab' or 'dialog', not ${JSON.stringify(detailsView)}.`);
     }
     checkedCustomAggregations(given['customAggregations']);
+    checkedFieldFolders(given['fieldFolders']);
     checkedSavedReports(given['savedReports']);
     checkedPivotChrome(given['chrome']);
     const locale = given['locale'];
@@ -728,6 +733,8 @@ export class PivotView {
     // The Items Filter… lists, asked of the source under the report on screen (ADR-0066).
     readonly #items = new ItemListings(() => { this.#draw(); });
     // The fields each layout's groups make of the source's, made once for each list of groups.
+    // The Field List's folders, with those the user opened (ADR-0910).
+    readonly #fieldFolders = new FieldFolders();
     readonly #groupedFields = new WeakMap<readonly PivotFieldGroup[], { readonly of: readonly PivotField[]; readonly fields: readonly PivotField[] }>();
     // A field menu the pane left while it held the keyboard: the keyboard goes to its field's entry once drawn.
     #keyboardAfterDraw: OpenSurface | undefined;
@@ -743,6 +750,7 @@ export class PivotView {
 
     constructor(root: HTMLElement, options: PivotViewOptions, mountGrid: MountGrid) {
         this.#options = checkedOptions(options);
+        this.#fieldFolders.take(options.fieldFolders);
         this.#root = root;
         this.#mountGrid = mountGrid;
         this.#slicing = options.slicing;
@@ -1005,6 +1013,7 @@ export class PivotView {
         const geometry = checkedGeometry(options, this.#root.ownerDocument);
         checkedPlace(this.#root, options.fieldListPlace);
         this.#options = options;
+        this.#fieldFolders.take(options.fieldFolders);
         if (layoutMoved) this.#layoutGiven = options.layout;
         // The Consumer's layout replaces the user's, a pending one too. A pending layout placing a field the new source
         // does not have goes back to the one asked of it, which is checked above: the rest of what a layout is checked
@@ -3220,6 +3229,7 @@ export class PivotView {
             this.#fieldList.draw({
                 layout,
                 fields,
+                folders: this.#fieldFolders,
                 valueCaptions,
                 counts: this.#counts,
                 maxLeaves: this.#maxLeaves,

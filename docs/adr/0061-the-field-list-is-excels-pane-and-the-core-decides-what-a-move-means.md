@@ -333,6 +333,10 @@ It is [ADR-0010](./0010-chrome-seams-column-menu-editor-loading.md)'s shape:
 - **A design system's own popup inside a panel**, such as a select's options, is an Inner Popup of
   that panel.
 
+*Note of 2026-12-24*: the list of fields may stand in folders of the Consumer's
+([ADR-0910](./0910-the-field-list-stands-in-the-consumers-folders-which-no-layout-knows.md)). A Chrome draws the view's `rows`; one that
+draws its `fields` keeps the flat list.
+
 ## Consequences
 
 - **The Field List's rules, the Layout menu's choices and Defer Layout Update are layer-1 tests**,

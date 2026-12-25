@@ -7,7 +7,7 @@
 // NativeSelect, whose list is the browser's and opens no popup of the page's own.
 
 import { createElement, useContext, useId, type DragEvent, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
-import { Alert, Button, Checkbox, CloseButton, Loader, NativeSelect, Paper, Radio, Tabs, Text, TextInput, type MantineSize } from '@mantine/core';
+import { Alert, Button, Checkbox, CloseButton, Loader, NativeSelect, Paper, Radio, Tabs, Text, TextInput, UnstyledButton, type MantineSize } from '@mantine/core';
 import { MantineSizeContext } from '@ex-grid/mantine';
 import type {
     PivotDetailsDialogSlotContext, PivotDetailsTabsSlotContext, PivotFieldListSlotContext, PivotFieldSettingsSlotContext, PivotEmptyCellsSlotContext, PivotGroupSlotContext, PivotItemFilterSlotContext, PivotSaveReportSlotContext,
@@ -337,8 +337,16 @@ function grip(): ReactElement {
 function MantineFieldList({ context }: { readonly context: PivotFieldListSlotContext }): ReactElement {
     const view = usePivotPart(context);
     const size = useContext(MantineSizeContext);
-    const fields = view.fields.map(field => createElement('div', {
-        key: field.name, role: 'listitem', draggable: true,
+    const rows = view.rows.map(({ level, field, folder }) => folder !== undefined ? createElement('div', {
+        key: folder.key, role: 'listitem', 'aria-level': level, className: 'mantine-ex-pivot-folder',
+    }, createElement(UnstyledButton<'button'>, {
+        type: 'button', className: 'mantine-ex-pivot-folder-button', 'aria-expanded': folder.open, 'aria-disabled': folder.toggles ? undefined : true,
+        onClick: () => { context.toggleFolder(folder.key); }, ...claimsClick,
+    },
+    createElement('span', { 'aria-hidden': true, className: 'mantine-ex-pivot-folder-arrow' }, '▸'),
+    createElement(Text<'span'>, { size, fw: folder.inUse ? 600 : undefined, title: folder.name, className: 'mantine-ex-pivot-folder-name' }, folder.name),
+    createElement(Text<'span'>, { size, c: 'dimmed', role: 'img', title: folder.usedLabel, 'aria-label': folder.usedLabel }, folder.used))) : createElement('div', {
+        key: field.key, role: 'listitem', 'aria-level': level, draggable: true,
         className: field.dragging ? 'mantine-ex-pivot-field mantine-ex-pivot-dragging' : 'mantine-ex-pivot-field',
         onDragStart: (event: DragEvent<HTMLElement>) => { context.startDrag(event.nativeEvent, { field: field.name }); },
         onDragEnd: context.endDrag,
@@ -387,7 +395,7 @@ function MantineFieldList({ context }: { readonly context: PivotFieldListSlotCon
                 className: view.dropRemoves ? 'mantine-ex-pivot-fields mantine-ex-pivot-drop-remove' : 'mantine-ex-pivot-fields',
                 onDragOver: (event: DragEvent<HTMLElement>) => { context.dragOver(event.nativeEvent); },
                 onDrop: (event: DragEvent<HTMLElement>) => { context.dropOnList(event.nativeEvent); },
-            }, ...fields),
+            }, ...rows),
             createElement(Text<'div'>, { size, c: 'dimmed' }, view.dragCaption),
             createElement('div', { className: 'mantine-ex-pivot-areas' }, ...areas)),
         createElement('div', { className: 'mantine-ex-pivot-defer' },

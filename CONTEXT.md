@@ -1691,6 +1691,12 @@ records, never from the totals below it
 ([ADR-0060](./docs/adr/0060-the-pivot-engine-answers-as-excels-pivottable-and-is-the-reference.md)).
 _Avoid_: function (that is a Formula's), rollup, reduce
 
+**Field Folder**:
+A name the Consumer arranges Pivot Fields under in the Field List, in folders within folders where wanted. It says where a
+field is looked for and nothing of what it is: no Pivot Layout, source or report knows of one
+([ADR-0910](./docs/adr/0910-the-field-list-stands-in-the-consumers-folders-which-no-layout-knows.md)).
+_Avoid_: group (that is Group…'s), category, display folder
+
 **Custom Aggregation**:
 A name and arithmetic over Aggregations of one field or several, which a Value Field carries in place of an
 Aggregation, such as Sum of Revenue divided by Sum of Units; evaluated at every cell and total over its own records'
