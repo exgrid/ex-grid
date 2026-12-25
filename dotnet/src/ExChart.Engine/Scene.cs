@@ -108,6 +108,12 @@ public sealed record SeriesPiece(string Id, string Name, AppearanceKeys Keys, Se
     EquatableList<EquatableList<DrawnPoint>> Lines, EquatableList<DrawnMarker> Markers,
     EquatableList<(double From, double To)> Extrapolated, EquatableList<PixelSummary> Thinned)
 {
+    /// <summary>Its lines where the values are a forecast (ADR-0812), drawn in a pattern of their own.</summary>
+    public EquatableList<EquatableList<DrawnPoint>> ForecastLines { get; init; } = EquatableList<EquatableList<DrawnPoint>>.Empty;
+
+    /// <summary>The line-style slot its forecast is drawn in; 0 where it has none.</summary>
+    public int ForecastLineStyle { get; init; }
+
     /// <summary>A Price Range's candles in pixels (ADR-0300).</summary>
     public EquatableList<PlacedCandle> Candles { get; init; } = EquatableList<PlacedCandle>.Empty;
 
@@ -470,7 +476,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             var pieces = members.Select(s => Bars.Drawn(s) && laid is not null
                 ? BarPiece(s, looks[s.Id], drawings[s.Id], s.Axis == AxisSide.Right ? right! : left!, map, plot, from, to, laid)
                 : Piece(s, looks[s.Id], Marked(s, visible), drawings[s.Id], s.Axis == AxisSide.Right ? right! : left!, map, plot, from, to, metrics.DevicePixelRatio, devicePixels, rowWidth, PointScales.MaxRadius(lh))
-                with { Period = merged.TryGetValue(s.Id, out var m) ? m.Period : CandlePeriod.Row }).ToEquatableList();
+                with { Period = merged.TryGetValue(s.Id, out var m) ? m.Period : CandlePeriod.Row, ForecastLineStyle = Forecasts.LineStyle(s, definition.Series, looks) }).ToEquatableList();
             if (scatter)
                 foreach (var piece in pieces.Where(p => p.Kind == SeriesKind.Observation))
                     foreach (var m in piece.Markers)
@@ -497,6 +503,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         foreach (var s in visible.Where(s => s.Segments.Count > 0))
             foreach (var g in s.Segments)
                 notes.Add($"{s.Name}: {XLabel(axis, g.From)}–{XLabel(axis, g.To)} {g.Method}{(g.Extrapolated ? " (extrapolated)" : "")}");
+        notes.AddRange(Forecasts.Notes(visible, s => Forecasts.LineStyle(s, definition.Series, looks), x => XLabel(axis, x)));
         foreach (var s in visible)
             notes.AddRange(PointScales.Notes(s));
         var plots = panels.Where(p => p.VolumeOf is null).ToList();
@@ -1031,13 +1038,22 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         }, x => (map(x) - (axis.Lies ? plot.Y : plot.X)) * dpr, devicePixels);
         DrawnPoint Px(DrawnPoint p) => new(map(p.X), YOf(axis, p.Y, plot));
         DrawnWhisker Wpx(DrawnWhisker w) => new(map(w.X), YOf(axis, w.Lower, plot), YOf(axis, w.Upper, plot));
+        // Parted after Thinning, so a pixel holds what it held whichever side of a forecast its points lie on (ADR-0812).
+        var (measured, expected) = Forecasts.Part(thinned.Drawing.Lines, Forecasts.Reaches(s));
         return new SeriesPiece(s.Id, s.Name, s.EffectiveKeys, look, s.Kind, s.Interpolated,
-            thinned.Drawing.Lines.Select(l => l.Select(Px).ToEquatableList()).ToEquatableList(),
-            (marked ? thinned.Drawing.Markers : []).Select(m => m with { X = map(m.X), Y = YOf(axis, m.Y, plot) }).ToEquatableList(),
+            measured.Select(l => l.Select(Px).ToEquatableList()).ToEquatableList(),
+            (marked ? thinned.Drawing.Markers : []).Select(m => m with
+            {
+                X = map(m.X),
+                Y = YOf(axis, m.Y, plot),
+                // A Level's forecast is an outline; a step's ends say which side the value is taken at (ADR-0253).
+                Filled = m.Filled && !(s.Kind == SeriesKind.Level && Forecasts.At(s, m.X) is not null),
+            }).ToEquatableList(),
             s.Segments.Where(g => g.Extrapolated).Select(g => (map(Math.Max(g.From, from)), map(Math.Min(g.To, to)))).ToEquatableList(),
             Thinning.Through(s.Thinned.Where(t => t.To >= from && t.From <= to).ToList(), thinned.Thinned,
                 inRange.Lines.SelectMany(l => l.Select(p => p.X)).ToList()).ToEquatableList())
         {
+            ForecastLines = expected.Select(l => l.Select(Px).ToEquatableList()).ToEquatableList(),
             Whiskers = whiskers.Select(Wpx).ToEquatableList(),
             Bands = bands.Select(b => b.Select(Wpx).ToEquatableList()).ToEquatableList(),
             IntervalMeaning = s.Interval?.Meaning,

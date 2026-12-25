@@ -4,6 +4,7 @@
 // port of the C# engine's `ChartCsv`, held to it by the shared cases under tests/cases/chart/.
 import { dateOf, isoDate, wholeDay } from './day-numbers';
 import type { ChartDefinition } from './definition';
+import { forecastAt } from './forecast';
 import { roundTrip } from './invariant-text';
 import type { ChartMetrics, ChartView } from './metrics';
 import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, PriceBar, SeriesInterval } from './model';
@@ -37,8 +38,8 @@ export interface ChartCsvOptions {
 
 /**
  * A row per point, after a byte-order mark: Series, the axis' title, Value, Kind (quoted, interpolated,
- * extrapolated; a Price Range's columns are "price range", an Interval's bounds "interval"; a Change's are change,
- * total and sum) and Method (the Segment's). Its empty Value is only ever a missing one.
+ * extrapolated, forecast; a Price Range's columns are "price range", an Interval's bounds "interval"; a Change's are change,
+ * total and sum) and Method (the Segment's, or what a forecast is). Its empty Value is only ever a missing one.
  */
 export function chartCsvLong(definition: ChartDefinition, metrics: ChartMetrics, view: ChartView = {}, options: ChartCsvOptions = {}): string {
     const row = rowOf(options);
@@ -88,7 +89,7 @@ export function chartCsvLong(definition: ChartDefinition, metrics: ChartMetrics,
 
 /**
  * A row per position, a column per series, after a byte-order mark — an Interpolated series' column says
- * so, a series with extrapolated points has a column of its own for them, and a Change has two: its changes, and
+ * so, a series with extrapolated points, or forecast ones (ADR-0812), has a column of its own for them, and a Change has two: its changes, and
  * where its walk stands after each position. An empty cell cannot tell a
  * missing value from a position the series has no point at; the long form can.
  */
@@ -119,12 +120,20 @@ export function chartTable(definition: ChartDefinition, metrics: ChartMetrics, v
         }
         const main = new Map<number, string>();
         const extrapolated = new Map<number, string>();
+        const forecasts = new Map(s.forecasts.map(f => [f.meaning, new Map<number, string>()] as const));
         for (const p of points) {
-            (kindOf(s, p.x)[0] === 'extrapolated' ? extrapolated : main).set(p.x, text(p.y));
+            const [kind, method] = kindOf(s, p.x);
+            const into = kind === 'extrapolated' ? extrapolated : kind === 'forecast' ? defined(forecasts.get(method), method) : main;
+            into.set(p.x, text(p.y));
         }
         columns.push([s.interpolated ? `${s.name} (interpolated)` : s.name, main]);
         if (extrapolated.size > 0) {
             columns.push([`${s.name} (extrapolated)`, extrapolated]);
+        }
+        for (const [meaning, values] of forecasts) {
+            if (values.size > 0) {
+                columns.push([`${s.name} (${meaning})`, values]);
+            }
         }
         columns.push(...extra(s, points));
     }
@@ -280,6 +289,10 @@ function extra(s: ChartSeries, points: readonly ChartPoint[]): Column[] {
 function kindOf(s: ChartSeries, x: number): readonly [kind: string, method: string] {
     if (s.kind === 'observation') {
         return ['observed', ''];
+    }
+    const part = forecastAt(s, x);
+    if (part !== undefined) {
+        return ['forecast', part.meaning];
     }
     const g = segmentAt(s, x);
     if (g !== undefined && g.extrapolated === true) {

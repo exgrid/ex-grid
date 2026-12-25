@@ -26,7 +26,7 @@
             Below, a lattice priced by the page's own capability is drawn from the spec beside it. Edit the spec and
             leave the field to see the answer change, or load the spec with numbers in it to see a refusal.
         </p>
-        <DocsExample Builtin="typeof(ChartSpecLattice)" Mud="typeof(ChartSpecLatticeMud)" Files="@(["Examples/Chart/LatticeTables.cs", "Examples/Chart/VolSurface.cs", "Examples/Chart/LimitUse.cs", "Examples/Chart/DeskPnl.cs"])" CodeOpen="true" />
+        <DocsExample Builtin="typeof(ChartSpecLattice)" Mud="typeof(ChartSpecLatticeMud)" Files="@(["Examples/Chart/LatticeTables.cs", "Examples/Chart/VolSurface.cs", "Examples/Chart/LimitUse.cs", "Examples/Chart/DeskPnl.cs", "Examples/Chart/Outlook.cs"])" CodeOpen="true" />
     </DocsSection>
 
     <DocsSection Title="Percentages and dates">
@@ -71,6 +71,22 @@
             it takes. A colour itself is never said: it is the theme's, and <code>"colourAs": "red"</code> is refused
             rather than drawn in some other colour. A <code>line</code> or a <code>marker</code> on a series that draws none, such
             as a price range or a bar, is refused too.
+        </p>
+    </DocsSection>
+
+    <DocsSection Title="Which rows are a forecast">
+        <p>
+            A plan's table says in one of its columns which rows were measured and which are expected. A series names that
+            column and its values, <code>"forecast": {"column": "scenario", "values": ["Forecast"]}</code>, and its line changes
+            its pattern over those rows (ADR-0812), as the "A forecast" button above shows; the
+            <a href="exchart/series#forecast-values">series page</a> says what is drawn and said. The part is called by the
+            column's own text, by "Forecast" where the column holds true and false (<code>"values": [true]</code>), or by the
+            <code>meaning</code> the spec gives. With <code>split</code>, each value's line has its own.
+        </p>
+        <p>
+            A value no row holds is not refused, since a chart kept for months is one day drawn over rows that hold no forecast
+            any more. The Notes and the answer the model reads say it, with the values the column does hold, so a misspelt
+            <code>Forcast</code> does not pass for a chart with nothing expected in it.
         </p>
     </DocsSection>
 

@@ -4,6 +4,7 @@
 // port of the C# engine's `ChartReadings`, held to it by the shared cases under tests/cases/chart/.
 import { stackAt, stacksOf } from './bars';
 import type { ChartDefinition } from './definition';
+import { forecastAt } from './forecast';
 import { resolveMetrics, type ChartMetrics } from './metrics';
 import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, SeriesInterval, SeriesKind, SeriesLook, StepSide } from './model';
 import { defined, elementAt, unreachable } from './must';
@@ -280,7 +281,7 @@ function line(s: ChartSeries, piece: SeriesPiece, panel: PanelScene, axis: Chart
         if (point === undefined) {
             return make(null, 'no point here', null);
         }
-        return point.y === null ? make(null, 'missing', null) : make(writeValue(s, point.y), join(method(s, x), bounds(s, x)), y(toNumber(point.y)));
+        return point.y === null ? make(null, 'missing', null) : make(writeValue(s, point.y), join(join(method(s, x), forecast(s, x)), bounds(s, x)), y(toNumber(point.y)));
     }
 
     // A step names its interval (ADR-0253): the point whose value holds at x, and the interval it holds over.
@@ -295,7 +296,7 @@ function line(s: ChartSeries, piece: SeriesPiece, panel: PanelScene, axis: Chart
     }
     const interval = from === to ? `at ${writePosition(axis, from)}` : `${writePosition(axis, from)} – ${writePosition(axis, to)}`;
     const m = method(s, x);
-    const note = m === null ? interval : `${interval}, ${m}`;
+    const note = join(join(interval, m), forecast(s, elementAt(points, index).x));
     const drawn = s.kind === 'amountPerPeriod' && from !== to ? toNumber(held) / yearsBetween(axis, from, to) : toNumber(held);
     return make(writeValue(s, held), note, y(drawn));
 }
@@ -382,6 +383,12 @@ function intervalAt(points: readonly ChartPoint[], x: number, side: StepSide): r
         return [points.length - 1, x, x];
     }
     return undefined;
+}
+
+// A forecast value says what it is (ADR-0812).
+function forecast(s: ChartSeries, x: number): string | null {
+    const part = forecastAt(s, x);
+    return part === undefined ? null : part.meaning;
 }
 
 // An interpolated value says so (ADR-0257), with its Segment's method where one covers it.

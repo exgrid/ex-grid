@@ -7,6 +7,7 @@ import { barsOf, isBars, narrowestGap, placesOf, stackedAt, stacksOf, type BarRo
 import type { ChartDefinition } from './definition';
 import { packedSessions } from './definition';
 import { edgePixels, type DrawnEdge } from './edges';
+import { forecastAt, forecastLineStyle, forecastNotes, forecastReaches, partLines } from './forecast';
 import { grouped } from './invariant-text';
 import { resolveMetrics, type Box, type ChartMetrics, type ChartMetricsResolved, type ChartView } from './metrics';
 import type {
@@ -241,6 +242,10 @@ export interface SeriesPiece {
     readonly interpolated: boolean;
     /** Its lines in pixels, each unbroken. */
     readonly lines: readonly (readonly DrawnPoint[])[];
+    /** Its lines where the values are a forecast (ADR-0812), drawn in a pattern of their own. */
+    readonly forecastLines: readonly (readonly DrawnPoint[])[];
+    /** The line-style slot its forecast is drawn in; 0 where it has none. */
+    readonly forecastLineStyle: number;
     /** Its markers in pixels. */
     readonly markers: readonly DrawnMarker[];
     /** Its extrapolated ranges in pixels, drawn distinctly. */
@@ -612,6 +617,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         notes.push(`${grouped(unwritten)} of ${grouped(allNames)} names do not fit ${lain === undefined ? 'under' : 'beside'} the plot; the tooltip says each.`);
     }
 
+    const forecastStyleOf = (s: ChartSeries): number => (s.forecasts.length === 0 ? 0 : forecastLineStyle(s, definition.series, lookOf));
     const visibleIds = new Set(visible.map(s => s.id));
     const panels: PanelScene[] = [];
     const marks: ChartMark[] = [];
@@ -671,7 +677,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         }
         const pieces = members.map(s => (isBars(s) && laid !== undefined ? barPiece(s, lookOf(s), drawingOf(s), axisFor(s, left, right), map, plot, from, to, laid) : piece(s, lookOf(s), marked(s, visible), drawingOf(s),
             axisFor(s, left, right), map, plot, from, to, m.devicePixelRatio, devicePixels, rowWidth,
-            maxRadius(lh), s.kind === 'priceRange' ? mergedOf(s).period : 'row')));
+            maxRadius(lh), s.kind === 'priceRange' ? mergedOf(s).period : 'row', forecastStyleOf(s))));
         if (scatter) {
             for (const p of pieces.filter(q => q.kind === 'observation')) {
                 for (const mk of p.markers) {
@@ -709,6 +715,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
             notes.push(`${s.name}: ${xLabel(axis, g.from)}–${xLabel(axis, g.to)} ${g.method}${g.extrapolated === true ? ' (extrapolated)' : ''}`);
         }
     }
+    notes.push(...forecastNotes(visible, forecastStyleOf, x => xLabel(axis, x)));
     for (const s of visible) {
         notes.push(...pointScaleNotes(s));
     }
@@ -1369,6 +1376,8 @@ function marked(s: ChartSeries, visible: readonly ChartSeries[]): boolean {
 
 interface PieceParts {
     readonly lines?: readonly (readonly DrawnPoint[])[];
+    readonly forecastLines?: readonly (readonly DrawnPoint[])[];
+    readonly forecastLineStyle?: number;
     readonly markers?: readonly DrawnMarker[];
     readonly extrapolated?: readonly (readonly [number, number])[];
     readonly thinned?: readonly PixelSummary[];
@@ -1386,19 +1395,20 @@ interface PieceParts {
 
 function pieceOf(s: ChartSeries, look: SeriesLook, name: string, interpolated: boolean, parts: PieceParts): SeriesPiece {
     const {
-        lines = [], markers = [], extrapolated = [], thinned = [], candles = [], period = 'row', volumes = [], whiskers = [], bands = [],
+        lines = [], forecastLines = [], forecastLineStyle: forecastStyle = 0, markers = [], extrapolated = [], thinned = [], candles = [], period = 'row', volumes = [], whiskers = [], bands = [],
         intervalMeaning = null, colourDiverging = false, edges = [], bars = [], joins = [],
     } = parts;
     return Object.freeze({
         id: s.id, name, keys: s.effectiveKeys, look, kind: s.kind, interpolated,
-        lines: Object.freeze(lines), markers: Object.freeze(markers), extrapolated: Object.freeze(extrapolated), thinned: Object.freeze(thinned),
+        lines: Object.freeze(lines), forecastLines: Object.freeze(forecastLines), forecastLineStyle: forecastStyle,
+        markers: Object.freeze(markers), extrapolated: Object.freeze(extrapolated), thinned: Object.freeze(thinned),
         candles: Object.freeze(candles), period, volumes: Object.freeze(volumes), whiskers: Object.freeze(whiskers), bands: Object.freeze(bands),
         intervalMeaning, colourDiverging, edges: Object.freeze(edges), bars: Object.freeze(bars), joins: Object.freeze(joins),
     });
 }
 
 function piece(s: ChartSeries, look: SeriesLook, isMarked: boolean, drawing: SeriesDrawing, axis: VerticalAxis, map: Map1, plot: Box, from: number, to: number,
-    dpr: number, devicePixels: number, rowWidth: number, radius: number, period: CandlePeriod): SeriesPiece {
+    dpr: number, devicePixels: number, rowWidth: number, radius: number, period: CandlePeriod, forecastStyle: number): SeriesPiece {
     const y = (v: number): number => yOf(axis, v, plot);
     if (s.kind === 'priceRange') {
         return pieceOf(s, look, s.name, s.interpolated, {
@@ -1447,9 +1457,17 @@ function piece(s: ChartSeries, look: SeriesLook, isMarked: boolean, drawing: Ser
         toPixel, devicePixels);
     const px = (p: DrawnPoint): DrawnPoint => Object.freeze({ x: map(p.x), y: y(p.y) });
     const wpx = (w: DrawnWhisker): DrawnWhisker => Object.freeze({ x: map(w.x), lower: y(w.lower), upper: y(w.upper) });
+    // Parted after Thinning, so a pixel holds what it held whichever side of a forecast its points lie on (ADR-0812).
+    const [measured, expected] = partLines(thinned.drawing.lines, forecastReaches(s));
     return pieceOf(s, look, s.name, s.interpolated, {
-        lines: thinned.drawing.lines.map(l => Object.freeze(l.map(px))),
-        markers: (isMarked ? thinned.drawing.markers : []).map(mk => Object.freeze({ ...mk, x: map(mk.x), y: y(mk.y) })),
+        lines: measured.map(l => Object.freeze(l.map(px))),
+        forecastLines: expected.map(l => Object.freeze(l.map(px))),
+        forecastLineStyle: forecastStyle,
+        markers: (isMarked ? thinned.drawing.markers : []).map(mk => Object.freeze({
+            ...mk, x: map(mk.x), y: y(mk.y),
+            // A Level's forecast is an outline; a step's ends say which side the value is taken at (ADR-0253).
+            ...(s.kind === 'level' && forecastAt(s, mk.x) !== undefined ? { filled: false } : {}),
+        })),
         extrapolated: s.segments.filter(g => g.extrapolated === true).map(g => Object.freeze([map(Math.max(g.from, from)), map(Math.min(g.to, to))] as const)),
         thinned: thinnedThrough(s.thinned.filter(t => t.to >= from && t.from <= to), thinned.thinned, inRange.lines.flatMap(l => l.map(p => p.x))),
         whiskers: whiskers.map(wpx),

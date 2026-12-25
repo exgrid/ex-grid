@@ -14,8 +14,8 @@ import { dateOf, isoDate } from './day-numbers';
 import { ChartDefinition, checkAxisCode, checkSeriesCode } from './definition';
 import { roundTrip } from './invariant-text';
 import type {
-    AxisScale, AxisSide, AxisValues, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, IntervalBound, IntervalStyle,
-    PointColour, PointDetail, PriceBar, SeriesInterval, SeriesKind, StepSide,
+    AxisScale, AxisSide, AxisValues, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, ForecastPart, IntervalBound,
+    IntervalStyle, PointColour, PointDetail, PriceBar, SeriesInterval, SeriesKind, StepSide,
 } from './model';
 import { elementAt, itemAt } from './must';
 import { SurfaceDefinition, checkZCode, surfaceWriter, type SurfaceAxisOptions, type SurfaceNode, type SurfaceTriangle } from './surface';
@@ -45,6 +45,8 @@ export type ChartSpecReadingOptions =
         readonly title: string;
         /** The chart, its points read from the tables the spec names. */
         readonly definition: ChartDefinition;
+        /** What reading the spec against its tables found to say (ADR-0812), which the chart's Notes say too; none by default. */
+        readonly remarks?: readonly string[];
     }
     | {
         /** The surface's title, or empty when the spec gives none. */
@@ -58,6 +60,7 @@ export class ChartSpecReading {
     readonly #title: string;
     readonly #definition: ChartDefinition | undefined;
     readonly #surface: SurfaceDefinition | undefined;
+    readonly #remarks: readonly string[];
 
     /** A spec of series, or of a 3D surface, read. */
     constructor(options: ChartSpecReadingOptions) {
@@ -65,9 +68,11 @@ export class ChartSpecReading {
         if ('surface' in options) {
             this.#definition = undefined;
             this.#surface = options.surface;
+            this.#remarks = Object.freeze([]);
         } else {
             this.#definition = options.definition;
             this.#surface = undefined;
+            this.#remarks = Object.freeze(options.remarks === undefined ? [] : [...options.remarks]);
         }
     }
 
@@ -92,6 +97,14 @@ export class ChartSpecReading {
     get surface(): SurfaceDefinition | undefined {
         return this.#surface;
     }
+
+    /**
+     * What reading the spec against its tables found to say (ADR-0812): a value a `forecast` names that no row holds.
+     * The chart's Notes say each too, after the spec's own.
+     */
+    get remarks(): readonly string[] {
+        return this.#remarks;
+    }
 }
 
 /** The version of the Chart Spec this reader reads. */
@@ -106,8 +119,9 @@ const triangleKeys = ['data', 'a', 'b', 'c'];
 const axisKeys = ['values', 'title', 'scale', 'packed', 'down', 'format'];
 const seriesKeys = [
     'id', 'name', 'kind', 'data', 'x', 'y', 'open', 'high', 'low', 'close', 'volume', 'label', 'panel', 'stack', 'total', 'sum', 'axis', 'fromZero', 'step', 'colour',
-    'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval', 'format', 'split', 'line', 'marker', 'colourAs',
+    'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval', 'format', 'split', 'line', 'marker', 'colourAs', 'forecast',
 ];
+const forecastKeys = ['column', 'values', 'meaning'];
 const edgeKeys = ['data', 'from', 'to'];
 const colourKeys = ['column', 'scale', 'centre', 'title'];
 const sizeKeys = ['column', 'title'];
@@ -284,6 +298,9 @@ interface GridValues {
 // The most series one `split` makes (ADR-0811).
 const mostSplit = 50;
 
+// The most values of a column a remark lists (ADR-0812).
+const mostHeld = 5;
+
 // The rows of one value of a `split`: the value as its series is named by it, and the rows in the table's order.
 interface SplitValue {
     readonly value: string;
@@ -298,6 +315,9 @@ interface SeriesRead {
     readonly marker: string | undefined;
     readonly colourAs: string | undefined;
     readonly sum: string | undefined;
+    readonly positions: readonly number[];
+    // What each row's value is where it is a forecast (ADR-0812); absent where the spec marks none.
+    readonly expected: readonly (string | undefined)[] | undefined;
 }
 
 // A series of the chart, and the path of the spec's series it was read from.
@@ -315,6 +335,8 @@ class Reader {
     #answered = 0;
     // A label axis' categories, in the order the data first shows them (ADR-0251).
     readonly #labels: string[] = [];
+    // What the reading's remarks say, each once (ADR-0812).
+    readonly #remarks = new Set<string>();
     readonly #labelIndex = new Map<string, number>();
 
     constructor(tables: (handle: string) => ChartData | undefined, answers?: readonly ChartSourceAnswer[]) {
@@ -357,7 +379,8 @@ class Reader {
             throw refuse('series', 'series is missing: a Chart Spec lists at least one series.');
         }
         const placed = this.#summed(placedSeries(seriesArray.map((s, i) => this.#series(s, `series[${String(i)}]`, values))));
-        const notes = notesOf(root);
+        const remarks = [...this.#remarks];
+        const notes = [...notesOf(root), ...remarks];
         const axisTitle = optionalString(axisElement, 'title', 'axis');
         const packed = optionalBool(axisElement, 'packed', 'axis');
         const down = optionalBool(axisElement, 'down', 'axis');
@@ -387,6 +410,7 @@ class Reader {
         return new ChartSpecReading({
             title: title === undefined ? '' : title,
             definition: defined('', () => new ChartDefinition({ axis, series: placed.map(p => p.series), notes })),
+            remarks,
         });
     }
 
@@ -750,6 +774,8 @@ class Reader {
             throw refuse(`${path}.marker`, `${path}.marker is a point's shape, and a priceRange draws candles.`);
         }
         const colourAs = optionalString(s, 'colourAs', path);
+        const forecastElement = jsonMember(s, 'forecast');
+        const expected = forecastElement === undefined ? undefined : this.#expected(forecastElement, `${path}.forecast`, kind, kindText, handle, table);
         if (kind !== 'observation') {
             this.#onePosition(positions, split, splitColumn, values, kindText, path, handle, answer === undefined);
         }
@@ -770,8 +796,55 @@ class Reader {
             step,
             ...(formatCode === undefined ? {} : { formatCode }),
             ...(answer === undefined ? {} : { thinned: answer.thinned }),
+            ...(expected === undefined ? {} : { forecasts: forecastParts(positions, positions.keys(), expected) }),
         };
-        return { series, split, line, marker, colourAs, sum };
+        return { series, split, line, marker, colourAs, sum, positions, expected };
+    }
+
+    // What each row's value is where it is a forecast (ADR-0812), and `undefined` where it was measured. A value no row
+    // holds is a remark and no refusal: a saved chart is drawn again over rows that may hold no forecast any more.
+    #expected(f: JsonValue, path: string, kind: SeriesKind, kindText: string, handle: string, table: ChartData): readonly (string | undefined)[] {
+        if (kind === 'observation' || kind === 'priceRange') {
+            throw refuse(path, `${path} belongs to a series a line or a step runs through, a level, a rateOverInterval or an amountPerPeriod; a ${kindText} says nothing of which rows are expected.`);
+        }
+        if (kind === 'amount' || kind === 'change') {
+            throw refuse(path, `${path} belongs to a series a line or a step runs through, a level, a rateOverInterval or an amountPerPeriod; kind "${kindText}" is drawn as bars, which are not drawn as a forecast yet.`);
+        }
+        if (!isJsonObject(f)) {
+            throw refuse(path, `${path} is a JSON object: the column that says which rows are a forecast, and the values it holds there.`);
+        }
+        known(f, path, forecastKeys);
+        const column = requiredColumn(f, 'column', path, handle, table);
+        const valuesElement = jsonMember(f, 'values');
+        if (!isJsonArray(valuesElement) || valuesElement.length === 0) {
+            throw refuse(`${path}.values`, `${path}.values is missing: it lists the values of "${column}" that mark a row as a forecast, such as ["Forecast"].`);
+        }
+        const wanted = valuesElement.map((v, i) => {
+            if (typeof v !== 'string' && typeof v !== 'boolean') {
+                throw refuse(`${path}.values[${String(i)}]`, `${path}.values[${String(i)}] is text, or true or false: a number the column holds is written as text, such as "1".`);
+            }
+            return typeof v === 'string' ? v : cellText(v);
+        });
+        const meaning = optionalString(f, 'meaning', path);
+        if (meaning !== undefined && meaning.trim() === '') {
+            throw refuse(`${path}.meaning`, `${path}.meaning says what the values are, such as "Forecast", "Estimate" or "Budget"; leave it out to say the column's own value.`);
+        }
+        const held = new Set<string>();
+        const expected: (string | undefined)[] = [];
+        for (let r = 0; r < table.rowCount; r++) {
+            const value = cell(table, column, r, handle);
+            const text = columnText(value);
+            held.add(text);
+            // A column of true and false, or of numbers, marks a row without saying what it is.
+            expected.push(!wanted.includes(text) ? undefined : meaning !== undefined ? meaning : typeof value === 'string' && text !== '' ? text : 'Forecast');
+        }
+        if (held.size > 0) {
+            const shown = [...held].slice(0, mostHeld).map(h => `"${h}"`).join(', ');
+            for (const value of wanted.filter(w => !held.has(w))) {
+                this.#remarks.add(`No row's "${column}" is "${value}": it holds ${shown}${held.size > mostHeld ? ` and ${String(held.size - mostHeld)} more` : ''}.`);
+            }
+        }
+        return expected;
     }
 
     // A line holds one value a position (ADR-0811): two rows at one are refused in the data's words, naming `split`,
@@ -883,15 +956,40 @@ function splitText(value: unknown, path: string, handle: string, row: number): s
         }
         return isoDate(dateOf(Number(date.ticks / ticksPerDay)));
     }
+    const text = columnText(value);
+    return text === '' ? '(blank)' : text;
+}
+
+// A value as a spec names it: a decimal without the zeros that write the same number another way.
+function columnText(value: unknown): string {
     const text = cellText(value);
-    const same = asDecimal(value) !== undefined && text.includes('.') ? text.replace(/\.?0+$/u, '') : text;
-    return same === '' ? '(blank)' : same;
+    return asDecimal(value) !== undefined && text.includes('.') ? text.replace(/\.?0+$/u, '') : text;
+}
+
+// The Forecast Parts of a series drawn from these rows (ADR-0812): the rows after one another whose values are one thing.
+function forecastParts(positions: readonly number[], rows: Iterable<number>, expected: readonly (string | undefined)[]): readonly ForecastPart[] {
+    const parts: ForecastPart[] = [];
+    let before: string | undefined;
+    for (const r of rows) {
+        const meaning = expected[r];
+        const x = elementAt(positions, r);
+        if (meaning !== undefined) {
+            const last = parts.at(-1);
+            if (last !== undefined && before === meaning) {
+                parts[parts.length - 1] = { ...last, to: x };
+            } else {
+                parts.push({ from: x, to: x, meaning });
+            }
+        }
+        before = meaning;
+    }
+    return parts;
 }
 
 // The chart's series: each the spec names, a split one as a series a value, with its look (ADR-0811).
 function placedSeries(read: readonly SeriesRead[]): readonly PlacedSeries[] {
     const splitIn = new Map<string, number>();
-    return read.flatMap(({ series, split, line, marker, colourAs, sum }, i): readonly PlacedSeries[] => {
+    return read.flatMap(({ series, split, line, marker, colourAs, sum, positions, expected }, i): readonly PlacedSeries[] => {
         const path = `series[${String(i)}]`;
         if (split === undefined) {
             const colour = colourAs === undefined ? series.id : colourOfSeries(read, colourAs, path);
@@ -922,6 +1020,7 @@ function placedSeries(read: readonly SeriesRead[]): readonly PlacedSeries[] {
                 sum,
                 series: {
                     ...rowsOf(series, rows),
+                    ...(expected === undefined ? {} : { forecasts: forecastParts(positions, rows, expected) }),
                     id: `${series.id}/${value}`,
                     name: read.length === 1 ? value : fullName,
                     keys: { colour, ...(lineStyle === undefined ? {} : { lineStyle }), ...(shape === undefined ? {} : { marker: shape }) },

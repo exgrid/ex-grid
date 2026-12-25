@@ -133,6 +133,10 @@
 .ex-chart-line-1 .ex-chart-path { stroke-dasharray: var(--_ex-chart-dash-1); }
 .ex-chart-line-2 .ex-chart-path { stroke-dasharray: var(--_ex-chart-dash-2); }
 .ex-chart-line-3 .ex-chart-path { stroke-dasharray: var(--_ex-chart-dash-3); }
+/* Where a series' values are a forecast (ADR-0812): its colour in a pattern of its own, over the series' own above. */
+.ex-chart-series .ex-chart-path.ex-chart-forecast-1 { stroke-dasharray: var(--_ex-chart-dash-1); }
+.ex-chart-series .ex-chart-path.ex-chart-forecast-2 { stroke-dasharray: var(--_ex-chart-dash-2); }
+.ex-chart-series .ex-chart-path.ex-chart-forecast-3 { stroke-dasharray: var(--_ex-chart-dash-3); }
 .ex-chart-interpolated .ex-chart-path { opacity: 0.75; }
 .ex-chart-markers { fill: currentColor; stroke: currentColor; stroke-width: 1; }
 /* A step's open end: the marker's shape outlined, filled with the background (ADR-0253). */

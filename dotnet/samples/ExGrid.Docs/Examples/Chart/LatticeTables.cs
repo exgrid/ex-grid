@@ -29,6 +29,7 @@ public static class LatticeTables
         "fx-vols" => Vols,
         "limit" => Limit,
         "desks" => DeskPnl.Table,
+        "outlook" => Outlook.Table,
         _ => null,
     };
 
@@ -134,6 +135,22 @@ public static class LatticeTables
               "split": "desk", "format": "$#,##0,\"K\"" },
             { "id": "plan", "name": "Plan", "kind": "level", "data": "desks", "x": "month", "y": "plan",
               "split": "desk", "format": "$#,##0,\"K\"" }
+          ]
+        }
+        """;
+
+    /// <summary>A year whose last three months are expected: the column that says so changes the line's pattern there.</summary>
+    public const string ForecastSpec = """
+        {
+          "version": 1,
+          "title": "P&L to date, against budget",
+          "axis": { "values": "dates", "title": "Month end", "format": "mmm yyyy" },
+          "series": [
+            { "id": "pnl", "name": "P&L", "kind": "level", "data": "outlook", "x": "month", "y": "pnl",
+              "format": "$#,##0,\"K\"", "marker": "circle",
+              "forecast": { "column": "scenario", "values": ["Forecast"] } },
+            { "id": "budget", "name": "Budget", "kind": "level", "data": "outlook", "x": "month", "y": "budget",
+              "format": "$#,##0,\"K\"", "line": "dashed", "colourAs": "pnl" }
           ]
         }
         """;

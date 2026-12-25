@@ -150,6 +150,8 @@ public sealed record ChartDefinition
             foreach (var g in s.Segments)
                 if (!(g.From < g.To))
                     throw new ChartRefusedException($"'{s.Name}' has an empty segment, '{g.Method}'.");
+            if (Forecasts.Refusal(s, Axis.Write) is { } forecastRefusal)
+                throw new ChartRefusedException(forecastRefusal);
         }
     }
 

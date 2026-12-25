@@ -52,6 +52,12 @@ public sealed record ChartSpecReading
     /// <summary>The 3D surface a spec of one describes (ADR-0274), drawn by <c>ExSurface</c>; null for a spec of series.</summary>
     public SurfaceDefinition? Surface { get; }
 
+    /// <summary>
+    /// What reading the spec against its tables found to say (ADR-0812): a value a <c>forecast</c> names that no row holds.
+    /// The chart's Notes say each too, after the spec's own.
+    /// </summary>
+    public IReadOnlyList<string> Remarks { get; init; } = [];
+
     // Printed from what it holds: the generated one would read Definition, which throws for a surface.
     private bool PrintMembers(System.Text.StringBuilder builder)
     {
@@ -92,7 +98,8 @@ public static class ChartSpec
     internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed", "down", "format"];
     internal static readonly string[] SeriesKeys =
         ["id", "name", "kind", "data", "x", "y", "open", "high", "low", "close", "volume", "label", "panel", "stack", "total", "sum", "axis", "fromZero", "step", "colour", "size", "key", "edges", "tooltip", "interval", "xInterval", "format",
-         "split", "line", "marker", "colourAs"];
+         "split", "line", "marker", "colourAs", "forecast"];
+    internal static readonly string[] ForecastKeys = ["column", "values", "meaning"];
     internal static readonly string[] EdgeKeys = ["data", "from", "to"];
     internal static readonly string[] ColourKeys = ["column", "scale", "centre", "title"];
     internal static readonly string[] SizeKeys = ["column", "title"];
@@ -163,7 +170,8 @@ public static class ChartSpec
             : $"{thinned} {(thinned == 1 ? "pixel holds more than one point, and says its range" : "pixels each hold more than one point, and say their range")}.");
         var missing = reading.Definition.Series.Sum(s => s.Points.Count(p => p.Y is null));
         parts.Add(missing == 0 ? "No point is missing." : $"{missing} {(missing == 1 ? "point is" : "points are")} missing, drawn as {(missing == 1 ? "a gap" : "gaps")}.");
-        parts.AddRange(scene.Notes.Except(reading.Definition.Notes));
+        // The spec's own notes are the AI's words; what the reading found to say is not (ADR-0812).
+        parts.AddRange(scene.Notes.Except(reading.Definition.Notes.Except(reading.Remarks)));
         return new ChartSpecAnswer(true, string.Join(" ", parts), reading);
     }
 
@@ -348,7 +356,8 @@ public static class ChartSpec
                 "split": { "type": "string", "description": "A column whose values each become a series, such as desk in a table of date, desk and pnl: a line or a bar a desk, named and coloured by it, at most 50. Needed wherever rows share an x; not beside edges, colour or size." },
                 "line": { "enum": ["solid", "dashed", "dotted", "dashDotted"], "description": "The line's pattern, such as dashed for a limit or a plan; by default solid." },
                 "marker": { "enum": ["circle", "square", "diamond", "triangle"], "description": "The markers' shape; by default a circle." },
-                "colourAs": { "type": "string", "description": "The id of another series, whose colour this one takes, such as a plan dashed in its actual's colour. Never a colour's name." }
+                "colourAs": { "type": "string", "description": "The id of another series, whose colour this one takes, such as a plan dashed in its actual's colour. Never a colour's name." },
+                "forecast": { "$ref": "#/$defs/forecast" }
               }
             },
             "interval": {
@@ -360,6 +369,22 @@ public static class ChartSpec
                 "upper": { "type": "string", "description": "The column of each row's upper bound." },
                 "meaning": { "type": "string", "description": "What the bounds are, such as 95% CI, ±1σ or Bid–Ask; said in the legend and the tooltip." },
                 "style": { "enum": ["whiskers", "band"], "description": "Whiskers at each point, or a level's band joining neighbours; by default whiskers." }
+              }
+            },
+            "forecast": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["column", "values"],
+              "description": "The rows of a level, a rateOverInterval or an amountPerPeriod that are expected and not measured: its line changes its pattern there, and the chart says so. One series holds both, never two.",
+              "properties": {
+                "column": { "type": "string", "description": "The column that says which rows they are, such as scenario." },
+                "values": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": { "type": ["string", "boolean"] },
+                  "description": "Its values that mark such a row, such as [\"Forecast\"] or [true]."
+                },
+                "meaning": { "type": "string", "description": "What those rows are, such as Estimate; by default the column's own text, else Forecast." }
               }
             },
             "edges": {
@@ -402,6 +427,9 @@ public static class ChartSpec
     // The most series one split makes (ADR-0811).
     private const int MostSplit = 50;
 
+    // The most values of a column a remark lists (ADR-0812).
+    private const int MostHeld = 5;
+
     // What a split is not said beside, and why (ADR-0811).
     private static readonly (string Key, string Why)[] SplitRefuses =
     [
@@ -413,8 +441,10 @@ public static class ChartSpec
     // The rows of one value of a split: the value as its series is named by it, and the rows in the table's order.
     private sealed record SplitValue(string Value, List<int> Rows);
 
-    // A series as the spec says it, before its split is drawn as a series a value and its look is chosen (ADR-0811).
-    private sealed record SeriesRead(ChartSeries Series, List<SplitValue>? Split, string? Line, string? Marker, string? ColourAs, string? Sum);
+    // A series as the spec says it, before its split is drawn as a series a value and its look is chosen (ADR-0811). Expected
+    // is what each row's value is where it is a forecast (ADR-0812), null where the spec marks none.
+    private sealed record SeriesRead(ChartSeries Series, List<SplitValue>? Split, string? Line, string? Marker, string? ColourAs, string? Sum,
+        double[] Positions, string?[]? Expected);
 
     // A series of the chart, the path of the spec's series it was read from, and the bar a walk asks to have added up after
     // its last row (ADR-0751).
@@ -428,6 +458,9 @@ public static class ChartSpec
         // A label axis' categories, in the order the data first shows them (ADR-0251).
         private readonly List<string> _labels = [];
         private readonly Dictionary<string, int> _labelIndex = new(StringComparer.Ordinal);
+
+        // What the reading's remarks say, each once (ADR-0812).
+        private readonly List<string> _remarks = [];
 
         public ChartSpecReading Read(JsonElement root)
         {
@@ -470,6 +503,7 @@ public static class ChartSpec
                 read.Add(Series(s, $"series[{read.Count}]", values));
             var placed = Summed(Placed(read));
             var notes = Notes(root);
+            notes.AddRange(_remarks);
             var axis = new ChartAxis
             {
                 Values = values,
@@ -491,7 +525,7 @@ public static class ChartSpec
                 Defined($"{path}.format", () => ChartCodes.CheckSeries(own));
                 Defined(path, () => new ChartDefinition(axis, [own]));
             }
-            return new ChartSpecReading(title, Defined("", () => new ChartDefinition(axis, placed.Select(p => p.Series).ToList(), notes)));
+            return new ChartSpecReading(title, Defined("", () => new ChartDefinition(axis, placed.Select(p => p.Series).ToList(), notes))) { Remarks = _remarks };
         }
 
         // The chart's series: each the spec names, a split one as a series a value, with its look (ADR-0811).
@@ -502,7 +536,7 @@ public static class ChartSpec
             var splitIn = new Dictionary<(bool Bars, string Panel), int>();
             for (var i = 0; i < read.Count; i++)
             {
-                var (series, split, line, marker, colourAs, sum) = read[i];
+                var (series, split, line, marker, colourAs, sum, positions, expected) = read[i];
                 var path = $"series[{i}]";
                 if (split is null)
                 {
@@ -528,6 +562,7 @@ public static class ChartSpec
                         Name = read.Count == 1 ? value : named,
                         // A bar has no pattern to tell a second split's from the first's by, so its values have colours of their own.
                         Keys = new AppearanceKeys(drawnAsBars && nth > 0 ? named : value, lineStyle, marker ?? (series.Kind == SeriesKind.Observation ? value : null)),
+                        Forecasts = expected is null ? [] : ForecastParts(positions, rows, expected),
                     }, path, sum));
                 }
             }
@@ -587,10 +622,80 @@ public static class ChartSpec
                 DateOnly d => Write(d),
                 DateTime t when t.TimeOfDay == TimeSpan.Zero => Write(DateOnly.FromDateTime(t)),
                 DateTime => throw Refuse(path, $"{path}: row {row + 1} of \"{handle}\" holds {Text(value)}, a time of day; a split's values are text, numbers, days, or true and false."),
-                decimal m when Text(m) is var written && written.Contains('.') => written.TrimEnd('0').TrimEnd('.'),
-                _ => Text(value),
+                _ => ColumnText(value),
             };
             return text.Length == 0 ? "(blank)" : text;
+        }
+
+        // A value as a spec names it: a decimal without the zeros that write the same number another way.
+        private static string ColumnText(object? value) =>
+            value is decimal m && Text(m) is var written && written.Contains('.') ? written.TrimEnd('0').TrimEnd('.') : Text(value);
+
+        // What each row's value is where it is a forecast (ADR-0812), and null where it was measured. A value no row holds is a
+        // remark and no refusal: a saved chart is drawn again over rows that may hold no forecast any more.
+        private string?[] Expected(JsonElement f, string path, SeriesKind kind, string kindText, string handle, IChartData table)
+        {
+            if (kind is SeriesKind.Observation or SeriesKind.PriceRange)
+                throw Refuse(path, $"{path} belongs to a series a line or a step runs through, a level, a rateOverInterval or an amountPerPeriod; a {kindText} says nothing of which rows are expected.");
+            if (kind is SeriesKind.Amount or SeriesKind.Change)
+                throw Refuse(path, $"{path} belongs to a series a line or a step runs through, a level, a rateOverInterval or an amountPerPeriod; kind \"{kindText}\" is drawn as bars, which are not drawn as a forecast yet.");
+            if (f.ValueKind != JsonValueKind.Object)
+                throw Refuse(path, $"{path} is a JSON object: the column that says which rows are a forecast, and the values it holds there.");
+            Known(f, path, ForecastKeys);
+            var column = Column(f, "column", path, handle, table, required: true)!;
+            if (!f.TryGetProperty("values", out var valuesElement) || valuesElement.ValueKind != JsonValueKind.Array || valuesElement.GetArrayLength() == 0)
+                throw Refuse($"{path}.values", $"{path}.values is missing: it lists the values of \"{column}\" that mark a row as a forecast, such as [\"Forecast\"].");
+            var wanted = valuesElement.EnumerateArray().Select((v, i) => v.ValueKind switch
+            {
+                JsonValueKind.String => v.GetString()!,
+                JsonValueKind.True or JsonValueKind.False => Text(v.GetBoolean()),
+                _ => throw Refuse($"{path}.values[{i}]", $"{path}.values[{i}] is text, or true or false: a number the column holds is written as text, such as \"1\"."),
+            }).ToList();
+            var meaning = String(f, "meaning", path);
+            if (meaning is not null && string.IsNullOrWhiteSpace(meaning))
+                throw Refuse($"{path}.meaning", $"{path}.meaning says what the values are, such as \"Forecast\", \"Estimate\" or \"Budget\"; leave it out to say the column's own value.");
+            // The column's distinct values, in the order the data first shows them.
+            var held = new List<string>();
+            var known = new HashSet<string>(StringComparer.Ordinal);
+            var expected = new string?[table.RowCount];
+            for (var r = 0; r < expected.Length; r++)
+            {
+                var value = table.Value(column, r);
+                var text = ColumnText(value);
+                if (known.Add(text))
+                    held.Add(text);
+                // A column of true and false, or of numbers, marks a row without saying what it is.
+                expected[r] = !wanted.Contains(text) ? null : meaning ?? (value is string && text.Length > 0 ? text : "Forecast");
+            }
+            if (held.Count == 0)
+                return expected;
+            var shown = string.Join(", ", held.Take(MostHeld).Select(h => $"\"{h}\""));
+            foreach (var value in wanted.Where(w => !known.Contains(w)))
+            {
+                var remark = $"No row's \"{column}\" is \"{value}\": it holds {shown}{(held.Count > MostHeld ? $" and {held.Count - MostHeld} more" : "")}.";
+                if (!_remarks.Contains(remark))
+                    _remarks.Add(remark);
+            }
+            return expected;
+        }
+
+        // The Forecast Parts of a series drawn from these rows (ADR-0812): the rows after one another whose values are one thing.
+        private static List<ForecastPart> ForecastParts(double[] positions, IEnumerable<int> rows, string?[] expected)
+        {
+            var parts = new List<ForecastPart>();
+            string? before = null;
+            foreach (var r in rows)
+            {
+                if (expected[r] is { } meaning)
+                {
+                    if (before == meaning)
+                        parts[^1] = parts[^1] with { To = positions[r] };
+                    else
+                        parts.Add(new ForecastPart(positions[r], meaning) { To = positions[r] });
+                }
+                before = expected[r];
+            }
+            return parts;
         }
 
         // A line holds one value a position (ADR-0811): two rows at one are refused in the data's words, naming split,
@@ -991,9 +1096,12 @@ public static class ChartSpec
             if (marker is not null && kind == SeriesKind.PriceRange)
                 throw Refuse($"{path}.marker", $"{path}.marker is a point's shape, and a priceRange draws candles.");
             var colourAs = String(s, "colourAs", path);
+            var expected = s.TryGetProperty("forecast", out var forecastElement) ? Expected(forecastElement, $"{path}.forecast", kind, kindText, handle, table) : null;
             if (kind != SeriesKind.Observation)
                 OnePosition(positions, split, splitColumn, values, kindText, path, handle, splittable: answer is null);
-            return new SeriesRead(result, split, line, marker, colourAs, sum);
+            if (expected is not null)
+                result = result with { Forecasts = ForecastParts(positions, Enumerable.Range(0, positions.Length), expected) };
+            return new SeriesRead(result, split, line, marker, colourAs, sum, positions, expected);
         }
 
         private static PointColour Colour(JsonElement c, string path, string handle, IChartData table)

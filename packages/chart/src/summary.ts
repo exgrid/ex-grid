@@ -4,6 +4,7 @@
 import { stackedAt, stacksOf } from './bars';
 import { axisTitle } from './csv';
 import type { ChartDefinition } from './definition';
+import { forecastAt } from './forecast';
 import type { ChartAxis, ChartPoint, ChartSeries, ChartValue } from './model';
 import { defined, elementAt } from './must';
 import { firstBy, greatest, least } from './numbers';
@@ -84,7 +85,8 @@ function series(s: ChartSeries, axis: ChartAxis, scene: ChartScene): string {
         const lowest = toNumber(min.y) < 0 ? `, minimum ${writeValue(s, min.y)} at ${writePosition(axis, min.x)}` : '';
         return `${s.name}${s.stack === undefined ? '' : ` (stacked in ${s.stack})`}: maximum ${writeValue(s, max.y)} at ${writePosition(axis, max.x)}${lowest}.`;
     }
-    return `${s.name}: maximum ${writeValue(s, max.y)} at ${writePosition(axis, max.x)}.`;
+    const part = forecastAt(s, max.x);
+    return `${s.name}: maximum ${writeValue(s, max.y)} at ${writePosition(axis, max.x)}${part === undefined ? '' : ` (${part.meaning})`}.`;
 }
 
 // A Change's walk (ADR-0751): where it starts and ends in range, its largest rise and its largest fall, and what it must
@@ -170,7 +172,7 @@ function figures(s: ChartSeries, axis: ChartAxis, scene: ChartScene): string {
     if (first === undefined || last === undefined) {
         return `${s.name}: no value in range.`;
     }
-    const said = (p: Valued) => `${writeValue(s, p.y)} at ${writePosition(axis, p.x)}`;
+    const said = (p: Valued): string => `${writeValue(s, p.y)} at ${writePosition(axis, p.x)}${expected(forecastAt(s, p.x))}`;
     if (seen.length === 1) {
         return `${s.name}: 1 value, ${said(first)}.`;
     }

@@ -198,7 +198,7 @@ public static class ChartReadings
         {
             var i = points.ToList().FindIndex(q => q.X == x);
             if (i < 0) return Make(null, "no point here", null);
-            return points[i].Y is { } value ? Make(s.Write(value), Join(Method(s, x), Bounds(s, x)), Y(value.ToDouble())) : Make(null, "missing", null);
+            return points[i].Y is { } value ? Make(s.Write(value), Join(Join(Method(s, x), Forecasts.At(s, x)?.Meaning), Bounds(s, x)), Y(value.ToDouble())) : Make(null, "missing", null);
         }
 
         // A step names its interval (ADR-0253): the point whose value holds at x, and the interval it holds over.
@@ -207,7 +207,7 @@ public static class ChartReadings
         var held1 = points[index].Y;
         if (held1 is not { } v1) return Make(null, "missing", null);
         var interval = from == to ? $"at {axis.Write(from)}" : $"{axis.Write(from)} – {axis.Write(to)}";
-        var note = Method(s, x) is { } m ? $"{interval}, {m}" : interval;
+        var note = Join(Join(interval, Method(s, x)), Forecasts.At(s, points[index].X)?.Meaning);
         var drawn = s.Kind == SeriesKind.AmountPerPeriod && from != to ? v1.ToDouble() / axis.Years(from, to) : v1.ToDouble();
         return Make(s.Write(v1), note, Y(drawn));
     }

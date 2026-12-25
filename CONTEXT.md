@@ -161,6 +161,13 @@ with an **Interpolation Helper**
 ([ADR-0257](./docs/adr/0257-notes-and-interpolated-series-are-the-consumers-said-as-such.md)).
 _Avoid_: smoothed series, fitted series
 
+**Forecast Part**:
+A range of a series' positions whose values the Consumer expects rather than measured, with a required
+**meaning** (`Forecast`, `Estimate`, `Budget`): the line changes its pattern there and the tooltip, the
+Notes and the files say the meaning. ExChart forecasts nothing
+([ADR-0812](./docs/adr/0812-a-series-says-which-of-its-values-are-forecast-and-the-line-changes-there.md)).
+_Avoid_: projection, extrapolation (a method's reach beyond its quotes, a Segment's), scenario (a Split's)
+
 **Interpolation Helper**:
 A general interpolation method in `ExChart.Engine.Interpolation` — linear, bilinear, natural cubic
 spline, linear on triangles — that a Consumer calls explicitly; its result names its method, which the

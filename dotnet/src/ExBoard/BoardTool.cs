@@ -602,7 +602,8 @@ public static partial class BoardSpec
                 {
                     return $"{named} is a chart that cannot be drawn: {e.Message}";
                 }
-                return $"{named} is a chart. {ChartSummary.Of(chart.Reading.Definition, scene, ChartView.All, chart.Reading.Title)}";
+                // What reading its spec found to say is the AI's to act on: a value its forecast names that no row holds (ADR-0812).
+                return string.Join(" ", [$"{named} is a chart.", ChartSummary.Of(chart.Reading.Definition, scene, ChartView.All, chart.Reading.Title), .. chart.Reading.Remarks]);
             case BoundPivotChartView { View: BoardPivotChartView { Chart: var ofPivot } }:
                 return $"{named} is the chart of pivot {ofPivot.Pivot}, in {(ofPivot.Lines ? "lines" : ofPivot.Stack ? "stacked bars" : "bars")}{(ofPivot.Down ? ", laid across" : "")}"
                     + $"{(ofPivot.ByValue ? ", placed by value" : "")}, and follows it.";
@@ -1264,7 +1265,8 @@ public static partial class BoardSpec
                 },
                 "line": { "enum": ["solid", "dashed", "dotted", "dashDotted"], "description": "The line's pattern, such as dashed for a limit or a plan; by default solid." },
                 "marker": { "enum": ["circle", "square", "diamond", "triangle"], "description": "The markers' shape; by default a circle." },
-                "colourAs": { "type": "string", "description": "The id of another series, whose colour this one takes, such as a plan dashed in its actual's colour. Never a colour's name." }
+                "colourAs": { "type": "string", "description": "The id of another series, whose colour this one takes, such as a plan dashed in its actual's colour. Never a colour's name." },
+                "forecast": { "$ref": "#/$defs/forecast" }
               }
             },
             "interval": {
@@ -1282,6 +1284,22 @@ public static partial class BoardSpec
                   "enum": ["whiskers", "band"],
                   "description": "Whiskers at each point, or a level's band joining neighbours; by default whiskers."
                 }
+              }
+            },
+            "forecast": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["column", "values"],
+              "description": "The rows of a level, a rateOverInterval or an amountPerPeriod that are expected and not measured: its line changes its pattern there, and the chart says so. One series holds both, never two.",
+              "properties": {
+                "column": { "type": "string", "description": "The column that says which rows they are, such as scenario." },
+                "values": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": { "type": ["string", "boolean"] },
+                  "description": "Its values that mark such a row, such as [\"Forecast\"] or [true]."
+                },
+                "meaning": { "type": "string", "description": "What those rows are, such as Estimate; by default the column's own text, else Forecast." }
               }
             },
             "edges": {

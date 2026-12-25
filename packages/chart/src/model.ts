@@ -86,6 +86,16 @@ export interface Segment {
     readonly extrapolated?: boolean;
 }
 
+/** A range of a series' positions whose values the Consumer expects rather than measured, and what they are (ADR-0812). */
+export interface ForecastPart {
+    /** The first position of the part. */
+    readonly from: number;
+    /** The last, itself in the part; absent for every point from `from` on. */
+    readonly to?: number;
+    /** What the values are: "Forecast", "Estimate", "Budget"; required. */
+    readonly meaning: string;
+}
+
 /** The keys a series' look is chosen by; the same key always takes the same look (ADR-0256). */
 export interface AppearanceKeys {
     /** The colour key. */
@@ -275,6 +285,8 @@ export interface ChartSeriesOptions {
     readonly interpolated?: boolean;
     /** The ranges of an Interpolated series and each one's method (ADR-0257). */
     readonly segments?: readonly Segment[];
+    /** The parts of a Level, a rate or an amount per period whose values are expected and not measured (ADR-0812). */
+    readonly forecasts?: readonly ForecastPart[];
     /** Its points, in increasing position (an Observation's, an Amount's and a Change's in any order). */
     readonly points?: readonly ChartPoint[];
     /** An Observation's colour read from a column (ADR-0320). */
@@ -330,6 +342,8 @@ export interface ChartSeries {
     readonly interpolated: boolean;
     /** Its Segments. */
     readonly segments: readonly Segment[];
+    /** Its Forecast Parts, each with its end. */
+    readonly forecasts: readonly Required<ForecastPart>[];
     /** Its points; a Price Range's are its closes. */
     readonly points: readonly ChartPoint[];
     /** Its colour scale, if any. */

@@ -23,7 +23,7 @@ class FakeDotNet implements DotNetHandle {
 function series(overrides: Partial<WireSeries> = {}): WireSeries {
     return {
         id: 'bonds', name: 'Bonds', kind: 'observation', step: 'following', axis: 'left', panel: '', stack: null, formatCode: null, formatScript: null, keys: null, fromZero: null, interpolated: false,
-        segments: [], sampler: null, x: [0, 10, 5], y: [0, 10, 2], names: ['A', 'B', 'C'], rows: ['a', 7, true], parts: null, colourBy: null, sizeBy: null, details: [],
+        segments: [], forecasts: [], sampler: null, x: [0, 10, 5], y: [0, 10, 2], names: ['A', 'B', 'C'], rows: ['a', 7, true], parts: null, colourBy: null, sizeBy: null, details: [],
         edges: [], bars: null, mergeTo: null, interval: null, xInterval: null, thinned: [], texts: null,
         ...overrides,
     };
@@ -106,6 +106,14 @@ describe('a definition .NET wrote', () => {
         expect(read.axis.formatCode).toBe('0.0"y"');
         expect(read.series[0]?.formatCode).toBe('#,##0.00');
         expect(readDefinition(definition()).axis.formatCode).toBeUndefined();
+    });
+
+    it('ADR-0812: a Forecast Part crosses with its meaning, and one with no end keeps none', () => {
+        const read = readDefinition(definition(series({
+            kind: 'level', x: [0, 1, 2], y: [1, 2, 3], names: null, rows: null,
+            forecasts: [{ from: 0, to: 0, meaning: 'Estimate' }, { from: 2, to: 'Infinity', meaning: 'Forecast' }],
+        })));
+        expect(read.series[0]?.forecasts).toEqual([{ from: 0, to: 0, meaning: 'Estimate' }, { from: 2, to: Infinity, meaning: 'Forecast' }]);
     });
 
     it('ADR-0420: a series sampled from the family\'s own curve crosses as what it was made from, and is made again', () => {
