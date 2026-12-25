@@ -45,18 +45,23 @@ ExBoard has no Wrapper of its own: it takes the other products' Chromes as they 
 ### ExGrid
 
 - **Virtualised on both axes** — a million rows and a hundred columns render the same DOM
-- **Pinned columns**, **Header Groups**, column resize and reorder
+- **Pinned columns** at both edges, **Header Groups**, column resize and reorder
+- **Rows as the data has them** — groups with subtotals, a tree, a panel to group by, rows of
+  their own height, text that wraps, a panel under a row
 - **Rectangular selection** and the keyboard as Excel has them: arrows, Ctrl+arrows, Shift to
   extend, Enter and Tab cycling, typing to enter a cell
 - **Copy and paste** as a spreadsheet user expects, with the shape rules written down; Delete,
   Ctrl+D / Ctrl+R
 - **Undo and redo** (Ctrl+Z, Ctrl+Y) from the bundled `GridUndoStack`, or from the history your
   state store already keeps
-- **Sorting and filtering**, with filter panels and a column menu; the bundled
+- **Sorting and filtering**, with filter panels, a row of filters under the headers, a search over
+  every column, conditions joined by And and Or, and a column menu; the bundled
   `GridSource.From` sorts and filters a list in memory, or your server does it
 - **Find (Ctrl+F)** over every row, not only the painted ones
 - **Excel's status-bar figures** (Average, Count, Sum…) over the selection, every selected row included
-- **Cell editing** and validation, a **Context Menu**, Row Stripes, live updates
+- **Cell editing** and validation, by text, a list, a number, a checkbox or a calendar; rows added
+  and deleted; edits kept to be saved together
+- A **Context Menu**, Row Stripes, live updates
 - **Replaceable Chrome** — menus, filter panel, Cell Editor and loading indicator are seams a
   design system fills; swapping them does not change behaviour
 
@@ -87,13 +92,18 @@ The parts of a grid, as [the Docs Site](https://ex-grid.com/exgrid) and the API 
 ### ExSheet
 
 - Excel's extent, 1,048,576 rows by 16,384 columns, held sparsely
-- Formulas in Excel's syntax with a declared set of functions, each giving Excel's result — a
-  function outside the set is `#NAME?`, never an approximation
+- Formulas in Excel's syntax with 452 of its functions, dynamic arrays, `LAMBDA` and `GROUPBY` among
+  them, and functions of your own — a function outside the set is `#NAME?`, never an approximation,
+  and the [Release notes](https://ex-grid.com/release-notes) say which were not compared with Excel itself yet
 - Recalculation of only what a change reaches; circular references reported as `#CIRC!`
 - Formula Bar, Name Box, Headings, completion of function and table names, pointing at cells
   with the arrows or the mouse while a Formula is typed
 - Insert and delete rows and columns, the fill handle, Format Cells (number format, alignment,
   font, fill, borders), an opt-in toolbar
+- Conditional Formats, Data Validation, notes and comments, Defined Names, Merged Cells, wrapped text,
+  Frozen Panes, the AutoFilter and an outline of rows and columns
+- `.xlsx` files opened and saved, in the browser or on a server; what a file holds that a Sheet has no
+  place for is listed, never dropped in silence
 - The **Sheet Document** is yours to keep: Entries, never Values, so a saved Sheet recomputes the
   same on a server as in the browser
 
@@ -126,15 +136,18 @@ The parts of a sheet, as [the Docs Site](https://ex-grid.com/exsheet) and the AP
 
 ### ExPivot
 
-- Excel's PivotTable semantics: Sum to Varp, subtotals and grand totals, the Compact, Outline
-  and Tabular forms, expand and collapse, Hidden Items, sorting by label or value, Show Values As,
-  Show Details
+- Excel's PivotTable semantics: Sum to Varp and distinct counts, subtotals and grand totals, the Compact,
+  Outline and Tabular forms, expand and collapse, numbers and dates in groups, sorting by label or value,
+  the whole of Show Values As, conditional formatting, Show Details
+- Filters as Excel has them: Hidden Items, label, value and date filters, Top 10, the headers' dropdowns,
+  **Slicers** and **Timelines**
 - The **PivotTable Fields** pane with drag and drop, Field Settings and Value Field Settings
 - **Find (Ctrl+F)** over the report as shown — row labels, values and totals, every row included,
   collapsed groups left closed
 - Money summed exactly — never through a `double`
 - In-process data, CSV, a database, or a server answering with leaf aggregates; live data folded
   in as Change Batches
+- Out as CSV, on paper, as a chart of the report, or as a PivotTable of Excel's own in an `.xlsx` file
 
 The parts of a pivot, as [the Docs Site](https://ex-grid.com/expivot) and the API name them:
 
@@ -163,7 +176,8 @@ The parts of a pivot, as [the Docs Site](https://ex-grid.com/expivot) and the AP
 
 ### ExChart
 
-Line, step, bar, point, candle, scatter and 3D surface charts of the family's data, drawn as SVG.
+Line, step, bar, area, pie, point, candle, scatter, heat map, box plot and 3D surface charts of the family's data,
+drawn as SVG.
 Chart a grid's selection from its context menu, or hand ExChart a definition in your data's terms.
 Under React it is `@ex-grid/chart-react`, with the Chart Dock, a toolbar and menus in Mantine's or MUI's controls
 from `@ex-grid/chart-mantine` or `@ex-grid/chart-mui`; under Blazor it is `ExChart`, with `ExChart.MudBlazor`'s,
@@ -178,6 +192,10 @@ and `ExChart.Engine` holds the definitions on a server.
 - **Read with the pointer** — the tooltip lists every series at the pointer's position and the
   guide runs down every panel; a drag narrows the range, a legend entry hides its series, and
   both come back to your application as Chart Filters, because the chart holds no View State
+- **Read against something** — limits, targets, averages, events and forecasts drawn with the values, and
+  the values written beside their points
+- **Worked with** — zoomed by the wheel, the keys or two fingers, a bar opened into what is under it, lines
+  and notes drawn on the plot, and several charts read together
 - **Charted from the grid** — the chart keeps following the rows it was made from, and a click on
   a point goes to its row
 - **Too many points for the pixels** is said, not hidden: a series is thinned to each pixel's
@@ -255,7 +273,7 @@ an Example for each of these, and six Showcases put them in a desk's screens:
 ### ExBoard
 
 A Board is JSON composed once, by an AI from a request in words or by hand, and run again every day
-without it: rows of ExGrid, ExPivot and ExChart views and of single figures over typed Board Inputs.
+without it: rows of ExGrid, ExPivot, ExChart and ExSheet views and of single figures over typed Board Inputs.
 
 - **Checked before it is drawn** — each input declares its columns and kinds, and a source that
   answers otherwise is refused by name, before a row is read

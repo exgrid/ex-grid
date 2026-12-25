@@ -1,6 +1,0 @@
-Product: ExSheet
-Kind: Added
-Docs: exsheet/workbook#data-validation
-ADR: 0773
-
-A Sheet holds Data Validations, Excel's rules about what may be typed into a cell: a whole number, a decimal, a date, a time or a text's length compared with operands, one of a list written out or read from cells, or a Formula of its own. An entry that breaks one raises Excel's Stop, Warning or Information alert; a list opens from the ▾ beside the selected cell or with Alt+↓; an Input Message shows while the cell is selected; and Circle Invalid Data marks the Values that break their rule now. The toolbar's `DataValidationItem` (`'dataValidation'` on a React toolbar), which the default row does not hold, opens Excel's dialog. `SheetEdit.SetDataValidation`, `SetDataValidations` and `ClearDataValidations` set them from code, and `Workbook.JudgeEntry` answers which one an entry would break. The Sheet Document records them as its version 17. Opening and saving an `.xlsx` carries them both ways; one ExSheet has no place for stays in the Open Report as `dataValidation`, each now with a `detail` that names what was left. A Protected Sheet refuses a change to them, and its notice names the rules beside the formats.

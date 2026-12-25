@@ -154,3 +154,41 @@ static ExSheet.Xlsx.XlsxWorkbookWriter.WriteAsync(ExSheet.Engine.Workbook! workb
 ~override ExSheet.Xlsx.XlsxSaveProgress.Equals(object obj) -> bool
 ~override ExSheet.Xlsx.XlsxSaveProgress.ToString() -> string
 ExSheet.Xlsx.NotCarriedKind.HiddenFormulas = 34 -> ExSheet.Xlsx.NotCarriedKind
+ExSheet.Xlsx.NotCarriedKind.AutoFilterCriterion = 35 -> ExSheet.Xlsx.NotCarriedKind
+static ExSheet.Xlsx.XlsxWorkbookReader.ReadAsync(System.IO.Stream! stream, System.Globalization.CultureInfo! culture, System.Collections.Generic.IReadOnlyCollection<string!>! customFunctions, ExGrid.Data.Xlsx.XlsxReadOptions? options, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<ExSheet.Xlsx.XlsxOpenResult!>
+ExSheet.Xlsx.XlsxSaveOptions.LinkedTableFormat.get -> System.Func<string!, string!, ExSheet.Engine.NumberFormat?>?
+ExSheet.Xlsx.XlsxSaveOptions.LinkedTableFormat.init -> void
+ExSheet.Xlsx.NotCarriedKind.TableStyles = 36 -> ExSheet.Xlsx.NotCarriedKind
+ExSheet.Xlsx.XlsxSaveRefusal.SheetTable = 6 -> ExSheet.Xlsx.XlsxSaveRefusal
+ExSheet.Xlsx.NotCarriedKind.NumberFormat = 37 -> ExSheet.Xlsx.NotCarriedKind
+ExSheet.Xlsx.OpenReport.UnreadCells.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Xlsx.UnreadCellRead!>!
+ExSheet.Xlsx.UnreadCellRead
+ExSheet.Xlsx.UnreadCellRead.<Clone>$() -> ExSheet.Xlsx.UnreadCellRead!
+ExSheet.Xlsx.UnreadCellRead.Cell.get -> string!
+ExSheet.Xlsx.UnreadCellRead.Cell.init -> void
+ExSheet.Xlsx.UnreadCellRead.Deconstruct(out string! Sheet, out string! Cell, out ExSheet.Engine.UnreadReason Reason, out string! Formula, out string! Description) -> void
+ExSheet.Xlsx.UnreadCellRead.Description.get -> string!
+ExSheet.Xlsx.UnreadCellRead.Description.init -> void
+ExSheet.Xlsx.UnreadCellRead.Equals(ExSheet.Xlsx.UnreadCellRead? other) -> bool
+ExSheet.Xlsx.UnreadCellRead.Formula.get -> string!
+ExSheet.Xlsx.UnreadCellRead.Formula.init -> void
+ExSheet.Xlsx.UnreadCellRead.Reason.get -> ExSheet.Engine.UnreadReason
+ExSheet.Xlsx.UnreadCellRead.Reason.init -> void
+ExSheet.Xlsx.UnreadCellRead.Sheet.get -> string!
+ExSheet.Xlsx.UnreadCellRead.Sheet.init -> void
+ExSheet.Xlsx.UnreadCellRead.UnreadCellRead(string! Sheet, string! Cell, ExSheet.Engine.UnreadReason Reason, string! Formula, string! Description) -> void
+ExSheet.Xlsx.XlsxSaveOptions.UnreadFormulas.get -> ExSheet.Xlsx.XlsxUnreadFormulas
+ExSheet.Xlsx.XlsxSaveOptions.UnreadFormulas.init -> void
+ExSheet.Xlsx.XlsxUnreadCells
+ExSheet.Xlsx.XlsxUnreadCells.Mark = 0 -> ExSheet.Xlsx.XlsxUnreadCells
+ExSheet.Xlsx.XlsxUnreadCells.Refuse = 1 -> ExSheet.Xlsx.XlsxUnreadCells
+ExSheet.Xlsx.XlsxUnreadFormulas
+ExSheet.Xlsx.XlsxUnreadFormulas.Refuse = 0 -> ExSheet.Xlsx.XlsxUnreadFormulas
+ExSheet.Xlsx.XlsxUnreadFormulas.Values = 1 -> ExSheet.Xlsx.XlsxUnreadFormulas
+override ExSheet.Xlsx.UnreadCellRead.Equals(object? obj) -> bool
+override ExSheet.Xlsx.UnreadCellRead.GetHashCode() -> int
+override ExSheet.Xlsx.UnreadCellRead.ToString() -> string!
+static ExSheet.Xlsx.UnreadCellRead.operator !=(ExSheet.Xlsx.UnreadCellRead? left, ExSheet.Xlsx.UnreadCellRead? right) -> bool
+static ExSheet.Xlsx.UnreadCellRead.operator ==(ExSheet.Xlsx.UnreadCellRead? left, ExSheet.Xlsx.UnreadCellRead? right) -> bool
+ExSheet.Xlsx.XlsxSaveRefusal.UnreadFormula = 7 -> ExSheet.Xlsx.XlsxSaveRefusal
+static ExSheet.Xlsx.XlsxWorkbookReader.ReadAsync(System.IO.Stream! stream, System.Globalization.CultureInfo! culture, System.Collections.Generic.IReadOnlyCollection<string!>! customFunctions, ExSheet.Xlsx.XlsxUnreadCells unreadCells, ExGrid.Data.Xlsx.XlsxReadOptions? options, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<ExSheet.Xlsx.XlsxOpenResult!>
