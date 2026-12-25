@@ -3,9 +3,9 @@
 // a field of the grid's: what it brings about in the grid is a call the grid answers.
 
 import type { GridPasteIntent } from '../clipboard/paste-intent';
+import type { HeaderGroupToggle } from '../columns/header-groups';
 import type { EditDiscardReason, EditVerdict } from '../cells/edit-intent';
-import type { PendingCommit, GridTurn } from './pending-commit';
-import type { RowMarkIntent, RowMarks } from '../rows/row-marks';
+import type { HeldInput, PendingCommit, GridTurn } from './pending-commit';
 import type { CellPosition, GridExtent } from '../selection/cell';
 import type { HeldSelection } from '../selection/held';
 import type { SelectionRange } from '../selection/range';
@@ -13,14 +13,14 @@ import type { SelectionHandleCorner } from '../selection/selection-handle';
 import type { ReadableEdge } from '../paint/selection-styles';
 import type { Selection } from '../selection/selection';
 import type { GridSource, GridSourceState } from '../source/grid-source';
+import type { RowKey } from '../source/row-key';
 import type { RowRange } from '../viewport/row-range';
 import type { ViewportGeometry } from '../viewport/viewport-geometry';
 import type { BrowserReports } from './browser-reports';
 import type { ColumnStyles } from './column-styles';
 import type { RowPanelSlots } from './row-panel-slots';
-import type { VisualRect } from './menu-popover';
+import type { CellBoxPx, VisualRect } from './menu-popover';
 import type { GridMarks } from './grid-marks';
-import type { WordedRefusal } from './grid-refusal';
 import type { ResolvedColumn } from './grid-column';
 import type { GroupPanelPlace } from './group-panel';
 import type { FormulaBar } from './formula-bar';
@@ -34,14 +34,17 @@ import type { FillHandle } from './fill-handle';
 import type { EditText } from './edit-text';
 import type { Pointing } from './pointing';
 import type { Pager } from './pager';
-import type { OrderTaken, PressedRow } from './order-taken';
+import type { OrderTaken } from './order-taken';
 import type { ColumnDrag } from './column-drag';
 import type { RowResize } from './row-resize';
 import type { TouchInput } from './touch-input';
 import type { Popovers } from './popovers';
-import type { GridFillIntent } from '../selection/fill-intent';
-import type { HeaderGroupToggle } from '../columns/header-groups';
 import type { ColumnMenu } from './column-menu';
+import type { PressedRows } from './pressed-rows';
+import type { MarkPresses } from './mark-presses';
+import type { RowButtons } from './row-buttons';
+import type { WordedRefusal } from './grid-refusal';
+import type { GridFillIntent } from '../selection/fill-intent';
 
 /** What a commit under way says of itself as it is placed (ADR-0380 section 3). */
 export type PendingDetails<Row> =
@@ -117,6 +120,9 @@ export interface GridHost<Row> {
     readonly fillHandle: FillHandle<Row>;
     /** The row at a position, where the Window holds it or the source hands it as a Pinned Row, or none. */
     rowAt(row: number): { readonly row: Row } | undefined;
+    /** Where the Window holds the row with this key now, looked for first at `near`; none for a key met more than once,
+     * which names no row (ADR-0140). */
+    positionOfKey(key: RowKey, near: number): number | undefined;
     /** The row in hand that answers for a cell: its own, or a Merged Cell's first row, held beyond the Window
      * (ADR-0877). */
     rowOf(at: CellPosition): { readonly row: Row } | undefined;
@@ -128,19 +134,17 @@ export interface GridHost<Row> {
     rowNumbered(index: number): string;
     /** What the Row Heading at a position says; none where no headings stand (ADR-0050, item 1). */
     headingOf(index: number): string | undefined;
-    /** The row a button was painted in, under the order and source of the pass that painted it (ADR-0142). */
-    pressedRowOf(button: Element): PressedRow<Row> | undefined;
+    /** The rows as painted, and the row a press on one acts on now (ADR-0142). */
+    readonly pressedRows: PressedRows<Row>;
     /** Where the column of a name stands, or none where the grid shows no such column. */
     columnNamed(name: string): number | undefined;
     /** The Row Marks (ADR-0043): who holds them, and the header's checkbox. */
     readonly rowMarks: GridMarks<Row>;
-    /** Whether a press on a mark that names rows by position still names them. Made on what a source since replaced
-     * painted, or under an order that has moved since, it marks nothing and is refused once, for the Consumer to word
-     * (MK-9). A click no press came before names what is there now. */
-    markPressHolds(press: OrderTaken | undefined): boolean;
-    /** Hands one marking gesture to the marks as one intent, never one per row (ADR-0043, MK-3). They apply it in their
-     * own time, and the grid paints what they answer when they say they changed. */
-    raiseMark(marks: RowMarks<Row>, intent: RowMarkIntent<Row>): void;
+    /** The presses on the rows' checkboxes and on the header's (ADR-0043). */
+    readonly markPresses: MarkPresses<Row>;
+    /** The buttons in the rows' cells: actions, toggles, Cell Buttons and checkboxes (ADR-0020, ADR-0710, ADR-0734,
+     * ADR-0850). */
+    readonly buttons: RowButtons<Row>;
     /** The box the rows are painted in, which a press on a cell is aimed at. */
     readonly viewport: HTMLElement;
     /** The scroll content, which holds the header band and the rows. */
@@ -173,6 +177,9 @@ export interface GridHost<Row> {
     /** Where a cell's left edge is in the Viewport's readable box: a Pinned Column's stands still, any other's moves
      * with the scroll. */
     cellLeftPx(column: number): number;
+    /** A cell's box in the grid's box, from the column offsets, the row's place and the scroll the grid holds: nothing
+     * is measured (ADR-0734). None while no geometry is resolved. */
+    cellBoxPx(row: number, column: number): CellBoxPx | undefined;
     /** Where the rows stand, or none before the first pass. */
     readonly geometry: ViewportGeometry | undefined;
     /** How far the grid is scrolled across. */
@@ -271,6 +278,9 @@ export interface GridHost<Row> {
     /** The Focus a toggle or a move remembers for the columns push that answers it (ADR-0400 section 9, ADR-0581). The
      * Selection is reconciled first. */
     keepFocusFor(toggle: HeaderGroupToggle | { readonly moved: string }): void;
+    /** Remembers the Focus in a toggle's cell for the rows that answer the toggle (ADR-0710); given nothing, that no
+     * answer will come. */
+    keepFocusOnToggled(toggled: { readonly column: string; readonly index: number; readonly row: Row; readonly open: boolean } | undefined): void;
     /** Why the Selection a write would be aimed at went, while nothing has taken its place (ADR-0011), or none. */
     readonly aimDropped: EditDiscardReason | undefined;
     /** Where the first key places the Focus while nothing is selected (ADR-0012): the first cell in view, or none. */
@@ -375,6 +385,10 @@ export interface GridHost<Row> {
     readonly answerOut: boolean;
     /** Whether what is pending is painted and said as under way: a paste or a fill the Consumer still writes. */
     readonly pendingUnderWay: boolean;
+    /** Runs what a held turn asks, the turn being what an answer it has to wait for takes again. */
+    retakenAs<Answer>(turn: HeldInput, run: () => Answer): Answer;
+    /** Whether the answer out takes this turn again once it lands. */
+    pendingOn(turn: HeldInput): boolean;
     /** Runs work that no input of the grid's made in its place in the Input Order (ADR-0240 section 6). */
     inOrder(handling: (turn: GridTurn) => void | PromiseLike<void>): Promise<void>;
     /** Runs work of the grid's own in its place in the Input Order: at once where nothing is pending, else after the
@@ -383,6 +397,9 @@ export interface GridHost<Row> {
     /** Commits the open edit (ADR-0007). True once no edit stands; `retake` is false where no gesture of the user's is
      * to be taken again as the commit lands. */
     commitEdit(retake?: boolean, judged?: { readonly verdict: EditVerdict; readonly controller: AbortController }): boolean;
+    /** Commits an open edit before a click on a row's button or checkbox, as any click away does. False where a Reject,
+     * a refusal or an answer still out holds the edit: the click then means nothing more, or waits for that answer. */
+    answerRowCommand(): boolean;
     /** A commit the user cancelled while its answer was out (ADR-0380 section 3): the editor stays, and the cancel is
      * said and raised. */
     commitCancelled(edit: OpenEdit<Row>, column: string): void;
@@ -441,7 +458,4 @@ export interface GridHost<Row> {
     /** Raises a paste's or a fill's intent, which `hear` hands to the Consumer: a write of the user's own over
      * `targets`. `landed` runs once the Consumer has answered, now or later, refused or not. */
     raiseWrite(intent: GridPasteIntent | GridFillIntent, controller: AbortController, targets: readonly SelectionRange[], hear: () => unknown, landed: () => void): void;
-    /** Writes aria-expanded on the Cell Buttons painted now, as the popover one opened stands or goes: a row painted
-     * later reads it as it paints (#standsUnderCell). */
-    markCellButtonsOpen(): void;
 }

@@ -14,9 +14,7 @@ import { showCaret } from './caret-shown';
 import { AutoWidth } from '../columns/auto-width';
 import { fieldCopyFlavours } from '../clipboard/clipboard-data';
 import { pasteShape, planPaste } from '../clipboard/clipboard-rules';
-import {
-    actionWithheldRefusalId, commitAlreadyLandedId, commitCancelledId, heldInputLostId, rowCommandRefusalId, typingNotTakenId,
-} from '../chrome/refusal-words';
+import { commitAlreadyLandedId, commitCancelledId, heldInputLostId, typingNotTakenId } from '../chrome/refusal-words';
 import { builtInCommandLabel } from '../chrome/command-labels';
 import { markLabelIds } from '../chrome/mark-words';
 import { gridLabelIds, reloadNoticeLabelIds } from '../chrome/command-ids';
@@ -50,7 +48,6 @@ import {
 import { cellClasses, type CellTone, type MatchMark } from '../paint/cell-classes';
 import { rowMarkStyles } from '../paint/heading-mark-styles';
 import { rowClasses, type RowKind } from '../paint/row-classes';
-import { rowMarkHeaderPress, rowMarkHeaderState, type MarkRefusalReason, type RowMarkIntent, type RowMarks } from '../rows/row-marks';
 import { cell as cellPosition, sameCell, type CellPosition, type GridExtent } from '../selection/cell';
 import { markedRows, wholeRowRuns, runsHold } from '../selection/heading-marks';
 import { edgeBandRowsPerTick } from '../selection/edge-band';
@@ -97,11 +94,8 @@ import { RowPanelSlots, type RoomEdges, type RowPanelPass } from './row-panel-sl
 import { lineCount } from '../columns/wrapped-text';
 import { editDialogStyle, fillBarStyle, type CellBoxPx, type VisualRect } from './menu-popover';
 import { ShownSlot, SlottedEditor, type CellEditorView, type GridLoadingIndicatorSlotContext } from './grid-chrome';
-import { GridMarks, rowMarkBox, rowsSelectedIn } from './grid-marks';
-import type { ActionRefusalReason, GridRefusal } from './grid-refusal';
-import {
-    headerOf, type GridAction, type GridColumn, type GridTemplate, type GridTemplateCell, type HeadingGap, type ResolvedColumn,
-} from './grid-column';
+import { GridMarks, rowMarkBox } from './grid-marks';
+import { headerOf, type GridColumn, type GridTemplate, type GridTemplateCell, type HeadingGap, type ResolvedColumn } from './grid-column';
 import { moveByKey, movingKinds, type KeyReveal } from './key-moves';
 import { selectionLayers, type CellButtonPaint, type FillPaint, type LayerPiece, type SelectionLayers } from './selection-layers';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
@@ -156,13 +150,19 @@ import { ColouredText } from './coloured-text';
 import { Pager } from './pager';
 import { StatusLine } from './status-line';
 import { CellMessage } from './cell-message';
-import type { OrderTaken, PressedRow } from './order-taken';
+import type { OrderTaken } from './order-taken';
+import type { PressedRow } from './pressed-row';
+import type { DroppedAim } from './dropped-aim';
 import { ColumnDrag } from './column-drag';
 import { RowResize } from './row-resize';
 import { TouchInput } from './touch-input';
 import { Popovers } from './popovers';
 import { ColumnMenu } from './column-menu';
 import { ContextMenu } from './context-menu';
+import { PressedRows } from './pressed-rows';
+import { MarkPresses } from './mark-presses';
+import { RowButtons } from './row-buttons';
+import { HeldRowCommands } from './held-row-commands';
 
 /** Where the fill handle stands: the range it fills from and the corner it is drawn at (ADR-0050, item 5). */
 type FillHandleAt = { readonly range: SelectionRange; readonly corner: FillHandleCorner };
@@ -419,16 +419,6 @@ interface ToggleFocus {
     readonly key: RowKey | undefined;
 }
 
-// A Selection the rows or the source dropped: where the typing aimed at it was going, why it went, and whether
-// the Consumer has heard of typing thrown away with it (ADR-0142).
-interface DroppedAim {
-    readonly focus: CellPosition | undefined;
-    readonly reason: EditDiscardReason;
-    /** The action chosen in the Focus's cell while it was Interactive (ADR-0037). */
-    readonly chosenAction: number | undefined;
-    told: boolean;
-}
-
 /** A Template cell's content as mounted (ADR-0020): its slot, what it was mounted with, and how to take it
  * away. `cell` is undefined while a pass owes it a mount. */
 interface MountedTemplate<Row> {
@@ -439,31 +429,6 @@ interface MountedTemplate<Row> {
     cell: GridTemplateCell<Row> | undefined;
     unmount: (() => void) | undefined;
 }
-
-/** A row Action or row Mark click held behind earlier input (ADR-0240's note of 2026-10-19): the row it was made
- * on, whether that row has left the Window while it waited, and what it does at its turn. */
-interface HeldRowCommand<Row> {
-    readonly pressed: PressedRow<Row>;
-    left: boolean;
-    readonly act: (pressed: PressedRow<Row>, left: boolean) => void;
-}
-
-/** A press on an action's button, from its mousedown until its click (ADR-0142): what the button stood for
- * when it was pressed. */
-type ActionPress<Row> = PressedButton<Row> & {
-    readonly button: Element;
-    readonly pressed: PressedRow<Row>;
-};
-
-/** What a button of the grid's own in a row stands for: its column as painted, and the action. */
-type PressedButton<Row> =
-    | { readonly column: ResolvedColumn<Row>; readonly action: GridAction }
-    /** A row's toggle, and the state it asks for: the opposite of the one it was painted in (ADR-0710). */
-    | { readonly column: ResolvedColumn<Row>; readonly opens: boolean }
-    /** A Cell Button (ADR-0734). */
-    | { readonly column: ResolvedColumn<Row>; readonly cellButton: true }
-    /** A cell's checkbox, and the value it writes: the opposite of the one it was painted in (ADR-0850). */
-    | { readonly column: ResolvedColumn<Row>; readonly checks: boolean };
 
 /** What a row being painted is told and gathers (ADR-0037, ADR-0020): its key, the chosen action of an
  * Interactive cell in it, the Template slots this pass has painted so far, and the ones it paints. */
@@ -617,12 +582,6 @@ function stretchRootStyle(width: ViewportSize, height: ViewportSize): string {
         : '; display: flex; flex-direction: column; height: 100%; flex: 1 1 auto; min-height: 0';
 }
 
-/** A press on the header's checkbox: under a pager, the page it was pressed on too (ADR-0015). */
-interface HeaderMarkPress extends OrderTaken {
-    readonly paged: boolean;
-    readonly page: RowRange | undefined;
-}
-
 /** The element a grid at `root` hears its input on (ADR-0240): the nearest Input Root around it, never one beyond a grid
  * it is nested in, as the C# script found it, or `root` itself. A Framework Adapter that hears a grid's input before the
  * grid does listens there. */
@@ -726,10 +685,6 @@ export class GridView<Row> {
     #pinnedRowsToldTo: GridSource<Row> | undefined;
     // The Focus's position as the source was last told it, and the source (ADR-0051's section of 2026-12-25).
     #positionTold: { readonly source: GridSource<Row>; readonly position: number | undefined } | undefined;
-    // Interactive over the core's own actions (ADR-0037): the cell Space entered and the action chosen in it.
-    // The keyboard never leaves the root; this is what the arrows move, what Space fires and what the row
-    // paints. Valid only while the Focus is still that cell (#interactiveChoice).
-    #interactive: { readonly cell: CellPosition; readonly action: number } | undefined;
     // A Template cell's focus request (ADR-0037): pending from the Space that asked until the pass that paints
     // the cell hands it over, then gone, so a cell mounted again later is never handed it. Dropped if the
     // Focus moves first.
@@ -739,28 +694,12 @@ export class GridView<Row> {
     // slot, and its content is mounted again into it only when its row instance changed or a request is handed
     // over. Mounts wait until the rows are in the DOM.
     readonly #templates = new Map<unknown, Map<string, MountedTemplate<Row>>>();
-    // What each painted row element was painted for, and the order and source the last pass painted under, so
-    // a press on one of its buttons names its row (ADR-0142). Every row in the DOM is the last pass's.
-    readonly #rowsPainted = new WeakMap<Element, { readonly row: Row; readonly index: number }>();
-    #paintedUnder: { readonly sequence: number; readonly source: unknown } | undefined;
-    // Which action each painted button stands for, by column and position in it.
-    readonly #actionButtons = new WeakMap<Element, PressedButton<Row>>();
-    #actionPress: ActionPress<Row> | undefined;
     // The Row Marks (ADR-0043): who holds them, the header's checkbox and the count; every painted row's
     // checkbox, with whether it was painted marked; and a press on one, from its mousedown until its click, with
     // the row it was painted in, or on the header's, with the order and source it was made under (MK-9).
     readonly #rowMarks: GridMarks<Row>;
-    readonly #markBoxes = new WeakMap<Element, boolean>();
-    #markPress: { readonly box: Element; readonly pressed: PressedRow<Row> } | undefined;
-    // Row Action and row Mark clicks held behind earlier input, each with the row it was made on, noted at the click,
-    // and whether that row has left the Window since: one that left is refused at its turn, though it came back
-    // (ADR-0240's note of 2026-10-19).
-    readonly #heldRowCommands = new Set<HeldRowCommand<Row>>();
     // The field held typing changed last, whose text is committed when it is left (ADR-0210).
     readonly #heldText = new HeldTextCommit();
-    // The order and source a press on the header's checkbox was made under, and, while a pager stood, the page it
-    // named: `paged` with no `page` is a page that held no row (ADR-0043, ADR-0015).
-    #headerMarkPress: HeaderMarkPress | undefined;
     // The visual viewport, reported while a frame placed against it stands, and how to stop hearing of it (ADR-0262).
     #visualViewport: VisualRect | undefined;
     #stopVisualViewport: (() => void) | undefined;
@@ -1070,16 +1009,17 @@ export class GridView<Row> {
             get referenceOutlines() { return view.#referenceOutlines; },
             get fillHandle() { return view.#fillHandle; },
             rowAt: row => view.#rowAt(row),
+            positionOfKey: (key, near) => view.#positionOfKey(key, near),
             rowOf: at => view.#rowOf(at),
             spanOf: at => view.#spanOf(at),
             rowNumberOf: index => view.#rowNumberOf(index),
             rowNumbered: index => view.#rowNumbered(index),
             headingOf: index => view.#headingOf(index),
-            pressedRowOf: button => view.#pressedRowOf(button),
+            get pressedRows() { return view.#pressedRows; },
             columnNamed: name => view.#columnNamed(name),
             get rowMarks() { return view.#rowMarks; },
-            markPressHolds: press => view.#markPressHolds(press),
-            raiseMark: (marks, intent) => { view.#raiseMark(marks, intent); },
+            get markPresses() { return view.#markPresses; },
+            get buttons() { return view.#buttons; },
             get viewport() { return view.#viewport; },
             get spacer() { return view.#spacer; },
             get rowPanels() { return view.#rowPanels; },
@@ -1095,6 +1035,7 @@ export class GridView<Row> {
             underBar: style => view.#underBar(style),
             get formulaBarPx() { return view.#formulaBarPx; },
             cellLeftPx: column => view.#cellLeftPx(column),
+            cellBoxPx: (row, column) => view.#cellBoxPx(row, column),
             get geometry() { return view.#geometry; },
             get scrollLeftPx() { return view.#scrollLeftPx; },
             get scrollTopPx() { return view.#scrollTopPx; },
@@ -1139,6 +1080,7 @@ export class GridView<Row> {
             get held() { return view.#held; },
             reconcileSelection: () => { view.#reconcileSelection(); },
             keepFocusFor: toggle => { view.#keepFocusFor(toggle); },
+            keepFocusOnToggled: toggled => { view.#keepFocusOnToggled(toggled); },
             get aimDropped() { return view.#aimDropped; },
             firstVisibleCell: () => view.#firstVisibleCell(),
             get firstVisibleColumn() { return view.#firstVisibleColumn; },
@@ -1182,9 +1124,12 @@ export class GridView<Row> {
             pend: (answer, pending, retake, answered, failed) => { view.#pend(answer, pending, retake, answered, failed); },
             get answerOut() { return view.#answerOut; },
             get pendingUnderWay() { return view.#pendingUnderWay; },
+            retakenAs: (turn, run) => view.#retakenAs(turn, run),
+            pendingOn: turn => view.#pendingOn(turn),
             inOrder: handling => view.inOrder(handling),
             placeWork: work => { view.#placeOwnWork(work); },
             commitEdit: (retake, judged) => view.#commitEdit(retake, judged),
+            answerRowCommand: () => view.#answerRowCommand(),
             commitCancelled: (edit, column) => { view.#commitCancelled(edit, column); },
             paintedTextAt: at => view.#paintedTextAt(at),
             cutText: target => view.#cutText(target),
@@ -1207,7 +1152,6 @@ export class GridView<Row> {
             intentAnswered: (intent, written, failed) => { view.#gate.answered(intent, written, failed); },
             asOneStep: write => view.#gate.asOneStep(write),
             raiseWrite: (intent, controller, targets, hear, landed) => { view.#gate.raise(intent, controller, targets, hear, landed); },
-            markCellButtonsOpen: () => { view.#markCellButtonsOpen(); },
         };
     }
 
@@ -1261,6 +1205,14 @@ export class GridView<Row> {
     readonly #columnMenu = new ColumnMenu<Row>(this.#host);
     // The Context Menu (ADR-0036, ADR-0039, ADR-0040).
     readonly #contextMenu = new ContextMenu<Row>(this.#host);
+    // The rows as painted, and the row a press on one acts on now (ADR-0142).
+    readonly #pressedRows = new PressedRows<Row>(this.#host);
+    // The presses on the rows' checkboxes and on the header's (ADR-0043).
+    readonly #markPresses = new MarkPresses<Row>(this.#host);
+    // The buttons in the rows' cells: actions, toggles, Cell Buttons and checkboxes (ADR-0020, ADR-0710, ADR-0734, ADR-0850).
+    readonly #buttons = new RowButtons<Row>(this.#host);
+    // The clicks on a row's buttons and checkboxes held behind earlier input (ADR-0240).
+    readonly #heldCommands = new HeldRowCommands<Row>(this.#host);
 
     constructor(root: HTMLElement, options: GridOptions<Row>, reports: BrowserReports) {
         this.#root = root;
@@ -1456,10 +1408,10 @@ export class GridView<Row> {
             // reported yet (#pointOf). The rows' box and the header bubble through here and are answered by their own.
             this.#spacer.addEventListener('mousedown', this.#onContentPress);
             this.#viewport.addEventListener('mouseup', this.#onRelease);
-            this.#viewport.addEventListener('mousedown', this.#onActionPress);
-            this.#viewport.addEventListener('click', this.#onActionClick);
-            this.#viewport.addEventListener('mousedown', this.#onMarkPress);
-            this.#viewport.addEventListener('click', this.#onMarkClick);
+            this.#viewport.addEventListener('mousedown', this.#buttons.onPress);
+            this.#viewport.addEventListener('click', this.#buttons.onClick);
+            this.#viewport.addEventListener('mousedown', this.#markPresses.onPress);
+            this.#viewport.addEventListener('click', this.#markPresses.onClick);
             this.#viewport.addEventListener('dblclick', this.#onDoubleClick);
             this.#viewport.addEventListener('contextmenu', this.#contextMenu.onContextMenu);
             this.#touch.attach();
@@ -1490,10 +1442,10 @@ export class GridView<Row> {
                 () => { this.#viewport.removeEventListener('mousedown', this.#onPress); },
                 () => { this.#spacer.removeEventListener('mousedown', this.#onContentPress); },
                 () => { this.#viewport.removeEventListener('mouseup', this.#onRelease); },
-                () => { this.#viewport.removeEventListener('mousedown', this.#onActionPress); },
-                () => { this.#viewport.removeEventListener('click', this.#onActionClick); },
-                () => { this.#viewport.removeEventListener('mousedown', this.#onMarkPress); },
-                () => { this.#viewport.removeEventListener('click', this.#onMarkClick); },
+                () => { this.#viewport.removeEventListener('mousedown', this.#buttons.onPress); },
+                () => { this.#viewport.removeEventListener('click', this.#buttons.onClick); },
+                () => { this.#viewport.removeEventListener('mousedown', this.#markPresses.onPress); },
+                () => { this.#viewport.removeEventListener('click', this.#markPresses.onClick); },
                 () => { this.#viewport.removeEventListener('dblclick', this.#onDoubleClick); },
                 () => { this.#viewport.removeEventListener('contextmenu', this.#contextMenu.onContextMenu); },
                 () => { root.removeEventListener('mousedown', this.#onRootPress, true); },
@@ -1701,7 +1653,7 @@ export class GridView<Row> {
         // from the old anchor.
         this.#popovers.close(true);
         this.#setDragging(false);
-        this.#interactive = undefined;
+        this.#buttons.leaveCell();
         // The commit's intent may have moved the order or handed over another source: the positions name other
         // rows now (ADR-0011, ADR-0142).
         if (source !== this.#source) {
@@ -1782,7 +1734,7 @@ export class GridView<Row> {
         this.#pending?.controller.abort();
         this.#pending = undefined;
         this.#lookForFocusRow();
-        this.#heldRowCommands.clear();
+        this.#heldCommands.forget();
         this.#heldText.retire();
         // Work of the Consumer's is cancelled, and work still waiting never runs (ADR-0240 section 12).
         const works = this.#works;
@@ -2075,7 +2027,7 @@ export class GridView<Row> {
             this.#restoredSeen = restored;
             this.#restoredOwed = restored;
         }
-        this.#noteRowsLeft();
+        this.#heldCommands.noteRowsLeft();
         this.#statusLine.rowsHanded(previous);
         this.#userWrites.takenIn(window, windowStart);
         this.#invalidate();
@@ -2488,7 +2440,7 @@ export class GridView<Row> {
     #besideTextPx(row: Row, resolved: ResolvedColumn<Row>): number {
         const { column } = resolved;
         return besideTextPx({
-            togglePx: this.#toggleRoomPx(column.name, row), buttonPx: this.#cellButtonRoomPx(row, resolved), iconPx: this.#cellIconRoomPx(row, column),
+            togglePx: this.#toggleRoomPx(column.name, row), buttonPx: this.#buttons.roomPx(row, resolved), iconPx: this.#cellIconRoomPx(row, column),
             indentPx: this.#options.cellPaint.indentPxOf(row, column, this.#options.cellPaint.layoutOf(row, column)),
         });
     }
@@ -2710,12 +2662,10 @@ export class GridView<Row> {
             this.#held = this.#held.with(this.#held.selection.refitted(this.#extent));
         }
         if (!was.isEmpty && this.#held.selection.isEmpty) {
-            const interactive = this.#interactive;
             this.#droppedAim = {
                 focus: columnsMoved ? undefined : was.focus,
                 reason: this.#source === this.#heldSource ? 'orderMoved' : 'sourceChanged',
-                chosenAction: !columnsMoved && interactive !== undefined && was.focus !== undefined && sameCell(interactive.cell, was.focus)
-                    ? interactive.action : undefined,
+                chosenAction: columnsMoved || was.focus === undefined ? undefined : this.#buttons.chosenAt(was.focus),
                 told: false,
             };
             this.#drops += 1;
@@ -2743,6 +2693,16 @@ export class GridView<Row> {
         const byKey = toggled.key === undefined ? undefined : this.#positionOfKey(toggled.key, toggled.row);
         const row = byKey !== undefined ? byKey : this.#sequence() === toggled.sequence ? toggled.row : undefined;
         return row === undefined || row >= this.#totalRows ? undefined : cellPosition(row, column);
+    }
+
+    // The Focus a row's toggle remembers for the rows that answer it (ADR-0710), standing in the toggle's cell now: the
+    // row by its key where the source keys its rows. None where no answer will come.
+    #keepFocusOnToggled(toggled: { readonly column: string; readonly index: number; readonly row: Row; readonly open: boolean } | undefined): void {
+        const rowKey = this.#source.rowKey;
+        this.#rowToggleFocus = toggled === undefined ? undefined : {
+            column: toggled.column, row: toggled.index, open: toggled.open, selection: this.#held.selection, source: this.#source,
+            held: this.#heldRows.includes(toggled.index), key: rowKey === undefined ? undefined : keyOf(rowKey, toggled.row, 'The row a toggle was pressed on'),
+        };
     }
 
     // The Focus a row's toggle keeps through the rows that answer it (ADR-0710, ADR-0011). The rows below a toggled row
@@ -2930,7 +2890,7 @@ export class GridView<Row> {
             // As a Consumer's placement does: a drag's next move does not reshape the place from the old anchor, and the
             // Context Menu's commands were opened over other cells. The find panel stands.
             this.#setDragging(false);
-            this.#interactive = undefined;
+            this.#buttons.leaveCell();
             if (this.#popovers.kind === 'context') this.#popovers.close(true);
             this.#apply(placed);
             // Brought into view though the Selection is the one that stood: the user may have scrolled away from it.
@@ -3083,7 +3043,7 @@ export class GridView<Row> {
             this.#taken(event);
             const panel = this.#rowPanels.holding(target);
             if (panel === undefined) {
-                this.#interactive = undefined;
+                this.#buttons.leaveCell();
                 this.#takeKeyboard();
             } else {
                 this.#leaveRowPanel(panel);
@@ -3128,18 +3088,9 @@ export class GridView<Row> {
         // answered below; every other key leaves the cell first and keeps the meaning it has everywhere else,
         // Enter and Tab included, which is why nothing ever fires on them (ADR-0020).
         this.#reconcileSelection();
-        const choice = this.#interactiveChoice();
-        if (choice !== undefined) {
-            const chosen = this.#choiceAfter(choice, action);
-            if (chosen !== undefined) {
-                this.#taken(event);
-                this.#interactive = { cell: choice.cell, action: chosen };
-                return;
-            }
-            if (action.kind !== 'engage' && action.kind !== 'leave') {
-                this.#interactive = undefined;
-                this.#invalidate();
-            }
+        if (this.#buttons.chooseByKey(action)) {
+            this.#taken(event);
+            return;
         }
         // A declared key is the Consumer's, and resolves to nothing of the core's (ADR-0050, item 14): raised, and
         // it moves nothing.
@@ -3153,7 +3104,7 @@ export class GridView<Row> {
             const dropped = this.#droppedAim;
             if (dropped !== undefined) {
                 this.#taken(event);
-                this.#refuseDroppedSpace(dropped);
+                this.#buttons.refuseDropped(dropped);
                 return;
             }
             if (!this.#held.selection.isEmpty) {
@@ -3215,11 +3166,11 @@ export class GridView<Row> {
         }
         // Alt+↓ on a cell that carries a Cell Button presses it, as Excel's opens a header cell's drop-down (ADR-0734
         // section 4), in place of the column menu.
-        if (action.kind === 'openColumnMenu' && this.#cellButtonAtFocus() !== undefined) {
+        if (action.kind === 'openColumnMenu' && this.#buttons.atFocus() !== undefined) {
             this.#taken(event);
             if (!this.#commitEdit()) return;
-            const pressed = this.#cellButtonAtFocus();
-            if (pressed !== undefined) this.#pressCellButton(pressed.pressed, pressed.resolved);
+            const pressed = this.#buttons.atFocus();
+            if (pressed !== undefined) this.#buttons.pressCellButton(pressed.pressed, pressed.resolved);
             return;
         }
         // Alt+↓ presses the Header Button of the Focus's column, where it carries one, as Excel's opens a PivotTable header's
@@ -3296,7 +3247,7 @@ export class GridView<Row> {
             // the one the Escape cancels (ADR-0230): leaving over it would let the Consumer close a dialog on
             // text nobody committed.
             if (this.#edit !== undefined) this.#endEdit(undefined);
-            else if (this.#interactiveChoice() !== undefined) this.#interactive = undefined;
+            else if (this.#buttons.choice() !== undefined) this.#buttons.leaveCell();
             else if (this.#copies.outline === undefined) this.#leave();
             else this.#copies.dropOutline();
         } else {
@@ -3362,12 +3313,12 @@ export class GridView<Row> {
     #engage(): void {
         const focus = defined(this.#held.selection.focus, 'the Focus Space engages');
         const resolved = itemAt(this.#options.columns, focus.column);
-        const choice = this.#interactiveChoice();
-        this.#interactive = undefined;
+        const choice = this.#buttons.choice();
+        this.#buttons.leaveCell();
         // The Mark Column acts on the Selection's rows, not on the one under the Focus, and needs none of them in
         // hand: they are named by position (ADR-0043).
         if (resolved.mark) {
-            this.#markSelectedRows(focus.column);
+            this.#markPresses.markSelected(focus.column);
             return;
         }
         const held = this.#rowAt(focus.row);
@@ -3382,21 +3333,18 @@ export class GridView<Row> {
         const pressed: PressedRow<Row> = { row: held.row, index: focus.row, sequence: this.#sequence(), source: this.#source };
         const open = this.#options.rowToggle?.column === resolved.column.name ? this.#options.rowToggle.isOpen(held.row) : undefined;
         if (open !== undefined) {
-            this.#pressToggle(pressed, resolved, !open);
+            this.#buttons.pressToggle(pressed, resolved, !open);
         } else if (choice !== undefined) {
-            this.#pressAction(pressed, resolved, itemAt(actions, choice.action));
+            this.#buttons.pressAction(pressed, resolved, itemAt(actions, choice.action));
         } else if (actions.length === 1) {
             // An action the row withholds has no button, and Space engages nothing (ADR-0020's note of 2026-12-10).
-            if (resolved.offers(held.row, itemAt(actions, 0))) this.#pressAction(pressed, resolved, itemAt(actions, 0));
+            if (resolved.offers(held.row, itemAt(actions, 0))) this.#buttons.pressAction(pressed, resolved, itemAt(actions, 0));
         } else if (actions.length > 1) {
             // Entered by the count declared, whatever the row withholds, so Space means one thing on every row of a
             // column: the first action the row carries is chosen, and a cell that carries none is not entered.
-            const first = actions.findIndex(action => resolved.offers(held.row, action));
-            if (first === -1) return;
             // The keyboard stays on the root: what changes is which action the row paints as chosen, and what
             // aria-activedescendant names. A chosen button nobody can see is no choice, so the Focus is revealed.
-            this.#interactive = { cell: focus, action: first };
-            this.#reveal(focus);
+            if (this.#buttons.enterCell(focus, resolved, held.row)) this.#reveal(focus);
         } else if (template !== undefined) {
             // Asked, never reached into: the pass that paints the cell hands the request to its content, which
             // focuses its own control (ADR-0037), so the cell has to be painted for it.
@@ -3404,242 +3352,11 @@ export class GridView<Row> {
             this.#focusRequest = { cell: focus, number: this.#focusRequests };
             this.#reveal(focus);
         } else if (resolved.editor?.kind === 'checkbox') {
-            if (this.#isEditableCell(focus)) this.#pressCheck(pressed, resolved, resolved.column.value(held.row) !== true);
+            if (this.#isEditableCell(focus)) this.#buttons.pressCheck(pressed, resolved, resolved.column.value(held.row) !== true);
             else this.#tellEditNotOpened(focus);
         } else if (this.#canEdit) {
             this.#tryOpenEdit('overwrite', ' ');
         }
-    }
-
-    // Space with the Focus in the Mark Column (ADR-0043, MK-1): every row with a selected cell in that column,
-    // once each, as positions under the order the Selection was made in, since past the Window the grid has no
-    // identity to name them by. The marks bring them into line: all marked if any was not.
-    #markSelectedRows(column: number): void {
-        const marks = this.#rowMarks.marks;
-        const ranges = rowsSelectedIn(this.#held.selection.ranges, column);
-        if (marks === undefined || ranges.length === 0) return;
-        this.#raiseMark(marks, { kind: 'positions', ranges, rowSequenceVersion: this.#state.rowSequenceVersion });
-    }
-
-    // One marking gesture, one intent, never one per row (ADR-0043, MK-3). The marks apply it in their own time:
-    // the grid paints what they answer when they say they changed. A failure of theirs is theirs, and reaches
-    // the page as their unhandled rejection rather than a mark the grid pretends was made.
-    #raiseMark(marks: RowMarks<Row>, intent: RowMarkIntent<Row>): void {
-        void marks.onMarkIntent(intent);
-    }
-
-    // A row's checkbox pressed (ADR-0043): its row by identity, wherever an order move has taken it, asked for the
-    // state the checkbox did not show when it was pressed, which is what the gesture was taken against: a mark
-    // the Consumer applied since, by another gesture, does not turn the press around (principle 6). Made on what
-    // a source since replaced painted, or on a row the Window no longer holds, or that only a position under a
-    // moved order names, it marks nothing and is refused once, and said as an action's refusal is (ADR-0043's
-    // note of 2026-10-09, MK-9; ADR-0142, ADR-0160).
-    #pressRowMark(pressed: PressedRow<Row>, marked: boolean, left = false): void {
-        // Pointed at from outside, a press on the rows or the header is handed over instead (ADR-0058): the
-        // stylesheet lets it through to them, and this is the guard behind it, for a click no press came before.
-        if (this.#pointed.now()) return;
-        const marks = this.#rowMarks.marks;
-        if (marks === undefined) return;
-        if (pressed.source !== this.#source) {
-            this.#refuseRowMark('sourceChanged');
-            return;
-        }
-        this.#source.publishGathered?.();
-        this.#reconcileSelection();
-        // Held behind earlier input, as an action's (#pressAction).
-        const now = left ? { refused: 'rowLeftTheWindow' as const } : this.#pressedRowNow(pressed);
-        if ('refused' in now) {
-            this.#refuseRowMark(now.refused);
-            return;
-        }
-        this.#raiseMark(marks, { kind: 'oneRow', row: now.row, marked });
-    }
-
-    #refuseRowMark(reason: MarkRefusalReason): void {
-        this.#live.sayRefusal(this.#labelOf(rowCommandRefusalId));
-        this.#options.onRefused?.({ kind: 'mark', reason });
-    }
-
-    // The header's checkbox pressed (ADR-0043): every Detail row of the current result, as it stands now, marked,
-    // unless all are marked already, which unmarks them; counts not yet known mark. It names the result as it
-    // stood at the press: made on what a source since replaced painted, or under an order that has moved since,
-    // it marks nothing and is refused once, for the Consumer to word (MK-9). A click no press came before, one a
-    // script made, names what the header names now.
-    // Under a pager it lines up the page's rows instead, as positions, since a single gesture does not vault past the
-    // page, and the whole result is offered beside the count (ADR-0015). A press names what was in force at it: the
-    // page it was made on, though turned, resized or the pager removed since, or the whole result, though a pager
-    // was added since.
-    #pressHeaderMark(press: HeaderMarkPress | undefined): void {
-        // Pointed at from outside, as for a row's checkbox (#pressRowMark).
-        if (this.#pointed.now()) return;
-        const marks = this.#rowMarks.marks;
-        if (marks === undefined || !this.#markPressHolds(press)) return;
-        if (press === undefined ? this.#options.pageSize !== undefined : press.paged) {
-            const page = press === undefined ? this.#pager.rows() : press.page;
-            if (page !== undefined) this.#raiseMark(marks, { kind: 'positions', ranges: [page], rowSequenceVersion: this.#state.rowSequenceVersion });
-            return;
-        }
-        const { counts } = marks;
-        this.#raiseMark(marks, {
-            kind: 'allRows', marked: rowMarkHeaderPress(counts === undefined ? 'some' : rowMarkHeaderState(counts)),
-            rowSequenceVersion: this.#state.rowSequenceVersion,
-        });
-    }
-
-    // Whether a press on a mark that names rows by position still names them: made on what a source since replaced
-    // painted, or under an order that has moved since, it marks nothing and is refused once, for the Consumer to word
-    // (MK-9). A click no press came before names what is there now.
-    #markPressHolds(press: OrderTaken | undefined): boolean {
-        if (press === undefined || this.#stillUnder(press)) return true;
-        this.#options.onRefused?.({ kind: 'mark', reason: press.source === this.#source ? 'orderMoved' : 'sourceChanged' });
-        return false;
-    }
-
-    // Space aimed with a Selection an order move or a replaced source has dropped since (ADR-0142, LV-12,
-    // LV-20): an action it would have fired is refused, naming no row, since the grid kept no row and no Row
-    // Key of that Selection (ADR-0160). One action fires on Space; of several, the one chosen in the cell, and
-    // none before one was.
-    #refuseDroppedSpace(dropped: DroppedAim): void {
-        const focus = dropped.focus;
-        if (focus === undefined || focus.column >= this.#options.columns.length) return;
-        const { column, actions } = itemAt(this.#options.columns, focus.column);
-        const fired = actions.length === 1 ? 0 : dropped.chosenAction;
-        if (fired === undefined || fired >= actions.length) return;
-        this.#refuseAction({
-            kind: 'action', reason: dropped.reason === 'sourceChanged' ? 'sourceChanged' : 'orderMoved', row: undefined,
-            column: column.name, action: itemAt(actions, fired).name,
-        });
-    }
-
-    // An action refused is said in the live region, in the words a row command whose row is gone says
-    // (A11Y-16), and raised by name (ADR-0142): nothing the press would have done was done.
-    #refuseAction(refusal: GridRefusal<Row> & { readonly kind: 'action' }): void {
-        this.#live.sayRefusal(this.#labelOf(rowCommandRefusalId));
-        this.#options.onRefused?.(refusal);
-    }
-
-    // An action pressed, by pointer or by Space, raised on the row it was pressed on as that row is now
-    // (ADR-0142, LV-12), or refused. Acted on the newest rows the source holds: one that gathers live changes
-    // puts them out first (D5). Nothing else is done, not even to the keyboard (ADR-0037, amended): a press
-    // never focused the button, and what the handler opens is the Consumer's.
-    #pressAction(pressed: PressedRow<Row>, resolved: ResolvedColumn<Row>, action: GridAction, left = false): void {
-        // Pointed at from outside, a press on the rows or the header is handed over instead (ADR-0058): the
-        // stylesheet lets it through to them, and this is the guard behind it, for a click no press came before.
-        if (this.#pointed.now()) return;
-        const column = resolved.column.name;
-        // Made on what a source since replaced painted: its row is another source's, whatever the new one holds
-        // there, so the refusal names no row.
-        if (pressed.source !== this.#source) {
-            this.#refuseAction({ kind: 'action', reason: 'sourceChanged', row: undefined, column, action: action.name });
-            return;
-        }
-        this.#source.publishGathered?.();
-        this.#reconcileSelection();
-        // A press held behind earlier input whose row left the Window meanwhile has lost it, though it came back
-        // (ADR-0240's note of 2026-10-19).
-        const now = left ? { refused: 'rowLeftTheWindow' as const } : this.#pressedRowNow(pressed);
-        if ('refused' in now) {
-            // The refusal names the row only while the Window holds it (ADR-0160).
-            this.#refuseAction({
-                kind: 'action', reason: now.refused, row: this.#windowHolds(pressed.row) ? pressed.row : undefined, column, action: action.name,
-            });
-            return;
-        }
-        // The row as it is now withholds the action: its button stood when it was pressed, and a new version of the
-        // row has taken it away since (ADR-0020's note of 2026-12-10). Said in its own words, as the row is still here.
-        if (!resolved.offers(now.row, action)) {
-            this.#live.sayRefusal(this.#labelOf(actionWithheldRefusalId));
-            this.#options.onRefused?.({ kind: 'action', reason: 'actionWithheld', row: now.row, column, action: action.name });
-            return;
-        }
-        const heard = this.#options.onAction;
-        if (heard !== undefined) this.#gate.asOneStep(() => { heard({ row: now.row, column, action: action.name }); });
-    }
-
-    // A row's toggle pressed, or Space in its cell (ADR-0710): the state asked for is raised on the row as it is now, or
-    // refused as an action's press is (#pressAction), and the Focus goes to its cell. Nothing on screen opens or closes
-    // here: the rows are the source's.
-    #pressToggle(pressed: PressedRow<Row>, resolved: ResolvedColumn<Row>, opens: boolean, left = false): void {
-        if (this.#pointed.now()) return;
-        const column = resolved.column.name;
-        const refuse = (reason: ActionRefusalReason, row: Row | undefined): void => {
-            this.#live.sayRefusal(this.#labelOf(reason === 'actionWithheld' ? actionWithheldRefusalId : rowCommandRefusalId));
-            this.#options.onRefused?.({ kind: 'rowToggle', reason, row, column });
-        };
-        if (pressed.source !== this.#source) {
-            refuse('sourceChanged', undefined);
-            return;
-        }
-        this.#source.publishGathered?.();
-        this.#reconcileSelection();
-        const now = left ? { refused: 'rowLeftTheWindow' as const } : this.#pressedRowNow(pressed);
-        if ('refused' in now) {
-            refuse(now.refused, this.#windowHolds(pressed.row) ? pressed.row : undefined);
-            return;
-        }
-        const toggles = this.#options.rowToggle;
-        if (toggles?.column !== column || toggles.isOpen(now.row) === undefined) {
-            refuse('actionWithheld', now.row);
-            return;
-        }
-        const at = this.#options.columns.findIndex(each => each.column.name === column);
-        const row = this.#positionOfRow(now.row, pressed.index);
-        if (at !== -1 && row !== undefined) {
-            // As a press on any other part of the cell places it (ADR-0012).
-            const cell = cellPosition(row, at);
-            const focus = this.#held.selection.focus;
-            if (focus === undefined || !sameCell(focus, cell)) this.#apply(Selection.empty.click(cell, this.#extent));
-            const rowKey = this.#source.rowKey;
-            // Asked for what it already is, as a second press on what the first has changed: no answer will come.
-            this.#rowToggleFocus = toggles.isOpen(now.row) === opens ? undefined : {
-                column, row, open: opens, selection: this.#held.selection, source: this.#source, held: this.#heldRows.includes(row),
-                key: rowKey === undefined ? undefined : keyOf(rowKey, now.row, 'The row a toggle was pressed on'),
-            };
-        }
-        toggles.heard(Object.freeze({ row: now.row, open: opens }));
-    }
-
-    // A Cell Button pressed, by a pointer, a script's click, a tap or Alt+↓ (ADR-0734): heard on the row as it is now, or
-    // refused as an action's press is (#pressAction). Neither the Focus nor the Selection moves; what opens is the
-    // Consumer's, under the cell, by the press's openPopover.
-    #pressCellButton(pressed: PressedRow<Row>, resolved: ResolvedColumn<Row>, left = false): void {
-        if (this.#pointed.now()) return;
-        const column = resolved.column.name;
-        const refuse = (reason: ActionRefusalReason, row: Row | undefined): void => {
-            this.#live.sayRefusal(this.#labelOf(reason === 'actionWithheld' ? actionWithheldRefusalId : rowCommandRefusalId));
-            this.#options.onRefused?.({ kind: 'cellButton', reason, row, column });
-        };
-        if (pressed.source !== this.#source) {
-            refuse('sourceChanged', undefined);
-            return;
-        }
-        this.#source.publishGathered?.();
-        this.#reconcileSelection();
-        const now = left ? { refused: 'rowLeftTheWindow' as const } : this.#pressedRowNow(pressed);
-        if ('refused' in now) {
-            refuse(now.refused, this.#windowHolds(pressed.row) ? pressed.row : undefined);
-            return;
-        }
-        // The cell as it is now carries no button: it stood when it was pressed, and the Consumer has taken it away.
-        const at = this.#options.columns.findIndex(each => each.column.name === column);
-        const position = this.#positionOfRow(now.row, pressed.index);
-        if (at === -1 || position === undefined || this.#cellButtonOf(now.row, resolved) === undefined) {
-            refuse('actionWithheld', now.row);
-            return;
-        }
-        const heard = this.#options.onCellButtonPress;
-        if (heard === undefined) return;
-        const row = now.row;
-        const press = Object.freeze({
-            row, column,
-            openPopover: (content: (context: GridPopoverContext) => HTMLElement, label: string, closed?: () => void): boolean => {
-                return this.#popovers.openConsumers(content, label, closed, () => {
-                    const box = this.#cellBoxPx(position, at);
-                    return box === undefined ? {} : { under: { row, column, box } };
-                });
-            },
-        });
-        this.#gate.asOneStep(() => { heard(press); });
     }
 
     // The Header Button at a place, as the Consumer declares it now (ADR-0911).
@@ -3687,17 +3404,6 @@ export class GridView<Row> {
         return { leftPx, rightPx: leftPx + geometry.widthPxOf(at), topPx: bottomPx - (layout.tierCount > 0 ? layout.leafTierSpanOf(at) * tierPx : bottomPx), bottomPx };
     }
 
-    // The Focus's row, where its cell carries a Cell Button (ADR-0734 section 4): none over a row not in hand.
-    #cellButtonAtFocus(): { readonly pressed: PressedRow<Row>; readonly resolved: ResolvedColumn<Row> } | undefined {
-        this.#reconcileSelection();
-        const focus = this.#held.selection.focus;
-        if (focus === undefined || focus.column >= this.#options.columns.length) return undefined;
-        const resolved = itemAt(this.#options.columns, focus.column);
-        const held = this.#rowAt(focus.row);
-        if (held === undefined || this.#cellButtonOf(held.row, resolved) === undefined) return undefined;
-        return { pressed: { row: held.row, index: focus.row, sequence: this.#sequence(), source: this.#source }, resolved };
-    }
-
     // A cell's box in the grid's box, from the column offsets, the row's place and the scroll the grid holds (ADR-0734
     // section 5): nothing is measured. None while no geometry is resolved.
     #cellBoxPx(row: number, column: number): CellBoxPx | undefined {
@@ -3708,264 +3414,9 @@ export class GridView<Row> {
         return { leftPx, rightPx: leftPx + this.#styles.geometry.widthPxOf(column), topPx, bottomPx: topPx + geometry.heightPxOf(row) };
     }
 
-    // The Cell Button a cell carries (ADR-0734), checked as an untyped Consumer may answer it.
-    #cellButtonOf(row: Row, resolved: ResolvedColumn<Row>): GridCellButton | undefined {
-        const declared = this.#options.cellPaint.cellButton;
-        if (declared === undefined || !resolved.paintsValue) return undefined;
-        const answer: unknown = declared(row, resolved.column);
-        if (answer === undefined) return undefined;
-        if (typeof answer !== 'object' || answer === null) throw new TypeError(`cellButton answers a Cell Button or undefined (ADR-0734), not ${answer === null ? 'null' : typeof answer}.`);
-        const { label, filtered, sorted, atFocus }: { readonly label?: unknown; readonly filtered?: unknown; readonly sorted?: unknown; readonly atFocus?: unknown } = answer;
-        if (typeof label !== 'string' || label.trim() === '') throw new TypeError('A Cell Button is named in the Consumer\'s words: its label is not empty (ADR-0033, ADR-0734).');
-        if (filtered !== undefined && typeof filtered !== 'boolean') throw new TypeError('A Cell Button\'s filtered is true or false (ADR-0734).');
-        if (atFocus !== undefined && typeof atFocus !== 'boolean') throw new TypeError('A Cell Button\'s atFocus is true or false (ADR-0774).');
-        if (sorted !== undefined && sorted !== 'ascending' && sorted !== 'descending') throw new TypeError(`A Cell Button's sorted is 'ascending' or 'descending' (ADR-0734), not ${JSON.stringify(sorted)}.`);
-        return answer as GridCellButton; // oxlint-disable-line typescript/no-unsafe-type-assertion -- every member was checked above
-    }
-
-    // The room a Cell Button takes from its cell's text (ADR-0734 section 2): the column menu's band; none for one that
-    // stands beside its cell (ADR-0774).
-    #cellButtonRoomPx(row: Row, resolved: ResolvedColumn<Row>): number {
-        const button = this.#cellButtonOf(row, resolved);
-        return button === undefined || button.atFocus === true ? 0 : this.#options.metrics.menuButtonBandPx;
-    }
-
-    // The Cell Button drawn beside the Focus now (ADR-0774), with the row it was asked for: none while an edit is open,
-    // whose editor covers the cell.
-    #buttonBesideFocus(): { readonly row: Row; readonly cell: CellPosition; readonly column: ResolvedColumn<Row>; readonly declared: GridCellButton } | undefined {
-        const focus = this.#held.selection.focus;
-        if (this.#options.cellPaint.cellButton === undefined || focus === undefined || this.#edit !== undefined || focus.column >= this.#options.columns.length) return undefined;
-        const held = this.#rowAt(focus.row);
-        const column = itemAt(this.#options.columns, focus.column);
-        const declared = held === undefined ? undefined : this.#cellButtonOf(held.row, column);
-        return held === undefined || declared?.atFocus !== true ? undefined : { row: held.row, cell: focus, column, declared };
-    }
-
     // The room a Cell Icon takes from its cell's text (ADR-0771 section 3).
     #cellIconRoomPx(row: Row, column: GridColumn<Row>): number {
         return this.#options.cellPaint.cellAppearance?.(row, column).icon === undefined ? 0 : this.#options.metrics.cellIconRoomPx;
-    }
-
-    // A cell's checkbox pressed, or Space in its cell (ADR-0850): the value asked for is written to the row as it is now, by
-    // the commit an edit of the same text would make, so the verdict, a promise and a refusal are met as anywhere. A
-    // Reject leaves the editor open on it, with its message.
-    #pressCheck(pressed: PressedRow<Row>, resolved: ResolvedColumn<Row>, checks: boolean, left = false): void {
-        if (this.#pointed.now()) return;
-        const column = resolved.column.name;
-        this.#source.publishGathered?.();
-        this.#reconcileSelection();
-        const now = pressed.source !== this.#source || left ? { refused: 'rowLeftTheWindow' as const } : this.#pressedRowNow(pressed);
-        const at = this.#options.columns.findIndex(each => each.column.name === column);
-        const row = 'refused' in now ? undefined : this.#positionOfRow(now.row, pressed.index);
-        if ('refused' in now || at === -1 || row === undefined) {
-            this.#live.sayRefusal(this.#labelOf(rowCommandRefusalId));
-            this.#options.onRefused?.({ kind: 'commit', reason: 'refused' in now ? now.refused : 'rowLeftTheWindow', cell: cellPosition(pressed.index, Math.max(at, 0)), column });
-            return;
-        }
-        // As a press on any other part of the cell places it (ADR-0012).
-        const cell = cellPosition(row, at);
-        const focus = this.#held.selection.focus;
-        if (focus === undefined || !sameCell(focus, cell)) this.#apply(Selection.empty.click(cell, this.#extent));
-        if (!this.#isEditableCell(cell)) {
-            this.#tellEditNotOpened(cell);
-            this.#live.sayRefusal(this.#labelOf(rowCommandRefusalId));
-            return;
-        }
-        this.#startEdit(cell, 'overwrite', String(checks));
-        // The write is all the press means, so it is not taken again once an answer given later lands: it would write back.
-        this.#commitEdit(false);
-    }
-
-    // A pointer's press on a painted button, answered. A toggle's puts the Focus in its cell, so it brings the keyboard
-    // with it as a press on the cell does (ADR-0710): Space next opens what the press closed. An action's moves nothing.
-    #pressAnswered(pressed: PressedRow<Row>, stands: PressedButton<Row>): void {
-        if (('opens' in stands || 'checks' in stands) && !this.#pointed.now()) this.#takeKeyboard();
-        this.#pressButton(pressed, stands);
-    }
-
-    // A painted button's press answered: an action's, or a row's toggle's.
-    #pressButton(pressed: PressedRow<Row>, stands: PressedButton<Row>, left = false): void {
-        if ('action' in stands) this.#pressAction(pressed, stands.column, stands.action, left);
-        else if ('opens' in stands) this.#pressToggle(pressed, stands.column, stands.opens, left);
-        else if ('checks' in stands) this.#pressCheck(pressed, stands.column, stands.checks, left);
-        else this.#pressCellButton(pressed, stands.column, left);
-    }
-
-    // Where a row in hand stands in the result: in the Window, or beside it as a Pinned Row, the one at `near` first.
-    #positionOfRow(row: Row, near: number): number | undefined {
-        if (this.#rowAt(near)?.row === row) return near;
-        const slice = this.#state.window.indexOf(row);
-        return slice === -1 ? this.#state.pinned?.find(held => held.row === row)?.position : this.#state.windowStart + slice;
-    }
-
-    // The row a press acts on now (ADR-0142, LV-12): with a Row Key, the row under the pressed row's key,
-    // wherever the Window holds it (ADR-0140); without one, the pressed instance while the Window holds it,
-    // else the row at the position it was pressed at, while the order it was pressed under holds.
-    #pressedRowNow(pressed: PressedRow<Row>): { readonly row: Row } | { readonly refused: 'rowLeftTheWindow' | 'orderMoved' } {
-        const rowKey = this.#source.rowKey;
-        if (rowKey !== undefined) {
-            // A key met twice in one Window names its row only where it was pressed (ADR-0140).
-            const at = this.#positionOfKey(keyOf(rowKey, pressed.row, 'The row an action was pressed on'), pressed.index);
-            const found = at === undefined ? undefined : this.#rowAt(at);
-            return found === undefined ? { refused: 'rowLeftTheWindow' } : found;
-        }
-        if (this.#state.window.includes(pressed.row)) return { row: pressed.row };
-        if (this.#sequence() !== pressed.sequence) return { refused: 'orderMoved' };
-        const at = this.#rowAt(pressed.index);
-        return at === undefined ? { refused: 'rowLeftTheWindow' } : at;
-    }
-
-    // Whether the Window holds a row: by its key where the source keys its rows, else as the instance.
-    #windowHolds(row: Row): boolean {
-        const rowKey = this.#source.rowKey;
-        if (rowKey === undefined) return this.#state.window.includes(row);
-        const key = keyOf(rowKey, row, 'The row an action was pressed on');
-        return this.#state.window.some(held => keyOf(rowKey, held, 'A row of the Window') === key);
-    }
-
-    // The chosen action of the Interactive cell, or none, including when the field is stale: Interactive
-    // belongs to the Focus, so a Focus moved or dropped since, by a press, a sort or new columns, has ended it,
-    // whatever the field still says (ADR-0037).
-    #interactiveChoice(): { readonly cell: CellPosition; readonly action: number } | undefined {
-        const interactive = this.#interactive;
-        const focus = this.#held.selection.focus;
-        if (interactive === undefined || focus === undefined || !sameCell(focus, interactive.cell)
-            || interactive.cell.column >= this.#options.columns.length) {
-            return undefined;
-        }
-        const resolved = itemAt(this.#options.columns, interactive.cell.column);
-        const { actions } = resolved;
-        if (actions.length <= 1 || interactive.action >= actions.length) return undefined;
-        // A chosen action a new version of its row withholds is no choice: its button is gone, and Space would fire
-        // what nobody can see (ADR-0020's note of 2026-12-10). A row not in hand paints no button to judge.
-        const held = resolved.withholds ? this.#rowAt(interactive.cell.row) : undefined;
-        return held === undefined || resolved.offers(held.row, itemAt(actions, interactive.action)) ? interactive : undefined;
-    }
-
-    // The action a key chooses inside an Interactive cell, or none for a key that does not choose (ADR-0037):
-    // ← and → step, and Home and End, with the Ctrl+arrows that resolve to the same edge move, go to either
-    // end. Clamped at both, never wrapping.
-    // Among the actions the row carries: one it withholds has no button to choose, and is stepped over (ADR-0020's
-    // note of 2026-12-10).
-    #choiceAfter(choice: { readonly cell: CellPosition; readonly action: number }, action: GridKeyAction): number | undefined {
-        const resolved = itemAt(this.#options.columns, choice.cell.column);
-        const left = action.direction === 'left';
-        if (!left && action.direction !== 'right') return undefined;
-        if (action.kind !== 'move' && action.kind !== 'moveToEdge') return undefined;
-        const held = resolved.withholds ? this.#rowAt(choice.cell.row) : undefined;
-        const offered = resolved.actions.map((each, at) => (held === undefined || resolved.offers(held.row, each) ? at : -1)).filter(at => at !== -1);
-        if (action.kind === 'moveToEdge') return defined(left ? offered[0] : offered.at(-1), 'the chosen action\'s cell carries an action');
-        const next = left ? offered.findLast(at => at < choice.action) : offered.find(at => at > choice.action);
-        // Clamped at both ends (ADR-0037): the choice stays where the row carries no action past it.
-        return next ?? choice.action;
-    }
-
-    // A press on an action's button (ADR-0020). Its default is prevented, so the button never takes the
-    // keyboard: a press dragged off it, the platform's way to cancel a click, would leave it focused, and Enter
-    // would then fire it natively, the key that never fires (ADR-0037). What it stood for is noted for its
-    // click, as the row was painted when it was pressed.
-    readonly #onActionPress = (event: MouseEvent): void => {
-        const button = event.target;
-        const stands = isA(button, 'Element') ? this.#actionButtons.get(button) : undefined;
-        if (stands === undefined || !isA(button, 'Element')) return;
-        event.preventDefault();
-        if (event.button !== 0) return;
-        const pressed = this.#pressedRowOf(button);
-        this.#actionPress = pressed === undefined ? undefined : { ...stands, button, pressed };
-    };
-
-    // The click on an action's button: acted on the row it was pressed on (ADR-0142). A click no press of
-    // the pointer came before, one a script made, is taken on the row as painted now.
-    readonly #onActionClick = (event: MouseEvent): void => {
-        const press = this.#actionPress;
-        this.#actionPress = undefined;
-        const button = event.target;
-        const stands = isA(button, 'Element') ? this.#actionButtons.get(button) : undefined;
-        if (stands === undefined || !isA(button, 'Element')) return;
-        const pressed = press !== undefined && press.button === button ? press.pressed : this.#pressedRowOf(button);
-        if (pressed === undefined) return;
-        // A press past an open editor commits it first, as any click away does; a Reject or a refusal holds it,
-        // and the press keeps no meaning of its own (ADR-0034).
-        if (!this.#answerRowCommand()) return;
-        this.#pressAnswered(pressed, press !== undefined && press.button === button ? press : stands);
-    };
-
-    // A press whose button a pass took away before its release, as a row the source handed over again is
-    // painted anew: the browser clicks no button then, so the press is answered at its release, over the
-    // button that stands in its place, for the same action of the same row. A release anywhere else is the
-    // platform's cancel, and ends the press. No press is lost, and none fires twice (ADR-0142).
-    #releaseActionPress(event: MouseEvent): void {
-        const press = this.#actionPress;
-        const target = event.target;
-        if (press === undefined || target === press.button) return;
-        this.#actionPress = undefined;
-        if (press.button.isConnected || !isA(target, 'Element')) return;
-        const over = this.#actionButtons.get(target);
-        const overRow = this.#pressedRowOf(target);
-        const same = over !== undefined && ('action' in press ? 'action' in over && over.action.name === press.action.name
-            : 'opens' in press ? 'opens' in over : 'checks' in press ? 'checks' in over : 'cellButton' in over);
-        if (!same || overRow === undefined || over.column.column.name !== press.column.column.name || !this.#sameRowPainted(press.pressed, overRow)) {
-            return;
-        }
-        if (!this.#commitEdit()) return;
-        this.#pressAnswered(press.pressed, press);
-    }
-
-    // Whether two painted rows are one row: by its key where the source keys its rows, else by its position
-    // under the same order, a new instance there being its new version (ADR-0140).
-    #sameRowPainted(was: PressedRow<Row>, now: PressedRow<Row>): boolean {
-        const rowKey = this.#source.rowKey;
-        if (rowKey === undefined) return was.sequence === now.sequence && was.index === now.index;
-        return keyOf(rowKey, was.row, 'The row an action was pressed on') === keyOf(rowKey, now.row, 'A row of the Window');
-    }
-
-    // The row a button was painted in, under the order and source of the pass that painted it.
-    #pressedRowOf(button: Element): PressedRow<Row> | undefined {
-        // A Cell Button beside the Focus stands in no row, and is noted by itself (ADR-0774).
-        const element = button.closest('[role="row"], .ex-cell-button-at-focus');
-        const painted = element === null ? undefined : this.#rowsPainted.get(element);
-        const under = this.#paintedUnder;
-        return painted === undefined || under === undefined ? undefined : { ...painted, ...under };
-    }
-
-    // A press on a row's checkbox (ADR-0043): its default prevented, so it never takes the keyboard, as an action's
-    // button does not, and the row it was painted in noted for its click (MK-9).
-    readonly #onMarkPress = (event: MouseEvent): void => {
-        const box = event.target;
-        if (!isA(box, 'Element') || !this.#markBoxes.has(box)) return;
-        event.preventDefault();
-        if (event.button !== 0) return;
-        const pressed = this.#pressedRowOf(box);
-        this.#markPress = pressed === undefined ? undefined : { box, pressed };
-    };
-
-    // The click on a row's checkbox: on the row it was pressed on. A click no press of the pointer came before,
-    // one a script made, is taken on the row as painted now. An open edit is committed first, as for an action.
-    readonly #onMarkClick = (event: MouseEvent): void => {
-        const press = this.#markPress;
-        this.#markPress = undefined;
-        const box = event.target;
-        if (!isA(box, 'Element') || !this.#markBoxes.has(box)) return;
-        const pressed = press !== undefined && press.box === box ? press.pressed : this.#pressedRowOf(box);
-        if (pressed === undefined) return;
-        if (!this.#answerRowCommand()) return;
-        this.#pressRowMark(pressed, this.#markBoxes.get(box) !== true);
-    };
-
-    // A press whose checkbox a pass took away before its release, as an action's (#releaseActionPress): answered
-    // at its release over a checkbox, as its click would have been, on the row it was pressed on, by identity
-    // wherever an order move has taken it, or refused (MK-9); ended by a release anywhere else, the platform's
-    // cancel. Unlike an action's, it is not held to the checkbox on the same row: a row's checkbox names its row
-    // by identity, so a press released where it was made, over whatever row an order move put there, is still
-    // the press the user made, whenever the move arrived (principle 6).
-    #releaseMarkPress(event: MouseEvent): void {
-        const press = this.#markPress;
-        const target = event.target;
-        if (press === undefined || target === press.box) return;
-        this.#markPress = undefined;
-        if (press.box.isConnected || !isA(target, 'Element') || !this.#markBoxes.has(target)) return;
-        if (!this.#commitEdit()) return;
-        this.#pressRowMark(press.pressed, this.#markBoxes.get(press.box) !== true);
     }
 
     readonly #onContentPress = (event: MouseEvent): void => {
@@ -4084,8 +3535,8 @@ export class GridView<Row> {
         if (event.button !== 0) return;
         this.#answered += 1;
         this.#invalidate();
-        this.#releaseActionPress(event);
-        this.#releaseMarkPress(event);
+        this.#buttons.release(event);
+        this.#markPresses.release(event);
     };
 
     // A drag ends at its release anywhere on the grid, over the header too; released outside it, the next
@@ -4367,18 +3818,14 @@ export class GridView<Row> {
                 take();
             },
         };
-        const retaking = this.#retaking;
-        this.#retaking = turn;
-        this.#typingAwaitsRow = true;
-        this.#revealTyped(at);
-        try {
+        this.#retakenAs(turn, () => {
+            this.#typingAwaitsRow = true;
+            this.#revealTyped(at);
             this.#pend(this.#focusRowAnswered(), { controller: new AbortController(), edit: undefined, phase: 'work', cancelled: () => undefined }, true, () => {
                 this.#typingAwaitsRow = false;
                 return true;
             });
-        } finally {
-            this.#retaking = retaking;
-        }
+        });
     }
 
     // The cell typed on brought whole into the Viewport, and followed by the page (ADR-0204).
@@ -4996,6 +4443,22 @@ export class GridView<Row> {
         this.#takeAgain(landed && out.trigger !== undefined ? [out.trigger, ...out.held] : out.held);
     }
 
+    // Runs what a held turn asks, the turn being what an answer it has to wait for takes again.
+    #retakenAs<Answer>(turn: HeldInput, run: () => Answer): Answer {
+        const retaking = this.#retaking;
+        this.#retaking = turn;
+        try {
+            return run();
+        } finally {
+            this.#retaking = retaking;
+        }
+    }
+
+    // Whether the answer out takes this turn again once it lands.
+    #pendingOn(turn: HeldInput): boolean {
+        return this.#pending?.trigger === turn;
+    }
+
     // The held inputs taken in their order. One that makes another commit pending holds the rest behind it. Those that
     // could not be taken are said, once.
     #takeAgain(inputs: readonly HeldInput[]): void {
@@ -5214,7 +4677,7 @@ export class GridView<Row> {
         } else if (event.cancelable && !isClipboardKey(event)) {
             event.preventDefault();
         }
-        if (isA(event, 'MouseEvent') && this.#holdRowCommand(event, pending)) return;
+        if (isA(event, 'MouseEvent') && this.#heldCommands.hold(event, pending)) return;
         pending.held.push(heldInputOf(event));
     };
 
@@ -5233,70 +4696,6 @@ export class GridView<Row> {
         this.#pressFocusing = undefined;
     };
 
-    // A row Action or row Mark click held behind earlier input (ADR-0240's note of 2026-10-19): its row is noted now,
-    // at the click, with a Mark's painted state, as is the row of its press, and followed while it waits; at its turn it
-    // acts on that row, or is refused where the row left the Window meanwhile. Never looked for again in the DOM,
-    // where another row's button may stand by then. Its press and release are held as any are, and mean nothing more
-    // at their turn. True where the click was one of these, and is taken care of.
-    #holdRowCommand(event: MouseEvent, pending: PendingCommit<Row>): boolean {
-        const target = event.target;
-        if (!isA(target, 'Element')) return false;
-        const action = this.#actionButtons.get(target);
-        const box = this.#markBoxes.has(target);
-        if (action === undefined && !box) return false;
-        if (event.type === 'mousedown') {
-            if (action !== undefined) this.#onActionPress(event);
-            else this.#onMarkPress(event);
-            return false;
-        }
-        if (event.type !== 'click') return false;
-        let press: PressedRow<Row> | undefined;
-        let act: (pressed: PressedRow<Row>, left: boolean) => void;
-        if (action !== undefined) {
-            press = this.#actionPress?.button === target ? this.#actionPress.pressed : undefined;
-            act = (pressed, left) => { this.#pressButton(pressed, action, left); };
-        } else {
-            press = this.#markPress?.box === target ? this.#markPress.pressed : undefined;
-            const marked = this.#markBoxes.get(target) !== true;
-            act = (pressed, left) => { this.#pressRowMark(pressed, marked, left); };
-        }
-        this.#actionPress = undefined;
-        this.#markPress = undefined;
-        const pressed = press ?? this.#pressedRowOf(target);
-        if (pressed === undefined) return true;
-        // A row the Window no longer holds at the click is lost already, though its button is still painted.
-        const command: HeldRowCommand<Row> = { pressed, left: this.#leftTheWindow(pressed), act };
-        this.#heldRowCommands.add(command);
-        pending.held.push(this.#rowCommandTurn(command));
-        return true;
-    }
-
-    // A held row command's turn. An open edit is committed first, as for a click made now: a commit whose answer is out
-    // keeps the command, followed still, as the gesture it takes again once it lands.
-    #rowCommandTurn(command: HeldRowCommand<Row>): HeldInput {
-        const turn: HeldInput = {
-            kind: 'turn',
-            take: () => {
-                const retaking = this.#retaking;
-                this.#retaking = turn;
-                let committed: boolean;
-                try {
-                    committed = this.#answerRowCommand();
-                } finally {
-                    this.#retaking = retaking;
-                }
-                // A commit whose answer is out takes this turn again once it lands; one held by a Reject or a refusal
-                // ends the command, which keeps no meaning of its own.
-                if (!committed && this.#pending?.trigger === turn) return;
-                this.#heldRowCommands.delete(command);
-                if (!committed) return;
-                command.act(command.pressed, command.left);
-            },
-            dropped: () => { this.#heldRowCommands.delete(command); },
-        };
-        return turn;
-    }
-
     // A click on a row command, answered: the stamp counts it, and an open edit is committed first, as any click away
     // does. False where a Reject, a refusal or an answer still out holds the edit, and the click keeps no meaning of its
     // own, or waits for that answer.
@@ -5304,23 +4703,6 @@ export class GridView<Row> {
         this.#answered += 1;
         this.#invalidate();
         return this.#commitEdit();
-    }
-
-    // Whether a row command's row is gone from the Window, where the source it was made on is still bound: one a
-    // replaced source painted is refused as that at its turn. Without a Row Key, a new instance at the position it was
-    // pressed at, under the order it was pressed under, is that row's new version, and the row has not left (ADR-0140).
-    #leftTheWindow(pressed: PressedRow<Row>): boolean {
-        if (pressed.source !== this.#source) return false;
-        const now = this.#pressedRowNow(pressed);
-        return 'refused' in now && now.refused === 'rowLeftTheWindow';
-    }
-
-    // A new Window: a held row command whose row it no longer holds has lost it for good (ADR-0240's note of
-    // 2026-10-19). One made on what a replaced source painted is refused as that at its turn.
-    #noteRowsLeft(): void {
-        for (const command of this.#heldRowCommands) {
-            if (!command.left && this.#leftTheWindow(command.pressed)) command.left = true;
-        }
     }
 
     // Whether an input is in this grid's order (ADR-0240 ticket 04): any made in the grid; on the product's surfaces
@@ -6968,9 +6350,8 @@ export class GridView<Row> {
         this.#onScroll();
         // A new press, whose own button, if it is one, is noted after this: one before it whose release went
         // unheard is over.
-        this.#actionPress = undefined;
-        this.#markPress = undefined;
-        this.#headerMarkPress = undefined;
+        this.#buttons.dropPress();
+        this.#markPresses.dropPresses();
         this.#statusLine.pressed();
         // Ended before the press is marked: the field left says the keyboard has gone (#onFocusLeft).
         if (this.#composing && event.button === 0) this.#keyField.blur();
@@ -6984,22 +6365,12 @@ export class GridView<Row> {
         if (popover !== undefined && !toggle && !(isA(event.target, 'Node') && popover.element.contains(event.target))) {
             this.#popovers.close(false);
         }
-        // A press anywhere on the rows or the header leaves an Interactive cell, and keeps its own meaning
-        // (ADR-0037): the chosen button's paint goes even where the press moves nothing.
-        if (this.#interactive !== undefined && isA(event.target, 'Node') && this.#scroller.contains(event.target)) {
-            this.#interactive = undefined;
-            this.#invalidate();
-        }
+        this.#buttons.leaveCellPressed(event.target);
     };
 
-    // A release that will raise no click on the mark pressed ends that press, the platform's cancel: a click that
-    // comes later with no press, a script's or assistive technology's, is then taken as made on the paint it
-    // lands on, never on a press it was not part of (MK-9). A release on the rows is the rows' own to judge
-    // (#releaseMarkPress), since it may stand over the checkbox a pass put in the pressed one's place.
     readonly #onRootRelease = (event: MouseEvent): void => {
-        if (event.target !== this.#rowMarks.headerBox) this.#headerMarkPress = undefined;
+        this.#markPresses.releasedAt(event.target);
         this.#statusLine.released(event.target);
-        if (!(isA(event.target, 'Node') && this.#viewport.contains(event.target))) this.#markPress = undefined;
         // Control with the primary button raises the Context Menu as it is pressed on macOS, and none elsewhere: released,
         // it is no press a later contextmenu (a long touch, the menu key) was raised by. The secondary button's raises
         // it after its release on Windows, so that press stays noted, and so does one whose contextmenu a pending
@@ -7250,7 +6621,7 @@ export class GridView<Row> {
         if (event.target === this.#rowMarks.headerBox) {
             event.preventDefault();
             if (event.button === 0) {
-                this.#headerMarkPress = { ...this.#orderNow(), paged: this.#options.pageSize !== undefined, page: this.#pager.rows() };
+                this.#markPresses.headerPressed();
             }
             return;
         }
@@ -7315,9 +6686,8 @@ export class GridView<Row> {
         this.#invalidate();
         if (this.#pointed.tookPress()) return;
         if (event.target === this.#rowMarks.headerBox) {
-            const press = this.#headerMarkPress;
-            this.#headerMarkPress = undefined;
-            if (this.#commitEdit()) this.#pressHeaderMark(press);
+            const press = this.#markPresses.takeHeaderPress();
+            if (this.#commitEdit()) this.#markPresses.pressHeader(press);
             return;
         }
         // A Heading drag's click is the gesture's tail, not a sort.
@@ -8054,7 +7424,7 @@ export class GridView<Row> {
                 this.#shadeHolds = pieces.shade !== undefined;
             }
         }
-        this.#noteBesideFocus(this.#pinnedLayer, this.#selectionLayer);
+        this.#buttons.noteBesideFocus(this.#pinnedLayer, this.#selectionLayer);
         return this.#shadeHolds ? [this.#shadeLayer, this.#pinnedLayer, this.#selectionLayer] : [this.#pinnedLayer, this.#selectionLayer];
     }
 
@@ -8073,7 +7443,7 @@ export class GridView<Row> {
     // What the selection layers are painted from, each held, so a pass that moved none of them writes nothing.
     #layerInputsNow(visible: RowRange | undefined, firstOpenRow: number, underHeader: boolean, handle: FillHandleAt | undefined,
         readable: ReadableEdge | undefined): Readonly<Record<string, unknown>> {
-        const button = this.#buttonBesideFocus();
+        const button = this.#buttons.besideFocus();
         return {
             selection: this.#held.selection, merged: this.#state.mergedCells, copied: this.#copies.outline, start: visible?.start, count: visible?.count, styles: this.#styles,
             rowHeightPx: this.#options.metrics.rowHeightPx, rowHeights: this.#rowHeightsNow(), panelHeights: this.#rowPanelHeightsNow(), scrollLeftPx: this.#scrollLeftPx, firstOpenRow, underHeader,
@@ -8123,7 +7493,7 @@ export class GridView<Row> {
     }
 
     #cellButtonPaint(): CellButtonPaint | undefined {
-        const button = this.#buttonBesideFocus();
+        const button = this.#buttons.besideFocus();
         if (button === undefined) return undefined;
         const { geometry } = this.#styles;
         const { focus } = this.#held.selection;
@@ -8140,7 +7510,7 @@ export class GridView<Row> {
         const fill = (layer: HTMLElement, held: readonly LayerPiece[]): void => {
             const pinned = layer !== scrollableLayer;
             layer.replaceChildren(...held.map(({ className, style, grip, selectionHandle, selectionActions, cellButton }) => {
-                const made = cellButton === undefined ? this.#root.ownerDocument.createElement('div') : this.#besideFocusElement(cellButton);
+                const made = cellButton === undefined ? this.#root.ownerDocument.createElement('div') : this.#buttons.besideFocusElement(cellButton);
                 made.className = className;
                 writeStyle(made, style);
                 if (grip !== undefined) {
@@ -8182,7 +7552,7 @@ export class GridView<Row> {
             this.#fillLayers(pieces, band.shadeLayer, band.pinnedLayer, band.selectionLayer, held);
             band.shadeHolds = pieces.shade !== undefined;
         }
-        this.#noteBesideFocus(band.pinnedLayer, band.selectionLayer);
+        this.#buttons.noteBesideFocus(band.pinnedLayer, band.selectionLayer);
         if (!band.shadeHolds) band.shadeLayer.remove();
         return band.shadeHolds ? [band.shadeLayer, band.pinnedLayer, band.selectionLayer] : [band.pinnedLayer, band.selectionLayer];
     }
@@ -8263,10 +7633,10 @@ export class GridView<Row> {
     // A band of Pinned Rows lets every press through to the rows' layer beneath it, but an action's button or a row's
     // checkbox in it takes its own, as it does among the scrolling rows (ADR-0600, ADR-0020, ADR-0043).
     #listenOnBand(band: HTMLElement): void {
-        band.addEventListener('mousedown', this.#onActionPress);
-        band.addEventListener('click', this.#onActionClick);
-        band.addEventListener('mousedown', this.#onMarkPress);
-        band.addEventListener('click', this.#onMarkClick);
+        band.addEventListener('mousedown', this.#buttons.onPress);
+        band.addEventListener('click', this.#buttons.onClick);
+        band.addEventListener('mousedown', this.#markPresses.onPress);
+        band.addEventListener('click', this.#markPresses.onClick);
         band.addEventListener('mouseup', this.#onRelease);
         // A Reference Outline's grip drawn in a band (ADR-0480): #onPress answers only a grip there.
         band.addEventListener('mousedown', this.#onPress);
@@ -8277,10 +7647,10 @@ export class GridView<Row> {
             band.removeEventListener('contextmenu', this.#contextMenu.onContextMenu);
             band.removeEventListener('dblclick', this.#onDoubleClick);
             band.removeEventListener('mousedown', this.#onPress);
-            band.removeEventListener('mousedown', this.#onActionPress);
-            band.removeEventListener('click', this.#onActionClick);
-            band.removeEventListener('mousedown', this.#onMarkPress);
-            band.removeEventListener('click', this.#onMarkClick);
+            band.removeEventListener('mousedown', this.#buttons.onPress);
+            band.removeEventListener('click', this.#buttons.onClick);
+            band.removeEventListener('mousedown', this.#markPresses.onPress);
+            band.removeEventListener('click', this.#markPresses.onClick);
             band.removeEventListener('mouseup', this.#onRelease);
         });
     }
@@ -8464,7 +7834,7 @@ export class GridView<Row> {
         const keyFieldShown = this.#canEdit;
         // Interactive over several actions, it names the chosen button, which assistive technology reads by the
         // label every action carries, as it would under real focus (ADR-0037).
-        const choice = this.#interactiveChoice();
+        const choice = this.#buttons.choice();
         const named = focus === undefined ? undefined : this.#cellNaming(focus);
         const active = named === undefined ? undefined : choice === undefined ? this.#cellId(named) : `${this.#cellId(named)}a${choice.action}`;
         // The grid's name, on the grid element and on the field that holds the keyboard, from one value (ADR-0620;
@@ -8759,7 +8129,7 @@ export class GridView<Row> {
                 || this.#heldBands.some(band => band.element.contains(active))) ? active : undefined;
         // The Template slots this pass paints; every other is taken away after it (ADR-0020).
         const used = new Set<MountedTemplate<Row>>();
-        const choice = this.#interactiveChoice();
+        const choice = this.#buttons.choice();
         if (visible !== undefined || topRows !== undefined || bottomRows !== undefined) {
             const { window, windowStart } = this.#state;
             const rowKey = this.#source.rowKey;
@@ -9027,7 +8397,7 @@ export class GridView<Row> {
         if (editorHeld !== undefined && doc.activeElement !== editorHeld) editorHeld.focus({ preventScroll: true });
         if (repaint.owed) this.#paintId += 1;
         this.#write(viewport, 'viewport', 'data-ex-paint', String(this.#paintId));
-        this.#paintedUnder = { sequence: this.#sequence(), source: this.#source };
+        this.#pressedRows.paintingUnder(this.#orderNow());
         this.#mountTemplates(used);
         this.#rowPanels.settle();
         this.#enterRowPanelOwed();
@@ -9131,7 +8501,7 @@ export class GridView<Row> {
         if (focus?.row !== row && this.#options.columns.length > 0) {
             this.#apply(Selection.empty.click(cellPosition(row, focus === undefined ? 0 : focus.column), this.#extent));
         }
-        this.#interactive = undefined;
+        this.#buttons.leaveCell();
         const target = this.#held.selection.focus;
         if (target !== undefined) this.#reveal(target);
         this.#takeKeyboard();
@@ -9651,7 +9021,7 @@ export class GridView<Row> {
             if (this.#options.onRowHeightChanged !== undefined) heading.append(this.#rowResize.grip());
             element.append(heading);
         }
-        this.#rowsPainted.set(element, { row, index });
+        this.#pressedRows.note(element, row, index);
         let matched = '';
         const cell = (c: number, pinned: boolean): HTMLElement => {
             const painted = this.#cell(row, index, c, pinned, marks, current, paint);
@@ -9740,7 +9110,7 @@ export class GridView<Row> {
             columns, geometry: this.#styles.geometry, cellPaint, widths: this.#widths,
             staysIn: (at, resolved, column) => this.#state.mergedCells?.at({ row: index, column }) !== undefined
                 || this.#rowFitting?.wrapsCell(at, resolved.column.name) === true || this.#options.rowToggle?.column === resolved.column.name
-                || this.#cellButtonRoomPx(at, resolved) > 0 || this.#cellIconRoomPx(at, resolved.column) > 0 || resolved.editor?.kind === 'checkbox'
+                || this.#buttons.roomPx(at, resolved) > 0 || this.#cellIconRoomPx(at, resolved.column) > 0 || resolved.editor?.kind === 'checkbox'
                 || (cellPaint.cellState !== undefined && cellPaint.cellState(at, resolved.column) !== 'normal'),
         });
     }
@@ -9823,7 +9193,7 @@ export class GridView<Row> {
         // widest estimate, and rounding it must not hash the value it grew for (ADR-0090).
         const columnPx = merged === undefined ? this.#styles.geometry.declaredWidthPxOf(c) : merged.declaredWidthPx;
         const toggles = this.#options.rowToggle?.column === column.name;
-        const button = this.#cellButtonOf(row, itemAt(this.#options.columns, c));
+        const button = this.#buttons.cellButtonOf(row, itemAt(this.#options.columns, c));
         const layout = cellPaint.layoutOf(row, column);
         const beside = {
             togglePx: toggles ? this.#toggleRoomPx(column.name, row) : 0, buttonPx: button === undefined || button.atFocus === true ? 0 : this.#options.metrics.menuButtonBandPx,
@@ -9940,7 +9310,7 @@ export class GridView<Row> {
             // The box stands for the text, which names the cell; a value that is no boolean is painted as its text (ADR-0850).
             cell.setAttribute('aria-label', text);
             cell.classList.add('ex-check-cell');
-            cell.replaceChildren(this.#checkBox(itemAt(this.#options.columns, c), row, value, itemAt(this.#options.columns, c).header));
+            cell.replaceChildren(this.#buttons.checkBox(itemAt(this.#options.columns, c), row, value, itemAt(this.#options.columns, c).header));
         }
         if (toggles) {
             cell.classList.add('ex-row-toggle-cell');
@@ -9950,7 +9320,7 @@ export class GridView<Row> {
                 // named by its value alone, not by the button's words before it (ADR-0710, ADR-0033).
                 cell.setAttribute('aria-expanded', String(paint.open));
                 cell.setAttribute('aria-label', text);
-                cell.prepend(this.#rowToggleButton(itemAt(this.#options.columns, c), paint.open, paint.toggleName ?? text));
+                cell.prepend(this.#buttons.rowToggleButton(itemAt(this.#options.columns, c), paint.open, paint.toggleName ?? text));
             }
         }
         // One beside the Focus is drawn in no cell: its cell says what Alt+↓ opens (ADR-0774).
@@ -9960,7 +9330,7 @@ export class GridView<Row> {
             // Named by its value alone, not by the button's words after it (ADR-0033, ADR-0734 section 7).
             cell.classList.add('ex-cell-button-cell');
             cell.setAttribute('aria-label', text);
-            cell.append(this.#cellButtonElement(itemAt(this.#options.columns, c), button, this.#popovers.standsUnder(row, column.name)));
+            cell.append(this.#buttons.cellButtonElement(itemAt(this.#options.columns, c), button, this.#popovers.standsUnder(row, column.name)));
         }
         if (drawing !== undefined) {
             const over = merged === undefined ? undefined
@@ -10146,129 +9516,17 @@ export class GridView<Row> {
         if (offered === undefined || offered.includes(true)) {
             actions.forEach((action, a) => {
                 cell.append(offered === undefined || itemAt(offered, a)
-                    ? this.#actionButton(resolved, action, paint.chosen?.column === c && paint.chosen.action === a ? `${this.#ids}r${index}c${c}a${a}` : undefined)
-                    : this.#withheldPlace(action));
+                    ? this.#buttons.actionButton(resolved, action, paint.chosen?.column === c && paint.chosen.action === a ? `${this.#ids}r${index}c${c}a${a}` : undefined)
+                    : this.#buttons.withheldPlace(action));
             });
         }
         // A group or total row is no target of a mark, so it has no checkbox to press (ADR-0043, ADR-0024).
         if (resolved.mark && paint.kind === 'detail') {
             const box = rowMarkBox(this.#root.ownerDocument, paint.marked, this.#labelOf(markLabelIds.markRow));
-            this.#markBoxes.set(box, paint.marked);
+            this.#markPresses.note(box, paint.marked);
             cell.append(box);
         }
         return cell;
-    }
-
-    // One action's button (ADR-0020): the label its text, or its name where a class paints an icon. Never
-    // holding the keyboard (ADR-0033, ADR-0037): out of the tab sequence, since the root is the grid's one tab
-    // stop, and its press prevented. The chosen one of an Interactive cell is painted as the Focus is, and
-    // carries the only id the root ever names a button by.
-    #actionButton(column: ResolvedColumn<Row>, action: GridAction, chosenId: string | undefined): HTMLElement {
-        const button = this.#root.ownerDocument.createElement('button');
-        button.type = 'button';
-        button.setAttribute('data-ex-claims', 'click');
-        button.className = (chosenId === undefined ? 'ex-action' : 'ex-action ex-action-chosen') + (action.className === undefined ? '' : ` ${action.className}`);
-        if (chosenId !== undefined) button.id = chosenId;
-        button.tabIndex = -1;
-        button.title = action.label;
-        // An icon-only button has no text to name it, and title alone is the last resort of the accessible
-        // name, ignored by several readers' settings and out of reach of touch.
-        if (action.className === undefined) button.textContent = action.label;
-        else button.setAttribute('aria-label', action.label);
-        this.#actionButtons.set(button, { column, action });
-        return button;
-    }
-
-    // A Cell Button (ADR-0734): a button of the grid's own at the cell's right edge, its picture the column menu's ▾,
-    // ADR-0501's funnel or ADR-0500's arrows; pressed and never reached by Tab, and its press an action's (#onActionPress).
-    #cellButtonElement(column: ResolvedColumn<Row>, declared: GridCellButton, open: boolean): HTMLElement {
-        const button = this.#root.ownerDocument.createElement('button');
-        button.type = 'button';
-        button.className = 'ex-cell-button';
-        button.tabIndex = -1;
-        button.setAttribute('aria-label', declared.label);
-        button.setAttribute('aria-haspopup', 'dialog');
-        button.setAttribute('aria-expanded', String(open));
-        if (declared.filtered === true) button.setAttribute('data-ex-filtered', '');
-        if (declared.sorted !== undefined) button.setAttribute('data-ex-sorted', declared.sorted);
-        button.setAttribute('data-ex-claims', 'click');
-        this.#actionButtons.set(button, { column, cellButton: true });
-        return button;
-    }
-
-    // The Cell Button beside the Focus (ADR-0774). Hidden from assistive technology, as every piece of its layer is: it
-    // stands in no cell, and what it does is said by its cell and done by Alt+↓.
-    #besideFocusElement(declared: GridCellButton): HTMLElement {
-        const { row, column } = defined(this.#buttonBesideFocus(), 'the Cell Button beside the Focus');
-        const button = this.#cellButtonElement(column, declared, this.#popovers.standsUnder(row, column.column.name));
-        button.setAttribute('aria-hidden', 'true');
-        return button;
-    }
-
-    // Notes the cell the Cell Button beside the Focus stands for, in every pass that leaves it painted: its element is
-    // kept while its place and its declaration are the same, though the row under it may be a new version of itself.
-    #noteBesideFocus(...layers: readonly HTMLElement[]): void {
-        const beside = this.#buttonBesideFocus();
-        if (beside === undefined) return;
-        const { row, cell, column } = beside;
-        for (const layer of layers) {
-            const button = layer.lastElementChild;
-            if (button === null || !button.classList.contains('ex-cell-button-at-focus')) continue;
-            this.#rowsPainted.set(button, { row, index: cell.row });
-            this.#actionButtons.set(button, { column, cellButton: true });
-            writeAttribute(button, 'aria-expanded', String(this.#popovers.standsUnder(row, column.column.name)));
-        }
-    }
-
-    // Writes aria-expanded on the Cell Buttons painted now, as the popover one opened stands or goes: a row painted
-    // later reads it as it paints (#standsUnderCell).
-    #markCellButtonsOpen(): void {
-        for (const button of this.#root.querySelectorAll('.ex-cell-button')) {
-            const stands = this.#actionButtons.get(button);
-            const row = this.#pressedRowOf(button)?.row;
-            if (stands === undefined || row === undefined) continue;
-            writeAttribute(button, 'aria-expanded', String(this.#popovers.standsUnder(row, stands.column.column.name)));
-        }
-    }
-
-    // A cell's checkbox (ADR-0850), drawn as a row's mark is; its press is an action's (#onActionPress). Where the row takes
-    // no write it is painted disabled, stands for no press, and lets one through to its cell.
-    #checkBox(column: ResolvedColumn<Row>, row: Row, value: boolean | null | undefined, label: string): HTMLElement {
-        const box = rowMarkBox(this.#root.ownerDocument, value === true, label);
-        box.classList.add('ex-check');
-        if (value === null || value === undefined) box.setAttribute('aria-checked', 'mixed');
-        if (column.editable && (column.editableOf === undefined || column.editableOf(row))) this.#actionButtons.set(box, { column, checks: value !== true });
-        else box.disabled = true;
-        return box;
-    }
-
-    // A row's toggle (ADR-0710): a button of the grid's own as a Header Group's is, with its picture, its words and its
-    // width; pressed and never reached by Tab, and its press an action's (#onActionPress).
-    #rowToggleButton(column: ResolvedColumn<Row>, open: boolean, label: string): HTMLElement {
-        const button = this.#root.ownerDocument.createElement('button');
-        button.type = 'button';
-        button.className = 'ex-row-toggle';
-        button.tabIndex = -1;
-        button.setAttribute('aria-expanded', String(open));
-        button.setAttribute('aria-label', filledWords(this.#labelOf(open ? gridLabelIds.headerGroupCollapse : gridLabelIds.headerGroupExpand), { label }));
-        button.setAttribute('data-ex-claims', 'click');
-        this.#actionButtons.set(button, { column, opens: !open });
-        return button;
-    }
-
-    // The place of an action its row withholds, in a cell that carries another (ADR-0020's note of 2026-12-10): as
-    // wide as its button, laid out by the browser from the same label and class, and nothing else of it. Hidden, so
-    // it is not painted, not pressed, a press there reaching the cell as on any empty part of it, and not in the
-    // accessibility tree; it stands for no action, so no press or click finds one by it.
-    #withheldPlace(action: GridAction): HTMLElement {
-        const place = this.#root.ownerDocument.createElement('button');
-        place.type = 'button';
-        place.className = `ex-action ex-action-withheld${action.className === undefined ? '' : ` ${action.className}`}`;
-        place.tabIndex = -1;
-        place.disabled = true;
-        place.setAttribute('aria-hidden', 'true');
-        if (action.className === undefined) place.textContent = action.label;
-        return place;
     }
 
     // The slot of a Template cell (ADR-0020): kept by its row's key and its column while it is painted, so a

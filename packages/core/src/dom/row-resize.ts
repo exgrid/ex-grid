@@ -28,7 +28,7 @@ const pointHeights = Object.freeze({
 /** What a row's height asks of the grid. */
 export type RowResizeHost<Row> = Pick<GridHost<Row>,
     'answer' | 'bandHeightPx' | 'devicePixelRatio' | 'extent' | 'firstVisibleColumn' | 'geometry' | 'handedVersion'
-    | 'headingOf' | 'ids' | 'invalidate' | 'labelOf' | 'options' | 'popovers' | 'pressedRowOf' | 'reconcileSelection'
+    | 'headingOf' | 'ids' | 'invalidate' | 'labelOf' | 'options' | 'popovers' | 'pressedRows' | 'reconcileSelection'
     | 'root' | 'sayRefusal' | 'scroller' | 'scrollTopPx' | 'selection' | 'stillUnder' | 'underBar' | 'visibleWidthPx'>;
 
 /** Makes the grips of the Row Headings, follows the drag of one, stands the form, and asks for the height either ends at. */
@@ -50,7 +50,7 @@ export class RowResize<Row> {
         const grip = event.target;
         if (!isA(grip, 'Element') || !this.#grips.has(grip)) return false;
         this.#grid.answer();
-        const pressed = this.#grid.pressedRowOf(grip);
+        const pressed = this.#grid.pressedRows.of(grip);
         const geometry = this.#grid.geometry;
         if (pressed === undefined || geometry === undefined) return true;
         this.end();
@@ -70,7 +70,7 @@ export class RowResize<Row> {
         const grip = event.target;
         const geometry = this.#grid.geometry;
         if (!isA(grip, 'Element') || !this.#grips.has(grip) || geometry === undefined) return undefined;
-        const pressed = this.#grid.pressedRowOf(grip);
+        const pressed = this.#grid.pressedRows.of(grip);
         if (pressed === undefined) return undefined;
         const endPx = geometry.viewportTopPxOf(pressed.index, this.#grid.scrollTopPx) + geometry.heightPxOf(pressed.index);
         return { at: cellPosition(pressed.index, this.#grid.firstVisibleColumn), leftPx: event.offsetX, topPx: endPx - this.#grid.options.metrics.resizeGripWidthPx + event.offsetY };
@@ -110,7 +110,7 @@ export class RowResize<Row> {
         const grip = event.target;
         if (!isA(grip, 'Element') || !this.#grips.has(grip)) return false;
         this.#grid.answer();
-        const pressed = this.#grid.pressedRowOf(grip);
+        const pressed = this.#grid.pressedRows.of(grip);
         if (pressed !== undefined) this.hear(pressed.index, undefined, pressed);
         return true;
     }

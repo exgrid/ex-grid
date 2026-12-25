@@ -4,10 +4,3 @@ export interface OrderTaken {
     readonly sequence: number;
     readonly source: unknown;
 }
-
-/** A row pressed on, as its element was painted: its row and its position, under the order and source it was painted
- * under (ADR-0142). */
-export interface PressedRow<Row> extends OrderTaken {
-    readonly row: Row;
-    readonly index: number;
-}

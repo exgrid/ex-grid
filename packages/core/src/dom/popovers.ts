@@ -21,10 +21,10 @@ import type { OrderTaken } from './order-taken';
 
 /** What what stands over the grid asks of the grid. */
 export type PopoversHost<Row> = Pick<GridHost<Row>,
-    'answer' | 'answerInput' | 'bandHeightPx' | 'cellLeftPx' | 'columnMenu' | 'columnNames' | 'destroyed'
-    | 'findPanelGone' | 'hearVisualViewport' | 'invalidate' | 'keyField' | 'labelOf' | 'markCellButtonsOpen'
-    | 'openEdit' | 'options' | 'placeWork' | 'releaseVisualViewport' | 'root' | 'scroller' | 'stillUnder'
-    | 'takeChromeFocus' | 'takeKeyboard' | 'underBar' | 'visibleHeightPx' | 'visibleWidthPx' | 'visualViewport'>;
+    'answer' | 'answerInput' | 'bandHeightPx' | 'buttons' | 'cellLeftPx' | 'columnMenu' | 'columnNames' | 'destroyed'
+    | 'findPanelGone' | 'hearVisualViewport' | 'invalidate' | 'keyField' | 'labelOf' | 'openEdit' | 'options'
+    | 'placeWork' | 'releaseVisualViewport' | 'root' | 'scroller' | 'stillUnder' | 'takeChromeFocus' | 'takeKeyboard'
+    | 'underBar' | 'visibleHeightPx' | 'visibleWidthPx' | 'visualViewport'>;
 
 /** The popover standing (ADR-0039, ADR-0040): its element and the commands it shows, and where it stands. The Context Menu
  * is held where it was opened in the Viewport's readable box and against what: an order, columns or a source that moved
@@ -241,7 +241,7 @@ export class Popovers<Row> {
         const frame = new ConsumerPopoverFrame(this.#grid.root.ownerDocument, label, contents, this.#grid.answer);
         this.#standing = { kind: 'consumer', element: frame.element, frame, opening, stands };
         this.place();
-        if (stands.under !== undefined) this.#grid.markCellButtonsOpen();
+        if (stands.under !== undefined) this.#grid.buttons.showOpen();
         this.#grid.scroller.after(frame.element);
         frame.focusFirst();
         this.#grid.answer();
@@ -277,7 +277,7 @@ export class Popovers<Row> {
     // The rest of a popover's closing, once its contents are gone.
     #gone(popover: OpenPopover, held: boolean, giveBack: boolean): void {
         const doc = this.#grid.root.ownerDocument;
-        if (popover.kind === 'consumer' && popover.stands.under !== undefined) this.#grid.markCellButtonsOpen();
+        if (popover.kind === 'consumer' && popover.stands.under !== undefined) this.#grid.buttons.showOpen();
         if (popover.kind === 'find') this.#grid.findPanelGone();
         const active = doc.activeElement;
         const ours = active === null || active === doc.body || active === doc.documentElement || this.#grid.root.contains(active);

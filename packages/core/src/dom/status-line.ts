@@ -21,9 +21,9 @@ import type { OrderTaken } from './order-taken';
 /** What the status line asks of the grid. */
 export type StatusLineHost<Row> = Pick<GridHost<Row>,
     'answer' | 'apply' | 'columnNames' | 'commitEdit' | 'destroyed' | 'extent' | 'invalidate' | 'labelOf'
-    | 'markPressHolds' | 'options' | 'orderNow' | 'pager' | 'popovers' | 'raiseMark' | 'reconcileSelection' | 'reveal'
-    | 'root' | 'rowMarks' | 'selection' | 'selectionInView' | 'source' | 'standAtFoot' | 'state' | 'stepToError'
-    | 'takeKeyboard' | 'totalRows'>;
+    | 'markPresses' | 'options' | 'orderNow' | 'pager' | 'popovers' | 'reconcileSelection' | 'reveal' | 'root'
+    | 'rowMarks' | 'selection' | 'selectionInView' | 'source' | 'standAtFoot' | 'state' | 'stepToError' | 'takeKeyboard'
+    | 'totalRows'>;
 
 /** Draws the line after the rows, asks for the figures it shows, and takes its buttons' presses. */
 export class StatusLine<Row> {
@@ -250,8 +250,8 @@ export class StatusLine<Row> {
         const marks = this.#grid.rowMarks.marks;
         if (this.#grid.destroyed || marks === undefined || !this.#grid.commitEdit()) return;
         this.#grid.takeKeyboard();
-        if (!this.#grid.markPressHolds(press)) return;
-        this.#grid.raiseMark(marks, { kind: 'allRows', marked: true, rowSequenceVersion: this.#grid.state.rowSequenceVersion });
+        if (!this.#grid.markPresses.holds(press)) return;
+        this.#grid.markPresses.raise(marks, { kind: 'allRows', marked: true, rowSequenceVersion: this.#grid.state.rowSequenceVersion });
     };
 
     // The marks have said they changed: the page's checkbox is asked again.
