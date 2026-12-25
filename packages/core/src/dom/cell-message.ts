@@ -19,7 +19,7 @@ import type { GridHost } from './grid-host';
 export type CellMessageHost<Row> = Pick<GridHost<Row>,
     'bandHeightPx' | 'cellAt' | 'cellAway' | 'cellLeftPx' | 'cellUnder' | 'cutText' | 'destroyed' | 'dragging'
     | 'geometry' | 'header' | 'headerColumnAt' | 'ids' | 'inRowHeadings' | 'invalidate' | 'lookSettled' | 'openEdit'
-    | 'options' | 'popoverKind' | 'reports' | 'root' | 'rowAt' | 'rowOf' | 'scroller' | 'scrollTopPx' | 'selection'
+    | 'options' | 'popovers' | 'reports' | 'root' | 'rowAt' | 'rowOf' | 'scroller' | 'scrollTopPx' | 'selection'
     | 'spanOf' | 'underBar' | 'viewport' | 'visible' | 'visibleHeightPx' | 'visibleWidthPx'>;
 
 /** The widest a cell's message lays out: emitted inline, never a stylesheet literal beside it (ADR-0027). */
@@ -95,7 +95,7 @@ export class CellMessage<Row> {
         const settled = this.#settled;
         // Under a popover hung from a cell or from the header it would cover what the popover offers, so it gives way
         // while one stands, and is back once it closes. The find panel stands while cells are gone through.
-        const givesWay = this.#grid.popoverKind !== undefined && this.#grid.popoverKind !== 'find';
+        const givesWay = this.#grid.popovers.kind !== undefined && this.#grid.popovers.kind !== 'find';
         const shown = givesWay || settled?.text === undefined || settled.row === undefined || !this.#isCurrent(settled) ? undefined
             : { cell: settled.cell, text: settled.text, row: settled.row };
         // An editor's message names the row the Window holds at its cell, or the row it opened on once the Window
@@ -117,7 +117,7 @@ export class CellMessage<Row> {
         }
         if (said === undefined) {
             // While the Consumer is still asked about the cell, its sentence is waited for rather than drawn over.
-            const rests = edit !== undefined || this.#grid.dragging || this.#grid.popoverKind !== undefined || this.#settled?.awaited === true ? undefined : this.#restsOn;
+            const rests = edit !== undefined || this.#grid.dragging || this.#grid.popovers.kind !== undefined || this.#settled?.awaited === true ? undefined : this.#restsOn;
             const cut = rests === undefined ? undefined : this.#grid.cutText(rests);
             if (rests === undefined || cut === undefined || (!('header' in rests) && this.#grid.cellAway(rests, visible))) this.#hide();
             else {

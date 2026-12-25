@@ -19,7 +19,6 @@ import type { BrowserReports } from './browser-reports';
 import type { ColumnStyles } from './column-styles';
 import type { RowPanelSlots } from './row-panel-slots';
 import type { VisualRect } from './menu-popover';
-import type { FindPlace } from './find-panel';
 import type { GridMarks } from './grid-marks';
 import type { WordedRefusal } from './grid-refusal';
 import type { ResolvedColumn } from './grid-column';
@@ -36,7 +35,13 @@ import type { EditText } from './edit-text';
 import type { Pointing } from './pointing';
 import type { Pager } from './pager';
 import type { OrderTaken, PressedRow } from './order-taken';
+import type { ColumnDrag } from './column-drag';
+import type { RowResize } from './row-resize';
+import type { TouchInput } from './touch-input';
+import type { Popovers } from './popovers';
 import type { GridFillIntent } from '../selection/fill-intent';
+import type { HeaderGroupToggle } from '../columns/header-groups';
+import type { ColumnMenu } from './column-menu';
 
 /** What a commit under way says of itself as it is placed (ADR-0380 section 3). */
 export type PendingDetails<Row> =
@@ -74,6 +79,8 @@ export interface GridHost<Row> {
     readonly totalRows: number;
     /** The pager (ADR-0015): the page shown, which the geometry runs over alone. */
     readonly pager: Pager<Row>;
+    /** Under a pager, turns to the page a row stands on, the row revealed on it (ADR-0015). */
+    turnPageTo(row: number): void;
     /** The grid's rows and columns, and its Merged Cells. */
     readonly extent: GridExtent;
     /** The names of the columns the grid last reconciled with. A handler may have handed over others since, which
@@ -119,6 +126,8 @@ export interface GridHost<Row> {
     rowNumberOf(index: number): number;
     /** That number as the words hold it. */
     rowNumbered(index: number): string;
+    /** What the Row Heading at a position says; none where no headings stand (ADR-0050, item 1). */
+    headingOf(index: number): string | undefined;
     /** The row a button was painted in, under the order and source of the pass that painted it (ADR-0142). */
     pressedRowOf(button: Element): PressedRow<Row> | undefined;
     /** Where the column of a name stands, or none where the grid shows no such column. */
@@ -148,6 +157,8 @@ export interface GridHost<Row> {
     readonly bandHeightPx: number;
     /** The columns' geometry, and what places a cell by it. */
     readonly styles: ColumnStyles;
+    /** A column's width as a double click on its grip fits it, from the rows painted (ADR-0016). */
+    fittedPx(index: number): number;
     /** How many Device Pixels a CSS pixel is, as the browser reports it (ADR-0090). */
     readonly devicePixelRatio: number | undefined;
     /** The Formula Bar's band and its fields (ADR-0051). */
@@ -195,6 +206,10 @@ export interface GridHost<Row> {
     groupable(column: number): boolean;
     /** Where a column let go over the Group Panel would go in it: nowhere outside it (ADR-0862). */
     groupPlaceAt(target: EventTarget | null): GroupPanelPlace | undefined;
+    /** A column's width or place, dragged. */
+    readonly columnDrag: ColumnDrag<Row>;
+    /** A row's height, dragged or typed (ADR-0871). */
+    readonly rowResize: RowResize<Row>;
     /** Paints the Group Panel: a chip per column grouped by, and where one held over it would go (ADR-0862). */
     paintGroupPanel(): void;
     /** What the user asked to group by, said to the Consumer: nothing where it is nothing new (ADR-0862). */
@@ -206,16 +221,25 @@ export interface GridHost<Row> {
     contactAt(target: EventTarget | null): void;
     /** Whether a press on the grid was handed to what points at it from outside, and means nothing here (ADR-0058). */
     tookPress(): boolean;
+    /** Whether the grid is pointed at from outside now, when a press opens nothing of its own (ADR-0058). */
+    pointedAtNow(): boolean;
     /** Whether an event is on what holds the keyboard with no edit open: the grid's own, never a control's inside it. */
     onGridKeyboard(target: EventTarget | null): boolean;
     /** Puts the keyboard where the grid holds it with no edit open (ADR-0080, ADR-0610). */
     takeKeyboard(): void;
     /** Tab is the grid's again: the user has come back to it (ADR-0012). */
     keepTab(): void;
+    /** Space on the Focus's cell: fires its action, checks its checkbox, enters its content or opens its edit
+     * (ADR-0020, ADR-0037). */
+    engage(): void;
+    /** The Context Menu's Copy, with the headers or without (ADR-0005). */
+    copyCommand(withHeaders: boolean): void;
     /** Begins or ends a drag of the pointer. The end of one ends what every part of the grid was dragging. */
     setDragging(dragging: boolean): void;
     /** Whether a drag of the pointer runs. */
     readonly dragging: boolean;
+    /** Touch on the rows, which says whether touch's handles stand or the mouse's (ADR-0045, ADR-0700). */
+    readonly touch: TouchInput<Row>;
     /** The row the drag under way began on, which alone it reads among the group rows held (ADR-0711); none while no
      * drag is. */
     readonly draggedFrom: number | undefined;
@@ -224,9 +248,6 @@ export interface GridHost<Row> {
     updateEdgeBand(viewportX: number, viewportY: number): void;
     /** Ends that scrolling. */
     stopEdgeTimer(): void;
-    /** Whether touch is the presentation now: its Selection Handle stands, and the mouse's fill handle does not
-     * (ADR-0700). */
-    readonly touchHandles: boolean;
     /** The Selection Handle where it is painted: the range it stands on, and the corner (ADR-0045, ADR-0700). */
     selectionHandle(): { readonly range: SelectionRange; readonly corner: SelectionHandleCorner } | undefined;
     /** The visual viewport, while something stands against it (ADR-0262). */
@@ -247,6 +268,9 @@ export interface GridHost<Row> {
     /** Drops the Selection where the positions it is written in no longer mean what they meant (ADR-0011): read before a
      * gesture starts from it. */
     reconcileSelection(): void;
+    /** The Focus a toggle or a move remembers for the columns push that answers it (ADR-0400 section 9, ADR-0581). The
+     * Selection is reconciled first. */
+    keepFocusFor(toggle: HeaderGroupToggle | { readonly moved: string }): void;
     /** Why the Selection a write would be aimed at went, while nothing has taken its place (ADR-0011), or none. */
     readonly aimDropped: EditDiscardReason | undefined;
     /** Where the first key places the Focus while nothing is selected (ADR-0012): the first cell in view, or none. */
@@ -254,6 +278,9 @@ export interface GridHost<Row> {
     /** The first column on screen, which the Focus lands in when a Row Heading is pressed, so the Viewport does not
      * move for it (KB-9). */
     readonly firstVisibleColumn: number;
+    /** The row the Focus lands on when a Column Heading is pressed: the first on screen, so the Viewport does not move
+     * (KB-9). */
+    readonly firstVisibleRow: number;
     /** Takes a gesture's Selection; whether it changed anything. */
     apply(next: Selection): boolean;
     /** The next pass brings a cell into view, in place of what it was to bring there before (ADR-0012); `toEdit` where
@@ -304,20 +331,17 @@ export interface GridHost<Row> {
     /** Holds the editor open (ADR-0034, ADR-0142): the typing and the keyboard stay in it, and the Consumer's sentence,
      * where there is one, is shown at it and said. */
     holdEdit(edit: OpenEdit<Row>, message: string | undefined): void;
-    /** The find panel, while it is the popover that stands. */
-    readonly findPlace: FindPlace | undefined;
-    /** Stands a find panel as the popover, where none stands. */
-    standFindPlace(panel: FindPlace): void;
-    /** Closes the popover standing, and gives the keyboard back to the grid where `giveBack` says so (ADR-0039). */
-    closePopover(giveBack: boolean): void;
-    /** Stands contents of the grid's own in the popover frame, in place of any popover that stands. */
-    standFrame(content: () => HTMLElement, label: string): void;
-    /** Closes the popover frame that holds an element, as Escape does, where that is what stands. */
-    closeFrameAround(element: HTMLElement): void;
-    /** What stands over the grid, one at a time (ADR-0040). */
-    readonly popoverKind: 'context' | 'column' | 'find' | 'consumer' | undefined;
+    /** What stands over the grid, one at a time: a menu, the find panel, a frame (ADR-0040). */
+    readonly popovers: Popovers<Row>;
+    /** A column's menu: its commands and its filter (ADR-0010, ADR-0044). */
+    readonly columnMenu: ColumnMenu<Row>;
+    /** The find panel has gone from where it stood. */
+    findPanelGone(): void;
     /** Opens the Context Menu on a cell, at a place in the Viewport's readable box (ADR-0036). */
     openContextMenu(cell: CellPosition, leftPx: number, topPx: number, client?: ClientPoint): void;
+    /** Opens the Column Panel (ADR-0856): an open edit is committed first, and the panel does not open where it could
+     * not be. */
+    openColumnPanel(): boolean;
     /** A control in a Chrome slot takes the keyboard (ADR-0390): `owed` where the grid owes it a focus, which it then
      * has wherever the keyboard stands. */
     takeChromeFocus(control: HTMLElement, preventScroll: boolean, owed: boolean): void;
@@ -356,9 +380,6 @@ export interface GridHost<Row> {
     /** Runs work of the grid's own in its place in the Input Order: at once where nothing is pending, else after the
      * inputs held so far. */
     placeWork(work: () => void | PromiseLike<void>): void;
-    /** The user's height for a row, or for every whole row selected where it is one of them, said once (ADR-0871):
-     * `undefined` is the height each needs. Nothing is said once the order it was named under has moved. */
-    hearRowHeight(row: number, heightPx: number | undefined, against: OrderTaken): void;
     /** Commits the open edit (ADR-0007). True once no edit stands; `retake` is false where no gesture of the user's is
      * to be taken again as the commit lands. */
     commitEdit(retake?: boolean, judged?: { readonly verdict: EditVerdict; readonly controller: AbortController }): boolean;
@@ -386,6 +407,16 @@ export interface GridHost<Row> {
     writeTarget(): Selection | undefined;
     /** Whether a write heard by `heard` may land in a column (ADR-0035). */
     columnTakes(column: number, heard: unknown): boolean;
+    /** Whether somebody hears a write of this kind, and some column takes one. */
+    hasTaker(heard: ((intent: never) => unknown) | undefined): boolean;
+    /** The Context Menu's Paste (ADR-0700 section 5). */
+    pasteCommand(): Promise<void>;
+    /** Delete's clear, for a phone that has no key for it (ADR-0700 section 14). */
+    clearSelected(): void;
+    /** Asks for as many rows as the Selection covers, above it or below. */
+    insertRows(side: 'above' | 'below'): void;
+    /** Asks for the rows the Selection covers to go. */
+    deleteRows(): void;
     /** The cells a write would land on, asked of their rows (ADR-0520): `then` raises it, and does not run for a write
      * refused here. */
     askTargetRows(targets: readonly SelectionRange[], edit: OpenEdit<Row> | undefined, then: () => void, cancelled?: () => void): void;
@@ -410,4 +441,7 @@ export interface GridHost<Row> {
     /** Raises a paste's or a fill's intent, which `hear` hands to the Consumer: a write of the user's own over
      * `targets`. `landed` runs once the Consumer has answered, now or later, refused or not. */
     raiseWrite(intent: GridPasteIntent | GridFillIntent, controller: AbortController, targets: readonly SelectionRange[], hear: () => unknown, landed: () => void): void;
+    /** Writes aria-expanded on the Cell Buttons painted now, as the popover one opened stands or goes: a row painted
+     * later reads it as it paints (#standsUnderCell). */
+    markCellButtonsOpen(): void;
 }

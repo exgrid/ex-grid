@@ -1,20 +1,37 @@
-// A row's height by its heading's lower edge (ADR-0871): a press on the grip there begins the drag, as a header's grip begins
-// a column's, and a double click asks for the height the row needs.
+// A row's height (ADR-0871): by its heading's lower edge, where a press on the grip begins the drag, as a header's grip begins
+// a column's, and a double click asks for the height the row needs; or typed, in the Row height… form of the Context Menu.
 
 import { isA } from './any-window';
 import { ColumnGeometry } from '../columns/column-geometry';
 import { cell as cellPosition, type CellPosition } from '../selection/cell';
 import { dragThresholdPx } from './column-gestures';
-import { draggedRowHeightPx, type RowResizeGesture } from './row-gestures';
+import { draggedRowHeightPx, leastRowHeightPx, rowsResizedWith, type RowResizeGesture } from './row-gestures';
 import { writeAttribute } from './own-styles';
 import type { GridHost } from './grid-host';
+import { rowHeightLabelIds } from '../chrome/row-height-words';
+import type { OrderTaken } from './order-taken';
+import { SizeForm } from './size-form';
+import { wholeRowRuns } from '../selection/heading-marks';
 
-/** What a row's drag asks of the grid. */
+// The tallest a typed height may be (ADR-0871): as wide as a typed width goes. Excel's own Row Height stops at 409.5
+// points, 546 px, which a Consumer that wants it holds to itself.
+const typedHeightCeilingPx = 4096;
+
+// What the Row height… form counts in, and the heights it takes (ADR-0871, ADR-0873). Points are Excel's, 72 to the inch
+// of 96 CSS pixels: any part of one, up to Excel's 409.5, and at least one pixel, so a row typed low is still a row.
+const pixelHeights = Object.freeze({ labels: rowHeightLabelIds, pxPerUnit: 1, min: leastRowHeightPx, max: typedHeightCeilingPx, fractional: false });
+const pointHeights = Object.freeze({
+    labels: Object.freeze({ ...rowHeightLabelIds, field: rowHeightLabelIds.fieldInPoints, outOfRange: rowHeightLabelIds.outOfRangeInPoints }),
+    pxPerUnit: 4 / 3, min: 0.75, max: 409.5, fractional: true,
+});
+
+/** What a row's height asks of the grid. */
 export type RowResizeHost<Row> = Pick<GridHost<Row>,
-    'answer' | 'bandHeightPx' | 'devicePixelRatio' | 'firstVisibleColumn' | 'geometry' | 'hearRowHeight' | 'invalidate'
-    | 'options' | 'pressedRowOf' | 'root' | 'scroller' | 'scrollTopPx' | 'stillUnder' | 'underBar' | 'visibleWidthPx'>;
+    'answer' | 'bandHeightPx' | 'devicePixelRatio' | 'extent' | 'firstVisibleColumn' | 'geometry' | 'handedVersion'
+    | 'headingOf' | 'ids' | 'invalidate' | 'labelOf' | 'options' | 'popovers' | 'pressedRowOf' | 'reconcileSelection'
+    | 'root' | 'sayRefusal' | 'scroller' | 'scrollTopPx' | 'selection' | 'stillUnder' | 'underBar' | 'visibleWidthPx'>;
 
-/** Makes the grips of the Row Headings, follows the drag of one, and asks for the height it ends at. */
+/** Makes the grips of the Row Headings, follows the drag of one, stands the form, and asks for the height either ends at. */
 export class RowResize<Row> {
     readonly #grid: RowResizeHost<Row>;
     // What the drag under way holds, how far it has gone, and the line it paints.
@@ -85,7 +102,7 @@ export class RowResize<Row> {
         this.end();
         // A press that barely moved is a click, or half of a double click (ADR-0016).
         if (Math.abs(event.clientY - gesture.startClientY) <= dragThresholdPx) return;
-        this.#grid.hearRowHeight(gesture.row, draggedRowHeightPx(gesture, event.clientY), gesture.against);
+        this.hear(gesture.row, draggedRowHeightPx(gesture, event.clientY), gesture.against);
     };
 
     // A double click on a grip asks for the height the row needs (ADR-0871). Whether it was a grip's.
@@ -94,7 +111,7 @@ export class RowResize<Row> {
         if (!isA(grip, 'Element') || !this.#grips.has(grip)) return false;
         this.#grid.answer();
         const pressed = this.#grid.pressedRowOf(grip);
-        if (pressed !== undefined) this.#grid.hearRowHeight(pressed.index, undefined, pressed);
+        if (pressed !== undefined) this.hear(pressed.index, undefined, pressed);
         return true;
     }
 
@@ -129,5 +146,37 @@ export class RowResize<Row> {
         grip.className = 'ex-row-resize-grip';
         this.#grips.add(grip);
         return grip;
+    }
+
+    // Row height… (ADR-0871): a column width's form for a row, its field holding the height it is painted at. It names the row by
+    // position, so it goes with the order it was opened under.
+    openForm(row: number, against: OrderTaken): void {
+        const geometry = this.#grid.geometry;
+        if (geometry === undefined || !this.#grid.stillUnder(against)) return;
+        const { pxPerUnit, ...unit } = this.#grid.options.rowHeightUnit === 'pt' ? pointHeights : pixelHeights;
+        const form = new SizeForm(this.#grid.root.ownerDocument, {
+            id: `${this.#grid.ids}height`, ...unit, size: geometry.heightPxOf(row) / pxPerUnit,
+            words: id => this.#grid.labelOf(id),
+            apply: height => {
+                this.#grid.popovers.close(true);
+                this.hear(row, height * pxPerUnit, against);
+            },
+            cancel: () => { this.#grid.popovers.close(true); },
+            refused: words => { this.#grid.sayRefusal(words); },
+        });
+        const title = this.#grid.labelOf(rowHeightLabelIds.title).replaceAll('{row}', this.#grid.headingOf(row) ?? String(row + 1));
+        this.#grid.popovers.standFrame(() => form.element, title, { against });
+        form.field.select();
+    }
+
+    // The user's height for the row at `row`, or for every whole row selected where it is one of them, said once
+    // (ADR-0871): `undefined` is the height each needs. The rows move when the Consumer's source names their height. An
+    // order that moved since the row was named makes its position another row's, and nothing is said (ADR-0011).
+    hear(row: number, heightPx: number | undefined, against: OrderTaken): void {
+        const heard = this.#grid.options.onRowHeightChanged;
+        if (heard === undefined || !this.#grid.stillUnder(against)) return;
+        this.#grid.reconcileSelection();
+        const rows = rowsResizedWith(wholeRowRuns(this.#grid.selection, this.#grid.extent), row);
+        heard(Object.freeze({ rows, heightPx, rowSequenceVersion: this.#grid.handedVersion() }));
     }
 }

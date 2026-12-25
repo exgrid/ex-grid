@@ -33,12 +33,12 @@ import type { HeaderMatches } from './header-band';
 
 /** What Find asks of the grid. */
 export type FindHost<Row> = Pick<GridHost<Row>,
-    'answer' | 'answerInput' | 'apply' | 'askSummaryAgain' | 'asOneStep' | 'closePopover' | 'destroyed' | 'entryContext'
-    | 'extent' | 'findPlace' | 'heardNow' | 'inOrder' | 'intentAnswered' | 'invalidate' | 'labelOf' | 'noteUserWrite'
-    | 'openingTextAt' | 'options' | 'paintedTextAt' | 'pend' | 'pendStep' | 'reconcileSelection' | 'revealAndFollow'
+    'answer' | 'answerInput' | 'apply' | 'askSummaryAgain' | 'asOneStep' | 'destroyed' | 'entryContext' | 'extent'
+    | 'heardNow' | 'inOrder' | 'intentAnswered' | 'invalidate' | 'labelOf' | 'noteUserWrite' | 'openingTextAt'
+    | 'options' | 'paintedTextAt' | 'pend' | 'pendStep' | 'popovers' | 'reconcileSelection' | 'revealAndFollow'
     | 'revealColumns' | 'root' | 'rowAt' | 'rowNumbered' | 'rowNumberOf' | 'sayRefusal' | 'selection' | 'sequence'
-    | 'slotsDrawn' | 'slotsOwed' | 'source' | 'standFindPlace' | 'state' | 'stepInTurn' | 'supersedeFill'
-    | 'takeChromeFocus' | 'totalRows' | 'verdictOf'>;
+    | 'slotsDrawn' | 'slotsOwed' | 'source' | 'state' | 'stepInTurn' | 'supersedeFill' | 'takeChromeFocus' | 'totalRows'
+    | 'verdictOf'>;
 
 // The names of columns, as a request carries them.
 function named<Row>(columns: readonly ResolvedColumn<Row>[]): readonly string[] {
@@ -194,13 +194,13 @@ export class FindAndReplace<Row> {
         }
         this.#current = undefined;
         this.#currentHeader = undefined;
-        let panel = this.#grid.findPlace;
+        let panel = this.#grid.popovers.findPlace;
         if (panel === undefined) {
-            this.#grid.closePopover(false);
+            this.#grid.popovers.close(false);
             panel = this.#panel();
             // A Replace All still out with the Consumer holds a panel opened again too (ADR-0332 §3).
             panel.waitForReplace(this.#replacing > 0);
-            this.#grid.standFindPlace(panel);
+            this.#grid.popovers.standFindPlace(panel);
         }
         panel.showReplace(replace);
         this.#setOutcome({ kind: 'none' });
@@ -228,7 +228,7 @@ export class FindAndReplace<Row> {
         if (slot === undefined) return new FindPanel(doc, this.#held, label, answers);
         return new SlottedFindPanel(doc, slot, this.#held, label,
             {
-                ...answers, answered: this.#grid.answerInput, close: () => { this.#grid.closePopover(true); },
+                ...answers, answered: this.#grid.answerInput, close: () => { this.#grid.popovers.close(true); },
                 inTurn: input => { if (!this.#grid.stepInTurn(input)) input(); },
             },
             (control, preventScroll, owed) => { this.#grid.takeChromeFocus(control, preventScroll, owed); });
@@ -237,10 +237,10 @@ export class FindAndReplace<Row> {
     // A panel over a source that no longer finds closes, as a Cancel: nothing could answer its steps
     // (ADR-0055). One offering Replace where none can land any more offers Find alone (ADR-0332 §2).
     reviewPanel(): void {
-        const panel = this.#grid.findPlace;
+        const panel = this.#grid.popovers.findPlace;
         if (panel === undefined) return;
         if (!this.#canFind) {
-            this.#grid.closePopover(true);
+            this.#grid.popovers.close(true);
         } else if (panel.replaceShown && !this.#canReplace) {
             const held = panel.element.contains(this.#grid.root.ownerDocument.activeElement);
             panel.showReplace(false);
@@ -254,7 +254,7 @@ export class FindAndReplace<Row> {
         this.#forgetMatchOffFocus();
         this.#forgetListOffSequence();
         this.#followCurrent();
-        this.#grid.findPlace?.offerFindAll(this.#canFindAll);
+        this.#grid.popovers.findPlace?.offerFindAll(this.#canFindAll);
     }
 
     // Whether an answer is out that the grid is not settled without (ADR-0220): a step's, or a Replace All's.
@@ -302,7 +302,7 @@ export class FindAndReplace<Row> {
     // nothing is otherwise a key that did nothing and said nothing.
     #setOutcome(outcome: FindOutcome): void {
         this.#outcome = outcome;
-        this.#grid.findPlace?.say(findOutcomeText(outcome, id => this.#grid.labelOf(id)));
+        this.#grid.popovers.findPlace?.say(findOutcomeText(outcome, id => this.#grid.labelOf(id)));
         this.#grid.invalidate();
     }
 
@@ -324,7 +324,7 @@ export class FindAndReplace<Row> {
     #step(backward: boolean): void {
         if (this.#grid.stepInTurn(() => { this.#step(backward); })) return;
         const source = this.#grid.source;
-        if (this.#grid.findPlace === undefined || this.#held.text === '' || source.find === undefined) return;
+        if (this.#grid.popovers.findPlace === undefined || this.#held.text === '' || source.find === undefined) return;
         this.giveUpStep();
         this.#grid.reconcileSelection();
         const selection = this.#grid.selection;
@@ -520,7 +520,7 @@ export class FindAndReplace<Row> {
     marks(): MatchMarks<Row> | undefined {
         const held = this.#held;
         const rule = this.#grid.options.findMatch;
-        if (this.#grid.findPlace === undefined || held.text === '' || (rule === undefined && !(this.#grid.source instanceof InMemoryGridSource))) {
+        if (this.#grid.popovers.findPlace === undefined || held.text === '' || (rule === undefined && !(this.#grid.source instanceof InMemoryGridSource))) {
             this.#matchMarks = undefined;
             return undefined;
         }
@@ -536,7 +536,7 @@ export class FindAndReplace<Row> {
     headerMatches(): HeaderMatches | undefined {
         const held = this.#held;
         const { findsHeaders, columns, headerLayout } = this.#grid.options;
-        if (this.#grid.findPlace === undefined || held.text === '' || !findsHeaders) {
+        if (this.#grid.popovers.findPlace === undefined || held.text === '' || !findsHeaders) {
             this.#judgedHeaders = undefined;
             return undefined;
         }
@@ -568,7 +568,7 @@ export class FindAndReplace<Row> {
      * refused if another row stands there by then.
      */
     #replaceOne(given?: { readonly row: Row; readonly listed: readonly string[] }): void {
-        const panel = this.#grid.findPlace;
+        const panel = this.#grid.popovers.findPlace;
         const held = this.#held;
         // While a Replace All is out, its buttons are disabled: a Replace taken now would be judged on rows the
         // Consumer is still writing.
@@ -697,7 +697,7 @@ export class FindAndReplace<Row> {
      * the request's, or from a source since replaced, as the order having moved (ADR-0011).
      */
     #replaceAll(): void {
-        const panel = this.#grid.findPlace;
+        const panel = this.#grid.popovers.findPlace;
         const held = this.#held;
         const replace = this.#grid.options.onReplace;
         if (panel?.replaceShown !== true || !this.#canReplace || held.text === '' || replace === undefined || this.#replacing > 0) return;
@@ -746,7 +746,7 @@ export class FindAndReplace<Row> {
         };
         const answered = (): void => {
             this.#replacing -= 1;
-            const standing = this.#grid.findPlace;
+            const standing = this.#grid.popovers.findPlace;
             standing?.waitForReplace(false);
             // A Framework Adapter's slot draws the buttons a round trip away, and may not yet show them waiting at all:
             // given back now, the keyboard would be on a button a drawing still owed disables, which drops it to the
@@ -831,7 +831,7 @@ export class FindAndReplace<Row> {
      */
     #listAll(): void {
         if (this.#grid.stepInTurn(() => { this.#listAll(); })) return;
-        const panel = this.#grid.findPlace;
+        const panel = this.#grid.popovers.findPlace;
         const source = this.#grid.source;
         if (panel === undefined || this.#held.text === '' || !this.#canFindAll) return;
         this.#dropList();
@@ -863,7 +863,7 @@ export class FindAndReplace<Row> {
      */
     #listOwn(made: () => GridFindAllList): void {
         if (this.#grid.stepInTurn(() => { this.#listOwn(made); })) return;
-        const panel = this.#grid.findPlace;
+        const panel = this.#grid.popovers.findPlace;
         if (panel === undefined || this.#held.text === '') return;
         this.#dropList();
         const listed: unknown = made();
@@ -1189,7 +1189,7 @@ export class FindAndReplace<Row> {
         this.#list = undefined;
         for (const controller of list.asking.values()) controller.abort();
         list.asking.clear();
-        const panel = this.#grid.findPlace;
+        const panel = this.#grid.popovers.findPlace;
         if (panel === undefined) list.part?.element.remove();
         else panel.showFindAll(undefined);
     }

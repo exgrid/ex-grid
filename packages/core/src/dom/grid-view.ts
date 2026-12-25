@@ -18,23 +18,16 @@ import {
     actionWithheldRefusalId, commitAlreadyLandedId, commitCancelledId, heldInputLostId, rowCommandRefusalId, typingNotTakenId,
 } from '../chrome/refusal-words';
 import { builtInCommandLabel } from '../chrome/command-labels';
-import { columnWidthLabelIds } from '../chrome/column-width-words';
-import { computedColumnLabelIds } from '../chrome/computed-column-words';
-import { rowHeightLabelIds } from '../chrome/row-height-words';
 import { markLabelIds } from '../chrome/mark-words';
-import { gridCommandIds, gridLabelIds, reloadNoticeLabelIds } from '../chrome/command-ids';
+import { gridLabelIds, reloadNoticeLabelIds } from '../chrome/command-ids';
 import { filledWords } from '../chrome/filled-words';
 import { historyLabelIds } from '../chrome/history-words';
 import type { GridHistory, GridStepDirection, GridStepOutcome } from '../history/grid-history';
 import { placedCells, restoredCells, type GridRestored } from '../history/restored';
-import { letterOf, menuLetter, resolveColumnMenuKey, resolveMenuKey } from '../chrome/menu-keys';
-import { canApply } from '../chrome/filter-panel-choices';
-import { FilterPanelModel } from '../chrome/filter-panel-model';
-import { filterOperatorsFor, searchWords, type FilterSpec, type GridFilter } from '../query/filter';
+import { searchWords, type GridFilter } from '../query/filter';
 import { GridPasteIntent } from '../clipboard/paste-intent';
 import { ColumnGeometry, sameColumnRange, type ColumnRange } from '../columns/column-geometry';
 import type { HeaderGroup, HeaderGroupToggle } from '../columns/header-groups';
-import { reorderColumns } from '../columns/header-reorder';
 import { hashesWhenOverflowing, decideOverflow, type OverflowDecision } from '../columns/overflow-rules';
 import { changeHighlightShowingUntil } from '../cells/change-highlight';
 import { entryFor, textFor } from '../cells/display-text';
@@ -65,15 +58,15 @@ import { HeldSelection } from '../selection/held';
 import type { MergedRanges } from '../selection/merged-ranges';
 import {
     bottomRow, fromCorners, rangeCellCount, rangeContains, rightColumn, sameRange as sameSelectionRange, selectionRange, spansEveryColumn,
-    spansEveryRow, sameRanges, type SelectionRange,
+    spansEveryRow, type SelectionRange,
 } from '../selection/range';
-import { fillHandleRange, type FillHandleCorner } from '../selection/fill-rules';
+import type { FillHandleCorner } from '../selection/fill-rules';
 import { selectionHandleAt, touchFillHandleAt, type SelectionHandleCorner } from '../selection/selection-handle';
 import type { ReadableEdge } from '../paint/selection-styles';
 import { Selection } from '../selection/selection';
 import { nextSort } from '../query/sort';
 import type { GridSource, GridSourceState } from '../source/grid-source';
-import { filterSearching, filterWhere, filtersEqual, filterWith, filterWithout, searchesEqual, specsEqual } from '../source/filters';
+import { filterSearching, filterWhere, filtersEqual, filterWith, searchesEqual, specsEqual, filterOf } from '../source/filters';
 import { InMemoryGridSource } from '../source/in-memory-source';
 import { distinctKeyOf, refuseRepeatedRow, refuseRepeatedRows } from '../source/distinct-rows';
 import { keyOf, type RowKey, type RowKeyOf } from '../source/row-key';
@@ -90,11 +83,10 @@ import {
     type MeasuredFont,
 } from '../columns/measured-font';
 import { sameItems } from '../same-items';
-import { rowsRefusal } from '../rows/row-intents';
 import { emptyLabelIds } from '../chrome/empty-words';
 import { ColumnStyles, layLine } from './column-styles';
 import { cellBox, editorAway, keyFieldBox, opensAnEdit } from './cell-editing';
-import { columnsResizedWith, dropBoundaries } from './column-gestures';
+import { columnsResizedWith } from './column-gestures';
 import { fieldLines, fieldText, handOver, hasLines, oneLine, builtInEditor } from './editor-lines';
 import { declaredWidthPxOf, isFirstOf, mergedClasses, mergedRowOf, type MergedPiece } from './merged-paint';
 import { noRepeats, RepeatedValues, type RepeatedCell, type RepeatedRow } from './repeated-values';
@@ -103,18 +95,8 @@ import { CellWidths, type TextWidths } from './cell-widths';
 import { edgePx, LineMetrics, RowFitting, textShiftPx } from './row-fitting';
 import { RowPanelSlots, type RoomEdges, type RowPanelPass } from './row-panel-slots';
 import { lineCount } from '../columns/wrapped-text';
-import { leastRowHeightPx, rowsResizedWith } from './row-gestures';
-import type { GridCommand, GridContextMenuContext } from './grid-command';
-import {
-    contextMenuRoomPx, contextMenuStyle, editDialogStyle, fillBarStyle, framedContextMenuStyle, MenuItems, popoverAcross, popoverMinWidthPx,
-    besideCellStyle, underCellStyle, type CellBoxPx, type MenuKeyTable, type MenuPlace, type VisualRect,
-} from './menu-popover';
-import {
-    columnMenuExtra, ShownSlot, SlottedEditor, SlottedFilterPanel, SlottedMenu, type CellEditorView, type GridChromeSlot,
-    type GridLoadingIndicatorSlotContext, type GridMenuSlotContext,
-} from './grid-chrome';
-import { FilterPanel, type FilterPlace, type FilterUi } from './filter-panel';
-import type { FindPlace } from './find-panel';
+import { editDialogStyle, fillBarStyle, type CellBoxPx, type VisualRect } from './menu-popover';
+import { ShownSlot, SlottedEditor, type CellEditorView, type GridLoadingIndicatorSlotContext } from './grid-chrome';
 import { GridMarks, rowMarkBox, rowsSelectedIn } from './grid-marks';
 import type { ActionRefusalReason, GridRefusal } from './grid-refusal';
 import {
@@ -140,10 +122,7 @@ import { SearchBox } from './search-box';
 import { FormulaBar, type FormulaBarDeclarations, type FormulaBarHooks } from './formula-bar';
 import type { ColumnType } from '../query/columns';
 import { checkedAppearance, RowAppearances, type CellDrawing, type RowAppearance } from '../paint/row-appearances';
-import { ConsumerPopoverFrame, type GridPopoverContext, type GridPopoverPlace } from './consumer-popover';
-import { formulaReads, type ComputedColumnDefinition } from '../columns/computed-columns';
-import { SizeForm } from './size-form';
-import { ComputedColumnForm, type ComputedFormColumn } from './computed-column-form';
+import type { GridPopoverContext, GridPopoverPlace } from './consumer-popover';
 import { openingEntry, readEntry, type EntryContext, type EntryReading } from './column-editor';
 import { isBlank } from '../query/query-engine';
 import { browserDay, periodCondition } from '../chrome/period-condition';
@@ -158,7 +137,7 @@ import type { GridHost } from './grid-host';
 import { HeaderBand, headingGapClasses } from './header-band';
 import { FindAndReplace, type MatchMarks } from './find-and-replace';
 import { UserWrites, type UserWrite } from './user-writes';
-import { editorModeLabelIds, type OpenEdit, type EditDialog, type ClientPoint } from './open-edit';
+import { editorModeLabelIds, type OpenEdit, type EditDialog } from './open-edit';
 import { OutsidePointing } from './outside-pointing';
 import { RowEdits } from './row-edits';
 import { WriteGate } from './write-gate';
@@ -181,6 +160,9 @@ import type { OrderTaken, PressedRow } from './order-taken';
 import { ColumnDrag } from './column-drag';
 import { RowResize } from './row-resize';
 import { TouchInput } from './touch-input';
+import { Popovers } from './popovers';
+import { ColumnMenu } from './column-menu';
+import { ContextMenu } from './context-menu';
 
 /** Where the fill handle stands: the range it fills from and the corner it is drawn at (ADR-0050, item 5). */
 type FillHandleAt = { readonly range: SelectionRange; readonly corner: FillHandleCorner };
@@ -277,52 +259,15 @@ function checkPlace({ range, focus }: ViewPlace): void {
     }
 }
 
-/** One of the core's own commands, frozen as a Consumer's would be handed it. */
-const coreCommand = (id: string, enabled: boolean, invoke: () => void | PromiseLike<void>): GridCommand => Object.freeze({ id, enabled, invoke });
-
-/** The commands a Consumer's `contextCommands` answered, checked: a command the menu cannot show or run is the
- * Consumer's defect, refused by name rather than shown as a blank or a button that does nothing. */
-function checkedCommands(commands: unknown): readonly GridCommand[] {
-    if (!Array.isArray(commands)) throw new TypeError('contextCommands answers an array of commands.');
-    return (commands as readonly unknown[]).map(command => {
-        if (!isCommand(command)) {
-            throw new TypeError('A command contextCommands answers is { id: string, enabled: boolean, invoke: function }.');
-        }
-        return command;
-    });
-}
-
-function isCommand(value: unknown): value is GridCommand {
-    if (typeof value !== 'object' || value === null) return false;
-    const { id, enabled, invoke } = value as { readonly id?: unknown; readonly enabled?: unknown; readonly invoke?: unknown };
-    return typeof id === 'string' && typeof enabled === 'boolean' && typeof invoke === 'function';
-}
-
 // A commit's gesture that will not be taken again, as its commit did not land: a held row command it was stops being
 // followed (ADR-0240's note of 2026-10-19).
 function dropTrigger(trigger: HeldInput | undefined): void {
     if (trigger?.kind === 'turn') trigger.dropped?.();
 }
 
-// The widest a typed width may be where a column's MaxWidth is less (ADR-0581): MaxWidth bounds what the grid
-// computes, not the user's width, so the form's bound is its own. 4,096 px is wider than any display the grid is
-// drawn on at 100%; Excel's own Column Width stops at 255 characters, about 1,790 px.
-const typedWidthCeilingPx = 4096;
-
 // How often a grid filtered by a period looks whether the day has turned, at the longest: a timer for the midnight alone
 // is late by as long as the machine slept (ADR-0854).
 const dayTurnCheckMs = 600_000;
-// The tallest a typed height may be (ADR-0871): as wide as a typed width goes. Excel's own Row Height stops at 409.5
-// points, 546 px, which a Consumer that wants it holds to itself.
-const typedHeightCeilingPx = 4096;
-
-// What the Row height… form counts in, and the heights it takes (ADR-0871, ADR-0873). Points are Excel's, 72 to the inch
-// of 96 CSS pixels: any part of one, up to Excel's 409.5, and at least one pixel, so a row typed low is still a row.
-const pixelHeights = Object.freeze({ labels: rowHeightLabelIds, pxPerUnit: 1, min: leastRowHeightPx, max: typedHeightCeilingPx, fractional: false });
-const pointHeights = Object.freeze({
-    labels: Object.freeze({ ...rowHeightLabelIds, field: rowHeightLabelIds.fieldInPoints, outOfRange: rowHeightLabelIds.outOfRangeInPoints }),
-    pxPerUnit: 4 / 3, min: 0.75, max: 409.5, fractional: true,
-});
 
 /**
  * The heights the Layout Ceiling's probes are declared at (ADR-0053). Chrome and Safari lay the first out at the tallest
@@ -473,50 +418,6 @@ interface ToggleFocus {
     readonly row: number;
     readonly key: RowKey | undefined;
 }
-
-// The popover standing (ADR-0039, ADR-0040): its element and the commands it shows, and where it stands. The
-// Context Menu is held where it was opened in the Viewport's readable box and against what: an order, columns
-// or a source that moved take the Selection its commands act on, and the menu with it (ADR-0011, ADR-0036).
-// A column's menu stands under its column's header, followed by the column's name (ADR-0010).
-// The find panel stands in the grid's top right under the header, and holds no commands (ADR-0055).
-// A Consumer's popover stands under the header band, centred across the grid (ADR-0050, item 16).
-type OpenPopover = MenuPopover | { readonly kind: 'find'; readonly element: HTMLElement; readonly panel: FindPlace }
-    | {
-        readonly kind: 'consumer'; readonly element: HTMLElement; readonly frame: ConsumerPopoverFrame; readonly opening: object;
-        // The grid's own contents in the frame, the figures menu, which the Consumer's closePopover leaves alone.
-        readonly own: boolean;
-        // What the Consumer hears as its contents go, however the frame closes, before the frame leaves the page.
-        readonly closed: (() => void) | undefined;
-        // The cell a Cell Button's press opened it under, and that cell's box as it stood then (ADR-0734 section 5).
-        readonly under: { readonly row: unknown; readonly column: string; readonly box: CellBoxPx } | undefined;
-        // The Focus's cell's box as it stood when it was opened beside it (ADR-0776).
-        readonly beside: CellBoxPx | undefined;
-        // The order and the source the grid's own contents name a row under (ADR-0871): one that moved takes them away.
-        readonly against: OrderTaken | undefined;
-    };
-
-type MenuPopover = {
-    readonly element: HTMLElement;
-    readonly commands: readonly GridCommand[];
-    readonly items: MenuPlace;
-} & ({
-    readonly kind: 'context';
-    readonly leftPx: number;
-    readonly topPx: number;
-    readonly version: number;
-    readonly source: unknown;
-    /** Opened by touch: the menu stands in a frame placed against the visual viewport at this point, not in the
-     * grid's box, which on a phone may be wider than the screen (ADR-0045 Q11, ADR-0262, ADR-0700 section 8). */
-    readonly client?: ClientPoint | undefined;
-} | {
-    readonly kind: 'column';
-    readonly column: string;
-    /** The column's filter, below its commands, where the column can be filtered (ADR-0044). */
-    readonly panel: FilterPlace | undefined;
-});
-
-/** A popover about to stand: everything but the items #standMenu makes. */
-type StandingPopover = MenuPopover extends infer P ? (P extends unknown ? Omit<P, 'items'> : never) : never;
 
 // A Selection the rows or the source dropped: where the typing aimed at it was going, why it went, and whether
 // the Consumer has heard of typing thrown away with it (ADR-0142).
@@ -860,9 +761,6 @@ export class GridView<Row> {
     // The order and source a press on the header's checkbox was made under, and, while a pager stood, the page it
     // named: `paged` with no `page` is a page that held no row (ADR-0043, ADR-0015).
     #headerMarkPress: HeaderMarkPress | undefined;
-    // The cell a secondary press on the rows landed on, and where, which the Context Menu its contextmenu raises opens
-    // on: what that menu commits may move the page before the event arrives (ADR-0036, ADR-0240).
-    #secondaryPress: { readonly at: CellPosition | undefined; readonly leftPx: number; readonly topPx: number | undefined } | undefined;
     // The visual viewport, reported while a frame placed against it stands, and how to stop hearing of it (ADR-0262).
     #visualViewport: VisualRect | undefined;
     #stopVisualViewport: (() => void) | undefined;
@@ -997,8 +895,6 @@ export class GridView<Row> {
     #headerPress: { readonly column: number; readonly extends: boolean; readonly toggles: boolean } | undefined;
     #headingPress = { x: 0, y: 0, clientX: 0, clientY: 0 };
     #gestureConsumedClick = false;
-    // The popover standing: the Context Menu (ADR-0036), a column's menu, a panel, one at a time.
-    #popover: OpenPopover | undefined;
     // The Focus a Header Group's toggle remembers for the columns push that answers it (ADR-0400, ADR-0011's section on the
     // toggle).
     #toggleFocus: ToggleFocus | undefined;
@@ -1157,6 +1053,7 @@ export class GridView<Row> {
             handedVersion: () => view.#handedVersion(),
             get totalRows() { return view.#totalRows; },
             get pager() { return view.#pager; },
+            turnPageTo: row => { view.#turnPageTo(row); },
             get extent() { return view.#extent; },
             get columnNames() { return view.#columnNames; },
             get visible() { return view.#visible; },
@@ -1177,6 +1074,7 @@ export class GridView<Row> {
             spanOf: at => view.#spanOf(at),
             rowNumberOf: index => view.#rowNumberOf(index),
             rowNumbered: index => view.#rowNumbered(index),
+            headingOf: index => view.#headingOf(index),
             pressedRowOf: button => view.#pressedRowOf(button),
             columnNamed: name => view.#columnNamed(name),
             get rowMarks() { return view.#rowMarks; },
@@ -1190,6 +1088,7 @@ export class GridView<Row> {
             get headerPx() { return view.#headerPx; },
             get bandHeightPx() { return view.#bandHeightPx; },
             get styles() { return view.#styles; },
+            fittedPx: index => view.#fittedPx(index),
             get devicePixelRatio() { return view.#devicePixelRatio; },
             get bar() { return view.#bar; },
             get barPx() { return view.#barPx; },
@@ -1212,20 +1111,25 @@ export class GridView<Row> {
             headerColumnAt: event => view.#headerColumnAt(event),
             groupable: column => view.#groupable(column),
             groupPlaceAt: target => view.#groupPlaceAt(target),
+            get columnDrag() { return view.#columnDrag; },
+            get rowResize() { return view.#rowResize; },
             paintGroupPanel: () => { view.#paintGroupPanel(); },
             groupBy: by => { view.#groupBy(by); },
             consumeClick: () => { view.#consumeClick(); },
             contactAt: target => { view.#columnDrag.contactAt(target); },
             tookPress: () => view.#pointed.tookPress(),
+            pointedAtNow: () => view.#pointed.now(),
             onGridKeyboard: target => view.#onGridKeyboard(target),
             takeKeyboard: () => { view.#takeKeyboard(); },
             keepTab: () => { view.#keepTab(); },
+            engage: () => { view.#engage(); },
+            copyCommand: withHeaders => { view.#copies.command(withHeaders); },
             setDragging: dragging => { view.#setDragging(dragging); },
             get dragging() { return view.#dragging; },
+            get touch() { return view.#touch; },
             get draggedFrom() { return view.#draggedFrom; },
             updateEdgeBand: (viewportX, viewportY) => { view.#updateEdgeBand(viewportX, viewportY); },
             stopEdgeTimer: () => { view.#stopEdgeTimer(); },
-            get touchHandles() { return view.#touch.handles; },
             selectionHandle: () => view.#selectionHandle(),
             get visualViewport() { return view.#visualViewport; },
             hearVisualViewport: () => { view.#hearVisualViewport(); },
@@ -1234,9 +1138,11 @@ export class GridView<Row> {
             selectionInView: ranges => view.#selectionInView(ranges),
             get held() { return view.#held; },
             reconcileSelection: () => { view.#reconcileSelection(); },
+            keepFocusFor: toggle => { view.#keepFocusFor(toggle); },
             get aimDropped() { return view.#aimDropped; },
             firstVisibleCell: () => view.#firstVisibleCell(),
             get firstVisibleColumn() { return view.#firstVisibleColumn; },
+            get firstVisibleRow() { return view.#firstVisibleRow; },
             apply: next => view.#apply(next),
             reveal: (target, toEdit) => { view.#reveal(target, toEdit); },
             focusAt: target => { view.#focusAt(target); },
@@ -1258,13 +1164,11 @@ export class GridView<Row> {
             requestCompletion: (edit, listed, caret) => { view.#help.ask(edit, listed, caret); },
             closeCompletion: () => { view.#help.close(); },
             holdEdit: (edit, message) => { view.#holdEdit(edit, message); },
-            get findPlace() { return view.#findPlace; },
-            standFindPlace: panel => { view.#standFindPlace(panel); },
-            closePopover: giveBack => { view.#closePopover(giveBack); },
-            standFrame: (content, label) => { view.#standFrame(content, label, true); },
-            closeFrameAround: element => { view.#closeFrameAround(element); },
-            get popoverKind() { return view.#popoverKind; },
-            openContextMenu: (cell, leftPx, topPx, client) => { view.#openContextMenu(cell, leftPx, topPx, client); },
+            get popovers() { return view.#popovers; },
+            get columnMenu() { return view.#columnMenu; },
+            findPanelGone: () => { view.#find.panelGone(); },
+            openContextMenu: (cell, leftPx, topPx, client) => { view.#contextMenu.open(cell, leftPx, topPx, client); },
+            openColumnPanel: () => view.openColumnPanel(),
             takeChromeFocus: (control, preventScroll, owed) => { view.#takeChromeFocus(control, preventScroll, owed); },
             get slotsOwed() { return view.#settledHolds > 0; },
             slotsDrawn: () => view.#slotsDrawn(),
@@ -1280,7 +1184,6 @@ export class GridView<Row> {
             get pendingUnderWay() { return view.#pendingUnderWay; },
             inOrder: handling => view.inOrder(handling),
             placeWork: work => { view.#placeOwnWork(work); },
-            hearRowHeight: (row, heightPx, against) => { view.#hearRowHeight(row, heightPx, against); },
             commitEdit: (retake, judged) => view.#commitEdit(retake, judged),
             commitCancelled: (edit, column) => { view.#commitCancelled(edit, column); },
             paintedTextAt: at => view.#paintedTextAt(at),
@@ -1290,6 +1193,11 @@ export class GridView<Row> {
             verdictOf: (column, row, text, controller, pending, retake, again) => view.#verdictOf(column, row, text, controller, pending, retake, again),
             writeTarget: () => view.#gate.target(),
             columnTakes: (column, heard) => view.#gate.columnTakes(column, heard),
+            hasTaker: heard => view.#gate.hasTaker(heard),
+            pasteCommand: () => view.#pastes.command(),
+            clearSelected: () => { view.#writeKeys.clear(); },
+            insertRows: side => { view.#rowEdits.insert(side); },
+            deleteRows: () => { view.#rowEdits.delete(); },
             askTargetRows: (targets, edit, then, cancelled) => { view.#gate.askRows(targets, edit, then, cancelled); },
             supersedeFill: () => { view.#writeKeys.supersede(); },
             noteUserWrite: targets => view.#userWrites.note(targets),
@@ -1299,6 +1207,7 @@ export class GridView<Row> {
             intentAnswered: (intent, written, failed) => { view.#gate.answered(intent, written, failed); },
             asOneStep: write => view.#gate.asOneStep(write),
             raiseWrite: (intent, controller, targets, hear, landed) => { view.#gate.raise(intent, controller, targets, hear, landed); },
+            markCellButtonsOpen: () => { view.#markCellButtonsOpen(); },
         };
     }
 
@@ -1346,6 +1255,12 @@ export class GridView<Row> {
     readonly #rowResize = new RowResize<Row>(this.#host);
     // Touch on the rows, and the Selection Handle (ADR-0260, ADR-0700).
     readonly #touch: TouchInput<Row>;
+    // What stands over the grid, one at a time: a menu, the find panel, a frame (ADR-0040).
+    readonly #popovers = new Popovers<Row>(this.#host);
+    // A column's menu: its commands and its filter (ADR-0010, ADR-0044).
+    readonly #columnMenu = new ColumnMenu<Row>(this.#host);
+    // The Context Menu (ADR-0036, ADR-0039, ADR-0040).
+    readonly #contextMenu = new ContextMenu<Row>(this.#host);
 
     constructor(root: HTMLElement, options: GridOptions<Row>, reports: BrowserReports) {
         this.#root = root;
@@ -1469,7 +1384,7 @@ export class GridView<Row> {
                 this.#answered += 1;
                 this.#invalidate();
             },
-            menu: name => { if (!this.#options.hideColumnMenu) this.#toggleColumnMenu(name); },
+            menu: name => { if (!this.#options.hideColumnMenu) this.#columnMenu.toggle(name); },
             waited: () => { this.#lookSettled(); },
             focused: () => { this.#onNameBoxFocused(); },
         });
@@ -1546,7 +1461,7 @@ export class GridView<Row> {
             this.#viewport.addEventListener('mousedown', this.#onMarkPress);
             this.#viewport.addEventListener('click', this.#onMarkClick);
             this.#viewport.addEventListener('dblclick', this.#onDoubleClick);
-            this.#viewport.addEventListener('contextmenu', this.#onContextMenu);
+            this.#viewport.addEventListener('contextmenu', this.#contextMenu.onContextMenu);
             this.#touch.attach();
             for (const band of [this.#bandTop.element, this.#bandBottom.element]) this.#listenOnBand(band);
             root.addEventListener('mousedown', this.#onRootPress, true);
@@ -1580,7 +1495,7 @@ export class GridView<Row> {
                 () => { this.#viewport.removeEventListener('mousedown', this.#onMarkPress); },
                 () => { this.#viewport.removeEventListener('click', this.#onMarkClick); },
                 () => { this.#viewport.removeEventListener('dblclick', this.#onDoubleClick); },
-                () => { this.#viewport.removeEventListener('contextmenu', this.#onContextMenu); },
+                () => { this.#viewport.removeEventListener('contextmenu', this.#contextMenu.onContextMenu); },
                 () => { root.removeEventListener('mousedown', this.#onRootPress, true); },
                 () => { root.removeEventListener('mouseup', this.#onRootRelease, true); },
                 () => { root.removeEventListener('focus', this.#onFocused, true); },
@@ -1784,7 +1699,7 @@ export class GridView<Row> {
         if (!this.#commitEdit(false)) return false;
         // A menu standing at the old place closes, and a drag ends, so its next move does not reshape the place
         // from the old anchor.
-        this.#closePopover(true);
+        this.#popovers.close(true);
         this.#setDragging(false);
         this.#interactive = undefined;
         // The commit's intent may have moved the order or handed over another source: the positions name other
@@ -1891,19 +1806,8 @@ export class GridView<Row> {
         // The grid's stylesheets are its own, and go with it (ADR-0590).
         this.#colouredText.dispose();
         this.#appearanceStyle?.remove();
-        // A Chrome slot's contents are taken away with the grid, as a Template cell's are.
-        const popover = this.#popover;
-        this.#popover = undefined;
         // What the opener's closed throws is thrown once the rest of the grid has gone.
-        let failed: { readonly error: unknown } | undefined;
-        if (popover?.kind === 'find') popover.panel.dispose();
-        else if (popover?.kind === 'consumer') {
-            try {
-                popover.closed?.();
-            } catch (error: unknown) { // oxlint-disable-line ex-grid/no-catch -- rethrown below, once destroy has run the rest
-                failed = { error };
-            }
-        } else if (popover !== undefined) popover.items.dispose();
+        const failed = this.#popovers.dispose();
         for (const stop of this.#stops) stop();
         // A frame that stood against the visual viewport went with the grid: it is heard no more (ADR-0262, RT-15).
         this.#fillHandle.forget();
@@ -2065,7 +1969,7 @@ export class GridView<Row> {
         this.#find.reviewPanel();
         // A Column Panel answers for the columns it was opened on: over others it closes, as a Cancel (ADR-0856).
         const columnPanel = this.#standingColumnPanel;
-        if (columnPanel !== undefined && columnPanel.on !== this.#columnPanelSubject()) this.#closePopover(true);
+        if (columnPanel !== undefined && columnPanel.on !== this.#columnPanelSubject()) this.#popovers.close(true);
         this.#renewPeriods();
         this.#fitRows(source, taken);
     }
@@ -2324,7 +2228,7 @@ export class GridView<Row> {
             && this.#cancelFollow === undefined
             && !this.#copies.writing && this.#viewportReport !== undefined && this.#ceilingPx !== undefined
             && !this.#ceilingUnpainted
-            && !(this.#popover?.kind === 'column' && this.#popover.panel?.fetching === true)
+            && !this.#popovers.fetching
             && !this.#find.out && !this.#errorStep.out && !this.#statusLine.countingErrors && this.#pending === undefined
             && !this.#message.owed && this.#settledHolds === 0);
     }
@@ -2409,14 +2313,7 @@ export class GridView<Row> {
         const visibleHeightPx = this.#options.height === 'stretch'
             ? Math.max(0, report?.contentHeightPx ?? 0) // oxlint-disable-line ex-grid/no-stand-in-default -- ADR-0028: as the width
             : ViewportBox.visibleHeightOf(this.#options.height - this.#barPx, report?.gutterHeightPx ?? 0); // oxlint-disable-line ex-grid/no-stand-in-default -- ADR-0013: as the width
-        // A box that shrinks until the popover has less than a row of room would leave it showing no item,
-        // and still holding the keyboard: it closes as a Cancel. Only a shrink does: one opened in a box that
-        // small is the Consumer's box, not a change (ADR-0040).
-        const popover = this.#popover;
-        if (popover !== undefined && visibleHeightPx < this.#visibleHeightPx
-            && this.#popoverRoomPx(popover, visibleHeightPx) < this.#options.metrics.rowHeightPx) {
-            this.#closePopover(true);
-        }
+        if (visibleHeightPx < this.#visibleHeightPx) this.#popovers.boxShrunk(visibleHeightPx);
         this.#visibleHeightPx = visibleHeightPx;
         const band = this.#bandHeightPx;
         const total = this.#totalRows;
@@ -2826,20 +2723,7 @@ export class GridView<Row> {
         }
         this.#heldSource = this.#source;
         this.#columnNames = names;
-        // The Context Menu's commands act on the Selection it was opened over; an order, columns or a source
-        // that moved took that Selection, and the menu goes with it, as a Cancel (ADR-0011, ADR-0036). A
-        // column's menu follows its column wherever it moved, and goes with it, or with the ▾ when the column
-        // menu is hidden.
-        // The find panel stands through both: a step's answer is judged against the order it was asked under.
-        const popover = this.#popover;
-        // So does a Consumer's popover: what it acts on is the Consumer's to judge (ADR-0050, item 16). The grid's own Row
-        // height form names its row by position, and goes with the order it was opened under (ADR-0871).
-        if (popover?.kind === 'consumer' && popover.against !== undefined && !this.#stillUnder(popover.against)) this.#closePopover(true);
-        if (popover !== undefined && popover.kind !== 'find' && popover.kind !== 'consumer' && (popover.kind === 'context'
-            ? columnsMoved || popover.version !== version || popover.source !== this.#source
-            : !names.includes(popover.column) || this.#options.hideColumnMenu)) {
-            this.#closePopover(true);
-        }
+        this.#popovers.reconcile(columnsMoved);
         this.#reconcileEdit();
         // The Copied Range is written in the same coordinates and dropped on the same triggers; it also goes
         // when a copied cell the Window holds comes to read otherwise (ADR-0170).
@@ -3047,7 +2931,7 @@ export class GridView<Row> {
             // Context Menu's commands were opened over other cells. The find panel stands.
             this.#setDragging(false);
             this.#interactive = undefined;
-            if (this.#popover?.kind === 'context') this.#closePopover(true);
+            if (this.#popovers.kind === 'context') this.#popovers.close(true);
             this.#apply(placed);
             // Brought into view though the Selection is the one that stood: the user may have scrolled away from it.
             this.#reveal(target);
@@ -3100,7 +2984,7 @@ export class GridView<Row> {
         if (this.#onGridElement(event.target) && isA(event.target, 'Node')) {
             this.#root.ownerDocument.getSelection()?.collapse(event.target, 0);
         }
-        const popover = this.#popover;
+        const popover = this.#popovers.standing;
         const onGrid = this.#onGridKeyboard(event.target);
         const inPopover = popover !== undefined && isA(event.target, 'Node') && popover.element.contains(event.target);
         const escape = event.key === 'Escape' && !event.ctrlKey && !event.altKey && !event.metaKey;
@@ -3144,9 +3028,9 @@ export class GridView<Row> {
         }
         // Escape peels a popover before anything else, from inside it or from the grid (ADR-0012's layering,
         // ADR-0039); the keyboard comes back to the grid.
-        if (popover !== undefined && escape && (onGrid || inPopover) && !innerPopupOpen(popover)) {
+        if (popover !== undefined && escape && (onGrid || inPopover) && !this.#popovers.innerPopupOpen) {
             this.#taken(event);
-            this.#closePopover(true);
+            this.#popovers.close(true);
             return;
         }
         const edit = this.#edit;
@@ -3326,7 +3210,7 @@ export class GridView<Row> {
         // appears (ADR-0036, CTX-4).
         if (action.kind === 'openContextMenu') {
             this.#taken(event);
-            this.#openContextMenuAtFocus();
+            this.#contextMenu.openAtFocus();
             return;
         }
         // Alt+↓ on a cell that carries a Cell Button presses it, as Excel's opens a header cell's drop-down (ADR-0734
@@ -3352,7 +3236,7 @@ export class GridView<Row> {
         // none it does nothing, and is taken all the same: left to the browser it scrolls a page of rows by (KB-28).
         if (action.kind === 'openColumnMenu') {
             this.#taken(event);
-            if (!this.#options.hideColumnMenu) this.#openColumnMenuAtFocus();
+            if (!this.#options.hideColumnMenu) this.#columnMenu.openAtFocus();
             return;
         }
         // Ctrl+Shift+C copies with headers, on a grid that offers it (ADR-0005), as the Context Menu's item does: the key
@@ -3749,15 +3633,10 @@ export class GridView<Row> {
         const press = Object.freeze({
             row, column,
             openPopover: (content: (context: GridPopoverContext) => HTMLElement, label: string, closed?: () => void): boolean => {
-                if (this.#destroyed) throw new Error('This grid was destroyed.');
-                if (typeof content !== 'function') throw new TypeError("A Consumer's popover's content is a function that makes its element (ADR-0050, item 16).");
-                if (typeof label !== 'string' || label.trim() === '') throw new TypeError("A Consumer's popover is named in the Consumer's words: its label is not empty (ADR-0033).");
-                const hears: unknown = closed;
-                if (hears !== undefined && typeof hears !== 'function') throw new TypeError("A Consumer's popover's closed is the function that hears it close.");
-                if (this.#edit !== undefined) return false;
-                const box = this.#cellBoxPx(position, at);
-                this.#standFrame(content, label, false, closed, box === undefined ? undefined : { row, column, box });
-                return true;
+                return this.#popovers.openConsumers(content, label, closed, () => {
+                    const box = this.#cellBoxPx(position, at);
+                    return box === undefined ? {} : { under: { row, column, box } };
+                });
             },
         });
         this.#gate.asOneStep(() => { heard(press); });
@@ -4100,9 +3979,7 @@ export class GridView<Row> {
         // A press that raises the Context Menu, the secondary button's or Control with the primary on macOS, is read
         // where it was made, before anything that follows it moves the page (ADR-0036, ADR-0240).
         const secondary = event.button === 2 || (event.button === 0 && event.ctrlKey);
-        this.#secondaryPress = !secondary ? undefined
-            : event.target === this.#viewport ? { at: this.#cellUnder(event), leftPx: event.offsetX - this.#scrollLeftPx, topPx: this.#viewportYOf(event) }
-                : this.#rowResize.gripPoint(event);
+        this.#contextMenu.pressed(event, secondary);
         // A Reference Outline's grip (ADR-0480) takes the pointer of its own, for its cursor: where it was drawn says
         // where on the rows the press is.
         const grip = event.button === 0 ? this.#referenceDrag.gripAt(event.target) : undefined;
@@ -6316,7 +6193,7 @@ export class GridView<Row> {
             return;
         }
         // The bar holds the keyboard now: a menu standing closes without taking it back (ADR-0050, item 16).
-        this.#closePopover(false);
+        this.#popovers.close(false);
         this.#reconcileSelection();
         if (this.#discardedAim()) return;
         const focus = this.#held.selection.focus;
@@ -6541,7 +6418,7 @@ export class GridView<Row> {
                 name: column.name, index: c, pinned, style: pinned ? this.#styles.pinnedCell(c) : this.#styles.cell(c),
                 awayStyle: `position: absolute; left: ${geometry.offsetPxOf(c)}px; width: ${geometry.widthPxOf(c)}px`,
                 column: column.queryable === false ? undefined : { type: column.type, dateType: column.dateType, culture: this.#options.culture, temporal: this.#options.temporal, words: id => this.#labelOf(id) },
-                spec: this.#filterOf(column.name),
+                spec: filterOf(this.#state.filter, column.name),
                 label: filledWords(this.#labelOf(gridLabelIds.filterRowField), { label: header }),
                 textOf: value => textFor(column, value),
             };
@@ -6609,21 +6486,21 @@ export class GridView<Row> {
         this.#answered += 1;
         this.#invalidate();
         if (this.#pointed.now() || !this.#commitEdit()) return;
-        const standing = this.#popover;
+        const standing = this.#popovers.standing;
         if (standing?.kind === 'consumer' && standing.element.querySelector('.ex-builder') !== null) {
-            this.#closePopover(true);
+            this.#popovers.close(true);
             return;
         }
         const panel = new FilterBuilderPanel(this.#root.ownerDocument, {
             id: `${this.#ids}builder`, columns: this.#builderColumns, group: this.#state.filter?.where, words: id => this.#labelOf(id),
             apply: group => {
-                this.#closePopover(true);
+                this.#popovers.close(true);
                 this.#setWhere(group);
             },
-            cancel: () => { this.#closePopover(true); },
+            cancel: () => { this.#popovers.close(true); },
             refused: words => { this.#live.sayRefusal(words); },
         });
-        this.#standFrame(() => panel.element, this.#labelOf(filterBuilderLabelIds.title), true);
+        this.#popovers.standFrame(() => panel.element, this.#labelOf(filterBuilderLabelIds.title));
         panel.focusFirst();
     }
 
@@ -6636,7 +6513,7 @@ export class GridView<Row> {
     // The Column Panel that stands, and what it was opened on; none once its frame is no longer the popover.
     get #standingColumnPanel(): { readonly on: string } | undefined {
         const standing = this.#columnPanelOn;
-        return standing !== undefined && this.#popover?.element === standing.frame ? standing : undefined;
+        return standing !== undefined && this.#popovers.standing?.element === standing.frame ? standing : undefined;
     }
 
     /** Commits the open edit in its place in the Input Order, and answers once it has landed (ADR-0858 section 5). */
@@ -6666,14 +6543,14 @@ export class GridView<Row> {
                 this.#styles.geometry.requestedPinnedTrailingCount),
             words: id => this.#labelOf(id),
             apply: chosen => {
-                this.#closePopover(true);
+                this.#popovers.close(true);
                 this.#options.columnPanel?.heard(chosen);
             },
-            cancel: () => { this.#closePopover(true); },
+            cancel: () => { this.#popovers.close(true); },
             say: words => { this.#live.sayRefusal(words); },
         });
-        this.#standFrame(() => panel.element, this.#labelOf(columnPanelLabelIds.title), true);
-        const frame = this.#popover?.element;
+        this.#popovers.standFrame(() => panel.element, this.#labelOf(columnPanelLabelIds.title));
+        const frame = this.#popovers.standing?.element;
         if (frame === undefined) throw new Error('Internal: the Column Panel stands in no frame.');
         this.#columnPanelOn = { frame, on: this.#columnPanelSubject() };
         panel.focusFirst();
@@ -6842,60 +6719,13 @@ export class GridView<Row> {
         this.#reveal(target);
     }
 
-    // ---- The Context Menu (ADR-0036, ADR-0039, ADR-0040) -------------------------------------------------
-
-    // A secondary click on the rows. Outside the Selection it collapses it onto the cell it lands on, so what a
-    // command will act on is what the user can see; inside it, the Selection stands. The browser's own menu
-    // never appears over the rows. A press past an open editor commits it first; a Reject or a refusal holds
-    // it, and the click opens nothing (ADR-0010, ADR-0034).
-    readonly #onContextMenu = (event: MouseEvent): void => {
-        // The browser's own menu for a finger held on the Selection Handle is not the user's (ADR-0700).
-        if (this.#touch.onControl(event.target)) {
-            event.preventDefault();
-            return;
-        }
-        // The grip on a Row Heading's edge is that heading's: the menu opens there as it does a pixel above (ADR-0871).
-        const onGrip = this.#rowResize.gripPoint(event);
-        if (event.target !== this.#viewport && onGrip === undefined) return;
-        event.preventDefault();
-        if (this.#touch.pressesLong() || this.#pointed.tookPress()) return;
-        this.#answered += 1;
+    // Under a pager a row may stand on another page, which is turned to with the row revealed on it, as a key that reveals
+    // the Focus does (ADR-0015).
+    #turnPageTo(row: number): void {
+        if (!this.#pager.show(row)) return;
+        this.#scrollTopPx = defined(this.#geometry, 'the geometry a page turn resolves').scrollTopToReveal(row, 0);
+        this.#resolve();
         this.#invalidate();
-        // A commit made pending holds this event, which is taken again at its turn, with the press still noted.
-        if (!this.#commitEdit()) return;
-        // The press that raised it says the cell, read before the commit or the page's answer to it moved anything;
-        // a contextmenu with no press of its own reads the cell under it now.
-        const pressed = this.#secondaryPress ?? onGrip;
-        this.#secondaryPress = undefined;
-        this.#reconcileSelection();
-        const at = pressed === undefined ? this.#cellUnder(event) : pressed.at;
-        const topPx = pressed === undefined ? this.#viewportYOf(event) : pressed.topPx;
-        if (at === undefined || topPx === undefined) {
-            this.#closePopover(true);
-            return;
-        }
-        this.#tabReleased = false;
-        const selection = this.#held.selection;
-        if (!selection.contains(at)) this.#apply(selection.click(at, this.#extent));
-        this.#openContextMenu(at, pressed === undefined ? event.offsetX - this.#scrollLeftPx : pressed.leftPx, topPx);
-    };
-
-    // The Context Menu from the keyboard, on the Focus, which is inside the Selection by construction, so
-    // nothing about the Selection changes. It opens at the Focus cell's corner, where the user's attention
-    // already is (ADR-0036).
-    #openContextMenuAtFocus(): void {
-        this.#reconcileSelection();
-        const focus = this.#held.selection.focus;
-        if (focus === undefined || this.#geometry === undefined) return;
-        // Under a pager the Focus may stand on another page, which the menu turns to and reveals the Focus on, as a
-        // key that reveals it does (ADR-0015): the menu opens over the page that holds its cell.
-        if (this.#pager.show(focus.row)) {
-            this.#scrollTopPx = defined(this.#geometry, 'the geometry a page turn resolves').scrollTopToReveal(focus.row, 0);
-            this.#resolve();
-            this.#invalidate();
-        }
-        const geometry = defined(this.#geometry, 'the geometry a page turn resolves');
-        this.#openContextMenu(focus, this.#cellLeftPx(focus.column), geometry.viewportTopPxOf(focus.row, this.#scrollTopPx));
     }
 
     // A cell's left edge in the Viewport's readable box, as the C# core's CellCorner reads it: a Pinned
@@ -6903,135 +6733,6 @@ export class GridView<Row> {
     #cellLeftPx(column: number): number {
         const columns = this.#styles.geometry;
         return columns.offsetPxOf(column) + columns.heldShiftPx(column, this.#scrollLeftPx) - this.#scrollLeftPx;
-    }
-
-    // Opens the Context Menu on `cell`, at (leftPx, topPx) in the Viewport's readable box: the core's commands,
-    // then the Consumer's, asked for now. Its first enabled item takes the keyboard (ADR-0039). A cell whose
-    // row the Window does not hold opens nothing: there is no row to hand the commands. Commands answered later
-    // take the menu's place in the Input Order (ADR-0421): it stands once they come, and what was typed meanwhile
-    // reaches it then.
-    #openContextMenu(cell: CellPosition, leftPx: number, topPx: number, client?: ClientPoint): void {
-        const { window, windowStart } = this.#state;
-        const slice = cell.row - windowStart;
-        if (slice < 0 || slice >= window.length || cell.column >= this.#options.columns.length) return;
-        const canCopy = !this.#held.selection.isEmpty;
-        const core: GridCommand[] = [
-            coreCommand(gridCommandIds.copy, canCopy, () => { this.#copies.command(false); }),
-        ];
-        if (!this.#options.hideCopyWithHeaders) {
-            core.push(coreCommand(gridCommandIds.copyWithHeaders, canCopy, () => { this.#copies.command(true); }));
-        }
-        // A grid that takes a paste offers it here, where a phone, which has no Ctrl+V, finds it (ADR-0700 section 5).
-        if (this.#gate.hasTaker(this.#options.onPaste)) core.push(coreCommand(gridCommandIds.paste, canCopy, () => this.#pastes.command()));
-        // While touch is the input, a grid that fills offers Fill here: a phone has no fill handle to drag (ADR-0700 s11).
-        if (this.#touch.handles && this.#options.showFillHandle && this.#options.onFill !== undefined) {
-            core.push(coreCommand(gridCommandIds.fill, fillHandleRange(this.#held.selection) !== undefined, () => { this.#fillHandle.enterPreview(); }));
-        }
-        // While touch is the input, the edit a double tap opens and Delete's clear, which a phone has no key for (ADR-0700 s14).
-        if (this.#touch.handles) {
-            const focus = this.#held.selection.focus;
-            const editable = focus !== undefined && this.#isEditableCell(focus);
-            core.push(coreCommand(gridCommandIds.edit, editable, () => {
-                if (focus === undefined) return;
-                if (this.#typesInto(focus)) this.#touch.edit(focus, client);
-                else this.#engage();
-            }));
-            if (this.#gate.hasTaker(this.#options.onClear)) core.push(coreCommand(gridCommandIds.clear, canCopy, () => { this.#writeKeys.clear(); }));
-        }
-        const named = rowsRefusal(this.#held.selection.ranges, this.#totalRows, this.#options.columns.length) === undefined;
-        if (this.#options.onInsertRows !== undefined) {
-            core.push(coreCommand(gridCommandIds.insertRowsAbove, named, () => { this.#rowEdits.insert('above'); }),
-                coreCommand(gridCommandIds.insertRowsBelow, named, () => { this.#rowEdits.insert('below'); }));
-        }
-        if (this.#options.onDeleteRows !== undefined) core.push(coreCommand(gridCommandIds.deleteRows, named, () => { this.#rowEdits.delete(); }));
-        // A row's height without a drag, for a keyboard and a touch, where a grid hears one (ADR-0871, WCAG 2.5.7).
-        if (this.#options.onRowHeightChanged !== undefined) {
-            const against = this.#orderNow();
-            core.push(coreCommand(gridCommandIds.rowHeight, true, () => { this.#openRowHeight(cell.row, against); }),
-                coreCommand(gridCommandIds.fitRowHeight, true, () => { this.#hearRowHeight(cell.row, undefined, against); }));
-        }
-        const { column } = itemAt(this.#options.columns, cell.column);
-        const version = this.#sequence();
-        const context: GridContextMenuContext<Row> = Object.freeze({
-            row: itemAt(window, slice), column: column.name, columnType: column.type,
-            selection: this.#held.selection.ranges, rowSequenceVersion: this.#handedVersion(), commands: Object.freeze(core),
-        });
-        const answer = this.#options.contextCommands === undefined ? Object.freeze([]) : this.#options.contextCommands(context);
-        if (!isThenable(answer)) {
-            this.#standContextMenu(context, [...core, ...checkedCommands(answer)], version, leftPx, topPx, client);
-            return;
-        }
-        // A menu standing goes now, the keyboard back on the grid, so no press reaches its commands while the next
-        // menu's are out, and what is typed meanwhile is held for the menu that stands.
-        this.#closePopover(true);
-        const source = this.#source;
-        const names = this.#columnNames;
-        // oxlint-disable-next-line ex-grid/no-catch -- an answer given up as an AbortError stands no menu; anything else is rethrown
-        this.#placeOwnWork(() => Promise.resolve(answer).then(extra => {
-            // The Selection the commands act on went with an order, a source or columns that moved meanwhile, as an open
-            // menu goes (ADR-0011, ADR-0036), or was placed elsewhere by the Consumer: no menu stands over another
-            // Selection.
-            if (this.#destroyed || this.#sequence() !== version || this.#source !== source || !sameItems(this.#columnNames, names)
-                || !sameRanges(this.#held.selection.ranges, context.selection)) return;
-            this.#standContextMenu(context, [...core, ...checkedCommands(extra)], version, leftPx, topPx, client);
-        }, (error: unknown) => {
-            // Given up by whoever answers, who says why itself, as a Find step is: no menu stands, and nothing more is
-            // said (ADR-0055). Any other failure reaches the page.
-            if (isA(error, 'DOMException') && error.name === 'AbortError') return;
-            throw error;
-        }));
-    }
-
-    // Stands the Context Menu of `context` with `commands`, the core's and the Consumer's.
-    #standContextMenu(context: GridContextMenuContext<Row>, commands: readonly GridCommand[], version: number, leftPx: number, topPx: number,
-        client: ClientPoint | undefined): void {
-        this.#closePopover(false);
-        const element = this.#root.ownerDocument.createElement('div');
-        element.className = 'ex-popover';
-        element.setAttribute('role', 'menu');
-        const slot = this.#options.chrome?.contextMenu;
-        this.#standMenu({ kind: 'context', element, commands, leftPx, topPx, version, source: this.#source, client }, element, resolveMenuKey, false,
-            slot === undefined ? undefined : { name: 'contextMenu', mount: slot, extra: {
-                row: context.row, column: context.column, columnType: context.columnType, selection: context.selection,
-                rowSequenceVersion: context.rowSequenceVersion,
-            } });
-    }
-
-    // Stands a menu's popover: its items in `container`, inside the popover's element, placed under the root
-    // after the scroller, and its first enabled item taking the keyboard (ADR-0039). `lettered` marks Excel's
-    // letters, the column menu's (ADR-0044). Where a Chrome slot is filled, its contents draw the items in
-    // `container` instead, mounted once the popover stands, and answer through the same table (ADR-0390).
-    #standMenu<Extra extends object>(popover: StandingPopover, container: HTMLElement, table: MenuKeyTable, lettered: boolean,
-        slot?: { readonly name: string; readonly mount: GridChromeSlot<GridMenuSlotContext & Extra>; readonly extra: Extra }): void {
-        const label = (id: string): string => this.#labelOf(id);
-        const answers = {
-            run: (index: number) => { this.#runCommand(index); },
-            cancel: () => { this.#closePopover(true); },
-            answered: this.#answer,
-            toFilter: (where: 'filterFirst' | 'filterLast' | 'filterSearch') => { this.#toFilter(where); },
-        };
-        const items: MenuPlace = slot === undefined
-            ? new MenuItems(container, popover.commands, label, table, answers, lettered)
-            : new SlottedMenu(container, slot.name, slot.mount, slot.extra, popover.commands, label, table,
-                { ...answers, answered: this.#answerInput },
-                (control, preventScroll, owed) => { this.#takeChromeFocus(control, preventScroll, owed); });
-        this.#popover = { ...popover, items };
-        // A frame placed against the visual viewport follows it while it stands, and only then (ADR-0262).
-        if (popover.kind === 'context' && popover.client !== undefined) this.#hearVisualViewport();
-        this.#placePopover();
-        this.#scroller.after(popover.element);
-        try {
-            items.focus();
-        } catch (error) {
-            // A slot whose contents could not be drawn leaves no empty menu standing.
-            this.#closePopover(true);
-            throw error;
-        }
-        // Contents a Framework Adapter draws later, a round trip away on a circuit, owe the keyboard the opening
-        // asked for: meanwhile the grid holds it, wherever it stood, so a key typed before they are drawn is the
-        // menu's (ADR-0410 section 5) and never lands on the page.
-        if (items.focusOwed && this.#root.ownerDocument.activeElement !== this.#keyField) this.#takeKeyboard();
-        this.#invalidate();
     }
 
     // An input reached a popover and was answered (ADR-0220).
@@ -7069,89 +6770,6 @@ export class GridView<Row> {
         return name;
     }
 
-    // A command chosen: the menu closes and the keyboard is back on the grid before it runs, so a command may
-    // move the keyboard on itself, and the keys typed after it are the grid's (ADR-0039, ADR-0044's note of
-    // 2026-10-12).
-    #runCommand(index: number): void {
-        const popover = this.#popover;
-        if (popover === undefined || popover.kind === 'find' || popover.kind === 'consumer') return;
-        const shown = itemAt(popover.commands, index);
-        if (!shown.enabled) return;
-        // A column's commands are asked again as the grid stands now: the column may have moved, or the pinned
-        // count changed, since the menu opened, and a command runs against what is, never what was (principle
-        // 6). One no longer enabled runs nothing, and the menu is drawn again as the commands now stand, so the
-        // user sees why.
-        let command = shown;
-        if (popover.kind === 'column') {
-            const column = this.#options.columns.findIndex(({ column: declared }) => declared.name === popover.column);
-            const now = column < 0 ? undefined : this.#columnCommands(column).find(found => found.id === shown.id);
-            if (now?.enabled !== true) {
-                if (column < 0) this.#closePopover(true);
-                else this.#openColumnMenu(column);
-                return;
-            }
-            command = now;
-        }
-        this.#closePopover(true);
-        // A command still running takes its place in the Input Order: every input made after the press is held until
-        // it settles (ADR-0421), as behind a declared key's answer. A failure its promise rejects with reaches the page
-        // as that rejection, unheard.
-        const ran = command.invoke();
-        if (isThenable(ran)) this.#placeOwnWork(() => ran);
-        this.#invalidate();
-    }
-
-    // Closes the popover standing. However the core closes it, the keyboard comes back to the grid
-    // (`giveBack`, ADR-0039); a press that dismisses it keeps its own meaning, and where it lands decides.
-    // Taken back only while it is still this grid's, or on nothing, as the C# core's reclaimFocus takes it:
-    // a menu an order or a shrink closes after the user has put the keyboard on another grid or a field of
-    // the page's must not take it from there mid-typing (ADR-0018).
-    #closePopover(giveBack: boolean): void {
-        const popover = this.#popover;
-        if (popover === undefined) return;
-        this.#popover = undefined;
-        const doc = this.#root.ownerDocument;
-        // Read before the contents go: a slot's cleanup that empties it moves DOM focus off what it held.
-        const held = popover.element.contains(doc.activeElement);
-        // A Chrome slot's contents are taken away before their slot goes (ADR-0390). A cleanup of the Consumer's that
-        // throws still leaves no part of the popover standing, and the failure is said once it is gone.
-        try {
-            if (popover.kind === 'column') popover.panel?.close();
-        } finally {
-            try {
-                if (popover.kind === 'column' || popover.kind === 'context') popover.items.dispose();
-                else if (popover.kind === 'find') popover.panel.dispose();
-                else popover.closed?.();
-            } finally {
-                this.#popoverGone(popover, held, giveBack);
-            }
-        }
-    }
-
-    // What stands over the grid, one at a time (ADR-0040).
-    get #popoverKind(): OpenPopover['kind'] | undefined {
-        return this.#popover?.kind;
-    }
-
-    // Closes the frame that holds an element, as Escape does, where that is what stands.
-    #closeFrameAround(element: HTMLElement): void {
-        const popover = this.#popover;
-        if (popover?.kind === 'consumer' && popover.element.contains(element)) this.#closePopover(true);
-    }
-
-    // The rest of a popover's closing, once its contents are gone.
-    #popoverGone(popover: OpenPopover, held: boolean, giveBack: boolean): void {
-        const doc = this.#root.ownerDocument;
-        if (popover.kind === 'consumer' && popover.under !== undefined) this.#markCellButtonsOpen();
-        if (popover.kind === 'find') this.#find.panelGone();
-        const active = doc.activeElement;
-        const ours = active === null || active === doc.body || active === doc.documentElement || this.#root.contains(active);
-        popover.element.remove();
-        this.#releaseVisualViewport();
-        if (held || (giveBack && ours)) this.#takeKeyboard();
-        this.#invalidate();
-    }
-
     /**
      * Shows a Consumer's own contents in the grid's popover frame (ADR-0050, item 16), in place of any popover that
      * stands. The frame stands under the header band, centred across the grid and inside its box, and contents taller
@@ -7166,47 +6784,14 @@ export class GridView<Row> {
      */
     openPopover(content: (context: GridPopoverContext) => HTMLElement, label: string, closed?: () => void, place: GridPopoverPlace = 'grid'): boolean {
         if (this.#destroyed) throw new Error('This grid was destroyed.');
-        if (typeof content !== 'function') throw new TypeError("A Consumer's popover's content is a function that makes its element (ADR-0050, item 16).");
-        if (typeof label !== 'string' || label.trim() === '') throw new TypeError("A Consumer's popover is named in the Consumer's words: its label is not empty (ADR-0033).");
         // Checked as a script may hand it, whatever its type says.
-        const hears: unknown = closed;
-        if (hears !== undefined && typeof hears !== 'function') throw new TypeError("A Consumer's popover's closed is the function that hears it close.");
         const where: unknown = place;
         if (where !== 'grid' && where !== 'besideFocus') throw new TypeError("A Consumer's popover's place is 'grid' or 'besideFocus' (ADR-0776).");
-        if (this.#edit !== undefined) return false;
-        this.#reconcileSelection();
-        const focus = place === 'besideFocus' ? this.#held.selection.focus : undefined;
-        this.#standFrame(content, label, false, closed, undefined, focus === undefined ? undefined : this.#cellBoxPx(focus.row, focus.column));
-        return true;
-    }
-
-    // Stands contents in the popover frame, the Consumer's or the grid's own, in place of any popover that stands.
-    #standFrame(content: (context: GridPopoverContext) => HTMLElement, label: string, own: boolean, closed?: () => void,
-        under?: { readonly row: Row; readonly column: string; readonly box: CellBoxPx }, beside?: CellBoxPx, against?: OrderTaken): void {
-        // The context speaks for this opening only: once another popover stands, its close closes nothing.
-        const opening = {};
-        const standing = (): ConsumerPopoverFrame | undefined => {
-            const popover = this.#popover;
-            return popover?.kind === 'consumer' && popover.opening === opening ? popover.frame : undefined;
-        };
-        const context: GridPopoverContext = Object.freeze({
-            close: () => { if (standing() !== undefined) this.#closePopover(true); },
-            innerPopupChanged: (open: boolean) => {
-                const frame = standing();
-                if (frame !== undefined) frame.innerPopupOpen = open;
-            },
+        return this.#popovers.openConsumers(content, label, closed, () => {
+            this.#reconcileSelection();
+            const focus = place === 'besideFocus' ? this.#held.selection.focus : undefined;
+            return focus === undefined ? {} : { beside: this.#cellBoxPx(focus.row, focus.column) };
         });
-        const contents: unknown = content(context);
-        if (!isA(contents, 'HTMLElement')) throw new TypeError("A Consumer's popover's content function answers the element to show (ADR-0050, item 16).");
-        // The contents may have opened another popover as they were made: this one takes its place.
-        this.#closePopover(false);
-        const frame = new ConsumerPopoverFrame(this.#root.ownerDocument, label, contents, this.#answer);
-        this.#popover = { kind: 'consumer', element: frame.element, frame, opening, own, closed, under, beside, against };
-        this.#placePopover();
-        if (under !== undefined) this.#markCellButtonsOpen();
-        this.#scroller.after(frame.element);
-        frame.focusFirst();
-        this.#answer();
     }
 
     /** Holds the Settled Mark until the answer is called, once (ADR-0410 section 5). */
@@ -7236,9 +6821,7 @@ export class GridView<Row> {
     /** Closes a Consumer's popover where one stands (ADR-0050, item 16); the keyboard returns to the grid. */
     closePopover(): void {
         if (this.#destroyed) throw new Error('This grid was destroyed.');
-        if (this.#popover?.kind !== 'consumer' || this.#popover.own) return;
-        this.#closePopover(true);
-        this.#answer();
+        if (this.#popovers.closeConsumers()) this.#answer();
     }
 
     // The visual viewport is heard while a frame placed against it stands, a touch's menu or the editing dialog, and
@@ -7246,7 +6829,7 @@ export class GridView<Row> {
     #hearVisualViewport(): void {
         this.#stopVisualViewport ??= this.#reports.observeVisualViewport(this.#root, rect => {
             this.#visualViewport = rect;
-            this.#placePopover();
+            this.#popovers.place();
             this.#placeEditDialog();
             this.#fillHandle.placeBar();
         });
@@ -7254,8 +6837,7 @@ export class GridView<Row> {
 
     // Stops hearing it once the last frame placed against it is gone.
     #releaseVisualViewport(): void {
-        const popover = this.#popover;
-        if ((popover?.kind === 'context' && popover.client !== undefined) || this.#edit?.dialog !== undefined || this.#fillHandle.preview !== undefined) return;
+        if (this.#popovers.framed || this.#edit?.dialog !== undefined || this.#fillHandle.preview !== undefined) return;
         this.#stopVisualViewport?.();
         this.#stopVisualViewport = undefined;
         this.#visualViewport = undefined;
@@ -7274,397 +6856,6 @@ export class GridView<Row> {
         writeAttribute(dialog.frame, 'style', dialog.stage === undefined || low ? editDialogStyle(rect) : fillBarStyle(rect));
     }
 
-    // The popover's place and bounds, from the geometry the grid already holds (ADR-0040): written again as the
-    // box changes, never measured.
-    #placePopover(): void {
-        const popover = this.#popover;
-        if (popover === undefined) return;
-        if (popover.kind === 'context' && popover.client !== undefined) {
-            const rect = this.#visualViewport;
-            if (rect !== undefined) writeAttribute(popover.element, 'style', framedContextMenuStyle(popover.client, rect));
-            // A frame stands on the page's frame layer, above its own fixed bars (ADR-0700 section 9).
-            writeAttribute(popover.element, 'data-ex-framed', '');
-            return;
-        }
-        if (popover.kind === 'context') {
-            writeAttribute(popover.element, 'style',
-                this.#underBar(contextMenuStyle(popover.leftPx, this.#bandHeightPx + popover.topPx, this.#visibleWidthPx, this.#visibleHeightPx)));
-            return;
-        }
-        // A Consumer's popover under the header, centred across the grid, as wide as its contents within the grid's
-        // width (ADR-0050, item 16).
-        if (popover.kind === 'consumer' && popover.under !== undefined) {
-            writeAttribute(popover.element, 'style', this.#underBar(underCellStyle(popover.under.box, this.#visibleWidthPx, this.#visibleHeightPx)));
-            return;
-        }
-        const besideCell = popover.kind !== 'consumer' || popover.beside === undefined ? undefined
-            : besideCellStyle(popover.beside, this.#bandHeightPx, this.#visibleWidthPx, this.#visibleHeightPx);
-        if (besideCell !== undefined) {
-            writeAttribute(popover.element, 'style', this.#underBar(besideCell));
-            return;
-        }
-        if (popover.kind === 'consumer') {
-            const widest = Math.max(0, this.#visibleWidthPx);
-            writeAttribute(popover.element, 'style', this.#underBar(`left: ${widest / 2}px; top: ${this.#bandHeightPx}px; transform: translateX(-50%); `
-                + `width: max-content; min-width: ${Math.min(popoverMinWidthPx, widest)}px; max-width: ${widest}px; `
-                + `max-height: ${this.#popoverRoomPx(popover, this.#visibleHeightPx)}px`));
-            return;
-        }
-        // The find panel in the grid's top right, under the header, anchored by its right edge at the Viewport's
-        // with the width bounds every popover is clamped with, so it never reaches past the grid's left edge
-        // either (ADR-0040).
-        if (popover.kind === 'find') {
-            writeAttribute(popover.element, 'style', this.#underBar(`left: ${Math.max(0, this.#visibleWidthPx)}px; top: ${this.#bandHeightPx}px; `
-                + `transform: translateX(-100%); ${popoverAcross(0, this.#visibleWidthPx).widths}; `
-                + `max-height: ${this.#popoverRoomPx(popover, this.#visibleHeightPx)}px`));
-            return;
-        }
-        // Under its column's header, from the band's foot to the box's (ADR-0040).
-        const column = this.#options.columns.findIndex(({ column: { name } }) => name === popover.column);
-        if (column < 0) return;
-        const { leftPx, widths } = popoverAcross(this.#cellLeftPx(column), this.#visibleWidthPx);
-        writeAttribute(popover.element, 'style',
-            this.#underBar(`left: ${leftPx}px; top: ${this.#bandHeightPx}px; ${widths}; max-height: ${this.#popoverRoomPx(popover, this.#visibleHeightPx)}px`));
-    }
-
-    // How tall the popover may be in a box `visibleHeightPx` tall: the Context Menu's side of the pointer, a
-    // column menu's room below the header band (ADR-0040).
-    #popoverRoomPx(popover: OpenPopover, visibleHeightPx: number): number {
-        return popover.kind === 'context'
-            ? contextMenuRoomPx(this.#bandHeightPx + popover.topPx, visibleHeightPx)
-            : Math.max(0, visibleHeightPx - this.#bandHeightPx);
-    }
-
-    // ---- The column menu (ADR-0010, ADR-0039, ADR-0044) ---------------------------------------------------
-
-    // The ▾ is a toggle: pressed on the column whose menu stands, it closes it, as a Cancel; on another column,
-    // that column's menu takes the place of whatever popover stood. A press past an open editor commits it
-    // first, and one the edit holds opens nothing (ADR-0010, ADR-0034).
-    #toggleColumnMenu(name: string): void {
-        this.#answered += 1;
-        this.#invalidate();
-        // Pointed at from outside, no column menu opens (ADR-0058), as for a row's checkbox (#pressRowMark).
-        if (this.#pointed.now()) return;
-        if (!this.#commitEdit()) return;
-        const popover = this.#popover;
-        if (popover?.kind === 'column' && popover.column === name) {
-            this.#closePopover(true);
-            return;
-        }
-        const column = this.#options.columns.findIndex(({ column: declared }) => declared.name === name);
-        if (column >= 0) this.#openColumnMenu(column);
-    }
-
-    // Alt+↓ (ADR-0039): the Focus's column's menu, opened, never toggled shut. With no Focus it does nothing.
-    #openColumnMenuAtFocus(): void {
-        this.#reconcileSelection();
-        const focus = this.#held.selection.focus;
-        if (focus === undefined || focus.column >= this.#options.columns.length) return;
-        const popover = this.#popover;
-        if (popover?.kind === 'column' && popover.column === itemAt(this.#options.columns, focus.column).column.name) return;
-        this.#openColumnMenu(focus.column);
-    }
-
-    // The column's popover (ADR-0044), as Excel's drop-down: its commands, which the core decides (ADR-0010),
-    // and below them, where the column can be filtered, its filter (ADR-0009), Tab wrapping through both by a
-    // sentinel either side of the filter. Named by the column's own header, the Consumer's words, so the core
-    // holds no sentence (ADR-0039): a dialog holding the menu and the filter, the menu alone where there is no
-    // filter. Its first enabled command takes the keyboard.
-    #openColumnMenu(column: number): void {
-        const { column: declared, header, filterUi } = itemAt(this.#options.columns, column);
-        const commands = this.#columnCommands(column);
-        this.#closePopover(false);
-        const doc = this.#root.ownerDocument;
-        const filterable = declared.queryable !== false;
-        const element = doc.createElement('div');
-        element.className = 'ex-popover';
-        element.setAttribute('role', filterable ? 'dialog' : 'none');
-        if (filterable) element.setAttribute('aria-label', header);
-        const menu = doc.createElement('div');
-        menu.className = 'ex-popover-commands';
-        menu.setAttribute('role', 'menu');
-        menu.setAttribute('aria-label', header);
-        // The letters that run a command here, enabled ones only, as the C# core writes them for its key
-        // listener (ADR-0010, ADR-0044).
-        menu.setAttribute('data-ex-letters', commands.filter(command => command.enabled).map(command => letterOf(command.id) ?? '').join('')); // oxlint-disable-line ex-grid/no-stand-in-default -- a command Excel gives no letter adds none
-        element.append(menu);
-        const name = declared.name;
-        const panel = filterable ? this.#filterPanel(doc, declared, filterUi) : undefined;
-        if (panel !== undefined) element.append(panel.lead, panel.body, panel.trail);
-        const slot = this.#options.chrome?.columnMenu;
-        this.#standMenu({ kind: 'column', element, commands, column: name, panel }, menu,
-            (pressed, shift, chord, held, current) => resolveColumnMenuKey(pressed, shift, chord, held, current, filterable), true,
-            slot === undefined ? undefined : { name: 'columnMenu', mount: slot, extra: columnMenuExtra(name, declared.type) });
-        if (panel === undefined || this.#popover?.kind !== 'column' || this.#popover.panel !== panel) return;
-        try {
-            panel.open();
-        } catch (error) {
-            // A slot whose contents could not be drawn leaves no empty panel standing.
-            this.#closePopover(true);
-            throw error;
-        }
-    }
-
-    // A column's filter for one opening (ADR-0009): its state and what each choice means, drawn by the built-in panel
-    // or by the Chrome's filterPanel slot (ADR-0390).
-    #filterPanel(doc: Document, declared: GridColumn<Row>, filterUi: FilterUi): FilterPlace {
-        const name = declared.name;
-        const model = new FilterPanelModel({
-            name, type: declared.type, dateType: declared.dateType ?? 'dateTime', filterUi, // oxlint-disable-line ex-grid/no-stand-in-default -- a Date column's dates are dateTime unless declared
-            textOf: value => textFor(declared, value),
-        }, this.#filterOf(name), this.#options.culture, this.#options.temporal, signal => this.#source.distinctValues(name, signal), () => { this.#invalidate(); },
-        id => this.#labelOf(id));
-        const answers = {
-            apply: (spec: FilterSpec | undefined) => { this.#applyFilter(name, spec); },
-            cancel: () => { this.#closePopover(true); },
-            letter: (key: string) => this.#valueListLetter(key),
-            returnToCommands: () => {
-                const standing = this.#popover;
-                if (standing?.kind === 'column') standing.items.focusFirst();
-            },
-            answered: this.#answer,
-        };
-        const slot = this.#options.chrome?.filterPanel;
-        if (slot === undefined) return new FilterPanel(doc, model, answers);
-        return new SlottedFilterPanel(doc, slot, model, { ...answers, answered: this.#answerInput },
-            (control, preventScroll, owed) => { this.#takeChromeFocus(control, preventScroll, owed); });
-    }
-
-    // Tab, Shift+Tab and E on a command (ADR-0044): the keyboard goes into the filter below.
-    #toFilter(where: 'filterFirst' | 'filterLast' | 'filterSearch'): void {
-        const popover = this.#popover;
-        const panel = popover?.kind === 'column' ? popover.panel : undefined;
-        if (panel === undefined) return;
-        if (where === 'filterFirst') panel.focusFirst();
-        else if (where === 'filterLast') panel.focusLast();
-        else panel.focusSearch();
-    }
-
-    // A key on the value list (ADR-0044): Excel's letters act there as on the commands, S, O and C running their
-    // command and E going back to the search box. Whether it was one.
-    #valueListLetter(key: string): boolean {
-        const popover = this.#popover;
-        if (popover?.kind !== 'column') return false;
-        const meaning = menuLetter(key, false, popover.commands, true);
-        if (meaning.kind === 'run') {
-            this.#runCommand(meaning.item);
-            return true;
-        }
-        if (meaning.kind === 'filterSearch') {
-            popover.panel?.focusSearch();
-            return true;
-        }
-        return false;
-    }
-
-    // The column's spec in force, which its filter panel opens on.
-    #filterOf(name: string): FilterSpec | undefined {
-        const filter = this.#state.filter;
-        return filter !== undefined && Object.hasOwn(filter.columns, name) ? filter.columns[name] : undefined;
-    }
-
-    // The one way a panel's answer reaches the Filter (ADR-0009): the column's spec replaced, or removed, in the
-    // whole Filter, every other column's and the Opaque Filter kept; the popover closes and the keyboard comes
-    // back to the grid, and the source applies it. An in with no values is refused, and the panel stands: the
-    // engine would refuse it (ADR-0023, ticket 76). So is a clause whose operator the column was not offered: a
-    // Chrome lays out the operators, it cannot add one (ADR-0010, FN-18).
-    #applyFilter(name: string, spec: FilterSpec | undefined): void {
-        const column = this.#options.columns.find(({ column: declared }) => declared.name === name);
-        if (column === undefined || !canApply(spec)) return;
-        const allowed = filterOperatorsFor(column.column.type);
-        if (spec !== undefined && !spec.clauses.every(clause => allowed.includes(clause.operator))) return;
-        const next = filterWith(this.#state.filter, name, spec);
-        this.#closePopover(true);
-        this.#source.setFilter(next);
-        this.#invalidate();
-    }
-
-    // The column's commands (ADR-0010, ADR-0044): every one moves View State, so each ends in the source or in
-    // a Consumer's callback. A command nobody hears is shown disabled rather than left out, so every Chrome lays
-    // out the same list. The Sort and the Filter are the source's to apply.
-    #columnCommands(column: number): readonly GridCommand[] {
-        const { column: declared } = itemAt(this.#options.columns, column);
-        const name = declared.name;
-        const queryable = declared.queryable !== false;
-        const geometry = this.#styles.geometry;
-        const hidden = this.#options.onColumnHidden;
-        const pinned = this.#options.onPinnedCountChanged;
-        const pinnedTrailing = this.#options.onPinnedTrailingCountChanged;
-        const { requestedPinnedCount: leading, requestedPinnedTrailingCount: trailing } = geometry;
-        const last = this.#options.columns.length - column;
-        const widths = this.#options.onColumnWidthChanged;
-        const filter = this.#state.filter;
-        const filtered = filter !== undefined && Object.hasOwn(filter.columns, name);
-        return Object.freeze([
-            coreCommand(gridCommandIds.sortAscending, queryable, () => { this.#source.setSorts([{ column: name, direction: 'ascending' }]); }),
-            coreCommand(gridCommandIds.sortDescending, queryable, () => { this.#source.setSorts([{ column: name, direction: 'descending' }]); }),
-            coreCommand(gridCommandIds.clearFilter, queryable && filtered, () => { this.#clearFilterOf(name); }),
-            coreCommand(gridCommandIds.hide, hidden !== undefined, () => { hidden?.(name); }),
-            // Never a pin the grid would refuse: a boundary through a Header Group cannot be drawn honestly
-            // (ADR-0032).
-            coreCommand(gridCommandIds.pin, pinned !== undefined && leading !== column + 1 && column < this.#options.columns.length - trailing
-                && this.#options.headerLayout.allowsPinnedCount(column + 1), () => { pinned?.(column + 1); }),
-            // The columns from this one on, at the right edge (ADR-0857): the boundary before it is the one asked about.
-            ...(pinnedTrailing === undefined ? [] : [coreCommand(gridCommandIds.pinTrailing,
-                trailing !== last && column >= leading && this.#options.headerLayout.allowsPinnedCount(column), () => { pinnedTrailing(last); })]),
-            coreCommand(gridCommandIds.unpin, (pinned !== undefined && leading > 0) || (pinnedTrailing !== undefined && trailing > 0), () => {
-                if (leading > 0) pinned?.(0);
-                if (trailing > 0) pinnedTrailing?.(0);
-            }),
-            coreCommand(gridCommandIds.sizeToFit, widths !== undefined && itemAt(this.#options.columns, column).paintsValue, () => {
-                widths?.({ column: name, widthPx: this.#fittedPx(column) });
-            }),
-            // A path to the header's drags that needs no drag (ADR-0581, WCAG 2.1.1 and 2.5.7): one place left or
-            // right among the places a drag could drop the column, and a width typed in a form.
-            coreCommand(gridCommandIds.moveLeft, this.#moveBoundary(column, -1) !== undefined, () => { this.#moveColumn(name, -1); }),
-            coreCommand(gridCommandIds.moveRight, this.#moveBoundary(column, 1) !== undefined, () => { this.#moveColumn(name, 1); }),
-            coreCommand(gridCommandIds.columnWidth, widths !== undefined, () => { this.#openColumnWidth(name); }),
-            // The Group Panel's drags without one (ADR-0862), on a grid that hears a grouping.
-            ...(this.#options.grouping === undefined ? [] : [this.#options.grouping.by.includes(name)
-                ? coreCommand(gridCommandIds.ungroup, true, () => { this.#groupBy(this.#options.grouping?.by.filter(each => each !== name)); })
-                : coreCommand(gridCommandIds.groupBy, this.#groupable(column), () => {
-                    const by = this.#options.grouping?.by;
-                    this.#groupBy(by === undefined || by.includes(name) ? undefined : [...by, name]);
-                })]),
-            ...this.#computedCommands(name, declared.computed),
-            // Every column the Consumer could show, where it names them (ADR-0856).
-            ...(this.#options.columnPanel === undefined ? [] : [coreCommand(gridCommandIds.columns, true, () => { this.openColumnPanel(); })]),
-            // ExGrid's explicit column selection, for an input with no Shift+click (ADR-0045 Q16, ADR-0700 section 10).
-            coreCommand(gridCommandIds.selectColumn, true, () => { this.#selectWholeColumn(name); }),
-            // While touch is the input, the header's drags start here, from a handle the menu stands (ADR-0700 section 10).
-            ...(this.#touch.handles ? [
-                coreCommand(gridCommandIds.resizeColumn, widths !== undefined, () => { this.#columnDrag.standHandle('resize', name); }),
-                coreCommand(gridCommandIds.moveColumn,
-                    this.#moveBoundary(column, -1) !== undefined || this.#moveBoundary(column, 1) !== undefined,
-                    () => { this.#columnDrag.standHandle('move', name); }),
-            ] : []),
-        ]);
-    }
-
-    // The boundary Move left (-1) or Move right (1) drops a column at (ADR-0581): the nearest one a drag could drop
-    // it at on that side, past its own edges; none where no reorder is heard or the column can go no further.
-    #moveBoundary(column: number, step: -1 | 1): number | undefined {
-        if (this.#options.onColumnOrderChanged === undefined) return undefined;
-        const boundaries = dropBoundaries(this.#styles.geometry, this.#options.headerLayout, column, 1);
-        return step < 0 ? boundaries.findLast(boundary => boundary < column) : boundaries.find(boundary => boundary > column + 1);
-    }
-
-    // Move left or Move right run: the move is taken against the columns as they stand when it runs, by the column's
-    // name, and reported as a drag's drop is, the whole order (ADR-0011).
-    #moveColumn(name: string, step: -1 | 1): void {
-        const heard = this.#options.onColumnOrderChanged;
-        const column = this.#columnNamed(name);
-        if (heard === undefined || column === undefined) return;
-        const boundary = this.#moveBoundary(column, step);
-        if (boundary === undefined) return;
-        // The Focus comes back on the moved column, on its row, once the order that answers the move is pushed, so a
-        // second move, or anything else, starts where the user is (ADR-0581, as a toggle's does, ADR-0400 section 9).
-        this.#reconcileSelection();
-        this.#keepFocusFor({ moved: name });
-        heard(reorderColumns({ names: this.#options.columns.map(({ column: { name: named } }) => named), unitFirst: column, unitCount: 1, insertAt: boundary }));
-    }
-
-    // Select column (ADR-0700 section 10): the whole column, as a click on a header that selects makes it, the Focus on
-    // the first row on screen.
-    #selectWholeColumn(name: string): void {
-        const column = this.#columnNamed(name);
-        const extent = this.#extent;
-        if (column === undefined || extent.rowCount <= 0) return;
-        this.#reconcileSelection();
-        if (this.#apply(this.#held.selection.selectColumn(column, extent, this.#firstVisibleRow))) this.#invalidate();
-    }
-
-    // Column width… (ADR-0581): the grid's own form in the popover frame, its field holding the declared width,
-    // selected. A width it accepts is reported as a grip's drag would report it.
-    #openColumnWidth(name: string): void {
-        const column = this.#columnNamed(name);
-        if (column === undefined) return;
-        const { header, spec } = itemAt(this.#options.columns, column);
-        const form = new SizeForm(this.#root.ownerDocument, {
-            id: `${this.#ids}width`, labels: columnWidthLabelIds, size: this.#styles.geometry.declaredWidthPxOf(column),
-            min: Math.ceil(spec.minWidthPx), max: Math.floor(Math.max(spec.maxWidthPx, typedWidthCeilingPx)), fractional: false,
-            words: id => this.#labelOf(id),
-            apply: widthPx => {
-                this.#closePopover(true);
-                this.#applyTypedWidth(name, widthPx);
-            },
-            cancel: () => { this.#closePopover(true); },
-            refused: words => { this.#live.sayRefusal(words); },
-        });
-        this.#standFrame(() => form.element, this.#labelOf(columnWidthLabelIds.title).replaceAll('{column}', header), true);
-        form.field.select();
-    }
-
-    // The Computed Columns' commands (ADR-0894), which stand only where their answer is heard: most grids have none, and a
-    // menu that names one promises it.
-    #computedCommands(name: string, computed: ComputedColumnDefinition | undefined): readonly GridCommand[] {
-        if (this.#options.onComputedColumnChanged === undefined) return [];
-        const add = coreCommand(gridCommandIds.addComputedColumn, true, () => { this.#openComputedColumn(name, undefined); });
-        if (computed === undefined) return [add];
-        const read = this.#options.columns.some(({ column: { computed: other } }) => other !== undefined && formulaReads(other.formula).includes(name));
-        return [
-            add,
-            coreCommand(gridCommandIds.editComputedColumn, true, () => { this.#openComputedColumn(name, computed); }),
-            coreCommand(gridCommandIds.removeComputedColumn, !read, () => { this.#options.onComputedColumnChanged?.(Object.freeze({ kind: 'remove', name })); }),
-        ];
-    }
-
-    // The form of a Computed Column (ADR-0894): of a new one, after the column `name`, or of that column itself, `computed`.
-    #openComputedColumn(name: string, computed: ComputedColumnDefinition | undefined): void {
-        const columns = this.#options.columns.map(({ column, header }): ComputedFormColumn => ({
-            name: column.name, header, number: column.type === 'number', reads: column.computed === undefined ? [] : formulaReads(column.computed.formula),
-        }));
-        const form = new ComputedColumnForm(this.#root.ownerDocument, {
-            id: `${this.#ids}computed`, columns, computed, locale: this.#options.culture.name,
-            words: id => this.#labelOf(id),
-            apply: made => {
-                this.#closePopover(true);
-                this.#options.onComputedColumnChanged?.(Object.freeze(computed === undefined ? { kind: 'add', ...made, after: name } : { kind: 'change', name, ...made }));
-            },
-            cancel: () => { this.#closePopover(true); },
-            refused: words => { this.#live.sayRefusal(words); },
-        });
-        const title = computed === undefined ? this.#labelOf(computedColumnLabelIds.addTitle)
-            : this.#labelOf(computedColumnLabelIds.editTitle).replaceAll('{column}', computed.header);
-        this.#standFrame(() => form.element, title, true);
-        form.field.select();
-    }
-
-    // A typed width lands as a grip's drag does (ADR-0016, FN-12c): on every whole column the Selection covers
-    // where the column is one of them, each bounded below by its own MinWidth, and decided before the first is heard.
-    #applyTypedWidth(name: string, widthPx: number): void {
-        const heard = this.#options.onColumnWidthChanged;
-        const column = this.#columnNamed(name);
-        if (heard === undefined || column === undefined) return;
-        this.#reconcileSelection();
-        const changes = columnsResizedWith(this.#held.selection.wholeColumns(this.#extent), column).map(each => {
-            const { column: { name: named }, spec } = itemAt(this.#options.columns, each);
-            return { column: named, widthPx: Math.max(spec.minWidthPx, widthPx) };
-        });
-        for (const change of changes) heard(change);
-    }
-
-    // Row height… (ADR-0871): the same form for a row, its field holding the height it is painted at. It names the row by
-    // position, so it goes with the order it was opened under.
-    #openRowHeight(row: number, against: OrderTaken): void {
-        const geometry = this.#geometry;
-        if (geometry === undefined || !this.#stillUnder(against)) return;
-        const { pxPerUnit, ...unit } = this.#options.rowHeightUnit === 'pt' ? pointHeights : pixelHeights;
-        const form = new SizeForm(this.#root.ownerDocument, {
-            id: `${this.#ids}height`, ...unit, size: geometry.heightPxOf(row) / pxPerUnit,
-            words: id => this.#labelOf(id),
-            apply: height => {
-                this.#closePopover(true);
-                this.#hearRowHeight(row, height * pxPerUnit, against);
-            },
-            cancel: () => { this.#closePopover(true); },
-            refused: words => { this.#live.sayRefusal(words); },
-        });
-        const named = this.#rowHeadingStyle === undefined ? String(row + 1) : this.#headingAt(row);
-        this.#standFrame(() => form.element, this.#labelOf(rowHeightLabelIds.title).replaceAll('{row}', named), true, undefined, undefined, undefined, against);
-        form.field.select();
-    }
-
     #orderNow(): OrderTaken {
         return { sequence: this.#sequence(), source: this.#source };
     }
@@ -7672,36 +6863,6 @@ export class GridView<Row> {
     // Whether the order something named a row under is still the order of the rows held now (ADR-0011).
     #stillUnder({ sequence, source }: OrderTaken): boolean {
         return sequence === this.#sequence() && source === this.#source;
-    }
-
-    // The user's height for the row at `row`, or for every whole row selected where it is one of them, said once
-    // (ADR-0871): `undefined` is the height each needs. The rows move when the Consumer's source names their height. An
-    // order that moved since the row was named makes its position another row's, and nothing is said (ADR-0011).
-    #hearRowHeight(row: number, heightPx: number | undefined, against: OrderTaken): void {
-        const heard = this.#options.onRowHeightChanged;
-        if (heard === undefined || !this.#stillUnder(against)) return;
-        this.#reconcileSelection();
-        const rows = rowsResizedWith(wholeRowRuns(this.#held.selection, this.#extent), row);
-        heard(Object.freeze({ rows, heightPx, rowSequenceVersion: this.#handedVersion() }));
-    }
-
-    // Clear filter (ADR-0044): the column's own spec goes, every other column's and the Opaque Filter stay.
-    #clearFilterOf(name: string): void {
-        if (this.#state.filter !== undefined) this.#source.setFilter(filterWithout(this.#state.filter, name));
-    }
-
-    // ---- Find and Replace (ADR-0055, ADR-0332, ADR-0333) ---------------------------------------------------
-
-    // The find panel, while it is the popover that stands.
-    get #findPlace(): FindPlace | undefined {
-        return this.#popover?.kind === 'find' ? this.#popover.panel : undefined;
-    }
-
-    // Stands a find panel as the popover, where none stands.
-    #standFindPlace(panel: FindPlace): void {
-        this.#popover = { kind: 'find', element: panel.element, panel };
-        this.#placePopover();
-        this.#scroller.after(panel.element);
     }
 
     // An input that reaches the grid as a call while an answer is out — a step a Chrome slot's contents asked for, or
@@ -7817,11 +6978,11 @@ export class GridView<Row> {
         // A press anywhere else in the instance dismisses a popover, and keeps its own meaning: where it lands
         // decides where the keyboard goes (ADR-0010, ADR-0039).
         // The ▾ of the column menu standing is not elsewhere: its click closes that menu, as a toggle.
-        const popover = this.#popover;
+        const popover = this.#popovers.standing;
         const pressed = this.#header.partAt(event.target);
         const toggle = popover?.kind === 'column' && pressed?.kind === 'menu' && pressed.column === popover.column;
         if (popover !== undefined && !toggle && !(isA(event.target, 'Node') && popover.element.contains(event.target))) {
-            this.#closePopover(false);
+            this.#popovers.close(false);
         }
         // A press anywhere on the rows or the header leaves an Interactive cell, and keeps its own meaning
         // (ADR-0037): the chosen button's paint goes even where the press moves nothing.
@@ -7843,7 +7004,7 @@ export class GridView<Row> {
         // it is no press a later contextmenu (a long touch, the menu key) was raised by. The secondary button's raises
         // it after its release on Windows, so that press stays noted, and so does one whose contextmenu a pending
         // commit holds for its turn.
-        if (event.button === 0 && this.#pending === undefined) this.#secondaryPress = undefined;
+        if (event.button === 0 && this.#pending === undefined) this.#contextMenu.released();
     };
 
     // The root's keyup: a key the IME took in the Keyboard Field has been told whole, since everything it owed
@@ -8179,7 +7340,7 @@ export class GridView<Row> {
         // painted again acts on the column it showed, or on nothing once that column has gone (principle 6).
         const part = this.#header.partAt(event.target);
         if (part?.kind === 'menu' && event.button === 0) {
-            this.#toggleColumnMenu(part.column);
+            this.#columnMenu.toggle(part.column);
             return;
         }
         // A Header Button carries its header's place (ADR-0911), and an open edit is settled first, as by a press on a header.
@@ -9111,9 +8272,9 @@ export class GridView<Row> {
         band.addEventListener('mousedown', this.#onPress);
         // A Row Heading's grip in it is double-clicked, and opens the Context Menu, as one in the rows does (ADR-0871).
         band.addEventListener('dblclick', this.#onDoubleClick);
-        band.addEventListener('contextmenu', this.#onContextMenu);
+        band.addEventListener('contextmenu', this.#contextMenu.onContextMenu);
         this.#stops.push(() => {
-            band.removeEventListener('contextmenu', this.#onContextMenu);
+            band.removeEventListener('contextmenu', this.#contextMenu.onContextMenu);
             band.removeEventListener('dblclick', this.#onDoubleClick);
             band.removeEventListener('mousedown', this.#onPress);
             band.removeEventListener('mousedown', this.#onActionPress);
@@ -9324,7 +8485,7 @@ export class GridView<Row> {
         this.#write(root, 'root', 'data-ex-work', this.#workUnderWay === undefined ? undefined : String(this.#workUnderWay.id));
         this.#write(root, 'root', 'aria-busy', this.#workUnderWay === undefined && !this.#pendingUnderWay ? undefined : 'true');
         this.#write(this.#stamp, 'stamp', 'data-ex-escape-leaves',
-            choice === undefined && this.#copies.outline === undefined && this.#edit === undefined && this.#popover === undefined && placedWork === undefined ? '' : undefined);
+            choice === undefined && this.#copies.outline === undefined && this.#edit === undefined && this.#popovers.kind === undefined && placedWork === undefined ? '' : undefined);
         const scrollHeightPx = this.#geometry?.scrollHeightPx ?? 0; // oxlint-disable-line ex-grid/no-stand-in-default -- ADR-0013: a Viewport with no room for a row scrolls nothing
         this.#write(this.#scroller, 'scroller', 'style', this.#scrollerStyle() + this.#scrollPadding());
         // The height through a custom property, whose value the CSSOM keeps as written: a length declared outright reads
@@ -9348,7 +8509,7 @@ export class GridView<Row> {
         this.#paintSearchBox();
         this.#paintFilterBuilder();
         this.#help.paint();
-        this.#placePopover();
+        this.#popovers.place();
         this.#columnDrag.placeHandle();
     }
 
@@ -9687,7 +8848,7 @@ export class GridView<Row> {
                 const toggleName = toggle === undefined || open === undefined ? undefined : toggleNameOf(toggle, row);
                 const stripe = this.#stripeAt(index);
                 const headingStyle = this.#rowHeadingStyle;
-                const heading = headingStyle === undefined ? undefined : this.#headingAt(index);
+                const heading = this.#headingOf(index);
                 const headingGap = headingStyle === undefined ? undefined : this.#headingGapAt(index);
                 const headingGrip = headingStyle !== undefined && this.#options.onRowHeightChanged !== undefined;
                 if (was !== undefined && was.row === row && was.index === index && was.styles === this.#styles
@@ -10376,6 +9537,11 @@ export class GridView<Row> {
         return element;
     }
 
+    // What the Row Heading at a position says; none where no headings stand.
+    #headingOf(index: number): string | undefined {
+        return this.#rowHeadingStyle === undefined ? undefined : this.#headingAt(index);
+    }
+
     // A painted position's Row Heading label (ADR-0050, item 1), refused where the Consumer answers no text: a
     // heading that read "undefined" would be the band lying about its row.
     #headingAt(index: number): string {
@@ -10794,7 +9960,7 @@ export class GridView<Row> {
             // Named by its value alone, not by the button's words after it (ADR-0033, ADR-0734 section 7).
             cell.classList.add('ex-cell-button-cell');
             cell.setAttribute('aria-label', text);
-            cell.append(this.#cellButtonElement(itemAt(this.#options.columns, c), button, this.#cellButtonOpenAt(row, column.name)));
+            cell.append(this.#cellButtonElement(itemAt(this.#options.columns, c), button, this.#popovers.standsUnder(row, column.name)));
         }
         if (drawing !== undefined) {
             const over = merged === undefined ? undefined
@@ -11034,7 +10200,7 @@ export class GridView<Row> {
     // stands in no cell, and what it does is said by its cell and done by Alt+↓.
     #besideFocusElement(declared: GridCellButton): HTMLElement {
         const { row, column } = defined(this.#buttonBesideFocus(), 'the Cell Button beside the Focus');
-        const button = this.#cellButtonElement(column, declared, this.#cellButtonOpenAt(row, column.column.name));
+        const button = this.#cellButtonElement(column, declared, this.#popovers.standsUnder(row, column.column.name));
         button.setAttribute('aria-hidden', 'true');
         return button;
     }
@@ -11050,24 +10216,18 @@ export class GridView<Row> {
             if (button === null || !button.classList.contains('ex-cell-button-at-focus')) continue;
             this.#rowsPainted.set(button, { row, index: cell.row });
             this.#actionButtons.set(button, { column, cellButton: true });
-            writeAttribute(button, 'aria-expanded', String(this.#cellButtonOpenAt(row, column.column.name)));
+            writeAttribute(button, 'aria-expanded', String(this.#popovers.standsUnder(row, column.column.name)));
         }
     }
 
-    // Whether the popover a Cell Button opened stands under this cell now (ADR-0734 section 5).
-    #cellButtonOpenAt(row: Row, column: string): boolean {
-        const popover = this.#popover;
-        return popover?.kind === 'consumer' && popover.under !== undefined && popover.under.row === row && popover.under.column === column;
-    }
-
     // Writes aria-expanded on the Cell Buttons painted now, as the popover one opened stands or goes: a row painted
-    // later reads it as it paints (#cellButtonOpenAt).
+    // later reads it as it paints (#standsUnderCell).
     #markCellButtonsOpen(): void {
         for (const button of this.#root.querySelectorAll('.ex-cell-button')) {
             const stands = this.#actionButtons.get(button);
             const row = this.#pressedRowOf(button)?.row;
             if (stands === undefined || row === undefined) continue;
-            writeAttribute(button, 'aria-expanded', String(this.#cellButtonOpenAt(row, stands.column.column.name)));
+            writeAttribute(button, 'aria-expanded', String(this.#popovers.standsUnder(row, stands.column.column.name)));
         }
     }
 
@@ -11215,13 +10375,6 @@ function keyboardTargetIn(control: HTMLElement, asker: string): { readonly targe
     const target = control.querySelector<HTMLElement>(otherControls);
     if (target === null) throw new RangeError(`${asker} is handed an element that takes no keyboard and holds no enabled control that does.`);
     return { target, field: undefined };
-}
-
-/** Whether a popup the popover's contents opened of their own is open: Escape is then the popup's (ADR-0039). */
-function innerPopupOpen(popover: OpenPopover): boolean {
-    if (popover.kind === 'consumer') return popover.frame.innerPopupOpen;
-    if (popover.kind === 'find') return popover.panel.innerPopupOpen;
-    return popover.items.innerPopupOpen || (popover.kind === 'column' && popover.panel?.innerPopupOpen === true);
 }
 
 /** A painted cell's Match Mark as a row's record of its marks writes it: nothing for none. */

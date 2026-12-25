@@ -41,3 +41,8 @@ export interface GridContextMenuContext<Row> {
      * that payload under the copy's rules (ADR-0005). */
     readonly commands: readonly GridCommand[];
 }
+
+/** One of the core's own commands, frozen as a Consumer's would be handed it. */
+export function coreCommand(id: string, enabled: boolean, invoke: () => void | PromiseLike<void>): GridCommand {
+    return Object.freeze({ id, enabled, invoke });
+}

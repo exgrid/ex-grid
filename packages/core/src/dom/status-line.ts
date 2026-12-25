@@ -20,10 +20,10 @@ import type { OrderTaken } from './order-taken';
 
 /** What the status line asks of the grid. */
 export type StatusLineHost<Row> = Pick<GridHost<Row>,
-    'answer' | 'apply' | 'closeFrameAround' | 'columnNames' | 'commitEdit' | 'destroyed' | 'extent' | 'invalidate'
-    | 'labelOf' | 'markPressHolds' | 'options' | 'orderNow' | 'pager' | 'raiseMark' | 'reconcileSelection' | 'reveal'
-    | 'root' | 'rowMarks' | 'selection' | 'selectionInView' | 'source' | 'standAtFoot' | 'standFrame' | 'state'
-    | 'stepToError' | 'takeKeyboard' | 'totalRows'>;
+    'answer' | 'apply' | 'columnNames' | 'commitEdit' | 'destroyed' | 'extent' | 'invalidate' | 'labelOf'
+    | 'markPressHolds' | 'options' | 'orderNow' | 'pager' | 'popovers' | 'raiseMark' | 'reconcileSelection' | 'reveal'
+    | 'root' | 'rowMarks' | 'selection' | 'selectionInView' | 'source' | 'standAtFoot' | 'state' | 'stepToError'
+    | 'takeKeyboard' | 'totalRows'>;
 
 /** Draws the line after the rows, asks for the figures it shows, and takes its buttons' presses. */
 export class StatusLine<Row> {
@@ -131,7 +131,7 @@ export class StatusLine<Row> {
             this.#summaryMenu = undefined;
         } else if (this.#grid.options.onSummaryFiguresChanged === undefined || !shown.includes(this.#summaryBox.element)) {
             this.#summaryMenu = undefined;
-            this.#grid.closeFrameAround(menu.element);
+            this.#grid.popovers.closeFrameAround(menu.element);
         } else {
             menu.paint(this.#grid.options.summaryFigures, id => this.#grid.labelOf(id), this.#grid.options.commandLabel);
         }
@@ -332,7 +332,7 @@ export class StatusLine<Row> {
         if (!this.#grid.commitEdit()) return;
         const menu = new SummaryMenu(this.#grid.root.ownerDocument, figure => { this.#toggleSummaryFigure(menu, figure); });
         menu.paint(this.#grid.options.summaryFigures, id => this.#grid.labelOf(id), this.#grid.options.commandLabel);
-        this.#grid.standFrame(() => menu.element, this.#grid.labelOf(summaryLabelIds.menu));
+        this.#grid.popovers.standFrame(() => menu.element, this.#grid.labelOf(summaryLabelIds.menu));
         this.#summaryMenu = menu;
         this.#summaryChoice = undefined;
     };

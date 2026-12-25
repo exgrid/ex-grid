@@ -22,7 +22,7 @@ export type FillHandleHost<Row> = Pick<GridHost<Row>,
     'answer' | 'apply' | 'askTargetRows' | 'destroyed' | 'editing' | 'extent' | 'geometry' | 'handedVersion'
     | 'hearVisualViewport' | 'ids' | 'invalidate' | 'labelOf' | 'options' | 'pointOf' | 'raiseWrite' | 'readableEdge'
     | 'reconcileSelection' | 'refuse' | 'releaseVisualViewport' | 'root' | 'scroller' | 'scrollLeftPx' | 'selection'
-    | 'sequence' | 'setDragging' | 'source' | 'styles' | 'supersedeFill' | 'touchHandles' | 'visible' | 'visualViewport'>;
+    | 'sequence' | 'setDragging' | 'source' | 'styles' | 'supersedeFill' | 'touch' | 'visible' | 'visualViewport'>;
 
 // A Fill by touch standing (ADR-0045 Q10, ADR-0700 section 11): the source, and the order and the source it was taken
 // under, as a fill-handle drag's are; the bar that applies or cancels it; and what the handle has reached, the cell and
@@ -76,7 +76,7 @@ export class FillHandle<Row> {
     // The handle where it is painted: declared, with no edit open, on a Selection of one range that is not every
     // cell, at the corner that range's shape names.
     stands(): { readonly range: SelectionRange; readonly corner: FillHandleCorner } | undefined {
-        if (!this.#grid.options.showFillHandle || this.#grid.touchHandles || this.#grid.editing) return undefined;
+        if (!this.#grid.options.showFillHandle || this.#grid.touch.handles || this.#grid.editing) return undefined;
         const range = fillHandleRange(this.#grid.selection);
         const corner = range === undefined ? undefined : fillHandleCorner(range, this.#grid.extent);
         return range === undefined || corner === undefined ? undefined : { range, corner };
