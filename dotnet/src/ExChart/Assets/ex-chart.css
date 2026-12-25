@@ -80,6 +80,9 @@
     --_ex-chart-diverge-ink-end: var(--ex-chart-diverge-ink-end, #ffffff);
     --_ex-chart-surface-wall: var(--ex-chart-surface-wall, color-mix(in srgb, var(--_ex-chart-text) 3%, var(--_ex-chart-background)));
     --_ex-chart-surface-mesh: var(--ex-chart-surface-mesh, color-mix(in srgb, var(--_ex-chart-text) 35%, transparent));
+    /* What is drawn on a contour map's bands (ADR-0948): dark on every band's colour whatever the page's, with a pale edge round the values, the points and the slice. */
+    --_ex-chart-contour: var(--ex-chart-contour, #1b1b1b);
+    --_ex-chart-contour-edge: var(--ex-chart-contour-edge, rgb(255 255 255 / 0.75));
 
     position: relative;
     box-sizing: border-box;
@@ -519,6 +522,8 @@
 .ex-chart-surface-box:active { cursor: grabbing; }
 .ex-chart-surface-box:focus { outline: none; }
 .ex-chart-surface-box:focus-visible { outline: 2px solid var(--ex-focus-outline, Highlight); outline-offset: 1px; }
+/* Seen flat (ADR-0948) there is nothing to turn: a finger on it scrolls the page. */
+.ex-chart-surface-box-flat, .ex-chart-surface-box-flat:active { cursor: crosshair; touch-action: auto; }
 .ex-chart-surface-svg { display: block; overflow: visible; pointer-events: none; }
 .ex-chart-surface-wall { fill: var(--_ex-chart-surface-wall); stroke: var(--_ex-chart-grid); stroke-width: 1; }
 .ex-chart-surface-grid { stroke: var(--_ex-chart-grid); stroke-width: 1; }
@@ -528,6 +533,12 @@
 .ex-chart-surface-label { fill: var(--_ex-chart-muted); stroke: var(--_ex-chart-background); stroke-width: 3px; paint-order: stroke; stroke-linejoin: round; }
 .ex-chart-surface-title { fill: var(--_ex-chart-text); font-weight: 600; }
 .ex-chart-surface-bar-band { stroke: none; }
+.ex-chart-contour { fill: none; stroke: var(--_ex-chart-contour); stroke-width: 1; stroke-opacity: 0.65; stroke-linejoin: round; }
+.ex-chart-contour-centre { stroke-width: 2.2; stroke-opacity: 1; }
+.ex-chart-surface-box-flat .ex-chart-surface-point { fill: var(--_ex-chart-contour); stroke: var(--_ex-chart-contour-edge); stroke-width: 1; paint-order: stroke; opacity: 0.7; }
+.ex-chart-surface-box-flat .ex-chart-surface-slice polyline { stroke: var(--_ex-chart-contour); }
+.ex-chart-surface-box-flat .ex-chart-surface-slice .ex-chart-contour-slice-edge { stroke: var(--_ex-chart-contour-edge); stroke-width: 5; }
+.ex-chart-contour-label { fill: var(--_ex-chart-contour); stroke: var(--_ex-chart-contour-edge); stroke-width: 3px; paint-order: stroke; stroke-linejoin: round; font-size: 0.9em; }
 /* A key of colours or sizes read from a column (ADR-0320): always drawn beside the plot. */
 .ex-chart-key-title { fill: var(--_ex-chart-text); }
 /* A node's edges (ADR-0321): a line between positions, lighter than the marks it joins. */

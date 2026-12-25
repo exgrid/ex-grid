@@ -15,7 +15,8 @@ export interface DrawnSurfacePoint {
     readonly y: number;
 }
 
-type Screen = readonly [x: number, y: number];
+/** A place in the drawing, in pixels. */
+export type Screen = readonly [x: number, y: number];
 
 // A drawn point, with its depth or without it.
 type Drawn = readonly [x: number, y: number, ...rest: number[]];
@@ -36,7 +37,8 @@ export const surfaceBarWidth = 80;
 
 type Projected = readonly [x: number, y: number, depth: number];
 
-const f1 = (v: number): string => v.toFixed(1);
+/** A number of the drawing: to a tenth of a pixel. */
+export const f1 = (v: number): string => v.toFixed(1);
 
 // A step beyond the floor's front edge, outward.
 const out = (front: number, by: number): number => front + (front === 0 ? -by : by);
@@ -45,11 +47,12 @@ const pointsText = (pts: readonly Drawn[]): string => pts.map(p => `${f1(p[0])},
 
 const poly = (pts: readonly Drawn[], cls: string): string => element('polygon', [['points', pointsText(pts)], ['class', cls]]);
 
-const line = (p: Drawn, q: Drawn, cls: string): string =>
+/** A line from one place to another. */
+export const line = (p: Drawn, q: Drawn, cls: string): string =>
     element('line', [['x1', f1(p[0])], ['y1', f1(p[1])], ['x2', f1(q[0])], ['y2', f1(q[1])], ['class', cls]]);
 
-// Where a text stands: about `x` by its anchor, its middle at `y`.
-interface Label {
+/** Where a text stands: about `x` by its anchor, its middle at `y`. */
+export interface Label {
     readonly x: number;
     readonly y: number;
     readonly anchor: 'start' | 'middle' | 'end';
@@ -57,10 +60,13 @@ interface Label {
     readonly content: string;
 }
 
-const labelClass = 'ex-chart-surface-label';
-const titleClass = `${labelClass} ex-chart-surface-title`;
+/** The class of a label. */
+export const labelClass = 'ex-chart-surface-label';
+/** The class of a title. */
+export const titleClass = `${labelClass} ex-chart-surface-title`;
 
-const text = (x: number, y: number, anchor: string | null, cls: string, content: string): string =>
+/** A text, its foot at `y`. */
+export const text = (x: number, y: number, anchor: string | null, cls: string, content: string): string =>
     element('text', [['x', f1(x)], ['y', f1(y)], ...(anchor === null ? [] : [['text-anchor', anchor] as const]), ['class', cls]], escapeText(content));
 
 /** A surface's font: its size, and how wide it writes a text. */
@@ -299,9 +305,9 @@ export function drawSurface(mesh: SurfaceMesh, view: SurfaceView, slice: readonl
     return { markup, points, rows, columns, steps };
 }
 
-// Whether two labels would be read as one: closer than two pixels side by side, or one above the other with no room between them, which a title
-// has a little more of.
-function overlap(a: Label, b: Label, font: SurfaceFont): boolean {
+/** Whether two labels would be read as one: closer than two pixels side by side, or one above the other with no room between them, which a title
+ * has a little more of. */
+export function overlap(a: Label, b: Label, font: SurfaceFont): boolean {
     const left = (l: Label): number => {
         const width = font.textWidthPx(l.content);
         return l.anchor === 'start' ? l.x : l.anchor === 'end' ? l.x - width : l.x - width / 2;
@@ -311,8 +317,8 @@ function overlap(a: Label, b: Label, font: SurfaceFont): boolean {
     return Math.abs(a.y - b.y) < row && left(a) < right(b) + 2 && left(b) < right(a) + 2;
 }
 
-// The vertical scale's ticks and the colour bar's have a label each; the mesh says so with a label.
-function labelOf(label: string | null): string {
+/** The label of a tick that has one: the vertical scale's ticks and the colour bar's each do. */
+export function labelOf(label: string | null): string {
     if (label === null) {
         throw new Error('Internal: a tick of the surface\'s vertical scale or colour bar has no label.');
     }

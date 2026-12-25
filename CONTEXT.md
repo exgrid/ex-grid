@@ -309,6 +309,13 @@ which colour is which value; with a **Centre** its colours diverge from that val
 [ADR-0311](./docs/adr/0311-a-consumers-triangle-mesh-is-drawn-as-its-own-triangles.md)).
 _Avoid_: mesh for a grid (a mesh is the Consumer's triangles), heatmap, legend for the Colour Bar
 
+**Contour Map**:
+A Surface seen flat, from straight above: its two axes across and up, a **Contour** (a line through every
+place that has one value, which is written on it) at each round value, and one colour between two of them.
+The viewer turns to it and back; it is not another chart
+([ADR-0948](./docs/adr/0948-a-surface-may-be-read-flat-as-a-contour-map-between-round-values.md)).
+_Avoid_: Heat Map (a grid of cells, nothing between them), isoline, level (a Series Kind) for a Contour's value
+
 **Chart Filters**:
 What the user narrows a chart to without changing its Chart Definition: the series shown, the x range,
 and a declared axis' mode. Each change is raised to the Consumer and taken back as a parameter, held

@@ -412,6 +412,33 @@ public class ScriptChartTests : BunitContext
         [[10.5, 9.2, 9.9], [10.9, 9.6, 10.2]],
         "Volatility");
 
+    [Fact] // ADR-0948: the contour map crosses with the definition and with the view, and the viewer's turn to it comes back
+    public async Task A_contour_map_crosses_with_the_definition_and_the_view()
+    {
+        var views = new List<SurfaceView>();
+        var cut = Render<ScriptSurface>(ps => ps
+            .Add(c => c.Definition, Vol() with { Flat = true, Contours = [9.5, 10] })
+            .Add(c => c.View, SurfaceView.Default with { Flat = false })
+            .Add(c => c.OnViewChanged, (SurfaceView v) => views.Add(v)));
+        var attach = Attached(_module, "attachSurface");
+        Assert.True(attach.GetProperty("definition").GetProperty("flat").GetBoolean());
+        Assert.Equal("[9.5,10]", attach.GetProperty("definition").GetProperty("contours").GetRawText());
+        Assert.False(attach.GetProperty("options").GetProperty("view").GetProperty("flat").GetBoolean());
+
+        var bridge = Bridge("attachSurface").Value;
+        await bridge.Heard("viewChanged", Parsed("""{"generation":1,"yaw":-35,"pitch":28,"zoom":1,"panX":0,"panY":0,"flat":true}"""));
+        await bridge.Heard("viewChanged", Parsed("""{"generation":1,"yaw":-30,"pitch":28,"zoom":1,"panX":0,"panY":0}"""));
+        Assert.Equal([SurfaceView.Default with { Flat = true }, SurfaceView.Default with { Yaw = -30 }], views);
+
+        // A view that says nothing of it, and a definition that asks for none, cross as such.
+        var plain = Parsed(ChartWire.Surface(Vol()).Json);
+        Assert.False(plain.GetProperty("flat").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, plain.GetProperty("contours").ValueKind);
+        cut.Render(ps => ps.Add(c => c.View, SurfaceView.Default));
+        var update = Parsed(_surface.Invocations["update"][^1].Arguments[0]);
+        Assert.False(update.GetProperty("options").GetProperty("view").TryGetProperty("flat", out _));
+    }
+
     [Fact] // ADR-0274 / ADR-0370 s1: a slice crosses as the value the browser holds, and comes back as the axis' own
     public async Task A_slice_crosses_as_the_browsers_value_and_comes_back_as_the_axis_own()
     {

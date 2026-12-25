@@ -18,7 +18,7 @@ namespace ExChart.Engine.Tests.Cases;
 internal sealed class ChartCase(JsonElement file, JsonElement entry)
 {
     private static readonly string[] Operations =
-        ["scene", "drawing", "thin", "through", "tenor", "nice", "steps", "decades", "logSteps", "fit", "horizontal", "candles", "legendMembers", "format", "appearance", "mesh", "slice", "slicePath",
+        ["scene", "drawing", "thin", "through", "tenor", "nice", "steps", "decades", "logSteps", "fit", "horizontal", "candles", "legendMembers", "format", "appearance", "mesh", "contours", "slice", "slicePath",
          "reading", "summary", "figures", "csv", "surfaceSummary", "curve", "interpolate", "sourceThin", "bins", "ranking", "cumulative", "distribution", "periodStart", "indicator", "priceForm", "marketDepth"];
 
     // What a scene is laid out with, which the tooltip and the summary read their scene by.
@@ -325,6 +325,14 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             case "mesh":
                 Allow(args, "mesh");
                 return SurfaceMesh.Of(Surface(op.GetProperty("surface")));
+            case "contours":
+            {
+                // What it is read by when it is flat, and what it says of it (ADR-0948).
+                Allow(args, "contours");
+                var flat = Surface(op.GetProperty("surface"));
+                var levels = ContourMap.Of(flat);
+                return new { levels.Lines, levels.Bands, levels.Ticks, levels.Centre, levels.Shared, Notes = ContourMap.Notes(flat) };
+            }
             case "slice":
                 return Surface(op.GetProperty("surface")).SliceChart(Slice(args));
             case "slicePath":
@@ -466,7 +474,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         if (e.ValueKind == JsonValueKind.String)
             e = file.GetProperty("definitions").GetProperty(e.GetString()!);
         Allow(e, "a surface", "x", "y", "z", "zTitle", "zFormat", "zFormatCode", "method", "interpolated", "notes", "points", "xTitle", "yTitle", "nodes", "triangles",
-            "xScale", "yScale", "xFormatCode", "yFormatCode", "sampled", "zScale", "centre", "interpolant", "samples");
+            "xScale", "yScale", "xFormatCode", "yFormatCode", "sampled", "zScale", "centre", "flat", "contours", "interpolant", "samples");
         var forms = new[] { "z", "points", "nodes", "sampled", "interpolant" }.Where(k => e.TryGetProperty(k, out _)).ToList();
         if (forms.Count != 1)
             throw new InvalidOperationException($"\"{Name}\": a surface is one of a grid, points, nodes, a sampled function and an interpolant, not {forms.Count}.");
@@ -507,11 +515,13 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         if (e.TryGetProperty("zScale", out var zScale)) surface = surface with { ZScale = Enum<AxisScale>(zScale) };
         if (Text(e, "zFormatCode") is { } zCode) surface = surface with { ZFormatCode = zCode };
         if (e.TryGetProperty("centre", out var centre)) surface = surface with { Centre = Number(centre) };
+        if (e.TryGetProperty("flat", out var flat)) surface = surface with { Flat = flat.GetBoolean() };
+        if (e.TryGetProperty("contours", out var contours)) surface = surface with { Contours = contours.EnumerateArray().Select(Number).ToList() };
         return surface;
     }
 
     // What every form of surface may say, and what each form reads besides.
-    private static readonly string[] SurfaceCommonKeys = ["zTitle", "zFormat", "zFormatCode", "zScale", "centre"];
+    private static readonly string[] SurfaceCommonKeys = ["zTitle", "zFormat", "zFormatCode", "zScale", "centre", "flat", "contours"];
 
     private static readonly Dictionary<string, string[]> SurfaceFormKeys = new()
     {

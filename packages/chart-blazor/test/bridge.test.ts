@@ -326,7 +326,7 @@ function grid(writing: WireSurfaceGrid['x']['writing']): WireSurfaceGrid {
         x: { title: 'Strike', values: [0.5, 1.25, 2], scale: 'proportional', writing, formatCode: null, formatScript: null },
         y: { title: 'Tenor', values: ['1M', '1Y'], scale: 'categories', writing: null, formatCode: null, formatScript: null },
         z: [[1, 2, 3], [4, 5, 6]],
-        method: null, interpolated: null, zTitle: 'Vol', zScale: 'proportional', centre: null, zTexts: null, zFormatCode: null, zFormatScript: null, notes: [],
+        method: null, interpolated: null, zTitle: 'Vol', zScale: 'proportional', centre: null, flat: false, contours: null, zTexts: null, zFormatCode: null, zFormatScript: null, notes: [],
     };
 }
 
@@ -351,11 +351,18 @@ describe('a surface .NET wrote', () => {
         expect(read.writeZ(0.25)).toBe('25.0%');
     });
 
+    it('ADR-0948: whether a surface is first seen flat and the values of its contour lines cross with it', () => {
+        const wire = grid(null);
+        expect([readSurface(wire).flat, readSurface(wire).contours]).toEqual([false, undefined]);
+        const read = readSurface({ ...wire, flat: true, contours: [2.5, 4] });
+        expect([read.flat, read.contours]).toEqual([true, [2.5, 4]]);
+    });
+
     it('ADR-0370: a mesh\'s plain writing reaches its axes', () => {
         const mesh = readSurface({
             form: 'triangles', xTitle: 'x', yTitle: 'y', xScale: 'proportional', yScale: 'proportional', xWriting: 'plain', yWriting: null,
             xFormatCode: null, yFormatCode: null, xFormatScript: null, yFormatScript: null,
-            nodes: [[0, 0, 1], [1, 0, 2], [0, 1, 3]], triangles: [[0, 1, 2]], zTitle: 'z', zScale: 'proportional', centre: null, zTexts: null,
+            nodes: [[0, 0, 1], [1, 0, 2], [0, 1, 3]], triangles: [[0, 1, 2]], zTitle: 'z', zScale: 'proportional', centre: null, flat: false, contours: null, zTexts: null,
             zFormatCode: null, zFormatScript: null, notes: [],
         });
         expect(mesh.x.writeValue(1)).toBe(mesh.x.writeTick(1));
@@ -412,7 +419,7 @@ const surfaceJson = (circuit: boolean, side = 2): string => JSON.stringify({
         x: { title: 'x', values: Array.from({ length: side }, (_, i) => i + 1), scale: 'categories', writing: null, formatCode: null, formatScript: null },
         y: { title: 'y', values: Array.from({ length: side }, (_, j) => j + 1), scale: 'categories', writing: null, formatCode: null, formatScript: null },
         z: Array.from({ length: side }, (_row, j) => Array.from({ length: side }, (_column, i) => i + j * side + 1)),
-        method: null, interpolated: null, zTitle: 'z', zScale: 'proportional', centre: null, zTexts: null, zFormatCode: null, zFormatScript: null, notes: [],
+        method: null, interpolated: null, zTitle: 'z', zScale: 'proportional', centre: null, flat: false, contours: null, zTexts: null, zFormatCode: null, zFormatScript: null, notes: [],
     },
     generation: 1,
 });

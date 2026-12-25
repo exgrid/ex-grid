@@ -250,6 +250,9 @@ interface WireSurfaceScale {
     readonly zTitle: string;
     readonly zScale: AxisScale;
     readonly centre: number | null;
+    /** Whether it is first seen flat, and the values its contour lines are drawn at, `null` for round ones (ADR-0948). */
+    readonly flat: boolean;
+    readonly contours: readonly number[] | null;
     /** How its values are written where that is not the Script Core's own writing, or `null` for none. */
     readonly zTexts: WireTexts | null;
     /** The code its values are written by (ADR-0420); it then carries no texts. */
@@ -633,6 +636,8 @@ export function readSurface(wire: WireSurface, calls: ScriptCalls = noScripts): 
     const scale = {
         ...(wire.zScale === 'proportional' ? {} : { zScale: wire.zScale }),
         ...(wire.centre === null ? {} : { centre: wire.centre }),
+        ...(wire.flat ? { flat: true } : {}),
+        ...(wire.contours === null ? {} : { contours: wire.contours }),
     };
     switch (wire.form) {
         case 'grid': {

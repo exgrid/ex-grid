@@ -165,6 +165,9 @@ public sealed record SurfaceView(double Yaw = -35, double Pitch = 28, double Zoo
 {
     /// <summary>The view a surface is first drawn at.</summary>
     public static SurfaceView Default { get; } = new();
+
+    /// <summary>Whether it is seen flat, as contour lines (ADR-0948), or turned as a surface; null as its definition says.</summary>
+    public bool? Flat { get; init; }
 }
 
 /// <summary>A node of a Consumer's triangle mesh (ADR-0311): its place in the plane and its value there, or null where it has none.</summary>
@@ -340,6 +343,23 @@ public sealed record SurfaceDefinition
         init => field = value is { } c && !double.IsFinite(c)
             ? throw new ChartRefusedException("The value the colours diverge from is a finite number.")
             : value;
+    }
+
+    /// <summary>
+    /// Whether the surface is first seen flat, as contour lines over bands of colour (ADR-0948): its values are then read at round levels and not by its height.
+    /// The viewer may turn to the other.
+    /// </summary>
+    public bool Flat { get; init; }
+
+    /// <summary>The values the contour lines are drawn at, rising (ADR-0948); null has round ones chosen, nine bands at most.</summary>
+    /// <exception cref="ChartRefusedException">None is given, one is not a finite number, or one is not above the one before it.</exception>
+    public IReadOnlyList<double>? Contours
+    {
+        get;
+        init => field = value is null ? null
+            : value.Count == 0 || value.Where((v, i) => !double.IsFinite(v) || (i > 0 && !(v > value[i - 1]))).Any()
+                ? throw new ChartRefusedException("The values contour lines are drawn at are finite numbers, one at least, each above the one before it.")
+                : [.. value];
     }
 
     /// <summary>The vertical scale as drawn: <see cref="ZScale"/>, unless a value or the <see cref="Centre"/> cannot lie on it.</summary>

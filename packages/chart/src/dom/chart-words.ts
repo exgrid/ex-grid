@@ -211,6 +211,8 @@ export const chartWordIds = Object.freeze({
     stylesheetNotice: 'exchart.notice.stylesheet',
     /** A 3D surface's button that returns its view (ADR-0274): `Reset view`. */
     resetView: 'exchart.surface.reset-view',
+    /** A 3D surface's button that shows it flat, and what its box is then announced as (ADR-0948): `Contour map`. */
+    contourMap: 'exchart.surface.contour-map',
     /** A surface's name where it has no title: `Surface`. */
     surface: 'exchart.surface',
     /** A surface's table's caption where it has no title: `Surface data`. */
@@ -331,6 +333,7 @@ const english: Readonly<Record<string, string>> = {
     'exchart.tooltip.more-events': 'and {0} more events',
     'exchart.notice.stylesheet': 'This page holds another version\'s stylesheet. Reload the page.',
     'exchart.surface.reset-view': 'Reset view',
+    'exchart.surface.contour-map': 'Contour map',
     'exchart.surface': 'Surface',
     'exchart.surface.data': 'Surface data',
     'exchart.surface.role': '3D surface',
@@ -445,6 +448,7 @@ const japanese: Readonly<Record<string, string>> = {
     'exchart.tooltip.more-events': 'ほか {0} 件の出来事',
     'exchart.notice.stylesheet': 'このページには別のバージョンのスタイルシートがあります。ページを再読み込みしてください。',
     'exchart.surface.reset-view': '表示をリセット',
+    'exchart.surface.contour-map': '等高線図',
     'exchart.surface': 'サーフェス',
     'exchart.surface.data': 'サーフェスのデータ',
     'exchart.surface.role': '3D サーフェス',

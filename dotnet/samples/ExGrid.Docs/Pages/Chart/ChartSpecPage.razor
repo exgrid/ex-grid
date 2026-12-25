@@ -388,10 +388,12 @@
             shows them, as a tenor axis needs; numbers and dates are placed in order. Rows that form no grid are
             refused, never interpolated onto one. With <code>key</code> and a <code>triangles</code> table naming
             three nodes a row, it is drawn on the Consumer's own triangles instead (ADR-0311). It takes the
-            colours' <code>centre</code> (ADR-0310), each axis' scale (ADR-0312), and the <code>method</code> a
+            colours' <code>centre</code> (ADR-0310), <code>"flat": true</code> to be seen as a
+            <a href="exchart/surface#read-from-above-as-a-contour-map">contour map</a> first, with <code>"contours"</code> for the values its
+            lines are drawn at (ADR-0948), each axis' scale (ADR-0312), and the <code>method</code> a
             capability interpolated with, which the surface says. <code>ChartSpecReading.Surface</code> holds it, for
             <code>ExSurface</code> to draw; its <code>Definition</code> throws, since there is no chart of series. The
-            "A 3D surface" button above loads one. A Board does not yet take a surface as a view, and says so by its
+            "A 3D surface" and "A contour map" buttons above load one each. A Board does not yet take a surface as a view, and says so by its
             path.
         </p>
         <p>

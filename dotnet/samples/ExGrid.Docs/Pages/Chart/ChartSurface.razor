@@ -58,6 +58,30 @@
         <DocsExample Builtin="typeof(SurfaceCentre)" Mud="typeof(SurfaceCentreMud)" Files="@(["Examples/Chart/SurfaceShapes.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="Read from above as a contour map">
+        <p>
+            A turned surface shows its shape. Where a book begins to lose money, or which strikes stand above 12%, is a
+            question about one value, and is read from straight above: a line runs through every place that has that value,
+            with the value written on it, over bands of colour. "Contour map" in the toolbar turns any surface to it and
+            back. <code>Flat = true</code> on the <code>SurfaceDefinition</code> shows it so first, and
+            <code>SurfaceView.Flat</code> says which of the two the viewer chose, beside the turn and the zoom.
+        </p>
+        <p>
+            The lines stand at round values, nine bands at most, and the colour bar beside the map shows each band as high
+            as the values it holds. With a <code>Centre</code> they are counted from it, alike on both sides, and its own line
+            is heavier: below, the first surface's heavy line is where the P&amp;L is nothing. <code>Contours</code> gives your own values instead,
+            as the second surface does. Between the points a line is linear, on a mesh along your own triangles, and is
+            never smoothed; the note under the map says so, a dot marks each value the data hold, and a hole stays a hole.
+        </p>
+        <p>
+            Seen flat, a surface does not turn or zoom, so the wheel scrolls the page. The tooltip, the slice a click
+            draws, the table and the saved files are as they are in 3D. The lines, their values, the dots and the slice take the
+            Visual Token <code>--ex-chart-contour</code>, dark on the bands in either colour scheme, and the light edge round
+            them is <code>--ex-chart-contour-edge</code>.
+        </p>
+        <DocsExample Builtin="typeof(SurfaceContours)" Mud="typeof(SurfaceContoursMud)" Files="@(["Examples/Chart/SurfaceShapes.cs", "Examples/Chart/VolSurface.cs"])" CodeOpen="true" />
+    </DocsSection>
+
     <DocsSection Title="On your own triangles">
         <p>
             Values on a triangle mesh, such as a finite element solution or quotes the application triangulated
@@ -103,9 +127,9 @@
     <DocsSection Title="How it is drawn">
         <p>
             The surface is projected and drawn by the chart's own script while it is turned, because a round
-            trip per frame cannot follow a drag. Blazor renders the toolbar, the tooltip, the slice and the table;
-            the script reports the point under the pointer only when it moves onto another. "View as table" lists
-            every value of the grid, or every node of a mesh.
+            trip per frame cannot follow a drag. The toolbar, the tooltip, the slice and the table are the script's too, and
+            Blazor hears of a view when a turn, a zoom or a pan has ended, and of a slice when one is chosen. "View as
+            table" lists every value of the grid, or every node of a mesh.
         </p>
     </DocsSection>
 </DocsPage>

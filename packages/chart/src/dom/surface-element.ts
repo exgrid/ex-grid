@@ -10,6 +10,7 @@
 // terms. A gesture begun against one surface is ended unreported when another is drawn (spine rule 6).
 import { densityText, type GridDensity } from '@ex-grid/core';
 import type { ChartDefinition } from '../definition';
+import { contourNotes } from '../contours';
 import { roundToDigits } from '../numbers';
 import { defaultSurfaceView, SurfaceDefinition, type SurfaceSlice, type SurfaceView } from '../surface';
 import { surfaceMesh, surfaceSlicePath, surfaceSummary, type SurfaceMesh, type SurfaceMeshPoint } from '../surface-mesh';
@@ -17,6 +18,7 @@ import { tooltipAt } from './chart-drawing';
 import { ChartElement } from './chart-element';
 import { fileName, fileNotes, mediaType, paintPng, save, type ChartFileFormat, type SvgFile } from './chart-files';
 import { chartWord, chartWordIds, type ChartLabel } from './chart-words';
+import { contoursOf, drawContours, type Contours } from './contour-drawing';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
 import { clamp, drawSurface, sliceAxisAt, type DrawnSurfacePoint, type SurfaceDrawing } from './surface-drawing';
 import { n } from './svg-markup';
@@ -40,7 +42,7 @@ export interface SurfaceOptions {
     readonly description?: string;
     /** The view, taken back from `onViewChanged`; `null` or not given is the default view. */
     readonly view?: SurfaceView | null;
-    /** Raised when the user ends a turn, a zoom or a pan, with the view it left (ADR-0272). */
+    /** Raised when the user ends a turn, a zoom or a pan, or turns to the contour map or from it, with the view it left (ADR-0272). */
     readonly onViewChanged?: (view: SurfaceView) => void;
     /** The slice drawn beside the surface, taken back from `onSliceChanged`; `null` or not given draws none. */
     readonly slice?: SurfaceSlice | null;
@@ -92,7 +94,7 @@ function turn(degrees: number): number {
 }
 
 const sameView = (a: SurfaceView, b: SurfaceView): boolean =>
-    a.yaw === b.yaw && a.pitch === b.pitch && a.zoom === b.zoom && a.panX === b.panX && a.panY === b.panY;
+    a.yaw === b.yaw && a.pitch === b.pitch && a.zoom === b.zoom && a.panX === b.panX && a.panY === b.panY && a.flat === b.flat;
 
 const sameSlice = (a: SurfaceSlice | null, b: SurfaceSlice | null): boolean =>
     a === b || (a !== null && b !== null && a.axis === b.axis && a.value === b.value);
@@ -101,7 +103,7 @@ const sameSlice = (a: SurfaceSlice | null, b: SurfaceSlice | null): boolean =>
 // Razor component rounds it, so a view taken back and raised again is the same view.
 const rounded = (v: SurfaceView): SurfaceView => Object.freeze({
     yaw: roundToDigits(v.yaw, 2), pitch: roundToDigits(v.pitch, 2), zoom: roundToDigits(v.zoom, 4),
-    panX: roundToDigits(v.panX, 4), panY: roundToDigits(v.panY, 4),
+    panX: roundToDigits(v.panX, 4), panY: roundToDigits(v.panY, 4), ...(v.flat === undefined ? {} : { flat: v.flat }),
 });
 
 const sameTakenView = (a: SurfaceView | null, b: SurfaceView | null): boolean =>
@@ -129,6 +131,9 @@ export class SurfaceElement {
     // The mesh and what it was built from.
     #builtFrom: readonly unknown[] = [];
     #mesh: SurfaceMesh | undefined;
+    // Its contours, once it is seen flat, and whether its points then stand too close together to be marked (ADR-0948).
+    #contours: Contours | undefined;
+    #crowded = false;
     #summary = '';
     #version = 0;
     #slicePath: readonly (readonly SurfaceMeshPoint[])[] | null = null;
@@ -147,6 +152,7 @@ export class SurfaceElement {
     readonly #notice: HTMLDivElement;
     readonly #toolbar: HTMLDivElement;
     readonly #reset: HTMLButtonElement;
+    readonly #flatToggle: HTMLButtonElement;
     readonly #tableToggle: HTMLButtonElement;
     readonly #downloads: HTMLSpanElement;
     readonly #svgButton: HTMLButtonElement;
@@ -182,6 +188,7 @@ export class SurfaceElement {
         this.#toolbar.className = 'ex-chart-toolbar';
         this.#toolbar.setAttribute('role', 'toolbar');
         this.#reset = toolbarButton('ex-chart-surface-reset');
+        this.#flatToggle = toolbarButton('ex-chart-surface-flat');
         this.#tableToggle = toolbarButton('ex-chart-table-toggle');
         this.#downloads = document.createElement('span');
         this.#downloads.className = 'ex-chart-downloads';
@@ -189,7 +196,7 @@ export class SurfaceElement {
         this.#svgButton = toolbarButton('ex-chart-download-svg');
         this.#pngButton = toolbarButton('ex-chart-download-png');
         this.#downloads.append(this.#svgButton, this.#pngButton);
-        this.#toolbar.append(this.#reset, this.#tableToggle, this.#downloads);
+        this.#toolbar.append(this.#flatToggle, this.#reset, this.#tableToggle, this.#downloads);
         this.#row = document.createElement('div');
         this.#row.className = 'ex-chart-surface-row';
         this.#stage = document.createElement('div');
@@ -396,6 +403,11 @@ export class SurfaceElement {
         return density;
     }
 
+    get #flat(): boolean {
+        const { flat = this.#definition.flat } = this.#view;
+        return flat;
+    }
+
     get #definition(): SurfaceDefinition {
         return this.#options.definition;
     }
@@ -412,13 +424,18 @@ export class SurfaceElement {
 
     #rebuild(): void {
         const o = this.#options;
-        const builtFrom = [o.definition, this.#width, this.#height, o.title, o.description];
+        const flat = this.#flat;
+        const builtFrom = [o.definition, this.#width, this.#height, o.title, o.description, flat];
         if (!builtFrom.every((v, i) => v === this.#builtFrom[i])) {
             if (this.#builtFrom[0] !== o.definition || this.#mesh === undefined) {
                 this.#mesh = surfaceMesh(o.definition);
+                this.#contours = undefined;
+            }
+            if (flat && this.#contours === undefined) {
+                this.#contours = contoursOf(o.definition, this.#mesh);
             }
             this.#builtFrom = builtFrom;
-            this.#summary = surfaceSummary(o.definition, o.title, o.description);
+            this.#summary = surfaceSummary(o.definition, o.title, o.description, flat);
             // A gesture begun against another surface ends unreported, and the point read on it is gone.
             this.#version += 1;
             this.#drag = null;
@@ -455,12 +472,20 @@ export class SurfaceElement {
             throw new Error('Internal: the surface is drawn before its mesh is built.');
         }
         const density = this.#density;
-        const from = [mesh, this.#view, this.#slicePath, this.#width, this.#height, density];
+        const contours = this.#flat ? this.#contours : undefined;
+        const from = [mesh, contours === undefined ? this.#view : contours, this.#slicePath, this.#width, this.#height, density];
         if (this.#drawing !== null && from.every((v, i) => v === this.#drawnFrom[i])) {
             return;
         }
         this.#drawnFrom = from;
-        const drawing = drawSurface(mesh, this.#view, this.#slicePath, this.#width, this.#height, densityText(density));
+        let drawing: SurfaceDrawing;
+        if (contours === undefined) {
+            drawing = drawSurface(mesh, this.#view, this.#slicePath, this.#width, this.#height, densityText(density));
+        } else {
+            const flat = drawContours(mesh, contours, this.#slicePath, this.#width, this.#height, densityText(density));
+            this.#crowded = flat.crowded;
+            drawing = flat;
+        }
         this.#drawing = drawing;
         const svg = this.#svg;
         svg.setAttribute('width', n(this.#width));
@@ -526,6 +551,10 @@ export class SurfaceElement {
                 return;
             }
             drag.moved = true;
+            // Seen flat there is nothing to turn: a press that moves is no click, and moves nothing.
+            if (this.#flat) {
+                return;
+            }
             if (drag.pan) {
                 this.#view = { ...drag.view, panX: drag.view.panX + dx / this.#width, panY: drag.view.panY + dy / this.#height };
             } else {
@@ -594,7 +623,7 @@ export class SurfaceElement {
     }
 
     #onKey(event: KeyboardEvent): void {
-        if (event.altKey || event.ctrlKey || event.metaKey) {
+        if (event.altKey || event.ctrlKey || event.metaKey || this.#flat) {
             return;
         }
         const step = arrowStep(event.key);
@@ -619,7 +648,7 @@ export class SurfaceElement {
     }
 
     #onWheel(event: WheelEvent): void {
-        if (event.deltaY === 0) {
+        if (event.deltaY === 0 || this.#flat) {
             return;
         }
         event.preventDefault();
@@ -632,9 +661,9 @@ export class SurfaceElement {
         this.#raiseView();
     }
 
-    // The right button pans, so it opens no menu over the drawing.
+    // The right button pans, so it opens no menu over the drawing; seen flat there is nothing to pan.
     #onMenu(event: MouseEvent): void {
-        if (this.#own(event)) {
+        if (this.#own(event) && !this.#flat) {
             event.preventDefault();
         }
     }
@@ -661,13 +690,10 @@ export class SurfaceElement {
         }
         const button = target.closest('button');
         if (button === this.#reset) {
-            this.#view = defaultSurfaceView;
-            this.#held = defaultSurfaceView;
-            this.#raised = [defaultSurfaceView];
-            this.#drag = null;
-            this.#tip = null;
-            this.#paint();
-            this.#options.onViewChanged?.(defaultSurfaceView);
+            this.#show(this.#definition.flat ? rounded({ ...defaultSurfaceView, flat: false }) : defaultSurfaceView);
+        } else if (button === this.#flatToggle) {
+            // The turn it had waits for it.
+            this.#show(rounded({ ...this.#view, flat: !this.#flat }));
         } else if (button === this.#tableToggle) {
             this.#tableOpen = !this.#tableOpen;
             this.#paint();
@@ -676,6 +702,18 @@ export class SurfaceElement {
         } else if (button === this.#pngButton) {
             void this.download('png');
         }
+    }
+
+    // A view a button shows, whole, and raised.
+    #show(view: SurfaceView): void {
+        this.#view = view;
+        this.#held = view;
+        this.#raised = [view];
+        this.#drag = null;
+        this.#tip = null;
+        this.#rebuild();
+        this.#paint();
+        this.#options.onViewChanged?.(view);
     }
 
     // ---- Painting ----
@@ -689,7 +727,10 @@ export class SurfaceElement {
         const size = `width:${n(this.#width)}px;height:${n(this.#height)}px`;
         this.#stage.style.cssText = size;
         this.#box.style.cssText = size;
-        this.#box.setAttribute('aria-roledescription', this.#word(chartWordIds.surfaceRole));
+        this.#box.setAttribute('aria-roledescription', this.#word(this.#flat ? chartWordIds.contourMap : chartWordIds.surfaceRole));
+        this.#box.classList.toggle('ex-chart-surface-box-flat', this.#flat);
+        // Flat, it takes no key.
+        this.#box.tabIndex = this.#flat ? -1 : 0;
         this.#box.setAttribute('aria-label', this.#summary);
         this.#paintToolbar();
         this.#redraw();
@@ -704,7 +745,10 @@ export class SurfaceElement {
         const { title } = this.#options;
         this.#toolbar.setAttribute('aria-label', blank(title) ? this.#word(chartWordIds.surface) : title);
         setText(this.#reset, this.#word(chartWordIds.resetView));
-        this.#reset.disabled = sameView(this.#held, defaultSurfaceView);
+        const { flat: _, ...held } = this.#held;
+        this.#reset.disabled = this.#flat || sameView(held, defaultSurfaceView);
+        setText(this.#flatToggle, this.#word(chartWordIds.contourMap));
+        this.#flatToggle.setAttribute('aria-pressed', this.#flat ? 'true' : 'false');
         setText(this.#tableToggle, this.#word(chartWordIds.table));
         this.#tableToggle.setAttribute('aria-expanded', this.#tableOpen ? 'true' : 'false');
         this.#downloads.setAttribute('aria-label', this.#word(chartWordIds.downloads));
@@ -806,7 +850,8 @@ export class SurfaceElement {
     }
 
     #notesShown(): readonly string[] {
-        return [...this.#definition.allNotes, ...(this.#sliceNote === null ? [] : [this.#sliceNote])];
+        return [...this.#definition.allNotes, ...(this.#flat ? contourNotes(this.#definition) : []),
+            ...(this.#flat && this.#crowded ? ['The points stand too close together to be marked.'] : []), ...(this.#sliceNote === null ? [] : [this.#sliceNote])];
     }
 
     #paintNotes(): void {

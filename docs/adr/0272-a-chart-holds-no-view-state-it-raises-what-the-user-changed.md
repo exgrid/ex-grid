@@ -56,3 +56,6 @@ indices or pixels. So:
 - **The Chart Definition saved with the view**: rejected; a series added to the Consumer's code next
   month would be missing from every saved view, an old chart shown quietly.
 - **Reset on new data**: rejected; the user would narrow the range again every morning.
+
+*(2026-12-25: a surface's view also holds whether it is seen flat, as a Contour Map, or absent for "as the definition says"; turning to it and back is raised and taken back with the turn, the zoom and the pan
+([ADR-0948](0948-a-surface-may-be-read-flat-as-a-contour-map-between-round-values.md)).)*

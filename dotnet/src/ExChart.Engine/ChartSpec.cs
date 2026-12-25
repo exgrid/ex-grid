@@ -195,7 +195,7 @@ public static class ChartSpec
     internal static readonly string[] RootKeys = ["version", "title", "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "surface", "notes"];
     internal static readonly string[] HeatMapKeys = ["centre", "title"];
     internal static readonly string[] SurfaceKeys =
-        ["data", "x", "y", "z", "xTitle", "yTitle", "zTitle", "xScale", "yScale", "zScale", "centre", "method", "interpolated", "key", "triangles",
+        ["data", "x", "y", "z", "xTitle", "yTitle", "zTitle", "xScale", "yScale", "zScale", "centre", "flat", "contours", "method", "interpolated", "key", "triangles",
          "xFormat", "yFormat", "zFormat"];
     internal static readonly string[] TriangleKeys = ["data", "a", "b", "c"];
     internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed", "down", "format", "groups", "bins", "order", "drill", "periods", "shows", "navigator", "crosshair", "grouped"];
@@ -287,7 +287,8 @@ public static class ChartSpec
         // A surface is said as a screen reader hears it (ADR-0275), with why a scale it asked for is not drawn.
         if (reading.Surface is { } surface)
             return new ChartSpecAnswer(true, string.Join(" ",
-                new[] { SurfaceMesh.Summary(surface, reading.Title, null) }.Concat(surface.AllNotes.Except(surface.Notes).Where(n => !n.StartsWith("Interpolated by", StringComparison.Ordinal)))), reading);
+                new[] { SurfaceMesh.Summary(surface, reading.Title, null) }.Concat(surface.AllNotes.Except(surface.Notes).Where(n => !n.StartsWith("Interpolated by", StringComparison.Ordinal)))
+                    .Concat(surface.Flat ? ContourMap.Notes(surface) : [])), reading);
         var size = metrics ?? new ChartMetrics(800, 400);
         ChartScene scene;
         try
@@ -485,6 +486,8 @@ public static class ChartSpec
                 "yScale": { "enum": ["categories", "proportional", "logarithmic"], "description": "How y values are placed." },
                 "zScale": { "enum": ["proportional", "logarithmic"], "description": "How the values are placed up." },
                 "centre": { "type": "number", "description": "The value the colours diverge from, such as 0 for a P&L; without it they run from the lowest value to the highest." },
+                "flat": { "type": "boolean", "description": "True shows it as a contour map first: a line at each round value over bands of colour, x across and y up, where a value is read more exactly than off a turned surface." },
+                "contours": { "type": "array", "items": { "type": "number" }, "minItems": 1, "description": "The values the contour lines are drawn at, rising, such as a limit; without it round ones." },
                 "method": { "type": "string", "description": "The method the capability interpolated values with, which the chart says; never one the chart applies." },
                 "interpolated": { "type": "string", "description": "A grid's column of true where a value was interpolated by the method; without it every value is." },
                 "key": { "type": "string", "description": "A mesh's column of node keys, which its triangles name." },
@@ -1907,6 +1910,16 @@ public static class ChartSpec
                     throw Refuse($"{path}.centre", $"{path}.centre is a finite number.");
                 centre = mid;
             }
+            var flat = Bool(s, "flat", path) == true;
+            double[]? contours = null;
+            if (s.TryGetProperty("contours", out var contoursElement))
+            {
+                contours = contoursElement.ValueKind == JsonValueKind.Array && contoursElement.GetArrayLength() > 0
+                    && contoursElement.EnumerateArray().All(l => l.ValueKind == JsonValueKind.Number && l.TryGetDouble(out var at) && double.IsFinite(at))
+                    ? [.. contoursElement.EnumerateArray().Select(l => l.GetDouble())] : [];
+                if (contours.Length == 0 || contours.Skip(1).Zip(contours, (l, before) => l <= before).Any(falls => falls))
+                    throw Refuse($"{path}.contours", $"{path}.contours is a list of the numbers contour lines are drawn at, one at least, each above the one before it.");
+            }
             var method = String(s, "method", path);
             var (xFormat, yFormat, zFormat) = (String(s, "xFormat", path), String(s, "yFormat", path), String(s, "zFormat", path));
             if (ChartCodes.Read(zFormat) is ({ } zCode, var zRead, var zRefusal))
@@ -2000,7 +2013,7 @@ public static class ChartSpec
                 surface = Defined(path, () => new SurfaceDefinition(xAxis, yAxis, grid, zTitle, null, method,
                     interpolated is null ? null : marked.Select(m => (IReadOnlyList<bool>)m).ToArray(), notes) { ZFormatCode = zFormat });
             }
-            return Defined(path, () => surface with { ZScale = zScale, Centre = centre });
+            return Defined(path, () => surface with { ZScale = zScale, Centre = centre, Flat = flat, Contours = contours });
         }
 
         // A grid axis' values, each row's value among them: numbers and dates in order, labels as the data

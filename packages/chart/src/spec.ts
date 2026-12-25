@@ -267,7 +267,7 @@ export const chartSpecVersion = 1;
 const rootKeys = ['version', 'title', 'axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'surface', 'notes'];
 const heatMapKeys = ['centre', 'title'];
 const surfaceKeys = [
-    'data', 'x', 'y', 'z', 'xTitle', 'yTitle', 'zTitle', 'xScale', 'yScale', 'zScale', 'centre', 'method', 'interpolated', 'key', 'triangles',
+    'data', 'x', 'y', 'z', 'xTitle', 'yTitle', 'zTitle', 'xScale', 'yScale', 'zScale', 'centre', 'flat', 'contours', 'method', 'interpolated', 'key', 'triangles',
     'xFormat', 'yFormat', 'zFormat',
 ];
 const triangleKeys = ['data', 'a', 'b', 'c'];
@@ -1118,6 +1118,13 @@ class Reader {
             }
             centre = centreElement.double;
         }
+        const flat = optionalBool(s, 'flat', path) === true;
+        const contoursElement = jsonMember(s, 'contours');
+        const contours = contoursElement === undefined ? undefined
+            : Array.isArray(contoursElement) ? contoursElement.map(l => (l instanceof JsonNumber && Number.isFinite(l.double) ? l.double : NaN)) : [];
+        if (contours !== undefined && (contours.length === 0 || !contours.every((l, i) => Number.isFinite(l) && (i === 0 || l > elementAt(contours, i - 1))))) {
+            throw refuse(`${path}.contours`, `${path}.contours is a list of the numbers contour lines are drawn at, one at least, each above the one before it.`);
+        }
         const method = optionalString(s, 'method', path);
         const xFormat = optionalString(s, 'xFormat', path);
         const yFormat = optionalString(s, 'yFormat', path);
@@ -1128,7 +1135,7 @@ class Reader {
         for (let r = 0; r < rows; r++) {
             zs.push(valueOf(cell(table, z, r, handle), `${path}.z`, handle, r));
         }
-        const scaled = { zScale, ...(centre === undefined ? {} : { centre }), ...(zFormat === undefined ? {} : { zFormatCode: zFormat }) };
+        const scaled = { zScale, ...(centre === undefined ? {} : { centre }), flat, ...(contours === undefined ? {} : { contours }), ...(zFormat === undefined ? {} : { zFormatCode: zFormat }) };
 
         let surface: SurfaceDefinition;
         const trianglesElement = jsonMember(s, 'triangles');
