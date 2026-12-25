@@ -465,6 +465,8 @@ public static class PivotWords
         ["delete-report"] = "Delete “{0}”",
         ["no-saved-reports"] = "No saved reports",
         ["report-not-opened"] = "“{0}” cannot be opened: the data has no field “{1}”.",
+        ["column-labels"] = "Column Labels",
+        ["select-field"] = "Select field",
         ["refresh"] = "Refresh",
         ["field-list-toggle"] = "Field List",
 
@@ -842,6 +844,8 @@ public static class PivotWords
         ["delete-report"] = "「{0}」を削除",
         ["no-saved-reports"] = "保存したレポートはありません",
         ["report-not-opened"] = "「{0}」を開けません。データにフィールド「{1}」がありません。",
+        ["column-labels"] = "列ラベル",
+        ["select-field"] = "フィールドの選択",
         ["refresh"] = "更新",
         ["field-list-toggle"] = "フィールド リスト",
 

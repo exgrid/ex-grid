@@ -269,7 +269,8 @@
         </ul>
         <p>
             ExPivot never sorts or filters the report grid itself: a header click selects the column, and the
-            grid's column menu is left out. Item order, Hidden Items, Label Filters and Value Filters belong to the layout.
+            grid's column menu is left out; <a href="expivot/layout#dropdowns-on-the-report-s-headers">the dropdowns on its headers</a>
+            are the pivot's own. Item order, Hidden Items, Label Filters and Value Filters belong to the layout.
         </p>
         <DocsExample Builtin="typeof(ItemsAndOrder)" Mud="typeof(ItemsAndOrderMud)" Files="@(["Examples/Pivot/Sales.cs"])">
             Regions collapsed except Europe, countries ordered by revenue, and Direct sales hidden.
@@ -277,6 +278,43 @@
         <DocsExample Builtin="typeof(YearsAcross)" Mud="typeof(YearsAcrossMud)" Files="@(["Examples/Pivot/Sales.cs"])">
             Years across the columns: 2025 is collapsed to its total. Press the <code>+</code> beside it to show its
             quarters, or the <code>−</code> beside 2026 to put them away.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="Dropdowns on the report's headers">
+        <p>
+            <strong>Row Labels ▾</strong> and <strong>Column Labels ▾</strong> sort and filter from the report itself, as Excel's
+            do, whether the Field List is shown or not.
+        </p>
+        <ul>
+            <li>
+                <strong>The commands are those of the field's own menu</strong> that sort and filter: Sort A to Z and Z to A, Clear
+                Filter, Label, Date and Value Filters, Top 10 and <em>Filter…</em>.
+            </li>
+            <li>
+                <strong>Several fields share one button in the compact form.</strong> <em>Select field</em> at the top of its menu
+                says which one the commands are for. In the outline and tabular forms each row field has a button on its own
+                header.
+            </li>
+            <li>
+                <strong>The column fields' button</strong> stands over the labels, so it stays in sight as the report scrolls
+                sideways.
+            </li>
+            <li>
+                <strong>The button says what is on</strong>: a funnel while one of its fields carries a filter, an arrow for a
+                descending order or one by a Value Field.
+            </li>
+            <li>
+                <strong><kbd>Alt</kbd>+<kbd>↓</kbd> on a label</strong> opens its header's menu. The column fields' has no key: use
+                the Field List or the Context Menu.
+            </li>
+        </ul>
+        <p>
+            <code>ShowHeaderDropdowns="false"</code> (<code>showHeaderDropdowns={false}</code>) takes them away, and the header row
+            Column Labels stands in.
+        </p>
+        <DocsExample Builtin="typeof(HeaderDropdowns)" Mud="typeof(HeaderDropdownsMud)" Files="@(["Examples/Pivot/Sales.cs"])">
+            The Field List is hidden. Press <em>Row Labels ▾</em>, choose Country, and sort it Z to A or filter it.
         </DocsExample>
     </DocsSection>
 

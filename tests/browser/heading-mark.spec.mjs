@@ -428,7 +428,8 @@ for (const [chrome, mode] of CHROMES) {
         const rows = report.locator('.ex-viewport .ex-row');
         await expect(rows.first()).toBeVisible({ timeout: 30_000 });
         await expect.poll(() => page.locator('.ex-pivot').evaluate((p) => getComputedStyle(p).display)).toBe('flex');
-        const header = (column) => report.locator(`.ex-header > .ex-header-cell[aria-colindex="${column + 1}"]`);
+        // Under the spacer beside the column fields' caption (ADR-0912) the leaf headers stand in a row of their own.
+        const header = (column) => report.locator(`.ex-header .ex-header-cell[aria-colindex="${column + 1}"]`);
 
         // Row 1's first value: column 1, beside the pinned labels in column 0.
         await pressAt(rows.nth(1).locator('[role=gridcell]').nth(1));

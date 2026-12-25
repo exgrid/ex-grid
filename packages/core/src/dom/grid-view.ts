@@ -133,6 +133,7 @@ import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
 import { barElements, iconElement, markElement } from './cell-drawing';
 import { CellPaint, type CellPaintOptions, type GridCellButton } from './cell-paint';
 import { GroupPanel, groupPanelDeclarations, groupedWith, type GroupPanelDeclarations, type GroupPanelOptions } from './group-panel';
+import { checkedHeaderButton, type GridHeaderBox, type GridHeaderButton, type GridHeaderButtonPress, type GridHeaderPlace } from './header-button';
 import { FormulaBar, formulaBarDeclarations, type FormulaBarDeclarations, type FormulaBarHooks, type FormulaBarOptions } from './formula-bar';
 import type { ColumnType } from '../query/columns';
 import { checkedAppearance, RowAppearances, type CellDrawing, type RowAppearance } from '../paint/row-appearances';
@@ -522,6 +523,19 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
      * stands the Consumer's popover under the cell.
      */
     readonly onCellButtonPress?: (press: GridCellButtonPress<Row>) => void;
+    /**
+     * A header's Header Button (ADR-0911), or `undefined` for none: asked for each column painted in the header and for each
+     * Header Group with an `id`. It stands at the header's right; a column's stands in the place of the column menu's ▾,
+     * and its room is charged to an Auto width. Its press reaches `onHeaderButtonPress`. Its identity is the change
+     * signal: hand a new function when the buttons, or what they show, change.
+     */
+    readonly headerButton?: (place: GridHeaderPlace) => GridHeaderButton | undefined;
+    /**
+     * Hears a Header Button pressed (ADR-0911): a press on it, a click a script makes on it, a tap, or Alt+↓ on a cell of
+     * its column that carries no Cell Button. It neither sorts nor selects, and moves no keyboard: what it opens is the
+     * Consumer's, placed from the box the press hands it.
+     */
+    readonly onHeaderButtonPress?: (press: GridHeaderButtonPress) => void;
     /**
      * Who holds the Row Marks of the Mark Column (ADR-0043): answers whether a row is marked, counts the marks,
      * and takes each marking gesture. Needed when a Mark Column is declared over `rows`, or over a `source` that
@@ -1343,6 +1357,8 @@ interface Taken<Row> {
     readonly onRefused: ((refusal: GridRefusal<Row>) => void) | undefined;
     readonly onAction: ((event: GridActionEvent<Row>) => void) | undefined;
     readonly onCellButtonPress: ((press: GridCellButtonPress<Row>) => void) | undefined;
+    readonly headerButton: ((place: GridHeaderPlace) => GridHeaderButton | undefined) | undefined;
+    readonly onHeaderButtonPress: ((press: GridHeaderButtonPress) => void) | undefined;
     /** Who holds the marks of the Mark Column, while one is declared. */
     readonly marks: RowMarks<Row> | undefined;
     readonly onPaste: ((intent: GridPasteIntent) => void | PromiseLike<void>) | undefined;
@@ -2230,6 +2246,12 @@ export class GridView<Row> {
     #onRefused: ((refusal: GridRefusal<Row>) => void) | undefined;
     #onAction: ((event: GridActionEvent<Row>) => void) | undefined;
     #onCellButtonPress: ((press: GridCellButtonPress<Row>) => void) | undefined;
+    #headerButton: ((place: GridHeaderPlace) => GridHeaderButton | undefined) | undefined;
+    #onHeaderButtonPress: ((press: GridHeaderButtonPress) => void) | undefined;
+    // The Header Buttons painted now, and where each stands (ADR-0911): the columns', made with the header's cells, and the
+    // Header Groups', made with the tiers.
+    #headerButtons = new Map<Element, GridHeaderPlace>();
+    #groupButtons = new Map<Element, GridHeaderPlace>();
     // Interactive over the core's own actions (ADR-0037): the cell Space entered and the action chosen in it.
     // The keyboard never leaves the root; this is what the arrows move, what Space fires and what the row
     // paints. Valid only while the Focus is still that cell (#interactiveChoice).
@@ -2484,6 +2506,7 @@ export class GridView<Row> {
     // held, as one string to compare, as the painted header keeps them.
     #chargedHeaders: {
         readonly columns: readonly ResolvedColumn<Row>[]; readonly metrics: GridMetrics; readonly hideColumnMenu: boolean;
+        readonly headerButton: ((place: GridHeaderPlace) => GridHeaderButton | undefined) | undefined;
         readonly display: GridHeaderDisplay; readonly filtered: string;
     } | undefined;
     #measuredWindow: readonly Row[] | undefined;
@@ -2504,6 +2527,8 @@ export class GridView<Row> {
         /** The header's display (ADR-0500), and the columns the Filter holds a spec for, which their headers mark
          * under either display (ADR-0501). */
         readonly display: GridHeaderDisplay; readonly filtered: string;
+        /** The Header Buttons' declaration (ADR-0911). */
+        readonly headerButton: ((place: GridHeaderPlace) => GridHeaderButton | undefined) | undefined;
         /** The commandLabel the header's controls were named through: a ▾ and a group's toggle (ADR-0370 section 10). */
         readonly labels: ((id: string) => string | undefined) | undefined;
     } | undefined;
@@ -2516,6 +2541,8 @@ export class GridView<Row> {
         readonly groups: readonly { readonly element: HTMLElement; readonly id: string }[];
         /** The commandLabel the toggles' names were worded through (ADR-0400 section 8). */
         readonly labels: ((id: string) => string | undefined) | undefined;
+        /** The declaration their Header Buttons were made from (ADR-0911). */
+        readonly headerButton: ((place: GridHeaderPlace) => GridHeaderButton | undefined) | undefined;
     } | undefined;
     // The header cells as painted, each with its class before the Heading Mark's, and the mark's runs and
     // rectangles (ADR-0008, 2026-10-13): made once per Selection and extent, and the rectangles once per
@@ -3455,11 +3482,11 @@ export class GridView<Row> {
             throw new RangeError(`pinnedColumnCount is a whole number of at least 0, not ${pinnedColumnCount}.`);
         }
         const {
-            onSelectionChanged, onRefused, onAction, onCellButtonPress, onPaste, pasteMaySpill, onClear, onUndo, onRedo, onEdit, onEditingChanged, onEditDiscarded, onEditNotOpened,
-            onOverwriteNotice, onCellDoubleClick, onLeave, onColumnWidthChanged, onComputedColumnChanged, onColumnOrderChanged, contextCommands, commandLabel, hideCopyWithHeaders,
+            onSelectionChanged, onRefused, onAction, onCellButtonPress, headerButton, onHeaderButtonPress, onPaste, pasteMaySpill, onClear, onUndo, onRedo, onEdit, onEditingChanged,
+            onEditDiscarded, onEditNotOpened, onOverwriteNotice, onCellDoubleClick, onLeave, onColumnWidthChanged, onComputedColumnChanged, onColumnOrderChanged, contextCommands, commandLabel, hideCopyWithHeaders,
             hideColumnMenu, onColumnHidden, onPinnedCountChanged, onParentWithoutHeight,
         }: {
-            readonly onSelectionChanged?: unknown; readonly onRefused?: unknown; readonly onAction?: unknown; readonly onCellButtonPress?: unknown; readonly onPaste?: unknown;
+            readonly onSelectionChanged?: unknown; readonly onRefused?: unknown; readonly onAction?: unknown; readonly onCellButtonPress?: unknown; readonly onPaste?: unknown; readonly headerButton?: unknown; readonly onHeaderButtonPress?: unknown;
             readonly pasteMaySpill?: unknown;
             readonly onClear?: unknown; readonly onUndo?: unknown; readonly onRedo?: unknown;
             readonly onEdit?: unknown; readonly onEditingChanged?: unknown; readonly onEditDiscarded?: unknown; readonly onEditNotOpened?: unknown;
@@ -3480,6 +3507,12 @@ export class GridView<Row> {
         }
         if (onCellButtonPress !== undefined && typeof onCellButtonPress !== 'function') {
             throw new TypeError('onCellButtonPress is a function of the Cell Button pressed (ADR-0734).');
+        }
+        if (headerButton !== undefined && typeof headerButton !== 'function') {
+            throw new TypeError('headerButton is a function of a header\'s place (ADR-0911).');
+        }
+        if (onHeaderButtonPress !== undefined && typeof onHeaderButtonPress !== 'function') {
+            throw new TypeError('onHeaderButtonPress is a function of the Header Button pressed (ADR-0911).');
         }
         if (onPaste !== undefined && typeof onPaste !== 'function') {
             throw new TypeError('onPaste is a function of the paste\'s intent.');
@@ -3710,7 +3743,7 @@ export class GridView<Row> {
             source, own, rows: options.rows, metrics, declared: Object.freeze([...options.columns]), columns, autoWidths, columnsChanged,
             width, height, pinnedCount: pinnedColumnCount, pinnedRows: checkedPinnedRows(options, source), virtualiseColumns, headerGroups, headerLayout,
             onSelectionChanged: options.onSelectionChanged, copyCellCap, copyAnswer: options.copyAnswer, copyAnswerAsync: options.copyAnswerAsync, onRefused: options.onRefused, onAction: options.onAction,
-            onCellButtonPress: options.onCellButtonPress,
+            onCellButtonPress: options.onCellButtonPress, headerButton: options.headerButton, onHeaderButtonPress: options.onHeaderButtonPress,
             marks,
             onPaste: options.onPaste, pasteMaySpill: options.pasteMaySpill === true, pasteByteCap, onClear: options.onClear,
             showFillHandle: options.showFillHandle === true, onFill: options.onFill,
@@ -3927,6 +3960,8 @@ export class GridView<Row> {
         this.#onRefused = taken.onRefused;
         this.#onAction = taken.onAction;
         this.#onCellButtonPress = taken.onCellButtonPress;
+        this.#headerButton = taken.headerButton;
+        this.#onHeaderButtonPress = taken.onHeaderButtonPress;
         this.#rowMarks.bind(taken.marks, taken.rowKind);
         this.#rangeRequestMargin = taken.rangeRequestMargin;
         if (taken.pageSize !== this.#pageSize) {
@@ -4422,7 +4457,7 @@ export class GridView<Row> {
     #headerNeedPx(index: number): number {
         const { column, header } = itemAt(this.#columns, index);
         return this.#metrics.headerRequiredPx({
-            label: header, menuButton: !this.#hideColumnMenu, sortable: column.queryable !== false, display: this.#headerDisplay,
+            label: header, menuButton: !this.#hideColumnMenu || this.#headerButtonAt({ column: column.name }) !== undefined, sortable: column.queryable !== false, display: this.#headerDisplay,
             filtered: this.#filteredColumns().includes(column.name),
         });
     }
@@ -4444,10 +4479,10 @@ export class GridView<Row> {
         const filtered = JSON.stringify(this.#filteredColumns());
         const charged = this.#chargedHeaders;
         if (charged?.columns === this.#columns && charged.metrics === this.#metrics && charged.hideColumnMenu === this.#hideColumnMenu
-            && charged.display === this.#headerDisplay && charged.filtered === filtered) {
+            && charged.display === this.#headerDisplay && charged.filtered === filtered && charged.headerButton === this.#headerButton) {
             return;
         }
-        this.#chargedHeaders = { columns: this.#columns, metrics: this.#metrics, hideColumnMenu: this.#hideColumnMenu, display: this.#headerDisplay, filtered };
+        this.#chargedHeaders = { columns: this.#columns, metrics: this.#metrics, hideColumnMenu: this.#hideColumnMenu, display: this.#headerDisplay, filtered, headerButton: this.#headerButton };
         this.#autoWidths = this.#columns.map(({ spec }, c) => {
             const width = itemAt(this.#autoWidths, c);
             return spec.width.isAuto ? width.underHeader(this.#headerNeedPx(c)) : width;
@@ -5023,6 +5058,16 @@ export class GridView<Row> {
             if (pressed !== undefined) this.#pressCellButton(pressed.pressed, pressed.resolved);
             return;
         }
+        // Alt+↓ presses the Header Button of the Focus's column, where it carries one, as Excel's opens a PivotTable header's
+        // drop-down (ADR-0911): it stands in the column menu's place.
+        if (action.kind === 'openColumnMenu') {
+            const place = this.#headerPlaceAtFocus();
+            if (place !== undefined) {
+                this.#taken(event);
+                if (this.#commitEdit()) this.#pressHeaderButton(place);
+                return;
+            }
+        }
         // Alt+↓ opens the Focus's column menu, on a grid whose headers carry one (ADR-0039). On one whose headers carry
         // none it does nothing, and is taken all the same: left to the browser it scrolls a page of rows by (KB-28).
         if (action.kind === 'openColumnMenu') {
@@ -5400,6 +5445,70 @@ export class GridView<Row> {
                 return true;
             },
         }));
+    }
+
+    // Where the Header Button `element` is stands; none for any other element.
+    #headerButtonPlace(element: Element): GridHeaderPlace | undefined {
+        const place = this.#headerButtons.get(element);
+        return place === undefined ? this.#groupButtons.get(element) : place;
+    }
+
+    // The Header Button at a place, as the Consumer declares it now (ADR-0911).
+    #headerButtonAt(place: GridHeaderPlace): GridHeaderButton | undefined {
+        return checkedHeaderButton(this.#headerButton?.(Object.freeze(place)));
+    }
+
+    // The header of the Focus's column, where it carries a Header Button; none while the header is hidden.
+    #headerPlaceAtFocus(): GridHeaderPlace | undefined {
+        this.#reconcileSelection();
+        const focus = this.#held.selection.focus;
+        if (this.#hideHeader || focus === undefined || focus.column >= this.#columns.length) return undefined;
+        const place = { column: itemAt(this.#columns, focus.column).column.name };
+        return this.#headerButtonAt(place) === undefined ? undefined : place;
+    }
+
+    // A Header Button pressed (ADR-0911): heard for the header as it stands now, or nothing once it has gone or carries none.
+    #pressHeaderButton(place: GridHeaderPlace): void {
+        if (this.#pointedAtNow()) return;
+        const box = this.#headerBoxPx(place);
+        if (box === undefined || this.#headerButtonAt(place) === undefined) return;
+        this.#onHeaderButtonPress?.(Object.freeze({ place: Object.freeze(place), box: Object.freeze(box) }));
+    }
+
+    // A header's box in the grid's box, from the column offsets, the tiers and the scroll the grid holds: nothing is measured.
+    #headerBoxPx(place: GridHeaderPlace): GridHeaderBox | undefined {
+        const geometry = this.#styles.geometry;
+        if (geometry.count !== this.#columns.length) return undefined;
+        const tierPx = this.#metrics.headerHeightPx;
+        const layout = this.#headerLayout;
+        if (place.group !== undefined) {
+            const group = layout.groups.find(candidate => candidate.group.id === place.group);
+            if (group === undefined) return undefined;
+            const last = group.firstColumn + group.memberCount - 1;
+            const topPx = (layout.tierCount - group.topTier) * tierPx;
+            return {
+                leftPx: this.#cellLeftPx(group.firstColumn), rightPx: this.#cellLeftPx(last) + geometry.widthPxOf(last), topPx, bottomPx: topPx + (group.tierSpan * tierPx),
+            };
+        }
+        const at = this.#columns.findIndex(({ column }) => column.name === place.column);
+        if (at < 0) return undefined;
+        const leftPx = this.#cellLeftPx(at);
+        const bottomPx = this.#bandHeightPx;
+        return { leftPx, rightPx: leftPx + geometry.widthPxOf(at), topPx: bottomPx - (layout.tierCount > 0 ? layout.leafTierSpanOf(at) * tierPx : bottomPx), bottomPx };
+    }
+
+    // A Header Button (ADR-0911): the Cell Button's look (ADR-0734), at a header's right, pressed and never reached by Tab.
+    #headerButtonElement({ label, filtered, sorted, expanded }: GridHeaderButton): HTMLElement {
+        const button = this.#root.ownerDocument.createElement('button');
+        button.type = 'button';
+        button.className = 'ex-cell-button ex-header-button';
+        button.tabIndex = -1;
+        button.setAttribute('aria-label', label);
+        button.setAttribute('aria-expanded', String(expanded === true));
+        if (filtered === true) button.setAttribute('data-ex-filtered', '');
+        if (sorted !== undefined) button.setAttribute('data-ex-sorted', sorted);
+        button.setAttribute('data-ex-claims', 'click');
+        return button;
     }
 
     // The Focus's row, where its cell carries a Cell Button (ADR-0734 section 4): none over a row not in hand.
@@ -12893,7 +13002,8 @@ export class GridView<Row> {
         // A press on a ▾ is the button's: its click opens the menu, and it neither sorts nor drags. It never takes
         // the keyboard itself: an edit the click cannot commit keeps it in the editor (ADR-0034), and a menu the
         // click opens takes it from where it is.
-        if (isA(event.target, 'Element') && (this.#menuButtons.has(event.target) || this.#groupToggles.has(event.target))) {
+        if (isA(event.target, 'Element') && (this.#menuButtons.has(event.target) || this.#groupToggles.has(event.target)
+            || this.#headerButtonPlace(event.target) !== undefined)) {
             event.preventDefault();
             return;
         }
@@ -12971,6 +13081,12 @@ export class GridView<Row> {
         const menu = isA(event.target, 'Element') ? this.#menuButtons.get(event.target) : undefined;
         if (menu !== undefined && event.button === 0) {
             this.#toggleColumnMenu(menu);
+            return;
+        }
+        // A Header Button carries its header's place (ADR-0911), and an open edit is settled first, as by a press on a header.
+        const place = isA(event.target, 'Element') ? this.#headerButtonPlace(event.target) : undefined;
+        if (place !== undefined) {
+            if (event.button === 0 && this.#commitEdit()) this.#pressHeaderButton(place);
             return;
         }
         // A toggle carries its group's id, so a click that lands after the groups changed acts on the group as it
@@ -14723,13 +14839,14 @@ export class GridView<Row> {
         if (painted !== undefined && painted.styles === this.#styles && painted.columns === this.#columns
             && sameRange(painted.scrollable, this.#scrollable) && painted.sorts === sorts && painted.layout === layout
             && painted.tierPx === tierPx && painted.grips === grips && painted.menus === menus && painted.headingStyle === this.#rowHeadingStyle
-            && painted.display === display && painted.filtered === filtered && painted.labels === this.#commandLabel) {
+            && painted.display === display && painted.filtered === filtered && painted.labels === this.#commandLabel
+            && painted.headerButton === this.#headerButton) {
             this.#paintHeadingMarks(false);
             return;
         }
         this.#paintedHeader = {
             styles: this.#styles, columns: this.#columns, scrollable: this.#scrollable, sorts, layout, tierPx, grips, menus,
-            headingStyle: this.#rowHeadingStyle, display, filtered, labels: this.#commandLabel,
+            headingStyle: this.#rowHeadingStyle, display, filtered, labels: this.#commandLabel, headerButton: this.#headerButton,
         };
         // Where the two Headings meet (ADR-0050): held at the left edge as the Row Headings are, and a click there
         // selects all. Paint only: the header's own click reads the offsets.
@@ -14741,6 +14858,7 @@ export class GridView<Row> {
         if (headingStyle !== undefined) writeStyle(this.#cornerBox, headingStyle);
         this.#grips = new Map();
         this.#menuButtons = new Map();
+        this.#headerButtons = new Map();
         const doc = this.#root.ownerDocument;
         const tiered = layout.tierCount > 0;
         const header = this.#header;
@@ -14778,7 +14896,15 @@ export class GridView<Row> {
             cell.textContent = label;
             // The header's checkbox is one element for the grid's life, moved into the cell built anew (ADR-0043).
             if (mark) cell.append(this.#rowMarks.headerBox);
-            if (menus) {
+            const place: GridHeaderPlace = { column: column.name };
+            const declared = this.#headerButtonAt(place);
+            if (declared !== undefined) {
+                const button = this.#headerButtonElement(declared);
+                cell.append(button);
+                // The header's name stays its label, whatever the Consumer calls its button (ADR-0911).
+                cell.setAttribute('aria-label', label);
+                this.#headerButtons.set(button, place);
+            } else if (menus) {
                 // Pressed, never reached by Tab (ADR-0080): a Tab into the grid would otherwise go through every
                 // column's ▾ before the first cell. Alt+↓ opens it by key (ADR-0044).
                 const button = doc.createElement('button');
@@ -14826,15 +14952,16 @@ export class GridView<Row> {
         if (tiered) {
             let tiers = this.#paintedTiers;
             if (tiers === undefined || tiers.styles !== this.#styles || tiers.columns !== this.#columns || tiers.layout !== layout
-                || tiers.tierPx !== tierPx) {
+                || tiers.tierPx !== tierPx || tiers.headerButton !== this.#headerButton) {
                 const groups: { readonly element: HTMLElement; readonly id: string }[] = [];
                 this.#groupToggles = new Map();
+                this.#groupButtons = new Map();
                 const rows = Array.from({ length: layout.tierCount }, (_, headerRow) => this.#tierRow(headerRow, groups));
                 const leaves = doc.createElement('div');
                 leaves.setAttribute('role', 'row');
                 leaves.setAttribute('aria-rowindex', String(layout.tierCount + 1));
                 writeStyle(leaves, 'display: contents');
-                tiers = { styles: this.#styles, columns: this.#columns, layout, tierPx, rows, leaves, groups, labels: this.#commandLabel };
+                tiers = { styles: this.#styles, columns: this.#columns, layout, tierPx, rows, leaves, groups, labels: this.#commandLabel, headerButton: this.#headerButton };
                 this.#paintedTiers = tiers;
                 // Only where the tiers themselves are new: a horizontal scroll paints the leaves alone, and
                 // detaching the tier rows every step would move the band's whole structure (PF-3). The corner comes
@@ -14854,6 +14981,7 @@ export class GridView<Row> {
         } else {
             this.#paintedTiers = undefined;
             this.#groupToggles = new Map();
+            this.#groupButtons = new Map();
             header.replaceChildren(...corner, ...cells);
         }
         this.#headerCells = headerCells;
@@ -14932,6 +15060,14 @@ export class GridView<Row> {
             this.#groupToggles.set(toggle, id);
             // The group's own name is its label: named from its contents it would take the toggle's words in too,
             // "Collapse Leg 1 Leg 1" (ADR-0400 section 8).
+            element.setAttribute('aria-label', group.label);
+        }
+        const place = id === undefined ? undefined : { group: id };
+        const declared = place === undefined ? undefined : this.#headerButtonAt(place);
+        if (place !== undefined && declared !== undefined) {
+            const button = this.#headerButtonElement(declared);
+            element.append(button);
+            this.#groupButtons.set(button, place);
             element.setAttribute('aria-label', group.label);
         }
         if (hiddenMark !== undefined) {

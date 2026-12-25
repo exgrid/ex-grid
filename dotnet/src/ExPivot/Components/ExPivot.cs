@@ -172,6 +172,10 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
     /// cells selected, summed over the whole report in the browser. On unless set off.</summary>
     [Parameter] public bool ShowSelectionSummary { get; set; } = true;
 
+    /// <summary>Whether the report's headers carry the fields' dropdowns (ADR-0912), Excel's "Row Labels ▾" and "Column Labels ▾",
+    /// which sort and filter from the report itself. On unless set off.</summary>
+    [Parameter] public bool ShowHeaderDropdowns { get; set; } = true;
+
     /// <summary>The Selection Summary's figures (ADR-0130); Excel's Average, Count and Sum unless set. The report holds the
     /// figures menu's choice from then on; figures handed here that differ from the ones handed before replace it.</summary>
     [Parameter] public SummaryFigures? SummaryFigures { get; set; }
@@ -692,6 +696,7 @@ public sealed class ExPivot : ComponentBase, IAsyncDisposable
         if (DetailsView is { } detailsView)
             json.WriteString("detailsView", Camel(detailsView));
         json.WriteBoolean("showSelectionSummary", ShowSelectionSummary);
+        json.WriteBoolean("showHeaderDropdowns", ShowHeaderDropdowns);
         if (SummaryFigures is { } figures)
         {
             json.WriteStartArray("summaryFigures");

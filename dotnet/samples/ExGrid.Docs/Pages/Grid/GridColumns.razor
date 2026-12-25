@@ -552,6 +552,33 @@
         </p>
     </DocsSection>
 
+    <DocsSection Title="Header Buttons">
+        <p>
+            A column's header, or a Header Group's, can carry a drop-down of yours. The option
+            <code>headerButton(place)</code> answers a <code>GridHeaderButton</code> or nothing, for a place that is
+            <code>{ column }</code> or <code>{ group }</code>, a Header Group by its <code>id</code>. The button takes what a
+            Cell Button takes, and <code>expanded</code> while what it opens is open. On a column it stands in the place of the
+            column menu's ▾.
+        </p>
+        <p>
+            A click, a tap, a click made by a script, or <kbd>Alt+↓</kbd> on a cell of its column calls
+            <code>onHeaderButtonPress(press)</code> with the <code>place</code> and its <code>box</code>: the header's edges in
+            pixels from the grid's top left corner, so you can stand a menu of your own under it. A press neither sorts nor
+            selects, and leaves the keyboard in the grid. <kbd>Alt+↓</kbd> does not reach a Header Group's button, so offer
+            its commands somewhere else too.
+        </p>
+        <pre class="docs-code"><code>&lt;ExGrid source={source} columns={columns}
+    headerButton={({ column }) =&gt; column === 'status'
+        ? { label: 'Status options', filtered: statusFilter !== undefined, expanded: menu !== undefined }
+        : undefined}
+    onHeaderButtonPress={({ box }) =&gt; setMenu({ left: box.leftPx, top: box.bottomPx })} /&gt;</code></pre>
+        <p>
+            The option is ExGrid for React's, and every Script Core's that draws its own grid: the dropdowns on
+            <a href="expivot/layout#dropdowns-on-the-report-s-headers">an ExPivot report's headers</a> are Header Buttons, under
+            Blazor too. ExGrid's own Blazor component does not take it yet.
+        </p>
+    </DocsSection>
+
     <DocsSection Title="Columns built at run time">
         <p>
             When the data's columns are not known until the program runs, as when an AI has just fetched it or a saved

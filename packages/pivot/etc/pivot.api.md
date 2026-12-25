@@ -676,6 +676,7 @@ export interface PivotViewOptions {
     readonly rowHeight?: number;
     readonly savedReports?: readonly PivotSavedReport[];
     readonly showFieldList?: boolean;
+    readonly showHeaderDropdowns?: boolean;
     readonly showSelectionSummary?: boolean;
     readonly slicing?: PivotSlicing;
     readonly source: PivotSource;

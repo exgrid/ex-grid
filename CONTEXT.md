@@ -1263,6 +1263,12 @@ something said about it. It takes no room from the text and is no button
 ([ADR-0775](./docs/adr/0775-a-consumer-declares-a-mark-in-a-cells-corner-and-the-grid-draws-it.md)).
 _Avoid_: indicator, flag (that is an Edit Verdict), comment mark (a Sheet's **Annotation** is what one of them is for)
 
+**Header Button**:
+A button the Consumer declares for a column's header or a **Header Group**, which the grid draws at the header's right, in
+the column menu's place, and whose press it notifies with where the header stands. What it opens is the Consumer's
+([ADR-0911](./docs/adr/0911-a-consumer-declares-a-header-button-the-grid-draws-it-and-notifies-its-press.md)).
+_Avoid_: column menu (that is the grid's own), filter button
+
 **Template Column**:
 A column whose cell contents the Consumer paints with arbitrary markup. It costs whatever that
 markup costs — the fragment rides inside the row's own boundary rather than adding one per cell

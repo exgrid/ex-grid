@@ -61,7 +61,8 @@ and a server all apply the same ones
 - It offers Remove Field, and Field Settings… or Value Field Settings….
 - **A field in Rows or Columns also carries the commands Excel puts on its dropdown in the report**:
   Sort A to Z, Sort Z to A, Filter…, and Expand and Collapse Entire Field. The report's headers here
-  carry no dropdown (ADR-0059).
+  carry no dropdown (ADR-0059). *(Note, 2026-12-24: they do now, over these same commands,
+  [ADR-0912](./0912-a-reports-headers-carry-excels-dropdowns-over-the-layouts-own-commands.md).)*
 - A field in Filters carries Filter….
 - *(Note, 2026-12-24: a field of numbers or dates in Rows or Columns also carries Group… and Ungroup, as Excel's Context
   Menu does, [ADR-0783](./0783-a-layout-groups-a-field-and-the-source-sorts-its-records-into-the-groups.md) section 4.)*

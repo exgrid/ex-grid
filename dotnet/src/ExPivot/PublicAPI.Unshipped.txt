@@ -183,6 +183,8 @@ ExPivot.Components.ExPivot.PictureAsync(ExPivot.Components.PivotPictureOptions? 
 ExPivot.Components.ExPivot.PrintAsync(ExPivot.Engine.PivotHtmlOptions? options = null) -> System.Threading.Tasks.Task!
 ExPivot.Components.ExPivot.SavedReports.get -> System.Collections.Generic.IReadOnlyList<ExPivot.PivotSavedReport!>?
 ExPivot.Components.ExPivot.SavedReports.set -> void
+ExPivot.Components.ExPivot.ShowHeaderDropdowns.get -> bool
+ExPivot.Components.ExPivot.ShowHeaderDropdowns.set -> void
 ExPivot.Components.ExPivot.Today.get -> System.DateOnly?
 ExPivot.Components.ExPivot.Today.set -> void
 ExPivot.Components.ExPivotFieldList
