@@ -18,7 +18,7 @@ import {
 } from '@ex-grid/core';
 import {
     BorderChange, BorderLine, CellAddress, checkCustomFunctions, CellFill, CellFormatChange, CellRange, ConditionalFormat, Culture, type DataValidation, Entry, NumberFormat, FormulaSyntaxError, IconSet, RepeatedKeyError, SheetEdit, SheetRefusedError, SheetSize, Value, whyNotADefinedName, Workbook,
-    Sheet, SheetRefusal, WorkbookDocument, referenceText, type LinkedTable, type CellColour, type SheetDay, type CellFormat, type FillDirection, type HorizontalAlignment, type SheetChange, type SheetDocument, type SheetRefusalReason, type WorkbookChange, type WorkbookStep,
+    Sheet, SheetRefusal, WorkbookDocument, referenceText, type LinkedTable, type CellColour, type SheetDay, type CellFormat, type FillDirection, type HiddenPositions, type HorizontalAlignment, type SheetChange, type SheetDocument, type SheetRefusalReason, type WorkbookChange, type WorkbookStep,
     type FormatCondition, type ValidationChoice, type SortLevel, type SortOptions, type AutoFilterCriterion, type SheetAutoFilter, type CustomFunction, type CustomFunctionFailure,
     sameAnnotation, sameCommentAuthor, type AnnotatedCell, type CellAnnotation, type CellComment, type CellNote, type CommentAuthor, type CommentThread, type VerticalAlignment,
 } from '@ex-grid/sheet-engine';
@@ -26,7 +26,7 @@ import { elementAt, unreachable } from './must';
 import { browserTimeZone, checkTimeZone, dayOf, momentIn, sameDay, untilTheDayIsReadAgainMs, untilTheMinuteTurnsMs } from './sheet-moment';
 import { exactNumberFor, isTooNarrowToShow, refusedIn, typedFor } from './sheet-clipboard';
 import { sheetCopyAnswer, type SheetOwnCopy } from './sheet-copy';
-import { appearanceLookup, charactersOfColumn, indexOf, layoutLookup, SheetColumns, sheetCellPaint, unreadMessage, unreadState } from './sheet-columns';
+import { appearanceLookup, charactersOfColumn, heldLookup, indexOf, layoutLookup, SheetColumns, sheetCellPaint, unreadMessage, unreadState } from './sheet-columns';
 import { SheetHistory, type SheetOperationStepped } from './sheet-history';
 import { brokenTextsIn, pointsOf, sheetRowsOf } from './sheet-heights';
 import { SheetRow, shownTextOf } from './sheet-row';
@@ -914,6 +914,7 @@ class SheetView {
     #marks: CellMarks | undefined;
     // Where each cell's text stands (ADR-0873), by the metrics the columns are sized by.
     #layout: ReturnType<typeof layoutLookup>;
+    #held: { readonly hidden: HiddenPositions; readonly filter: SheetAutoFilter | undefined; readonly of: ReturnType<typeof heldLookup> } | undefined;
     #grid: GridHandle<SheetRow> | undefined;
     // Whether the notice stands through the move that completes the gesture that told it (a commit's Enter).
     #noticeOutlivesMove = false;
@@ -1037,7 +1038,7 @@ class SheetView {
         this.#icons = new SheetIcons(this.#words);
         this.#annotationMarks = new SheetMarks(this.#words);
         this.#appearance = this.#appearanceFor(this.#reading);
-        this.#layout = layoutLookup(this.#columnMetrics);
+        this.#layout = layoutLookup(this.#columnMetrics, this.#hiddenColumns);
         // Everything a refusal could come from is asked before the element is touched, so a refused Sheet leaves it as
         // it was.
         const gridOptions = this.#gridOptions();
@@ -1146,7 +1147,7 @@ class SheetView {
         const resized = reopening || size.equals(before) ? undefined : this.#workbook.resize(size);
         if (!metrics.equals(this.#columnMetrics)) {
             this.#columnMetrics = metrics;
-            this.#layout = layoutLookup(metrics);
+            this.#layout = layoutLookup(metrics, this.#hiddenColumns);
             this.#columns = new SheetColumns(metrics, this.#judge);
             this.#columns.read(this.#source.sheet);
         }
@@ -1466,6 +1467,19 @@ class SheetView {
             return validations.length > 0 && hasDropDown(sheet.dataValidationAt(addressOf(row, column))) ? list : undefined;
         };
         this.#buttons = { sheet, filter, validations, words, of };
+        return of;
+    }
+
+    readonly #hiddenColumns = (): HiddenPositions => this.#source.sheet.hiddenColumns;
+
+    // Which cells hold something, for the texts that run over those that do not (ADR-0874): the same function while the
+    // Sheet hides the same columns and its header cells carry the same buttons.
+    #heldCells(): ReturnType<typeof heldLookup> {
+        const { hiddenColumns, autoFilter } = this.#source.sheet;
+        const held = this.#held;
+        if (held !== undefined && held.filter === autoFilter && held.hidden.equals(hiddenColumns)) return held.of;
+        const of = heldLookup(hiddenColumns, autoFilter);
+        this.#held = { hidden: hiddenColumns, filter: autoFilter, of };
         return of;
     }
 
@@ -2163,7 +2177,7 @@ class SheetView {
         const metrics = SheetView.#metricsOf(this.#options, this.#element.ownerDocument);
         if (metrics.equals(this.#columnMetrics)) return;
         this.#columnMetrics = metrics;
-        this.#layout = layoutLookup(metrics);
+        this.#layout = layoutLookup(metrics, this.#hiddenColumns);
         this.#columns = new SheetColumns(metrics, this.#judge);
         this.#columns.read(this.#source.sheet);
         this.#grid?.update(this.#gridOptions());
@@ -2198,6 +2212,7 @@ class SheetView {
             // Text Placement (ADR-0873): Alt+Enter makes an editor of one line one of lines, since a text committed with a
             // break wraps its cell; and a row's height is said in points, as Excel says it.
             cellLayout: this.#layout,
+            nearestHeldCell: this.#heldCells(),
             breaksLines: true,
             rowHeightUnit: 'pt',
             headerClickSelects: true,

@@ -126,7 +126,7 @@ really does what the ADR says Excel does, and do not count it as a disagreement.
 ## Display (ADR-0016, ADR-0046)
 
 25. **A long text in A1 with B1 empty.** Excel lets the text run over B1. ExSheet cuts it with an
-    ellipsis **by decision (ADR-0046)**.
+    ellipsis **by decision (ADR-0046)**. *(2026-12-24: it runs over B1 in ExSheet too, ADR-0874, which lists what is still to ask.)*
 26. **A number too wide for its column**, and a date too wide: `####` in both?
 27. **A circular reference** (`A1: =B1`, `B1: =A1`, `C1: =IFERROR(A1,0)`): what each cell shows,
     and the status bar. ExSheet shows `#CIRC!` everywhere **by decision (ADR-0047)**.

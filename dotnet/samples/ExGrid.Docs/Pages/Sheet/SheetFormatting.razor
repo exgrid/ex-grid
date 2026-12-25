@@ -17,7 +17,10 @@
                 so; opened under a culture that spells the built-in that way, it is the built-in, as Excel reads such a
                 book under en-US.
             </li>
-            <li><b>Alignment</b>: General (numbers right, text left), left, centre or right.</li>
+            <li>
+                <b>Alignment</b>: General (numbers right, text left), left, centre, right, or centred across a
+                selection (<a href="exsheet/formatting#text-over-empty-cells">Text over empty cells</a>).
+            </li>
             <li>
                 <b>Text Placement</b>: top, middle or bottom of the row, wrapped or on one line, and an indent of 0 to 250
                 steps (<a href="exsheet/formatting#row-heights-and-wrapped-text">Row heights and wrapped text</a>).
@@ -96,6 +99,40 @@
             Refused by name, and never shown some other way: an indexed colour (<code>[Color10]</code>), and a locale
             whose names, calendar or digits the Sheet does not hold where the code needs them.
         </p>
+    </DocsSection>
+
+    <DocsSection Title="Text over empty cells">
+        <p>
+            <b>A text too long for its cell runs on over the empty cells beside it</b>, as in Excel, so a report's title in A1 is read whole over the
+            columns below it. Text aligned left runs to the right, text aligned right to the left, and centred text both ways.
+        </p>
+        <ul>
+            <li>
+                <b>The next cell that holds something stops it.</b> A Formula that gives an empty text holds something; a Fill or Borders alone
+                do not, and the text runs over them. A text that is stopped ends in <code>…</code>, where Excel cuts it with no mark, and is
+                always read from its beginning.
+            </li>
+            <li>
+                <b>Only text does this.</b> A number or a date that does not fit is <code>####</code>, and a boolean, an Error Value and
+                wrapped text stay in their cells.
+            </li>
+            <li>
+                <b>The cells under it stay empty</b>: to a press, copy, Find, a Formula and a screen reader. The gridlines between them are not
+                drawn while a text stands over them; Borders are.
+            </li>
+            <li>
+                <b>Centre Across Selection</b> heads a group of columns without merging them. Write the heading in the first cell, select it with the empty
+                cells after it, and choose it under Horizontal on Format Cells' Alignment tab (Ctrl+1), or set
+                <code>HorizontalAlignment.CenterAcross</code> (<code>'centerAcross'</code> under React) with a
+                <code>CellFormatChange</code>. A number may be centred so too, and is <code>####</code> only where all of
+                the cells together are too narrow. An <code>.xlsx</code> carries it.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(ReportTitles)" Mud="typeof(ReportTitlesMud)" CodeOpen="true" Files="@(["Examples/Sheet/QuarterReport.cs"])">
+            The title in A1 and the source under it run over the columns of figures, and <b>Write in D1</b> stops the title there until
+            <b>Clear D1</b>. The two headings in row 4 are centred across three columns each: press C4, and it is an empty cell. The note in H6 runs over I6;
+            the one in H7 is cut where I7 says who checked it.
+        </DocsExample>
     </DocsSection>
 
     <DocsSection Title="Row heights and wrapped text">

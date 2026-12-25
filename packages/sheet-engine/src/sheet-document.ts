@@ -1149,7 +1149,7 @@ function readAxis(
             } else if (key === 'unreadFormat' && version >= 19) {
                 format = readUnreadFormat(value);
             } else if (key === 'align') {
-                alignment = readAlignment(value, true);
+                alignment = readAlignment(value, version);
             } else if (key === 'font' && version >= 8) {
                 font = readFont(value);
             } else if (key === 'fill' && version >= 8) {
@@ -1398,11 +1398,15 @@ function readBorders(value: JsonElement): CellBorders {
     return borders;
 }
 
-function readAlignment(value: JsonElement, allowGeneral: boolean): HorizontalAlignment {
+// A cell records General from version 3 on, and a cell centred across the ones after it from version 20 (ADR-0874).
+function readAlignment(value: JsonElement, version: number): HorizontalAlignment {
     if (value.kind === 'string') {
         switch (value.value) {
             case 'general':
-                if (allowGeneral) return 'general';
+                if (version >= 3) return 'general';
+                break;
+            case 'centerAcross':
+                if (version >= 20) return 'centerAcross';
                 break;
             case 'left':
             case 'center':
@@ -1505,7 +1509,7 @@ function readCell(element: JsonElement, version: number): SheetDocumentCell {
                 if (version < 3 && format.isGeneral) format = undefined;
                 break;
             case 'align':
-                alignment = readAlignment(value, version >= 3);
+                alignment = readAlignment(value, version);
                 break;
             default:
                 if (key === 'font' && version >= 8) font = readFont(value);

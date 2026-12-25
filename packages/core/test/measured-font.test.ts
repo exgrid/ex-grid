@@ -109,9 +109,20 @@ describe('a Measured Font', () => {
         }
     });
 
+    it('ADR-0874: what a text is painted at is each glyph\'s own width at the cell\'s weight, where Cell Metrics charge the widest regular weight and the widest of a class', () => {
+        const font = MeasuredFont.of(key, reading((glyph, weight) => (glyph === ' ' ? 4 : /[0-9.]/u.test(glyph) ? 7 : 6) * (weight === 400 ? 1 : weight === 600 ? 1.25 : 1.5)));
+        expect([font.paintedWidthPx('ab 1', false), font.paintedWidthPx('ab 1', true)]).toEqual([6 + 6 + 4 + 7, 9 + 9 + 6 + 10.5]);
+        expect(font.cellMetrics(0).textWidthPx('ab 1')).toBe(7.5 + 7.5 + 8.75 + 8.75);
+        // A glyph the browser was not asked about is charged as Cell Metrics charge it: the em.
+        expect(font.paintedWidthPx('a\u{10400}', false)).toBe(6 + font.cellMetrics(0).textWidthPx('\u{10400}'));
+    });
+
     it('ADR-0630 section 4: the same reading again is the same font, and another is not', () => {
         expect(MeasuredFont.of(key, plain).equals(MeasuredFont.of(key, plain))).toBe(true);
         expect(MeasuredFont.of(key, plain).equals(MeasuredFont.of(key, reading(() => 7)))).toBe(false);
+        // One that differs at the normal weight alone paints its text elsewhere (ADR-0874), though it is charged alike.
+        const at400 = (px: number): MeasuredFont => MeasuredFont.of(key, reading((_, weight) => (weight === 400 ? px : 7)));
+        expect(at400(6).equals(at400(5))).toBe(false);
     });
 });
 

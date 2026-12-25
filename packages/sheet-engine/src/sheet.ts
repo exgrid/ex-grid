@@ -7,7 +7,7 @@
 // Tables, the name, the format a Formula gives on entry, column widths, insertion and deletion, steps, the
 // clipboard and the fill.
 import { CellAddress, columnCount, rowCount } from './cell-address';
-import { BorderLine, CellBorders, CellFill, CellFont, CellFormat, TextPlacement, type CellDisplay, type HorizontalAlignment, type RangeEdgeLines } from './cell-format';
+import { BorderLine, CellBorders, CellFill, CellFont, CellFormat, horizontalAlignments, TextPlacement, type CellDisplay, type HorizontalAlignment, type RangeEdgeLines } from './cell-format';
 import { AxisFormat, CellFormatChange, CellState, defaultCellFormat, own, PlaceInRange, samePart } from './cell-format-change';
 import { CellRange } from './cell-range';
 import { ConditionalLook, readsBeyondItsRow, type ConditionalFormat } from './conditional-format';
@@ -704,6 +704,9 @@ export class Sheet {
 
     readonly #cells = new Map<number, Cell>();
 
+    /** How many leading columns any cell that holds, or ever held, a Value lies in. */
+    #valueColumnCount = 0;
+
     /** For each cell, the Formula cells that name it by a single-cell Reference. */
     readonly #cellDependents = new Map<number, Set<number>>();
 
@@ -891,6 +894,16 @@ export class Sheet {
     /** The addresses of every cell holding a Value — an Entry's, or an array's spilled into it (ADR-0125) — in no particular order. */
     get valueAddresses(): CellAddress[] {
         return [...this.#cells.values()].filter(c => c.value !== undefined).map(c => c.address);
+    }
+
+    /** How many leading columns may hold a Value: no cell past them does. It is where a walk along a row stops, so it
+     * never falls while the Sheet stands, whatever is cleared or deleted. */
+    get valueColumnCount(): number {
+        return this.#valueColumnCount;
+    }
+
+    #reachColumn(address: CellAddress, value: Value | undefined): void {
+        if (value !== undefined && address.column >= this.#valueColumnCount) this.#valueColumnCount = address.column + 1;
     }
 
     /** The cell's Value, or `undefined` for a blank cell. */
@@ -2720,6 +2733,7 @@ export class Sheet {
             const old = cell?.value;
             if (cell !== undefined) {
                 cell.value = value;
+                this.#reachColumn(cell.address, value);
                 if (cell.isEmpty) this.#cells.delete(key);
             }
             if (!Value.unchanged(old, value)) {
@@ -2786,6 +2800,7 @@ export class Sheet {
         const set = (cell: Cell, value: Value | undefined): void => {
             if (Value.unchanged(cell.value, value)) return;
             cell.value = value;
+            this.#reachColumn(cell.address, value);
             changed.push(cell.address);
         };
         const claimed = new Map<number, { anchor: CellAddress; value: Value }>();
@@ -3680,6 +3695,7 @@ export class Sheet {
             movedCell.entry = entry;
             movedCell.value = entry === undefined ? undefined : cell.value;
             movedCell.readsUnread = cell.readsUnread;
+            this.#reachColumn(to, movedCell.value);
             if (cell.array !== undefined) dirty.add(to.key);
             movedCell.takeFormatOf(cell);
             moved.push(movedCell);
@@ -4335,8 +4351,6 @@ function stillBlocked(anchor: Cell, array: ValueArray): boolean {
 function edge(upperOrLeft: BorderLine, lowerOrRight: BorderLine): BorderLine {
     return upperOrLeft.isNone ? lowerOrRight : upperOrLeft;
 }
-
-const horizontalAlignments: readonly HorizontalAlignment[] = ['general', 'left', 'center', 'right'];
 
 function checkAlignment(alignment: HorizontalAlignment): HorizontalAlignment {
     if (!horizontalAlignments.includes(alignment)) throw new RangeError(`Not an alignment: ${alignment}.`);

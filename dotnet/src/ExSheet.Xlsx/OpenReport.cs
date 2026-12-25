@@ -172,7 +172,7 @@ public enum NotCarriedKind
     /// <summary>Rotated or shrunk text, or an indent past the most Excel gives. Wrapping and indents are carried (ADR-0873).</summary>
     TextLayout,
 
-    /// <summary>A horizontal alignment a Sheet does not have — fill, justify, distributed, centred across the selection: the cells open aligned as General.</summary>
+    /// <summary>A horizontal alignment a Sheet does not have — fill, justify, distributed: the cells open aligned as General.</summary>
     HorizontalAlignment,
 
     /// <summary>A double or accounting underline: the cells open with a single underline.</summary>

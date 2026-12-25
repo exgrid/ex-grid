@@ -41,7 +41,7 @@ internal sealed record ReadFormat(CellFormat Format, string? Refusal, string? He
 
 /// <summary>
 /// Reads the styles part's cell formats into the engine's Cell Formats (ADR-0330 §4, §8, ADR-0071), each once. Carried: the
-/// Number Format, horizontal alignment (General, left, centre, right), the Font's colour, bold, italic, underline and
+/// Number Format, horizontal alignment (General, left, centre, right, centred across the selection), the Font's colour, bold, italic, underline and
 /// strikethrough, a solid Fill, the four sides' borders in Excel's thirteen line styles, and the Text Placement: top, centre
 /// or bottom, wrapping and the indent (ADR-0873). A colour is the RGB the file's theme or palette gives it; the default font's
 /// own colour, where it is black, is Automatic, the Ink, as a plain Excel workbook shows its text. Not carried, and said:
@@ -110,6 +110,7 @@ internal sealed class StyleReading(XlsxStyles styles, XlsxTheme theme)
             XlsxHorizontalAlignment.Left => HorizontalAlignment.Left,
             XlsxHorizontalAlignment.Center => HorizontalAlignment.Center,
             XlsxHorizontalAlignment.Right => HorizontalAlignment.Right,
+            XlsxHorizontalAlignment.CenterContinuous => HorizontalAlignment.CenterAcross,
             _ => (HorizontalAlignment?)null,
         };
         if (alignment is null) Note(NotCarriedKind.HorizontalAlignment);

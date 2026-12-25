@@ -117,7 +117,7 @@ export type NotCarriedKind =
 | 'verticalAlignment'
 /** Rotated or shrunk text, or an indent past the most Excel gives. Wrapping and indents are carried (ADR-0873). */
 | 'textLayout'
-/** A horizontal alignment a Sheet does not have — fill, justify, distributed, centred across the selection: the cells open
+/** A horizontal alignment a Sheet does not have — fill, justify, distributed: the cells open
 * aligned as General. */
 | 'horizontalAlignment'
 /** A double or accounting underline: the cells open with a single underline. */

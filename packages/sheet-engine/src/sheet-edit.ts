@@ -1,6 +1,6 @@
 // One user operation on a Sheet, described before it is done (C#'s SheetEdit.cs; ADR-0048, ADR-0331).
 import { CellAddress } from './cell-address';
-import type { HorizontalAlignment } from './cell-format';
+import { horizontalAlignments, type HorizontalAlignment } from './cell-format';
 import { CellFormatChange } from './cell-format-change';
 import { CellRange } from './cell-range';
 import type { ConditionalFormat } from './conditional-format';
@@ -22,7 +22,6 @@ import type { SortLevel, SortOptions } from './sort-order';
 import { namedByHeader, type HeldTable, type SheetTableStyle } from './sheet-table';
 import type { HeldNames, Workbook } from './workbook';
 
-const alignments: readonly HorizontalAlignment[] = ['general', 'left', 'center', 'right'];
 const fillDirections: readonly FillDirection[] = ['down', 'right', 'up', 'left'];
 
 /**
@@ -75,7 +74,7 @@ export abstract class SheetEdit {
 
     /** A horizontal alignment set on a range, recorded as `setNumberFormat` records a Number Format. Throws a RangeError for one that is not an alignment. */
     static setAlignment(range: CellRange, alignment: HorizontalAlignment): SheetEdit {
-        if (!alignments.includes(alignment)) throw new RangeError(`Not an alignment: ${alignment}.`);
+        if (!horizontalAlignments.includes(alignment)) throw new RangeError(`Not an alignment: ${alignment}.`);
         return new CellFormatEdit(range, new CellFormatChange({ alignment }));
     }
 

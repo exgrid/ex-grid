@@ -117,6 +117,7 @@ import {
     boundaryLeftPx, columnsResizedWith, dragThresholdPx, dropBoundaries, grabbedAt, guideLeftPx, nearestBoundary, type ColumnGesture, type GridColumnWidthChange,
 } from './column-gestures';
 import { type EditorField, fieldLines, fieldText, handOver, hasLines, oneLine, writeField } from './editor-lines';
+import { ColumnPlaces, overhangsOf, type OverhangPiece } from './overhang';
 import { edgePx, LineMetrics, RowFitting, textShiftPx } from './row-fitting';
 import { lineCount, WrapGeometry } from '../columns/wrapped-text';
 import { draggedRowHeightPx, leastRowHeightPx, rowsResizedWith, type GridRowHeightChange, type RowResizeGesture } from './row-gestures';
@@ -1340,6 +1341,9 @@ interface CellFit {
     readonly decision: OverflowDecision;
 }
 
+// The pieces of a row no text runs over cells in (ADR-0874).
+const noOverhangs: ReadonlyMap<number, OverhangPiece> = new Map();
+
 /** A row as it was last painted: what decides whether it is painted again (ADR-0003). */
 interface PaintedRow<Row> {
     readonly element: HTMLElement;
@@ -1388,6 +1392,14 @@ interface PaintedRow<Row> {
     readonly laidOutAtPx: number | undefined;
     /** The earliest end among the Change Highlights it painted, or none (ADR-0068): the time that paints it again. */
     readonly highlightEnd: number | undefined;
+    /** Its cells that hold a piece of another cell's text, and the column that text is of (ADR-0874). */
+    readonly overhung: readonly OverhungCell[];
+}
+
+/** A painted cell that another cell's text runs over (ADR-0874). */
+interface OverhungCell {
+    readonly element: HTMLElement;
+    readonly of: number;
 }
 
 /**
@@ -1553,6 +1565,8 @@ interface Taken<Row> {
     readonly fontKey: FontKey | undefined;
     /** What the wrapped columns' text is broken by where the grid was given no font (ADR-0872): the font it paints in,
      * measured, and its widths. */
+    /** What the grid's `font` read, which its cells are judged by. */
+    readonly measuredFont: MeasuredFont | undefined;
     readonly lineFont: { readonly key: FontKey; readonly metrics: LineMetrics } | undefined;
     readonly onFontProblem: ((problem: FontProblem) => void) | undefined;
     readonly culture: GridCulture;
@@ -1787,6 +1801,10 @@ interface RowPaint<Row> {
      * painted (ADR-0872, ADR-0873). */
     readonly heightPx: number;
     followsHeight: boolean;
+    /** The pieces of the texts that run over its cells, by the column of each painted cell (ADR-0874), and the cells of
+     * them that are not the text's own, gathered as they are painted. */
+    readonly pieces: ReadonlyMap<number, OverhangPiece>;
+    readonly overhung: OverhungCell[];
 }
 
 /** A reveal's repaint under way (ADR-0012, 2026-10-08): where the reveal left the scroller, and what stops
@@ -2919,6 +2937,10 @@ export class GridView<Row> {
     #rowFitToldTo: GridSource<Row> | undefined;
     // The widths a text is broken over lines by, a wrapped cell's and an editor's (ADR-0872, ADR-0879).
     #lineMetrics: LineMetrics | undefined;
+    // Where the columns a Consumer names stand, and the painted cells whose piece of an edited cell's text is not shown
+    // (ADR-0874).
+    #columnPlaces: ColumnPlaces<Row> | undefined;
+    #overhangHidden: ReadonlySet<HTMLElement> = new Set();
     // The font they are measured in, where the grid was given none.
     #lineKey: FontKey | undefined;
     #cappedHeights: { readonly named: RowHeights; readonly fitting: RowFitting<Row>; readonly total: number; readonly bandPx: number; readonly heights: RowHeights } | undefined;
@@ -3817,11 +3839,15 @@ export class GridView<Row> {
         // whose text wraps has the font it paints in measured as one given a `font` does, for its lines alone (ADR-0872).
         // One whose cells may each wrap has it measured when the first that does is laid out, so none is where none does (ADR-0873).
         const wraps = columns.some(({ wrap }) => wrap !== undefined);
-        const lineKey = fontKey === undefined && cellMetrics === undefined && (options.cellLayout !== undefined || wraps)
+        // A text that runs over the cells beside it ends where its letters do, by the same measure (ADR-0874).
+        const lineKey = fontKey === undefined && cellMetrics === undefined && (options.cellLayout !== undefined || options.nearestHeldCell !== undefined || wraps)
             ? gridFontKey({}, density, defaults) : undefined;
         const lineFont = lineKey === undefined ? undefined : {
             key: lineKey, metrics: LineMetrics.measured(JSON.stringify([fontKeyText(lineKey), metrics.cellPaddingXPx, metrics.fontSizePx]),
-                () => this.#measuredLineFont(lineKey).cellMetrics(metrics.cellPaddingXPx).withFullWidthAtLeast(metrics.fontSizePx)),
+                () => {
+                    const read = this.#measuredLineFont(lineKey);
+                    return { metrics: read.cellMetrics(metrics.cellPaddingXPx).withFullWidthAtLeast(metrics.fontSizePx), font: read };
+                }),
         };
         // A font no line can be broken by is refused with the options, before anything changes.
         if (wraps) lineFont?.metrics.read();
@@ -4153,7 +4179,7 @@ export class GridView<Row> {
             contextCommands: options.contextCommands, commandLabel: options.commandLabel, ariaLabel: options.ariaLabel, hideCopyWithHeaders: options.hideCopyWithHeaders === true,
             chrome: checkedChrome<Row>(options.chrome), hideColumnMenu: options.hideColumnMenu === true, headerDisplay, onColumnHidden: options.onColumnHidden,
             onPinnedCountChanged: options.onPinnedCountChanged, onPinnedTrailingCountChanged: options.onPinnedTrailingCountChanged, onParentWithoutHeight: options.onParentWithoutHeight, onHeaderGroupToggled: options.onHeaderGroupToggled, rowToggle, culture, temporal,
-            fontKey, lineFont, onFontProblem: options.onFontProblem,
+            fontKey, measuredFont, lineFont, onFontProblem: options.onFontProblem,
             onReplace: options.onReplace, findMatch: options.findMatch, findError: options.findError, countErrors: options.countErrors, findsHeaders: options.findsHeaders !== false,
             cellPaint: CellPaint.take(options, this.#cellPaint), headerClickSelects: headerClickSelects === true, formulaBar, grouping, showSearchBox: showSearchBox === true, hideFullText: hideFullText === true, showEmptyMessage: showEmptyMessage === true, showFilterBuilder: showFilterBuilder === true, columnPanel: columnPanelDeclaration(options, columns.map(({ column: { name } }) => name)), showFilterRow: filterPx > 0,
             rowHeadings: options.rowHeadings, rowHeadingGaps: options.rowHeadingGaps, rowNumber: options.rowNumber, rowHeadingWidth: options.rowHeadingWidth, hideHeader: hideHeader === true,
@@ -4556,7 +4582,7 @@ export class GridView<Row> {
     // where something it answers by moved: a source asks every row again for a new fit.
     #fitRows(source: GridSource<Row>, taken: Taken<Row>): void {
         const toggles = this.#rowToggle;
-        this.#lineMetrics = taken.lineFont?.metrics ?? LineMetrics.known(taken.metrics.cellMetrics);
+        this.#lineMetrics = taken.lineFont?.metrics ?? LineMetrics.known(taken.metrics.cellMetrics, taken.measuredFont);
         const fitting = RowFitting.of({
             rowHeightPx: taken.metrics.rowHeightPx, fontSizePx: taken.metrics.fontSizePx,
             cellMetrics: taken.metrics.cellMetrics, metrics: this.#lineMetrics,
@@ -6831,6 +6857,12 @@ export class GridView<Row> {
         // A wrapped cell is cut where its text has more lines than its row has room for (ADR-0872).
         const lines = this.#rowFitting?.linesOf(row, column.column.name, geometry.heightPxOf(target.row));
         if (lines !== undefined) return lines.cut ? textFor(column.column, column.column.value(row)) : undefined;
+        // A text that runs over the cells beside it is cut where they end too, and is read over any of them (ADR-0874).
+        const piece = this.#overhangs(row, { start: target.column, count: 1 }).get(target.column);
+        if (piece !== undefined) {
+            const { column: of } = itemAt(this.#columns, piece.of);
+            return piece.isCut ? textFor(of, of.value(row)) : undefined;
+        }
         const { text, painted, decision, metrics, widthPx } = this.#fitOf(row, target.column, [...this.#painted.values()].find(({ index }) => index === target.row)?.appearance);
         return text !== '' && (decision.isHashed || metrics.estimatePx(painted) > widthPx) ? text : undefined;
     }
@@ -17175,7 +17207,8 @@ export class GridView<Row> {
                     }
                 }
                 const kind = this.#rowKind === undefined ? 'detail' : this.#rowKind(row);
-                const rowPaint: RowPaint<Row> = { key, chosen: chosenHere, marked, open, toggleName, depth, used, slots: [], appearance, kind, heading, headingGap, now, highlightEnd: undefined, heightPx, followsHeight: false };
+                const rowPaint: RowPaint<Row> = { key, chosen: chosenHere, marked, open, toggleName, depth, used, slots: [], appearance, kind, heading, headingGap, now, highlightEnd: undefined, heightPx, followsHeight: false,
+                    pieces: this.#overhangs(row, scrollable), overhung: [] };
                 const { element, matched } = this.#rowElement(row, index, scrollable, marks, current, rowPaint, stripe);
                 this.#sizeRow(element, heightPx);
                 ended(rowPaint.highlightEnd);
@@ -17185,7 +17218,7 @@ export class GridView<Row> {
                     element, row, index, styles: this.#styles, columns: this.#columns, placeholder: this.#placeholderMode, scrollable,
                     marks, current, matched, paint, appearance, chosen, slots: rowPaint.slots, marked, open, depth, toggleColumn: toggle?.column, toggleName, rowKind: this.#rowKind, stripe,
                     heading, headingGap, headingStyle, headingGrip, fitting: this.#rowFitting, laidOutAtPx: rowPaint.followsHeight ? heightPx : undefined,
-                    highlightEnd: rowPaint.highlightEnd,
+                    highlightEnd: rowPaint.highlightEnd, overhung: rowPaint.overhung,
                 });
                 into.push(element);
                 headingState(index, into);
@@ -17208,6 +17241,7 @@ export class GridView<Row> {
             if (bottomRows !== undefined) for (let index = bottomRows.start; index < bottomRows.start + bottomRows.count; index++) paintAt(index, bottomHeld, true);
         }
         this.#painted = next;
+        this.#hideEditedOverhang();
         this.#armHighlightTimer(earliestHighlight);
         this.#placeholders = nextPlaceholders;
         // A header that gained or lost a row moves every row's place in the tree, the rows painted before it did among them.
@@ -17929,6 +17963,56 @@ export class GridView<Row> {
         return matched;
     }
 
+    // The pieces of the texts that run over the row's cells (ADR-0874). A cell that wraps, that holds a toggle, a Cell
+    // Button, a Cell Icon or a checkbox beside its text or for it, or that is in a Cell State, keeps its text to itself.
+    #overhangs(row: Row, scrollable: ColumnRange | undefined): ReadonlyMap<number, OverhangPiece> {
+        const cellPaint = this.#cellPaint;
+        if (cellPaint.nearestHeldCell === undefined) return noOverhangs;
+        const columns = this.#columns;
+        const places = this.#columnPlaces?.isOf(columns) === true ? this.#columnPlaces : new ColumnPlaces(columns);
+        this.#columnPlaces = places;
+        return overhangsOf(row, scrollable, places, {
+            columns, geometry: this.#styles.geometry, cellPaint, cellMetrics: this.#metrics.cellMetrics,
+            metrics: defined(this.#lineMetrics, 'the widths a text is broken by'),
+            staysIn: (at, resolved) => this.#rowFitting?.wrapsCell(at, resolved.column.name) === true || this.#rowToggle?.column === resolved.column.name
+                || this.#cellButtonRoomPx(at, resolved) > 0 || this.#cellIconRoomPx(at, resolved.column) > 0 || resolved.editor?.kind === 'checkbox'
+                || (cellPaint.cellState !== undefined && cellPaint.cellState(at, resolved.column) !== 'normal'),
+        });
+    }
+
+    // While a cell is edited its editor holds its text, so the part of it over the cells beside it is not shown (ADR-0874).
+    // The cells are told so as they stand: no row paints again for an edit (ADR-0003).
+    #hideEditedOverhang(): void {
+        const edit = this.#edit;
+        const hidden = new Set<HTMLElement>();
+        if (edit !== undefined && !this.#away(edit)) {
+            for (const { index, overhung } of this.#painted.values()) {
+                if (index === edit.cell.row) for (const { element, of } of overhung) if (of === edit.cell.column) hidden.add(element);
+            }
+        }
+        for (const element of this.#overhangHidden) if (!hidden.has(element)) element.classList.remove('ex-overhang-edited');
+        for (const element of hidden) element.classList.add('ex-overhang-edited');
+        this.#overhangHidden = hidden;
+    }
+
+    // The piece of a text that a cell shows (ADR-0874): the text itself in its own cell, and in another's an attribute the
+    // stylesheet paints, so that a cell that holds nothing holds no text, to a script or to a screen reader.
+    #overhangElement(piece: OverhangPiece, own: boolean, row: Row, heightPx: number): HTMLElement {
+        const element = this.#root.ownerDocument.createElement('span');
+        const lookup = this.#cellPaint.cellAppearance;
+        const font = lookup === undefined ? undefined : this.#appearances.styles.overhangClassFor(checkedAppearance(lookup(row, itemAt(this.#columns, piece.of).column)));
+        element.className = font === undefined ? 'ex-overhang' : `ex-overhang ${font}`;
+        const shiftPx = textShiftPx(piece.vertical, heightPx, this.#metrics.rowHeightPx);
+        writeStyle(element, `left: ${String(piece.leftPx)}px; width: ${String(piece.widthPx)}px; text-align: ${piece.align}${shiftPx === 0 ? '' : `; top: ${String(shiftPx)}px`}`);
+        if (own) {
+            element.textContent = piece.text;
+        } else {
+            element.setAttribute('aria-hidden', 'true');
+            element.setAttribute('data-ex-text', piece.text);
+        }
+        return element;
+    }
+
     // What a cell that paints its value holds, and whether that fits the room its column gives it.
     #fitOf(row: Row, c: number, appearance: RowAppearance | undefined): CellFit {
         const { column, numeric: columnNumeric } = itemAt(this.#columns, c);
@@ -17967,9 +18051,13 @@ export class GridView<Row> {
         }
         const cellPaint = this.#cellPaint;
         const { appearance } = paint;
-        const { value, text, filled, numeric, toggles, button, layout, indentPx, metrics, widthPx, decision } = this.#fitOf(row, c, appearance);
+        const { value, text, filled, numeric, toggles, button, layout, indentPx, metrics, widthPx, decision: alone } = this.#fitOf(row, c, appearance);
         const drawing = appearance?.drawingOf(c);
         const mark = this.#markOf(row, c, marks, current, text);
+        // A text that runs over the cells beside it, or is centred across them, has the room of all of them (ADR-0874).
+        const piece = paint.pieces.get(c);
+        const ownPiece = piece?.of === c ? piece : undefined;
+        const decision = ownPiece === undefined ? alone : { isHashed: false, displayText: ownPiece.text };
         const cell = this.#root.ownerDocument.createElement('div');
         const align = cellPaint.alignOf(row, column);
         const state = cellPaint.cellState === undefined ? 'normal' : cellPaint.cellState(row, column);
@@ -17977,17 +18065,20 @@ export class GridView<Row> {
         const tone = column.tone === undefined || value === null || value === undefined ? 'none' : toneOf(column, value);
         const changed = this.#changed(row, column, paint);
         const base = cellClasses({ numeric, pinned, state, align, tone, changed, mark });
-        const own = appearance?.classOf(c);
-        cell.className = own === undefined ? base : `${base} ${own}`;
+        // A cell another's text runs over holds none of its own, and its Font would reach that text.
+        const all = appearance?.classOf(c);
+        const own = piece === undefined || ownPiece !== undefined ? all : all?.split(' ').filter(name => !name.startsWith('ex-font-')).join(' ');
+        cell.className = own === undefined || own === '' ? base : `${base} ${own}`;
+        if (piece !== undefined) cell.classList.add('ex-overhung', ...(piece.runsOn ? ['ex-overhung-on'] : []));
         writeStyle(cell, pinned ? this.#styles.pinnedCell(c) : this.#styles.cell(c));
         cell.setAttribute('role', 'gridcell');
         cell.setAttribute('id', `${this.#ids}r${index}c${c}`);
         cell.setAttribute('aria-colindex', String(c + 1));
         // A wrapped cell paints the lines its row has room for, broken by the arithmetic its row was fitted by (ADR-0872).
-        const wrapped = this.#rowFitting?.linesOf(row, column.name, paint.heightPx);
+        const wrapped = piece === undefined ? this.#rowFitting?.linesOf(row, column.name, paint.heightPx) : undefined;
         // Lines, and text placed anywhere but at the top, follow the row's height, so a row holding either paints again
         // when that alone changes. One lower than the others may hold lines it shows one of.
-        if (wrapped !== undefined || layout.vertical !== 'top' || (this.#rowFitting !== undefined && paint.heightPx < this.#metrics.rowHeightPx)) paint.followsHeight = true;
+        if (wrapped !== undefined || layout.vertical !== 'top' || (piece !== undefined && piece.vertical !== 'top') || (this.#rowFitting !== undefined && paint.heightPx < this.#metrics.rowHeightPx)) paint.followsHeight = true;
         const shown = wrapped === undefined ? decision.displayText : wrapped.lines.join('\n');
         // The accessible name is the value wherever what is painted is not (ADR-0016, ADR-0033).
         if (decision.isHashed || shown !== text || filled !== undefined) cell.setAttribute('aria-label', text);
@@ -18011,10 +18102,13 @@ export class GridView<Row> {
             hashes.className = 'ex-hashes';
             hashes.textContent = decision.displayText;
             cell.append(hashes);
-        } else if (filled !== undefined) {
+        } else if (filled !== undefined && piece === undefined) {
             cell.append(this.#filledText(filled, metrics.contentWidthPx(widthPx), metrics));
-        } else {
+        } else if (piece === undefined) {
             cell.textContent = shown;
+        } else {
+            cell.append(this.#overhangElement(piece, ownPiece !== undefined, row, paint.heightPx));
+            if (ownPiece === undefined) paint.overhung.push({ element: cell, of: piece.of });
         }
         const { editor } = itemAt(this.#columns, c);
         if (editor?.kind === 'checkbox' && paint.kind === 'detail' && (value === null || value === undefined || typeof value === 'boolean')) {

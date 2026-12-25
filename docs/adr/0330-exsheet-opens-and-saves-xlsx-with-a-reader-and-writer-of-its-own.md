@@ -312,3 +312,5 @@ None refuses the file, a damaged part included, for the reason a conditional for
 its Text Placement. The file layer reads the heights as runs (`XlsxRowHeightRun`) and writes them, the commonest once where more rows have one than not. Before, each opened at one height, on one line, at the bottom, with a line in the Open Report.
 Now `rowHeights` says only a height no row can have; `verticalAlignment` only text justified or distributed down its row; and `textLayout` only rotation, shrinking and an indent past 250. Text justified or distributed, which Excel
 wraps whatever the file says of wrapping, opens wrapped.
+
+*(The same day, [ADR-0874](./0874-text-runs-over-the-empty-cells-beside-it-in-a-sheet-and-is-centred-across-a-selection.md) section 5:)* `horizontal="centerContinuous"` is carried both ways as Center Across Selection. `horizontalAlignment` in the Open Report now says only fill, justify and distributed.

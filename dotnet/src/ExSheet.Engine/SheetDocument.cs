@@ -1465,7 +1465,7 @@ public sealed class SheetDocument
                         format = ReadUnreadFormat(property.Value);
                         break;
                     case "align":
-                        alignment = ReadAlignment(property.Value, allowGeneral: true);
+                        alignment = ReadAlignment(property.Value, version);
                         break;
                     case "font" when version >= 8:
                         font = ReadFont(property.Value);
@@ -1736,13 +1736,15 @@ public sealed class SheetDocument
         return borders;
     }
 
-    private static HorizontalAlignment ReadAlignment(JsonElement value, bool allowGeneral) =>
+    // A cell records General from version 3 on, and a cell centred across the ones after it from version 20 (ADR-0874).
+    private static HorizontalAlignment ReadAlignment(JsonElement value, int version) =>
         value.ValueKind == JsonValueKind.String ? value.GetString() switch
         {
-            "general" when allowGeneral => HorizontalAlignment.General,
+            "general" when version >= 3 => HorizontalAlignment.General,
             "left" => HorizontalAlignment.Left,
             "center" => HorizontalAlignment.Center,
             "right" => HorizontalAlignment.Right,
+            "centerAcross" when version >= 20 => HorizontalAlignment.CenterAcross,
             _ => throw new SheetDocumentException($"'{value}' is not an alignment."),
         } : throw new SheetDocumentException($"'{value}' is not an alignment.");
 
@@ -1838,7 +1840,7 @@ public sealed class SheetDocument
                 case "unread" when version >= 19 && element.TryGetProperty("formula", out _):
                     break; // Read with its Formula.
                 case "align":
-                    alignment = ReadAlignment(value, allowGeneral: version >= 3);
+                    alignment = ReadAlignment(value, version);
                     break;
                 case "font" when version >= 8:
                     font = ReadFont(value);
@@ -1869,6 +1871,7 @@ public sealed class SheetDocument
         HorizontalAlignment.General => "general",
         HorizontalAlignment.Left => "left",
         HorizontalAlignment.Center => "center",
+        HorizontalAlignment.CenterAcross => "centerAcross",
         _ => "right",
     };
 

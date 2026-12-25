@@ -138,7 +138,7 @@ export const formatCellsOffer = Object.freeze({
         ['general', 'number', 'currency', 'accounting', 'date', 'time', 'percentage', 'fraction', 'scientific', 'text', 'special', 'custom'] as const
     ).map((category): NumberFormatCategoryOffer => Object.freeze({ category, enabled: !isDisabledCategory(category) }))),
     /** The Alignment tab's horizontal alignments, as Excel lists them. */
-    alignments: Object.freeze<HorizontalAlignment[]>(['general', 'left', 'center', 'right']),
+    alignments: Object.freeze<HorizontalAlignment[]>(['general', 'left', 'center', 'right', 'centerAcross']),
     /** The Alignment tab's vertical alignments, in Excel's order (ADR-0873). */
     verticalAlignments: Object.freeze<VerticalAlignment[]>(['top', 'center', 'bottom']),
     /** The Font tab's styles, as Excel lists them. */

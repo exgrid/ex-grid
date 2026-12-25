@@ -207,7 +207,7 @@ describe('Where a cell\'s text is placed in it (ADR-0873)', () => {
         expect(over({ wrap: 'yes' })).toThrow('cellLayout answers wrap as true or false (column "A", ADR-0873).');
         expect(over({ verticalAlign: 'middle' })).toThrow("cellLayout answers verticalAlign as 'top', 'center' or 'bottom' (column \"A\", ADR-0873).");
         expect(over({ indentPx: -1 })).toThrow('cellLayout answers indentPx as a finite number of zero or more pixels (column "A", ADR-0873).');
-        expect(over(7)).toThrow('cellLayout answers an object of wrap, verticalAlign and indentPx, or undefined, not 7 for column "A" (ADR-0873).');
+        expect(over(7)).toThrow('cellLayout answers an object of wrap, verticalAlign, indentPx and centerTo, or undefined, not 7 for column "A" (ADR-0873).');
         expect(() => grid(sourceOf([note(0, 'a')]), {}, { cellLayout: 1 as never })).toThrow('cellLayout is a function (ADR-0873).');
         const auto = columns.map(column => ({ ...column, width: { auto: true } as const }));
         expect(() => grid(sourceOf([note(0, 'a')]), { A: { wrap: true } }, { columns: auto })).toThrow('declares no width');

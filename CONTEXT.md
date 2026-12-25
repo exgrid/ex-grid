@@ -1054,6 +1054,13 @@ like a different, perfectly valid number**
 ([ADR-0016](./docs/adr/0016-column-width-and-overflow.md)).
 _Avoid_: truncation, ellipsis (that names the permitted behaviour, not the state)
 
+**Overhang**:
+The part of a cell's text that stands over the empty cells beside it, as a report's title does in Excel. Only text on one
+line has one, up to the next cell that holds something, and only in a grid whose Consumer says which cells hold
+something, as ExSheet does. The cells under it stay empty: it is a picture, not their text
+([ADR-0874](./docs/adr/0874-text-runs-over-the-empty-cells-beside-it-in-a-sheet-and-is-centred-across-a-selection.md)).
+_Avoid_: overflow (that is not fitting, whatever is then shown), spill (that is a Formula's array), merged cell
+
 **Prerendered**:
 A grid painted before it can hear what it will hear — its rows are on screen, but a key pressed
 into it would be lost: a server's prerender, and the moment after it before the grid is listening. It shows it is not ready rather than looking live
@@ -2252,8 +2259,8 @@ _Avoid_: Padding, leader, justified text
 
 **Alignment**:
 Where a cell's text sits across its width: General (Excel's: numbers right, text left, booleans
-and Error Values centred), left, centre or right. Horizontal only: where text sits down its row is its
-**Text Placement**.
+and Error Values centred), left, centre, right, or centred across a selection, over itself and the empty cells after it
+aligned the same. Horizontal only: where text sits down its row is its **Text Placement**.
 _Avoid_: justification, text-align
 
 **Text Placement**:

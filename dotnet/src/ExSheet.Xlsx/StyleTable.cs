@@ -62,6 +62,7 @@ internal sealed class StyleTable
                 HorizontalAlignment.Left => XlsxHorizontalAlignment.Left,
                 HorizontalAlignment.Center => XlsxHorizontalAlignment.Center,
                 HorizontalAlignment.Right => XlsxHorizontalAlignment.Right,
+                HorizontalAlignment.CenterAcross => XlsxHorizontalAlignment.CenterContinuous,
                 _ => XlsxHorizontalAlignment.General,
             },
             placement.VerticalAlignment switch

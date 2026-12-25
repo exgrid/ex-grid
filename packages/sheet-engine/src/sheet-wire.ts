@@ -5,7 +5,7 @@
 // their edits through this reader.
 import { CellAddress } from './cell-address';
 import {
-    borderLineStyles, BorderLine, CellBorders, CellColour, CellFill, CellFont, TextPlacement, type BorderLineStyle, type CellFormat, type HorizontalAlignment, type VerticalAlignment,
+    borderLineStyles, BorderLine, horizontalAlignments, CellBorders, CellColour, CellFill, CellFont, TextPlacement, type BorderLineStyle, type CellFormat, type VerticalAlignment,
 } from './cell-format';
 import { BorderChange, CellFormatChange, CellState } from './cell-format-change';
 import { CellRange } from './cell-range';
@@ -28,7 +28,6 @@ import type { Workbook } from './workbook';
 
 type JsonObject = JsonElement & { kind: 'object' };
 
-const alignments: readonly HorizontalAlignment[] = ['general', 'left', 'center', 'right'];
 const verticalAlignments: readonly VerticalAlignment[] = ['top', 'center', 'bottom'];
 const directions: readonly FillDirection[] = ['down', 'right', 'up', 'left'];
 const changeParts = new Set(['numberFormat', 'alignment', 'fontColour', 'bold', 'italic', 'underline', 'strikethrough', 'fill', 'borders', 'locked', 'verticalAlignment', 'wrap', 'indent', 'indentBy']);
@@ -132,7 +131,7 @@ function editOf(element: JsonElement): SheetEdit {
         }
         case 'setAlignment': {
             const args = object(argument, name);
-            const alignment = oneOf(alignments, text(member(args, 'alignment'), 'alignment'), 'an alignment');
+            const alignment = oneOf(horizontalAlignments, text(member(args, 'alignment'), 'alignment'), 'an alignment');
             const at = member(args, 'at');
             return at.kind === 'array'
                 ? SheetEdit.setAlignmentOf(at.items.map(addressOf), alignment)
@@ -300,7 +299,7 @@ function changeOf(element: JsonElement): CellFormatChange {
     };
     return new CellFormatChange({
         numberFormat: numberFormat === undefined ? undefined : numberFormatOf(numberFormat, 'numberFormat'),
-        alignment: alignment === undefined ? undefined : oneOf(alignments, text(alignment, 'alignment'), 'an alignment'),
+        alignment: alignment === undefined ? undefined : oneOf(horizontalAlignments, text(alignment, 'alignment'), 'an alignment'),
         fontColour: fontColour === undefined ? undefined : colourOf(fontColour),
         bold: emphasis('bold'),
         italic: emphasis('italic'),
@@ -390,7 +389,7 @@ function stateOf(element: JsonElement): CellState {
         entry === undefined ? undefined : entryOf(entry),
         undefined,
         numberFormat === undefined ? undefined : numberFormatOf(numberFormat, 'numberFormat'),
-        alignment === undefined ? undefined : oneOf(alignments, text(alignment, 'alignment'), 'an alignment'),
+        alignment === undefined ? undefined : oneOf(horizontalAlignments, text(alignment, 'alignment'), 'an alignment'),
         font === undefined ? undefined : fontOf(font),
         fill === undefined ? undefined : fillOf(fill),
         borders === undefined ? undefined : bordersOf(borders),

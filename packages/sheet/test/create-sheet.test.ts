@@ -41,6 +41,13 @@ function documentOf(entries: Readonly<Record<string, string>>, prepare?: (workbo
     return workbook.toDocument();
 }
 
+/** Glyphs half the em wide, for a test that holds a text too long for its cell: the grid reads its font for one that may
+ * run over the empty cell beside it (ADR-0874). */
+function withGlyphWidths(): void {
+    const browser = fontsLikeABrowser((text, sizePx) => Array.from(text).length * sizePx * 0.5);
+    onTestFinished(() => { browser.restore(); });
+}
+
 const cellAt = (element: HTMLElement, row: number, column: number): HTMLElement | null =>
     element.querySelector<HTMLElement>(`.ex-viewport > .ex-rows > .ex-row[aria-rowindex="${String(row + 2)}"] > [aria-colindex="${String(column + 1)}"]`);
 
@@ -199,6 +206,11 @@ const rowsOf = (...rows: readonly (readonly [string, number])[]): (readonly Valu
 const recordedWidth = (sheet: SheetHandle, column: number) => sheet.workbook.sheets[0]?.getColumnWidth(column);
 
 describe('fitColumns (ADR-0800)', () => {
+    // Its long labels run over the cells beside them, and a line of text is measured as a browser does (ADR-0874).
+    let browser: ReturnType<typeof fontsLikeABrowser>;
+    beforeEach(() => { browser = fontsLikeABrowser((text, sizePx) => Array.from(text).length * sizePx * 0.5); });
+    afterEach(() => { browser.restore(); });
+
     it('widens a column to what it shows, a label as a number, on every Sheet, and is no step to undo and no width of the user\'s', () => {
         const workbook = new Workbook(Culture.of('en-US'), ['Plan', 'Rates']);
         workbook.do('Plan', SheetEdit.enter(CellAddress.parse('A1'), 'Reviewed by the risk committee'));
@@ -343,6 +355,7 @@ describe('revise (ADR-0804)', () => {
 
 describe('Linked Tables (ADR-0049)', () => {
     it('ADR-0049: a declared table\'s readers wait for its first snapshot, which repaints them; the document hears the declaration, never the rows, and neither is a step to undo', async () => {
+        withGlyphWidths();
         const documents: unknown[] = [];
         const { element, sheet } = sheetOf({ document: documentOf({ A1: 'Total', B1: '=SUM(Positions[PV])', A3: 'Untouched' }), onWorkbookChanged: document => { documents.push(document); } });
         sheet.declareLinkedTable('Positions', ['Id', 'PV'], 'Id');
@@ -1170,6 +1183,7 @@ describe('Find All (ADR-0470)', () => {
     });
 
     it('ADR-0470 §7: Within the Workbook the Sheet lists every Sheet in tab order, named by Sheet and address; a line on another Sheet shows it, and the list stays', async () => {
+        withGlyphWidths();
         const workbook = new Workbook(Culture.of('en-US'), ['Claim', 'My Summary']);
         workbook.do('Claim', SheetEdit.enter(CellAddress.parse('D5'), 'travel'));
         workbook.do('My Summary', SheetEdit.enter(CellAddress.parse('B1'), 'Travel total'));

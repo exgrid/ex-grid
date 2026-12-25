@@ -98,6 +98,18 @@
         {"do": {"setCellFormat": {"ranges": ["C:C"], "change": {"wrap": true}}}, "expect": {"wrappedTexts": {"A1": "note", "A5": "note!", "C1": "under a column"}}},
         {"do": {"setCellFormat": {"ranges": ["1:1"], "change": {"wrap": false}}}, "expect": {"wrappedTexts": {"A5": "note!"}}}
       ]
+    },
+    {
+      "name": "ADR-0874 §2 (SH-221): Center Across Selection is one of a cell's alignments, set and undone as the others, and the Sheet Document records it from version 20 on",
+      "steps": [
+        {"enter": {"A1": "Total", "A2": "12"}},
+        {"do": {"setCellFormat": {"ranges": ["A1:C1"], "change": {"alignment": "centerAcross"}}}, "expect": {"documentJson": "{\"version\":20,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"text\":\"Total\",\"align\":\"centerAcross\"},{\"at\":\"B1\",\"align\":\"centerAcross\"},{\"at\":\"C1\",\"align\":\"centerAcross\"},{\"at\":\"A2\",\"number\":12}]}"}},
+        {"reopen": {"sheet": "Sheet1"}, "expect": {"alignments": {"A1": "centerAcross", "C1": "centerAcross", "D1": "general"}}},
+        {"do": {"setAlignment": {"at": "A2", "alignment": "centerAcross"}}, "expect": {"alignments": {"A2": "centerAcross"}}},
+        {"undo": "last", "expect": {"alignments": {"A2": "general"}}},
+        {"do": {"setCellFormat": {"ranges": ["A1"], "change": {"indentBy": 1}}}, "expect": {"alignments": {"A1": "left"}}},
+        {"reopen": {"sheetJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"align\":\"centerAcross\"}]}"}, "expect": {"throws": {"refusal": "document"}}}
+      ]
     }
   ]
 }

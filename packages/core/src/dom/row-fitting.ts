@@ -4,6 +4,7 @@
 // column A holds cells that wrap and cells that do not.
 
 import type { CellTextMetrics } from '../columns/cell-text-metrics';
+import type { MeasuredFont } from '../columns/measured-font';
 import { hashesWhenOverflowing } from '../columns/overflow-rules';
 import { lineCount, paintedLines, type PaintedLines, WrapGeometry } from '../columns/wrapped-text';
 import { textOf } from '../cells/display-text';
@@ -12,29 +13,41 @@ import { textGeometryOf } from '../text-geometry';
 import type { CellPaint, GridVerticalAlign } from './cell-paint';
 import type { GridColumn, ResolvedColumn } from './grid-column';
 
+/** Widths a line is broken by, and the font they were measured in, where one was. */
+export interface LineWidths {
+    readonly metrics: CellTextMetrics;
+    readonly font: MeasuredFont | undefined;
+}
+
 /**
  * The widths wrapped text is broken by, measured when the first cell that wraps is asked about: a grid whose cells may each
  * wrap (ADR-0873), as every Sheet's may, measures no font while none does.
  */
 export class LineMetrics {
     readonly #of: string | undefined;
-    readonly #read: () => CellTextMetrics;
-    #value: CellTextMetrics | undefined;
+    readonly #read: () => LineWidths;
+    #value: LineWidths | undefined;
 
-    private constructor(of: string | undefined, read: () => CellTextMetrics, value: CellTextMetrics | undefined) {
+    private constructor(of: string | undefined, read: () => LineWidths, value: LineWidths | undefined) {
         this.#of = of;
         this.#read = read;
         this.#value = value;
     }
 
-    /** Widths there are already. */
-    static known(metrics: CellTextMetrics): LineMetrics {
-        return new LineMetrics(undefined, () => metrics, metrics);
+    /** Widths there are already, and the font they were measured in where they were. */
+    static known(metrics: CellTextMetrics, font: MeasuredFont | undefined): LineMetrics {
+        const widths = { metrics, font };
+        return new LineMetrics(undefined, () => widths, widths);
     }
 
     /** Widths `read` measures; `of` names everything they are measured by. */
-    static measured(of: string, read: () => CellTextMetrics): LineMetrics {
+    static measured(of: string, read: () => LineWidths): LineMetrics {
         return new LineMetrics(of, read, undefined);
+    }
+
+    #widths(): LineWidths {
+        this.#value ??= this.#read();
+        return this.#value;
     }
 
     get value(): CellTextMetrics {
@@ -43,8 +56,14 @@ export class LineMetrics {
 
     /** Reads them now, which a font that cannot be read by refuses. */
     read(): CellTextMetrics {
-        this.#value ??= this.#read();
-        return this.#value;
+        return this.#widths().metrics;
+    }
+
+    /** How wide `text` stands on screen on one line, as near as the widths say: {@link value} never charges it less, and
+     * charges it more. */
+    paintedWidthPx(text: string, bold: boolean): number {
+        const { metrics, font } = this.#widths();
+        return font === undefined ? (bold ? metrics.bold : metrics).textWidthPx(text) : font.paintedWidthPx(text, bold);
     }
 
     /** Whether any cell was laid out by these, so that their font has been read. */
@@ -55,7 +74,9 @@ export class LineMetrics {
     /** Whether whatever was laid out by these is laid out the same by `next`: where nothing was, whether it will be. */
     answersAs(next: LineMetrics): boolean {
         const read = this.#value;
-        return read === undefined ? next.#value === undefined && next.#of === this.#of : read.equals(next.value);
+        if (read === undefined) return next.#value === undefined && next.#of === this.#of;
+        const { metrics, font } = next.#widths();
+        return read.metrics.equals(metrics) && (read.font === undefined || font === undefined ? read.font === font : read.font.equals(font));
     }
 }
 

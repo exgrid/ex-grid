@@ -149,6 +149,7 @@ export class AppearanceStyles {
     readonly #cells = new Map<string, string | undefined>();
     readonly #editors = new Map<string, string | undefined>();
     readonly #editorRules = new Set<string>();
+    readonly #overhangRules = new Set<string>();
     #rules = '';
     #version = 0;
 
@@ -224,6 +225,23 @@ export class AppearanceStyles {
         const composed = fontClass === undefined ? fillClass : fillClass === undefined ? fontClass : `${fontClass} ${fillClass}`;
         this.#editors.set(key, composed);
         return composed;
+    }
+
+    /**
+     * The class a piece of a text that runs over cells is painted with (ADR-0874): the Font of the cell the text is of,
+     * which is `own`, or undefined where it has none. The piece stands in a box of its own, out of the reach of its cell's
+     * text decoration, and in another cell than its own of that cell's Font too.
+     */
+    overhangClassFor(own: CellAppearance): string | undefined {
+        const font = fontKeyOf(own);
+        if (!paintsFont(font)) return undefined;
+        const name = this.#fontClass(font);
+        if (!this.#overhangRules.has(name)) {
+            this.#overhangRules.add(name);
+            this.#rules += `.ex-overhang.${name}{${fontDeclarations(font, 'color')}}\n`;
+            this.#version += 1;
+        }
+        return name;
     }
 
     #addPart(parts: string[], side: 't' | 'r' | 'b' | 'l', share: Share): void {
