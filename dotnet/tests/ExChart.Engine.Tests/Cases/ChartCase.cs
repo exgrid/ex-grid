@@ -414,9 +414,13 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             definition = definition with { Parts = PartsDrawn(parts) };
         if (e.TryGetProperty("flows", out var flows))
         {
-            Allow(flows, "flows", "title");
-            definition = definition with { Flows = flows.TryGetProperty("title", out var what) ? new FlowDrawing { Title = what.GetString()! } : new FlowDrawing() };
+            Allow(flows, "flows", "as", "title");
+            var drawn = new FlowDrawing { As = flows.TryGetProperty("as", out var form) ? Enum<FlowShape>(form) : FlowShape.Sankey };
+            definition = definition with { Flows = flows.TryGetProperty("title", out var what) ? drawn with { Title = what.GetString()! } : drawn };
         }
+        else
+            // Flows that come back are refused once the chart is read and nothing has said their form (ADR-0953).
+            _ = definition.Flows;
         if (e.TryGetProperty("stages", out var stages))
             definition = definition with { Stages = StagesDrawn(stages) };
         if (e.TryGetProperty("stackLabels", out var totals))

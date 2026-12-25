@@ -1,0 +1,360 @@
+{
+  "about": "A Chart Spec of flows both ways (ADR-0953): the form that draws them around a ring, what the AI is told of it, and what a ring and columns each refuse.",
+  "kind": "chart",
+  "tables": {
+    "loans": {
+      "id": [
+        "l1",
+        "l2",
+        "l3",
+        "l4",
+        "l5"
+      ],
+      "lender": [
+        "Aldgate",
+        "Bishopsgate",
+        "Cornhill",
+        "Aldgate",
+        "Bishopsgate"
+      ],
+      "borrower": [
+        "Bishopsgate",
+        "Aldgate",
+        "Aldgate",
+        "Bishopsgate",
+        "Bishopsgate"
+      ],
+      "usd": [
+        60,
+        20,
+        40,
+        5,
+        15
+      ],
+      "kind": [
+        "Repo",
+        "Repo",
+        "Loan",
+        "Loan",
+        "Loan"
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "ADR-0953: chord draws the flows of a table both ways around a ring, in the order the rows first name them",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Lent, USD m",
+            "kind": "flow",
+            "data": "loans",
+            "from": "lender",
+            "to": "borrower",
+            "y": "usd"
+          }
+        ],
+        "flows": "chord"
+      },
+      "expect": [
+        {
+          "at": "definition.flows.as",
+          "is": "chord"
+        },
+        {
+          "at": "definition.flows.title",
+          "is": "Lent, USD m"
+        },
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "Aldgate",
+            "Bishopsgate",
+            "Cornhill"
+          ]
+        },
+        {
+          "at": "definition.axis.groups",
+          "is": []
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            [
+              {
+                "from": "Aldgate",
+                "to": "Bishopsgate",
+                "value": 65
+              },
+              {
+                "from": "Bishopsgate",
+                "to": "Aldgate",
+                "value": 20
+              },
+              {
+                "from": "Cornhill",
+                "to": "Aldgate",
+                "value": 40
+              },
+              {
+                "from": "Bishopsgate",
+                "to": "Bishopsgate",
+                "value": 15
+              }
+            ]
+          ],
+          "map": "flows"
+        },
+        {
+          "at": "remarks",
+          "is": [
+            "Lent, USD m: 5 rows are added up into 4 flows."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0953: split by the name a flow comes from gives each a colour",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Lent, USD m",
+            "kind": "flow",
+            "data": "loans",
+            "from": "lender",
+            "to": "borrower",
+            "y": "usd",
+            "split": "lender"
+          }
+        ],
+        "flows": "chord"
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "is": [
+            "s/Aldgate",
+            "s/Bishopsgate",
+            "s/Cornhill"
+          ],
+          "map": "id"
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            [
+              {
+                "from": "Aldgate",
+                "to": "Bishopsgate",
+                "value": 65
+              }
+            ],
+            [
+              {
+                "from": "Bishopsgate",
+                "to": "Aldgate",
+                "value": 20
+              },
+              {
+                "from": "Bishopsgate",
+                "to": "Bishopsgate",
+                "value": 15
+              }
+            ],
+            [
+              {
+                "from": "Cornhill",
+                "to": "Aldgate",
+                "value": 40
+              }
+            ]
+          ],
+          "map": "flows"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0953: the AI is told what goes out of each name and what comes in, and how many names are written",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Lent, USD m",
+            "kind": "flow",
+            "data": "loans",
+            "from": "lender",
+            "to": "borrower",
+            "y": "usd",
+            "split": "lender"
+          }
+        ],
+        "flows": "chord",
+        "title": "Overnight"
+      },
+      "expect": [
+        {
+          "at": "answer.text",
+          "is": "Overnight. Chord diagram. Lent, USD m: 4 flows between 3 names. Aldgate 65 out and 60 in, Bishopsgate 35 out and 80 in, Cornhill 40 out and nothing in. The largest flow is Aldgate → Bishopsgate, 65. Laid out at 800 by 400 pixels, where every name is written beside its arc. No value is missing. Lent, USD m: 5 rows are added up into 4 flows."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0953: the rows of a selected flow are all it adds up",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Lent, USD m",
+            "kind": "flow",
+            "data": "loans",
+            "from": "lender",
+            "to": "borrower",
+            "y": "usd",
+            "split": "lender"
+          }
+        ],
+        "flows": "chord"
+      },
+      "points": [
+        {
+          "seriesId": "s/Aldgate",
+          "position": 0
+        },
+        {
+          "seriesId": "s/Bishopsgate",
+          "position": 1
+        }
+      ],
+      "expect": [
+        {
+          "at": "rows.0",
+          "is": {
+            "data": "loans",
+            "rows": [
+              0,
+              3
+            ]
+          }
+        },
+        {
+          "at": "rows.1",
+          "is": {
+            "data": "loans",
+            "rows": [
+              4
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0953: levels are columns, and a ring has none",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Lent, USD m",
+            "kind": "flow",
+            "data": "loans",
+            "y": "usd",
+            "levels": [
+              "lender",
+              "borrower"
+            ]
+          }
+        ],
+        "flows": "chord"
+      },
+      "refused": {
+        "path": "series[0].levels",
+        "message": "series[0].levels is not said of a chord diagram, whose names stand around one ring: a row is one flow, with a column for each of its ends in from and to."
+      }
+    },
+    {
+      "name": "ADR-0953: without it flows both ways are a loop, which says what draws them",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Lent, USD m",
+            "kind": "flow",
+            "data": "both",
+            "from": "lender",
+            "to": "borrower",
+            "y": "usd"
+          }
+        ]
+      },
+      "tables": {
+        "both": {
+          "lender": [
+            "Aldgate",
+            "Bishopsgate"
+          ],
+          "borrower": [
+            "Bishopsgate",
+            "Aldgate"
+          ],
+          "usd": [
+            1,
+            2
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[0]",
+        "message": "series[0]: The flows run in a loop, Aldgate → Bishopsgate → Aldgate, and so have no first column and no last: a chord diagram draws such flows."
+      }
+    },
+    {
+      "name": "ADR-0953: and a flow from a name to itself is refused with its row",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Lent, USD m",
+            "kind": "flow",
+            "data": "loans",
+            "from": "lender",
+            "to": "borrower",
+            "y": "usd"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].to",
+        "message": "series[0].to: row 5 of \"loans\" runs from \"Bishopsgate\" to itself, and a flow goes on to another name; \"flows\": \"chord\" draws one that comes back."
+      }
+    }
+  ]
+}

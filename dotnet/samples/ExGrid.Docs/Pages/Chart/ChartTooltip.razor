@@ -80,7 +80,7 @@
             <kbd>↓</kbd> to the next by y. On a heat map they go from cell to cell, and on circles from slice to
             slice and from circle to circle. In a <a href="exchart/series#treemaps-and-sunbursts">treemap or a sunburst</a> <kbd>←</kbd> and <kbd>→</kbd> go from part to part, and
             <kbd>↑</kbd> and <kbd>↓</kbd> from branch to branch. In a <a href="exchart/series#sankey-diagrams">Sankey diagram</a> <kbd>←</kbd> and
-            <kbd>→</kbd> go from band to band, <kbd>↑</kbd> to the name a band leaves and <kbd>↓</kbd> to the one it reaches. In a
+            <kbd>→</kbd> go from band to band, <kbd>↑</kbd> to the name a band leaves and <kbd>↓</kbd> to the one it reaches, and so they do around the ring of a <a href="exchart/series#chord-diagrams">chord diagram</a>. In a
             <a href="exchart/series#funnels-and-pyramids">funnel</a> <kbd>↑</kbd> and <kbd>↓</kbd> go from stage to stage, and <kbd>←</kbd> and <kbd>→</kbd> to the same stage of the series beside. Where the <a href="exchart/series#horizontal-bars">positions run
             down</a>, the keys turn with them, so each moves the way it points.
         </p>
@@ -135,7 +135,7 @@
             <strong>A plain wheel scrolls the page</strong>, and so does one finger moved up or down, or a page of charts could not be
             scrolled past. <code>Zoom="ChartZoom.Wheel"</code> takes the plain wheel too, for a chart that is the whole page, and
             <code>ChartZoom.None</code> leaves the wheel and two fingers to the browser; the keys and the handle stay. In TypeScript the option is
-            <code>zoom</code>: <code>'withCtrl'</code>, <code>'wheel'</code> or <code>'none'</code>. Circles, treemaps, sunbursts, Sankey diagrams and funnels have no axis to zoom.
+            <code>zoom</code>: <code>'withCtrl'</code>, <code>'wheel'</code> or <code>'none'</code>. Circles, treemaps, sunbursts, Sankey and chord diagrams and funnels have no axis to zoom.
         </p>
     </DocsSection>
 
@@ -255,7 +255,7 @@
             Series read against one axis in one frame are <a href="exchart/panels#panels">panels of one chart</a>, which share
             the axis itself. Charts whose axes hold other values, dates on one and prices on the other, hear nothing of each
             other. A scatter, a heat map and circles take no part in the reading; the first two share the range. Rows on
-            many columns, the parts of a treemap or a sunburst and the bands of a Sankey diagram stand along no axis, and share neither; nor do the stages of a funnel, which are its own.
+            many columns, the parts of a treemap or a sunburst and the bands of a Sankey or a chord diagram stand along no axis, and share neither; nor do the stages of a funnel, which are its own.
         </p>
     </DocsSection>
 
@@ -286,8 +286,8 @@
             <strong>What a box holds.</strong> A dot or a line's corner that stands inside it, and a bar, a candle or a
             cell it touches, found in the data: a line of a million points drawn on six hundred pixels loses none. Where a
             <a href="exchart/spec#following-the-data">Chart Source</a> sent only some of the points, a box would miss the rest, so it
-            selects nothing and says so. Circles, treemaps, sunbursts, Sankey diagrams and funnels take no box; click their slices, their parts, their bands and their stages, or the name of a branch
-            for all that is in it and a bar for all that meets it.
+            selects nothing and says so. Circles, treemaps, sunbursts, Sankey and chord diagrams and funnels take no box; click their slices, their parts, their bands and their stages, or the name of a branch
+            for all that is in it and a bar or an arc for all that meets it.
         </p>
         <p>
             <strong>Where colour is the value</strong>, on a heat map, or on a scatter or a treemap coloured by a column, nothing is made
@@ -381,7 +381,7 @@
             and the name of a saved file carry the names gone into, and a saved picture's first note is "Opened: Americas › Rates".
         </p>
         <p>
-            Positions open on an axis of names. Pies, donuts, heat maps, treemaps, sunbursts, Sankey diagrams and funnels have none that do.
+            Positions open on an axis of names. Pies, donuts, heat maps, treemaps, sunbursts, Sankey and chord diagrams and funnels have none that do.
         </p>
     </DocsSection>
 

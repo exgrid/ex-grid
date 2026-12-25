@@ -239,7 +239,8 @@ function longParts(definition: ChartDefinition, metrics: ChartMetrics, view: Cha
     }))];
 }
 
-const visibleParts = ({ axis, series }: ChartDefinition, metrics: ChartMetrics, view: ChartView): readonly ChartSeries[] => frameOf(new ChartDefinition({ axis, series }), metrics, view).visible;
+const visibleParts = ({ axis, series, flows }: ChartDefinition, metrics: ChartMetrics, view: ChartView): readonly ChartSeries[] =>
+    frameOf(new ChartDefinition({ axis, series, ...(flows === undefined ? {} : { flows }) }), metrics, view).visible;
 
 // A flow a row, with the names it runs between, its series and its value (ADR-0951).
 const flowRows = (definition: ChartDefinition, metrics: ChartMetrics, view: ChartView): readonly string[][] =>

@@ -595,7 +595,10 @@ export class ChartCase {
             ...optionalPart('heatMap', optional(d, 'heatMap', heatMapOf)),
             ...optionalPart('profiles', optional(d, 'profiles', profilesDrawn)),
             ...optionalPart('parts', optional(d, 'parts', partsDrawn)),
-            ...optionalPart('flows', optional(d, 'flows', v => ({ ...optionalPart('title', optional(allow(v, 'flows', ['title']), 'title', t => string(t, 'title'))) }))),
+            ...optionalPart('flows', optional(d, 'flows', v => {
+                const flows = allow(v, 'flows', ['as', 'title']);
+                return { ...optionalPart('as', optional(flows, 'as', as => oneOf(as, ['sankey', 'chord'], 'FlowShape'))), ...optionalPart('title', optional(flows, 'title', t => string(t, 'title'))) };
+            })),
             ...optionalPart('stages', optional(d, 'stages', stagesDrawn)),
             ...optionalPart('firstKeys', optional(d, 'firstKeys', v => list(v, 'firstKeys').map(appearanceKeys))),
             ...optionalPart('whole', optional(d, 'whole', v => this.#definition(v))),

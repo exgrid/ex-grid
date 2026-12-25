@@ -63,10 +63,32 @@ ExChart.Engine.ChartSeries.Profiles.get -> System.Collections.Generic.IReadOnlyL
 ExChart.Engine.ChartSeries.Profiles.init -> void
 ExChart.Engine.FlowDrawing
 ExChart.Engine.FlowDrawing.<Clone>$() -> ExChart.Engine.FlowDrawing!
+ExChart.Engine.FlowDrawing.As.get -> ExChart.Engine.FlowShape
+ExChart.Engine.FlowDrawing.As.init -> void
 ExChart.Engine.FlowDrawing.Equals(ExChart.Engine.FlowDrawing? other) -> bool
 ExChart.Engine.FlowDrawing.FlowDrawing() -> void
 ExChart.Engine.FlowDrawing.Title.get -> string!
 ExChart.Engine.FlowDrawing.Title.init -> void
+ExChart.Engine.FlowRibbon
+ExChart.Engine.FlowRibbon.<Clone>$() -> ExChart.Engine.FlowRibbon!
+ExChart.Engine.FlowRibbon.Arrives.get -> ExChart.Engine.RingStretch
+ExChart.Engine.FlowRibbon.Arrives.init -> void
+ExChart.Engine.FlowRibbon.BendBack.get -> double
+ExChart.Engine.FlowRibbon.BendBack.init -> void
+ExChart.Engine.FlowRibbon.BendOut.get -> double
+ExChart.Engine.FlowRibbon.BendOut.init -> void
+ExChart.Engine.FlowRibbon.Deconstruct(out ExChart.Engine.RingStretch Leaves, out ExChart.Engine.RingStretch Arrives, out double Radius, out double Head, out double BendOut, out double BendBack) -> void
+ExChart.Engine.FlowRibbon.Equals(ExChart.Engine.FlowRibbon? other) -> bool
+ExChart.Engine.FlowRibbon.FlowRibbon(ExChart.Engine.RingStretch Leaves, ExChart.Engine.RingStretch Arrives, double Radius, double Head, double BendOut, double BendBack) -> void
+ExChart.Engine.FlowRibbon.Head.get -> double
+ExChart.Engine.FlowRibbon.Head.init -> void
+ExChart.Engine.FlowRibbon.Leaves.get -> ExChart.Engine.RingStretch
+ExChart.Engine.FlowRibbon.Leaves.init -> void
+ExChart.Engine.FlowRibbon.Radius.get -> double
+ExChart.Engine.FlowRibbon.Radius.init -> void
+ExChart.Engine.FlowShape
+ExChart.Engine.FlowShape.Chord = 1 -> ExChart.Engine.FlowShape
+ExChart.Engine.FlowShape.Sankey = 0 -> ExChart.Engine.FlowShape
 ExChart.Engine.FlowSide
 ExChart.Engine.FlowSide.<Clone>$() -> ExChart.Engine.FlowSide!
 ExChart.Engine.FlowSide.Count.get -> int
@@ -171,15 +193,17 @@ ExChart.Engine.PartWhole.Undrawn.get -> ExChart.Engine.UndrawnParts?
 ExChart.Engine.PartWhole.Undrawn.init -> void
 ExChart.Engine.PlacedFlow
 ExChart.Engine.PlacedFlow.<Clone>$() -> ExChart.Engine.PlacedFlow!
-ExChart.Engine.PlacedFlow.Deconstruct(out string! SeriesId, out int Point, out int From, out int To, out ExChart.Engine.ChartValue Value, out double Height, out ExChart.Engine.EquatableList<ExChart.Engine.FlowStop>! Stops) -> void
+ExChart.Engine.PlacedFlow.Deconstruct(out string! SeriesId, out int Point, out int From, out int To, out ExChart.Engine.ChartValue Value, out double Height, out ExChart.Engine.EquatableList<ExChart.Engine.FlowStop>! Stops, out ExChart.Engine.FlowRibbon? Ribbon) -> void
 ExChart.Engine.PlacedFlow.Equals(ExChart.Engine.PlacedFlow? other) -> bool
 ExChart.Engine.PlacedFlow.From.get -> int
 ExChart.Engine.PlacedFlow.From.init -> void
 ExChart.Engine.PlacedFlow.Height.get -> double
 ExChart.Engine.PlacedFlow.Height.init -> void
-ExChart.Engine.PlacedFlow.PlacedFlow(string! SeriesId, int Point, int From, int To, ExChart.Engine.ChartValue Value, double Height, ExChart.Engine.EquatableList<ExChart.Engine.FlowStop>! Stops) -> void
+ExChart.Engine.PlacedFlow.PlacedFlow(string! SeriesId, int Point, int From, int To, ExChart.Engine.ChartValue Value, double Height, ExChart.Engine.EquatableList<ExChart.Engine.FlowStop>! Stops, ExChart.Engine.FlowRibbon? Ribbon) -> void
 ExChart.Engine.PlacedFlow.Point.get -> int
 ExChart.Engine.PlacedFlow.Point.init -> void
+ExChart.Engine.PlacedFlow.Ribbon.get -> ExChart.Engine.FlowRibbon?
+ExChart.Engine.PlacedFlow.Ribbon.init -> void
 ExChart.Engine.PlacedFlow.SeriesId.get -> string!
 ExChart.Engine.PlacedFlow.SeriesId.init -> void
 ExChart.Engine.PlacedFlow.Stops.get -> ExChart.Engine.EquatableList<ExChart.Engine.FlowStop>!
@@ -190,24 +214,30 @@ ExChart.Engine.PlacedFlow.Value.get -> ExChart.Engine.ChartValue
 ExChart.Engine.PlacedFlow.Value.init -> void
 ExChart.Engine.PlacedFlowNode
 ExChart.Engine.PlacedFlowNode.<Clone>$() -> ExChart.Engine.PlacedFlowNode!
-ExChart.Engine.PlacedFlowNode.Box.get -> ExChart.Engine.Box
+ExChart.Engine.PlacedFlowNode.Arc.get -> ExChart.Engine.PartArc?
+ExChart.Engine.PlacedFlowNode.Arc.init -> void
+ExChart.Engine.PlacedFlowNode.Box.get -> ExChart.Engine.Box?
 ExChart.Engine.PlacedFlowNode.Box.init -> void
 ExChart.Engine.PlacedFlowNode.Column.get -> int
 ExChart.Engine.PlacedFlowNode.Column.init -> void
 ExChart.Engine.PlacedFlowNode.ComesIn.get -> ExChart.Engine.FlowSide!
 ExChart.Engine.PlacedFlowNode.ComesIn.init -> void
-ExChart.Engine.PlacedFlowNode.Deconstruct(out int Node, out int Column, out ExChart.Engine.FlowSide! ComesIn, out ExChart.Engine.FlowSide! GoesOut, out ExChart.Engine.Box Box, out ExChart.Engine.EquatableList<ExChart.Engine.FlowText!>! Texts) -> void
+ExChart.Engine.PlacedFlowNode.Deconstruct(out int Node, out int Column, out ExChart.Engine.FlowSide! ComesIn, out ExChart.Engine.FlowSide! GoesOut, out ExChart.Engine.Box? Box, out ExChart.Engine.PartArc? Arc, out ExChart.Engine.EquatableList<ExChart.Engine.FlowText!>! Texts) -> void
 ExChart.Engine.PlacedFlowNode.Equals(ExChart.Engine.PlacedFlowNode? other) -> bool
 ExChart.Engine.PlacedFlowNode.GoesOut.get -> ExChart.Engine.FlowSide!
 ExChart.Engine.PlacedFlowNode.GoesOut.init -> void
 ExChart.Engine.PlacedFlowNode.Node.get -> int
 ExChart.Engine.PlacedFlowNode.Node.init -> void
-ExChart.Engine.PlacedFlowNode.PlacedFlowNode(int Node, int Column, ExChart.Engine.FlowSide! ComesIn, ExChart.Engine.FlowSide! GoesOut, ExChart.Engine.Box Box, ExChart.Engine.EquatableList<ExChart.Engine.FlowText!>! Texts) -> void
+ExChart.Engine.PlacedFlowNode.PlacedFlowNode(int Node, int Column, ExChart.Engine.FlowSide! ComesIn, ExChart.Engine.FlowSide! GoesOut, ExChart.Engine.Box? Box, ExChart.Engine.PartArc? Arc, ExChart.Engine.EquatableList<ExChart.Engine.FlowText!>! Texts) -> void
 ExChart.Engine.PlacedFlowNode.Texts.get -> ExChart.Engine.EquatableList<ExChart.Engine.FlowText!>!
 ExChart.Engine.PlacedFlowNode.Texts.init -> void
 ExChart.Engine.PlacedFlows
 ExChart.Engine.PlacedFlows.<Clone>$() -> ExChart.Engine.PlacedFlows!
-ExChart.Engine.PlacedFlows.Deconstruct(out string! Title, out ExChart.Engine.EquatableList<ExChart.Engine.PlacedFlowNode!>! Nodes, out ExChart.Engine.EquatableList<ExChart.Engine.PlacedFlow!>! Flows, out ExChart.Engine.EquatableList<ExChart.Engine.FlowText!>! Heads) -> void
+ExChart.Engine.PlacedFlows.As.get -> ExChart.Engine.FlowShape
+ExChart.Engine.PlacedFlows.As.init -> void
+ExChart.Engine.PlacedFlows.Centre.get -> ExChart.Engine.PartCentre?
+ExChart.Engine.PlacedFlows.Centre.init -> void
+ExChart.Engine.PlacedFlows.Deconstruct(out ExChart.Engine.FlowShape As, out string! Title, out ExChart.Engine.EquatableList<ExChart.Engine.PlacedFlowNode!>! Nodes, out ExChart.Engine.EquatableList<ExChart.Engine.PlacedFlow!>! Flows, out ExChart.Engine.EquatableList<ExChart.Engine.FlowText!>! Heads, out ExChart.Engine.PartCentre? Centre) -> void
 ExChart.Engine.PlacedFlows.Equals(ExChart.Engine.PlacedFlows? other) -> bool
 ExChart.Engine.PlacedFlows.Flows.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedFlow!>!
 ExChart.Engine.PlacedFlows.Flows.init -> void
@@ -215,7 +245,7 @@ ExChart.Engine.PlacedFlows.Heads.get -> ExChart.Engine.EquatableList<ExChart.Eng
 ExChart.Engine.PlacedFlows.Heads.init -> void
 ExChart.Engine.PlacedFlows.Nodes.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedFlowNode!>!
 ExChart.Engine.PlacedFlows.Nodes.init -> void
-ExChart.Engine.PlacedFlows.PlacedFlows(string! Title, ExChart.Engine.EquatableList<ExChart.Engine.PlacedFlowNode!>! Nodes, ExChart.Engine.EquatableList<ExChart.Engine.PlacedFlow!>! Flows, ExChart.Engine.EquatableList<ExChart.Engine.FlowText!>! Heads) -> void
+ExChart.Engine.PlacedFlows.PlacedFlows(ExChart.Engine.FlowShape As, string! Title, ExChart.Engine.EquatableList<ExChart.Engine.PlacedFlowNode!>! Nodes, ExChart.Engine.EquatableList<ExChart.Engine.PlacedFlow!>! Flows, ExChart.Engine.EquatableList<ExChart.Engine.FlowText!>! Heads, ExChart.Engine.PartCentre? Centre) -> void
 ExChart.Engine.PlacedFlows.Title.get -> string!
 ExChart.Engine.PlacedFlows.Title.init -> void
 ExChart.Engine.PlacedPart
@@ -430,6 +460,15 @@ ExChart.Engine.ReadingColumn.Read.init -> void
 ExChart.Engine.ReadingColumn.ReadingColumn(string! Name, string? Value, bool Read) -> void
 ExChart.Engine.ReadingColumn.Value.get -> string?
 ExChart.Engine.ReadingColumn.Value.init -> void
+ExChart.Engine.RingStretch
+ExChart.Engine.RingStretch.Deconstruct(out double From, out double To) -> void
+ExChart.Engine.RingStretch.Equals(ExChart.Engine.RingStretch other) -> bool
+ExChart.Engine.RingStretch.From.get -> double
+ExChart.Engine.RingStretch.From.init -> void
+ExChart.Engine.RingStretch.RingStretch() -> void
+ExChart.Engine.RingStretch.RingStretch(double From, double To) -> void
+ExChart.Engine.RingStretch.To.get -> double
+ExChart.Engine.RingStretch.To.init -> void
 ExChart.Engine.SeriesKind.Profile = 10 -> ExChart.Engine.SeriesKind
 ExChart.Engine.SeriesKind.Stage = 13 -> ExChart.Engine.SeriesKind
 ExChart.Engine.StageCorner
@@ -490,6 +529,9 @@ override ExChart.Engine.ChartFlow.ToString() -> string!
 override ExChart.Engine.FlowDrawing.Equals(object? obj) -> bool
 override ExChart.Engine.FlowDrawing.GetHashCode() -> int
 override ExChart.Engine.FlowDrawing.ToString() -> string!
+override ExChart.Engine.FlowRibbon.Equals(object? obj) -> bool
+override ExChart.Engine.FlowRibbon.GetHashCode() -> int
+override ExChart.Engine.FlowRibbon.ToString() -> string!
 override ExChart.Engine.FlowSide.Equals(object? obj) -> bool
 override ExChart.Engine.FlowSide.GetHashCode() -> int
 override ExChart.Engine.FlowSide.ToString() -> string!
@@ -558,6 +600,7 @@ override ExChart.Engine.ProfileTitle.ToString() -> string!
 override ExChart.Engine.ReadingColumn.Equals(object? obj) -> bool
 override ExChart.Engine.ReadingColumn.GetHashCode() -> int
 override ExChart.Engine.ReadingColumn.ToString() -> string!
+override ExChart.Engine.RingStretch.GetHashCode() -> int
 override ExChart.Engine.StageCorner.GetHashCode() -> int
 override ExChart.Engine.StageDrawing.Equals(object? obj) -> bool
 override ExChart.Engine.StageDrawing.GetHashCode() -> int
@@ -580,6 +623,8 @@ static ExChart.Engine.ChartSeries.Between(string! id, string! name, System.Colle
 static ExChart.Engine.ChartSeries.Through(string! id, string! name, System.Collections.Generic.IEnumerable<ExChart.Engine.ChartPoint>! points) -> ExChart.Engine.ChartSeries!
 static ExChart.Engine.FlowDrawing.operator !=(ExChart.Engine.FlowDrawing? left, ExChart.Engine.FlowDrawing? right) -> bool
 static ExChart.Engine.FlowDrawing.operator ==(ExChart.Engine.FlowDrawing? left, ExChart.Engine.FlowDrawing? right) -> bool
+static ExChart.Engine.FlowRibbon.operator !=(ExChart.Engine.FlowRibbon? left, ExChart.Engine.FlowRibbon? right) -> bool
+static ExChart.Engine.FlowRibbon.operator ==(ExChart.Engine.FlowRibbon? left, ExChart.Engine.FlowRibbon? right) -> bool
 static ExChart.Engine.FlowSide.operator !=(ExChart.Engine.FlowSide? left, ExChart.Engine.FlowSide? right) -> bool
 static ExChart.Engine.FlowSide.operator ==(ExChart.Engine.FlowSide? left, ExChart.Engine.FlowSide? right) -> bool
 static ExChart.Engine.FlowStop.operator !=(ExChart.Engine.FlowStop left, ExChart.Engine.FlowStop right) -> bool
@@ -628,6 +673,8 @@ static ExChart.Engine.ProfileTitle.operator !=(ExChart.Engine.ProfileTitle? left
 static ExChart.Engine.ProfileTitle.operator ==(ExChart.Engine.ProfileTitle? left, ExChart.Engine.ProfileTitle? right) -> bool
 static ExChart.Engine.ReadingColumn.operator !=(ExChart.Engine.ReadingColumn? left, ExChart.Engine.ReadingColumn? right) -> bool
 static ExChart.Engine.ReadingColumn.operator ==(ExChart.Engine.ReadingColumn? left, ExChart.Engine.ReadingColumn? right) -> bool
+static ExChart.Engine.RingStretch.operator !=(ExChart.Engine.RingStretch left, ExChart.Engine.RingStretch right) -> bool
+static ExChart.Engine.RingStretch.operator ==(ExChart.Engine.RingStretch left, ExChart.Engine.RingStretch right) -> bool
 static ExChart.Engine.StageCorner.operator !=(ExChart.Engine.StageCorner left, ExChart.Engine.StageCorner right) -> bool
 static ExChart.Engine.StageCorner.operator ==(ExChart.Engine.StageCorner left, ExChart.Engine.StageCorner right) -> bool
 static ExChart.Engine.StageDrawing.operator !=(ExChart.Engine.StageDrawing? left, ExChart.Engine.StageDrawing? right) -> bool
@@ -638,5 +685,7 @@ static ExChart.Engine.StageText.operator ==(ExChart.Engine.StageText? left, ExCh
 ~override ExChart.Engine.FlowStop.ToString() -> string
 ~override ExChart.Engine.PartCentre.Equals(object obj) -> bool
 ~override ExChart.Engine.PartCentre.ToString() -> string
+~override ExChart.Engine.RingStretch.Equals(object obj) -> bool
+~override ExChart.Engine.RingStretch.ToString() -> string
 ~override ExChart.Engine.StageCorner.Equals(object obj) -> bool
 ~override ExChart.Engine.StageCorner.ToString() -> string

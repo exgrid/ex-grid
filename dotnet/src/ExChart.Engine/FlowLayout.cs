@@ -84,14 +84,14 @@ internal static class FlowLayout
 
     private static double SizeOf(Flows.FlowAt f) => f.Flow.Value is { } value ? Math.Max(0, value.ToDouble()) : 0;
 
-    /// <summary>Lays Flows out, with what the Notes say of them.</summary>
+    /// <summary>Lays Flows out as a Sankey diagram, with what the Notes say of them.</summary>
     public static (PlacedFlows Flows, List<string> Notes) Place(Room room)
     {
         var (axis, drawing, all, visible, box, metrics) = room;
         var (lh, textWidth) = (metrics.LineHeight, metrics.EffectiveTextWidth);
-        var graph = Flows.GraphOf(axis, all);
+        var graph = Flows.GraphOf(axis, all, drawing.As);
         var notes = Flows.GraphNotes(graph, axis, visible).ToList();
-        var nothing = new PlacedFlows(drawing.Title, EquatableList<PlacedFlowNode>.Empty, EquatableList<PlacedFlow>.Empty, EquatableList<FlowText>.Empty);
+        var nothing = new PlacedFlows(drawing.As, drawing.Title, EquatableList<PlacedFlowNode>.Empty, EquatableList<PlacedFlow>.Empty, EquatableList<FlowText>.Empty, null);
         var (columns, bundles) = SlotsOf(graph);
         if (bundles.Count == 0)
         {
@@ -140,7 +140,7 @@ internal static class FlowLayout
             var texts = TextsBeside(axis.Labels[node.Place], Written(node, all), own, new(slot.Column == 0, RoomBeside(slot.Column), slot.Height + gap, pad, top - gap / 2, top + height + gap / 2), metrics);
             unnamed += texts.Count == 0 ? 1 : 0;
             placeOf[node.Place] = nodes.Count;
-            nodes.Add(new PlacedFlowNode(node.Place, slot.Column, node.ComesIn, node.GoesOut, own, texts.ToEquatableList()));
+            nodes.Add(new PlacedFlowNode(node.Place, slot.Column, node.ComesIn, node.GoesOut, own, null, texts.ToEquatableList()));
         }
         var thin = 0;
         var flows = new List<PlacedFlow>();
@@ -162,7 +162,7 @@ internal static class FlowLayout
                 flows.Add(new PlacedFlow(f.Series.Id, f.Point, placeOf[f.From], placeOf[f.To], value, size * scale, bundle.Hops.SelectMany(hop => new[]
                 {
                     new FlowStop(XOf(hop.From.Column) + width, top + hop.From.Y + (hop.Leaves + at) * scale), new FlowStop(XOf(hop.To.Column), top + hop.To.Y + (hop.Arrives + at) * scale),
-                }).ToEquatableList()));
+                }).ToEquatableList(), null));
             }
         }
         if (thin > 0)
@@ -178,7 +178,7 @@ internal static class FlowLayout
         }
         if (names.Count - heads.Count is > 0 and var without)
             notes.Add($"{(without == 1 ? "1 column has" : $"{without} columns have")} no room for {(without == 1 ? "its name" : "their names")}.");
-        return (new PlacedFlows(drawing.Title, nodes.ToEquatableList(), flows.ToEquatableList(), heads.ToEquatableList()), notes);
+        return (new PlacedFlows(drawing.As, drawing.Title, nodes.ToEquatableList(), flows.ToEquatableList(), heads.ToEquatableList(), null), notes);
     }
 
     // What a Node comes to as it is written beside it, or nothing where its two sides differ or one has no total.
@@ -317,12 +317,16 @@ internal static class FlowLayout
     {
         if (index < placed.Nodes.Count)
         {
-            var box = placed.Nodes[index].Box;
-            return (box.X + box.Width / 2, box.Y + box.Height / 2);
+            var node = placed.Nodes[index];
+            return node.Box is { } box ? (box.X + box.Width / 2, box.Y + box.Height / 2) : PartLayout.MiddleOf(CentreOf(placed), node.Arc ?? throw new InvalidOperationException("A name was drawn with neither a bar nor an arc."));
         }
         var flow = placed.Flows[index - placed.Nodes.Count];
+        if (flow.Ribbon is { } ribbon)
+            return Ribbons.MiddleOf(CentreOf(placed), ribbon);
         // Half way along its first curve, whose middle stands half way between its ends.
         var (a, b) = (flow.Stops[0], flow.Stops[1]);
         return ((a.X + b.X) / 2, (a.Y + b.Y + flow.Height) / 2);
     }
+
+    private static PartCentre CentreOf(PlacedFlows placed) => placed.Centre ?? throw new InvalidOperationException("A chord diagram was laid out without its middle.");
 }

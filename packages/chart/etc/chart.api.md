@@ -1021,8 +1021,22 @@ export function fitTheilSen(xs: readonly number[], ys: readonly number[], space?
 
 // @public
 export interface FlowDrawing {
+    readonly as?: FlowShape;
     readonly title?: string;
 }
+
+// @public
+export interface FlowRibbon {
+    readonly arrives: RingStretch;
+    readonly bendBack: number;
+    readonly bendOut: number;
+    readonly head: number;
+    readonly leaves: RingStretch;
+    readonly radius: number;
+}
+
+// @public
+export type FlowShape = 'sankey' | 'chord';
 
 // @public
 export interface FlowSide {
@@ -1039,7 +1053,7 @@ export interface FlowStop {
 
 // @public
 export interface FlowText {
-    readonly anchor: 'start' | 'end';
+    readonly anchor: 'start' | 'middle' | 'end';
     readonly isName: boolean;
     readonly text: string;
     readonly x: number;
@@ -1604,6 +1618,7 @@ export interface PlacedFlow {
     readonly from: number;
     readonly height: number;
     readonly point: number;
+    readonly ribbon: FlowRibbon | null;
     readonly seriesId: string;
     readonly stops: readonly FlowStop[];
     readonly to: number;
@@ -1612,7 +1627,8 @@ export interface PlacedFlow {
 
 // @public
 export interface PlacedFlowNode {
-    readonly box: Box;
+    readonly arc: PartArc | null;
+    readonly box: Box | null;
     readonly column: number;
     readonly comesIn: FlowSide;
     readonly goesOut: FlowSide;
@@ -1622,6 +1638,11 @@ export interface PlacedFlowNode {
 
 // @public
 export interface PlacedFlows {
+    readonly as: FlowShape;
+    readonly centre: {
+        readonly x: number;
+        readonly y: number;
+    } | null;
     readonly flows: readonly PlacedFlow[];
     readonly heads: readonly FlowText[];
     readonly nodes: readonly PlacedFlowNode[];
@@ -2072,6 +2093,12 @@ export interface ReferenceStroke {
 
 // @public
 export type ReferenceTone = 'negative' | 'positive';
+
+// @public
+export interface RingStretch {
+    readonly from: number;
+    readonly to: number;
+}
 
 // @public
 export type RoundShape = 'pie' | 'donut';

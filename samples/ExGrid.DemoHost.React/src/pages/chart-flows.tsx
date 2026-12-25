@@ -48,24 +48,49 @@ const notional = (): ChartDefinition => new ChartDefinition({
     }),
 });
 
-/** The page /chart-flows, React's alone (ADR-0951): a bank's year from its income to what is kept of it, or notional from region through product to desk, and the
- * flows chosen by a click on one of them or on a name they meet, said under the chart. */
+const banks = ['Aldgate', 'Bishopsgate', 'Cornhill', 'Dowgate', 'Eastcheap', 'Farringdon', 'Gresham'];
+
+// What each has lent another overnight, some to its own second entity; a third of the pairs have nothing between them.
+const lent = (from: number, to: number): number => (from === to ? (from % 3 === 1 ? 120 : 0) : (from * 41 + to * 23) % 6 < 2 ? 0 : 40 + ((from * 59 + to * 31) % 11) * 35);
+
+/** Who lends to whom, a ribbon each way between two banks: a series for each lender, so that a colour is what it has lent. */
+const lending = (): ChartDefinition => new ChartDefinition({
+    axis: { values: 'labels', title: '', labels: banks },
+    flows: { as: 'chord', title: 'Lent overnight, USD m' },
+    series: banks.map((bank, b) => ({
+        id: bank, name: bank, kind: 'flow', formatCode: '#,##0',
+        flows: banks.flatMap((other, o) => (lent(b, o) === 0 ? [] : [{ from: bank, to: other, value: lent(b, o), row: `${bank} → ${other}` }])),
+    })),
+});
+
+const drawings = {
+    year: { title: 'Income', says: 'A year’s income', definition: bankYear },
+    book: { title: 'Notional', says: 'Notional by region, product and desk', definition: notional },
+    ring: { title: 'Lending', says: 'Who lends to whom', definition: lending },
+} as const;
+
+type Drawing = keyof typeof drawings;
+
+const order: readonly Drawing[] = ['year', 'book', 'ring'];
+
+/** The page /chart-flows, React's alone (ADR-0951, ADR-0953): a bank's year from its income to what is kept of it, notional from region through product to desk, or
+ * what banks lend one another around a ring, and the flows chosen by a click on one of them or on a name they meet, said under the chart. */
 export function ChartFlows(): ReactElement {
     const [chosen, setChosen] = useState<readonly SelectedPoint[]>([]);
-    const [ofBook, setOfBook] = useState(false);
+    const [drawing, setDrawing] = useState<Drawing>('year');
     const [definition, setDefinition] = useState(bankYear);
-    const show = (book: boolean): void => {
-        setOfBook(book);
+    const show = (next: Drawing): void => {
+        setDrawing(next);
         setChosen([]);
-        setDefinition(book ? notional() : bankYear());
+        setDefinition(drawings[next].definition());
     };
     return (
         <>
             <DemoNav route="chart-flows" />
             <h1>From one name to another</h1>
-            <p>Point at a band to read its share of what it leaves and of what it reaches. Click a band to choose it, or a bar to choose all that meets it.</p>
-            <button type="button" id="data" onClick={() => { show(!ofBook); }}>{ofBook ? 'A year’s income' : 'Notional by region, product and desk'}</button>
-            <ExChart definition={definition} title={ofBook ? 'Notional' : 'Income'} width={900} height={480} selected={chosen} onSelectionChanged={setChosen} />
+            <p>Point at a band to read its share of what it leaves and of what it reaches. Click a band to choose it, or a name’s bar or arc to choose all that meets it.</p>
+            {order.map(name => <button key={name} type="button" id={name} disabled={name === drawing} onClick={() => { show(name); }}>{drawings[name].says}</button>)}
+            <ExChart definition={definition} title={drawings[drawing].title} width={900} height={480} selected={chosen} onSelectionChanged={setChosen} />
             <p id="chosen">{chosen.length === 0 ? 'Nothing chosen.' : `${String(chosen.length)} chosen: ${chosen.map(p => String(p.row)).join(', ')}`}</p>
         </>
     );

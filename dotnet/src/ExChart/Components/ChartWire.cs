@@ -191,6 +191,7 @@ internal static class ChartWire
         if (definition.Flows is { } flows)
         {
             w.WriteStartObject("flows");
+            w.WriteString("as", Camel(flows.As));
             w.WriteString("title", flows.Title);
             w.WriteEndObject();
         }

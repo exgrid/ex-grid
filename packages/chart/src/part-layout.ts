@@ -43,7 +43,7 @@ export interface PartText {
     readonly isName: boolean;
 }
 
-/** An arc of a sunburst (ADR-0950). */
+/** An arc of a ring: a part of a sunburst (ADR-0950), or a name of a chord diagram (ADR-0953). */
 export interface PartArc {
     /** Where it begins, in turns clockwise from the top. */
     readonly from: number;
@@ -459,6 +459,18 @@ function textsInHole(centre: { readonly x: number; readonly y: number }, { all, 
         : fits(textWidth(value), lh) ? [text(value, centre.x, centre.y, 'middle', true)] : [];
 }
 
+/** Whether a place, given from the middle of the rings, is on an arc. */
+export function isOnArc(arc: PartArc, dx: number, dy: number): boolean {
+    const away = Math.hypot(dx, dy);
+    return away >= arc.inner && away < arc.outer && (isWholeRing(arc) || isWithin(arc.from, arc.to, turnOf(dx, dy)));
+}
+
+/** The middle of an arc of a ring about `centre`. */
+export function middleOfArc(centre: { readonly x: number; readonly y: number }, arc: PartArc): { readonly x: number; readonly y: number } {
+    const [turn, away] = [isWholeRing(arc) ? 0 : (arc.from + arc.to) / 2, (arc.inner + arc.outer) / 2];
+    return { x: centre.x + away * Math.sin(2 * Math.PI * turn), y: centre.y - away * Math.cos(2 * Math.PI * turn) };
+}
+
 /** The branch or the part at a pixel, by its place among those drawn, or -1: over a part its own, and over a branch's strip or its arc the branch's. */
 export function partAt({ nodes, centre }: PlacedParts, x: number, y: number): number {
     // What is in a branch comes after it.
@@ -466,12 +478,7 @@ export function partAt({ nodes, centre }: PlacedParts, x: number, y: number): nu
         if (box !== null) {
             return x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height;
         }
-        if (arc === null || centre === null) {
-            return false;
-        }
-        const [dx, dy] = [x - centre.x, y - centre.y];
-        const away = Math.hypot(dx, dy);
-        return away >= arc.inner && away < arc.outer && (isWholeRing(arc) || isWithin(arc.from, arc.to, turnOf(dx, dy)));
+        return arc !== null && centre !== null && isOnArc(arc, x - centre.x, y - centre.y);
     });
 }
 
@@ -484,6 +491,5 @@ export function middleOfPart({ centre }: Pick<PlacedParts, 'centre'>, { box, str
     if (arc === null || centre === null) {
         throw new Error('Internal: a part was drawn with neither a rectangle nor an arc.');
     }
-    const [turn, away] = [isWholeRing(arc) ? 0 : (arc.from + arc.to) / 2, (arc.inner + arc.outer) / 2];
-    return { x: centre.x + away * Math.sin(2 * Math.PI * turn), y: centre.y - away * Math.cos(2 * Math.PI * turn) };
+    return middleOfArc(centre, arc);
 }

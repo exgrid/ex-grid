@@ -26,6 +26,8 @@ refused: a slip of the pen would otherwise be a place of its own.
 
 `flows` on the Chart Definition says what the values are, its `title`.
 
+*Note of 2026-12-25, [ADR-0953](0953-a-chord-diagram-draws-flows-both-ways-around-a-ring-of-names.md):* and which of two forms they are drawn in, its `as`: `sankey`, what this ADR decides and what they are without it, or `chord`, a ring of names for flows both ways. What a Sankey diagram refuses for its loops says so.
+
 ### Columns
 
 **A Node stands one column after the last of those that flow into it.** What nothing flows into stands in the first, and what flows nowhere stands where it is reached, not at the far end: cost of sales beside gross profit, not beside the net.

@@ -1,7 +1,7 @@
 // Flows between Nodes (ADR-0951): what such a chart refuses, which column each Node stands in, what comes into it and goes out of it, and what is said of them.
 // The port of the C# engine's `Flows`, held to it by the shared cases under tests/cases/chart/.
 import { exactSum } from './bars';
-import type { AxisBreak, ChartAxis, ChartFlow, ChartSeries, ChartValue, EventMark, FlowDrawing, HeatMap, PartDrawing, ProfileDrawing, ReferenceLine, RoundShape } from './model';
+import type { AxisBreak, ChartAxis, ChartFlow, ChartSeries, ChartValue, EventMark, FlowDrawing, FlowShape, HeatMap, PartDrawing, ProfileDrawing, ReferenceLine, RoundShape } from './model';
 import { defined, elementAt } from './must';
 import { firstBy, greatest } from './numbers';
 import { writeWhole } from './parts';
@@ -30,15 +30,16 @@ export function flowRefusal(drawing: FlowDrawing | undefined, axis: ChartAxis, s
     if (other !== undefined) {
         return `'${first.name}' is a Flow, and '${other.name}' beside it is none: only flows between the same names are drawn together.`;
     }
-    return axisRefusal(first, axis) ?? besideRefusal(first, beside) ?? firstOf(series, s => flowsRefusal(s, first, axis)) ?? wayRefusal(axis, series);
+    const isChord = drawing?.as === 'chord';
+    return axisRefusal(first, axis, isChord) ?? besideRefusal(first, beside) ?? firstOf(series, s => flowsRefusal(s, first, axis)) ?? (isChord ? undefined : columnsRefusal(axis, series) ?? returnRefusal(axis, series));
 }
 
-function axisRefusal({ name }: ChartSeries, axis: ChartAxis): string | undefined {
+function axisRefusal({ name }: ChartSeries, axis: ChartAxis, isChord: boolean): string | undefined {
     if (axis.values !== 'labels') {
         return `'${name}' is a Flow, which runs between the names of a labels axis, and this chart's positions are ${axis.values}.`;
     }
     if (axis.down) {
-        return `'${name}' is a Flow, whose names stand in columns and along no axis: it has none that runs down.`;
+        return `'${name}' is a Flow, whose names stand along no axis: it has none that runs down.`;
     }
     const blank = axis.labels.findIndex(n => n.trim() === '');
     if (blank >= 0) {
@@ -48,6 +49,9 @@ function axisRefusal({ name }: ChartSeries, axis: ChartAxis): string | undefined
     const twice = names.find((n, i) => names.indexOf(n) !== i);
     if (twice !== undefined) {
         return `Two names of the axis are '${twice}', and no flow says which it means.`;
+    }
+    if (isChord && axis.groups.length > 0) {
+        return 'The names of a chord diagram stand around one ring, and in no groups.';
     }
     const deep = axis.groups.findIndex(g => g.length !== 1);
     if (deep >= 0) {
@@ -91,26 +95,38 @@ function flowsRefusal(s: ChartSeries, first: ChartSeries, axis: ChartAxis): stri
     const nodes = new NodeNames(axis);
     return firstOf(flows.map((flow, i) => ({ flow, i })), ({ flow: { from, to }, i }) => {
         const wrong = [from, to].find(name => nodes.find(name) === undefined);
-        if (wrong !== undefined) {
-            const [one] = nodes.among(wrong);
-            return `Flow ${String(i + 1)} of '${s.name}' ${wrong === from ? 'comes from' : 'goes to'} '${wrong}', ${one === undefined ? 'which the axis does not name' : `a name in several columns: say which, as in '${labelName(axis, one)}'`}.`;
+        if (wrong === undefined) {
+            return undefined;
         }
-        return nodes.find(from) === nodes.find(to) ? `Flow ${String(i + 1)} of '${s.name}' runs from '${from}' to itself, and a flow between columns goes on to another.` : undefined;
+        const [one] = nodes.among(wrong);
+        return `Flow ${String(i + 1)} of '${s.name}' ${wrong === from ? 'comes from' : 'goes to'} '${wrong}', ${one === undefined ? 'which the axis does not name' : `a name in several columns: say which, as in '${labelName(axis, one)}'`}.`;
     });
 }
 
-// Why the flows of a chart cannot all run on from column to column.
-function wayRefusal(axis: ChartAxis, series: readonly ChartSeries[]): string | undefined {
-    const hops = series.flatMap(s => endsOf(axis, s).map(ends => ({ s, ...ends })));
-    if (axis.groups.length > 0) {
-        const columns = columnNames(axis);
-        const at = (node: number): number => columns.indexOf(elementAt(elementAt(axis.groups, node), 0));
-        const back = hops.find(({ from, to }) => at(to) <= at(from));
-        return back === undefined ? undefined
-            : `'${back.s.name}' flows from '${labelName(axis, back.from)}' to '${labelName(axis, back.to)}', ${at(back.to) === at(back.from) ? 'in the same column' : 'back to an earlier column'}: the groups are the columns, in their order, and a flow goes on to a later one.`;
+// Every flow of a chart, by the Nodes it runs between.
+const hopsOf = (axis: ChartAxis, series: readonly ChartSeries[]): readonly (FlowEnds & { readonly s: ChartSeries; readonly i: number })[] => series.flatMap(s => endsOf(axis, s).map((ends, i) => ({ s, i, ...ends })));
+
+// Why the flows of a chart whose groups are its columns cannot all run on from one to a later one.
+function columnsRefusal(axis: ChartAxis, series: readonly ChartSeries[]): string | undefined {
+    if (axis.groups.length === 0) {
+        return undefined;
+    }
+    const columns = columnNames(axis);
+    const at = (node: number): number => columns.indexOf(elementAt(elementAt(axis.groups, node), 0));
+    const back = hopsOf(axis, series).find(({ from, to }) => from !== to && at(to) <= at(from));
+    return back === undefined ? undefined
+        : `'${back.s.name}' flows from '${labelName(axis, back.from)}' to '${labelName(axis, back.to)}', ${at(back.to) === at(back.from) ? 'in the same column' : 'back to an earlier column'}: the groups are the columns, in their order, and a flow goes on to a later one.`;
+}
+
+// Why the flows of a chart cannot be drawn as a Sankey diagram: one comes back to the name it leaves, at once or in a loop. A chord diagram draws them (ADR-0953).
+function returnRefusal(axis: ChartAxis, series: readonly ChartSeries[]): string | undefined {
+    const hops = hopsOf(axis, series);
+    const own = hops.find(({ from, to }) => from === to);
+    if (own !== undefined) {
+        return `Flow ${String(own.i + 1)} of '${own.s.name}' runs from '${elementAt(flowsOf(own.s), own.i).from}' to itself, and a flow between columns goes on to another: a chord diagram draws such flows.`;
     }
     const loop = loopIn(axis.labels.length, hops);
-    return loop === undefined ? undefined : `The flows run in a loop, ${loop.map(node => labelName(axis, node)).join(' → ')}, and so have no first column and no last.`;
+    return loop === undefined ? undefined : `The flows run in a loop, ${loop.map(node => labelName(axis, node)).join(' → ')}, and so have no first column and no last: a chord diagram draws such flows.`;
 }
 
 // The first way round found, its first Node said again at its end.
@@ -208,8 +224,8 @@ export const columnNames = (axis: ChartAxis): readonly string[] => [...new Set(a
 export const untitled = 'Value';
 
 /** What a chart's Flows are, whatever the definition leaves out filled in (ADR-0951); `undefined` for a chart that has none. */
-export function flowDrawing(series: readonly ChartSeries[], { title = untitled }: FlowDrawing = {}): Required<FlowDrawing> | undefined {
-    return series.every(s => s.kind !== 'flow') ? undefined : Object.freeze({ title });
+export function flowDrawing(series: readonly ChartSeries[], { as = 'sankey', title = untitled }: FlowDrawing = {}): Required<FlowDrawing> | undefined {
+    return series.every(s => s.kind !== 'flow') ? undefined : Object.freeze({ as, title });
 }
 
 /** Whether a flow is drawn: it has a value, and that is more than nothing. */
@@ -240,7 +256,7 @@ export interface FlowSide {
 export interface FlowNode {
     /** Its place among the axis' names. */
     readonly node: number;
-    /** The column it stands in, from 0. */
+    /** The column it stands in, from 0; 0 in a chord diagram, which has none. */
     readonly column: number;
     readonly comesIn: FlowSide;
     readonly goesOut: FlowSide;
@@ -252,12 +268,14 @@ export interface FlowGraph {
     readonly flows: readonly FlowAt[];
     /** The Nodes a flow meets, in the axis' order. */
     readonly nodes: readonly FlowNode[];
-    /** How many columns there are. */
+    /** How many columns there are; none in a chord diagram. */
     readonly columns: number;
+    /** The form it is drawn in. */
+    readonly as: FlowShape;
 }
 
 /** The graph of a chart's Flows, which it has been found not to refuse. */
-export function graphOf(axis: ChartAxis, series: readonly ChartSeries[]): FlowGraph {
+export function graphOf(axis: ChartAxis, series: readonly ChartSeries[], as: FlowShape): FlowGraph {
     const flows = series.flatMap(s => {
         const ends = endsOf(axis, s);
         return flowsOf(s).map((flow, point) => Object.freeze({ series: s, point, flow, ...elementAt(ends, point) }));
@@ -268,9 +286,10 @@ export function graphOf(axis: ChartAxis, series: readonly ChartSeries[]): FlowGr
         elementAt(met, f.from).out.push(f);
     }
     const named = columnNames(axis);
-    const columns = named.length > 0 ? axis.groups.map(g => named.indexOf(elementAt(g, 0))) : stepsTo(met);
+    const isChord = as === 'chord';
+    const columns = isChord ? met.map(() => 0) : named.length > 0 ? axis.groups.map(g => named.indexOf(elementAt(g, 0))) : stepsTo(met);
     const nodes = met.flatMap(({ into, out }, node) => (into.length + out.length === 0 ? [] : [Object.freeze({ node, column: elementAt(columns, node), comesIn: sideOf(into), goesOut: sideOf(out) })]));
-    return Object.freeze({ flows: Object.freeze(flows), nodes: Object.freeze(nodes), columns: named.length > 0 ? named.length : greatest([0, ...nodes.map(n => n.column + 1)]) });
+    return Object.freeze({ flows: Object.freeze(flows), nodes: Object.freeze(nodes), columns: isChord ? 0 : named.length > 0 ? named.length : greatest([0, ...nodes.map(n => n.column + 1)]), as });
 }
 
 // How many steps lead to each Node by the longest way: a Node is reached once every one that flows into it is.
@@ -311,7 +330,7 @@ export const isUneven = ({ comesIn, goesOut }: Pick<FlowNode, 'comesIn' | 'goesO
 const counted = (count: number, what: string): string => `${String(count)} ${what}${count === 1 ? '' : 's'}`;
 
 /** What the Notes say of the Flows before any is laid out: those that cannot be drawn, names none meets, and Nodes whose two sides differ. */
-export function graphNotes({ flows, nodes }: FlowGraph, axis: ChartAxis, visible: readonly ChartSeries[]): readonly string[] {
+export function graphNotes({ flows, nodes, as }: FlowGraph, axis: ChartAxis, visible: readonly ChartSeries[]): readonly string[] {
     if (flows.length === 0) {
         return ['There are no flows.'];
     }
@@ -319,7 +338,8 @@ export function graphNotes({ flows, nodes }: FlowGraph, axis: ChartAxis, visible
     const missing = shown.filter(f => f.flow.value === null).length;
     const below = shown.filter(f => f.flow.value !== null && toNumber(f.flow.value) < 0).length;
     const zero = shown.filter(f => f.flow.value !== null && toNumber(f.flow.value) === 0).length;
-    const uneven = nodes.filter(isUneven).length;
+    // That the two differ is what a chord diagram is about (ADR-0953).
+    const uneven = as === 'chord' ? 0 : nodes.filter(isUneven).length;
     const unmet = axis.labels.length - nodes.length;
     const undrawn = (count: number, what: string, why: string): readonly string[] =>
         (count === 0 ? [] : [`${counted(count, 'flow')} ${what} and ${count === 1 ? 'is' : 'are'} not drawn: ${why}.`]);
@@ -335,27 +355,48 @@ export function graphNotes({ flows, nodes }: FlowGraph, axis: ChartAxis, visible
 // How many ends the summary names.
 const mostEnds = 8;
 
-/** A chart of Flows as the summary says it: how many run between how many names, what enters at the beginning and arrives at each end, and the largest flow. */
-export function flowsSaid(axis: ChartAxis, { title }: Required<FlowDrawing>, all: readonly ChartSeries[], visible: readonly ChartSeries[]): readonly string[] {
-    const graph = graphOf(axis, all);
-    const { flows, nodes, columns } = graph;
+/**
+ * A chart of Flows as the summary says it: how many run between how many names, what enters at the beginning and arrives at each end, or in a chord diagram what goes out
+ * of each name and comes in, and the largest flow.
+ */
+export function flowsSaid(axis: ChartAxis, { as, title }: Required<FlowDrawing>, all: readonly ChartSeries[], visible: readonly ChartSeries[]): readonly string[] {
+    const graph = graphOf(axis, all, as);
+    const { flows, nodes } = graph;
     if (flows.length === 0) {
         return [`${title}: no flows.`];
     }
-    const said = [`${title}: ${counted(flows.length, 'flow')} between ${counted(nodes.length, 'name')}, in ${counted(columns, 'column')}${columnNames(axis).length === 0 ? '' : `: ${columnNames(axis).join(', ')}`}.`];
-    const ends = (which: string, at: readonly FlowNode[], side: (n: FlowNode) => FlowSide): readonly string[] => {
-        const largest = at.toSorted((a, b) => sizeOf(side(b)) - sizeOf(side(a)));
-        const more = largest.length - mostEnds;
-        const named = largest.slice(0, mostEnds).map(n => { const { total } = side(n); return `${nodeName(axis, n.node)} ${total === null ? 'without a total' : writeWhole(all, total)}`; });
-        return at.length === 0 ? [] : [`${which} ${named.join(', ')}${more > 0 ? `, and ${String(more)} more` : ''}.`];
-    };
-    said.push(...ends('It begins at', nodes.filter(n => n.comesIn.count === 0), n => n.goesOut), ...ends('It ends at', nodes.filter(n => n.goesOut.count === 0), n => n.comesIn));
+    const between = `${title}: ${counted(flows.length, 'flow')} between ${counted(nodes.length, 'name')}`;
+    const said = as === 'chord' ? [`${between}.`, waysSaid(axis, graph, all)] : [`${between}, in ${counted(graph.columns, 'column')}${columnNames(axis).length === 0 ? '' : `: ${columnNames(axis).join(', ')}`}.`, ...endsSaid(axis, graph, all)];
     const drawn = flows.filter(f => visible.includes(f.series) && isFlowing(f.flow));
     if (drawn.length > 1) {
         const largest = firstBy(drawn, f => toNumber(present(f.flow)), (a, b) => a > b);
         said.push(`The largest flow is ${wayOf(axis, largest)}, ${writeValue(largest.series, present(largest.flow))}.`);
     }
     return said;
+}
+
+const sumOf = ({ total }: FlowSide, all: readonly ChartSeries[]): string => (total === null ? 'without a total' : writeWhole(all, total));
+
+// The largest Nodes, each said its way, and how many more there are.
+function largestSaid(nodes: readonly FlowNode[], size: (n: FlowNode) => number, say: (n: FlowNode) => string): string {
+    const more = nodes.length - mostEnds;
+    return `${nodes.toSorted((a, b) => size(b) - size(a)).slice(0, mostEnds).map(say).join(', ')}${more > 0 ? `, and ${String(more)} more` : ''}.`;
+}
+
+// Where the flows begin and where they end, with what enters and what arrives there.
+function endsSaid(axis: ChartAxis, { nodes }: FlowGraph, all: readonly ChartSeries[]): readonly string[] {
+    const ends = (which: string, at: readonly FlowNode[], side: (n: FlowNode) => FlowSide): readonly string[] =>
+        (at.length === 0 ? [] : [`${which} ${largestSaid(at, n => sizeOf(side(n)), n => `${nodeName(axis, n.node)} ${sumOf(side(n), all)}`)}`]);
+    return [...ends('It begins at', nodes.filter(n => n.comesIn.count === 0), n => n.goesOut), ...ends('It ends at', nodes.filter(n => n.goesOut.count === 0), n => n.comesIn)];
+}
+
+// How long a name's arc is, in the values' own units.
+const bothOf = ({ comesIn, goesOut }: FlowNode): number => [comesIn, goesOut].reduce((sum, { total }) => sum + (total === null ? 0 : toNumber(total)), 0);
+
+// What goes out of each name and what comes in, the longest arc of the ring first (ADR-0953).
+function waysSaid(axis: ChartAxis, { nodes }: FlowGraph, all: readonly ChartSeries[]): string {
+    const way = (side: FlowSide): string => (side.count === 0 ? 'nothing' : sumOf(side, all));
+    return largestSaid(nodes, bothOf, n => `${nodeName(axis, n.node)} ${way(n.goesOut)} out and ${way(n.comesIn)} in`);
 }
 
 // How large a side is to be named before another: one without a total comes last.

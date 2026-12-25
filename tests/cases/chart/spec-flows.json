@@ -1550,7 +1550,7 @@
       },
       "refused": {
         "path": "series[0].to",
-        "message": "series[0].to: row 5 of \"statement\" runs from \"Costs\" to itself, and a flow goes on to another name."
+        "message": "series[0].to: row 5 of \"statement\" runs from \"Costs\" to itself, and a flow goes on to another name; \"flows\": \"chord\" draws one that comes back."
       }
     },
     {
@@ -1634,7 +1634,7 @@
       },
       "refused": {
         "path": "series[0]",
-        "message": "series[0]: The flows run in a loop, Revenue → Costs → Revenue, and so have no first column and no last."
+        "message": "series[0]: The flows run in a loop, Revenue → Costs → Revenue, and so have no first column and no last: a chord diagram draws such flows."
       }
     },
     {
@@ -1659,7 +1659,7 @@
       },
       "refused": {
         "path": "flows",
-        "message": "flows \"alluvial\" is not known: it is one of sankey."
+        "message": "flows \"alluvial\" is not known: it is one of sankey, chord."
       }
     },
     {

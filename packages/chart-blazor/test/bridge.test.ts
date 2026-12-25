@@ -173,9 +173,12 @@ describe('a definition .NET wrote', () => {
 
     it('ADR-0951: Flows cross as the names they run between, a value and a Row Key, and with what their values are', () => {
         const wire = definition(series({ kind: 'flow', x: [], y: [], names: null, rows: null, flows: [['Fees', 'Revenue', 60, 't1'], ['Revenue', 'Costs', null, null]] }));
-        const read = readDefinition({ ...wire, axis: { ...wire.axis, values: 'labels', labels: ['Fees', 'Revenue', 'Costs'] }, flows: { title: 'USD m' } });
+        const read = readDefinition({ ...wire, axis: { ...wire.axis, values: 'labels', labels: ['Fees', 'Revenue', 'Costs'] }, flows: { as: 'sankey', title: 'USD m' } });
         expect(read.series[0]?.flows).toEqual([{ from: 'Fees', to: 'Revenue', value: 60, row: 't1' }, { from: 'Revenue', to: 'Costs', value: null }]);
-        expect(read.flows).toEqual({ title: 'USD m' });
+        expect(read.flows).toEqual({ as: 'sankey', title: 'USD m' });
+        // ADR-0953: and a ring of names, whose flows may come back.
+        const back = definition(series({ kind: 'flow', x: [], y: [], names: null, rows: null, flows: [['A', 'B', 1, null], ['B', 'A', 2, null]] }));
+        expect(readDefinition({ ...back, axis: { ...back.axis, values: 'labels', labels: ['A', 'B'] }, flows: { as: 'chord', title: 'Lent' } }).flows).toEqual({ as: 'chord', title: 'Lent' });
         expect(readDefinition(definition()).flows).toBeUndefined();
         expect(readDefinition(definition()).series[0]?.flows).toBeUndefined();
     });

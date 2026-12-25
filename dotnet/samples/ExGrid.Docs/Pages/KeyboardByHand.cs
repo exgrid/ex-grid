@@ -24,6 +24,7 @@ internal static class KeyboardByHand
     private const string ManyColumns = "exchart/scatter#rows-read-on-many-columns";
     private const string Tree = "exchart/series#treemaps-and-sunbursts";
     private const string Sankey = "exchart/series#sankey-diagrams";
+    private const string Chord = "exchart/series#chord-diagrams";
     private const string Funnel = "exchart/series#funnels-and-pyramids";
     private const string Drawing = "exchart/tooltip#drawing-on-the-chart";
     private const string Opening = "exchart/tooltip#bars-that-open";
@@ -238,6 +239,9 @@ internal static class KeyboardByHand
         new("Sankey diagrams", "[←] / [→]", "Go to the band before or after, as they leave their names, and read its value and its shares; from a name, to the first band that arrives or leaves.", Sankey, ["ADR-0951"]),
         new("Sankey diagrams", "[↑] / [↓]", "Go from a band to the name it leaves or the one it reaches, and from name to name.", Sankey, ["ADR-0951"]),
         new("Sankey diagrams", "Click a bar", "Select every band that meets it; with [Ctrl], those as well.", Sankey, ["ADR-0951"]),
+        new("Chord diagrams", "[←] / [→]", "Go to the ribbon before or after, as they leave their names around the ring, and read its value and its shares; from a name, to the first ribbon that arrives or leaves.", Chord, ["ADR-0953"]),
+        new("Chord diagrams", "[↑] / [↓]", "Go from a ribbon to the name it leaves or the one it reaches, and from name to name.", Chord, ["ADR-0953"]),
+        new("Chord diagrams", "Click an arc", "Select every ribbon that meets it; with [Ctrl], those as well.", Chord, ["ADR-0953"]),
         new("Funnels and pyramids", "[↑] / [↓]", "Go to the stage above or below, and read its value and its shares.", Funnel, ["ADR-0952"]),
         new("Funnels and pyramids", "[←] / [→]", "Go to the same stage of the series beside.", Funnel, ["ADR-0952"]),
         new("Drawing on a chart", "[Enter]", "While a kind is chosen, put an end at the point the keys read; on what is drawn, write its text.", Drawing, ["ADR-0942"]),

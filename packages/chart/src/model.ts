@@ -95,8 +95,13 @@ export interface ChartPart {
     readonly row?: unknown;
 }
 
-/** What the Flows of a chart are (ADR-0951). */
+/** The form Flows are drawn in: bands from column to column (ADR-0951), or ribbons across a ring of names, for flows both ways (ADR-0953). */
+export type FlowShape = 'sankey' | 'chord';
+
+/** How the Flows of a chart are drawn, and what their values are (ADR-0951). */
 export interface FlowDrawing {
+    /** The form; a Sankey diagram by default. */
+    readonly as?: FlowShape;
     /** What the values are, which the tooltip, the files and the summary say: `Notional (USD m)`. `Value` by default. */
     readonly title?: string;
 }

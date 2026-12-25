@@ -23,7 +23,7 @@ public static class ChartSummary
         if (!string.IsNullOrWhiteSpace(title)) parts.Add(title.Trim().TrimEnd('.') + ".");
         if (scene.Profiles is not null || scene.Parts is not null || scene.Flows is not null || scene.Stages is not null)
         {
-            parts.AddRange(scene.Profiles is { } placed ? Rows(definition, scene, placed) : scene.Parts is not null ? Tree(definition, scene) : scene.Flows is not null ? Sankey(definition, scene) : Funnel(definition, scene));
+            parts.AddRange(scene.Profiles is { } placed ? Rows(definition, scene, placed) : scene.Parts is not null ? Tree(definition, scene) : scene.Flows is not null ? FlowsOf(definition, scene) : Funnel(definition, scene));
             if (!string.IsNullOrWhiteSpace(description)) parts.Add(description.Trim());
             return string.Join(" ", parts);
         }
@@ -65,9 +65,10 @@ public static class ChartSummary
         Parts.Said(definition.Axis, definition.Parts!, definition.Series, scene.Panels.SelectMany(p => p.Series).Select(p => p.Id).ToHashSet())
             .Prepend(definition.Parts!.As == PartShape.Sunburst ? "Sunburst." : "Treemap.");
 
-    // A chart of Flows (ADR-0951): its form, how much runs between how many names, and where it begins and ends.
-    private static IEnumerable<string> Sankey(ChartDefinition definition, ChartScene scene) =>
-        Flows.Said(definition.Axis, definition.Flows!, definition.Series, scene.Panels.SelectMany(p => p.Series).Select(p => p.Id).ToHashSet()).Prepend("Sankey diagram.");
+    // A chart of Flows (ADR-0951, ADR-0953): its form, how much runs between how many names, and where it begins and ends or what each name sends and receives.
+    private static IEnumerable<string> FlowsOf(ChartDefinition definition, ChartScene scene) =>
+        Flows.Said(definition.Axis, definition.Flows!, definition.Series, scene.Panels.SelectMany(p => p.Series).Select(p => p.Id).ToHashSet())
+            .Prepend(definition.Flows!.As == FlowShape.Chord ? "Chord diagram." : "Sankey diagram.");
 
     // A chart of Stages (ADR-0952): its form, how many there are, and how each series drawn goes through them.
     private static IEnumerable<string> Funnel(ChartDefinition definition, ChartScene scene)
@@ -343,7 +344,7 @@ public static class ChartSummary
         if (scene.HeatMap is { } heat) return [.. Heat(definition, scene, heat)];
         if (scene.Profiles is { } placed) return [.. Rows(definition, scene, placed)];
         if (scene.Parts is not null) return [.. Tree(definition, scene)];
-        if (scene.Flows is not null) return [.. Sankey(definition, scene)];
+        if (scene.Flows is not null) return [.. FlowsOf(definition, scene)];
         if (scene.Stages is not null) return [.. Funnel(definition, scene)];
         var axis = definition.Axis;
         var byId = definition.Series.ToDictionary(s => s.Id);

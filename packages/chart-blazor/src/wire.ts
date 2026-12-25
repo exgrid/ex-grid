@@ -14,7 +14,7 @@
 
 import { ChartDefinition, FittedCurve, interpolateLinear, interpolateNaturalCubicSpline, SurfaceAxis, SurfaceDefinition } from '@ex-grid/chart';
 import type {
-    AppearanceKeys, AxisBreak, AxisScale, AxisValues, CandlePeriod, ChartEdge, ChartPeriodChoice, ChartPoint, ChartSeriesOptions, ChartUpdate, ChartValue, Distribution, EventMark, ForecastPart, IntervalBound,
+    AppearanceKeys, AxisBreak, AxisScale, AxisValues, CandlePeriod, ChartEdge, ChartPeriodChoice, ChartPoint, ChartSeriesOptions, ChartUpdate, ChartValue, Distribution, EventMark, FlowShape, ForecastPart, IntervalBound,
     HeatMap, IntervalStyle, NamedPosition, OutlineWidths, PartShape, PixelSummary, PointColour, PointDetail, PointLabels, PointSize, PriceBar, PriceBoxes, ProfileDrawing, ProfileShape, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, StageShape, StepSide, AxisSide, WalkPart,
     SelectedPoint, SeriesSampler, SurfaceNode, SurfaceTriangle, SurfaceValue, FitSpace,
 } from '@ex-grid/chart';
@@ -234,8 +234,8 @@ export interface WireDefinition {
     readonly profiles: { readonly as: ProfileShape; readonly columns: readonly { readonly formatCode: string | null; readonly names: readonly string[] | null; readonly reversed: boolean }[] } | null;
     /** How its Parts are drawn, `null` where it has none (ADR-0950). */
     readonly parts: { readonly as: PartShape; readonly title: string } | null;
-    /** What the values of its Flows are, `null` where it has none (ADR-0951). */
-    readonly flows: { readonly title: string } | null;
+    /** How its Flows are drawn and what their values are, `null` where it has none (ADR-0951, ADR-0953). */
+    readonly flows: { readonly as: FlowShape; readonly title: string } | null;
     /** How its Stages are drawn, `null` where it has none (ADR-0952). */
     readonly stages: { readonly as: StageShape; readonly title: string } | null;
     readonly notes: readonly string[];

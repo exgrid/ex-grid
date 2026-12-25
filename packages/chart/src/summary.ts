@@ -46,7 +46,7 @@ export function chartSummary(definition: ChartDefinition, scene: ChartScene, tit
         return parts.join(' ');
     }
     if (scene.flows !== null) {
-        parts.push(...sankeySaid(definition, scene), ...(description === undefined || description.trim() === '' ? [] : [description.trim()]));
+        parts.push(...flowsOfChartSaid(definition, scene), ...(description === undefined || description.trim() === '' ? [] : [description.trim()]));
         return parts.join(' ');
     }
     if (scene.stages !== null) {
@@ -413,7 +413,7 @@ export function chartFigures(definition: ChartDefinition, scene: ChartScene): re
         return Object.freeze(treeSaid(definition, scene));
     }
     if (scene.flows !== null) {
-        return Object.freeze(sankeySaid(definition, scene));
+        return Object.freeze(flowsOfChartSaid(definition, scene));
     }
     if (scene.stages !== null) {
         return Object.freeze(funnelSaid(definition, scene));
@@ -443,9 +443,10 @@ const funnelSaid = ({ axis, series: all, stages }: ChartDefinition, { panels }: 
 };
 
 // A chart of Flows (ADR-0951): its form, how much runs between how many names, and where it begins and ends.
-const sankeySaid = ({ axis, series: all, flows }: ChartDefinition, { panels }: ChartScene): readonly string[] => {
+const flowsOfChartSaid = ({ axis, series: all, flows }: ChartDefinition, { panels }: ChartScene): readonly string[] => {
     const shown = new Set(panels.flatMap(p => p.series.map(s => s.id)));
-    return ['Sankey diagram.', ...flowsSaid(axis, defined(flows, 'what the Flows are'), all, all.filter(s => shown.has(s.id)))];
+    const drawing = defined(flows, 'how the Flows are drawn');
+    return [drawing.as === 'chord' ? 'Chord diagram.' : 'Sankey diagram.', ...flowsSaid(axis, drawing, all, all.filter(s => shown.has(s.id)))];
 };
 
 // A chart of Parts (ADR-0950): its form, and what its branches and its largest part come to.

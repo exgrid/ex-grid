@@ -203,8 +203,9 @@ _Avoid_: leaf, node in the API (a node is a tree or network chart's, with a posi
 A Series Kind whose value is a quantity that adds up and goes from one place to another: revenue into costs, notional from a region to a desk. The places are the
 names of the chart's axis, its **Nodes**, which stand in **columns**: one after the last that flows into it, or the axis' groups. What comes into a Node and what goes
 out of it are two sums, and may differ. Drawn as a **Sankey diagram**, a band as wide as its value
-([ADR-0951](./docs/adr/0951-a-flow-runs-from-one-node-to-another-as-wide-as-its-value.md)).
-_Avoid_: sankey in the API (a kind is the data's, not the drawing's), link (two views of a Board), edge (a tree or network chart's, which has no value), cash flow (an Amount on its date)
+([ADR-0951](./docs/adr/0951-a-flow-runs-from-one-node-to-another-as-wide-as-its-value.md)), or, where flows run both ways, as a **chord diagram**: the Nodes are arcs of a ring, in the
+axis' own order, and a flow is a **ribbon** across it with an arrow where it arrives ([ADR-0953](./docs/adr/0953-a-chord-diagram-draws-flows-both-ways-around-a-ring-of-names.md)).
+_Avoid_: sankey in the API as a kind (a kind is the data's, not the drawing's; it is a form of one), link (two views of a Board), edge (a tree or network chart's, which has no value), cash flow (an Amount on its date)
 
 **Stage**:
 A Series Kind whose value is how much of something got as far as its position, in the order the steps are taken: quotes asked for, quoted, traded, settled. What was
