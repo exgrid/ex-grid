@@ -658,7 +658,7 @@ function sayView(view: BoundView): string {
             // What reading its spec found to say is the AI's to act on: a value its forecast names that no row holds (ADR-0812).
             const titled = [reading.title, reading.opened.join(' › ')].filter(text => text !== '').join(': ');
             const opens = reading.opensInto.length === 0 ? [] : [`A click on a bar opens it into ${reading.opensInto.join(', then ')}.`];
-            return [`${named} is a chart.`, chartSummary(reading.definition, scene, titled), ...reading.remarks, ...opens, ...reading.periodsInWords(view.thinned)].join(' ');
+            return [`${named} is a chart.`, chartSummary(reading.definition, scene, titled), ...reading.remarks, ...opens, ...reading.periodsInWords(view.thinned), ...reading.otherNamesInWords()].join(' ');
         }
         case 'pivotChart': {
             const { pivot, kind, stack, down, across } = view.view.chart;

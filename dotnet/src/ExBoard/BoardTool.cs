@@ -600,7 +600,7 @@ public static partial class BoardSpec
                 // What reading its spec found to say is the AI's to act on: a value its forecast names that no row holds (ADR-0812).
                 var titled = string.Join(": ", new[] { chart.Reading.Title, string.Join(" › ", chart.Reading.Opened) }.Where(text => text.Length > 0));
                 string[] opens = chart.Reading.OpensInto.Count == 0 ? [] : [$"A click on a bar opens it into {string.Join(", then ", chart.Reading.OpensInto)}."];
-                return string.Join(" ", [$"{named} is a chart.", ChartSummary.Of(chart.Reading.Definition, scene, ChartView.All, titled), .. chart.Reading.Remarks, .. opens, .. chart.Reading.PeriodsInWords(chart.Thinned)]);
+                return string.Join(" ", [$"{named} is a chart.", ChartSummary.Of(chart.Reading.Definition, scene, ChartView.All, titled), .. chart.Reading.Remarks, .. opens, .. chart.Reading.PeriodsInWords(chart.Thinned), .. chart.Reading.OtherNamesInWords()]);
             case BoundPivotChartView { View: BoardPivotChartView { Chart: var ofPivot } }:
                 return $"{named} is the chart of pivot {ofPivot.Pivot}, in {(ofPivot.Lines ? "lines" : ofPivot.Stack ? "stacked bars" : "bars")}{(ofPivot.Down ? ", laid across" : "")}"
                     + $"{(ofPivot.ByValue ? ", placed by value" : "")}, and follows it.";

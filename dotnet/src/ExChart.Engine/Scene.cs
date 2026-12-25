@@ -319,6 +319,9 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     /// <summary>Its names around a middle and what its series are at them, or null for a chart drawn otherwise (ADR-0960): its one panel is then all of them.</summary>
     public PlacedPolar? Polar { get; init; }
 
+    /// <summary>Its names on a map, or null for a chart drawn otherwise (ADR-0961): its one panel is then all of it.</summary>
+    public PlacedMap? Map { get; init; }
+
     /// <summary>Whether a visible series is an Observation, and a drag then narrows both axes (ADR-0290), or a Profile (ADR-0949): the pointer finds the nearest mark.</summary>
     public bool Scatter { get; init; }
 
@@ -431,6 +434,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             return GaugeScene(definition, gauge, metrics, view, legend);
         if (definition.Polar is { } polar)
             return PolarScene(definition, polar, metrics, view, legend);
+        if (definition.Map is { } map)
+            return MapScene(definition, map, metrics, view, legend);
         if (definition.Stages is { } stages)
             return StageScene(definition, stages, metrics, view, legend);
         if (definition.Nodes is { } nodes)
@@ -1015,19 +1020,22 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     private sealed record FramedPieces(List<ChartSeries> Visible, IReadOnlyDictionary<string, SeriesLook> Looks, bool ColoursRepeat, double From, double To, Box Box,
         Func<SeriesKind, EquatableList<LegendEntry>> LegendOf, EquatableList<ColourKey> ColourKeys, EquatableList<SizeKey> SizeKeys);
 
-    // `sized` has the scale of a size every series shares.
-    private static FramedPieces Pieces(ChartDefinition definition, ChartMetrics metrics, ChartView view, LegendPlacement placement, ChartSeries? sized = null)
+    // What the keys beside a chart with no axis are of, where that is not what its series take from columns, and whether it has a legend.
+    private sealed record KeysAsked(IReadOnlyList<ChartSeries> Keyed, bool HasLegend);
+
+    private static FramedPieces Pieces(ChartDefinition definition, ChartMetrics metrics, ChartView view, LegendPlacement legend, KeysAsked? asked = null)
     {
+        var placement = asked is { HasLegend: false } ? new LegendPlacement() : legend;
         var (looks, coloursRepeat) = Appearance.Of(definition, metrics.ColourSlots);
         // What it is of is read together, so no range of it is shown, whatever the view asks.
         var framed = Frame(definition, metrics, new ChartView(view.Hidden), new AxisRoom(0, 0, 0), placement);
         var visible = framed.Visible;
         // A key for each column a colour is read from, over the values of every series, where a scatter has one for each series.
-        var keyed = sized is not null ? [sized] : visible.Select(s => Engine.Profiles.WholeColour(s, definition.Series) is { } whole ? s with { ColourBy = whole } : s).DistinctBy(s => (s.ColourBy?.Title, s.ColourBy?.Centre)).ToList();
+        var keyed = asked is not null ? asked.Keyed : visible.Select(s => Engine.Profiles.WholeColour(s, definition.Series) is { } whole ? s with { ColourBy = whole } : s).DistinctBy(s => (s.ColourBy?.Title, s.ColourBy?.Centre)).ToList();
         var plotWidth = Math.Max(1, framed.PlotWidth + PointScales.ColumnWidth(visible, metrics) - PointScales.ColumnWidth(keyed, metrics));
         var pad = metrics.Padding;
         var keys = LegendKeys(definition.Series);
-        var items = LegendItems(definition.Series, keys, definition.Series[0].Panel);
+        var items = asked is { HasLegend: false } ? [] : LegendItems(definition.Series, keys, definition.Series[0].Panel);
         double EntryWidth(LegendItem item) => LegendItemWidth(item, metrics);
         var rows = placement.Position is LegendPosition.Top or LegendPosition.Bottom ? Rows(items, EntryWidth, plotWidth) : [];
         var band = rows.Count == 0 ? 0 : rows.Count * metrics.LineHeight + pad / 2;
@@ -1142,6 +1150,34 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         };
     }
 
+    // Names on a map (ADR-0961): the colour bar of its Level and the size key of its Amount, a legend where it has both, and in what is left of the chart the map.
+    private static ChartScene MapScene(ChartDefinition definition, MapDrawing drawing, ChartMetrics metrics, ChartView view, LegendPlacement placement)
+    {
+        var series = definition.Series;
+        var keyed = Frame(definition, metrics, new ChartView(view.Hidden), new AxisRoom(0, 0, 0), placement).Visible
+            .Select(s => s.Kind == SeriesKind.Level ? s with { ColourBy = Maps.ColourOf(drawing, s) } : s with { SizeBy = new PointSize(s.Name, s.Points.Select(p => p.Y).ToList()) }).ToList();
+        var (visible, looks, coloursRepeat, from, to, box, legendOf, colourKeys, sizeKeys) = Pieces(definition, metrics, view, placement, new(keyed, series.Count > 1));
+        var (map, said) = MapLayout.Place(new(definition.Axis, drawing, series, visible, box, metrics));
+        var notes = new List<string>(definition.Notes);
+        notes.AddRange(Unmatched(definition, view));
+        if (view.YScale == AxisScale.Logarithmic)
+            notes.Add("A map has no axis to be logarithmic.");
+        notes.AddRange(said);
+        if (coloursRepeat)
+            notes.Add(Repeating);
+        var pieces = visible.Select(s => new SeriesPiece(s.Id, s.Name, s.EffectiveKeys, looks[s.Id], s.Kind, false, EquatableList<EquatableList<DrawnPoint>>.Empty, EquatableList<DrawnMarker>.Empty,
+            EquatableList<(double, double)>.Empty, EquatableList<PixelSummary>.Empty) { ColourDiverging = map.Diverging }).ToEquatableList();
+        // A square of its colours stands for the Level, as for Parts coloured from a column.
+        var legend = legendOf(SeriesKind.Part).Select(e => series.Any(s => s.Id == e.Id && s.Kind == SeriesKind.Level) ? e with { ByColour = true } : e with { Kind = SeriesKind.Amount }).ToEquatableList();
+        return new ChartScene(new[] { new PanelScene(series[0].Panel, box, null, null, null, pieces, legend) }.ToEquatableList(),
+            EquatableList<(double, double, string?)>.Empty, from, to, notes.ToEquatableList(), EquatableList<(double, double)>.Empty)
+        {
+            Map = map,
+            ColourKeys = colourKeys,
+            SizeKeys = sizeKeys,
+        };
+    }
+
     // Nodes and the Edges between them (ADR-0954): the legend, the key of the dots' areas where a network's Nodes have values, and in what is left of the chart a tree or a network.
     private static ChartScene NodeScene(ChartDefinition definition, NodeDrawing drawing, ChartMetrics metrics, ChartView view, LegendPlacement placement)
     {
@@ -1153,7 +1189,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 SizeBy = new PointSize(drawing.Title, series.SelectMany(Engine.Nodes.Of).Select(n => n.Value).ToList()),
                 FormatCode = TickWriting.SharedCode(series, series[0].Panel, series[0].Axis),
             } : null;
-        var (visible, looks, coloursRepeat, from, to, box, legendOf, _, sizeKeys) = Pieces(definition, metrics, view, placement, area);
+        var (visible, looks, coloursRepeat, from, to, box, legendOf, _, sizeKeys) = Pieces(definition, metrics, view, placement, area is null ? null : new([area], true));
         var room = new NodeLayout.Room(drawing, series, visible, Engine.Nodes.GraphOf(series, drawing), box, metrics);
         var (nodes, said) = drawing.As == NodeShape.Tree ? TreeLayout.Place(room) : NetworkLayout.Place(room);
         var notes = new List<string>(definition.Notes);

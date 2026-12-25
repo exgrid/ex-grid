@@ -59,6 +59,10 @@ public class ChartSpecToolTests
         Assert.Equal(ChartSpec.EdgeKeys.Append("text").Order(), ChartSpec.NodeEdgeKeys.Order());
         Assert.Equal(ChartSpec.GaugeKeys.Order(), Keys(root.GetProperty("properties").GetProperty("gauge").GetProperty("anyOf")[1]));
         Assert.Equal(ChartSpec.PolarKeys.Order(), Keys(root.GetProperty("properties").GetProperty("polar")));
+        var map = root.GetProperty("properties").GetProperty("map");
+        Assert.Equal(ChartSpec.MapKeys.Order(), Keys(map));
+        Assert.Equal(ChartSpec.OutlineTableKeys.Order(), Keys(map.GetProperty("properties").GetProperty("outlines")));
+        Assert.Equal(ChartSpec.PlaceTableKeys.Order(), Keys(map.GetProperty("properties").GetProperty("places")));
         Assert.Equal(ChartSpec.ForecastKeys.Order(), Keys(root.GetProperty("$defs").GetProperty("forecast")));
         Assert.Equal(ChartSpec.PointLabelKeys.Order(), Keys(root.GetProperty("$defs").GetProperty("pointLabels")));
         Assert.Equal(ChartSpec.ReferenceLineKeys.Order(), Keys(root.GetProperty("$defs").GetProperty("referenceLine")));

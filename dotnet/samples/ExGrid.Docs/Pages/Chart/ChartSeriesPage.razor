@@ -137,6 +137,30 @@
         <DocsExample Builtin="typeof(RatingsAround)" Mud="typeof(RatingsAroundMud)" Files="@(["Examples/Chart/FundRatings.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="Maps">
+        <p>
+            Where is the book, and how does each part of it do? <code>Map = new MapDrawing { Outlines = … }</code> on the definition (ADR-0961), and <code>map: { outlines }</code> in TypeScript, stands the names of a chart
+            <strong>on a map</strong>, each where the outline of exactly that name is. It is a way to draw series and not a kind of one, so the table, the files and the click are those of the same series along an axis.
+            <strong>A Level is a colour</strong>: its region is filled on one scale of nine bands, as a <a href="exchart/series#heat-maps">heat map's</a> cells are, about a <code>Centre</code> where the sign is what matters.
+            <strong>An Amount is a disc</strong> whose area is its value. A rate or a price is as true of a small country as of a large one; a sum painted over a country would look as large as the country is.
+        </p>
+        <p>
+            <strong>The borders are yours.</strong> The packages ship none: whose a border is, is not for a chart to say. <code>MapOutlines.FromGeoJson</code>, and <code>mapOutlines</code> in TypeScript, read a GeoJSON file of
+            Polygons and MultiPolygons in degrees and take each region's name from the property you say. Keep what they answer and hand the same one to every chart: it is checked once, and a Blazor chart sends it to the browser
+            once. The file here is <a href="https://www.naturalearthdata.com/">Natural Earth's</a>, which is in the public domain and draws borders as they are controlled. A map of a country's states or of a town's quarters works the same way.
+        </p>
+        <p>
+            <strong><code>Places</code> are points</strong>, each a name with its longitude and latitude, for what has no borders: an office, a port, an exchange. The second map has them. The map is as large as what the chart names, and
+            the rest is drawn pale as ground; <code>Extent</code> says otherwise. Areas are true wherever you look: a square pixel is as much ground in Norway as in Greece, which it is not on the maps used for streets.
+        </p>
+        <p>
+            <strong>What is missing is told.</strong> A country without a value is hatched, as Norway's change is here. A name the map does not have is named in a note under the chart, and nothing is matched by likeness: "UK" is not
+            "United Kingdom", and a guess would be a figure on the wrong country. A region too small to see has a dot of its colour, a name is written where it fits whole, and the pointer reads them all. Point at a country, or go from
+            one to the next with the arrow keys.
+        </p>
+        <DocsExample Builtin="typeof(HoldingsMap)" Mud="typeof(HoldingsMapMud)" Files="@(["Examples/Chart/CountryExposures.cs"])" />
+    </DocsSection>
+
     <DocsSection Title="Stacked areas">
         <p>
             What a balance came to over the year, and what it was made of, is one picture: give the Levels that make it up the same

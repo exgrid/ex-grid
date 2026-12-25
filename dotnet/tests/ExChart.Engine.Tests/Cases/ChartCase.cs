@@ -164,6 +164,12 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                     Allow(at, "at", "spoke");
                     return ChartReadings.OfPolar(d, scene, Metrics(args.GetProperty("metrics")), spoke.GetInt32());
                 }
+                // A name by its place among those that stand on the map (ADR-0961).
+                if (at.TryGetProperty("mapName", out var mapName))
+                {
+                    Allow(at, "at", "mapName");
+                    return ChartReadings.OfMap(d, scene, mapName.GetInt32());
+                }
                 if (at.TryGetProperty("node", out var node))
                 {
                     Allow(at, "at", "node");
@@ -401,7 +407,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
     {
         if (e.ValueKind == JsonValueKind.String)
             e = file.GetProperty("definitions").GetProperty(e.GetString()!);
-        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "panelHeights", "round", "heatMap", "profiles", "parts", "flows", "stages", "nodes", "gauge", "polar", "firstKeys", "whole", "updates");
+        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "panelHeights", "round", "heatMap", "profiles", "parts", "flows", "stages", "nodes", "gauge", "polar", "map", "firstKeys", "whole", "updates");
         var definition = new ChartDefinition(Axis(e.GetProperty("axis")), e.GetProperty("series").EnumerateArray().Select(Series).ToList(),
             e.TryGetProperty("notes", out var notes) ? notes.EnumerateArray().Select(n => n.GetString()!).ToList() : null);
         if (e.TryGetProperty("referenceLines", out var lines))
@@ -420,6 +426,9 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         // As above (ADR-0960).
         if (e.TryGetProperty("polar", out var polar))
             definition = definition with { Polar = PolarDrawn(polar) };
+        // As above (ADR-0961).
+        if (e.TryGetProperty("map", out var map))
+            definition = definition with { Map = MapDrawn(map) };
         if (e.TryGetProperty("round", out var round))
             definition = definition with { Round = Enum<RoundShape>(round) };
         if (e.TryGetProperty("heatMap", out var heat))
@@ -481,6 +490,46 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             From = e.TryGetProperty("from", out var from) ? from.GetDouble() : null,
             To = e.TryGetProperty("to", out var to) ? to.GetDouble() : null,
         };
+    }
+
+    // The outlines and the places of a map, what it shows and what its colours diverge from (ADR-0961).
+    private static MapDrawing MapDrawn(JsonElement e)
+    {
+        Allow(e, "map", "outlines", "places", "centre", "title", "extent");
+        return new MapDrawing
+        {
+            Outlines = e.TryGetProperty("outlines", out var outlines) ? OutlinesOf(outlines) : [],
+            Places = e.TryGetProperty("places", out var places) ? places.EnumerateArray().Select(p =>
+            {
+                Allow(p, "a place", "name", "longitude", "latitude");
+                return new MapPlace(p.GetProperty("name").GetString()!, p.GetProperty("longitude").GetDouble(), p.GetProperty("latitude").GetDouble());
+            }).ToList() : [],
+            Centre = e.TryGetProperty("centre", out var centre) ? centre.GetDouble() : null,
+            Title = e.TryGetProperty("title", out var title) ? title.GetString() : null,
+            Extent = e.TryGetProperty("extent", out var extent) ? ExtentOf(extent) : null,
+        };
+    }
+
+    private static MapExtent ExtentOf(JsonElement e)
+    {
+        Allow(e, "extent", "west", "south", "east", "north");
+        return new(e.GetProperty("west").GetDouble(), e.GetProperty("south").GetDouble(), e.GetProperty("east").GetDouble(), e.GetProperty("north").GetDouble());
+    }
+
+    // Outlines as they are, or read from a GeoJSON file: its text, or what it holds.
+    private static IReadOnlyList<MapOutline> OutlinesOf(JsonElement e)
+    {
+        if (e.ValueKind == JsonValueKind.Array)
+            return e.EnumerateArray().Select(o =>
+            {
+                Allow(o, "an outline", "name", "rings");
+                return new MapOutline(o.GetProperty("name").GetString()!,
+                    o.GetProperty("rings").EnumerateArray().Select(ring => (IReadOnlyList<double>)ring.EnumerateArray().Select(n => n.GetDouble()).ToList()).ToList());
+            }).ToList();
+        Allow(e, "outlines", "geoJson", "name");
+        var file = e.GetProperty("geoJson");
+        var text = file.ValueKind == JsonValueKind.String ? file.GetString()! : file.GetRawText();
+        return e.TryGetProperty("name", out var name) ? MapOutlines.FromGeoJson(text, name.GetString()!) : MapOutlines.FromGeoJson(text);
     }
 
     // How a series is read on dials, and where their scale begins and ends (ADR-0959).

@@ -24,6 +24,7 @@ import { nodeEdgesMarkup, nodeLabelsMarkup, nodesMarkup } from './node-drawing';
 import { partLabelsMarkup, partsMarkup } from './part-drawing';
 import { linesMarkup, scaleLabelsMarkup, scalesMarkup } from './profile-drawing';
 import { gaugeLabelsMarkup, gaugeMarkup, gaugeTracksMarkup } from './gauge-drawing';
+import { mapDiscsMarkup, mapGroundMarkup, mapLabelsMarkup, mapRegionsMarkup } from './map-drawing';
 import { polarLabelsMarkup, polarMarkup, polarRingsMarkup } from './polar-drawing';
 import { stageLabelsMarkup, stagesMarkup } from './stage-drawing';
 import { element, escapeText, lookClasses, markerPath, n } from './svg-markup';
@@ -811,7 +812,7 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
             { key: `legend:${panel.name}`, markup: legendMarkup(panel.legend, panel.changeKey, lineHeight) },
         ]);
     }
-    const { heatMap, profiles, parts: tree, flows, stages, nodes, gauge, polar } = scene;
+    const { heatMap, profiles, parts: tree, flows, stages, nodes, gauge, polar, map } = scene;
     if (profiles !== null) {
         return rowParts(scene, profiles, lineHeight);
     }
@@ -845,6 +846,17 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
             ...series.map(piece => ({ key: `series:${piece.id}`, markup: gaugeMarkup(gauge, piece, gauge.readings) })),
             { key: `names:${name}`, markup: gaugeLabelsMarkup(gauge) },
             { key: `legend:${name}`, markup: legendMarkup(legend, [], lineHeight) },
+        ]);
+    }
+    if (map !== null) {
+        return scene.panels.flatMap(({ name, series, legend }) => [
+            { key: `ground:${name}`, markup: mapGroundMarkup(map) },
+            { key: `regions:${name}`, markup: mapRegionsMarkup(map) },
+            ...series.map(piece => ({ key: `series:${piece.id}`, markup: mapDiscsMarkup(map, piece) })),
+            { key: `names:${name}`, markup: mapLabelsMarkup(map) },
+            { key: `legend:${name}`, markup: legendMarkup(legend, [], lineHeight) },
+            ...scene.colourKeys.map(key => ({ key: `colour:${key.seriesId}`, markup: colourKeyMarkup(key, lineHeight, 'ramp') })),
+            ...scene.sizeKeys.map(key => ({ key: `size:${key.seriesId}`, markup: sizeKeyMarkup(key, lineHeight) })),
         ]);
     }
     if (polar !== null) {

@@ -97,3 +97,5 @@ Consumer computes and may draw as a Heat Map.
 *Note of 2026-12-25, [ADR-0959](./0959-a-value-may-be-read-on-a-dial-an-arc-as-long-as-its-share-of-a-scale-that-says-its-ends.md):* a series of Amounts or a Level may be read on dials, a dial a name or a ring of one. It is a second way to draw those kinds and no kind of its own.
 
 *Note of 2026-12-25, [ADR-0960](./0960-the-names-of-an-axis-may-stand-around-a-middle-and-their-values-are-read-outward-on-one-scale.md):* Levels and Amounts by name may stand around a middle: the shapes of a radar chart, or bars. It is a second way to draw those kinds and no kind of its own.
+
+*Note of 2026-12-25, [ADR-0961](./0961-names-may-stand-on-a-map-as-regions-coloured-by-a-level-and-discs-as-large-as-an-amount.md):* Levels and Amounts by name may stand on a map: a Level is the colour of its region, an Amount a disc whose area is its value. It is a third way to draw those kinds and no kind of its own. The outlines are the Consumer's; the packages ship none.

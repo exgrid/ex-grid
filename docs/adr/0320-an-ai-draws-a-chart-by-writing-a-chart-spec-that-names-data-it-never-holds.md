@@ -119,3 +119,5 @@ one another.
 *Note of 2026-12-25, [ADR-0959](./0959-a-value-may-be-read-on-a-dial-an-arc-as-long-as-its-share-of-a-scale-that-says-its-ends.md):* `"gauge"` at the top of a spec takes `"dials"`, `"rings"`, or an object of `as`, `from` and `to`. These are numbers of the scale and not of the data, and the chart says so where a value lies past them. `x` may be left out for a table of one row, which the series then names.
 
 *Note of 2026-12-25, [ADR-0960](./0960-the-names-of-an-axis-may-stand-around-a-middle-and-their-values-are-read-outward-on-one-scale.md):* `"polar"` at the top of a spec takes an object of `fill`, `from` and `to`, which may be empty. The two ends are numbers of the scale and not of the data, and the chart says so where a value lies past them.
+
+*Note of 2026-12-25, [ADR-0961](./0961-names-may-stand-on-a-map-as-regions-coloured-by-a-level-and-discs-as-large-as-an-amount.md):* `"map"` at the top of a spec names tables: the outlines, a row a region with its GeoJSON geometry as a text, and the places, from two columns of numbers. A model joins them by name and writes no coordinate but the `extent` it may ask for.

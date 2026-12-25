@@ -73,3 +73,5 @@ refuses circles: none of the three is read along an axis.
 *Note of 2026-12-25, [ADR-0959](./0959-a-value-may-be-read-on-a-dial-an-arc-as-long-as-its-share-of-a-scale-that-says-its-ends.md):* a Board's `sync` refuses a gauge as well, whose names have a dial each and stand along no axis.
 
 *Note of 2026-12-25, [ADR-0960](./0960-the-names-of-an-axis-may-stand-around-a-middle-and-their-values-are-read-outward-on-one-scale.md):* a Board's `sync` refuses a polar chart as well, whose names go around a middle and stand along no axis.
+
+*Note of 2026-12-25, [ADR-0961](./0961-names-may-stand-on-a-map-as-regions-coloured-by-a-level-and-discs-as-large-as-an-amount.md):* a Board's `sync` refuses a map as well, whose names stand along no axis.

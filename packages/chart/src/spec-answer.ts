@@ -12,6 +12,8 @@ import { hasValues, nodesOf, valueOf } from './nodes';
 import type { PlacedParts } from './part-layout';
 import { profilesOf } from './profiles';
 import type { PlacedGauge } from './gauge-layout';
+import type { PlacedMap } from './map-layout';
+import { mapReadings } from './maps';
 import type { PlacedPolar } from './polar-layout';
 import type { PlacedStages } from './stage-layout';
 import { buildScene, type ChartScene } from './scene';
@@ -74,13 +76,13 @@ export function answerChartSpec(
         }
         throw error;
     }
-    const parts = [chartSummary(definition, scene, reading.title), ...(scene.profiles !== null ? rowsSaid(definition, scene, metrics) : scene.parts !== null ? namesSaid(scene.parts, metrics) : scene.flows !== null ? nodesSaid(definition, scene.flows, metrics) : scene.stages !== null ? valuesSaid(scene.stages, metrics) : scene.nodes !== null ? joinedSaid(definition, scene.nodes, metrics) : scene.gauge !== null ? dialsSaid(scene.gauge, metrics) : scene.polar !== null ? spokesSaid(definition, scene.polar, metrics) : pointsSaid(definition, scene, metrics))];
+    const parts = [chartSummary(definition, scene, reading.title), ...(scene.profiles !== null ? rowsSaid(definition, scene, metrics) : scene.parts !== null ? namesSaid(scene.parts, metrics) : scene.flows !== null ? nodesSaid(definition, scene.flows, metrics) : scene.stages !== null ? valuesSaid(scene.stages, metrics) : scene.nodes !== null ? joinedSaid(definition, scene.nodes, metrics) : scene.gauge !== null ? dialsSaid(scene.gauge, metrics) : scene.polar !== null ? spokesSaid(definition, scene.polar, metrics) : scene.map !== null ? standingSaid(definition, scene.map, metrics) : pointsSaid(definition, scene, metrics))];
     // Where a click leads is no part of what is drawn, and is said to be checked all the same (ADR-0937).
     const { opensInto } = reading;
     if (opensInto.length > 0) {
         parts.push(`A click on a bar opens it into ${opensInto.join(', then ')}.`);
     }
-    parts.push(...reading.periodsInWords());
+    parts.push(...reading.periodsInWords(), ...reading.otherNamesInWords());
     // The spec's own notes are the AI's words; what the reading found to say is not (ADR-0812).
     parts.push(...except(scene.notes, definition.notes.filter(n => !reading.remarks.includes(n))));
     return { accepted: true, text: parts.join(' '), reading };
@@ -149,6 +151,13 @@ function spokesSaid({ axis: { labels } }: ChartDefinition, { spokes, unnamed, pi
     const named = labels.filter(l => l.trim() !== '').length;
     return [...(spokes.length === 0 || named === 0 ? [] : [`${laidOut(metrics)} ${unnamed === 0 ? 'every name is written at its spoke' : `${String(named - unnamed)} of ${String(named)} names are written at their spokes`}.`]),
         ...(pieces.length > 0 && pieces.every(p => p.value !== null) ? ['No value is missing.'] : [])];
+}
+
+// How many of the names on a map are written (ADR-0961). Its notes say which are not on it, and which values are missing.
+function standingSaid({ axis, series }: ChartDefinition, { names }: PlacedMap, metrics: ChartMetrics): readonly string[] {
+    const written = names.filter(n => n.text !== null).length;
+    return [...(names.length === 0 ? [] : [`${laidOut(metrics)} ${written === names.length ? 'every name on the map is written' : `${String(written)} of ${String(names.length)} names on the map are written`}.`]),
+        ...(axis.labels.length > 0 && series.every(s => mapReadings(axis, s).every(r => r.value !== null)) ? ['No value is missing.'] : [])];
 }
 
 // How many of the Nodes that Edges join have their names written (ADR-0954). Its notes say what else has no room, and which have no value.

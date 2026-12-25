@@ -3,7 +3,7 @@
 // from, and by its name in the data's terms, by which it is found again when the chart is drawn anew (ADR-0272).
 import type { ChartDefinition } from './definition';
 import type { PlacedFlows } from './flow-layout';
-import { defined, elementAt } from './must';
+import { defined, elementAt, present } from './must';
 import { countOfNodes, type PlacedNodes } from './node-layout';
 import { graphOfNodes, keyOf, treeOf, type NodeGraph } from './nodes';
 import type { PlacedParts } from './part-layout';
@@ -11,6 +11,7 @@ import { linesAt, type ChartReading } from './reading';
 import { pointedSlices } from './round';
 import type { ChartScene } from './scene';
 import type { PlacedGauge } from './gauge-layout';
+import type { PlacedMap } from './map-layout';
 import type { PlacedPolar } from './polar-layout';
 import type { PlacedStage, PlacedStages } from './stage-layout';
 import { labelName } from './values';
@@ -57,6 +58,7 @@ export function placesBeside(scene: ChartScene, panel: number): number {
                 : scene.nodes !== null ? countOfNodes(scene.nodes)
                 : scene.gauge !== null ? scene.gauge.readings.length
                 : scene.polar !== null ? scene.polar.pieces.length
+                : scene.map !== null ? scene.map.names.length
                 : scene.scatter ? scene.marks.length + scene.edgeMarks.length : scene.positions.length;
 }
 
@@ -86,6 +88,9 @@ export function firstPlace(definition: ChartDefinition, scene: ChartScene): Read
     if (scene.polar !== null) {
         const { pieces, spokes } = scene.polar;
         return onPieces(scene.polar, Math.max(0, pieces.slice(0, pieces.length / Math.max(1, spokes.length)).findIndex(p => p.value !== null)));
+    }
+    if (scene.map !== null) {
+        return onNames(scene.map, 0);
     }
     if (scene.scatter) {
         const all = marksOf(scene);
@@ -130,6 +135,9 @@ export function stepFrom(definition: ChartDefinition, scene: ChartScene, from: R
     if (scene.polar !== null) {
         return stepAround(scene.polar, from, step);
     }
+    if (scene.map !== null) {
+        return stepOnMap(scene.map, from, step);
+    }
     return scene.scatter ? stepOnMarks(scene, from, step) : stepOnPositions(definition, scene, from, step);
 }
 
@@ -171,6 +179,9 @@ export function namePlace(definition: ChartDefinition, scene: ChartScene, { pane
     }
     if (scene.polar !== null) {
         return { panel: name, x: elementAt(scene.polar.pieces, index).position, series, mark: null };
+    }
+    if (scene.map !== null) {
+        return { panel: name, x: elementAt(scene.map.names, index).position, series, mark: null };
     }
     if (scene.scatter) {
         // An edge has no value of its own to be found again by, so it is known by the place it had.
@@ -234,6 +245,9 @@ export function placeNamed(definition: ChartDefinition, scene: ChartScene, { pan
     if (scene.polar !== null) {
         return onPieces(scene.polar, scene.polar.pieces.findIndex(own => own.seriesId === series && own.position === x));
     }
+    if (scene.map !== null) {
+        return onNames(scene.map, scene.map.names.findIndex(own => own.position === x));
+    }
     if (scene.scatter) {
         const index = mark === null ? -1 : scene.marks.findIndex(m => {
             const point = elementAt(seriesNamed(definition, m.seriesId).points, m.point);
@@ -262,6 +276,7 @@ export function placeAt(definition: ChartDefinition, scene: ChartScene, panel: n
         : scene.nodes !== null ? onNodes(scene.nodes, index)
         : scene.gauge !== null ? onDials(scene.gauge, index)
         : scene.polar !== null ? onPieces(scene.polar, index)
+        : scene.map !== null ? onNames(scene.map, index)
         : scene.scatter ? elementAt(marksOf(scene), index).place : undefined;
     if (own !== undefined) {
         return own;
@@ -592,6 +607,37 @@ function stepAround(polar: PlacedPolar, from: ReadPlace, step: ReadStep): ReadPl
     const outward = Array.from({ length: series }, (_, i) => position * series + i).toSorted((a, b) => reachOf(a) - reachOf(b));
     const next = outward[outward.indexOf(from.index) + (step === 'up' ? 1 : -1)];
     return next === undefined ? from : to(next);
+}
+
+// ---- On a map (ADR-0961) ----
+
+function onNames({ names }: PlacedMap, index: number): ReadPlace | undefined {
+    const own = names[index];
+    if (own === undefined) {
+        return undefined;
+    }
+    const [first] = own.points;
+    return { panel: 0, index, series: first === undefined ? null : first.seriesId };
+}
+
+// To the nearest name that lies more in a key's direction than to either side of it, one off to the side being farther than it is; and through them all in the axis' order.
+function stepOnMap(map: PlacedMap, from: ReadPlace, step: ReadStep): ReadPlace {
+    const { names } = map;
+    const to = (index: number): ReadPlace => onNames(map, index) ?? from;
+    if (step === 'first' || step === 'last' || step === 'back' || step === 'on') {
+        return to(present(along(step, from.index, names.length, false), 'the name a key goes to'));
+    }
+    const { x, y } = elementAt(names, from.index).middle;
+    let [found, least] = [-1, Infinity];
+    names.forEach(({ middle }, i) => {
+        const [dx, dy] = [middle.x - x, middle.y - y];
+        const [ahead, aside] = step === 'left' ? [-dx, dy] : step === 'right' ? [dx, dy] : step === 'up' ? [-dy, dx] : [dy, dx];
+        const away = ahead + 2 * Math.abs(aside);
+        if (ahead > 0 && Math.abs(aside) <= ahead && away < least) {
+            [found, least] = [i, away];
+        }
+    });
+    return found < 0 ? from : to(found);
 }
 
 // ---- On Nodes that Edges join (ADR-0954) ----

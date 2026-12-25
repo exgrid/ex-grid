@@ -58,6 +58,13 @@ export function readChartView(spec: JsonValue, path: string, shape: (name: strin
             if (isJsonObject(event) && jsonMember(event, 'data') !== undefined) checkData(event, `${path}.eventMarks[${i}]`, shape, data);
         });
     }
+    const map = jsonMember(spec, 'map');
+    if (isJsonObject(map)) {
+        for (const key of ['outlines', 'places']) {
+            const table = jsonMember(map, key);
+            if (isJsonObject(table)) checkData(table, `${path}.map.${key}`, shape, data);
+        }
+    }
     let shows: ChartPeriod | undefined;
     try {
         ({ shows } = readChartSpec(jsonRawText(spec), name => {
@@ -75,7 +82,7 @@ export function readChartView(spec: JsonValue, path: string, shape: (name: strin
         return typeof from === 'string' ? [Object.freeze({ data: from, x: typeof x === 'string' ? x : undefined })] : [];
     });
     const axis = jsonMember(spec, 'axis');
-    const isAlong = jsonMember(spec, 'round') === undefined && jsonMember(spec, 'gauge') === undefined && jsonMember(spec, 'polar') === undefined
+    const isAlong = ['round', 'gauge', 'polar', 'map'].every(way => jsonMember(spec, way) === undefined)
         && !(isJsonArray(series) ? series : []).some(one => isJsonObject(one) && ['profile', 'part', 'flow', 'stage', 'node'].some(kind => jsonMember(one, 'kind') === kind));
     const values = isJsonObject(axis) && isAlong ? jsonMember(axis, 'values') : undefined;
     return Object.freeze({

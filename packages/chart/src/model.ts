@@ -142,6 +142,50 @@ export interface PolarDrawing {
     readonly to?: number;
 }
 
+/** The borders of a region (ADR-0961), under the name that a name of the axis is to be exactly. */
+export interface MapOutline {
+    /** Its name, or an empty text for one no name can be: it is ground on every map. */
+    readonly name: string;
+    /** Every ring of its every polygon, a hole being a ring within another: the longitude and the latitude of a position, then of the next, in degrees. */
+    readonly rings: readonly (readonly number[])[];
+}
+
+/** A place on a map (ADR-0961), under the name that a name of the axis is to be exactly. */
+export interface MapPlace {
+    /** Its name. */
+    readonly name: string;
+    /** Its longitude in degrees, east above zero. */
+    readonly longitude: number;
+    /** Its latitude in degrees, north above zero. */
+    readonly latitude: number;
+}
+
+/** What a map shows, in degrees (ADR-0961); over the 180th meridian where its west is more than its east. */
+export interface MapExtent {
+    /** The longitude it begins at. */
+    readonly west: number;
+    /** The latitude it begins at. */
+    readonly south: number;
+    /** The longitude it ends at. */
+    readonly east: number;
+    /** The latitude it ends at. */
+    readonly north: number;
+}
+
+/** How a chart's names stand on a map (ADR-0961): a Level as the colour of its region, an Amount as a disc whose area is its value. It has outlines or places, or both. */
+export interface MapDrawing {
+    /** The regions there are: those a name of the axis is are read, and the others are ground. */
+    readonly outlines?: readonly MapOutline[];
+    /** The places there are; those no name of the axis is are not drawn. */
+    readonly places?: readonly MapPlace[];
+    /** The value a Level's colours diverge from. */
+    readonly centre?: number;
+    /** What a Level's colours are, over their bar; the series' name by default. */
+    readonly title?: string;
+    /** What the map shows; by default the regions and the places the axis has names for. */
+    readonly extent?: MapExtent;
+}
+
 /** The form Nodes are drawn in (ADR-0954): each under the one above it, or each about as far from every other as there are Edges on the way between them. */
 export type NodeShape = 'tree' | 'network';
 

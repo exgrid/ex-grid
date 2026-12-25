@@ -71,7 +71,7 @@ internal static class ChartWire
     }
 
     /// <summary>The definition as JSON, its values written by the texts <paramref name="held"/> found of them.</summary>
-    internal static string Definition(ChartDefinition definition, ChartHeld held) => Json(w => WriteDefinition(w, definition, held));
+    internal static string Definition(ChartDefinition definition, ChartHeld held) => Json(w => WriteDefinition(w, definition, held, definition.Map?.Outlines));
 
     /// <summary>
     /// What came for a chart since the browser had it (ADR-0938), as JSON: each update in turn, with the texts of the values it brought to the series
@@ -145,7 +145,8 @@ internal static class ChartWire
         w.WriteEndObject();
     });
 
-    private static void WriteDefinition(Utf8JsonWriter w, ChartDefinition definition, ChartHeld held)
+    // `beside` are the outlines that cross beside the definition, or crossed before it, and are not written in it.
+    private static void WriteDefinition(Utf8JsonWriter w, ChartDefinition definition, ChartHeld held, IReadOnlyList<MapOutline>? beside)
     {
         w.WriteStartObject();
         WriteAxis(w, definition.Axis);
@@ -224,6 +225,7 @@ internal static class ChartWire
         }
         else
             w.WriteNull("polar");
+        WriteMap(w, definition.Map, beside);
         if (definition.Nodes is { } nodes)
         {
             w.WriteStartObject("nodes");
@@ -257,7 +259,7 @@ internal static class ChartWire
         if (definition.Whole is { } whole)
         {
             w.WritePropertyName("whole");
-            WriteDefinition(w, whole, held.Whole ?? throw new InvalidOperationException("Internal: what the whole of a chart holds was not read."));
+            WriteDefinition(w, whole, held.Whole ?? throw new InvalidOperationException("Internal: what the whole of a chart holds was not read."), beside);
         }
         else
             w.WriteNull("whole");
@@ -494,6 +496,68 @@ internal static class ChartWire
         }
         w.WriteEndArray();
         w.WriteEndObject();
+    }
+
+    private static void WriteMap(Utf8JsonWriter w, MapDrawing? map, IReadOnlyList<MapOutline>? beside)
+    {
+        if (map is null)
+        {
+            w.WriteNull("map");
+            return;
+        }
+        w.WriteStartObject("map");
+        w.WritePropertyName("outlines");
+        if (map.Outlines.Count > 0 && ReferenceEquals(map.Outlines, beside))
+            w.WriteNullValue();
+        else
+            WriteOutlines(w, map.Outlines);
+        w.WriteStartArray("places");
+        foreach (var (name, longitude, latitude) in map.Places)
+        {
+            w.WriteStartObject();
+            w.WriteString("name", name);
+            w.WriteNumber("longitude", longitude);
+            w.WriteNumber("latitude", latitude);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        if (map.Centre is { } centre)
+            w.WriteNumber("centre", centre);
+        else
+            w.WriteNull("centre");
+        WriteOptional(w, "title", map.Title);
+        if (map.Extent is { } extent)
+        {
+            w.WriteStartObject("extent");
+            w.WriteNumber("west", extent.West);
+            w.WriteNumber("south", extent.South);
+            w.WriteNumber("east", extent.East);
+            w.WriteNumber("north", extent.North);
+            w.WriteEndObject();
+        }
+        else
+            w.WriteNull("extent");
+        w.WriteEndObject();
+    }
+
+    /// <summary>The outlines of a map, each its name and then its rings: a map of the world has ten thousand positions, and none is worth a word of its own.</summary>
+    internal static void WriteOutlines(Utf8JsonWriter w, IReadOnlyList<MapOutline> outlines)
+    {
+        w.WriteStartArray();
+        foreach (var (name, rings) in outlines)
+        {
+            w.WriteStartArray();
+            w.WriteStringValue(name);
+            foreach (var ring in rings)
+            {
+                w.WriteStartArray();
+                foreach (var degrees in ring)
+                    w.WriteNumberValue(degrees);
+                w.WriteEndArray();
+            }
+            w.WriteEndArray();
+        }
+        w.WriteEndArray();
     }
 
     private static void WriteEventMarks(Utf8JsonWriter w, IReadOnlyList<EventMark> marks)

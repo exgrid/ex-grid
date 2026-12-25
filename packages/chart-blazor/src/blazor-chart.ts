@@ -5,7 +5,7 @@
 
 import {
     createChart, createSurface, type AxisScale, type AxisStyle, type ChartChrome, type ChartDefinition, type ChartFileFormat, type ChartHandle, type ChartOptions,
-    type ChartPointClick, type ChartRange, type LegendPlacement, type SelectedPoint, type SeriesVisibility, type Sketch, type SurfaceDefinition, type SurfaceHandle, type SurfaceOptions,
+    type ChartPointClick, type ChartRange, type LegendPlacement, type MapOutline, type SelectedPoint, type SeriesVisibility, type Sketch, type SurfaceDefinition, type SurfaceHandle, type SurfaceOptions,
     type ChartSync, type ChartZoom, type SurfaceSlice, type SurfaceView,
 } from '@ex-grid/chart';
 import type { GridDensity } from '@ex-grid/core';
@@ -14,7 +14,7 @@ import { chartRazorChrome, chartRazorSlots } from './razor-slots';
 import { ScriptFunctionError, ScriptModules, type ScriptCalls, type WireScript } from './scripts';
 import { SyncHeld } from './syncs';
 import {
-    HeldTexts, readDefinition, readSelection, readSurface, readUpdates, scriptsOf, surfaceScriptsOf, writeSelection, type WireDefinition, type WireSelection, type WireSurface,
+    HeldTexts, readDefinition, readOutlines, readSelection, readSurface, readUpdates, scriptsOf, surfaceScriptsOf, writeSelection, type WireDefinition, type WireOutline, type WireSelection, type WireSurface,
     type WireUpdates,
 } from './wire';
 
@@ -79,6 +79,8 @@ export interface WireChart {
     readonly options: WireChartOptions;
     /** The definition, sent with the attach and again only when the Consumer hands another. */
     readonly definition?: WireDefinition;
+    /** The outlines of the map the definition is on (ADR-0961), with `definition`, where the browser was not sent the same before. */
+    readonly outlines?: readonly WireOutline[];
     /** What came for the definition sent last, in place of a whole one (ADR-0938); with `updateBy`. */
     readonly updates?: WireUpdates;
     /** Which of the Consumer's definitions it is, counted by .NET; with `definition` or `updates`. A click carries it back, so .NET
@@ -143,18 +145,27 @@ export async function attachChart(root: HTMLElement, dotnet: DotNetHandle, json:
     // chart has drawn it: until then a click is on the definition still drawn (spine rule 6).
     let definition: ChartDefinition | undefined;
     let texts = new HeldTexts();
+    // The outlines .NET sent last, kept whatever became of the chart they came with: .NET does not send them again.
+    let outlines: readonly MapOutline[] | undefined;
     const take = async (next: WireChart): Promise<void> => {
         const size = next.options;
         let drawing = definition;
         let drawn = generation;
         const { definition: wire, updates } = next;
+        if (next.outlines !== undefined) {
+            outlines = readOutlines(next.outlines);
+        }
         if (wire !== undefined || (updates !== undefined && definition !== undefined)) {
             const before = definition;
             drawn = generationOf(next);
             if (wire !== undefined) {
                 const read = new HeldTexts();
                 texts = read;
-                drawing = await place.read(() => scriptsOf(wire), calls => readDefinition(wire, calls, read), size);
+                drawing = await place.read(() => scriptsOf(wire), calls => readDefinition(wire, calls, read, outlines), size);
+                // As the chart holds them, checked once: the next chart on the same map checks and projects them no more.
+                if (wire.map?.outlines === null) {
+                    outlines = drawing?.map?.outlines ?? outlines;
+                }
             } else if (before !== undefined && updates !== undefined) {
                 // Its functions are loaded: an update brings values and no writer.
                 drawing = await place.read(() => [], () => readUpdates(before, updates, texts), size);

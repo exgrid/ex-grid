@@ -5,7 +5,7 @@ import type { Box } from './metrics';
 import type { ChartValue, NodeDrawing } from './model';
 import { elementAt } from './must';
 import {
-    edgesDrawn, isWithin, roomOf, Taken, unwrittenNote, type LaidNodes, type NodePlace, type NodeRoom, type NodeText, type PlacedNode, type PlacedNodeEdge,
+    crosses, edgesDrawn, isWithin, roomOf, Taken, unwrittenNote, type LaidNodes, type NodePlace, type NodeRoom, type NodeText, type PlacedNode, type PlacedNodeEdge,
 } from './node-layout';
 import { hasValues, joinedTo, nodeNotes, piecesOf, valueOf, type NodeGraph } from './nodes';
 import { greatest } from './numbers';
@@ -395,24 +395,4 @@ function written({ graph, box, metrics: { lineHeight: lh, textWidth } }: NodeRoo
         named: Object.freeze(nodes.map(n => { const text = names.get(n.node); return Object.freeze({ ...n, texts: Object.freeze(text === undefined ? [] : [text]) }); })),
         said: Object.freeze(said), unwritten: nodes.length - names.size,
     };
-}
-
-// Whether a stretch of a line comes into a box.
-function crosses(a: NodePlace, b: NodePlace, { x, y, width, height }: Box): boolean {
-    // Nearly every line is wholly to one side.
-    if ((a.x <= x && b.x <= x) || (a.x >= x + width && b.x >= x + width) || (a.y <= y && b.y <= y) || (a.y >= y + height && b.y >= y + height)) {
-        return false;
-    }
-    let [from, to] = [0, 1];
-    for (const [start, way, low, high] of [[a.x, b.x - a.x, x, x + width], [a.y, b.y - a.y, y, y + height]] as const) {
-        if (way === 0) {
-            if (start <= low || start >= high) {
-                return false;
-            }
-        } else {
-            const [one, other] = [(low - start) / way, (high - start) / way];
-            [from, to] = [Math.max(from, Math.min(one, other)), Math.min(to, Math.max(one, other))];
-        }
-    }
-    return from < to;
 }

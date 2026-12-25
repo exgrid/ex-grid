@@ -62,6 +62,27 @@ internal static class NodeLayout
     public static bool IsWithin(Box inner, Box outer) =>
         inner.X >= outer.X && inner.X + inner.Width <= outer.X + outer.Width && inner.Y >= outer.Y && inner.Y + inner.Height <= outer.Y + outer.Height;
 
+    /// <summary>Whether a stretch of a line comes into a box.</summary>
+    public static bool Crosses(NodePlace a, NodePlace b, Box box)
+    {
+        // Nearly every line is wholly to one side.
+        if ((a.X <= box.X && b.X <= box.X) || (a.X >= box.X + box.Width && b.X >= box.X + box.Width) || (a.Y <= box.Y && b.Y <= box.Y) || (a.Y >= box.Y + box.Height && b.Y >= box.Y + box.Height))
+            return false;
+        var (from, to) = (0.0, 1.0);
+        foreach (var (start, way, low, high) in new[] { (a.X, b.X - a.X, box.X, box.X + box.Width), (a.Y, b.Y - a.Y, box.Y, box.Y + box.Height) })
+        {
+            if (way == 0)
+            {
+                if (start <= low || start >= high)
+                    return false;
+                continue;
+            }
+            var (one, other) = ((low - start) / way, (high - start) / way);
+            (from, to) = (Math.Max(from, Math.Min(one, other)), Math.Min(to, Math.Max(one, other)));
+        }
+        return from < to;
+    }
+
     /// <summary>How many places of a chart of Nodes are read: each Node, and each Edge of a network after them.</summary>
     public static int CountOf(PlacedNodes placed) => placed.Nodes.Count + (placed.As == NodeShape.Network ? placed.Edges.Count : 0);
 

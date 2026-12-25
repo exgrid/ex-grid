@@ -31,6 +31,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The borders the map Examples stand on (ADR-0961): the packages ship none. -->
+    <EmbeddedResource Include="../../../samples/data/countries.geojson" LogicalName="countries.geojson" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- What writes the site's pages as Markdown (ADR-0110) draws them from this assembly, and reads the site map
          and the navigation as the site's own frame does. -->
     <InternalsVisibleTo Include="ExGrid.Docs.Markdown" />

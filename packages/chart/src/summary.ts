@@ -18,6 +18,8 @@ import { flowsSaid } from './flows';
 import { nodesSaid } from './nodes';
 import { partsSaid } from './parts';
 import { gaugeSaid } from './gauges';
+import type { PlacedMap } from './map-layout';
+import { mapSaid } from './maps';
 import type { PlacedPolar } from './polar-layout';
 import { polarSaid } from './polars';
 import { stagesSaid } from './stages';
@@ -63,6 +65,10 @@ export function chartSummary(definition: ChartDefinition, scene: ChartScene, tit
     }
     if (scene.polar !== null) {
         parts.push(...aroundSaid(definition, scene, scene.polar), ...(description === undefined || description.trim() === '' ? [] : [description.trim()]));
+        return parts.join(' ');
+    }
+    if (scene.map !== null) {
+        parts.push(...onMapSaid(definition, scene, scene.map), ...(description === undefined || description.trim() === '' ? [] : [description.trim()]));
         return parts.join(' ');
     }
     if (scene.nodes !== null) {
@@ -440,6 +446,9 @@ export function chartFigures(definition: ChartDefinition, scene: ChartScene): re
     if (scene.polar !== null) {
         return Object.freeze(aroundSaid(definition, scene, scene.polar));
     }
+    if (scene.map !== null) {
+        return Object.freeze(onMapSaid(definition, scene, scene.map));
+    }
     if (scene.nodes !== null) {
         return Object.freeze(nodesOfChartSaid(definition, scene));
     }
@@ -475,6 +484,13 @@ const aroundSaid = ({ axis, series: all }: ChartDefinition, { panels }: ChartSce
     const shown = new Set(panels.flatMap(p => p.series.map(s => s.id)));
     const visible = all.filter(s => shown.has(s.id));
     return visible.length === 0 ? ['A polar chart of nothing shown.'] : polarSaid(axis, visible, all, polar);
+};
+
+// Names on a map (ADR-0961): how many stand there, and what each series shown is at them.
+const onMapSaid = ({ axis, series: all, map: drawing }: ChartDefinition, { panels }: ChartScene, map: PlacedMap): readonly string[] => {
+    const shown = new Set(panels.flatMap(p => p.series.map(s => s.id)));
+    const visible = all.filter(s => shown.has(s.id));
+    return visible.length === 0 ? ['A map of nothing shown.'] : mapSaid(axis, visible, defined(drawing, 'how the map is drawn'), map);
 };
 
 // A chart of Stages (ADR-0952): its form, how many there are, and how each series drawn goes through them.

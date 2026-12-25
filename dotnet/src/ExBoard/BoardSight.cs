@@ -246,7 +246,7 @@ internal static class BoardSight
 
     // ---- A chart ----
 
-    // The names of a chart's categories that are not written under it, beside it where they run down, or around it where they stand around a middle, for want of room.
+    // The names of a chart's categories that are not written under it, beside it where they run down, around it where they stand around a middle, or on it where they stand on a map, for want of room.
     private static List<string> ChartSight(BoundChartView view, int px, double height)
     {
         if (view.Thinned || view.Refusal is not null)
@@ -258,10 +258,11 @@ internal static class BoardSight
         try
         {
             var scene = ChartScene.Build(definition, new ChartMetrics(px, height), new ChartView(view.HiddenSeries, null, null, null));
-            var names = definition.Axis.Labels.Count;
-            var written = scene.Polar is { } polar ? names - polar.Unnamed : scene.XTicks.Count(tick => tick.Label is not null);
+            // A name that is not on the map at all is told with the chart itself.
+            var names = scene.Map is { } map ? map.Names.Count : definition.Axis.Labels.Count;
+            var written = scene.Map is { } drawn ? drawn.Names.Count(n => n.Text is not null) : scene.Polar is { } polar ? names - polar.Unnamed : scene.XTicks.Count(tick => tick.Label is not null);
             var (wide, high) = (string.Create(CultureInfo.InvariantCulture, $"{px:N0} pixels wide"), string.Create(CultureInfo.InvariantCulture, $"{Math.Round(height):N0} pixels high"));
-            var (where, room) = scene.Polar is not null ? ("around", $"{wide} and {high}") : definition.Axis.Down ? ("beside", high) : ("under", wide);
+            var (where, room) = scene.Map is not null || scene.Polar is not null ? (scene.Map is null ? "around" : "on", $"{wide} and {high}") : definition.Axis.Down ? ("beside", high) : ("under", wide);
             return written >= names ? []
                 : [string.Create(CultureInfo.InvariantCulture, $"{written:N0} of its {names:N0} names are written {where} it: there is no room for the others at {room}.")];
         }

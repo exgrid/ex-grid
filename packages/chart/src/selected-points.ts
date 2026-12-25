@@ -250,6 +250,10 @@ export const pointsOfStage = (definition: ChartDefinition, { seriesId, point }: 
 export const pointsOfGauge = (definition: ChartDefinition, { seriesId, point }: { readonly seriesId: string; readonly point: number | null }): ChosenPoints =>
     (point !== null && holds(seriesOf(definition, seriesId), point) ? chosen([[seriesId, new Set([point])]]) : noPoints);
 
+/** The points at a name on a map (ADR-0961): of every series shown. */
+export const pointsNamed = (definition: ChartDefinition, { panels }: ChartScene, position: number): ChosenPoints =>
+    chosen(panels.flatMap(p => p.series.map(({ id }) => [id, heldWhere(seriesOf(definition, id), x => x === position)] as const)));
+
 /** The point of a Node, or of an Edge the two it joins (ADR-0954). */
 export function pointsOfJoined({ nodes, edges }: PlacedNodes, index: number): ChosenPoints {
     const own = nodes[index];

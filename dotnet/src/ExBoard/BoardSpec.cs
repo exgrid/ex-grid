@@ -838,6 +838,10 @@ public static partial class BoardSpec
                     CheckChartData(mark, at, shape, data);
             }
         }
+        if (spec.TryGetProperty("map", out var map) && map.ValueKind == JsonValueKind.Object)
+            foreach (var key in new[] { "outlines", "places" })
+                if (map.TryGetProperty(key, out var table) && table.ValueKind == JsonValueKind.Object)
+                    CheckChartData(table, $"{path}.map.{key}", shape, data);
         // Read once against the declarations alone, with no rows, so that a series naming a column its
         // input does not declare, or a spec its reader refuses, is refused now, by path, with the rest of
         // the Board, not when data is first bound (ADR-0320 as rewritten by ADR-0340, Q4).
@@ -855,7 +859,7 @@ public static partial class BoardSpec
         var reads = new List<BoardChartSeries>();
         foreach (var one in series.EnumerateArray())
             reads.Add(new BoardChartSeries(one.GetProperty("data").GetString()!, one.TryGetProperty("x", out var x) ? x.GetString() : null));
-        var isAlong = !spec.TryGetProperty("round", out _) && !spec.TryGetProperty("gauge", out _) && !spec.TryGetProperty("polar", out _) && !series.EnumerateArray().Any(one => one.GetProperty("kind").GetString() is "profile" or "part" or "flow" or "stage" or "node");
+        var isAlong = !new[] { "round", "gauge", "polar", "map" }.Any(shape => spec.TryGetProperty(shape, out _)) && !series.EnumerateArray().Any(one => one.GetProperty("kind").GetString() is "profile" or "part" or "flow" or "stage" or "node");
         AxisValues? axis = !isAlong ? null : spec.GetProperty("axis").GetProperty("values").GetString() switch
         {
             "dates" => AxisValues.Dates,

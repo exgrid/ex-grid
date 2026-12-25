@@ -89,6 +89,8 @@ not need, and a cell needs its own.
 - **The mean of the values a pixel holds**: a figure no cell has, and the one day of a year that matters is lost in it.
 - **Rows sorted by likeness, with a tree beside them**: an analysis the Consumer did not make (ADR-0250).
 
+*Note of 2026-12-25, [ADR-0961](./0961-names-may-stand-on-a-map-as-regions-coloured-by-a-level-and-discs-as-large-as-an-amount.md):* a map colours its regions on this scale of nine bands, about a `centre` where one is asked for, with the same colour bar.
+
 ## Later
 
 Ends of the scale given by the Consumer, so that two heat maps can be compared by colour; Reference Lines, Event Marks and Forecast Parts; a down axis; a calendar of weeks and weekdays.

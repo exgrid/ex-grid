@@ -79,8 +79,8 @@ export function valueRange(values: readonly (ChartValue | null)[]): readonly [lo
     return present.length === 0 ? undefined : [least(present), greatest(present)];
 }
 
-// What writes a size: a Node's is its value, and a size read from a column of its own has no code.
-const sizeCode = (s: ChartSeries): string | undefined => (s.kind === 'node' ? s.formatCode : undefined);
+// What writes a size or a colour: that of a Node, or of an Amount or a Level on a map, is its value, and one read from a column of its own has no code.
+const ownCode = (s: ChartSeries): string | undefined => (s.kind === 'node' || s.kind === 'amount' || s.kind === 'level' ? s.formatCode : undefined);
 
 /** The width of the column the keys take at the plot's right, or 0 when no visible series has one. */
 export function keyColumnWidth(visible: readonly ChartSeries[], m: ChartMetricsResolved): number {
@@ -92,7 +92,7 @@ export function keyColumnWidth(visible: readonly ChartSeries[], m: ChartMetricsR
         const [from, to] = s.colourBy === undefined ? [0, 0] : colourRun(s.colourBy);
         const size = s.sizeBy === undefined ? undefined : valueRange(s.sizeBy.values);
         const largest = size === undefined ? 0 : size[1];
-        return [writeWithin(from, to - from), writeWithin(to, to - from), writeWithin(largest, largest, sizeCode(s))];
+        return [writeWithin(from, to - from, ownCode(s)), writeWithin(to, to - from, ownCode(s)), writeWithin(largest, largest, ownCode(s))];
     });
     const label = greatest(ends.map(m.textWidth));
     const titles = greatest(withKeys.flatMap(s => [s.colourBy?.title, s.sizeBy?.title]).flatMap(t => (t === undefined ? [] : [m.textWidth(t)])));
@@ -155,7 +155,7 @@ export function pointKeys(visible: readonly ChartSeries[], x: number, top: numbe
             const barHeight = Math.max(4 * lh, Math.min(10 * lh, height - (barTop - top) - lh));
             const box: Box = Object.freeze({ x, y: barTop, width: barWidth, height: barHeight });
             colours.push(Object.freeze({
-                seriesId: s.id, title: c.title, from, to, ticks: barTicks([from, to], c.centre, box, 4), diverging: c.centre !== undefined, box, bands: bandCount,
+                seriesId: s.id, title: c.title, from, to, ticks: barTicks([from, to], c.centre, box, 4, ownCode(s)), diverging: c.centre !== undefined, box, bands: bandCount,
             }));
             y = barTop + barHeight + lh;
         }
@@ -173,7 +173,7 @@ export function pointKeys(visible: readonly ChartSeries[], x: number, top: numbe
             if (values.length === 0) {
                 values.push(hi);
             }
-            const entries = values.map(v => Object.freeze({ value: v, label: writeWithin(v, hi, sizeCode(s)), radius: Math.max(0.75, rMax * sizeShare(hi, v)) }));
+            const entries = values.map(v => Object.freeze({ value: v, label: writeWithin(v, hi, ownCode(s)), radius: Math.max(0.75, rMax * sizeShare(hi, v)) }));
             const boxHeight = entries.reduce((sum, e) => sum + Math.max(2 * e.radius, lh) + lh / 4, 0);
             sizes.push(Object.freeze({
                 seriesId: s.id, title: z.title, entries: Object.freeze(entries), box: Object.freeze({ x, y: y + lh, width: 2 * rMax, height: boxHeight }),
