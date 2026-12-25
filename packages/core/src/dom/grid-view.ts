@@ -2012,6 +2012,8 @@ interface PlacedWork {
 // What the Formula Bar last read of the Focus, and what it was read through (ADR-0051).
 interface BarReading<Row> {
     readonly focus: CellPosition | undefined;
+    /** The Selection where it is one range, which the Name Box's words may name (ADR-0832). */
+    readonly range: SelectionRange | undefined;
     readonly row: Row | undefined;
     readonly declared: FormulaBarDeclarations<Row>;
     readonly cellPaint: CellPaint<Row>;
@@ -10574,18 +10576,31 @@ export class GridView<Row> {
         return words;
     }
 
+    // The Consumer's words for the Focus, or for the one range selected (ADR-0051, ADR-0832).
+    #nameOfFocus(focus: CellPosition | undefined, range: SelectionRange | undefined): string {
+        const label = this.#formulaBarDeclared.nameBoxLabel;
+        if (focus === undefined || label === undefined) return '';
+        const named: unknown = label(focus, range);
+        if (typeof named !== 'string') throw new TypeError(`nameBoxLabel answers the Name Box's text, not ${typeof named} (ADR-0051).`);
+        return named;
+    }
+
     // What the bar reads of the Focus, asked of the Consumer again only when the Focus, its row's instance or a
     // declaration it is read through changed: a scroll's passes ask nothing (ADR-0003).
     #barReading(): BarReading<Row> {
         const declared = this.#formulaBarDeclared;
         const focus = this.#held.selection.focus;
         const held = focus === undefined ? undefined : this.#rowAt(focus.row);
+        const range = this.#held.selection.ranges.length === 1 ? this.#held.selection.ranges[0] : undefined;
         const last = this.#barRead;
         if (last !== undefined && last.declared === declared && last.cellPaint === this.#cellPaint && last.columns === this.#columns
             && last.commandLabel === this.#commandLabel && last.editHeard === this.#editHeard
             && last.placeholder === this.#placeholderMode && last.row === held?.row
             && (focus === undefined ? last.focus === undefined : last.focus !== undefined && sameCell(last.focus, focus))) {
-            return last;
+            if (last.range === undefined ? range === undefined : range !== undefined && sameSelectionRange(last.range, range)) return last;
+            // Only what the Selection covers changed: the Focus's text stands, and its words are asked again.
+            this.#barRead = { ...last, range, named: this.#nameOfFocus(focus, range) };
+            return this.#barRead;
         }
         let text = '';
         let borrowed = false;
@@ -10602,12 +10617,9 @@ export class GridView<Row> {
                 borrowed = true;
             }
         }
-        const label = declared.nameBoxLabel;
-        const named: unknown = focus === undefined || label === undefined ? '' : label(focus);
-        if (typeof named !== 'string') throw new TypeError(`nameBoxLabel answers the Name Box's text, not ${typeof named} (ADR-0051).`);
         const read: BarReading<Row> = {
-            focus, row: held?.row, declared, cellPaint: this.#cellPaint, columns: this.#columns, commandLabel: this.#commandLabel,
-            editHeard: this.#editHeard, placeholder: this.#placeholderMode, text, borrowed, named,
+            focus, range, row: held?.row, declared, cellPaint: this.#cellPaint, columns: this.#columns, commandLabel: this.#commandLabel,
+            editHeard: this.#editHeard, placeholder: this.#placeholderMode, text, borrowed, named: this.#nameOfFocus(focus, range),
             editable: focus !== undefined && held !== undefined && !borrowed && this.#isEditableCell(focus) && this.#typesInto(focus),
             nameBoxLabel: this.#labelOf(gridLabelIds.nameBox),
             textLabel: this.#labelOf(gridLabelIds.formulaBar),

@@ -1707,6 +1707,13 @@ Consumer tells it from Excel's own Error Value by `Value.IsRefused`
 Refusal**, which is the grid's "no" to an operation and never computes a Value. *(2026-10-13, decided with the user.)*
 _Avoid_: refusal (for the Formula; that is the grid's), refused value
 
+**Defined Name**:
+A name that stands for a Formula, a place, a constant or a calculation, in every Formula that reads it: `TaxRate` in
+`=E7*(1+TaxRate)`. It is the Workbook's, or one Sheet's own, which that Sheet's Formulas read first. Every Reference in what
+it stands for is absolute and names its Sheet
+([ADR-0832](./docs/adr/0832-a-defined-name-stands-for-an-absolute-formula-and-is-the-workbooks-or-one-sheets-own.md)).
+_Avoid_: named range (it may stand for no range), variable, alias
+
 **Linked Table**:
 A named table of rows the Consumer supplies to ExSheet, which Formulas read with Excel's
 structured references — `SUM(Positions[PV])`. Its rows are reached by key through functions

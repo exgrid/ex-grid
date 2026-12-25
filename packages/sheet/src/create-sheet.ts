@@ -17,7 +17,7 @@ import {
     type GridCellButton, type GridCellButtonPress, type EditVerdict,
 } from '@ex-grid/core';
 import {
-    BorderChange, BorderLine, CellAddress, checkCustomFunctions, CellFill, CellFormatChange, CellRange, ConditionalFormat, Culture, type DataValidation, Entry, NumberFormat, FormulaSyntaxError, IconSet, RepeatedKeyError, SheetEdit, SheetRefusedError, SheetSize, Value, Workbook,
+    BorderChange, BorderLine, CellAddress, checkCustomFunctions, CellFill, CellFormatChange, CellRange, ConditionalFormat, Culture, type DataValidation, Entry, NumberFormat, FormulaSyntaxError, IconSet, RepeatedKeyError, SheetEdit, SheetRefusedError, SheetSize, Value, whyNotADefinedName, Workbook,
     Sheet, SheetRefusal, WorkbookDocument, referenceText, type LinkedTable, type CellColour, type SheetDay, type CellFormat, type FillDirection, type HorizontalAlignment, type SheetChange, type SheetDocument, type SheetRefusalReason, type WorkbookChange, type WorkbookStep,
     type FormatCondition, type ValidationChoice, type SortLevel, type SortOptions, type AutoFilterCriterion, type SheetAutoFilter, type CustomFunction, type CustomFunctionFailure,
     sameAnnotation, sameCommentAuthor, type AnnotatedCell, type CellAnnotation, type CellComment, type CellNote, type CommentAuthor, type CommentThread,
@@ -33,7 +33,7 @@ import { planSheetReplace, planWorkbookReplace, positionsOf, sheetCellMatches, s
 import { sheetFindPanelSlot, type SheetFindWithin } from './sheet-find-panel';
 import { SheetSource } from './sheet-source';
 import { SheetPlaces } from './sheet-places';
-import { readNameBoxPlace } from './name-box-text';
+import { absoluteText, nameOfRange, readNameBoxPlace, type NameBoxPlace } from './name-box-text';
 import { SheetEdges } from './sheet-edges';
 import { SheetWords, type SheetAnnotationRefusal, type SheetLabel, type SheetRulePreset, type SheetRulesChoice, type SheetRuleType, type SheetSortChoice, type SheetTabCommand, type SheetToolbarBorder, type SheetToolbarCommand } from './sheet-words';
 import { currentRegion, guessesHeader, sortTargetOf } from './sheet-sort';
@@ -881,7 +881,17 @@ class SheetView {
     #document: SheetDocument | WorkbookDocument | undefined;
     readonly #source: SheetSource;
     // The Name Box's label for the Focus: the Sheet's address of the cell the grid shows there (ADR-0731 section 3).
-    readonly #nameBoxLabel = (focus: CellPosition): string => this.#source.places.address(focus).toString();
+    // While the Selection is exactly the place a Defined Name stands for, that name (ADR-0832), as Excel's shows. Another
+    // function once the names change, so the grid asks it again.
+    #nameBoxLabel = this.#nameBoxLabelNow();
+    #nameBoxLabelNow(): (focus: CellPosition, range?: SelectionRange) => string {
+        return (focus, range) => {
+            const named = range === undefined ? undefined : nameOfRange(this.#workbook, this.#source.sheet, this.#rangeOf(range));
+            return named === undefined ? this.#source.places.address(focus).toString() : named;
+        };
+    }
+    // The names the label was made over: the Workbook's list is another once any of them changes.
+    #namesLabelled: Workbook['heldNames'] | undefined;
     // The Sheet's range a grid rectangle covers, through the rows and columns the grid shows (ADR-0731 section 3).
     readonly #rangeOf = (range: SelectionRange): CellRange => this.#source.places.range(range);
     #columns: SheetColumns;
@@ -2155,6 +2165,10 @@ class SheetView {
 
     #gridOptions(): GridOptions<SheetRow> {
         const { rowHeight, viewportWidth, density, presentationDefaults, font, onFontProblem } = this.#options;
+        if (this.#namesLabelled !== this.#workbook.heldNames) {
+            this.#namesLabelled = this.#workbook.heldNames;
+            this.#nameBoxLabel = this.#nameBoxLabelNow();
+        }
         const viewportHeight = this.#gridHeight(this.#options);
         return {
             columns: this.#columns.all,
@@ -2570,10 +2584,34 @@ class SheetView {
         this.#changed([step.change]);
     };
 
+    // What was typed into the Name Box, read as a Defined Name (ADR-0832), as Excel's: the place it stands for; 'answered'
+    // where it stands for none, which is said, or where no such name is defined and it is now, for the Selection.
+    #placeOfName(typed: string): NameBoxPlace | 'answered' | undefined {
+        const name = typed.trim();
+        const shown = this.#source.sheet;
+        const at = this.#workbook.rangeOfName(name, shown.name);
+        if (at !== undefined) return { sheet: at.sheet.name, range: at.range };
+        if (whyNotADefinedName(name) !== undefined) return undefined;
+        if (this.#workbook.findName(name, undefined, shown) !== undefined) {
+            this.#tell(this.#words.nameOfNoPlace(name));
+            return 'answered';
+        }
+        const ranges = this.#grid?.readView().selection.ranges;
+        const only = ranges?.[0];
+        if (ranges === undefined || only === undefined || ranges.length > 1) {
+            this.#tell(this.#words.nameNeedsOneRange(name));
+            return 'answered';
+        }
+        this.#clearNotice();
+        this.#structureCommand(SheetEdit.defineName(name, `=${absoluteText(this.#rangeOf(only))}`));
+        return 'answered';
+    }
+
     // What was typed into the Name Box, read as a place: a range of the Sheet shown, or of the Sheet named before it,
     // which is shown with the place selected (ADR-0051; ADR-0331 §5).
     readonly #onNameBoxEntered = (typed: string): void => {
-        const place = readNameBoxPlace(typed);
+        const place = readNameBoxPlace(typed) ?? this.#placeOfName(typed);
+        if (place === 'answered') return;
         const sheet = place === undefined ? undefined : place.sheet === undefined ? this.#source.sheet : this.#workbook.find(place.sheet);
         if (place === undefined || sheet === undefined) {
             this.#tell(this.#words.addressUnreadable(typed));
@@ -5115,6 +5153,8 @@ class SheetView {
         // An insertion or a deletion above the split moved it (ADR-0730 section 2).
         const panes = this.#panes();
         if (panes.rows !== this.#panesGiven.rows || panes.columns !== this.#panesGiven.columns) options = true;
+        // The Name Box names a Defined Name's place (ADR-0832).
+        if (this.#namesLabelled !== this.#workbook.heldNames) options = true;
         if (options) this.#grid?.update(this.#gridOptions());
         this.#source.changed(changes);
         // A change may reach cells under the Selection that the Window does not hold, a recalculation or a whole

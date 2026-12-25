@@ -4926,7 +4926,7 @@
               "definedNames": [
                 {
                   "name": "Rate",
-                  "text": "Trades!$A$1"
+                  "text": "Trades!A1"
                 }
               ]
             }
@@ -4970,7 +4970,7 @@
                   "kind": "definedName",
                   "sheet": null,
                   "detail": "Rate",
-                  "description": "The defined name 'Rate' (Trades!$A$1) is not carried; no Formula carried reads it."
+                  "description": "The defined name 'Rate' (Trades!A1) is not carried: it stands for a relative Reference, which names other cells in each cell that reads it. No Formula carried reads it."
                 },
                 {
                   "kind": "themeColours",

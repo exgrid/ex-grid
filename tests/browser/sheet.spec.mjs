@@ -1,4 +1,4 @@
-import { test, expect, setRoundTrip, alterPage, circuitQuiet, scrollRowToTop, settled, chromeHost, roundTripHost } from './fixtures.mjs';
+import { test, expect, setRoundTrip, holdAnswers, alterPage, circuitQuiet, scrollRowToTop, settled, chromeHost, roundTripHost } from './fixtures.mjs';
 import { SERVER } from './hosting.mjs';
 import { expectKeyboardOn, expectActiveDescendant, keyField } from './keyboard.mjs';
 import {
@@ -189,7 +189,8 @@ test('SH-18/DC-11: the Name Box takes the Focus to an address, scrolled into vie
     await expectFocusAt(grid, 'D201');
 
     // An address the Sheet cannot read moves nothing and is said so.
-    await typeIntoNameBox(grid, 'nonsense');
+    // Neither an address nor a name one could define: a new name would be defined for the Selection (ADR-0832).
+    await typeIntoNameBox(grid, 'non sense');
     await nameBox(grid).press('Enter');
     await expect(page.locator('.ex-sheet-notice')).not.toBeEmpty();
     await expectActiveDescendant(grid, /-r200c3$/);
@@ -612,14 +613,16 @@ test('SH-29 (ADR-0048): the commands grey out while 99 is typed over C4, and Ent
 // The press that reaches the refusal: on a circuit the button greys out a round trip after the
 // first key, and a press inside that round trip lands on a button still offered. ExSheet refuses
 // the insertion by name (the page shows the refusal) and nothing moves under the editor.
-test('SH-29 (ADR-0048): the insert pressed on a 150 ms circuit before the button greys out is refused, and 99 lands in Plums\' row @blazor', async ({ page }) => {
+test('SH-29 (ADR-0048): the insert pressed on a circuit before the button greys out is refused, and 99 lands in Plums\' row @blazor', async ({ page }) => {
     test.skip(!SERVER, 'WebAssembly has no round trip: the button greys out before a press can reach it');
     const grid = sheet(page);
     await pressCell(grid, 'C4');
-    await setRoundTrip(150);
-    // No wait for anything: the press follows the typing as a user's does.
+    // The host's answers are held across the typing and the press, so the button is still offered when the press lands,
+    // however long the press takes to be aimed (ADR-0220): on a loaded runner it took longer than a 150 ms round trip.
+    await holdAnswers(true);
     await page.keyboard.type('99');
     await page.locator('#sheet-insert-row').click();
+    await holdAnswers(false);
 
     await expect(page.locator('#sheet-status')).toContainText('a cell is being edited');
     await expect(editor(grid)).toHaveValue('99');
@@ -638,7 +641,6 @@ test('SH-29 (ADR-0048): the insert pressed on a 150 ms circuit before the button
     // 12 × 0.5 + 7 × 0.75 + 20 × 99. The defect painted 703, with 99 as Pears' price.
     await expect(cell(grid, 'D5')).toHaveText('1991.25');
     await expectCommandsOffered(page);
-    await setRoundTrip(0);
 });
 
 test('SH-29 (ADR-0048/0049): the buttons follow each way an edit opens and ends, and a Linked Table push is taken meanwhile @behaviour', async ({ page }) => {

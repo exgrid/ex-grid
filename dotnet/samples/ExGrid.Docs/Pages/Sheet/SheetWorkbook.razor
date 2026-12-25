@@ -118,6 +118,62 @@
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="Defined Names">
+        <p>
+            A <b>Defined Name</b> stands for a cell, a range, a constant or a Formula in every Formula that reads it:
+            <code>=E7*(1+TaxRate)</code>. A name is letters of any script, digits, <code>_</code>, <code>.</code>,
+            <code>\</code> and <code>?</code>, as Excel's is, so <code>=SUM(金額)</code> is read too.
+        </p>
+        <ul>
+            <li>
+                <b>In the Name Box</b>: select a range, type a new name and press <kbd>Enter</kbd>, and the name stands
+                for the range. Type a name that is defined and the Sheet goes to its cells, on another Sheet too. While
+                exactly a name's cells are selected, the Name Box shows the name. Typing a Formula, completion lists the
+                names among the functions.
+            </li>
+            <li>
+                <b>From your code</b>: <code>SheetEdit.DefineName(name, refersTo, ofSheet)</code> defines or redefines a
+                name and <code>SheetEdit.DeleteName</code> takes one away, each one undo step, and
+                <code>Workbook.Names</code> lists them. ExSheet has no Name Manager dialog yet: changing what a name
+                stands for, and deleting one, are your code's.
+            </li>
+            <li>
+                <b>A name is the Workbook's, or one Sheet's own</b> (<code>ofSheet</code>). A Formula reads its own
+                Sheet's before the Workbook's, and another Sheet's own as <code>=Rates!Fee</code>.
+            </li>
+            <li>
+                <b>A name may stand for a function</b>: define <code>WithTax</code> as
+                <code>=LAMBDA(x,x*(1+TaxRate))</code> and a Formula calls it, <code>=WithTax(B2)</code>.
+            </li>
+            <li>
+                <b>Rules read names too</b>: a drop-down list whose source is <code>=Regions</code>, a
+                <a href="exsheet/formatting#conditional-formatting">Conditional Format</a> that compares with
+                <code>=Limit</code>. Both follow the name when it changes.
+            </li>
+            <li>
+                <b>What a name stands for is absolute.</b> <code>=$B$1</code> given on Rates is kept as
+                <code>=Rates!$B$1</code>. <code>=B1</code> is refused, because Excel would read another cell in each cell
+                that names it. A name that would stand for itself, however far round, is refused too.
+            </li>
+            <li>
+                <b>Names follow the Sheet</b>: rows inserted, a Sheet renamed or a column deleted change what they stand
+                for as they change a Formula. Deleting a name leaves the Formulas that read it as <code>#NAME?</code>.
+                Copying a Sheet gives the copy names of its own for the names that stand for its cells.
+            </li>
+            <li>
+                <b>Kept in a Workbook Document, and carried both ways by an <a href="exsheet/xlsx">.xlsx</a></b>, a
+                hidden name staying hidden.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(DefinedNames)" Mud="typeof(DefinedNamesMud)" CodeOpen="true"
+                     Files="@(["Examples/Sheet/InvoiceNames.cs"])">
+            An invoice whose Formulas read <code>TaxRate</code>, <code>Discount</code>, <code>Amounts</code> and
+            <code>Net</code>. Type <code>TaxRate</code> into the Name Box: the Sheet goes to it on Rates, and changing it
+            changes the invoice. Select B2:B4, type <code>Units</code> into the Name Box, then <code>=SUM(Un</code> in a
+            cell: completion offers it. The line above the Sheet lists the names from the document the Sheet raises.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Commands name their Sheet">
         <p>
             A command from your code says which Sheet it acts on: <code>DoAsync("Claim", edit)</code> does the edit on

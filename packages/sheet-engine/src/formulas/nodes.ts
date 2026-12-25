@@ -71,6 +71,9 @@ export class ErrorNode extends NodeBase {
     readonly kind = 'error';
     readonly error: ErrorValue;
 
+    /** A Formula the engine does not compute, whose Defined Names nest too deep: its Value is the refusal (ADR-0832). */
+    static readonly refusal = new ErrorNode('#VALUE!');
+
     constructor(error: ErrorValue) {
         super();
         this.error = error;
@@ -147,23 +150,26 @@ export class LetBinding {
 }
 
 /**
- * A name that is not a function call, a Reference or a boolean. ExSheet defines no names of its own, so it is
- * `#NAME?` — unless a `LET` around it binds it (ADR-0181).
+ * A name that is not a function call, a Reference or a boolean: what a `LET` around it binds it to (ADR-0181), else what
+ * the Workbook's Defined Name of it stands for (ADR-0832), else `#NAME?`.
  */
 export class NameNode extends NodeBase {
     readonly kind = 'name';
     readonly name: string;
     /** Where the name stands in the Formula's text. */
     readonly position: number;
-    /** The binding of a `LET`, or the parameter of a `LAMBDA`, the name reads, as the text's scopes resolve it; `undefined` for none (`#NAME?`). */
+    /** The Sheet's name written before it (`Sheet1!Rate`), unquoted. */
+    readonly sheetName: string | undefined;
+    /** What the name reads, a `LET`'s, a `LAMBDA`'s parameter or a Defined Name, as the text's scopes resolve it; `undefined` for none (`#NAME?`). */
     readonly binding: LetBinding | undefined;
     readonly #depth: number;
 
-    constructor(name: string, position: number, binding: LetBinding | undefined) {
+    constructor(name: string, position: number, binding: LetBinding | undefined, sheetName?: string) {
         super();
         this.name = name;
         this.position = position;
         this.binding = binding;
+        this.sheetName = sheetName;
         // Reading a bound name computes its value there, so it is one deeper than the value.
         this.#depth = binding === undefined ? 1 : binding.value.depth + 1;
     }
@@ -182,10 +188,13 @@ export class LetNode extends NodeBase {
     readonly kind = 'let';
     readonly bindings: readonly LetBinding[];
     readonly calculation: Node;
+    /** Whether it is no `LET` of the text's, but the Defined Names a Formula reads bound around it (ADR-0832). */
+    readonly definesNames: boolean;
     readonly #depth: number;
 
-    constructor(bindings: readonly LetBinding[], calculation: Node) {
+    constructor(bindings: readonly LetBinding[], calculation: Node, definesNames = false) {
         super();
+        this.definesNames = definesNames;
         this.bindings = bindings;
         this.calculation = calculation;
         this.#depth = Math.max(Math.max(0, ...bindings.map(b => b.value.depth)), calculation.depth) + 1;
@@ -281,8 +290,9 @@ export class InvokeNode extends NodeBase {
 }
 
 /**
- * The intersection of two operands written with whitespace between them, one of them a name (`item one`):
- * ExSheet defines no names, so it is `#NAME?` (ADR-0047). The parser refuses an intersection of two References.
+ * The intersection of two operands written with whitespace between them, one of them a name (`item one`): `#NAME?`
+ * while a name in it is not defined (ADR-0047), and refused when every one is, since the engine does not intersect. The
+ * parser refuses an intersection of two References.
  */
 export class IntersectionNode extends NodeBase {
     readonly kind = 'intersection';
@@ -324,10 +334,13 @@ export class FunctionNode extends NodeBase {
      * from 0 (ADR-0180). Two calls are two draws; one call read twice, as a `LET` binding is, is one.
      */
     readonly place: number;
+    /** Where a name outside the set stands in the Formula's text, since it may be a Defined Name's (ADR-0832); `undefined` for a declared function. */
+    readonly position: number | undefined;
     readonly #depth: number;
 
-    constructor(name: string, args: readonly Node[], definition: FunctionDefinition | undefined, place = 0) {
+    constructor(name: string, args: readonly Node[], definition: FunctionDefinition | undefined, place = 0, position?: number) {
         super();
+        this.position = position;
         this.name = name;
         this.arguments = args;
         this.function = definition;

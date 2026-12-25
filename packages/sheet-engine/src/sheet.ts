@@ -24,12 +24,13 @@ import { completeFormula, formulaHintAt, formulaReferences, type ArgumentHint, t
 import { FormulaSyntaxError } from './formula-syntax-error';
 import { atFifteenDigits } from './formulas/arithmetic';
 import type { CellReader, SheetDay, SheetMoment } from './formulas/cell-reader';
+import { bindNames, namesRead, stoodFor } from './formulas/defined-name';
 import { drawOf } from './formulas/draws';
 import { compareValues, Evaluator, isMulti } from './formulas/evaluator';
-import { rewriteStructuredReferences } from './formulas/formula-text';
+import { rewriteNames, rewriteStructuredReferences } from './formulas/formula-text';
 import type { CustomAnswer } from './formulas/functions/custom';
 import { knownShape } from './formulas/known-shape';
-import type { Node } from './formulas/nodes';
+import { ErrorNode, type Node } from './formulas/nodes';
 import { Operand } from './formulas/operand';
 import { Area, type Reference } from './formulas/reference';
 import { wrapReference } from './formulas/reference-shift';
@@ -39,7 +40,7 @@ import { ValueArray } from './formulas/value-array';
 import { defined, elementAt, unreachable } from './must';
 import { abbreviatedMonthNamesOf, NumberFormat } from './number-format';
 import { generalFitted, generalLimit, isGeneralScientific } from './number-text';
-import { overlap } from './ranged-rule';
+import { overlap, type Judging } from './ranged-rule';
 import { SheetCell, SheetCellMap, SheetCellSet } from './sheet-cell';
 import { distinctAddresses, distinctNumbers, RepeatedKeyError, SheetChange, SheetColumnWidth, SheetRefusal, SheetRefusedError } from './sheet-change';
 import { SheetDocumentAxisFormat, SheetDocumentCell, SheetDocumentColumnWidth, SheetDocumentTable } from './sheet-document-parts';
@@ -51,7 +52,7 @@ import { parseNumber } from './constant-parser';
 import type { SheetDocument } from './sheet-document';
 import { sortOrder, type SortLevel, type SortOptions } from './sort-order';
 import { Value, type ErrorValue, type ValueKind } from './value';
-import type { SheetRename, Workbook } from './workbook';
+import type { HeldNames, SheetRename, Workbook } from './workbook';
 
 /** A typed text for a cell. */
 export type TypedCell = readonly [CellAddress, string];
@@ -97,6 +98,8 @@ interface SettledReader {
     readonly evaluator: Evaluator;
     /** What reading a rectangle of the Sheet taints a Formula with, by the rectangle's corners. */
     readonly taints: Map<string, Taint>;
+    /** The Sheet's rules' Formulas with the Defined Names they read bound (ADR-0832). */
+    readonly bound: Map<Node, Node>;
 }
 
 /** Every Sheet of a Workbook as its Conditional Formats' Formulas read it, until the Workbook changes. @internal */
@@ -283,6 +286,8 @@ export interface StructuralOutcome {
     readonly autoFilterAfter: AutoFilterState;
     /** The Conditional Formats of each Sheet whose list the edit rewrote, before it (ADR-0770 section 4). */
     readonly rulesBefore: readonly RewrittenRules[];
+    /** The Workbook's Defined Names before (ADR-0832). */
+    readonly namesBefore: HeldNames;
 }
 
 /** One value a list's drop-down offers (ADR-0773 section 4). */
@@ -709,6 +714,12 @@ export class Sheet {
     /** For each table name, declared or not, read without regard to case, the Formula cells that name it. */
     readonly #tableReaders = new Map<string, Set<number>>();
 
+    /** The Formula cells that read a name no `LET` binds, defined or not, which a change of the Defined Names reads again (ADR-0832). */
+    readonly #nameReaders = new Set<number>();
+
+    /** For each Formula cell that reads a Defined Name, the Formula with its names bound (ADR-0832). */
+    readonly #bound = new Map<number, Node>();
+
     #cultureListNames: Set<string> | undefined;
 
     /** Whether the Sheet is protected (ADR-0650). */
@@ -1011,7 +1022,48 @@ export class Sheet {
         return this.#recalculate(new SheetCellSet([...changed].map(key => new SheetCell(this, CellAddress.fromKey(key)))), rows);
     }
 
-    #register(formulaCell: CellAddress, formula: Node): void {
+    /** The Formula of a cell as it is computed: with the Defined Names it reads bound (ADR-0832). */
+    #computed(formulaCell: CellAddress, formula: Node): Node {
+        return this.#bound.get(formulaCell.key) ?? formula;
+    }
+
+    /** Binds the Defined Names a Formula reads, as the Workbook defines them now (ADR-0832). */
+    #bindNames(formulaCell: CellAddress, formula: Node): Node {
+        this.#bound.delete(formulaCell.key);
+        if (namesRead(formula).length === 0) {
+            this.#nameReaders.delete(formulaCell.key);
+            return formula;
+        }
+        this.#nameReaders.add(formulaCell.key);
+        const text = defined(this.#cells.get(formulaCell.key)?.entry?.formula, 'the Formula\'s text');
+        const bound = this.#withNames(text);
+        if (bound === undefined) return formula;
+        this.#bound.set(formulaCell.key, bound);
+        return bound;
+    }
+
+    /** A Formula's text read with the Defined Names it reads bound, or `undefined` where it reads none that is defined. */
+    #withNames(text: string): Node | undefined {
+        try {
+            return bindNames(text, this, (name, qualifier, from) => this.workbook.findName(name, qualifier, from));
+        } catch (e) { // oxlint-disable-line ex-grid/no-catch -- names nested deeper than the engine computes: the Formula is refused, as one typed so deep is (ADR-0832)
+            if (!(e instanceof FormulaSyntaxError)) throw e;
+            return ErrorNode.refusal;
+        }
+    }
+
+    /** Reads again every Formula that reads a name, after the Defined Names changed: the cells to compute (ADR-0832). @internal */
+    rebindNames(): SheetCell[] {
+        const readers = [...this.#nameReaders].map(key => CellAddress.fromKey(key));
+        for (const address of readers) {
+            const entry = this.#cells.get(address.key)?.entry;
+            if (entry !== undefined) this.#reregister(address, entry);
+        }
+        return readers.map(address => new SheetCell(this, address));
+    }
+
+    #register(formulaCell: CellAddress, typed: Node): void {
+        const formula = this.#bindNames(formulaCell, typed);
         const areas: Area[] = [];
         const remote: Reference[] = [];
         for (const reference of formula.references()) {
@@ -1054,7 +1106,10 @@ export class Sheet {
         }
     }
 
-    #unregister(formulaCell: CellAddress, formula: Node): void {
+    #unregister(formulaCell: CellAddress, typed: Node): void {
+        const formula = this.#computed(formulaCell, typed);
+        this.#bound.delete(formulaCell.key);
+        this.#nameReaders.delete(formulaCell.key);
         for (const reference of formula.references()) {
             const area = reference.area;
             if (this.isLocal(reference) && area.isSingleCell) {
@@ -1249,6 +1304,8 @@ export class Sheet {
         this.#customCallers.clear();
         this.#randomReaders.clear();
         this.#subtotalReaders.clear();
+        this.#nameReaders.clear();
+        this.#bound.clear();
         for (const cell of this.#cells.values()) {
             const parsed = cell.entry?.parsed;
             if (parsed !== undefined) this.#register(cell.address, parsed);
@@ -1388,7 +1445,7 @@ export class Sheet {
     /** Whether a Conditional Format's Formula calls a volatile function, a Custom Function declared so among them (ADR-0843). */
     get #hasVolatileRules(): boolean {
         const custom = this.workbook.volatileCustomFunctions;
-        return this.#conditionalFormats.some(rule => rule.formulas.some(node => [...node.calls()]
+        return this.#conditionalFormats.some(rule => rule.formulas.some(formula => [...this.#boundRule(formula).calls()]
             .some(call => (call.function === undefined ? custom.includes(ignoreCaseKey(call.name)) : volatileFunctions.has(call.name)))));
     }
 
@@ -1407,15 +1464,16 @@ export class Sheet {
      *
      * @internal
      */
-    ruleAnswer(formula: Node, at: CellAddress, rows: number, columns: number): Value | undefined {
+    ruleAnswer(formula: Judging, at: CellAddress, rows: number, columns: number): Value | undefined {
         const read = this.#ruleOperand(formula, at, rows, columns, (evaluator, computed) => (isMulti(computed) ? evaluator.toArray(computed).at(0, 0) : evaluator.scalarOf(computed)));
         return read === undefined || read.value?.isRefused === true ? undefined : read.value ?? Value.fromNumber(0);
     }
 
     // What `read` makes of what a rule's Formula evaluates to for the cell at `at`; `undefined` where it waits, or reads a cell in a cycle or refused.
-    #ruleOperand<T>(formula: Node, at: CellAddress, rows: number, columns: number, read: (evaluator: Evaluator, computed: Operand) => T): { readonly value: T } | undefined {
+    #ruleOperand<T>(rule: Judging, at: CellAddress, rows: number, columns: number, read: (evaluator: Evaluator, computed: Operand) => T): { readonly value: T } | undefined {
         const readers = this.workbook.settledReaders();
         const { evaluator } = defined(readers.bySheet.get(this), 'a Sheet\'s reader');
+        const formula = this.#boundRule(rule);
         if (this.#waits(formula)) return undefined;
         for (const written of formula.references()) {
             if (Sheet.#taintOfRule(readers, this, wrapReference(written, rows, columns)) !== undefined) return undefined;
@@ -1427,6 +1485,16 @@ export class Sheet {
         const value = read(evaluator, evaluator.evaluateResult(formula));
         const { met, metRefusal } = readers.reads;
         return met !== undefined || metRefusal ? undefined : { value };
+    }
+
+    // A rule's Formula with the Defined Names it reads bound, kept until the Workbook changes: every cell of a rule asks (ADR-0832).
+    #boundRule({ formula, node }: Judging): Node {
+        const { bound } = defined(this.workbook.settledReaders().bySheet.get(this), 'a Sheet\'s reader');
+        const known = bound.get(node);
+        if (known !== undefined) return known;
+        const read = namesRead(node).length === 0 ? node : this.#withNames(formula) ?? node;
+        bound.set(node, read);
+        return read;
     }
 
     // What a rectangle a rule's Formula names taints it with, kept until the Workbook changes: every cell of a rule reads `$A$1:$A$9999`.
@@ -1500,10 +1568,11 @@ export class Sheet {
 
     // The values a list's source names for the cell at `address`, in order, as its cells show them; `undefined` where it waits.
     #sourceValues(validation: DataValidation, address: CellAddress): readonly ValidationChoice[] | undefined {
-        const node = defined(validation.source, 'the source of a list read from cells');
+        const source = defined(validation.source, 'the source of a list read from cells');
+        const node = stoodFor(this.#boundRule(source));
         const rows = address.row - validation.corner.row;
         const columns = address.column - validation.corner.column;
-        const read = this.#ruleOperand(node, address, rows, columns, (evaluator, computed): readonly ValidationChoice[] => {
+        const read = this.#ruleOperand(source, address, rows, columns, (evaluator, computed): readonly ValidationChoice[] => {
             if (computed.kind === 'area') {
                 const owner = computed.cells instanceof StagedReader ? computed.cells.sheet : this;
                 return [...owner.cellsIn(computed.area)].toSorted((a, b) => a.compareTo(b)).map(cell => owner.#choiceAt(cell)).filter(choice => choice !== undefined);
@@ -1535,7 +1604,8 @@ export class Sheet {
     }
 
     // Whether an operand is a Reference to one cell, and that cell is blank.
-    #namesBlank(operand: Node, rows: number, columns: number): boolean {
+    #namesBlank(judging: Judging, rows: number, columns: number): boolean {
+        const operand = stoodFor(this.#boundRule(judging));
         if (operand.kind !== 'reference' || operand.reference.isThreeD || operand.reference.shape !== 'cell' || operand.reference.spilled) return false;
         const reference = wrapReference(operand.reference, rows, columns);
         const owner = this.sheetNamed(reference.sheetName);
@@ -1590,7 +1660,7 @@ export class Sheet {
                     return other === undefined ? undefined : bySheet.get(other)?.reader;
                 },
                 (first, last) => workbook.span(first, last)?.map(s => defined(bySheet.get(s), 'a Sheet\'s reader').reader));
-            bySheet.set(sheet, { reader, evaluator: new Evaluator(reader, sheet.culture), taints: new Map() });
+            bySheet.set(sheet, { reader, evaluator: new Evaluator(reader, sheet.culture), taints: new Map(), bound: new Map() });
         }
         return { reads, bySheet };
     }
@@ -2430,7 +2500,7 @@ export class Sheet {
             inProgress.add(target);
             const { reader, evaluator } = defined(readers.get(sheet), 'a Sheet\'s reader');
             const anchor = defined(sheet.#cells.get(address.key), 'the Formula\'s cell');
-            const node = defined(anchor.entry?.parsed, 'the cell\'s Formula');
+            const node = sheet.#computed(address, defined(anchor.entry?.parsed, 'the cell\'s Formula'));
             const outer = evaluator.self;
             evaluator.self = address;
             // The outer Formula's reads so far are its own; this one's start from none.
@@ -2762,7 +2832,7 @@ export class Sheet {
     complete(text: string, caret: number): FormulaCompletion | undefined {
         const tables = [...this.workbook.tables.values()].toSorted((a, b) => a.order - b.order);
         return completeFormula(text, caret, tables.map(t => t.name),
-            name => this.workbook.tables.get(ignoreCaseKey(name))?.columns, this.workbook.customFunctions);
+            name => this.workbook.tables.get(ignoreCaseKey(name))?.columns, this.workbook.customFunctions, this.workbook.namesOffered(this));
     }
 
     /** The argument hint for the Formula being typed (`formulaHintAt`), the Workbook's Custom Functions among the functions it knows (ADR-0843). */
@@ -3026,8 +3096,21 @@ export class Sheet {
             q => (other(q) ? this.#name : q));
     }
 
-    /** A typed Formula with every structured reference to a declared Linked Table written in the declared case (ticket 180). The same instance when nothing changes. @internal */
-    inDeclaredCase(entry: Entry): Entry {
+    /** A typed Formula with every Defined Name in it written in the case it is defined in, as Excel writes it (ADR-0832). The same instance when nothing changes. */
+    #inDefinedCase(entry: Entry): Entry {
+        if (entry.formula === undefined || entry.parsed === undefined) return entry;
+        const spelled = new Map<number, string>();
+        for (const name of namesRead(entry.parsed)) {
+            const held = this.workbook.findName(name.name, name.sheetName, this);
+            if (held !== undefined) spelled.set(name.position, held.name);
+        }
+        const rewritten = spelled.size === 0 ? entry.formula : rewriteNames(entry.formula, spelled);
+        return rewritten === entry.formula ? entry : Entry.fromFormula(rewritten);
+    }
+
+    /** A typed Formula with every structured reference to a declared Linked Table, and every Defined Name, written in the declared case (ticket 180, ADR-0832). The same instance when nothing changes. @internal */
+    inDeclaredCase(typed: Entry): Entry {
+        const entry = this.#inDefinedCase(typed);
         const formula = entry.formula;
         if (entry.parsed === undefined || formula?.includes('[') !== true) return entry;
         const rewritten = rewriteStructuredReferences(formula, (table, column) => {
@@ -3058,12 +3141,12 @@ export class Sheet {
         return list;
     }
 
-    /** The Formula cells with a qualified Reference. @internal */
+    /** The Formula cells with a qualified Reference, or that read a name (ADR-0832). @internal */
     qualifiedFormulas(): CellAddress[] {
         const list: CellAddress[] = [];
         for (const cell of this.#cells.values()) {
             const parsed = cell.entry?.parsed;
-            if (parsed !== undefined && [...parsed.references()].some(r => r.sheetName !== undefined)) list.push(cell.address);
+            if (parsed !== undefined && (this.#nameReaders.has(cell.address.key) || [...parsed.references()].some(r => r.sheetName !== undefined))) list.push(cell.address);
         }
         return list;
     }
@@ -3343,7 +3426,9 @@ export class Sheet {
             let entry = cell.entry;
             const parsed = entry?.parsed;
             // ROW() and COLUMN() read their own cell's place, which a move changes without a word of the Formula's.
-            if (parsed !== undefined && !to.equals(cell.address) && readsOwnPlace(parsed)) dirty.add(to.key);
+            if (parsed !== undefined && !to.equals(cell.address) && readsOwnPlace(this.#computed(cell.address, parsed))) dirty.add(to.key);
+            // What a Defined Name stands for may have moved underneath it (ADR-0832).
+            if (this.#nameReaders.has(cell.address.key)) dirty.add(to.key);
             if (entry !== undefined && parsed !== undefined) {
                 const mapped = Entry.rewrite(entry, r => edit.map(r, this));
                 if (mapped !== entry) {
@@ -3363,7 +3448,9 @@ export class Sheet {
             moved.push(movedCell);
         }
 
+        const namesBefore = this.workbook.heldNames;
         const elsewhere = this.#rewriteElsewhere(edit);
+        this.workbook.holdNames(this.workbook.mapNames(r => (r.sheetName !== undefined && this.isThisSheet(r.sheetName) ? edit.map(r, this) : r)));
         const elsewhereBefore = new Map<Sheet, Map<number, CellState>>();
         for (const r of elsewhere.rewritten) if (!elsewhereBefore.has(r.sheet)) elsewhereBefore.set(r.sheet, r.sheet.snapshot());
 
@@ -3381,6 +3468,7 @@ export class Sheet {
         this.setAutoFilterState(autoFilterAfter);
         this.rebuildDependencies();
         for (const r of elsewhere.rewritten) r.sheet.#reregister(r.address, r.entry);
+        for (const other of this.workbook.sheets) if (other !== this) elsewhere.dirty.addAll(other.rebindNames());
         const changed = new SheetCellSet([...dirty].map(key => new SheetCell(this, CellAddress.fromKey(key))));
         changed.addAll(elsewhere.dirty);
         // A volatile Formula is recalculated whatever the change (ADR-0124).
@@ -3393,7 +3481,7 @@ export class Sheet {
         return {
             change, dropped, rewritten, rowsBefore, columnsBefore, widthsBefore,
             rewrittenElsewhere: elsewhere.rewritten.map(r => ({ sheet: r.sheet, address: r.address, entry: r.before })),
-            frozenBefore, frozenAfter, hiddenBefore, hiddenAfter, outlineBefore, autoFilterBefore, autoFilterAfter, rulesBefore,
+            frozenBefore, frozenAfter, hiddenBefore, hiddenAfter, outlineBefore, autoFilterBefore, autoFilterAfter, rulesBefore, namesBefore,
         };
     }
 
@@ -3544,6 +3632,7 @@ export class Sheet {
         recalculated.push(...this.#putBackElsewhere(outcome.rewrittenElsewhere).recalculated);
         // The lists the edit rewrote as they were, and every other as it stood: the inverse alone grows a rule that ends above the rows put back.
         for (const { sheet, rules } of [...rulesNow, ...outcome.rulesBefore]) this.workbook.collect(sheet, sheet.putRules(rules));
+        recalculated.push(...this.workbook.setNames(this, outcome.namesBefore).recalculated);
         return SheetChange.merge([this.diff(before, recalculated, shownBefore), new SheetChange([], [], [], this.#widthsChangedSince(widthsBefore))])
             .reformattingUnnamedRows();
     }

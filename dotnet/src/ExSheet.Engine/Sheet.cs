@@ -81,6 +81,7 @@ public sealed partial class Sheet
         sheet.OpenFormats(document);
         // Its Workbook's only Sheet is the one shown, though the document says it was hidden among others (ADR-0735 section 1).
         sheet.SetSheetHidden(false);
+        sheet.Workbook.OpenNames(document.Names);
         sheet.OpenEntries(document);
         sheet.Workbook.Opened();
         return sheet;
@@ -143,10 +144,10 @@ public sealed partial class Sheet
     /// ADR-0071). Adjacent columns or rows formatted alike, and adjacent columns of one width, are
     /// recorded as one entry; a column at the default width records none.
     /// </summary>
-    internal SheetDocument ToDocument() => ToDocument(TableDeclarations);
+    internal SheetDocument ToDocument() => ToDocument(TableDeclarations, [.. Workbook.Names.Where(n => n.Sheet is null || n.Sheet == Name)]);
 
     /// <summary>The Sheet as a Sheet Document declaring <paramref name="tables"/>: none for a Sheet of a Workbook Document, which records them once (ADR-0331).</summary>
-    internal SheetDocument ToDocument(IReadOnlyList<SheetDocumentTable> tables) =>
+    internal SheetDocument ToDocument(IReadOnlyList<SheetDocumentTable> tables, IReadOnlyList<DefinedName>? names = null) =>
         new(Culture.Name, Name, tables, [.. _cells.Values
             .Where(c => c.Entry is not null || c.IsFormatted)
             .OrderBy(c => c.Address)
@@ -165,6 +166,7 @@ public sealed partial class Sheet
             IsHidden = IsHidden,
             ConditionalFormats = _conditionalFormats,
             DataValidations = _dataValidations, Annotations = _annotations.List,
+            Names = names ?? [],
             Columns = Runs(_columnFormats),
             Rows = Runs(_rowFormats),
             ColumnWidths = WidthRuns(),
@@ -428,8 +430,9 @@ public sealed partial class Sheet
         return Recalculate(changed, rows);
     }
 
-    private void Register(CellAddress formulaCell, Node formula)
+    private void Register(CellAddress formulaCell, Node typed)
     {
+        var formula = BindNames(formulaCell, typed);
         var areas = new List<Area>();
         var remote = new List<Reference>();
         foreach (var reference in formula.References)
@@ -465,8 +468,11 @@ public sealed partial class Sheet
         RegisterSubtotalReader(formulaCell, formula);
     }
 
-    private void Unregister(CellAddress formulaCell, Node formula)
+    private void Unregister(CellAddress formulaCell, Node typed)
     {
+        var formula = Computed(formulaCell, typed);
+        _bound.Remove(formulaCell);
+        _nameReaders.Remove(formulaCell);
         foreach (var reference in formula.References)
         {
             var area = reference.Area;

@@ -34,7 +34,8 @@ export function normalizeFormula(formula: string, tokens: readonly Token[]): str
  * The stored text with every Reference passed through `map`: the new Reference, or `undefined` where the cells it
  * named no longer exist, written `#REF!` as Excel writes it, after the Reference's Sheet qualifier when it had
  * one (`Sheet1!#REF!`). `requalify`, when given, maps the qualifier of a `#REF!` already written so (a rename),
- * `undefined` for a Sheet that is gone. The same string when nothing changed.
+ * `undefined` for a Sheet that is gone, and that of a Sheet's own name (`Sheet1!Rate`; ADR-0832). The same string when
+ * nothing changed.
  */
 export function rewriteReferences(stored: string, map: (reference: Reference) => Reference | undefined,
     requalify?: (sheet: string) => string | undefined): string {
@@ -43,7 +44,7 @@ export function rewriteReferences(stored: string, map: (reference: Reference) =>
     let changed = false;
     let at = 0;
     for (const token of tokens) {
-        if (token.kind === 'error' && token.sheetName !== undefined && requalify !== undefined) {
+        if ((token.kind === 'error' || token.kind === 'name') && token.sheetName !== undefined && requalify !== undefined) {
             const qualifier = token.sheetName;
             const renamed = requalify(qualifier);
             if (renamed === qualifier) continue;
@@ -51,7 +52,7 @@ export function rewriteReferences(stored: string, map: (reference: Reference) =>
             text += stored.slice(at, token.position);
             // A qualifier requalified to none names a Sheet that is gone: what is left is #REF! (ADR-0331).
             if (renamed !== undefined) text += `${quoteSheetName(renamed)}!`;
-            text += '#REF!';
+            text += token.kind === 'name' && renamed !== undefined ? token.text : '#REF!';
             at = token.position + token.length;
             continue;
         }
@@ -103,6 +104,23 @@ export function rewriteStructuredReferences(stored: string,
     return changed ? text + stored.slice(at) : stored;
 }
 
+/**
+ * The stored text with the names standing at `spelled`'s positions written as it spells them: the case each is defined in
+ * (ADR-0832). The same string when nothing changed.
+ */
+export function rewriteNames(stored: string, spelled: ReadonlyMap<number, string>): string {
+    let text = '';
+    let at = 0;
+    for (const token of tokenize(stored, 1)) {
+        const name = token.kind === 'name' ? spelled.get(token.position) : undefined;
+        if (name === undefined || name === token.text) continue;
+        const end = token.position + token.length;
+        text += stored.slice(at, end - token.text.length) + name;
+        at = end;
+    }
+    return at === 0 ? stored : text + stored.slice(at);
+}
+
 function tokenText(formula: string, token: Token, next: Token | undefined): string {
     switch (token.kind) {
         case 'number':
@@ -123,6 +141,7 @@ function tokenText(formula: string, token: Token, next: Token | undefined): stri
             if (token.tableName === undefined) throw new Error('Internal: a structured reference token holds its table.');
             return structuredReferenceText(token.tableName, token.text);
         case 'name': {
+            if (token.sheetName !== undefined) return `${quoteSheetName(token.sheetName)}!${token.text}`;
             const call = next !== undefined && next.kind === 'leftParenthesis' && !next.afterSpace;
             if (call) return findFunction(token.text)?.name ?? token.text;
             if (equalsIgnoreCase(token.text, 'TRUE')) return 'TRUE';

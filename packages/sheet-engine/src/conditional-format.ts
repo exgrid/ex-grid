@@ -7,7 +7,7 @@ import { BorderLine, CellColour, CellFill } from './cell-format';
 import type { CellRange } from './cell-range';
 import type { Culture } from './culture';
 import { DataBar, type DataBarEnd } from './data-bar';
-import type { Node } from './formulas/nodes';
+import { namesRead } from './formulas/defined-name';
 import type { Reference } from './formulas/reference';
 import { wrapReference } from './formulas/reference-shift';
 import type { LocalReferences, StructuralEdit } from './formulas/structural-edit';
@@ -235,7 +235,7 @@ export class ConditionalFormat {
     #judged: Judging | undefined;
 
     /** The Formulas a colour scale's points, a Data Bar's ends and an Icon Set's steps stand at, parsed. */
-    readonly #points = new Map<string, Node>();
+    readonly #points = new Map<string, Judging>();
 
     private constructor(ranges: readonly CellRange[], condition: FormatCondition, look: ConditionalLook, stopIfTrue: boolean) {
         this.ranges = ranges;
@@ -283,23 +283,23 @@ export class ConditionalFormat {
     }
 
     /** `judgedBy`, parsed. @internal */
-    get judged(): Node | undefined {
-        return this.#judging()?.node;
+    get judged(): Judging | undefined {
+        return this.#judging();
     }
 
     /** The Formula of one of its places among the numbers, parsed. @internal */
-    nodeOf(formula: string): Node {
+    pointOf(formula: string): Judging {
         const known = this.#points.get(formula);
         if (known !== undefined) return known;
-        const { node } = parsedFormula(formula);
-        this.#points.set(formula, node);
-        return node;
+        const point = parsedFormula(formula);
+        this.#points.set(formula, point);
+        return point;
     }
 
     /** Every Formula it holds or is judged by, parsed: what its look waits on besides the cells it covers. @internal */
-    get formulas(): Node[] {
+    get formulas(): Judging[] {
         const { judged } = this;
-        const points = placesOf(this.condition).flatMap(place => (place.at === 'formula' ? [this.nodeOf(place.formula)] : []));
+        const points = placesOf(this.condition).flatMap(place => (place.at === 'formula' ? [this.pointOf(place.formula)] : []));
         return judged === undefined ? points : [judged, ...points];
     }
 
@@ -608,8 +608,10 @@ function same<T extends { equals(other: T): boolean }>(a: T | undefined, b: T | 
  */
 export function readsBeyondItsRow(rule: ConditionalFormat): boolean {
     if (rule.look.top !== undefined || rule.look.bottom !== undefined) return true;
-    const { judged } = rule;
-    if (judged === undefined) return true;
+    if (rule.judged === undefined) return true;
+    const { node: judged } = rule.judged;
+    // What a Defined Name stands for is anywhere (ADR-0832), and it may be defined yet.
+    if (namesRead(judged).length > 0) return true;
     const { row } = rule.corner;
     for (const reference of judged.references()) {
         if (reference.sheetName !== undefined || reference.spilled || reference.shape === 'columns' || reference.shape === 'rows'

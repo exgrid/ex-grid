@@ -14,10 +14,11 @@ is read and written by `ExGrid.Data.Xlsx`.
 - **A workbook on the 1904 date system** has its date serials moved to 1900's, which changes no
   date.
 - **Anything that would change a Value is refused by name**, naming the Sheet, the cell and what it
-  held, and nothing opens: a Formula the engine cannot read, a reference to a defined name, to
+  held, and nothing opens: a Formula the engine cannot read, a reference to a defined name that is not carried, to
   another workbook or to an Excel Table, a legacy array formula, and every file the file layer
   refuses.
-- **The Open Report** lists what was not carried — merged cells, hyperlinks, row heights, defined names and the rest — and
+- **The Open Report** lists what was not carried — merged cells, hyperlinks, row heights, defined names that stand for
+  what ExSheet does not read, and the rest — and
   the cells whose Formulas name a function ExSheet does not support, which open as `#NAME?`. The
   package shows nothing; the application decides how to tell the user.
 

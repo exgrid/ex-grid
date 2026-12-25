@@ -93,6 +93,9 @@ focused cell's full value at all times. The same role as Excel's formula bar".
   into the Name Box selects its text**, as Excel's does, so what is typed replaces the address
   shown *(decided with the user, 2026-10-01: the fifteenth Windows run found ExSheet's caret left
   after `D10`, and a composition appended to it; ticket 78)*.
+  *(2026-12-24: ExSheet takes a Defined Name there too, and shows the name whose cells are selected. The label is given
+  the Selection's range beside the Focus for it, where the Selection is one range,
+  [ADR-0832](./0832-a-defined-name-stands-for-an-absolute-formula-and-is-the-workbooks-or-one-sheets-own.md) section 4.)*
 - **Its height is geometry, resolved in C#** with the rest of the Grid Metrics
   ([ADR-0028](./0028-geometry-is-resolved-once-density-is-only-a-preset.md)), and the rows take
   what it leaves. A Consumer that does not switch it on gets no band.

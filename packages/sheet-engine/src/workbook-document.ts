@@ -3,8 +3,9 @@
 import type { Culture } from './culture';
 import { equalsIgnoreCase } from './dotnet';
 import { JsonWriter, jsonInt32, type JsonElement } from './json-element';
-import { parseDocument, property, SheetDocument } from './sheet-document';
+import { checkNames, parseDocument, property, SheetDocument, type SheetDocumentLayout } from './sheet-document';
 import { SheetDocumentError, type SheetDocumentTable } from './sheet-document-parts';
+import type { DefinedName } from './workbook';
 
 /**
  * The serialisable form of a Workbook (CONTEXT.md, ADR-0331): its Sheets in order, the Sheet shown, its culture and its
@@ -36,13 +37,18 @@ export class WorkbookDocument {
     /** The Sheets, in the order their tabs stand, each under the Workbook's culture and declaring no Linked Table of its own. */
     readonly sheets: readonly SheetDocument[];
 
+    /** The Workbook's Defined Names and its Sheets' own (ADR-0832), by name without regard to case. */
+    readonly names: readonly DefinedName[];
+
     /** @internal */
     constructor(
         culture: string,
         shown: string,
         linkedTables: readonly SheetDocumentTable[],
         sheets: readonly SheetDocument[],
+        names: readonly DefinedName[] = [],
     ) {
+        this.names = names;
         this.culture = culture;
         this.shown = shown;
         this.linkedTables = linkedTables;
@@ -53,9 +59,10 @@ export class WorkbookDocument {
      * A Workbook Document built from its Sheets, as a reader of another format builds one (ADR-0330 §3): `sheets` in the
      * order their tabs stand, the one named `shown` shown, under `culture`, declaring no Linked Table. Throws a
      * RangeError when there is no Sheet, two share a name, a Sheet records another culture or declares a Linked Table,
-     * or no Sheet is named `shown`, or the one named is hidden (ADR-0735). Nothing is guessed.
+     * or no Sheet is named `shown`, or the one named is hidden (ADR-0735), or `names`, its Defined Names, holds one twice,
+     * one of a Sheet it does not hold, or one no Workbook can define (ADR-0832). Nothing is guessed.
      */
-    static of(culture: Culture, shown: string, sheets: Iterable<SheetDocument>): WorkbookDocument {
+    static of(culture: Culture, shown: string, sheets: Iterable<SheetDocument>, names: Iterable<DefinedName> = []): WorkbookDocument {
         const list: SheetDocument[] = [];
         for (const sheet of sheets) {
             if (list.some(s => equalsIgnoreCase(s.name, sheet.name))) throw new RangeError(`Two Sheets are named '${sheet.name}'.`);
@@ -72,7 +79,9 @@ export class WorkbookDocument {
         if (shownSheet === undefined) throw new RangeError(`The Sheet shown, '${shown}', is not one of the Sheets.`);
         // A Workbook shows one Sheet, never a hidden one (ADR-0735).
         if (shownSheet.isHidden) throw new RangeError(`The Sheet shown, '${shownSheet.name}', is hidden; a Workbook shows a Sheet that is not.`);
-        return new WorkbookDocument(culture.name, shownSheet.name, [], list);
+        const defined = [...names];
+        checkNames(defined, list.map(s => s.name), [], message => new RangeError(message));
+        return new WorkbookDocument(culture.name, shownSheet.name, [], list, defined);
     }
 
     /** The format version the document is written in: `currentVersion`, whatever it was read from. */
@@ -88,6 +97,7 @@ export class WorkbookDocument {
         json.string('culture', this.culture);
         json.string('shown', this.shown);
         SheetDocument.writeTables(json, this.linkedTables);
+        SheetDocument.writeNames(json, this.names);
         json.startArray('sheets');
         for (const sheet of this.sheets) {
             json.startObject();
@@ -115,7 +125,7 @@ export class WorkbookDocument {
             // No Workbook version: a Sheet Document, read as one, or refused as one is.
             const sheet = SheetDocument.fromJson(text);
             return new WorkbookDocument(sheet.culture, sheet.name, sheet.linkedTables,
-                [new SheetDocument(sheet.culture, sheet.name, [], sheet.cells, sheet)]);
+                [new SheetDocument(sheet.culture, sheet.name, [], sheet.cells, layoutOf(sheet))], sheet.names);
         }
         const number = jsonInt32(version);
         if (number === undefined) throw new SheetDocumentError("The Workbook Document's version is not a number.");
@@ -127,6 +137,7 @@ export class WorkbookDocument {
         let culture: string | undefined;
         let shown: string | undefined;
         let tables: SheetDocumentTable[] = [];
+        let names: DefinedName[] = [];
         let sheetsElement: (JsonElement & { kind: 'array' }) | undefined;
         for (const [key, value] of root.properties) {
             switch (key) {
@@ -142,6 +153,9 @@ export class WorkbookDocument {
                     break;
                 case 'linkedTables':
                     tables = SheetDocument.readTables(value, SheetDocument.currentVersion);
+                    break;
+                case 'names':
+                    names = SheetDocument.readNames(value);
                     break;
                 case 'sheets':
                     if (value.kind !== 'array') throw new SheetDocumentError('The Sheets are not an array.');
@@ -166,6 +180,13 @@ export class WorkbookDocument {
         const shownSheet = sheets.find(s => equalsIgnoreCase(s.name, wanted));
         if (shownSheet === undefined) throw new SheetDocumentError(`The Sheet shown, '${shown}', is not a Sheet of the Workbook Document.`);
         if (shownSheet.isHidden) throw new SheetDocumentError(`The Sheet shown, '${shownSheet.name}', is hidden; a Workbook shows a Sheet that is not.`);
-        return new WorkbookDocument(culture, shownSheet.name, tables, sheets);
+        checkNames(names, sheets.map(s => s.name), tables, message => new SheetDocumentError(message));
+        return new WorkbookDocument(culture, shownSheet.name, tables, sheets, names);
     }
+}
+
+/** What a Sheet Document records besides what the Workbook records once: its culture, its Linked Tables and the Defined Names. */
+function layoutOf(sheet: SheetDocument): SheetDocumentLayout {
+    const { columns, rows, columnWidths, isProtected, frozenRows, frozenColumns, hiddenRows, hiddenColumns, autoFilter, filteredRows, tabColour, isHidden } = sheet;
+    return { columns, rows, columnWidths, isProtected, frozenRows, frozenColumns, hiddenRows, hiddenColumns, autoFilter, filteredRows, tabColour, isHidden };
 }

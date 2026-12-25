@@ -131,10 +131,12 @@ export function distinctNumbers(numbers: Iterable<number>): number[] {
  *   (ADR-0650); a sort on a Protected Sheet (ADR-0732).
  * - `sortRangeEmpty`: a sort of a range that holds nothing below its header (ADR-0732).
  * - `sortCutsArray`: a sort of a range that holds a cell of a Spill Range (ADR-0732).
+ * - `nameCannotBeDefined`: a Defined Name no Workbook can define, or that would stand for what it cannot (ADR-0832).
+ * - `nameNotDefined`: a Defined Name deleted that is not defined (ADR-0832).
  */
 export type SheetRefusalReason = 'entriesWouldLeaveSheet' | 'blockWouldLeaveSheet' | 'waitingForData' | 'fillPatternNotSupported'
     | 'fillShapeNotSupported' | 'editIsOpen' | 'sheetNameTaken' | 'lastSheet' | 'sheetNotNamed' | 'selectionMoved' | 'focusFormatChanged'
-    | 'cellLocked' | 'sheetProtected' | 'sortRangeEmpty' | 'sortCutsArray';
+    | 'cellLocked' | 'sheetProtected' | 'sortRangeEmpty' | 'sortCutsArray' | 'nameCannotBeDefined' | 'nameNotDefined';
 
 /** An operation a Sheet refused, and why, with the refusal in words naming what caused it. Nothing was changed. */
 export class SheetRefusal {

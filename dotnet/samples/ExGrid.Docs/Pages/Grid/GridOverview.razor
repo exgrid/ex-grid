@@ -96,7 +96,8 @@
             ExSheet therefore keeps its own Cell Editor and Formula Bar text, whatever the Chrome, and takes the
             Chrome's Name Box. The Name Box names a cell by <code>NameBoxLabel</code>, which is your own script, as the
             Formula entry functions below are, since the grid asks its label in the browser at every move; without it,
-            it names no cell until the user types in it. Enter in it hands
+            it names no cell until the user types in it. The label is given the Selection's range too, where the
+            Selection is one range, for a name that stands for a range. Enter in it hands
             <code>OnNameBoxEntered</code> what was typed, and the Example places the Selection on the trade whose Id it
             names. The
             grid's script hands each to the grid in the browser, so nothing a user does waits on a Blazor Server

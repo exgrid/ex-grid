@@ -344,7 +344,7 @@ export interface CommentThread {
 }
 
 // @public
-export function completeFormula(text: string, caret: number, linkedTables: Iterable<string>, columnsOf?: (name: string) => readonly string[] | undefined, customFunctions?: readonly DeclaredFunction[]): FormulaCompletion | undefined;
+export function completeFormula(text: string, caret: number, linkedTables: Iterable<string>, columnsOf?: (name: string) => readonly string[] | undefined, customFunctions?: readonly DeclaredFunction[], definedNames?: Iterable<string>): FormulaCompletion | undefined;
 
 // @public
 export interface CompletionCandidate {
@@ -355,7 +355,7 @@ export interface CompletionCandidate {
 }
 
 // @public
-export type CompletionKind = 'function' | 'linkedTable' | 'linkedTableColumn' | 'argumentValue';
+export type CompletionKind = 'function' | 'linkedTable' | 'linkedTableColumn' | 'argumentValue' | 'definedName';
 
 // @public
 export class ConditionalFormat {
@@ -366,20 +366,20 @@ export class ConditionalFormat {
     coversExactly(ranges: readonly CellRange[]): boolean;
     equals(other: ConditionalFormat): boolean;
     // @internal
-    get formulas(): Node_2[];
-    // Warning: (ae-forgotten-export) The symbol "Node_2" needs to be exported by the entry point index.d.ts
+    get formulas(): Judging[];
+    // Warning: (ae-forgotten-export) The symbol "Judging" needs to be exported by the entry point index.d.ts
     //
     // @internal
-    get judged(): Node_2 | undefined;
+    get judged(): Judging | undefined;
     get judgedBy(): string | undefined;
     readonly look: ConditionalLook;
-    // @internal
-    nodeOf(formula: string): Node_2;
     static of(ranges: Iterable<CellRange>, condition: FormatCondition, options?: ConditionalFormatOptions): ConditionalFormat;
     // @internal
     openedIn(culture: Culture): ConditionalFormat;
     // @internal
     over(ranges: readonly CellRange[]): ConditionalFormat;
+    // @internal
+    pointOf(formula: string): Judging;
     readonly ranges: readonly CellRange[];
     get readsItsRanges(): boolean;
     // Warning: (ae-forgotten-export) The symbol "StructuralEdit" needs to be exported by the entry point index.d.ts
@@ -601,11 +601,11 @@ export class DataValidation {
     readonly inputMessage: ValidationMessage;
     get isEmpty(): boolean;
     // @internal
-    get judged(): Node_2 | undefined;
+    get judged(): Judging | undefined;
     get judgedBy(): string | undefined;
     static of(ranges: Iterable<CellRange>, rule: ValidationRule, options?: DataValidationOptions): DataValidation;
     // @internal
-    get operands(): readonly Node_2[];
+    get operands(): readonly Judging[];
     over(ranges: readonly CellRange[]): DataValidation;
     readonly raisesErrorAlert: boolean;
     readonly ranges: readonly CellRange[];
@@ -619,7 +619,7 @@ export class DataValidation {
     saysAs(other: DataValidation): boolean;
     readonly showsInputMessage: boolean;
     // @internal
-    get source(): Node_2 | undefined;
+    get source(): Judging | undefined;
     with(parts: {
         readonly ranges?: Iterable<CellRange>;
         readonly rule?: ValidationRule;
@@ -654,6 +654,14 @@ export class DeclaredFunction {
 }
 
 // @public
+export interface DefinedName {
+    readonly hidden?: boolean;
+    readonly name: string;
+    readonly refersTo: string;
+    readonly sheet: string | undefined;
+}
+
+// @public
 export class DocumentChanges {
     forget(): void;
     write(document: WorkbookDocument): string;
@@ -673,6 +681,8 @@ export class Entry {
     static isSignedFormula(typed: string): boolean;
     movedBy(rows: number, columns: number): Entry;
     static parse(typed: string, culture: Culture): Entry | undefined;
+    // Warning: (ae-forgotten-export) The symbol "Node_2" needs to be exported by the entry point index.d.ts
+    //
     // @internal
     readonly parsed: Node_2 | undefined;
     // @internal
@@ -1218,7 +1228,7 @@ export class Sheet {
     // @internal
     readonly id: number;
     // @internal
-    inDeclaredCase(entry: Entry): Entry;
+    inDeclaredCase(typed: Entry): Entry;
     // @internal
     inOwnName(entry: Entry): Entry;
     // @internal
@@ -1286,6 +1296,8 @@ export class Sheet {
     // @internal
     get randomReaders(): SheetCell[];
     // @internal
+    rebindNames(): SheetCell[];
+    // @internal
     rebuildDependencies(): void;
     // @internal
     recalculateCells(cells: SheetCellSet): SheetChange;
@@ -1315,7 +1327,7 @@ export class Sheet {
     static readonly rowCount = 1048576;
     get rowOutline(): OutlineLevels;
     // @internal
-    ruleAnswer(formula: Node_2, at: CellAddress, rows: number, columns: number): Value | undefined;
+    ruleAnswer(formula: Judging, at: CellAddress, rows: number, columns: number): Value | undefined;
     // Warning: (ae-forgotten-export) The symbol "SheetRules" needs to be exported by the entry point index.d.ts
     //
     // @internal
@@ -1505,7 +1517,7 @@ export class SheetDocument {
     readonly columnWidths: readonly SheetDocumentColumnWidth[];
     readonly conditionalFormats: readonly ConditionalFormat[];
     readonly culture: string;
-    static readonly currentVersion = 18;
+    static readonly currentVersion = 19;
     readonly dataValidations: readonly DataValidation[];
     readonly filteredRows: HiddenPositions;
     static fromJson(text: string): SheetDocument;
@@ -1517,8 +1529,11 @@ export class SheetDocument {
     readonly isProtected: boolean;
     readonly linkedTables: readonly SheetDocumentTable[];
     readonly name: string;
+    readonly names: readonly DefinedName[];
     static of(culture: Culture, name: string, cells: Iterable<SheetDocumentCell>, layout?: SheetDocumentLayout): SheetDocument;
     static readonly oldestReadableVersion = 1;
+    // @internal
+    static readNames(array: JsonElement): DefinedName[];
     // Warning: (ae-forgotten-export) The symbol "JsonElement" needs to be exported by the entry point index.d.ts
     //
     // @internal
@@ -1534,6 +1549,8 @@ export class SheetDocument {
     get version(): number;
     // @internal
     writeBody(json: JsonWriter): void;
+    // @internal
+    static writeNames(json: JsonWriter, names: readonly DefinedName[]): void;
     // Warning: (ae-forgotten-export) The symbol "JsonWriter" needs to be exported by the entry point index.d.ts
     //
     // @internal
@@ -1603,6 +1620,7 @@ export interface SheetDocumentLayout {
     readonly hiddenRows?: HiddenPositions;
     readonly isHidden?: boolean;
     readonly isProtected?: boolean;
+    readonly names?: readonly DefinedName[];
     readonly rowOutline?: OutlineLevels;
     readonly rows?: readonly SheetDocumentAxisFormat[];
     readonly tabColour?: string | undefined;
@@ -1636,7 +1654,9 @@ export abstract class SheetEdit {
     static clearConditionalFormats(ranges?: Iterable<CellRange>): SheetEdit;
     static clearDataValidations(ranges?: Iterable<CellRange>): SheetEdit;
     static copySheet(index?: number): SheetEdit;
+    static defineName(name: string, refersTo: string, ofSheet?: boolean): SheetEdit;
     static deleteColumns(column: number, count?: number): SheetEdit;
+    static deleteName(name: string, ofSheet?: boolean): SheetEdit;
     static deleteRows(row: number, count?: number): SheetEdit;
     static deleteSheet(): SheetEdit;
     static enter(address: CellAddress, typed: string): SheetEdit;
@@ -1695,7 +1715,7 @@ export class SheetRefusal {
 }
 
 // @public
-export type SheetRefusalReason = 'entriesWouldLeaveSheet' | 'blockWouldLeaveSheet' | 'waitingForData' | 'fillPatternNotSupported' | 'fillShapeNotSupported' | 'editIsOpen' | 'sheetNameTaken' | 'lastSheet' | 'sheetNotNamed' | 'selectionMoved' | 'focusFormatChanged' | 'cellLocked' | 'sheetProtected' | 'sortRangeEmpty' | 'sortCutsArray';
+export type SheetRefusalReason = 'entriesWouldLeaveSheet' | 'blockWouldLeaveSheet' | 'waitingForData' | 'fillPatternNotSupported' | 'fillShapeNotSupported' | 'editIsOpen' | 'sheetNameTaken' | 'lastSheet' | 'sheetNotNamed' | 'selectionMoved' | 'focusFormatChanged' | 'cellLocked' | 'sheetProtected' | 'sortRangeEmpty' | 'sortCutsArray' | 'nameCannotBeDefined' | 'nameNotDefined';
 
 // @public
 export class SheetRefusedError extends Error {
@@ -1847,6 +1867,12 @@ export class Value {
 export type ValueKind = 'number' | 'text' | 'boolean' | 'error';
 
 // @public
+export function whyNotADefinedName(name: string): string | undefined;
+
+// @public
+export function whyNotStoodFor(name: string, refersTo: Entry): string | undefined;
+
+// @public
 export class Workbook {
     constructor(culture: Culture, sheetNames?: Iterable<string>, size?: SheetSize);
     // @internal
@@ -1892,15 +1918,25 @@ export class Workbook {
     entryInTabOrder(entry: Entry): Entry;
     filterColumn(sheet: string, column: number, criterion: AutoFilterCriterion | undefined): WorkbookChange;
     find(name: string): Sheet | undefined;
+    // Warning: (ae-forgotten-export) The symbol "HeldName" needs to be exported by the entry point index.d.ts
+    //
+    // @internal
+    findName(name: string, qualifier: string | undefined, from: Sheet | undefined): HeldName | undefined;
     // @internal
     forgetChanges(): void;
     // @internal
     forgetLooks(): void;
     freezePanes(sheet: string, rows: number, columns: number): boolean;
     get hasVolatileFormulas(): boolean;
+    // Warning: (ae-forgotten-export) The symbol "HeldNames" needs to be exported by the entry point index.d.ts
+    //
+    // @internal
+    get heldNames(): HeldNames;
     hideColumns(sheet: string, start: number, count: number): WorkbookChange;
     hideRows(sheet: string, start: number, count: number): WorkbookChange;
     hideSheet(sheet: string): boolean;
+    // @internal
+    holdNames(names: HeldNames): void;
     // @internal
     indexOf(sheet: Sheet): number;
     // @internal
@@ -1915,11 +1951,18 @@ export class Workbook {
     get linkedTables(): LinkedTable[];
     // @internal
     get looksVersion(): number;
+    // @internal
+    mapNames(map: (reference: Reference) => Reference | undefined, requalify?: (qualifier: string) => string | undefined): HeldNames;
     get moment(): SheetMoment | undefined;
     // @internal
     move(sheet: Sheet, index: number, rewritten: Rewritten): SheetChange;
     // @internal
     moveBack(sheet: Sheet, index: number, rewritten: Rewritten): SheetChange;
+    get names(): DefinedName[];
+    // @internal
+    namesOffered(sheet: Sheet): string[];
+    // @internal
+    namesWith(name: string, scope: Sheet | undefined, refersTo: Entry | undefined, hidden?: boolean): HeldNames;
     // @internal
     nameTaken(name: string, sheet: Sheet | undefined): SheetRefusal | undefined;
     // @internal
@@ -1936,6 +1979,12 @@ export class Workbook {
     //
     // @internal
     putBack(sheet: Sheet, index: number, rewritten: Rewritten, shown: boolean): SheetChange;
+    // @internal
+    qualified(refersTo: Entry, sheet: Sheet): Entry;
+    rangeOfName(name: string, sheet: string): {
+        readonly sheet: Sheet;
+        readonly range: CellRange;
+    } | undefined;
     // @internal
     readMoment(): SheetMoment | undefined;
     reapplyAutoFilter(sheet: string): WorkbookChange;
@@ -1955,6 +2004,8 @@ export class Workbook {
     get seed(): bigint | undefined;
     setAutoFilter(sheet: string, range: CellRange | undefined): WorkbookChange;
     setCustomFunctions(functions: readonly CustomFunction[]): WorkbookChange;
+    // @internal
+    setNames(initiator: Sheet, names: HeldNames): SheetChange;
     setSeed(seed: bigint | undefined, changes?: number): WorkbookChange;
     setTabColour(sheet: string, colour: string | undefined): boolean;
     // @internal
@@ -1990,6 +2041,10 @@ export class Workbook {
     unprotect(sheet: string): boolean;
     // @internal
     get volatileCustomFunctions(): readonly string[];
+    // @internal
+    whyNotAName(name: string, scope: Sheet | undefined, refersTo: Entry): string | undefined;
+    // @internal
+    whyNotWithout(name: string, scope: Sheet | undefined): string | undefined;
 }
 
 // @public
@@ -2007,12 +2062,13 @@ export class WorkbookChange {
 // @public
 export class WorkbookDocument {
     // @internal
-    constructor(culture: string, shown: string, linkedTables: readonly SheetDocumentTable[], sheets: readonly SheetDocument[]);
+    constructor(culture: string, shown: string, linkedTables: readonly SheetDocumentTable[], sheets: readonly SheetDocument[], names?: readonly DefinedName[]);
     readonly culture: string;
     static readonly currentVersion = 1;
     static fromJson(text: string): WorkbookDocument;
     readonly linkedTables: readonly SheetDocumentTable[];
-    static of(culture: Culture, shown: string, sheets: Iterable<SheetDocument>): WorkbookDocument;
+    readonly names: readonly DefinedName[];
+    static of(culture: Culture, shown: string, sheets: Iterable<SheetDocument>, names?: Iterable<DefinedName>): WorkbookDocument;
     static readonly oldestReadableVersion = 1;
     readonly sheets: readonly SheetDocument[];
     readonly shown: string;

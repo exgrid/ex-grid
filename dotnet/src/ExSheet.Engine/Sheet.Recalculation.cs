@@ -220,7 +220,7 @@ public sealed partial class Sheet
             if (!inProgress.Add(target)) return Value.FromError(ErrorValue.Circ);
             var (reader, evaluator) = readers[sheet];
             var anchor = sheet._cells[address];
-            var node = anchor.Entry!.Parsed!;
+            var node = sheet.Computed(address, anchor.Entry!.Parsed!);
             var outer = evaluator.Self;
             evaluator.Self = address;
             // The outer Formula's reads so far are its own; this one's start from none.

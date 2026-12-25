@@ -9,7 +9,7 @@ read by the user.)*
 `LAMBDA` writes a function inside a Formula, and `MAP`, `REDUCE`, `SCAN`, `BYROW`, `BYCOL` and `MAKEARRAY` call one for
 each Value, row, column or place. It is the one function that needs syntax of its own: a call that follows a call,
 `LAMBDA(x,x+1)(2)`, and a parameter in brackets, `[y]`. Excel also keeps a `LAMBDA` under a name in Name Manager; ExSheet
-has no defined names, so that use is not part of this.
+had no defined names, so that use was not part of this. *(2026-12-25: it is now, ADR-0832 section 2.)*
 
 ## Decision
 

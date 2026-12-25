@@ -148,7 +148,7 @@ moved to the same day on 1900's, as a cell's date is (ADR-0330 section 4).
 
 **No data validation refuses a file**, for ADR-0770 section 6's reason: it changes no Value. One ExSheet has no place for is
 left out and said in the Open Report as `dataValidation`, its `detail` naming what: `formula`, a rule whose Formula ExSheet cannot
-read, or that reads another workbook, an Excel Table, a defined name or a function ExSheet does not have; `rule`, any other
+read, or that reads another workbook, an Excel Table, a defined name that is not carried (ADR-0832; any defined name, until 2026-12-25) or a function ExSheet does not have; `rule`, any other
 rule it cannot hold, as a list with an item that holds a comma, which Excel writes in a form of its own; `message`, a title or a text longer than Excel's limit, the rule carried without it; `imeMode`, the
 Japanese and Korean editions' input-method setting, the rule carried without it, because no browser lets a page set the input
 method. A rule that allows any value and says nothing is what a cell with none has: it is not read, and nothing is said. Of

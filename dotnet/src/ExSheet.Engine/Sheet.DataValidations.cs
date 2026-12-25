@@ -94,9 +94,10 @@ public sealed partial class Sheet
     /// <summary>The values a list's source names for the cell, in order, as its cells show them; <see langword="null"/> where it waits.</summary>
     private IReadOnlyList<ValidationChoice>? SourceValues(DataValidation validation, CellAddress address)
     {
-        var node = validation.Source!;
+        var source = validation.Source!;
+        var node = DefinedNames.StoodFor(BoundRule(source));
         var (rows, columns) = (address.Row - validation.Corner.Row, address.Column - validation.Corner.Column);
-        return TryReadRule(node, address, rows, columns, Read, out var choices) ? choices : null;
+        return TryReadRule(source, address, rows, columns, Read, out var choices) ? choices : null;
 
         IReadOnlyList<ValidationChoice> Read(Evaluator evaluator, Operand computed)
         {
@@ -132,9 +133,9 @@ public sealed partial class Sheet
     }
 
     /// <summary>Whether an operand is a Reference to one cell, and that cell is blank.</summary>
-    private bool NamesBlank(Node operand, int rows, int columns)
+    private bool NamesBlank(Judging operand, int rows, int columns)
     {
-        if (operand is not ReferenceNode { Reference: { IsThreeD: false, Shape: ReferenceShape.Cell, Spilled: false } named }) return false;
+        if (DefinedNames.StoodFor(BoundRule(operand)) is not ReferenceNode { Reference: { IsThreeD: false, Shape: ReferenceShape.Cell, Spilled: false } named }) return false;
         var reference = ReferenceShift.Wrap(named, rows, columns);
         return SheetNamed(reference.SheetName) is { } owner && owner.GetValue(new CellAddress(reference.Row1, reference.Column1)) is null;
     }

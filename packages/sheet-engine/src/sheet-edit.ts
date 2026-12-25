@@ -7,6 +7,8 @@ import type { ConditionalFormat } from './conditional-format';
 import { Annotations, annotationsAfterPaste, checkedAnnotation, type AnnotatedCell, type CellAnnotation } from './annotation';
 import { withoutOverlaps, type DataValidation } from './data-validation';
 import { StructuralEdit } from './formulas/structural-edit';
+import { equalsIgnoreCase } from './dotnet';
+import { Entry } from './entry';
 import { HiddenPositions } from './hidden-positions';
 import { elementAt, defined } from './must';
 import { NumberFormat } from './number-format';
@@ -16,7 +18,7 @@ import { SheetChange, SheetColumnWidth, SheetRefusal, SheetRefusedError } from '
 import type { SheetDocument } from './sheet-document';
 import { SheetSize } from './sheet-size';
 import type { SortLevel, SortOptions } from './sort-order';
-import type { Workbook } from './workbook';
+import type { HeldNames, Workbook } from './workbook';
 
 const alignments: readonly HorizontalAlignment[] = ['general', 'left', 'center', 'right'];
 const fillDirections: readonly FillDirection[] = ['down', 'right', 'up', 'left'];
@@ -306,6 +308,22 @@ export abstract class SheetEdit {
             }
         }
         return new CellsEdit(cells, sheet => sheet.enterInto(cells, enteredAt, typed), focusFirst(ranges, enteredAt));
+    }
+
+    /**
+     * The Defined Name `name` standing for `refersTo` (ADR-0832), a Formula beginning with `=`: the Workbook's, or with
+     * `ofSheet` the own name of the Sheet the edit is done on; one of the same name there, without regard to case, is
+     * replaced. A Reference in it that names no Sheet names the Sheet the edit is done on. Refused
+     * (`nameCannotBeDefined`) for a name Excel lets no workbook define, a Linked Table's, a relative Reference, and a name
+     * that would stand for itself. Throws a FormulaSyntaxError when `refersTo` cannot be read.
+     */
+    static defineName(name: string, refersTo: string, ofSheet = false): SheetEdit {
+        return new NameEdit(name, Entry.fromFormula(refersTo), ofSheet);
+    }
+
+    /** The Defined Name `name` deleted (ADR-0832), the Workbook's or with `ofSheet` the Sheet's own: a Formula that reads it is `#NAME?`. Refused (`nameNotDefined`) where there is none. */
+    static deleteName(name: string, ofSheet = false): SheetEdit {
+        return new NameEdit(name, undefined, ofSheet);
     }
 
     /**
@@ -987,15 +1005,18 @@ export abstract class WorkbookEdit extends SheetEdit {
      * A new Sheet's step, an insertion's or a copy's: undone, the Sheet is taken out and the count of Sheets made put
      * back; redone, it is put back and counted again.
      */
-    protected static counted(workbook: Workbook, made: Sheet, index: number, numbered: number | undefined, counted: number, change: SheetChange): WorkbookEditDone {
+    protected static counted(workbook: Workbook, made: Sheet, index: number, numbered: number | undefined, counted: number, change: SheetChange, namesBefore: HeldNames): WorkbookEditDone {
+        const namesAfter = workbook.heldNames;
         return {
             sheet: made,
             change,
             undo: () => {
+                workbook.holdNames(namesBefore);
                 workbook.uncountSheetMade(counted);
                 return workbook.takeOut(made, false, { entries: [], rules: [] });
             },
             redo: () => {
+                workbook.holdNames(namesAfter);
                 workbook.countSheetMade(numbered);
                 return workbook.reinsert(made, index);
             },
@@ -1029,7 +1050,7 @@ class InsertSheetEdit extends WorkbookEdit {
         const counted = workbook.countSheetMade(numbered);
         const name = this.name ?? workbook.sheetName(defined(numbered, 'the next number'));
         const { sheet: inserted, change } = workbook.insertSheet(index, name);
-        return WorkbookEdit.counted(workbook, inserted, index, numbered, counted, change);
+        return WorkbookEdit.counted(workbook, inserted, index, numbered, counted, change, workbook.heldNames);
     }
 }
 
@@ -1046,11 +1067,15 @@ class DeleteSheetEdit extends WorkbookEdit {
         const index = workbook.indexOf(sheet);
         const shown = workbook.shown === sheet;
         let rewritten: Rewritten = { entries: [], rules: [] };
+        const names = workbook.heldNames;
         const change = workbook.takeOut(sheet, true, rewritten);
         return {
             sheet,
             change,
-            undo: () => workbook.putBack(sheet, index, rewritten, shown),
+            undo: () => {
+                workbook.holdNames(names);
+                return workbook.putBack(sheet, index, rewritten, shown);
+            },
             redo: () => {
                 rewritten = { entries: [], rules: [] };
                 return workbook.takeOut(sheet, true, rewritten);
@@ -1076,11 +1101,15 @@ class MoveSheetEdit extends WorkbookEdit {
         const from = workbook.indexOf(sheet);
         if (from === to) return { sheet, change: SheetChange.none, undo: () => SheetChange.none, redo: () => SheetChange.none };
         let rewritten: Rewritten = { entries: [], rules: [] };
+        const names = workbook.heldNames;
         const change = workbook.move(sheet, to, rewritten);
         return {
             sheet,
             change,
-            undo: () => workbook.moveBack(sheet, from, rewritten),
+            undo: () => {
+                workbook.holdNames(names);
+                return workbook.moveBack(sheet, from, rewritten);
+            },
             redo: () => {
                 rewritten = { entries: [], rules: [] };
                 return workbook.move(sheet, to, rewritten);
@@ -1104,8 +1133,48 @@ class CopySheetEdit extends WorkbookEdit {
     applyIn(workbook: Workbook, sheet: Sheet): WorkbookEditDone {
         const at = this.index === undefined ? workbook.indexOf(sheet) + 1 : WorkbookEdit.checkIndex(this.index, workbook.sheets.length + 1);
         const counted = workbook.countSheetMade(undefined);
+        const names = workbook.heldNames;
         const { sheet: copy, change } = workbook.copy(sheet, at, workbook.copyName(sheet.name));
-        return WorkbookEdit.counted(workbook, copy, at, undefined, counted, change);
+        return WorkbookEdit.counted(workbook, copy, at, undefined, counted, change, names);
+    }
+}
+
+/** A Defined Name defined, given another meaning or deleted (ADR-0832). */
+class NameEdit extends WorkbookEdit {
+    readonly name: string;
+
+    readonly refersTo: Entry | undefined;
+
+    readonly ofSheet: boolean;
+
+    constructor(name: string, refersTo: Entry | undefined, ofSheet: boolean) {
+        super();
+        this.name = name;
+        this.refersTo = refersTo;
+        this.ofSheet = ofSheet;
+    }
+
+    checkIn(workbook: Workbook, sheet: Sheet): SheetRefusal | undefined {
+        const scope = this.ofSheet ? sheet : undefined;
+        if (this.refersTo === undefined) {
+            if (!workbook.heldNames.some(n => n.scope === scope && equalsIgnoreCase(n.name, this.name))) {
+                return new SheetRefusal('nameNotDefined', `${this.ofSheet ? `The Sheet '${sheet.name}'` : 'The Workbook'} defines no name '${this.name}'.`);
+            }
+            const whyNot = workbook.whyNotWithout(this.name, scope);
+            return whyNot === undefined ? undefined : new SheetRefusal('nameCannotBeDefined', whyNot);
+        }
+        const why = workbook.whyNotAName(this.name, scope, workbook.qualified(this.refersTo, sheet));
+        return why === undefined ? undefined : new SheetRefusal('nameCannotBeDefined', why);
+    }
+
+    applyIn(workbook: Workbook, sheet: Sheet): WorkbookEditDone {
+        const before = workbook.heldNames;
+        const after = workbook.namesWith(this.name, this.ofSheet ? sheet : undefined, this.refersTo === undefined ? undefined : workbook.qualified(this.refersTo, sheet));
+        const set = (names: HeldNames): SheetChange => {
+            sheet.countChange();
+            return workbook.setNames(sheet, names);
+        };
+        return { sheet, change: set(after), undo: () => set(before), redo: () => set(after) };
     }
 }
 

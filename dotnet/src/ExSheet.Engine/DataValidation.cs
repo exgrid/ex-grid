@@ -59,9 +59,9 @@ public sealed class DataValidation : IEquatable<DataValidation>, IRangedRule<Dat
     private readonly bool _dropDown = true;
     private readonly ValidationMessage _inputMessage = ValidationMessage.None;
     private readonly ValidationAlert _errorAlert = ValidationAlert.Default;
-    private (string Formula, Node Node)? _judged;
-    private Node? _source;
-    private IReadOnlyList<Node>? _operands;
+    private Judging? _judged;
+    private Judging? _source;
+    private IReadOnlyList<Judging>? _operands;
 
     /// <summary>A validation over <paramref name="ranges"/>, each setting Excel's default unless given.</summary>
     /// <param name="ranges">The ranges it applies to, one at least; one given twice counts once.</param>
@@ -154,18 +154,16 @@ public sealed class DataValidation : IEquatable<DataValidation>, IRangedRule<Dat
     /// <c>=IF(ISNUMBER(B2),AND(B2&gt;=(1)+0,B2&lt;=(10)+0),FALSE)</c>; <see langword="null"/> for a rule that allows anything, or
     /// a list, which no Formula judges.
     /// </summary>
-    public string? JudgedBy => Judging?.Formula;
+    public string? JudgedBy => Judged?.Formula;
 
     /// <summary><see cref="JudgedBy"/>, parsed.</summary>
-    internal Node? Judged => Judging?.Node;
-
-    private (string Formula, Node Node)? Judging => _judged ??= Rule.JudgedBy(Corner.ToString()) is { } formula ? RuleFormula.Parsed(formula) : null;
+    internal Judging? Judged => _judged ??= Rule.JudgedBy(Corner.ToString()) is { } formula ? RuleFormula.Parsed(formula) : null;
 
     /// <summary>The source of a list read from cells, parsed; <see langword="null"/> for any other rule.</summary>
-    internal Node? Source => _source ??= Rule is ListFromRule list ? RuleFormula.Parsed(list.Source).Node : null;
+    internal Judging? Source => _source ??= Rule is ListFromRule list ? RuleFormula.Parsed(list.Source) : null;
 
     /// <summary>The operands of a rule that compares, parsed; none for any other.</summary>
-    internal IReadOnlyList<Node> Operands => _operands ??= [.. Rule.Operands.Select(formula => RuleFormula.Parsed(formula).Node)];
+    internal IReadOnlyList<Judging> Operands => _operands ??= [.. Rule.Operands.Select(RuleFormula.Parsed)];
 
     /// <summary>Whether it applies to the cell at <paramref name="address"/>.</summary>
     public bool Covers(CellAddress address)

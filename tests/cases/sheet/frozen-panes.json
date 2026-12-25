@@ -88,12 +88,12 @@
       "name": "ADR-0730 (SH-83): a Sheet Document of version 11 records the panes after protection, only where a pane is frozen, and opens with them",
       "steps": [
         {"do": {"enter": {"A1": "1"}}},
-        {"freeze": [2, 1], "expect": {"documentJson": "{\"version\":18,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"frozen\":{\"rows\":2,\"columns\":1},\"cells\":[{\"at\":\"A1\",\"number\":1}]}"}},
-        {"protect": true, "expect": {"documentJson": "{\"version\":18,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"protected\":true,\"frozen\":{\"rows\":2,\"columns\":1},\"cells\":[{\"at\":\"A1\",\"number\":1}]}"}},
+        {"freeze": [2, 1], "expect": {"documentJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"frozen\":{\"rows\":2,\"columns\":1},\"cells\":[{\"at\":\"A1\",\"number\":1}]}"}},
+        {"protect": true, "expect": {"documentJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"protected\":true,\"frozen\":{\"rows\":2,\"columns\":1},\"cells\":[{\"at\":\"A1\",\"number\":1}]}"}},
         {"reopen": "json", "expect": {"frozen": [2, 1], "protected": true}},
         {"reopen": {"sheet": "Sheet1"}, "expect": {"frozen": [2, 1]}},
         {"reopen": "document", "expect": {"frozen": [2, 1]}},
-        {"freeze": [0, 0], "expect": {"documentJson": "{\"version\":18,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"protected\":true,\"cells\":[{\"at\":\"A1\",\"number\":1}]}"}}
+        {"freeze": [0, 0], "expect": {"documentJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"protected\":true,\"cells\":[{\"at\":\"A1\",\"number\":1}]}"}}
       ]
     },
     {
@@ -107,7 +107,7 @@
         {"reopen": {"sheetJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"frozen\":{\"rows\":-1,\"columns\":0},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
         {"reopen": {"sheetJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"frozen\":{\"rows\":1.5,\"columns\":0},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
         {"reopen": {"sheetJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"frozen\":{\"rows\":1048576,\"columns\":0},\"cells\":[]}"}, "expect": {"throws": {"refusal": "document"}}},
-        {"reopen": {"sheetJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"frozen\":{\"columns\":3,\"rows\":0},\"cells\":[]}"}, "expect": {"frozen": [0, 3], "documentJson": "{\"version\":18,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"frozen\":{\"rows\":0,\"columns\":3},\"cells\":[]}"}}
+        {"reopen": {"sheetJson": "{\"version\":11,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"frozen\":{\"columns\":3,\"rows\":0},\"cells\":[]}"}, "expect": {"frozen": [0, 3], "documentJson": "{\"version\":19,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"frozen\":{\"rows\":0,\"columns\":3},\"cells\":[]}"}}
       ]
     },
     {

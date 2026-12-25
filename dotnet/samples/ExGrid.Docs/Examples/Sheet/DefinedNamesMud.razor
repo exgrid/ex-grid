@@ -1,0 +1,26 @@
+@using ExSheet
+@using ExSheet.Components
+@using ExSheet.Engine
+@using ExSheet.MudBlazor
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3">
+    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="DefineUnits">Define Units from code</MudButton>
+    <MudText Typo="Typo.body2">@Said</MudText>
+</MudStack>
+
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExSheet @ref="_sheet" @bind-Workbook="_workbook" Chrome="MudSheetChrome.Default"
+             ViewportHeight="360" ViewportWidth="ViewportSize.Stretch" />
+</MudExGridPaper>
+
+@code {
+    private ExSheet? _sheet;
+
+    private WorkbookDocument? _workbook = InvoiceNames.Workbook();
+
+    // The names are the Workbook's, recorded in its document, so a save keeps them and an .xlsx carries them.
+    private string Said => _workbook is { } workbook ? InvoiceNames.Said(workbook) : "";
+
+    // One undo step, as a name typed into the Name Box is.
+    private Task DefineUnits() => _sheet!.DoAsync("Invoice", SheetEdit.DefineName("Units", "=$B$2:$B$4"));
+}

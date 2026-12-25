@@ -52,6 +52,7 @@ export {
 export { FormatError } from './format-error';
 export { FormulaSyntaxError } from './formula-syntax-error';
 export type { SheetDay, SheetMoment } from './formulas/cell-reader';
+export { whyNotADefinedName, whyNotStoodFor } from './formulas/defined-name';
 export type { ArgumentValue } from './formulas/function-definition';
 export { NumberFormat, numberFormatColourRgb, type NumberFormatColour, type NumberFormatFill, type NumberFormatReading } from './number-format';
 export { LinkedTable, Sheet, SheetBlock, SheetCopy, SheetStep, type EntryOfCell, type FillDirection, type TypedCell, type ValidationChoice } from './sheet';
@@ -73,5 +74,5 @@ export {
 } from './auto-filter';
 export { readCellFormatChange, readLinkedRows, readSheetEdit, writeCellFormat, writeCustomFunctionResults, writeLinkedRows, writeRepeatedKey } from './sheet-wire';
 export { Value, type ErrorValue, type ValueKind } from './value';
-export { Workbook, WorkbookChange, WorkbookStep } from './workbook';
+export { Workbook, WorkbookChange, WorkbookStep, type DefinedName } from './workbook';
 export { WorkbookDocument } from './workbook-document';

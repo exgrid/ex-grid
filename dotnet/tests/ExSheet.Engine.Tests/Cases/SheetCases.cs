@@ -989,6 +989,10 @@ internal sealed class Run(CultureInfo culture)
             }
             case "setCellFormat":
                 return SheetEdit.SetCellFormat([.. argument["ranges"]!.AsArray().Select(r => CellRange.Parse((string)r!))], SheetCases.ChangeOf(argument["change"]!));
+            case "defineName":
+                return SheetEdit.DefineName((string)argument["name"]!, (string)argument["refersTo"]!, (bool?)argument["ofSheet"] ?? false);
+            case "deleteName":
+                return SheetEdit.DeleteName((string)argument["name"]!, (bool?)argument["ofSheet"] ?? false);
             case "insertRows":
                 return SheetEdit.InsertRows(Int(argument, 0), Int(argument, 1));
             case "deleteRows":
@@ -1477,6 +1481,22 @@ internal sealed class Run(CultureInfo culture)
             }
             case "recalculationPasses":
                 actual = sheet.RecalculationPasses;
+                break;
+            case "names":
+                // The Defined Names, as {"name", "refersTo"} with "sheet" for a Sheet's own (ADR-0832).
+                actual = new JsonArray([.. Workbook.Names.Select(n =>
+                {
+                    var name = new JsonObject { ["name"] = n.Name };
+                    if (n.Sheet is not null) name["sheet"] = n.Sheet;
+                    name["refersTo"] = n.RefersTo;
+                    if (n.IsHidden) name["hidden"] = true;
+                    return (JsonNode)name;
+                })]);
+                break;
+            case "nameRanges":
+                // Per name, the place it stands for as this Sheet reads it, or null (ADR-0832).
+                actual = new JsonObject(expected!.AsObject().Select(e => KeyValuePair.Create(e.Key,
+                    Workbook.RangeOfName(e.Key, sheet.Name) is { } place ? (JsonNode?)$"{place.Sheet.Name}!{place.Range}" : null)));
                 break;
             case "sheets":
                 actual = new JsonArray([.. Workbook.Sheets.Select(s => (JsonNode)s.Name)]);

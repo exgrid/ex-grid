@@ -198,6 +198,8 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
 
     private Operand Result(Node node)
     {
+        // The names a Formula reads stand around it: its last operation is still its own (ADR-0832).
+        if (node is LetNode { DefinesNames: true } names) return Let(names, Result);
         if (node is BinaryNode { Operator: "+" or "-" } final)
         {
             var left = Operand(final.Left);
@@ -326,11 +328,14 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
         NumberNode n => Formulas.Operand.Of(Value.FromNumber(n.Number)),
         TextNode t => Formulas.Operand.Of(Value.FromText(t.Text)),
         BooleanNode b => Formulas.Operand.Of(Value.FromBoolean(b.Value)),
-        ErrorNode e => Formulas.Operand.Of(e.Error),
+        ErrorNode e => ReferenceEquals(e, ErrorNode.Refusal) ? Refuse() : Formulas.Operand.Of(e.Error),
         MissingNode => Formulas.Operand.Missing,
         ReferenceNode r => Read(ReferenceShift.Wrap(r.Reference, Offset.Rows, Offset.Columns)),
         StructuredReferenceNode s => Cells.TableColumn(s.Table, s.Column),
-        NameNode or IntersectionNode => NamesLinkedTable(node) ? RefuseName() : Formulas.Operand.Of(ErrorValue.Name),
+        NameNode or IntersectionNode when NamesLinkedTable(node) => RefuseName(),
+        // Of ranges that names stand for: Excel answers it, and the engine does not (ADR-0832).
+        IntersectionNode i when DefinedNames.Read(i).Count == 0 => Refuse(),
+        NameNode or IntersectionNode => Formulas.Operand.Of(ErrorValue.Name),
         _ => throw new InvalidOperationException($"No evaluation for {node.GetType().Name}."),
     };
 
@@ -421,7 +426,7 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
 
     private Operand Within(Node node) => node switch
     {
-        LetNode l => Let(l),
+        LetNode l => Let(l, Operand),
         InvokeNode i => Invoke(i),
         _ => Call((FunctionNode)node),
     };
@@ -520,7 +525,7 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
     /// name is first read and at most once, every read giving that one Value; one never read is never
     /// computed, so its Error Value does not reach the result.
     /// </summary>
-    private Operand Let(LetNode let)
+    private Operand Let(LetNode let, Func<Node, Operand> compute)
     {
         var outer = new BindingSlot?[let.Bindings.Count];
         for (var i = 0; i < outer.Length; i++)
@@ -531,7 +536,7 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
         }
         try
         {
-            return Operand(let.Calculation);
+            return compute(let.Calculation);
         }
         finally
         {

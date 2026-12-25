@@ -235,6 +235,16 @@ function editOf(element: JsonElement): SheetEdit {
             return SheetEdit.insertSheet(sheetName === undefined || sheetName.kind === 'null' ? undefined : text(sheetName, 'name'),
                 before === undefined ? false : flag(before, 'before'));
         }
+        case 'defineName': {
+            const args = object(argument, name);
+            const ofSheet = optional(args, 'ofSheet');
+            return SheetEdit.defineName(text(member(args, 'name'), 'name'), text(member(args, 'refersTo'), 'refersTo'), ofSheet !== undefined && flag(ofSheet, 'ofSheet'));
+        }
+        case 'deleteName': {
+            const args = object(argument, name);
+            const ofSheet = optional(args, 'ofSheet');
+            return SheetEdit.deleteName(text(member(args, 'name'), 'name'), ofSheet !== undefined && flag(ofSheet, 'ofSheet'));
+        }
         case 'deleteSheet':
             return SheetEdit.deleteSheet();
         case 'moveSheet':

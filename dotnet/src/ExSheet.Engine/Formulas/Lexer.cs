@@ -37,7 +37,7 @@ internal sealed record Token(TokenKind Kind, int Position, string Text, bool Aft
     /// <summary>For a structured reference: the table's name; <see cref="Text"/> is the column's.</summary>
     public string? TableName { get; init; }
 
-    /// <summary>For <c>#REF!</c> written after a Sheet qualifier (<c>Sheet1!#REF!</c>): the Sheet's name, unquoted.</summary>
+    /// <summary>For <c>#REF!</c> written after a Sheet qualifier (<c>Sheet1!#REF!</c>), and for a name after one (<c>Sheet1!Rate</c>): the Sheet's name, unquoted.</summary>
     public string? SheetName { get; init; }
 }
 
@@ -55,7 +55,7 @@ internal static partial class Lexer
           | (?<cc1>\$?[A-Za-z]{1,3}):(?<cc2>\$?[A-Za-z]{1,3})
           | (?<rr1>\$?[0-9]{1,7}):(?<rr2>\$?[0-9]{1,7})
         )
-        (?![\p{L}0-9_.(\[!:$])
+        (?![\p{L}0-9_.?\\(\[!:$])
         """,
         RegexOptions.IgnorePatternWhitespace | RegexOptions.CultureInvariant)]
     private static partial Regex ReferencePattern();
@@ -83,8 +83,12 @@ internal static partial class Lexer
     /// <summary>
     /// A name, which may hold a letter of any script (<c>名前</c>, <c>é</c>; ADR-0181, ADR-0831).
     /// </summary>
-    [GeneratedRegex(@"\G[\p{L}_\\][\p{L}0-9_.]*", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\G[\p{L}_\\][\p{L}0-9_.?\\]*", RegexOptions.CultureInvariant)]
     private static partial Regex WideNamePattern();
+
+    /// <summary><c>Sheet1!Rate</c>: a Sheet's own Defined Name, or the Workbook's read through a Sheet (ADR-0832).</summary>
+    [GeneratedRegex(@"\G(?<sheet>'(?:[^']|'')+'|[\p{L}_][\p{L}0-9_.]*)!(?<name>[\p{L}_\\][\p{L}0-9_.?\\]*)", RegexOptions.CultureInvariant)]
+    private static partial Regex QualifiedNamePattern();
 
     /// <summary>Where the first character outside ASCII stands in <paramref name="text"/>, or −1.</summary>
     private static int FirstWide(string text)
@@ -240,6 +244,17 @@ internal static partial class Lexer
                 if (!double.IsFinite(value) || value > LargestConstant) throw new FormulaSyntaxException(formula, i, "the number is too large.");
                 tokens.Add(new Token(TokenKind.Number, i, number.Value, afterSpace) { Number = value, Length = number.Length });
                 i += number.Length;
+                continue;
+            }
+
+            var qualified = QualifiedNamePattern().Match(formula, i);
+            // Neither a function nor a table is a Sheet's.
+            if (qualified.Success && !(i + qualified.Length < formula.Length && formula[i + qualified.Length] is '(' or '['))
+            {
+                var raw = qualified.Groups["sheet"].Value;
+                var sheet = raw[0] == '\'' ? raw[1..^1].Replace("''", "'", StringComparison.Ordinal) : raw;
+                tokens.Add(new Token(TokenKind.Name, i, qualified.Groups["name"].Value, afterSpace) { SheetName = sheet, Length = qualified.Length });
+                i += qualified.Length;
                 continue;
             }
 

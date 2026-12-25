@@ -1801,7 +1801,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: a reference to a defined name is refused: ExSheet defines none, and would show #NAME?",
+      "name": "ADR-0330 §4, ADR-0832 (SH-139): a Formula that reads a defined name not carried is refused, saying why it is not",
       "steps": [
         {
           "open": {
@@ -1829,7 +1829,7 @@
               "definedNames": [
                 {
                   "name": "Rate",
-                  "text": "Trades!$A$1"
+                  "text": "Trades!A1"
                 }
               ]
             }
@@ -1840,7 +1840,7 @@
               "sheet": "Trades",
               "cell": "B7",
               "held": "=Rate*A1",
-              "message": "Sheet 'Trades', cell B7 (=Rate*A1): The Formula reads the defined name 'Rate', which ExSheet does not define.",
+              "message": "Sheet 'Trades', cell B7 (=Rate*A1): The Formula reads the defined name 'Rate', which is not carried: it stands for a relative Reference, which names other cells in each cell that reads it.",
               "fileRefusal": null
             }
           }
@@ -1848,7 +1848,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: a defined name called as a function (a LAMBDA kept in Name Manager) is refused as a defined name",
+      "name": "ADR-0832 (SH-139): a defined name called as a function (a LAMBDA kept in Name Manager) is carried and called",
       "steps": [
         {
           "open": {
@@ -1882,12 +1882,82 @@
             }
           },
           "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "names": [
+                {
+                  "name": "Double",
+                  "refersTo": "=LAMBDA(x,x*2)"
+                }
+              ],
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1
+                    },
+                    {
+                      "at": "B7",
+                      "formula": "=Double(A1)"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0832 (SH-139): a Formula that calls a defined name left out is refused with the name's reason",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1"
+                  },
+                  {
+                    "at": "B7",
+                    "type": "number",
+                    "value": "999",
+                    "formula": {
+                      "text": "Double(A1)"
+                    }
+                  }
+                ]
+              }
+            ],
+            "options": {
+              "definedNames": [
+                {
+                  "name": "Double",
+                  "text": "_xlfn.LAMBDA(_xlpm.x,_xlpm.x*[1]Sheet1!A1)"
+                }
+              ]
+            }
+          },
+          "expect": {
             "refused": {
               "reason": "definedName",
               "sheet": "Trades",
               "cell": "B7",
               "held": "=Double(A1)",
-              "message": "Sheet 'Trades', cell B7 (=Double(A1)): The Formula calls the defined name 'Double', which ExSheet does not define.",
+              "message": "Sheet 'Trades', cell B7 (=Double(A1)): The Formula reads the defined name 'Double', which is not carried: it stands for a place in another workbook, which ExSheet cannot reach.",
               "fileRefusal": null
             }
           }

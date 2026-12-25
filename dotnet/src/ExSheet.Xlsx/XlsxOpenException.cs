@@ -14,7 +14,7 @@ public enum XlsxOpenRefusal
     /// <summary>A Formula the engine cannot read: a syntax it does not implement (an array constant, the union operator, <c>@</c>), or a What-If data table.</summary>
     UnreadableFormula,
 
-    /// <summary>A Formula reads a defined name, which ExSheet does not define, so it would show <c>#NAME?</c> where Excel shows a Value.</summary>
+    /// <summary>A Formula reads a defined name that is not carried (ADR-0832), so it would show <c>#NAME?</c> where Excel shows a Value.</summary>
     DefinedName,
 
     /// <summary>A Formula reads another workbook, which ExSheet cannot reach.</summary>

@@ -26,12 +26,13 @@ public sealed class WorkbookDocument
     /// <summary>The oldest version this engine reads.</summary>
     public const int OldestReadableVersion = 1;
 
-    internal WorkbookDocument(string culture, string shown, IReadOnlyList<SheetDocumentTable> linkedTables, IReadOnlyList<SheetDocument> sheets)
+    internal WorkbookDocument(string culture, string shown, IReadOnlyList<SheetDocumentTable> linkedTables, IReadOnlyList<SheetDocument> sheets, IReadOnlyList<DefinedName> names)
     {
         Culture = culture;
         Shown = shown;
         LinkedTables = linkedTables;
         Sheets = sheets;
+        Names = names;
     }
 
     /// <summary>
@@ -92,6 +93,19 @@ public sealed class WorkbookDocument
     /// </summary>
     public IReadOnlyList<SheetDocumentTable> LinkedTables { get; }
 
+    /// <summary>The Workbook's Defined Names and its Sheets' own (ADR-0832); none unless set.</summary>
+    /// <exception cref="ArgumentException">Set to names no Workbook of these Sheets can define. Nothing is guessed.</exception>
+    public IReadOnlyList<DefinedName> Names
+    {
+        get;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            SheetDocument.CheckNames(value, [.. Sheets.Select(s => s.Name)], LinkedTables, message => new ArgumentException(message, nameof(value)));
+            field = value;
+        }
+    } = [];
+
     /// <summary>The Sheets, in the order their tabs stand, each under the Workbook's culture and declaring no Linked Table of its own.</summary>
     public IReadOnlyList<SheetDocument> Sheets { get; }
 
@@ -102,11 +116,11 @@ public sealed class WorkbookDocument
     /// <exception cref="InvalidOperationException">The Workbook holds several Sheets, which a Sheet Document cannot
     /// record (ADR-0331).</exception>
     public SheetDocument ToSheetDocument() => Sheets.Count == 1
-        ? Sheets[0].With(LinkedTables, Sheets[0].Cells)
+        ? Sheets[0].With(LinkedTables, Sheets[0].Cells, Names)
         : throw new InvalidOperationException($"The Workbook holds {Sheets.Count} Sheets, which a Sheet Document cannot record (ADR-0331).");
 
     /// <summary>The document with <paramref name="sheets"/>, in the same order and of the same names, in place of its own.</summary>
-    internal WorkbookDocument WithSheets(IReadOnlyList<SheetDocument> sheets) => new(Culture, Shown, LinkedTables, sheets);
+    internal WorkbookDocument WithSheets(IReadOnlyList<SheetDocument> sheets) => new(Culture, Shown, LinkedTables, sheets, Names);
 
     /// <summary>Writes the document as JSON.</summary>
     public string ToJson()
@@ -119,6 +133,7 @@ public sealed class WorkbookDocument
             json.WriteString("culture", Culture);
             json.WriteString("shown", Shown);
             SheetDocument.WriteTables(json, LinkedTables);
+            SheetDocument.WriteNames(json, Names);
             json.WriteStartArray("sheets");
             foreach (var sheet in Sheets)
             {
@@ -163,7 +178,7 @@ public sealed class WorkbookDocument
             {
                 // No Workbook version: a Sheet Document, read as one, or refused as one is.
                 var sheet = SheetDocument.FromJson(json);
-                return new WorkbookDocument(sheet.Culture, sheet.Name, sheet.LinkedTables, [WithoutTables(sheet)]);
+                return new WorkbookDocument(sheet.Culture, sheet.Name, sheet.LinkedTables, [WithoutTables(sheet)], sheet.Names);
             }
             if (version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var number))
             {
@@ -177,6 +192,7 @@ public sealed class WorkbookDocument
             string? culture = null;
             string? shown = null;
             List<SheetDocumentTable> tables = [];
+            List<DefinedName> names = [];
             JsonElement? sheetsElement = null;
             foreach (var property in root.EnumerateObject())
             {
@@ -192,6 +208,9 @@ public sealed class WorkbookDocument
                         break;
                     case "linkedTables":
                         tables = SheetDocument.ReadTables(property.Value, SheetDocument.CurrentVersion);
+                        break;
+                    case "names":
+                        names = SheetDocument.ReadNames(property.Value);
                         break;
                     case "sheets":
                         sheetsElement = property.Value.ValueKind == JsonValueKind.Array ? property.Value : throw new SheetDocumentException("The Sheets are not an array.");
@@ -218,9 +237,10 @@ public sealed class WorkbookDocument
             var shownSheet = sheets.FirstOrDefault(s => string.Equals(s.Name, shown, StringComparison.OrdinalIgnoreCase))
                 ?? throw new SheetDocumentException($"The Sheet shown, '{shown}', is not a Sheet of the Workbook Document.");
             if (shownSheet.IsHidden) throw new SheetDocumentException($"The Sheet shown, '{shownSheet.Name}', is hidden; a Workbook shows a Sheet that is not.");
-            return new WorkbookDocument(culture, shownSheet.Name, tables, sheets);
+            SheetDocument.CheckNames(names, [.. sheets.Select(s => s.Name)], tables, message => new SheetDocumentException(message));
+            return new WorkbookDocument(culture, shownSheet.Name, tables, sheets, names);
         }
     }
 
-    private static SheetDocument WithoutTables(SheetDocument sheet) => sheet.With([], sheet.Cells);
+    private static SheetDocument WithoutTables(SheetDocument sheet) => sheet.With([], sheet.Cells, []);
 }

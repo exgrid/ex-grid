@@ -42,7 +42,7 @@ Microsoft's wording as fetched; anything else from those pages is a paraphrase.
 | Copy and fill | Relative references shift and absolute ones stay [MS] | The same; a reference shifted off the Sheet is `#REF!` [ExSheet] | agree |
 | Pasting over a referenced cell | Can cause `#REF!` ("pasted over") [MS] | A paste writes Entries; dependents recompute [ExSheet] | unverified |
 | Other sheets and workbooks | Cross-sheet and cross-workbook dependencies are tracked [MS] | One Sheet. Another sheet's qualifier is `#REF!` and is not a dependency; Linked Tables stand in for external data [ExSheet] | differ by decision (ADR-0046, ADR-0049) |
-| Defined names | A name is a dependency; adding, changing or deleting one triggers a recalculation [MS] | No defined names; an unknown name is `#NAME?` [ExSheet] | undecided (out of scope so far) |
+| Defined names | A name is a dependency; adding, changing or deleting one triggers a recalculation [MS] | No defined names; an unknown name is `#NAME?` [ExSheet] | decided 2026-12-24: ADR-0832 |
 | Undo | Ctrl+Z restores deleted rows and columns [MS] | One step per operation; undo restores Entries and structure, then recalculates [ExSheet] | agree |
 | Spilled arrays | A spill updates with its source, the `#` operator refers to it, and `#SPILL!` reports a block [MS] | Refused: a multi-cell result is `#VALUE!` [ExSheet] | differ by decision (ADR-0047) |
 | Partial results | Not shown: a manual-mode sheet says "Calculate" [MS] | No Value is published from an unfinished recalculation [ExSheet] | agree in spirit; the layer 2 half is open |

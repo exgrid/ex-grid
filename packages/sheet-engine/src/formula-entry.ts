@@ -19,10 +19,10 @@ import type { Value } from './value';
 
 /**
  * What a completion candidate names: a function of the declared set (`DeclaredFunction`), a Linked Table
- * declared on the Workbook (ADR-0049), a column of the Linked Table named before `[` (ADR-0058), or one of the
- * values an argument takes from a fixed list (ADR-0058).
+ * declared on the Workbook (ADR-0049), a column of the Linked Table named before `[` (ADR-0058), one of the values an
+ * argument takes from a fixed list (ADR-0058), or a Defined Name (ADR-0832).
  */
-export type CompletionKind = 'function' | 'linkedTable' | 'linkedTableColumn' | 'argumentValue';
+export type CompletionKind = 'function' | 'linkedTable' | 'linkedTableColumn' | 'argumentValue' | 'definedName';
 
 /** One candidate completion offers (ADR-0051, ADR-0058). */
 export interface CompletionCandidate {
@@ -167,7 +167,7 @@ interface CycleTarget {
 
 const operators = ['<>', '<=', '>=', '=', '<', '>', '+', '-', '*', '/', '^', '&', '%'];
 const columnSpecials = ['[', ']', '#', '@', "'"];
-const namePattern = /^[A-Za-z_\\][A-Za-z0-9_.]*$/;
+const namePattern = /^[\p{L}_\\][\p{L}0-9_.?\\]*$/u;
 const pointedPattern = /^\$?[A-Za-z]{1,3}\$?[1-9][0-9]{0,6}(?::\$?[A-Za-z]{1,3}\$?[1-9][0-9]{0,6})?$/;
 /** What may follow the colon of a range still being typed: nothing yet, or the start of a cell's address (`B`, `$B$`, `B1`). */
 const secondCornerBegun = /^\$?[A-Za-z]{0,3}\$?[0-9]{0,7}$/;
@@ -184,8 +184,8 @@ const errorKey = 'An Error Value is not a key a lookup finds (ADR-0058).';
 /**
  * What completion offers at the caret, following Excel's triggers (ADR-0051, ADR-0058):
  *
- * - at the end of a name standing where an operand can start, the declared functions and `linkedTables`
- *   beginning with it, without regard to case;
+ * - at the end of a name standing where an operand can start, the declared functions, `linkedTables` and
+ *   `definedNames` beginning with it, without regard to case;
  *
  * - inside the brackets of `Table[`, the columns of that table beginning with the column typed so far, in the
  *   table's order, and nothing else: not `@` or `#All`, which the grammar refuses (ADR-0047). The brackets are
@@ -206,9 +206,11 @@ const errorKey = 'An Error Value is not a key a lookup finds (ADR-0058).';
  * table's order; `undefined` for a name no table has. Left out, no table's columns are known, and nothing is
  * listed after `Table[`.
  * @param customFunctions - The Custom Functions the application declares (`Workbook.customFunctions`), listed among the others.
+ * @param definedNames - The Defined Names the Formula can read (ADR-0832); none when left out.
  */
 export function completeFormula(text: string, caret: number, linkedTables: Iterable<string>,
-    columnsOf?: (name: string) => readonly string[] | undefined, customFunctions: readonly DeclaredFunction[] = []): FormulaCompletion | undefined {
+    columnsOf?: (name: string) => readonly string[] | undefined, customFunctions: readonly DeclaredFunction[] = [],
+    definedNames: Iterable<string> = []): FormulaCompletion | undefined {
     if (!isFormula(text, caret)) return undefined;
     const tokens = scan(text);
     const index = tokens.findIndex(t => t.start < caret && caret <= t.end);
@@ -225,7 +227,7 @@ export function completeFormula(text: string, caret: number, linkedTables: Itera
     if (argument !== undefined) return completeValue(text, caret, tokens, argument.start, argument.values);
     // Before a structured reference's brackets or past them, no name is being typed.
     if (bracketed !== undefined) return undefined;
-    return index >= 0 ? completeName(text, caret, tokens, index, linkedTables, customFunctions) : undefined;
+    return index >= 0 ? completeName(text, caret, tokens, index, linkedTables, customFunctions, definedNames) : undefined;
 }
 
 /**
@@ -614,8 +616,9 @@ function functionNamed(name: string, customFunctions: readonly DeclaredFunction[
     return DeclaredFunction.find(name) ?? customFunctions.find(f => equalsIgnoreCase(f.name, name));
 }
 
-/** The functions and tables beginning with the name that ends at the caret. */
-function completeName(text: string, caret: number, tokens: readonly Token[], index: number, linkedTables: Iterable<string>, customFunctions: readonly DeclaredFunction[]): FormulaCompletion | undefined {
+/** The functions, tables and Defined Names beginning with the name that ends at the caret. */
+function completeName(text: string, caret: number, tokens: readonly Token[], index: number, linkedTables: Iterable<string>, customFunctions: readonly DeclaredFunction[],
+    definedNames: Iterable<string>): FormulaCompletion | undefined {
     const token = elementAt(tokens, index);
     if (token.kind !== 'operand' || token.unterminated) return undefined;
     const prefix = text.slice(token.start, caret);
@@ -633,6 +636,9 @@ function completeName(text: string, caret: number, tokens: readonly Token[], ind
     }
     for (const t of linkedTables) {
         if (startsWithAtIgnoreCase(t, 0, prefix)) candidates.push({ name: t, kind: 'linkedTable', insertText: t, description: undefined });
+    }
+    for (const n of definedNames) {
+        if (startsWithAtIgnoreCase(n, 0, prefix)) candidates.push({ name: n, kind: 'definedName', insertText: n, description: undefined });
     }
     return candidates.length === 0
         ? undefined

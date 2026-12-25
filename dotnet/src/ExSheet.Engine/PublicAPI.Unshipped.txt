@@ -8,7 +8,6 @@ const ExSheet.Engine.DataValidation.LongestAlertText = 224 -> int
 const ExSheet.Engine.DataValidation.LongestInputText = 255 -> int
 const ExSheet.Engine.DataValidation.LongestList = 255 -> int
 const ExSheet.Engine.DataValidation.LongestTitle = 32 -> int
-const ExSheet.Engine.SheetDocument.CurrentVersion = 18 -> int
 ExSheet.Engine.AnnotatedCell
 ExSheet.Engine.AnnotatedCell.<Clone>$() -> ExSheet.Engine.AnnotatedCell!
 ExSheet.Engine.AnnotatedCell.Address.get -> ExSheet.Engine.CellAddress
@@ -341,6 +340,20 @@ ExSheet.Engine.FormulaCondition.FormulaCondition(string! Formula) -> void
 ExSheet.Engine.Entry.SheetNames.get -> System.Collections.Generic.IReadOnlyList<string!>!
 ExSheet.Engine.CellDisplay.Fill.get -> ExSheet.Engine.NumberFormatFill?
 ExSheet.Engine.CellDisplay.Fill.init -> void
+ExSheet.Engine.CompletionKind.DefinedName = 4 -> ExSheet.Engine.CompletionKind
+ExSheet.Engine.DefinedName
+ExSheet.Engine.DefinedName.<Clone>$() -> ExSheet.Engine.DefinedName!
+ExSheet.Engine.DefinedName.Deconstruct(out string! Name, out string? Sheet, out string! RefersTo) -> void
+ExSheet.Engine.DefinedName.DefinedName(string! Name, string? Sheet, string! RefersTo) -> void
+ExSheet.Engine.DefinedName.Equals(ExSheet.Engine.DefinedName? other) -> bool
+ExSheet.Engine.DefinedName.IsHidden.get -> bool
+ExSheet.Engine.DefinedName.IsHidden.init -> void
+ExSheet.Engine.DefinedName.Name.get -> string!
+ExSheet.Engine.DefinedName.Name.init -> void
+ExSheet.Engine.DefinedName.RefersTo.get -> string!
+ExSheet.Engine.DefinedName.RefersTo.init -> void
+ExSheet.Engine.DefinedName.Sheet.get -> string?
+ExSheet.Engine.DefinedName.Sheet.init -> void
 ExSheet.Engine.HiddenPositions
 ExSheet.Engine.HiddenPositions.Count.get -> long
 ExSheet.Engine.HiddenPositions.Equals(ExSheet.Engine.HiddenPositions? other) -> bool
@@ -510,8 +523,12 @@ ExSheet.Engine.SheetDocument.HiddenRows.get -> ExSheet.Engine.HiddenPositions!
 ExSheet.Engine.SheetDocument.HiddenRows.init -> void
 ExSheet.Engine.SheetDocument.IsHidden.get -> bool
 ExSheet.Engine.SheetDocument.IsHidden.init -> void
+ExSheet.Engine.SheetDocument.Names.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.DefinedName!>!
+ExSheet.Engine.SheetDocument.Names.init -> void
 ExSheet.Engine.SheetDocument.TabColour.get -> string?
 ExSheet.Engine.SheetDocument.TabColour.init -> void
+ExSheet.Engine.SheetRefusalReason.NameCannotBeDefined = 15 -> ExSheet.Engine.SheetRefusalReason
+ExSheet.Engine.SheetRefusalReason.NameNotDefined = 16 -> ExSheet.Engine.SheetRefusalReason
 ExSheet.Engine.SheetRefusalReason.SortCutsArray = 14 -> ExSheet.Engine.SheetRefusalReason
 ExSheet.Engine.SheetRefusalReason.SortRangeEmpty = 13 -> ExSheet.Engine.SheetRefusalReason
 ExSheet.Engine.ShownDataBar
@@ -630,6 +647,8 @@ ExSheet.Engine.Workbook.HideColumns(string! sheet, int start, int count) -> ExSh
 ExSheet.Engine.Workbook.HideRows(string! sheet, int start, int count) -> ExSheet.Engine.WorkbookChange!
 ExSheet.Engine.Workbook.HideSheet(string! sheet) -> bool
 ExSheet.Engine.Workbook.JudgeEntry(string! sheet, ExSheet.Engine.CellAddress address, string! typed) -> ExSheet.Engine.DataValidation?
+ExSheet.Engine.Workbook.Names.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.DefinedName!>!
+ExSheet.Engine.Workbook.RangeOfName(string! name, string! sheet) -> (ExSheet.Engine.Sheet! Sheet, ExSheet.Engine.CellRange Range)?
 ExSheet.Engine.Workbook.ReapplyAutoFilter(string! sheet) -> ExSheet.Engine.WorkbookChange!
 ExSheet.Engine.Workbook.RecalculateFunctions(params System.Collections.Generic.IReadOnlyList<string!>! names) -> ExSheet.Engine.WorkbookChange!
 ExSheet.Engine.Workbook.SetAutoFilter(string! sheet, ExSheet.Engine.CellRange? range) -> ExSheet.Engine.WorkbookChange!
@@ -647,6 +666,9 @@ override ExSheet.Engine.AnyValueRule.<Clone>$() -> ExSheet.Engine.AnyValueRule!
 override ExSheet.Engine.AnyValueRule.Equals(object? obj) -> bool
 override ExSheet.Engine.AnyValueRule.GetHashCode() -> int
 override ExSheet.Engine.AnyValueRule.ToString() -> string!
+ExSheet.Engine.WorkbookDocument.Names.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.DefinedName!>!
+ExSheet.Engine.WorkbookDocument.Names.init -> void
+const ExSheet.Engine.SheetDocument.CurrentVersion = 19 -> int
 override ExSheet.Engine.AutoFilterChoices.Equals(object? obj) -> bool
 override ExSheet.Engine.AutoFilterChoices.GetHashCode() -> int
 override ExSheet.Engine.AutoFilterChoices.ToString() -> string!
@@ -731,6 +753,9 @@ override ExSheet.Engine.FormulaCondition.<Clone>$() -> ExSheet.Engine.FormulaCon
 override ExSheet.Engine.FormulaCondition.Equals(object? obj) -> bool
 override ExSheet.Engine.FormulaCondition.GetHashCode() -> int
 override ExSheet.Engine.FormulaCondition.ToString() -> string!
+override ExSheet.Engine.DefinedName.Equals(object? obj) -> bool
+override ExSheet.Engine.DefinedName.GetHashCode() -> int
+override ExSheet.Engine.DefinedName.ToString() -> string!
 override ExSheet.Engine.HiddenPositions.Equals(object? obj) -> bool
 override ExSheet.Engine.HiddenPositions.GetHashCode() -> int
 override ExSheet.Engine.HiddenRun.GetHashCode() -> int
@@ -831,6 +856,7 @@ static ExSheet.Engine.CustomFunctionResult.implicit operator ExSheet.Engine.Cust
 static ExSheet.Engine.CustomFunctionResult.implicit operator ExSheet.Engine.CustomFunctionResult(ExSheet.Engine.Value[,]! rows) -> ExSheet.Engine.CustomFunctionResult
 static ExSheet.Engine.CustomFunctionResult.implicit operator ExSheet.Engine.CustomFunctionResult(string! text) -> ExSheet.Engine.CustomFunctionResult
 static ExSheet.Engine.FormulaEntry.Complete(string! text, int caret, System.Collections.Generic.IEnumerable<string!>! linkedTables, System.Func<string!, System.Collections.Generic.IReadOnlyList<string!>?>! columnsOf, System.Collections.Generic.IReadOnlyList<ExSheet.Engine.DeclaredFunction!>! customFunctions) -> ExSheet.Engine.FormulaCompletion?
+static ExSheet.Engine.FormulaEntry.Complete(string! text, int caret, System.Collections.Generic.IEnumerable<string!>! linkedTables, System.Func<string!, System.Collections.Generic.IReadOnlyList<string!>?>! columnsOf, System.Collections.Generic.IReadOnlyList<ExSheet.Engine.DeclaredFunction!>! customFunctions, System.Collections.Generic.IEnumerable<string!>! definedNames) -> ExSheet.Engine.FormulaCompletion?
 static ExSheet.Engine.FormulaEntry.HintAt(string! text, int caret, System.Collections.Generic.IReadOnlyList<ExSheet.Engine.DeclaredFunction!>! customFunctions) -> ExSheet.Engine.ArgumentHint?
 static ExSheet.Engine.AverageCondition.operator !=(ExSheet.Engine.AverageCondition? left, ExSheet.Engine.AverageCondition? right) -> bool
 static ExSheet.Engine.AverageCondition.operator ==(ExSheet.Engine.AverageCondition? left, ExSheet.Engine.AverageCondition? right) -> bool
@@ -875,6 +901,10 @@ static ExSheet.Engine.FormatCondition.operator !=(ExSheet.Engine.FormatCondition
 static ExSheet.Engine.FormatCondition.operator ==(ExSheet.Engine.FormatCondition? left, ExSheet.Engine.FormatCondition? right) -> bool
 static ExSheet.Engine.FormulaCondition.operator !=(ExSheet.Engine.FormulaCondition? left, ExSheet.Engine.FormulaCondition? right) -> bool
 static ExSheet.Engine.FormulaCondition.operator ==(ExSheet.Engine.FormulaCondition? left, ExSheet.Engine.FormulaCondition? right) -> bool
+static ExSheet.Engine.DefinedName.WhyNotAName(string! name) -> string?
+static ExSheet.Engine.DefinedName.WhyNotStoodFor(string! name, ExSheet.Engine.Entry! refersTo) -> string?
+static ExSheet.Engine.DefinedName.operator !=(ExSheet.Engine.DefinedName? left, ExSheet.Engine.DefinedName? right) -> bool
+static ExSheet.Engine.DefinedName.operator ==(ExSheet.Engine.DefinedName? left, ExSheet.Engine.DefinedName? right) -> bool
 static ExSheet.Engine.HiddenPositions.None.get -> ExSheet.Engine.HiddenPositions!
 static ExSheet.Engine.HiddenPositions.Of(System.Collections.Generic.IEnumerable<ExSheet.Engine.HiddenRun>! runs) -> ExSheet.Engine.HiddenPositions!
 static ExSheet.Engine.HiddenRun.operator !=(ExSheet.Engine.HiddenRun left, ExSheet.Engine.HiddenRun right) -> bool
@@ -915,6 +945,8 @@ static ExSheet.Engine.SheetEdit.SetAnnotations(System.Collections.Generic.IEnume
 static ExSheet.Engine.SheetEdit.SetConditionalFormats(System.Collections.Generic.IEnumerable<ExSheet.Engine.ConditionalFormat!>! rules) -> ExSheet.Engine.SheetEdit!
 static ExSheet.Engine.SheetEdit.SetDataValidation(ExSheet.Engine.DataValidation! validation) -> ExSheet.Engine.SheetEdit!
 static ExSheet.Engine.SheetEdit.SetDataValidations(System.Collections.Generic.IEnumerable<ExSheet.Engine.DataValidation!>! validations) -> ExSheet.Engine.SheetEdit!
+static ExSheet.Engine.SheetEdit.DefineName(string! name, string! refersTo, bool ofSheet = false) -> ExSheet.Engine.SheetEdit!
+static ExSheet.Engine.SheetEdit.DeleteName(string! name, bool ofSheet = false) -> ExSheet.Engine.SheetEdit!
 static ExSheet.Engine.SheetEdit.Sort(ExSheet.Engine.CellRange range, System.Collections.Generic.IReadOnlyList<ExSheet.Engine.SortLevel!>! levels, ExSheet.Engine.SortOptions? options = null) -> ExSheet.Engine.SheetEdit!
 static ExSheet.Engine.SheetWire.ReadCustomFunctionResults(string! json) -> System.Collections.Generic.IReadOnlyList<(string! Sheet, ExSheet.Engine.CellAddress Cell, System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<ExSheet.Engine.Value?>!>! Rows)>!
 static ExSheet.Engine.ShownDataBar.operator !=(ExSheet.Engine.ShownDataBar? left, ExSheet.Engine.ShownDataBar? right) -> bool

@@ -8,10 +8,10 @@ import { parseNumber } from './constant-parser';
 import type { Culture } from './culture';
 import { placedBar, type DataBar, type ShownDataBar } from './data-bar';
 import { approximatelyEqual, atFifteenDigits } from './formulas/arithmetic';
-import type { Node } from './formulas/nodes';
 import { textEqualityKey } from './formulas/text-order';
 import type { IconSet, SetIcon } from './icon-set';
 import { defined, elementAt, unreachable } from './must';
+import type { Judging } from './ranged-rule';
 import type { Value } from './value';
 
 /** The Sheet as its rules read it, once a recalculation has published every Value. @internal */
@@ -29,7 +29,7 @@ export interface JudgedSheet {
      * What a rule's Formula answers for the cell at `at`, its relative References moved `rows` down and `columns` across
      * from where they are written; `undefined` where it waits for data, meets a cycle or is refused.
      */
-    ruleAnswer(formula: Node, at: CellAddress, rows: number, columns: number): Value | undefined;
+    ruleAnswer(formula: Judging, at: CellAddress, rows: number, columns: number): Value | undefined;
 }
 
 /** What a Sheet's Conditional Formats draw in a cell besides its text (ADR-0772 section 4). */
@@ -257,7 +257,7 @@ export class ConditionalJudge {
                 case 'percent': places.push(lowest + ((highest - lowest) * place.value) / 100); break;
                 case 'percentile': places.push(percentile(numbers, place.value)); break;
                 case 'formula': {
-                    const answer = this.#sheet.ruleAnswer(rule.nodeOf(place.formula), rule.corner, 0, 0);
+                    const answer = this.#sheet.ruleAnswer(rule.pointOf(place.formula), rule.corner, 0, 0);
                     if (answer?.kind !== 'number') return undefined;
                     places.push(answer.number);
                     break;

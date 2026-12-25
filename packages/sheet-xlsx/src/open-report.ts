@@ -12,7 +12,7 @@ export type NotCarriedKind =
     | 'hiddenSheet'
     /** A sheet that is not a worksheet — a chart sheet, a dialog or macro sheet — which holds no cells. */
     | 'chartSheet'
-    /** A defined name, which no Formula carried reads; `detail` is its name, and `sheet` the sheet it is local to, or `null`
+    /** A defined name that is not carried, which no Formula carried reads (ADR-0832); `detail` is its name, and `sheet` the sheet it is local to, or `null`
      * for a name of the whole workbook. */
     | 'definedName'
     /** Rows given heights of their own. */

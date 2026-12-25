@@ -136,6 +136,7 @@ internal sealed partial class Parser
     {
         var refusal = argument switch
         {
+            NameNode { SheetName: not null } => $"a {what} is no Sheet's.",
             NameNode name => LetNameRefusal(name.Name, what),
             ReferenceNode => $"'{start.Text}' reads as a Reference, and cannot be a {what}.",
             BooleanNode => $"{start.Text.ToUpperInvariant()} cannot be a {what}.",
