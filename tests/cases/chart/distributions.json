@@ -2092,6 +2092,31 @@
       ]
     },
     {
+      "name": "ADR-0761: a series of boxes is said to an AI as the summary says it",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [
+          {
+            "id": "p",
+            "name": "Daily P&L",
+            "kind": "distribution",
+            "distribution": {
+              "whiskers": "the last value within 1.5 times the box's length",
+              "boxes": [
+                [0, -6, -1, 1, 3, 8, {"mean": 0.8, "beyond": [-20, -9, 11], "count": 250}],
+                [1, -3, 1, 2, 3, 5, {"count": 250}],
+                [2, 2, 4, 6, 8, 10, {"beyond": [14], "count": 120}]
+              ]
+            }
+          }
+        ]
+      },
+      "figures": {"metrics": {"width": 600, "height": 300}, "view": {}},
+      "expect": [{"at": "$", "is": [
+          "Daily P&L: 3 boxes, highest median 6 at FX, lowest 1 at Rates; the values run from -20 to 14."
+        ]}]
+    },
+    {
       "name": "ADR-0907: the summary of one box says its median",
       "definition": {
         "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},

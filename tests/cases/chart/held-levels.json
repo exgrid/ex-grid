@@ -262,6 +262,14 @@
       "expect": [{"at": "$", "is": "X, 5 to 20. Left axis, 0 to 5. Rate: maximum 4.5 at 5."}]
     },
     {
+      "name": "ADR-0761: a Level that holds is said to an AI from what held as the range began",
+      "definition": {"axis": {"values": "numbers"}, "series": [{"id": "r", "name": "Rate", "kind": "level", "held": "following", "points": [[0, 4.5], [10, 4.25], [20, 4]]}]},
+      "figures": {"metrics": {"width": 800, "height": 400}, "view": {"from": 5, "to": 20}},
+      "expect": [{"at": "$", "is": [
+          "Rate: 3 values, first 4.5 at 5, last 4 at 20, least 4 at 20, greatest 4.5 at 5."
+        ]}]
+    },
+    {
       "name": "ADR-0944: a Stack's highest total is of what its Levels held at the ends of the range too",
       "definition": {"axis": {"values": "numbers"}, "series": [{"id": "r", "name": "Rate", "kind": "level", "held": "following", "points": [[0, 4.5], [10, 4.25], [20, 4]], "stack": "S"}, {"id": "o", "name": "Other", "kind": "level", "held": "following", "points": [[0, 1], [15, 2], [20, 3]], "stack": "S"}]},
       "summary": {"metrics": {"width": 800, "height": 400}, "view": {"from": 5, "to": 18}},

@@ -1136,6 +1136,22 @@
       ]
     },
     {
+      "name": "ADR-0761: series drawn in shares of their Stack are said to an AI by their shares",
+      "definition": {
+        "axis": {"values": "numbers", "title": "Months"},
+        "series": [
+          {"id": "a", "name": "Rates", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 30], [1, 20]]},
+          {"id": "b", "name": "Credit", "kind": "amount", "stack": "Desk", "share": true, "points": [[0, 10], [1, 60]]}
+        ]
+      },
+      "figures": {"metrics": {"width": 800, "height": 400}, "view": {}},
+      "expect": [{"at": "$", "is": [
+          "Rates (share of Desk): maximum 75% at 0, minimum 25% at 1.",
+          "Credit (share of Desk): maximum 75% at 1, minimum 25% at 0.",
+          "Desk total: maximum 80 at 1."
+        ]}]
+    },
+    {
       "name": "ADR-0901: the summary of areas says the shares, and a share that never changes once",
       "definition": {
         "axis": {"values": "numbers", "title": "Months"},

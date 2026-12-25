@@ -286,7 +286,8 @@ public static class ChartSummary
     /// <summary>
     /// The key figures of each visible series in words, for an AI that drew the chart (ADR-0761), in the scene's order: of
     /// a series read along the axis, how many values the view shows, unless it is sampled, and the first, the last, the
-    /// least and the greatest, each with its position and written as the series writes it; of an Observation, a Change and a
+    /// least and the greatest, each with its position and written as the series writes it, and what it comes to against its
+    /// target (ADR-0909); of an Observation, a Change, a Distribution, a Span, a share of a whole, a heat map and a
     /// volume panel, what <see cref="Of"/> says of it, and after a panel's series what its Stacks add up to, in its words.
     /// </summary>
     /// <param name="definition">The chart.</param>
@@ -295,6 +296,7 @@ public static class ChartSummary
     {
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(scene);
+        if (scene.HeatMap is { } heat) return [.. Heat(definition, scene, heat)];
         var axis = definition.Axis;
         var byId = definition.Series.ToDictionary(s => s.Id);
         return [.. scene.Panels.SelectMany(panel =>
@@ -303,7 +305,8 @@ public static class ChartSummary
             {
                 var s = byId[piece.Id];
                 if (panel.VolumeOf is not null) return Volume(s, axis, scene);
-                return s.Kind is SeriesKind.Observation or SeriesKind.Change ? Series(s, axis, scene, definition) : Along(s, axis, scene);
+                // The kinds whose reading is no first, last, least and greatest of one value a position: the summary's own words say them.
+                return s.Share || s.Kind is SeriesKind.Observation or SeriesKind.Change or SeriesKind.Distribution or SeriesKind.Span ? Series(s, axis, scene, definition) : Along(s, axis, scene);
             });
             return panel.VolumeOf is not null ? said
                 : said.Concat(Totals(definition.Series.Where(s => s.Panel == panel.Name), panel.Series.Select(p => p.Id).ToHashSet(), axis, scene));
@@ -315,12 +318,13 @@ public static class ChartSummary
         var seen = SeenAlong(s, scene);
         if (seen.Count == 0) return $"{s.Name}: no value in range.";
         string Said(ChartPoint p) => $"{s.Write(p.Y!.Value)} at {axis.Write(p.X)}{Expected(Forecasts.At(s, p.X)?.Meaning)}";
-        if (seen.Count == 1) return $"{s.Name}: 1 value, {Said(seen[0])}.";
+        var targeted = s.Target is { } target ? $" {Against(s, target, axis, scene)}" : "";
+        if (seen.Count == 1) return $"{s.Name}: 1 value, {Said(seen[0])}.{targeted}";
         var min = seen.MinBy(p => p.Y!.Value.ToDouble());
         var max = seen.MaxBy(p => p.Y!.Value.ToDouble());
         // A sampled series is read at the plot's own positions, whose number says nothing of the data.
         var many = s.Sampler is null ? string.Create(CultureInfo.InvariantCulture, $"{seen.Count} values, ") : "";
-        return $"{s.Name}: {many}first {Said(seen[0])}, last {Said(seen[^1])}, least {Said(min)}, greatest {Said(max)}.";
+        return $"{s.Name}: {many}first {Said(seen[0])}, last {Said(seen[^1])}, least {Said(min)}, greatest {Said(max)}.{targeted}";
     }
 
     // The values a series read along the axis shows in the scene's range.

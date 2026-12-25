@@ -1465,6 +1465,24 @@
       ]
     },
     {
+      "name": "ADR-0761: the rows of a heat map are said to an AI together, as the summary says them",
+      "definition": {
+        "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "points": [[0, 4], [1, null], [2, 8]]},
+          {"id": "c", "name": "Credit", "kind": "amount", "points": [[0, -1], [2, 3]]}
+        ],
+        "heatMap": {"centre": 0}
+      },
+      "figures": {"metrics": {"width": 600, "height": 300}, "view": {}},
+      "expect": [{"at": "$", "is": [
+          "A heat map of 2 rows, Rates to Credit.",
+          "The colour is the value, -8 to 8, on either side of 0.",
+          "Maximum 8, Rates at Q3; minimum -1, Credit at Q1.",
+          "2 cells have no value."
+        ]}]
+    },
+    {
       "name": "ADR-0906: the summary says what the colours are by their title and the codes",
       "definition": {
         "axis": {"values": "labels", "title": "Quarter", "labels": ["Q1", "Q2", "Q3"]},

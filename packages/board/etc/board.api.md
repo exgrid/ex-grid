@@ -15,6 +15,8 @@ import { CellRange } from '@ex-grid/sheet-engine';
 import { ChartChrome } from '@ex-grid/chart';
 import { ChartHandle } from '@ex-grid/chart';
 import { ChartOptions } from '@ex-grid/chart';
+import type { ChartPeriod } from '@ex-grid/chart';
+import { ChartPointRows } from '@ex-grid/chart';
 import { ChartRange } from '@ex-grid/chart';
 import type { ChartSourceAnswer } from '@ex-grid/chart';
 import type { ChartSourceQuery } from '@ex-grid/chart';
@@ -46,6 +48,7 @@ import { PivotLayout } from '@ex-grid/pivot-engine';
 import { PivotSource } from '@ex-grid/pivot-engine';
 import { PivotViewOptions } from '@ex-grid/pivot';
 import { RowKind } from '@ex-grid/core';
+import { SelectedPoint } from '@ex-grid/chart';
 import type { ShapedSource } from '@ex-grid/data';
 import { SheetChrome } from '@ex-grid/sheet';
 import { SheetHandle } from '@ex-grid/sheet';
@@ -159,9 +162,10 @@ export interface BoardCellsQuery {
 
 // @public
 export class BoardChartChange {
-    constructor(hiddenSeries: Iterable<string>, range?: ChartRange, scale?: AxisScale);
+    constructor(hiddenSeries: Iterable<string>, range?: ChartRange, scale?: AxisScale, opened?: readonly string[]);
     readonly hiddenSeries: readonly string[];
     get isNone(): boolean;
+    readonly opened: readonly string[];
     readonly range: ChartRange | undefined;
     readonly scale: AxisScale | undefined;
 }
@@ -177,11 +181,19 @@ export interface BoardChartQuery {
 }
 
 // @public
+export interface BoardChartSeries {
+    readonly data: string;
+    readonly x: string | undefined;
+}
+
+// @public
 export interface BoardChartView {
     readonly axis: AxisValues | undefined;
     readonly data: readonly string[];
     readonly id: string;
     readonly kind: 'chart';
+    readonly series: readonly BoardChartSeries[];
+    readonly shows: ChartPeriod | undefined;
     readonly spec: string;
     readonly title: string;
 }
@@ -547,6 +559,8 @@ export class BoundBoard {
     readonly data: ReadonlyMap<string, Snapshot>;
     get diff(): BoardDiff;
     dispose(): void;
+    // @internal
+    drawChart(view: BoundChartView): void;
     readonly dropped: readonly string[];
     enter(name: string, entries: readonly BoardEntry[]): string | undefined;
     enteredRows(name: string): readonly number[];
@@ -557,6 +571,8 @@ export class BoundBoard {
     narrow(link: BoardLink, condition: LinkCondition | undefined): void;
     // @internal
     narrowingOf(id: string): LinkCondition[];
+    openChart(id: string, opened: readonly string[]): boolean;
+    pointCondition(link: BoardLink, points: readonly SelectedPoint[]): LinkCondition | undefined;
     // @internal
     readBy(name: string): Snapshot | undefined;
     // @internal
@@ -566,6 +582,7 @@ export class BoundBoard {
     select(from: string, selection: SelectedRows): boolean;
     selectCells(from: string, cells: readonly PivotCellItems[] | undefined): boolean;
     selectCellsThrough(from: string, cells: readonly PivotCellItems[] | undefined): Promise<boolean>;
+    selectPoints(from: string, points: readonly SelectedPoint[]): boolean;
     // @internal
     settled(): Promise<void>;
     readonly sources: ReadonlyMap<string, BoardSource>;
@@ -595,9 +612,14 @@ export class BoundChartView {
     changeScale(scale: AxisScale): void;
     changeVisibility(key: string, hidden: boolean): void;
     hiddenSeries: readonly string[];
+    // @internal
+    isDated: boolean;
     readonly kind = "chart";
     // @internal
     layOver(change: BoardChartChange): void;
+    // @internal
+    open(opened: readonly string[]): boolean;
+    opened: readonly string[];
     range: ChartRange | undefined;
     // @internal
     read(reading: ChartSpecReading | ChartSourceReading): void;
@@ -605,13 +627,20 @@ export class BoundChartView {
     refusal: string | undefined;
     // @internal
     refuse(refusal: string): void;
+    // @internal
+    rowsUnder(points: readonly SelectedPoint[]): readonly ChartPointRows[];
     scale: AxisScale | undefined;
+    // @internal
+    select(points: readonly SelectedPoint[]): readonly ChartPointRows[];
+    selected: readonly SelectedPoint[];
     // @internal
     stopAsking(): void;
     readonly thinned: boolean;
     // @internal
     get versions(): ReadonlyMap<string, bigint>;
     readonly view: BoardChartView;
+    // @internal
+    get whole(): ChartSpecReading;
 }
 
 // @public

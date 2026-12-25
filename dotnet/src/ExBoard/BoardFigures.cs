@@ -262,6 +262,19 @@ public static partial class BoardSpec
         return string.Join(" / ", over.Append(report.ValueColumns[at].Header).Select(Label));
     }
 
+    // Where the chart's range begins and ends: a period is counted back from the last position its series hold (ADR-0939), as the chart counts it.
+    private static (double? From, double? To) StretchOf(BoundChartView view)
+    {
+        if (view.Range is not { Period: { } period, From: null })
+            return (view.Range?.From, view.Range?.To);
+        var definition = view.Reading.Definition;
+        var positions = definition.Series.SelectMany(s => s.Points).Select(p => p.X).ToList();
+        if (positions.Count == 0)
+            return (null, null);
+        var from = period.StartOf(positions.Max(), definition.Axis.Clock);
+        return from > positions.Min() ? (from, positions.Max()) : (null, null);
+    }
+
     private static string ChartTold(BoundChartView view)
     {
         if (view.Thinned)
@@ -272,7 +285,8 @@ public static partial class BoardSpec
         IReadOnlyList<string> lines;
         try
         {
-            var shown = new ChartView(view.HiddenSeries, view.Range?.From, view.Range?.To, view.Scale);
+            var (from, to) = StretchOf(view);
+            var shown = new ChartView(view.HiddenSeries, from, to, view.Scale);
             lines = ChartSummary.Figures(definition, ChartScene.Build(definition, new ChartMetrics(800, 400), shown));
         }
         catch (ChartRefusedException e)

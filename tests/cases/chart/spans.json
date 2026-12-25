@@ -3074,6 +3074,17 @@
       ]
     },
     {
+      "name": "ADR-0761: a series of ranges is said to an AI as the summary says it",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [{"id": "d", "name": "Day range", "kind": "span", "spans": [[0, 98, 104], [1, 97.5, 99], [2, 101, 101]]}]
+      },
+      "figures": {"metrics": {"width": 600, "height": 300}, "view": {}},
+      "expect": [{"at": "$", "is": [
+          "Day range: 3 spans; the values run from 97.5 to 104; the widest is 98 – 104 at Rates."
+        ]}]
+    },
+    {
       "name": "ADR-0908: of one range, the range",
       "definition": {
         "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
@@ -3104,6 +3115,17 @@
           "is": "Exposure. Desk, Rates to FX. Left axis, 2 to 6. Exposure, 2025 to 2026 at 3 positions: up at 1, 4 at Credit; down at 1, -2 at Rates; unchanged at 1."
         }
       ]
+    },
+    {
+      "name": "ADR-0761: and one of pairs",
+      "definition": {
+        "axis": {"values": "labels", "title": "Desk", "labels": ["Rates", "Credit", "FX"]},
+        "series": [{"id": "e", "name": "Exposure", "kind": "span", "spans": [[0, 5, 3], [1, 2, 6], [2, 4, 4]], "ends": ["2025", "2026"]}]
+      },
+      "figures": {"metrics": {"width": 600, "height": 300}, "view": {}},
+      "expect": [{"at": "$", "is": [
+          "Exposure, 2025 to 2026 at 3 positions: up at 1, 4 at Credit; down at 1, -2 at Rates; unchanged at 1."
+        ]}]
     },
     {
       "name": "ADR-0908: the most of several each way",

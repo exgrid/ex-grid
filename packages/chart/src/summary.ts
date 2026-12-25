@@ -10,7 +10,7 @@ import { summaryOfEvents } from './event-marks';
 import { forecastAt, standForecastAt, sumMeaning } from './forecast';
 import type { PlacedHeatMap } from './heat-map';
 import { pointAt, pointsWithin } from './held';
-import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, ForecastPart, RoundShape, SeriesTarget, SpanEnds } from './model';
+import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, ForecastPart, RoundShape, SeriesKind, SeriesTarget, SpanEnds } from './model';
 import { defined, elementAt } from './must';
 import { firstBy, greatest, least } from './numbers';
 import { valueRange } from './point-scales';
@@ -353,11 +353,15 @@ function totals(members: readonly ChartSeries[], visible: ReadonlySet<string>, a
 /**
  * The key figures of each visible series in words, for an AI that drew the chart (ADR-0761), in the scene's order: of
  * a series read along the axis, how many values the view shows, unless it is sampled, and the first, the last, the
- * least and the greatest, each with its position and written as the series writes it; of an Observation, a Change and a
+ * least and the greatest, each with its position and written as the series writes it, and what it comes to against its
+ * target (ADR-0909); of an Observation, a Change, a Distribution, a Span, a share of a whole, a heat map and a
  * volume panel, what {@link chartSummary} says of it, and after a panel's series what its Stacks add up to, in its words. The counterpart of C#'s `ChartSummary.Figures`.
  */
 export function chartFigures(definition: ChartDefinition, scene: ChartScene): readonly string[] {
     const { axis } = definition;
+    if (scene.heatMap !== null) {
+        return Object.freeze(heat(definition, scene, scene.heatMap));
+    }
     const byId = new Map(definition.series.map(s => [s.id, s] as const));
     return Object.freeze(scene.panels.flatMap(panel => {
         const said = panel.series.map(piece => {
@@ -365,12 +369,15 @@ export function chartFigures(definition: ChartDefinition, scene: ChartScene): re
             if (panel.volumeOf !== null) {
                 return volume(s, axis, scene);
             }
-            return s.kind === 'observation' || s.kind === 'change' ? series(s, axis, scene, definition) : figures(s, axis, scene);
+            return s.share || saidWhole.has(s.kind) ? series(s, axis, scene, definition) : figures(s, axis, scene);
         });
         return panel.volumeOf !== null ? said
             : [...said, ...totals(definition.series.filter(s => s.panel === panel.name), new Set(panel.series.map(p => p.id)), axis, scene)];
     }));
 }
+
+// The kinds whose reading is no first, last, least and greatest of one value a position: the summary's own words say them.
+const saidWhole: ReadonlySet<SeriesKind> = new Set<SeriesKind>(['observation', 'change', 'distribution', 'span']);
 
 function figures(s: ChartSeries, axis: ChartAxis, scene: ChartScene): string {
     const seen = seenAlong(s, scene);
@@ -380,14 +387,15 @@ function figures(s: ChartSeries, axis: ChartAxis, scene: ChartScene): string {
         return `${s.name}: no value in range.`;
     }
     const said = (p: Valued): string => `${writeValue(s, p.y)} at ${writePosition(axis, p.x)}${expected(forecastAt(s, p.x))}`;
+    const targeted = s.target === undefined ? '' : ` ${against(s, s.target, axis, scene)}`;
     if (seen.length === 1) {
-        return `${s.name}: 1 value, ${said(first)}.`;
+        return `${s.name}: 1 value, ${said(first)}.${targeted}`;
     }
     const min = firstBy(seen, p => toNumber(p.y), (a, b) => a < b);
     const max = firstBy(seen, p => toNumber(p.y), (a, b) => a > b);
     // A sampled series is read at the plot's own positions, whose number says nothing of the data.
     const many = s.sampler === undefined ? `${String(seen.length)} values, ` : '';
-    return `${s.name}: ${many}first ${said(first)}, last ${said(last)}, least ${said(min)}, greatest ${said(max)}.`;
+    return `${s.name}: ${many}first ${said(first)}, last ${said(last)}, least ${said(min)}, greatest ${said(max)}.${targeted}`;
 }
 
 // The values a series read along the axis shows in the scene's range.

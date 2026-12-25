@@ -24,6 +24,9 @@ layout's order:
 - **A chart**: for each series read along the axis, how many points, the first, the last, the least and the greatest, each
   with its position. The other kinds, a Change's walk among them, are said as the chart's summary says them already
   ([ADR-0275](0275-a-chart-is-read-aloud-as-a-summary-and-as-a-table.md)), and so is what a Stack adds up to, after its series.
+  *(Note of 2026-12-25: boxes, ranges and pairs, shares of a whole and heat maps are such kinds
+  ([ADR-0901](0901-a-stack-may-be-read-in-shares-of-its-whole-and-hiding-a-series-changes-no-share.md), ADR-0906 to ADR-0908); a series with a target is told its points and then
+  how it stands against it (ADR-0909); and a chart that shows a period is told over that period, counted as the chart counts it (ADR-0939).)*
 
 Each figure is written through the view's own format, so the AI says the number the user is looking at, not another
 rounding of it, and in the invariant culture, since `1.234` read by a model is not one number everywhere.

@@ -1939,6 +1939,25 @@
       ]
     },
     {
+      "name": "ADR-0761: the slices of a circle are said to an AI as the summary says them, then the total",
+      "definition": {
+        "axis": {"values": "labels", "labels": ["Tokyo"]},
+        "series": [
+          {"id": "a", "name": "Swaps", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 50]]},
+          {"id": "b", "name": "Options", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 30]]},
+          {"id": "c", "name": "Futures", "kind": "amount", "stack": "Exposure", "share": true, "points": [[0, 20]]}
+        ],
+        "round": "pie"
+      },
+      "figures": {"metrics": {"width": 600, "height": 300}, "view": {}},
+      "expect": [{"at": "$", "is": [
+          "Swaps: 50, 50% of Exposure.",
+          "Options: 30, 30% of Exposure.",
+          "Futures: 20, 20% of Exposure.",
+          "Exposure total: 100."
+        ]}]
+    },
+    {
       "name": "ADR-0902: the summary of one circle with no shares says the values and that there is no total",
       "definition": {
         "axis": {"values": "labels", "labels": ["Q1"]},
