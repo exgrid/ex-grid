@@ -106,8 +106,8 @@ decision's own pull request. The verdict names it, and re-running the failed job
 
 - **Coverage is measured on `main`**, on the weekly run and on a dispatch: it gates nothing, and only the badges
   read it.
-- **The repeats of changed specs start only when a push changes one**, a runner a host rather than one a host and
-  browser. Six runners used to start on every pull request to say that nothing had changed.
+- **The repeats of changed specs start only when there is one to repeat** (ADR-0056 rule 4), a runner a host rather than
+  one a host and browser. Six runners used to start on every pull request to say that nothing had changed.
 - **The desktop rows and the MudBlazor floor run for a change to their own jobs**, not for any line of the workflow
   that holds them: the IME's rows alone take half an hour (ADR-0450 runs them so that a change to them is proved).
 - **Layer 3's jobs leave `verification/` out of their checkout.** It is 746 MB of filed records, and each job
@@ -152,7 +152,7 @@ Server host, so a run that has its runners is done in about ten minutes. *(Twelv
   reds have to be read each morning for that (its section 4). The scheduled task that did so last ran on 2026-11-10;
   since then a red was read when somebody came upon it, and two stood for weeks. The morning's reading is taken up
   again with this section.
-- **The specs a push changes are still repeated in both browsers**, so a new test never meets Edge first in the hunt.
+- **Changed specs are still repeated in both browsers**, so a new test never meets Edge first in the hunt.
 - **A pull request that changes how layer 3 runs is judged in both**: this workflow, the Playwright config, the hosts'
   start, the lanes. Edge's run is then proved before a release needs it.
 - [ADR-0017](./0017-target-chromium-browsers-only.md)'s requirement stands: passing in one browser does not satisfy a
@@ -221,8 +221,8 @@ speed not cost the product its quality: "速くするのはいいけど、ちゃ
 none can be lost where the suite is cut finer.)*
 
 **Every run waits for one chain: `changes`, the hosts, the longest shard, the verdict.** Each link is made as short as
-costs next to no runner time, and what runs beside the chain is cut to end before it does. A run that had its runners took
-9.8 minutes that way before, and 62 runner minutes.
+costs next to no runner time, and what runs beside the chain is cut to end before it does. Eleven runs of 2026-12-25 took
+from 9.0 to 11.1 minutes that way before, 10.2 in the middle, and 63 runner minutes.
 
 - **Layer 3 is twelve shards in Chrome, each of about two and a half minutes of tests**: three for the React host, four for
   WebAssembly, five for the Server host. A shard costs some 40 seconds besides its tests, for the checkout, .NET and the
@@ -252,9 +252,15 @@ costs next to no runner time, and what runs beside the chain is cut to end befor
   the packages asks the registry for what it held an hour ago. A run turned red on each of these in the week of 2026-12-18
   and green when it was run again.
 
-**What it costs.** A run asks for seventeen of the organization's twenty runners at once, where it asked for ten. Two that
-start together therefore wait for each other, and the pair ends about when it did before. It is a run with nothing beside
-it that ends sooner, and section 8 is what makes room for one.
+**What it costs.** A run asks for seventeen of the organization's twenty runners at once, where it asked for ten, and for
+some ten runner minutes more. Two that start together therefore wait for each other, and the pair ends about when it did
+before. It is a run with nothing beside it that ends sooner, and section 8 is what makes room for one.
+
+**What it came to**, on the pull request that brought this section
+([run 51728067226](https://github.com/exgrid/ex-grid/actions/runs/51728067226)), whose runners were not quick ones: 7.2
+minutes for the chain, 2.4 of them the hosts and 4.7 the longest shard, with the slowest job beside it done after 6.1; and
+74 runner minutes, Edge aside. In Chrome it ran the tests that the run before it had run, by name: 998 against the React
+host and 808 against each Blazor host.
 
 ## What it came to
 

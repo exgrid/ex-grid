@@ -8,6 +8,9 @@
 //                                                above   the pull request whose run judges this one with its own
 //                                                waits   'true' where this run is green only once that one is
 //     node tools/scripts/judged-by.mjs wait    in the last job of a run that waits: until the stack's top is judged
+//     node tools/scripts/judged-by.mjs repeated    in the first job of a pull request's run: the commit up to which the
+//                                              spec files it changes have passed their repeats (ADR-0056), printed
+//                                              alone; nothing where there is none
 //
 // In the merge queue GitHub starts a run for every pull request of a stack, has five of them unfinished at a time, and
 // merges a pull request once its run and those of all in front of it are green. So the lowest of a stack waits for the
@@ -32,7 +35,10 @@ import { fileURLToPath } from 'node:url';
  * @property {() => Promise<Group[]>} groups those the queue has started a run for, and neither merged nor dropped
  * @property {(sha: string) => Promise<Run | null>} run what the queue started on a group's commit, null until it has
  * @property {(tree: string) => Promise<string | null>} judged the address of a run that judged the whole of a tree, and found it green
+ * @property {(branch: string) => Promise<string | null>} repeated the newest commit of a branch whose run on its pull request ended with the repeats passed
  */
+
+/** @typedef {{ name: string, conclusion: string | null }} Job */
 
 /**
  * The pull request that judges `number` in the queue: the one standing on it, where that was in the queue before the run
@@ -93,6 +99,42 @@ export async function lookAtPull(github, number, holds) {
 }
 
 /**
+ * The commit up to which the spec files a pull request changes have passed their repeats: the newest whose run saw that,
+ * of its own branch or, where it has none, of the nearest one it stands on that has; null where none has. A run that was
+ * replaced, or whose repeats failed, is no such run, so what it was to repeat is left to the next.
+ * @param {GitHub} github @param {number} number @returns {Promise<string | null>}
+ */
+export async function repeatedUpTo(github, number) {
+    const pulls = await github.pulls();
+    const seen = new Set();
+    let pull = pulls.find((other) => other.number === number);
+    while (pull !== undefined && !seen.has(pull)) {
+        seen.add(pull);
+        const { branch, base } = pull;
+        const sha = await github.repeated(branch);
+        if (sha !== null) return sha;
+        pull = base === 'main' ? undefined : pulls.find((other) => other.branch === base);
+    }
+    return null;
+}
+
+/** How ci.yml begins the names of the two jobs that `repeatsPassed` reads. */
+export const HOSTS = "Layer 3's hosts, published";
+export const REPEATS = 'Changed specs, three times';
+
+/**
+ * Whether a run's repeats passed, or it had nothing to repeat: they are then skipped with the hosts built. Skipped
+ * without the hosts, they were never asked for: the run failed before them, or left its judging to another.
+ * @param {Job[]} jobs
+ */
+export function repeatsPassed(jobs) {
+    const repeats = jobs.filter((job) => job.name.startsWith(REPEATS));
+    return repeats.length > 0
+        && repeats.every((job) => job.conclusion === 'success' || job.conclusion === 'skipped')
+        && jobs.some((job) => job.name.startsWith(HOSTS) && job.conclusion === 'success');
+}
+
+/**
  * Until the top of a group's stack is judged, and then its number and its run's address. Whatever keeps it from being
  * judged green throws: this group is then red, and GitHub takes the stack out of the queue.
  * @param {GitHub} github @param {Group} own @param {() => Promise<unknown>} pause @returns {Promise<{ number: number, url: string }>}
@@ -147,7 +189,7 @@ function gitHub(repository) {
             if (answer.error !== undefined) throw answer.error;
             if (answer.status === 0) return answer.stdout.split('\n').filter((line) => line !== '').map((line) => JSON.parse(line));
             if (attempt === 6) throw new Error(`GitHub does not answer ${path}: ${answer.stderr.trim()}`);
-            console.log(`${path}, asked again: ${answer.stderr.trim()}`);
+            console.error(`${path}, asked again: ${answer.stderr.trim()}`);
             await sleep(2 ** attempt * 1000);
         }
     };
@@ -174,6 +216,17 @@ function gitHub(repository) {
                 '.artifacts[] | select(.expired | not) | .workflow_run | select(.head_repository_id == .repository_id) | .id',
             );
             return run === undefined ? null : `https://github.com/${repository}/actions/runs/${run}`;
+        },
+        // The newest ten that ended by themselves: with none of them, more is repeated than need be, and never less.
+        repeated: async (branch) => {
+            const runs = await ask(
+                `actions/workflows/ci.yml/runs?event=pull_request&status=completed&branch=${encodeURIComponent(branch)}&per_page=50`,
+                '.workflow_runs[] | select(.head_repository.id == .repository.id and (.conclusion == "success" or .conclusion == "failure")) | {id, sha: .head_sha}',
+            );
+            for (const { id, sha } of runs.slice(0, 10)) {
+                if (repeatsPassed(await ask(`actions/runs/${id}/jobs?per_page=100`, '.jobs[] | {name, conclusion}'))) return sha;
+            }
+            return null;
         },
     };
 }
@@ -242,7 +295,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     } else if (command === 'wait' && group !== null) {
         const top = await waitForTop(github, group, pause);
         say(`Judged with #${top.number}, the top of this stack: [its run](${top.url}) is green.`);
+    } else if (command === 'repeated' && event === 'pull_request') {
+        const passed = await repeatedUpTo(github, Number(given('NUMBER')));
+        if (passed !== null) console.log(passed);
     } else {
-        throw new Error(`'${command}' is not 'look', nor 'wait' in the merge queue.`);
+        throw new Error(`'${command}' is not 'look', nor 'wait' in the merge queue, nor 'repeated' on a pull request.`);
     }
 }

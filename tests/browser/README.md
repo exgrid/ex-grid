@@ -463,12 +463,13 @@ own, so each boots the app once as a file does. A test that fails one time in fi
 one run in a few, on a branch that did not touch it. `retries` stays 0 (ADR-0026): a retry
 would make that failure invisible, not rare.
 
-CI does the same for each push to a pull request. Its `browser-repeat` jobs run the spec files
-that push changed, among those the pull request adds or changes, three times, against each host
-on Chrome and on Edge (ADR-0056, note of 2026-10-02). The push that opens a pull request takes
-all of them. They take the files themselves, not those that import a helper the push changed:
-the full run covers those, and a push that changes no spec file starts none of these jobs and says so in
-the summary of the `changes` job.
+CI does the same for a pull request. Its `browser-repeat` jobs run the spec files the pull request adds
+or changes three times, against each host on Chrome and on Edge, until each has passed that as it stands
+(ADR-0056 rule 4, notes of 2026-10-02 and 2026-12-25). A push repeats those that differ from the newest
+commit whose repeats passed, on its own branch or on the nearest one it stands on: a run that the next
+push replaced, or whose repeats were red, leaves its files to the next. They take the files themselves,
+not those that import a helper the pull request changed: the full run covers those. A push with nothing
+left to repeat starts none of these jobs, and says so in the summary of the `changes` job.
 
 ### Every repetition counted, and the daily hunt
 
