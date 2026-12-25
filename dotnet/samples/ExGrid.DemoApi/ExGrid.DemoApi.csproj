@@ -10,7 +10,7 @@
 
   <ItemGroup>
     <!-- SignalR's server is the framework's; SQLite is the one package (ADR-0069). -->
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup>
