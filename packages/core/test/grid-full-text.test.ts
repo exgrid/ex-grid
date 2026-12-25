@@ -152,6 +152,19 @@ describe('The whole text of what is cut (ADR-0859)', () => {
         expect(shown(root)).toBe(`${long} 2000`);
     });
 
+    it('FN-23: a text longer than its box can show is given to it in part and says so, never cut inside a character', async () => {
+        const pairs = `x${'\u{1f600}'.repeat(50_000)}`;
+        const note = ({ notional }: Trade): string => (notional === 3000 ? pairs : 'x'.repeat(notional === 2000 ? 100_000 : 4_000));
+        const grid = await mounted({ columns: [{ name: 'Note', type: 'text', value: note, width: 120 }] });
+        const { root } = grid;
+        await rest(grid, 10, 30);
+        expect(shown(root)).toBe('x'.repeat(4_000));
+        await rest(grid, 10, 60);
+        expect(shown(root)).toBe(`${'x'.repeat(4_000)}…`);
+        await rest(grid, 10, 80);
+        expect(shown(root)).toBe(`x${'\u{1f600}'.repeat(1_999)}…`);
+    });
+
     it('ADR-0859: nothing but a boolean is taken', () => {
         expect(() => mount<Trade>({ ...options, hideFullText: 'yes' as unknown as boolean })).toThrow('hideFullText');
         expect(() => mount<Trade>({ ...options, showEmptyMessage: 1 as unknown as boolean })).toThrow('showEmptyMessage');
