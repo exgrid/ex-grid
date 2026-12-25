@@ -3,7 +3,7 @@
 // a field of the grid's: what it brings about in the grid is a call the grid answers.
 
 import type { GridPasteIntent } from '../clipboard/paste-intent';
-import type { HeaderGroupToggle } from '../columns/header-groups';
+import type { ColumnRange } from '../columns/column-geometry';
 import type { EditDiscardReason, EditVerdict } from '../cells/edit-intent';
 import type { HeldInput, PendingCommit, GridTurn } from './pending-commit';
 import type { CellPosition, GridExtent } from '../selection/cell';
@@ -22,7 +22,6 @@ import type { RowPanelSlots } from './row-panel-slots';
 import type { CellBoxPx, VisualRect } from './menu-popover';
 import type { GridMarks } from './grid-marks';
 import type { ResolvedColumn } from './grid-column';
-import type { GroupPanelPlace } from './group-panel';
 import type { FormulaBar } from './formula-bar';
 import type { EntryContext } from './column-editor';
 import type { ReferenceOutlines } from './reference-outlines';
@@ -43,8 +42,13 @@ import type { ColumnMenu } from './column-menu';
 import type { PressedRows } from './pressed-rows';
 import type { MarkPresses } from './mark-presses';
 import type { RowButtons } from './row-buttons';
+import type { HeadingDrag } from './heading-drag';
 import type { WordedRefusal } from './grid-refusal';
 import type { GridFillIntent } from '../selection/fill-intent';
+import type { EdgeScroll } from './edge-scroll';
+import type { Grouping } from './grouping';
+import type { ToggledFocus } from './toggled-focus';
+import type { ReferenceDrag } from './reference-drag';
 
 /** What a commit under way says of itself as it is placed (ADR-0380 section 3). */
 export type PendingDetails<Row> =
@@ -91,6 +95,12 @@ export interface GridHost<Row> {
     readonly columnNames: readonly string[];
     /** The rows the last pass resolved to paint, or none before the first. */
     readonly visible: RowRange | undefined;
+    /** The rows of the result held over the scrolling rows now: the group rows under the header (ADR-0711). */
+    readonly heldRows: readonly number[];
+    /** Whether the rows are painted as Placeholders, during a fling (ADR-0004). */
+    readonly placeholderMode: boolean;
+    /** The columns painted between the pinned ones, or none where nothing is painted. */
+    readonly scrollable: ColumnRange | undefined;
     /** Whether a cell is away from the rows painted (ADR-0011), or under a pager from the page (ADR-0015). */
     cellAway(at: CellPosition, painted: RowRange): boolean;
     /** Whether an edit is open. */
@@ -98,6 +108,8 @@ export interface GridHost<Row> {
     /** Whether an edit may open on a cell now: its column Editable, its row in hand and answering yes (ADR-0035,
      * ADR-0520). */
     isEditableCell(at: CellPosition): boolean;
+    /** Whether a column takes an edit in a row, which the Window holds or the source named beyond it. */
+    editsIn(at: number, row: Row): boolean;
     /** Whether an edit of the cell is typed; a cell painted as a checkbox opens no editor (ADR-0850). */
     typesInto(at: CellPosition): boolean;
     /** Opens an edit on a cell, as it was reached: typed over or in its text, and in its cell, the Formula Bar or a
@@ -106,20 +118,30 @@ export interface GridHost<Row> {
     /** Tells the Consumer that an edit was asked for on a cell whose column is Editable and whose row answers no
      * (ADR-0650). */
     tellEditNotOpened(at: CellPosition): void;
+    /** Whether typing now is aimed at a Selection the rows or the source took away since it was painted: it is thrown
+     * away, and the Consumer hears so once (ADR-0142). */
+    discardedAim(): boolean;
     /** The edit that is open, or none. */
     readonly openEdit: OpenEdit<Row> | undefined;
     /** Whether an edit is away: opened among rows another set has replaced (ADR-0331 §5). */
     away(edit: OpenEdit<Row>): boolean;
     /** The open edit's text, over both the surfaces it is typed in (ADR-0051). */
     readonly editText: EditText<Row>;
+    /** Whether a cell's text, opened as `text`, is edited on lines (ADR-0879). */
+    editedOnLines(row: Row, given: ResolvedColumn<Row>, text: string): boolean;
     /** Point (ADR-0051): the outline an open edit's Reference is written by. */
     readonly point: Pointing<Row>;
     /** The References of the open edit's text, coloured and outlined (ADR-0057). */
     readonly referenceOutlines: ReferenceOutlines;
+    /** A Reference Outline dragged by its grips (ADR-0480). */
+    readonly referenceDrag: ReferenceDrag<Row>;
     /** The fill handle, and a Fill by touch. */
     readonly fillHandle: FillHandle<Row>;
     /** The row at a position, where the Window holds it or the source hands it as a Pinned Row, or none. */
     rowAt(row: number): { readonly row: Row } | undefined;
+    /** The row at a position of the result, in the Window or among the rows the source names beyond it (ADR-0440
+     * section 5): for the Formula Bar and an open edit, which may stand on a row not shown. */
+    heldRowAt(row: number): { readonly row: Row } | undefined;
     /** Where the Window holds the row with this key now, looked for first at `near`; none for a key met more than once,
      * which names no row (ADR-0140). */
     positionOfKey(key: RowKey, near: number): number | undefined;
@@ -134,6 +156,8 @@ export interface GridHost<Row> {
     rowNumbered(index: number): string;
     /** What the Row Heading at a position says; none where no headings stand (ADR-0050, item 1). */
     headingOf(index: number): string | undefined;
+    /** The style of a Row Heading's cell; none where no Row Headings stand. */
+    readonly rowHeadingStyle: string | undefined;
     /** The rows as painted, and the row a press on one acts on now (ADR-0142). */
     readonly pressedRows: PressedRows<Row>;
     /** Where the column of a name stands, or none where the grid shows no such column. */
@@ -209,18 +233,14 @@ export interface GridHost<Row> {
     columnUnderHeader(event: MouseEvent): number | undefined;
     /** The column whose own header is under a pointer on the header: none under a Header Group's rectangle (ADR-0032). */
     headerColumnAt(event: MouseEvent): number | undefined;
-    /** Whether the user may group by a column (ADR-0862): one with values to group by, unless it is declared otherwise. */
-    groupable(column: number): boolean;
-    /** Where a column let go over the Group Panel would go in it: nowhere outside it (ADR-0862). */
-    groupPlaceAt(target: EventTarget | null): GroupPanelPlace | undefined;
+    /** Whole columns and rows selected by their Headings, and the Size Tip (ADR-0050, ADR-0052). */
+    readonly headings: HeadingDrag<Row>;
     /** A column's width or place, dragged. */
     readonly columnDrag: ColumnDrag<Row>;
+    /** The Group Panel, and the columns the rows are grouped by (ADR-0862). */
+    readonly grouping: Grouping<Row>;
     /** A row's height, dragged or typed (ADR-0871). */
     readonly rowResize: RowResize<Row>;
-    /** Paints the Group Panel: a chip per column grouped by, and where one held over it would go (ADR-0862). */
-    paintGroupPanel(): void;
-    /** What the user asked to group by, said to the Consumer: nothing where it is nothing new (ADR-0862). */
-    groupBy(by: readonly string[] | undefined): void;
     /** The click that ends a gesture on the header is its tail, which has been answered: it sorts nothing. */
     consumeClick(): void;
     /** A press anywhere in the instance: it ends a handle the column's menu stood, unless it is on it (ADR-0700
@@ -228,12 +248,18 @@ export interface GridHost<Row> {
     contactAt(target: EventTarget | null): void;
     /** Whether a press on the grid was handed to what points at it from outside, and means nothing here (ADR-0058). */
     tookPress(): boolean;
+    /** Whether a press adds to the Selection or takes out of it (ADR-0012): Ctrl, or Meta where Meta is Command, and
+     * never with Shift. */
+    toggles(event: MouseEvent): boolean;
     /** Whether the grid is pointed at from outside now, when a press opens nothing of its own (ADR-0058). */
     pointedAtNow(): boolean;
     /** Whether an event is on what holds the keyboard with no edit open: the grid's own, never a control's inside it. */
     onGridKeyboard(target: EventTarget | null): boolean;
     /** Puts the keyboard where the grid holds it with no edit open (ADR-0080, ADR-0610). */
     takeKeyboard(): void;
+    /** The keyboard came to a field of the grid's own beside the rows, such as the Name Box or the Search Box: an open
+     * edit is committed in place, or, held by a Reject or a refusal, takes the keyboard back (ADR-0051, ADR-0034). */
+    fieldFocused(): void;
     /** Tab is the grid's again: the user has come back to it (ADR-0012). */
     keepTab(): void;
     /** Space on the Focus's cell: fires its action, checks its checkbox, enters its content or opens its edit
@@ -250,11 +276,8 @@ export interface GridHost<Row> {
     /** The row the drag under way began on, which alone it reads among the group rows held (ADR-0711); none while no
      * drag is. */
     readonly draggedFrom: number | undefined;
-    /** Scrolls the grid while a drag's pointer rests near an edge of the Viewport's readable box, by where it stands
-     * (ADR-0008). */
-    updateEdgeBand(viewportX: number, viewportY: number): void;
-    /** Ends that scrolling. */
-    stopEdgeTimer(): void;
+    /** The page scrolled while a drag's pointer rests at the grid's edge (ADR-0008). */
+    readonly edgeScroll: EdgeScroll<Row>;
     /** The Selection Handle where it is painted: the range it stands on, and the corner (ADR-0045, ADR-0700). */
     selectionHandle(): { readonly range: SelectionRange; readonly corner: SelectionHandleCorner } | undefined;
     /** The visual viewport, while something stands against it (ADR-0262). */
@@ -275,12 +298,8 @@ export interface GridHost<Row> {
     /** Drops the Selection where the positions it is written in no longer mean what they meant (ADR-0011): read before a
      * gesture starts from it. */
     reconcileSelection(): void;
-    /** The Focus a toggle or a move remembers for the columns push that answers it (ADR-0400 section 9, ADR-0581). The
-     * Selection is reconciled first. */
-    keepFocusFor(toggle: HeaderGroupToggle | { readonly moved: string }): void;
-    /** Remembers the Focus in a toggle's cell for the rows that answer the toggle (ADR-0710); given nothing, that no
-     * answer will come. */
-    keepFocusOnToggled(toggled: { readonly column: string; readonly index: number; readonly row: Row; readonly open: boolean } | undefined): void;
+    /** The Focus a toggle remembers for the columns or the rows that answer it (ADR-0011, ADR-0710). */
+    readonly toggledFocus: ToggledFocus<Row>;
     /** Why the Selection a write would be aimed at went, while nothing has taken its place (ADR-0011), or none. */
     readonly aimDropped: EditDiscardReason | undefined;
     /** Where the first key places the Focus while nothing is selected (ADR-0012): the first cell in view, or none. */
@@ -305,6 +324,9 @@ export interface GridHost<Row> {
     /** The next pass brings into view the end that moved of a range being extended, which may be larger than the
      * Viewport (ADR-0052). */
     revealReached(target: CellPosition, extending: SelectionRange | undefined): void;
+    /** Scrolls the model to these offsets, the slice resolved there, for the next pass to write with the rows it
+     * paints. Whether it moved. */
+    stepScroll(topPx: number, leftPx: number): boolean;
 
     // What the grid says and shows.
 
@@ -330,6 +352,9 @@ export interface GridHost<Row> {
     /** What follows an edit's text typed, or given back by its history: pointing ends, and the References and the
      * completion are asked again (ADR-0051, ADR-0057). */
     afterTyping(edit: OpenEdit<Row>): void;
+    /** The caret moved in a field the open edit is typed in: its history's run ends, and Point and the completion act
+     * where it stands (ADR-0051). */
+    readonly caretMoved: (event: Event) => void;
     /** The References are asked again of the edit's text as it now stands, where it changed (ADR-0057). */
     askReferences(): void;
     /** Shows or hides the coloured text over the surface the edit is typed in, as its text now stands (ADR-0057). */

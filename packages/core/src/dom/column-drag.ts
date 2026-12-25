@@ -17,9 +17,9 @@ import type { GridHost } from './grid-host';
 
 /** What a column's drag asks of the grid. */
 export type ColumnDragHost<Row> = Pick<GridHost<Row>,
-    'answer' | 'columnNamed' | 'columnUnderHeader' | 'consumeClick' | 'devicePixelRatio' | 'extent' | 'groupable'
-    | 'groupBy' | 'groupPlaceAt' | 'headerPx' | 'invalidate' | 'options' | 'paintGroupPanel' | 'reconcileSelection'
-    | 'root' | 'scrollLeftPx' | 'scrollTopPx' | 'selection' | 'spacer' | 'styles'>;
+    'answer' | 'columnNamed' | 'columnUnderHeader' | 'consumeClick' | 'devicePixelRatio' | 'extent' | 'grouping'
+    | 'headerPx' | 'invalidate' | 'options' | 'reconcileSelection' | 'root' | 'scrollLeftPx' | 'scrollTopPx'
+    | 'selection' | 'spacer' | 'styles'>;
 
 // A column handle standing (ADR-0700 section 10): what a drag of it does, the column it stands on by name, its element,
 // whether a drag of it is under way, and where that drag has taken it, in content space.
@@ -75,7 +75,7 @@ export class ColumnDrag<Row> {
             kind: 'reorder', names: this.#grid.options.columns.map(({ column: { name } }) => name),
             unitFirst: leaf ? column : grabbed.firstColumn, unitCount: leaf ? 1 : grabbed.memberCount,
             startClientX: event.clientX, startContentX: event.offsetX, reordering: false, boundary: undefined,
-            name: leaf && this.#grid.groupable(column) ? itemAt(this.#grid.options.columns, column).column.name : undefined, place: undefined,
+            name: leaf && this.#grid.grouping.groupable(column) ? itemAt(this.#grid.options.columns, column).column.name : undefined, place: undefined,
         });
     }
 
@@ -128,11 +128,11 @@ export class ColumnDrag<Row> {
             return;
         }
         // Over the Group Panel the column is grouped by, not moved (ADR-0862).
-        const place = this.#grid.options.grouping?.shown === true && gesture.name !== undefined ? this.#grid.groupPlaceAt(event.target) : undefined;
+        const place = this.#grid.options.grouping?.shown === true && gesture.name !== undefined ? this.#grid.grouping.placeAt(event.target) : undefined;
         if (gesture.kind === 'grouped') {
             if (gesture.place === place || (gesture.place === undefined && Math.abs(event.clientX - gesture.startClientX) <= dragThresholdPx)) return;
             this.#gesture = { ...gesture, place };
-            this.#grid.paintGroupPanel();
+            this.#grid.grouping.paint();
             return;
         }
         if (!this.#inOrder(gesture.names)) {
@@ -143,12 +143,12 @@ export class ColumnDrag<Row> {
             this.#line?.remove();
             this.#line = undefined;
             this.#gesture = { ...gesture, reordering: true, boundary: undefined, place };
-            this.#grid.paintGroupPanel();
+            this.#grid.grouping.paint();
             return;
         }
         if (gesture.place !== undefined) {
             this.#gesture = { ...gesture, place: undefined };
-            this.#grid.paintGroupPanel();
+            this.#grid.grouping.paint();
         }
         if (!gesture.reordering && Math.abs(event.clientX - gesture.startClientX) <= dragThresholdPx) return;
         const contentX = gesture.startContentX + (event.clientX - gesture.startClientX);
@@ -202,7 +202,7 @@ export class ColumnDrag<Row> {
         if (gesture.place !== undefined && gesture.name !== undefined) {
             this.#grid.consumeClick();
             const grouping = this.#grid.options.grouping;
-            if (grouping?.shown === true) this.#grid.groupBy(groupedWith(grouping.by, gesture.name, gesture.place));
+            if (grouping?.shown === true) this.#grid.grouping.ask(groupedWith(grouping.by, gesture.name, gesture.place));
             return;
         }
         // A chip let go outside the panel stays in it: its button takes it out.
@@ -230,7 +230,7 @@ export class ColumnDrag<Row> {
         const over = this.#gesture !== undefined && this.#gesture.kind !== 'resize' && this.#gesture.place !== undefined;
         this.#gesture = undefined;
         // The Group Panel shows no drop once nothing is held over it.
-        if (over) this.#grid.paintGroupPanel();
+        if (over) this.#grid.grouping.paint();
         this.#drops = undefined;
         this.#line?.remove();
         this.#line = undefined;

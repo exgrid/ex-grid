@@ -23,9 +23,9 @@ import type { DroppedAim } from './dropped-aim';
 /** What the buttons in the rows asks of the grid. */
 export type RowButtonsHost<Row> = Pick<GridHost<Row>,
     'answerRowCommand' | 'apply' | 'asOneStep' | 'cellBoxPx' | 'commitEdit' | 'extent' | 'invalidate' | 'isEditableCell'
-    | 'keepFocusOnToggled' | 'labelOf' | 'openEdit' | 'options' | 'pointedAtNow' | 'popovers' | 'pressedRows'
-    | 'reconcileSelection' | 'root' | 'rowAt' | 'sayRefusal' | 'scroller' | 'selection' | 'sequence' | 'source'
-    | 'startEdit' | 'takeKeyboard' | 'tellEditNotOpened'>;
+    | 'labelOf' | 'openEdit' | 'options' | 'pointedAtNow' | 'popovers' | 'pressedRows' | 'reconcileSelection' | 'root'
+    | 'rowAt' | 'sayRefusal' | 'scroller' | 'selection' | 'sequence' | 'source' | 'startEdit' | 'takeKeyboard'
+    | 'tellEditNotOpened' | 'toggledFocus'>;
 
 /** A press on an action's button, from its mousedown until its click (ADR-0142): what the button stood for
  * when it was pressed. */
@@ -132,7 +132,7 @@ export class RowButtons<Row> {
             const focus = this.#grid.selection.focus;
             if (focus === undefined || !sameCell(focus, cell)) this.#grid.apply(Selection.empty.click(cell, this.#grid.extent));
             // Asked for what it already is, as a second press on what the first has changed: no answer will come.
-            this.#grid.keepFocusOnToggled(toggles.isOpen(now.row) === opens ? undefined : { column, index: row, row: now.row, open: opens });
+            this.#grid.toggledFocus.keepOnRow(toggles.isOpen(now.row) === opens ? undefined : { column, index: row, row: now.row, open: opens });
         }
         toggles.heard(Object.freeze({ row: now.row, open: opens }));
     }

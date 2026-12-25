@@ -25,9 +25,9 @@ import type { GridHost } from './grid-host';
 /** What a column's menu asks of the grid. */
 export type ColumnMenuHost<Row> = Pick<GridHost<Row>,
     'answer' | 'answerInput' | 'apply' | 'columnDrag' | 'columnNamed' | 'commitEdit' | 'extent' | 'firstVisibleRow'
-    | 'fittedPx' | 'groupable' | 'groupBy' | 'ids' | 'invalidate' | 'keepFocusFor' | 'labelOf' | 'openColumnPanel'
-    | 'options' | 'pointedAtNow' | 'popovers' | 'reconcileSelection' | 'root' | 'sayRefusal' | 'selection' | 'source'
-    | 'state' | 'styles' | 'takeChromeFocus' | 'touch'>;
+    | 'fittedPx' | 'grouping' | 'ids' | 'invalidate' | 'labelOf' | 'openColumnPanel' | 'options' | 'pointedAtNow'
+    | 'popovers' | 'reconcileSelection' | 'root' | 'sayRefusal' | 'selection' | 'source' | 'state' | 'styles'
+    | 'takeChromeFocus' | 'toggledFocus' | 'touch'>;
 
 // The widest a typed width may be where a column's MaxWidth is less (ADR-0581): MaxWidth bounds what the grid
 // computes, not the user's width, so the form's bound is its own. 4,096 px is wider than any display the grid is
@@ -218,10 +218,10 @@ export class ColumnMenu<Row> {
             coreCommand(gridCommandIds.columnWidth, widths !== undefined, () => { this.#openWidth(name); }),
             // The Group Panel's drags without one (ADR-0862), on a grid that hears a grouping.
             ...(this.#grid.options.grouping === undefined ? [] : [this.#grid.options.grouping.by.includes(name)
-                ? coreCommand(gridCommandIds.ungroup, true, () => { this.#grid.groupBy(this.#grid.options.grouping?.by.filter(each => each !== name)); })
-                : coreCommand(gridCommandIds.groupBy, this.#grid.groupable(column), () => {
+                ? coreCommand(gridCommandIds.ungroup, true, () => { this.#grid.grouping.ask(this.#grid.options.grouping?.by.filter(each => each !== name)); })
+                : coreCommand(gridCommandIds.groupBy, this.#grid.grouping.groupable(column), () => {
                     const by = this.#grid.options.grouping?.by;
-                    this.#grid.groupBy(by === undefined || by.includes(name) ? undefined : [...by, name]);
+                    this.#grid.grouping.ask(by === undefined || by.includes(name) ? undefined : [...by, name]);
                 })]),
             ...this.#computedCommands(name, declared.computed),
             // Every column the Consumer could show, where it names them (ADR-0856).
@@ -257,7 +257,7 @@ export class ColumnMenu<Row> {
         // The Focus comes back on the moved column, on its row, once the order that answers the move is pushed, so a
         // second move, or anything else, starts where the user is (ADR-0581, as a toggle's does, ADR-0400 section 9).
         this.#grid.reconcileSelection();
-        this.#grid.keepFocusFor({ moved: name });
+        this.#grid.toggledFocus.keepForColumns({ moved: name });
         heard(reorderColumns({ names: this.#grid.options.columns.map(({ column: { name: named } }) => named), unitFirst: column, unitCount: 1, insertAt: boundary }));
     }
 

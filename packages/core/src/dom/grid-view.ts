@@ -22,10 +22,10 @@ import { filledWords } from '../chrome/filled-words';
 import { historyLabelIds } from '../chrome/history-words';
 import type { GridHistory, GridStepDirection, GridStepOutcome } from '../history/grid-history';
 import { placedCells, restoredCells, type GridRestored } from '../history/restored';
-import { searchWords, type GridFilter } from '../query/filter';
+import type { GridFilter } from '../query/filter';
 import { GridPasteIntent } from '../clipboard/paste-intent';
 import { ColumnGeometry, sameColumnRange, type ColumnRange } from '../columns/column-geometry';
-import type { HeaderGroup, HeaderGroupToggle } from '../columns/header-groups';
+import type { HeaderGroup } from '../columns/header-groups';
 import { hashesWhenOverflowing, decideOverflow, type OverflowDecision } from '../columns/overflow-rules';
 import { changeHighlightShowingUntil } from '../cells/change-highlight';
 import { entryFor, textFor } from '../cells/display-text';
@@ -50,12 +50,11 @@ import { rowMarkStyles } from '../paint/heading-mark-styles';
 import { rowClasses, type RowKind } from '../paint/row-classes';
 import { cell as cellPosition, sameCell, type CellPosition, type GridExtent } from '../selection/cell';
 import { markedRows, wholeRowRuns, runsHold } from '../selection/heading-marks';
-import { edgeBandRowsPerTick } from '../selection/edge-band';
 import { HeldSelection } from '../selection/held';
 import type { MergedRanges } from '../selection/merged-ranges';
 import {
-    bottomRow, fromCorners, rangeCellCount, rangeContains, rightColumn, sameRange as sameSelectionRange, selectionRange, spansEveryColumn,
-    spansEveryRow, type SelectionRange,
+    bottomRow, fromCorners, rangeCellCount, rangeContains, rightColumn, selectionRange, spansEveryColumn, spansEveryRow,
+    type SelectionRange,
 } from '../selection/range';
 import type { FillHandleCorner } from '../selection/fill-rules';
 import { selectionHandleAt, touchFillHandleAt, type SelectionHandleCorner } from '../selection/selection-handle';
@@ -63,7 +62,7 @@ import type { ReadableEdge } from '../paint/selection-styles';
 import { Selection } from '../selection/selection';
 import { nextSort } from '../query/sort';
 import type { GridSource, GridSourceState } from '../source/grid-source';
-import { filterSearching, filterWhere, filtersEqual, filterWith, searchesEqual, specsEqual, filterOf } from '../source/filters';
+import { filterSearching, filtersEqual, searchesEqual, specsEqual } from '../source/filters';
 import { InMemoryGridSource } from '../source/in-memory-source';
 import { distinctKeyOf, refuseRepeatedRow, refuseRepeatedRows } from '../source/distinct-rows';
 import { keyOf, type RowKey, type RowKeyOf } from '../source/row-key';
@@ -84,7 +83,7 @@ import { emptyLabelIds } from '../chrome/empty-words';
 import { ColumnStyles, layLine } from './column-styles';
 import { cellBox, editorAway, keyFieldBox, opensAnEdit } from './cell-editing';
 import { columnsResizedWith } from './column-gestures';
-import { fieldLines, fieldText, handOver, hasLines, oneLine, builtInEditor } from './editor-lines';
+import { fieldLines, fieldText, handOver, hasLines, builtInEditor } from './editor-lines';
 import { declaredWidthPxOf, isFirstOf, mergedClasses, mergedRowOf, type MergedPiece } from './merged-paint';
 import { noRepeats, RepeatedValues, type RepeatedCell, type RepeatedRow } from './repeated-values';
 import { ColumnPlaces, overhangsOf, type OverhangPiece } from './overhang';
@@ -95,25 +94,18 @@ import { lineCount } from '../columns/wrapped-text';
 import { editDialogStyle, fillBarStyle, type CellBoxPx, type VisualRect } from './menu-popover';
 import { ShownSlot, SlottedEditor, type CellEditorView, type GridLoadingIndicatorSlotContext } from './grid-chrome';
 import { GridMarks, rowMarkBox } from './grid-marks';
-import { headerOf, type GridColumn, type GridTemplate, type GridTemplateCell, type HeadingGap, type ResolvedColumn } from './grid-column';
+import {
+    headerOf, searchedColumnsOf, type GridColumn, type GridTemplate, type GridTemplateCell, type HeadingGap, type ResolvedColumn,
+} from './grid-column';
 import { moveByKey, movingKinds, type KeyReveal } from './key-moves';
 import { selectionLayers, type CellButtonPaint, type FillPaint, type LayerPiece, type SelectionLayers } from './selection-layers';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
 import { barElements, iconElement, markElement } from './cell-drawing';
 import { indentWithin, type CellPaint, type CellLayout, type GridCellButton, type GridVerticalAlign } from './cell-paint';
-import { GroupPanel, type GroupPanelPlace } from './group-panel';
 import { checkedHeaderButton, type GridHeaderBox, type GridHeaderButton, type GridHeaderPlace } from './header-button';
 import { EmptyMessage } from './empty-message';
-import { FilterRow, type FilterRowField } from './filter-row';
-import { FilterBuilderBand, FilterBuilderPanel } from './filter-builder';
-import { groupSummary, type FilterBuilderColumn } from '../chrome/filter-builder-model';
-import { filterBuilderLabelIds } from '../chrome/filter-builder-words';
-import { ColumnPanel } from './column-panel';
-import { columnPanelEntries } from '../chrome/column-panel-model';
-import { columnPanelLabelIds } from '../chrome/column-panel-words';
-import { conditionsOf, mapFilterSpecs, type FilterGroup } from '../query/filter-group';
-import { SearchBox } from './search-box';
-import { FormulaBar, type FormulaBarDeclarations, type FormulaBarHooks } from './formula-bar';
+import { conditionsOf, mapFilterSpecs } from '../query/filter-group';
+import { FormulaBar } from './formula-bar';
 import type { ColumnType } from '../query/columns';
 import { checkedAppearance, RowAppearances, type CellDrawing, type RowAppearance } from '../paint/row-appearances';
 import type { GridPopoverContext, GridPopoverPlace } from './consumer-popover';
@@ -163,6 +155,13 @@ import { PressedRows } from './pressed-rows';
 import { MarkPresses } from './mark-presses';
 import { RowButtons } from './row-buttons';
 import { HeldRowCommands } from './held-row-commands';
+import { ToggledFocus } from './toggled-focus';
+import { HeadingDrag } from './heading-drag';
+import { EdgeScroll } from './edge-scroll';
+import { BarEditing } from './bar-editing';
+import { FilterBands } from './filter-bands';
+import { Grouping } from './grouping';
+import { ChosenColumns } from './chosen-columns';
 
 /** Where the fill handle stands: the range it fills from and the corner it is drawn at (ADR-0050, item 5). */
 type FillHandleAt = { readonly range: SelectionRange; readonly corner: FillHandleCorner };
@@ -278,9 +277,6 @@ const dayTurnCheckMs = 600_000;
 const tallestProbePx = 33_554_432;
 const lowerProbesPx: readonly number[] = Object.freeze([16_777_216, 8_388_608, 4_194_304]);
 
-/** How often a drag held in an edge band scrolls a step (ADR-0008). */
-const edgeScrollTickMs = 50;
-
 /** The keys whose own keydown is no key of the grid's: they neither take nor end a release of Tab. */
 const modifierKeys: ReadonlySet<string> = new Set(['Control', 'Shift', 'Alt', 'Meta', 'AltGraph', 'CapsLock']);
 
@@ -392,33 +388,6 @@ interface OverhungCell {
     readonly of: number;
 }
 
-// The Focus a row's toggle remembers for the rows that answer it (ADR-0710): the row by its key, or by its position, and
-// the state asked for, which tells the answer from rows that moved for another reason.
-interface RowToggleFocus<Row> {
-    readonly column: string;
-    readonly row: number;
-    readonly key: RowKey | undefined;
-    readonly open: boolean;
-    /** The Selection the Focus stands in: any other gesture's, and the toggle keeps nothing. */
-    readonly selection: Selection;
-    readonly source: GridSource<Row>;
-    /** Whether the row was held under the header when it was pressed (ADR-0711). */
-    readonly held: boolean;
-}
-
-// The Focus a Header Group's toggle remembers (ADR-0011's section "A Header Group's toggle keeps the Focus"), or a
-// column menu's Move left or Move right (ADR-0581): what was notified, the toggle or the moved column's name, and the
-// row by its key, or by its position under the order it was taken in. Let go when anything else placed or dropped the
-// Focus first, which the Selection and the source it was taken under tell.
-interface ToggleFocus {
-    readonly toggle: HeaderGroupToggle | { readonly moved: string };
-    readonly selection: Selection;
-    readonly source: object;
-    readonly sequence: number;
-    readonly row: number;
-    readonly key: RowKey | undefined;
-}
-
 /** A Template cell's content as mounted (ADR-0020): its slot, what it was mounted with, and how to take it
  * away. `cell` is undefined while a pass owes it a mount. */
 interface MountedTemplate<Row> {
@@ -506,27 +475,6 @@ interface RowPanelEntry {
     readonly entered: () => void;
 }
 
-// What the Formula Bar last read of the Focus, and what it was read through (ADR-0051).
-interface BarReading<Row> {
-    readonly focus: CellPosition | undefined;
-    /** The Selection where it is one range, which the Name Box's words may name (ADR-0832). */
-    readonly range: SelectionRange | undefined;
-    readonly row: Row | undefined;
-    readonly declared: FormulaBarDeclarations<Row>;
-    readonly cellPaint: CellPaint<Row>;
-    readonly columns: readonly ResolvedColumn<Row>[];
-    readonly commandLabel: ((id: string) => string | undefined) | undefined;
-    readonly editHeard: unknown;
-    readonly placeholder: boolean;
-    readonly text: string;
-    readonly borrowed: boolean;
-    readonly lines: boolean;
-    readonly named: string;
-    readonly editable: boolean;
-    readonly nameBoxLabel: string;
-    readonly textLabel: string;
-}
-
 // A press on the editing dialog's button keeps the keyboard in the field, and the software keyboard up (ADR-0700).
 function keepKeyboard(event: Event): void {
     event.preventDefault();
@@ -559,11 +507,6 @@ interface Follow {
 interface ColumnsReveal {
     readonly first: number;
     readonly last: number;
-}
-
-// The columns a Search of the grid's own names (ADR-0852): those shown that a source may be asked about.
-function searchedColumnsOf<Row>(columns: readonly ResolvedColumn<Row>[]): readonly string[] {
-    return columns.filter(({ column }) => column.queryable !== false).map(({ column }) => column.name);
 }
 
 /** The rows the Heading Mark marks over the Row Headings, and the Selection and extent they were made for. */
@@ -741,8 +684,6 @@ export class GridView<Row> {
     #carried = 0;
     #imeKeyTold = false;
     readonly #editorPinned: HTMLElement;
-    // The Size Tip (ADR-0052, 2026-09-29), painted while a drag across Headings covers more than one column or row.
-    #sizeTip: HTMLElement | undefined;
     // The Chrome's loadingIndicator slot, at the root's foot while the Chrome has one (ADR-0390).
     readonly #loadingSlot: ShownSlot<GridLoadingIndicatorSlotContext>;
     // Whether the keyboard last came to the grid by a press, which a text field's :focus-visible cannot tell
@@ -827,21 +768,10 @@ export class GridView<Row> {
     #paintedRowMarks: readonly string[] = [];
     #visibleWidthPx = 0;
     #visibleHeightPx = 0;
-
-    // A Heading drag (ADR-0050 item 1, ADR-0012, 2026-09-29), a press on the header that is not yet a click
-    // or a drag, where the press was, and a click a gesture has already answered.
-    #headingDrag = false;
-    #headerPress: { readonly column: number; readonly extends: boolean; readonly toggles: boolean } | undefined;
-    #headingPress = { x: 0, y: 0, clientX: 0, clientY: 0 };
     #gestureConsumedClick = false;
-    // The Focus a Header Group's toggle remembers for the columns push that answers it (ADR-0400, ADR-0011's section on the
-    // toggle).
-    #toggleFocus: ToggleFocus | undefined;
     // The Row Panels' slots, and the row whose panel F6 asked the keyboard into, until the pass that paints it (ADR-0876).
     readonly #rowPanels: RowPanelSlots<Row>;
     #rowPanelFocusOwed: RowPanelEntry | undefined;
-    // The Focus a row's toggle remembers for the rows that answer it (ADR-0710).
-    #rowToggleFocus: RowToggleFocus<Row> | undefined;
     // The key an open edit follows, and the source it was told to (ADR-0440 section 5).
     #heldEditKey: { readonly source: GridSource<Row>; readonly key: RowKey } | undefined;
     // Whether the Consumer has heard that a stretched height has no parent height (ADR-0028).
@@ -853,19 +783,7 @@ export class GridView<Row> {
     #fontWatch: { readonly fonts: ReadonlyMap<string, HeardFont>; readonly stop: () => void } | undefined;
     // The Formula Bar's band (ADR-0051), made once and in the root while it is shown.
     readonly #bar: FormulaBar;
-    // The band that holds the columns the rows are grouped by (ADR-0862).
-    readonly #groupPanel: GroupPanel;
-    // The Search Box, its band on the root only while it is declared (ADR-0852).
-    readonly #searchBox: SearchBox;
-    readonly #builderBand: FilterBuilderBand;
-    // What the Column Panel that stands was opened on (ADR-0856): the choices, the columns and the pinned count.
-    #columnPanelOn: { readonly frame: HTMLElement; readonly on: string } | undefined;
-    // The Filter Row, in the scroll content only while it is declared, and the column whose field Tab owes the keyboard
-    // once the pass that reveals it has painted it (ADR-0853).
-    readonly #filterRow: FilterRow;
     readonly #empty = new EmptyMessage();
-    #filterFieldOwed: string | undefined;
-    #barRead: BarReading<Row> | undefined;
     readonly #appearances = new RowAppearances<Row>();
     // The wrapped columns' lines (ADR-0872), the source last told of them, and the heights in force where the rows it
     // fitted stand past what a grid can scroll.
@@ -901,8 +819,6 @@ export class GridView<Row> {
     #headingStates = new Map<number, HTMLElement>();
     readonly #headingStateElements = new WeakSet<ChildNode>();
     #rowMarkRuns: RowHeadingMarks | undefined;
-    // Which Headings a Heading drag runs along (ADR-0050, item 1).
-    #headingAxis: 'columns' | 'rows' = 'columns';
     // A Pending Commit (ADR-0380 section 3), and the stamps given so far. `#input` is the last input the root heard
     // ahead of everything in it: while its dispatch is under way, it is the gesture a commit made in its handler
     // waits with. `#retaking` carries that gesture from a verdict answered to the intent it raises.
@@ -929,10 +845,6 @@ export class GridView<Row> {
     #pressFocusing: LetThroughPress | undefined;
     // Those whose turn has not come, in their order.
     readonly #pressesWaiting: LetThroughPress[] = [];
-    // The edge band (ADR-0008): where the pointer stands in the Viewport's readable box and the step each
-    // tick takes, and an offset a step moved that the next pass writes.
-    #edge: { readonly x: number; readonly y: number; readonly rows: number; readonly stepXPx: number } | undefined;
-    #cancelEdgeTick: (() => void) | undefined;
     #scrollOwed = false;
     // The views this grid read (readView), each holding the grid's own Selection and the set of rows it was read of; the
     // one handed back to be shown when the grid takes the version it names, in place of the empty Selection a new
@@ -996,25 +908,34 @@ export class GridView<Row> {
             get extent() { return view.#extent; },
             get columnNames() { return view.#columnNames; },
             get visible() { return view.#visible; },
+            get heldRows() { return view.#heldRows; },
+            get placeholderMode() { return view.#placeholderMode; },
+            get scrollable() { return view.#scrollable; },
             cellAway: (at, painted) => view.#editorAway(at, painted),
             get editing() { return view.#edit !== undefined; },
             isEditableCell: at => view.#isEditableCell(at),
+            editsIn: (at, row) => view.#editsIn(at, row),
             typesInto: at => view.#typesInto(at),
             startEdit: (at, mode, opening, surface, onOwnText, framed) => { view.#startEdit(at, mode, opening, surface, onOwnText, framed); },
             tellEditNotOpened: at => { view.#tellEditNotOpened(at); },
+            discardedAim: () => view.#discardedAim(),
             get openEdit() { return view.#edit; },
             away: edit => view.#away(edit),
             get editText() { return view.#editText; },
+            editedOnLines: (row, given, text) => view.#editedOnLines(row, given, text),
             get point() { return view.#point; },
             get referenceOutlines() { return view.#referenceOutlines; },
+            get referenceDrag() { return view.#referenceDrag; },
             get fillHandle() { return view.#fillHandle; },
             rowAt: row => view.#rowAt(row),
+            heldRowAt: row => view.#heldRowAt(row),
             positionOfKey: (key, near) => view.#positionOfKey(key, near),
             rowOf: at => view.#rowOf(at),
             spanOf: at => view.#spanOf(at),
             rowNumberOf: index => view.#rowNumberOf(index),
             rowNumbered: index => view.#rowNumbered(index),
             headingOf: index => view.#headingOf(index),
+            get rowHeadingStyle() { return view.#rowHeadingStyle; },
             get pressedRows() { return view.#pressedRows; },
             columnNamed: name => view.#columnNamed(name),
             get rowMarks() { return view.#rowMarks; },
@@ -1050,18 +971,18 @@ export class GridView<Row> {
             inRowHeadings: event => view.#inRowHeadings(event),
             columnUnderHeader: event => view.#columnUnderHeader(event),
             headerColumnAt: event => view.#headerColumnAt(event),
-            groupable: column => view.#groupable(column),
-            groupPlaceAt: target => view.#groupPlaceAt(target),
+            get headings() { return view.#headings; },
             get columnDrag() { return view.#columnDrag; },
+            get grouping() { return view.#grouping; },
             get rowResize() { return view.#rowResize; },
-            paintGroupPanel: () => { view.#paintGroupPanel(); },
-            groupBy: by => { view.#groupBy(by); },
             consumeClick: () => { view.#consumeClick(); },
             contactAt: target => { view.#columnDrag.contactAt(target); },
             tookPress: () => view.#pointed.tookPress(),
+            toggles: event => view.#toggles(event),
             pointedAtNow: () => view.#pointed.now(),
             onGridKeyboard: target => view.#onGridKeyboard(target),
             takeKeyboard: () => { view.#takeKeyboard(); },
+            fieldFocused: () => { view.#fieldFocused(); },
             keepTab: () => { view.#keepTab(); },
             engage: () => { view.#engage(); },
             copyCommand: withHeaders => { view.#copies.command(withHeaders); },
@@ -1069,8 +990,7 @@ export class GridView<Row> {
             get dragging() { return view.#dragging; },
             get touch() { return view.#touch; },
             get draggedFrom() { return view.#draggedFrom; },
-            updateEdgeBand: (viewportX, viewportY) => { view.#updateEdgeBand(viewportX, viewportY); },
-            stopEdgeTimer: () => { view.#stopEdgeTimer(); },
+            get edgeScroll() { return view.#edgeScroll; },
             selectionHandle: () => view.#selectionHandle(),
             get visualViewport() { return view.#visualViewport; },
             hearVisualViewport: () => { view.#hearVisualViewport(); },
@@ -1079,8 +999,7 @@ export class GridView<Row> {
             selectionInView: ranges => view.#selectionInView(ranges),
             get held() { return view.#held; },
             reconcileSelection: () => { view.#reconcileSelection(); },
-            keepFocusFor: toggle => { view.#keepFocusFor(toggle); },
-            keepFocusOnToggled: toggled => { view.#keepFocusOnToggled(toggled); },
+            get toggledFocus() { return view.#toggledFocus; },
             get aimDropped() { return view.#aimDropped; },
             firstVisibleCell: () => view.#firstVisibleCell(),
             get firstVisibleColumn() { return view.#firstVisibleColumn; },
@@ -1091,6 +1010,7 @@ export class GridView<Row> {
             revealAndFollow: focus => { view.#revealAndFollow(focus); },
             revealColumns: (first, last) => { view.#revealColumns(first, last); },
             revealReached: (target, extending) => { view.#revealReached(target, extending); },
+            stepScroll: (topPx, leftPx) => view.#stepScroll(topPx, leftPx),
             labelOf: id => view.#labelOf(id),
             sayRefusal: words => { view.#live.sayRefusal(words); },
             refuse: (refusal, column, row) => { view.#live.refuse(refusal, column, row); },
@@ -1101,6 +1021,7 @@ export class GridView<Row> {
             standAtFoot: band => { view.#standAtFoot(band); },
             askSummaryAgain: () => { view.#statusLine.askSummaryAgain(); },
             afterTyping: edit => { view.#afterTyping(edit); },
+            get caretMoved() { return view.#onEditorCaret; },
             askReferences: () => { view.#askReferences(); },
             gateReferenceTexts: () => { view.#colouredText.gate(); },
             requestCompletion: (edit, listed, caret) => { view.#help.ask(edit, listed, caret); },
@@ -1213,6 +1134,20 @@ export class GridView<Row> {
     readonly #buttons = new RowButtons<Row>(this.#host);
     // The clicks on a row's buttons and checkboxes held behind earlier input (ADR-0240).
     readonly #heldCommands = new HeldRowCommands<Row>(this.#host);
+    // The Focus a toggle remembers for the columns or the rows that answer it (ADR-0011, ADR-0710).
+    readonly #toggledFocus = new ToggledFocus<Row>(this.#host);
+    // Whole columns and rows selected by their Headings, and the Size Tip (ADR-0050, ADR-0052).
+    readonly #headings = new HeadingDrag<Row>(this.#host);
+    // The page scrolled while a drag's pointer rests at the grid's edge (ADR-0008).
+    readonly #edgeScroll = new EdgeScroll<Row>(this.#host);
+    // What the Formula Bar shows of the Focus, and the edit typed in it (ADR-0051).
+    readonly #barEditing = new BarEditing<Row>(this.#host);
+    // The Search Box, the Filter Row and the conditions across columns (ADR-0852, ADR-0853, ADR-0855).
+    readonly #filterBands: FilterBands<Row>;
+    // The Group Panel, and the columns the rows are grouped by (ADR-0862).
+    readonly #grouping: Grouping<Row>;
+    // The Column Panel, where the user chooses the columns shown (ADR-0856).
+    readonly #chosenColumns = new ChosenColumns<Row>(this.#host);
 
     constructor(root: HTMLElement, options: GridOptions<Row>, reports: BrowserReports) {
         this.#root = root;
@@ -1311,58 +1246,15 @@ export class GridView<Row> {
         this.#rowPanels = new RowPanelSlots(doc);
         this.#pager = new Pager<Row>(this.#host);
         this.#statusLine = new StatusLine<Row>(this.#host);
-        this.#bar = new FormulaBar(doc, this.#barHooks, { text: undefined, nameBox: undefined });
-        this.#groupPanel = new GroupPanel(doc, {
-            pressed: (name, event) => {
-                if (this.#commitEdit()) this.#columnDrag.beginChip(name, event);
-            },
-            removed: name => { if (this.#commitEdit()) this.#groupBy(this.#options.grouping?.by.filter(each => each !== name)); },
-        });
+        this.#bar = new FormulaBar(doc, this.#barEditing.hooks, { text: undefined, nameBox: undefined });
+        this.#grouping = new Grouping<Row>(this.#host);
         // A caret moved in the bar's text, as in the editor's (ADR-0051), and the events the coloured text follows,
         // heard on the band whichever field stands in it.
-        this.#bar.band.addEventListener('keyup', this.#onBarCaret);
-        this.#bar.band.addEventListener('mouseup', this.#onBarCaret);
+        this.#bar.band.addEventListener('keyup', this.#barEditing.onCaret);
+        this.#bar.band.addEventListener('mouseup', this.#barEditing.onCaret);
         this.#bar.band.addEventListener('compositionend', this.#editText.onComposed);
         this.#colouredText.hear(this.#bar.band);
-        this.#filterRow = new FilterRow(doc, `${this.#ids}filters`, reports.clock, {
-            ask: (name, spec) => {
-                this.#source.setFilter(filterWith(this.#state.filter, name, spec));
-                this.#invalidate();
-            },
-            refused: sentence => { this.#live.sayRefusal(sentence); },
-            move: (name, step) => this.#moveFilterField(name, step),
-            toGrid: () => {
-                this.#takeKeyboard();
-                this.#answered += 1;
-                this.#invalidate();
-            },
-            menu: name => { if (!this.#options.hideColumnMenu) this.#columnMenu.toggle(name); },
-            waited: () => { this.#lookSettled(); },
-            focused: () => { this.#onNameBoxFocused(); },
-        });
-        this.#searchBox = new SearchBox(doc, reports.clock, {
-            ask: text => { this.search(text); },
-            toGrid: () => {
-                this.#takeKeyboard();
-                this.#answered += 1;
-                this.#invalidate();
-            },
-            waited: () => { this.#lookSettled(); },
-            focused: () => { this.#onNameBoxFocused(); },
-        });
-        this.#builderBand = new FilterBuilderBand(doc, `${this.#ids}conditions`, {
-            open: () => { this.#toggleFilterBuilder(); },
-            clear: () => {
-                this.#setWhere(undefined);
-                this.#takeKeyboard();
-            },
-            toGrid: () => {
-                this.#takeKeyboard();
-                this.#answered += 1;
-                this.#invalidate();
-            },
-            focused: () => { this.#onNameBoxFocused(); },
-        });
+        this.#filterBands = new FilterBands<Row>(this.#host);
         this.#spacer.append(this.#table, this.#header.element, this.#viewport);
         this.#scroller.append(this.#spacer);
         const probe = element('div', { class: 'ex-ceiling-probe', 'aria-hidden': 'true' });
@@ -1724,7 +1616,7 @@ export class GridView<Row> {
         this.#cancelFollow?.();
         this.#cancelDayTurn?.();
         this.#repaint?.cancel();
-        this.#stopEdgeTimer();
+        this.#edgeScroll.stop();
         this.#stopHighlightTimer();
         this.#copies.giveUp();
         this.#writeKeys.abandon();
@@ -1775,9 +1667,7 @@ export class GridView<Row> {
         this.#message.dispose();
         this.#loadingSlot.hide();
         this.#bar.dispose();
-        this.#searchBox.dispose();
-        this.#builderBand.element.remove();
-        this.#filterRow.dispose();
+        this.#filterBands.dispose();
         // Every Template cell's content is taken away with the grid (ADR-0020).
         for (const byColumn of this.#templates.values()) {
             for (const mounted of byColumn.values()) this.#unmount(mounted);
@@ -1818,7 +1708,7 @@ export class GridView<Row> {
         const { filter } = source.snapshot();
         const search = filter?.search;
         const shown = searchedColumnsOf(taken.columns);
-        if (search === undefined || shown.length === 0 || !searchesEqual(search, { ...search, columns: this.#searchedColumns })) return;
+        if (search === undefined || shown.length === 0 || !searchesEqual(search, { ...search, columns: this.#filterBands.searched })) return;
         const next = { ...search, columns: shown };
         if (!searchesEqual(search, next)) source.setFilter(filterSearching(filter, next));
     }
@@ -1907,11 +1797,7 @@ export class GridView<Row> {
         if (taken.onRowHeightChanged === undefined) this.#rowResize.end();
         this.#lineKey = taken.lineFont?.key;
         this.#watchFonts(this.#heardFonts(taken));
-        // A toggle or a move no longer heard remembers no Focus for an answer that will not come.
-        const kept = this.#toggleFocus;
-        if (kept !== undefined && ('moved' in kept.toggle ? taken.onColumnOrderChanged : taken.onHeaderGroupToggled) === undefined) {
-            this.#toggleFocus = undefined;
-        }
+        this.#toggledFocus.forgetUnheard(taken);
         // A Placeholder wears its position's heading, and is painted again with new labels.
         if (taken.rowHeadings !== was?.rowHeadings || taken.rowHeadingGaps !== was?.rowHeadingGaps) this.#placeholders = new Map();
         if (taken.summaryFigures !== was?.summaryFigures) this.#statusLine.figuresHandedBack();
@@ -1919,9 +1805,7 @@ export class GridView<Row> {
         if (taken.completeEditorText === undefined && was?.completeEditorText !== undefined) this.#help.close();
         this.#pointed.bind(taken.pointedAt);
         this.#find.reviewPanel();
-        // A Column Panel answers for the columns it was opened on: over others it closes, as a Cancel (ADR-0856).
-        const columnPanel = this.#standingColumnPanel;
-        if (columnPanel !== undefined && columnPanel.on !== this.#columnPanelSubject()) this.#popovers.close(true);
+        this.#chosenColumns.review();
         this.#renewPeriods();
         this.#fitRows(source, taken);
     }
@@ -2174,7 +2058,7 @@ export class GridView<Row> {
     // holds no row waits on the browser to grow the box, which nothing the grid does brings, so it is not owed.
     #lookSettled(): void {
         this.#showSettled(!this.#passOwed && this.#cancelSettle === undefined && !this.#live.owes
-            && this.#cancelBoxTold === undefined && !this.#searchBox.waiting && !this.#filterRow.waiting && this.#filterFieldOwed === undefined
+            && this.#cancelBoxTold === undefined && !this.#filterBands.waits
             && this.#repaint === undefined
             && (this.#followArmed === undefined || this.#visible === undefined)
             && this.#cancelFollow === undefined
@@ -2228,11 +2112,7 @@ export class GridView<Row> {
     // The bands above the header: the Formula Bar's, the Search Box's under it (ADR-0051, ADR-0852), and last the Group
     // Panel's (ADR-0862), where a header is dragged to with nothing between.
     get #barPx(): number {
-        return this.#groupPanelTopPx + (this.#options.grouping?.shown === true ? this.#options.metrics.headerHeightPx : 0);
-    }
-
-    get #groupPanelTopPx(): number {
-        return this.#formulaBarPx + (this.#options.showSearchBox || this.#options.showFilterBuilder ? this.#options.metrics.headerHeightPx : 0);
+        return this.#grouping.topPx + (this.#options.grouping?.shown === true ? this.#options.metrics.headerHeightPx : 0);
     }
 
     // A popover's place below those bands: its `top` is the root's padding box's, which the first of them starts
@@ -2610,24 +2490,10 @@ export class GridView<Row> {
         const names = this.#options.columns.map(({ column }) => column.name);
         const columnsMoved = !sameItems(names, this.#columnNames);
         const was = this.#held.selection;
-        // A toggle's Focus is let go once anything else has placed or dropped the Focus, or the source is another.
-        let toggled = this.#toggleFocus;
-        if (toggled !== undefined && (toggled.selection !== was || toggled.source !== this.#source)) {
-            toggled = undefined;
-            this.#toggleFocus = undefined;
-        }
+        this.#toggledFocus.review(was);
         this.#held = columnsMoved ? HeldSelection.empty(version) : this.#held.under(version);
-        if (columnsMoved && toggled !== undefined) {
-            // The first columns push after a toggle answers it, whatever it shows: only the Focus it remembered comes
-            // back, by name, never the Selection (ADR-0011, ADR-0400 section 9).
-            this.#toggleFocus = undefined;
-            const kept = this.#focusAfterToggle(toggled, names);
-            if (kept !== undefined) {
-                this.#held = HeldSelection.of(version, Selection.empty.click(kept, this.#extent));
-                this.#reveal(kept);
-            }
-        }
-        if (!columnsMoved) this.#keepToggledRow(version);
+        const kept = columnsMoved ? this.#toggledFocus.afterColumns(names) : this.#toggledFocus.afterRows();
+        if (kept !== undefined) this.#held = HeldSelection.of(version, Selection.empty.click(kept, this.#extent));
         // A view handed ahead is taken with the version it names, so the Selection and the version arrive together
         // and nothing between them meets an empty one (ADR-0331). One that does not fit the rows shown is not.
         const ahead = this.#viewAhead;
@@ -2680,63 +2546,6 @@ export class GridView<Row> {
         this.#copies.reviewOutline();
     }
 
-    // Where a toggle's Focus stands in the columns that answered it (ADR-0011, ADR-0400 section 9): in its column by
-    // name, or the group's first member, on its row by Row Key, or by position while the order it was taken in holds.
-    #focusAfterToggle(toggled: ToggleFocus, names: readonly string[]): CellPosition | undefined {
-        const { toggle } = toggled;
-        // A moved column is found by its name, wherever the order the Consumer pushed put it (ADR-0581).
-        const found = 'moved' in toggle ? names.indexOf(toggle.moved) : this.#options.headerLayout.focusColumnAfter(toggle, names);
-        const column = found === -1 ? undefined : found;
-        if (column === undefined) return undefined;
-        // A row the Window did not hold when the toggle was taken has no key, and one whose key the Window no longer
-        // holds is not found by it: either is still its position while the order it was taken in holds.
-        const byKey = toggled.key === undefined ? undefined : this.#positionOfKey(toggled.key, toggled.row);
-        const row = byKey !== undefined ? byKey : this.#sequence() === toggled.sequence ? toggled.row : undefined;
-        return row === undefined || row >= this.#totalRows ? undefined : cellPosition(row, column);
-    }
-
-    // The Focus a row's toggle remembers for the rows that answer it (ADR-0710), standing in the toggle's cell now: the
-    // row by its key where the source keys its rows. None where no answer will come.
-    #keepFocusOnToggled(toggled: { readonly column: string; readonly index: number; readonly row: Row; readonly open: boolean } | undefined): void {
-        const rowKey = this.#source.rowKey;
-        this.#rowToggleFocus = toggled === undefined ? undefined : {
-            column: toggled.column, row: toggled.index, open: toggled.open, selection: this.#held.selection, source: this.#source,
-            held: this.#heldRows.includes(toggled.index), key: rowKey === undefined ? undefined : keyOf(rowKey, toggled.row, 'The row a toggle was pressed on'),
-        };
-    }
-
-    // The Focus a row's toggle keeps through the rows that answer it (ADR-0710, ADR-0011). The rows below a toggled row
-    // come and go; the row itself stays, found by its Row Key, or by its position where the source has none. Rows that
-    // move for another reason first drop the Selection as they always do, and the Focus comes back with the answer, so
-    // what is left does not depend on which came first.
-    #keepToggledRow(version: number): void {
-        const toggled = this.#rowToggleFocus;
-        const held = this.#held.selection;
-        if (toggled === undefined) return;
-        const stands = held === toggled.selection;
-        // Another gesture has placed the Focus since, or the source is another.
-        if ((!stands && !held.isEmpty) || toggled.source !== this.#source) {
-            this.#rowToggleFocus = undefined;
-            return;
-        }
-        const column = this.#options.columns.findIndex(each => each.column.name === toggled.column);
-        const at = toggled.key === undefined ? toggled.row : this.#positionOfKey(toggled.key, toggled.row);
-        const found = at === undefined ? undefined : this.#rowAt(at);
-        if (column === -1 || at === undefined || found === undefined || this.#options.rowToggle?.isOpen(found.row) !== toggled.open) {
-            this.#rowToggleFocus = { ...toggled, selection: held };
-            return;
-        }
-        // Answered: whatever moves the rows next is another matter, and drops the Selection as ever.
-        this.#rowToggleFocus = undefined;
-        // Pressed where it was held under the header, its rows scrolled past: closed, it stands where the page has left
-        // it, so the page goes to it (ADR-0711).
-        if (toggled.held) {
-            this.#reveal(cellPosition(at, column));
-        }
-        if (stands && !held.isEmpty) return;
-        this.#held = HeldSelection.of(version, Selection.empty.click(cellPosition(at, column), this.#extent));
-    }
-
     // A Header Group's toggle pressed, or its key typed, in its turn (ADR-0400 sections 1 and 5): the opposite of what
     // the group shows now is notified, and the Focus remembered for the push that answers it. Nothing on screen changes.
     #toggleGroup(group: HeaderGroup): void {
@@ -2744,25 +2553,8 @@ export class GridView<Row> {
         this.#reconcileSelection();
         const { focus } = this.#held.selection;
         const toggle = group.toggled(focus === undefined ? undefined : itemAt(this.#options.columns, focus.column).column.name);
-        this.#keepFocusFor(toggle);
+        this.#toggledFocus.keepForColumns(toggle);
         heard(toggle);
-    }
-
-    // The Focus a toggle or a move remembers for the columns push that answers it: the Focus's row, by its key where the
-    // source keys its rows; none where there is no Focus. The Selection must be reconciled first.
-    #keepFocusFor(toggle: ToggleFocus['toggle']): void {
-        const selection = this.#held.selection;
-        const { focus } = selection;
-        if (focus === undefined) {
-            this.#toggleFocus = undefined;
-            return;
-        }
-        const rowKey = this.#source.rowKey;
-        const held = this.#rowAt(focus.row);
-        this.#toggleFocus = {
-            toggle, selection, source: this.#source, sequence: this.#sequence(), row: focus.row,
-            key: rowKey === undefined || held === undefined ? undefined : keyOf(rowKey, held.row, 'The row a toggle kept the Focus on'),
-        };
     }
 
     // Takes a gesture's Selection; whether it changed anything.
@@ -3023,7 +2815,7 @@ export class GridView<Row> {
         // Ctrl+F and Ctrl+H on the grid, or anywhere in a popover of its own, its fields included: the find panel
         // takes the popover's place, and the browser's own find, which sees only the painted rows, stays shut. Taken
         // on every grid, and refused where nothing can search (ADR-0055, ADR-0332 §2).
-        if (onGrid || inPopover || event.target === this.#searchBox.field || event.target === this.#builderBand.button || this.#filterRow.owns(event.target)) {
+        if (onGrid || inPopover || this.#filterBands.owns(event.target)) {
             const { kind } = resolveKey(press);
             if (kind === 'find' || kind === 'replace') {
                 this.#taken(event);
@@ -3454,7 +3246,7 @@ export class GridView<Row> {
         const at = grip === undefined ? this.#cellUnder(event) : this.#referenceDrag.cellAt(event, grip);
         if (at === undefined) return;
         if (grip === undefined && this.#inRowHeadings(event)) {
-            this.#pressRowHeading(event, at.row);
+            this.#headings.pressRow(event, at.row);
             return;
         }
         this.#answered += 1;
@@ -3482,7 +3274,7 @@ export class GridView<Row> {
             return;
         }
         // A press is a new gesture: a Heading gesture whose release was not heard is over.
-        this.#forgetHeadingDrag();
+        this.#headings.forget();
         // A press on the grid ends a release of Tab: the user has come back to it (ADR-0012).
         this.#tabReleased = false;
         if (grabbed !== undefined && this.#fillHandle.start(grabbed)) return;
@@ -3504,9 +3296,8 @@ export class GridView<Row> {
             return;
         }
         // A Heading drag over the header or the cells: only the pointer's column counts (ADR-0050).
-        if (this.#headingDrag) {
-            if (!this.#headingHears(event)) return;
-            this.#moveHeadingDrag(event);
+        if (this.#headings.along !== undefined) {
+            if (this.#headings.hears(event)) this.#headings.move(event);
             return;
         }
         if (this.#pointed.takesMove(event)) return;
@@ -3517,7 +3308,7 @@ export class GridView<Row> {
         if (this.#referenceDrag.dragging) {
             this.#referenceDrag.move(at);
             const gripY = this.#viewportYOf(event);
-            if (gripY !== undefined) this.#updateEdgeBand(event.offsetX - this.#scrollLeftPx, gripY);
+            if (gripY !== undefined) this.#edgeScroll.pointerAt(event.offsetX - this.#scrollLeftPx, gripY);
             return;
         }
         if (this.#point.dragging) {
@@ -3526,7 +3317,7 @@ export class GridView<Row> {
         }
         if (this.#fillHandle.dragging ? this.#fillHandle.move(at) : this.#apply(this.#held.selection.extendTo(at, this.#extent))) this.#invalidate();
         const y = this.#viewportYOf(event);
-        if (y !== undefined) this.#updateEdgeBand(event.offsetX - this.#scrollLeftPx, y);
+        if (y !== undefined) this.#edgeScroll.pointerAt(event.offsetX - this.#scrollLeftPx, y);
     };
 
     // A release on the rows is an input answered too, wherever its press was, as the C# core counts it
@@ -3545,7 +3336,7 @@ export class GridView<Row> {
     readonly #onDragEnd = (event: MouseEvent): void => {
         // Where a Heading drag is released counts as a move: a fast release reaches another column without
         // a move between (ADR-0050, item 1; ADR-0012).
-        if (this.#headingDrag && this.#headingHears(event)) this.#moveHeadingDrag(event);
+        if (this.#headings.along !== undefined && this.#headings.hears(event)) this.#headings.move(event);
         // A grip drag's release counts as a move: a fast one reaches its cell with no move between (ADR-0480, section 8).
         if (this.#referenceDrag.dragging && event.target === this.#viewport) {
             const at = this.#cellUnder(event);
@@ -3559,16 +3350,10 @@ export class GridView<Row> {
         this.#setDragging(false);
     };
 
-    // Whether a Heading drag takes this move or release: the Column Headings are what one over the header band is
-    // over, so a Row Heading drag learns nothing there, as the C# core refuses it (ADR-0050, item 1).
-    #headingHears(event: MouseEvent): boolean {
-        return this.#headingAxis !== 'rows' || !(isA(event.target, 'Node') && this.#header.element.contains(event.target));
-    }
-
     // The pointer left the grid: the edge band stops, since outside it no event would contradict a running
     // timer. The drag stands, and the next move without the button ends it (ADR-0008).
     readonly #onLeave = (): void => {
-        this.#stopEdgeTimer();
+        this.#edgeScroll.stop();
     };
 
     // The hover band (ADR-0029): the pointer moving onto another row moves it, by the same arithmetic a press
@@ -5327,12 +5112,6 @@ export class GridView<Row> {
         this.#invalidate();
     }
 
-    // The field's own keys or a press inside its text may have moved its caret.
-    // A caret moved in the bar's text field, heard on its band: the Name Box beside it is no surface of the edit.
-    readonly #onBarCaret = (event: Event): void => {
-        if (event.target === this.#bar.text) this.#onEditorCaret(event);
-    };
-
     readonly #onEditorCaret = (event: Event): void => {
         const edit = this.#edit;
         if (edit === undefined) return;
@@ -5533,16 +5312,6 @@ export class GridView<Row> {
         field?.select();
     }
 
-    // What the bar hears, handed to each bar made.
-    readonly #barHooks: FormulaBarHooks = {
-        textTyped: (text, inputType) => { this.#onBarTyped(text, inputType); },
-        textInputAsked: inputType => this.#onBarInputAsked(inputType),
-        textFocused: () => { this.#onBarFocused(); },
-        nameBoxEntered: typed => { this.#onNameBoxEntered(typed); },
-        nameBoxLeft: () => { this.#onNameBoxLeft(); },
-        nameBoxFocused: () => { this.#onNameBoxFocused(); },
-    };
-
     // The field an open edit is typed in: the bar's text where it was typed there and the field stands, else the
     // cell's editor.
     #editSurface(edit: OpenEdit<Row>): HTMLElement {
@@ -5554,68 +5323,7 @@ export class GridView<Row> {
     // the keyboard while the user types in them: a hand-back leaves it there (ADR-0021, widened 2026-09-28).
     #onOwnField(): boolean {
         const active = this.#root.ownerDocument.activeElement;
-        return active !== null && (active === this.#bar.text || active === this.#bar.nameBox || active === this.#searchBox.field || active === this.#builderBand.button || this.#filterRow.owns(active));
-    }
-
-    // A press or a key into the bar's text opens an edit on the Focus there, in Caret, its caret where the press
-    // put it; an edit standing in the cell moves to the bar, in Caret (ADR-0051).
-    readonly #onBarFocused = (): void => {
-        const edit = this.#edit;
-        if (edit !== undefined) {
-            // Only a move from the cell is a new surface; the grid giving the bar its keyboard back keeps the mode
-            // the user chose there with F2.
-            if (edit.surface !== 'bar') {
-                edit.surface = 'bar';
-                edit.mode = 'caret';
-                edit.slot?.review();
-                // The outline goes with the move, and its Reference stays written (ADR-0051).
-                if (this.#point.end()) this.#invalidate();
-                this.#point.tell();
-            }
-            return;
-        }
-        // The bar holds the keyboard now: a menu standing closes without taking it back (ADR-0050, item 16).
-        this.#popovers.close(false);
-        this.#reconcileSelection();
-        if (this.#discardedAim()) return;
-        const focus = this.#held.selection.focus;
-        const held = focus === undefined ? undefined : this.#heldRowAt(focus.row);
-        if (focus === undefined || held === undefined || !this.#editsIn(focus.column, held.row) || !this.#typesInto(focus) || !this.#bar.editable) return;
-        this.#startEdit(focus, 'caret', this.#openingTextAt(focus), 'bar', true);
-    };
-
-    // Typed in the bar: the one uncommitted text, shown over the cell as well (ADR-0051).
-    readonly #onBarTyped = (typed: string, inputType: string): void => {
-        if (this.#edit === undefined) this.#onBarFocused();
-        const edit = this.#edit;
-        // No edit could open, though the last pass left the field writable (the column, the Selection or the rows
-        // moved since): what was typed goes, and the next pass shows the Focus's text again, as the C# core does.
-        if (edit === undefined) {
-            this.#invalidate();
-            return;
-        }
-        // A paste of lines, which a text area takes, is typed in one line where the cell's own field takes one (ADR-0879).
-        // A Chrome's `input` shows its breaks as spaces, and they are kept.
-        const field = this.#bar.text;
-        const text = !edit.lines ? oneLine(typed) : field === undefined ? typed : fieldText(field, this.#editText.of(edit));
-        if (text !== typed && field !== undefined) {
-            const { selectionStart, selectionEnd } = field;
-            this.#bar.showText(text);
-            field.setSelectionRange(selectionStart, selectionEnd);
-        }
-        this.#editText.put(edit, text);
-        // Typed in the bar, a step of the edit's history as typing in the cell is; an undo there is the history's own.
-        if (!isHistoryInput(inputType)) edit.history.typed(inputType, this.#editText.state(edit, this.#bar.text));
-        this.#afterTyping(edit);
-    };
-
-    // An input about to be made in the bar's text: an undo or a redo of the edit open is the edit's history's, and the
-    // bar's own is not made.
-    #onBarInputAsked(inputType: string): boolean {
-        const edit = this.#edit;
-        if (!isHistoryInput(inputType) || edit === undefined) return false;
-        this.#editText.walk(edit, inputType === 'historyRedo');
-        return true;
+        return active !== null && (active === this.#bar.text || active === this.#bar.nameBox || this.#filterBands.owns(active));
     }
 
     // What follows the edit's text typed or given back by its history: Point ends, the References are asked again,
@@ -5646,117 +5354,15 @@ export class GridView<Row> {
         if (edit !== undefined) edit.surface = 'cell';
     };
 
-    // A press into the Name Box, or into the Search Box, commits an edit standing, in place, as Excel's does; one a Reject or a refusal holds
-    // takes the keyboard back to where it was typed (ADR-0051, ADR-0034).
-    readonly #onNameBoxFocused = (): void => {
+    // The keyboard came to a field of the grid's own beside the rows, such as the Name Box or the Search Box: an edit standing
+    // is committed in place, as Excel's is; one a Reject or a refusal holds takes the keyboard back to where it was typed
+    // (ADR-0051, ADR-0034).
+    #fieldFocused(): void {
         const edit = this.#edit;
         // A commit pending lands in place too, the keyboard left where the user put it (ADR-0380).
         if (edit === undefined || this.#commitEdit(false) || this.#pending?.edit === edit) return;
         const surface = this.#editSurface(edit);
         if (surface.isConnected) surface.focus({ preventScroll: true });
-    };
-
-    // Enter in the Name Box: the keyboard is the grid's again, and the Consumer resolves what was typed and places
-    // the Selection (ADR-0051; ADR-0050, item 4).
-    readonly #onNameBoxEntered = (typed: string): void => {
-        this.#takeKeyboard();
-        this.#answered += 1;
-        this.#invalidate();
-        this.#options.formulaBar.onNameBoxEntered?.(typed);
-    };
-
-    // Escape in the Name Box: what was typed goes, and the keyboard is the grid's again.
-    readonly #onNameBoxLeft = (): void => {
-        this.#takeKeyboard();
-        this.#answered += 1;
-        this.#invalidate();
-    };
-
-    // The bar shows the Focus: the Name Box names it in the Consumer's words, and the text field holds the text an
-    // edit would open on, the Entry on a Sheet, or, while an edit stands, its uncommitted text (ADR-0051). A cell
-    // whose own text is empty may show the Consumer's borrowed text, dimmed and read only (ADR-0125).
-    #paintFormulaBar(): void {
-        const declared = this.#options.formulaBar;
-        const bar = this.#bar;
-        if (!declared.shown) {
-            // A band taken away while it holds the keyboard hands it back first: to the editor, where an edit was
-            // typed in the bar, or to the grid, so the next key is not the page's.
-            if (bar.band.contains(this.#root.ownerDocument.activeElement)) {
-                const edit = this.#edit;
-                if (edit !== undefined) {
-                    edit.surface = 'cell';
-                    (this.#editText.field(edit) ?? edit.element).focus({ preventScroll: true });
-                } else {
-                    this.#takeKeyboard();
-                }
-            }
-            bar.band.remove();
-            // A Chrome's fields go with the band, and are drawn again when it shows.
-            bar.hide();
-            return;
-        }
-        // A field the Consumer's Chrome now draws by another mount function is made again, though not while it is in
-        // use, holding the keyboard or an edit typed there: its contents stand until a pass where it is not (ADR-0390).
-        const doc = this.#root.ownerDocument;
-        bar.adopt({ text: this.#options.chrome?.formulaBarText, nameBox: this.#options.chrome?.nameBox },
-            box => box.contains(doc.activeElement) || (box.classList.contains('ex-formula-bar-text') && this.#edit?.surface === 'bar'));
-        if (bar.band.parentNode !== this.#root) this.#scroller.after(bar.band);
-        const edit = this.#edit;
-        const read = this.#barReading();
-        bar.paint({
-            heightPx: this.#formulaBarPx,
-            widthPx: this.#options.width === 'stretch' ? undefined : this.#options.width,
-            nameBoxWidthPx: this.#options.metrics.nameBoxWidthPx,
-            nameBox: this.#nameBoxText(read.named),
-            text: edit === undefined ? read.text : this.#editText.of(edit),
-            borrowed: edit === undefined && read.borrowed,
-            editable: edit !== undefined || read.editable,
-            lines: edit === undefined ? read.lines : edit.lines,
-            nameBoxLabel: read.nameBoxLabel,
-            textLabel: read.textLabel,
-        });
-    }
-
-    // Where a column let go over the Group Panel would go in it: nowhere outside it (ADR-0862).
-    #groupPlaceAt(target: EventTarget | null): GroupPanelPlace | undefined {
-        return this.#groupPanel.placeAt(target);
-    }
-
-    // The Group Panel (ADR-0862): a chip per column grouped by, in its header's words, or the name where the grid has no
-    // such column.
-    #paintGroupPanel(): void {
-        const grouping = this.#options.grouping;
-        const panel = this.#groupPanel;
-        if (grouping?.shown !== true) {
-            panel.band.remove();
-            return;
-        }
-        if (panel.band.parentNode !== this.#root) this.#scroller.after(panel.band);
-        const { name, place } = this.#columnDrag.held;
-        panel.paint({
-            topPx: this.#groupPanelTopPx, heightPx: this.#options.metrics.headerHeightPx, widthPx: this.#options.width === 'stretch' ? undefined : this.#options.width,
-            chips: grouping.by.map(each => {
-                const column = this.#columnNamed(each);
-                const label = column === undefined ? each : itemAt(this.#options.columns, column).header;
-                return { name: each, label, remove: filledWords(this.#labelOf(gridLabelIds.groupPanelRemove), { label }) };
-            }),
-            label: this.#labelOf(gridLabelIds.groupPanel), empty: this.#labelOf(gridLabelIds.groupPanelEmpty),
-            drop: name === undefined || place === undefined ? undefined : { name, place },
-        });
-    }
-
-    // Whether the user may group by a column (ADR-0862): one with values to group by, unless it is declared otherwise.
-    #groupable(column: number): boolean {
-        const { column: { queryable, groupable } } = itemAt(this.#options.columns, column);
-        return queryable !== false && groupable !== false;
-    }
-
-    // What the user asked to group by, said to the Consumer; nothing where it is nothing new.
-    #groupBy(by: readonly string[] | undefined): void {
-        const grouping = this.#options.grouping;
-        if (grouping === undefined || by === undefined || sameItems(by, grouping.by)) return;
-        this.#reconcileSelection();
-        grouping.heard(Object.freeze([...by]));
     }
 
     /**
@@ -5765,137 +5371,7 @@ export class GridView<Row> {
      */
     search(text: string): void {
         if (this.#destroyed) throw new Error('This grid was destroyed.');
-        if (typeof text !== 'string') throw new TypeError('search is handed the text to search the rows for.');
-        const searched = searchWords(text).length > 0;
-        const columns = this.#searchedColumns;
-        if (searched && columns.length === 0) throw new Error('No column of the grid can be searched: every one is `queryable: false` (ADR-0852).');
-        const filter = this.#state.filter;
-        const search = searched ? { text: text.trim(), columns } : undefined;
-        if (searchesEqual(search, filter?.search)) return;
-        this.#source.setFilter(filterSearching(filter, search));
-        this.#invalidate();
-    }
-
-    // The columns a Search of the grid's own names: those shown that the source may be asked about.
-    get #searchedColumns(): readonly string[] {
-        return searchedColumnsOf(this.#options.columns);
-    }
-
-    // The Filter Row's fields stand over the columns the header paints, and show each column's condition in force (ADR-0853).
-    #paintFilterRow(): void {
-        const row = this.#filterRow;
-        if (!this.#options.showFilterRow) {
-            if (row.element.contains(this.#root.ownerDocument.activeElement)) this.#takeKeyboard();
-            if (row.element.isConnected) row.dispose();
-            this.#filterFieldOwed = undefined;
-            return;
-        }
-        if (this.#header.element.nextSibling !== row.element) this.#header.element.after(row.element);
-        const { geometry } = this.#styles;
-        const stands = geometry.count === this.#options.columns.length;
-        const field = (c: number): FilterRowField => {
-            const { column, header } = itemAt(this.#options.columns, c);
-            const pinned = geometry.isHeld(c);
-            return {
-                name: column.name, index: c, pinned, style: pinned ? this.#styles.pinnedCell(c) : this.#styles.cell(c),
-                awayStyle: `position: absolute; left: ${geometry.offsetPxOf(c)}px; width: ${geometry.widthPxOf(c)}px`,
-                column: column.queryable === false ? undefined : { type: column.type, dateType: column.dateType, culture: this.#options.culture, temporal: this.#options.temporal, words: id => this.#labelOf(id) },
-                spec: filterOf(this.#state.filter, column.name),
-                label: filledWords(this.#labelOf(gridLabelIds.filterRowField), { label: header }),
-                textOf: value => textFor(column, value),
-            };
-        };
-        const scrollable = this.#scrollable;
-        const slice = scrollable === undefined ? [] : Array.from({ length: scrollable.count }, (_, i) => scrollable.start + i);
-        const painted = [...geometry.heldColumns, ...slice].toSorted((a, b) => a - b);
-        row.paint({
-            topPx: this.#headerPx, heightPx: this.#options.metrics.headerHeightPx, rowIndex: headerRowsOf(this.#options.headerLayout) + 1,
-            lead: this.#rowHeadingStyle, gap: scrollable !== undefined && this.#styles.hasGap(scrollable.start) ? this.#styles.gap(scrollable.start) : undefined,
-            trailing: { first: geometry.firstTrailing, gap: this.#styles.gapBeforeTrailing(scrollable) },
-            fields: stands ? painted.map(field) : [],
-            fieldOf: name => {
-                const c = stands ? this.#columnNamed(name) : undefined;
-                return c === undefined ? undefined : field(c);
-            },
-            words: id => this.#labelOf(id),
-        });
-        if (this.#filterFieldOwed !== undefined && row.focus(this.#filterFieldOwed)) {
-            this.#filterFieldOwed = undefined;
-            // The field left may stand for a column scrolled away, kept only while it held the keyboard.
-            this.#invalidate();
-        }
-    }
-
-    // Tab from one column's field to the next that has one, revealed first; past the last the keyboard is the grid's, and
-    // before the first the browser's own Shift+Tab goes on.
-    #moveFilterField(name: string, step: 1 | -1): boolean {
-        const from = this.#columnNamed(name);
-        if (from === undefined) return false;
-        let to = from + step;
-        while (to >= 0 && to < this.#options.columns.length && itemAt(this.#options.columns, to).column.queryable === false) to += step;
-        if (to < 0) return false;
-        this.#answered += 1;
-        if (to >= this.#options.columns.length) {
-            this.#takeKeyboard();
-        } else {
-            this.#revealColumns(to, to);
-            this.#filterFieldOwed = itemAt(this.#options.columns, to).column.name;
-        }
-        this.#invalidate();
-        return true;
-    }
-
-    // The columns the Filter Builder offers: those shown that carry a value.
-    get #builderColumns(): readonly FilterBuilderColumn[] {
-        return this.#options.columns.filter(({ column }) => column.queryable !== false).map(({ column, header }) => ({
-            name: column.name, header, type: column.type, dateType: column.dateType, culture: this.#options.culture, temporal: this.#options.temporal,
-            words: id => this.#labelOf(id), textOf: value => textFor(column, value),
-        }));
-    }
-
-    // The conditions across columns, every other part of the Filter kept (ADR-0855).
-    #setWhere(where: FilterGroup | undefined): void {
-        const { filter } = this.#state;
-        this.#answered += 1;
-        this.#invalidate();
-        const next = filterWhere(filter, where);
-        if (!filtersEqual(filter, next)) this.#source.setFilter(next);
-    }
-
-    // The band's button opens the panel, and closes it where it stands. An open edit is committed first, as a column's menu
-    // commits it (ADR-0010, ADR-0034).
-    #toggleFilterBuilder(): void {
-        this.#answered += 1;
-        this.#invalidate();
-        if (this.#pointed.now() || !this.#commitEdit()) return;
-        const standing = this.#popovers.standing;
-        if (standing?.kind === 'consumer' && standing.element.querySelector('.ex-builder') !== null) {
-            this.#popovers.close(true);
-            return;
-        }
-        const panel = new FilterBuilderPanel(this.#root.ownerDocument, {
-            id: `${this.#ids}builder`, columns: this.#builderColumns, group: this.#state.filter?.where, words: id => this.#labelOf(id),
-            apply: group => {
-                this.#popovers.close(true);
-                this.#setWhere(group);
-            },
-            cancel: () => { this.#popovers.close(true); },
-            refused: words => { this.#live.sayRefusal(words); },
-        });
-        this.#popovers.standFrame(() => panel.element, this.#labelOf(filterBuilderLabelIds.title));
-        panel.focusFirst();
-    }
-
-    // The declarations a Column Panel is opened on, as text to compare: the choices, the columns in their order and the pinned count.
-    #columnPanelSubject(): string {
-        return JSON.stringify([this.#options.columnPanel?.choices, this.#options.columns.map(({ column: { name } }) => name), this.#styles.geometry.requestedPinnedCount,
-            this.#styles.geometry.requestedPinnedTrailingCount]);
-    }
-
-    // The Column Panel that stands, and what it was opened on; none once its frame is no longer the popover.
-    get #standingColumnPanel(): { readonly on: string } | undefined {
-        const standing = this.#columnPanelOn;
-        return standing !== undefined && this.#popovers.standing?.element === standing.frame ? standing : undefined;
+        this.#filterBands.search(text);
     }
 
     /** Commits the open edit in its place in the Input Order, and answers once it has landed (ADR-0858 section 5). */
@@ -5916,160 +5392,7 @@ export class GridView<Row> {
         if (this.#destroyed) throw new Error('This grid was destroyed.');
         const declared = this.#options.columnPanel;
         if (declared === undefined) throw new Error('The Column Panel shows the columns a grid could show: declare columnChoices and onColumnsChosen (ADR-0856).');
-        this.#answered += 1;
-        this.#invalidate();
-        if (this.#pointed.now() || !this.#commitEdit()) return false;
-        const panel = new ColumnPanel(this.#root.ownerDocument, {
-            id: `${this.#ids}columns`,
-            entries: columnPanelEntries(declared.choices, this.#options.columns.map(({ column: { name } }) => name), this.#styles.geometry.requestedPinnedCount,
-                this.#styles.geometry.requestedPinnedTrailingCount),
-            words: id => this.#labelOf(id),
-            apply: chosen => {
-                this.#popovers.close(true);
-                this.#options.columnPanel?.heard(chosen);
-            },
-            cancel: () => { this.#popovers.close(true); },
-            say: words => { this.#live.sayRefusal(words); },
-        });
-        this.#popovers.standFrame(() => panel.element, this.#labelOf(columnPanelLabelIds.title));
-        const frame = this.#popovers.standing?.element;
-        if (frame === undefined) throw new Error('Internal: the Column Panel stands in no frame.');
-        this.#columnPanelOn = { frame, on: this.#columnPanelSubject() };
-        panel.focusFirst();
-        return true;
-    }
-
-    // The band says the conditions in force, whoever set them: the panel, code, or a view brought back.
-    #paintFilterBuilder(): void {
-        const { element: band } = this.#builderBand;
-        if (!this.#options.showFilterBuilder) {
-            if (band.contains(this.#root.ownerDocument.activeElement)) this.#takeKeyboard();
-            if (band.isConnected) band.remove();
-            return;
-        }
-        if (band.parentNode !== this.#root) this.#scroller.before(band);
-        const width = this.#options.width === 'stretch' ? undefined : this.#options.width;
-        const across = this.#options.showSearchBox
-            ? width === undefined ? 'left: 50%; right: 0' : `left: ${width / 2}px; width: ${width / 2}px`
-            : width === undefined ? 'left: 0; right: 0' : `left: 0; width: ${width}px`;
-        const where = this.#state.filter?.where;
-        const columns = this.#builderColumns;
-        this.#builderBand.paint({
-            style: `top: ${this.#formulaBarPx}px; height: ${this.#options.metrics.headerHeightPx}px; ${across}`,
-            summary: where === undefined ? '' : groupSummary(where, name => columns.find(column => column.name === name), id => this.#labelOf(id)),
-            enabled: columns.length > 0,
-            openLabel: this.#labelOf(filterBuilderLabelIds.open), clearLabel: this.#labelOf(filterBuilderLabelIds.clear),
-        });
-    }
-
-    // The Search Box shows the words in force, whoever set them: the box, the handle, or a view brought back.
-    #paintSearchBox(): void {
-        const box = this.#searchBox;
-        if (!this.#options.showSearchBox) {
-            if (box.band.contains(this.#root.ownerDocument.activeElement)) this.#takeKeyboard();
-            if (box.band.isConnected) box.dispose();
-            return;
-        }
-        // Before the scroller, so Tab comes to the box ahead of the grid.
-        if (box.band.parentNode !== this.#root) this.#scroller.before(box.band);
-        const search = this.#state.filter?.search;
-        box.paint({
-            topPx: this.#formulaBarPx,
-            heightPx: this.#options.metrics.headerHeightPx,
-            widthPx: this.#options.width === 'stretch' ? undefined : this.#options.width,
-            shared: this.#options.showFilterBuilder,
-            text: search === undefined ? '' : search.text,
-            enabled: this.#searchedColumns.length > 0,
-            label: this.#labelOf(gridLabelIds.searchBox),
-            clearLabel: this.#labelOf(gridLabelIds.searchBoxClear),
-        });
-    }
-
-    // The Name Box's text, as the C# core's NameBoxText: the Consumer's words for the Focus (`named`). While a pointing
-    // outline stands over an open edit it names the outline's Focus instead, as Excel's does in Point (the Focus itself
-    // has not moved), and the edited cell again the moment the outline goes; while what Point wrote came from outside
-    // the grid, nothing, since the cell pressed there has no name here and naming the edited cell would read as
-    // pointing at it (ADR-0058). While a selecting drag holds the button over more than one cell, the Consumer's words
-    // for the range's size, as Excel's shows `4R x 3C` (ADR-0052). Asked on each pass: these change between passes
-    // that leave the Focus where it was.
-    #nameBoxText(named: string): string {
-        const declared = this.#options.formulaBar;
-        if (this.#edit !== undefined) {
-            if (this.#point.fromOutside) return '';
-            const pointed = this.#point.outline?.focus;
-            if (pointed !== undefined) return this.#nameBoxWords(declared.nameBoxLabel?.(pointed), 'nameBoxLabel');
-        }
-        // A drag across Headings shows its size in the Size Tip instead, and the Name Box is empty while the tip shows;
-        // over one column or row it names the Focus (ADR-0052, 2026-09-29).
-        if (this.#headingDrag) return this.#sizeTipText() === undefined ? named : '';
-        const range = this.#held.selection.focusRange;
-        const sizeLabel = declared.nameBoxSizeLabel;
-        if (sizeLabel === undefined || range === undefined || !this.#dragging || this.#fillHandle.dragging
-            || this.#point.dragging || rangeCellCount(range) <= 1) {
-            return named;
-        }
-        const size: unknown = sizeLabel(range);
-        if (size === undefined) return named;
-        return this.#nameBoxWords(size, 'nameBoxSizeLabel');
-    }
-
-    #nameBoxWords(words: unknown, from: string): string {
-        if (words === undefined) return '';
-        if (typeof words !== 'string') throw new TypeError(`${from} answers the Name Box's text, not ${typeof words} (ADR-0051).`);
-        return words;
-    }
-
-    // The Consumer's words for the Focus, or for the one range selected (ADR-0051, ADR-0832).
-    #nameOfFocus(focus: CellPosition | undefined, range: SelectionRange | undefined): string {
-        const label = this.#options.formulaBar.nameBoxLabel;
-        if (focus === undefined || label === undefined) return '';
-        const named: unknown = label(focus, range);
-        if (typeof named !== 'string') throw new TypeError(`nameBoxLabel answers the Name Box's text, not ${typeof named} (ADR-0051).`);
-        return named;
-    }
-
-    // What the bar reads of the Focus, asked of the Consumer again only when the Focus, its row's instance or a
-    // declaration it is read through changed: a scroll's passes ask nothing (ADR-0003).
-    #barReading(): BarReading<Row> {
-        const declared = this.#options.formulaBar;
-        const focus = this.#held.selection.focus;
-        const held = focus === undefined ? undefined : this.#heldRowAt(focus.row);
-        const range = this.#held.selection.ranges.length === 1 ? this.#held.selection.ranges[0] : undefined;
-        const last = this.#barRead;
-        if (last !== undefined && last.declared === declared && last.cellPaint === this.#options.cellPaint && last.columns === this.#options.columns
-            && last.commandLabel === this.#options.commandLabel && last.editHeard === this.#options.onEdit
-            && last.placeholder === this.#placeholderMode && last.row === held?.row
-            && (focus === undefined ? last.focus === undefined : last.focus !== undefined && sameCell(last.focus, focus))) {
-            if (last.range === undefined ? range === undefined : range !== undefined && sameSelectionRange(last.range, range)) return last;
-            // Only what the Selection covers changed: the Focus's text stands, and its words are asked again.
-            this.#barRead = { ...last, range, named: this.#nameOfFocus(focus, range) };
-            return this.#barRead;
-        }
-        let text = '';
-        let borrowed = false;
-        if (focus !== undefined && held !== undefined) {
-            // Borrowed text, where the Consumer lends any, wins over the cell's own, as the C# core's does: a spilled
-            // cell paints its Value, and the bar shows the Anchor's Formula in its place (ADR-0125).
-            const borrow = declared.borrowedText;
-            const lent: unknown = borrow?.(held.row, itemAt(this.#options.columns, focus.column).column);
-            if (lent !== undefined && typeof lent !== 'string') throw new TypeError(`formulaBarBorrowedText answers text or undefined, not ${typeof lent}.`);
-            if (lent === undefined) {
-                text = this.#openingTextAt(focus);
-            } else {
-                text = lent;
-                borrowed = true;
-            }
-        }
-        const read: BarReading<Row> = {
-            focus, range, row: held?.row, declared, cellPaint: this.#options.cellPaint, columns: this.#options.columns, commandLabel: this.#options.commandLabel,
-            editHeard: this.#options.onEdit, placeholder: this.#placeholderMode, text, borrowed, named: this.#nameOfFocus(focus, range),
-            editable: focus !== undefined && held !== undefined && !borrowed && this.#editsIn(focus.column, held.row) && this.#typesInto(focus),
-            lines: focus !== undefined && held !== undefined && this.#editedOnLines(held.row, itemAt(this.#options.columns, focus.column), text),
-            nameBoxLabel: this.#labelOf(gridLabelIds.nameBox),
-            textLabel: this.#labelOf(gridLabelIds.formulaBar),
-        };
-        this.#barRead = read;
-        return read;
+        return this.#chosenColumns.open(declared);
     }
 
     // The Consumer hears whether an edit is open when that is not what it last heard (ADR-0050 section 6).
@@ -6523,7 +5846,7 @@ export class GridView<Row> {
     // ends a drag ends a Heading drag, a press on the header and the edge band with it.
     #setDragging(dragging: boolean): void {
         if (!dragging) {
-            this.#forgetHeadingDrag();
+            this.#headings.forget();
             this.#fillHandle.endDrag();
             this.#referenceDrag.endDrag();
             this.#touch.endDrag();
@@ -6548,15 +5871,6 @@ export class GridView<Row> {
             this.#root.removeEventListener('mouseup', this.#onDragEnd);
             this.#root.removeEventListener('mouseleave', this.#onLeave);
         }
-    }
-
-    #forgetHeadingDrag(): void {
-        this.#headingDrag = false;
-        this.#headerPress = undefined;
-        // Back to the columns' axis, which a press on the header takes without saying so: a drag left on the
-        // rows' would extend the next column's gesture by row (ADR-0050, item 1).
-        this.#headingAxis = 'columns';
-        this.#stopEdgeTimer();
     }
 
     // Whether a press adds or takes out (ADR-0012): Ctrl, or Meta where Meta is Command; Shift outranks it.
@@ -6656,21 +5970,7 @@ export class GridView<Row> {
         this.#reconcileSelection();
         const column = this.#headerColumnAt(event);
         if (column === undefined) return;
-        // A new gesture on its own axis, as a press on a Row Heading is: nothing of the last Heading drag stands.
-        this.#forgetHeadingDrag();
-        this.#headingPress = {
-            x: event.offsetX - this.#scrollLeftPx, y: event.offsetY - this.#bandHeightPx, clientX: event.clientX, clientY: event.clientY,
-        };
-        this.#setDragging(true);
-        // Where a click selects (ADR-0050, item 1), the press selects at once and its click is the gesture's tail,
-        // never a sort.
-        if (this.#options.headerClickSelects) {
-            this.#gestureConsumedClick = true;
-            this.#beginHeadingDrag(column, event.shiftKey, this.#toggles(event));
-            return;
-        }
-        this.#headerPress = { column, extends: event.shiftKey, toggles: this.#toggles(event) };
-        this.#headingDrag = true;
+        this.#headings.pressColumn(event, column);
     };
 
     // The click that ends a gesture on the header is its tail, which has been answered: it sorts nothing.
@@ -6693,15 +5993,12 @@ export class GridView<Row> {
         // A Heading drag's click is the gesture's tail, not a sort.
         if (this.#gestureConsumedClick) {
             this.#gestureConsumedClick = false;
-            if (this.#headingDrag) this.#setDragging(false);
+            if (this.#headings.along !== undefined) this.#setDragging(false);
             return;
         }
-        // A press whose release was not heard ends with its click, and a click on another column than
-        // the one pressed is a drag's tail (ADR-0012, 2026-09-29).
-        if (this.#headerPress !== undefined) {
-            this.#moveHeadingDrag(event);
-            // The move made it a drag when it reached another column, and the press is gone.
-            const dragged = !this.#pressPending;
+        // A press whose release was not heard ends with its click.
+        const dragged = this.#headings.draggedAtClick(event);
+        if (dragged !== undefined) {
             this.#gestureConsumedClick = false;
             this.#setDragging(false);
             if (dragged) return;
@@ -6791,12 +6088,6 @@ export class GridView<Row> {
         return index < 0 ? undefined : index;
     }
 
-    // Read through a getter: after #moveHeadingDrag, which may clear the press, the narrowing at the call
-    // would still hold it set.
-    get #pressPending(): boolean {
-        return this.#headerPress !== undefined;
-    }
-
     // The column a press or a click on the header names, or none: the corner where the Headings meet names
     // none, nor does the dead space past the last column, where columnAt would clamp for a drag, nor a Header
     // Group's rectangle, which is not the leaf under it (ADR-0032).
@@ -6841,110 +6132,10 @@ export class GridView<Row> {
         return this.#rowHeadingStyle !== undefined && this.#styles.geometry.isInLead(at.offsetX, this.#scrollLeftPx);
     }
 
-    // A press on a Row Heading (ADR-0050, item 1): the whole row, with Shift whole rows from the Focus's, with Ctrl
-    // the row added or taken out, and then a Heading drag whose moves extend by row; a cell drag's would extend by
-    // cell and collapse the whole rows. The band stands outside the column index space, so the Focus lands in the
-    // first column on screen, where the Viewport already is. An open edit commits first (ED-26), and one the edit
-    // holds selects nothing (ADR-0034).
-    #pressRowHeading(event: MouseEvent, row: number): void {
-        this.#answered += 1;
-        this.#invalidate();
-        if (!this.#commitEdit()) {
-            event.preventDefault();
-            return;
-        }
-        this.#forgetHeadingDrag();
-        this.#tabReleased = false;
-        const y = this.#viewportYOf(event);
-        if (y === undefined) return;
-        this.#headingPress = { x: event.offsetX - this.#scrollLeftPx, y, clientX: event.clientX, clientY: event.clientY };
-        this.#setDragging(true);
-        this.#beginRowHeadingDrag(row, event.shiftKey, this.#toggles(event));
-    }
-
     // The column the Focus lands in when a Row Heading is pressed: the first on screen, so the Viewport does not
     // move for a press on the band (KB-9).
     get #firstVisibleColumn(): number {
         return this.#firstVisibleCell()?.column ?? 0; // oxlint-disable-line ex-grid/no-stand-in-default -- KB-9: with no row painted the Focus goes on the first column, as the C# core puts it
-    }
-
-    // What a press on a Row Heading selects, as #beginHeadingDrag does for a column (ADR-0050, item 1; ADR-0052).
-    #beginRowHeadingDrag(row: number, extendsSelection: boolean, toggles: boolean): void {
-        const extent = this.#extent;
-        if (extent.rowCount <= 0 || extent.columnCount <= 0) {
-            this.#setDragging(false);
-            return;
-        }
-        const current = this.#held.selection;
-        const first = this.#firstVisibleColumn;
-        if (toggles && current.coversRow(row, extent)) {
-            this.#apply(current.toggleRow(row, extent, first));
-            this.#setDragging(false);
-            return;
-        }
-        this.#apply(extendsSelection ? current.extendToRow(row, extent, first)
-            : toggles ? current.toggleRow(row, extent, first)
-                : current.selectRow(row, extent, first));
-        this.#headerPress = undefined;
-        this.#headingAxis = 'rows';
-        this.#headingDrag = true;
-    }
-
-    // What a press on a Column Heading selects (ADR-0050, item 1; ADR-0052): the whole column, or with
-    // Shift whole columns from the Focus's to this one, and then the drag. With Ctrl the column is added as
-    // a new range; or, wholly selected, taken out, and no drag begins.
-    #beginHeadingDrag(column: number, extendsSelection: boolean, toggles: boolean): void {
-        const extent = this.#extent;
-        if (extent.rowCount <= 0 || extent.columnCount <= 0) {
-            this.#setDragging(false);
-            return;
-        }
-        const current = this.#held.selection;
-        const first = this.#firstVisibleRow;
-        if (toggles && current.coversColumn(column, extent)) {
-            this.#apply(current.toggleColumn(column, extent, first));
-            this.#setDragging(false);
-            return;
-        }
-        this.#apply(extendsSelection ? current.extendToColumn(column, extent, first)
-            : toggles ? current.toggleColumn(column, extent, first)
-                : current.selectColumn(column, extent, first));
-        this.#headerPress = undefined;
-        this.#headingAxis = 'columns';
-        this.#headingDrag = true;
-    }
-
-    // The pointer moved during a Heading gesture, over the header or the cells: the Extent goes to its
-    // column, whatever row it is over. A press becomes a drag when the pointer reaches another column, and
-    // from then on never sorts, even released back over the column it started on (ADR-0012). Every event is
-    // placed by its client delta from the press, whatever element it fired on: nothing is measured
-    // (ADR-0021).
-    #moveHeadingDrag(event: MouseEvent): void {
-        const press = this.#headingPress;
-        const x = press.x + (event.clientX - press.clientX);
-        const y = press.y + (event.clientY - press.clientY);
-        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-        // Along the Row Headings only the pointer's row counts, whatever column it is over (ADR-0050, item 1).
-        if (this.#headingAxis === 'rows') {
-            const geometry = this.#geometry;
-            const row = geometry?.rowAt(geometry.contentOffsetAt(this.#scrollTopPx) + y);
-            if (row === undefined) return;
-            if (this.#apply(this.#held.selection.extendToRow(row, this.#extent, this.#firstVisibleColumn))) this.#invalidate();
-            this.#updateEdgeBand(x, y);
-            return;
-        }
-        const column = this.#styles.geometry.columnAt(x + this.#scrollLeftPx, this.#scrollLeftPx);
-        if (column === undefined) return;
-        const pending = this.#headerPress;
-        if (pending !== undefined) {
-            if (column === pending.column) return;
-            this.#gestureConsumedClick = true;
-            this.#beginHeadingDrag(pending.column, pending.extends, pending.toggles);
-            this.#invalidate();
-            if (!this.#headingDrag) return;
-        }
-        if (this.#apply(this.#held.selection.extendToColumn(column, this.#extent, this.#firstVisibleRow))) this.#invalidate();
-        this.#updateEdgeBand(x, y);
     }
 
     // ---- The edge band (ADR-0008) -------------------------------------------------------------------------
@@ -6960,66 +6151,16 @@ export class GridView<Row> {
             : point.y + geometry.offsetPxOf(visible.start) - geometry.contentOffsetAt(this.#scrollTopPx);
     }
 
-    // The edge bands for a pointer at (x, y) in the Viewport's readable box. Sideways the unit is a row
-    // height a rate step: columns are of unequal width, and the band has no column unit. A Heading drag
-    // scrolls along its Heading's axis only (ADR-0050, item 1).
-    #updateEdgeBand(viewportX: number, viewportY: number): void {
-        const geometry = this.#geometry;
-        if (geometry === undefined || this.#visible === undefined) return;
-        const columnsOnly = this.#headingDrag && this.#headingAxis === 'columns';
-        const rowsOnly = this.#headingDrag && this.#headingAxis === 'rows';
-        const rows = columnsOnly ? 0 : edgeBandRowsPerTick(viewportY, geometry.viewportHeightPx, geometry.rowsPerViewport);
-        const stepXPx = rowsOnly ? 0 : edgeBandRowsPerTick(viewportX, this.#visibleWidthPx, Number.MAX_SAFE_INTEGER) * this.#options.metrics.rowHeightPx;
-        if (rows === 0 && stepXPx === 0) {
-            this.#stopEdgeTimer();
-            return;
-        }
-        this.#edge = { x: viewportX, y: viewportY, rows, stepXPx };
-        this.#cancelEdgeTick ??= this.#reports.clock.setTimer(this.#onEdgeTick, edgeScrollTickMs);
+    // The model scrolled a step, which the next pass writes with the rows it paints there, and the slice resolved at it.
+    // Whether it moved.
+    #stepScroll(topPx: number, leftPx: number): boolean {
+        if (topPx === this.#scrollTopPx && leftPx === this.#scrollLeftPx) return false;
+        this.#scrollTopPx = topPx;
+        this.#scrollLeftPx = leftPx;
+        this.#scrollOwed = true;
+        this.#resolve();
+        return true;
     }
-
-    #stopEdgeTimer(): void {
-        this.#cancelEdgeTick?.();
-        this.#cancelEdgeTick = undefined;
-        this.#edge = undefined;
-    }
-
-    // A tick: the model moves a step first, so the ticks compound deterministically, and the pass writes
-    // the offset with the rows it paints there. The pointer has not moved; the cell under it has, and the
-    // Extent follows it. The rate stays under the fling threshold, so the rows never turn to Placeholders.
-    readonly #onEdgeTick = (): void => {
-        this.#cancelEdgeTick = undefined;
-        const edge = this.#edge;
-        if (this.#destroyed || !this.#dragging || edge === undefined || this.#geometry === undefined) return;
-        this.#cancelEdgeTick = this.#reports.clock.setTimer(this.#onEdgeTick, edgeScrollTickMs);
-        // No rows to step is no vertical move at all: through a compressed mapping a step of nothing could
-        // come back an ulp away, and the rows would drift under a Heading drag (ADR-0053).
-        const top = edge.rows === 0 ? this.#scrollTopPx
-            : this.#geometry.scrollTopStepped(this.#scrollTopPx, edge.rows * this.#options.metrics.rowHeightPx);
-        const left = Math.min(Math.max(this.#scrollLeftPx + edge.stepXPx, 0), this.#styles.geometry.maxScrollLeftPx);
-        const moved = top !== this.#scrollTopPx || left !== this.#scrollLeftPx;
-        if (moved) {
-            this.#scrollTopPx = top;
-            this.#scrollLeftPx = left;
-            this.#scrollOwed = true;
-            this.#resolve();
-        }
-        const geometry = this.#geometry;
-        const row = geometry.rowAtReadable(edge.y, top, this.#draggedFrom);
-        const column = this.#styles.geometry.columnAt(edge.x + left, left);
-        let changed = false;
-        if (row !== undefined && column !== undefined) {
-            const extent = this.#extent;
-            const current = this.#held.selection;
-            changed = this.#referenceDrag.dragging ? this.#referenceDrag.move(cellPosition(row, column))
-                : this.#fillHandle.dragging ? this.#fillHandle.move(cellPosition(row, column))
-                : this.#touch.handleDragged ? this.#touch.moveHandle(cellPosition(row, column))
-                : this.#apply(!this.#headingDrag ? current.extendTo(cellPosition(row, column), extent)
-                    : this.#headingAxis === 'rows' ? current.extendToRow(row, extent, this.#firstVisibleColumn)
-                        : current.extendToColumn(column, extent, this.#firstVisibleRow));
-        }
-        if (moved || changed) this.#invalidate();
-    };
 
     // The cell under a pointer on the Viewport, by arithmetic on its offsets (ADR-0012): rows counted from
     // the row painted first, columns from the content's left edge.
@@ -7865,74 +7006,21 @@ export class GridView<Row> {
             `width: ${geometry.totalWidthPx}px; --ex-spacer-height: ${this.#bandHeightPx + scrollHeightPx}px; height: var(--ex-spacer-height)`);
         this.#find.followFocus();
         this.#paintHeader();
-        this.#paintFilterRow();
+        this.#filterBands.paintRow();
         this.#paintViewport();
         this.#pager.paint();
         this.#statusLine.paint();
         this.#message.paint();
         this.#rowResize.paint();
-        this.#paintSizeTip();
+        this.#headings.paintTip();
         this.#paintLoading();
         this.#paintEmpty();
-        this.#paintFormulaBar();
-        this.#paintGroupPanel();
-        this.#paintSearchBox();
-        this.#paintFilterBuilder();
+        this.#barEditing.paint();
+        this.#grouping.paint();
+        this.#filterBands.paint();
         this.#help.paint();
         this.#popovers.place();
         this.#columnDrag.placeHandle();
-    }
-
-    // The Size Tip's text (ADR-0052, 2026-09-29): the Consumer's size label for the range, while a Heading drag covers
-    // more than one column or row. None otherwise, over one, without a label or with no answer: then nothing is
-    // painted and the Name Box names the Focus.
-    #sizeTipText(): string | undefined {
-        const label = this.#options.formulaBar.nameBoxSizeLabel;
-        const range = this.#held.selection.focusRange;
-        if (!this.#dragging || !this.#headingDrag || this.#headerPress !== undefined || label === undefined || range === undefined) return undefined;
-        const covered = this.#headingAxis === 'columns' ? range.columnCount : range.rowCount;
-        if (covered <= 1) return undefined;
-        const size: unknown = label(range);
-        return size === undefined ? undefined : this.#nameBoxWords(size, 'nameBoxSizeLabel');
-    }
-
-    // The Size Tip (ADR-0052, 2026-09-29), at the Heading the Extent is on: beneath its Column Heading, or beside its
-    // Row Heading, inside the grid's box. It follows the Extent's Heading, not the pointer, so it is written only when
-    // the Extent moves to another; its width is the Cell Metrics' estimate of its text, so nothing is measured
-    // (ADR-0021). Under the root and outside the scroll container, as a popover is (ADR-0040); paint only, taking no
-    // pointer and saying nothing to assistive technology, to which the live region describes the range (ADR-0033).
-    #paintSizeTip(): void {
-        const text = this.#sizeTipText();
-        const extent = this.#held.selection.extent;
-        const geometry = this.#geometry;
-        if (text === undefined || extent === undefined || geometry === undefined) {
-            this.#sizeTip?.remove();
-            this.#sizeTip = undefined;
-            return;
-        }
-        let tip = this.#sizeTip;
-        if (tip === undefined) {
-            tip = this.#root.ownerDocument.createElement('div');
-            tip.className = 'ex-size-tip';
-            tip.setAttribute('aria-hidden', 'true');
-            this.#sizeTip = tip;
-        }
-        const band = this.#bandHeightPx;
-        const width = Math.min(this.#options.metrics.cellMetrics.for('text').estimatePx(text), Math.max(0, this.#visibleWidthPx));
-        let left: number;
-        let top: number;
-        if (this.#headingAxis === 'columns') {
-            left = this.#cellLeftPx(extent.column);
-            top = band;
-        } else {
-            left = this.#styles.geometry.leadWidthPx;
-            top = Math.min(Math.max(band + geometry.viewportTopPxOf(extent.row, this.#scrollTopPx), band),
-                Math.max(band, this.#visibleHeightPx - this.#options.metrics.rowHeightPx));
-        }
-        left = Math.min(Math.max(left, 0), Math.max(0, this.#visibleWidthPx - width));
-        writeAttribute(tip, 'style', `left: ${left}px; top: ${this.#barPx + top}px; width: ${width}px`);
-        if (tip.textContent !== text) tip.textContent = text;
-        if (tip.parentNode !== this.#root) this.#scroller.after(tip);
     }
 
     // The Chrome's loading indicator (ADR-0010), at the root's foot before the pager and the status line, as the C#
@@ -8391,7 +7479,7 @@ export class GridView<Row> {
         arrange(viewport, viewportChildren);
         // What the grid element owns, in the order the rows are read: the header, then each box that stands (ADR-0610).
         // Only elements in the DOM are named, so the reference never points at a missing id (ADR-0033).
-        const owned = [this.#header.element, this.#filterRow.element, this.#bandTop.rows, ...heldBands.map(held => held.band.rows), this.#rows, this.#bandBottom.rows].filter(box => box.isConnected && this.#spacer.contains(box));
+        const owned = [this.#header.element, this.#filterBands.rowElement, this.#bandTop.rows, ...heldBands.map(held => held.band.rows), this.#rows, this.#bandBottom.rows].filter(box => box.isConnected && this.#spacer.contains(box));
         this.#write(this.#table, 'table', 'aria-owns', owned.map(box => box.id).join(' '));
         if (fieldHeld && field.length > 0 && doc.activeElement !== this.#keyField) this.#keyField.focus({ preventScroll: true });
         if (editorHeld !== undefined && doc.activeElement !== editorHeld) editorHeld.focus({ preventScroll: true });

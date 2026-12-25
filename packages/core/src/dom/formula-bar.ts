@@ -399,3 +399,10 @@ function field(doc: Document, className: string, lines = false): EditorField {
 function setAttr(element: HTMLElement, name: string, value: string): void {
     if (element.getAttribute(name) !== value) element.setAttribute(name, value);
 }
+
+// The Name Box's text as the Consumer's `from` answered it: empty where it names nothing.
+export function nameBoxWords(words: unknown, from: string): string {
+    if (words === undefined) return '';
+    if (typeof words !== 'string') throw new TypeError(`${from} answers the Name Box's text, not ${typeof words} (ADR-0051).`);
+    return words;
+}

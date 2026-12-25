@@ -13,11 +13,11 @@ import type { ClientPoint } from './open-edit';
 /** What touch asks of the grid. */
 export type TouchInputHost<Row> = Pick<GridHost<Row>,
     'answer' | 'apply' | 'bandRowAt' | 'cellLeftPx' | 'cellUnder' | 'commitEdit' | 'contactAt' | 'destroyed'
-    | 'draggedFrom' | 'dragging' | 'extent' | 'fillHandle' | 'geometry' | 'invalidate' | 'isEditableCell' | 'keepTab'
-    | 'keyField' | 'openContextMenu' | 'openEdit' | 'openingTextAt' | 'options' | 'point' | 'reconcileSelection'
-    | 'reports' | 'root' | 'rowPanels' | 'scrollLeftPx' | 'scrollTopPx' | 'selection' | 'selectionHandle' | 'sequence'
-    | 'setDragging' | 'spacer' | 'startEdit' | 'stepInTurn' | 'stopEdgeTimer' | 'styles' | 'tellEditNotOpened'
-    | 'tookPress' | 'typesInto' | 'updateEdgeBand' | 'viewport' | 'viewportYOf' | 'visible'>;
+    | 'draggedFrom' | 'dragging' | 'edgeScroll' | 'extent' | 'fillHandle' | 'geometry' | 'invalidate' | 'isEditableCell'
+    | 'keepTab' | 'keyField' | 'openContextMenu' | 'openEdit' | 'openingTextAt' | 'options' | 'point'
+    | 'reconcileSelection' | 'reports' | 'root' | 'rowPanels' | 'scrollLeftPx' | 'scrollTopPx' | 'selection'
+    | 'selectionHandle' | 'sequence' | 'setDragging' | 'spacer' | 'startEdit' | 'stepInTurn' | 'styles'
+    | 'tellEditNotOpened' | 'tookPress' | 'typesInto' | 'viewport' | 'viewportYOf' | 'visible'>;
 
 // The Selection Handle as its layer drew it (ADR-0700): its box's top-left in the layer, and the layer.
 interface DrawnSelectionHandle {
@@ -395,7 +395,7 @@ export class TouchInput<Row> {
             if (this.moveHandle(at)) this.#grid.invalidate();
         }
         const fingerY = this.#grid.viewportYOf(event);
-        if (fingerY !== undefined) this.#grid.updateEdgeBand(event.offsetX - this.#grid.scrollLeftPx, fingerY);
+        if (fingerY !== undefined) this.#grid.edgeScroll.pointerAt(event.offsetX - this.#grid.scrollLeftPx, fingerY);
     };
 
     // The cell a handle's corner at (x, y) in the Viewport's offsets reaches. Whole columns move along the columns
@@ -448,7 +448,7 @@ export class TouchInput<Row> {
         if (this.#drag === undefined) return;
         this.#drag = undefined;
         this.#dragDown = undefined;
-        this.#grid.stopEdgeTimer();
+        this.#grid.edgeScroll.stop();
         this.#grid.viewport.removeEventListener('pointermove', this.#onHandleMove);
     }
 }
