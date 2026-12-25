@@ -3,11 +3,14 @@
 import type { CellAddress } from './cell-address';
 import type { CellRange } from './cell-range';
 import type { Culture } from './culture';
+import { checkCustomFunctions, declareCustomFunctions, type CustomFunction, type CustomFunctionCall, type CustomFunctionFailure, type DeclaredCustomFunction } from './custom-function';
+import { DeclaredFunction } from './declared-function';
 import { serialFromDate, daysInMonth } from './date-serial';
 import { equalsIgnoreCase, ignoreCaseKey } from './dotnet';
 import { Entry } from './entry';
 import { elementAt } from './must';
 import type { SheetDay, SheetMoment } from './formulas/cell-reader';
+import type { CustomAnswer } from './formulas/functions/custom';
 import type { Reference } from './formulas/reference';
 import { Sheet, type AutoFilterState, type LinkedTable, type RewrittenEntry, type TableState } from './sheet';
 import { SheetAutoFilter, type AutoFilterCriterion } from './auto-filter';
@@ -66,6 +69,18 @@ export class Workbook {
 
     #today: SheetDay | undefined;
     #seed: bigint | undefined;
+
+    /** The Custom Functions declared, by folded name (ADR-0843). */
+    #custom: ReadonlyMap<string, DeclaredCustomFunction> = new Map();
+
+    #customList: readonly DeclaredFunction[] = [];
+
+    #volatileCustom: readonly string[] = [];
+
+    readonly #customFailures = new Map<string, CustomFunctionFailure>();
+
+    /** Whether the application's code is being called, when the Workbook takes no change. */
+    #runningCustom = false;
     #changes = 0;
 
     /** The Workbook's declared culture, which every one of its Sheets reads and shows under (ADR-0048, ADR-0331). */
@@ -588,6 +603,7 @@ export class Workbook {
      * on every other Sheet, and whether it changed which Sheets the Workbook holds. @internal
      */
     collecting(operation: () => { sheet: Sheet; change: SheetChange }): WorkbookChange {
+        if (this.#runningCustom) throw new Error('A Custom Function changes the Workbook while a Formula calls it, which its answer may not depend on (ADR-0843).');
         const outer = this.#collected;
         const outerReshaped = this.#reshaped;
         const collected = new Map<Sheet, SheetChange[]>();
@@ -677,6 +693,93 @@ export class Workbook {
     recalculateVolatile(): WorkbookChange {
         const shown = this.#shown;
         return this.collectOn(shown, () => (this.hasVolatileFormulas ? shown.recalculateCells(new SheetCellSet()) : SheetChange.none));
+    }
+
+    // ---- Custom Functions (Workbook.CustomFunctions.cs) ----
+
+    /** The Custom Functions declared, as completion and the argument hint list them, in the order they were declared (ADR-0843). */
+    get customFunctions(): readonly DeclaredFunction[] {
+        return this.#customList;
+    }
+
+    /**
+     * Declares the functions the application has for the Workbook's Formulas (CONTEXT.md, Custom Function; ADR-0843), in
+     * place of the ones declared before: the whole list, each call. The Formulas that call one declared, changed or taken
+     * away are recalculated, and what reads them; one that calls a name no longer declared is `#NAME?`. The same
+     * declaration object handed again is the same function, so handing the same list changes nothing. It is not an
+     * operation a user undoes, and no part of a document: whoever opens one declares the functions again.
+     *
+     * Throws a RangeError, and changes nothing, when one cannot be declared: a name Excel has or that no Formula could call,
+     * a name given twice, or arguments that contradict themselves.
+     */
+    setCustomFunctions(functions: readonly CustomFunction[]): WorkbookChange {
+        checkCustomFunctions(functions);
+        const declared = declareCustomFunctions(functions);
+        const changed = [...new Set([...this.#custom.keys(), ...declared.keys()])]
+            .filter(key => this.#custom.get(key)?.declaration !== declared.get(key)?.declaration);
+        const shown = this.#shown;
+        return this.collectOn(shown, () => {
+            this.#custom = declared;
+            this.#customList = [...declared.values()].map(f => DeclaredFunction.ofCustom(f));
+            this.#volatileCustom = [...declared].filter(([, f]) => f.volatile).map(([key]) => key);
+            return this.#recalculateCallers(changed);
+        });
+    }
+
+    /**
+     * Recalculates the Formulas that call the Custom Functions named, without regard to case, on every Sheet, and what reads
+     * them (ADR-0843): what an application asks once the data a function was waiting for has come, or has changed. It is
+     * not an operation a user undoes. Throws a RangeError for a name that is not declared.
+     */
+    recalculateFunctions(names: readonly string[]): WorkbookChange {
+        const keys = names.map(name => {
+            const key = ignoreCaseKey(name);
+            if (!this.#custom.has(key)) throw new RangeError(`No Custom Function named '${name}' is declared (ADR-0843).`);
+            return key;
+        });
+        return this.collectOn(this.#shown, () => this.#recalculateCallers(keys));
+    }
+
+    #recalculateCallers(keys: readonly string[]): SheetChange {
+        const callers = new SheetCellSet(this.#sheets.flatMap(sheet => keys.flatMap(key => sheet.customCallers(key))));
+        return callers.size === 0 ? SheetChange.none : this.#shown.recalculateCells(callers);
+    }
+
+    /**
+     * What the Custom Functions threw since this was last asked, and forgets it: the first of each function's, so a function
+     * broken for a thousand cells is told once (ADR-0843). Each such Formula is refused, `#VALUE!` in its cell.
+     */
+    takeFunctionFailures(): readonly CustomFunctionFailure[] {
+        const failures = [...this.#customFailures.values()];
+        this.#customFailures.clear();
+        return failures;
+    }
+
+    /** The Custom Function of that name, without regard to case. @internal */
+    customFunction(name: string): DeclaredCustomFunction | undefined {
+        return this.#custom.size === 0 ? undefined : this.#custom.get(ignoreCaseKey(name));
+    }
+
+    /** The names, folded, of the Custom Functions declared volatile. @internal */
+    get volatileCustomFunctions(): readonly string[] {
+        return this.#volatileCustom;
+    }
+
+    /** Keeps the first failure of each function until `takeFunctionFailures`. @internal */
+    customFailed(failure: CustomFunctionFailure): void {
+        if (!this.#customFailures.has(failure.name)) this.#customFailures.set(failure.name, failure);
+    }
+
+    /** Calls the application's code, during which the Workbook takes no change. @internal */
+    runCustom(custom: DeclaredCustomFunction, call: CustomFunctionCall): CustomAnswer {
+        this.#runningCustom = true;
+        try {
+            return { answer: custom.declaration.calculate(call) };
+        } catch (thrown: unknown) { // oxlint-disable-line ex-grid/no-catch -- the application's own failure refuses the Formula that called it and is handed on by takeFunctionFailures, so that one function cannot leave a recalculation half done
+            return { thrown };
+        } finally {
+            this.#runningCustom = false;
+        }
     }
 
     // ---- The Workbook Seed and the count of changes (Workbook.Random.cs) ----

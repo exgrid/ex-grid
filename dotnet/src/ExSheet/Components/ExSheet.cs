@@ -103,6 +103,20 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
     [Parameter] public EventCallback<GridFontProblem> OnFontProblem { get; set; }
 
     /// <summary>
+    /// The functions the application has for the Sheet's Formulas (CONTEXT.md, Custom Function; ADR-0843), beside Excel's,
+    /// each computed by a function of the application's own script. Completion lists them and the argument hint names their
+    /// arguments. The Sheet is shown once their modules have loaded, and one that cannot be had fails the component by name.
+    /// They are set as the Sheet is made, and stay declared through every document and file it opens; other ones given later
+    /// are refused. They are code, never part of a document. None unless set.
+    /// </summary>
+    [Parameter] public IReadOnlyList<SheetFunction> Functions { get; set; } = [];
+
+    /// <summary>Hears what one of <see cref="Functions"/> threw as a Formula called it, or that it answered what is no Value
+    /// (ADR-0843): the Formula's cell shows <c>#VALUE!</c>, which no <c>IFERROR</c> catches. The first failure of each
+    /// function is heard after the change that called it. Unheard, the browser's console shows it.</summary>
+    [Parameter] public EventCallback<SheetFunctionFailure> OnFunctionFailed { get; set; }
+
+    /// <summary>
     /// How many rows and columns every Sheet holds (ADR-0460); null is Excel's 1,048,576 by 16,384. Every move stops at
     /// its edge, and a paste, a fill or an insertion that would put an Entry past it is refused by name, never cut; a
     /// spilled array that would pass it is <c>#SPILL!</c>. A document with an Entry past it is refused when it is
@@ -306,6 +320,8 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
     private Exception? _attachFailure;
     private DotNetObjectReference<ScriptBridge>? _bridge;
     private string? _sentOptions;
+    // What Functions was as the Sheet was made, which it keeps.
+    private string? _functionsJson;
     // Every id CommandLabel words, as the module answers them.
     private IReadOnlyList<string> _labelIds = [];
     private string? _sentWords;
@@ -364,6 +380,7 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
             _cultureParameter = Culture;
             _culture = Culture ?? CultureInfo.CurrentCulture;
             RefuseConventions(_culture);
+            _functionsJson = FunctionsJson();
             _documentParameter = document;
             _documentJson = JsonOf(document);
             _documentOwed = document is not null;
@@ -374,6 +391,11 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
             throw new InvalidOperationException(
                 "The Sheet's culture is its own, recorded in its document: Entries already typed were read under it (ADR-0048). " +
                 "To show a Sheet under another culture, hand over a Sheet Document declaring that culture.");
+        }
+        if (FunctionsJson() != _functionsJson)
+        {
+            throw new InvalidOperationException(
+                "The Sheet's Functions are set as it is made, once their modules have loaded: hand over the same ones, or make the Sheet again with an @key (ADR-0843).");
         }
         if (ReferenceEquals(document, _documentParameter))
             return;
@@ -388,6 +410,52 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
         // Null after a document opens an empty Sheet.
         _documentJson = JsonOf(document);
         _documentOwed = true;
+    }
+
+    // The Custom Functions as the browser declares them, null for none.
+    private string? FunctionsJson()
+    {
+        ArgumentNullException.ThrowIfNull(Functions);
+        if (Functions.Count == 0)
+            return null;
+        if (CustomFunction.ProblemOf(Functions.Select(f => (f.Name, f.Arguments, f.Repeats))) is { } problem)
+            throw new ArgumentException(problem, nameof(Functions));
+        return Json(json =>
+        {
+            json.WriteStartArray();
+            foreach (var function in Functions)
+            {
+                json.WriteStartObject();
+                json.WriteString("name", function.Name);
+                json.WriteString("description", function.Description);
+                json.WriteStartArray("arguments");
+                foreach (var argument in function.Arguments)
+                {
+                    json.WriteStartObject();
+                    json.WriteString("name", argument.Name);
+                    json.WriteString("takes", Camel(argument.Takes));
+                    json.WriteBoolean("optional", argument.Optional);
+                    json.WriteBoolean("takesErrors", argument.TakesErrors);
+                    json.WriteStartArray("values");
+                    foreach (var value in argument.Values)
+                    {
+                        json.WriteStartObject();
+                        json.WriteString("value", value.Value);
+                        json.WriteString("text", value.Text);
+                        json.WriteEndObject();
+                    }
+                    json.WriteEndArray();
+                    json.WriteEndObject();
+                }
+                json.WriteEndArray();
+                json.WriteBoolean("repeats", function.Repeats);
+                json.WriteBoolean("volatile", function.Volatile);
+                json.WritePropertyName("script");
+                global::ExGrid.Components.ScriptFunctionJson.Write(json, function.Script);
+                json.WriteEndObject();
+            }
+            json.WriteEndArray();
+        });
     }
 
     private static string? JsonOf(object? document) => document switch
@@ -540,7 +608,7 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
         IJSObjectReference sheet;
         try
         {
-            sheet = await module.InvokeAsync<IJSObjectReference>("attach", _root, bridge, attach);
+            sheet = await module.InvokeAsync<IJSObjectReference>(_functionsJson is null ? "attach" : "attachWithFunctions", _root, bridge, attach);
         }
         catch (Exception) when (_disposed)
         {
@@ -633,6 +701,11 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
         json.WriteNumber("documentsSent", _documentsSent);
         json.WritePropertyName("words");
         json.WriteRawValue(words);
+        if (_functionsJson is { } functions)
+        {
+            json.WritePropertyName("functions");
+            json.WriteRawValue(functions);
+        }
         // Across a circuit, Blazor Server's, a message larger than its hub takes would close it: the browser holds one.
         json.WriteBoolean("circuit", !OperatingSystem.IsBrowser());
         json.WriteEndObject();
@@ -778,6 +851,8 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
             json.WriteStringValue("linkedColumnColoursChanged");
         if (OnFontProblem.HasDelegate)
             json.WriteStringValue("fontProblem");
+        if (OnFunctionFailed.HasDelegate)
+            json.WriteStringValue("functionFailed");
         json.WriteEndArray();
         json.WriteEndObject();
     });
@@ -1102,6 +1177,12 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
             {
                 var problem = ScriptMetricsJson.ReadFontProblem(payload);
                 return () => OnFontProblem.InvokeAsync(problem);
+            }
+            case "functionFailed":
+            {
+                var failure = new SheetFunctionFailure(
+                    Text(payload.GetProperty("name")), Text(payload.GetProperty("sheet")), CellAddress.Parse(Text(payload.GetProperty("cell"))), Text(payload.GetProperty("message")));
+                return () => OnFunctionFailed.InvokeAsync(failure);
             }
             case "linkedColumnColoursChanged":
             {
@@ -1534,6 +1615,19 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(rows);
         return AnswerAsync("pushLinkedTable", name, SheetWire.WriteRows(rows));
+    }
+
+    /// <summary>
+    /// Recalculates the Formulas that call the <see cref="Functions"/> named, and what reads them (ADR-0843): asked once the
+    /// data a function answered <c>#GETTING_DATA</c> for has come, or what it reads has changed. It is no step on the undo
+    /// stack, and <see cref="WorkbookChanged"/> hears nothing.
+    /// </summary>
+    /// <param name="names">The functions' names, without regard to case.</param>
+    /// <exception cref="ArgumentOutOfRangeException">A name is not declared; nothing changed.</exception>
+    public Task RecalculateFunctionsAsync(params IReadOnlyList<string> names)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        return AnswerAsync("recalculateFunctions", [names]);
     }
 
     /// <summary>The Sheet as it stands, as a Sheet Document: Entries, never Values (ADR-0048).</summary>

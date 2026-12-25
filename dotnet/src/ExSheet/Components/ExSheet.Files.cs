@@ -218,6 +218,10 @@ public sealed partial class ExSheet
         workbook.SetSeed(
             root.GetProperty("seed") is { ValueKind: JsonValueKind.String } seed ? ulong.Parse(Text(seed), System.Globalization.CultureInfo.InvariantCulture) : null,
             root.GetProperty("changes").GetInt64());
+        // Last, since they stand only until their Formulas are recalculated: the scripts that compute them run in the
+        // browser alone (ADR-0843).
+        if (root.GetProperty("customResults") is { ValueKind: JsonValueKind.String } results)
+            workbook.TakeCustomFunctionResults(SheetWire.ReadCustomFunctionResults(Text(results)));
         return workbook;
     }
 }

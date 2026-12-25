@@ -34,8 +34,26 @@ public static class XlsxWorkbookReader
     /// <param name="cancellationToken">Cancels the read, looked at between slices; a cancelled read opens nothing.</param>
     /// <exception cref="XlsxOpenException">The workbook is refused, and nothing opens.</exception>
     /// <exception cref="ArgumentException">The culture is not one the engine knows by name, so the document could not be opened again.</exception>
-    public static async ValueTask<XlsxOpenResult> ReadAsync(Stream stream, CultureInfo culture, XlsxReadOptions? options = null, CancellationToken cancellationToken = default)
+    public static ValueTask<XlsxOpenResult> ReadAsync(Stream stream, CultureInfo culture, XlsxReadOptions? options = null, CancellationToken cancellationToken = default)
+        => ReadAsync(stream, culture, [], options, cancellationToken);
+
+    /// <summary>
+    /// Reads as <see cref="ReadAsync(Stream, CultureInfo, XlsxReadOptions?, CancellationToken)"/> does, for an application
+    /// that declares Custom Functions to the Sheet it opens the document in (ADR-0843): a Formula that calls one of them is
+    /// not listed in the Open Report as calling a function ExSheet does not support. The document records no function, so
+    /// opening it elsewhere still needs them declared there.
+    /// </summary>
+    /// <param name="stream">The file, from its current position. The read owns it from here, and disposes it.</param>
+    /// <param name="culture">The Workbook's culture, declared by the application.</param>
+    /// <param name="customFunctions">The names of the Custom Functions the application declares, without regard to case.</param>
+    /// <param name="options">The file layer's limits, progress and pacing; null for its defaults.</param>
+    /// <param name="cancellationToken">Cancels the read, looked at between slices; a cancelled read opens nothing.</param>
+    /// <exception cref="XlsxOpenException">The workbook is refused, and nothing opens.</exception>
+    /// <exception cref="ArgumentException">The culture is not one the engine knows by name, so the document could not be opened again.</exception>
+    public static async ValueTask<XlsxOpenResult> ReadAsync(
+        Stream stream, CultureInfo culture, IReadOnlyCollection<string> customFunctions, XlsxReadOptions? options, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(customFunctions);
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentNullException.ThrowIfNull(culture);
         try
@@ -62,7 +80,7 @@ public static class XlsxWorkbookReader
         {
             try
             {
-                return await new Mapping(reader, culture, cancellationToken).ReadAsync().ConfigureAwait(false);
+                return await new Mapping(reader, culture, new HashSet<string>(customFunctions, StringComparer.OrdinalIgnoreCase), cancellationToken).ReadAsync().ConfigureAwait(false);
             }
             catch (XlsxException e)
             {
@@ -72,7 +90,7 @@ public static class XlsxWorkbookReader
     }
 
     /// <summary>One workbook's mapping, Sheet by Sheet.</summary>
-    private sealed class Mapping(XlsxReader reader, CultureInfo culture, CancellationToken cancellationToken)
+    private sealed class Mapping(XlsxReader reader, CultureInfo culture, HashSet<string> customFunctions, CancellationToken cancellationToken)
     {
         /// <summary>How many days the 1904 date system's serials lie below 1900's for the same day.</summary>
         private const int Days1904 = 1462;
@@ -462,8 +480,9 @@ public static class XlsxWorkbookReader
             return (entry, functions);
         }
 
-        private void Report(string sheet, string at, IReadOnlyList<string> functions)
+        private void Report(string sheet, string at, IReadOnlyList<string> named)
         {
+            IReadOnlyList<string> functions = [.. named.Where(name => !customFunctions.Contains(name))];
             if (functions.Count > 0) unsupported.Add(new UnsupportedFunctionCell(sheet, at, functions));
         }
 

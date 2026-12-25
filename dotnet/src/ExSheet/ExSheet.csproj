@@ -88,6 +88,7 @@
     <Compile Include="..\Shared\Components\RazorSlotHolders.cs" Link="Components\RazorSlotHolders.cs" />
     <Compile Include="..\ExGrid\Components\RazorSlot.cs" Link="Components\RazorSlot.cs" />
     <Compile Include="..\ExGrid\Components\ScriptJson.cs" Link="Components\ScriptJson.cs" />
+    <Compile Include="..\Shared\Components\ScriptFunctionJson.cs" Link="Components\ScriptFunctionJson.cs" />
     <Compile Include="..\Shared\Components\ScriptMetricsJson.cs" Link="Components\ScriptMetricsJson.cs" />
   </ItemGroup>
 

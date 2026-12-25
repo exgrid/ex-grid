@@ -1348,6 +1348,13 @@ several together, as its key; a snapshot in which a key repeats is refused, and 
 _Avoid_: external reference (Excel's name for a reference into another workbook), data
 connection, link
 
+**Custom Function**:
+A function an application declares to a Workbook, beside Excel's, which its Formulas call by name — `DESK.FEE(A2,B2)`. It
+says what each argument takes, and its answer is a Value, an array of them, or a refusal of the Formula when its code
+throws. A name of Excel's is never one. It is the application's code, never part of a document
+([ADR-0843](./docs/adr/0843-an-application-declares-functions-of-its-own-which-a-formula-calls-as-it-calls-excels.md)).
+_Avoid_: user-defined function, UDF (Excel's, which a workbook carries), macro, add-in
+
 **Pointing Scope**:
 The Sheets and grids a Consumer groups so that a Formula can **Point** across instances. For each
 grid in it, the Consumer says which **Linked Table** the grid shows and which of the grid's columns

@@ -148,6 +148,7 @@ export function ExSheet(props: ExSheetProps): ReactElement {
         readFocusFormat: () => mounted(sheet.current).readFocusFormat(),
         setCellFormatFrom: (reading, change) => mounted(sheet.current).setCellFormatFrom(reading, change),
         openFormatCells: () => mounted(sheet.current).openFormatCells(),
+        recalculateFunctions: (...names: readonly string[]) => { mounted(sheet.current).recalculateFunctions(...names); },
         cellFormatAt: (sheetOrAddress: string | CellAddress, address?: CellAddress) => {
             const handle = mounted(sheet.current);
             return typeof sheetOrAddress === 'string' ? handle.cellFormatAt(sheetOrAddress, defined(address)) : handle.cellFormatAt(sheetOrAddress);

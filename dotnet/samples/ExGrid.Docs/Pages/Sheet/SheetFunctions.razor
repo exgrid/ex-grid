@@ -92,6 +92,60 @@
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="Functions of your own">
+        <p>
+            Your application can declare functions beside Excel's: a fee schedule, a check digit, a figure your server
+            holds. A Formula calls one by its name, completion lists it with your sentence, and the hint names its
+            arguments. Under React, <code>functions</code> takes them, each with the <code>calculate</code> that
+            answers. Blazor's <code>Functions</code> takes the same declaration, and names a function exported from a
+            JavaScript module your application serves, because a Formula is computed in the browser and at once, on
+            Blazor Server too.
+        </p>
+        <DocsExample Builtin="typeof(CustomFunctions)" Mud="typeof(CustomFunctionsMud)" CodeOpen="true"
+                     Files="@(["Examples/Sheet/DeskSums.cs", "wwwroot/js/desk-functions.js"])">
+            Change a trade or its desk, or a digit of an ISIN. Type <code>=DESK.</code> in an empty cell to see the three
+            functions listed, and <code>=DESK.FEE(A2,</code> to see the desks it takes. <code>DESK.REPAY</code> answers
+            an array, which spills. Type <code>=DESK.FEE("a lot","house")</code>: the engine answers
+            <code>#VALUE!</code> without calling the function.
+        </DocsExample>
+        <ul>
+            <li>
+                <b>The name</b> is letters, digits, <code>.</code> and <code>_</code>. A name Excel has is refused, even
+                one ExSheet does not support, and so is one that reads as a cell. A prefix with a dot, as here, keeps yours
+                apart from what Excel adds later.
+            </li>
+            <li>
+                <b>Each argument says what it takes</b>: a number, a text, a boolean, a Value as it stands, or a range. It
+                is read as Excel's own functions read theirs, and the first Error Value among them is the answer, unless
+                the argument asks for Error Values. A wrong count of arguments is <code>#VALUE!</code>.
+            </li>
+            <li>
+                <b>The answer</b> is a number, a text, a boolean, an Error Value (<code>call.error('#N/A')</code>), or rows
+                of them. What your function throws, or an answer that is none of these, refuses the Formula: the cell shows
+                <code>#VALUE!</code>, no <code>IFERROR</code> hides it, and <code>onFunctionFailed</code>, Blazor's
+                <code>OnFunctionFailed</code>, tells you the cell and what was thrown.
+            </li>
+            <li>
+                <b>Data that has not come</b>: answer <code>call.error('#GETTING_DATA')</code>. Once it has come, call
+                <code>recalculateFunctions('DESK.FEE')</code>, or <code>RecalculateFunctionsAsync</code>, and the Formulas
+                that call it are calculated again. A function cannot answer a promise. One declared <code>volatile</code>
+                is calculated at every change, as <code>NOW</code> is.
+            </li>
+            <li>
+                <b>Declare them once, outside a render</b>: a function is the same one while it is the same object, and a
+                new one calculates its Formulas again. Blazor's are set as the Sheet is made, which is shown once their
+                modules have loaded.
+            </li>
+            <li>
+                <b>They are code, never part of a document.</b> A document opened where they are not declared shows
+                <code>#NAME?</code>, and so does Excel once it calculates an <code>.xlsx</code> file that holds one; until
+                then it shows the figure ExSheet saved. Name them to <code>openXlsxWorkbook</code> as
+                <code>customFunctions</code>, or to <code>XlsxWorkbookReader.ReadAsync</code>, and the Open Report does
+                not list them as functions ExSheet does not support.
+            </li>
+        </ul>
+    </DocsSection>
+
     @if (FunctionCatalogue.Pending.Count > 0)
     {
         <section class="docs-section" id="@PendingAnchor">

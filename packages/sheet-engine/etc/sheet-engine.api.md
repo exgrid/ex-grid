@@ -282,10 +282,13 @@ export class CellRange {
 }
 
 // @public
+export function checkCustomFunctions(functions: readonly CustomFunction[]): void;
+
+// @public
 export const columnCount = 16384;
 
 // @public
-export function completeFormula(text: string, caret: number, linkedTables: Iterable<string>, columnsOf?: (name: string) => readonly string[] | undefined): FormulaCompletion | undefined;
+export function completeFormula(text: string, caret: number, linkedTables: Iterable<string>, columnsOf?: (name: string) => readonly string[] | undefined, customFunctions?: readonly DeclaredFunction[]): FormulaCompletion | undefined;
 
 // @public
 export interface CompletionCandidate {
@@ -317,6 +320,55 @@ export class Culture {
 }
 
 // @public
+export interface CustomArgument {
+    readonly name: string;
+    readonly optional?: boolean;
+    readonly takes: CustomArgumentKind;
+    readonly takesErrors?: boolean;
+    readonly values?: readonly ArgumentValue[];
+}
+
+// @public
+export type CustomArgumentKind = 'number' | 'text' | 'boolean' | 'value' | 'range';
+
+// @public
+export interface CustomFunction {
+    readonly arguments: readonly CustomArgument[];
+    readonly calculate: (call: CustomFunctionCall) => CustomFunctionResult;
+    readonly description: string;
+    readonly name: string;
+    readonly repeats?: boolean;
+    readonly volatile?: boolean;
+}
+
+// @public
+export interface CustomFunctionCall {
+    boolean(index: number): boolean;
+    readonly count: number;
+    error(error: ErrorValue): Value;
+    has(index: number): boolean;
+    number(index: number): number;
+    numbers(index: number): readonly number[];
+    range(index: number): readonly (readonly (Value | undefined)[])[];
+    text(index: number): string;
+    value(index: number): Value | undefined;
+}
+
+// @public
+export interface CustomFunctionFailure {
+    readonly cell: CellAddress;
+    readonly error: unknown;
+    readonly name: string;
+    readonly sheet: string;
+}
+
+// @public
+export type CustomFunctionResult = CustomFunctionValue | readonly (readonly CustomFunctionValue[])[];
+
+// @public
+export type CustomFunctionValue = number | string | boolean | Value;
+
+// @public
 export function cycleReference(text: string, selectionStart: number, selectionEnd: number): ReferenceCycle | undefined;
 
 // @public
@@ -326,6 +378,10 @@ export class DeclaredFunction {
     readonly description: string;
     static find(name: string): DeclaredFunction | undefined;
     readonly name: string;
+    // Warning: (ae-forgotten-export) The symbol "DeclaredCustomFunction" needs to be exported by the entry point index.d.ts
+    //
+    // @internal
+    static ofCustom(custom: DeclaredCustomFunction): DeclaredFunction;
     get signature(): string;
     valuesOf(index: number): readonly ArgumentValue[];
 }
@@ -388,7 +444,7 @@ export interface FormulaCompletion {
 }
 
 // @public
-export function formulaHintAt(text: string, caret: number): ArgumentHint | undefined;
+export function formulaHintAt(text: string, caret: number, customFunctions?: readonly DeclaredFunction[]): ArgumentHint | undefined;
 
 // @public
 export function formulaPointAt(text: string, caret: number): PointSite | undefined;
@@ -664,6 +720,13 @@ export class Sheet {
     countChange(): void;
     readonly culture: Culture;
     // @internal
+    customCallers(key: string): SheetCell[];
+    // @internal
+    customResults(): {
+        readonly cell: CellAddress;
+        readonly rows: readonly (readonly Value[])[];
+    }[];
+    // @internal
     declare(name: string, columns: readonly string[], key: readonly string[], order?: number): void;
     // @internal
     declareLinkedTable(name: string, columns: readonly string[], key?: readonly string[]): SheetChange;
@@ -734,6 +797,7 @@ export class Sheet {
     get hasVolatileFormulas(): boolean;
     get hiddenColumns(): HiddenPositions;
     get hiddenRows(): HiddenPositions;
+    hint(text: string, caret: number): ArgumentHint | undefined;
     // @internal
     readonly id: number;
     // @internal
@@ -1262,6 +1326,11 @@ export class Workbook {
     // @internal
     countSheetMade(numbered: number | undefined): number;
     readonly culture: Culture;
+    // @internal
+    customFailed(failure: CustomFunctionFailure): void;
+    // @internal
+    customFunction(name: string): DeclaredCustomFunction | undefined;
+    get customFunctions(): readonly DeclaredFunction[];
     declareLinkedTable(name: string, columns: readonly string[], key?: string | readonly string[]): WorkbookChange;
     do(sheet: string, edit: SheetEdit): WorkbookStep;
     doAll(edits: readonly (readonly [string, SheetEdit])[]): WorkbookStep;
@@ -1309,14 +1378,20 @@ export class Workbook {
     // @internal
     putBack(sheet: Sheet, index: number, rewritten: readonly RewrittenEntry[], shown: boolean): SheetChange;
     reapplyAutoFilter(sheet: string): WorkbookChange;
+    recalculateFunctions(names: readonly string[]): WorkbookChange;
     recalculateVolatile(): WorkbookChange;
     // @internal
     reinsert(sheet: Sheet, index: number): SheetChange;
     // @internal
     renameSheet(sheet: Sheet, name: string): SheetRename;
     resize(size: SheetSize): WorkbookChange;
+    // Warning: (ae-forgotten-export) The symbol "CustomAnswer" needs to be exported by the entry point index.d.ts
+    //
+    // @internal
+    runCustom(custom: DeclaredCustomFunction, call: CustomFunctionCall): CustomAnswer;
     get seed(): bigint | undefined;
     setAutoFilter(sheet: string, range: CellRange | undefined): WorkbookChange;
+    setCustomFunctions(functions: readonly CustomFunction[]): WorkbookChange;
     setSeed(seed: bigint | undefined, changes?: number): WorkbookChange;
     setTabColour(sheet: string, colour: string | undefined): boolean;
     setToday(today: SheetDay | undefined): WorkbookChange;
@@ -1335,6 +1410,7 @@ export class Workbook {
     //
     // @internal
     readonly tables: Map<string, TableState>;
+    takeFunctionFailures(): readonly CustomFunctionFailure[];
     // @internal
     takeOut(sheet: Sheet, deleting: boolean, rewritten: RewrittenEntry[]): SheetChange;
     get today(): SheetDay | undefined;
@@ -1347,6 +1423,8 @@ export class Workbook {
     unhideColumns(sheet: string, start: number, count: number): WorkbookChange;
     unhideRows(sheet: string, start: number, count: number): WorkbookChange;
     unprotect(sheet: string): boolean;
+    // @internal
+    get volatileCustomFunctions(): readonly string[];
 }
 
 // @public
@@ -1391,6 +1469,9 @@ export class WorkbookStep {
 
 // @public
 export function writeCellFormat(format: CellFormat): string;
+
+// @public
+export function writeCustomFunctionResults(workbook: Workbook): string;
 
 // @public
 export function writeLinkedRows(rows: Iterable<readonly (Value | undefined)[]>): string;

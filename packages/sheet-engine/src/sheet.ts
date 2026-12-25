@@ -13,15 +13,17 @@ import { CellRange } from './cell-range';
 import { isPlainNumber, parseConstantWithFormat } from './constant-parser';
 import { Culture } from './culture';
 import { compareOrdinal, equalsIgnoreCase, formatExponential, formatRoundTrip, ignoreCaseKey, isDigit, toUpperInvariant, trimWhiteSpace } from './dotnet';
+import type { CustomFunctionCall, DeclaredCustomFunction } from './custom-function';
 import { Entry } from './entry';
 import { entryText } from './entry-text';
-import { completeFormula, formulaReferences, type FormulaCompletion, type FormulaReference, type LinkedTableColumn } from './formula-entry';
+import { completeFormula, formulaHintAt, formulaReferences, type ArgumentHint, type FormulaCompletion, type FormulaReference, type LinkedTableColumn } from './formula-entry';
 import { FormulaSyntaxError } from './formula-syntax-error';
 import { atFifteenDigits } from './formulas/arithmetic';
 import type { CellReader, SheetDay, SheetMoment } from './formulas/cell-reader';
 import { drawOf } from './formulas/draws';
 import { compareValues, Evaluator, isMulti } from './formulas/evaluator';
 import { rewriteStructuredReferences } from './formulas/formula-text';
+import type { CustomAnswer } from './formulas/functions/custom';
 import { knownShape } from './formulas/known-shape';
 import type { Node } from './formulas/nodes';
 import { Operand } from './formulas/operand';
@@ -514,6 +516,22 @@ class StagedReader implements CellReader {
         return this.sheet.draw(cell, place);
     }
 
+    customFunction(name: string): DeclaredCustomFunction | undefined {
+        return this.sheet.workbook.customFunction(name);
+    }
+
+    runCustom(custom: DeclaredCustomFunction, call: CustomFunctionCall): CustomAnswer {
+        return this.sheet.workbook.runCustom(custom, call);
+    }
+
+    customFailed(custom: DeclaredCustomFunction, cell: CellAddress | undefined, error: unknown): void {
+        this.sheet.workbook.customFailed({ name: custom.name, sheet: this.sheet.name, cell: defined(cell, 'the calling Formula\'s cell'), error });
+    }
+
+    waits(): void {
+        if (this.reads.met !== '#CIRC!') this.reads.met = '#GETTING_DATA';
+    }
+
     /** The Anchor's array as this pass computed it, or as it stood; `#REF!` when it does not spill (ADR-0125). */
     spill(anchor: CellAddress): Operand {
         this.read(anchor);
@@ -593,6 +611,10 @@ export class Sheet {
 
     /** The Formula cells that call a volatile function. */
     readonly #volatileFormulas = new Set<number>();
+
+    /** For each name called that Excel has no function of, the Formula cells that call it (ADR-0843): a Custom Function's
+     * readers, whether it is declared yet or not. */
+    readonly #customCallers = new Map<string, Set<number>>();
 
     /** The moment read at the start of the recalculation under way. */
     #moment: SheetMoment | undefined;
@@ -913,7 +935,13 @@ export class Sheet {
         this.#registerTableReaders(formulaCell, formula);
         // The calls read once: a chain of a hundred thousand Formulas registers each (recalculation.json).
         for (const call of formula.calls()) {
-            if (call.function === undefined) continue;
+            if (call.function === undefined) {
+                const key = ignoreCaseKey(call.name);
+                const callers = this.#customCallers.get(key);
+                if (callers === undefined) this.#customCallers.set(key, new Set([formulaCell.key]));
+                else callers.add(formulaCell.key);
+                continue;
+            }
             if (call.name === 'TODAY') this.#todayReaders.add(formulaCell.key);
             if (volatileFunctions.has(call.name)) this.#volatileFormulas.add(formulaCell.key);
             if (drawingFunctions.has(call.name)) this.#randomReaders.add(formulaCell.key);
@@ -935,6 +963,14 @@ export class Sheet {
         this.#unregisterTableReaders(formulaCell, formula);
         this.#todayReaders.delete(formulaCell.key);
         this.#volatileFormulas.delete(formulaCell.key);
+        if (this.#customCallers.size > 0) {
+            for (const call of formula.calls()) {
+                if (call.function !== undefined) continue;
+                const key = ignoreCaseKey(call.name);
+                const callers = this.#customCallers.get(key);
+                if (callers?.delete(formulaCell.key) === true && callers.size === 0) this.#customCallers.delete(key);
+            }
+        }
         this.#randomReaders.delete(formulaCell.key);
         this.#subtotalReaders.delete(formulaCell.key);
     }
@@ -1104,6 +1140,7 @@ export class Sheet {
         this.#tableReaders.clear();
         this.#todayReaders.clear();
         this.#volatileFormulas.clear();
+        this.#customCallers.clear();
         this.#randomReaders.clear();
         this.#subtotalReaders.clear();
         for (const cell of this.#cells.values()) {
@@ -1921,7 +1958,7 @@ export class Sheet {
         // 1. Everything the change can reach, and every volatile Formula, whatever the change (ADR-0124).
         const dirty = new SheetCellSet(changed);
         if (withVolatile) {
-            for (const sheet of workbook.sheets) for (const key of sheet.#volatileFormulas) dirty.add(new SheetCell(sheet, CellAddress.fromKey(key)));
+            for (const sheet of workbook.sheets) for (const cell of sheet.#volatileCells()) dirty.add(cell);
         }
         const queue: SheetCell[] = [...dirty];
         for (let head = 0; head < queue.length; head++) {
@@ -2012,7 +2049,7 @@ export class Sheet {
             }
             // A refused Anchor whose array's shape its text settles spills refusals over that shape (2026-10-13, decided with the user).
             if (value.isRefused) {
-                const shape = knownShape(node, r => sheet.sheetNamed(r.sheetName) !== undefined);
+                const shape = knownShape(node, r => sheet.sheetNamed(r.sheetName) !== undefined, name => workbook.customFunction(name) !== undefined);
                 if (shape !== undefined && (shape.rows > 1 || shape.columns > 1)) {
                     const refusals = new ValueArray(shape.rows, shape.columns);
                     for (let r = 0; r < shape.rows; r++) {
@@ -2208,7 +2245,37 @@ export class Sheet {
 
     /** Whether any Formula of this Sheet calls a volatile function. @internal */
     get hasVolatileFormulas(): boolean {
-        return this.#volatileFormulas.size > 0;
+        return this.#volatileFormulas.size > 0 || this.workbook.volatileCustomFunctions.some(key => this.#customCallers.has(key));
+    }
+
+    /** The Formula cells of this Sheet that call a volatile function, a Custom Function declared so among them. */
+    #volatileCells(): SheetCell[] {
+        return [
+            ...[...this.#volatileFormulas].map(key => new SheetCell(this, CellAddress.fromKey(key))),
+            ...this.workbook.volatileCustomFunctions.flatMap(key => this.customCallers(key)),
+        ];
+    }
+
+    /** The Formula cells of this Sheet that call the function of that name, folded, which Excel does not have (ADR-0843). @internal */
+    customCallers(key: string): SheetCell[] {
+        const callers = this.#customCallers.get(key);
+        return callers === undefined ? [] : [...callers].map(cell => new SheetCell(this, CellAddress.fromKey(cell)));
+    }
+
+    /** What each Formula of this Sheet that calls a declared Custom Function shows, in address order: one Value, or the array it spills. @internal */
+    customResults(): { readonly cell: CellAddress; readonly rows: readonly (readonly Value[])[] }[] {
+        const cells = new Set([...this.#customCallers].filter(([key]) => this.workbook.customFunction(key) !== undefined).flatMap(([, callers]) => [...callers]));
+        return [...cells].map(key => CellAddress.fromKey(key)).toSorted((a, b) => a.compareTo(b)).flatMap(address => {
+            const cell = defined(this.#cells.get(address.key), 'a Formula\'s cell');
+            const value = defined(cell.value, 'a Formula\'s Value');
+            if (value.isError && value.error === '#CIRC!') return [];
+            const { array } = cell;
+            if (array === undefined) return [{ cell: address, rows: [[value]] }];
+            return [{
+                cell: address,
+                rows: Array.from({ length: array.rows }, (_, r) => Array.from({ length: array.columns }, (__, c) => array.at(r, c) ?? Value.fromNumber(0))),
+            }];
+        });
     }
 
     /** One recalculation of `cells`, on any Sheet of the Workbook, started from this Sheet, with every volatile Formula: what it changed here. @internal */
@@ -2269,7 +2336,12 @@ export class Sheet {
     complete(text: string, caret: number): FormulaCompletion | undefined {
         const tables = [...this.workbook.tables.values()].toSorted((a, b) => a.order - b.order);
         return completeFormula(text, caret, tables.map(t => t.name),
-            name => this.workbook.tables.get(ignoreCaseKey(name))?.columns);
+            name => this.workbook.tables.get(ignoreCaseKey(name))?.columns, this.workbook.customFunctions);
+    }
+
+    /** The argument hint for the Formula being typed (`formulaHintAt`), the Workbook's Custom Functions among the functions it knows (ADR-0843). */
+    hint(text: string, caret: number): ArgumentHint | undefined {
+        return formulaHintAt(text, caret, this.workbook.customFunctions);
     }
 
     /**

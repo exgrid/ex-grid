@@ -120,7 +120,7 @@ public sealed partial class Sheet
         var dirty = new HashSet<SheetCell>(changed);
         if (withVolatile)
         {
-            foreach (var sheet in workbook.Sheets) dirty.UnionWith(sheet._volatileFormulas.Select(a => new SheetCell(sheet, a)));
+            foreach (var sheet in workbook.Sheets) dirty.UnionWith(sheet.VolatileCells());
         }
         var queue = new Queue<SheetCell>(dirty);
         while (queue.Count > 0)
@@ -241,7 +241,7 @@ public sealed partial class Sheet
                 // moving changes that, and the layout after the pass is what sees one move. Computed
                 // again unchanged — a volatile Formula read again after a layout — the Anchor then
                 // changes nothing, and the recalculation settles (RecalculateWorkbook).
-                var computed = evaluator.EvaluateResult(node);
+                var computed = sheet.HeldCustomResult(address) ?? evaluator.EvaluateResult(node);
                 var array = Evaluator.IsMulti(computed) ? evaluator.ToArray(computed) : null;
                 var scalar = array is null ? evaluator.ScalarOf(computed) : null;
                 if (reads.Met is { } met)
@@ -268,7 +268,7 @@ public sealed partial class Sheet
             // A refused Anchor whose array's shape its text settles spills refusals over that shape, so that
             // each cell of it reads as refused (2026-10-13, decided with the user); where the shape could
             // depend on a Value, nothing spills (KnownShape).
-            if (value.IsRefused && KnownShape.Of(node, r => sheet.SheetNamed(r.SheetName) is not null) is { } shape && (shape.Rows > 1 || shape.Columns > 1))
+            if (value.IsRefused && KnownShape.Of(node, r => sheet.SheetNamed(r.SheetName) is not null, name => workbook.CustomFunctionNamed(name) is not null) is { } shape && (shape.Rows > 1 || shape.Columns > 1))
             {
                 var refusals = new ValueArray(shape.Rows, shape.Columns);
                 for (var r = 0; r < shape.Rows; r++)
@@ -439,6 +439,19 @@ public sealed partial class Sheet
         }
 
         public string? OwnFormulaAt(CellAddress address) => sheet._cells.GetValueOrDefault(address)?.Entry?.Formula;
+
+        public DeclaredCustomFunction? CustomFunction(string name) => sheet.Workbook.CustomFunctionNamed(name);
+
+        public bool TryRunCustom(DeclaredCustomFunction custom, CustomFunctionCall call, out CustomFunctionResult answer, out Exception? thrown) =>
+            sheet.Workbook.TryRunCustom(custom, call, out answer, out thrown);
+
+        public void CustomFailed(DeclaredCustomFunction custom, CellAddress? cell, Exception error) =>
+            sheet.Workbook.CustomFailed(new CustomFunctionFailure(custom.Name, sheet.Name, cell!.Value, error));
+
+        public void Waits()
+        {
+            if (reads.Met != ErrorValue.Circ) reads.Met = ErrorValue.GettingData;
+        }
 
         public ICellReader? Resolve(string? sheetName) =>
             sheet.IsThisSheet(sheetName) ? this : other(sheetName!);

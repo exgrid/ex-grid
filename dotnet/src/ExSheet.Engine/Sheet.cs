@@ -435,6 +435,7 @@ public sealed partial class Sheet
         RegisterTableReaders(formulaCell, formula);
         RegisterTodayReader(formulaCell, formula);
         RegisterVolatile(formulaCell, formula);
+        RegisterCustomCaller(formulaCell, formula);
         RegisterRandomReader(formulaCell, formula);
         RegisterSubtotalReader(formulaCell, formula);
     }
@@ -455,6 +456,7 @@ public sealed partial class Sheet
         UnregisterTableReaders(formulaCell, formula);
         _todayReaders.Remove(formulaCell);
         _volatileFormulas.Remove(formulaCell);
+        UnregisterCustomCaller(formulaCell, formula);
         _randomReaders.Remove(formulaCell);
         _subtotalReaders.Remove(formulaCell);
     }

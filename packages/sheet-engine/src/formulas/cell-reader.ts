@@ -1,5 +1,7 @@
 import type { CellAddress } from '../cell-address';
+import type { CustomFunctionCall, DeclaredCustomFunction } from '../custom-function';
 import type { Value } from '../value';
+import type { CustomAnswer } from './functions/custom';
 import type { Node } from './nodes';
 import type { Operand } from './operand';
 import type { Area } from './reference';
@@ -85,4 +87,16 @@ export interface CellReader {
 
     /** The text of the Formula a cell itself holds, `=` included: what FORMULATEXT answers (ADR-0840); `undefined` for any other cell, one of a Spill Range that is not its Anchor included. */
     ownFormulaAt(address: CellAddress): string | undefined;
+
+    /** The Custom Function of that name the application declared, without regard to case (ADR-0843); `undefined` for none. */
+    customFunction(name: string): DeclaredCustomFunction | undefined;
+
+    /** Calls the application's code, during which the Workbook takes no change, and hands back what it answered or threw. */
+    runCustom(custom: DeclaredCustomFunction, call: CustomFunctionCall): CustomAnswer;
+
+    /** Keeps what a Custom Function threw in the Formula of `cell`, for the application to be told (`Workbook.takeFunctionFailures`). */
+    customFailed(custom: DeclaredCustomFunction, cell: CellAddress | undefined, error: unknown): void;
+
+    /** Makes the Formula being evaluated wait, `#GETTING_DATA` whatever the rest of it makes of that, as one that reads a waiting cell does. */
+    waits(): void;
 }

@@ -9,7 +9,7 @@ import { createGrid, gridCommandIds, type GridHandle, type GridPointedAt } from 
 import { CellAddress, Culture, SheetDocument, SheetEdit, Workbook, WorkbookDocument } from '@ex-grid/sheet-engine';
 import { awaitPointingScope, inlineBytes, type WireHeld } from '@ex-grid/blazor-shared';
 import {
-    attach, labelIds, wordsOf, type BlazorSheet, type DotNetHandle, type WireAttach, type WireDocuments, type WireOptions, type WireSaved,
+    attach, attachWithFunctions, labelIds, wordsOf, type BlazorSheet, type DotNetHandle, type WireAttach, type WireDocuments, type WireOptions, type WireSaved,
 } from '../src/blazor-sheet';
 
 /** .NET, as the bridge calls it: every event recorded. */
@@ -1093,5 +1093,49 @@ describe('the Consumer\'s ToolbarContent across the bridge (ADR-0100)', () => {
         document.body.append(icon);
         sheet.slotRendered(Number(mounted[0]?.args[0]), 1, icon);
         expect(element.querySelector('[data-ex-sheet-content]')?.firstElementChild).toBe(icon);
+    });
+});
+
+const script = { module: './js/desk.js', export: 'twice' };
+const declared = { name: 'DESK.TWICE', description: 'Twice.', arguments: [{ name: 'n', takes: 'number' as const }], repeats: false, volatile: false, script };
+
+function attaching(functions: WireAttach['functions']): { readonly dotnet: FakeDotNet; readonly attach: Promise<BlazorSheet> } {
+    const element = document.createElement('div');
+    document.body.append(element);
+    const dotnet = new FakeDotNet();
+    const init: WireAttach = {
+        options: options({ hears: ['functionFailed'] }), document: workbookJson(['Sheet1', { A1: '=DESK.TWICE(21)', A2: '=A1+1' }]),
+        documentsSent: 1, words: null, circuit: false, ...(functions === undefined ? {} : { functions }),
+    };
+    return { dotnet, attach: attachWithFunctions(element, dotnet, JSON.stringify(init)) };
+}
+
+describe('ADR-0843: the functions an application declares', () => {
+    it('calls the script once its module has loaded, hands .NET its answers with a save, and tells what it throws', async () => {
+        vi.doMock(new URL('./js/desk.js', document.baseURI).href, () => ({
+            twice: (call: { number: (index: number) => number }): number => {
+                const number = call.number(0);
+                if (number < 0) throw new Error('a negative number');
+                return number * 2;
+            },
+        }));
+        const { dotnet, attach: attachment } = attaching([declared]);
+        const sheet = await attachment;
+        attached.push(sheet);
+        dotnet.answers.set('Write', () => Promise.resolve('{"done":true}'));
+        await sheet.save(1, null);
+        const saved = dotnet.called.find(call => call.method === 'Write')?.args[1] as WireSaved;
+        expect(JSON.parse(String(saved.customResults))).toMatchObject([{ sheet: 'Sheet1', cell: 'A1' }]);
+        expect(sheet.recalculateFunctions(['DESK.TWICE'])).toEqual({ done: null });
+        expect(sheet.recalculateFunctions(['DESK.OTHER'])).toMatchObject({ thrown: { kind: 'outOfRange' } });
+
+        expect(sheet.do(null, '{"enter":{"B1":"=DESK.TWICE(-1)"}}')).toEqual({ done: null });
+        await Promise.resolve();
+        expect(dotnet.of('functionFailed')).toEqual([{ name: 'DESK.TWICE', sheet: 'Sheet1', cell: 'B1', message: 'a negative number' }]);
+    });
+
+    it('refuses the attach, by name, for an export its module does not have', async () => {
+        vi.doMock(new URL('./js/other.js', document.baseURI).href, () => ({ other: 1, twice: undefined }));
+        await expect(attaching([{ ...declared, script: { module: './js/other.js', export: 'twice' } }]).attach).rejects.toThrow('"twice"');
     });
 });

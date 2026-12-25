@@ -35,6 +35,18 @@ async function reopened(file: Blob): Promise<Workbook> {
 }
 
 describe('opening', () => {
+    it('ADR-0843: a Formula that calls a function the application names is not reported, and its Value is in the file', async () => {
+        const workbook = new Workbook(enUs);
+        workbook.setCustomFunctions([{ name: 'DESK.TWICE', description: 'Twice.', arguments: [{ name: 'n', takes: 'number' }], calculate: call => call.number(0) * 2 }]);
+        workbook.do('Sheet1', SheetEdit.enter(CellAddress.parse('A1'), '=DESK.TWICE(21)'));
+        workbook.do('Sheet1', SheetEdit.enter(CellAddress.parse('A2'), '=DESK.OTHER(DESK.TWICE(1))'));
+        const file = await saveXlsxWorkbook(workbook);
+        expect((await textsOf(file)).find(([name]) => name === 'xl/worksheets/sheet1.xml')?.[1]).toContain('<v>42</v>');
+
+        expect((await openXlsxWorkbook(file, enUs)).report.unsupportedFunctions.map(u => u.functions)).toEqual([['DESK.TWICE'], ['DESK.OTHER', 'DESK.TWICE']]);
+        expect((await openXlsxWorkbook(file, enUs, { customFunctions: ['Desk.Twice'] })).report.unsupportedFunctions.map(u => u.functions)).toEqual([['DESK.OTHER']]);
+    });
+
     it('ADR-0330 §7: a locale the engine holds no data for is refused before the file is read', async () => {
         await expect(openXlsxWorkbook(new Uint8Array([1, 2, 3]), 'zz-ZZ')).rejects.toThrow("The locale 'zz-ZZ' is not one the engine holds data for");
     });

@@ -205,9 +205,10 @@ const errorKey = 'An Error Value is not a key a lookup finds (ADR-0058).';
  * @param columnsOf - The columns of the Linked Table a name names, found without regard to case, in the
  * table's order; `undefined` for a name no table has. Left out, no table's columns are known, and nothing is
  * listed after `Table[`.
+ * @param customFunctions - The Custom Functions the application declares (`Workbook.customFunctions`), listed among the others.
  */
 export function completeFormula(text: string, caret: number, linkedTables: Iterable<string>,
-    columnsOf?: (name: string) => readonly string[] | undefined): FormulaCompletion | undefined {
+    columnsOf?: (name: string) => readonly string[] | undefined, customFunctions: readonly DeclaredFunction[] = []): FormulaCompletion | undefined {
     if (!isFormula(text, caret)) return undefined;
     const tokens = scan(text);
     const index = tokens.findIndex(t => t.start < caret && caret <= t.end);
@@ -220,24 +221,25 @@ export function completeFormula(text: string, caret: number, linkedTables: Itera
     }
     // An argument whose values are a fixed list is completed with them alone: letters there list no function
     // and no table, as Excel's do not (ADR-0058, the thirteenth run, Q54).
-    const argument = valueArgumentAt(text, tokens, caret);
+    const argument = valueArgumentAt(text, tokens, caret, customFunctions);
     if (argument !== undefined) return completeValue(text, caret, tokens, argument.start, argument.values);
     // Before a structured reference's brackets or past them, no name is being typed.
     if (bracketed !== undefined) return undefined;
-    return index >= 0 ? completeName(text, caret, tokens, index, linkedTables) : undefined;
+    return index >= 0 ? completeName(text, caret, tokens, index, linkedTables, customFunctions) : undefined;
 }
 
 /**
  * The hint for the innermost function call whose argument list holds the caret, counting arguments by the
  * commas at its own depth; grouping parentheses inside it belong to it, and text in quotes is one argument
- * whatever it holds. `undefined` outside any call, or when that function is not declared. Throws a RangeError
+ * whatever it holds. `undefined` outside any call, or when that function is neither declared nor one of
+ * `customFunctions`, the application's own (`Workbook.customFunctions`). Throws a RangeError
  * when the caret lies outside 0 to the text's length.
  */
-export function formulaHintAt(text: string, caret: number): ArgumentHint | undefined {
+export function formulaHintAt(text: string, caret: number, customFunctions: readonly DeclaredFunction[] = []): ArgumentHint | undefined {
     if (!isFormula(text, caret)) return undefined;
     for (const frame of framesAt(text, scan(text), caret).toReversed()) {
         if (frame.function === undefined) continue;
-        const declared = DeclaredFunction.find(frame.function);
+        const declared = functionNamed(frame.function, customFunctions);
         if (declared === undefined) return undefined;
         return { function: declared, argumentIndex: frame.commas, currentArgument: argumentName(declared, frame.commas) };
     }
@@ -607,8 +609,13 @@ function indexWithin(text: string, c: string, from: number, end: number): number
     return index >= 0 && index < end ? index : -1;
 }
 
+/** The function a call names, of the declared set or one of the application's own, without regard to case. */
+function functionNamed(name: string, customFunctions: readonly DeclaredFunction[]): DeclaredFunction | undefined {
+    return DeclaredFunction.find(name) ?? customFunctions.find(f => equalsIgnoreCase(f.name, name));
+}
+
 /** The functions and tables beginning with the name that ends at the caret. */
-function completeName(text: string, caret: number, tokens: readonly Token[], index: number, linkedTables: Iterable<string>): FormulaCompletion | undefined {
+function completeName(text: string, caret: number, tokens: readonly Token[], index: number, linkedTables: Iterable<string>, customFunctions: readonly DeclaredFunction[]): FormulaCompletion | undefined {
     const token = elementAt(tokens, index);
     if (token.kind !== 'operand' || token.unterminated) return undefined;
     const prefix = text.slice(token.start, caret);
@@ -621,7 +628,7 @@ function completeName(text: string, caret: number, tokens: readonly Token[], ind
     }
 
     const candidates: CompletionCandidate[] = [];
-    for (const f of DeclaredFunction.all) {
+    for (const f of [...DeclaredFunction.all, ...customFunctions]) {
         if (startsWithAtIgnoreCase(f.name, 0, prefix)) candidates.push({ name: f.name, kind: 'function', insertText: `${f.name}(`, description: f.description });
     }
     for (const t of linkedTables) {
@@ -690,10 +697,10 @@ function escapeColumn(column: string): string {
  * Inside a grouping parenthesis the caret stands in an expression of its own, as inside a call of its own
  * (decided with the user, 2026-10-01).
  */
-function valueArgumentAt(text: string, tokens: readonly Token[], caret: number): { start: number; values: readonly ArgumentValue[] } | undefined {
+function valueArgumentAt(text: string, tokens: readonly Token[], caret: number, customFunctions: readonly DeclaredFunction[]): { start: number; values: readonly ArgumentValue[] } | undefined {
     const call = framesAt(text, tokens, caret).at(-1);
     if (call?.function === undefined) return undefined;
-    const declared = DeclaredFunction.find(call.function);
+    const declared = functionNamed(call.function, customFunctions);
     if (declared === undefined) return undefined;
     const values = declared.valuesOf(call.commas);
     return values.length === 0 ? undefined : { start: call.argumentStart, values };

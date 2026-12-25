@@ -148,10 +148,24 @@ public static partial class FormulaEntry
     /// The columns of the Linked Table a name names, found without regard to case, in the table's
     /// order; <see langword="null"/> for a name no table has.
     /// </param>
-    public static FormulaCompletion? Complete(string text, int caret, IEnumerable<string> linkedTables, Func<string, IReadOnlyList<string>?> columnsOf)
+    public static FormulaCompletion? Complete(string text, int caret, IEnumerable<string> linkedTables, Func<string, IReadOnlyList<string>?> columnsOf) =>
+        Complete(text, caret, linkedTables, columnsOf, []);
+
+    /// <summary>
+    /// What completion offers at the caret, the application's Custom Functions among the functions (ADR-0843), as
+    /// <see cref="Complete(string, int, IEnumerable{string}, Func{string, IReadOnlyList{string}?})"/> offers it without.
+    /// </summary>
+    /// <param name="text">The text being edited.</param>
+    /// <param name="caret">Where the caret stands in it.</param>
+    /// <param name="linkedTables">The Linked Tables' names.</param>
+    /// <param name="columnsOf">The columns of the Linked Table a name names; <see langword="null"/> for a name no table has.</param>
+    /// <param name="customFunctions">The Custom Functions the application declares (<see cref="Workbook.CustomFunctions"/>).</param>
+    public static FormulaCompletion? Complete(
+        string text, int caret, IEnumerable<string> linkedTables, Func<string, IReadOnlyList<string>?> columnsOf, IReadOnlyList<DeclaredFunction> customFunctions)
     {
         ArgumentNullException.ThrowIfNull(linkedTables);
         ArgumentNullException.ThrowIfNull(columnsOf);
+        ArgumentNullException.ThrowIfNull(customFunctions);
         if (!IsFormula(text, caret)) return null;
         var tokens = Scan(text);
         var index = tokens.FindIndex(t => t.Start < caret && caret <= t.End);
@@ -163,11 +177,11 @@ public static partial class FormulaEntry
             return OperandMayStart(tokens, index) ? CompleteColumn(text, caret, bracketed, columnsOf) : null;
         // An argument whose values are a fixed list is completed with them alone: letters there
         // list no function and no table, as Excel's do not (ADR-0058, the thirteenth run, Q54).
-        if (ValueArgumentAt(text, tokens, caret) is { } argument)
+        if (ValueArgumentAt(text, tokens, caret, customFunctions) is { } argument)
             return CompleteValue(text, caret, tokens, argument.Start, argument.Values);
         // Before a structured reference's brackets or past them, no name is being typed.
         if (bracketed is not null) return null;
-        return index >= 0 ? CompleteName(text, caret, tokens, index, linkedTables) : null;
+        return index >= 0 ? CompleteName(text, caret, tokens, index, linkedTables, customFunctions) : null;
     }
 
     /// <summary>
@@ -193,7 +207,8 @@ public static partial class FormulaEntry
     }
 
     /// <summary>The functions and tables beginning with the name that ends at the caret.</summary>
-    private static FormulaCompletion? CompleteName(string text, int caret, List<Token> tokens, int index, IEnumerable<string> linkedTables)
+    private static FormulaCompletion? CompleteName(
+        string text, int caret, List<Token> tokens, int index, IEnumerable<string> linkedTables, IReadOnlyList<DeclaredFunction> customFunctions)
     {
         var token = tokens[index];
         if (token.Kind != TokenKind.Operand || token.Unterminated) return null;
@@ -203,7 +218,7 @@ public static partial class FormulaEntry
         // end the text may still be a name's beginning (=LOG1 lists LOG10), as Excel's list shows.
         if (caret < token.End && Formulas.Lexer.ReadReference(text, token.Start, out var length) is not null && token.Start + length == token.End) return null;
 
-        var candidates = DeclaredFunction.All
+        var candidates = DeclaredFunction.All.Concat(customFunctions)
             .Where(f => f.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
             .Select(f => new CompletionCandidate(f.Name, CompletionKind.Function, f.Name + "(", f.Description))
             .Concat(linkedTables
@@ -283,11 +298,12 @@ public static partial class FormulaEntry
     /// the caret stands in an expression of its own, as inside a call of its own (decided with the
     /// user, 2026-10-01).
     /// </summary>
-    private static (int Start, IReadOnlyList<ArgumentValue> Values)? ValueArgumentAt(string text, List<Token> tokens, int caret)
+    private static (int Start, IReadOnlyList<ArgumentValue> Values)? ValueArgumentAt(
+        string text, List<Token> tokens, int caret, IReadOnlyList<DeclaredFunction> customFunctions)
     {
         if (FramesAt(text, tokens, caret) is not { Count: > 0 } frames) return null;
         var call = frames.Peek();
-        if (call.Function is null || DeclaredFunction.Find(call.Function) is not { } function) return null;
+        if (call.Function is null || FunctionNamed(call.Function, customFunctions) is not { } function) return null;
         var values = function.ValuesOf(call.Commas);
         return values.Count == 0 ? null : (call.ArgumentStart, values);
     }
@@ -345,17 +361,31 @@ public static partial class FormulaEntry
     /// text in quotes is one argument whatever it holds. <see langword="null"/> outside any call,
     /// or when that function is not declared.
     /// </summary>
-    public static ArgumentHint? HintAt(string text, int caret)
+    public static ArgumentHint? HintAt(string text, int caret) => HintAt(text, caret, []);
+
+    /// <summary>
+    /// The hint for the innermost function call whose argument list holds the caret, as <see cref="HintAt(string, int)"/>
+    /// gives it, for the application's Custom Functions too (ADR-0843).
+    /// </summary>
+    /// <param name="text">The text being edited.</param>
+    /// <param name="caret">Where the caret stands in it.</param>
+    /// <param name="customFunctions">The Custom Functions the application declares (<see cref="Workbook.CustomFunctions"/>).</param>
+    public static ArgumentHint? HintAt(string text, int caret, IReadOnlyList<DeclaredFunction> customFunctions)
     {
+        ArgumentNullException.ThrowIfNull(customFunctions);
         if (!IsFormula(text, caret)) return null;
         foreach (var (function, commas, _) in FramesAt(text, Scan(text), caret))
         {
             if (function is null) continue;
-            if (DeclaredFunction.Find(function) is not { } declared) return null;
+            if (FunctionNamed(function, customFunctions) is not { } declared) return null;
             return new ArgumentHint(declared, commas, ArgumentName(declared, commas));
         }
         return null;
     }
+
+    // The function a call names, of the declared set or one of the application's own, without regard to case.
+    private static DeclaredFunction? FunctionNamed(string name, IReadOnlyList<DeclaredFunction> customFunctions) =>
+        DeclaredFunction.Find(name) ?? customFunctions.FirstOrDefault(f => f.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>A parenthesis open at the caret: the function it calls (<see langword="null"/> for a grouping one), how many of its commas stand before the caret, and where the argument the caret is in starts.</summary>
     private readonly record struct Frame(string? Function, int Commas, int ArgumentStart);
@@ -929,7 +959,11 @@ public sealed partial class Sheet
             text,
             caret,
             Tables.Values.OrderBy(t => t.Order).Select(t => t.Name),
-            name => Tables.TryGetValue(name, out var table) ? table.Columns : null);
+            name => Tables.TryGetValue(name, out var table) ? table.Columns : null,
+            Workbook.CustomFunctions);
+
+    /// <summary>The argument hint for the Formula being typed (<see cref="FormulaEntry.HintAt(string, int)"/>), the Workbook's Custom Functions among the functions it knows (ADR-0843).</summary>
+    public ArgumentHint? HintAt(string text, int caret) => FormulaEntry.HintAt(text, caret, Workbook.CustomFunctions);
 
     /// <summary>
     /// The References in the Formula being edited (ADR-0057), a qualifier naming this Sheet by its

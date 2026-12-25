@@ -6,7 +6,8 @@ import { Value, type ErrorValue } from '../value';
 import { approximatelyEqual, finalAdd, power } from './arithmetic';
 import type { CellReader } from './cell-reader';
 import { isUndeclaredExcelFunction } from './excel-function-names';
-import { FunctionCall } from './function-definition';
+import { FunctionCall, type ThreeDArgument } from './function-definition';
+import { callCustom } from './functions/custom';
 import type { FunctionNode, LetBinding, LetNode, Node } from './nodes';
 import { Operand } from './operand';
 import { compareText } from './text-order';
@@ -211,10 +212,14 @@ export class Evaluator {
         }
     }
 
-    /** A call: `#NAME?` for a name outside the declared set, refused where Excel has the function and ExSheet does not. */
+    /** A call: the application's code for a Custom Function (ADR-0843), `#NAME?` for any other name outside the declared set, refused where Excel has the function and ExSheet does not. */
     #call(f: FunctionNode): Operand {
         const definition = f.function;
-        if (definition === undefined) return isUndeclaredExcelFunction(f.name) ? this.refuseName() : Operand.ofError('#NAME?');
+        if (definition === undefined) {
+            const custom = this.cells.customFunction(f.name);
+            if (custom !== undefined) return callCustom(new FunctionCall(this, f.arguments, f.place, unaskedThreeD), custom);
+            return isUndeclaredExcelFunction(f.name) ? this.refuseName() : Operand.ofError('#NAME?');
+        }
         if (spanWhereOneSheetIsAsked(f)) return Operand.ofError('#VALUE!');
         return definition.invoke(new FunctionCall(this, f.arguments, f.place, definition.threeD));
     }
@@ -644,6 +649,11 @@ function pop<T>(stack: T[]): T {
     const top = stack.pop();
     if (top === undefined) throw new Error('Internal: the evaluator popped an empty stack.');
     return top;
+}
+
+/** Excel has no Custom Function of ExSheet's to say what a 3D Reference is to it: the Formula is refused (ADR-0843). */
+function unaskedThreeD(): ThreeDArgument {
+    return 'unasked';
 }
 
 /**

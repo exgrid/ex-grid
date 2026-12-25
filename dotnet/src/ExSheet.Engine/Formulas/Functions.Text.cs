@@ -12,7 +12,7 @@ namespace ExSheet.Engine.Formulas;
 internal static partial class FunctionLibrary
 {
     /// <summary>The most characters a cell holds; CONCAT is <c>#VALUE!</c> past it.</summary>
-    private const int TextLimit = 32_767;
+    internal const int TextLimit = 32_767;
 
     private static Operand Left(FunctionCall call) => Edge(call, fromStart: true);
 

@@ -15,6 +15,11 @@ export { BorderChange, CellFormatChange, type BorderChangeParts, type CellFormat
 export { CellRange } from './cell-range';
 export { Culture } from './culture';
 export { serialFromDate } from './date-serial';
+export {
+    checkCustomFunctions,
+    type CustomArgument, type CustomArgumentKind, type CustomFunction, type CustomFunctionCall, type CustomFunctionFailure, type CustomFunctionResult,
+    type CustomFunctionValue,
+} from './custom-function';
 export { DeclaredFunction } from './declared-function';
 export { DocumentChanges } from './document-changes';
 export { Entry } from './entry';
@@ -44,7 +49,7 @@ export {
     autoFilterOperators, criterionKeeps, SheetAutoFilter, type AutoFilterCell, type AutoFilterCondition, type AutoFilterCriterion, type AutoFilterNumberReader,
     type AutoFilterOperator,
 } from './auto-filter';
-export { readCellFormatChange, readLinkedRows, readSheetEdit, writeCellFormat, writeLinkedRows, writeRepeatedKey } from './sheet-wire';
+export { readCellFormatChange, readLinkedRows, readSheetEdit, writeCellFormat, writeCustomFunctionResults, writeLinkedRows, writeRepeatedKey } from './sheet-wire';
 export { Value, type ErrorValue, type ValueKind } from './value';
 export { Workbook, WorkbookChange, WorkbookStep } from './workbook';
 export { WorkbookDocument } from './workbook-document';

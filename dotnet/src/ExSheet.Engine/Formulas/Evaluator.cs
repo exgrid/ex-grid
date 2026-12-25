@@ -74,6 +74,18 @@ internal interface ICellReader
     /// Anchor included.
     /// </summary>
     string? OwnFormulaAt(CellAddress address);
+
+    /// <summary>The Custom Function of that name the application declared, without regard to case (ADR-0843); <see langword="null"/> for none.</summary>
+    DeclaredCustomFunction? CustomFunction(string name);
+
+    /// <summary>Calls the application's code, during which the Workbook takes no change, and hands back what it answered or threw.</summary>
+    bool TryRunCustom(DeclaredCustomFunction custom, CustomFunctionCall call, out CustomFunctionResult answer, out Exception? thrown);
+
+    /// <summary>Keeps what a Custom Function threw in the Formula of <paramref name="cell"/>, for the application to be told (<see cref="Workbook.TakeFunctionFailures"/>).</summary>
+    void CustomFailed(DeclaredCustomFunction custom, CellAddress? cell, Exception error);
+
+    /// <summary>Makes the Formula being evaluated wait, <c>#GETTING_DATA</c> whatever the rest of it makes of that, as one that reads a waiting cell does.</summary>
+    void Waits();
 }
 
 /// <summary>
@@ -274,9 +286,13 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
     /// </summary>
     private Operand Call(FunctionNode f) =>
         !RuntimeHelpers.TryEnsureSufficientExecutionStack() ? Refuse()
+        : f.Function is null && Cells.CustomFunction(f.Name) is { } custom ? FunctionLibrary.CallCustom(new FunctionCall(this, f.Arguments) { ThreeD = UnaskedThreeD }, custom)
         : f.Function is null ? ExcelFunctionNames.Undeclared(f.Name) ? RefuseName() : Formulas.Operand.Of(ErrorValue.Name)
         : SpanWhereOneSheetIsAsked(f) ? Formulas.Operand.Of(ErrorValue.Value)
         : f.Function.Invoke(new FunctionCall(this, f.Arguments) { Place = f.Place, ThreeD = f.Function.ThreeD });
+
+    /// <summary>Excel has no Custom Function of ExSheet's to say what a 3D Reference is to it: the Formula is refused (ADR-0843).</summary>
+    private static ThreeDArgument UnaskedThreeD(int index, int count) => ThreeDArgument.Unasked;
 
     /// <summary>
     /// Whether a 3D Reference is written as an argument where the function asks for a range of one Sheet

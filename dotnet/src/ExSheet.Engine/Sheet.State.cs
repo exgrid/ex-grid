@@ -127,6 +127,7 @@ public sealed partial class Sheet
         _tableReaders.Clear();
         _todayReaders.Clear();
         _volatileFormulas.Clear();
+        _customCallers.Clear();
         _randomReaders.Clear();
         _subtotalReaders.Clear();
         foreach (var cell in _cells.Values)

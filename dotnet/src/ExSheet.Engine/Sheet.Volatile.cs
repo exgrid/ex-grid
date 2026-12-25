@@ -22,7 +22,7 @@ public sealed partial class Sheet
     }
 
     /// <summary>Whether any Formula of this Sheet calls a volatile function.</summary>
-    internal bool HasVolatileFormulas => _volatileFormulas.Count > 0;
+    internal bool HasVolatileFormulas => _volatileFormulas.Count > 0 || Workbook.VolatileCustomFunctions.Any(_customCallers.ContainsKey);
 
     /// <summary>Recalculates the Workbook's volatile Formulas (<see cref="Workbook.RecalculateVolatile"/>): what it changed on this Sheet.</summary>
     internal SheetChange RecalculateVolatile() => Workbook.RecalculateVolatile().For(this);
