@@ -15,6 +15,7 @@ import { pointScaleRefusal } from './point-scales';
 import { disagreement, hasOpen, wholeBar } from './price-ranges';
 import { meanOfSeries, medianOfSeries, referenceRefusal } from './reference-lines';
 import { partsWritten, writesDate } from './ticks';
+import { stackedLevelRefusal } from './stacked-areas';
 import { ChartRefusedError, isDatePosition, readCode, toNumber, writeCodePosition, writePosition, writeValue } from './values';
 import { changeRefusal } from './walks';
 
@@ -520,7 +521,7 @@ function validate(axis: ChartAxis, series: readonly ChartSeries[]): void {
         if (across !== undefined) {
             throw new ChartRefusedError(`'${s.name}' ${across}: a down axis takes Amounts, Changes and Levels.`);
         }
-        const unfit = amountRefusal(s, axis) ?? changeRefusal(s, axis);
+        const unfit = amountRefusal(s, axis) ?? changeRefusal(s, axis) ?? stackedLevelRefusal(s);
         if (unfit !== undefined) {
             throw new ChartRefusedError(unfit);
         }

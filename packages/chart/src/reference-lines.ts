@@ -63,7 +63,7 @@ function computedLine(series: ChartSeries, name: string, what: string, compute: 
         throw new ChartRefusedError(`${where} is no height its walk comes to: its values are the steps between them, and its totals.`);
     }
     if (series.stack !== undefined) {
-        throw new ChartRefusedError(`${where} is no height of the Stack '${series.stack}', where its bars stand on the others'.`);
+        throw new ChartRefusedError(`${where} is no height of the Stack '${series.stack}', where its ${series.kind === 'level' ? 'area stands' : 'bars stand'} on the others'.`);
     }
     if (series.kind !== 'level' && series.kind !== 'observation' && series.kind !== 'amount') {
         throw new ChartRefusedError(`${where} would count each value once, and its values stand for intervals, which may differ in length.`);

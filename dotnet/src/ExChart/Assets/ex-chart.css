@@ -185,6 +185,9 @@
 
 /* An Interval (ADR-0303): whiskers with caps, or a band. */
 .ex-chart-whiskers { fill: none; stroke: currentColor; stroke-width: 1; }
+/* The areas of a Stack's Levels (ADR-0900): the grid's lines are read through them, and each one's edge is its series' line. */
+.ex-chart-area { fill: currentColor; fill-opacity: 0.5; stroke: none; }
+.ex-chart-area-forecast { fill-opacity: 0.2; }
 .ex-chart-interval-band { fill: currentColor; fill-opacity: 0.18; stroke: none; }
 .ex-chart-extrapolated { fill: var(--_ex-chart-extrapolated); }
 

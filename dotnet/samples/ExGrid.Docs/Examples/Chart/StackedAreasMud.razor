@@ -1,0 +1,12 @@
+@using ExChart.Components
+@using ExChart.MudBlazor
+
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <ExChart Definition="StackedBalances.BySegment" Title="Deposits by segment, USD bn" Width="720" Height="340" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <ExChart Definition="StackedBalances.Net" Title="Net position by desk, USD m" Width="720" Height="320" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <ExChart Definition="StackedBalances.Unreported" Title="Exposure by office, USD bn" Width="720" Height="320" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>

@@ -63,7 +63,9 @@ Amounts of one panel that name the same **Stack** (`stack: 'Desks'`) share one p
 definition's order: positive values up from zero, negative ones down from it. Stacks and single Amounts of one panel
 stand side by side.
 
-- **Only an Amount stacks.** A Level, a rate or a price added to another is no quantity, and is refused by name. So is
+- **Only an Amount stacks.** A Level, a rate or a price added to another is no quantity, and is refused by name.
+  *(Corrected 2026-12-24 by [ADR-0900](0900-levels-that-add-up-stand-on-one-another-as-areas-and-no-area-is-drawn-where-one-has-no-value.md): true of a rate and of a price, wrong of a Level,
+  which is a quantity at an instant. Levels that name a Stack stand on one another as areas, never with bars.)* So is
   a Stack across the left and the right axis, and one whose series are written by different format codes, because they
   are not one unit.
 - **The tooltip says the Stack's total** under its series, `Desks total 30`. The sum is exact, as a Selection Summary's

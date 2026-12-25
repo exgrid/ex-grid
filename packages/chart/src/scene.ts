@@ -4,7 +4,7 @@
 import { appearanceOf } from './appearance';
 import { groupsOf, levelsOf, placeDays, placeGroups, shareRoom, type PlacedGroup } from './axis-groups';
 import { momentText } from './day-numbers';
-import { barsOf, isBars, narrowestGap, placesOf, stackedAt, stacksOf, type BarRole, type DrawnBar, type Stack } from './bars';
+import { barsOf, isBars, narrowestGap, placesOf, stackedAt, stackOf, stacksOf, type BarRole, type DrawnBar, type Stack } from './bars';
 import type { ChartDefinition } from './definition';
 import { packedSessions } from './definition';
 import { edgePixels, type DrawnEdge } from './edges';
@@ -28,8 +28,9 @@ import { candlePeriods, candlesOf, countCandles, makes, periodName, rowsApart, t
 import {
     endsOf, placeReferences, referenceNotes, sayPosition, sayReference, unlabelled, writeReference, type PlacedReferenceLine, type ReferencePiece, type ReferenceStroke,
 } from './reference-lines';
-import { drawSeries, seriesDrawing, type Bounds, type DrawnMarker, type DrawnPoint, type DrawnWhisker, type SeriesDrawing } from './series-drawing';
-import { alone, thin, thinnedThrough } from './thinning';
+import { drawSeries, marker, seriesDrawing, type Bounds, type DrawnMarker, type DrawnPoint, type DrawnWhisker, type SeriesDrawing } from './series-drawing';
+import { isStackedLevel, standingAt, standingLevels, type StandingLevel, type StandingStack } from './stacked-areas';
+import { alone, thin, thinnedLine, thinnedThrough } from './thinning';
 import { digitsOfStep, digitsOfTick, sharedCode, writeTick, writeWithin } from './tick-writing';
 import { cut, decades, fitLabels, horizontalTicks, logSteps, nameTicks, nice, tenor, type AxisStyle, type AxisTicks, type Sessions } from './ticks';
 import { axisWrites, standsAt, toNumber, writePosition, writeValue } from './values';
@@ -69,6 +70,8 @@ export interface LegendEntry {
     readonly look: SeriesLook;
     /** Its Series Kind, which says whether its swatch is a line or a bar's box (ADR-0750). */
     readonly kind: SeriesKind;
+    /** Whether it is a Level that stands in a Stack, whose swatch is an area's (ADR-0900). */
+    readonly stacked: boolean;
     /** Whether it is hidden, which fades the entry. */
     readonly hidden: boolean;
     /** Where the entry sits, swatch first. */
@@ -213,6 +216,16 @@ export interface PlacedTotal {
     readonly y: number;
 }
 
+/** An area of a Level that stands in a Stack, in pixels (ADR-0900): what lies between its two edges, each straight from point to point. */
+export interface PlacedArea {
+    /** Its outer edge, which its series' line runs along. */
+    readonly outer: readonly DrawnPoint[];
+    /** Its edge at the area under it, or at zero, from the same first position to the same last. */
+    readonly inner: readonly DrawnPoint[];
+    /** Whether its values are a forecast (ADR-0812). */
+    readonly forecast: boolean;
+}
+
 /** A marker of an Observation series as the pointer finds it (ADR-0290). */
 export interface ChartMark {
     /** The series' identity. */
@@ -285,6 +298,10 @@ export interface SeriesPiece {
     readonly bars: readonly PlacedBar[];
     /** The lines that join a Change's bars (ADR-0751). */
     readonly joins: readonly PlacedJoin[];
+    /** Whether it is a Level that stands in a Stack (ADR-0900): its lines and its markers are then at its areas' outer edge. */
+    readonly stacked: boolean;
+    /** Its areas in pixels, drawn under everything else of the panel (ADR-0900). */
+    readonly areas: readonly PlacedArea[];
 }
 
 /** A panel: its plot's box, its vertical axes and its series. */
@@ -309,6 +326,8 @@ export interface PanelScene {
     readonly volumeOf: string | null;
     /** The totals of its Stacks that hold values of both signs, drawn over their bars (ADR-0750). */
     readonly totals: readonly PlacedTotal[];
+    /** The lines along the totals of its Stacks of Levels that hold values of both signs, over their areas (ADR-0900). */
+    readonly totalLines: readonly (readonly DrawnPoint[])[];
     /** The labels written beside its series' points, over every line and mark (ADR-0813). */
     readonly labels: readonly PlacedLabel[];
     /** The Reference Lines it shows, drawn under its series and labelled over them (ADR-0814). */
@@ -699,7 +718,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
     });
     const panelOf = (s: ChartSeries): number => specs.findIndex(spec => spec.volumeOf === null && spec.name === s.panel);
     const { stems, afloat } = askedStems(events.marks, definition,
-        at => sessionAt(standsAt(axis, at)), (s, at) => heightAt(s, axis, s.kind === 'priceRange' ? mergedOf(s).candles : [], at));
+        at => sessionAt(standsAt(axis, at)), (s, at) => (isStackedLevel(s) ? standingAt(defined(stackOf(visible, s), `the stack of '${s.id}'`), s.id, at)?.end : heightAt(s, axis, s.kind === 'priceRange' ? mergedOf(s).candles : [], at)));
     let eventStrip: EventStrip | null = null;
     const labelled = new Set<ReferenceLine>();
     const atRight = rightRoom(visible, beside);
@@ -769,19 +788,24 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
             continue;
         }
         const members = visible.filter(s => s.panel === name);
+        const stacks = stacksOf(members);
+        const standing = new Map(stacks.filter(stack => stack.kind === 'level').map(stack => [stack.name, standingLevels(stack)] as const));
+        const standingOf = (s: ChartSeries): StandingLevel | undefined => (isStackedLevel(s) && s.stack !== undefined ? standing.get(s.stack)?.series.get(s.id) : undefined);
         const bars = barsOf(members);
         const drawings = new Map(members.map(s => [s.id, s.kind === 'priceRange'
             ? seriesDrawing([], [], { candles: mergedOf(s).candles })
             : s.kind === 'amount' ? seriesDrawing([], [], { bars: defined(bars.get(s.id), `the bars of '${s.id}'`) })
             : s.kind === 'change' ? seriesDrawing([], [], { bars: walkBars(s) })
+            : isStackedLevel(s) ? standingDrawing(defined(standingOf(s), `the areas of '${s.id}'`))
             : drawSeries(s, axis, { from, to, pixels: devicePixels, quotes: quotesOf(s, visible) })] as const));
         const drawingOf = (s: ChartSeries): SeriesDrawing => defined(drawings.get(s.id), `the drawing of '${s.id}'`);
-        const stacks = stacksOf(members);
+        // Whether the last values have no room of their own at the plot's right, and so stand in the plot.
+        const inside = axis.down || members.some(s => s.axis === 'right') || (categories && !axis.packed);
         const partOfStack = (s: ChartSeries): boolean => stacks.some(stack => stack.members.length > 1 && stack.members.includes(s));
         const labelsOf = (s: ChartSeries, shown: (height: number) => boolean): LabelledPoint[] => labelledPoints(s, definition.axis,
-            { candles: s.kind === 'priceRange' ? mergedOf(s).candles : [], bars: drawingOf(s).bars, stacked: partOfStack(s) }, from, to, shown);
+            { candles: s.kind === 'priceRange' ? mergedOf(s).candles : [], bars: drawingOf(s).bars, stacked: partOfStack(s), standing: standingOf(s), inside }, from, to, shown);
         const totalLabelsOf = (stack: Stack, shown: (height: number) => boolean): LabelledPoint[] => (definition.stackLabels === undefined ? []
-            : labelledTotals(stack, definition.stackLabels, definition.axis, s => drawingOf(s).bars, from, to, shown));
+            : labelledTotals(stack, definition.stackLabels, definition.axis, s => { const stands = standingOf(s); return stands === undefined ? drawingOf(s).bars : stands.points; }, inside, from, to, shown));
         // What a label takes past its point along the values' axis: its line, or where the bars lie its width.
         const headroom = (side: AxisSide): LabelHeadroom[] => {
             const roomFor = (reach: number) => ({ side: towards, height, text, atBar }: LabelledPoint): LabelHeadroom[] => (atBar === 'middle' ? []
@@ -801,16 +825,25 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
                 ? `${name}: the left and right axes put zero at different ${apart}.`
                 : `The left and right axes put zero at different ${apart}.`);
         }
+        const where = panelNames.length > 1 && name.length > 0 ? `${name}: ` : '';
         const laid = barLayouts.get(name);
         const totals: PlacedTotal[] = [];
         if (laid !== undefined) {
-            const where = panelNames.length > 1 && name.length > 0 ? `${name}: ` : '';
             notes.push(...[...stackNotes(members, laid, from, to), ...members.filter(s => s.kind === 'change').flatMap(s => changeNotes(s, axis, axisFor(s, left, right), from, to))]
                 .map(note => `${where}${note}`));
             totals.push(...totalsOf(members, laid, left, right, map, plot, from, to));
         }
+        const totalLines: (readonly DrawnPoint[])[] = [];
+        for (const stack of stacks.filter(k => k.kind === 'level')) {
+            notes.push(...areaNotes(stack, from, to).map(note => `${where}${note}`));
+            totalLines.push(...totalLinesOf(stack, defined(standing.get(stack.name), `the stack '${stack.name}'`), axisFor(elementAt(stack.members, 0), left, right), map, plot, from, to,
+                m.devicePixelRatio));
+        }
         const pieces = members.map(s => (isBars(s) && laid !== undefined ? barPiece(s, lookOf(s), drawingOf(s), axisFor(s, left, right), map, plot, from, to, laid,
-            s.kind === 'amount' && laid.width < narrowestOutlined ? 0 : forecastStyleOf(s)) : piece(s, lookOf(s), marked(s, visible), drawingOf(s),
+            s.kind === 'amount' && laid.width < narrowestOutlined ? 0 : forecastStyleOf(s))
+            : isStackedLevel(s) && s.stack !== undefined ? areaPiece(s, lookOf(s), marked(s, visible), defined(standing.get(s.stack), `the stack '${s.stack}'`),
+                axisFor(s, left, right), map, plot, from, to, m.devicePixelRatio, devicePixels, forecastStyleOf(s))
+            : piece(s, lookOf(s), marked(s, visible), drawingOf(s),
             axisFor(s, left, right), map, plot, from, to, m.devicePixelRatio, devicePixels, rowWidth,
             maxRadius(lh), s.kind === 'priceRange' ? mergedOf(s).period : 'row', forecastStyleOf(s))));
         const { eventStems, eventRings, eventFrames } = happenedIn(left, right, pieces);
@@ -828,9 +861,14 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
             : { left: x - halfWidth, top: Math.min(y0, y1), right: x + halfWidth, bottom: Math.max(y0, y1) });
         const labelsOfSeries = (s: ChartSeries): AskedLabels => {
             const own = axisFor(s, left, right);
-            const placedBars = defined(pieces.find(p => p.id === s.id), `the drawing of '${s.id}'`).bars;
+            const { bars: placedBars, areas } = defined(pieces.find(p => p.id === s.id), `the drawing of '${s.id}'`);
+            const runs = runsOf(areas);
             const inPixels = (label: LabelledPoint): LabelToPlace[] => {
                 const height = yOf(own, label.height, plot);
+                if (label.atBar === 'middle' && isStackedLevel(s)) {
+                    const box = insideArea(areas, runs, map(label.from), axis.down ? labelHeight(lh) : m.textWidth(label.text) + lh / 3, axis.down ? [plot.y, plot.y + plot.height] : [plot.x, plot.x + plot.width]);
+                    return [toPlace(label, box.x, height, 0, 0, boxed(box.x, box.halfWidth, box.from, box.to))];
+                }
                 if (label.atBar !== null) {
                     // A bar with no device pixel of its own is drawn with others in one column (ADR-0750), which is not its height.
                     const b = placedBars.find(bar => bar.from <= label.from && label.from <= bar.to);
@@ -848,6 +886,11 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
             const first = elementAt(stack.members, 0);
             const own = axisFor(first, left, right);
             const inPixels = (label: LabelledPoint): LabelToPlace[] => {
+                if (stack.kind === 'level') {
+                    const [x, height] = [map(label.from), yOf(own, label.height, plot)];
+                    const ring = Math.max(lh / 5, ringed(x, height));
+                    return [toPlace(label, x, height, ring, ring, null)];
+                }
                 if (laid?.fits !== true) {
                     return [];
                 }
@@ -881,10 +924,18 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         for (const { x1, y1, x2, y2 } of references.flatMap(r => r.lines)) {
             columns.line([{ x: x1, y: y1 }, { x: x2, y: y2 }]);
         }
+        const upright = axis.down ? totalLines.map(l => l.map(({ x, y: height }) => ({ x: height, y: x }))) : totalLines;
+        for (const l of upright) {
+            columns.line(l);
+        }
         for (const { x, y2 } of eventStems) {
             columns.line([{ x, y: plot.y }, { x, y: y2 }]);
         }
         const covered = markColumns(drawn, plot, lh, axis.down);
+        // A value written on the line of the total would be read as the total.
+        for (const l of upright) {
+            covered.line(l);
+        }
         for (const { x, y: centre } of eventRings) {
             const r = ringRadius(lh);
             covered.box(x - r, centre - r, x + r, centre + r);
@@ -911,7 +962,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         let referenceLines: readonly PlacedReferenceLine[] = [];
         const placed = placeLabels(toLabel, {
             plot, drawn: columns, marks: covered, bars: barColumns(drawn, plot, axis.down), end: right === null ? atRight : 0,
-            beside: axis.down || right !== null || (categories && !axis.packed), lineHeight: lh, textWidth: m.textWidth,
+            beside: inside, lineHeight: lh, textWidth: m.textWidth,
             between: taken => {
                 const found = placeReferences(references, { plot, drawn: columns, marks: covered, taken, lineHeight: lh, textWidth: m.textWidth });
                 referenceLines = found.placed;
@@ -943,13 +994,13 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
             if (item.role === undefined) {
                 const { series: s } = item;
                 const allHidden = definition.series.filter(o => keyOf(o) === keyOf(s)).every(o => !visibleIds.has(o.id));
-                entries.push(Object.freeze({ id: keyOf(s), name: item.name, look: lookOf(s), kind: s.kind, hidden: allHidden, box }));
+                entries.push(Object.freeze({ id: keyOf(s), name: item.name, look: lookOf(s), kind: s.kind, stacked: isStackedLevel(s), hidden: allHidden, box }));
             } else {
                 changeKey.push(Object.freeze({ role: item.role, name: item.name, look: item.series === undefined ? null : lookOf(item.series), box }));
             }
         }
         panels.push(Object.freeze({
-            name, plot, left, right, zeroY: zero, series: Object.freeze(pieces), legend: Object.freeze(entries), changeKey: Object.freeze(changeKey), volumeOf: null, totals: Object.freeze(totals), labels: placed.labels, referenceLines: Object.freeze(referenceLines),
+            name, plot, left, right, zeroY: zero, series: Object.freeze(pieces), legend: Object.freeze(entries), changeKey: Object.freeze(changeKey), volumeOf: null, totals: Object.freeze(totals), totalLines: Object.freeze(totalLines), labels: placed.labels, referenceLines: Object.freeze(referenceLines),
             eventStems, eventRings, eventFrames,
         }));
     }
@@ -1062,6 +1113,9 @@ function logarithmicRefusal(visible: readonly ChartSeries[], axis: ChartAxis, fr
         }
         if (s.kind === 'amount') {
             return `${upright} stays proportional: '${s.name}' is an Amount, which is drawn from zero.`;
+        }
+        if (isStackedLevel(s)) {
+            return `${upright} stays proportional: '${s.name}' stands in the stack '${String(s.stack)}', which is drawn from zero.`;
         }
         if (s.kind === 'change') {
             return `${upright} stays proportional: '${s.name}' is a Change, whose bars' lengths add up.`;
@@ -1904,12 +1958,13 @@ interface PieceParts {
     readonly edges?: readonly DrawnEdge[];
     readonly bars?: readonly PlacedBar[];
     readonly joins?: readonly PlacedJoin[];
+    readonly areas?: readonly PlacedArea[];
 }
 
 function pieceOf(s: ChartSeries, look: SeriesLook, name: string, interpolated: boolean, parts: PieceParts): SeriesPiece {
     const {
         lines = [], forecastLines = [], forecastLineStyle: forecastStyle = 0, markers = [], extrapolated = [], thinned = [], candles = [], period = 'row', volumes = [], whiskers = [], bands = [],
-        intervalMeaning = null, colourDiverging = false, edges = [], bars = [], joins = [],
+        intervalMeaning = null, colourDiverging = false, edges = [], bars = [], joins = [], areas = [],
     } = parts;
     return Object.freeze({
         id: s.id, name, keys: s.effectiveKeys, look, kind: s.kind, interpolated,
@@ -1917,6 +1972,7 @@ function pieceOf(s: ChartSeries, look: SeriesLook, name: string, interpolated: b
         markers: Object.freeze(markers), extrapolated: Object.freeze(extrapolated), thinned: Object.freeze(thinned),
         candles: Object.freeze(candles), period, volumes: Object.freeze(volumes), whiskers: Object.freeze(whiskers), bands: Object.freeze(bands),
         intervalMeaning, colourDiverging, edges: Object.freeze(edges), bars: Object.freeze(bars), joins: Object.freeze(joins),
+        stacked: isStackedLevel(s), areas: Object.freeze(areas),
     });
 }
 
@@ -1986,6 +2042,168 @@ function piece(s: ChartSeries, look: SeriesLook, isMarked: boolean, drawing: Ser
         bands: bands.map(b => Object.freeze(b.map(wpx))),
         intervalMeaning: s.interval === undefined ? null : s.interval.meaning,
     });
+}
+
+// A stacked Level as the axes and the labels take it: a line and a marker at what it and the ones before it come to.
+function standingDrawing({ points }: StandingLevel): SeriesDrawing {
+    return seriesDrawing([points.map(p => Object.freeze({ x: p.x, y: p.end }))], points.map(p => marker(p.x, p.end, true, { point: p.point })));
+}
+
+// Where a Stack's positions are in pixels, each a whole number along it and what is between two a fraction of the way (ADR-0900): straight there is
+// straight on the chart, whatever the axis' scale.
+const alongStack = ({ positions }: StandingStack, map: Map1): Map1 => at => {
+    const k = Math.floor(at);
+    const x = map(elementAt(positions, k));
+    return at === k ? x : x + (at - k) * (map(elementAt(positions, k + 1)) - x);
+};
+
+// The first and the last of a Stack's positions from one to another.
+const shownOf = ({ positions }: StandingStack, from: number, to: number): readonly [first: number, last: number] => {
+    const past = lowerBound(positions, to);
+    return [lowerBound(positions, from), positions[past] === to ? past : past - 1];
+};
+
+function areaPiece(s: ChartSeries, look: SeriesLook, isMarked: boolean, stack: StandingStack, axis: VerticalAxis, map: Map1, plot: Box, from: number, to: number,
+    dpr: number, devicePixels: number, forecastStyle: number): SeriesPiece {
+    const { points, areas } = defined(stack.series.get(s.id), `the areas of '${s.id}'`);
+    const [first, last] = shownOf(stack, from, to);
+    const start = axis.lies ? plot.y : plot.x;
+    const along = alongStack(stack, map);
+    const toPixel = (at: number): number => (along(at) - start) * dpr;
+    const px = (p: DrawnPoint): DrawnPoint => Object.freeze({ x: along(p.x), y: yOf(axis, p.y, plot) });
+    const shown = areas.map(knots => knots.flatMap(k => (k.at >= first && k.at <= last ? [Object.freeze({ x: k.at, y: k.end, base: k.base })] : []))).filter(knots => knots.length > 1);
+    const standing = points.filter(p => p.x >= from && p.x <= to);
+    const reaches = forecastReaches(s).map(([a, b]) => [lowerBound(stack.positions, a), lowerBound(stack.positions, b)] as const);
+    const { drawing } = thin(seriesDrawing(
+        shown.flatMap(knots => clipLine(knots, axis.min, axis.max, false)),
+        standing.filter(p => onAxis(axis, p.end)).map(p => marker(lowerBound(stack.positions, p.x), p.end, forecastAt(s, p.x) === undefined, { point: p.point }))), toPixel, devicePixels);
+    const [measured, expected] = partLines(drawing.lines, reaches);
+    // Each edge is thinned by itself, so that two areas' shared one stays one.
+    const edge = (line: readonly DrawnPoint[]): readonly DrawnPoint[] => Object.freeze(thinnedLine(heldLine(line, axis.min, axis.max), toPixel).map(px));
+    const placed = partLines(shown, reaches).flatMap((parts, i) => parts.map((knots): PlacedArea =>
+        Object.freeze({ outer: edge(knots), inner: edge(knots.map(({ x, base }) => ({ x, y: base }))), forecast: i === 1 })));
+    // What a pixel holds is of the series' own values, and not of the heights they stand at.
+    const own = thin(seriesDrawing([standing.map(p => Object.freeze({ x: p.x, y: toNumber(p.value) }))], []), x => (map(x) - start) * dpr, devicePixels).thinned;
+    return pieceOf(s, look, s.name, false, {
+        lines: measured.map(l => Object.freeze(l.map(px))),
+        forecastLines: expected.map(l => Object.freeze(l.map(px))),
+        forecastLineStyle: forecastStyle,
+        markers: (isMarked ? drawing.markers : alone(drawing)).map(mk => Object.freeze({ ...mk, ...px(mk) })),
+        thinned: own,
+        areas: placed,
+    });
+}
+
+// A line kept from `lo` to `hi`: where it leaves them it runs along the edge it crossed, as the area it bounds is cut there.
+function heldLine(line: readonly DrawnPoint[], lo: number, hi: number): readonly DrawnPoint[] {
+    const held = (y: number): number => Math.min(Math.max(y, lo), hi);
+    return line.flatMap((p, i) => {
+        const q = line[i - 1];
+        const crossed = q === undefined ? [] : [lo, hi].filter(edge => (q.y < edge && p.y > edge) || (q.y > edge && p.y < edge))
+            .map(edge => ({ x: q.x + (p.x - q.x) * (edge - q.y) / (p.y - q.y), y: edge })).toSorted((a, b) => a.x - b.x);
+        return [...crossed, { x: p.x, y: held(p.y) }];
+    });
+}
+
+/** Whether a pointer at `x` along the positions and `y` along the values is inside an area (ADR-0900). */
+export function isInArea({ outer, inner }: PlacedArea, x: number, y: number): boolean {
+    const [ends, starts] = [heightsWithin(outer, x, x).heights, heightsWithin(inner, x, x).heights];
+    return ends.length > 0 && starts.length > 0 && y >= least([...ends, ...starts]) && y <= greatest([...ends, ...starts]);
+}
+
+// From where to where a series' areas follow one another without a gap, on either side of zero and measured or not.
+function runsOf(areas: readonly PlacedArea[]): readonly (readonly [from: number, to: number])[] {
+    const runs: [from: number, to: number][] = [];
+    for (const [from, to] of areas.map(({ outer }) => [elementAt(outer, 0).x, elementAt(outer, outer.length - 1).x] as const).toSorted((p, q) => p[0] - q[0])) {
+        const run = runs.at(-1);
+        if (run === undefined || from > run[1]) {
+            runs.push([from, to]);
+        } else {
+            run[1] = Math.max(run[1], to);
+        }
+    }
+    return runs;
+}
+
+// The room inside a series' areas about `x` for a label that takes `length` along the positions, moved in from the ends of the plot and of the areas
+// that go on there without a gap: from the lowest their upper edge comes to there to the highest their lower one does, and none where they are shorter than the label.
+function insideArea(areas: readonly PlacedArea[], runs: ReturnType<typeof runsOf>, x: number, length: number, plotted: readonly [start: number, end: number]):
+    { readonly x: number; readonly halfWidth: number; readonly from: number; readonly to: number } {
+    const [first, last] = runs.find(([from, to]) => from <= x && x <= to) ?? plotted;
+    const [start, end] = [Math.max(first, plotted[0]), Math.min(last, plotted[1])];
+    const centre = Math.min(Math.max(x, start + length / 2), end - length / 2);
+    const [a, b] = [centre - length / 2, centre + length / 2];
+    let covered = 0;
+    let [from, to] = [-Infinity, Infinity];
+    for (const { outer, inner } of areas) {
+        const [ends, starts] = [heightsWithin(outer, a, b), heightsWithin(inner, a, b)];
+        if (ends.heights.length === 0 || starts.heights.length === 0) {
+            continue;
+        }
+        covered += ends.length;
+        const [upper, lower] = least(ends.heights) + greatest(ends.heights) <= least(starts.heights) + greatest(starts.heights) ? [ends, starts] : [starts, ends];
+        from = Math.max(from, greatest(upper.heights));
+        to = Math.min(to, least(lower.heights));
+    }
+    // Not for a hundredth of a pixel the ends were rounded by.
+    return covered < length - 0.01 || to <= from ? { x: centre, halfWidth: length / 2, from: 0, to: 0 } : { x: centre, halfWidth: length / 2, from, to };
+}
+
+// The heights a line comes to from `a` to `b`, its own points' and those at the two ends, and how much of the way it reaches.
+function heightsWithin(line: readonly DrawnPoint[], a: number, b: number): { readonly heights: readonly number[]; readonly length: number } {
+    const heights: number[] = [];
+    let length = 0;
+    // The first of its points, which run from left to right, that is not before `a`.
+    let i = 0;
+    for (let high = line.length; i < high;) {
+        const middle = Math.floor((i + high) / 2);
+        if (elementAt(line, middle).x < a) {
+            i = middle + 1;
+        } else {
+            high = middle;
+        }
+    }
+    for (i = Math.max(i, 1); i < line.length; i++) {
+        const [p, q] = [elementAt(line, i - 1), elementAt(line, i)];
+        if (p.x > b) {
+            break;
+        }
+        const [from, to] = [Math.max(p.x, a), Math.min(q.x, b)];
+        const at = (x: number): number => (q.x === p.x ? q.y : p.y + (q.y - p.y) * (x - p.x) / (q.x - p.x));
+        heights.push(at(from), at(to));
+        length += to - from;
+    }
+    return { heights, length };
+}
+
+// The lines along the total of a Stack of Levels, where values of both signs stand in it from `from` to `to`: none of its edges is the total there.
+function totalLinesOf(stack: Stack, standing: StandingStack, axis: VerticalAxis, map: Map1, plot: Box, from: number, to: number, dpr: number): (readonly DrawnPoint[])[] {
+    const at = new Map(stackedAt(stack).filter(a => a.x >= from && a.x <= to).map(a => [a.x, a] as const));
+    if (![...at.values()].some(a => a.mixed && a.total !== null)) {
+        return [];
+    }
+    const lines: DrawnPoint[][] = [[]];
+    standing.positions.forEach((x, k) => {
+        const total = at.get(x)?.total;
+        if (total === undefined || total === null) {
+            lines.push([]);
+        } else {
+            elementAt(lines, lines.length - 1).push({ x: k, y: toNumber(total) });
+        }
+    });
+    const along = alongStack(standing, map);
+    return lines.filter(l => l.length > 1).flatMap(l => clipLine(l, axis.min, axis.max, false))
+        .map(l => Object.freeze(thinnedLine(l, k => along(k) * dpr).map(p => Object.freeze({ x: along(p.x), y: yOf(axis, p.y, plot) }))));
+}
+
+// What a Stack of Levels must say of itself (ADR-0900): where it is not drawn, and what the line across it is.
+function areaNotes(stack: Stack, from: number, to: number): string[] {
+    const at = stackedAt(stack).filter(a => a.x >= from && a.x <= to);
+    const lacking = at.filter(a => a.total === null).length;
+    return [
+        ...(lacking === 0 ? [] : [`${stack.name}: not drawn at ${lacking === 1 ? '1 position' : `${grouped(lacking)} positions`}, where a series has no value.`]),
+        ...(at.some(a => a.mixed && a.total !== null) ? [`${stack.name}: the line across the stack is its total, where values of both signs stand in it.`] : []),
+    ];
 }
 
 // The room the chart's bars have (ADR-0750): one width for all of them, from the narrowest gap between two
@@ -2159,13 +2377,15 @@ function visibleEnd(baseY: number, endY: number, negative: boolean, plot: Box, l
 
 // What a panel's bars must say of themselves (ADR-0750): bars that do not fit, a Stack that lacks a value, and
 // what the line across a Stack of both signs is.
+const stacksOfBars = (members: readonly ChartSeries[]): readonly Stack[] => stacksOf(members).filter(stack => stack.kind === 'amount' && stack.members.length > 1);
+
 function stackNotes(members: readonly ChartSeries[], laid: BarLayout, from: number, to: number): string[] {
     const inRange = (x: number): boolean => x >= from && x <= to;
     if (!laid.fits && !laid.alone) {
         const positions = new Set(members.filter(isBars).flatMap(s => s.points.map(p => p.x)).filter(inRange));
         return positions.size === 0 ? [] : [`The bars at ${grouped(positions.size)} positions do not fit; narrow the range or ${laid.down ? 'make the chart taller' : 'widen the chart'}.`];
     }
-    return stacksOf(members).filter(stack => stack.members.length > 1).flatMap(stack => {
+    return stacksOfBars(members).flatMap(stack => {
         const at = stackedAt(stack).filter(a => inRange(a.x));
         const lacking = at.filter(a => a.total === null).length;
         return [
@@ -2180,7 +2400,7 @@ function totalsOf(members: readonly ChartSeries[], laid: BarLayout, left: Vertic
     if (!laid.fits) {
         return [];
     }
-    return stacksOf(members).filter(stack => stack.members.length > 1).flatMap(stack => {
+    return stacksOfBars(members).flatMap(stack => {
         const first = elementAt(stack.members, 0);
         const axis = axisFor(first, left, right);
         return stackedAt(stack).flatMap(a => {
@@ -2288,7 +2508,7 @@ function volumePanel(name: string, s: ChartSeries, look: SeriesLook, candles: re
     });
     const p = pieceOf(s, look, name, false, { volumes });
     return Object.freeze({
-        name, plot, left: axis, right: null, zeroY: yOf(axis, 0, plot), series: Object.freeze([p]), legend: Object.freeze([]), changeKey: Object.freeze([]), volumeOf: s.id, totals: Object.freeze([]), labels: Object.freeze([]),
+        name, plot, left: axis, right: null, zeroY: yOf(axis, 0, plot), series: Object.freeze([p]), legend: Object.freeze([]), changeKey: Object.freeze([]), volumeOf: s.id, totals: Object.freeze([]), totalLines: Object.freeze([]), labels: Object.freeze([]),
         referenceLines: Object.freeze(across.map(unlabelled)), eventStems, eventRings: Object.freeze([]), eventFrames: Object.freeze([]),
     });
 }

@@ -209,7 +209,9 @@ public static class ChartSource
             foreach (var p in s.EnumerateObject())
             {
                 if (!SeriesKeys.Contains(p.Name) && ChartSpec.SeriesKeys.Contains(p.Name))
-                    throw new ChartSpecRefusedException($"{path}.{p.Name}", $"{path}.{p.Name} is one value a point, and a point read from a Chart Source stands for every row of its pixel; a series read from one draws its line from x and y.");
+                    throw new ChartSpecRefusedException($"{path}.{p.Name}", p.Name == "stack"
+                        ? $"{path}.stack adds up the values its series hold at one position, and a Chart Source keeps other rows of each in a pixel."
+                        : $"{path}.{p.Name} is one value a point, and a point read from a Chart Source stands for every row of its pixel; a series read from one draws its line from x and y.");
             }
             var kind = s.TryGetProperty("kind", out var k) && k.ValueKind == JsonValueKind.String ? k.GetString() : null;
             // A kind no Chart Spec knows is the reader's to refuse; one it knows and a thinned line cannot stand for, here.

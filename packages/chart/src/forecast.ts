@@ -121,14 +121,14 @@ export function forecastReaches(s: ChartSeries): readonly Reach[] {
 }
 
 /** Lines parted where they are drawn as forecast: each join goes by where its middle lies, so a join Thinning made goes one way or the other. */
-export function partLines(lines: readonly (readonly DrawnPoint[])[], reaches: readonly Reach[]): readonly [measured: (readonly DrawnPoint[])[], forecast: (readonly DrawnPoint[])[]] {
+export function partLines<T extends DrawnPoint>(lines: readonly (readonly T[])[], reaches: readonly Reach[]): readonly [measured: (readonly T[])[], forecast: (readonly T[])[]] {
     if (reaches.length === 0) {
         return [[...lines], []];
     }
-    const measured: (readonly DrawnPoint[])[] = [];
-    const forecast: (readonly DrawnPoint[])[] = [];
+    const measured: (readonly T[])[] = [];
+    const forecast: (readonly T[])[] = [];
     for (const line of lines) {
-        let run: DrawnPoint[] = [];
+        let run: T[] = [];
         let expected: boolean | undefined;
         const end = (): void => {
             if (run.length > 1) {
@@ -175,7 +175,7 @@ const patternWords = ['solid', 'dashed', 'dotted', 'dash-dotted'];
 // How a series' forecast is drawn, as the Notes say it: a Change's bars keep their fill, which says a rise from a fall.
 function drawnAs(s: ChartSeries, style: number): string {
     const pattern = elementAt(patternWords, style);
-    return s.kind === 'amount' ? (style === 0 ? 'paler' : `paler with a ${pattern} outline`) : s.kind === 'change' ? `with a ${pattern} outline` : pattern;
+    return s.kind === 'level' && s.stack !== undefined ? `paler with a ${pattern} edge` : s.kind === 'amount' ? (style === 0 ? 'paler' : `paler with a ${pattern} outline`) : s.kind === 'change' ? `with a ${pattern} outline` : pattern;
 }
 
 /** The narrowest an Amount's bar is outlined, in pixels: a pattern around a narrower one is a pattern of its own. */

@@ -6,6 +6,7 @@
 import { GridSummaryCells } from '@ex-grid/core';
 import type { ChartAxis, ChartSeries, ChartValue, SeriesKind } from './model';
 import { elementAt } from './must';
+import { standingLevels } from './stacked-areas';
 import { ChartRefusedError, toNumber, writePosition } from './values';
 
 /** What a bar stands for: an Amount's value, or a step of a Change's walk (ADR-0751). */
@@ -29,10 +30,12 @@ export interface DrawnBar {
     readonly role: BarRole;
 }
 
-/** The Amounts of one panel that name one Stack, in the definition's order (ADR-0750). */
+/** The Amounts, or the Levels (ADR-0900), of one panel that name one Stack, in the definition's order (ADR-0750). */
 export interface Stack {
     /** The Stack's name. */
     readonly name: string;
+    /** What its series are, as its first is: a Stack of both is refused. */
+    readonly kind: 'amount' | 'level';
     /** Its series. */
     readonly members: readonly ChartSeries[];
 }
@@ -56,20 +59,24 @@ interface Reached {
 
 /** The Stacks among `members`, the series of one panel, in the order each is first named. */
 export function stacksOf(members: readonly ChartSeries[]): readonly Stack[] {
-    const stacks = new Map<string, ChartSeries[]>();
+    const stacks = new Map<string, { readonly kind: Stack['kind']; readonly held: ChartSeries[] }>();
     for (const s of members) {
-        if (s.kind !== 'amount' || s.stack === undefined) {
+        if ((s.kind !== 'amount' && s.kind !== 'level') || s.stack === undefined) {
             continue;
         }
-        const held = stacks.get(s.stack);
-        if (held === undefined) {
-            stacks.set(s.stack, [s]);
+        const stack = stacks.get(s.stack);
+        if (stack === undefined) {
+            stacks.set(s.stack, { kind: s.kind, held: [s] });
         } else {
-            held.push(s);
+            stack.held.push(s);
         }
     }
-    return Object.freeze([...stacks].map(([name, held]) => Object.freeze({ name, members: Object.freeze(held) })));
+    return Object.freeze([...stacks].map(([name, { kind, held }]) => Object.freeze({ name, kind, members: Object.freeze(held) })));
 }
+
+/** The Stack `s` stands in among `visible`, or `undefined` where it stands in none. */
+export const stackOf = (visible: readonly ChartSeries[], s: ChartSeries): Stack | undefined =>
+    (s.stack === undefined ? undefined : stacksOf(visible.filter(o => o.panel === s.panel)).find(stack => stack.name === s.stack));
 
 /** Each Amount's bars by its identity, in its points' order: positive values up from zero and negative ones down
  * from it, each on what the earlier series of its Stack reached there. A missing value is no bar. */
@@ -231,8 +238,8 @@ export function amountRefusal(s: ChartSeries, axis: ChartAxis): string | undefin
         return `'${s.name}' is in a stack with no name; the stack's name is what its total is called.`;
     }
     if (s.kind !== 'amount') {
-        return s.stack === undefined ? undefined
-            : `'${s.name}' is in the stack '${s.stack}', but is not an Amount: a level, a rate or a price added to another is no quantity.`;
+        return s.stack === undefined || s.kind === 'level' ? undefined
+            : `'${s.name}' is in the stack '${s.stack}', but is not an Amount or a Level: a rate or a price added to another is no quantity.`;
     }
     if (s.fromZero === false) {
         return `'${s.name}' is an Amount, which is always drawn from zero.`;
@@ -262,6 +269,10 @@ export function checkStacks(series: readonly ChartSeries[]): void {
         for (const stack of stacksOf(series.filter(s => s.panel === panel))) {
             const first = elementAt(stack.members, 0);
             for (const s of stack.members) {
+                if (s.kind !== first.kind) {
+                    const [amount, level] = s.kind === 'amount' ? [s, first] : [first, s];
+                    throw new ChartRefusedError(`The stack '${stack.name}' has '${amount.name}', an Amount, and '${level.name}', a Level: bars and areas do not stand on one another.`);
+                }
                 if (s.axis !== first.axis) {
                     throw new ChartRefusedError(`The stack '${stack.name}' has '${first.name}' on the ${first.axis} axis and '${s.name}' on the ${s.axis}: one stack is read on one axis.`);
                 }
@@ -269,7 +280,8 @@ export function checkStacks(series: readonly ChartSeries[]): void {
                     throw new ChartRefusedError(`The stack '${stack.name}' writes '${first.name}' with ${codeName(first)} and '${s.name}' with ${codeName(s)}: series in different units do not add up.`);
                 }
             }
-            if ([...barsOf(stack.members).values()].some(bars => bars.some(b => !Number.isFinite(b.end)))) {
+            const ends = stack.kind === 'amount' ? [...barsOf(stack.members).values()].flat() : [...standingLevels(stack).series.values()].flatMap(s => s.points);
+            if (ends.some(b => !Number.isFinite(b.end))) {
                 throw new ChartRefusedError(`The stack '${stack.name}' adds up to more than a number holds.`);
             }
         }

@@ -6,7 +6,10 @@ public enum SeriesKind
     /// <summary>Not declared: a series in this state is refused.</summary>
     Undeclared = 0,
 
-    /// <summary>A quantity at an instant: points, joined only to their neighbours in the data.</summary>
+    /// <summary>
+    /// A quantity at an instant: points, joined only to their neighbours in the data. With a <see cref="ChartSeries.Stack"/>, an area
+    /// on top of the others of it (ADR-0900).
+    /// </summary>
     Level,
 
     /// <summary>A rate constant over an interval: a step with a filled end where it takes the value and an open end where it does not.</summary>

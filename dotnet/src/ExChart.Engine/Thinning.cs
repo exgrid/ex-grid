@@ -124,6 +124,9 @@ public static class Thinning
         return result;
     }
 
+    /// <summary>A line thinned as <see cref="Of"/> thins one, whatever its length: the edges two areas share stay one edge (ADR-0900).</summary>
+    internal static IReadOnlyList<DrawnPoint> Line(IReadOnlyList<DrawnPoint> line, Func<double, double> toPixel) => Line(line, toPixel, []);
+
     private static IReadOnlyList<DrawnPoint> Line(IReadOnlyList<DrawnPoint> line, Func<double, double> toPixel, List<PixelSummary> summaries)
     {
         var kept = new List<DrawnPoint>();

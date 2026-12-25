@@ -6,7 +6,7 @@
 
     <DocsSection Title="Series Kinds">
         <ul>
-            <li><strong>Level</strong>: a quantity at an instant, as an exposure, a zero rate or a spread. Points, joined to their neighbours by a line. Its axis includes zero unless the series sets <code>FromZero = false</code>, and an axis that does not reach zero shows a break mark at its foot.</li>
+            <li><strong>Level</strong>: a quantity at an instant, as an exposure, a zero rate or a spread. Points, joined to their neighbours by a line. Its axis includes zero unless the series sets <code>FromZero = false</code>, and an axis that does not reach zero shows a break mark at its foot. Levels that add up may stand on one another: see <a href="exchart/series#stacked-areas">Stacked areas</a> below.</li>
             <li><strong>Rate over an interval</strong>: a hazard rate, or an instantaneous forward. A step with a filled end where it takes the value and an open end where it does not, and no riser.</li>
             <li><strong>Amount per period</strong>: a total over its interval, as CVA by bucket. A step whose height is the amount per year, so buckets that widen from quarters to years do not read as a jump in risk. The tooltip gives both, the amount and the amount a year, and the Notes say which one the height is.</li>
             <li><strong>Amount</strong>: a quantity that belongs whole to one position, as a desk's P&amp;L, a counterparty's notional or a cash flow on its date. A bar from zero to its value. See <a href="exchart/series#amounts-as-bars">Amounts as bars</a> below.</li>
@@ -29,8 +29,9 @@
         <p>
             Amounts that name the same <code>Stack</code> stand on top of one another, the positive ones up from zero and
             the negative ones down from it, and the tooltip and the chart's summary give the stack's exact total. Where a stack holds both
-            signs its height is not its total, so a line across it marks the total, as Credit's below. Only Amounts
-            stack: a level or a rate added to another is no quantity, and is refused by name, as are a stack across the
+            signs its height is not its total, so a line across it marks the total, as Credit's below. Levels
+            stack as <a href="exchart/series#stacked-areas">areas</a>, never with bars. A rate added to another is no quantity,
+            and is refused by name, as are a stack across the
             two vertical axes and one whose series are written by different format codes. In Blazor, write a stacked
             series with a <code>FormatCode</code>, not a <code>Format</code>: the total is a value your function was
             never handed. A click on a bar, stacked or not, raises <code>OnPointClick</code> with that bar's series and
@@ -49,6 +50,37 @@
             drawn and a note says to narrow the range.
         </p>
         <DocsExample Builtin="typeof(Amounts)" Mud="typeof(AmountsMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
+    </DocsSection>
+
+    <DocsSection Title="Stacked areas">
+        <p>
+            What a balance came to over the year, and what it was made of, is one picture: give the Levels that make it up the same
+            <code>Stack</code> (ADR-0900), and each is an area on top of the ones before it, in the order they were handed in. One Level
+            alone in a stack is a filled area from zero. Naming the stack is your claim that the values add up, as balances and exposures
+            do: a zero rate and a spread are Levels too, and nothing in their numbers says that their sum means nothing.
+        </p>
+        <p>
+            An edge is as high as everything under it, so its height is no series' value. The tooltip gives each series its own value
+            and the stack's exact total under them, a click names the series whose area it falls in, and
+            <code>PointLabels</code> writes a value inside its area, or at the plot's right for the last one, where the series' name
+            beside it makes the legend unnecessary. <code>StackLabels</code> writes the total over the top edge.
+        </p>
+        <p>
+            Positive values stand up from zero and negative ones down from it. A series that changes sign ends on one side where its line
+            passes zero and goes on from the other there, and a line across the stack marks the total, which none of the edges is any more:
+            the net position below is that line.
+        </p>
+        <p>
+            <strong>Where one series has no value, the stack is not drawn</strong>, and a note says at how many positions. Tokyo has no figure for
+            June below. Drawn without it, the total would seem to fall that month, by an amount nobody handed in. A series with no row at a position is the same as one
+            with no value there, so hand in the zeros of a table that leaves them out.
+        </p>
+        <p>
+            What a stack of bars is held to holds here: one axis, one format code, always from zero. An interval, a sampled function and an
+            <code>Interpolated</code> curve are refused in a stack, a <a href="exchart/series#forecast-values">forecast</a> is paler with its
+            edge in the forecast's pattern, and an axis asked to be logarithmic stays proportional and says why.
+        </p>
+        <DocsExample Builtin="typeof(StackedAreas)" Mud="typeof(StackedAreasMud)" Files="@(["Examples/Chart/StackedBalances.cs"])" />
     </DocsSection>
 
     <DocsSection Title="Horizontal bars">

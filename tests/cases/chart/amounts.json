@@ -257,7 +257,7 @@
       ]
     },
     {
-      "name": "ADR-0750: a level in a stack is refused: only Amounts add up",
+      "name": "ADR-0750: a rate in a stack is refused: only Amounts and Levels add up",
       "definition": {
         "axis": {
           "values": "labels",
@@ -273,7 +273,7 @@
           {
             "id": "l",
             "name": "Spread",
-            "kind": "level",
+            "kind": "rateOverInterval",
             "stack": "Desks",
             "points": [
               [
@@ -286,7 +286,7 @@
       },
       "throws": "chartRefused",
       "saying": [
-        "'Spread' is in the stack 'Desks', but is not an Amount"
+        "'Spread' is in the stack 'Desks', but is not an Amount or a Level: a rate or a price added to another is no quantity."
       ]
     },
     {

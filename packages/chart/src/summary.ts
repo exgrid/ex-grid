@@ -11,6 +11,7 @@ import { defined, elementAt } from './must';
 import { firstBy, greatest, least } from './numbers';
 import { valueRange } from './point-scales';
 import type { ChartScene } from './scene';
+import { isStackedLevel } from './stacked-areas';
 import { writeWithin } from './tick-writing';
 import { toNumber, writePosition, writeValue } from './values';
 import { walkNotes, walkOf } from './walks';
@@ -90,14 +91,17 @@ function series(s: ChartSeries, axis: ChartAxis, scene: ChartScene): string {
     }
     const max = firstBy(seen, p => toNumber(p.y), (a, b) => a > b);
     const at = (p: Valued): string => `${writeValue(s, p.y)} at ${writePosition(axis, p.x)}${expected(forecastAt(s, p.x))}`;
-    if (s.kind === 'amount') {
+    if (s.kind === 'amount' || isStackedLevel(s)) {
         // An Amount below zero is as much of the picture as the highest (ADR-0750).
         const min = firstBy(seen, p => toNumber(p.y), (a, b) => a < b);
         const lowest = toNumber(min.y) < 0 ? `, minimum ${at(min)}` : '';
-        return `${s.name}${s.stack === undefined ? '' : ` (stacked in ${s.stack})`}: maximum ${at(max)}${lowest}.`;
+        return `${nameOf(s)}: maximum ${at(max)}${lowest}.`;
     }
-    return `${s.name}: maximum ${at(max)}.`;
+    return `${nameOf(s)}: maximum ${at(max)}.`;
 }
+
+// A series by its name, and the Stack it stands in.
+const nameOf = (s: ChartSeries): string => `${s.name}${s.stack === undefined ? '' : ` (stacked in ${s.stack})`}`;
 
 // What a value that is a forecast is said to be (ADR-0812).
 function expected(part: ForecastPart | undefined): string {

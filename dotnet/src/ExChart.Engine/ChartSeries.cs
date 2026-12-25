@@ -56,9 +56,10 @@ public sealed record ChartSeries
     public string Panel { get; init; } = "";
 
     /// <summary>
-    /// The Stack an Amount stands in (ADR-0750): the Amounts of a panel that name one Stack stand on top of
-    /// each other, and its name is what their total is called. Null stands it beside the others. The series of
-    /// one Stack read one axis and write their values one way, or the definition is refused.
+    /// The Stack an Amount (ADR-0750) or a Level (ADR-0900) stands in: the Amounts of a panel that name one Stack stand on
+    /// top of each other as bars, its Levels as areas, and the name is what their total is called. Null stands a bar beside the
+    /// others, and draws a Level as a line. The series of one Stack are of one kind, read one axis and write their values one way,
+    /// or the definition is refused. To name one says that the values add up to a quantity.
     /// </summary>
     public string? Stack { get; init; }
 

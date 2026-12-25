@@ -366,7 +366,7 @@ public static class ChartSpec
                 "mergeTo": { "enum": ["minute", "fiveMinutes", "fifteenMinutes", "halfHour", "hour", "fourHours", "day", "week", "month", "quarter", "year"], "description": "A priceRange's candle period; else the finest that fits the width." },
                 "label": { "type": "string", "description": "A column naming each point, for its tooltip." },
                 "panel": { "type": "string", "description": "The panel it is drawn in; series naming the same panel share it." },
-                "stack": { "type": "string", "description": "An amount's stack, for quantities that add up: a panel's amounts naming the same one stand on top of one another, and their total is said under this name." },
+                "stack": { "type": "string", "description": "The stack of an amount or a level, for quantities that add up: a panel's series naming the same one stand on top of one another, amounts as bars and levels as areas, and their total is said under this name." },
                 "total": { "type": "string", "description": "A change's column of true and false, true where the row is a total the running value stands at, such as an opening or a closing value: y holds that total, and its bar is drawn from zero." },
                 "sum": { "type": "string", "description": "On a labels axis, the name of a bar the chart adds after a change's last row for what its rows come to: name one instead of adding the rows up yourself." },
                 "axis": { "enum": ["left", "right"], "description": "The vertical axis it reads on." },
@@ -1585,9 +1585,9 @@ public static class ChartSpec
             }
             var panel = String(s, "panel", path) ?? "";
             var stack = String(s, "stack", path);
-            if (stack is not null && kind != SeriesKind.Amount)
-                throw Refuse($"{path}.stack", kind == SeriesKind.Change ? $"{path}.stack belongs to an amount: a change stands on the ones before it, not on another series."
-                    : $"{path}.stack belongs to an amount: a {kindText} added to another is no quantity.");
+            if (stack is not null && kind is not (SeriesKind.Amount or SeriesKind.Level))
+                throw Refuse($"{path}.stack", kind == SeriesKind.Change ? $"{path}.stack belongs to an amount or a level: a change stands on the ones before it, not on another series."
+                    : $"{path}.stack belongs to an amount or a level: a {kindText} added to another is no quantity.");
             result = result with
             {
                 Panel = panel,

@@ -23,7 +23,7 @@ import { roundHalfToEven, roundToDigits } from '../numbers';
 import { chartCsvWide, chartTable, type ChartTable } from '../csv';
 import { eventMarkAt, type EventStrip } from '../event-marks';
 import { readingAt, readingOfEdge, readingOfEvents, readingOfMark, type ChartReading } from '../reading';
-import { buildScene, legendMembers, positionAt, valueAt, type ChangeWords, type ChartScene, type LegendPlacement } from '../scene';
+import { buildScene, isInArea, legendMembers, positionAt, valueAt, type ChangeWords, type ChartScene, type LegendPlacement } from '../scene';
 import { chartSummary } from '../summary';
 import type { AxisStyle } from '../ticks';
 import { labelName } from '../values';
@@ -934,17 +934,23 @@ export class ChartElement {
     }
 
     // The series a click at `point` names (ADR-0258): the one whose value there stands nearest. A bar is as near as
-    // its box is, listed in the tooltip or not, so a click on a bar names it however far its end is. A line is drawn
-    // over the bars, and is named within reach of its marker (ADR-0750).
+    // its box is, listed in the tooltip or not, so a click on a bar names it however far its end is, and a click in an
+    // area its series, whose edge may be nearer to another's (ADR-0900). A line is drawn over both, and is named within
+    // reach of its marker (ADR-0750).
     #clicked(reading: ChartReading, position: number, point: Pointer): string | undefined {
-        const lines = reading.lines.flatMap(l => (l.y === null || l.value === null || isBars(l) ? [] : [{ id: l.id, away: Math.abs(l.y - point.y) }]));
-        const bars = elementAt(this.#scene.panels, this.#pointerPanel).series.flatMap(p => p.bars.filter(b => b.from <= position && position <= b.to).map(b => ({
-            id: p.id,
-            away: Math.hypot(Math.max(0, Math.abs(point.x - b.x) - b.halfWidth), Math.max(0, Math.min(b.baseY, b.endY) - point.y, point.y - Math.max(b.baseY, b.endY))),
-        })));
-        const [line] = lines.toSorted((a, b) => a.away - b.away);
-        const [bar] = bars.toSorted((a, b) => a.away - b.away);
-        return bar === undefined || (line !== undefined && (line.away <= this.#lineHeight * 0.6 || line.away < bar.away)) ? line?.id : bar.id;
+        const { series } = elementAt(this.#scene.panels, this.#pointerPanel);
+        const away = (stacked: boolean): { readonly id: string; readonly away: number }[] => reading.lines
+            .flatMap(l => (l.y === null || l.value === null || isBars(l) || l.stacked !== stacked ? [] : [{ id: l.id, away: Math.abs(l.y - point.y) }]));
+        const boxes = series.flatMap(p => [
+            ...p.bars.filter(b => b.from <= position && position <= b.to).map(b => ({
+                id: p.id,
+                away: Math.hypot(Math.max(0, Math.abs(point.x - b.x) - b.halfWidth), Math.max(0, Math.min(b.baseY, b.endY) - point.y, point.y - Math.max(b.baseY, b.endY))),
+            })),
+            ...p.areas.filter(a => isInArea(a, point.x, point.y)).map(() => ({ id: p.id, away: 0 })),
+        ]);
+        const [line] = away(false).toSorted((a, b) => a.away - b.away);
+        const [box] = [...boxes, ...away(true)].toSorted((a, b) => a.away - b.away);
+        return box === undefined || (line !== undefined && (line.away <= this.#lineHeight * 0.6 || line.away < box.away)) ? line?.id : box.id;
     }
 
     // A scatter's release (ADR-0290): on the mark it was pressed on, a click on that point; elsewhere, the

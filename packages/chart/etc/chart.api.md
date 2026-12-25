@@ -906,6 +906,7 @@ export interface LegendEntry {
     readonly kind: SeriesKind;
     readonly look: SeriesLook;
     readonly name: string;
+    readonly stacked: boolean;
 }
 
 // @public
@@ -963,6 +964,7 @@ export interface PanelScene {
     readonly referenceLines: readonly PlacedReferenceLine[];
     readonly right: VerticalAxis | null;
     readonly series: readonly SeriesPiece[];
+    readonly totalLines: readonly (readonly DrawnPoint[])[];
     readonly totals: readonly PlacedTotal[];
     readonly volumeOf: string | null;
     readonly zeroY: number | null;
@@ -1147,6 +1149,7 @@ export interface ReadingLine {
     readonly look: SeriesLook;
     readonly name: string;
     readonly note: string | null;
+    readonly stacked: boolean;
     readonly value: string | null;
     readonly y: number | null;
 }
@@ -1264,6 +1267,8 @@ export interface SeriesLook {
 
 // @public
 export interface SeriesPiece {
+    // Warning: (ae-forgotten-export) The symbol "PlacedArea" needs to be exported by the entry point index.d.ts
+    readonly areas: readonly PlacedArea[];
     readonly bands: readonly (readonly DrawnWhisker[])[];
     readonly bars: readonly PlacedBar[];
     readonly candles: readonly PlacedCandle[];
@@ -1283,6 +1288,7 @@ export interface SeriesPiece {
     readonly markers: readonly DrawnMarker[];
     readonly name: string;
     readonly period: CandlePeriod;
+    readonly stacked: boolean;
     readonly thinned: readonly PixelSummary[];
     readonly volumes: readonly PlacedVolume[];
     readonly whiskers: readonly DrawnWhisker[];

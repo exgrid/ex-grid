@@ -275,7 +275,9 @@ function askedOf(root: JsonValue): { readonly values: AxisValues; readonly serie
         if (!isJsonObject(s)) throw refuse(path, `${path} is not an object: each series names its id, name, kind, data, x and y.`);
         for (const name of jsonMemberNames(s)) {
             if (!sourcedSeriesKeys.includes(name) && seriesKeys.includes(name)) {
-                throw refuse(`${path}.${name}`, `${path}.${name} is one value a point, and a point read from a Chart Source stands for every row of its pixel; a series read from one draws its line from x and y.`);
+                throw refuse(`${path}.${name}`, name === 'stack'
+                    ? `${path}.stack adds up the values its series hold at one position, and a Chart Source keeps other rows of each in a pixel.`
+                    : `${path}.${name} is one value a point, and a point read from a Chart Source stands for every row of its pixel; a series read from one draws its line from x and y.`);
             }
         }
         const kindMember = jsonMember(s, 'kind');
@@ -1101,9 +1103,9 @@ class Reader {
         }
         const panel = optionalString(s, 'panel', path);
         const stack = optionalString(s, 'stack', path);
-        if (stack !== undefined && kind !== 'amount') {
-            throw refuse(`${path}.stack`, kind === 'change' ? `${path}.stack belongs to an amount: a change stands on the ones before it, not on another series.`
-                : `${path}.stack belongs to an amount: a ${kindText} added to another is no quantity.`);
+        if (stack !== undefined && kind !== 'amount' && kind !== 'level') {
+            throw refuse(`${path}.stack`, kind === 'change' ? `${path}.stack belongs to an amount or a level: a change stands on the ones before it, not on another series.`
+                : `${path}.stack belongs to an amount or a level: a ${kindText} added to another is no quantity.`);
         }
         const axis = jsonMember(s, 'axis') === undefined ? 'left' : choice(s, 'axis', path, sideChoices, 'the vertical axis it reads on');
         const fromZero = optionalBool(s, 'fromZero', path);

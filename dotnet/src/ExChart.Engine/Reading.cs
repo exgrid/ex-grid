@@ -13,6 +13,9 @@ public sealed record ReadingLine(string Id, string Name, SeriesLook Look, string
 {
     /// <summary>Its Series Kind, which says whether the swatch is a line or a bar's box (ADR-0750).</summary>
     public SeriesKind Kind { get; init; }
+
+    /// <summary>Whether it is a Level that stands in a Stack, whose swatch is an area's (ADR-0900).</summary>
+    public bool Stacked { get; init; }
 }
 
 /// <summary>What a Stack adds up to at the position, under the tooltip's lines (ADR-0750).</summary>
@@ -66,11 +69,10 @@ public static class ChartReadings
         var p = scene.Panels[panel];
         var axis = definition.Axis;
         var byId = definition.Series.ToDictionary(s => s.Id);
+        var visible = p.Series.Select(piece => byId[piece.Id]).ToList();
         var lines = p.Series.Select(piece => byId[piece.Id].Kind == SeriesKind.PriceRange
             ? Candle(byId[piece.Id], piece, p, scene, axis, position)
-            : Line(byId[piece.Id], piece, p, axis, position)).ToList();
-
-        var visible = p.Series.Select(piece => byId[piece.Id]).ToList();
+            : Line(byId[piece.Id], piece, p, axis, position, visible)).ToList();
         var totals = p.VolumeOf is null
             ? TotalsAt(definition, p, visible, position).Concat(visible.SelectMany(s => StandsAt(s, axis, position))).ToEquatableList()
             : EquatableList<ReadingTotal>.Empty;
@@ -241,11 +243,14 @@ public static class ChartReadings
             new[] { new ReadingLine(s.Id, s.Name, look, $"edge from {Key(e.From)} to {Key(e.To)}", null, (m.Edge.Y1 + m.Edge.Y2) / 2) { Kind = s.Kind } }.ToEquatableList(), 0);
     }
 
-    private static ReadingLine Line(ChartSeries s, SeriesPiece piece, PanelScene panel, ChartAxis axis, double x)
+    private static ReadingLine Line(ChartSeries s, SeriesPiece piece, PanelScene panel, ChartAxis axis, double x, IReadOnlyList<ChartSeries> visible)
     {
         var vertical = s.Axis == AxisSide.Right ? panel.Right : panel.Left;
         double? Y(double height) => vertical is { } v ? v.YOf(height, panel.Plot) : null;
-        ReadingLine Make(string? value, string? note, double? y) => new(s.Id, s.Name, piece.Look, value, note, y) { Kind = s.Kind };
+        ReadingLine Make(string? value, string? note, double? y) => new(s.Id, s.Name, piece.Look, value, note, y) { Kind = s.Kind, Stacked = piece.Stacked };
+        // A Level of a Stack is read at its own value, and stands at its area's outer edge (ADR-0900).
+        var stack = piece.Stacked ? Bars.StackOf(visible, s) : null;
+        double? Stands(double own) => (stack is null ? own : StackedAreas.EndAt(stack, s, x)) is { } end ? Y(end) : null;
 
         // A thinned pixel names its range, never one point as if it were the only one (ADR-0254).
         var thinned = piece.Thinned.FirstOrDefault(t => t.From <= x && x <= t.To);
@@ -257,7 +262,7 @@ public static class ChartReadings
                 var lo = held.MinBy(v => v.ToDouble());
                 var hi = held.MaxBy(v => v.ToDouble());
                 var height = s.Kind == SeriesKind.AmountPerPeriod ? (double?)null : Mid(lo, hi);
-                return Make($"{s.Write(lo)} – {s.Write(hi)}", $"{held.Count} points, {axis.Write(thinned.From)} – {axis.Write(thinned.To)}", height is { } h ? Y(h) : null);
+                return Make($"{s.Write(lo)} – {s.Write(hi)}", $"{held.Count} points, {axis.Write(thinned.From)} – {axis.Write(thinned.To)}", height is { } h ? Stands(h) : null);
             }
         }
 
@@ -286,7 +291,7 @@ public static class ChartReadings
         {
             var i = points.ToList().FindIndex(q => q.X == x);
             if (i < 0) return Make(null, "no point here", null);
-            return points[i].Y is { } value ? Make(s.Write(value), Join(Join(Method(s, x), Forecasts.At(s, x)?.Meaning), Bounds(s, x)), Y(value.ToDouble())) : Make(null, "missing", null);
+            return points[i].Y is { } value ? Make(s.Write(value), Join(Join(Method(s, x), Forecasts.At(s, x)?.Meaning), Bounds(s, x)), Stands(value.ToDouble())) : Make(null, "missing", null);
         }
 
         // A step names its interval (ADR-0253): the point whose value holds at x, and the interval it holds over.
