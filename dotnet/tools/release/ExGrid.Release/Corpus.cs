@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 
 namespace ExGrid.Release;
@@ -7,6 +8,9 @@ namespace ExGrid.Release;
 /// any of ExSheet's Excel cases is still <c>uncertain</c> or <c>documented</c> without a written
 /// reason it cannot be asked (<c>oracleSkip</c>). The release asks Excel nothing; it checks that no
 /// question is open.
+/// <para>A case the user decided to release before Excel is asked is named, by its id, in
+/// <see cref="UnaskedPath"/> (ADR-0208's note of 2026-12-25). It stays open, and a run of
+/// <c>oracle.ps1</c> still asks it, but it refuses no tag: a notice counts it.</para>
 /// </summary>
 public static class Corpus
 {
@@ -28,6 +32,9 @@ public static class Corpus
     /// case. Such a case can be asked, so it is open.
     /// </summary>
     public const string AskByKeys = "ask by keys";
+
+    /// <summary>The index of the cases released by decision before Excel is asked (ADR-0208's note of 2026-12-25).</summary>
+    public const string UnaskedPath = "verification/released-unasked.json";
 
     /// <summary>
     /// A case still to be asked of Excel: its file, its id, its source, and whether <c>oracle.ps1</c>
@@ -89,14 +96,92 @@ public static class Corpus
         return open;
     }
 
+    /// <summary>
+    /// The cases released by decision before Excel is asked, each as its file and its id. Empty when the tree has
+    /// no index. A decision without its day, its words or its cases is refused and releases nothing, and so is a
+    /// case the corpus does not hold: an index that names nothing real would hide a question renamed since.
+    /// </summary>
+    public static IReadOnlySet<(string File, string Id)> Unasked(ISourceTree tree, Report report)
+    {
+        var released = new HashSet<(string, string)>();
+        if (tree.ReadText(UnaskedPath) is not { } text) return released;
+        try
+        {
+            using var document = JsonDocument.Parse(text);
+            if (document.RootElement.ValueKind != JsonValueKind.Object
+                || !document.RootElement.TryGetProperty("decisions", out var decisions)
+                || decisions.ValueKind != JsonValueKind.Array)
+            {
+                report.Refuse($"{UnaskedPath} holds no 'decisions' array, so what was released unasked cannot be read (ADR-0208).", UnaskedPath);
+                return released;
+            }
+            var known = new Dictionary<string, IReadOnlySet<string>>(StringComparer.Ordinal);
+            foreach (var decision in decisions.EnumerateArray())
+            {
+                if (!DateOnly.TryParseExact(Text(decision, "decided"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)
+                    || string.IsNullOrWhiteSpace(Text(decision, "decision"))
+                    || !decision.TryGetProperty("cases", out var areas) || areas.ValueKind != JsonValueKind.Object)
+                {
+                    report.Refuse($"A decision in {UnaskedPath} lacks its day ('decided', as 2026-12-25), its words ('decision') or its 'cases', so it releases nothing (ADR-0208).", UnaskedPath);
+                    continue;
+                }
+                foreach (var area in areas.EnumerateObject())
+                {
+                    var file = $"{Directory}/{area.Name}.json";
+                    if (!known.TryGetValue(file, out var ids)) known[file] = ids = Ids(tree, file);
+                    if (area.Value.ValueKind != JsonValueKind.Array)
+                    {
+                        report.Refuse($"{UnaskedPath} names no list of cases for {area.Name} (ADR-0208).", UnaskedPath);
+                        continue;
+                    }
+                    foreach (var item in area.Value.EnumerateArray())
+                    {
+                        var id = item.ValueKind == JsonValueKind.String ? item.GetString()! : item.GetRawText();
+                        if (ids.Contains(id)) released.Add((file, id));
+                        else report.Refuse($"{UnaskedPath} names {id}, which {file} does not hold (ADR-0208).", UnaskedPath);
+                    }
+                }
+            }
+        }
+        catch (JsonException e)
+        {
+            report.Refuse($"{UnaskedPath} is not JSON ({e.Message}), so what was released unasked cannot be read (ADR-0208).", UnaskedPath);
+        }
+        return released;
+    }
+
+    /// <summary>The ids a corpus file holds; none when it cannot be read, which <see cref="Open"/> refuses.</summary>
+    private static HashSet<string> Ids(ISourceTree tree, string file)
+    {
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        if (tree.ReadText(file) is not { } text) return ids;
+        try
+        {
+            using var document = JsonDocument.Parse(text);
+            if (document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("cases", out var cases) && cases.ValueKind == JsonValueKind.Array)
+                foreach (var item in cases.EnumerateArray())
+                    if (Text(item, "id") is { } id) ids.Add(id);
+        }
+        catch (JsonException)
+        {
+            // Open refuses the file by name; here its cases are simply not found, and each id named is refused too.
+        }
+        return ids;
+    }
+
     /// <summary>Refuses the tag when any case is open, naming each by file, and the runs of <c>oracle.ps1</c> that answer them.</summary>
     public static void Check(ISourceTree tree, Report report)
     {
         var refusedBefore = report.Refusals.Count;
-        var open = Open(tree, report);
+        var all = Open(tree, report);
+        var released = Unasked(tree, report);
+        var open = all.Where(c => !released.Contains((c.File, c.Id))).ToList();
+        if (all.Count > open.Count)
+            report.Notice($"{all.Count - open.Count} of ExSheet's Excel cases are released before Excel is asked, by the decisions in {UnaskedPath} (ADR-0208): the Release Notes say so under Known limitations.");
         if (open.Count == 0)
         {
-            if (report.Refusals.Count == refusedBefore)
+            if (all.Count == 0 && report.Refusals.Count == refusedBefore)
                 report.Notice($"Every case under {Directory} is observed, or says in {Reason} why it cannot be asked (ADR-0208).");
             return;
         }
@@ -117,7 +202,7 @@ public static class Corpus
             + $"An {Reason} that says \"{AskByKeys}\" is no such reason, and neither is engineDiffersByDecision: oracle.ps1 asks both. "
             + $"A version without a suffix, and a release candidate, are tagged only once none is open: ask Excel with {string.Join(", and ", runs)}. "
             + "A case Excel disagrees with, or whose answer it only records (engineDiffersByDecision without excelExpect), is settled by a person, who marks it observed; "
-            + $"a case that cannot be asked says why in {Reason} (ADR-0208).");
+            + $"a case that cannot be asked says why in {Reason}, and one the user decides to release unasked is named in {UnaskedPath} (ADR-0208).");
     }
 
     private static string? Text(JsonElement item, string name) =>

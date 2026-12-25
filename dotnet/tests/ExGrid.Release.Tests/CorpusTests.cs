@@ -132,6 +132,53 @@ public class CorpusTests
         Assert.Contains("Every case", Assert.Single(report.Notices));
     }
 
+    [Fact] // ADR-0208, 2026-12-25: a case the user decided to release unasked refuses no tag, and one beside it does
+    public void A_case_released_by_decision_before_Excel_is_asked_is_counted_and_not_refused()
+    {
+        using var repo = new Repo();
+        repo.Write($"{Fixture.Corpus}/abs.json", Fixture.Cases(
+                ("ABS-001", "uncertain", null, null), ("ABS-002", "documented", null, null), ("ABS-003", "observed", null, null)))
+            .Write(Corpus.UnaskedPath, """{"decisions": [{"decided": "2026-12-25", "decision": "Release it.", "cases": {"abs": ["ABS-001", "ABS-003"]}}]}""");
+        var commit = repo.Commit();
+
+        var report = new Report();
+        Corpus.Check(new CommitTree(repo.Git, commit), report);
+
+        Assert.Contains("documented: ABS-002", report.Refusals[0].Message);
+        Assert.DoesNotContain("ABS-001", report.Refusals[0].Message);
+        Assert.Contains("1 of ExSheet's Excel cases, in 1 file,", report.Refusals[1].Message);
+        Assert.StartsWith("1 of ExSheet's Excel cases are released before Excel is asked", Assert.Single(report.Notices));
+
+        repo.Write(Corpus.UnaskedPath, """{"decisions": [{"decided": "2026-12-25", "decision": "Release it.", "cases": {"abs": ["ABS-001", "ABS-002"]}}]}""");
+        var admitted = new Report();
+        Corpus.Check(new CommitTree(repo.Git, repo.Commit()), admitted);
+
+        Assert.Empty(admitted.Refusals);
+        Assert.StartsWith("2 of ", Assert.Single(admitted.Notices));
+    }
+
+    [Theory] // ADR-0208, 2026-12-25: an index that cannot be read, or names no real case, releases nothing
+    [InlineData("{", "is not JSON")]
+    [InlineData("{}", "holds no 'decisions' array")]
+    [InlineData("""{"decisions": [{"decision": "Release it.", "cases": {"abs": ["ABS-001"]}}]}""", "lacks its day")]
+    [InlineData("""{"decisions": [{"decided": "2026-12-25", "decision": " ", "cases": {"abs": ["ABS-001"]}}]}""", "lacks its day")]
+    [InlineData("""{"decisions": [{"decided": "2026-12-25", "decision": "Release it."}]}""", "lacks its day")]
+    [InlineData("""{"decisions": [{"decided": "2026-12-25", "decision": "Release it.", "cases": {"abs": "ABS-001"}}]}""", "names no list of cases for abs")]
+    [InlineData("""{"decisions": [{"decided": "2026-12-25", "decision": "Release it.", "cases": {"abs": ["ABS-009"]}}]}""", "names ABS-009, which")]
+    [InlineData("""{"decisions": [{"decided": "2026-12-25", "decision": "Release it.", "cases": {"gone": ["ABS-001"]}}]}""", "names ABS-001, which")]
+    public void A_malformed_index_of_released_cases_is_refused(string index, string because)
+    {
+        using var repo = new Repo();
+        repo.Write($"{Fixture.Corpus}/abs.json", Fixture.Cases(("ABS-001", "uncertain", null, null)))
+            .Write(Corpus.UnaskedPath, index);
+
+        var report = new Report();
+        Corpus.Check(new CommitTree(repo.Git, repo.Commit()), report);
+
+        Assert.Contains(report.Refusals, r => r.File == Corpus.UnaskedPath && r.Message.Contains(because));
+        Assert.Contains(report.Refusals, r => r.Message.Contains("uncertain: ABS-001"));
+    }
+
     [Fact] // ADR-0208: a file that cannot be read is refused, never passed over
     public void A_file_that_cannot_be_read_is_refused()
     {
