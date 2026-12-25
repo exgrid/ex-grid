@@ -1152,6 +1152,33 @@ describe('Find and Replace (ADR-0055, ADR-0332)', () => {
         expect(sheet.undo()).toBe(true);
         expect(sheet.workbook.shown.getEntryText(CellAddress.parse('A2'))).toBe('=A1*10');
     });
+
+    it('ADR-0332 §5: Within the Workbook Replace All writes on every Sheet as one step, and the panel says how many until Within is chosen again', async () => {
+        withGlyphWidths();
+        const workbook = new Workbook(Culture.of('en-US'), ['Rates', 'Notes']);
+        workbook.do('Rates', SheetEdit.enter(CellAddress.parse('A1'), 'draft 1'));
+        workbook.do('Notes', SheetEdit.enter(CellAddress.parse('B2'), 'draft 2'));
+        const { element, sheet } = sheetOf({ document: workbook.toDocument() });
+        await vi.waitFor(() => { expect(textAt(element, 0, 0)).toBe('draft 1'); });
+        press(element, 0, 0);
+        key('h', { ctrlKey: true });
+        await vi.waitFor(() => { expect(element.querySelector('.ex-popover-find input.ex-find-replace-field')).not.toBeNull(); });
+        element.querySelector<HTMLInputElement>('.ex-popover-find input.ex-sheet-find-within-workbook')?.click();
+        typeInFind(element, 'input.ex-find-field', 'draft');
+        typeInFind(element, 'input.ex-find-replace-field', 'final');
+        element.querySelector<HTMLElement>('.ex-popover-find button.ex-find-replace-all')?.click();
+        await settle();
+        const said = (): string | null | undefined => element.querySelector('.ex-popover-find .ex-find-outcome')?.textContent;
+        const entries = (): unknown[] => [['Rates', 'A1'] as const, ['Notes', 'B2'] as const].map(([name, at]) => sheet.workbook.find(name)?.getEntryText(CellAddress.parse(at)));
+        await vi.waitFor(() => { expect(entries()).toEqual(['final 1', 'final 2']); });
+        expect(said()).toBe('Replaced 2 cells.');
+        element.querySelector<HTMLInputElement>('.ex-popover-find input.ex-sheet-find-within-sheet')?.click();
+        await settle();
+        expect(said()).toBe('');
+        expect(sheet.undo()).toBe(true);
+        expect(entries()).toEqual(['draft 1', 'draft 2']);
+    });
+
     it('ADR-0332 §2: Replace writes into the Entry of the match the Value found, so a Formula stays a Formula', async () => {
         const { element, sheet } = sheetOf({ document: documentOf({ A1: '=B1*2', B1: '1' }) });
         await vi.waitFor(() => { expect(textAt(element, 0, 0)).toBe('2'); });
@@ -2549,6 +2576,24 @@ describe('the Sheet\'s Chrome slots (ADR-0390)', () => {
         expect(given.tab).toBe('font');
         key('Escape');
         expect([heard.at(-1), element.querySelector('.ex-popover-consumer'), element.contains(document.activeElement)]).toEqual(['taken away:true', null, true]);
+    });
+
+    it('ADR-0071: a Selection moved under Format Cells ends it, and an OK that still arrives from a Chrome sets nothing', async () => {
+        let given: SheetFormatCellsSlotContext | undefined;
+        const { element, sheet } = sheetOf({
+            document: documentOf({ A1: '1' }),
+            chrome: { formatCells: (_slot, context) => { given = context; return () => undefined; } },
+        });
+        await vi.waitFor(() => { expect(textAt(element, 0, 0)).toBe('1'); });
+        press(element, 0, 0);
+        key('1', { ctrlKey: true });
+        given?.draft.setFontStyle('bold');
+        expect(sheet.showCell('Sheet1', 'B2')).toBe(true);
+        await settle();
+        expect(element.querySelector('.ex-popover-consumer')).toBeNull();
+        expect(given?.ok()).toBe(true);
+        expect(['A1', 'B2'].map(at => sheet.cellFormatAt(CellAddress.parse(at)).font.bold)).toEqual([false, false]);
+        expect(sheet.canUndo).toBe(false);
     });
 
     it('ADR-0331 §4: a tab\'s face is the Chrome\'s, mounted again on its slot when the name or the Sheet shown changes; the + face once; both go with the Sheet', async () => {
