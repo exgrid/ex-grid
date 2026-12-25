@@ -23,7 +23,7 @@ export {
 } from './format-cells-offer';
 export { readNameBoxPlace, readNameBoxRange, type NameBoxPlace } from './name-box-text';
 export {
-    currencyCode, currencyNegativeStyles, customTypes, customTypesIn, dateTypes, defaultPlaces, mostDecimalPlaces, numberCode,
+    accountingCode, commaStyleCode, currencyCode, currencyNegativeStyles, customTypes, customTypesIn, dateTypes, dateTypesIn, defaultPlaces, fractionTypes, mostDecimalPlaces, numberCode,
     numberNegativeStyles, percentageCode, recogniseNumberFormat, scientificCode, timeTypes, type RecognisedNumberFormat,
 } from './number-format-codes';
 export type { PointingRefusal, PointingRefusalReason } from './pointing-refusal';

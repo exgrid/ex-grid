@@ -863,11 +863,11 @@ export class Sheet {
         const characters = width === undefined ? undefined : charactersOf(width);
         const value = this.#cells.get(address.key)?.value;
         if (value === undefined) {
-            return { text: '', alignment: resolveAlignment(this.getAlignment(address), undefined), isNumber: false, cannotShow: false, colour: undefined };
+            return { text: '', alignment: resolveAlignment(this.getAlignment(address), undefined), isNumber: false, cannotShow: false, colour: undefined, fill: undefined };
         }
         const format = this.getLook(address).numberFormat ?? this.getNumberFormat(address);
-        const { text, cannotShow, colour } = characters === undefined ? format.format(value, this.culture) : format.formatIn(value, this.culture, characters);
-        return { text: cannotShow ? '' : text, alignment: resolveAlignment(this.getAlignment(address), value.kind), isNumber: value.kind === 'number', cannotShow, colour };
+        const { text, cannotShow, colour, fill } = characters === undefined ? format.format(value, this.culture) : format.formatIn(value, this.culture, characters);
+        return { text: cannotShow ? '' : text, alignment: resolveAlignment(this.getAlignment(address), value.kind), isNumber: value.kind === 'number', cannotShow, colour, fill };
     }
 
     /**
@@ -878,8 +878,8 @@ export class Sheet {
     getDisplayIn(address: CellAddress, culture: Culture): CellDisplay {
         const value = this.#cells.get(address.key)?.value;
         if (value === undefined) return this.getDisplay(address);
-        const { text, cannotShow, colour } = (this.getLook(address).numberFormat ?? this.getNumberFormat(address)).format(value, culture);
-        return { text: cannotShow ? '' : text, alignment: resolveAlignment(this.getAlignment(address), value.kind), isNumber: value.kind === 'number', cannotShow, colour };
+        const { text, cannotShow, colour, fill } = (this.getLook(address).numberFormat ?? this.getNumberFormat(address)).format(value, culture);
+        return { text: cannotShow ? '' : text, alignment: resolveAlignment(this.getAlignment(address), value.kind), isNumber: value.kind === 'number', cannotShow, colour, fill };
     }
 
     /** Takes text as the user typed it into a cell, read under the Sheet's culture, and recalculates. @internal */

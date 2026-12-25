@@ -26,7 +26,7 @@ export { GridPointedAt } from './dom/pointed-at';
 export type {
     GridPointArrow, GridPointDashes, GridPointedPress, GridPointedPressKind, GridPointedStep, GridPointedStepKind, PointedAtGrid,
 } from './dom/pointed-at';
-export type { BorderStyle, CellAppearance, CellBorder, CellTextMeasure, EdgeBorderOf } from './cells/cell-appearance';
+export type { BorderStyle, CellAppearance, CellBorder, CellTextMeasure, EdgeBorderOf, FilledText } from './cells/cell-appearance';
 export type { CellBar, CellBarAxis, CellIcon, CellIconPath, CellMark } from './cells/cell-drawing';
 export type { CheckboxEditor, ChoiceEditor, ColumnEditor, DateEditor, NumberEditor } from './dom/column-editor';
 export { columnEditorLabelIds } from './chrome/column-editor-words';

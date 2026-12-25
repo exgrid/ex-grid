@@ -36,7 +36,7 @@ public enum NumberFormatCategory
     /// <summary>Currency: decimal places and how a negative amount shows, with the Sheet culture's symbol.</summary>
     Currency,
 
-    /// <summary>Accounting, which ExSheet does not read: it pads with <c>*</c> to fill the column.</summary>
+    /// <summary>Accounting: decimal places, with the Sheet culture's symbol at the cell's edge and the amount at the other (ADR-0830).</summary>
     Accounting,
 
     /// <summary>Date: one of the date formats offered.</summary>
@@ -48,7 +48,7 @@ public enum NumberFormatCategory
     /// <summary>Percentage: decimal places.</summary>
     Percentage,
 
-    /// <summary>Fraction, which ExSheet does not read.</summary>
+    /// <summary>Fraction: one of the fraction formats offered (ADR-0830).</summary>
     Fraction,
 
     /// <summary>Scientific: decimal places.</summary>
@@ -201,16 +201,15 @@ public static class FormatCellsOffer
         new(NumberFormatCategory.General, null),
         new(NumberFormatCategory.Number, null),
         new(NumberFormatCategory.Currency, null),
-        new(NumberFormatCategory.Accounting,
-            "Accounting pads each value with * to fill its column, which ExSheet does not read. Use Currency, or type a code under Custom."),
+        new(NumberFormatCategory.Accounting, null),
         new(NumberFormatCategory.Date, null),
         new(NumberFormatCategory.Time, null),
         new(NumberFormatCategory.Percentage, null),
-        new(NumberFormatCategory.Fraction, "Fractions are not among the format codes ExSheet reads."),
+        new(NumberFormatCategory.Fraction, null),
         new(NumberFormatCategory.Scientific, null),
         new(NumberFormatCategory.Text, null),
         new(NumberFormatCategory.Special,
-            "Special's formats depend on the locale, and the phone number's takes a condition, which ExSheet does not read. Type a code under Custom."),
+            "Special's formats depend on the locale, and ExSheet does not list them yet. Type a code under Custom."),
         new(NumberFormatCategory.Custom, null),
     ];
 

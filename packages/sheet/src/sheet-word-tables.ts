@@ -586,8 +586,6 @@ export const englishSheetWordTable: Readonly<Record<SheetWordId, string>> = Obje
     'sheetNotChanged': "No Sheet was changed: {0}",
     'firstSheet': "The Sheet is already the first.",
     'lastSheet': "The Sheet is already the last.",
-    'commaStyleUnread':
-        "Excel's Comma Style pads each value with * to fill its column, which ExSheet does not read. Use Number with the thousands separator in Format Cells.",
     'editDiscardedByNewDocument':
         "What was typed was not entered: another Sheet Document was opened while the cell was being edited.",
     'editDiscarded.rowLeftTheWindow':
@@ -717,11 +715,8 @@ export const englishSheetWordTable: Readonly<Record<SheetWordId, string>> = Obje
     'formatCells.category.text': "Text",
     'formatCells.category.special': "Special",
     'formatCells.category.custom': "Custom",
-    'formatCells.disabled.accounting':
-        "Accounting pads each value with * to fill its column, which ExSheet does not read. Use Currency, or type a code under Custom.",
-    'formatCells.disabled.fraction': "Fractions are not among the format codes ExSheet reads.",
     'formatCells.disabled.special':
-        "Special's formats depend on the locale, and the phone number's takes a condition, which ExSheet does not read. Type a code under Custom.",
+        "Special's formats depend on the locale, and ExSheet does not list them yet. Type a code under Custom.",
     'formatCells.noNumberFormatCode': "Type a number format code under Custom.",
     'formatCells.numberFormatNotRead': "The number format '{0}' is not one ExSheet reads: {1}",
     'formatCells.notAColour': "'{0}' is not a colour. Type # and six hex digits, such as #1F4E79.",
@@ -1384,8 +1379,6 @@ export const japaneseSheetWordTable: Readonly<Record<SheetWordId, string>> = Obj
     'sheetNotChanged': "シートは変更されませんでした: {0}",
     'firstSheet': "このシートは既に先頭にあります。",
     'lastSheet': "このシートは既に末尾にあります。",
-    'commaStyleUnread':
-        "Excel の桁区切りスタイルは各値を * で埋めて列幅いっぱいに表示しますが、ExSheet はこれを読み取りません。セルの書式設定で、桁区切りを使用する [数値] を使ってください。",
     'editDiscardedByNewDocument':
         "入力した内容は確定されませんでした: セルの編集中に別のシート ドキュメントが開かれました。",
     'editDiscarded.rowLeftTheWindow':
@@ -1515,11 +1508,8 @@ export const japaneseSheetWordTable: Readonly<Record<SheetWordId, string>> = Obj
     'formatCells.category.text': "文字列",
     'formatCells.category.special': "その他",
     'formatCells.category.custom': "ユーザー定義",
-    'formatCells.disabled.accounting':
-        "会計は各値を * で埋めて列幅いっぱいに表示しますが、ExSheet はこれを読み取りません。[通貨] を使うか、[ユーザー定義] で表示形式を入力してください。",
-    'formatCells.disabled.fraction': "分数は、ExSheet が読み取る表示形式に含まれていません。",
     'formatCells.disabled.special':
-        "その他の表示形式はロケールによって異なり、電話番号の表示形式には条件が含まれますが、ExSheet はこれを読み取りません。[ユーザー定義] で表示形式を入力してください。",
+        "その他の表示形式はロケールによって異なり、ExSheet はまだ一覧に出しません。[ユーザー定義] で表示形式を入力してください。",
     'formatCells.noNumberFormatCode': "[ユーザー定義] で表示形式を入力してください。",
     'formatCells.numberFormatNotRead': "表示形式 '{0}' は ExSheet が読み取る表示形式ではありません: {1}",
     'formatCells.notAColour': "'{0}' は色ではありません。#1F4E79 のように、# と 16 進数 6 桁を入力してください。",

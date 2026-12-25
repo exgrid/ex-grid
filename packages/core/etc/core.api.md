@@ -175,7 +175,7 @@ export interface CellPaintOptions<Row> {
     readonly edgeBorder?: EdgeBorderOf;
     readonly editorAppearance?: (row: Row, column: GridColumn<Row>) => CellAppearance;
     readonly editorText?: (row: Row, column: GridColumn<Row>) => string | undefined;
-    readonly paintedText?: (row: Row, column: GridColumn<Row>, contentWidthPx: number, metrics: CellTextMeasure) => string | undefined;
+    readonly paintedText?: (row: Row, column: GridColumn<Row>, contentWidthPx: number, metrics: CellTextMeasure) => string | FilledText | undefined;
 }
 
 // @public
@@ -729,6 +729,13 @@ export interface FetchingSourceOptions<Row> {
 // @public
 export interface FetchingSourceState<Row> extends GridSourceState<Row> {
     readonly lastError: unknown;
+}
+
+// @public
+export interface FilledText {
+    readonly after: string;
+    readonly before: string;
+    readonly repeated: string;
 }
 
 // @public

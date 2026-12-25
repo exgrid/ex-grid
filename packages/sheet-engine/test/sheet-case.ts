@@ -864,6 +864,7 @@ export class Run {
                         alignment: display.alignment,
                         colour: orNull(display.colour),
                         isNumber: display.isNumber,
+                        fill: display.fill === undefined ? null : { at: display.fill.at, character: display.fill.character },
                     }];
                 }));
                 break;

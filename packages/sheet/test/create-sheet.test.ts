@@ -1269,7 +1269,7 @@ describe('the Sheet Toolbar (ADR-0100)', () => {
             'Number Format', 'Percent Style', 'Comma Style', 'Format Cells',
         ]);
         expect(toolbarItem(element, 'Bold').title).toBe('Bold (Ctrl+B)');
-        expect(toolbarItem(element, 'Comma Style').disabled).toBe(true);
+        expect(toolbarItem(element, 'Comma Style').disabled).toBe(false);
         await vi.waitFor(() => { expect(element.querySelector<HTMLElement>('.ex-scroller')?.style.height).not.toBe(''); });
         const bandPx = Number.parseFloat(band?.style.height ?? ''); // oxlint-disable-line ex-grid/no-stand-in-default -- a band without a height reads as NaN, which the expectation names
         expect(bandPx).toBeGreaterThan(0);
@@ -1309,7 +1309,8 @@ describe('the Sheet Toolbar (ADR-0100)', () => {
         expect(band?.getAttribute('aria-activedescendant')).toBe(toolbarItem(element, 'Bold').id);
         key('End');
         expect(band?.getAttribute('aria-activedescendant')).toBe(toolbarItem(element, 'Format Cells').id);
-        // Comma Style cannot be pressed, so ← passes over it.
+        key('ArrowLeft');
+        expect(band?.getAttribute('aria-activedescendant')).toBe(toolbarItem(element, 'Comma Style').id);
         key('ArrowLeft');
         expect(band?.getAttribute('aria-activedescendant')).toBe(toolbarItem(element, 'Percent Style').id);
         key('Enter');
@@ -1328,6 +1329,21 @@ describe('the Sheet Toolbar (ADR-0100)', () => {
         key('Escape');
         expect(document.activeElement).toBe(grid);
         expect(sheet.workbook.shown.getCellFormat(CellAddress.parse('A1')).font.italic).toBe(false);
+    });
+
+    it('ADR-0830: Comma Style sets Excel\'s code, whose amount fills the column, zero a dash and a text at the start', async () => {
+        const { element, sheet } = sheetOf({ showToolbar: true, document: documentOf({ A1: '1234.5', A2: '0', A3: '-7' }) });
+        await vi.waitFor(() => { expect(textAt(element, 0, 0)).toBe('1234.5'); });
+        for (const row of [0, 1, 2]) {
+            press(element, row, 0);
+            toolbarItem(element, 'Comma Style').click();
+        }
+        const parts = (row: number): readonly (string | null)[] => [...element.querySelectorAll(`[aria-rowindex="${String(row + 2)}"] .ex-filled > span`)].map(part => part.textContent);
+        await vi.waitFor(() => { expect(parts(0)).toEqual([' ', '', '1,234.50 ']); });
+        await vi.waitFor(() => { expect(parts(1)).toEqual([' ', '', '-   ']); });
+        await vi.waitFor(() => { expect(parts(2)).toEqual([' ', '', '(7.00)']); });
+        expect(cellAt(element, 0, 0)?.getAttribute('aria-label')).toBe(' 1,234.50 ');
+        expect(sheet.workbook.shown.getNumberFormat(CellAddress.parse('A1')).code).toBe('_(* #,##0.00_);_(* (#,##0.00);_(* "-"??_);_(@_)');
     });
 
     it('ADR-0100: a colour control\'s arrow opens the palette on the Focus cell\'s colour; a choice sets it, and the face sets it from then on', async () => {
@@ -1361,7 +1377,7 @@ describe('the Sheet Toolbar (ADR-0100)', () => {
         expect(sheet.workbook.shown.getCellFormat(CellAddress.parse('A2')).font.colour.isAutomatic).toBe(true);
     });
 
-    it('ADR-0100: the Number Format menu shows the Focus cell\'s category, opens from the band\'s keys, and the keys choose; Accounting says why it cannot be chosen', async () => {
+    it('ADR-0100: the Number Format menu shows the Focus cell\'s category, opens from the band\'s keys, and the keys choose; Accounting is one of them (ADR-0830)', async () => {
         const { element, sheet } = sheetOf({ showToolbar: true, document: documentOf({ A1: '0.5' }) });
         await vi.waitFor(() => { expect(textAt(element, 0, 0)).toBe('0.5'); });
         press(element, 0, 0);
@@ -1374,11 +1390,10 @@ describe('the Sheet Toolbar (ADR-0100)', () => {
         key('Enter');
         const { choice } = choicesOf(element);
         expect(document.activeElement).toBe(choice('General'));
-        expect(choice('Accounting').getAttribute('aria-disabled')).toBe('true');
-        expect(choice('Accounting').textContent).toContain('Accounting');
+        expect(choice('Accounting').getAttribute('aria-disabled')).toBeNull();
         expect(() => choice('Special')).toThrow(/no choice named Special/u);
-        // General, Number, Currency, Date, Time, Percentage: ↓ passes over Accounting, which cannot be chosen.
-        for (let i = 0; i < 5; i++) key('ArrowDown');
+        // General, Number, Currency, Accounting, Date, Time, Percentage.
+        for (let i = 0; i < 6; i++) key('ArrowDown');
         expect(document.activeElement).toBe(choice('Percentage'));
         key('Enter');
         expect(document.activeElement).toBe(grid);
@@ -1794,10 +1809,9 @@ describe('the Sheet Toolbar drawn by a Chrome (ADR-0100, ADR-0390)', () => {
         sheet.undo();
         fill.invoke();
         expect(sheet.workbook.shown.getCellFormat(CellAddress.parse('A1')).fill.colour?.toString()).toBe('#FF0000');
-        // A choice that is not the list's, or cannot be chosen, is refused by name.
+        // A choice that is not the list's is refused.
         expect(() => { fill.choicesClosed(71, false); }).toThrow(RangeError);
         const numberFormat = own(contexts, 'Number Format');
-        expect(() => { numberFormat.choicesClosed(choiceIndex(numberFormat, 'Accounting'), false); }).toThrow(/Accounting/u);
         // A menu's own press opens the built-in list.
         numberFormat.invoke();
         expect(choicesOf(element).list.getAttribute('aria-label')).toBe('Number Format');

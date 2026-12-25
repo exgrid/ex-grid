@@ -3499,13 +3499,27 @@
           },
           "note": "Cell formats: 0 General, 1 built-in date (14), 2 built-in time (21), 3 a custom date, 4 minutes and seconds, 5 a custom time, 6 a number, 7 [h]:mm, 8 [mm]:ss.",
           "expect": {
-            "refused": {
-              "reason": "numberFormat",
-              "sheet": "Sheet1",
-              "cell": "A1",
-              "held": "[h]:mm",
-              "message": "Sheet 'Sheet1', cell A1 ([h]:mm): The Number Format '[h]:mm' is not one the engine reads: conditions, locales and elapsed time in brackets are not supported.",
-              "fileRefusal": null
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Sheet1",
+              "sheets": [
+                {
+                  "name": "Sheet1",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1.5,
+                      "format": "[h]:mm"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
             }
           }
         }
@@ -3572,13 +3586,27 @@
           },
           "note": "Cell formats: 0 General, 1 built-in date (14), 2 built-in time (21), 3 a custom date, 4 minutes and seconds, 5 a custom time, 6 a number, 7 [h]:mm, 8 [mm]:ss.",
           "expect": {
-            "refused": {
-              "reason": "numberFormat",
-              "sheet": "Sheet1",
-              "cell": "A1",
-              "held": "[mm]:ss",
-              "message": "Sheet 'Sheet1', cell A1 ([mm]:ss): The Number Format '[mm]:ss' is not one the engine reads: conditions, locales and elapsed time in brackets are not supported.",
-              "fileRefusal": null
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Sheet1",
+              "sheets": [
+                {
+                  "name": "Sheet1",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1.5,
+                      "format": "[mm]:ss"
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
             }
           }
         }

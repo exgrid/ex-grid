@@ -47,15 +47,15 @@
       ]
     },
     {
-      "name": "ADR-0047: a format code outside the supported subset is refused, not shown some other way: [<10]0",
+      "name": "ADR-0047: a format code outside the supported subset is refused, not shown some other way: 0;[<10]0;0",
       "steps": [
-        {"setNumberFormat": {"A1": "[<10]0"}, "expect": {"throws": {"refusal": "format"}}}
+        {"setNumberFormat": {"A1": "0;[<10]0;0"}, "expect": {"throws": {"refusal": "format"}}}
       ]
     },
     {
-      "name": "ADR-0047: a format code outside the supported subset is refused, not shown some other way: [$-409]0",
+      "name": "ADR-0047: a format code outside the supported subset is refused, not shown some other way: [$-41E]d mmmm yyyy",
       "steps": [
-        {"setNumberFormat": {"A1": "[$-409]0"}, "expect": {"throws": {"refusal": "format"}}}
+        {"setNumberFormat": {"A1": "[$-41E]d mmmm yyyy"}, "expect": {"throws": {"refusal": "format"}}}
       ]
     },
     {
@@ -119,27 +119,27 @@
       ]
     },
     {
-      "name": "ADR-0047: a format code outside the supported subset is refused, not shown some other way: # ?/?",
+      "name": "ADR-0047: a format code outside the supported subset is refused, not shown some other way: # ?/?/?",
       "steps": [
-        {"setNumberFormat": {"A1": "# ?/?"}, "expect": {"throws": {"refusal": "format"}}}
+        {"setNumberFormat": {"A1": "# ?/?/?"}, "expect": {"throws": {"refusal": "format"}}}
       ]
     },
     {
-      "name": "ADR-0047: a format code outside the supported subset is refused, not shown some other way: *-0",
+      "name": "ADR-0047: a format code outside the supported subset is refused, not shown some other way: 0*",
       "steps": [
-        {"setNumberFormat": {"A1": "*-0"}, "expect": {"throws": {"refusal": "format"}}}
+        {"setNumberFormat": {"A1": "0*"}, "expect": {"throws": {"refusal": "format"}}}
       ]
     },
     {
-      "name": "ADR-0047: a format code outside the supported subset is refused, not shown some other way: [h]:mm",
+      "name": "ADR-0047: a format code outside the supported subset is refused, not shown some other way: [hhh]:mm",
       "steps": [
-        {"setNumberFormat": {"A1": "[h]:mm"}, "expect": {"throws": {"refusal": "format"}}}
+        {"setNumberFormat": {"A1": "[hhh]:mm"}, "expect": {"throws": {"refusal": "format"}}}
       ]
     },
     {
-      "name": "ADR-0047: a format code outside the supported subset is refused, not shown some other way: hh:mm:ss.00",
+      "name": "ADR-0047: a format code outside the supported subset is refused, not shown some other way: hh:mm:ss.0000",
       "steps": [
-        {"setNumberFormat": {"A1": "hh:mm:ss.00"}, "expect": {"throws": {"refusal": "format"}}}
+        {"setNumberFormat": {"A1": "hh:mm:ss.0000"}, "expect": {"throws": {"refusal": "format"}}}
       ]
     },
     {
@@ -161,9 +161,9 @@
       ]
     },
     {
-      "name": "ADR-0047: a format code outside the supported subset is refused, not shown some other way: ##0.0E+0",
+      "name": "ADR-0047: a format code outside the supported subset is refused, not shown some other way: 000.0E+0",
       "steps": [
-        {"setNumberFormat": {"A1": "##0.0E+0"}, "expect": {"throws": {"refusal": "format"}}}
+        {"setNumberFormat": {"A1": "000.0E+0"}, "expect": {"throws": {"refusal": "format"}}}
       ]
     },
     {

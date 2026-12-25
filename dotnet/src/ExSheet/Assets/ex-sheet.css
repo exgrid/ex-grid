@@ -280,11 +280,14 @@
     gap: 12px;
     align-items: flex-start;
 }
+/* The list takes the width of its names, and the reason under a disabled one wraps there: the options beside it, a
+   code's types among them, need the rest. */
+.ex-format-cells-categories { flex: 0 1 13em; box-sizing: border-box; min-width: 9em; }
 .ex-format-cells-options {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    flex: 1 1 auto;
+    flex: 1 1 14em;
     min-width: 0;
 }
 .ex-format-cells-choice,

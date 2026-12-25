@@ -1,8 +1,10 @@
 import { dateCode, type Culture } from './culture';
 import { dateFromSerial, maximumSerial, serialDayOfWeek } from './date-serial';
-import { equalsIgnoreCase, formatExponential, isAsciiLetter, lowerInvariant, startsWithAtIgnoreCase } from './dotnet';
+import { equalsIgnoreCase, formatExponential, isAsciiLetter, lowerInvariant, parseInvariantDouble, startsWithAtIgnoreCase } from './dotnet';
 import { powerOfTen, roundHalfAwayFromZeroAt } from './formulas/rounding';
-import { elementAt } from './must';
+import { defined, elementAt } from './must';
+import { mixedFraction } from './number-format-fraction';
+import { dayHalf, eraOf, formatLocale, isJapanese, systemCode, type FormatLocale } from './number-format-locale';
 import { generalFitted, generalText } from './number-text';
 import type { Value } from './value';
 import { FormatError } from './format-error';
@@ -41,16 +43,39 @@ export type NumberFormatReading =
     | { readonly format: NumberFormat; readonly reason?: undefined }
     | { readonly format?: undefined; readonly reason: string };
 
-/** A Value as a format shows it: the text, whether it cannot be shown (`####`), and the section's colour. */
+/**
+ * Where a Number Format's `*` fills the column (ADR-0830): the character it repeats, and the place in the text it is
+ * repeated at. The text itself holds none of them, since how many fit is the column's.
+ */
+export interface NumberFormatFill {
+    /** The place in the text the repeated character stands at: that many of the text's characters are before it. */
+    readonly at: number;
+    /** The character repeated. */
+    readonly character: string;
+}
+
+/** A Value as a format shows it: the text, whether it cannot be shown (`####`), the section's colour, and where it fills. */
 export interface FormattedValue {
     readonly text: string;
     readonly cannotShow: boolean;
     readonly colour: NumberFormatColour | undefined;
+    readonly fill: NumberFormatFill | undefined;
 }
 
-type SectionKind = 'number' | 'date' | 'text' | 'literal';
+/** What a section makes of a number: its text and where it fills, or that it cannot be shown. */
+interface SectionText {
+    readonly text: string;
+    readonly cannotShow: boolean;
+    readonly fill: NumberFormatFill | undefined;
+}
 
-type PartKind = 'literal' | 'digit' | 'decimalPoint' | 'comma' | 'percent' | 'exponent' | 'dateCode' | 'amPm' | 'textValue';
+const notShown: SectionText = { text: '', cannotShow: true, fill: undefined };
+
+type SectionKind = 'number' | 'fraction' | 'general' | 'date' | 'text' | 'literal';
+
+type PartKind =
+    | 'literal' | 'digit' | 'decimalPoint' | 'comma' | 'percent' | 'exponent' | 'dateCode' | 'elapsed' | 'secondFraction' | 'amPm' | 'textValue'
+    | 'general' | 'fill' | 'fraction';
 
 interface Part {
     readonly kind: PartKind;
@@ -65,6 +90,30 @@ function part(kind: PartKind, text: string, code = '', count = 0): Part {
 
 /** What `Section.parse` and `classify` give: the section, or why the code cannot be read. */
 type SectionReading = { readonly section: Section; readonly reason?: undefined } | { readonly section?: undefined; readonly reason: string };
+
+const comparisons = ['<=', '<>', '<', '>=', '>', '='] as const;
+
+/** The numbers a section is for, as `[>=1000]` writes them: a comparison with one number (ADR-0830). */
+interface Condition {
+    readonly operator: (typeof comparisons)[number];
+    readonly operand: number;
+}
+
+/** What stands in a section's brackets: its colour, its condition and its locale. */
+interface SectionHead {
+    colour: NumberFormatColour | undefined;
+    condition: Condition | undefined;
+    locale: FormatLocale | undefined;
+}
+
+/** The two parts of a fraction section: the digits kept for each, and the denominator the code writes out, if it does. */
+interface FractionShape {
+    readonly mixed: boolean;
+    readonly numeratorDigits: number;
+    readonly denominatorDigits: number;
+    readonly pads: boolean;
+    readonly fixed: number | undefined;
+}
 
 /** The digits of a number section: how many placeholders each part has, and what its commas mean. */
 interface NumberShape {
@@ -87,28 +136,39 @@ class Section {
     readonly #fractionPlaceholders: number;
     readonly #exponentPlaceholders: number;
     readonly #twelveHour: boolean;
+    readonly #fraction: FractionShape | undefined;
+    readonly #locale: FormatLocale | undefined;
+    readonly condition: Condition | undefined;
 
-    constructor(parts: readonly Part[], kind: SectionKind, shape: NumberShape, twelveHour: boolean, colour: NumberFormatColour | undefined) {
+    constructor(parts: readonly Part[], kind: SectionKind, shape: NumberShape, head: SectionHead, fraction?: FractionShape) {
         this.#parts = parts;
         this.kind = kind;
         this.percent = shape.percent;
-        this.colour = colour;
+        this.colour = head.colour;
+        this.condition = head.condition;
+        this.#locale = head.locale;
+        this.#fraction = fraction;
         this.#scale = shape.scale;
         this.#thousands = shape.thousands;
         this.#integerPlaceholders = shape.integerPlaceholders;
         this.#fractionPlaceholders = shape.fractionPlaceholders;
         this.#exponentPlaceholders = shape.exponentPlaceholders;
-        this.#twelveHour = twelveHour;
+        this.#twelveHour = parts.some(p => p.kind === 'amPm');
     }
 
     /** Whether a date section shows a time of day. */
     get hasTime(): boolean {
-        return this.#parts.some(p => p.kind === 'amPm' || (p.kind === 'dateCode' && (p.code === 'h' || p.code === 's')));
+        return this.#parts.some(p => p.kind === 'amPm' || p.kind === 'elapsed' || (p.kind === 'dateCode' && (p.code === 'h' || p.code === 's')));
+    }
+
+    /** The system's own long date or time, where the section's locale asks for it (`[$-F800]`, `[$-F400]`). */
+    get system(): FormatLocale['system'] {
+        return this.#locale?.system;
     }
 
     static parse(text: string): SectionReading {
         const parts: Part[] = [];
-        let colour: NumberFormatColour | undefined;
+        const head: SectionHead = { colour: undefined, condition: undefined, locale: undefined };
         for (let i = 0; i < text.length; i++) {
             const c = text.charAt(i);
             switch (c) {
@@ -130,7 +190,11 @@ class Section {
                     i++;
                     continue;
                 case '*':
-                    return { reason: '* repeats a character to fill the column, which depends on its width.' };
+                    if (i + 1 >= text.length) return { reason: '* repeats nothing.' };
+                    if (parts.some(p => p.kind === 'fill')) return { reason: '* fills the column once in a section.' };
+                    parts.push(part('fill', text.charAt(i + 1)));
+                    i++;
+                    continue;
                 case '[': {
                     const bracketEnd = text.indexOf(']', i + 1);
                     if (bracketEnd > i && startsWithAtIgnoreCase(text.slice(i + 1, bracketEnd), 0, 'Color')) {
@@ -139,12 +203,15 @@ class Section {
                     const named = bracketEnd > i ? namedColour(text.slice(i + 1, bracketEnd)) : undefined;
                     if (named !== undefined) {
                         // The section's colour (ADR-0071). Excel reads one at the start of a section; anywhere else it is refused.
-                        if (parts.length > 0 || colour !== undefined) return { reason: 'a colour is read only once, at the start of its section.' };
-                        colour = named;
+                        if (parts.length > 0 || head.colour !== undefined) return { reason: 'a colour is read only once, at the start of its section.' };
+                        head.colour = named;
                         i = bracketEnd;
                         continue;
                     }
-                    return { reason: 'conditions, locales and elapsed time in brackets are not supported.' };
+                    const refused = readBracket(text.slice(i + 1, bracketEnd), parts, head);
+                    if (refused !== undefined) return { reason: refused };
+                    i = bracketEnd;
+                    continue;
                 }
                 case '@':
                     parts.push(part('textValue', '@'));
@@ -172,6 +239,11 @@ class Section {
                 i++;
                 continue;
             }
+            if (startsWithAtIgnoreCase(text, i, 'General')) {
+                parts.push(part('general', text.slice(i, i + 7)));
+                i += 6;
+                continue;
+            }
             if (startsWithAtIgnoreCase(text, i, 'AM/PM')) {
                 parts.push(part('amPm', text.slice(i, i + 5)));
                 i += 4;
@@ -183,53 +255,114 @@ class Section {
                 continue;
             }
             const lower = String.fromCharCode(lowerInvariant(text.charCodeAt(i)));
-            if (lower === 'y' || lower === 'm' || lower === 'd' || lower === 'h' || lower === 's') {
+            if ('ymdhsgea'.includes(lower)) {
                 let run = 1;
                 while (i + run < text.length && String.fromCharCode(lowerInvariant(text.charCodeAt(i + run))) === lower) run++;
+                if (lower === 'g' && run > 3) return { reason: 'an era is one to three g.' };
+                if (lower === 'e' && run > 2) return { reason: 'an era\'s year is e or ee.' };
+                if (lower === 'a' && run !== 3 && run !== 4) return { reason: `'${c}' is not a format code; quote text that should show as it is.` };
                 parts.push(part('dateCode', text.slice(i, i + run), lower, run));
                 i += run - 1;
                 continue;
             }
             if (isAsciiLetter(text.charCodeAt(i))) return { reason: `'${c}' is not a format code; quote text that should show as it is.` };
-            parts.push(part('literal', c));
+            parts.push(part('literal', c, bare));
         }
-        return classify(parts, colour);
+        return classify(parts, head);
     }
 
-    formatText(text: string): string {
-        let output = '';
-        for (const p of this.#parts) output += p.kind === 'textValue' ? text : p.text;
-        return output;
+    formatText(text: string): SectionText {
+        return this.#around('', p => (p.kind === 'textValue' || p.kind === 'general' ? text : p.text));
     }
 
-    formatNumber(magnitude: number, minus: boolean, culture: Culture): { text: string; cannotShow: boolean } {
+    /**
+     * The number as the section shows it. `characters` is the width General takes where the section holds it, and
+     * General in full without one.
+     */
+    formatNumber(magnitude: number, minus: boolean, culture: Culture, characters?: number): SectionText {
         switch (this.kind) {
             case 'date': return this.#formatDate(magnitude, minus, culture);
-            case 'literal': return { text: (minus ? '-' : '') + this.#parts.map(p => p.text).join(''), cannotShow: false };
+            case 'literal': return this.#around(minus ? '-' : '', p => p.text);
+            case 'general': return this.#formatGeneral(magnitude, minus, culture, characters);
+            case 'fraction': return this.#formatFraction(magnitude, minus);
             case 'number':
-            case 'text': {
-                const digits = this.#formatDigits(magnitude, minus, culture);
-                return digits === undefined ? { text: '', cannotShow: true } : { text: digits, cannotShow: false };
-            }
+            case 'text': return this.#formatDigits(magnitude, minus, culture);
             default: return unreachableSection(this.kind);
         }
     }
 
+    /** `lead`, then each part as `shown` writes it, with the place the section's `*` fills. */
+    #around(lead: string, shown: (p: Part) => string): SectionText {
+        let text = lead;
+        let fill: NumberFormatFill | undefined;
+        for (const p of this.#parts) {
+            if (p.kind === 'fill') fill = { at: text.length, character: p.text };
+            else text += shown(p);
+        }
+        return { text, cannotShow: false, fill };
+    }
+
+    /** General with the section's own text about it: fitted to what that text leaves of `characters`, in full without them. */
+    #formatGeneral(magnitude: number, minus: boolean, culture: Culture, characters: number | undefined): SectionText {
+        const lead = minus ? '-' : '';
+        const besides = this.#around(lead, p => (p.kind === 'general' ? '' : p.text)).text.length;
+        const general = characters === undefined ? generalText(magnitude, culture) : generalFitted(magnitude, characters - besides, culture);
+        return general === undefined ? notShown : this.#around(lead, p => (p.kind === 'general' ? general : p.text));
+    }
+
+    /** The number as a fraction (ADR-0830): the whole number, and the fraction or as many spaces where there is none. */
+    #formatFraction(magnitude: number, minus: boolean): SectionText {
+        const shape = defined(this.#fraction, 'the section\'s fraction');
+        const read = shape.fixed === undefined
+            ? mixedFraction(magnitude, 10 ** shape.denominatorDigits - 1)
+            : { whole: Math.floor(magnitude), numerator: roundHalfAwayFromZero((magnitude - Math.floor(magnitude)) * shape.fixed), denominator: shape.fixed };
+        let { whole, numerator } = read;
+        const { denominator } = read;
+        if (numerator === denominator && shape.fixed !== undefined) {
+            whole++;
+            numerator = 0;
+        }
+        if (!shape.mixed) {
+            numerator += whole * denominator;
+            whole = 0;
+        }
+        // Past 2^53 a double no longer holds each whole number, and the digits would be made up.
+        if (whole > Number.MAX_SAFE_INTEGER || numerator > Number.MAX_SAFE_INTEGER) return notShown;
+        const none = shape.mixed && numerator === 0;
+        const lead = minus && (whole > 0 || numerator > 0) ? '-' : '';
+        const over = none ? '' : String(numerator);
+        const under = none ? '' : String(denominator);
+        const fraction = shape.pads
+            ? `${over.padStart(shape.numeratorDigits, ' ')}${none ? ' ' : '/'}${under.padEnd(shape.denominatorDigits, ' ')}`
+            : none ? '' : `${over}/${under}`;
+        const wholeDigits = whole === 0 && !none ? '' : String(whole);
+        let wholeAt = this.#integerPlaceholders;
+        return this.#around(lead, p => {
+            if (p.kind === 'fraction') return fraction;
+            if (p.kind !== 'digit') return p.text;
+            // The placeholders of the whole number take its digits right-aligned; those past them go with the first.
+            const from = wholeDigits.length - wholeAt;
+            const digits = wholeAt === this.#integerPlaceholders ? wholeDigits.slice(0, Math.max(0, from + 1)) : from < 0 ? '' : wholeDigits.charAt(from);
+            wholeAt--;
+            return digits !== '' ? digits : p.code === '0' ? '0' : p.code === '?' ? ' ' : '';
+        });
+    }
+
     /**
-     * The number in this section's digits, or `undefined` where its percent signs scale it past the largest double,
+     * The number in this section's digits, or not shown where its percent signs scale it past the largest double,
      * which no digits can show: the cell cannot show it and TEXT is `#VALUE!`, as for a date out of range.
      */
-    #formatDigits(magnitude: number, minusGiven: boolean, culture: Culture): string | undefined {
+    #formatDigits(magnitude: number, minusGiven: boolean, culture: Culture): SectionText {
         let minus = minusGiven;
         // One power for both, so percent signs and thousands commas that cancel never overflow or underflow on the way.
         const shift = 2 * this.percent - 3 * this.#scale;
         const value = shift >= 0 ? magnitude * powerOfTen(shift) : magnitude / powerOfTen(-shift);
-        if (!Number.isFinite(value)) return undefined;
+        if (!Number.isFinite(value)) return notShown;
         let integerDigits: string;
         let fractionDigits: string;
         let exponent = 0;
         if (this.#exponentPlaceholders > 0) {
-            ({ integer: integerDigits, fraction: fractionDigits, exponent } = scientificDigits(value, this.#fractionPlaceholders));
+            ({ integer: integerDigits, fraction: fractionDigits, exponent } = scientificDigits(value, this.#fractionPlaceholders, this.#integerPlaceholders));
         } else {
             const rounded = roundHalfAwayFromZeroAt(value, this.#fractionPlaceholders);
             ({ integer: integerDigits, fraction: fractionDigits } = digitsOf(rounded, this.#fractionPlaceholders));
@@ -239,6 +372,7 @@ class Section {
 
         const data = culture.data;
         let output = minus ? '-' : '';
+        let fill: NumberFormatFill | undefined;
 
         // The integer placeholders take the digits right-aligned; extra digits go with the first.
         const integerParts: Part[] = [];
@@ -305,6 +439,8 @@ class Section {
                     break;
                 case 'decimalPoint':
                     afterPoint = true;
+                    // With no placeholder before the point, the whole number stands there all the same: 3.14 in .00 is 3.14.
+                    if (this.#integerPlaceholders === 0) output += integerDigits;
                     output += data.numberDecimalSeparator;
                     break;
                 case 'exponent':
@@ -313,27 +449,42 @@ class Section {
                     if (exponent < 0) output += '-';
                     else if (p.code === '+') output += '+';
                     break;
+                case 'fill':
+                    fill = { at: output.length, character: p.text };
+                    break;
                 case 'literal':
                 case 'comma':
                 case 'percent':
                 case 'dateCode':
+                case 'elapsed':
+                case 'secondFraction':
                 case 'amPm':
                 case 'textValue':
+                case 'general':
+                case 'fraction':
                     output += p.text;
                     break;
                 default:
                     return unreachablePart(p.kind);
             }
         }
-        return output;
+        return { text: output, cannotShow: false, fill };
     }
 
-    #formatDate(magnitude: number, minus: boolean, culture: Culture): { text: string; cannotShow: boolean } {
-        if (minus || magnitude >= maximumSerial + 1) return { text: '', cannotShow: true };
-        // To the second: a time is shown rounded to the nearest second.
-        const totalSeconds = roundHalfAwayFromZero(magnitude * 86_400);
+    #formatDate(magnitude: number, minus: boolean, given: Culture): SectionText {
+        if (minus || magnitude >= maximumSerial + 1) return notShown;
+        // A section that names no language shows the Sheet's; one whose names the engine lacks was refused as the code was read.
+        const culture = this.#locale?.names ?? given;
+        const japanese = isJapanese(culture);
+        // An era and a day named in Japanese belong to Japanese: under another culture what Excel shows is not known.
+        if (!japanese && this.#parts.some(p => p.kind === 'dateCode' && (p.code === 'g' || p.code === 'a'))) return notShown;
+        // To the second, or to the fraction of one the section shows: a time is shown rounded to its last digit.
+        const places = Math.max(0, ...this.#parts.filter(p => p.kind === 'secondFraction').map(p => p.count));
+        const units = 10 ** places;
+        const totalUnits = roundHalfAwayFromZero(magnitude * 86_400 * units);
+        const totalSeconds = Math.floor(totalUnits / units);
         const serial = Math.trunc(totalSeconds / 86_400);
-        if (serial > maximumSerial) return { text: '', cannotShow: true };
+        if (serial > maximumSerial) return notShown;
         const secondOfDay = totalSeconds % 86_400;
         const { year, month, day } = dateFromSerial(serial);
         const hour = Math.trunc(secondOfDay / 3600);
@@ -342,9 +493,21 @@ class Section {
         const names = culture.data;
 
         let output = '';
+        let fill: NumberFormatFill | undefined;
         for (let i = 0; i < this.#parts.length; i++) {
             const p = elementAt(this.#parts, i);
             switch (p.kind) {
+                case 'fill':
+                    fill = { at: output.length, character: p.text };
+                    break;
+                case 'elapsed': {
+                    const elapsed = Math.floor(totalSeconds / (p.code === 'h' ? 3600 : p.code === 'm' ? 60 : 1));
+                    output += String(elapsed).padStart(p.count, '0');
+                    break;
+                }
+                case 'secondFraction':
+                    output += names.numberDecimalSeparator + String(totalUnits % units).padStart(places, '0').slice(0, p.count);
+                    break;
                 case 'dateCode':
                     switch (p.code) {
                         case 'y':
@@ -376,14 +539,28 @@ class Section {
                             output += p.count === 1 ? String(shown) : two(shown);
                             break;
                         }
-                        default:
+                        case 's':
                             output += p.count === 1 ? String(second) : two(second);
                             break;
+                        case 'g':
+                            output += elementAt(eraOf(serial, year).names, p.count - 1);
+                            break;
+                        case 'e': {
+                            // The year of the era in Japanese, and the year itself in any other language, as Excel shows it.
+                            const shown = japanese ? eraOf(serial, year).year : year;
+                            output += japanese && shown === 1 && this.#locale?.firstYear === true ? '元' : p.count === 1 ? String(shown) : two(shown);
+                            break;
+                        }
+                        case 'a':
+                            output += elementAt(p.count === 3 ? names.abbreviatedDayNames : names.dayNames, serialDayOfWeek(serial));
+                            break;
+                        default:
+                            throw new Error(`Internal: ${p.code} is no date code.`);
                     }
                     break;
                 case 'amPm': {
                     const afternoon = hour >= 12;
-                    output += p.text.length === 5
+                    output += this.#locale?.names !== undefined && japanese && p.text.length === 5 ? dayHalf(afternoon) : p.text.length === 5
                         ? (afternoon ? p.text.slice(3, 5) : p.text.slice(0, 2))
                         : (afternoon ? p.text.slice(2, 3) : p.text.slice(0, 1));
                     break;
@@ -395,26 +572,28 @@ class Section {
                 case 'percent':
                 case 'exponent':
                 case 'textValue':
+                case 'general':
+                case 'fraction':
                     output += p.text;
                     break;
                 default:
                     return unreachablePart(p.kind);
             }
         }
-        return { text: output, cannotShow: false };
+        return { text: output, cannotShow: false, fill };
     }
 
     /** An `m` is minutes right after an hour code or right before a seconds code, as in Excel. */
     #isMinute(index: number): boolean {
         for (let i = index - 1; i >= 0; i--) {
             const p = elementAt(this.#parts, i);
-            if (p.kind !== 'dateCode') continue;
+            if (p.kind !== 'dateCode' && p.kind !== 'elapsed') continue;
             if (p.code === 'h') return true;
             break;
         }
         for (let i = index + 1; i < this.#parts.length; i++) {
             const p = elementAt(this.#parts, i);
-            if (p.kind !== 'dateCode') continue;
+            if (p.kind !== 'dateCode' && p.kind !== 'elapsed') continue;
             return p.code === 's';
         }
         return false;
@@ -425,25 +604,136 @@ function noShape(percent = 0): NumberShape {
     return { scale: 0, thousands: false, integerPlaceholders: 0, fractionPlaceholders: 0, exponentPlaceholders: 0, percent };
 }
 
-function classify(parts: readonly Part[], colour: NumberFormatColour | undefined): SectionReading {
-    const hasDate = parts.some(p => p.kind === 'dateCode' || p.kind === 'amPm');
+/** A literal character that stands bare in the code, neither quoted nor escaped: a `/` that is a fraction's, a digit that is its denominator's. */
+const bare = 'bare';
+
+/** Reads a section's bracket that names no colour into the section, or says why it cannot be read (ADR-0830). */
+function readBracket(inside: string, parts: Part[], head: SectionHead): string | undefined {
+    const elapsed = /^(h{1,2}|m{1,2}|s{1,2})$/i.exec(inside);
+    if (elapsed !== null) {
+        if (parts.some(p => p.kind === 'elapsed')) return 'elapsed time is counted once in a section.';
+        parts.push(part('elapsed', '', inside.charAt(0).toLowerCase(), inside.length));
+        return undefined;
+    }
+    const operator = comparisons.find(c => inside.startsWith(c));
+    if (operator !== undefined) {
+        const operand = inside.slice(operator.length).trim();
+        if (!/^-?(?:\d+(?:\.\d*)?|\.\d+)(?:E[+-]?\d+)?$/i.test(operand)) return `the condition [${inside}] compares with no number.`;
+        if (parts.length > 0 || head.condition !== undefined) return 'a condition is read only once, at the start of its section.';
+        head.condition = { operator, operand: parseInvariantDouble(operand) };
+        return undefined;
+    }
+    if (inside.startsWith('$')) {
+        const dash = inside.lastIndexOf('-');
+        // A currency's own text may hold a dash only where no locale follows: `[$-409]`, `[$€-407]`, `[$INR]`.
+        const symbol = dash < 0 ? inside.slice(1) : inside.startsWith('$-') ? '' : inside.slice(1, dash);
+        const named = dash < 0 ? undefined : inside.startsWith('$-') ? inside.slice(2) : inside.slice(dash + 1);
+        if (named !== undefined) {
+            const locale = formatLocale(named);
+            if (locale === undefined) return `the locale '${named}' is not one the engine reads.`;
+            // A section shows its names in one language: a currency's locale beside the same one again changes nothing.
+            if (head.locale !== undefined && (head.locale.names !== locale.names || head.locale.system !== locale.system)) return 'a section names one locale.';
+            head.locale = locale;
+        }
+        if (symbol !== '') parts.push(part('literal', symbol));
+        return undefined;
+    }
+    return `[${inside}] is not one of the brackets the engine reads.`;
+}
+
+/** A date section, or why its codes cannot be shown: digits that are no fraction of a second, a locale whose dates the engine does not write. */
+function dateSection(given: readonly Part[], head: SectionHead): SectionReading {
+    const parts: Part[] = [];
+    for (let i = 0; i < given.length; i++) {
+        const p = elementAt(given, i);
+        const previous = parts.at(-1);
+        if (p.kind === 'decimalPoint' && given[i + 1]?.kind === 'digit') {
+            let count = 0;
+            while (given[i + 1 + count]?.kind === 'digit' && given[i + 1 + count]?.code === '0') count++;
+            if (count === 0 || count > 3 || (previous?.kind !== 'dateCode' && previous?.kind !== 'elapsed') || previous.code !== 's') {
+                return { reason: 'a fraction of a second is .0, .00 or .000 right after the seconds.' };
+            }
+            parts.push(part('secondFraction', '', '', count));
+            i += count;
+            continue;
+        }
+        parts.push(p);
+    }
+    if (parts.some(p => p.kind === 'digit' || p.kind === 'exponent' || p.kind === 'percent')) return { reason: 'a date or time format holds no digits of a number.' };
+    if (parts.some(p => p.kind === 'dateCode' && p.code === 'g') && !parts.some(p => p.kind === 'dateCode' && p.code === 'e')) {
+        return { reason: 'an era (g) is shown with its year (e).' };
+    }
+    const { locale } = head;
+    if (locale !== undefined && locale.system === undefined && locale.names === undefined) {
+        const named = parts.some(p => p.kind === 'amPm' || (p.kind === 'dateCode' && ('gea'.includes(p.code) || (p.count > 2 && (p.code === 'm' || p.code === 'd')))));
+        if (named || !locale.gregorian) return { reason: 'the engine holds no dates of the locale the format names.' };
+    }
+    if (locale?.names !== undefined && parts.some(p => p.kind === 'amPm') && !['en', 'ja'].includes(locale.names.data.twoLetterLanguage)) {
+        return { reason: 'what AM/PM shows in the locale the format names is not known.' };
+    }
+    return { section: new Section(literalise(parts, ['comma', 'decimalPoint']), 'date', noShape(), head) };
+}
+
+/** A fraction section, or why it cannot be read; `slash` is the place of its `/`. */
+function fractionSection(parts: readonly Part[], slash: number, head: SectionHead): SectionReading {
+    if (parts.some(p => p.kind === 'comma' || p.kind === 'decimalPoint' || p.kind === 'percent' || p.kind === 'exponent')) {
+        return { reason: 'a fraction holds no decimal point, separator, percent sign or exponent.' };
+    }
+    let from = slash;
+    while (from > 0 && elementAt(parts, from - 1).kind === 'digit') from--;
+    const over = parts.slice(from, slash);
+    let to = slash + 1;
+    const under: Part[] = [];
+    for (; to < parts.length; to++) {
+        const p = elementAt(parts, to);
+        if (p.kind !== 'digit' && !(p.kind === 'literal' && p.code === bare && /^\d$/.test(p.text))) break;
+        under.push(p);
+    }
+    const isPlaceholder = (p: Part): boolean => p.kind === 'digit' && p.code !== '0';
+    const written = under.map(p => p.text).join('');
+    const fixed = /^[1-9]\d{0,4}$/.test(written) ? Number(written) : undefined;
+    if (over.length === 0 || !over.every(isPlaceholder) || (fixed === undefined && (under.length === 0 || under.length > 7 || !under.every(isPlaceholder)))) {
+        return { reason: 'a fraction is written with # or ? on both sides of its /, up to seven below it, or with its denominator, as in # ?/? and # ??/16.' };
+    }
+    const before = parts.slice(0, from);
+    if (parts.slice(to).some(p => p.kind === 'digit')) return { reason: 'a fraction ends its number.' };
+    const shape = noShape();
+    shape.integerPlaceholders = before.filter(p => p.kind === 'digit').length;
+    const fraction: FractionShape = {
+        mixed: shape.integerPlaceholders > 0,
+        numeratorDigits: over.length,
+        denominatorDigits: under.length,
+        pads: over.some(p => p.code === '?'),
+        fixed,
+    };
+    return { section: new Section([...before, part('fraction', ''), ...parts.slice(to)], 'fraction', shape, head, fraction) };
+}
+
+function classify(parts: readonly Part[], head: SectionHead): SectionReading {
+    const hasDate = parts.some(p => p.kind === 'dateCode' || p.kind === 'amPm' || p.kind === 'elapsed');
+    if (parts.some(p => p.kind === 'general')) {
+        if (parts.some(p => p.kind !== 'general' && p.kind !== 'literal' && p.kind !== 'fill') || parts.filter(p => p.kind === 'general').length > 1) {
+            return { reason: 'General shares its section only with text.' };
+        }
+        return { section: new Section(parts, 'general', noShape(), head) };
+    }
     const hasDigits = parts.some(p => p.kind === 'digit');
     const hasText = parts.some(p => p.kind === 'textValue');
     if (hasText && (hasDate || hasDigits)) return { reason: '@ cannot share a section with number or date codes.' };
-    if (hasText) return { section: new Section(literalise(parts, ['comma', 'decimalPoint', 'percent']), 'text', noShape(), false, colour) };
+    if (hasText) return { section: new Section(literalise(parts, ['comma', 'decimalPoint', 'percent']), 'text', noShape(), head) };
 
-    if (hasDate) {
-        if (hasDigits || parts.some(p => p.kind === 'exponent' || p.kind === 'percent')) {
-            return { reason: 'fractional seconds and numbers inside a date or time format are not supported.' };
-        }
-        return { section: new Section(literalise(parts, ['comma', 'decimalPoint']), 'date', noShape(), parts.some(p => p.kind === 'amPm'), colour) };
-    }
+    if (hasDate) return dateSection(parts, head);
+    if (head.locale?.system !== undefined) return { reason: 'the system\'s long date or time stands in for date codes, and the section holds none.' };
 
     if (!hasDigits) {
         return {
-            section: new Section(literalise(parts, ['comma', 'decimalPoint']), 'literal', noShape(parts.filter(p => p.kind === 'percent').length), false, colour),
+            section: new Section(literalise(parts, ['comma', 'decimalPoint']), 'literal', noShape(parts.filter(p => p.kind === 'percent').length), head),
         };
     }
+
+    const isDigit = (p: Part): boolean => p.kind === 'digit' || (p.kind === 'literal' && p.code === bare && /^\d$/.test(p.text));
+    const slash = parts.findIndex((p, i) => p.kind === 'literal' && p.code === bare && p.text === '/' && parts.slice(0, i).some(isDigit) && parts.slice(i + 1).some(isDigit));
+    if (slash >= 0) return fractionSection(parts, slash, head);
 
     // A number section: decide what each comma and point means.
     const result: Part[] = [];
@@ -488,19 +778,22 @@ function classify(parts: readonly Part[], colour: NumberFormatColour | undefined
                 result.push(p);
                 break;
             case 'exponent':
-                if (seenExponent || shape.integerPlaceholders !== 1) {
-                    return { reason: 'scientific notation is supported with one integer placeholder, as in 0.00E+00.' };
+                if (seenExponent || shape.integerPlaceholders === 0
+                    || parts.slice(0, i).filter(before => before.kind === 'digit').slice(0, shape.integerPlaceholders - 1).some(before => before.code !== '#')) {
+                    return { reason: 'scientific notation is written with one digit before its point, as in 0.00E+00, or with # before it, as in ##0.0E+0.' };
                 }
                 seenExponent = true;
                 result.push(p);
                 break;
             case 'literal':
-                if (p.text === '/' && parts.slice(i + 1).some(later => later.kind === 'digit')) return { reason: 'fractions are not supported.' };
-                result.push(p);
-                break;
+            case 'fill':
             case 'dateCode':
+            case 'elapsed':
+            case 'secondFraction':
             case 'amPm':
             case 'textValue':
+            case 'general':
+            case 'fraction':
                 result.push(p);
                 break;
             default:
@@ -508,7 +801,7 @@ function classify(parts: readonly Part[], colour: NumberFormatColour | undefined
         }
     }
     if (seenExponent && shape.exponentPlaceholders === 0) return { reason: 'the exponent needs a digit placeholder.' };
-    return { section: new Section(result, 'number', shape, false, colour) };
+    return { section: new Section(result, 'number', shape, head) };
 }
 
 function literalise(parts: readonly Part[], kinds: readonly PartKind[]): Part[] {
@@ -555,13 +848,18 @@ function digitsOf(value: number, fractionDigits: number): { integer: string; fra
     return { integer, fraction };
 }
 
-/** One integer digit, the fraction digits rounded half away from zero, and the exponent. */
-function scientificDigits(value: number, fractionDigits: number): { integer: string; fraction: string; exponent: number } {
+/**
+ * The integer digits, the fraction digits rounded half away from zero, and the exponent, which is a multiple of the
+ * integer placeholders: any with one, and thousands' with the three of `##0.0E+0` (ADR-0830).
+ */
+function scientificDigits(value: number, fractionDigits: number, placeholders: number): { integer: string; fraction: string; exponent: number } {
     if (value === 0) return { integer: '0', fraction: '0'.repeat(fractionDigits), exponent: 0 };
     const spelled = formatExponential(value, 14);
     const mantissa = spelled.charAt(0) + spelled.slice(2, 16);
     let exponent = Number(spelled.slice(17));
-    const keep = Math.min(1 + fractionDigits, 15);
+    /** The integer digits past the first, at the exponent the digits have. */
+    const past = (): number => ((exponent % placeholders) + placeholders) % placeholders;
+    const keep = Math.min(1 + past() + fractionDigits, 15);
     let digits = mantissa.slice(0, keep).split('');
     if (keep < 15 && mantissa.charAt(keep) >= '5') {
         let i = keep - 1;
@@ -579,8 +877,9 @@ function scientificDigits(value: number, fractionDigits: number): { integer: str
             exponent++;
         }
     }
-    const all = digits.join('').padEnd(1 + fractionDigits, '0');
-    return { integer: all.slice(0, 1), fraction: all.slice(1), exponent };
+    const more = past();
+    const all = digits.join('').padEnd(1 + more + fractionDigits, '0').slice(0, 1 + more + fractionDigits);
+    return { integer: all.slice(0, 1 + more), fraction: all.slice(1 + more), exponent: exponent - more };
 }
 
 /** `Math.Round(x, MidpointRounding.AwayFromZero)` as .NET computes it: `Truncate(x + CopySign(BitDecrement(0.5), x))`. */
@@ -672,9 +971,11 @@ const wholeCurrencyCode = '$#,##0_);[Red]($#,##0)';
 /**
  * An Excel number format code, such as `#,##0.00`, `0%` or `yyyy-mm-dd` (ADR-0046). The code is written in
  * Excel's stored, invariant form — `,` groups thousands and `.` marks decimals — and shown with the Sheet's
- * culture's separators and month and day names. A code outside the subset the engine shows as Excel does —
- * conditions, locales and elapsed time in brackets, fractions, fractional seconds, `*` fill, era codes,
- * unquoted letters, a numbered colour — is refused rather than shown some other way.
+ * culture's separators and month and day names. Beside digits and dates it reads what the files of a working day
+ * hold (ADR-0830): `*` fill, conditions, a currency or a locale in brackets, elapsed time, fractions of a second and
+ * of a number, `General` among text, and the Japanese eras. A code outside the subset the engine shows as Excel does —
+ * another calendar or other digits, a locale whose names the engine lacks, unquoted letters, a numbered colour — is
+ * refused rather than shown some other way.
  */
 export class NumberFormat {
     readonly #code: string;
@@ -733,15 +1034,22 @@ export class NumberFormat {
             if (reading.section === undefined) return { reason: reading.reason };
             const section = reading.section;
             if (section.kind === 'text' && i < parts.length - 1) return { reason: '@ belongs in the last section.' };
-            if (i === 3 && section.kind !== 'text' && section.kind !== 'literal') return { reason: 'the fourth section is for text.' };
+            if (i === 3 && section.kind !== 'text' && section.kind !== 'literal' && section.kind !== 'general') return { reason: 'the fourth section is for text.' };
             sections.push(section);
         }
+        const refused = conditionsRefused(sections);
+        if (refused !== undefined) return { reason: refused };
         return { format: new NumberFormat(code, sections) };
     }
 
     /** Whether a number shows in Excel's General form: the format is General, or holds only a text section. @internal */
     get showsNumbersAsGeneral(): boolean {
         return this.#numberSections === 0;
+    }
+
+    /** Whether the width a number is shown in changes its text: General alone, and General among a section's text. @internal */
+    get fitsNumbers(): boolean {
+        return this.showsNumbersAsGeneral || this.#sections.some(section => section.kind === 'general');
     }
 
     /** How many sections show numbers: a text section that ends a format of fewer than four shows none. */
@@ -768,30 +1076,33 @@ export class NumberFormat {
         if (value.kind !== 'number') return this.format(value, culture);
         if (this.showsNumbersAsGeneral) {
             const fitted = generalFitted(value.number, characters, culture);
-            return fitted === undefined ? { text: '', cannotShow: true, colour: undefined } : { text: fitted, cannotShow: false, colour: undefined };
+            return fitted === undefined
+                ? { text: '', cannotShow: true, colour: undefined, fill: undefined }
+                : { text: fitted, cannotShow: false, colour: undefined, fill: undefined };
         }
-        const shown = this.format(value, culture);
-        return shown.cannotShow || shown.text.length > characters ? { text: '', cannotShow: true, colour: shown.colour } : shown;
+        const shown = this.format(value, culture, characters);
+        return shown.cannotShow || shown.text.length > characters ? { text: '', cannotShow: true, colour: shown.colour, fill: undefined } : shown;
     }
 
     /**
      * A Value as this format shows it under a culture, and the colour of the section that showed it
-     * (ADR-0071), `undefined` where it names none or no section showed the Value. @internal
+     * (ADR-0071), `undefined` where it names none or no section showed the Value. `characters` is the width General
+     * is fitted to where a section holds it among text; in full without one. @internal
      */
-    format(value: Value, culture: Culture): FormattedValue {
+    format(value: Value, culture: Culture, characters?: number): FormattedValue {
         if (value.kind === 'number') {
-            const local = this.#localIn(culture);
+            const local = this.#systemIn(culture) ?? this.#localIn(culture);
             if (local !== undefined) return local.format(value, culture);
         }
         switch (value.kind) {
             case 'boolean':
             case 'error':
-                return { text: value.toString(), cannotShow: false, colour: undefined };
+                return { text: value.toString(), cannotShow: false, colour: undefined, fill: undefined };
             case 'text': {
                 const textSection = this.#textSection;
                 return textSection === undefined
-                    ? { text: value.text, cannotShow: false, colour: undefined }
-                    : { text: textSection.formatText(value.text), cannotShow: false, colour: textSection.colour };
+                    ? { text: value.text, cannotShow: false, colour: undefined, fill: undefined }
+                    : { ...textSection.formatText(value.text), colour: textSection.colour };
             }
             case 'number':
                 break;
@@ -800,19 +1111,35 @@ export class NumberFormat {
         }
 
         const number = value.number;
-        if (this.showsNumbersAsGeneral) return { text: generalText(number, culture), cannotShow: false, colour: undefined };
-        let chosen: Section;
-        let automaticMinus = false;
-        if (number < 0 && this.#numberSections >= 2) {
-            chosen = elementAt(this.#sections, 1);
-        } else if (number === 0 && this.#numberSections >= 3) {
-            chosen = elementAt(this.#sections, 2);
-        } else {
-            chosen = elementAt(this.#sections, 0);
-            automaticMinus = number < 0;
+        if (this.showsNumbersAsGeneral) return { text: generalText(number, culture), cannotShow: false, colour: undefined, fill: undefined };
+        const chosen = this.#sectionFor(number);
+        // No section is for this number, and Excel fills the cell with #.
+        if (chosen === undefined) return { text: '', cannotShow: true, colour: undefined, fill: undefined };
+        return { ...chosen.section.formatNumber(Math.abs(number), number < 0 && !chosen.negative, culture, characters), colour: chosen.section.colour };
+    }
+
+    /**
+     * The section that shows a number, and whether it shows negative numbers alone, which it then writes without the
+     * minus sign: the second of two or more, and one whose condition admits no other number (ADR-0830).
+     */
+    #sectionFor(number: number): { readonly section: Section; readonly negative: boolean } | undefined {
+        const count = this.#numberSections;
+        const first = elementAt(this.#sections, 0);
+        if (first.condition === undefined) {
+            if (number < 0 && count >= 2) return { section: elementAt(this.#sections, 1), negative: true };
+            return { section: number === 0 && count >= 3 ? elementAt(this.#sections, 2) : first, negative: false };
         }
-        const { text, cannotShow } = chosen.formatNumber(Math.abs(number), automaticMinus, culture);
-        return { text, cannotShow, colour: chosen.colour };
+        if (holds(first.condition, number)) return { section: first, negative: negativeAlone(first.condition) };
+        if (count < 2) return undefined;
+        const second = elementAt(this.#sections, 1);
+        // A second section with no condition is for every number the first is not for.
+        if (second.condition === undefined) return { section: second, negative: negativeOtherwise(first.condition) };
+        if (holds(second.condition, number)) return { section: second, negative: negativeAlone(second.condition) };
+        if (count < 3) return undefined;
+        // The rest are the negative numbers alone where the two before leave no other: `[>0]…;[=0]…;…`.
+        const rest = [first.condition, second.condition];
+        const none = rest.some(negativeOtherwise) || (rest.some(c => c.operator === '>' && c.operand === 0) && rest.some(c => c.operator === '=' && c.operand === 0));
+        return { section: elementAt(this.#sections, 2), negative: none };
     }
 
     /** Two formats are equal when their codes are (ordinal). */
@@ -842,6 +1169,7 @@ export class NumberFormat {
     static readonly #shortDates = new Map<string, NumberFormat>();
     static readonly #datesAndTimes = new Map<string, NumberFormat>();
     static readonly #currencies = new Map<string, NumberFormat>();
+    static readonly #systems = new Map<string, NumberFormat>();
 
     /**
      * The built-ins shown in the Sheet culture's own form: the short date and the short date with a time (14
@@ -920,6 +1248,19 @@ export class NumberFormat {
             NumberFormat.#currencies.set(key, local);
         }
         return local === this || local.#code === this.#code ? undefined : local;
+    }
+
+    /** The system's own long date or time in the culture's form, where the format asks for it (`[$-F800]`, `[$-F400]`), or `undefined`. */
+    #systemIn(culture: Culture): NumberFormat | undefined {
+        const system = this.#sections[0]?.system;
+        if (system === undefined) return undefined;
+        const key = `${culture.data.name}|${system}`;
+        let shown = NumberFormat.#systems.get(key);
+        if (shown === undefined) {
+            shown = NumberFormat.parse(systemCode(system, culture));
+            NumberFormat.#systems.set(key, shown);
+        }
+        return shown;
     }
 
     #localIn(culture: Culture): NumberFormat | undefined {
@@ -1067,4 +1408,50 @@ function splitSections(code: string): string[] | string {
     }
     parts.push(code.slice(start));
     return parts;
+}
+
+/** Whether a condition holds for a number. */
+function holds(condition: Condition, number: number): boolean {
+    const { operator, operand } = condition;
+    switch (operator) {
+        case '<': return number < operand;
+        case '<=': return number <= operand;
+        case '=': return number === operand;
+        case '<>': return number !== operand;
+        case '>=': return number >= operand;
+        case '>': return number > operand;
+        default: throw new Error(`Internal: ${String(operator)} is no comparison.`);
+    }
+}
+
+/**
+ * Whether a condition is for the negative numbers, `[<0]`, which its section then writes without the minus sign, as the
+ * second of two sections does. One for some of them, such as `[<-25]`, keeps the sign: what Excel shows there is not
+ * settled, and a sign lost would be a wrong number (ADR-0830).
+ */
+function negativeAlone(condition: Condition): boolean {
+    return condition.operator === '<' && condition.operand === 0;
+}
+
+/** Whether what a condition leaves over is the negative numbers: every one but `[>=0]`'s. */
+function negativeOtherwise(condition: Condition): boolean {
+    return condition.operator === '>=' && condition.operand === 0;
+}
+
+/**
+ * Why a format's conditions cannot be read, or `undefined`. They stand on the first section, or on the first two; the
+ * section after them takes the rest. Which numbers a middle section with no condition is for beside one that has one
+ * is not known, so three sections take two.
+ */
+function conditionsRefused(sections: readonly Section[]): string | undefined {
+    const numbers = sections.length === 4 || sections.at(-1)?.kind === 'text' ? sections.slice(0, -1) : sections;
+    const conditioned = numbers.map(section => section.condition !== undefined);
+    if (sections.length > numbers.length && sections.at(-1)?.condition !== undefined) return 'the section for text takes no condition.';
+    if (!conditioned.includes(true)) {
+        return numbers.length > 1 && numbers.some(section => section.system !== undefined) ? 'the system\'s long date or time stands alone in its format.' : undefined;
+    }
+    if (conditioned[0] !== true || conditioned[2] === true || (numbers.length === 3 && conditioned[1] !== true)) {
+        return 'conditions stand on the first section, or on the first two of three.';
+    }
+    return numbers.some(section => section.system !== undefined) ? 'the system\'s long date or time stands alone in its format.' : undefined;
 }

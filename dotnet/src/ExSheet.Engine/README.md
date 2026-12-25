@@ -445,8 +445,8 @@ could depend on a Value, nothing spills (ADR-0125, 2026-10-13). The refusals:
   format would under the Sheet's culture (ADR-0120). `General` is fitted to 11 characters, as a
   cell's General is fitted to a wide column, and a minus sign is not one of them
   (`TEXT(-1/3,"General")` is `-0.333333333`); a lone `@` shows a number as that General does; and an
-  empty code shows a number as empty text, as Excel's do. A code outside the cell formats' subset is
-  `#VALUE!`, a fraction or a condition among them, though Excel answers both.
+  empty code shows a number as empty text, as Excel's do. A `*` fills nothing in a text, as in
+  Excel's. A code outside the cell formats' subset, `[Color10]` among them, is `#VALUE!`, though Excel answers it.
 - **Asked of Excel before they are answered**, each refused until the next Windows run says what
   Excel gives: `PMT` where a quantity the
   evaluations Excel's payments left compute passes a double's range or falls below its normal numbers,

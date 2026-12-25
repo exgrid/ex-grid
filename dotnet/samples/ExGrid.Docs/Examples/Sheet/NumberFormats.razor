@@ -1,0 +1,8 @@
+@using ExSheet.Components
+@using ExSheet.Engine
+
+<ExSheet @bind-Document="_document" ShowToolbar="true" ViewportHeight="380" ViewportWidth="ViewportSize.Stretch" ShowSheetTabs="false" />
+
+@code {
+    private SheetDocument _document = FormatCodes.Document();
+}

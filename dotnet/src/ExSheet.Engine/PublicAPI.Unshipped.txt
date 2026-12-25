@@ -339,6 +339,8 @@ ExSheet.Engine.FormulaCondition.Formula.get -> string!
 ExSheet.Engine.FormulaCondition.Formula.init -> void
 ExSheet.Engine.FormulaCondition.FormulaCondition(string! Formula) -> void
 ExSheet.Engine.Entry.SheetNames.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExSheet.Engine.CellDisplay.Fill.get -> ExSheet.Engine.NumberFormatFill?
+ExSheet.Engine.CellDisplay.Fill.init -> void
 ExSheet.Engine.HiddenPositions
 ExSheet.Engine.HiddenPositions.Count.get -> long
 ExSheet.Engine.HiddenPositions.Equals(ExSheet.Engine.HiddenPositions? other) -> bool
@@ -451,6 +453,15 @@ ExSheet.Engine.SetIcon.SetIcon() -> void
 ExSheet.Engine.SetIcon.SetIcon(ExSheet.Engine.IconSetName Set, int Index) -> void
 ExSheet.Engine.Sheet.AnnotationAt(ExSheet.Engine.CellAddress address) -> ExSheet.Engine.CellAnnotation?
 ExSheet.Engine.Sheet.Annotations.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.AnnotatedCell!>!
+ExSheet.Engine.NumberFormatFill
+ExSheet.Engine.NumberFormatFill.At.get -> int
+ExSheet.Engine.NumberFormatFill.At.init -> void
+ExSheet.Engine.NumberFormatFill.Character.get -> char
+ExSheet.Engine.NumberFormatFill.Character.init -> void
+ExSheet.Engine.NumberFormatFill.Deconstruct(out int At, out char Character) -> void
+ExSheet.Engine.NumberFormatFill.Equals(ExSheet.Engine.NumberFormatFill other) -> bool
+ExSheet.Engine.NumberFormatFill.NumberFormatFill() -> void
+ExSheet.Engine.NumberFormatFill.NumberFormatFill(int At, char Character) -> void
 ExSheet.Engine.Sheet.AutoFilter.get -> ExSheet.Engine.SheetAutoFilter?
 ExSheet.Engine.Sheet.BreaksValidation(ExSheet.Engine.CellAddress address) -> bool
 ExSheet.Engine.Sheet.ConditionalFormats.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.ConditionalFormat!>!
@@ -746,6 +757,7 @@ override ExSheet.Engine.ScalePlace.Equals(object? obj) -> bool
 override ExSheet.Engine.ScalePlace.GetHashCode() -> int
 override ExSheet.Engine.ScalePlace.ToString() -> string!
 override ExSheet.Engine.SetIcon.GetHashCode() -> int
+override ExSheet.Engine.NumberFormatFill.GetHashCode() -> int
 override ExSheet.Engine.SheetAutoFilter.Equals(object? obj) -> bool
 override ExSheet.Engine.SheetAutoFilter.GetHashCode() -> int
 override ExSheet.Engine.ShownDataBar.Equals(object? obj) -> bool
@@ -889,6 +901,8 @@ static ExSheet.Engine.ScalePlace.Percent(double value) -> ExSheet.Engine.ScalePl
 static ExSheet.Engine.ScalePlace.Percentile(double value) -> ExSheet.Engine.ScalePlace!
 static ExSheet.Engine.SetIcon.operator !=(ExSheet.Engine.SetIcon left, ExSheet.Engine.SetIcon right) -> bool
 static ExSheet.Engine.SetIcon.operator ==(ExSheet.Engine.SetIcon left, ExSheet.Engine.SetIcon right) -> bool
+static ExSheet.Engine.NumberFormatFill.operator !=(ExSheet.Engine.NumberFormatFill left, ExSheet.Engine.NumberFormatFill right) -> bool
+static ExSheet.Engine.NumberFormatFill.operator ==(ExSheet.Engine.NumberFormatFill left, ExSheet.Engine.NumberFormatFill right) -> bool
 static ExSheet.Engine.SheetAutoFilter.Of(ExSheet.Engine.CellRange range, System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<int, ExSheet.Engine.AutoFilterCriterion!>>? criteria = null) -> ExSheet.Engine.SheetAutoFilter!
 static ExSheet.Engine.SheetAutoFilter.OperandNumber(string! operand, System.Globalization.CultureInfo! culture) -> double?
 static ExSheet.Engine.SheetAutoFilter.OperandText(double number, System.Globalization.CultureInfo! culture) -> string!
@@ -973,3 +987,5 @@ static ExSheet.Engine.OutlineRun.operator ==(ExSheet.Engine.OutlineRun left, ExS
 ~override ExSheet.Engine.OutlineRun.ToString() -> string
 ~override ExSheet.Engine.SetIcon.Equals(object obj) -> bool
 ~override ExSheet.Engine.SetIcon.ToString() -> string
+~override ExSheet.Engine.NumberFormatFill.Equals(object obj) -> bool
+~override ExSheet.Engine.NumberFormatFill.ToString() -> string

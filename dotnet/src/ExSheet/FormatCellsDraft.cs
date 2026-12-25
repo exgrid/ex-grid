@@ -101,7 +101,7 @@ public sealed class FormatCellsDraft
     /// <summary>The Number Format category chosen.</summary>
     public NumberFormatCategory Category { get; private set; }
 
-    /// <summary>The decimal places, under Number, Currency, Percentage and Scientific.</summary>
+    /// <summary>The decimal places, under Number, Currency, Accounting, Percentage and Scientific.</summary>
     public int DecimalPlaces { get; private set; }
 
     /// <summary>Whether Number groups thousands.</summary>
@@ -110,7 +110,7 @@ public sealed class FormatCellsDraft
     /// <summary>Which of <see cref="NegativeNumbers"/> is chosen.</summary>
     public int NegativeNumber { get; private set; }
 
-    /// <summary>The Date or Time format chosen, or the Custom code as typed.</summary>
+    /// <summary>The Date, Time or Fraction format chosen, or the Custom code as typed.</summary>
     public string TypeCode { get; private set; } = "";
 
     /// <summary>The ways a negative number shows under the chosen category, each as its code.</summary>
@@ -123,11 +123,12 @@ public sealed class FormatCellsDraft
         _ => [],
     };
 
-    /// <summary>The formats the chosen category lists: Date's, Time's, or the codes Custom starts from.</summary>
+    /// <summary>The formats the chosen category lists: Date's, Time's, Fraction's, or the codes Custom starts from.</summary>
     public IReadOnlyList<string> Types => Category switch
     {
-        NumberFormatCategory.Date => NumberFormatCodes.DateTypes,
+        NumberFormatCategory.Date => NumberFormatCodes.DateTypesIn(_culture),
         NumberFormatCategory.Time => NumberFormatCodes.TimeTypes,
+        NumberFormatCategory.Fraction => NumberFormatCodes.FractionTypes,
         NumberFormatCategory.Custom => _openingNumber.Category == NumberFormatCategory.Custom && !CustomTypes.Contains(_openingNumber.Type)
             ? [_openingNumber.Type, .. CustomTypes]
             : CustomTypes,
@@ -139,11 +140,11 @@ public sealed class FormatCellsDraft
 
     private IReadOnlyList<string>? _customTypes;
 
-    /// <summary>The Sheet culture's currency symbol, which Currency writes.</summary>
+    /// <summary>The Sheet culture's currency symbol, which Currency and Accounting write.</summary>
     public string CurrencySymbol => NumberFormat.CurrencySymbolOf(_culture);
 
     /// <summary>Whether the chosen category takes decimal places.</summary>
-    public bool TakesDecimalPlaces => Category is NumberFormatCategory.Number or NumberFormatCategory.Currency
+    public bool TakesDecimalPlaces => Category is NumberFormatCategory.Number or NumberFormatCategory.Currency or NumberFormatCategory.Accounting
         or NumberFormatCategory.Percentage or NumberFormatCategory.Scientific;
 
     /// <summary>
@@ -156,6 +157,7 @@ public sealed class FormatCellsDraft
         NumberFormatCategory.General => NumberFormat.General.Code,
         NumberFormatCategory.Number => NumberFormatCodes.Number(DecimalPlaces, ThousandsSeparator, NegativeNumber),
         NumberFormatCategory.Currency => NumberFormatCodes.Currency(DecimalPlaces, NegativeNumber, _culture),
+        NumberFormatCategory.Accounting => NumberFormatCodes.Accounting(DecimalPlaces, _culture),
         NumberFormatCategory.Percentage => NumberFormatCodes.Percentage(DecimalPlaces),
         NumberFormatCategory.Scientific => NumberFormatCodes.Scientific(DecimalPlaces),
         NumberFormatCategory.Text => "@",
@@ -190,6 +192,7 @@ public sealed class FormatCellsDraft
         {
             NumberFormatCategory.Date => NumberFormatCodes.DateTypes[0],
             NumberFormatCategory.Time => NumberFormatCodes.TimeTypes[0],
+            NumberFormatCategory.Fraction => NumberFormatCodes.FractionTypes[0],
             NumberFormatCategory.Custom => shown,
             _ => "",
         };

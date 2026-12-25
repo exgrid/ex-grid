@@ -3,7 +3,7 @@
 // them would move what the References name. Their widths are the Sheet's, in Excel's characters, converted to
 // the grid's pixels as the painted text converts them (ADR-0047, third round).
 
-import type { CellAlign, CellAppearance, CellTextMeasure, ColumnType, EditVerdict, GridColumn } from '@ex-grid/core';
+import type { CellAlign, CellAppearance, CellTextMeasure, ColumnType, EditVerdict, FilledText, GridColumn } from '@ex-grid/core';
 import { CellAddress, Sheet, type CellRange } from '@ex-grid/sheet-engine';
 import { charactersIn, type SheetCellText, type SheetRow } from './sheet-row';
 import { elementAt } from './must';
@@ -59,7 +59,7 @@ export const sheetCellPaint = Object.freeze({
         const shown = row.at(indexOf(column));
         return shown === undefined ? 'auto' : shown.align;
     },
-    paintedText: (row: SheetRow, column: GridColumn<SheetRow>, contentWidthPx: number, metrics: CellTextMeasure): string | undefined =>
+    paintedText: (row: SheetRow, column: GridColumn<SheetRow>, contentWidthPx: number, metrics: CellTextMeasure): string | FilledText | undefined =>
         row.paintedAt(indexOf(column), contentWidthPx, metrics),
     editorText: (row: SheetRow, column: GridColumn<SheetRow>): string | undefined => row.entryTextAt(indexOf(column)),
     editorAppearance: (row: SheetRow, column: GridColumn<SheetRow>): CellAppearance => row.editorAppearanceAt(indexOf(column)),

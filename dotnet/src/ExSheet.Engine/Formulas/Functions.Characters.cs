@@ -63,7 +63,7 @@ internal static partial class FunctionLibrary
         if (decimals > 30) return call.Evaluator.Refuse();
         var places = decimals > 0 ? "." + new string('0', (int)decimals) : "";
         if (!NumberFormat.TryParseAsWritten(shape(places), out var format)) throw new InvalidOperationException($"Internal: {shape(places)} is a number format.");
-        var (shown, cannotShow, _) = format.Format(Value.FromNumber(RoundAt(number, decimals, Rounding.HalfAwayFromZero)), call.Evaluator.Culture);
+        var (shown, cannotShow, _, _) = format.Format(Value.FromNumber(RoundAt(number, decimals, Rounding.HalfAwayFromZero)), call.Evaluator.Culture);
         return cannotShow ? call.Evaluator.Refuse() : TextResult(shown);
     }
 

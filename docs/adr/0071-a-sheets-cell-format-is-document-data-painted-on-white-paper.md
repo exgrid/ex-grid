@@ -194,7 +194,9 @@ every font. It errs towards `####`, never towards a cut number.
     Hidden stays out.)*
   - **Number**: Excel's categories in Excel's order.
     - A category whose codes ExSheet does not read is shown disabled, with the reason. These are
-      Accounting, which pads with `*`, and Fraction.
+      Accounting, which pads with `*`, and Fraction. *(2026-12-24: both are read and offered
+      ([ADR-0830](./0830-a-number-format-reads-the-codes-practical-workbooks-carry-and-an-accounting-format-fills-its-cell.md)
+      section 3). Special is the one left disabled.)*
     - Custom takes a code, and a code ExSheet does not read is refused by name.
   - **Alignment**: horizontal only.
   - **Palette**: Excel's default. That is the theme colours in six tints, ten standard colours, and
@@ -408,7 +410,8 @@ Ticket 44 measured the candidates. Its comment holds the tables. The result file
   rotation, diagonal borders and rich text.
 - **Fills and colours**: pattern and gradient fills, and theme colours. Theme colours come with
   `.xlsx`.
-- **More Number Format codes**: `[ColorN]`, conditions, `*` padding and fractions.
+- **More Number Format codes**: `[ColorN]`, conditions, `*` padding and fractions. *(2026-12-24: all but
+  `[ColorN]` are read, [ADR-0830](./0830-a-number-format-reads-the-codes-practical-workbooks-carry-and-an-accounting-format-fills-its-cell.md).)*
 - Named Cell Styles, Paste Special and the Format Painter. *(Conditional formatting was in this list until
   2026-12-24: [ADR-0770](./0770-a-sheets-conditional-formats-are-document-data-judged-by-the-engine-and-painted-over-its-cell-formats.md)
   paints a rule's look over the Cell Format, which it leaves as recorded.)*

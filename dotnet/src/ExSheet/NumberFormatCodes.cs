@@ -17,13 +17,26 @@ internal static class NumberFormatCodes
     public static IReadOnlyList<string> DateTypes { get; } =
         ["m/d/yyyy", "d-mmm-yy", "d-mmm", "mmm-yy", "mmmm d, yyyy", "d mmmm yyyy", "yyyy-mm-dd", "dd/mm/yyyy"];
 
-    /// <summary>The Time category's formats.</summary>
+    /// <summary>The dates the Date category lists after those under a Japanese Sheet, the era's first (ADR-0830).</summary>
+    private static readonly string[] JapaneseDateTypes =
+        ["[$-411]ggge\"年\"m\"月\"d\"日\"", "[$-411]ge.m.d", "yyyy\"年\"m\"月\"d\"日\"", "yyyy\"年\"m\"月\"", "m\"月\"d\"日\""];
+
+    /// <summary>The dates the Date category lists under a culture.</summary>
+    public static IReadOnlyList<string> DateTypesIn(CultureInfo culture) => IsJapanese(culture) ? [.. DateTypes, .. JapaneseDateTypes] : DateTypes;
+
+    private static bool IsJapanese(CultureInfo culture) => culture.TwoLetterISOLanguageName == "ja";
+
+    /// <summary>The Time category's formats, the elapsed time and the fraction of a second after the times of day (ADR-0830).</summary>
     public static IReadOnlyList<string> TimeTypes { get; } =
-        ["h:mm", "h:mm AM/PM", "h:mm:ss", "h:mm:ss AM/PM", "mm:ss", "m/d/yyyy h:mm"];
+        ["h:mm", "h:mm AM/PM", "h:mm:ss", "h:mm:ss AM/PM", "mm:ss", "mm:ss.0", "[h]:mm:ss", "m/d/yyyy h:mm"];
+
+    /// <summary>The Fraction category's formats, in Excel's order: up to one, two and three digits, then the denominators it names (ADR-0830).</summary>
+    public static IReadOnlyList<string> FractionTypes { get; } =
+        ["# ?/?", "# ??/??", "# ???/???", "# ?/2", "# ?/4", "# ?/8", "# ??/16", "# ?/10", "# ??/100"];
 
     /// <summary>The codes Custom lists to start from.</summary>
     public static IReadOnlyList<string> CustomTypes { get; } =
-        ["General", "0", "0.00", "#,##0", "#,##0.00", "0%", "0.00%", "0.00E+00", "@", .. DateTypes, .. TimeTypes];
+        ["General", "0", "0.00", "#,##0", "#,##0.00", "0%", "0.00%", "0.00E+00", "@", .. DateTypes, .. TimeTypes, .. FractionTypes.Take(2)];
 
     /// <summary>How many ways a negative number shows under Number: <c>-1234.10</c>, in red, in brackets, in red brackets.</summary>
     public const int NumberNegativeStyles = 4;
@@ -64,6 +77,23 @@ internal static class NumberFormatCodes
         };
     }
 
+    /// <summary>
+    /// The Accounting category's code (ADR-0830): the culture's symbol at the cell's edge and the amount at the other,
+    /// the room of a bracket or a sign beside each, zero as a dash, as Windows' regional settings give Excel the same code.
+    /// </summary>
+    public static string Accounting(int places, CultureInfo culture)
+    {
+        var symbol = CurrencySign(culture);
+        var body = Digits(places, separator: true);
+        var zero = "\"-\"" + new string('?', places);
+        if (IsJapanese(culture)) return $"_ {symbol}* {body}_ ;_ {symbol}* -{body}_ ;_ {symbol}* {zero}_ ;_ @_ ";
+        if (culture.NumberFormat.CurrencyPositivePattern % 2 == 1) return $"_-* {body} {symbol}_-;-* {body} {symbol}_-;_-* {zero} {symbol}_-;_-@_-";
+        // Windows' regional default for en-US writes a negative amount in brackets, and Excel follows it (ADR-0071).
+        return culture.Name == "en-US"
+            ? $"_({symbol}* {body}_);_({symbol}* ({body});_({symbol}* {zero}_);_(@_)"
+            : $"_-{symbol}* {body}_-;-{symbol}* {body}_-;_-{symbol}* {zero}_-;_-@_-";
+    }
+
     /// <summary>The Percentage category's code.</summary>
     public static string Percentage(int places) => Digits(places, separator: false) + "%";
 
@@ -78,10 +108,7 @@ internal static class NumberFormatCodes
     private static string Symbolised(string digits, CultureInfo culture)
     {
         var format = culture.NumberFormat;
-        var currencySymbol = NumberFormat.CurrencySymbolOf(culture);
-        var symbol = currencySymbol.All(c => char.GetUnicodeCategory(c) == UnicodeCategory.CurrencySymbol)
-            ? currencySymbol
-            : "\"" + currencySymbol.Replace("\"", "", StringComparison.Ordinal) + "\"";
+        var symbol = CurrencySign(culture);
         return format.CurrencyPositivePattern switch
         {
             1 => digits + symbol,
@@ -91,9 +118,18 @@ internal static class NumberFormatCodes
         };
     }
 
+    /// <summary>The culture's currency symbol as a code writes it.</summary>
+    private static string CurrencySign(CultureInfo culture)
+    {
+        var symbol = NumberFormat.CurrencySymbolOf(culture);
+        return symbol.All(c => char.GetUnicodeCategory(c) == UnicodeCategory.CurrencySymbol)
+            ? symbol
+            : "\"" + symbol.Replace("\"", "", StringComparison.Ordinal) + "\"";
+    }
+
     /// <summary>The culture's default decimal places for a category, as Excel offers them.</summary>
     public static int DefaultPlaces(NumberFormatCategory category, CultureInfo culture) =>
-        category == NumberFormatCategory.Currency ? culture.NumberFormat.CurrencyDecimalDigits : 2;
+        category is NumberFormatCategory.Currency or NumberFormatCategory.Accounting ? culture.NumberFormat.CurrencyDecimalDigits : 2;
 
     /// <summary>What a category shows a code as when Format Cells opens on it.</summary>
     public readonly record struct Recognised(NumberFormatCategory Category, int Places, bool Separator, int Negative, string Type);
@@ -119,13 +155,15 @@ internal static class NumberFormatCodes
             {
                 if (code == Currency(places, negative, culture)) return new(NumberFormatCategory.Currency, places, true, negative, code);
             }
+            if (code == Accounting(places, culture)) return new(NumberFormatCategory.Accounting, places, true, 0, code);
             if (code == Percentage(places)) return new(NumberFormatCategory.Percentage, places, false, 0, code);
             if (code == Scientific(places)) return new(NumberFormatCategory.Scientific, places, false, 0, code);
         }
-        if (DateTypes.FirstOrDefault(type => string.Equals(type, code, StringComparison.OrdinalIgnoreCase)) is { } date)
+        if (DateTypesIn(culture).FirstOrDefault(type => string.Equals(type, code, StringComparison.OrdinalIgnoreCase)) is { } date)
             return new(NumberFormatCategory.Date, 2, false, 0, date);
         if (TimeTypes.FirstOrDefault(type => string.Equals(type, code, StringComparison.OrdinalIgnoreCase)) is { } time)
             return new(NumberFormatCategory.Time, 2, false, 0, time);
+        if (FractionTypes.Contains(code)) return new(NumberFormatCategory.Fraction, 2, false, 0, code);
         return new(NumberFormatCategory.Custom, 2, false, 0, format.LocalCode(culture));
     }
 

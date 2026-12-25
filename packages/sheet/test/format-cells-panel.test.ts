@@ -107,7 +107,7 @@ describe('Format Cells (ADR-0071)', () => {
         expect(panel.closest('.ex-popover')?.getAttribute('aria-label')).toBe('Format Cells');
         expect(document.activeElement?.textContent).toBe('Number');
         expect(labelled(panel, 'General').checked).toBe(true);
-        expect(labelled(panel, 'Accounting').disabled).toBe(true);
+        expect(labelled(panel, 'Special').disabled).toBe(true);
         choose(labelled(panel, 'Percentage'));
         typeInto(labelled(panel, 'Decimal places'), '1');
         submit(panel);

@@ -78,7 +78,9 @@ shows:
 - a legacy multi-cell array formula;
 - **a Number Format the engine does not read** (Q3), as ADR-0048 refuses one in a Sheet Document. A
   cell shown in General instead would show a date as `45000`, or drop a currency symbol, and look
-  plausible;
+  plausible; *(2026-12-24: the engine reads the codes practical workbooks carry, accounting, elapsed time,
+  locales, conditions and fractions among them,
+  [ADR-0830](./0830-a-number-format-reads-the-codes-practical-workbooks-carry-and-an-accounting-format-fills-its-cell.md).)*
 - a file that is not a plain `.xlsx`: `.xlsm`, `.xlsb`, `.xls`, an encrypted file.
 
 The refusal names the Sheet, the cell and what it held, as the CSV reader names a row and a column.

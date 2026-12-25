@@ -75,7 +75,7 @@ test.describe('on /sheet', () => {
         await expect(tab(grid, 'Protection')).toBeFocused();
         await page.keyboard.press('Home');
         await expect(tab(grid, 'Number')).toBeFocused();
-        await expect(formatCells(grid).getByRole('radio', { name: 'Accounting' })).toBeDisabled();
+        await expect(formatCells(grid).getByRole('radio', { name: 'Special' })).toBeDisabled();
     });
 
     test('SH-45: OK sets the part touched as one undo step, and the keyboard is the Sheet\'s again @behaviour', async ({ page }) => {
@@ -95,6 +95,34 @@ test.describe('on /sheet', () => {
         await expectFocusAt(grid, 'C3');
         await page.keyboard.press('ControlOrMeta+Z');
         await expect(cell(grid, 'C2')).toHaveText('0.5');
+    });
+
+    test('SH-131/ADR-0830: an accounting format puts the symbol at the cell\'s start and lines the amounts up at its end, and follows the column as it is widened @behaviour', async ({ page }) => {
+        const grid = sheet(page);
+        await pressCell(grid, 'C2');
+        await page.locator('#sheet-format-cells').click();
+        await pick(choice(grid, 'Accounting'));
+        await formatCells(grid).getByRole('button', { name: 'OK' }).click();
+        await expect(formatCells(grid)).toHaveCount(0);
+        const parts = cell(grid, 'C2').locator('.ex-filled > span');
+        await expect(parts).toHaveText([/^\s\$$/, '', /^0\.50\s$/], { useInnerText: false });
+
+        const gaps = async () => {
+            const [of, before, after] = [await boxOf(cell(grid, 'C2')), await boxOf(parts.nth(0)), await boxOf(parts.nth(2))];
+            return { start: before.x - of.x, end: of.x + of.width - after.x - after.width, width: of.width };
+        };
+        const first = await gaps();
+        expect(first.start).toBeLessThan(12);
+        expect(first.end).toBeLessThan(12);
+        const grip = await boxOf(columnHeader(grid, 'C').locator('.ex-resize-grip'));
+        await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(grip.x + grip.width / 2 + 60, grip.y + grip.height / 2);
+        await page.mouse.up();
+        await expect.poll(async () => (await gaps()).width).toBeGreaterThan(first.width + 50);
+        const wide = await gaps();
+        expect(Math.abs(wide.start - first.start)).toBeLessThan(1);
+        expect(Math.abs(wide.end - first.end)).toBeLessThan(1);
     });
 
     // OK closes Format Cells, a round trip later on a circuit, and the keys typed meanwhile are held and

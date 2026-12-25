@@ -7,7 +7,7 @@ import {
     Workbook, type BorderLineStyle, type Sheet,
 } from '@ex-grid/sheet-engine';
 import {
-    currencyCode, currencyNegativeStyles, customTypes, dateTypes, FormatCellsDraft, mostDecimalPlaces, numberCode,
+    accountingCode, commaStyleCode, currencyCode, dateTypesIn, currencyNegativeStyles, customTypes, dateTypes, FormatCellsDraft, mostDecimalPlaces, numberCode,
     numberNegativeStyles, percentageCode, recogniseNumberFormat, scientificCode, SheetWords, timeTypes, type NumberFormatCategory,
 } from '../src/index';
 import { colourFromRgb } from '../src/cell-colour';
@@ -104,8 +104,39 @@ describe('FormatCellsDraft', () => {
     it('ADR-0071 / SH-45: a disabled category is refused with its reason', () => {
         expect.hasAssertions();
         const draft = open(undefined, 'A1', 'A1');
-        expect(() => draft.selectCategory('fraction')).toThrow(/^Fractions are not/u);
+        expect(() => draft.selectCategory('special')).toThrow(/^Special's formats/u);
         expect(draft.change.isEmpty).toBe(true);
+    });
+
+    it('ADR-0830: Accounting writes the code Windows\' regional settings give Excel, and opens under Accounting again', () => {
+        expect.hasAssertions();
+        const codes: readonly (readonly [string, number, string])[] = [
+            ['en-US', 2, '_($* #,##0.00_);_($* (#,##0.00);_($* "-"??_);_(@_)'],
+            ['en-US', 0, '_($* #,##0_);_($* (#,##0);_($* "-"_);_(@_)'],
+            ['en-GB', 2, '_-£* #,##0.00_-;-£* #,##0.00_-;_-£* "-"??_-;_-@_-'],
+            ['ja-JP', 0, '_ ¥* #,##0_ ;_ ¥* -#,##0_ ;_ ¥* "-"_ ;_ @_ '],
+            ['de-DE', 2, '_-* #,##0.00 €_-;-* #,##0.00 €_-;_-* "-"?? €_-;_-@_-'],
+        ];
+        for (const [name, places, code] of codes) {
+            const culture = Culture.of(name);
+            expect(accountingCode(places, culture)).toBe(code);
+            const recognised = recogniseNumberFormat(NumberFormat.parse(code), culture);
+            expect([recognised.category, recognised.places]).toEqual(['accounting', places]);
+        }
+        expect(commaStyleCode(enUs)).toBe('_(* #,##0.00_);_(* (#,##0.00);_(* "-"??_);_(@_)');
+        expect(commaStyleCode(Culture.of('ja-JP'))).toBe('#,##0;[Red]-#,##0');
+    });
+
+    it('ADR-0830: Fraction lists its types, a Japanese Sheet\'s Date the era\'s, and each opens under its category again', () => {
+        expect.hasAssertions();
+        const ja = Culture.of('ja-JP');
+        const draft = open(undefined, 'A1', 'A1');
+        draft.selectCategory('fraction');
+        expect([draft.numberFormatCode, draft.takesDecimalPlaces, draft.numberFormatRefusal]).toEqual(['# ?/?', false, undefined]);
+        for (const code of draft.types) expect(recogniseNumberFormat(NumberFormat.parse(code), enUs).category).toBe('fraction');
+        for (const code of dateTypesIn(ja)) expect(recogniseNumberFormat(NumberFormat.parse(code), ja).category).toBe('date');
+        expect(dateTypesIn(enUs)).not.toContain('[$-411]ge.m.d');
+        expect(recogniseNumberFormat(NumberFormat.parse('[h]:mm:ss'), enUs).category).toBe('time');
     });
 
     it('ADR-0100: a category chosen writes the code the Sheet Toolbar\'s Number Format list sets for it', () => {

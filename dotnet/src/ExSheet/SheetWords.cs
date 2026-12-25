@@ -118,9 +118,6 @@ internal static class SheetWords
 
     internal static string LastSheet => "The Sheet is already the last.";
 
-    // ADR-0100: Excel's Comma Style pads with *, as Accounting does (FormatCellsOffer).
-    internal static string CommaStyleUnread =>
-        "Excel's Comma Style pads each value with * to fill its column, which ExSheet does not read. Use Number with the thousands separator in Format Cells.";
 
     internal static string EditDiscardedByNewDocument =>
         "What was typed was not entered: another Sheet Document was opened while the cell was being edited.";

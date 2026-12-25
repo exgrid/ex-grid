@@ -1190,6 +1190,7 @@ internal sealed class Run(CultureInfo culture)
                         ["alignment"] = SheetCases.Camel(display.Alignment),
                         ["colour"] = display.Colour is { } colour ? SheetCases.Camel(colour) : null,
                         ["isNumber"] = display.IsNumber,
+                        ["fill"] = display.Fill is { } fill ? new JsonObject { ["at"] = fill.At, ["character"] = fill.Character.ToString() } : null,
                     };
                 }
                 actual = displays;

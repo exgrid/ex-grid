@@ -195,7 +195,7 @@ export type SheetWordId =
     | 'sheetNotRenamed' | 'newSheetName' | 'sheetNameField' | 'sheetMenuName' | `tabCommand.${SheetTabCommand}`
     | 'onlySheet' | 'sheetGone' | 'sheetNotChanged' | 'firstSheet'
     | 'onlyShownSheet' | 'noHiddenSheet' | 'sheetHidden' | 'sheetUnhidden' | 'tabColourNone' | 'unhideSheetTitle'
-    | 'lastSheet' | 'commaStyleUnread' | 'editDiscardedByNewDocument'
+    | 'lastSheet' | 'editDiscardedByNewDocument'
     | `editDiscarded.${EditDiscardReason}`
     | 'pasteReadsDifferently' | 'pasteRefusedFormula' | 'summaryRefused'
     | 'pasteTooNarrowToShow'
@@ -869,11 +869,6 @@ export class SheetWords {
     /** Why the last Sheet does not move after itself. */
     get lastSheet(): string {
         return this.word('lastSheet');
-    }
-
-    /** Why the Sheet Toolbar has no Comma Style (ADR-0100): it pads with `*`, as Accounting does. */
-    get commaStyleUnread(): string {
-        return this.word('commaStyleUnread');
     }
 
     /** What was typed, thrown away by another Sheet Document opened during the edit. */

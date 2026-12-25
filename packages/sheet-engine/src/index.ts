@@ -53,7 +53,7 @@ export { FormatError } from './format-error';
 export { FormulaSyntaxError } from './formula-syntax-error';
 export type { SheetDay, SheetMoment } from './formulas/cell-reader';
 export type { ArgumentValue } from './formulas/function-definition';
-export { NumberFormat, numberFormatColourRgb, type NumberFormatColour, type NumberFormatReading } from './number-format';
+export { NumberFormat, numberFormatColourRgb, type NumberFormatColour, type NumberFormatFill, type NumberFormatReading } from './number-format';
 export { LinkedTable, Sheet, SheetBlock, SheetCopy, SheetStep, type EntryOfCell, type FillDirection, type TypedCell, type ValidationChoice } from './sheet';
 export {
     RepeatedKeyError, SheetChange, SheetColumnWidth, SheetRefusal, SheetRefusedError,
