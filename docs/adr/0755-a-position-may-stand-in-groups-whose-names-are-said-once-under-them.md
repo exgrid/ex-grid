@@ -96,3 +96,6 @@ series holds them; `x` itself is not one of them.
 ## Later
 
 A click on a group's name; and an events' table that says its positions' groups in columns, where it now says a name whole.
+
+*(2026-12-25: an axis of dates knows its groups itself, and with `grouped` says its months over their year and its days over their month, under the same lines
+([ADR-0946](0946-a-dates-axis-may-say-each-year-once-under-its-months-and-a-bars-tick-is-its-own.md)). `groups` stays the labels'.)*

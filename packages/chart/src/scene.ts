@@ -3,7 +3,8 @@
 // by the shared cases under tests/cases/chart/ (ADR-0370).
 import { appearanceOf } from './appearance';
 import { alongOf, broken, isLeftOut, valueAlong, worthOf, type LeftOut, type Unbroken } from './axis-breaks';
-import { groupsOf, levelsOf, placeDays, placeGroups, shareRoom, type PlacedGroup } from './axis-groups';
+import { groupsOf, levelsOf, placeGroups, placeSpans, shareRoom, type PlacedGroup } from './axis-groups';
+import type { Sessions } from './axis-spans';
 import { momentText } from './day-numbers';
 import { edgesOf } from './bin-edges';
 import { barsOf, isBars, isHeld, narrowestGap, placesOf, stackAt, stackedAt, standsBeside, stackOf, stacksOf, type BarRole, type DrawnBar, type Stack } from './bars';
@@ -44,7 +45,7 @@ import { isStackedLevel, standingAt, standingLevels, type StandingLevel, type St
 import { alone, thin, thinnedLine, thinnedThrough } from './thinning';
 import { measureShare, targetNotes } from './targets';
 import { digitsOfStep, digitsOfTick, sharedCode, writeTick, writeWithin } from './tick-writing';
-import { cut, decades, fitLabels, horizontalTicks, logSteps, nameTicks, nice, niceCounts, tenor, type AxisStyle, type AxisTicks, type NiceTicks, type Sessions } from './ticks';
+import { cut, decades, fitLabels, horizontalTicks, logSteps, nameTicks, nice, niceCounts, tenor, type AxisStyle, type AxisTicks, type NiceTicks } from './ticks';
 import { axisWrites, standsAt, toNumber, writePoint, writePosition, writeValue } from './values';
 import { walkBars, walkNotes, walkOf } from './walks';
 
@@ -736,7 +737,9 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
     const slots = categorySlots(definition, axis, from, to);
     const points = new Set(visible.flatMap(s => s.points.map(p => p.x)));
     // Where the positions run down, the plots stand side by side and share their height (ADR-0753).
-    const lain = !axis.down ? undefined : layDown(framed, slots, points, style, m, specs.length, beside, width => {
+    const even = sessionsOf(axis, slots, from);
+    const sessions = even === undefined ? barsAlong(axis, visible, from, to) : even;
+    const lain = !axis.down ? undefined : layDown(framed, slots, points, sessions, style, m, specs.length, beside, width => {
         const bands = greatest([0, ...rowsWithin(width).map(r => bandOf(r.length))]);
         return { above: legendPosition === 'top' ? bands : 0, below: legendPosition === 'bottom' ? bands : 0 };
     });
@@ -758,13 +761,12 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         notes.push(`No series has a point between ${writePoint(axis, from)} and ${writePoint(axis, to)}.`);
     }
 
-    const sessions = sessionsOf(axis, slots, from);
-    const sessionAt = atSession(sessions);
+    const sessionAt = atSession(even);
     const tickMap: Map1 = x => map(sessionAt(x));
     const named = axis.values === 'labels';
     const { ticks: xTicks, groups: xGroups, band: ticksBand } = lain === undefined
         ? ticksUnder(axis, style, from, to, points, slots, map, tickMap, sessions, { start: plotLeft, length: plotWidth }, m)
-        : ticksBeside(axis, style, from, to, points, slots, forward, { start: plotLeft, length: plotWidth }, lain, m);
+        : ticksBeside(axis, style, from, to, points, slots, sessions, forward, { start: plotLeft, length: plotWidth }, lain, m);
 
     const rows = rowsWithin(lain === undefined ? plotWidth : lain.width);
     const band = (i: number): number => bandOf(elementAt(rows, i).length);
@@ -1852,7 +1854,7 @@ interface LaidDown {
     readonly groups: readonly { readonly away: number; readonly widest: number }[];
 }
 
-function layDown(framed: Frame, slots: Slots, points: ReadonlySet<number>, style: AxisStyle, m: ChartMetricsResolved, plots: number, usual: AxisRoom,
+function layDown(framed: Frame, slots: Slots, points: ReadonlySet<number>, standing: Sessions | undefined, style: AxisStyle, m: ChartMetricsResolved, plots: number, usual: AxisRoom,
     legendBands: (plotWidth: number) => { readonly above: number; readonly below: number }): LaidDown {
     const { axis, visible, from, to, column } = framed;
     const lh = m.lineHeight;
@@ -1864,7 +1866,7 @@ function layDown(framed: Frame, slots: Slots, points: ReadonlySet<number>, style
     // As many ticks as the chart's whole height would take: the plot is lower, and takes no wider ones.
     const tall = positionMap(axis, slots, from, to, 0, m.height, 0);
     const written = axis.values === 'labels' ? slots.positions.map(i => elementAt(axis.labels, i))
-        : besideTicks(axis, style, from, to, points, slots, tall, m.textWidth, lh, room).ticks.flatMap(t => (t.label === null ? [] : [t.label]));
+        : besideTicks(axis, style, from, to, points, slots, standing, tall, m.textWidth, lh, room).ticks.flatMap(t => (t.label === null ? [] : [t.label]));
     // The names and each level's, the innermost first, each as wide as its widest and no more than its share.
     const wide = [greatest([0, ...written.map(m.textWidth)]),
         ...Array.from({ length: levels }, (_, i) => greatest([0, ...groups.filter(g => g.level === levels - 1 - i).map(g => m.textWidth(g.name))]))];
@@ -1896,17 +1898,29 @@ function sessionsOf(axis: ChartAxis, slots: Slots, from: number): Sessions | und
     return { shown: slots.positions, before: earlier.length === 0 ? undefined : earlier.reduce((a, b) => Math.max(a, b)) };
 }
 
+// Where the bars and the candles of an axis in proportion to time stand, which its ticks are of (ADR-0946): a bar of 31 March is March's, and a tick at 1 April would lie
+// under that bar. `undefined` where there are none, and for one alone, whose axis has no length.
+function barsAlong(axis: ChartAxis, visible: readonly ChartSeries[], from: number, to: number): Sessions | undefined {
+    if (axis.values !== 'dates' || axis.effectiveScale === 'categories' || axis.binWidth !== undefined || from === to) {
+        return undefined;
+    }
+    const at = [...new Set(visible.flatMap(s => (s.kind === 'priceRange' ? s.bars : standsBeside(s) ? s.points : []).map(({ x }) => x)))].toSorted(byNumber);
+    const shown = at.filter(x => x >= from && x <= to);
+    const gap = narrowestGap(shown);
+    return shown.length === 0 ? undefined : { shown, before: at[lowerBound(at, from) - 1], half: (gap === undefined ? loneShare * (to - from) : gap) / 2 };
+}
+
 // The ticks of a down axis (ADR-0753): a line of text each, one below the other. Every category is named, and any other
 // axis is ticked as it is across, with a line's height for its labels' width.
-function besideTicks(axis: ChartAxis, style: AxisStyle, from: number, to: number, points: ReadonlySet<number>, slots: Slots, map: Map1,
+function besideTicks(axis: ChartAxis, style: AxisStyle, from: number, to: number, points: ReadonlySet<number>, slots: Slots, sessions: Sessions | undefined, map: Map1,
     textWidth: (text: string) => number, lineHeight: number, widest: number): AxisTicks {
     const line = (): number => lineHeight;
     const ticks = axis.values === 'labels' ? fitLabels(slots.positions.map(i => [i, elementAt(axis.labels, i)] as const), 0, map, line, lineHeight, 0)
-        : horizontalTicks(axis, { ...style, angle: 0 }, from, to, points, map, sessionsOf(axis, slots, from), line, lineHeight);
+        : horizontalTicks(axis, { ...style, angle: 0 }, from, to, points, map, sessions, line, lineHeight);
     // No line under them says a time's day here, so each says its own (ADR-0816).
-    const said = (position: number, label: string): string => (ticks.ofDays ? momentText(position, axis.clock) : label);
+    const said = (position: number, label: string): string => (ticks.under === undefined ? label : momentText(position, axis.clock));
     return Object.freeze({
-        ...ticks, ofDays: false,
+        depth: ticks.depth, labelled: ticks.labelled, angle: ticks.angle,
         ticks: Object.freeze(ticks.ticks.map(t => (t.label === null ? t : Object.freeze({ ...t, label: cut(said(t.position, t.label), widest, textWidth) })))),
     });
 }
@@ -1918,7 +1932,7 @@ interface PositionTicks {
     readonly band: number;
 }
 
-const groupsBand = (ticks: AxisTicks, levels: number, lineHeight: number): number => ticks.depth + lineHeight / 2 + (ticks.ofDays ? 1 : levels) * groupLevel * lineHeight;
+const groupsBand = (ticks: AxisTicks, levels: number, lineHeight: number): number => ticks.depth + lineHeight / 2 + (ticks.under === undefined ? levels : 1) * groupLevel * lineHeight;
 
 // Those under the plot, which `along` starts and is as long as.
 function ticksUnder(axis: ChartAxis, style: AxisStyle, from: number, to: number, points: ReadonlySet<number>, slots: Slots, map: Map1, tickMap: Map1,
@@ -1932,18 +1946,19 @@ function ticksUnder(axis: ChartAxis, style: AxisStyle, from: number, to: number,
         : horizontalTicks(axis, style, from, to, points, tickMap, sessions, m.textWidth, lh);
     return {
         ticks, band: groupsBand(ticks, levels, lh),
-        groups: ticks.ofDays ? placeDays(from, to, map, axis.effectiveScale === 'categories' ? sessions?.shown : undefined, along, m.textWidth, ticks.depth + lh / 2, groupGap)
+        groups: ticks.under !== undefined
+            ? placeSpans(ticks.under, from, to, map, sessions, along, m.textWidth, ticks.depth + lh / 2, groupGap)
             : placeGroups(groups, along.start, along.length / Math.max(1, slots.places), m.textWidth,
                 (level, length) => ({ away: ticks.depth + lh / 2 + (levels - 1 - level) * groupLevel * lh, widest: Math.max(0, length - groupGap) })),
     };
 }
 
 // Those beside the plots of a down axis (ADR-0753).
-function ticksBeside(axis: ChartAxis, style: AxisStyle, from: number, to: number, points: ReadonlySet<number>, slots: Slots, map: Map1,
+function ticksBeside(axis: ChartAxis, style: AxisStyle, from: number, to: number, points: ReadonlySet<number>, slots: Slots, sessions: Sessions | undefined, map: Map1,
     along: { readonly start: number; readonly length: number }, lain: LaidDown, m: ChartMetricsResolved): PositionTicks {
     const lh = m.lineHeight;
     const groups = groupsOf(axis, axis.values === 'labels' ? slots.positions : []);
-    const ticks = besideTicks(axis, style, from, to, points, slots, map, m.textWidth, lh, lain.names);
+    const ticks = besideTicks(axis, style, from, to, points, slots, sessions, map, m.textWidth, lh, lain.names);
     return {
         ticks, band: groupsBand(ticks, levelsOf(groups), lh),
         groups: placeGroups(groups, along.start, along.length / Math.max(1, slots.places), m.textWidth,

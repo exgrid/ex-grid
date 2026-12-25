@@ -1330,6 +1330,10 @@ public static partial class BoardSpec
                 "crosshair": {
                   "type": "boolean",
                   "description": "Writes on the axes the value and the position under the pointer, with a line across at its height: where levels are compared, as of prices, rates and spreads."
+                },
+                "grouped": {
+                  "type": "boolean",
+                  "description": "On an axis of dates: each tick says its month or its day alone, and the year or the month it is in stands once under them. For a stretch of months or days whose dates in full would crowd or thin out."
                 }
               }
             },

@@ -87,6 +87,7 @@ In the same way it may ask for its prices as averaged candles, bricks or columns
 `"depth": { "of": "bids" }`, [ADR-0944](0944-a-level-may-hold-its-value-between-its-points-and-an-order-books-depth-is-two-that-do.md).)*
 *(2026-12-25: a spec may ask that a vertical axis leave out the stretch nothing stands in, `"axisBreaks": [{ "axis": "left" }]`, and need not know where that is; the answer
 says what was left out ([ADR-0945](0945-a-vertical-axis-may-leave-a-stretch-out-and-the-chart-says-which.md)).)*
+*(2026-12-25: a spec's axis of dates takes `"grouped": true`, which says each month over its year and each day over its month ([ADR-0946](0946-a-dates-axis-may-say-each-year-once-under-its-months-and-a-bars-tick-is-its-own.md)).)*
 
 ## Consequences
 

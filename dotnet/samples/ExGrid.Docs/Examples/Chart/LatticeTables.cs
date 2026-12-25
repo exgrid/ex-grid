@@ -49,6 +49,7 @@ public static class LatticeTables
         "index" => Prices,
         "orders" => OrderBook.Table,
         "exposure-by-counterparty" => FarValues.Table,
+        "fees-by-month" => FeesByMonth.Table,
         _ => null,
     };
 
@@ -549,6 +550,16 @@ public static class LatticeTables
             { "id": "exposure", "name": "Exposure", "kind": "amount", "data": "exposure-by-counterparty", "x": "counterparty", "y": "exposure",
               "format": "#,##0", "pointLabels": { "at": ["all"] } }
           ]
+        }
+        """;
+
+    /// <summary>A bar for each month's last day, and each year said once under its months.</summary>
+    public const string MonthsSpec = """
+        {
+          "version": 1,
+          "title": "Fees by month, EUR m",
+          "axis": { "values": "dates", "title": "Month", "grouped": true },
+          "series": [{ "id": "fees", "name": "Fees", "kind": "amount", "data": "fees-by-month", "x": "month", "y": "fees", "format": "0.0" }]
         }
         """;
 

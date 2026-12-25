@@ -41,6 +41,12 @@ const line = (options: Partial<ChartDefinitionOptions> = {}, xs: readonly number
     axis: { values: 'numbers', navigator: true },
     series: [{ id: 'a', name: 'A', kind: 'level', points: xs.map(x => ({ x, y: 10 + (x % 7) })) }], ...options,
 });
+// The first days of `count` months from January 2024, whose ticks stand in their years (ADR-0946).
+const months = (count: number): ChartDefinition => new ChartDefinition({
+    axis: { values: 'dates', grouped: true, navigator: true },
+    series: [{ id: 'n', name: 'NAV', kind: 'level', points: upTo(count).map(i => ({ x: datePosition(new Date(Date.UTC(2024, i, 1)).toISOString().slice(0, 10)), y: i % 5 })) }],
+});
+const written = (definition: ChartDefinition): (string | null)[] => [...mount(definition, { width: 700 }).root.querySelectorAll('.ex-chart-navigator .ex-chart-tick')].map(text => text.textContent);
 const names = (count: number): ChartDefinition => new ChartDefinition({
     axis: { values: 'labels', labels: upTo(count).map(i => `Desk ${String(i + 1)}`), navigator: true },
     series: [{ id: 'p', name: 'P&L', kind: 'amount', points: upTo(count).map(x => ({ x, y: x + 1 })) }],
@@ -128,6 +134,11 @@ describe('the strip (ADR-0934)', () => {
         expect(mount(names(12)).root.querySelectorAll('.ex-chart-navigator .ex-chart-tick')).toHaveLength(0);
     });
 
+    it('ADR-0946: names the years the months stand in, and the months themselves where there is one year', () => {
+        expect(written(months(37))).toEqual(['2024', '2025', '2026']);
+        expect(written(months(12))).toEqual(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']);
+    });
+
     it('ADR-0934: hides in the strip what the legend hid in the plots, and draws a mark of a scatter as a dot', () => {
         const { root, chart, options } = mount(line({
             series: [{ id: 'a', name: 'A', kind: 'level', points: upTo(9).map(x => ({ x, y: x })) }, { id: 'b', name: 'B', kind: 'level', points: upTo(9).map(x => ({ x, y: 9 - x })) }],
@@ -190,6 +201,20 @@ describe('the frame by a pointer (ADR-0934)', () => {
         drag(root, handle(root, 'to'), 0.62, [1]);
         drag(root, handle(root, 'from'), 0.61, [0]);
         expect(raised.at(-1)).toBeNull();
+    });
+
+    it('ADR-0934, CH-72: a frame has its middle to be moved by however narrow it is, at the edges of the chart too', () => {
+        for (const range of [{ from: 98, to: 100 }, { from: 0, to: 2 }, { from: 50, to: 52 }, { from: 60, to: 100 }]) {
+            const { root } = mount(line(), { range });
+            const [start, wide] = [left(frame(root)), width(frame(root))];
+            const [from, to] = [handle(root, 'from'), handle(root, 'to')];
+            expect(left(from) + width(from)).toBeLessThanOrEqual(start + wide / 3 + 0.01);
+            expect(left(to)).toBeGreaterThanOrEqual(start + 2 * wide / 3 - 0.01);
+            expect([left(from) >= 0, left(to) + width(to) <= 800.01]).toEqual([true, true]);
+        }
+        // Where the frame has the room, a handle at the edge is as wide as a finger needs.
+        const wide = mount(line(), { range: { from: 60, to: 100 } }).root;
+        expect([width(handle(wide, 'from')), width(handle(wide, 'to'))]).toEqual([24, 24]);
     });
 
     it('ADR-0934: does not jump to a pointer that took a handle beside its middle', () => {

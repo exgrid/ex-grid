@@ -1,5 +1,6 @@
 // The Navigator (ADR-0934): the whole of a chart drawn small under its plots, and on it a frame round what they show. It draws, and says what a pointer or the
 // keyboard is on; what that does to the range is the chart's.
+import type { Box } from '../metrics';
 import type { ChartScene } from '../scene';
 import { elementAt } from '../must';
 import type { Stretch, ZoomAxis } from '../zoom';
@@ -62,7 +63,7 @@ export class ChartNavigator {
     show(view: NavigatorView): void {
         this.#view = view;
         const { shown, said, words, width, lineHeight } = view;
-        const [height, foot] = [this.#height, writesTicks(view) ? lineHeight * 1.3 : 0];
+        const [height, foot] = [this.#height, writesTicks(view) ? lineHeight * 1.3 + (isInGroups(view.scene) ? groupsAway : 0) : 0];
         this.element.setAttribute('aria-label', words.strip);
         this.element.style.cssText = `width:${n(width)}px;height:${n(height + foot)}px`;
         this.#svg.setAttribute('width', n(width));
@@ -178,7 +179,7 @@ export class ChartNavigator {
         const height = this.#height;
         const { plot } = elementAt(scene.panels, 0);
         const flat = plot.height <= 0 ? 1 : (height - 2 * margin) / plot.height;
-        const ticks = writesTicks(view) && wide > 0.999 ? underMarkup({ x: plot.x, y: 0, width: plot.width, height }, scene.xTicks, [], lineHeight, 0) : '';
+        const ticks = writesTicks(view) && wide > 0.999 ? writtenUnder({ x: plot.x, y: 0, width: plot.width, height }, scene, lineHeight) : '';
         this.#marks?.nodes.forEach(node => { node.remove(); });
         const nodes = svgNodes(markup('g', [['class', 'ex-chart-navigator-marks'],
             ['transform', `matrix(${String(wide)} 0 0 ${String(flat)} ${String(start - left * wide)} ${String(margin - plot.y * flat)})`]], navigatorMarkup(scene, lineHeight)) + ticks);
@@ -208,16 +209,29 @@ const box = (className: string, x: number, y: number, width: number, height: num
 // Room over the highest mark and under the lowest, in pixels.
 const margin = 2;
 
+// How far below the strip the line over a year's name lies, in pixels.
+const groupsAway = 3;
+
 const sameEnd = (a: number, b: number, { from, to }: Stretch): boolean => Math.abs(a - b) <= (to - from) * 1e-9;
+
+const isInGroups = ({ xGroups }: ChartScene): boolean => xGroups.length > 1;
+
+// What is written under the strip: the days, the months or the years where the ticks stand in more than one, whose own parts say nothing here without them
+// (ADR-0816, ADR-0946), each under a line as long as it is; else the ticks.
+function writtenUnder(strip: Box, scene: ChartScene, lineHeight: number): string {
+    return isInGroups(scene) ? underMarkup(strip, [], scene.xGroups.map(group => ({ ...group, away: groupsAway })), lineHeight, 0) : underMarkup(strip, scene.xTicks, [], lineHeight, 0);
+}
 
 // Whether anything is written under the strip. A slanted text takes room it has not.
 const writesTicks = ({ writes, scene: { xTicks, xAngle } }: NavigatorView): boolean => writes && xAngle === 0 && xTicks.some(([, , label]) => label !== null);
 
-// A handle's box, as wide as a finger needs: past the frame, and no further into it than leaves a third of it to be moved by, and never past the chart.
+// A handle's box, as wide as a finger needs: past the frame, further into it at the chart's edge, and no further than leaves a third of the frame to be moved by. At
+// the edge a narrow frame's handle is the narrower for it, since the last month is where a period puts the frame.
 function handleBox(end: keyof Stretch, start: number, stop: number, width: number, height: number): { readonly x: number; readonly y: number; readonly width: number; readonly height: number } {
-    const inside = Math.min(handleInside, (stop - start) / 3);
-    const x = end === 'from' ? start + inside - handleWidth : stop - inside;
-    return { x: Math.max(0, Math.min(width - handleWidth, x)), y: 0, width: handleWidth, height };
+    const past = Math.max(0, end === 'from' ? start : width - stop);
+    const inside = Math.min(Math.max(handleInside, handleWidth - past), (stop - start) / 3);
+    const wide = Math.min(handleWidth, past + inside);
+    return { x: end === 'from' ? start + inside - wide : stop - inside, y: 0, width: wide, height };
 }
 
 // The frame round what is shown, a shade over the rest, and a grip on either end.

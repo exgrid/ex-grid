@@ -619,6 +619,32 @@
         <DocsExample Builtin="typeof(TimesOnChart)" Mud="typeof(TimesOnChartMud)" Files="@(["Examples/Chart/TimesOfDay.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="Dates in groups">
+        <p>
+            A Dates axis writes each tick in full, <code>2026-01</code>, so a long stretch of months has few of them named. Set
+            <code>Grouped</code> on it (<code>grouped: true</code> in TypeScript, and in a Chart Spec) and each tick says its own part: a
+            month its name over the year it is in, and a day its number over its month and year. What stands under the ticks is said once,
+            under a line as long as the part of it that is shown (ADR-0946).
+        </p>
+        <p>
+            The step follows the range: as the first chart below is zoomed, by its buttons or by the frame under it, the ticks go from
+            quarters over years to days over months. A step is taken only where what stands under it has room for its name, so no tick is
+            left without its year. A year or a month cut short by the range's end may have no room for its own: it keeps its line, and the one
+            beside it is named. Times stand over their day <a href="exchart/series#times-of-the-day">without being asked</a>.
+        </p>
+        <p>
+            <strong>Under bars and candles a tick is of the bar it stands under</strong>, whether the dates are in groups or in full: the second
+            chart's bars are dated at each month's last day, and that of 30 September says September. Bars a month or more apart are said by their
+            month, and bars a year apart by their year; the tooltip says the day. A chart of one date writes that date whole.
+        </p>
+        <p>
+            Wherever a date is said alone it is said whole: the tooltip, the summary, View as table and the files. An axis' own
+            <code>FormatCode</code> writes it there, and the ticks stay the parts. A chart whose dates run down the side has no place under
+            them, and is refused; so is one of names, whose groups are <a href="exchart/series#names-in-groups">their own</a>.
+        </p>
+        <DocsExample Builtin="typeof(DatesInGroups)" Mud="typeof(DatesInGroupsMud)" Files="@(["Examples/Chart/FeesByMonth.cs", "Examples/Chart/IndexCloses.cs"])" CodeOpen="true" />
+    </DocsSection>
+
     <DocsSection Title="Names in groups">
         <p>
             Months stand in quarters and quarters in years, books in desks, countries in regions. Say so with

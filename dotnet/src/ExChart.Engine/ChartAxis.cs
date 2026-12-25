@@ -32,6 +32,12 @@ public sealed record ChartAxis
     public IReadOnlyList<IReadOnlyList<string>> Groups { get; init; } = [];
 
     /// <summary>
+    /// Whether each tick of a Dates axis says its own part of its date, <c>Jan</c> or <c>19</c>, with the year or the month it stands in said once under it
+    /// (ADR-0946); false, the default, writes each in full, <c>2026-01</c>. Refused on any other axis and where the positions run down the side.
+    /// </summary>
+    public bool Grouped { get; init; }
+
+    /// <summary>
     /// Labels for declared positions, such as "6M" at 0.5, shown in place of the number; a Number
     /// axis drawn as categories places these positions evenly, in order.
     /// </summary>
@@ -268,6 +274,15 @@ public sealed record ChartAxis
         !crosshair ? null
         : round is not null ? "A Crosshair is read against axes, and circles have none."
         : heat is not null ? "A Crosshair is read against an axis of values, and the values of a heat map are colours."
+        : null;
+
+    // Why the ticks of an axis stand in no groups of dates (ADR-0946), or null where they do or are not asked to.
+    internal static string? GroupedRefusal(bool grouped, AxisValues values, bool down, RoundShape? round) =>
+        !grouped ? null
+        : values == AxisValues.Labels ? "Grouped ticks stand in the years and months of their dates, and the axis places labels: its groups are named by the labels' own."
+        : values == AxisValues.Numbers ? "Grouped ticks stand in the years and months of their dates, and the axis places numbers."
+        : down ? "Grouped ticks have their years and months under them, and these positions run down the side: each date is written in full there."
+        : round is not null ? "Grouped ticks stand along an axis, and circles have none."
         : null;
 
     /// <summary>The scale, defaults applied.</summary>

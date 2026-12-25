@@ -53,6 +53,7 @@ export interface WireAxis {
     readonly navigator: boolean;
     /** Whether the pointer's place is written on the axes (ADR-0818). */
     readonly crosshair: boolean;
+    readonly grouped: boolean;
     /** How wide the bins are that it is divided into; null for none (ADR-0903). */
     readonly binWidth: number | null;
     /** The Excel format code its positions are written by, which the Script Core reads as C# does (ADR-0420). */
@@ -563,6 +564,7 @@ export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScri
             periods: wire.axis.periods,
             navigator: wire.axis.navigator,
             crosshair: wire.axis.crosshair,
+            grouped: wire.axis.grouped,
             ...(wire.axis.binWidth === null ? {} : { binWidth: wire.axis.binWidth }),
             ...(wire.axis.formatCode === null ? {} : { formatCode: wire.axis.formatCode }),
             ...(wire.axis.formatScript === null ? {} : { format: scriptWriterBy(calls, wire.axis.formatScript, 'the position') }),

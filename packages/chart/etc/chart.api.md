@@ -116,6 +116,7 @@ export interface ChartAxis {
     readonly effectiveScale: AxisScale;
     readonly format?: (position: number) => string;
     readonly formatCode?: string;
+    readonly grouped: boolean;
     readonly groups: readonly (readonly string[])[];
     readonly labels: readonly string[];
     readonly named: readonly NamedPosition[];
@@ -137,6 +138,7 @@ export interface ChartAxisOptions {
     readonly down?: boolean;
     readonly format?: (position: number) => string;
     readonly formatCode?: string;
+    readonly grouped?: boolean;
     readonly groups?: readonly (readonly string[])[];
     readonly labels?: readonly string[];
     readonly named?: readonly NamedPosition[];

@@ -1,14 +1,15 @@
 // Ticks and labels for both axes (ticket 04). Text is never measured: widths come from the estimate the
 // caller hands in (ADR-0021).
+import { areNamed, spanLines, type AxisSpan, type Sessions } from './axis-spans';
 import {
-    addMonths, atMilliseconds, dateOf, dayNumber, isoDate, millisecondsOf, momentOf, monthYear, msPerDay, timeText, wholeDay, yearMonth, yearOnly, type CivilDate,
+    addMonths, atMilliseconds, dateOf, dayNumber, isoDate, millisecondsOf, momentOf, monthName, monthYear, msPerDay, timeText, wholeDay, yearMonth, yearOnly, type CivilDate,
 } from './day-numbers';
 import { upToPlaces } from './invariant-text';
 import type { AxisClock, ChartAxis } from './model';
 import { elementAt, unreachable } from './must';
-import { lowerBound, roundHalfToEven, roundToDigits } from './numbers';
+import { least, lowerBound, roundHalfToEven, roundToDigits } from './numbers';
 import { digitsBetween, digitsOfStep, digitsOfTick, writeTick, type TickDigits } from './tick-writing';
-import { writeTickPosition } from './values';
+import { writePoint, writeTickPosition } from './values';
 
 /** Where a horizontal axis puts its ticks. */
 export type TickPlacement =
@@ -54,8 +55,8 @@ export interface AxisTicks {
     readonly labelled: number;
     /** The angle the labels are written at: the one asked for, or the one at which the names under bars fit (ADR-0750). */
     readonly angle: number;
-    /** Whether the labels are times whose days are to be named under them (ADR-0816). */
-    readonly ofDays: boolean;
+    /** What the labels leave unsaid and is to be named under them: the day of a time (ADR-0816), the month of a day or the year of a month (ADR-0946). */
+    readonly under?: AxisSpan;
 }
 
 /** Round-number ticks: the range they cover and their step. */
@@ -154,16 +155,10 @@ export function steps(min: number, max: number, step: number): readonly number[]
     return Array.from({ length: n + 1 }, (_, i) => roundToDigits(min + i * step, 12));
 }
 
-/** The sessions of an axis that spaces dates evenly: those shown, in order, and the last one before them, where the range leaves one out. */
-export interface Sessions {
-    readonly shown: readonly number[];
-    readonly before: number | undefined;
-}
-
 /**
  * The horizontal axis' ticks over `from` to `to`, placed on the plot by `map`, in pixels, with labels left
  * out where they would touch. `points` are the positions series have points at; `sessions` are those of an axis that spaces dates evenly,
- * where a tick stands at the first session of its step and a step with none has no tick (ADR-0816). `textWidth` estimates a
+ * or the bars and candles of one that does not, where a tick stands at the first of its step and a step with none has no tick (ADR-0816, ADR-0946). `textWidth` estimates a
  * label's width and `lineHeight` is a label's height, in pixels.
  */
 export function horizontalTicks(axis: ChartAxis, style: AxisStyle, from: number, to: number, points: Iterable<number>,
@@ -174,7 +169,13 @@ export function horizontalTicks(axis: ChartAxis, style: AxisStyle, from: number,
         : declared;
     const label = style.label === undefined ? 'auto' : style.label;
     const ticks: (readonly [number, string])[] = [];
-    let ofDays = false;
+    let under: AxisSpan | undefined;
+    // A style that names how dates are written says it for every tick, and times without a date are of no day (ADR-0946).
+    const grouped = axis.grouped && label === 'auto' && !timesAlone(from, to);
+    const plot = sessions !== undefined && sessions.half === undefined ? roomOf(sessions.shown, map) : Math.abs(map(to + halfOf(sessions)) - map(from - halfOf(sessions)));
+    // Two short numbers side by side need more between them than two dates do.
+    const room: TickRoom = { plot, textWidth, gap: grouped ? Math.max(gap, lineHeight / 2) : gap };
+    const isNamedUnder = (span: AxisSpan): boolean => areNamedUnder(span, from, to, map, sessions, room);
     if (axis.effectiveScale === 'logarithmic' && from > 0) {
         for (const x of logSteps(from, to)) {
             ticks.push([x, axis.format === undefined ? writeTick(x, digitsOfTick(x), axis.formatCode) : axis.format(x)]);
@@ -187,13 +188,22 @@ export function horizontalTicks(axis: ChartAxis, style: AxisStyle, from: number,
                 ticks.push([position, text]);
             }
         }
+    } else if (axis.values === 'dates' && from === to && (placement === 'calendar' || placement === 'everyPoint')) {
+        // One date alone has no step and no room under it: it says all of itself.
+        ticks.push([from, label === 'auto' ? writePoint(axis, from) : ownLabel(label, from, from, 'day', 'day')]);
     } else if (placement === 'everyPoint') {
         const xs = [...new Set([...points].filter(x => x >= from && x <= to))].toSorted((a, b) => a - b);
         const digits = digitsBetween(axis.values === 'numbers' ? xs : []);
-        const unit = unitOf(axis.clock);
-        ofDays = axis.values === 'dates' && label === 'auto' && unit !== 'day' && !(axis.formatCode !== undefined && writesDay(axis)) && !timesAlone(from, to);
+        const unit = grouped && xs.length > 1 ? coarser(unitOf(axis.clock), unitApart(least(xs.slice(1).map((x, i) => x - elementAt(xs, i))))) : unitOf(axis.clock);
+        const over = spanOver(unit);
+        const parted = grouped && (over === undefined || over === 'day' || isNamedUnder(over));
+        if (parted) {
+            under = over;
+        } else if (axis.values === 'dates' && label === 'auto' && axis.clock !== 'day') {
+            under = !(axis.formatCode !== undefined && writesDay(axis)) && !timesAlone(from, to) ? 'day' : undefined;
+        }
         for (const x of xs) {
-            ticks.push([x, axis.values === 'numbers' ? numberLabel(axis, x, digits) : labelOf(axis, label, x, from, unit, axis.clock)]);
+            ticks.push([x, axis.values === 'numbers' ? numberLabel(axis, x, digits) : parted ? partLabel(x, unit, axis.clock) : labelOf(axis, label, x, from, unitOf(axis.clock), axis.clock)]);
         }
     } else if (placement === 'tenors') {
         for (const m of tenorMonths) {
@@ -203,14 +213,23 @@ export function horizontalTicks(axis: ChartAxis, style: AxisStyle, from: number,
             }
         }
     } else if (axis.values === 'dates') {
-        const room = { plot: sessions === undefined ? Math.abs(map(to) - map(from)) : roomOf(sessions.shown, map), textWidth, gap };
-        const coded = axis.formatCode !== undefined && label === 'auto' ? codedCalendar(axis, from, to, sessions, room) : undefined;
-        const { unit, standing } = coded === undefined ? ownCalendar(axis, label, from, to, sessions, room) : coded;
-        ofDays = ofClock(unit) && label === 'auto' && !(coded !== undefined && writesDay(axis)) && !timesAlone(from, to);
+        const coded = axis.formatCode !== undefined && label === 'auto' && !grouped ? codedCalendar(axis, from, to, sessions, room) : undefined;
+        const { unit, standing } = coded === undefined ? ownCalendar(axis, label, from, to, sessions, room, grouped ? isNamedUnder : undefined) : coded;
+        if (ofClock(unit)) {
+            under = label === 'auto' && !(coded !== undefined && writesDay(axis)) && !timesAlone(from, to) ? 'day' : undefined;
+        } else if (grouped) {
+            under = spanOver(unit);
+        }
         // A tick at a session says the session's own time, and one of a clock's step what the step has.
         const clock = sessions === undefined ? (unit === 'second' || unit === 'millisecond' ? unit : 'minute') : axis.clock;
         for (const x of standing) {
-            ticks.push([x, coded === undefined ? ownLabel(label, x, from, unit, clock) : writeTickPosition(axis, x)]);
+            ticks.push([x, coded !== undefined ? writeTickPosition(axis, x) : grouped ? partLabel(x, unit, clock) : ownLabel(label, x, from, unit, clock)]);
+        }
+        const [first, second] = ticks;
+        if (sessions?.half !== undefined && first !== undefined && second !== undefined
+            && Math.abs(map(second[0]) - map(first[0])) < (textWidth(first[1]) + textWidth(second[1])) / 2 + room.gap) {
+            // The first bar of a month whose rest is not there gives way to the next month's.
+            ticks.shift();
         }
     } else {
         const n = nice(from, to, 6);
@@ -221,9 +240,28 @@ export function horizontalTicks(axis: ChartAxis, style: AxisStyle, from: number,
             }
         }
     }
-    const fitted = fitLabels(ticks, angle, map, textWidth, lineHeight, gap);
-    return ofDays ? Object.freeze({ ...fitted, ofDays }) : fitted;
+    const fitted = fitLabels(ticks, angle, map, textWidth, lineHeight, room.gap);
+    return under === undefined ? fitted : Object.freeze({ ...fitted, under });
 }
+
+// What the labels of a unit leave unsaid where they stand in groups (ADR-0946).
+const spanOver = (unit: Unit): AxisSpan | undefined => (ofClock(unit) ? 'day' : unit === 'day' ? 'month' : unit === 'year' ? undefined : 'year');
+
+// A tick's own part of its date, which what stands under it makes whole: `19`, `Oct`, or a time.
+function partLabel(x: number, unit: Unit, clock: AxisClock): string {
+    if (ofClock(unit) || unit === 'year') {
+        return ownLabel('auto', x, x, unit, clock);
+    }
+    const date = dateOf(wholeDay(x));
+    return unit === 'day' ? String(date.day) : monthName(date);
+}
+
+// Whether the months or the years under the ticks have the room for their names (ADR-0946).
+function areNamedUnder(span: AxisSpan, from: number, to: number, map: (position: number) => number, sessions: Sessions | undefined, { plot, textWidth, gap }: TickRoom): boolean {
+    return areNamed(spanLines(span, from, to, map, sessions, { start: map(from - halfOf(sessions)), length: plot }), textWidth, gap);
+}
+
+const halfOf = (sessions: Sessions | undefined): number => (sessions?.half === undefined ? 0 : sessions.half);
 
 /** Keeps each label whose footprint along the axis clears the last kept one's; every tick stays. */
 export function fitLabels(ticks: readonly (readonly [position: number, label: string])[], angle: number, map: (position: number) => number,
@@ -249,7 +287,7 @@ export function fitLabels(ticks: readonly (readonly [position: number, label: st
             result.push(Object.freeze({ position: x, label: null }));
         }
     }
-    return Object.freeze({ ticks: Object.freeze(result), depth, labelled, angle, ofDays: false });
+    return Object.freeze({ ticks: Object.freeze(result), depth, labelled, angle });
 }
 
 /** The chart around the names under its bars, in pixels: how far across they may reach, and how far down. */
@@ -293,7 +331,7 @@ export function nameTicks(names: readonly (readonly [position: number, name: str
             ticks.push(Object.freeze({ position, label }));
         }
         if (ticks.length === placed.length) {
-            return Object.freeze({ ticks: Object.freeze(ticks), depth, labelled: ticks.length, angle, ofDays: false });
+            return Object.freeze({ ticks: Object.freeze(ticks), depth, labelled: ticks.length, angle });
         }
     }
     return fitLabels(placed.map(({ position, name }) => [position, cut(name, room.depth, textWidth)] as const), 90, map, textWidth, lineHeight, 0);
@@ -390,16 +428,18 @@ interface Calendar {
     readonly standing: readonly number[];
 }
 
-// The finest step whose labels, at their usual width, fit side by side across the plot, and none finer than the positions' Clock.
-function ownCalendar(axis: ChartAxis, label: DateLabel, from: number, to: number, sessions: Sessions | undefined, room: TickRoom): Calendar {
+// The finest step whose labels, at their usual width, fit side by side across the plot, and none finer than the positions' Clock. `isNamedUnder` is there where the
+// labels stand in groups: then they are each their own part of a date, and a step is taken only where what stands under it is named (ADR-0946).
+function ownCalendar(axis: ChartAxis, label: DateLabel, from: number, to: number, sessions: Sessions | undefined, room: TickRoom, isNamedUnder: ((span: AxisSpan) => boolean) | undefined): Calendar {
     const { textWidth } = room;
     // A tick at a session says the session's own time.
     const timed = (unit: Unit): string => timeText(0, sessions !== undefined ? axis.clock : unit === 'second' || unit === 'millisecond' ? unit : 'minute');
-    const width = (unit: Unit): number => textWidth(unit === 'year' ? '2026' : unit === 'day' ? '2026-10-19' : ofClock(unit) ? timed(unit) : '2026-10');
+    const width = (unit: Unit): number => textWidth(unit === 'year' ? '2026' : ofClock(unit) ? timed(unit)
+        : isNamedUnder === undefined ? (unit === 'day' ? '2026-10-19' : '2026-10') : unit === 'day' ? '30' : 'May');
     // Times without a date have no day to be ticked at.
     const last: Unit = timesAlone(from, to) && axis.clock !== 'day' ? 'hour' : 'year';
     const offered = calendarSteps.filter(s => coarser(s.kind, last) === last);
-    const found = finestThatFits(offered, label === 'auto' ? unitOf(axis.clock) : 'day', from, to, sessions, room, width);
+    const found = finestThatFits(offered, coarser(label === 'auto' ? unitOf(axis.clock) : 'day', apartOf(sessions)), from, to, sessions, room, width, isNamedUnder);
     if (found !== undefined) {
         return found;
     }
@@ -418,15 +458,20 @@ function codedCalendar(axis: ChartAxis, from: number, to: number, sessions: Sess
     }
     const offered = writesDate(parts) ? calendarSteps : calendarSteps.filter(s => ofClock(s.kind));
     const width = room.textWidth(write(widestDay));
-    const found = finestThatFits(offered, coarser(unitOf(axis.clock), written), from, to, sessions, room, () => width);
+    const found = finestThatFits(offered, coarser(coarser(unitOf(axis.clock), written), apartOf(sessions)), from, to, sessions, room, () => width);
     return found === undefined || found.standing.length === 0 ? undefined : found;
 }
 
+// What tells positions from one another where at least `days` lie between any two: a bar of a month is said by its month, whichever of its days it stands at.
+const unitApart = (days: number): Unit => (days >= 365 ? 'year' : days >= 28 ? 'month' : 'millisecond');
+
+const apartOf = (sessions: Sessions | undefined): Unit => (sessions?.half === undefined || sessions.shown.length < 2 ? 'millisecond' : unitApart(2 * sessions.half));
+
 function finestThatFits(offered: readonly CalendarStep[], finest: Unit, from: number, to: number, sessions: Sessions | undefined, room: TickRoom,
-    width: (unit: Unit) => number): Calendar | undefined {
+    width: (unit: Unit) => number, isNamedUnder?: (span: AxisSpan) => boolean): Calendar | undefined {
     const { plot, textWidth, gap } = room;
     // A step within the day needs the room for each day's name under it (ADR-0816).
-    const days = sessions === undefined ? to - from : new Set(sessions.shown.map(x => momentOf(x).day)).size;
+    const days = sessions === undefined || sessions.half !== undefined ? to - from : new Set(sessions.shown.map(x => momentOf(x).day)).size;
     const named = Math.floor(from) === Math.floor(to) || plot / days >= textWidth('2026-10-19') + gap;
     for (const s of offered) {
         if (unitOrder.indexOf(s.kind) < unitOrder.indexOf(finest) || (ofClock(s.kind) && !named)) {
@@ -434,7 +479,11 @@ function finestThatFits(offered: readonly CalendarStep[], finest: Unit, from: nu
         }
         const label = width(s.kind) + gap;
         const standing = standingAt(from, to, s, sessions, plot / label);
-        if (plot / Math.max(1, standing.length) >= label) {
+        if (plot / Math.max(1, standing.length) < label) {
+            continue;
+        }
+        const span = ofClock(s.kind) ? undefined : spanOver(s.kind);
+        if (isNamedUnder === undefined || span === undefined || isNamedUnder(span)) {
             return { unit: s.kind, standing };
         }
     }
@@ -451,6 +500,9 @@ function roomOf(shown: readonly number[], map: (position: number) => number): nu
 // Where a step's ticks stand, at least as many as are too many where there are more than `most`. On an axis that spaces dates evenly each is
 // the first session of its step, and a step with none has no tick: Monday's is not Saturday's (ADR-0816).
 function standingAt(from: number, to: number, step: CalendarStep, sessions: Sessions | undefined, most: number): readonly number[] {
+    if (sessions?.half !== undefined) {
+        return standingAtBars(from, to, step, sessions, sessions.half, most);
+    }
     if (sessions !== undefined && step.kind === 'day' && step.every < 7) {
         // Every other day is every other day that traded, or a weekend would leave two side by side.
         return firstSessions(sessions, msPerDay, Infinity).filter((_, i) => i % step.every === 0);
@@ -478,6 +530,56 @@ function standingAt(from: number, to: number, step: CalendarStep, sessions: Sess
         return ticks;
     }
     return firstSessions(sessions, length, most);
+}
+
+// Where the ticks of an axis in proportion to time stand among its bars (ADR-0946): each at the first bar of its step, and at the step's own start where it has none and
+// no bar lies there. A step the range starts in the middle of has none.
+function standingAtBars(from: number, to: number, { kind, every }: CalendarStep, sessions: Sessions, half: number, most: number): readonly number[] {
+    const { shown, before } = sessions;
+    if (ofClock(kind)) {
+        return standingWithin(from, to, clockUnits[kind] * every, sessions, half, most);
+    }
+    // A step of days is counted from the range's first, and a longer one from the month or the year the first bar is of, where the bars lie so far apart.
+    const day = Math.floor(from);
+    const { year, month } = dateOf(day);
+    const apart = apartOf(sessions);
+    const starts = calendarTicks(apart === 'year' ? dayNumber(year, 1, 1) : apart === 'month' ? dayNumber(year, month, 1) : day, to, kind, every);
+    return starts.flatMap((start, i) => {
+        const next = starts[i + 1];
+        const at = lowerBound(shown, start);
+        const [last = -Infinity, bar = Infinity] = [shown[at - 1], shown[at]];
+        if (bar < (next === undefined ? Infinity : next)) {
+            return before !== undefined && before >= start ? [] : [bar];
+        }
+        return start < from || start - last <= half || bar - start <= half ? [] : [start];
+    });
+}
+
+// The same for a step of `length` milliseconds, which may be far shorter than the bars are apart: the starts that lie under a bar are passed over at once.
+function standingWithin(from: number, to: number, length: number, { shown, before }: Sessions, half: number, most: number): readonly number[] {
+    // Whole milliseconds, which a position's fraction of a day is a little off.
+    const bars = shown.map(millisecondsOf);
+    const [first, end, room] = [millisecondsOf(from), millisecondsOf(to), Math.round(2 * half * msPerDay) / 2];
+    const stepOf = (ms: number): number => Math.floor(ms / length) * length;
+    const ticks: number[] = [];
+    for (let start = stepOf(first); start <= end && ticks.length <= most;) {
+        const at = lowerBound(bars, start);
+        const [last = -Infinity, bar = Infinity] = [bars[at - 1], bars[at]];
+        if (bar < start + length) {
+            if (before === undefined || millisecondsOf(before) < start) {
+                ticks.push(elementAt(shown, at));
+            }
+            start += length;
+        } else if (start - last <= room || bar - start <= room) {
+            start = Math.max(start + length, stepOf(bar - start <= room ? bar : last + room));
+        } else {
+            if (start >= first) {
+                ticks.push(atMilliseconds(start));
+            }
+            start += length;
+        }
+    }
+    return ticks;
 }
 
 // The first session of each step of `length` milliseconds, at most one more than `most`. The step the range starts in the middle of has

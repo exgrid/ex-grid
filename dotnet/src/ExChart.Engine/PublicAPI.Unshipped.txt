@@ -67,6 +67,8 @@ ExChart.Engine.ChartAxis.Crosshair.get -> bool
 ExChart.Engine.ChartAxis.Crosshair.init -> void
 ExChart.Engine.ChartAxis.Down.get -> bool
 ExChart.Engine.ChartAxis.Down.init -> void
+ExChart.Engine.ChartAxis.Grouped.get -> bool
+ExChart.Engine.ChartAxis.Grouped.init -> void
 ExChart.Engine.ChartAxis.Groups.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<string!>!>!
 ExChart.Engine.ChartAxis.Groups.init -> void
 ExChart.Engine.ChartAxis.Navigator.get -> bool

@@ -338,6 +338,7 @@ internal static class ChartWire
         w.WriteEndArray();
         w.WriteBoolean("navigator", axis.Navigator);
         w.WriteBoolean("crosshair", axis.Crosshair);
+        w.WriteBoolean("grouped", axis.Grouped);
         if (axis.BinWidth is { } bin)
             w.WriteNumber("binWidth", bin);
         else

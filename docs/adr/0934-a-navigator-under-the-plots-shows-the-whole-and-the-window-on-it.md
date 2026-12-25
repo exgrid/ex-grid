@@ -24,7 +24,7 @@ A chart narrowed to three months of four years says nothing of where in the four
 - **While everything is shown a drag across the strip draws the window**, as one across the plots does: there is nothing to move yet.
 - A double click returns the whole.
 - **The plots follow as it moves, and the page is told once**, when it is let go. The charts of its Chart Sync follow too.
-- A finger does the same from side to side, and up or down it scrolls the page: a press beside the frame brings it only once the finger goes along the strip or is lifted. The handles are 24 pixels wide to a finger however narrow the frame is.
+- A finger does the same from side to side, and up or down it scrolls the page: a press beside the frame brings it only once the finger goes along the strip or is lifted. The handles are 24 pixels wide to a finger however narrow the frame is, and lie past it. *(2026-12-25: at the very edge of the chart, where there is no room past it, a narrow frame's handle is narrower than that. It lay over the whole frame there: a month of four years, which `1M` puts at the end, could be made shorter and not moved.)*
 
 **Each handle is a slider to the keyboard and to a screen reader**, named *Start* and *End*, with the date it stands at: an arrow moves it by a position, Page Up and Page Down by a tenth of them, later and earlier as a slider's keys go, Home and End as far as it goes. Where the positions cannot be counted, as over a scatter, a step is a hundredth of the whole. The frame itself is no stop, since Shift with an arrow moves it from the plots.
 
@@ -49,3 +49,6 @@ Without `whole`, a chart whose definition holds its range alone has only that to
 - **A second chart under the first**, made by the page with a Chart Sync. It narrows both, so it never shows the whole.
 - **The frame where the hand is**, snapped when it is let go. Over monthly bars the strip would then say a stretch the plots do not show.
 - **Remembering the last whole the chart was handed**, in place of `whole`. A chart that a Board opens at a stored range has never seen it, and what the strip shows would depend on what was asked first.
+
+*(2026-12-25: where the ticks stand in two groups or more, the strip writes the groups, the years of a chart of months, and not the ticks, which say nothing without them
+([ADR-0946](0946-a-dates-axis-may-say-each-year-once-under-its-months-and-a-bars-tick-is-its-own.md)).)*
