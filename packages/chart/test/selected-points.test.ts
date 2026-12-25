@@ -6,7 +6,7 @@ import type { AxisValues, ChartPoint, ChartSeriesOptions } from '../src/model';
 import { elementAt } from '../src/must';
 import { buildScene, type ChartScene, type PanelScene } from '../src/scene';
 import {
-    carriedPoints, chosenIn, hasPoints, noPoints, pointsAt, pointsInBox, pointsOfCell, pointsOfMark, samePoints, selectedOf, withoutPoints, withPoints,
+    carriedPoints, carriedRows, chosenIn, hasPoints, noPoints, pointsAt, pointsInBox, pointsOfCell, pointsOfMark, samePoints, selectedOf, withoutPoints, withPoints,
     type ChosenPoints, type PointBox,
 } from '../src/selected-points';
 
@@ -36,6 +36,16 @@ function box(definition: ChartDefinition, from = 0, to = 1): PointBox {
     const { plot } = only(buildScene(definition, metrics));
     return { from: plot.x + from * plot.width, to: plot.x + to * plot.width, top: plot.y, foot: plot.y + plot.height };
 }
+
+// A whole of one branch, and flows out of one name, each part or flow by its name, its value and the Row Key where it has one.
+const parts = (...held: (readonly [name: string, value: number, row?: string])[]): ChartDefinition => new ChartDefinition({
+    axis: { values: 'labels', labels: ['Desk', 'Trade'] },
+    series: [{ id: 's', name: 'Rates', kind: 'part', parts: held.map(([name, value, row]) => ({ path: [name], value, ...(row === undefined ? {} : { row }) })) }],
+});
+const flows = (...held: (readonly [to: string, value: number, row?: string])[]): ChartDefinition => new ChartDefinition({
+    axis: { values: 'labels', labels: ['Revenue', 'Costs', 'Profit'] },
+    series: [{ id: 's', name: 'Year', kind: 'flow', flows: held.map(([to, value, row]) => ({ from: 'Revenue', to, value, ...(row === undefined ? {} : { row }) })) }],
+});
 
 describe('the points chosen', () => {
     it('ADR-0935: are found by Row Key where one is given, by position otherwise, in the order of the definition, and one it does not hold is passed over', () => {
@@ -88,6 +98,19 @@ describe('the points chosen', () => {
         // The same names, and an axis whose positions are the values themselves, leave it as it is.
         expect(carriedPoints(before, names(['Rates', 'Credit', 'FX']), selected)).toBe(selected);
         expect(carriedPoints(names([], 'numbers'), names([], 'numbers'), selected)).toBe(selected);
+    });
+
+    it('ADR-0950, ADR-0951: of a part and a flow are found again as the data change, by the Row Key where one is given and by their names where the same are still there', () => {
+        for (const [definition, first, second] of [[parts, 'USD 10Y', 'EUR 5Y'], [flows, 'Costs', 'Profit']] as const) {
+            const keyed = definition([first, 4, 'a'], [second, 2, 'b']);
+            const held = [{ seriesId: 's', position: 1, row: 'b' }];
+            const turned = definition([second, 3, 'b'], [first, 5, 'a']);
+            expect(selectedOf(turned, chosenIn(turned, carriedRows(keyed, turned, held)))).toEqual([{ seriesId: 's', position: 0, row: 'b' }]);
+            // Known by its place alone, another value leaves it what it is, and another name there does not.
+            const places = [{ seriesId: 's', position: 0 }, { seriesId: 's', position: 1 }];
+            expect(carriedRows(definition([first, 4], [second, 2]), definition([first, 9]), places)).toEqual(places.slice(0, 1));
+            expect(carriedRows(definition([first, 4], [second, 2]), definition([second, 2], [first, 4]), places)).toEqual([]);
+        }
     });
 });
 
