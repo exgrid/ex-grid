@@ -15,10 +15,11 @@ import { clockOf, dateOf, finerThanMillisecond, isoDate, momentText, positionOfT
 import { ChartDefinition, checkAxisCode, checkSeriesCode, checkedEventMark, checkedReferenceLine, clockOfSeries, meanLine, medianLine } from './definition';
 import { grouped, roundTrip } from './invariant-text';
 import type {
-    AxisScale, AxisSide, AxisValues, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, EventMark, ForecastPart, IntervalBound,
+    AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, EventMark, ForecastPart, IntervalBound,
     IntervalStyle, LabelAt, LabelText, PointColour, PointDetail, PointLabels, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, SeriesInterval, SeriesKind, StepSide,
 } from './model';
 import { elementAt, itemAt } from './must';
+import { candlePeriods } from './price-ranges';
 import { SurfaceDefinition, checkZCode, surfaceWriter, type SurfaceAxisOptions, type SurfaceNode, type SurfaceTriangle } from './surface';
 import { ChartRefusedError, toNumber } from './values';
 
@@ -119,7 +120,7 @@ const surfaceKeys = [
 const triangleKeys = ['data', 'a', 'b', 'c'];
 const axisKeys = ['values', 'title', 'scale', 'packed', 'down', 'format'];
 const seriesKeys = [
-    'id', 'name', 'kind', 'data', 'x', 'y', 'open', 'high', 'low', 'close', 'volume', 'label', 'panel', 'stack', 'total', 'sum', 'axis', 'fromZero', 'step', 'colour',
+    'id', 'name', 'kind', 'data', 'x', 'y', 'open', 'high', 'low', 'close', 'volume', 'mergeTo', 'label', 'panel', 'stack', 'total', 'sum', 'axis', 'fromZero', 'step', 'colour',
     'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval', 'format', 'split', 'line', 'marker', 'colourAs', 'forecast', 'pointLabels',
 ];
 const forecastKeys = ['column', 'values', 'meaning'];
@@ -147,6 +148,7 @@ const axisScaleChoices: ReadonlyMap<string, AxisScale> = new Map([['proportional
 const surfaceScaleChoices: ReadonlyMap<string, AxisScale> = new Map([['categories', 'categories'], ['proportional', 'proportional'], ['logarithmic', 'logarithmic']]);
 const zScaleChoices: ReadonlyMap<string, AxisScale> = new Map([['proportional', 'proportional'], ['logarithmic', 'logarithmic']]);
 const sideChoices: ReadonlyMap<string, AxisSide> = new Map([['left', 'left'], ['right', 'right']]);
+const periodChoices: ReadonlyMap<string, CandlePeriod> = new Map(candlePeriods.flatMap(p => (p === 'row' ? [] : [[p, p] as const])));
 const stepChoices: ReadonlyMap<string, StepSide> = new Map([['preceding', 'preceding'], ['following', 'following']]);
 const colourScaleChoices: ReadonlyMap<string, boolean> = new Map([['sequential', false], ['diverging', true]]);
 const lineChoices: ReadonlyMap<string, string> = new Map(linePatterns.map(p => [p, p]));
@@ -1049,6 +1051,10 @@ class Reader {
         const fromZero = optionalBool(s, 'fromZero', path);
         const formatCode = optionalString(s, 'format', path);
         const step = jsonMember(s, 'step') === undefined ? 'preceding' : choice(s, 'step', path, stepChoices, 'which interval a step\'s point stands for');
+        const mergeTo = jsonMember(s, 'mergeTo') === undefined ? undefined : choice(s, 'mergeTo', path, periodChoices, 'the period its candles stand for');
+        if (mergeTo !== undefined && kind !== 'priceRange') {
+            throw refuse(`${path}.mergeTo`, `${path}.mergeTo is the period a priceRange's candles stand for, and kind "${kindText}" draws none.`);
+        }
         const line = jsonMember(s, 'line') === undefined ? undefined : choice(s, 'line', path, lineChoices, 'its line\'s pattern');
         const drawnAsBars = kind === 'amount' || kind === 'change';
         if (line !== undefined && drawnAsBars) {
@@ -1087,6 +1093,7 @@ class Reader {
             axis,
             ...(fromZero === undefined ? {} : { fromZero }),
             step,
+            ...(mergeTo === undefined ? {} : { mergeTo }),
             ...(formatCode === undefined ? {} : { formatCode }),
             ...(answer === undefined ? {} : { thinned: answer.thinned }),
             ...(expected === undefined ? {} : { forecasts: forecastParts(positions, positions.keys(), expected) }),

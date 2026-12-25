@@ -770,14 +770,22 @@
           "at": "panels.0.labels",
           "near": 1e-06,
           "is": [
-            {"seriesId": "n", "point": -1, "text": "101", "x": 759.8, "y": 219.2, "anchor": "start", "leader": null},
-            {"seriesId": "n", "point": -1, "text": "110", "x": 312, "y": 89.4, "anchor": "middle", "leader": null},
-            {"seriesId": "n", "point": -1, "text": "95", "x": 532.4, "y": 307.6, "anchor": "middle", "leader": null},
+            {
+              "seriesId": "n",
+              "point": -1,
+              "text": "101",
+              "x": 759.8,
+              "y": 219.2,
+              "anchor": "start",
+              "leader": {"x1": 728.005, "y1": 219.2, "x2": 758.05, "y2": 219.2}
+            },
+            {"seriesId": "n", "point": -1, "text": "110", "x": 339.55, "y": 89.4, "anchor": "middle", "leader": null},
+            {"seriesId": "n", "point": -1, "text": "95", "x": 504.85, "y": 307.6, "anchor": "middle", "leader": null},
             {
               "seriesId": "n",
               "point": -1,
               "text": "103",
-              "x": 172.23999999999998,
+              "x": 235.605,
               "y": 191.6,
               "anchor": "start",
               "leader": null

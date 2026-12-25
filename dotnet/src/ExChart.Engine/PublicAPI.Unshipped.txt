@@ -12,6 +12,13 @@ ExChart.Engine.BarRole.Fall = 2 -> ExChart.Engine.BarRole
 ExChart.Engine.BarRole.Rise = 1 -> ExChart.Engine.BarRole
 ExChart.Engine.BarRole.Total = 4 -> ExChart.Engine.BarRole
 ExChart.Engine.BarRole.Unchanged = 3 -> ExChart.Engine.BarRole
+ExChart.Engine.CandlePeriod.Day = 11 -> ExChart.Engine.CandlePeriod
+ExChart.Engine.CandlePeriod.FifteenMinutes = 7 -> ExChart.Engine.CandlePeriod
+ExChart.Engine.CandlePeriod.FiveMinutes = 6 -> ExChart.Engine.CandlePeriod
+ExChart.Engine.CandlePeriod.FourHours = 10 -> ExChart.Engine.CandlePeriod
+ExChart.Engine.CandlePeriod.HalfHour = 8 -> ExChart.Engine.CandlePeriod
+ExChart.Engine.CandlePeriod.Hour = 9 -> ExChart.Engine.CandlePeriod
+ExChart.Engine.CandlePeriod.Minute = 5 -> ExChart.Engine.CandlePeriod
 ExChart.Engine.ChangeKeyEntry
 ExChart.Engine.ChangeKeyEntry.<Clone>$() -> ExChart.Engine.ChangeKeyEntry!
 ExChart.Engine.ChangeKeyEntry.Box.get -> ExChart.Engine.Box

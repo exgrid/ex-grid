@@ -25,6 +25,10 @@ them. Trading screens (TradingView, Bloomberg) pack them.
 so Monday's candle was labelled Saturday; a step of days or hours in which nobody traded has no tick; and a chart whose rows have
 times says `closed hours packed`, since its nights are left out too.
 
+*Amended 2026-12-24:* "a candle is as wide as its own period, centred on it" put half of the first candle and half of the last
+outside the plot, over the vertical axis' figures. An axis on calendar time now starts and ends half a row's width beyond its candles, as it does
+for bars ([ADR-0750](0750-an-amount-is-a-bar-from-zero-beside-or-on-top-of-the-others-at-its-position.md)).
+
 ## Rejected
 
 - **Packed by default**: dates would mean calendar time on one chart and sessions on the next.

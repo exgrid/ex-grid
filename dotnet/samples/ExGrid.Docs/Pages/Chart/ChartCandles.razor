@@ -28,13 +28,33 @@
     <DocsSection Title="Merged to fit, and narrowed back">
         <p>
             A hollow body needs about three device pixels to be told from a filled one. Past that, consecutive
-            candles merge on calendar boundaries, into weeks, then months, quarters and years, the first that fits:
+            candles merge into the market's own periods, from a minute to a year, the first that fits. For days those are weeks, months, quarters and years:
             the market's own weekly and monthly bars, the first open, the highest high, the lowest low, the last close,
             and the volume summed. The Notes say so ("Index: weekly candles, merged from rows to fit."), and the
             tooltip gives the period and how many rows it holds. A click on a merged candle narrows the range to
             its rows; a drag narrows to what it covers, and the rows come back as they are. A Consumer may fix the
             period with <code>MergeTo</code>; one that does not fit draws nothing and says to narrow the range.
         </p>
+    </DocsSection>
+
+    <DocsSection Title="Candles within the day">
+        <p>
+            Rows of minutes merge into 1, 5, 15 and 30 minutes, 1 and 4 hours and a day before they merge into weeks. Below are
+            twenty sessions in rows of five minutes. Show the last day and each row is a candle; show all twenty and they are half hours or
+            hours, whichever your screen has the pixels for, and the Notes and the tooltip say which.
+        </p>
+        <p>
+            A period is counted from when the day opens, as on a trading screen. The session below opens at 09:30, so its hourly candles start at 09:30,
+            10:30 and so on, and the last one holds the half hour to 16:00; none holds the end of one day and the start of the next. The
+            chart reads the open from your rows, as the earliest time of day any of them has, down to the quarter of an hour, and where the market
+            never closes that is midnight.
+        </p>
+        <p>
+            A row's position is the start of its period. A period your rows do not divide evenly is passed over, so rows of ten minutes go
+            to 30 and not to 15. Fix that one with <code>MergeTo</code> and the plot is empty and says "Index: rows 10 minutes
+            apart make no 15-minute candles." A break at noon does not start the count again.
+        </p>
+        <DocsExample Builtin="typeof(IntradayCandles)" Mud="typeof(IntradayCandlesMud)" Files="@(["Examples/Chart/IntradaySessions.cs"])" />
     </DocsSection>
 
     <DocsSection Title="Calendar time, or packed sessions">

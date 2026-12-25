@@ -635,10 +635,10 @@
         {
           "at": "panels.0.eventStems",
           "near": 1e-06,
-          "is": [{"x": 224.88, "y1": 34.75, "y2": 43.5, "tone": null}, {"x": 624.72, "y1": 34.75, "y2": 274.240740741, "tone": null}]
+          "is": [{"x": 266.7, "y1": 34.75, "y2": 43.5, "tone": null}, {"x": 616.9, "y1": 34.75, "y2": 274.240740741, "tone": null}]
         },
-        {"at": "panels.0.eventRings", "near": 1e-06, "is": [{"x": 224.88, "y": 43.5, "tone": null}]},
-        {"at": "panels.1.eventStems", "near": 1e-06, "is": [{"x": 624.72, "y1": 290.240740741, "y2": 371, "tone": null}]}
+        {"at": "panels.0.eventRings", "near": 1e-06, "is": [{"x": 266.7, "y": 43.5, "tone": null}]},
+        {"at": "panels.1.eventStems", "near": 1e-06, "is": [{"x": 616.9, "y1": 290.240740741, "y2": 371, "tone": null}]}
       ]
     },
     {

@@ -49,6 +49,17 @@
         </p>
     </DocsSection>
 
+    <DocsSection Title="Hourly candles">
+        <p>
+            A <code>priceRange</code> names its <code>open</code>, <code>high</code>, <code>low</code> and <code>close</code> columns, and
+            <code>volume</code> where there is one. It draws a candle a row, or the finest of the market's periods that fits the width. Where the
+            question names a period, the spec does too: <code>"mergeTo": "hour"</code>, or <code>minute</code>,
+            <code>fiveMinutes</code>, <code>fifteenMinutes</code>, <code>halfHour</code>, <code>fourHours</code>, <code>day</code>,
+            <code>week</code>, <code>month</code>, <code>quarter</code>, <code>year</code>. The chart does the merging, so the AI works out no highs or
+            lows, and <a href="exchart/candles#candles-within-the-day">the candles page</a> says where an hour starts.
+        </p>
+    </DocsSection>
+
     <DocsSection Title="A line a desk from one long table">
         <p>
             A query answers a long table: a row a month and desk, not a column a desk. <code>split</code> names the column

@@ -97,7 +97,7 @@ public static class ChartSpec
     internal static readonly string[] TriangleKeys = ["data", "a", "b", "c"];
     internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed", "down", "format"];
     internal static readonly string[] SeriesKeys =
-        ["id", "name", "kind", "data", "x", "y", "open", "high", "low", "close", "volume", "label", "panel", "stack", "total", "sum", "axis", "fromZero", "step", "colour", "size", "key", "edges", "tooltip", "interval", "xInterval", "format",
+        ["id", "name", "kind", "data", "x", "y", "open", "high", "low", "close", "volume", "mergeTo", "label", "panel", "stack", "total", "sum", "axis", "fromZero", "step", "colour", "size", "key", "edges", "tooltip", "interval", "xInterval", "format",
          "split", "line", "marker", "colourAs", "forecast", "pointLabels"];
     internal static readonly string[] ForecastKeys = ["column", "values", "meaning"];
     internal static readonly string[] PointLabelKeys = ["at", "text"];
@@ -120,6 +120,8 @@ public static class ChartSpec
     internal static readonly string[] ColourKeys = ["column", "scale", "centre", "title"];
     internal static readonly string[] SizeKeys = ["column", "title"];
     internal static readonly string[] IntervalKeys = ["lower", "upper", "meaning", "style"];
+    private static readonly Dictionary<string, CandlePeriod> CandlePeriods =
+        PriceRanges.Periods.Where(p => p != CandlePeriod.Row).ToDictionary(p => JsonNamingPolicy.CamelCase.ConvertName(p.ToString()));
     private static readonly string[] PriceColumns = ["open", "high", "low", "close", "volume"];
 
     private static readonly Dictionary<string, SeriesKind> Kinds = new(StringComparer.Ordinal)
@@ -357,6 +359,7 @@ public static class ChartSpec
                 "low": { "type": "string", "description": "A priceRange's low column." },
                 "close": { "type": "string", "description": "A priceRange's close column." },
                 "volume": { "type": "string", "description": "A priceRange's volume column, optional." },
+                "mergeTo": { "enum": ["minute", "fiveMinutes", "fifteenMinutes", "halfHour", "hour", "fourHours", "day", "week", "month", "quarter", "year"], "description": "A priceRange's candle period; else the finest that fits the width." },
                 "label": { "type": "string", "description": "A column naming each point, for its tooltip." },
                 "panel": { "type": "string", "description": "The panel it is drawn in; series naming the same panel share it." },
                 "stack": { "type": "string", "description": "An amount's stack, for quantities that add up: a panel's amounts naming the same one stand on top of one another, and their total is said under this name." },
@@ -1512,6 +1515,13 @@ public static class ChartSpec
                     : StepSide.Preceding,
                 Thinned = answer?.Thinned ?? [],
             };
+            if (s.TryGetProperty("mergeTo", out _))
+            {
+                var mergeTo = Choice(s, "mergeTo", path, CandlePeriods, "the period its candles stand for");
+                if (kind != SeriesKind.PriceRange)
+                    throw Refuse($"{path}.mergeTo", $"{path}.mergeTo is the period a priceRange's candles stand for, and kind \"{kindText}\" draws none.");
+                result = result with { MergeTo = mergeTo };
+            }
             var line = s.TryGetProperty("line", out _) ? Choice(s, "line", path, Appearance.LinePatterns.ToDictionary(p => p), "its line's pattern") : null;
             var drawnAsBars = kind is SeriesKind.Amount or SeriesKind.Change;
             if (line is not null && drawnAsBars)

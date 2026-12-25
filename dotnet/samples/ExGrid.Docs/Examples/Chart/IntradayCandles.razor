@@ -1,0 +1,44 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+
+<p>
+    <label>
+        Show
+        <select @bind="Days">
+            <option value="1">The last day</option>
+            <option value="5">Five days</option>
+            <option value="20">Twenty days</option>
+        </select>
+    </label>
+    <label>
+        Candles
+        <select @bind="Period">
+            <option value="">The finest that fit</option>
+            <option value="FifteenMinutes">15 minutes</option>
+            <option value="Hour">1 hour</option>
+            <option value="Day">1 day</option>
+        </select>
+    </label>
+</p>
+<ExChart Definition="_chart" Title="Index" Width="720" Height="420" Range="_range" OnRangeChanged="r => _range = r" />
+
+@code {
+    private int _days = 20;
+    private CandlePeriod? _period;
+    private ChartRange? _range;
+    private ChartDefinition _chart = IntradaySessions.Chart(null);
+
+    // The range and the period are the page's: the chart is handed both.
+    private int Days
+    {
+        get => _days;
+        set => _range = IntradaySessions.Last(_days = value);
+    }
+
+    private string Period
+    {
+        get => _period?.ToString() ?? "";
+        set => _chart = IntradaySessions.Chart(_period = value.Length == 0 ? null : Enum.Parse<CandlePeriod>(value));
+    }
+}

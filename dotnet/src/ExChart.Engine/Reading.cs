@@ -311,7 +311,7 @@ public static class ChartReadings
         var period = piece.Period;
         // The candles as drawn, over the range shown, so the tooltip reads what the plot draws.
         var candles = PriceRanges.Candles(s, scene.XFrom, scene.XTo, period);
-        var i = candles.FindIndex(c => period == CandlePeriod.Row ? c.From == x : PriceRanges.PeriodStart(c.From, period) == PriceRanges.PeriodStart(x, period));
+        var i = candles.FindIndex(c => period == CandlePeriod.Row ? c.From == x : PriceRanges.PeriodStart(s, c.From, period) == PriceRanges.PeriodStart(s, x, period));
         if (i < 0)
             return s.Bars.Any(b => b.X == x) ? Make(null, "(no value)", null) : Make(null, "no candle here", null);
         var c = candles[i];
