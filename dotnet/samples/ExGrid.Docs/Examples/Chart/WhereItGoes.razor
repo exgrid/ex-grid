@@ -1,0 +1,23 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+
+<div style="display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 8px">
+    <label><input type="checkbox" checked="@_ofDeals" @onchange="e => Show(e.Value is true)" /> A month's deals, by region, product and desk</label>
+</div>
+<ExChart Definition="_definition" Title="@(_ofDeals ? "Where the deals went" : "A bank's year")" Width="900" Height="480"
+         Selected="_selected" OnSelectionChanged="s => _selected = s" />
+<p class="docs-muted">@MoneyFlows.Say(_selected, _ofDeals)</p>
+
+@code {
+    private bool _ofDeals;
+    private ChartDefinition _definition = MoneyFlows.YearChart();
+    private ChartSelection _selected = ChartSelection.None;
+
+    private void Show(bool ofDeals)
+    {
+        _ofDeals = ofDeals;
+        _definition = ofDeals ? MoneyFlows.DealChart() : MoneyFlows.YearChart();
+        _selected = ChartSelection.None;
+    }
+}

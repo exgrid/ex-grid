@@ -45,6 +45,7 @@ public static class LatticeTables
         "desk-half-year" => DeskShapes.Table,
         "option-book" => OptionBook.Table,
         "holdings" => BookTree.Table,
+        "deals" => MoneyFlows.DealTable,
         "desk-risk" => DeskRisk.Table,
         "desk-exposure" => DeskTargets.Exposures,
         "desk-limits" => DeskTargets.Limits,
@@ -461,6 +462,20 @@ public static class LatticeTables
               "levels": [{ "column": "asset_class", "title": "Asset class" }, { "column": "market", "title": "Market" }],
               "y": "value", "format": "#,##0.0",
               "colour": { "column": "pnl", "scale": "diverging", "centre": 0, "title": "P&L", "adds": true } }
+          ]
+        }
+        """;
+
+    /// <summary>A month's deals, a row each, from the region through the product to the desk.</summary>
+    public const string SankeySpec = """
+        {
+          "version": 1,
+          "title": "Where the month's deals went, USD millions",
+          "axis": { "values": "labels" },
+          "series": [
+            { "id": "notional", "name": "Notional", "kind": "flow", "data": "deals",
+              "levels": [{ "column": "region", "title": "Region" }, { "column": "product", "title": "Product" }, { "column": "desk", "title": "Desk" }],
+              "y": "notional", "format": "#,##0" }
           ]
         }
         """;

@@ -26,7 +26,7 @@ import { indicatorOf, indicatorRecipes, type IndicatorRule } from '../src/indica
 import { marketDepthOf, type DepthRow } from '../src/market-depth';
 import { priceFormKinds, priceFormOf, type PriceFormKind, type PriceFormRule } from '../src/price-forms';
 import { cumulativeOf, rankingOf } from '../src/ranking';
-import { readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfMark, readingOfPart, readingOfSlice } from '../src/reading';
+import { readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfFlow, readingOfMark, readingOfPart, readingOfSlice } from '../src/reading';
 import { cellAt } from '../src/heat-map';
 import { sliceAt } from '../src/round';
 import { chartFigures, chartSummary } from '../src/summary';
@@ -336,6 +336,9 @@ export class ChartCase {
                 if (isObject(at) && at['part'] !== undefined) {
                     return readingOfPart(d, laid, whole(allow(at, 'at', ['part'])['part'], 'part'));
                 }
+                if (isObject(at) && at['flow'] !== undefined) {
+                    return readingOfFlow(d, laid, whole(allow(at, 'at', ['flow'])['flow'], 'flow'));
+                }
                 if (isObject(at) && at['mark'] !== undefined) {
                     return readingOfMark(d, laid, whole(allow(at, 'at', ['mark'])['mark'], 'mark'));
                 }
@@ -575,7 +578,7 @@ export class ChartCase {
     }
 
     #definition(given: Json | undefined): ChartDefinition {
-        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'panelHeights', 'round', 'heatMap', 'profiles', 'parts', 'firstKeys', 'whole', 'updates']);
+        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'panelHeights', 'round', 'heatMap', 'profiles', 'parts', 'flows', 'firstKeys', 'whole', 'updates']);
         const series = list(d['series'], 'series').map(s => this.#series(s));
         const definition = new ChartDefinition({
             axis: axis(d['axis']),
@@ -589,6 +592,7 @@ export class ChartCase {
             ...optionalPart('heatMap', optional(d, 'heatMap', heatMapOf)),
             ...optionalPart('profiles', optional(d, 'profiles', profilesDrawn)),
             ...optionalPart('parts', optional(d, 'parts', partsDrawn)),
+            ...optionalPart('flows', optional(d, 'flows', v => ({ ...optionalPart('title', optional(allow(v, 'flows', ['title']), 'title', t => string(t, 'title'))) }))),
             ...optionalPart('firstKeys', optional(d, 'firstKeys', v => list(v, 'firstKeys').map(appearanceKeys))),
             ...optionalPart('whole', optional(d, 'whole', v => this.#definition(v))),
             ...optionalPart('notes', optional(d, 'notes', v => list(v, 'notes').map(n => string(n, 'a note')))),
@@ -698,10 +702,10 @@ export class ChartCase {
         }
         const e = allow(given, 'a series', [
             'id', 'name', 'kind', 'step', 'held', 'axis', 'panel', 'keys', 'fromZero', 'interpolated', 'segments', 'forecasts', 'pointLabels', 'points', 'colourBy', 'sizeBy',
-            'details', 'edges', 'bars', 'distribution', 'spans', 'ends', 'target', 'mergeTo', 'inBoxes', 'interval', 'xInterval', 'thinned', 'sampler', 'format', 'formatCode', 'stack', 'share', 'profiles', 'parts',
+            'details', 'edges', 'bars', 'distribution', 'spans', 'ends', 'target', 'mergeTo', 'inBoxes', 'interval', 'xInterval', 'thinned', 'sampler', 'format', 'formatCode', 'stack', 'share', 'profiles', 'parts', 'flows',
         ]);
         const id = string(e['id'], 'a series\' id');
-        const kind = optional(e, 'kind', v => oneOf(v, ['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount', 'change', 'distribution', 'span', 'profile', 'part'], 'SeriesKind'));
+        const kind = optional(e, 'kind', v => oneOf(v, ['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount', 'change', 'distribution', 'span', 'profile', 'part', 'flow'], 'SeriesKind'));
         return {
             id,
             name: string(e['name'], 'a series\' name'),
@@ -748,6 +752,11 @@ export class ChartCase {
                 // A part by its names under its series, its value and its Row Key, which may be left out.
                 const [path, value, row] = list(p, 'a part');
                 return { path: list(path, 'a path').map(n => string(n, 'a name')), value: chartValue(value), ...(row === undefined ? {} : { row: rowKey(row) }) };
+            }))),
+            ...optionalPart('flows', optional(e, 'flows', v => list(v, 'flows').map(f => {
+                // A flow by the names it runs between, its value and its Row Key, which may be left out.
+                const [from, to, value, row] = list(f, 'a flow');
+                return { from: string(from, 'a name'), to: string(to, 'a name'), value: chartValue(value), ...(row === undefined ? {} : { row: rowKey(row) }) };
             }))),
             ...optionalPart('ends', optional(e, 'ends', v => {
                 const named = list(v, 'ends').map(end => string(end, 'an end'));

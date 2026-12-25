@@ -30,7 +30,9 @@ export type SeriesKind =
     /** One thing measured on several quantities, a value for each name of the axis: a line across their scales, or a dot in the plot of every two of them (ADR-0949). */
     | 'profile'
     /** A quantity that adds up, and its place in a tree of names: a rectangle or an arc as large as its value (ADR-0950). */
-    | 'part';
+    | 'part'
+    /** A quantity that adds up and goes from one place to another: a band as wide as its value (ADR-0951). */
+    | 'flow';
 
 /** What a point of a Change is in its walk (ADR-0751): a change; a total handed in, such as an opening or a closing value;
  * or a sum the chart adds up, whose point has no value. */
@@ -88,6 +90,24 @@ export interface ChartPart {
     /** Its value; `null` where it has none. */
     readonly value: ChartValue | null;
     /** Its Row Key, which a click and a selection carry; absent for one known by its place among the series' parts alone. */
+    readonly row?: unknown;
+}
+
+/** What the Flows of a chart are (ADR-0951). */
+export interface FlowDrawing {
+    /** What the values are, which the tooltip, the files and the summary say: `Notional (USD m)`. `Value` by default. */
+    readonly title?: string;
+}
+
+/** A Flow: a value that goes from one name of the chart's axis to another (ADR-0951). */
+export interface ChartFlow {
+    /** The name it comes from: a label of the axis, or, where two columns hold the same one, the label with its group, `Region / Japan`. */
+    readonly from: string;
+    /** The name it goes to. */
+    readonly to: string;
+    /** Its value; `null` where it has none. */
+    readonly value: ChartValue | null;
+    /** Its Row Key, which a click and a selection carry; absent for one known by its place among the series' flows alone. */
     readonly row?: unknown;
 }
 
@@ -637,6 +657,8 @@ export interface ChartSeriesOptions {
     readonly profiles?: readonly ChartProfile[];
     /** The Parts of a branch of the first level (ADR-0950); its points then stand at each one's place among them, from 0, and hold its value. */
     readonly parts?: readonly ChartPart[];
+    /** A Flow series' flows (ADR-0951); its points then stand at each one's place among them, from 0, and hold its value. */
+    readonly flows?: readonly ChartFlow[];
     /** What each bar of an Amount is read against (ADR-0909). */
     readonly target?: SeriesTarget;
     /** The vertical Interval (ADR-0303, ADR-0304). */
@@ -734,6 +756,8 @@ export interface ChartSeries {
     readonly profiles?: readonly ChartProfile[];
     /** The Parts of a branch of the first level, if it is one (ADR-0950). */
     readonly parts?: readonly ChartPart[];
+    /** A Flow series' flows, if it is one (ADR-0951). */
+    readonly flows?: readonly ChartFlow[];
     /** What each of its bars is read against, if anything (ADR-0909). */
     readonly target?: SeriesTarget;
     /** Its vertical Interval, if any. */

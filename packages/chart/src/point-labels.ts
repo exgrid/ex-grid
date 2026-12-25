@@ -32,6 +32,9 @@ export function pointLabelsRefusal(s: ChartSeries): string | undefined {
     if (s.kind === 'part') {
         return `'${s.name}' asks for Point Labels, but a Part's name and its value are written in it wherever they fit.`;
     }
+    if (s.kind === 'flow') {
+        return `'${s.name}' asks for Point Labels, but a Flow is read by pointing at it: the names it runs between and what they come to are written wherever they fit.`;
+    }
     if (s.kind === 'span') {
         return `'${s.name}' asks for Point Labels, but each of its spans has two values: the tooltip says both.`;
     }

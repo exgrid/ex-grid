@@ -13,6 +13,7 @@ import type { ChartMetrics, ChartView } from './metrics';
 import type { ChartAxis, ChartPart, ChartPoint, ChartSeries, ChartValue, DistributionBox, EventMark, PriceBar, ProfileColumn, SeriesInterval } from './model';
 import { defined, elementAt, unreachable } from './must';
 import { firstBy } from './numbers';
+import { flowsOf } from './flows';
 import { partsOf } from './parts';
 import { profileName } from './point-labels';
 import { hasOpen } from './price-ranges';
@@ -58,6 +59,9 @@ export function chartCsvLong(definition: ChartDefinition, metrics: ChartMetrics,
     }
     if (definition.parts !== undefined) {
         return bom + longParts(definition, metrics, view).map(row).join('');
+    }
+    if (definition.flows !== undefined) {
+        return bom + longFlows(definition, metrics, view).map(row).join('');
     }
     let csv = bom + row(named ? ['Series', 'Point', axisTitle(axis), 'Value', 'Kind', 'Method'] : ['Series', axisTitle(axis), 'Value', 'Kind', 'Method']);
     for (const [s, points] of shown(definition, metrics, view)) {
@@ -125,6 +129,9 @@ export function chartTable(definition: ChartDefinition, metrics: ChartMetrics, v
     }
     if (definition.parts !== undefined) {
         return partsTable(definition, metrics, view);
+    }
+    if (definition.flows !== undefined) {
+        return flowsTable(definition, metrics, view);
     }
     const all = shown(definition, metrics, view);
     const events = shownEvents(definition, metrics, view);
@@ -233,6 +240,19 @@ function longParts(definition: ChartDefinition, metrics: ChartMetrics, view: Cha
 }
 
 const visibleParts = ({ axis, series }: ChartDefinition, metrics: ChartMetrics, view: ChartView): readonly ChartSeries[] => frameOf(new ChartDefinition({ axis, series }), metrics, view).visible;
+
+// A flow a row, with the names it runs between, its series and its value (ADR-0951).
+const flowRows = (definition: ChartDefinition, metrics: ChartMetrics, view: ChartView): readonly string[][] =>
+    visibleParts(definition, metrics, view).flatMap(s => flowsOf(s).map(({ from, to, value }) => [from, to, s.name, text(value)]));
+
+const flowsTable = (definition: ChartDefinition, metrics: ChartMetrics, view: ChartView): ChartTable =>
+    frozenTable(['From', 'To', 'Series', defined(definition.flows, 'what the Flows are').title], flowRows(definition, metrics, view));
+
+// The same with what the value is beside it: a missing one is an empty Value.
+function longFlows(definition: ChartDefinition, metrics: ChartMetrics, view: ChartView): string[][] {
+    const { title } = defined(definition.flows, 'what the Flows are');
+    return [['From', 'To', 'Series', 'Quantity', 'Value', 'Kind'], ...flowRows(definition, metrics, view).map(([from = '', to = '', name = '', value = '']) => [from, to, name, title, value, 'flow'])];
+}
 
 /** The horizontal axis' title in the files and the summary: its own, or what its positions are. */
 export function axisTitle(axis: ChartAxis): string {

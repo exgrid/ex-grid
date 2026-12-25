@@ -1511,7 +1511,7 @@
       },
       "refused": {
         "path": "series[0].levels",
-        "message": "series[0].levels belongs to a part, which stands in a tree of names; a series of kind \"level\" does not."
+        "message": "series[0].levels belongs to a part, which stands in a tree of names, and to a flow, which runs through columns of them; a series of kind \"level\" does neither."
       }
     },
     {

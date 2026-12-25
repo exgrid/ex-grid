@@ -143,6 +143,11 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                     Allow(at, "at", "part");
                     return ChartReadings.OfPart(d, scene, part.GetInt32());
                 }
+                if (at.TryGetProperty("flow", out var flow))
+                {
+                    Allow(at, "at", "flow");
+                    return ChartReadings.OfFlow(d, scene, flow.GetInt32());
+                }
                 if (at.TryGetProperty("edge", out var edge))
                 {
                     Allow(at, "at", "edge");
@@ -375,7 +380,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
     {
         if (e.ValueKind == JsonValueKind.String)
             e = file.GetProperty("definitions").GetProperty(e.GetString()!);
-        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "panelHeights", "round", "heatMap", "profiles", "parts", "firstKeys", "whole", "updates");
+        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "panelHeights", "round", "heatMap", "profiles", "parts", "flows", "firstKeys", "whole", "updates");
         var definition = new ChartDefinition(Axis(e.GetProperty("axis")), e.GetProperty("series").EnumerateArray().Select(Series).ToList(),
             e.TryGetProperty("notes", out var notes) ? notes.EnumerateArray().Select(n => n.GetString()!).ToList() : null);
         if (e.TryGetProperty("referenceLines", out var lines))
@@ -402,6 +407,11 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             definition = definition with { Profiles = Profiles(profiles) };
         if (e.TryGetProperty("parts", out var parts))
             definition = definition with { Parts = PartsDrawn(parts) };
+        if (e.TryGetProperty("flows", out var flows))
+        {
+            Allow(flows, "flows", "title");
+            definition = definition with { Flows = flows.TryGetProperty("title", out var what) ? new FlowDrawing { Title = what.GetString()! } : new FlowDrawing() };
+        }
         if (e.TryGetProperty("stackLabels", out var totals))
             definition = definition with { StackLabels = Labels(totals) };
         if (e.TryGetProperty("panelHeights", out var heights))
@@ -751,7 +761,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             return Fitted(fitted).Series(e.GetProperty("id").GetString()!, e.GetProperty("name").GetString()!);
         }
         Allow(e, "a series", "id", "name", "kind", "step", "held", "axis", "panel", "keys", "fromZero", "interpolated", "segments", "forecasts", "pointLabels", "points", "colourBy", "sizeBy",
-            "details", "edges", "bars", "distribution", "spans", "ends", "target", "mergeTo", "inBoxes", "interval", "xInterval", "thinned", "sampler", "format", "formatCode", "stack", "share", "profiles", "parts");
+            "details", "edges", "bars", "distribution", "spans", "ends", "target", "mergeTo", "inBoxes", "interval", "xInterval", "thinned", "sampler", "format", "formatCode", "stack", "share", "profiles", "parts", "flows");
         var id = e.GetProperty("id").GetString()!;
         // A series that leaves out its kind declares none, which the definition refuses (ADR-0253).
         var s = new ChartSeries { Id = id, Name = e.GetProperty("name").GetString()!, Kind = e.TryGetProperty("kind", out var kind) ? Enum<SeriesKind>(kind) : SeriesKind.Undeclared };
@@ -821,6 +831,9 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         // A part by its names under its series, its value and its Row Key, which may be left out (ADR-0950).
         if (e.TryGetProperty("parts", out var parts))
             s = s with { Parts = parts.EnumerateArray().Select(p => new ChartPart(p[0].EnumerateArray().Select(n => n.GetString()!).ToArray(), Value(p[1]), p.GetArrayLength() > 2 ? Key(p[2]) : null)).ToArray() };
+        // A flow by the names it runs between, its value and its Row Key, which may be left out (ADR-0951).
+        if (e.TryGetProperty("flows", out var flows))
+            s = s with { Flows = flows.EnumerateArray().Select(f => new ChartFlow(f[0].GetString()!, f[1].GetString()!, Value(f[2]), f.GetArrayLength() > 3 ? Key(f[3]) : null)).ToArray() };
         // A row by its name, its values and its Row Key, a name or a key left out being null (ADR-0949).
         if (e.TryGetProperty("profiles", out var rows))
             s = s with { Profiles = rows.EnumerateArray().Select(p => new ChartProfile(Values(p[1]), p[0].GetString(), p.GetArrayLength() > 2 ? Key(p[2]) : null)).ToArray() };

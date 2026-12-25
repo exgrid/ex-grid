@@ -63,3 +63,5 @@ A heat map's columns are positions, and could show the one read elsewhere.
 
 *Note of 2026-12-25, [ADR-0950](./0950-a-part-stands-in-a-tree-of-names-and-is-read-by-its-area-or-its-angle.md):* a Board's `sync` refuses the parts of a whole and rows read on several columns ([ADR-0949](./0949-a-row-read-on-several-columns-is-a-line-across-their-scales-or-a-dot-in-every-pair-of-them.md)) as it
 refuses circles: none of the three is read along an axis.
+
+*Note of 2026-12-25, [ADR-0951](./0951-a-flow-runs-from-one-node-to-another-as-wide-as-its-value.md):* a Board's `sync` refuses flows between names as well, which are read along no axis.

@@ -105,3 +105,5 @@ says what was left out ([ADR-0945](0945-a-vertical-axis-may-leave-a-stretch-out-
 one another.
 
 *Note of 2026-12-25, [ADR-0950](./0950-a-part-stands-in-a-tree-of-names-and-is-read-by-its-area-or-its-angle.md):* a series of the kind `part` names `levels`, one column or more, in place of `x`, and `"parts": "sunburst"` at the top of the spec draws rings where a treemap is drawn without it. Its `colour` may say `"adds": true`, where rows are added up into one part.
+
+*Note of 2026-12-25, [ADR-0951](./0951-a-flow-runs-from-one-node-to-another-as-wide-as-its-value.md):* a series of the kind `flow` names the columns it runs `from` and `to` in place of `x`, or in `levels`, two or more, those each row runs through. `"flows": "sankey"` at the top of the spec says the form, which is the only one so far.

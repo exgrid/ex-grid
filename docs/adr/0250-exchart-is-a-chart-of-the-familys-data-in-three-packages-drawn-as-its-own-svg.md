@@ -85,3 +85,5 @@ what was found; no file of it is moved into `src/`. It has no tests, renders its
 Consumer computes and may draw as a Heat Map.
 
 *Note of 2026-12-25, [ADR-0950](./0950-a-part-stands-in-a-tree-of-names-and-is-read-by-its-area-or-its-angle.md):* parts of a whole in a tree of names, as a treemap or as a sunburst, joined the first version's kinds. The chart adds a branch's parts up, exactly, as it does a Stack's; it takes no mean of their colours, which is a figure by a method.
+
+*Note of 2026-12-25, [ADR-0951](./0951-a-flow-runs-from-one-node-to-another-as-wide-as-its-value.md):* flows from one name to another, as a Sankey diagram, joined the first version's kinds. The chart adds up what comes into a name and what goes out of it, exactly, and says where the two differ; it draws no difference as a flow of its own.

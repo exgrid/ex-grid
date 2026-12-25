@@ -740,6 +740,24 @@ public class ScriptChartTests : BunitContext
         Assert.Equal(JsonValueKind.Null, line.GetProperty("series")[0].GetProperty("profiles").ValueKind);
     }
 
+    [Fact] // ADR-0951: Flows cross as the names they run between, a value and a Row Key, and with what their values are
+    public void Flows_reach_the_browser_half_as_the_names_they_run_between()
+    {
+        var chart = new ChartDefinition(ChartAxis.Categories(["Fees", "Revenue", "Costs"]), [ChartSeries.Between("f", "Income", [new("Fees", "Revenue", 60.5m, "t1"), new("Revenue", "Costs", null)])])
+        {
+            Flows = new FlowDrawing { Title = "USD m" },
+        };
+        var sent = Parsed(ChartWire.Definition(chart).Json);
+        var series = sent.GetProperty("series")[0];
+        Assert.Equal("flow", series.GetProperty("kind").GetString());
+        Assert.Equal("""[["Fees","Revenue",60.5,"t1"],["Revenue","Costs",null,null]]""", series.GetProperty("flows").GetRawText());
+        Assert.Equal(0, series.GetProperty("x").GetArrayLength());
+        Assert.Equal("""{"title":"USD m"}""", sent.GetProperty("flows").GetRawText());
+        var line = Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Categories(["x"]), [ChartSeries.Of("a", "A", SeriesKind.Amount, [P(0, 1)])])).Json);
+        Assert.Equal(JsonValueKind.Null, line.GetProperty("flows").ValueKind);
+        Assert.Equal(JsonValueKind.Null, line.GetProperty("series")[0].GetProperty("flows").ValueKind);
+    }
+
     [Fact] // ADR-0950: Parts cross as their names under the series, a value and a Row Key, in a member of their own beside a Change's parts, and with how they are drawn
     public void Parts_reach_the_browser_half_as_their_names_and_their_values()
     {

@@ -171,6 +171,10 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         description: 'Sixty trades on five measures at once, each a line across a scale for every measure or a dot in a scatter of every two, narrowed by a drag along one scale and then another, those left said under the chart (ADR-0949).',
     },
     {
+        route: 'chart-flows', title: 'From one name to another', group: 'ExChart',
+        description: 'A bank\'s year from its income to what is kept of it, and notional from region through product to desk, as bands each as wide as its value, with the flows chosen by a click on one of them or on a name they meet said under the chart.',
+    },
+    {
         route: 'chart-parts', title: 'Parts of a whole within one another', group: 'ExChart',
         description: 'A book\'s exposure by desk, product and holding, as rectangles within rectangles or as rings, in the desks\' colours or the day\'s P&L, with the holdings chosen by a click on one of them or on what they are in said under the chart.',
     },

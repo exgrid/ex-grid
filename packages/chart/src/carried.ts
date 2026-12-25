@@ -3,7 +3,7 @@
 import type { ChartDefinition } from './definition';
 import { elementAt } from './must';
 import { namePlace, placeAt, placeNamed } from './places';
-import { pixelAt, positionAt, valueAt, yOf, type ChartScene } from './scene';
+import { isOfPieces, pixelAt, positionAt, valueAt, yOf, type ChartScene } from './scene';
 
 /** A chart and how it is drawn. */
 export interface Drawn {
@@ -31,7 +31,7 @@ export function carriedIndex(from: Drawn, to: Drawn, { x, y, panel }: PressedAt,
 }
 
 // Whether a place there is of one series, and not a position of them all.
-const isOneSeries = (scene: ChartScene): boolean => scene.round !== null || scene.heatMap !== null || scene.parts !== null || scene.scatter;
+const isOneSeries = (scene: ChartScene): boolean => scene.round !== null || scene.heatMap !== null || isOfPieces(scene) || scene.scatter;
 
 /**
  * The place in the next drawing of what stood at a place, by its position and its value; `null` where the position is no longer shown. One no more than

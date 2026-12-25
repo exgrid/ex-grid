@@ -29,9 +29,9 @@ public static partial class ChartCsv
     public static string Long(ChartDefinition definition, ChartMetrics metrics, ChartView? view = null, bool sanitizeFormulas = false)
     {
         var sb = new StringBuilder(Bom);
-        if (definition.Profiles is not null || definition.Parts is not null)
+        if (definition.Profiles is not null || definition.Parts is not null || definition.Flows is not null)
         {
-            foreach (var row in definition.Parts is { } tree ? LongParts(definition, tree, metrics, view) : LongRows(definition, metrics, view))
+            foreach (var row in definition.Parts is { } tree ? LongParts(definition, tree, metrics, view) : definition.Flows is { } flows ? LongFlows(definition, flows, metrics, view) : LongRows(definition, metrics, view))
                 Row(sb, row, sanitizeFormulas);
             return sb.ToString();
         }
@@ -118,6 +118,8 @@ public static partial class ChartCsv
             return RowsTable(definition, drawing, metrics, view);
         if (definition.Parts is { } tree)
             return PartsTable(definition, tree, metrics, view);
+        if (definition.Flows is { } flows)
+            return new ChartTable(["From", "To", "Series", flows.Title], FlowRows(definition, metrics, view).Select(f => (IReadOnlyList<string>)[f.From, f.To, f.Series, f.Value]).ToList());
         var shown = Shown(definition, metrics, view ?? ChartView.All);
         var events = ShownEvents(definition, metrics, view ?? ChartView.All);
         // A scatter's points share positions across, so its table is a row per point, never a column
@@ -175,6 +177,14 @@ public static partial class ChartCsv
             visible.SelectMany(s => Profiles.Of(s).Select((p, i) => (IReadOnlyList<string>)[s.Name, PointLabelling.RowName(s, s.Points[i]), .. p.Values.Select((v, c) => Held(drawing.Columns[c], v)),
                 .. colours.Select(title => s.ColourBy is { } c && c.Title == title ? c.Values[i]?.ToInvariantString() ?? "" : "")])).ToList());
     }
+
+    // A flow a row, with the names it runs between, its series and its value (ADR-0951).
+    private static IEnumerable<(string From, string To, string Series, string Value)> FlowRows(ChartDefinition d, ChartMetrics metrics, ChartView? view) =>
+        ChartScene.Frame(d, metrics, view ?? ChartView.All).Visible.SelectMany(s => Flows.Of(s).Select(f => (f.From, f.To, s.Name, f.Value?.ToInvariantString() ?? "")));
+
+    // The same with what the value is beside it: a missing one is an empty Value.
+    private static IEnumerable<IReadOnlyList<string>> LongFlows(ChartDefinition d, FlowDrawing drawing, ChartMetrics metrics, ChartView? view) =>
+        FlowRows(d, metrics, view).Select(f => (IReadOnlyList<string>)[f.From, f.To, f.Series, drawing.Title, f.Value, "flow"]).Prepend(["From", "To", "Series", "Quantity", "Value", "Kind"]);
 
     // The names of a part at every level, an empty one where it ends early (ADR-0950).
     private static IEnumerable<string> NamesAt(ChartDefinition d, ChartSeries s, ChartPart part) =>

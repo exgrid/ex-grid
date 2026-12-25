@@ -9,7 +9,7 @@ import type { ChartAxis } from './model';
 import { defined, elementAt } from './must';
 import { lowerBound } from './numbers';
 import { placesTaken, Slots } from './price-boxes';
-import { axisOf, type ChartScene, type VerticalAxis } from './scene';
+import { axisOf, isOfPieces, type ChartScene, type VerticalAxis } from './scene';
 
 /** A stretch of an axis: a window, in the terms the axis is drawn evenly in, or a range, in its own values. */
 export interface Stretch {
@@ -299,11 +299,11 @@ function freely(ends: Stretch, logarithmic: boolean, clock: ChartAxis['clock'] |
 const byNumber = (a: number, b: number): number => a - b;
 
 /**
- * What a chart is zoomed along, from its scene laid out whole, or `null` where there is nothing to zoom: circles have no axis, columns are read together, and Parts stand along none. `seen` is how far the chart
+ * What a chart is zoomed along, from its scene laid out whole, or `null` where there is nothing to zoom: circles have no axis, columns are read together, and Parts and Flows stand along none. `seen` is how far the chart
  * was seen to reach before it was narrowed, which a definition read again for the range alone does not say (ADR-0344).
  */
 export function zoomAxesOf(definition: ChartDefinition, view: ChartView, whole: ChartScene, seen: Stretch | null): ZoomAxes | null {
-    if (whole.round !== null || whole.profiles !== null || whole.parts !== null || whole.panels.length === 0) {
+    if (whole.round !== null || whole.profiles !== null || isOfPieces(whole) || whole.panels.length === 0) {
         return null;
     }
     const axis = axisOf(definition, view);

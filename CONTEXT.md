@@ -59,10 +59,10 @@ _Avoid_: chart panel (a chart's panels are parts of one chart), chart window, fl
 **Series Kind**:
 What a series' numbers are — a **Level** at an instant, a **Rate over an interval**, an **Amount
 per period**, an **Amount**, a **Change**, a **Price Range**, a **Distribution**, a **Span**, an **Observation** (one thing measured on
-two quantities, a scatter's point), a **Profile** (one thing measured on several), or a **Part** (a quantity that adds up, in a tree of names) — declared by the Consumer for every series, and what decides how it is
+two quantities, a scatter's point), a **Profile** (one thing measured on several), a **Part** (a quantity that adds up, in a tree of names), or a **Flow** (one that goes from a name to another) — declared by the Consumer for every series, and what decides how it is
 drawn: a line only for a Level, a step for a Rate or an Amount per period, a bar from zero for an Amount and
 one from where the last ended for a Change, a candle for a Price Range, a box for a Distribution, a range or a pair for a Span, an unjoined marker for an Observation, a line
-across the scales of its quantities or a dot in a plot of every two for a Profile, a rectangle or an arc as large as its value for a Part
+across the scales of its quantities or a dot in a plot of every two for a Profile, a rectangle or an arc as large as its value for a Part, a band as wide as its value for a Flow
 ([ADR-0253](./docs/adr/0253-every-series-declares-its-series-kind-and-its-drawing-follows.md),
 [ADR-0290](./docs/adr/0290-a-scatter-is-a-series-of-observations-each-a-row.md)).
 _Avoid_: chart type (a series kind is the data's, not the drawing's), series type
@@ -192,6 +192,13 @@ class, desk and issuer. The chart's axis names the **levels**, outermost first; 
 sum of its parts. Drawn as a **treemap**, rectangles within rectangles, or as a **sunburst**, a ring a level
 ([ADR-0950](./docs/adr/0950-a-part-stands-in-a-tree-of-names-and-is-read-by-its-area-or-its-angle.md)).
 _Avoid_: leaf, node in the API (a node is a tree or network chart's, with a position), segment (a stretch of a line), slice (a pie's), Stack (parts at one position of an axis)
+
+**Flow**:
+A Series Kind whose value is a quantity that adds up and goes from one place to another: revenue into costs, notional from a region to a desk. The places are the
+names of the chart's axis, its **Nodes**, which stand in **columns**: one after the last that flows into it, or the axis' groups. What comes into a Node and what goes
+out of it are two sums, and may differ. Drawn as a **Sankey diagram**, a band as wide as its value
+([ADR-0951](./docs/adr/0951-a-flow-runs-from-one-node-to-another-as-wide-as-its-value.md)).
+_Avoid_: sankey in the API (a kind is the data's, not the drawing's), link (two views of a Board), edge (a tree or network chart's, which has no value), cash flow (an Amount on its date)
 
 **Held Level**:
 A Level whose value stays as it is from one point to the next, until the next one or since the one before, and changes at once: a policy rate, a

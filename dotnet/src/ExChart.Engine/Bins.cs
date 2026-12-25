@@ -139,6 +139,7 @@ public sealed class Bins
         SeriesKind.Span => "a Span",
         SeriesKind.Profile => "a Profile",
         SeriesKind.Part => "a Part",
+        SeriesKind.Flow => "a Flow",
         _ => null,
     };
 

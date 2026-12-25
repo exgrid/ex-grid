@@ -1,0 +1,1943 @@
+{
+  "about": "A Chart Spec of flows between names (ADR-0951): the columns that hold where each runs from and to, or all the names a row runs through, rows added up into one flow, the rows a selected one adds up, and what is refused, each in the data's words.",
+  "kind": "chart",
+  "tables": {
+    "statement": {
+      "id": [
+        "l1",
+        "l2",
+        "l3",
+        "l4",
+        "l5",
+        "l6"
+      ],
+      "group": [
+        "Income",
+        "Income",
+        "Costs",
+        "Costs",
+        "Costs",
+        "Profit"
+      ],
+      "from": [
+        "Fees",
+        "Trading",
+        "Revenue",
+        "Revenue",
+        "Costs",
+        "Revenue"
+      ],
+      "to": [
+        "Revenue",
+        "Revenue",
+        "Costs",
+        "Costs",
+        "Staff",
+        "Profit"
+      ],
+      "amount": [
+        60,
+        40,
+        50,
+        20,
+        70,
+        30
+      ],
+      "plan": [
+        55,
+        null,
+        45,
+        null,
+        70,
+        20
+      ],
+      "rank": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    "trades": {
+      "id": [
+        "t1",
+        "t2",
+        "t3",
+        "t4",
+        "t5",
+        "t6"
+      ],
+      "region": [
+        "Japan",
+        "Japan",
+        "Europe",
+        "Europe",
+        "Japan",
+        null
+      ],
+      "product": [
+        "Swaps",
+        "Swaps",
+        "Swaps",
+        "Bonds",
+        "Bonds",
+        "Bonds"
+      ],
+      "desk": [
+        "Japan",
+        "Japan",
+        "London",
+        "London",
+        "London",
+        "Japan"
+      ],
+      "ccy": [
+        "JPY",
+        "USD",
+        "EUR",
+        "EUR",
+        "JPY",
+        "JPY"
+      ],
+      "notional": [
+        100,
+        50,
+        80,
+        40,
+        30,
+        10
+      ],
+      "risk": [
+        1,
+        null,
+        3,
+        4,
+        5,
+        6
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "ADR-0951: a row is a flow from the name in one column to the name in another, and rows between the same two are added up",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Amount",
+            "kind": "flow",
+            "data": "statement",
+            "from": "from",
+            "to": "to",
+            "y": "amount"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "Fees",
+            "Revenue",
+            "Trading",
+            "Costs",
+            "Staff",
+            "Profit"
+          ]
+        },
+        {
+          "at": "definition.axis.groups",
+          "is": []
+        },
+        {
+          "at": "definition.flows.title",
+          "is": "Amount"
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            "s"
+          ],
+          "map": "id"
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            "Amount"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            "flow"
+          ],
+          "map": "kind"
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            [
+              {
+                "from": "Fees",
+                "to": "Revenue",
+                "value": 60
+              },
+              {
+                "from": "Trading",
+                "to": "Revenue",
+                "value": 40
+              },
+              {
+                "from": "Revenue",
+                "to": "Costs",
+                "value": 70
+              },
+              {
+                "from": "Costs",
+                "to": "Staff",
+                "value": 70
+              },
+              {
+                "from": "Revenue",
+                "to": "Profit",
+                "value": 30
+              }
+            ]
+          ],
+          "map": "flows"
+        },
+        {
+          "at": "remarks",
+          "is": [
+            "Amount: 6 rows are added up into 5 flows."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: split has a series and a colour for each of its values",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Amount",
+            "kind": "flow",
+            "data": "statement",
+            "from": "from",
+            "to": "to",
+            "y": "amount",
+            "split": "group"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "is": [
+            "s/Income",
+            "s/Costs",
+            "s/Profit"
+          ],
+          "map": "id"
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            "Income",
+            "Costs",
+            "Profit"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            [
+              {
+                "from": "Fees",
+                "to": "Revenue",
+                "value": 60
+              },
+              {
+                "from": "Trading",
+                "to": "Revenue",
+                "value": 40
+              }
+            ],
+            [
+              {
+                "from": "Revenue",
+                "to": "Costs",
+                "value": 70
+              },
+              {
+                "from": "Costs",
+                "to": "Staff",
+                "value": 70
+              }
+            ],
+            [
+              {
+                "from": "Revenue",
+                "to": "Profit",
+                "value": 30
+              }
+            ]
+          ],
+          "map": "flows"
+        },
+        {
+          "at": "remarks",
+          "is": [
+            "Amount: 6 rows are added up into 5 flows."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: rows of two series between the same two names are two flows",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Amount",
+            "kind": "flow",
+            "data": "statement",
+            "from": "from",
+            "to": "to",
+            "y": "amount",
+            "split": "rank"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "is": [
+            [
+              {
+                "from": "Fees",
+                "to": "Revenue",
+                "value": 60
+              }
+            ],
+            [
+              {
+                "from": "Trading",
+                "to": "Revenue",
+                "value": 40
+              }
+            ],
+            [
+              {
+                "from": "Revenue",
+                "to": "Costs",
+                "value": 50
+              }
+            ],
+            [
+              {
+                "from": "Revenue",
+                "to": "Costs",
+                "value": 20
+              }
+            ],
+            [
+              {
+                "from": "Costs",
+                "to": "Staff",
+                "value": 70
+              }
+            ],
+            [
+              {
+                "from": "Revenue",
+                "to": "Profit",
+                "value": 30
+              }
+            ]
+          ],
+          "map": "flows"
+        },
+        {
+          "at": "remarks",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: a row runs through a name in each of its levels, which are the columns, and the first level's names are the series",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "Notional",
+            "kind": "flow",
+            "data": "trades",
+            "levels": [
+              "region",
+              "product",
+              "desk"
+            ],
+            "y": "notional"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.labels",
+          "is": [
+            "Japan",
+            "Europe",
+            "(blank)",
+            "Swaps",
+            "Bonds",
+            "Japan",
+            "London"
+          ]
+        },
+        {
+          "at": "definition.axis.groups",
+          "is": [
+            [
+              "region"
+            ],
+            [
+              "region"
+            ],
+            [
+              "region"
+            ],
+            [
+              "product"
+            ],
+            [
+              "product"
+            ],
+            [
+              "desk"
+            ],
+            [
+              "desk"
+            ]
+          ]
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            "Japan",
+            "Europe",
+            "(blank)"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            [
+              {
+                "from": "region / Japan",
+                "to": "Swaps",
+                "value": 150
+              },
+              {
+                "from": "region / Japan",
+                "to": "Bonds",
+                "value": 30
+              },
+              {
+                "from": "Swaps",
+                "to": "desk / Japan",
+                "value": 150
+              },
+              {
+                "from": "Bonds",
+                "to": "London",
+                "value": 30
+              }
+            ],
+            [
+              {
+                "from": "Europe",
+                "to": "Swaps",
+                "value": 80
+              },
+              {
+                "from": "Europe",
+                "to": "Bonds",
+                "value": 40
+              },
+              {
+                "from": "Swaps",
+                "to": "London",
+                "value": 80
+              },
+              {
+                "from": "Bonds",
+                "to": "London",
+                "value": 40
+              }
+            ],
+            [
+              {
+                "from": "(blank)",
+                "to": "Bonds",
+                "value": 10
+              },
+              {
+                "from": "Bonds",
+                "to": "desk / Japan",
+                "value": 10
+              }
+            ]
+          ],
+          "map": "flows"
+        },
+        {
+          "at": "remarks",
+          "is": [
+            "Notional: 6 rows, each through region, product and desk, are added up into 10 flows."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: a level has a title, and split another column",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "Notional",
+            "kind": "flow",
+            "data": "trades",
+            "levels": [
+              {
+                "column": "region",
+                "title": "Region"
+              },
+              {
+                "column": "desk",
+                "title": "Desk"
+              }
+            ],
+            "y": "notional",
+            "split": "ccy"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.groups",
+          "is": [
+            [
+              "Region"
+            ],
+            [
+              "Region"
+            ],
+            [
+              "Region"
+            ],
+            [
+              "Desk"
+            ],
+            [
+              "Desk"
+            ]
+          ]
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            "JPY",
+            "USD",
+            "EUR"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            [
+              {
+                "from": "Region / Japan",
+                "to": "Desk / Japan",
+                "value": 100
+              },
+              {
+                "from": "Region / Japan",
+                "to": "London",
+                "value": 30
+              },
+              {
+                "from": "(blank)",
+                "to": "Desk / Japan",
+                "value": 10
+              }
+            ],
+            [
+              {
+                "from": "Region / Japan",
+                "to": "Desk / Japan",
+                "value": 50
+              }
+            ],
+            [
+              {
+                "from": "Europe",
+                "to": "London",
+                "value": 120
+              }
+            ]
+          ],
+          "map": "flows"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: a flow of a row without a value has none, and the reader is told",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Amount",
+            "kind": "flow",
+            "data": "statement",
+            "from": "from",
+            "to": "to",
+            "y": "plan"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "is": [
+            [
+              {
+                "from": "Fees",
+                "to": "Revenue",
+                "value": 55
+              },
+              {
+                "from": "Trading",
+                "to": "Revenue",
+                "value": null
+              },
+              {
+                "from": "Revenue",
+                "to": "Costs",
+                "value": null
+              },
+              {
+                "from": "Costs",
+                "to": "Staff",
+                "value": 70
+              },
+              {
+                "from": "Revenue",
+                "to": "Profit",
+                "value": 20
+              }
+            ]
+          ],
+          "map": "flows"
+        },
+        {
+          "at": "remarks",
+          "is": [
+            "Amount: 6 rows are added up into 5 flows.",
+            "Amount: 1 of 5 flows has no value, a row under it having none in \"plan\"."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: a key names each flow's row, and a flow of several rows has none",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Amount",
+            "kind": "flow",
+            "data": "statement",
+            "from": "from",
+            "to": "to",
+            "y": "amount",
+            "key": "id"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series",
+          "is": [
+            [
+              {
+                "from": "Fees",
+                "to": "Revenue",
+                "value": 60,
+                "row": "l1"
+              },
+              {
+                "from": "Trading",
+                "to": "Revenue",
+                "value": 40,
+                "row": "l2"
+              },
+              {
+                "from": "Revenue",
+                "to": "Costs",
+                "value": 70
+              },
+              {
+                "from": "Costs",
+                "to": "Staff",
+                "value": 70,
+                "row": "l5"
+              },
+              {
+                "from": "Revenue",
+                "to": "Profit",
+                "value": 30,
+                "row": "l6"
+              }
+            ]
+          ],
+          "map": "flows"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: a format writes the values",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Amount",
+            "kind": "flow",
+            "data": "statement",
+            "from": "from",
+            "to": "to",
+            "y": "amount",
+            "format": "#,##0"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.series.0.formatCode",
+          "is": "#,##0"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: sankey is said by its name",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Amount",
+            "kind": "flow",
+            "data": "statement",
+            "from": "from",
+            "to": "to",
+            "y": "amount"
+          }
+        ],
+        "flows": "sankey"
+      },
+      "expect": [
+        {
+          "at": "definition.flows.title",
+          "is": "Amount"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: the rows of a selected flow are all it adds up, by its place or by its key",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Amount",
+            "kind": "flow",
+            "data": "statement",
+            "from": "from",
+            "to": "to",
+            "y": "amount",
+            "split": "group",
+            "key": "id"
+          }
+        ]
+      },
+      "points": [
+        {
+          "seriesId": "s/Income",
+          "position": 1
+        },
+        {
+          "seriesId": "s/Income",
+          "position": 0,
+          "row": "l1"
+        },
+        {
+          "seriesId": "s/Costs",
+          "position": 0
+        },
+        {
+          "seriesId": "s/Profit",
+          "position": 7
+        }
+      ],
+      "expect": [
+        {
+          "at": "rows.0",
+          "is": {
+            "data": "statement",
+            "rows": [
+              1
+            ]
+          }
+        },
+        {
+          "at": "rows.1",
+          "is": {
+            "data": "statement",
+            "rows": [
+              0
+            ]
+          }
+        },
+        {
+          "at": "rows.2",
+          "is": {
+            "data": "statement",
+            "rows": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "at": "rows.3",
+          "is": {
+            "data": "statement",
+            "rows": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: and those of a flow through levels are every row that runs through it",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "Notional",
+            "kind": "flow",
+            "data": "trades",
+            "levels": [
+              "region",
+              "product",
+              "desk"
+            ],
+            "y": "notional"
+          }
+        ]
+      },
+      "points": [
+        {
+          "seriesId": "n/Japan",
+          "position": 0
+        },
+        {
+          "seriesId": "n/Japan",
+          "position": 2
+        },
+        {
+          "seriesId": "n/(blank)",
+          "position": 1
+        }
+      ],
+      "expect": [
+        {
+          "at": "rows.0",
+          "is": {
+            "data": "trades",
+            "rows": [
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "at": "rows.1",
+          "is": {
+            "data": "trades",
+            "rows": [
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "at": "rows.2",
+          "is": {
+            "data": "trades",
+            "rows": [
+              5
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: a table with no rows is a chart of no flows",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "Notional",
+            "kind": "flow",
+            "data": "trades",
+            "levels": [
+              "region",
+              "product",
+              "desk"
+            ],
+            "y": "notional"
+          }
+        ]
+      },
+      "tables": {
+        "trades": {
+          "id": [],
+          "region": [],
+          "product": [],
+          "desk": [],
+          "ccy": [],
+          "notional": [],
+          "risk": []
+        }
+      },
+      "expect": [
+        {
+          "at": "definition.axis.labels",
+          "is": []
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            "Notional"
+          ],
+          "map": "name"
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            []
+          ],
+          "map": "flows"
+        },
+        {
+          "at": "answer.text",
+          "is": "Sankey diagram. Notional: no flows. No value is missing. There are no flows."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: the AI is told how many flows run between how many names, where they begin and end, and the largest",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Amount",
+            "kind": "flow",
+            "data": "statement",
+            "from": "from",
+            "to": "to",
+            "y": "amount",
+            "split": "group"
+          }
+        ],
+        "title": "The year"
+      },
+      "expect": [
+        {
+          "at": "answer.text",
+          "is": "The year. Sankey diagram. Amount: 5 flows between 6 names, in 4 columns. It begins at Fees 60, Trading 40. It ends at Staff 70, Profit 30. The largest flow is Revenue → Costs, 70. Laid out at 800 by 400 pixels, where every name is written beside its bar. No value is missing. Amount: 6 rows are added up into 5 flows."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: and the columns, and what is not drawn",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "Notional",
+            "kind": "flow",
+            "data": "trades",
+            "levels": [
+              "region",
+              "product",
+              "desk"
+            ],
+            "y": "risk"
+          }
+        ],
+        "title": "The book"
+      },
+      "expect": [
+        {
+          "at": "answer.text",
+          "is": "The book. Sankey diagram. Notional: 10 flows between 7 names, in 3 columns: region, product, desk. It begins at Europe 7, (blank) 6, region / Japan without a total. It ends at London 12, desk / Japan without a total. The largest flow is (blank) → Bonds, 6. Laid out at 800 by 400 pixels, where every name is written beside its bar. Notional: 6 rows, each through region, product and desk, are added up into 10 flows. Notional: 2 of 10 flows have no value, a row under each having none in \"risk\". 2 flows have no value and are not drawn: a name they meet has no total."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: a note stands under the chart",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Amount",
+            "kind": "flow",
+            "data": "statement",
+            "from": "from",
+            "to": "to",
+            "y": "amount"
+          }
+        ],
+        "notes": [
+          "As of June."
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.notes",
+          "is": [
+            "As of June.",
+            "Amount: 6 rows are added up into 5 flows."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0951: a flow comes from somewhere",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Amount",
+            "kind": "flow",
+            "data": "statement",
+            "to": "to",
+            "y": "amount"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].from",
+        "message": "series[0].from is missing: the column it is read from."
+      }
+    },
+    {
+      "name": "ADR-0951: and goes somewhere",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Amount",
+            "kind": "flow",
+            "data": "statement",
+            "from": "from",
+            "y": "amount"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].to",
+        "message": "series[0].to is missing: the column it is read from."
+      }
+    },
+    {
+      "name": "ADR-0951: or runs through levels",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Amount",
+            "kind": "flow",
+            "data": "statement",
+            "y": "amount"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].from",
+        "message": "series[0].from is missing: a flow names the column it comes from in from and the one it goes to in to, or, where each row runs through several, all of them in levels."
+      }
+    },
+    {
+      "name": "ADR-0951: which are two or more",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "Notional",
+            "kind": "flow",
+            "data": "trades",
+            "levels": [
+              "region"
+            ],
+            "y": "notional"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].levels",
+        "message": "series[0].levels lists the columns each row runs through, first to last and two or more, such as [\"region\", \"product\", \"desk\"]."
+      }
+    },
+    {
+      "name": "ADR-0951: and not beside from and to",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "Notional",
+            "kind": "flow",
+            "data": "trades",
+            "levels": [
+              "region",
+              "product",
+              "desk"
+            ],
+            "y": "notional",
+            "from": "region",
+            "to": "desk"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].levels",
+        "message": "series[0].levels is not said beside from and to: either a row is one flow, with a column for each of its ends, or it runs through a column for each step."
+      }
+    },
+    {
+      "name": "ADR-0951: nor beside one of them",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "Notional",
+            "kind": "flow",
+            "data": "trades",
+            "levels": [
+              "region",
+              "product",
+              "desk"
+            ],
+            "y": "notional",
+            "to": "desk"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].levels",
+        "message": "series[0].levels is not said beside to: either a row is one flow, with a column for each of its ends, or it runs through a column for each step."
+      }
+    },
+    {
+      "name": "ADR-0951: each a column of its table",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Amount",
+            "kind": "flow",
+            "data": "statement",
+            "from": "from",
+            "to": "where",
+            "y": "amount"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].to",
+        "message": "series[0].to: \"statement\" has no column \"where\"; its columns are id, group, from, to, amount, plan, rank."
+      }
+    },
+    {
+      "name": "ADR-0951: a level too",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "Notional",
+            "kind": "flow",
+            "data": "trades",
+            "levels": [
+              "region",
+              "book"
+            ],
+            "y": "notional"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].levels[1]",
+        "message": "series[0].levels[1]: \"trades\" has no column \"book\"; its columns are id, region, product, desk, ccy, notional, risk."
+      }
+    },
+    {
+      "name": "ADR-0951: no two levels of one title",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "Notional",
+            "kind": "flow",
+            "data": "trades",
+            "levels": [
+              "region",
+              {
+                "column": "product",
+                "title": "region"
+              }
+            ],
+            "y": "notional"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].levels[1]",
+        "message": "series[0].levels[1] is called \"region\", as series[0].levels[0] is, and nothing else tells the levels apart: give it a title of its own."
+      }
+    },
+    {
+      "name": "ADR-0951: a flow has a value",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Amount",
+            "kind": "flow",
+            "data": "statement",
+            "from": "from",
+            "to": "to"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].y",
+        "message": "series[0].y is missing: the column it is read from."
+      }
+    },
+    {
+      "name": "ADR-0951: which is a number",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Amount",
+            "kind": "flow",
+            "data": "statement",
+            "from": "from",
+            "to": "to",
+            "y": "to"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].y",
+        "message": "series[0].y: row 1 of \"statement\" holds \"Revenue\", which is not a number."
+      }
+    },
+    {
+      "name": "ADR-0951: a flow stands at no position",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Amount",
+            "kind": "flow",
+            "data": "statement",
+            "from": "from",
+            "to": "to",
+            "y": "amount",
+            "x": "from"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].x",
+        "message": "series[0].x is not a flow's: the names it runs between are the columns in from and to, or in levels."
+      }
+    },
+    {
+      "name": "ADR-0951: what is another kind's",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Amount",
+            "kind": "flow",
+            "data": "statement",
+            "from": "from",
+            "to": "to",
+            "y": "amount",
+            "line": "dashed"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].line",
+        "message": "series[0].line is not a flow's, which is a value and the names it runs between: it says from and to, or levels, and y, split, key and format."
+      }
+    },
+    {
+      "name": "ADR-0951: nor a colour from a column",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Amount",
+            "kind": "flow",
+            "data": "statement",
+            "from": "from",
+            "to": "to",
+            "y": "amount",
+            "colour": {
+              "column": "plan",
+              "scale": "sequential"
+            }
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].colour",
+        "message": "series[0].colour is not a flow's, which is a value and the names it runs between: it says from and to, or levels, and y, split, key and format."
+      }
+    },
+    {
+      "name": "ADR-0951: a key is of one row and one flow",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "Notional",
+            "kind": "flow",
+            "data": "trades",
+            "levels": [
+              "region",
+              "product",
+              "desk"
+            ],
+            "y": "notional",
+            "key": "id"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].key",
+        "message": "series[0].key is not said beside levels: a row there runs through all of them, and is of more than one flow."
+      }
+    },
+    {
+      "name": "ADR-0951: a flow from a name to itself is said with its row",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Amount",
+            "kind": "flow",
+            "data": "statement",
+            "from": "from",
+            "to": "to",
+            "y": "amount"
+          }
+        ]
+      },
+      "tables": {
+        "statement": {
+          "id": [
+            "l1",
+            "l2",
+            "l3",
+            "l4",
+            "l5",
+            "l6"
+          ],
+          "group": [
+            "Income",
+            "Income",
+            "Costs",
+            "Costs",
+            "Costs",
+            "Profit"
+          ],
+          "from": [
+            "Fees",
+            "Trading",
+            "Revenue",
+            "Revenue",
+            "Costs",
+            "Revenue"
+          ],
+          "to": [
+            "Revenue",
+            "Revenue",
+            "Costs",
+            "Costs",
+            "Costs",
+            "Profit"
+          ],
+          "amount": [
+            60,
+            40,
+            50,
+            20,
+            70,
+            30
+          ],
+          "plan": [
+            55,
+            null,
+            45,
+            null,
+            70,
+            20
+          ],
+          "rank": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[0].to",
+        "message": "series[0].to: row 5 of \"statement\" runs from \"Costs\" to itself, and a flow goes on to another name."
+      }
+    },
+    {
+      "name": "ADR-0951: a loop is said by the way round it",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Amount",
+            "kind": "flow",
+            "data": "statement",
+            "from": "from",
+            "to": "to",
+            "y": "amount"
+          }
+        ]
+      },
+      "tables": {
+        "statement": {
+          "id": [
+            "l1",
+            "l2",
+            "l3",
+            "l4",
+            "l5",
+            "l6"
+          ],
+          "group": [
+            "Income",
+            "Income",
+            "Costs",
+            "Costs",
+            "Costs",
+            "Profit"
+          ],
+          "from": [
+            "Fees",
+            "Trading",
+            "Revenue",
+            "Revenue",
+            "Costs",
+            "Revenue"
+          ],
+          "to": [
+            "Revenue",
+            "Revenue",
+            "Costs",
+            "Costs",
+            "Revenue",
+            "Fees"
+          ],
+          "amount": [
+            60,
+            40,
+            50,
+            20,
+            70,
+            30
+          ],
+          "plan": [
+            55,
+            null,
+            45,
+            null,
+            70,
+            20
+          ],
+          "rank": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        }
+      },
+      "refused": {
+        "path": "series[0]",
+        "message": "series[0]: The flows run in a loop, Revenue → Costs → Revenue, and so have no first column and no last."
+      }
+    },
+    {
+      "name": "ADR-0951: a chart of flows in a missing form",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Amount",
+            "kind": "flow",
+            "data": "statement",
+            "from": "from",
+            "to": "to",
+            "y": "amount"
+          }
+        ],
+        "flows": "alluvial"
+      },
+      "refused": {
+        "path": "flows",
+        "message": "flows \"alluvial\" is not known: it is one of sankey."
+      }
+    },
+    {
+      "name": "ADR-0951: a form is a flow's",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "l",
+            "name": "L",
+            "kind": "level",
+            "data": "statement",
+            "x": "rank",
+            "y": "amount"
+          }
+        ],
+        "flows": "sankey"
+      },
+      "refused": {
+        "path": "flows",
+        "message": "flows says how flows between names are drawn, and no series here is of kind \"flow\"."
+      }
+    },
+    {
+      "name": "ADR-0951: from is a flow's or a span's",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "l",
+            "name": "L",
+            "kind": "level",
+            "data": "statement",
+            "x": "rank",
+            "y": "amount",
+            "from": "plan"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].from",
+        "message": "series[0].from belongs to a span, which lies between two values, and to a flow, which runs between two names; a series of kind \"level\" does neither."
+      }
+    },
+    {
+      "name": "ADR-0951: its axis is one of names",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "numbers"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Amount",
+            "kind": "flow",
+            "data": "statement",
+            "from": "from",
+            "to": "to",
+            "y": "amount"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.values",
+        "message": "axis.values is \"labels\" where a series is of flows: the names they run between are read from its rows."
+      }
+    },
+    {
+      "name": "ADR-0951: which stands along none",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels",
+          "down": true
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Amount",
+            "kind": "flow",
+            "data": "statement",
+            "from": "from",
+            "to": "to",
+            "y": "amount"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.down",
+        "message": "axis.down is not said of a chart of flows, which stand along no axis: the names they run between are read from the rows of series[0]."
+      }
+    },
+    {
+      "name": "ADR-0951: nor has a title",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels",
+          "title": "Name"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Amount",
+            "kind": "flow",
+            "data": "statement",
+            "from": "from",
+            "to": "to",
+            "y": "amount"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.title",
+        "message": "axis.title is not said of a chart of flows, which stand along no axis: the names they run between are read from the rows of series[0]."
+      }
+    },
+    {
+      "name": "ADR-0951: a line at a value has no axis to stand on",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Amount",
+            "kind": "flow",
+            "data": "statement",
+            "from": "from",
+            "to": "to",
+            "y": "amount"
+          }
+        ],
+        "referenceLines": [
+          {
+            "name": "Limit",
+            "at": 100
+          }
+        ]
+      },
+      "refused": {
+        "path": "referenceLines",
+        "message": "referenceLines is not said of a chart of flows, which are read by how wide they are and stand along no axis."
+      }
+    },
+    {
+      "name": "ADR-0951: nor parts",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Amount",
+            "kind": "flow",
+            "data": "statement",
+            "from": "from",
+            "to": "to",
+            "y": "amount"
+          }
+        ],
+        "parts": "treemap"
+      },
+      "refused": {
+        "path": "parts",
+        "message": "parts says how the parts of a whole are drawn, and no series here is of kind \"part\"."
+      }
+    },
+    {
+      "name": "ADR-0951: another kind beside a flow",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Amount",
+            "kind": "flow",
+            "data": "statement",
+            "from": "from",
+            "to": "to",
+            "y": "amount"
+          },
+          {
+            "id": "l",
+            "name": "L",
+            "kind": "level",
+            "data": "statement",
+            "x": "rank",
+            "y": "amount"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[1].kind",
+        "message": "series[1].kind is not \"flow\": the names flows run between fill the chart, and nothing else is drawn beside them."
+      }
+    },
+    {
+      "name": "ADR-0951: nor a flow beside another kind",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "l",
+            "name": "L",
+            "kind": "level",
+            "data": "statement",
+            "x": "from",
+            "y": "amount"
+          },
+          {
+            "id": "s",
+            "name": "Amount",
+            "kind": "flow",
+            "data": "statement",
+            "from": "from",
+            "to": "to",
+            "y": "amount"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].kind",
+        "message": "series[0].kind is not \"flow\": the names flows run between fill the chart, and nothing else is drawn beside them."
+      }
+    },
+    {
+      "name": "ADR-0951: a second table of flows",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Amount",
+            "kind": "flow",
+            "data": "statement",
+            "from": "from",
+            "to": "to",
+            "y": "amount"
+          },
+          {
+            "id": "n",
+            "name": "Notional",
+            "kind": "flow",
+            "data": "trades",
+            "levels": [
+              "region",
+              "product",
+              "desk"
+            ],
+            "y": "notional"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[1]",
+        "message": "series[1] is a second table of flows, and a chart of flows reads one: the column in split tells its series apart, each in a colour of its own."
+      }
+    }
+  ]
+}

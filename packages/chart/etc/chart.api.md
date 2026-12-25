@@ -199,6 +199,7 @@ export class ChartDefinition {
     get axisBreaks(): readonly AxisBreak[];
     get eventMarks(): readonly EventMark[];
     get firstKeys(): readonly AppearanceKeys[];
+    get flows(): Required<FlowDrawing> | undefined;
     get heatMap(): HeatMap | undefined;
     get notes(): readonly string[];
     get panelHeights(): Readonly<Record<string, number>>;
@@ -224,6 +225,7 @@ export interface ChartDefinitionOptions {
     readonly axisBreaks?: readonly AxisBreak[];
     readonly eventMarks?: readonly EventMark[];
     readonly firstKeys?: readonly AppearanceKeys[];
+    readonly flows?: FlowDrawing;
     readonly heatMap?: HeatMap;
     readonly notes?: readonly string[];
     readonly panelHeights?: Readonly<Record<string, number>>;
@@ -266,6 +268,14 @@ export interface ChartFiltersSlotContext {
     readonly setScale: (scale: AxisScale) => void;
     readonly to: string | null;
     readonly values: AxisValues;
+}
+
+// @public
+export interface ChartFlow {
+    readonly from: string;
+    readonly row?: unknown;
+    readonly to: string;
+    readonly value: ChartValue | null;
 }
 
 // @public
@@ -428,6 +438,7 @@ export interface ChartScene {
     readonly down: boolean;
     readonly edgeMarks: readonly ChartEdgeMark[];
     readonly eventStrip: EventStrip | null;
+    readonly flows: PlacedFlows | null;
     readonly heatMap: PlacedHeatMap | null;
     readonly logarithmicX: boolean;
     readonly marks: readonly ChartMark[];
@@ -459,6 +470,7 @@ export interface ChartSeries {
     readonly edges: readonly ChartEdge[];
     readonly effectiveKeys: AppearanceKeys;
     readonly ends?: SpanEnds;
+    readonly flows?: readonly ChartFlow[];
     readonly forecasts: readonly Required<ForecastPart>[];
     readonly format?: (value: ChartValue) => string;
     readonly formatCode?: string;
@@ -499,6 +511,7 @@ export interface ChartSeriesOptions {
     readonly distribution?: Distribution;
     readonly edges?: readonly ChartEdge[];
     readonly ends?: SpanEnds;
+    readonly flows?: readonly ChartFlow[];
     readonly forecasts?: readonly ForecastPart[];
     readonly format?: (value: ChartValue) => string;
     readonly formatCode?: string;
@@ -999,6 +1012,33 @@ export interface FittedCurveOptions {
 
 // @public
 export function fitTheilSen(xs: readonly number[], ys: readonly number[], space?: FitSpace): FittedCurve;
+
+// @public
+export interface FlowDrawing {
+    readonly title?: string;
+}
+
+// @public
+export interface FlowSide {
+    readonly count: number;
+    readonly lacking: number;
+    readonly total: ChartValue | null;
+}
+
+// @public
+export interface FlowStop {
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
+export interface FlowText {
+    readonly anchor: 'start' | 'end';
+    readonly isName: boolean;
+    readonly text: string;
+    readonly x: number;
+    readonly y: number;
+}
 
 // @public
 export interface ForecastPart {
@@ -1554,6 +1594,35 @@ export interface PlacedEventMark {
 }
 
 // @public
+export interface PlacedFlow {
+    readonly from: number;
+    readonly height: number;
+    readonly point: number;
+    readonly seriesId: string;
+    readonly stops: readonly FlowStop[];
+    readonly to: number;
+    readonly value: ChartValue;
+}
+
+// @public
+export interface PlacedFlowNode {
+    readonly box: Box;
+    readonly column: number;
+    readonly comesIn: FlowSide;
+    readonly goesOut: FlowSide;
+    readonly node: number;
+    readonly texts: readonly FlowText[];
+}
+
+// @public
+export interface PlacedFlows {
+    readonly flows: readonly PlacedFlow[];
+    readonly heads: readonly FlowText[];
+    readonly nodes: readonly PlacedFlowNode[];
+    readonly title: string;
+}
+
+// @public
 export interface PlacedGroup {
     readonly away: number;
     readonly end: number;
@@ -1919,6 +1988,9 @@ export function readingOfEdge(definition: ChartDefinition, scene: ChartScene, ed
 export function readingOfEvents(definition: ChartDefinition, scene: ChartScene, metrics: ChartMetrics, mark: number): ChartReading;
 
 // @public
+export function readingOfFlow(input: ChartDefinition, scene: ChartScene, index: number): ChartReading;
+
+// @public
 export function readingOfMark(definition: ChartDefinition, scene: ChartScene, mark: number): ChartReading;
 
 // @public
@@ -2037,7 +2109,9 @@ export type SeriesKind =
 /** One thing measured on several quantities, a value for each name of the axis: a line across their scales, or a dot in the plot of every two of them (ADR-0949). */
 | 'profile'
 /** A quantity that adds up, and its place in a tree of names: a rectangle or an arc as large as its value (ADR-0950). */
-| 'part';
+| 'part'
+/** A quantity that adds up and goes from one place to another: a band as wide as its value (ADR-0951). */
+| 'flow';
 
 // @public
 export interface SeriesLook {

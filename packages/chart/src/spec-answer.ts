@@ -5,6 +5,8 @@ import type { ChartData } from './chart-data';
 import type { ChartDefinition } from './definition';
 import { roundTrip } from './invariant-text';
 import type { ChartMetrics } from './metrics';
+import type { PlacedFlows } from './flow-layout';
+import { flowsOf } from './flows';
 import type { PlacedParts } from './part-layout';
 import { profilesOf } from './profiles';
 import { buildScene, type ChartScene } from './scene';
@@ -67,7 +69,7 @@ export function answerChartSpec(
         }
         throw error;
     }
-    const parts = [chartSummary(definition, scene, reading.title), ...(scene.profiles !== null ? rowsSaid(definition, scene, metrics) : scene.parts !== null ? namesSaid(scene.parts, metrics) : pointsSaid(definition, scene, metrics))];
+    const parts = [chartSummary(definition, scene, reading.title), ...(scene.profiles !== null ? rowsSaid(definition, scene, metrics) : scene.parts !== null ? namesSaid(scene.parts, metrics) : scene.flows !== null ? nodesSaid(definition, scene.flows, metrics) : pointsSaid(definition, scene, metrics))];
     // Where a click leads is no part of what is drawn, and is said to be checked all the same (ADR-0937).
     const { opensInto } = reading;
     if (opensInto.length > 0) {
@@ -111,6 +113,13 @@ function namesSaid({ nodes, whole }: PlacedParts, metrics: ChartMetrics): readon
     const named = drawn.filter(n => n.texts.length > 0).length;
     return [`${laidOut(metrics)} ${named === drawn.length ? 'every part drawn has its name written in it' : `${String(named)} of ${String(drawn.length)} parts drawn have their names written in them`}.`,
         ...(whole.lacking === 0 ? ['No value is missing.'] : [])];
+}
+
+// How many of the names Flows run between are written beside them (ADR-0951). Its notes say which flows cannot be drawn, and why.
+function nodesSaid({ series }: ChartDefinition, { nodes }: PlacedFlows, metrics: ChartMetrics): readonly string[] {
+    const named = nodes.filter(n => n.texts.length > 0).length;
+    return [...(nodes.length === 0 ? [] : [`${laidOut(metrics)} ${named === nodes.length ? 'every name is written beside its bar' : `${String(named)} of ${String(nodes.length)} names are written beside their bars`}.`]),
+        ...(series.every(s => flowsOf(s).every(f => f.value !== null)) ? ['No value is missing.'] : [])];
 }
 
 // The distinct lines of `lines` that `said` does not hold, in their order, as C#'s `Except` gives them.
