@@ -1667,6 +1667,12 @@ Entry. A cell of the Spill Range that holds an Entry stops it, and the Anchor sh
 ([ADR-0125](./docs/adr/0125-a-formula-whose-result-is-an-array-spills-as-excel-365s-does.md)).
 _Avoid_: array formula (Excel's older, entered-with-Ctrl+Shift+Enter kind), overflow
 
+**Implicit Intersection**:
+Taking one Value of a range by where the Formula stands: the range's cell on the Formula's own row, or in its own column. `@`
+before the range asks for it; a Formula without `@` spills
+([ADR-0834](./docs/adr/0834-a-formula-reads-excels-array-constants-reference-operators-and-at-and-a-files-older-formula-is-given-its-at.md)).
+_Avoid_: single-value mode, legacy evaluation
+
 **Anchor**:
 The cell whose Formula **Spill**s. `A1#` names its Spill Range.
 _Avoid_: origin, parent cell

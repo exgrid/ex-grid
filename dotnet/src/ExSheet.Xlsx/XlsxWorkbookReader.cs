@@ -465,10 +465,6 @@ public static class XlsxWorkbookReader
                 case XlsxFormulaKind.DataTable:
                     throw new XlsxOpenException(XlsxOpenRefusal.UnreadableFormula,
                         "The cell is part of a What-If data table, which the engine does not compute.", sheet, at, Held(formula.Text));
-                case XlsxFormulaKind.Array when !formula.IsDynamicArray:
-                    throw new XlsxOpenException(XlsxOpenRefusal.LegacyArrayFormula,
-                        "The cell holds a legacy array formula (entered with Ctrl+Shift+Enter), which Excel computes as one over its cells and ExSheet would spill instead.",
-                        sheet, at, "{" + Held(formula.Text) + "}");
                 case XlsxFormulaKind.Shared when formula.Text.Length == 0:
                     if (formula.SharedIndex is not { } si || !shared.TryGetValue(si, out var master))
                     {
@@ -479,13 +475,26 @@ public static class XlsxWorkbookReader
                     Report(sheet, at, master.Unsupported);
                     return moved;
             }
-            var (entry, names) = Read(sheet, at, formula.Text, cell);
+            var (read, names) = Read(sheet, at, formula.Text, cell);
+            var entry = Answering(sheet, at, read, formula);
             Report(sheet, at, names);
             if (formula.Kind == XlsxFormulaKind.Shared && formula.SharedIndex is { } index)
                 shared[index] = new SharedMaster(entry, cell.Row, cell.Column, names);
             if (formula.Kind == XlsxFormulaKind.Array && formula.Reference is { } range && Range(range) is { } spill)
                 spills.Add(spill);
             return entry;
+        }
+
+        /// <summary>The Entry that answers in ExSheet, where every Formula spills, what the file's answers in Excel (ADR-0834).</summary>
+        private Entry Answering(string sheet, string at, Entry entry, XlsxFormula formula)
+        {
+            if (formula.IsDynamicArray) return entry;
+            Entry? NameOf(string name, string? sheetName) => fileNames.StandsFor(name, sheetName, sheet);
+            if (formula.Kind != XlsxFormulaKind.Array) return entry.WithImplicitIntersection(NameOf);
+            return (formula.Reference is { } reference && Range(reference) is { } over ? entry.AsEnteredOver(over.RowCount, over.ColumnCount, NameOf) : null)
+                ?? throw new XlsxOpenException(XlsxOpenRefusal.LegacyArrayFormula,
+                    "The cell holds an array formula (entered with Ctrl+Shift+Enter) whose text does not show that it fills just its cells, and ExSheet would spill it over others.",
+                    sheet, at, "{" + Held(formula.Text) + "}");
         }
 
         /// <summary>Reads a Formula's stored text into its Entry, refusing what would read wrongly, with the functions it names that ExSheet does not support.</summary>
@@ -496,8 +505,6 @@ public static class XlsxWorkbookReader
             {
                 case StoredFormulaProblem.OtherWorkbook:
                     throw new XlsxOpenException(XlsxOpenRefusal.OtherWorkbook, "The Formula reads another workbook, which ExSheet cannot reach.", sheet, at, text);
-                case StoredFormulaProblem.ImplicitIntersection:
-                    throw new XlsxOpenException(XlsxOpenRefusal.UnreadableFormula, "The Formula uses the implicit intersection operator (@), which the engine does not read.", sheet, at, text);
                 case StoredFormulaProblem.SpillRange:
                     throw new XlsxOpenException(XlsxOpenRefusal.UnreadableFormula, "The Formula reads a Spill Range in a form the engine does not read.", sheet, at, text);
             }

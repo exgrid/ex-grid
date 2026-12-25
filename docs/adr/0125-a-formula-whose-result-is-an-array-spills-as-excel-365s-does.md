@@ -41,6 +41,8 @@ here. `FILTER`, `UNIQUE`, `SORT` and the other functions built for arrays need i
   moves with A1 on an insertion or a deletion, as any Reference does.
 - **The `@` operator is refused on entry,** as an unknown syntax is. Implicit intersection stays
   refused: no Formula silently takes one Value of a range.
+  *(2026-12-24: `@` is read now, [ADR-0834](./0834-a-formula-reads-excels-array-constants-reference-operators-and-at-and-a-files-older-formula-is-given-its-at.md). It says in the text that
+  one Value is taken, which is what this kept. Without it a Formula spills, as decided here.)*
 - **A spilled cell in the editor.** Selecting a cell of a spill range shows the anchor's Formula in
   the Formula Bar, dimmed, as Excel does: the Formula is not that cell's, and it is not edited
   there. Typing into a spilled cell enters an Entry there, as typing into any cell does, and the

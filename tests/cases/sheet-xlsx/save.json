@@ -1094,7 +1094,7 @@
                     },
                     {
                       "at": "I2",
-                      "formula": "=FILTER(A2:A3,B2:B3>100)"
+                      "formula": "=@FILTER(A2:A3,B2:B3>100)"
                     },
                     {
                       "at": "J2",
@@ -1180,7 +1180,7 @@
               ],
               [
                 "xl/worksheets/sheet1.xml",
-                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><cols><col min=\"1\" max=\"1\" width=\"14.7109375\" customWidth=\"1\" bestFit=\"1\" /><col min=\"2\" max=\"2\" width=\"16.7109375\" customWidth=\"1\" style=\"2\" /></cols><sheetData><row r=\"1\" s=\"1\" customFormat=\"1\"><c r=\"A1\" s=\"1\" t=\"s\"><v>0</v></c><c r=\"B1\" s=\"1\" t=\"s\"><v>1</v></c></row><row r=\"2\"><c r=\"A2\" t=\"s\"><v>2</v></c><c r=\"B2\" s=\"2\"><v>1234.5</v></c><c r=\"C2\" s=\"3\"><v>45001</v></c><c r=\"D2\" cm=\"1\"><f t=\"array\" ref=\"D2\">B2*2</f><v>2469</v></c><c r=\"E2\" cm=\"1\"><f t=\"array\" ref=\"E2\">_xlfn.XLOOKUP(\"APAC\",A2:A3,B2:B3)</f><v>99</v></c><c r=\"F2\" cm=\"1\"><f t=\"array\" ref=\"F2:F3\">_xlfn.SEQUENCE(2)</f><v>1</v></c><c r=\"G2\" cm=\"1\"><f t=\"array\" ref=\"G2\">_xlfn.LET(_xlpm.x,B2,_xlpm.x*2)</f><v>2469</v></c><c r=\"H2\" cm=\"1\"><f t=\"array\" ref=\"H2\">SUM(_xlfn.ANCHORARRAY(F2))</f><v>3</v></c><c r=\"I2\" t=\"str\" cm=\"1\"><f t=\"array\" ref=\"I2\">_xlfn._xlws.FILTER(A2:A3,B2:B3&gt;100)</f><v>EMEA</v></c><c r=\"J2\" t=\"b\"><v>1</v></c></row><row r=\"3\"><c r=\"A3\" t=\"s\"><v>3</v></c><c r=\"B3\" s=\"2\"><v>99</v></c><c r=\"C3\" s=\"4\"><v>45002</v></c><c r=\"D3\" cm=\"1\"><f t=\"array\" ref=\"D3\">B3*2</f><v>198</v></c><c r=\"F3\"><v>2</v></c><c r=\"J3\" t=\"e\"><v>#N/A</v></c></row></sheetData></worksheet>"
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><cols><col min=\"1\" max=\"1\" width=\"14.7109375\" customWidth=\"1\" bestFit=\"1\" /><col min=\"2\" max=\"2\" width=\"16.7109375\" customWidth=\"1\" style=\"2\" /></cols><sheetData><row r=\"1\" s=\"1\" customFormat=\"1\"><c r=\"A1\" s=\"1\" t=\"s\"><v>0</v></c><c r=\"B1\" s=\"1\" t=\"s\"><v>1</v></c></row><row r=\"2\"><c r=\"A2\" t=\"s\"><v>2</v></c><c r=\"B2\" s=\"2\"><v>1234.5</v></c><c r=\"C2\" s=\"3\"><v>45001</v></c><c r=\"D2\" cm=\"1\"><f t=\"array\" ref=\"D2\">B2*2</f><v>2469</v></c><c r=\"E2\" cm=\"1\"><f t=\"array\" ref=\"E2\">_xlfn.XLOOKUP(\"APAC\",A2:A3,B2:B3)</f><v>99</v></c><c r=\"F2\" cm=\"1\"><f t=\"array\" ref=\"F2:F3\">_xlfn.SEQUENCE(2)</f><v>1</v></c><c r=\"G2\" cm=\"1\"><f t=\"array\" ref=\"G2\">_xlfn.LET(_xlpm.x,B2,_xlpm.x*2)</f><v>2469</v></c><c r=\"H2\" cm=\"1\"><f t=\"array\" ref=\"H2\">SUM(_xlfn.ANCHORARRAY(F2))</f><v>3</v></c><c r=\"I2\" t=\"str\"><f>_xlfn._xlws.FILTER(A2:A3,B2:B3&gt;100)</f><v>EMEA</v></c><c r=\"J2\" t=\"b\"><v>1</v></c></row><row r=\"3\"><c r=\"A3\" t=\"s\"><v>3</v></c><c r=\"B3\" s=\"2\"><v>99</v></c><c r=\"C3\" s=\"4\"><v>45002</v></c><c r=\"D3\" cm=\"1\"><f t=\"array\" ref=\"D3\">B3*2</f><v>198</v></c><c r=\"F3\"><v>2</v></c><c r=\"J3\" t=\"e\"><v>#N/A</v></c></row></sheetData></worksheet>"
               ]
             ]
           }
@@ -1286,7 +1286,7 @@
                     },
                     {
                       "at": "I2",
-                      "formula": "=FILTER(A2:A3,B2:B3>100)"
+                      "formula": "=@FILTER(A2:A3,B2:B3>100)"
                     },
                     {
                       "at": "J2",

@@ -79,7 +79,9 @@ shows:
   [ADR-0832](./0832-a-defined-name-stands-for-an-absolute-formula-and-is-the-workbooks-or-one-sheets-own.md). So was an Excel Table; one is
   carried as a Sheet Table, and refuses the file only where it is left out and a Formula reads it,
   [ADR-0833](./0833-a-sheet-table-names-a-range-of-a-sheet-and-its-columns.md).)*
-- a legacy multi-cell array formula;
+- a legacy multi-cell array formula; *(2026-12-24: one opens where ExSheet's spilling Formula fills the same cells
+  with the same Values, and a Formula that is not a dynamic array is given the `@` Excel shows,
+  [ADR-0834](./0834-a-formula-reads-excels-array-constants-reference-operators-and-at-and-a-files-older-formula-is-given-its-at.md).)*
 - **a Number Format the engine does not read** (Q3), as ADR-0048 refuses one in a Sheet Document. A
   cell shown in General instead would show a date as `45000`, or drop a currency symbol, and look
   plausible; *(2026-12-24: the engine reads the codes practical workbooks carry, accounting, elapsed time,

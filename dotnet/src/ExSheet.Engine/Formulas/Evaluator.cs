@@ -211,7 +211,8 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
             return Formulas.Operand.Of(BinaryValues(final.Operator, ScalarOf(left), ScalarOf(right), finalOperation: true));
         }
         var result = Operand(node);
-        if (IsMulti(result)) return result;
+        // One Value in braces is that Value.
+        if (IsMulti(result) && !(result.Kind == OperandKind.Array && result.Array!.IsSingle)) return result;
         // A LAMBDA in a cell that does not call it, as its page says (ADR-0845).
         if (result.Kind == OperandKind.Lambda) return Formulas.Operand.Of(ErrorValue.Calc);
         return Formulas.Operand.Of(ScalarOf(result) ?? Value.FromNumber(0));
@@ -338,11 +339,76 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
         StructuredReferenceNode { Structured: { ColumnAlone: { } column } structured } => Cells.TableColumn(structured.Table, column),
         StructuredReferenceNode s => Cells.IsLinkedTable(s.Structured.Table) ? RefuseName() : Formulas.Operand.Of(ErrorValue.Name),
         NameNode or IntersectionNode when NamesLinkedTable(node) => RefuseName(),
-        // Of ranges that names stand for: Excel answers it, and the engine does not (ADR-0832).
-        IntersectionNode i when DefinedNames.Read(i).Count == 0 => Refuse(),
+        IntersectionNode i when DefinedNames.Read(i).Count == 0 => Joined(i.Left, i.Right, IntersectionNode.Shared),
+        RangeNode r => Joined(r.Left, r.Right, Bounding),
+        UnionNode u => Union(u),
+        SingleNode s => Single(Operand(s.Operand)),
+        ArrayNode a => Formulas.Operand.OfConstant(a.Array),
         NameNode or IntersectionNode => Formulas.Operand.Of(ErrorValue.Name),
         _ => throw new InvalidOperationException($"No evaluation for {node.GetType().Name}."),
     };
+
+    /// <summary>
+    /// The rectangle <paramref name="join"/> makes of two operands' (ADR-0834): the cells they share, <c>#NULL!</c> for
+    /// none, or those from one to the other. The first Error Value of the two is the answer; on two Sheets, or of what is
+    /// no one rectangle, it is refused.
+    /// </summary>
+    private Operand Joined(Node leftNode, Node rightNode, Func<Area, Area, Area?> join)
+    {
+        var left = Operand(leftNode);
+        if (left.IsError) return left;
+        var right = Operand(rightNode);
+        if (right.IsError) return right;
+        // Excel answers so for a 3D Reference on either side (ADR-0331 §7).
+        if (left.Kind == OperandKind.ThreeD || right.Kind == OperandKind.ThreeD) return Formulas.Operand.Of(ErrorValue.Value);
+        if (left.Kind != OperandKind.Area || right.Kind != OperandKind.Area || !ReferenceEquals(left.Cells, right.Cells)) return Refuse();
+        return join(left.Area, right.Area) is { } area ? left.SameSheet(area) : Formulas.Operand.Of(ErrorValue.Null);
+    }
+
+    /// <summary>The smallest rectangle that holds both.</summary>
+    private static Area? Bounding(Area a, Area b) =>
+        new Area(Math.Min(a.Row1, b.Row1), Math.Min(a.Column1, b.Column1), Math.Max(a.Row2, b.Row2), Math.Max(a.Column2, b.Column2));
+
+    private Operand Union(UnionNode union)
+    {
+        var parts = new List<Operand>();
+        foreach (var node in union.Parts)
+        {
+            var part = Operand(node);
+            if (part.IsError) return part;
+            if (part.Kind == OperandKind.Union) parts.AddRange(part.Parts!);
+            else if (part.Kind == OperandKind.Area) parts.Add(part);
+            else return Refuse();
+        }
+        return Formulas.Operand.OfUnion(parts);
+    }
+
+    /// <summary>
+    /// <c>@</c> (ADR-0834): a range's cell on the Formula's row, or column for a range of one row, <c>#VALUE!</c> where it has
+    /// none there; an array's first Value; one Value as it is.
+    /// </summary>
+    private Operand Single(Operand operand)
+    {
+        switch (operand.Kind)
+        {
+            case OperandKind.Scalar or OperandKind.Missing:
+                return operand;
+            case OperandKind.Area when operand.Area.IsSingleCell:
+                return operand;
+            case OperandKind.Area when Self is { } self:
+                var area = operand.Area;
+                if (area.Column1 == area.Column2 && self.Row >= area.Row1 && self.Row <= area.Row2) return operand.SameSheet(new Area(self.Row, area.Column1, self.Row, area.Column1));
+                if (area.Row1 == area.Row2 && self.Column >= area.Column1 && self.Column <= area.Column2) return operand.SameSheet(new Area(area.Row1, self.Column, area.Row1, self.Column));
+                return Formulas.Operand.Of(ErrorValue.Value);
+            // A Spill Range's cells have a place, which its Values do not say.
+            case OperandKind.Array when !operand.IsSpillRange:
+                return operand.Array![0, 0] is { } first ? Formulas.Operand.Of(first) : Formulas.Operand.Blank.WithKeptBlank();
+            case OperandKind.Column when operand.Column!.Count == 1:
+                return operand;
+            default:
+                return Refuse();
+        }
+    }
 
     /// <summary>Whether an unbound name, or a side of an intersection, is a declared Linked Table's bare name (ADR-0049).</summary>
     private bool NamesLinkedTable(Node node) => node switch
@@ -368,6 +434,7 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
         OperandKind.Column when operand.Column!.Count == 1 => operand.Column[0],
         OperandKind.Column => Refused(),
         OperandKind.Array => operand.Array!.IsSingle ? operand.Array[0, 0] : Refused(),
+        OperandKind.Union => Refused(),
         // No page says what a LAMBDA read as a Value is (ADR-0845).
         OperandKind.Lambda => Refused(),
         OperandKind.ThreeD => Value.FromError(operand.HandedOn ? ErrorValue.Value : ErrorValue.Ref),
@@ -382,6 +449,7 @@ internal sealed class Evaluator(ICellReader cells, CultureInfo culture)
         OperandKind.Array => range.Array!.NonBlank(),
         // Sheet by Sheet in tab order, each row-major (ADR-0331 §7).
         OperandKind.ThreeD => range.Sheets!.SelectMany(sheet => sheet.NonBlankIn(range.Area).Select(a => sheet.Read(a)!.Value)),
+        OperandKind.Union => range.Parts!.SelectMany(RangeValues),
         _ => throw new ArgumentException("Not a range.", nameof(range)),
     };
 

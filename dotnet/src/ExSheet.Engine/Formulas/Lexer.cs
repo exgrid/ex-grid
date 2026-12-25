@@ -16,6 +16,7 @@ internal enum TokenKind
     /// <summary><c>[y]</c>: a <c>LAMBDA</c>'s parameter a call may leave out (ADR-0845). Its text is the name.</summary>
     OptionalName,
 
+    Array,
     Operator,
     LeftParenthesis,
     RightParenthesis,
@@ -33,6 +34,9 @@ internal sealed record Token(TokenKind Kind, int Position, string Text, bool Aft
     public Reference? Reference { get; init; }
 
     public ErrorValue Error { get; init; }
+
+    /// <summary>For an array constant: its Values (ADR-0834).</summary>
+    public ValueArray? Array { get; init; }
 
     /// <summary>For a structured reference: what it names (ADR-0049, ADR-0833).</summary>
     public StructuredReference? Structured { get; init; }
@@ -64,6 +68,19 @@ internal static partial class Lexer
         RegexOptions.IgnorePatternWhitespace | RegexOptions.CultureInvariant)]
     private static partial Regex ReferencePattern();
 
+    /// <summary>A cell before a range operator whose other side is no address: <c>A1</c> in <c>A1:INDEX(A:A,5)</c> (ADR-0834).</summary>
+    [GeneratedRegex(
+        @"\G(?:(?<sheet>'(?:[^']|'')+'|[\p{L}_][\p{L}0-9_.]*)!)?(?<c1>\$?[A-Za-z]{1,3})(?<r1>\$?[0-9]{1,7})(?::(?<c2>\$?[A-Za-z]{1,3})(?<r2>\$?[0-9]{1,7}))?(?=:)",
+        RegexOptions.CultureInvariant)]
+    private static partial Regex RangeStartPattern();
+
+    /// <summary>The Reference's match at <paramref name="at"/>: whole, or the start of a range the range operator computes.</summary>
+    private static Match MatchAt(string formula, int at)
+    {
+        var whole = ReferencePattern().Match(formula, at);
+        return whole.Success ? whole : RangeStartPattern().Match(formula, at);
+    }
+
     /// <summary>
     /// A 3D Reference's span before its <c>!</c> (ADR-0331 §7): <c>Sheet1:Sheet3!</c>, or quoted whole,
     /// <c>'Q1 Sales:Sheet3'!</c>, as Excel writes one. A Sheet's name holds no <c>:</c>, so the one
@@ -91,7 +108,7 @@ internal static partial class Lexer
     [GeneratedRegex(@"\G(?<sheet>'(?:[^']|'')+'|[\p{L}_][\p{L}0-9_.]*)!(?<name>[\p{L}_\\][\p{L}0-9_.?\\]*)", RegexOptions.CultureInvariant)]
     private static partial Regex QualifiedNamePattern();
 
-    private static readonly string[] Operators = ["<>", "<=", ">=", "=", "<", ">", "+", "-", "*", "/", "^", "&", "%"];
+    private static readonly string[] Operators = ["<>", "<=", ">=", "=", "<", ">", "+", "-", "*", "/", "^", "&", "%", ":", "@"];
 
     /// <summary>The largest number constant a Formula may hold: 9.99999999999999E+307, as Microsoft documents Excel's.</summary>
     private const double LargestConstant = 9.99999999999999E+307;
@@ -172,6 +189,14 @@ internal static partial class Lexer
                 continue;
             }
 
+            if (c == '{')
+            {
+                var (array, after) = ReadArray(formula, i);
+                tokens.Add(new Token(TokenKind.Array, i, formula[i..after], afterSpace) { Array = array, Length = after - i });
+                i = after;
+                continue;
+            }
+
             if (c == '(' || c == ')' || c == ',')
             {
                 if (c == '(') lambdas.Push(!afterSpace && tokens is [.., { Kind: TokenKind.Name, SheetName: null } before] && before.Text.Equals("LAMBDA", StringComparison.OrdinalIgnoreCase));
@@ -215,7 +240,7 @@ internal static partial class Lexer
                 continue;
             }
 
-            var reference = ReferencePattern().Match(formula, i);
+            var reference = MatchAt(formula, i);
             if (reference.Success && TryReadReference(reference) is { } parsed)
             {
                 // A1#: the Spill Range of the Formula in A1, written after one cell only (ADR-0125).
@@ -293,6 +318,88 @@ internal static partial class Lexer
     }
 
     /// <summary>
+    /// Reads the array constant that opens at <paramref name="at"/> (ADR-0834): numbers, text, booleans and Error
+    /// Values, <c>,</c> between columns and <c>;</c> between rows, every row as long as the first. Excel takes nothing
+    /// else in one: no Reference, name, sum or <c>%</c>.
+    /// </summary>
+    private static (ValueArray Array, int After) ReadArray(string formula, int at)
+    {
+        var rows = new List<List<Value>> { new() };
+        var i = at + 1;
+        while (true)
+        {
+            Skip();
+            rows[^1].Add(Element());
+            Skip();
+            if (i >= formula.Length) throw Refuse("the array constant has no closing brace.");
+            var c = formula[i];
+            if (c is not (',' or ';' or '}')) throw Refuse($"'{c}' is not expected in an array constant.");
+            i++;
+            if (c == ',') continue;
+            var width = rows[0].Count;
+            if (rows[^1].Count != width) throw Refuse("every row of an array constant holds as many values.");
+            if (c == ';')
+            {
+                rows.Add([]);
+                continue;
+            }
+            if (rows.Count > Sheet.RowCount || width > Sheet.ColumnCount) throw Refuse("the array constant is larger than a Sheet.");
+            var array = new ValueArray(rows.Count, width);
+            for (var r = 0; r < rows.Count; r++)
+            {
+                for (var column = 0; column < width; column++) array[r, column] = rows[r][column];
+            }
+            return (array, i);
+        }
+
+        FormulaSyntaxException Refuse(string reason) => new(formula, i, reason);
+
+        void Skip()
+        {
+            while (i < formula.Length && IsFormulaWhitespace(formula[i])) i++;
+        }
+
+        bool Spells(string word) => string.Compare(formula, i, word, 0, word.Length, StringComparison.OrdinalIgnoreCase) == 0;
+
+        Value Element()
+        {
+            var c = i < formula.Length ? formula[i] : '\0';
+            if (c == '"')
+            {
+                var close = i + 1;
+                while (close < formula.Length && (formula[close] != '"' || (close + 1 < formula.Length && formula[close + 1] == '"')))
+                {
+                    close += formula[close] == '"' ? 2 : 1;
+                }
+                if (close >= formula.Length) throw Refuse("the text has no closing quotation mark.");
+                var text = formula[(i + 1)..close].Replace("\"\"", "\"", StringComparison.Ordinal);
+                i = close + 1;
+                return Value.FromText(text);
+            }
+            for (var e = ErrorValue.Null; c == '#' && e <= ErrorValue.NA; e++)
+            {
+                if (!Spells(e.ToText())) continue;
+                i += e.ToText().Length;
+                return Value.FromError(e);
+            }
+            foreach (var truth in (bool[])[true, false])
+            {
+                var word = truth ? "TRUE" : "FALSE";
+                if (!Spells(word) || WideNamePattern().Match(formula, i).Length != word.Length) continue;
+                i += word.Length;
+                return Value.FromBoolean(truth);
+            }
+            var negative = c == '-';
+            var number = NumberPattern().Match(formula, Math.Min(negative ? i + 1 : i, formula.Length));
+            if (!number.Success) throw Refuse("an array constant holds only numbers, text, TRUE, FALSE and Error Values.");
+            var value = ConstantParser.ParseFormulaNumber(number.Value);
+            if (!double.IsFinite(value) || value > LargestConstant) throw Refuse("the number is too large.");
+            i += number.Length + (negative ? 1 : 0);
+            return Value.FromNumber(negative ? -value : value);
+        }
+    }
+
+    /// <summary>
     /// The Reference written at <paramref name="at"/>, as this grammar reads one there, or
     /// <see langword="null"/>: the match's groups say where its Sheet qualifier and each column
     /// and row part stand, <c>$</c> included — <c>c1</c>, <c>r1</c>, <c>c2</c>, <c>r2</c> for a
@@ -302,7 +409,7 @@ internal static partial class Lexer
     /// </summary>
     public static Match? MatchReference(string formula, int at)
     {
-        var match = ReferencePattern().Match(formula, at);
+        var match = MatchAt(formula, at);
         return match.Success && TryReadReference(match) is not null ? match : null;
     }
 
@@ -349,7 +456,7 @@ internal static partial class Lexer
     {
         var span = SheetSpanPattern().Match(formula, at);
         if (!span.Success) return null;
-        var place = ReferencePattern().Match(formula, at + span.Length);
+        var place = MatchAt(formula, at + span.Length);
         if (!place.Success || place.Groups["sheet"].Success || TryReadReference(place) is not { } reference) return null;
         static string Unquoted(string name) => name.Replace("''", "'", StringComparison.Ordinal);
         return (reference with { SheetName = Unquoted(span.Groups["first"].Value), LastSheetName = Unquoted(span.Groups["last"].Value) }, span.Length + place.Length);

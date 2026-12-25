@@ -5,8 +5,8 @@ import { equalsIgnoreCase, foldCase, startsWithIgnoreCase } from './text-casing'
 // A Formula as ExSheet holds it, in the engine's invariant syntax (ADR-0047), written as an .xlsx stores it (ADR-0330 §4), as
 // ExSheet.Xlsx's WrittenFormula writes it, the reverse of stored-formula.ts: `_xlfn.` put back before each function newer
 // than Excel 2007, `_xlfn._xlws.` before `FILTER` and `SORT`, `_xlpm.` before each name a `LET` binds or a `LAMBDA` takes,
-// `_xlop.` before a parameter written `[y]`, `_xleta.` before a function named where a `LAMBDA` is asked for (ADR-0845), and
-// the Spill Range reference `A1#` written `_xlfn.ANCHORARRAY(A1)`. Without its prefix, Excel reads a newer function as a name
+// `_xlop.` before a parameter written `[y]`, `_xleta.` before a function named where a `LAMBDA` is asked for (ADR-0845), the
+// Spill Range reference `A1#` written `_xlfn.ANCHORARRAY(A1)`, and `@A1:A9` `_xlfn.SINGLE(A1:A9)` (ADR-0834). Without its prefix, Excel reads a newer function as a name
 // it does not know, and shows `#NAME?`. Text in quotes, a Sheet's name, a Reference and a number are never touched. A
 // structured reference to a Linked Table, which is written as an Excel Table of its name (ADR-0330 §6), is written as the
 // engine stores it, which is Excel's own form: single brackets whatever the column's name holds, with `'` before each of
@@ -64,7 +64,7 @@ export const newerFunctions: readonly string[] = Object.freeze([
     'NUMBERVALUE', 'PDURATION', 'PERCENTILE.EXC', 'PERCENTILE.INC', 'PERCENTOF', 'PERCENTRANK.EXC', 'PERCENTRANK.INC',
     'PERMUTATIONA', 'PHI', 'PIVOTBY', 'POISSON.DIST', 'QUARTILE.EXC', 'QUARTILE.INC', 'RANDARRAY', 'RANK.AVG',
     'RANK.EQ', 'REDUCE', 'REGEXEXTRACT', 'REGEXREPLACE', 'REGEXTEST', 'RRI', 'SCAN', 'SEC', 'SECH', 'SEQUENCE',
-    'SHEET', 'SHEETS', 'SKEW.P', 'SORT', 'SORTBY', 'STDEV.P', 'STDEV.S', 'STOCKHISTORY', 'SWITCH', 'T.DIST',
+    'SHEET', 'SHEETS', 'SINGLE', 'SKEW.P', 'SORT', 'SORTBY', 'STDEV.P', 'STDEV.S', 'STOCKHISTORY', 'SWITCH', 'T.DIST',
     'T.DIST.2T', 'T.DIST.RT', 'T.INV', 'T.INV.2T', 'T.TEST', 'TAKE', 'TEXTAFTER', 'TEXTBEFORE', 'TEXTJOIN',
     'TEXTSPLIT', 'TOCOL', 'TOROW', 'TRANSLATE', 'TRIMRANGE', 'UNICHAR', 'UNICODE', 'UNIQUE', 'VALUETOTEXT', 'VAR.P',
     'VAR.S', 'VSTACK', 'WEBSERVICE', 'WEIBULL.DIST', 'WRAPCOLS', 'WRAPROWS', 'XLOOKUP', 'XMATCH',
@@ -99,7 +99,7 @@ export const maxArguments = 255;
  */
 const unseenInColumns = /[@,:."{}$^&*+=\-<>/\t\n\r]/;
 
-type Kind = 'space' | 'text' | 'error' | 'reference' | 'number' | 'name' | 'open' | 'close' | 'comma' | 'operator' | 'optionalName' | 'structuredReference';
+type Kind = 'space' | 'text' | 'error' | 'reference' | 'number' | 'name' | 'open' | 'close' | 'comma' | 'operator' | 'optionalName' | 'array' | 'structuredReference';
 
 class Token {
     readonly kind: Kind;
@@ -165,7 +165,7 @@ export function writeFormula(
     const bound = bind(tokens);
     if (bound !== 'none') return refused(bound);
     if (columnsOf !== undefined && tokens.some(t => t.kind === 'name' && t.sheet === undefined && !t.called && !t.bound && !t.function && columnsOf(t.text) !== undefined)) return refused('tableName');
-    if (tokens.some(t => t.kind === 'text' && t.text.length - 2 - count(t.text, '""') > maxText)) return refused('longText');
+    if (tokens.some(t => textsOf(t).some(text => text.length - 2 - count(text, '""') > maxText))) return refused('longText');
     if (!sameUnbound(tokens, entry.unboundNames)) return refused('unreadable');
     let text = '';
     for (const token of tokens) {
@@ -202,6 +202,15 @@ const referencePattern = new RegExp(
     + String.raw`(?!(?=[\0-\uFFFF])[\p{L}0-9_.?\\(\[!:$])`,
     'uy');
 
+/** A cell before a range operator whose other side is no address: `A1` in `A1:INDEX(A:A,5)` (ADR-0834). */
+const rangeStartPattern = new RegExp(
+    String.raw`(?:(?<sheet>'(?:[^']|'')+'|${bareSheet})!)?(?<c1>\$?[A-Za-z]{1,3})(?<r1>\$?[0-9]{1,7})(?::(?<c2>\$?[A-Za-z]{1,3})(?<r2>\$?[0-9]{1,7}))?(?=:)`,
+    'uy');
+
+function referenceAt(formula: string, at: number): RegExpExecArray | null {
+    return matchAt(referencePattern, formula, at) ?? matchAt(rangeStartPattern, formula, at);
+}
+
 const qualifiedRefError = new RegExp(String.raw`(?<sheet>'(?:[^']|'')+'|${bareSheet})!#REF!`, 'iuy');
 
 /** A 3D Reference's span before its `!`, as the engine's lexer reads one: `Sheet1:Sheet3!`, `'Q1 Sales:Sheet3'!`. */
@@ -219,7 +228,7 @@ function matchAt(pattern: RegExp, text: string, at: number): RegExpExecArray | n
     return pattern.exec(text);
 }
 
-const operators = ['<>', '<=', '>=', '=', '<', '>', '+', '-', '*', '/', '^', '&', '%'];
+const operators = ['<>', '<=', '>=', '=', '<', '>', '+', '-', '*', '/', '^', '&', '%', ':'];
 
 /** The Formula's tokens after its `=`, split as the engine's lexer splits them. */
 function splitFormula(formula: string, columnsOf: ((name: string) => readonly string[] | undefined) | undefined, sheetTableOf: (name: string) => string | undefined): { readonly tokens: readonly Token[]; readonly problem: WrittenFormulaProblem } {
@@ -249,6 +258,13 @@ function splitFormula(formula: string, columnsOf: ((name: string) => readonly st
             i += error.length;
             continue;
         }
+        if (c === '{') {
+            const end = arrayEnd(formula, i);
+            if (end === undefined) return unreadable;
+            tokens.push(new Token('array', formula.slice(i, end)));
+            i = end;
+            continue;
+        }
         if (c === '(' || c === ')' || c === ',') {
             tokens.push(new Token(c === '(' ? 'open' : c === ')' ? 'close' : 'comma', c));
             i++;
@@ -268,7 +284,7 @@ function splitFormula(formula: string, columnsOf: ((name: string) => readonly st
         }
         const span = matchAt(sheetSpanPattern, formula, i);
         if (span !== null) {
-            const place = matchAt(referencePattern, formula, i + span[0].length);
+            const place = referenceAt(formula, i + span[0].length);
             if (place?.groups !== undefined && place.groups['sheet'] === undefined && isReference(place)) {
                 // Sheet1:Sheet3!B2#, which the engine reads as #REF!, is stored as Excel stored it: SUM(_xlfn.ANCHORARRAY(Sheet2:Sheet4!B2))
                 // (verification/2026-10-24-windows-workbook-12/records/spill-xml.txt).
@@ -283,7 +299,7 @@ function splitFormula(formula: string, columnsOf: ((name: string) => readonly st
                 continue;
             }
         }
-        const reference = matchAt(referencePattern, formula, i);
+        const reference = referenceAt(formula, i);
         if (reference?.groups !== undefined && isReference(reference)) {
             const end = i + reference[0].length;
             const spilled = reference.groups['c1'] !== undefined && reference.groups['c2'] === undefined && end < formula.length && formula.charAt(end) === '#';
@@ -348,6 +364,22 @@ function splitFormula(formula: string, columnsOf: ((name: string) => readonly st
         return unreadable;
     }
     return { tokens, problem: 'none' };
+}
+
+/** Where the array constant that opens at `open` ends, past its `}`; `undefined` where it does not. */
+function arrayEnd(formula: string, open: number): number | undefined {
+    let quoted = false;
+    for (let i = open + 1; i < formula.length; i++) {
+        if (formula.charAt(i) === '"') quoted = !quoted;
+        else if (formula.charAt(i) === '}' && !quoted) return i + 1;
+    }
+    return undefined;
+}
+
+/** The text constants a token holds, in their quotes: an array constant's too. */
+function textsOf(token: Token): readonly string[] {
+    if (token.kind === 'text') return [token.text];
+    return token.kind === 'array' ? [...token.text.matchAll(/"(?:[^"]|"")*"/gu)].map(m => m[0]) : [];
 }
 
 /** Where the brackets that open at `open` end, past the `]` that closes them, `'` taking the next character as it is; `undefined` where none does. */
@@ -485,6 +517,7 @@ function bind(tokens: readonly Token[]): WrittenFormulaProblem {
                 break;
             case 'space':
                 break;
+            case 'array':
             case 'text':
             case 'error':
             case 'reference':

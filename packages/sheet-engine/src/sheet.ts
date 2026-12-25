@@ -32,7 +32,7 @@ import { compareValues, Evaluator, isMulti } from './formulas/evaluator';
 import { rewriteNames, rewriteStructuredReferences } from './formulas/formula-text';
 import type { CustomAnswer } from './formulas/functions/custom';
 import { knownShape } from './formulas/known-shape';
-import { ErrorNode, type Node } from './formulas/nodes';
+import { childrenOf, computesARange, ErrorNode, takesOneByPlace, type Node } from './formulas/nodes';
 import { Operand } from './formulas/operand';
 import { Area, type Reference } from './formulas/reference';
 import { wrapReference } from './formulas/reference-shift';
@@ -1104,6 +1104,8 @@ export class Sheet {
             this.#registerRemote(formulaCell, remote);
         }
         this.#registerTableReaders(formulaCell, formula);
+        // What a range computed in the Formula covers is known as it is computed, as OFFSET's is (ADR-0834).
+        if (computesARange(formula)) this.#volatileFormulas.add(formulaCell.key);
         // The calls read once: a chain of a hundred thousand Formulas registers each (recalculation.json).
         for (const call of formula.calls()) {
             if (call.function === undefined) {
@@ -3291,9 +3293,13 @@ export class Sheet {
                     return undefined;
                 case 'boolean':
                 case 'error':
+                case 'array':
                 case 'intersection':
                 case 'invoke':
                 case 'lambda':
+                case 'range':
+                case 'union':
+                case 'single':
                 case 'let':
                 case 'missing':
                 case 'name':
@@ -4360,27 +4366,8 @@ function tablesRead(formula: Node): string[] {
 
 /** The names a Formula holds that no `LET` or `LAMBDA` binds, which a Linked Table's name could be. */
 function bareNames(node: Node): string[] {
-    switch (node.kind) {
-        case 'name': return node.binding === undefined ? [node.name] : [];
-        case 'intersection': return [...bareNames(node.left), ...bareNames(node.right)];
-        case 'parentheses': return bareNames(node.inner);
-        case 'unary': return bareNames(node.operand);
-        case 'percent': return bareNames(node.operand);
-        case 'binary': return [...node.operands()].flatMap(bareNames);
-        case 'function': return node.arguments.flatMap(bareNames);
-        case 'lambda': return bareNames(node.calculation);
-        case 'invoke': return [node.callee, ...node.arguments].flatMap(bareNames);
-        case 'let': return [...node.bindings.flatMap(b => bareNames(b.value)), ...bareNames(node.calculation)];
-        case 'number':
-        case 'text':
-        case 'boolean':
-        case 'error':
-        case 'missing':
-        case 'reference':
-        case 'structuredReference':
-            return [];
-        default: throw new Error(`Internal: ${String((node as { kind: unknown }).kind)} is no kind of node.`);
-    }
+    if (node.kind === 'name') return node.binding === undefined ? [node.name] : [];
+    return childrenOf(node).flatMap(bareNames);
 }
 
 function isTableName(name: string): boolean {
@@ -4406,9 +4393,13 @@ function simple(node: Node): boolean {
             return (node.name === 'MIN' || node.name === 'MAX' || node.name === 'SUM') && node.arguments.every(a => a.kind === 'reference' || a.kind === 'number');
         case 'boolean':
         case 'error':
+        case 'array':
         case 'intersection':
         case 'invoke':
         case 'lambda':
+        case 'range':
+        case 'union':
+        case 'single':
         case 'let':
         case 'missing':
         case 'name':
@@ -4430,9 +4421,13 @@ function isPercentConstant(node: Node): boolean {
         case 'boolean':
         case 'error':
         case 'function':
+        case 'array':
         case 'intersection':
         case 'invoke':
         case 'lambda':
+        case 'range':
+        case 'union':
+        case 'single':
         case 'let':
         case 'missing':
         case 'name':
@@ -4464,9 +4459,10 @@ function capitalise(text: string): string {
     return toUpperInvariant(text.charAt(0)) + text.slice(1);
 }
 
-/** Whether a Formula calls `ROW()` or `COLUMN()` with no argument: its Value is its own cell's place. */
+/** Whether a Formula calls `ROW()` or `COLUMN()` with no argument, or takes one Value with `@`: its Value follows its own cell's place. */
 function readsOwnPlace(formula: Node): boolean {
-    return [...formula.calls()].some(call => call.function !== undefined && (call.name === 'ROW' || call.name === 'COLUMN') && call.arguments.length === 0);
+    return [...formula.calls()].some(call => call.function !== undefined && (call.name === 'ROW' || call.name === 'COLUMN') && call.arguments.length === 0)
+        || takesOneByPlace(formula);
 }
 
 /**

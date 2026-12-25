@@ -170,27 +170,15 @@
       ]
     },
     {
-      "name": "ADR-0125: # follows one cell only, and the @ operator is refused on entry: =A1:A2#",
+      "name": "ADR-0125: # follows one cell only: =A1:A2#",
       "steps": [
         {"do": {"enter": {"B1": "=A1:A2#"}}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
       ]
     },
     {
-      "name": "ADR-0125: # follows one cell only, and the @ operator is refused on entry: =A:A#",
+      "name": "ADR-0125: # follows one cell only: =A:A#",
       "steps": [
         {"do": {"enter": {"B1": "=A:A#"}}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
-      ]
-    },
-    {
-      "name": "ADR-0125: # follows one cell only, and the @ operator is refused on entry: =@A1:A2",
-      "steps": [
-        {"do": {"enter": {"B1": "=@A1:A2"}}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
-      ]
-    },
-    {
-      "name": "ADR-0125: # follows one cell only, and the @ operator is refused on entry: =SUM(@A1:A2)",
-      "steps": [
-        {"do": {"enter": {"B1": "=SUM(@A1:A2)"}}, "expect": {"throws": {"refusal": "formulaSyntax"}}}
       ]
     },
     {

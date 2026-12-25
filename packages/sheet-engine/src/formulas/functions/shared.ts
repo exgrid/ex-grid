@@ -21,7 +21,7 @@ export type FunctionBody = (call: FunctionCall) => Operand;
 export function isArray(operand: Operand): boolean {
     return (operand.kind === 'area' && !operand.area.isSingleCell)
         || (operand.kind === 'column' && operand.columnOf().length !== 1)
-        || operand.kind === 'array' || operand.kind === 'threeD';
+        || (operand.kind === 'array' && (operand.isSpillRange || !operand.arrayOf().isSingle)) || operand.kind === 'threeD' || operand.kind === 'union';
 }
 
 /**
@@ -135,6 +135,7 @@ export function addNumbers(evaluator: Evaluator, operand: Operand, numbers: numb
         case 'area':
         case 'column':
         case 'threeD':
+        case 'union':
             return addRange(evaluator, operand, numbers);
         case 'missing':
             numbers.push(0);

@@ -149,6 +149,7 @@ function collect(operand: Operand, arrays: boolean, skipNested: boolean, passOve
         }
         case 'missing':
         case 'threeD':
+        case 'union':
             break;
         case 'lambda':
             throw new Error('Internal: a LAMBDA is refused before a function reads it.');

@@ -269,16 +269,7 @@ public sealed partial class Sheet
     {
         NameNode { Binding: null } name => [name.Name],
         NameNode => [],
-        IntersectionNode i => BareNames(i.Left).Concat(BareNames(i.Right)),
-        ParenthesesNode p => BareNames(p.Inner),
-        UnaryNode u => BareNames(u.Operand),
-        PercentNode p => BareNames(p.Operand),
-        BinaryNode b => b.Operands.SelectMany(BareNames),
-        FunctionNode f => f.Arguments.SelectMany(BareNames),
-        LambdaNode l => BareNames(l.Calculation),
-        InvokeNode i => i.Parts.SelectMany(BareNames),
-        LetNode l => l.Bindings.SelectMany(b => BareNames(b.Value)).Concat(BareNames(l.Calculation)),
-        _ => [],
+        _ => node.Children.SelectMany(BareNames),
     };
 
     private void RegisterTableReaders(CellAddress formulaCell, Node formula)

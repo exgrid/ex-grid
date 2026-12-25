@@ -85,6 +85,13 @@ internal sealed class FileNames
 
     private static bool SameScope(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>What a name read from <paramref name="sheet"/> stands for, as the engine reads it: that Sheet's own before the workbook's, or that of the Sheet written before it.</summary>
+    public Entry? StandsFor(string name, string? sheetName, string sheet)
+    {
+        var same = Named(name);
+        return (same.FirstOrDefault(n => n.Sheet is not null && SameScope(n.Sheet, sheetName ?? sheet)) ?? same.FirstOrDefault(n => n.Sheet is null))?.Entry;
+    }
+
     private IReadOnlyList<FileName> Named(string name) => byName.TryGetValue(name, out var same) ? same : [];
 
     /// <summary>The definitions a Formula on <paramref name="sheet"/> may read: its Sheet's own before the workbook's, and any Sheet's where it names one.</summary>
@@ -119,6 +126,19 @@ internal sealed class FileNames
         foreach (var name in open) name.WhyNot = "it reads a name that is not carried, or itself";
     }
 
+    /// <summary>What a name's text reads as: several ranges with commas between them, which a Formula takes in parentheses, are given them (ADR-0834).</summary>
+    private static Entry? Parsed(string text)
+    {
+        try
+        {
+            return Entry.Parse(text, CultureInfo.InvariantCulture);
+        }
+        catch (FormulaSyntaxException) when (text.Contains(',', StringComparison.Ordinal))
+        {
+            return Entry.Parse($"=({text[1..]})", CultureInfo.InvariantCulture);
+        }
+    }
+
     /// <summary>What a name of the file stands for, and why it is not carried, judged by itself.</summary>
     private static FileName Read(XlsxDefinedName file, string? sheet)
     {
@@ -129,15 +149,13 @@ internal sealed class FileNames
         {
             case StoredFormulaProblem.OtherWorkbook:
                 return Not("it stands for a place in another workbook, which ExSheet cannot reach");
-            case StoredFormulaProblem.ImplicitIntersection:
-                return Not("it uses the implicit intersection operator (@), which the engine does not read");
             case StoredFormulaProblem.SpillRange:
                 return Not("it reads a Spill Range in a form the engine does not read");
         }
         Entry? entry;
         try
         {
-            entry = Entry.Parse(text, CultureInfo.InvariantCulture);
+            entry = Parsed(text);
         }
         catch (FormulaSyntaxException e)
         {

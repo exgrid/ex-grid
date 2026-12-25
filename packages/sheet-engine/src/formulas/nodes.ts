@@ -2,13 +2,15 @@
 import { columnCount, rowCount } from '../cell-address';
 import type { ErrorValue } from '../value';
 import type { FunctionDefinition } from './function-definition';
-import { Reference } from './reference';
+import { Area, Reference } from './reference';
 import type { StructuredReference } from './structured-reference';
+import type { ValueArray } from './value-array';
 
 /** A node of a parsed Formula. */
 export type Node =
-    | NumberNode | TextNode | BooleanNode | ErrorNode | MissingNode | ReferenceNode | StructuredReferenceNode | NameNode
-    | LetNode | LambdaNode | InvokeNode | IntersectionNode | FunctionNode | ParenthesesNode | UnaryNode | PercentNode | BinaryNode;
+    | NumberNode | TextNode | BooleanNode | ErrorNode | ArrayNode | MissingNode | ReferenceNode | StructuredReferenceNode | NameNode
+    | LetNode | LambdaNode | InvokeNode | IntersectionNode | RangeNode | UnionNode | SingleNode
+    | FunctionNode | ParenthesesNode | UnaryNode | PercentNode | BinaryNode;
 
 /** What every node can say of itself, statically. */
 abstract class NodeBase {
@@ -78,6 +80,17 @@ export class ErrorNode extends NodeBase {
     constructor(error: ErrorValue) {
         super();
         this.error = error;
+    }
+}
+
+/** An array constant, `{1,2;3,4}` (ADR-0834). */
+export class ArrayNode extends NodeBase {
+    readonly kind = 'array';
+    readonly array: ValueArray;
+
+    constructor(array: ValueArray) {
+        super();
+        this.array = array;
     }
 }
 
@@ -289,12 +302,54 @@ export class InvokeNode extends NodeBase {
 }
 
 /**
- * The intersection of two operands written with whitespace between them, one of them a name (`item one`): `#NAME?`
- * while a name in it is not defined (ADR-0047), and refused when every one is, since the engine does not intersect. The
- * parser refuses an intersection of two References.
+ * The intersection of two operands written with whitespace between them (`Revenue March`, `A1:C3 B:B`; ADR-0834): the cells
+ * both hold, `#NULL!` where they share none, and `#NAME?` while a name in it is not defined (ADR-0047).
  */
 export class IntersectionNode extends NodeBase {
     readonly kind = 'intersection';
+    readonly left: Node;
+    readonly right: Node;
+    readonly #depth: number;
+
+    constructor(left: Node, right: Node) {
+        super();
+        this.left = left;
+        this.right = right;
+        this.#depth = Math.max(left.depth, right.depth) + 1;
+    }
+
+    override *references(): Generator<Reference> {
+        // Of two References written there, only the cells they share are read: `=B2:B9 3:3` in E3 reads B3, not itself.
+        const shared = sharedReference(this.left, this.right);
+        if (shared !== undefined) {
+            if (shared !== 'none') yield shared;
+            return;
+        }
+        yield* this.left.references();
+        yield* this.right.references();
+    }
+
+    override *structuredReferences(): Generator<StructuredReferenceNode> {
+        yield* this.left.structuredReferences();
+        yield* this.right.structuredReferences();
+    }
+
+    override *calls(): Generator<FunctionNode> {
+        yield* this.left.calls();
+        yield* this.right.calls();
+    }
+
+    override get depth(): number {
+        return this.#depth;
+    }
+}
+
+/**
+ * The range operator between two operands that are not both written as one Reference (`A1:INDEX(A:A,5)`; ADR-0834): the
+ * smallest rectangle that holds both.
+ */
+export class RangeNode extends NodeBase {
+    readonly kind = 'range';
     readonly left: Node;
     readonly right: Node;
     readonly #depth: number;
@@ -311,9 +366,72 @@ export class IntersectionNode extends NodeBase {
         yield* this.right.references();
     }
 
+    override *structuredReferences(): Generator<StructuredReferenceNode> {
+        yield* this.left.structuredReferences();
+        yield* this.right.structuredReferences();
+    }
+
     override *calls(): Generator<FunctionNode> {
         yield* this.left.calls();
         yield* this.right.calls();
+    }
+
+    override get depth(): number {
+        return this.#depth;
+    }
+}
+
+/** The union operator, in parentheses (`(A1:A3,C1:C3)`; ADR-0834): several ranges given as one argument. */
+export class UnionNode extends NodeBase {
+    readonly kind = 'union';
+    readonly parts: readonly Node[];
+    readonly #depth: number;
+
+    constructor(parts: readonly Node[]) {
+        super();
+        this.parts = parts;
+        this.#depth = Math.max(...parts.map(p => p.depth)) + 1;
+    }
+
+    override *references(): Generator<Reference> {
+        for (const p of this.parts) yield* p.references();
+    }
+
+    override *structuredReferences(): Generator<StructuredReferenceNode> {
+        for (const p of this.parts) yield* p.structuredReferences();
+    }
+
+    override *calls(): Generator<FunctionNode> {
+        for (const p of this.parts) yield* p.calls();
+    }
+
+    override get depth(): number {
+        return this.#depth;
+    }
+}
+
+/** The implicit intersection operator (`@A1:A9`; ADR-0834): the one cell of a range on the Formula's row or column, or an array's first Value. */
+export class SingleNode extends NodeBase {
+    readonly kind = 'single';
+    readonly operand: Node;
+    readonly #depth: number;
+
+    constructor(operand: Node) {
+        super();
+        this.operand = operand;
+        this.#depth = operand.depth + 1;
+    }
+
+    override *references(): Generator<Reference> {
+        yield* this.operand.references();
+    }
+
+    override *structuredReferences(): Generator<StructuredReferenceNode> {
+        yield* this.operand.structuredReferences();
+    }
+
+    override *calls(): Generator<FunctionNode> {
+        yield* this.operand.calls();
     }
 
     override get depth(): number {
@@ -530,6 +648,61 @@ function* criteriaResultReferences(call: FunctionNode): Generator<Reference> {
     yield Reference.rectangle(result.sheetName, b.row1, b.column1, b.row1 + a.rows - 1, b.column1 + a.columns - 1,
         result.row1Absolute, result.column1Absolute, result.row1Absolute, result.column1Absolute)
         .with({ lastSheetName: result.lastSheetName });
+}
+
+/** What two operands share where both are References written on one Sheet: the Reference to it, or `'none'`; `undefined` for any others. */
+function sharedReference(left: Node, right: Node): Reference | 'none' | undefined {
+    if (left.kind !== 'reference' || right.kind !== 'reference') return undefined;
+    const [a, b] = [left.reference, right.reference];
+    if (a.isThreeD || b.isThreeD || a.spilled || b.spilled || a.sheetName !== b.sheetName) return undefined;
+    const area = sharedArea(a.area, b.area);
+    return area === undefined ? 'none' : Reference.rectangle(a.sheetName, area.row1, area.column1, area.row2, area.column2, true, true, true, true);
+}
+
+/** The cells two rectangles share; `undefined` for none. */
+export function sharedArea(a: Area, b: Area): Area | undefined {
+    const [row1, row2] = [Math.max(a.row1, b.row1), Math.min(a.row2, b.row2)];
+    const [column1, column2] = [Math.max(a.column1, b.column1), Math.min(a.column2, b.column2)];
+    return row1 > row2 || column1 > column2 ? undefined : new Area(row1, column1, row2, column2);
+}
+
+/** The nodes directly inside a node, in the text's order: a chain of operators gives its operands, a `LET` its values and its calculation. */
+export function childrenOf(node: Node): readonly Node[] {
+    switch (node.kind) {
+        case 'intersection':
+        case 'range': return [node.left, node.right];
+        case 'union': return node.parts;
+        case 'parentheses': return [node.inner];
+        case 'single':
+        case 'unary':
+        case 'percent': return [node.operand];
+        case 'binary': return [...node.operands()];
+        case 'function': return node.arguments;
+        case 'lambda': return [node.calculation];
+        case 'invoke': return [node.callee, ...node.arguments];
+        case 'let': return [...node.bindings.map(b => b.value), node.calculation];
+        case 'number':
+        case 'text':
+        case 'boolean':
+        case 'error':
+        case 'array':
+        case 'missing':
+        case 'reference':
+        case 'structuredReference':
+        case 'name':
+            return [];
+        default: throw new Error(`Internal: ${String((node as { kind: unknown }).kind)} is no kind of node.`);
+    }
+}
+
+/** Whether a Formula computes where a range of it ends (`A1:INDEX(A:A,5)`), so its cells are not all named in its text (ADR-0834). */
+export function computesARange(node: Node): boolean {
+    return node.kind === 'range' || childrenOf(node).some(computesARange);
+}
+
+/** Whether a Formula holds `@`, which takes the row or column of the Formula's own cell (ADR-0834). */
+export function takesOneByPlace(node: Node): boolean {
+    return node.kind === 'single' || childrenOf(node).some(takesOneByPlace);
 }
 
 /** The Reference a node writes literally, through parentheses; `undefined` for any other node. */

@@ -51,6 +51,14 @@ describe('the function catalogue', () => {
             .toEqual(rows.filter(r => r.status === 'Supported').map(r => r.name).toSorted(ordinal));
     });
 
+    // ADR-0834: a function added is given its row where a file's Formula is read, or its arguments are taken for one Value each.
+    it('has a case for each declared function that says which of its arguments take one Value', () => {
+        const file = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../tests/cases/sheet/implicit-intersection.json');
+        const { cases } = JSON.parse(fs.readFileSync(file, 'utf8')) as { cases: readonly { name: string; args: readonly unknown[] }[] };
+        const called = cases.filter(c => c.name.includes('where each function')).map(c => /^=(?<name>[^(]+)/u.exec(String(c.args[0]))?.groups?.['name'] as string);
+        expect(called.toSorted(ordinal)).toEqual(DeclaredFunction.all.map(f => f.name).toSorted(ordinal));
+    });
+
     // ADR-0047 (2026-10-13, decided with the user): the functions Excel has and ExSheet does not declare, whose call is
     // a Refused Formula, are exactly the catalogue's rows that are not Supported and its list of the rest.
     it("has the engine's list of Excel's undeclared functions as its rest", () => {

@@ -129,12 +129,75 @@
       }
     },
     {
-      "name": "ADR-0330 §4: what the engine cannot reach is told apart before it reads: _xlfn.SINGLE(A:A)",
+      "name": "ADR-0834 (SH-159): SINGLE is read as the @ Excel shows: _xlfn.SINGLE(A:A)",
       "call": "storedFormula",
       "argument": "_xlfn.SINGLE(A:A)",
       "expect": {
-        "read": "=_xlfn.SINGLE(A:A)",
-        "problem": "implicitIntersection"
+        "read": "=@A:A",
+        "problem": "none"
+      }
+    },
+    {
+      "name": "ADR-0834 (SH-159): SINGLE is read as the @ Excel shows: _xlfn.SINGLE(A1:A3)*2",
+      "call": "storedFormula",
+      "argument": "_xlfn.SINGLE(A1:A3)*2",
+      "expect": {
+        "read": "=@A1:A3*2",
+        "problem": "none"
+      }
+    },
+    {
+      "name": "ADR-0834 (SH-159): SINGLE is read as the @ Excel shows: SUM(_xlfn.SINGLE(A1:A3+B1:B3),1)",
+      "call": "storedFormula",
+      "argument": "SUM(_xlfn.SINGLE(A1:A3+B1:B3),1)",
+      "expect": {
+        "read": "=SUM(@(A1:A3+B1:B3),1)",
+        "problem": "none"
+      }
+    },
+    {
+      "name": "ADR-0834 (SH-159): SINGLE is read as the @ Excel shows: _xlfn.SINGLE(_xlfn.SINGLE('a (b'!A1:A3):C3)",
+      "call": "storedFormula",
+      "argument": "_xlfn.SINGLE(_xlfn.SINGLE('a (b'!A1:A3):C3)",
+      "expect": {
+        "read": "=@@'a (b'!A1:A3:C3",
+        "problem": "none"
+      }
+    },
+    {
+      "name": "ADR-0834 (SH-159): SINGLE is read as the @ Excel shows: _xlfn.SINGLE(INDEX(A:A,1+1):B3)",
+      "call": "storedFormula",
+      "argument": "_xlfn.SINGLE(INDEX(A:A,1+1):B3)",
+      "expect": {
+        "read": "=@INDEX(A:A,1+1):B3",
+        "problem": "none"
+      }
+    },
+    {
+      "name": "ADR-0834 (SH-159): SINGLE is read as the @ Excel shows: _xlfn.SINGLE(_xlfn.ANCHORARRAY(A1))",
+      "call": "storedFormula",
+      "argument": "_xlfn.SINGLE(_xlfn.ANCHORARRAY(A1))",
+      "expect": {
+        "read": "=@A1#",
+        "problem": "none"
+      }
+    },
+    {
+      "name": "ADR-0834 (SH-159): SINGLE is read as the @ Excel shows: \"_xlfn.SINGLE(A1)\"",
+      "call": "storedFormula",
+      "argument": "\"_xlfn.SINGLE(A1)\"",
+      "expect": {
+        "read": "=\"_xlfn.SINGLE(A1)\"",
+        "problem": "none"
+      }
+    },
+    {
+      "name": "ADR-0834 (SH-159): SINGLE is read as the @ Excel shows: _xlfn.SINGLE({\"a)\",\"b\"})",
+      "call": "storedFormula",
+      "argument": "_xlfn.SINGLE({\"a)\",\"b\"})",
+      "expect": {
+        "read": "=@{\"a)\",\"b\"}",
+        "problem": "none"
       }
     },
     {

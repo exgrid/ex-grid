@@ -6,7 +6,7 @@ import type { Entry } from '../entry';
 import { FormulaSyntaxError } from '../formula-syntax-error';
 import type { Sheet } from '../sheet';
 import { nodeOf, type HeldTable } from '../sheet-table';
-import { ErrorNode, LetBinding, LetNode, type Node } from './nodes';
+import { childrenOf, ErrorNode, LetBinding, LetNode, takesOneByPlace, type Node } from './nodes';
 import { countDraws, mostNesting, parseFormulaIn } from './parser';
 import { StructuredReference } from './structured-reference';
 
@@ -62,6 +62,7 @@ export function whyNotStoodFor(name: string, refersTo: Entry): string | undefine
             return `'${name}' stands for ${reference.write()}, a relative Reference, which would name other cells in each cell that reads it: write it with $.`;
         }
     }
+    if (takesOneByPlace(refersTo.parsed)) return `'${name}' stands for ${refersTo.formula ?? ''}, whose @ takes the row or column of the cell that reads it, which would be another in each cell.`; // oxlint-disable-line ex-grid/no-stand-in-default -- a Formula's Entry has its text
     for (const { structured } of refersTo.parsed.structuredReferences()) {
         if (structured.table.length === 0) return `'${name}' stands for ${structured.write()}, which does not name its table.`;
         if (structured.rows === 'thisRow') return `'${name}' stands for ${structured.write()}, the row of the cell that reads it, which would be another in each cell.`;
@@ -99,30 +100,9 @@ export interface NameRead {
 
 /** The names a Formula reads that nothing in it binds, each where it stands, those it calls among them (`Tax(B2)`, where `Tax` stands for a `LAMBDA`). */
 export function namesRead(node: Node): NameRead[] {
-    switch (node.kind) {
-        case 'name': return node.binding === undefined ? [{ name: node.name, sheetName: node.sheetName, position: node.position, called: false }] : [];
-        case 'lambda': return namesRead(node.calculation);
-        case 'invoke': return [node.callee, ...node.arguments].flatMap(namesRead);
-        case 'intersection': return [...namesRead(node.left), ...namesRead(node.right)];
-        case 'parentheses': return namesRead(node.inner);
-        case 'unary':
-        case 'percent': return namesRead(node.operand);
-        case 'binary': return [...node.operands()].flatMap(namesRead);
-        case 'function': {
-            const read = node.arguments.flatMap(namesRead);
-            return node.position === undefined ? read : [{ name: node.name, sheetName: undefined, position: node.position, called: true }, ...read];
-        }
-        case 'let': return [...node.bindings.flatMap(b => namesRead(b.value)), ...namesRead(node.calculation)];
-        case 'number':
-        case 'text':
-        case 'boolean':
-        case 'error':
-        case 'missing':
-        case 'reference':
-        case 'structuredReference':
-            return [];
-        default: throw new Error(`Internal: ${String((node as { kind: unknown }).kind)} is no kind of node.`);
-    }
+    if (node.kind === 'name') return node.binding === undefined ? [{ name: node.name, sheetName: node.sheetName, position: node.position, called: false }] : [];
+    const read = childrenOf(node).flatMap(namesRead);
+    return node.kind !== 'function' || node.position === undefined ? read : [{ name: node.name, sheetName: undefined, position: node.position, called: true }, ...read];
 }
 
 /** Where a Formula that is bound stands, and how it finds what it reads. */

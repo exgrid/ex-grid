@@ -676,6 +676,7 @@ export class DocumentChanges {
 
 // @public
 export class Entry {
+    asEnteredOver(rows: number, columns: number, nameOf: (name: string, sheetName: string | undefined) => Entry | undefined): Entry | undefined;
     readonly constant: Value | undefined;
     equals(other: Entry | undefined): boolean;
     readonly formula: string | undefined;
@@ -707,6 +708,8 @@ export class Entry {
     toString(): string;
     get unboundNames(): readonly string[];
     get undeclaredFunctions(): readonly string[];
+    withImplicitIntersection(nameOf: (name: string, sheetName: string | undefined) => Entry | undefined): Entry;
+    withoutImplicitIntersection(nameOf: (name: string, sheetName: string | undefined) => Entry | undefined): Entry | undefined;
     withTable(table: string | undefined): Entry;
 }
 
@@ -792,14 +795,11 @@ export function formulaReferences(text: string, sheetName: string, tableCells?: 
 // @public
 export class FormulaSyntaxError extends SyntaxError {
     constructor(formula: string, position: number, reason: string, flags?: {
-        readonly isUnimplemented?: boolean;
         readonly isBeyondLimit?: boolean;
     });
     readonly formula: string;
     // @internal
     readonly isBeyondLimit: boolean;
-    // @internal
-    readonly isUnimplemented: boolean;
     readonly position: number;
     readonly reason: string;
 }

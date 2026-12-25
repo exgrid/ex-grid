@@ -584,7 +584,7 @@
                     },
                     {
                       "at": "B1",
-                      "formula": "=Odd"
+                      "formula": "=@Odd"
                     },
                     {
                       "at": "A2",

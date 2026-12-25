@@ -86,6 +86,7 @@ export function count(call: FunctionCall): Operand {
             case 'column':
             case 'array':
             case 'threeD':
+            case 'union':
                 for (const value of evaluator.rangeValues(operand)) {
                     if (value.kind === 'number') counted++;
                 }
@@ -136,6 +137,7 @@ export function countA(call: FunctionCall): Operand {
             case 'area':
             case 'column':
             case 'threeD':
+            case 'union':
                 for (const _ of evaluator.rangeValues(operand)) counted++;
                 break;
             case 'missing':
@@ -187,7 +189,7 @@ export function ifError(call: FunctionCall): Operand {
 export function fallbackOf(call: FunctionCall): Operand {
     if (!call.has(1)) return Operand.blank;
     const fallback = call.operand(1);
-    if (fallback.kind === 'threeD') return fallback;
+    if (fallback.kind === 'threeD' || fallback.kind === 'union') return fallback;
     if (isArray(fallback)) return unlifted(call);
     return Operand.ofScalar(call.evaluator.scalarOf(fallback));
 }

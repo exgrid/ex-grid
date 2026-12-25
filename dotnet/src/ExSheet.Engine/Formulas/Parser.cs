@@ -8,14 +8,12 @@ namespace ExSheet.Engine.Formulas;
 /// comparison (<c>= &lt;&gt; &lt; &gt; &lt;= &gt;=</c>), <c>&amp;</c>, <c>+ -</c>, <c>* /</c>,
 /// <c>^</c>, <c>%</c>, then negation — so <c>-2^2</c> is 4 and <c>2^3^2</c> is 64, as in Excel.
 /// Anything it cannot read is refused with a <see cref="FormulaSyntaxException"/>, as Excel
-/// refuses such a Formula; that includes the union (<c>,</c>) operator, array constants, a range
-/// operator between anything but two addresses, and the intersection (space) operator between
-/// two References, which ExSheet does not read; and, as Excel refuses it, a call that gives an
-/// argument Excel takes only as a Reference something that can never be one
-/// (<see cref="FunctionDefinition.ReferenceOnly"/>). An intersection with a name in it is read, as
-/// Excel reads <c>- item one</c> typed as the Formula <c>=- item one</c> (ADR-0047, second run):
-/// ExSheet defines no names, so it is <c>#NAME?</c> whatever the other side is. A <c>(</c> straight
-/// after a <c>LAMBDA</c>, or after a name bound where no declared function has that name, calls it (ADR-0845).
+/// refuses such a Formula; that includes, as Excel refuses it, a call that gives an argument Excel takes
+/// only as a Reference something that can never be one (<see cref="FunctionDefinition.ReferenceOnly"/>).
+/// The reference operators (ADR-0834) bind tighter than any of those: <c>:</c> first, then <c>@</c>, then a
+/// space, then the union's <c>,</c>, which is read inside parentheses alone. An intersection with a name in it
+/// is <c>#NAME?</c> while the name is not defined, whatever the other side is (ADR-0047, second run).
+/// A <c>(</c> straight after a <c>LAMBDA</c>, or after a name bound where no declared function has that name, calls it (ADR-0845).
 /// </summary>
 internal sealed partial class Parser
 {
@@ -51,8 +49,12 @@ internal sealed partial class Parser
     /// <summary>The Defined Names the Formula is read with (ADR-0832); <see langword="null"/> where it is read by its text alone.</summary>
     private readonly FormulaNames? _names;
 
-    private Parser(string formula, List<Token> tokens, FormulaNames? names = null)
+    /// <summary>Where each part a reference operator can take stands, from its first character up to its end, recorded where it is asked for.</summary>
+    private readonly Dictionary<Node, (int Start, int End)>? _spans;
+
+    private Parser(string formula, List<Token> tokens, FormulaNames? names = null, Dictionary<Node, (int Start, int End)>? spans = null)
     {
+        _spans = spans;
         _names = names;
         _formula = formula;
         _tokens = tokens;
@@ -72,6 +74,21 @@ internal sealed partial class Parser
 
     /// <summary>Parses a Formula with the Defined Names it reads bound (ADR-0832). One the engine reads on its own is refused here only past <see cref="MostNesting"/>.</summary>
     public static Node Parse(string formula, FormulaNames names) => new Parser(formula, Lexer.Tokenize(formula, 1), names).ParseWhole();
+
+    /// <summary>Parses a Formula, and gives where each of its References, names, calls, ranges, intersections and <c>@</c>s stands.</summary>
+    public static Node ParseWithSpans(string formula, out IReadOnlyDictionary<Node, (int Start, int End)> spans)
+    {
+        var recorded = new Dictionary<Node, (int Start, int End)>(ReferenceEqualityComparer.Instance);
+        spans = recorded;
+        return new Parser(formula, Lexer.Tokenize(formula, 1), spans: recorded).ParseWhole();
+    }
+
+    /// <summary>Records that <paramref name="node"/> stands from the token at <paramref name="from"/> up to the one last read.</summary>
+    private Node Spanned(Node node, int from)
+    {
+        if (_spans is not null) _spans[node] = (_tokens[from].Position, _tokens[_at - 1].Position + _tokens[_at - 1].Length);
+        return node;
+    }
 
     /// <summary>How many calls of <c>RAND</c>, <c>RANDBETWEEN</c> and <c>RANDARRAY</c> a Formula's text holds (ADR-0180).</summary>
     public static int CountDraws(string formula)
@@ -190,38 +207,85 @@ internal sealed partial class Parser
     }
 
     /// <summary>
-    /// The intersection operator, whitespace between two References or names, which binds tighter
-    /// than <c>%</c> and negation in Excel. It is read only when a name stands on one side of it;
-    /// between two References it is refused by name, as an operator the engine does not implement
-    /// (<see cref="FormulaSyntaxException.IsUnimplemented"/>; ADR-0047, third run, TYPED-054).
+    /// The intersection operator, whitespace between two References, names, structured references or calls that give a
+    /// Reference, which binds tighter than <c>%</c> and negation in Excel (ADR-0834).
     /// </summary>
     private Node ParseIntersection()
     {
-        var node = ParsePrimary();
-        while (node is NameNode or ReferenceNode or IntersectionNode && Peek.AfterSpace && IsIntersectionOperand(_at))
+        var from = _at;
+        var node = ParseSingle();
+        while (ReferenceLike(node) && Peek.AfterSpace && IsIntersectionOperand(_at))
         {
             var at = Peek;
-            var right = ParsePrimary();
-            // A LET name stands for what it is bound to, which may be a range: Excel would intersect them (ADR-0181).
-            // With Defined Names bound it is computed, and refused there: its text was read before they were (ADR-0832).
-            if (_names is null && node is ReferenceNode or NameNode { Binding: not null } && right is ReferenceNode or NameNode { Binding: not null })
-            {
-                throw new FormulaSyntaxException(_formula, at.Position, "the intersection operator (a space between two References) is not implemented.") { IsUnimplemented = true };
-            }
-            node = Bounded(new IntersectionNode(node, right), at);
+            node = Spanned(Bounded(new IntersectionNode(node, ParseSingle()), at), from);
         }
         return node;
     }
 
-    /// <summary>Whether the token at <paramref name="index"/> is a Reference or a name that is not a function call nor a boolean.</summary>
+    /// <summary>Whether the token at <paramref name="index"/> starts what an intersection takes: a Reference, a structured one, a name, or a call that gives a Reference.</summary>
     private bool IsIntersectionOperand(int index)
     {
         var token = _tokens[index];
-        if (token.Kind == TokenKind.Reference) return true;
+        if (token.Kind is TokenKind.Reference or TokenKind.StructuredReference) return true;
         if (token.Kind != TokenKind.Name) return false;
-        if (_tokens[index + 1] is { Kind: TokenKind.LeftParenthesis, AfterSpace: false }) return false;
+        if (_tokens[index + 1] is { Kind: TokenKind.LeftParenthesis, AfterSpace: false }) return FunctionLibrary.Find(token.Text) is { ReturnsReference: true };
         return !token.Text.Equals("TRUE", StringComparison.OrdinalIgnoreCase) && !token.Text.Equals("FALSE", StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary><c>@</c>, which takes one Value of what follows it (ADR-0834), then a range.</summary>
+    private Node ParseSingle()
+    {
+        if (!PeekOperator("@")) return ParseRange();
+        var from = _at;
+        var at = Next();
+        Enter(at);
+        var node = Spanned(Bounded(new SingleNode(ParseRange()), at), from);
+        _nesting--;
+        return node;
+    }
+
+    /// <summary>A primary, or the range from one to another where the lexer read no Reference whole: <c>A1:INDEX(A:A,5)</c> (ADR-0834).</summary>
+    private Node ParseRange()
+    {
+        var from = _at;
+        var node = Spanned(ParsePrimary(), from);
+        while (ReferenceLike(node) && PeekOperator(":"))
+        {
+            var at = Next();
+            var start = Peek;
+            var right = ParsePrimary();
+            if (!ReferenceLike(right)) throw new FormulaSyntaxException(_formula, start.Position, "a range ends at a Reference.");
+            node = Spanned(Bounded(new RangeNode(node, right), at), from);
+        }
+        return node;
+    }
+
+    /// <summary>What stands in parentheses: an expression, or the union of several References (ADR-0834).</summary>
+    private Node ParseUnion()
+    {
+        var at = Peek;
+        var parts = new List<Node> { ParseComparison() };
+        while (Peek.Kind == TokenKind.Comma)
+        {
+            if (!ReferenceLike(parts[^1])) throw Unexpected();
+            Next();
+            var start = Peek;
+            var part = ParseComparison();
+            if (!ReferenceLike(part)) throw new FormulaSyntaxException(_formula, start.Position, "a union holds only References.");
+            parts.Add(part);
+        }
+        return parts.Count == 1 ? parts[0] : Bounded(new UnionNode(parts), at);
+    }
+
+    /// <summary>Whether a node can give a Reference, for the reference operators (ADR-0834): what a cell deleted leaves, <c>#REF!</c>, too.</summary>
+    private static bool ReferenceLike(Node node) => node switch
+    {
+        ReferenceNode or StructuredReferenceNode or NameNode or IntersectionNode or RangeNode or UnionNode or SingleNode or LetNode or InvokeNode => true,
+        ErrorNode e => e.Error == ErrorValue.Ref,
+        ParenthesesNode p => ReferenceLike(p.Inner),
+        FunctionNode f => f.Function is { ReturnsReference: true },
+        _ => false,
+    };
 
     /// <summary>A primary, and every call written straight after it: <c>LAMBDA(x,x+1)(2)</c> (ADR-0845).</summary>
     private Node ParsePrimary()
@@ -252,6 +316,9 @@ internal sealed partial class Parser
             case TokenKind.Error:
                 Next();
                 return new ErrorNode(token.Error);
+            case TokenKind.Array:
+                Next();
+                return new ArrayNode(token.Array!);
             case TokenKind.Reference:
                 Next();
                 return new ReferenceNode(token.Reference!);
@@ -260,7 +327,7 @@ internal sealed partial class Parser
                 return _names?.Table(token.Structured!) ?? new StructuredReferenceNode(token.Structured!);
             case TokenKind.LeftParenthesis:
                 Enter(Next());
-                var inner = ParseComparison();
+                var inner = ParseUnion();
                 if (Peek.Kind != TokenKind.RightParenthesis) throw Unexpected();
                 _nesting--;
                 return Bounded(new ParenthesesNode(inner), Next());
@@ -387,7 +454,7 @@ internal sealed partial class Parser
     /// </summary>
     private static bool NeverAReference(Node argument) => argument switch
     {
-        NumberNode or TextNode or BooleanNode => true,
+        NumberNode or TextNode or BooleanNode or ArrayNode => true,
         BinaryNode or UnaryNode or PercentNode => true,
         ParenthesesNode parentheses => NeverAReference(parentheses.Inner),
         FunctionNode { Function: { } declared } => !declared.ReturnsReference,

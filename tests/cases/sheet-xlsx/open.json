@@ -203,7 +203,7 @@
                     },
                     {
                       "at": "I1",
-                      "number": 1E+300
+                      "number": 1e+300
                     },
                     {
                       "at": "J1",
@@ -1609,7 +1609,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: a Formula the engine cannot read is refused by name: SUM({1,2,3})",
+      "name": "ADR-0330 §4: a Formula the engine cannot read is refused by name: SUM({1,A1})",
       "steps": [
         {
           "open": {
@@ -1627,7 +1627,7 @@
                     "type": "number",
                     "value": "999",
                     "formula": {
-                      "text": "SUM({1,2,3})"
+                      "text": "SUM({1,A1})"
                     }
                   }
                 ]
@@ -1639,8 +1639,8 @@
               "reason": "unreadableFormula",
               "sheet": "Trades",
               "cell": "B7",
-              "held": "=SUM({1,2,3})",
-              "message": "Sheet 'Trades', cell B7 (=SUM({1,2,3})): The engine cannot read the Formula: The Formula '=SUM({1,2,3})' cannot be read at position 5: '{' is not part of the formula syntax ExSheet reads.",
+              "held": "=SUM({1,A1})",
+              "message": "Sheet 'Trades', cell B7 (=SUM({1,A1})): The engine cannot read the Formula: The Formula '=SUM({1,A1})' cannot be read at position 8: an array constant holds only numbers, text, TRUE, FALSE and Error Values.",
               "fileRefusal": null
             }
           }
@@ -1648,7 +1648,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: a Formula the engine cannot read is refused by name: SUM((A1,A1))",
+      "name": "ADR-0330 §4: a Formula the engine cannot read is refused by name: SUM((A1,A1)",
       "steps": [
         {
           "open": {
@@ -1666,7 +1666,7 @@
                     "type": "number",
                     "value": "999",
                     "formula": {
-                      "text": "SUM((A1,A1))"
+                      "text": "SUM((A1,A1)"
                     }
                   }
                 ]
@@ -1678,8 +1678,8 @@
               "reason": "unreadableFormula",
               "sheet": "Trades",
               "cell": "B7",
-              "held": "=SUM((A1,A1))",
-              "message": "Sheet 'Trades', cell B7 (=SUM((A1,A1))): The engine cannot read the Formula: The Formula '=SUM((A1,A1))' cannot be read at position 8: ',' is not expected here.",
+              "held": "=SUM((A1,A1)",
+              "message": "Sheet 'Trades', cell B7 (=SUM((A1,A1)): The engine cannot read the Formula: The Formula '=SUM((A1,A1)' cannot be read at position 12: the Formula ends too early.",
               "fileRefusal": null
             }
           }
@@ -1687,7 +1687,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4: a Formula the engine cannot read is refused by name: A1:A2 A1:B1",
+      "name": "ADR-0330 §4: a Formula the engine cannot read is refused by name: SUM({1,2;3})",
       "steps": [
         {
           "open": {
@@ -1705,7 +1705,7 @@
                     "type": "number",
                     "value": "999",
                     "formula": {
-                      "text": "A1:A2 A1:B1"
+                      "text": "SUM({1,2;3})"
                     }
                   }
                 ]
@@ -1717,47 +1717,8 @@
               "reason": "unreadableFormula",
               "sheet": "Trades",
               "cell": "B7",
-              "held": "=A1:A2 A1:B1",
-              "message": "Sheet 'Trades', cell B7 (=A1:A2 A1:B1): The engine cannot read the Formula: The Formula '=A1:A2 A1:B1' cannot be read at position 7: the intersection operator (a space between two References) is not implemented.",
-              "fileRefusal": null
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "ADR-0330 §4: the implicit intersection operator (_xlfn.SINGLE, shown as @) is refused, not read as an unknown function",
-      "steps": [
-        {
-          "open": {
-            "pages": [
-              {
-                "name": "Trades",
-                "cells": [
-                  {
-                    "at": "A1",
-                    "type": "number",
-                    "value": "1"
-                  },
-                  {
-                    "at": "B7",
-                    "type": "number",
-                    "value": "999",
-                    "formula": {
-                      "text": "_xlfn.SINGLE(A1:A3)*2"
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          "expect": {
-            "refused": {
-              "reason": "unreadableFormula",
-              "sheet": "Trades",
-              "cell": "B7",
-              "held": "=_xlfn.SINGLE(A1:A3)*2",
-              "message": "Sheet 'Trades', cell B7 (=_xlfn.SINGLE(A1:A3)*2): The Formula uses the implicit intersection operator (@), which the engine does not read.",
+              "held": "=SUM({1,2;3})",
+              "message": "Sheet 'Trades', cell B7 (=SUM({1,2;3})): The engine cannot read the Formula: The Formula '=SUM({1,2;3})' cannot be read at position 12: every row of an array constant holds as many values.",
               "fileRefusal": null
             }
           }
@@ -1902,7 +1863,7 @@
                     },
                     {
                       "at": "B7",
-                      "formula": "=Double(A1)"
+                      "formula": "=@Double(A1)"
                     }
                   ]
                 }
@@ -2370,7 +2331,7 @@
                     },
                     {
                       "at": "B1",
-                      "formula": "=MAP(A1:A2,LAMBDA(v,v*2))"
+                      "formula": "=@MAP(A1:A2,LAMBDA(v,v*2))"
                     },
                     {
                       "at": "A2",
@@ -2391,94 +2352,7 @@
           "read": true,
           "expect": {
             "formulas": {
-              "B1": "=MAP(A1:A2,LAMBDA(v,v*2))"
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "ADR-0330 §4: a legacy array formula (Ctrl+Shift+Enter) is refused, its braces shown",
-      "steps": [
-        {
-          "open": {
-            "pages": [
-              {
-                "name": "Trades",
-                "cells": [
-                  {
-                    "at": "A1",
-                    "type": "number",
-                    "value": "1"
-                  },
-                  {
-                    "at": "A2",
-                    "type": "number",
-                    "value": "2"
-                  },
-                  {
-                    "at": "B1",
-                    "type": "number",
-                    "value": "2",
-                    "formula": {
-                      "text": "A1:A2*2",
-                      "kind": "array",
-                      "ref": "B1:B2"
-                    }
-                  },
-                  {
-                    "at": "B2",
-                    "type": "number",
-                    "value": "4"
-                  }
-                ]
-              }
-            ]
-          },
-          "expect": {
-            "refused": {
-              "reason": "legacyArrayFormula",
-              "sheet": "Trades",
-              "cell": "B1",
-              "held": "{=A1:A2*2}",
-              "message": "Sheet 'Trades', cell B1 ({=A1:A2*2}): The cell holds a legacy array formula (entered with Ctrl+Shift+Enter), which Excel computes as one over its cells and ExSheet would spill instead.",
-              "fileRefusal": null
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "ADR-0330 §4: a one-cell legacy array formula is refused too: Excel shows its first value, ExSheet would spill",
-      "steps": [
-        {
-          "open": {
-            "pages": [
-              {
-                "name": "Trades",
-                "cells": [
-                  {
-                    "at": "B1",
-                    "type": "number",
-                    "value": "2",
-                    "formula": {
-                      "text": "SUM(A1:A2*2)",
-                      "kind": "array",
-                      "ref": "B1"
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          "expect": {
-            "refused": {
-              "reason": "legacyArrayFormula",
-              "sheet": "Trades",
-              "cell": "B1",
-              "held": "{=SUM(A1:A2*2)}",
-              "message": "Sheet 'Trades', cell B1 ({=SUM(A1:A2*2)}): The cell holds a legacy array formula (entered with Ctrl+Shift+Enter), which Excel computes as one over its cells and ExSheet would spill instead.",
-              "fileRefusal": null
+              "B1": "=@MAP(A1:A2,LAMBDA(v,v*2))"
             }
           }
         }

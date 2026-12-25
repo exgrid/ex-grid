@@ -11,10 +11,12 @@
 import { Culture } from '../culture';
 import { equalsIgnoreCase } from '../dotnet';
 import { formulaConstantLongest, writtenText } from '../number-text';
+import type { Value } from '../value';
 import { findFunction } from './function-library';
 import { isFormulaWhitespace, tokenize, type Token } from './lexer';
 import { quoteSheetName, type Reference } from './reference';
 import { StructuredReference } from './structured-reference';
+import type { ValueArray } from './value-array';
 
 /** The stored text of a Formula already read into `tokens`. */
 export function normalizeFormula(formula: string, tokens: readonly Token[]): string {
@@ -131,6 +133,11 @@ function tokenText(formula: string, token: Token, next: Token | undefined): stri
             if (error === undefined) throw new Error('Internal: an error token holds its Error Value.');
             return token.sheetName === undefined ? error : `${quoteSheetName(token.sheetName)}!${error}`;
         }
+        case 'array': {
+            const array = token.array;
+            if (array === undefined) throw new Error('Internal: an array token holds its Values.');
+            return arrayText(array);
+        }
         case 'reference':
             if (token.reference === undefined) throw new Error('Internal: a reference token holds its Reference.');
             return token.reference.write();
@@ -155,6 +162,28 @@ function tokenText(formula: string, token: Token, next: Token | undefined): stri
             return formula.slice(token.position, token.position + token.length);
         default:
             throw new Error(`Internal: ${String(token.kind)} is no kind of token.`);
+    }
+}
+
+/** An array constant as Excel writes it: no whitespace, its numbers as a Formula's constants are written (ADR-0834). */
+export function arrayText(array: ValueArray): string {
+    const rows: string[] = [];
+    for (let r = 0; r < array.rows; r++) {
+        const row: string[] = [];
+        for (let c = 0; c < array.columns; c++) row.push(constantText(array.at(r, c)));
+        rows.push(row.join(','));
+    }
+    return `{${rows.join(';')}}`;
+}
+
+function constantText(value: Value | undefined): string {
+    if (value === undefined) throw new Error('Internal: an array constant holds no blank.');
+    switch (value.kind) {
+        case 'number': return writtenText(value.number, Culture.invariant, formulaConstantLongest);
+        case 'text': return `"${value.text.replaceAll('"', '""')}"`;
+        case 'boolean': return value.boolean ? 'TRUE' : 'FALSE';
+        case 'error': return value.error;
+        default: throw new Error(`Internal: ${String(value.kind)} is no kind of Value.`);
     }
 }
 

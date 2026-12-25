@@ -68,6 +68,9 @@ internal enum ThreeDArgument
     /// <summary>Read as one range across its span, Sheet by Sheet in tab order: <c>SUM</c> and its kin.</summary>
     Range,
 
+    /// <summary>Read across its span as <see cref="Range"/> is, by <c>CONCAT</c> and <c>TEXTJOIN</c>, which take no union (ADR-0834).</summary>
+    TextRange,
+
     /// <summary>Handed on as it is, to be read by what the call stands in: <c>IF</c>'s and <c>CHOOSE</c>'s values.</summary>
     HandOn,
 
@@ -143,10 +146,13 @@ internal sealed class FunctionCall(Evaluator evaluator, IReadOnlyList<Node> argu
     {
         // A LAMBDA is handed on by the functions that hand a value on, and no page says what any other makes of one (ADR-0845).
         if (operand.Kind == OperandKind.Lambda) return ThreeD?.Invoke(index, arguments.Count) == ThreeDArgument.HandOn ? operand : Evaluator.Refuse();
-        if (operand.Kind != OperandKind.ThreeD) return operand;
-        return (ThreeD?.Invoke(index, arguments.Count) ?? ThreeDArgument.Value) switch
+        if (operand.Kind is not (OperandKind.ThreeD or OperandKind.Union)) return operand;
+        var policy = ThreeD?.Invoke(index, arguments.Count) ?? ThreeDArgument.Value;
+        // A union is read where Excel documents one, by what reads numbers of many ranges, and handed on by IF and CHOOSE (ADR-0834).
+        if (operand.Kind == OperandKind.Union) return policy is ThreeDArgument.Range or ThreeDArgument.HandOn ? operand : Evaluator.Refuse();
+        return policy switch
         {
-            ThreeDArgument.Range => operand,
+            ThreeDArgument.Range or ThreeDArgument.TextRange => operand,
             ThreeDArgument.HandOn => operand.HandOn(),
             ThreeDArgument.ValueError or ThreeDArgument.OneSheet => Formulas.Operand.Of(ErrorValue.Value),
             ThreeDArgument.Unasked => Evaluator.Refuse(),

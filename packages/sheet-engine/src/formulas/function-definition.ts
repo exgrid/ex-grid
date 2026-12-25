@@ -6,12 +6,13 @@ import { Operand } from './operand';
 /**
  * What a function makes of a 3D Reference given as one of its arguments (ADR-0331 §7), as Excel answered for
  * each function ExSheet declares: read as one Value (`#REF!`, or `#VALUE!` handed on); read as one range across
- * its span, Sheet by Sheet in tab order (`SUM` and its kin); handed on as it is (`IF`'s and `CHOOSE`'s values);
+ * its span, Sheet by Sheet in tab order (`SUM` and its kin, and `textRange` for `CONCAT` and `TEXTJOIN`, which take no
+ * union); handed on as it is (`IF`'s and `CHOOSE`'s values);
  * `#VALUE!` where the function reads it (`IFS`'s and `SWITCH`'s values); or `#VALUE!` before anything of the
  * call is read, where the function asks for a range of one Sheet. Of a function admitted from
  * Microsoft's documentation Excel has not been asked it (`'unasked'`, ADR-0840 §4): the Formula is refused.
  */
-export type ThreeDArgument = 'value' | 'range' | 'handOn' | 'valueError' | 'oneSheet' | 'unasked';
+export type ThreeDArgument = 'value' | 'range' | 'textRange' | 'handOn' | 'valueError' | 'oneSheet' | 'unasked';
 
 /** One of a fixed list of values an argument takes, as completion lists it (ADR-0058): the value, and Excel's text for it. */
 export interface ArgumentValue {
@@ -114,12 +115,15 @@ export class FunctionCall {
      * any other operand but a `LAMBDA` as it is. Every door an argument comes in by passes through here.
      */
     #admitted(index: number, operand: Operand): Operand {
-        if (operand.kind !== 'threeD' && operand.kind !== 'lambda') return operand;
+        if (operand.kind !== 'threeD' && operand.kind !== 'lambda' && operand.kind !== 'union') return operand;
         const policy = this.threeD === undefined ? 'value' : this.threeD(index, this.#arguments.length);
         // A LAMBDA is handed on by the functions that hand a value on, and no page says what any other makes of one (ADR-0845).
         if (operand.kind === 'lambda') return policy === 'handOn' ? operand : this.evaluator.refuse();
+        // A union is read where Excel documents one, by what reads numbers of many ranges, and handed on by IF and CHOOSE (ADR-0834).
+        if (operand.kind === 'union') return policy === 'range' || policy === 'handOn' ? operand : this.evaluator.refuse();
         switch (policy) {
-            case 'range': return operand;
+            case 'range':
+            case 'textRange': return operand;
             case 'handOn': return operand.handOn();
             case 'valueError':
             case 'oneSheet':

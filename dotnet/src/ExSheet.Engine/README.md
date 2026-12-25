@@ -5,7 +5,8 @@ extent, 1,048,576 rows by 16,384 columns, held sparsely — and computes the **V
 cell from its **Entry**:
 
 - Formulas in Excel's syntax, written the same way in every culture (`,` between arguments, `.`
-  as the decimal separator, English function names)
+  as the decimal separator, English function names), array constants (`{1,2;3,4}`), the reference operators (`:` on a
+  computed side, a union in parentheses, a space for the cells two ranges share) and `@` (ADR-0834)
 - a declared set of functions, each giving Excel's result; a function outside the set is `#NAME?`,
   never an approximation
 - recalculation of only what a change reaches, publishing Values only from a completed

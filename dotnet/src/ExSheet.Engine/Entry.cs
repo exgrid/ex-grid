@@ -103,12 +103,77 @@ public sealed class Entry : IEquatable<Entry>
             : r.Of(r.Table.Length == 0 && table is not null ? table : r.Table).Write(), _ => null);
 
     /// <summary>
-    /// The Formula's text with the row it stands in spelled out in each structured reference, as an <c>.xlsx</c> file holds it
-    /// (ADR-0833); <see langword="null"/> for a constant.
+    /// The Entry as a Formula that takes one Value where one is wanted, as Excel's did before arrays spilled: with <c>@</c>
+    /// before each range, and each call that can give several Values, that stands there (<c>=A1:C1*2</c> is
+    /// <c>=@A1:C1*2</c>), as Excel shows the Formula of a file that is not marked as a dynamic array (ADR-0834). The same
+    /// Entry where it has none.
     /// </summary>
-    public string? FormulaInFull => Formula is not { } formula || !formula.Contains('[', StringComparison.Ordinal)
-        ? Formula
-        : FormulaText.RewriteStructuredReferences(formula, r => r.ColumnAlone is null ? r.WriteInFull() : null);
+    /// <param name="nameOf">What a Defined Name stands for, given the Sheet written before it; <see langword="null"/> where there is none.</param>
+    public Entry WithImplicitIntersection(Func<string, string?, Entry?> nameOf)
+    {
+        if (Formula is null) return this;
+        var node = Parser.ParseWithSpans(Formula, out var spans);
+        var written = new ImplicitIntersection((name, sheet) => nameOf(name, sheet)?.Parsed).Write(Formula, node, spans);
+        return string.Equals(written, Formula, StringComparison.Ordinal) ? this : FromFormula(written);
+    }
+
+    /// <summary>
+    /// The Formula Excel takes one Value of without an <c>@</c> written, and shows as this one (ADR-0834): this one without
+    /// its <c>@</c>s, where <see cref="WithImplicitIntersection"/> gives them back; <see langword="null"/> for one that has
+    /// none, or that only <c>@</c> can say.
+    /// </summary>
+    /// <param name="nameOf">What a Defined Name stands for, given the Sheet written before it; <see langword="null"/> where there is none.</param>
+    public Entry? WithoutImplicitIntersection(Func<string, string?, Entry?> nameOf)
+    {
+        if (Formula is null || Parsed is null || !Node.TakesOneByPlace(Parsed)) return null;
+        _ = Parser.ParseWithSpans(Formula, out var spans);
+        var formula = Formula;
+        foreach (var at in spans.Where(s => s.Key is SingleNode).Select(s => s.Value.Start).OrderDescending()) formula = formula.Remove(at, 1);
+        var plain = FromFormula(formula);
+        return string.Equals(plain.WithImplicitIntersection(nameOf).Formula, Formula, StringComparison.Ordinal) ? plain : null;
+    }
+
+    /// <summary>
+    /// The Entry that answers, spilling, what this Formula entered with Ctrl+Shift+Enter over <paramref name="rows"/> by
+    /// <paramref name="columns"/> cells answers (ADR-0834): itself, or with <c>@</c> where one cell shows an array's first Value.
+    /// <see langword="null"/> for one whose text does not show that the two agree.
+    /// </summary>
+    /// <param name="rows">How many rows it fills.</param>
+    /// <param name="columns">How many columns it fills.</param>
+    /// <param name="nameOf">What a Defined Name stands for, given the Sheet written before it; <see langword="null"/> where there is none.</param>
+    public Entry? AsEnteredOver(int rows, int columns, Func<string, string?, Entry?> nameOf)
+    {
+        if (Formula is null || Parsed is null) return this;
+        var written = new ImplicitIntersection((name, sheet) => nameOf(name, sheet)?.Parsed).WriteEntered(Formula, Parsed, rows, columns);
+        if (written is null) return null;
+        return string.Equals(written, Formula, StringComparison.Ordinal) ? this : FromFormula(written);
+    }
+
+    /// <summary>
+    /// The Formula's text as an <c>.xlsx</c> file spells it, but for the prefixes of newer functions: the row it stands in
+    /// spelled out in each structured reference (ADR-0833), and <c>@</c> written as a call of <c>SINGLE</c> (ADR-0834);
+    /// <see langword="null"/> for a constant.
+    /// </summary>
+    public string? FormulaInFull
+    {
+        get
+        {
+            if (Formula is not { } formula) return null;
+            if (Node.TakesOneByPlace(Parsed!)) formula = SinglesInFull(formula);
+            return formula.Contains('[', StringComparison.Ordinal)
+                ? FormulaText.RewriteStructuredReferences(formula, r => r.ColumnAlone is null ? r.WriteInFull() : null)
+                : formula;
+        }
+    }
+
+    /// <summary>A Formula with each <c>@</c> written as a call of <c>SINGLE</c> around what it takes one Value of (ADR-0834).</summary>
+    private static string SinglesInFull(string formula)
+    {
+        _ = Parser.ParseWithSpans(formula, out var spans);
+        var edits = spans.Where(s => s.Key is SingleNode).SelectMany(s => new[] { (At: s.Value.Start, Text: "SINGLE(", Over: 1), (At: s.Value.End, Text: ")", Over: 0) });
+        foreach (var (at, text, over) in edits.OrderByDescending(e => e.At)) formula = formula[..at] + text + formula[(at + over)..];
+        return formula;
+    }
 
     /// <summary>
     /// The Entry as a copy writes it <paramref name="rows"/> down and <paramref name="columns"/>
@@ -203,10 +268,7 @@ public sealed class Entry : IEquatable<Entry>
     /// that way stays text. <see langword="null"/> when the text is not such a Formula.
     /// </summary>
     /// <exception cref="FormulaSyntaxException">
-    /// Excel reads the text as a Formula whose syntax the engine does not implement: <c>-B2 C2</c>,
-    /// the intersection of two References, is refused by name, not kept as text, since Excel makes
-    /// it the Formula <c>=-B2 C2</c> (TYPED-054; ADR-0047, third run). So is a Formula refused for its
-    /// size alone, nested past the limits (<see cref="FormulaSyntaxException.IsBeyondLimit"/>): it is a
+    /// The Formula is refused for its size alone, nested past the limits (<see cref="FormulaSyntaxException.IsBeyondLimit"/>): it is a
     /// Formula still, and kept as text it would quietly be another Entry than the one typed.
     /// </exception>
     internal static Entry? SignedFormula(string typed)
@@ -216,7 +278,7 @@ public sealed class Entry : IEquatable<Entry>
         {
             return FromFormula("=" + typed);
         }
-        catch (FormulaSyntaxException e) when (!e.IsUnimplemented && !e.IsBeyondLimit)
+        catch (FormulaSyntaxException e) when (!e.IsBeyondLimit)
         {
             return null;
         }

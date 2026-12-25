@@ -851,7 +851,9 @@ public static partial class FormulaEntry
     /// </summary>
     private static (Formulas.Reference Reference, int Length)? ReadOperandReference(string text, int start, int length)
     {
-        if (Formulas.Lexer.ReadReference(text, start, out var read) is { } whole && read == length) return (whole, read);
+        // A cell before the range operator, A1 of A1:INDEX(, ends where its token does (ADR-0834).
+        var end = start + length;
+        if (Formulas.Lexer.ReadReference(end < text.Length && text[end] == ':' ? text[..end] : text, start, out var read) is { } whole && read == length) return (whole, read);
         var bang = text.LastIndexOf('!', start + length - 1, length);
         var from = bang >= start ? bang + 1 : start;
         var colon = text.IndexOf(':', from, start + length - from);
@@ -906,7 +908,19 @@ public static partial class FormulaEntry
 
     private sealed record Token(TokenKind Kind, int Start, int End, string Text, bool Unterminated = false, bool HasBrackets = false);
 
-    private static readonly string[] Operators = ["<>", "<=", ">=", "=", "<", ">", "+", "-", "*", "/", "^", "&", "%"];
+    private static readonly string[] Operators = ["<>", "<=", ">=", "=", "<", ">", "+", "-", "*", "/", "^", "&", "%", "@"];
+
+    /// <summary>Where the array constant that opens at <paramref name="at"/> ends, past its <c>}</c>; the text's end where it is not closed.</summary>
+    private static int ArrayEnd(string text, int at)
+    {
+        var quoted = false;
+        for (var i = at + 1; i < text.Length; i++)
+        {
+            if (text[i] == '"') quoted = !quoted;
+            else if (text[i] == '}' && !quoted) return i + 1;
+        }
+        return text.Length;
+    }
 
     /// <summary>
     /// A tolerant scan of a Formula's text after its <c>=</c>: text in quotes, parentheses,
@@ -953,6 +967,13 @@ public static partial class FormulaEntry
             {
                 tokens.Add(new Token(c == '(' ? TokenKind.Open : c == ')' ? TokenKind.Close : TokenKind.Comma, i, i + 1, c.ToString()));
                 i++;
+                continue;
+            }
+            // An array constant, whose commas part no argument (ADR-0834).
+            if (c == '{')
+            {
+                i = ArrayEnd(text, i);
+                tokens.Add(new Token(TokenKind.Operand, start, i, text[start..i], text[i - 1] != '}'));
                 continue;
             }
             var op = Array.Find(Operators, o => string.CompareOrdinal(text, i, o, 0, o.Length) == 0);
@@ -1022,6 +1043,15 @@ public static partial class FormulaEntry
                 i++;
             }
             if (i == start) i++;
+            // The range operator before a call: A1:INDEX( is A1, : and INDEX (ADR-0834).
+            var range = i < text.Length && text[i] == '(' && !unterminated ? text.LastIndexOf(':', i - 1, i - start) : -1;
+            if (range >= start && !text.AsSpan(range, i - range).Contains('\''))
+            {
+                if (range > start) tokens.Add(new Token(TokenKind.Operand, start, range, text[start..range], HasBrackets: brackets));
+                tokens.Add(new Token(TokenKind.Operator, range, range + 1, ":"));
+                if (range + 1 < i) tokens.Add(new Token(TokenKind.Operand, range + 1, i, text[(range + 1)..i]));
+                continue;
+            }
             tokens.Add(new Token(TokenKind.Operand, start, i, text[start..i], unterminated, brackets));
         }
         return tokens;

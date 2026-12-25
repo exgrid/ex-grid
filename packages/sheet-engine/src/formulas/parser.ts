@@ -1,10 +1,10 @@
 // Reads a Formula in Excel's invariant syntax (ADR-0047) into nodes, with Excel's operator precedence, from the
 // loosest binding: comparison (= <> < > <= >=), &, + -, * /, ^, %, then negation — so -2^2 is 4 and 2^3^2 is 64,
 // as in Excel. Anything it cannot read is refused with a FormulaSyntaxError, as Excel refuses such a Formula;
-// that includes the union (,) operator, array constants, a range operator between anything but two addresses,
-// and the intersection (space) operator between two References; and, as Excel refuses it, a call that gives an
-// argument Excel takes only as a Reference something that can never be one. An intersection with a name in it is
-// read (ADR-0047, second run): it is #NAME? while the name is not defined, whatever the other side is.
+// that includes, as Excel refuses it, a call that gives an argument Excel takes only as a Reference something that
+// can never be one. The reference operators (ADR-0834) bind tighter than any of those: `:` first, then `@`, then a
+// space, then the union's `,`, which is read inside parentheses alone. An intersection with a name in it is #NAME?
+// while the name is not defined, whatever the other side is (ADR-0047, second run).
 //
 // LET's names (ADR-0181), as Excel's keyboard accepts them: a name is seen by the values bound after it and by
 // its own LET's calculation, and an inner LET may bind it again; the parser resolves each name to its binding
@@ -18,8 +18,8 @@ import type { FunctionDefinition } from './function-definition';
 import { findFunction } from './function-library';
 import { tokenize, type Token } from './lexer';
 import {
-    BinaryNode, BooleanNode, ErrorNode, FunctionNode, IntersectionNode, InvokeNode, LambdaNode, LetBinding, LetNode, MissingNode, NameNode, NumberNode,
-    ParenthesesNode, PercentNode, ReferenceNode, StructuredReferenceNode, TextNode, UnaryNode, type Node,
+    ArrayNode, BinaryNode, BooleanNode, ErrorNode, FunctionNode, IntersectionNode, InvokeNode, LambdaNode, LetBinding, LetNode, MissingNode, NameNode, NumberNode,
+    ParenthesesNode, PercentNode, RangeNode, ReferenceNode, SingleNode, StructuredReferenceNode, TextNode, UnaryNode, UnionNode, type Node,
 } from './nodes';
 import type { StructuredReference } from './structured-reference';
 
@@ -86,7 +86,18 @@ export function parseFormulaWithTokens(formula: string): { node: Node; tokens: r
     return { node: parser.parse(), tokens: parser.tokens };
 }
 
+/** Where a part of a Formula stands in its text: from `start` up to `end`. */
+export interface Span { readonly start: number; readonly end: number }
+
+/** Parses a Formula, and gives where each of its References, names, calls, ranges, intersections and `@`s stands. */
+export function parseFormulaWithSpans(formula: string): { node: Node; spans: ReadonlyMap<Node, Span> } {
+    const spans = new Map<Node, Span>();
+    return { node: new Parser(formula, tokenize(formula, 1), undefined, spans).parse(), spans };
+}
+
 class Parser {
+    /** Where each part a reference operator can take stands, recorded where it is asked for. */
+    readonly #spans: Map<Node, Span> | undefined;
     readonly #formula: string;
     readonly tokens: readonly Token[];
     #at = 0;
@@ -100,7 +111,8 @@ class Parser {
     /** The Defined Names the Formula is read with; `undefined` where it is read by its text alone. */
     readonly #names: FormulaNames | undefined;
 
-    constructor(formula: string, tokens: readonly Token[], names?: FormulaNames) {
+    constructor(formula: string, tokens: readonly Token[], names?: FormulaNames, spans?: Map<Node, Span>) {
+        this.#spans = spans;
         this.#formula = formula;
         this.tokens = tokens;
         this.#names = names;
@@ -111,6 +123,15 @@ class Parser {
         const node = this.#parseComparison();
         if (this.#peek().kind !== 'end') throw this.#unexpected();
         this.#bounded(node, this.#peek());
+        return node;
+    }
+
+    /** Records that `node` stands from the token at `from` up to the one last read. */
+    #spanned(node: Node, from: number): Node {
+        if (this.#spans !== undefined) {
+            const last = elementAt(this.tokens, this.#at - 1);
+            this.#spans.set(node, { start: elementAt(this.tokens, from).position, end: last.position + last.length });
+        }
         return node;
     }
 
@@ -193,35 +214,52 @@ class Parser {
     }
 
     /**
-     * The intersection operator, whitespace between two References or names, which binds tighter than `%` and
-     * negation in Excel. It is read only when a name stands on one side of it; between two References it is
-     * refused by name, as an operator the engine does not implement (ADR-0047, third run, TYPED-054).
+     * The intersection operator, whitespace between two References, names, structured references or calls that give a
+     * Reference, which binds tighter than `%` and negation in Excel (ADR-0834).
      */
     #parseIntersection(): Node {
-        let node = this.#parsePrimary();
-        while ((node.kind === 'name' || node.kind === 'reference' || node.kind === 'intersection') && this.#peek().afterSpace
-            && this.#isIntersectionOperand(this.#at)) {
+        const from = this.#at;
+        let node = this.#parseSingle();
+        while (referenceLike(node) && this.#peek().afterSpace && this.#isIntersectionOperand(this.#at)) {
             const at = this.#peek();
-            const right = this.#parsePrimary();
-            // A LET name stands for what it is bound to, which may be a range: Excel would intersect them (ADR-0181).
-            // With Defined Names bound it is computed, and refused there: its text was read before they were.
-            if (this.#names === undefined && rangeLike(node) && rangeLike(right)) {
-                throw new FormulaSyntaxError(this.#formula, at.position, 'the intersection operator (a space between two References) is not implemented.',
-                    { isUnimplemented: true });
-            }
-            node = this.#bounded(new IntersectionNode(node, right), at);
+            node = this.#spanned(this.#bounded(new IntersectionNode(node, this.#parseSingle()), at), from);
         }
         return node;
     }
 
-    /** Whether the token at `index` is a Reference or a name that is not a function call nor a boolean. */
+    /** Whether the token at `index` starts what an intersection takes: a Reference, a structured one, a name, or a call that gives a Reference. */
     #isIntersectionOperand(index: number): boolean {
         const t = elementAt(this.tokens, index);
-        if (t.kind === 'reference') return true;
+        if (t.kind === 'reference' || t.kind === 'structuredReference') return true;
         if (t.kind !== 'name') return false;
         const after = elementAt(this.tokens, index + 1);
-        if (after.kind === 'leftParenthesis' && !after.afterSpace) return false;
+        if (after.kind === 'leftParenthesis' && !after.afterSpace) return findFunction(t.text)?.returnsReference === true;
         return !equalsIgnoreCase(t.text, 'TRUE') && !equalsIgnoreCase(t.text, 'FALSE');
+    }
+
+    /** `@`, which takes one Value of what follows it (ADR-0834), then a range. */
+    #parseSingle(): Node {
+        if (!this.#peekOperator('@')) return this.#parseRange();
+        const from = this.#at;
+        const at = this.#next();
+        this.#enter(at);
+        const node = this.#spanned(this.#bounded(new SingleNode(this.#parseRange()), at), from);
+        this.#nesting--;
+        return node;
+    }
+
+    /** A primary, or the range from one to another where the lexer read no Reference whole: `A1:INDEX(A:A,5)` (ADR-0834). */
+    #parseRange(): Node {
+        const from = this.#at;
+        let node = this.#spanned(this.#parsePrimary(), from);
+        while (referenceLike(node) && this.#peekOperator(':')) {
+            const at = this.#next();
+            const start = this.#peek();
+            const right = this.#parsePrimary();
+            if (!referenceLike(right)) throw new FormulaSyntaxError(this.#formula, start.position, 'a range ends at a Reference.');
+            node = this.#spanned(this.#bounded(new RangeNode(node, right), at), from);
+        }
+        return node;
     }
 
     /** A primary, and every call written straight after it: `LAMBDA(x,x+1)(2)` (ADR-0845). */
@@ -250,6 +288,10 @@ class Parser {
                 this.#next();
                 if (t.error === undefined) throw new Error('Internal: an error token holds its Error Value.');
                 return new ErrorNode(t.error);
+            case 'array':
+                this.#next();
+                if (t.array === undefined) throw new Error('Internal: an array token holds its Values.');
+                return new ArrayNode(t.array);
             case 'reference':
                 this.#next();
                 if (t.reference === undefined) throw new Error('Internal: a reference token holds its Reference.');
@@ -260,7 +302,7 @@ class Parser {
                 return this.#names?.table(t.structured) ?? new StructuredReferenceNode(t.structured);
             case 'leftParenthesis': {
                 this.#enter(this.#next());
-                const inner = this.#parseComparison();
+                const inner = this.#parseUnion();
                 if (this.#peek().kind !== 'rightParenthesis') throw this.#unexpected();
                 this.#nesting--;
                 return this.#bounded(new ParenthesesNode(inner), this.#next());
@@ -282,6 +324,21 @@ class Parser {
             default:
                 throw new Error(`Internal: ${String(t.kind satisfies never)} is no kind of token.`);
         }
+    }
+
+    /** What stands in parentheses: an expression, or the union of several References (ADR-0834). */
+    #parseUnion(): Node {
+        const at = this.#peek();
+        const parts = [this.#parseComparison()];
+        while (this.#peek().kind === 'comma') {
+            if (!referenceLike(elementAt(parts, parts.length - 1))) throw this.#unexpected();
+            this.#next();
+            const start = this.#peek();
+            const part = this.#parseComparison();
+            if (!referenceLike(part)) throw new FormulaSyntaxError(this.#formula, start.position, 'a union holds only References.');
+            parts.push(part);
+        }
+        return parts.length === 1 ? elementAt(parts, 0) : this.#bounded(new UnionNode(parts), at);
     }
 
     #parseCall(name: Token): Node {
@@ -483,9 +540,35 @@ function isDraw(text: string): boolean {
     return equalsIgnoreCase(text, 'RAND') || equalsIgnoreCase(text, 'RANDBETWEEN') || equalsIgnoreCase(text, 'RANDARRAY');
 }
 
-/** Whether a node stands for a range on one side of an intersection: a Reference, or a name a `LET` binds. */
-function rangeLike(node: Node): boolean {
-    return node.kind === 'reference' || (node.kind === 'name' && node.binding !== undefined);
+/** Whether a node can give a Reference, for the reference operators (ADR-0834): what a cell deleted leaves, `#REF!`, too. */
+function referenceLike(node: Node): boolean {
+    switch (node.kind) {
+        case 'reference':
+        case 'structuredReference':
+        case 'name':
+        case 'intersection':
+        case 'range':
+        case 'union':
+        case 'single':
+        case 'let':
+        case 'invoke':
+            return true;
+        case 'error': return node.error === '#REF!';
+        case 'parentheses': return referenceLike(node.inner);
+        case 'function': return node.function?.returnsReference === true;
+        case 'lambda':
+        case 'number':
+        case 'text':
+        case 'boolean':
+        case 'array':
+        case 'missing':
+        case 'unary':
+        case 'percent':
+        case 'binary':
+            return false;
+        default:
+            throw new Error(`Internal: ${String(node)} is no kind of node.`);
+    }
 }
 
 /**
@@ -513,6 +596,7 @@ function neverAReference(argument: Node): boolean {
         case 'number':
         case 'text':
         case 'boolean':
+        case 'array':
         case 'binary':
         case 'unary':
         case 'percent':
@@ -525,6 +609,9 @@ function neverAReference(argument: Node): boolean {
         case 'intersection':
         case 'invoke':
         case 'lambda':
+        case 'range':
+        case 'union':
+        case 'single':
         case 'let':
         case 'missing':
         case 'name':

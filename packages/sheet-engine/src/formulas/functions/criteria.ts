@@ -161,6 +161,7 @@ class CriteriaRange {
             case 'missing':
             case 'array':
             case 'threeD':
+            case 'union':
                 return undefined;
             case 'lambda':
                 throw new Error('Internal: a LAMBDA is refused before a function reads it.');

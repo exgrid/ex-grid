@@ -97,6 +97,8 @@ export function concat(call: FunctionCall): Operand {
                 break;
             case 'missing':
                 break;
+            case 'union':
+                return evaluator.refuse();
             case 'scalar':
                 if (operand.scalar?.isError === true) return operand;
                 joined += evaluator.toText(operand.scalar);
@@ -221,6 +223,9 @@ function* itemsOf(operand: Operand): Generator<Value | undefined> {
             return;
         case 'missing':
             yield undefined;
+            return;
+        case 'union':
+            for (const part of operand.partsOf()) yield* itemsOf(part);
             return;
         case 'scalar':
             yield operand.scalar;

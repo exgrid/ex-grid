@@ -12,8 +12,9 @@ import { isUndeclaredExcelFunction } from './excel-function-names';
 import { FunctionCall, type ThreeDArgument } from './function-definition';
 import { callCustom } from './functions/custom';
 import { namedFunction, type BindingSlot, type Lambda } from './lambda';
-import { ErrorNode, FunctionNode, LambdaNode, LetBinding, MissingNode, NameNode, type InvokeNode, type LetNode, type Node } from './nodes';
+import { ErrorNode, FunctionNode, LambdaNode, LetBinding, MissingNode, NameNode, sharedArea, type InvokeNode, type LetNode, type Node } from './nodes';
 import { Operand } from './operand';
+import { Area } from './reference';
 import { wrapReference } from './reference-shift';
 import { compareText } from './text-order';
 import { ValueArray } from './value-array';
@@ -154,7 +155,8 @@ export class Evaluator {
             return Operand.of(this.#binaryValues(node.operator, this.scalarOf(left), this.scalarOf(right), true));
         }
         const result = this.operand(node);
-        if (isMulti(result)) return result;
+        // One Value in braces is that Value.
+        if (isMulti(result) && !(result.kind === 'array' && result.arrayOf().isSingle)) return result;
         // A LAMBDA in a cell that does not call it, as its page says (ADR-0845).
         if (result.kind === 'lambda') return Operand.ofError('#CALC!');
         const value = this.scalarOf(result);
@@ -185,6 +187,7 @@ export class Evaluator {
             case 'missing':
             case 'threeD':
             case 'lambda':
+            case 'union':
                 return ValueArray.single(this.scalarOf(operand));
             default:
                 throw new Error(`Internal: ${String(operand.kind)} is no kind of operand.`);
@@ -244,6 +247,10 @@ export class Evaluator {
             case 'reference':
             case 'structuredReference':
             case 'intersection':
+            case 'range':
+            case 'union':
+            case 'single':
+            case 'array':
                 return this.#leaf(node);
             default:
                 return unreachableNode(node);
@@ -378,8 +385,15 @@ export class Evaluator {
                 return this.#namesLinkedTable(node) ? this.refuseName() : Operand.ofError('#NAME?');
             case 'intersection':
                 if (this.#namesLinkedTable(node)) return this.refuseName();
-                // Of ranges that names stand for: Excel answers it, and the engine does not (ADR-0832).
-                return namesRead(node).length === 0 ? this.refuse() : Operand.ofError('#NAME?');
+                return namesRead(node).length === 0 ? this.#joined(node.left, node.right, sharedArea) : Operand.ofError('#NAME?');
+            case 'range':
+                return this.#joined(node.left, node.right, boundingArea);
+            case 'union':
+                return this.#union(node.parts);
+            case 'single':
+                return this.#single(this.operand(node.operand));
+            case 'array':
+                return Operand.ofConstant(node.array);
             case 'let':
             case 'lambda':
             case 'invoke':
@@ -391,6 +405,67 @@ export class Evaluator {
                 throw new Error(`Internal: no evaluation for ${node.kind} as a leaf.`);
             default:
                 return unreachableNode(node);
+        }
+    }
+
+    /**
+     * The rectangle `join` makes of two operands' (ADR-0834): the cells they share, `#NULL!` for none, or those from one to the
+     * other. The first Error Value of the two is the answer; on two Sheets, or of what is no one rectangle, it is refused.
+     */
+    #joined(leftNode: Node, rightNode: Node, join: (a: Area, b: Area) => Area | undefined): Operand {
+        const left = this.operand(leftNode);
+        if (left.isError) return left;
+        const right = this.operand(rightNode);
+        if (right.isError) return right;
+        // Excel answers so for a 3D Reference on either side (ADR-0331 §7).
+        if (left.kind === 'threeD' || right.kind === 'threeD') return Operand.ofError('#VALUE!');
+        if (left.kind !== 'area' || right.kind !== 'area' || left.cells !== right.cells) return this.refuse();
+        const area = join(left.area, right.area);
+        return area === undefined ? Operand.ofError('#NULL!') : left.sameSheet(area);
+    }
+
+    #union(nodes: readonly Node[]): Operand {
+        const parts: Operand[] = [];
+        for (const node of nodes) {
+            const part = this.operand(node);
+            if (part.isError) return part;
+            if (part.kind === 'union') parts.push(...part.partsOf());
+            else if (part.kind === 'area') parts.push(part);
+            else return this.refuse();
+        }
+        return Operand.ofUnion(parts);
+    }
+
+    /**
+     * `@` (ADR-0834): a range's cell on the Formula's row, or column for a range of one row, `#VALUE!` where it has none there;
+     * an array's first Value; one Value as it is.
+     */
+    #single(operand: Operand): Operand {
+        switch (operand.kind) {
+            case 'scalar':
+            case 'missing':
+                return operand;
+            case 'area': {
+                const { row1, column1, row2, column2, isSingleCell } = operand.area;
+                if (isSingleCell) return operand;
+                if (this.self === undefined) return this.refuse();
+                const { row, column } = this.self;
+                if (column1 === column2 && row >= row1 && row <= row2) return operand.sameSheet(new Area(row, column1, row, column1));
+                if (row1 === row2 && column >= column1 && column <= column2) return operand.sameSheet(new Area(row1, column, row1, column));
+                return Operand.ofError('#VALUE!');
+            }
+            case 'array':
+                // A Spill Range's cells have a place, which its Values do not say.
+                return operand.isSpillRange ? this.refuse() : Operand.ofScalar(operand.arrayOf().at(0, 0)).withKeptBlank();
+            case 'column':
+                return operand.columnOf().length === 1 ? operand : this.refuse();
+            case 'threeD':
+            case 'union':
+            // No page says what a LAMBDA read as a Value is (ADR-0845).
+            case 'lambda':
+                return this.refuse();
+            default:
+                throw new Error('Internal: no kind of operand.');
         }
     }
 
@@ -424,6 +499,8 @@ export class Evaluator {
             }
             case 'threeD':
                 return Value.fromError(operand.handedOn ? '#VALUE!' : '#REF!');
+            case 'union':
+                return this.refused();
             case 'missing':
                 return undefined;
             case 'lambda':
@@ -455,6 +532,9 @@ export class Evaluator {
                 for (const sheet of range.sheetsOf()) {
                     for (const address of sheet.nonBlankIn(range.area)) yield readNonBlank(sheet, address);
                 }
+                return;
+            case 'union':
+                for (const part of range.partsOf()) yield* this.rangeValues(part);
                 return;
             case 'scalar':
             case 'missing':
@@ -585,6 +665,10 @@ export class Evaluator {
             case 'lambda':
             case 'invoke':
             case 'intersection':
+            case 'range':
+            case 'union':
+            case 'single':
+            case 'array':
             case 'function':
                 done.push(this.operand(node));
                 return;
@@ -626,12 +710,16 @@ export class Evaluator {
                 done.push(value);
                 return;
             }
+            case 'array':
             case 'boolean':
             case 'error':
             case 'function':
             case 'intersection':
             case 'invoke':
             case 'lambda':
+            case 'range':
+            case 'union':
+            case 'single':
             case 'let':
             case 'missing':
             case 'number':
@@ -723,6 +811,11 @@ export class Evaluator {
     }
 }
 
+/** The smallest rectangle that holds both. */
+function boundingArea(a: Area, b: Area): Area {
+    return new Area(Math.min(a.row1, b.row1), Math.min(a.column1, b.column1), Math.max(a.row2, b.row2), Math.max(a.column2, b.column2));
+}
+
 /** Whether an operand holds more than one Value: a range of several cells, a Linked Table's column of several, or an array. */
 export function isMulti(operand: Operand): boolean {
     switch (operand.kind) {
@@ -733,6 +826,7 @@ export function isMulti(operand: Operand): boolean {
         case 'missing':
         case 'threeD':
         case 'lambda':
+        case 'union':
             return false;
         default: throw new Error(`Internal: ${String(operand.kind)} is no kind of operand.`);
     }

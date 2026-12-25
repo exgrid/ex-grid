@@ -176,7 +176,7 @@ interface CycleTarget {
     readonly parts: readonly { readonly part: ReferenceMatchPart; readonly column: boolean }[];
 }
 
-const operators = ['<>', '<=', '>=', '=', '<', '>', '+', '-', '*', '/', '^', '&', '%'];
+const operators = ['<>', '<=', '>=', '=', '<', '>', '+', '-', '*', '/', '^', '&', '%', '@'];
 const namePattern = /^[\p{L}_\\][\p{L}0-9_.?\\]*$/u;
 const pointedPattern = /^\$?[A-Za-z]{1,3}\$?[1-9][0-9]{0,6}(?::\$?[A-Za-z]{1,3}\$?[1-9][0-9]{0,6})?$/;
 /** What may follow the colon of a range still being typed: nothing yet, or the start of a cell's address (`B`, `$B$`, `B1`). */
@@ -910,7 +910,8 @@ function nextForm(target: CycleTarget): { column: boolean; row: boolean } {
  * Sheet name, and what follows it must be the start of a second corner and no more.
  */
 function readOperandReference(text: string, start: number, length: number): ReturnType<typeof readReference> {
-    const whole = readReference(text, start);
+    // A cell before the range operator, `A1` of `A1:INDEX(`, ends where its token does (ADR-0834).
+    const whole = readReference(text.charAt(start + length) === ':' ? text.slice(0, start + length) : text, start);
     if (whole !== undefined && whole.length === length) return whole;
     const bang = text.lastIndexOf('!', start + length - 1);
     const from = bang >= start ? bang + 1 : start;
@@ -935,6 +936,16 @@ function mayFollowOperand(tokens: readonly Token[], caret: number): boolean {
 
 function makeToken(kind: TokenKind, start: number, end: number, text: string, unterminated = false, hasBrackets = false): Token {
     return { kind, start, end, text, unterminated, hasBrackets };
+}
+
+/** Where the array constant that opens at `at` ends, past its `}`; the text's end where it is not closed. */
+function arrayEnd(text: string, at: number): number {
+    let quoted = false;
+    for (let i = at + 1; i < text.length; i++) {
+        if (text.charAt(i) === '"') quoted = !quoted;
+        else if (text.charAt(i) === '}' && !quoted) return i + 1;
+    }
+    return text.length;
 }
 
 /**
@@ -973,6 +984,12 @@ function scan(text: string): Token[] {
         if (c === '(' || c === ')' || c === ',') {
             tokens.push(makeToken(c === '(' ? 'open' : c === ')' ? 'close' : 'comma', i, i + 1, c));
             i++;
+            continue;
+        }
+        // An array constant, whose commas part no argument (ADR-0834).
+        if (c === '{') {
+            i = arrayEnd(text, i);
+            tokens.push(makeToken('operand', start, i, text.slice(start, i), text.charAt(i - 1) !== '}'));
             continue;
         }
         const op = operators.find(o => startsWithAt(text, i, o));
@@ -1032,6 +1049,14 @@ function scan(text: string): Token[] {
             i++;
         }
         if (i === start) i++;
+        // The range operator before a call: `A1:INDEX(` is A1, `:` and INDEX (ADR-0834).
+        const range = text.charAt(i) === '(' && !unterminated ? text.lastIndexOf(':', i - 1) : -1;
+        if (range >= start && !text.slice(range, i).includes("'")) {
+            if (range > start) tokens.push(makeToken('operand', start, range, text.slice(start, range), false, brackets));
+            tokens.push(makeToken('operator', range, range + 1, ':'));
+            if (range + 1 < i) tokens.push(makeToken('operand', range + 1, i, text.slice(range + 1, i)));
+            continue;
+        }
         tokens.push(makeToken('operand', start, i, text.slice(start, i), unterminated, brackets));
     }
     return tokens;

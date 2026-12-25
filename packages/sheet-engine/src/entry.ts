@@ -4,8 +4,9 @@ import { formatRoundTrip } from './dotnet';
 import { FormulaSyntaxError } from './formula-syntax-error';
 import { namesRead } from './formulas/defined-name';
 import { normalizeFormula, rewriteNames, rewriteReferences, rewriteStructuredReferences } from './formulas/formula-text';
-import type { Node } from './formulas/nodes';
-import { parseFormulaWithTokens } from './formulas/parser';
+import { ImplicitIntersection } from './formulas/implicit-intersection';
+import { takesOneByPlace, type Node } from './formulas/nodes';
+import { parseFormulaWithSpans, parseFormulaWithTokens } from './formulas/parser';
 import type { Reference } from './formulas/reference';
 import { shiftReference } from './formulas/reference-shift';
 import type { StructuredReference } from './formulas/structured-reference';
@@ -115,10 +116,55 @@ export class Entry {
         }, () => undefined);
     }
 
-    /** The Formula's text with the row it stands in spelled out in each structured reference, as an `.xlsx` file holds it (ADR-0833); `undefined` for a constant. */
+    /**
+     * The Entry as a Formula that takes one Value where one is wanted, as Excel's did before arrays spilled: with `@` before
+     * each range, and each call that can give several Values, that stands there (`=A1:C1*2` is `=@A1:C1*2`), as Excel shows
+     * the Formula of a file that is not marked as a dynamic array (ADR-0834). The same Entry where it has none.
+     * @param nameOf - What a Defined Name stands for, given the Sheet written before it; `undefined` where there is none.
+     */
+    withImplicitIntersection(nameOf: (name: string, sheetName: string | undefined) => Entry | undefined): Entry {
+        if (this.formula === undefined) return this;
+        const { node, spans } = parseFormulaWithSpans(this.formula);
+        const written = new ImplicitIntersection((name, sheet) => nameOf(name, sheet)?.parsed).write(this.formula, node, spans);
+        return written === this.formula ? this : Entry.fromFormula(written);
+    }
+
+    /**
+     * The Formula Excel takes one Value of without an `@` written, and shows as this one (ADR-0834): this one without its
+     * `@`s, where `withImplicitIntersection` gives them back; `undefined` for one that has none, or that only `@` can say.
+     * @param nameOf - What a Defined Name stands for, given the Sheet written before it; `undefined` where there is none.
+     */
+    withoutImplicitIntersection(nameOf: (name: string, sheetName: string | undefined) => Entry | undefined): Entry | undefined {
+        if (this.formula === undefined || this.parsed === undefined || !takesOneByPlace(this.parsed)) return undefined;
+        const { spans } = parseFormulaWithSpans(this.formula);
+        const signs = [...spans].filter(([node]) => node.kind === 'single').map(([, span]) => span.start).toSorted((a, b) => b - a);
+        let formula = this.formula;
+        for (const at of signs) formula = formula.slice(0, at) + formula.slice(at + 1);
+        const plain = Entry.fromFormula(formula);
+        return plain.withImplicitIntersection(nameOf).formula === this.formula ? plain : undefined;
+    }
+
+    /**
+     * The Entry that answers, spilling, what this Formula entered with Ctrl+Shift+Enter over `rows` by `columns` cells
+     * answers (ADR-0834): itself, or with `@` where one cell shows an array's first Value. `undefined` for one whose text does
+     * not show that the two agree.
+     * @param nameOf - What a Defined Name stands for, given the Sheet written before it; `undefined` where there is none.
+     */
+    asEnteredOver(rows: number, columns: number, nameOf: (name: string, sheetName: string | undefined) => Entry | undefined): Entry | undefined {
+        if (this.formula === undefined || this.parsed === undefined) return this;
+        const written = new ImplicitIntersection((name, sheet) => nameOf(name, sheet)?.parsed).writeEntered(this.formula, this.parsed, rows, columns);
+        if (written === undefined) return undefined;
+        return written === this.formula ? this : Entry.fromFormula(written);
+    }
+
+    /**
+     * The Formula's text as an `.xlsx` file spells it, but for the prefixes of newer functions: the row it stands in spelled out in
+     * each structured reference (ADR-0833), and `@` written as a call of `SINGLE` (ADR-0834); `undefined` for a constant.
+     */
     get formulaInFull(): string | undefined {
-        return this.formula === undefined || !this.formula.includes('[') ? this.formula
-            : rewriteStructuredReferences(this.formula, r => r.columnAlone === undefined ? r.writeInFull() : undefined);
+        if (this.formula === undefined) return undefined;
+        const formula = this.parsed !== undefined && takesOneByPlace(this.parsed) ? singlesInFull(this.formula) : this.formula;
+        return formula.includes('[') ? rewriteStructuredReferences(formula, r => r.columnAlone === undefined ? r.writeInFull() : undefined) : formula;
     }
 
     /**
@@ -217,8 +263,7 @@ export class Entry {
     /**
      * Text typed with a leading `+` or `-` that is not a constant is the Formula it spells after an `=`, as
      * Excel's cell editor reads it: `+A1` is `=+A1` and `-A1` is `=-A1` (observed with real keys). Text that does
-     * not read as a Formula that way stays text: `undefined`. Throws where Excel reads the text as a Formula whose
-     * syntax the engine does not implement (`-B2 C2`, TYPED-054; ADR-0047, third run), or one refused for its
+     * not read as a Formula that way stays text: `undefined`. Throws where the Formula is refused for its
      * size alone: kept as text it would quietly be another Entry than the one typed. @internal
      */
     static signedFormula(typed: string): Entry | undefined {
@@ -226,7 +271,7 @@ export class Entry {
         try {
             return Entry.fromFormula(`=${typed}`);
         } catch (e) { // oxlint-disable-line ex-grid/no-catch -- text that is no Formula stays text, as Excel keeps it
-            if (e instanceof FormulaSyntaxError && !e.isUnimplemented && !e.isBeyondLimit) return undefined;
+            if (e instanceof FormulaSyntaxError && !e.isBeyondLimit) return undefined;
             throw e;
         }
     }
@@ -258,4 +303,15 @@ export class Entry {
         if (this.constant === undefined) throw new Error('Internal: an Entry is a constant or a Formula.');
         return this.constant.kind === 'number' ? formatRoundTrip(this.constant.number) : this.constant.toString();
     }
+}
+
+/** A Formula with each `@` written as a call of `SINGLE` around what it takes one Value of (ADR-0834). */
+function singlesInFull(formula: string): string {
+    const edits: { readonly at: number; readonly text: string; readonly over: number }[] = [];
+    for (const [node, { start, end }] of parseFormulaWithSpans(formula).spans) {
+        if (node.kind === 'single') edits.push({ at: start, text: 'SINGLE(', over: 1 }, { at: end, text: ')', over: 0 });
+    }
+    let text = formula;
+    for (const { at, text: put, over } of edits.toSorted((a, b) => b.at - a.at)) text = text.slice(0, at) + put + text.slice(at + over);
+    return text;
 }

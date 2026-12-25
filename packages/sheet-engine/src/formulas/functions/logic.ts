@@ -43,6 +43,7 @@ function readLogicals(call: FunctionCall, take: (truth: boolean) => void): Opera
             case 'column':
             case 'array':
             case 'threeD':
+            case 'union':
                 for (const value of evaluator.rangeValues(operand)) {
                     if (value.isError) return Operand.of(value);
                     if (value.kind === 'number') take(value.number !== 0);

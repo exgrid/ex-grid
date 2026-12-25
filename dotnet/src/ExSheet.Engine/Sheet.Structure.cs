@@ -279,7 +279,7 @@ public sealed partial class Sheet
         return change;
     }
 
-    /// <summary>Whether a Formula calls <c>ROW()</c> or <c>COLUMN()</c> with no argument: its Value is its own cell's place.</summary>
+    /// <summary>Whether a Formula calls <c>ROW()</c> or <c>COLUMN()</c> with no argument, or takes one Value with <c>@</c>: its Value follows its own cell's place.</summary>
     private static bool ReadsOwnPlace(Formulas.Node formula) =>
-        formula.Calls.Any(call => call.Function is not null && call.Name is "ROW" or "COLUMN" && call.Arguments.Count == 0);
+        formula.Calls.Any(call => call.Function is not null && call.Name is "ROW" or "COLUMN" && call.Arguments.Count == 0) || Formulas.Node.TakesOneByPlace(formula);
 }

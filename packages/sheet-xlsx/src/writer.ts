@@ -22,6 +22,7 @@ import { SavePacer } from './save-pacer';
 import { SheetFormatPlan } from './sheet-format-plan';
 import { StyleTable } from './style-table';
 import { equalsIgnoreCase, foldCase } from './text-casing';
+import { nameText } from './stored-formula';
 import { maxArguments, maxDepth, maxText, writeFormula, type WrittenFormula } from './written-formula';
 
 // Writes a Workbook as it stands to an .xlsx (ADR-0330 §6), as ExSheet.Xlsx's XlsxWorkbookWriter writes it: every Sheet, in
@@ -32,7 +33,8 @@ import { maxArguments, maxDepth, maxText, writeFormula, type WrittenFormula } fr
 // too. The workbook is marked to be calculated in full when Excel opens it, and a program that does not calculate reads the
 // Values the user saw, `RAND()`'s included. What cannot be written faithfully is refused by name, and nothing is returned.
 //
-// Every Formula is written as a dynamic array (`t="array"`, marked by the workbook's cell metadata as Excel 365 marks one),
+// A Formula with `@` that Excel shows so without one written is stored without it, as Excel stores it (ADR-0834). Every other
+// Formula is written as a dynamic array (`t="array"`, marked by the workbook's cell metadata as Excel 365 marks one),
 // over the cells it spills into or its own cell alone: written plainly, Excel reads it as one of an earlier version, where a
 // range an operator or a function's argument takes is implicitly intersected, and its Value would change (ADR-0125).
 
@@ -240,7 +242,7 @@ async function build(snapshot: Snapshot, maxCells: number, maxBytes: number, for
     }
     const own = new Map<string, SheetTable>();
     for (const { document } of snapshot.sheets) for (const table of document.tables) own.set(foldCase(table.name), table);
-    const written: WrittenTables = { columnsOf: name => declared.get(foldCase(name)), sheetTable: name => own.get(foldCase(name)) };
+    const written: WrittenTables = { columnsOf: name => declared.get(foldCase(name)), sheetTable: name => own.get(foldCase(name)), standsFor: nameReading(snapshot.names) };
     const hasSheet = (name: string): boolean => snapshot.sheetNames.has(foldCase(name));
     const writer = createXlsxWriter({
         styles: styles.build(),
@@ -300,7 +302,7 @@ function definedName(
 ): XlsxDefinedNameInput {
     const entry = Entry.parse(refersTo, Culture.invariant);
     if (entry === undefined) throw new Error('Internal: a Defined Name stands for a Formula.');
-    const { text } = storedFormula(entry, { sheet }, `The Defined Name '${name}'`, hasSheet, tables);
+    const text = nameText(storedFormula(entry, { sheet }, `The Defined Name '${name}'`, hasSheet, tables).text);
     const local = sheet === undefined ? null : snapshot.sheets.findIndex(s => equalsIgnoreCase(s.name, sheet));
     return { name, text, localSheet: local, hidden: hidden === true };
 }
@@ -420,6 +422,21 @@ function checkTableText(table: string, text: string, row: number, column: number
 interface WrittenTables {
     readonly columnsOf: (name: string) => readonly string[] | undefined;
     readonly sheetTable: (name: string) => SheetTable | undefined;
+    /** What a Defined Name read from `sheet` stands for: that Sheet's own before the Workbook's, or that of the Sheet written before it. */
+    readonly standsFor: (name: string, sheetName: string | undefined, sheet: string) => Entry | undefined;
+}
+
+function nameReading(names: readonly DefinedName[]): WrittenTables['standsFor'] {
+    const byName = new Map(names.map(n => [scopedKey(n.name, n.sheet), Entry.parse(n.refersTo, Culture.invariant)]));
+    return (name, sheetName, sheet) => {
+        const own = byName.get(scopedKey(name, sheetName === undefined ? sheet : sheetName));
+        return own === undefined ? byName.get(scopedKey(name, undefined)) : own;
+    };
+}
+
+/** A Defined Name's key: its name and its Sheet's, folded, `!` between them, which no name holds. */
+function scopedKey(name: string, sheet: string | undefined): string {
+    return `${sheet === undefined ? '' : foldCase(sheet)}!${foldCase(name)}`;
 }
 
 /** What Excel lists for a table's totals row, by the number `SUBTOTAL` knows it by. */
@@ -458,6 +475,8 @@ function sheetTablesOf(sheet: SheetSnapshot, culture: Culture, spills: ReadonlyM
             // One Formula in every row and the same text in each is what the file can say once: a relative Reference is not.
             if (entry?.formula === undefined || !entry.movedBy(1, 1).equals(entry)) return null;
             for (let row = data.first + 1; row <= data.last; row++) if (!entry.equals(entries.get(new CellAddress(row, at.column).key))) return null;
+            const plain = entry.withoutImplicitIntersection((n, on) => tables.standsFor(n, on, sheet.name));
+            if (plain !== undefined) return { text: stored(at, plain), isArray: false };
             return { text: stored(at, entry), isArray: !entry.tableReferences.every(r => r.isOwnRow && r.columns.length === 1) || entry.unboundNames.length > 0 || spills.has(at.key) };
         });
         const totals = !table.hasTotals ? undefined : columns.map((column, i): XlsxTableTotal | null => {
@@ -598,10 +617,11 @@ function cellOf(
     const value = sheet.values.get(at.key);
     const formula = entry?.formula;
     if (entry !== undefined && formula !== undefined) {
-        const { text: stored } = storedFormula(entry, { sheet: sheet.name, cell: at.toString() }, 'The Formula', hasSheet, tables);
+        const plain = entry.withoutImplicitIntersection((name, on) => tables.standsFor(name, on, sheet.name));
+        const { text: stored } = storedFormula(plain === undefined ? entry : plain, { sheet: sheet.name, cell: at.toString() }, 'The Formula', hasSheet, tables);
         const last = spills.get(at.key);
         const range = last === undefined ? at.toString() : `${at.toString()}:${last.toString()}`;
-        const written = { text: stored, kind: 'array' as const, reference: range, isDynamicArray: true };
+        const written = plain === undefined ? { text: stored, kind: 'array' as const, reference: range, isDynamicArray: true } : { text: stored };
         return { ...(value === undefined ? empty : valued(sheet, at, value, empty, formula)), formula: written };
     }
     return value === undefined ? empty : valued(sheet, at, value, empty, undefined);

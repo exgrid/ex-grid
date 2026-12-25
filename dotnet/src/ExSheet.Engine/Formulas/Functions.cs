@@ -23,8 +23,10 @@ internal static partial class FunctionLibrary
 
     private static ThreeDArgument AcrossSecond(int index, int count) => index == 1 ? ThreeDArgument.Range : ThreeDArgument.Value;
 
+    private static ThreeDArgument AcrossText(int index, int count) => ThreeDArgument.TextRange;
+
     // TEXTJOIN reads its delimiters across a span, and its texts; ignore_empty is one Value.
-    private static ThreeDArgument AcrossTexts(int index, int count) => index == 1 ? ThreeDArgument.Value : ThreeDArgument.Range;
+    private static ThreeDArgument AcrossTexts(int index, int count) => index == 1 ? ThreeDArgument.Value : ThreeDArgument.TextRange;
 
     // IF's and CHOOSE's values, and IFERROR's and IFNA's fallback.
     private static ThreeDArgument HandedOnAfterFirst(int index, int count) => index == 0 ? ThreeDArgument.Value : ThreeDArgument.HandOn;
@@ -135,7 +137,7 @@ internal static partial class FunctionLibrary
         new("LEN", 1, 1, "text", "Returns the number of characters in a text string.", Len),
         new("TRIM", 1, 1, "text", "Removes spaces from text, leaving single spaces between words.", Trim),
         new("TEXT", 2, 2, "value, format_text", "Formats a number and converts it to text.", FormatAsText),
-        new("CONCAT", 1, 253, "text1, [text2], ...", "Combines the text from multiple ranges and strings.", Concat) { ThreeD = Across },
+        new("CONCAT", 1, 253, "text1, [text2], ...", "Combines the text from multiple ranges and strings.", Concat) { ThreeD = AcrossText },
         new("VLOOKUP", 3, 4, "lookup_value, table_array, col_index_num, [range_lookup]", "Searches the first column of a table and returns the value in the specified column of the matching row.", VLookup)
         {
             ThreeD = OneSheetTable,
@@ -686,7 +688,7 @@ internal static partial class FunctionLibrary
                     else if (value.IsError) return value.Error;
                 }
                 break;
-            case OperandKind.Area or OperandKind.Column or OperandKind.Array or OperandKind.ThreeD:
+            case OperandKind.Area or OperandKind.Column or OperandKind.Array or OperandKind.ThreeD or OperandKind.Union:
                 foreach (var value in evaluator.RangeValues(operand))
                 {
                     if (value.Kind == ValueKind.Number) numbers.Add(value.Number);
@@ -786,7 +788,7 @@ internal static partial class FunctionLibrary
             var operand = call.KeepingBlanks(i);
             switch (operand.Kind)
             {
-                case OperandKind.Area or OperandKind.Column or OperandKind.Array or OperandKind.ThreeD:
+                case OperandKind.Area or OperandKind.Column or OperandKind.Array or OperandKind.ThreeD or OperandKind.Union:
                     count += evaluator.RangeValues(operand).Count(v => v.Kind == ValueKind.Number);
                     break;
                 case OperandKind.Missing:
@@ -827,7 +829,7 @@ internal static partial class FunctionLibrary
                 case OperandKind.Array when operand.KeptBlank:
                     count += operand.Array!.Rows * operand.Array.Columns;
                     break;
-                case OperandKind.Area or OperandKind.Column or OperandKind.Array or OperandKind.ThreeD:
+                case OperandKind.Area or OperandKind.Column or OperandKind.Array or OperandKind.ThreeD or OperandKind.Union:
                     count += evaluator.RangeValues(operand).Count();
                     break;
                 case OperandKind.Missing:
@@ -853,7 +855,8 @@ internal static partial class FunctionLibrary
     private static bool IsArray(Operand operand) =>
         (operand.Kind == OperandKind.Area && !operand.Area.IsSingleCell)
         || (operand.Kind == OperandKind.Column && operand.Column!.Count != 1)
-        || operand.Kind is OperandKind.Array or OperandKind.ThreeD;
+        || (operand.Kind == OperandKind.Array && (operand.IsSpillRange || !operand.Array!.IsSingle))
+        || operand.Kind is OperandKind.ThreeD or OperandKind.Union;
 
     /// <summary>
     /// The refusal of an array where a function wants one Value (<see cref="IsArray"/>): <c>#VALUE!</c>,
@@ -924,7 +927,7 @@ internal static partial class FunctionLibrary
             if (!call.Has(1)) return Operand.Blank;
             var fallback = call.Operand(1);
             // A 3D Reference is handed on, as Excel's fallback was (ADR-0331 §7).
-            if (fallback.Kind == OperandKind.ThreeD) return fallback;
+            if (fallback.Kind is OperandKind.ThreeD or OperandKind.Union) return fallback;
             if (IsArray(fallback)) return Unlifted(call);
             return call.Evaluator.ScalarOf(fallback) is { } caught ? Operand.Of(caught) : Operand.Blank;
         }
