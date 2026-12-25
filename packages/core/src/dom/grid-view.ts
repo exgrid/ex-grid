@@ -40,8 +40,8 @@ import { FilterPanelModel } from '../chrome/filter-panel-model';
 import { filterOperatorsFor, searchWords, type FilterSpec, type GridFilter } from '../query/filter';
 import { parseClipboardBlock, type ClipboardBlock } from '../clipboard/clipboard-parse';
 import { GridPasteIntent } from '../clipboard/paste-intent';
-import { ColumnGeometry, type ColumnBand, type ColumnRange } from '../columns/column-geometry';
-import type { HeaderGroup, HeaderGroupLayout, HeaderGroupToggle, ResolvedHeaderGroup } from '../columns/header-groups';
+import { ColumnGeometry, sameColumnRange, type ColumnRange } from '../columns/column-geometry';
+import type { HeaderGroup, HeaderGroupLayout, HeaderGroupToggle } from '../columns/header-groups';
 import { reorderColumns } from '../columns/header-reorder';
 import { hashesWhenOverflowing, decideOverflow, type OverflowDecision } from '../columns/overflow-rules';
 import { changeHighlightShowingUntil } from '../cells/change-highlight';
@@ -71,11 +71,11 @@ import {
 import type { GridErrorStepRequest } from '../cells/grid-ruleset';
 import { ErrorCountBox, ErrorCountQuestions } from './error-count';
 import { cellClasses, type CellState, type CellTone, type MatchMark } from '../paint/cell-classes';
-import { columnMark, rowMark } from '../paint/heading-mark-styles';
+import { rowMarkStyles } from '../paint/heading-mark-styles';
 import { rowClasses, type RowKind } from '../paint/row-classes';
 import { rowMarkHeaderPress, rowMarkHeaderState, type MarkRefusalReason, type RowMarkIntent, type RowMarks } from '../rows/row-marks';
 import { cell as cellPosition, sameCell, type CellPosition, type GridDirection, type GridExtent } from '../selection/cell';
-import { markedColumns, markedRows, wholeColumnRuns, wholeRowRuns } from '../selection/heading-marks';
+import { markedRows, wholeRowRuns, runsHold } from '../selection/heading-marks';
 import { edgeBandRowsPerTick } from '../selection/edge-band';
 import { HeldSelection } from '../selection/held';
 import type { MergedRanges } from '../selection/merged-ranges';
@@ -120,7 +120,7 @@ import {
 } from '../rows/row-intents';
 import { emptyLabelIds } from '../chrome/empty-words';
 import { rowLabelIds, rowsRefusalLabelIds } from '../chrome/row-words';
-import { ColumnStyles, trailingEdge } from './column-styles';
+import { ColumnStyles, layLine } from './column-styles';
 import { cellBox, editorAway, keyFieldBox, opensAnEdit } from './cell-editing';
 import {
     boundaryLeftPx, columnsResizedWith, dragThresholdPx, dropBoundaries, grabbedAt, guideLeftPx, nearestBoundary, type ColumnGesture,
@@ -196,20 +196,18 @@ import { checkedRewrite, pointArrowOf, pointStep, type GridPointState, type Poin
 import type { GridPointedAt, GridPointedPress, GridPointedStep, PointedAtGrid } from './pointed-at';
 import { acceptCandidate, EditorCompletion, EditorHint, replaceSpan } from '../cells/editor-text';
 import { ReferenceOutlines, withinExtent, type GridOutlinedColumn } from './reference-outlines';
-import { OwnStyleSheet, styledElement, writeStyle } from './own-styles';
+import { OwnStyleSheet, writeStyle, writeAttribute } from './own-styles';
 import { ReferenceHighlights, ReferenceTextLayer, type ColouredStretch, type PointedSpan } from './reference-text';
 import type { ReferenceColouring } from '../cells/reference-colouring';
 import { isImeKey } from './ime-key';
 import type { ViewportSize, GridDeclaredKeyPress, GridViewRead, ViewPlace, GridOptions } from './grid-options';
 import { depthOf, toggleNameOf } from './row-toggles';
 import { noPinnedRows, headerRowsOf, bandHeightPxOf, takenOptions, type TakenOptions, type OptionsTaker } from './taken-options';
+import { HeaderBand, headingGapClasses, type HeaderMatches } from './header-band';
 
-// The source's state, its Window checked for a row that stands twice, a null row or a null key, unless the source
-// vouches that it holds none (ADR-0141): a new Window is walked whole, once, and a Window the grid already checked is not.
 /** Where the fill handle stands: the range it fills from and the corner it is drawn at (ADR-0050, item 5). */
 type FillHandleAt = { readonly range: SelectionRange; readonly corner: FillHandleCorner };
 
-/** How many leading and trailing rows of the result are pinned (ADR-0600). */
 // A grip as it was drawn (ADR-0480): in the pinned layer or the scrolling one, and in a band of Pinned Rows, whose
 // rows it stands over, or among the scrolling rows (ADR-0600).
 interface DrawnGrip {
@@ -298,6 +296,8 @@ function rowBandOf(doc: Document, edge: RowBand['edge'], id: string): RowBand {
     };
 }
 
+// The source's state, its Window checked for a row that stands twice, a null row or a null key, unless the source
+// vouches that it holds none (ADR-0141): a new Window is walked whole, once, and a Window the grid already checked is not.
 function checkedState<Row>(source: GridSource<Row>, previous: GridSourceState<Row> | undefined): GridSourceState<Row> {
     const state = source.snapshot();
     if (source.vouchesDistinctRows !== true && state.window !== previous?.window) {
@@ -397,7 +397,6 @@ function isReplaceResult(value: unknown): value is GridReplaceResult {
         || (kind === 'refused' && Array.isArray(cells) && cells.length > 0);
 }
 
-/** Sets an attribute on an element the grid made, or takes it away, only when it changed. */
 // The words each mode of the Cell Editor is said in (ADR-0580): Excel's status bar's Enter, Edit and Point.
 const editorModeLabelIds: Readonly<Record<OpenEdit<unknown>['mode'], string>> = Object.freeze({
     overwrite: gridLabelIds.editorModeEnter,
@@ -424,16 +423,6 @@ const pointHeights = Object.freeze({
     labels: Object.freeze({ ...rowHeightLabelIds, field: rowHeightLabelIds.fieldInPoints, outOfRange: rowHeightLabelIds.outOfRangeInPoints }),
     pxPerUnit: 4 / 3, min: 0.75, max: 409.5, fractional: true,
 });
-
-function setAttribute(element: Element, name: string, value: string | undefined): void {
-    if (name === 'style') {
-        writeStyle(styledElement(element), value);
-    } else if (value === undefined) {
-        if (element.hasAttribute(name)) element.removeAttribute(name);
-    } else if (element.getAttribute(name) !== value) {
-        element.setAttribute(name, value);
-    }
-}
 
 /**
  * The heights the Layout Ceiling's probes are declared at (ADR-0053). Chrome and Safari lay the first out at the tallest
@@ -626,15 +615,12 @@ class MatchMarks<Row> {
     }
 }
 
-/** What the header band marks (ADR-0333 §1): each column header's and each Header Group's mark, judged once per
- * search, columns, layout and current header, never per frame. */
-interface HeaderMatches<Row> {
+/** What the header band marks (ADR-0333 §1), judged once per search, columns, layout and current header, never per frame. */
+interface JudgedHeaders<Row> extends HeaderMatches {
     readonly pattern: GridFindPattern;
     readonly columns: readonly ResolvedColumn<Row>[];
     readonly layout: HeaderGroupLayout;
     readonly current: string | undefined;
-    readonly leaves: readonly MatchMark[];
-    readonly groups: ReadonlyMap<string, MatchMark>;
 }
 
 // The Focus a row's toggle remembers for the rows that answer it (ADR-0710): the row by its key, or by its position, and
@@ -664,12 +650,6 @@ interface ToggleFocus {
     readonly key: RowKey | undefined;
 }
 
-// The popover standing (ADR-0039, ADR-0040): its element and the commands it shows, and where it stands. The
-// Context Menu is held where it was opened in the Viewport's readable box and against what: an order, columns
-// or a source that moved take the Selection its commands act on, and the menu with it (ADR-0011, ADR-0036).
-// A column's menu stands under its column's header, followed by the column's name (ADR-0010).
-// The find panel stands in the grid's top right under the header, and holds no commands (ADR-0055).
-// A Consumer's popover stands under the header band, centred across the grid (ADR-0050, item 16).
 /** How many entries of a Find All's list one page asks for (ADR-0470 §2). */
 const findAllPageSize = 100;
 
@@ -709,6 +689,12 @@ interface FindAllHeld<Row> {
     readonly own: GridFindAllList | undefined;
 }
 
+// The popover standing (ADR-0039, ADR-0040): its element and the commands it shows, and where it stands. The
+// Context Menu is held where it was opened in the Viewport's readable box and against what: an order, columns
+// or a source that moved take the Selection its commands act on, and the menu with it (ADR-0011, ADR-0036).
+// A column's menu stands under its column's header, followed by the column's name (ADR-0010).
+// The find panel stands in the grid's top right under the header, and holds no commands (ADR-0055).
+// A Consumer's popover stands under the header band, centred across the grid (ADR-0050, item 16).
 type OpenPopover = MenuPopover | { readonly kind: 'find'; readonly element: HTMLElement; readonly panel: FindPlace }
     | {
         readonly kind: 'consumer'; readonly element: HTMLElement; readonly frame: ConsumerPopoverFrame; readonly opening: object;
@@ -1114,8 +1100,6 @@ interface PendingCommit<Row> {
     readonly stilled: HTMLInputElement | HTMLTextAreaElement | undefined;
 }
 
-// Work of the Consumer's in the Input Order (ADR-0240 sections 6 and 12, ADR-0330 section 10), from the place it took
-// until it ends.
 /**
  * The turn of work placed in the Input Order, handed to that work (ADR-0240 section 6). Work placed through it runs at
  * once, inside that turn, rather than after the inputs held behind it: the inputs made meanwhile wait behind both. It
@@ -1132,6 +1116,8 @@ export interface GridTurn {
     cancellableInOrder(handling: (signal: AbortSignal) => void | PromiseLike<void>, cancelledTooLate: (landed: boolean) => void): Promise<boolean>;
 }
 
+// Work of the Consumer's in the Input Order (ADR-0240 sections 6 and 12, ADR-0330 section 10), from the place it took
+// until it ends.
 interface PlacedWork {
     /** The number the stamp names cancellable work by (`data-ex-work-placed`, `data-ex-work`). */
     readonly id: number;
@@ -1173,7 +1159,6 @@ interface BarReading<Row> {
     readonly textLabel: string;
 }
 
-/** The refusals the grid words itself (ADR-0203); a commit's is the Consumer's to word (A11Y-16). */
 // A touch contact's press on the rows (ADR-0700): the cell under it and where in the Viewport's readable box, read as it
 // was made, and the Row Sequence Version they are written in.
 interface TouchPress {
@@ -1282,10 +1267,6 @@ type RowsDone<Row> =
     | { readonly kind: 'added'; readonly said: RowsAdded<Row>; readonly column: number }
     | { readonly kind: 'deleted'; readonly count: number; readonly row: number; readonly column: number };
 
-function isInMemory<Row>(source: GridSource<Row>): source is InMemoryGridSource<Row> {
-    return source instanceof InMemoryGridSource;
-}
-
 /** The same, with what the gesture was made over, until the rows it left arrive. */
 interface RowsPlaced<Row> {
     readonly source: GridSource<Row>;
@@ -1294,6 +1275,11 @@ interface RowsPlaced<Row> {
     readonly done: RowsDone<Row>;
 }
 
+function isInMemory<Row>(source: GridSource<Row>): source is InMemoryGridSource<Row> {
+    return source instanceof InMemoryGridSource;
+}
+
+/** The refusals the grid words itself (ADR-0203); a commit's is the Consumer's to word (A11Y-16). */
 type WordedRefusal = Extract<GridRefusal, { readonly kind: 'copy' | 'paste' }>;
 
 /** A column's tone rule's answer about a value, refused by the column's name where it is no tone (ADR-0006). */
@@ -1330,42 +1316,6 @@ interface RowHeadingMarks {
     readonly extent: GridExtent;
     readonly rows: readonly RowRange[];
     readonly whole: readonly RowRange[];
-}
-
-/** A header cell as painted, with what its classes are composed from. */
-interface HeaderCell {
-    readonly element: HTMLElement;
-    readonly column: number;
-    readonly align: GridColumn<unknown>['align'];
-    readonly pinned: boolean;
-    readonly gap: HeadingGap | undefined;
-}
-
-/** The Heading Mark's runs, made once per Selection and extent (ADR-0008, 2026-10-13). */
-interface HeadingMarkRuns {
-    readonly selection: Selection;
-    readonly extent: GridExtent;
-    readonly columns: readonly ColumnRange[];
-    readonly whole: readonly ColumnRange[];
-}
-
-/** The Heading Mark as painted over the header: the runs and the geometry it was painted from, its
- * rectangles' styles and their elements, so a pass that changes none of them touches nothing (PF-3). */
-interface PaintedHeadingMarks {
-    readonly marks: HeadingMarkRuns;
-    /** The header band's Match Marks it was painted with (ADR-0333), by identity. */
-    readonly matches: unknown;
-    readonly styles: ColumnStyles;
-    readonly topPx: number;
-    readonly heightPx: number;
-    readonly pinnedStyles: readonly string[];
-    readonly scrollableStyles: readonly string[];
-    readonly elements: { readonly pinned: HTMLElement | undefined; readonly scrollable: readonly HTMLElement[] };
-}
-
-/** Whether two runs of columns are the same run. */
-function sameRange(a: ColumnRange | undefined, b: ColumnRange | undefined): boolean {
-    return a === b || (a !== undefined && b !== undefined && a.start === b.start && a.count === b.count);
 }
 
 /** The stretch half of the root's style (ADR-0028, "Which element takes the box"). */
@@ -1446,7 +1396,7 @@ export class GridView<Row> {
     /** The element that is the grid to assistive technology (ADR-0610): `role="grid"`, its counts, and the tab stop of a
      * grid that does not edit. It owns the header and the rows by reference, and holds nothing else. */
     readonly #table: HTMLElement;
-    readonly #header: HTMLElement;
+    readonly #header: HeaderBand<Row>;
     readonly #viewport: HTMLElement;
     /** The Viewport's rows, apart from its layers, the Keyboard Field and the Cell Editor (ADR-0610). */
     readonly #rows: HTMLElement;
@@ -1461,10 +1411,10 @@ export class GridView<Row> {
     // The rows of the result they hold now, and the room each leaves among the scrolling rows while it stands there too.
     #heldRows: readonly number[] = [];
     readonly #rowRooms: HTMLElement[] = [];
-    // The source's spans as the geometry reads them, for the state they came with.
     // The heights the geometry was resolved from: other ones keep the row at the top edge where it is (ADR-0870).
     #geometryHeights: RowHeights | undefined;
     #geometryPanels: RowHeights | undefined;
+    // The source's spans as the geometry reads them, for the state they came with.
     #groupSpans: { readonly state: GridSourceState<Row>; readonly index: GroupSpanIndex } | undefined;
     readonly #stamp: HTMLElement;
     // The stylesheet's notice (ADR-0123), worded through `commandLabel`.
@@ -1477,7 +1427,6 @@ export class GridView<Row> {
     readonly #pinnedLayer: HTMLElement;
     readonly #selectionLayer: HTMLElement;
     readonly #rowMarkLayer: HTMLElement;
-    readonly #cornerBox: HTMLElement;
     readonly #metaIsPrimary: boolean;
     readonly #stops: (() => void)[] = [];
 
@@ -1492,10 +1441,6 @@ export class GridView<Row> {
     #pinnedRowsToldTo: GridSource<Row> | undefined;
     // The Focus's position as the source was last told it, and the source (ADR-0051's section of 2026-12-25).
     #positionTold: { readonly source: GridSource<Row>; readonly position: number | undefined } | undefined;
-    // The Header Buttons painted now, and where each stands (ADR-0911): the columns', made with the header's cells, and the
-    // Header Groups', made with the tiers.
-    #headerButtons = new Map<Element, GridHeaderPlace>();
-    #groupButtons = new Map<Element, GridHeaderPlace>();
     // Interactive over the core's own actions (ADR-0037): the cell Space entered and the action chosen in it.
     // The keyboard never leaves the root; this is what the arrows move, what Space fires and what the row
     // paints. Valid only while the Focus is still that cell (#interactiveChoice).
@@ -1747,36 +1692,6 @@ export class GridView<Row> {
     #painted = new Map<unknown, PaintedRow<Row>>();
     // The one Change Highlight timer and the end it is armed for, while a mark is painted (ADR-0068).
     #highlightTimer: { readonly cancel: () => void; readonly end: number } | undefined;
-    #paintedHeader: {
-        readonly styles: ColumnStyles; readonly columns: readonly ResolvedColumn<Row>[]; readonly scrollable: ColumnRange | undefined;
-        readonly sorts: string; readonly layout: HeaderGroupLayout; readonly tierPx: number; readonly grips: boolean;
-        readonly menus: boolean; readonly headingStyle: string | undefined;
-        /** The header's display (ADR-0500), and the columns the Filter holds a spec for, which their headers mark
-         * under either display (ADR-0501). */
-        readonly display: GridHeaderDisplay; readonly filtered: string;
-        /** The Header Buttons' declaration (ADR-0911). */
-        readonly headerButton: ((place: GridHeaderPlace) => GridHeaderButton | undefined) | undefined;
-        /** The commandLabel the header's controls were named through: a ▾ and a group's toggle (ADR-0370 section 10). */
-        readonly labels: ((id: string) => string | undefined) | undefined;
-    } | undefined;
-    // The tiers of Header Groups as painted, and the leaf row beneath them: the rectangles stand on the
-    // column geometry, the layout and the tier height alone, so a scroll or a Sort that rebuilds the leaves
-    // keeps them (PF-3).
-    #paintedTiers: {
-        readonly styles: ColumnStyles; readonly columns: readonly ResolvedColumn<Row>[]; readonly layout: HeaderGroupLayout;
-        readonly tierPx: number; readonly rows: readonly HTMLElement[]; readonly leaves: HTMLElement;
-        readonly groups: readonly { readonly element: HTMLElement; readonly id: string }[];
-        /** The commandLabel the toggles' names were worded through (ADR-0400 section 8). */
-        readonly labels: ((id: string) => string | undefined) | undefined;
-        /** The declaration their Header Buttons were made from (ADR-0911). */
-        readonly headerButton: ((place: GridHeaderPlace) => GridHeaderButton | undefined) | undefined;
-    } | undefined;
-    // The header cells as painted, each with its class before the Heading Mark's, and the mark's runs and
-    // rectangles (ADR-0008, 2026-10-13): made once per Selection and extent, and the rectangles once per
-    // Selection, column geometry and band, since a pass runs on every scroll frame (PF-3).
-    #headerCells: readonly HeaderCell[] = [];
-    #marks: HeadingMarkRuns | undefined;
-    #paintedMarks: PaintedHeadingMarks | undefined;
     // The placeholder rows on screen, by position: a position still waiting keeps its element (ADR-0003).
     #placeholders = new Map<number, HTMLElement>();
     // How many rows of the tree the header stood for as the rows were last painted.
@@ -1813,16 +1728,11 @@ export class GridView<Row> {
     readonly #rowGrips = new WeakSet<Element>();
     // The column handle a touch drags a column's width or place by, while it stands (ADR-0700 section 10).
     #columnHandle: ColumnHandle | undefined;
-    // Each painted grip's column, so a press tells this grid's grips from anything else in its header.
-    #grips = new Map<Element, number>();
     #reorderDrops: { readonly geometry: ColumnGeometry; readonly layout: HeaderGroupLayout; readonly boundaries: readonly number[] } | undefined;
     // The popover standing: the Context Menu (ADR-0036), a column's menu, a panel, one at a time.
     #popover: OpenPopover | undefined;
-    // Each painted ▾'s column (ADR-0010).
-    #menuButtons = new Map<Element, string>();
-    // A Header Group's toggle (ADR-0400): the toggles painted, by the group each names, and the Focus a toggle
-    // remembers for the columns push that answers it (ADR-0011's section on the toggle).
-    #groupToggles = new Map<Element, string>();
+    // The Focus a Header Group's toggle remembers for the columns push that answers it (ADR-0400, ADR-0011's section on the
+    // toggle).
     #toggleFocus: ToggleFocus | undefined;
     // The Row Panels' slots, and the row whose panel F6 asked the keyboard into, until the pass that paints it (ADR-0876).
     readonly #rowPanels: RowPanelSlots<Row>;
@@ -1888,8 +1798,7 @@ export class GridView<Row> {
     #cappedHeights: { readonly named: RowHeights; readonly fitting: RowFitting<Row>; readonly total: number; readonly bandPx: number; readonly panels: RowHeights | undefined; readonly heights: RowHeights } | undefined;
     #appearanceStyle: OwnStyleSheet | undefined;
     #appearanceVersion = -1;
-    // The Row Headings' labels and declared width, and whether the header band stands (ADR-0050, item 1).
-    // The Row Headings' width the column geometry was made with, and the one style string every heading and the
+    // The Row Headings (ADR-0050, item 1): the width the column geometry was made with, and the one style string every heading and the
     // corner are painted with: a new string only when the width moves, so a row compares it without painting.
     #leadPx = 0;
     #rowHeadingStyle: string | undefined;
@@ -1898,8 +1807,6 @@ export class GridView<Row> {
     #headingStates = new Map<number, HTMLElement>();
     readonly #headingStateElements = new WeakSet<ChildNode>();
     #rowMarkRuns: RowHeadingMarks | undefined;
-    // The corner where the two Headings meet, while both stand (ADR-0050).
-    #corner: HTMLElement | undefined;
     // Which Headings a Heading drag runs along (ADR-0050, item 1).
     #headingAxis: 'columns' | 'rows' = 'columns';
     // Find and Replace (ADR-0055, ADR-0332, ADR-0333). What the panel holds outlives it, as Excel's dialog's
@@ -1943,7 +1850,7 @@ export class GridView<Row> {
     } | undefined;
     #revealHeaderOwed: { readonly first: number; readonly last: number } | undefined;
     #matchMarks: MatchMarks<Row> | undefined;
-    #headerMatches: HeaderMatches<Row> | undefined;
+    #headerMatches: JudgedHeaders<Row> | undefined;
     // The edge band (ADR-0008): where the pointer stands in the Viewport's readable box and the step each
     // tick takes, and an offset a step moved that the next pass writes.
     #edge: { readonly x: number; readonly y: number; readonly rows: number; readonly stepXPx: number } | undefined;
@@ -2017,12 +1924,12 @@ export class GridView<Row> {
     #pointedDrag: PointedDrag | undefined;
     // The last press handed over: a drag from it is handed over behind it.
     #pointedPressHandOver: Promise<void> = Promise.resolve();
-    // The dashes and the outlined columns as last worked out, held so a pass that changed neither finds them the same.
     // The coloured text (ADR-0057): the grid's highlights and their stylesheet, and the layers beneath the Cell Editor
     // and the Formula Bar's field, made the first time a References function is declared.
     #referenceText: ReferenceTextLayers | undefined;
     // The editor surface an IME composes in, which its layer never shows over.
     #composingIn: EditorField | undefined;
+    // The dashes and the outlined columns as last worked out, held so a pass that changed neither finds them the same.
     #pointDashesAsked: { readonly asked: PointDashesAsked; readonly range: SelectionRange | undefined } | undefined;
     #outlinedColumnsAsked: { readonly own: readonly GridOutlinedColumn[] | undefined; readonly declared: readonly GridOutlinedColumn[] | undefined;
         readonly both: readonly GridOutlinedColumn[] | undefined; } | undefined;
@@ -2096,8 +2003,13 @@ export class GridView<Row> {
         // nothing; it owns the header and the rows by reference, so the layers, the Keyboard Field and the Cell Editor
         // beside the rows are no children of the grid's.
         this.#table = element('div', { class: 'ex-table', id: `${this.#ids}grid`, role: 'grid', 'aria-multiselectable': 'true', tabindex: '0' });
-        // Its role and place in the tree are the header pass's: a row, or a group of tiers (ADR-0032/0033).
-        this.#header = element('div', { class: 'ex-header', id: `${this.#ids}header`, 'data-ex-claims': 'mousedown click' });
+        this.#rowMarks = new GridMarks(doc, () => {
+            this.#marksStamp += 1;
+            this.#invalidate();
+        });
+        this.#header = new HeaderBand(doc, `${this.#ids}header`, {
+            labelOf: id => this.#labelOf(id), buttonAt: place => this.#headerButtonAt(place), markBox: this.#rowMarks.headerBox,
+        });
         this.#viewport = element('div', { class: 'ex-viewport', 'data-ex-claims': 'contextmenu' });
         this.#rows = rowsBoxOf(doc, `${this.#ids}rows`);
         // The selection layers (ADR-0008, ADR-0206): paint, not content, so hidden from the accessibility
@@ -2109,9 +2021,6 @@ export class GridView<Row> {
         // The Heading Mark's layer over the Row Headings (ADR-0008, 2026-10-13): a zero-size sticky layer at the
         // Viewport's left edge, as the Row Headings are, and above them. It stands only while it holds a mark.
         this.#rowMarkLayer = element('div', { class: 'ex-heading-marks-rows', 'aria-hidden': 'true' });
-        // Where the two Headings meet (ADR-0050, item 1): one element for the grid's life, in the band while the
-        // Row Headings stand. Paint only; the header's own press reads the offsets to know it was pressed.
-        this.#cornerBox = element('div', { class: 'ex-headings-corner', 'aria-hidden': 'true' });
         // The Keyboard Field (ADR-0080): a text field of the grid's own, the Viewport's first child while some
         // column edits, so an IME has somewhere to start on a selected cell. Unseen; its value is the core's.
         this.#keyFieldLayer = element('div', { class: 'ex-key-field-layer' });
@@ -2137,10 +2046,6 @@ export class GridView<Row> {
         this.#completionBox = new CompletionBox(doc, this.#ids, (index, answer) => { this.#acceptCandidate(index, answer); });
         this.#calendarBox = new CalendarBox(doc, this.#ids, day => { this.#chooseDay(day); }, months => { this.#turnCalendar(months); });
         this.#rowPanels = new RowPanelSlots(doc);
-        this.#rowMarks = new GridMarks(doc, () => {
-            this.#marksStamp += 1;
-            this.#invalidate();
-        });
         // The status line sits where the C# core's holds it (ADR-0014, ADR-0043, ADR-0130): after the rows, outside
         // the scroller.
         this.#status = element('div', { class: 'ex-status', role: 'presentation' });
@@ -2227,7 +2132,7 @@ export class GridView<Row> {
             },
             focused: () => { this.#onNameBoxFocused(); },
         });
-        this.#spacer.append(this.#table, this.#header, this.#viewport);
+        this.#spacer.append(this.#table, this.#header.element, this.#viewport);
         this.#scroller.append(this.#spacer);
         const announce = element('div', { class: 'ex-announce', role: 'status' });
         this.#announce = announce;
@@ -2296,9 +2201,9 @@ export class GridView<Row> {
             keyField.addEventListener('compositionstart', this.#onKeyFieldComposing);
             keyField.addEventListener('compositionend', this.#onKeyFieldComposed);
             root.addEventListener('keyup', this.#onKeyUp, true);
-            this.#header.addEventListener('mousedown', this.#onHeaderPress);
-            this.#header.addEventListener('click', this.#onHeaderClick);
-            this.#header.addEventListener('dblclick', this.#onHeaderDoubleClick);
+            this.#header.element.addEventListener('mousedown', this.#onHeaderPress);
+            this.#header.element.addEventListener('click', this.#onHeaderClick);
+            this.#header.element.addEventListener('dblclick', this.#onHeaderDoubleClick);
             root.addEventListener('focusout', this.#onFocusLeft);
             // The browser's own copy command fires the copy event on the root that holds the keyboard; Ctrl+C is
             // never a key of the grid's, which would prevent the very command that fires it (ADR-0005).
@@ -2340,12 +2245,12 @@ export class GridView<Row> {
                 () => { root.removeEventListener('focusout', this.#onFocusLeft); },
                 () => { root.removeEventListener('mouseup', this.#onDragEnd); },
                 () => { this.#viewport.removeEventListener('mousemove', this.#onDrag); },
-                () => { this.#header.removeEventListener('mousedown', this.#onHeaderPress); },
-                () => { this.#header.removeEventListener('click', this.#onHeaderClick); },
-                () => { this.#header.removeEventListener('dblclick', this.#onHeaderDoubleClick); },
+                () => { this.#header.element.removeEventListener('mousedown', this.#onHeaderPress); },
+                () => { this.#header.element.removeEventListener('click', this.#onHeaderClick); },
+                () => { this.#header.element.removeEventListener('dblclick', this.#onHeaderDoubleClick); },
                 () => { this.#endColumnGesture(); },
                 () => { this.#endRowGesture(); },
-                () => { this.#header.removeEventListener('mousemove', this.#onDrag); },
+                () => { this.#header.element.removeEventListener('mousemove', this.#onDrag); },
                 () => { root.removeEventListener('mouseleave', this.#onLeave); },
                 () => { root.removeEventListener('mousemove', this.#onHover); },
                 () => { root.removeEventListener('mouseleave', this.#dropHover); },
@@ -4683,12 +4588,6 @@ export class GridView<Row> {
         this.#asOneStep(() => { heard(press); });
     }
 
-    // Where the Header Button `element` is stands; none for any other element.
-    #headerButtonPlace(element: Element): GridHeaderPlace | undefined {
-        const place = this.#headerButtons.get(element);
-        return place === undefined ? this.#groupButtons.get(element) : place;
-    }
-
     // The Header Button at a place, as the Consumer declares it now (ADR-0911).
     #headerButtonAt(place: GridHeaderPlace): GridHeaderButton | undefined {
         return checkedHeaderButton(this.#options.headerButton?.(Object.freeze(place)));
@@ -4732,20 +4631,6 @@ export class GridView<Row> {
         // The Filter Row stands under the headers, and is no part of one (ADR-0853).
         const bottomPx = this.#headerPx;
         return { leftPx, rightPx: leftPx + geometry.widthPxOf(at), topPx: bottomPx - (layout.tierCount > 0 ? layout.leafTierSpanOf(at) * tierPx : bottomPx), bottomPx };
-    }
-
-    // A Header Button (ADR-0911): the Cell Button's look (ADR-0734), at a header's right, pressed and never reached by Tab.
-    #headerButtonElement({ label, filtered, sorted, expanded }: GridHeaderButton): HTMLElement {
-        const button = this.#root.ownerDocument.createElement('button');
-        button.type = 'button';
-        button.className = 'ex-cell-button ex-header-button';
-        button.tabIndex = -1;
-        button.setAttribute('aria-label', label);
-        button.setAttribute('aria-expanded', String(expanded === true));
-        if (filtered === true) button.setAttribute('data-ex-filtered', '');
-        if (sorted !== undefined) button.setAttribute('data-ex-sorted', sorted);
-        button.setAttribute('data-ex-claims', 'click');
-        return button;
     }
 
     // The Focus's row, where its cell carries a Cell Button (ADR-0734 section 4): none over a row not in hand.
@@ -5181,7 +5066,7 @@ export class GridView<Row> {
     // Whether a Heading drag takes this move or release: the Column Headings are what one over the header band is
     // over, so a Row Heading drag learns nothing there, as the C# core refuses it (ADR-0050, item 1).
     #headingHears(event: MouseEvent): boolean {
-        return this.#headingAxis !== 'rows' || !(isA(event.target, 'Node') && this.#header.contains(event.target));
+        return this.#headingAxis !== 'rows' || !(isA(event.target, 'Node') && this.#header.element.contains(event.target));
     }
 
     // The pointer left the grid: the edge band stops, since outside it no event would contradict a running
@@ -5314,9 +5199,9 @@ export class GridView<Row> {
     // The column whose header the pointer is over. A header's cells take no pointer of their own, so it is read by arithmetic, as a
     // press on one is; the ▾ takes one, and in a column narrow enough it covers the label it stands beside.
     #headerUnder(event: MouseEvent): number | undefined {
-        if (event.target === this.#header) return this.#headerColumnAt(event);
+        if (event.target === this.#header.element) return this.#headerColumnAt(event);
         const button = isA(event.target, 'Element') ? event.target.closest('.ex-menu-button') : null;
-        const cell = button === null || !this.#header.contains(button) ? null : button.closest('.ex-header-cell');
+        const cell = button === null || !this.#header.element.contains(button) ? null : button.closest('.ex-header-cell');
         const at = cell === null ? -1 : Number(cell.getAttribute('aria-colindex')) - 1;
         return at >= 0 && at < this.#options.columns.length ? at : undefined;
     }
@@ -5722,8 +5607,8 @@ export class GridView<Row> {
         this.#standUnderEditor(box.element, edit, place);
         const field = this.#surfaceOf(edit);
         if (field === undefined) return;
-        setAttribute(field, 'aria-controls', box.gridId);
-        if (edit.calendar.choosing !== undefined && chosen !== undefined) setAttribute(field, 'aria-activedescendant', box.dayId(chosen));
+        writeAttribute(field, 'aria-controls', box.gridId);
+        if (edit.calendar.choosing !== undefined && chosen !== undefined) writeAttribute(field, 'aria-activedescendant', box.dayId(chosen));
     }
 
     // The entry a cell holds where the Consumer declares none: the painted text, or an unformatted number whole
@@ -8405,7 +8290,7 @@ export class GridView<Row> {
     #standUnderEditor(element: HTMLElement, edit: OpenEdit<Row>, place: CompletionPlace): void {
         const { leftPx, widths } = popoverAcross(place.leftPx, this.#visibleWidthPx);
         const frame = edit.choices === undefined && edit.calendar === undefined ? undefined : edit.dialog;
-        setAttribute(element, 'style', frame !== undefined ? undefined : `left: ${leftPx}px; top: ${place.topPx}px; ${place.above ? 'transform: translateY(-100%); ' : ''}`
+        writeAttribute(element, 'style', frame !== undefined ? undefined : `left: ${leftPx}px; top: ${place.topPx}px; ${place.above ? 'transform: translateY(-100%); ' : ''}`
             + `${widths}; max-height: ${place.roomPx}px`);
         element.classList.toggle('ex-completion-framed', frame !== undefined);
         if (frame !== undefined) {
@@ -8437,9 +8322,9 @@ export class GridView<Row> {
         for (const surface of [cellField, this.#bar.text]) {
             if (surface === undefined) continue;
             const controls = surface === typedIn ? listed : undefined;
-            setAttribute(surface, 'aria-autocomplete', autocomplete);
-            setAttribute(surface, 'aria-controls', controls === undefined ? undefined : box.listId);
-            setAttribute(surface, 'aria-activedescendant', controls === undefined || controls.selected === -1 ? undefined : box.optionId(controls.selected));
+            writeAttribute(surface, 'aria-autocomplete', autocomplete);
+            writeAttribute(surface, 'aria-controls', controls === undefined ? undefined : box.listId);
+            writeAttribute(surface, 'aria-activedescendant', controls === undefined || controls.selected === -1 ? undefined : box.optionId(controls.selected));
         }
         this.#paintCalendar();
     }
@@ -8504,7 +8389,7 @@ export class GridView<Row> {
         const cellField = edit === undefined || edit.slot !== undefined ? undefined : builtInEditor(edit.element);
         this.#gateReferenceText(layers, layers.cell, cellField, text, stretches);
         const barShown = edit !== undefined && this.#options.formulaBar.shown;
-        setAttribute(layers.bar.element, 'style', `left: ${this.#options.metrics.nameBoxWidthPx}px`);
+        writeAttribute(layers.bar.element, 'style', `left: ${this.#options.metrics.nameBoxWidthPx}px`);
         this.#gateReferenceText(layers, layers.bar, this.#bar.builtInText, barShown ? text : '', barShown ? stretches : []);
     }
 
@@ -8641,7 +8526,7 @@ export class GridView<Row> {
         this.#pressHandedOver = true;
         this.#setDragging(false);
         const pointedAt = this.#pointedAt;
-        if (event.button !== 0 || pointedAt === undefined || event.target !== this.#header) return;
+        if (event.button !== 0 || pointedAt === undefined || event.target !== this.#header.element) return;
         let press: GridPointedPress<Row>;
         if (this.#rowHeadingStyle !== undefined && this.#styles.geometry.isInLead(event.offsetX, this.#scrollLeftPx)) {
             press = { kind: 'severalCells' };
@@ -9225,7 +9110,7 @@ export class GridView<Row> {
             this.#filterFieldOwed = undefined;
             return;
         }
-        if (this.#header.nextSibling !== row.element) this.#header.after(row.element);
+        if (this.#header.element.nextSibling !== row.element) this.#header.element.after(row.element);
         const { geometry } = this.#styles;
         const stands = geometry.count === this.#options.columns.length;
         const field = (c: number): FilterRowField => {
@@ -10608,7 +10493,7 @@ export class GridView<Row> {
         // Fill bar does, clear of the cells above it, or across the top where the edit was opened in the lower half of
         // what the screen shows: the cells about the edited one stay clear of it either way (ADR-0700 section 12).
         const low = dialog.openedFrom !== undefined && dialog.openedFrom.y > rect.top + (rect.height / 2);
-        setAttribute(dialog.frame, 'style', dialog.stage === undefined || low ? editDialogStyle(rect) : fillBarStyle(rect));
+        writeAttribute(dialog.frame, 'style', dialog.stage === undefined || low ? editDialogStyle(rect) : fillBarStyle(rect));
     }
 
     // The popover's place and bounds, from the geometry the grid already holds (ADR-0040): written again as the
@@ -10618,31 +10503,31 @@ export class GridView<Row> {
         if (popover === undefined) return;
         if (popover.kind === 'context' && popover.client !== undefined) {
             const rect = this.#visualViewport;
-            if (rect !== undefined) setAttribute(popover.element, 'style', framedContextMenuStyle(popover.client, rect));
+            if (rect !== undefined) writeAttribute(popover.element, 'style', framedContextMenuStyle(popover.client, rect));
             // A frame stands on the page's frame layer, above its own fixed bars (ADR-0700 section 9).
-            setAttribute(popover.element, 'data-ex-framed', '');
+            writeAttribute(popover.element, 'data-ex-framed', '');
             return;
         }
         if (popover.kind === 'context') {
-            setAttribute(popover.element, 'style',
+            writeAttribute(popover.element, 'style',
                 this.#underBar(contextMenuStyle(popover.leftPx, this.#bandHeightPx + popover.topPx, this.#visibleWidthPx, this.#visibleHeightPx)));
             return;
         }
         // A Consumer's popover under the header, centred across the grid, as wide as its contents within the grid's
         // width (ADR-0050, item 16).
         if (popover.kind === 'consumer' && popover.under !== undefined) {
-            setAttribute(popover.element, 'style', this.#underBar(underCellStyle(popover.under.box, this.#visibleWidthPx, this.#visibleHeightPx)));
+            writeAttribute(popover.element, 'style', this.#underBar(underCellStyle(popover.under.box, this.#visibleWidthPx, this.#visibleHeightPx)));
             return;
         }
         const besideCell = popover.kind !== 'consumer' || popover.beside === undefined ? undefined
             : besideCellStyle(popover.beside, this.#bandHeightPx, this.#visibleWidthPx, this.#visibleHeightPx);
         if (besideCell !== undefined) {
-            setAttribute(popover.element, 'style', this.#underBar(besideCell));
+            writeAttribute(popover.element, 'style', this.#underBar(besideCell));
             return;
         }
         if (popover.kind === 'consumer') {
             const widest = Math.max(0, this.#visibleWidthPx);
-            setAttribute(popover.element, 'style', this.#underBar(`left: ${widest / 2}px; top: ${this.#bandHeightPx}px; transform: translateX(-50%); `
+            writeAttribute(popover.element, 'style', this.#underBar(`left: ${widest / 2}px; top: ${this.#bandHeightPx}px; transform: translateX(-50%); `
                 + `width: max-content; min-width: ${Math.min(popoverMinWidthPx, widest)}px; max-width: ${widest}px; `
                 + `max-height: ${this.#popoverRoomPx(popover, this.#visibleHeightPx)}px`));
             return;
@@ -10651,7 +10536,7 @@ export class GridView<Row> {
         // with the width bounds every popover is clamped with, so it never reaches past the grid's left edge
         // either (ADR-0040).
         if (popover.kind === 'find') {
-            setAttribute(popover.element, 'style', this.#underBar(`left: ${Math.max(0, this.#visibleWidthPx)}px; top: ${this.#bandHeightPx}px; `
+            writeAttribute(popover.element, 'style', this.#underBar(`left: ${Math.max(0, this.#visibleWidthPx)}px; top: ${this.#bandHeightPx}px; `
                 + `transform: translateX(-100%); ${popoverAcross(0, this.#visibleWidthPx).widths}; `
                 + `max-height: ${this.#popoverRoomPx(popover, this.#visibleHeightPx)}px`));
             return;
@@ -10660,7 +10545,7 @@ export class GridView<Row> {
         const column = this.#options.columns.findIndex(({ column: { name } }) => name === popover.column);
         if (column < 0) return;
         const { leftPx, widths } = popoverAcross(this.#cellLeftPx(column), this.#visibleWidthPx);
-        setAttribute(popover.element, 'style',
+        writeAttribute(popover.element, 'style',
             this.#underBar(`left: ${leftPx}px; top: ${this.#bandHeightPx}px; ${widths}; max-height: ${this.#popoverRoomPx(popover, this.#visibleHeightPx)}px`));
     }
 
@@ -11530,7 +11415,7 @@ export class GridView<Row> {
     // What the header band marks in this pass (ADR-0333 §1), or none while the panel is closed, holds no text,
     // or the headers are not searched. Judged by the reference rule over the text the header shows, whoever
     // answers Find: the grid holds that text. The same instance while nothing it holds changed.
-    #headerMatchesNow(): HeaderMatches<Row> | undefined {
+    #headerMatchesNow(): HeaderMatches | undefined {
         const held = this.#findHeld;
         if (this.#popover?.kind !== 'find' || held.text === '' || !this.#options.findsHeaders) {
             this.#headerMatches = undefined;
@@ -11559,10 +11444,10 @@ export class GridView<Row> {
      * what the next press writes; a current match whose entry no longer matches is passed over to the next. One
      * that cannot be written, its column not Editable, a Reject or the Consumer's refusal, writes nothing and is
      * said, and stays the current match. A verdict or an `onEdit` answered later makes the Replace a Pending
-     * Commit with no editor (ADR-0380): an Escape cancels it, and it is said as a write refused.
+     * Commit with no editor (ADR-0380): an Escape cancels it, and it is said as a write refused. `given` is the
+     * choices of the row the match was on, answered later (ADR-0850): the match is taken again from the start, and
+     * refused if another row stands there by then.
      */
-    // `given` is the choices of the row the match was on, answered later (ADR-0850): the match is taken again from the start,
-    // and refused if another row stands there by then.
     #replaceOne(given?: { readonly row: Row; readonly listed: readonly string[] }): void {
         const popover = this.#popover;
         const held = this.#findHeld;
@@ -12718,7 +12603,8 @@ export class GridView<Row> {
         // decides where the keyboard goes (ADR-0010, ADR-0039).
         // The ▾ of the column menu standing is not elsewhere: its click closes that menu, as a toggle.
         const popover = this.#popover;
-        const toggle = popover?.kind === 'column' && isA(event.target, 'Element') && this.#menuButtons.get(event.target) === popover.column;
+        const pressed = this.#header.partAt(event.target);
+        const toggle = popover?.kind === 'column' && pressed?.kind === 'menu' && pressed.column === popover.column;
         if (popover !== undefined && !toggle && !(isA(event.target, 'Node') && popover.element.contains(event.target))) {
             this.#closePopover(false);
         }
@@ -12901,14 +12787,14 @@ export class GridView<Row> {
         if (!dragging && this.#settledMessage !== undefined) this.#invalidate();
         if (dragging) {
             this.#viewport.addEventListener('mousemove', this.#onDrag);
-            this.#header.addEventListener('mousemove', this.#onDrag);
+            this.#header.element.addEventListener('mousemove', this.#onDrag);
             this.#root.addEventListener('mouseup', this.#onDragEnd);
             this.#root.addEventListener('mouseleave', this.#onLeave);
         } else {
             // The Name Box names the Focus again once the button is up, where a drag showed its size (ADR-0052).
             if (this.#options.formulaBar.nameBoxSizeLabel !== undefined) this.#invalidate();
             this.#viewport.removeEventListener('mousemove', this.#onDrag);
-            this.#header.removeEventListener('mousemove', this.#onDrag);
+            this.#header.element.removeEventListener('mousemove', this.#onDrag);
             this.#root.removeEventListener('mouseup', this.#onDragEnd);
             this.#root.removeEventListener('mouseleave', this.#onLeave);
         }
@@ -13176,7 +13062,7 @@ export class GridView<Row> {
         const fill = this.#touchFill;
         const rect = this.#visualViewport;
         if (fill === undefined || rect === undefined) return;
-        setAttribute(fill.bar, 'style', fillBarStyle(rect));
+        writeAttribute(fill.bar, 'style', fillBarStyle(rect));
     }
 
     // A Fill Handle drag's extension, its target judged: its one Fill Intent raised.
@@ -13246,18 +13132,17 @@ export class GridView<Row> {
         // A press on a ▾ is the button's: its click opens the menu, and it neither sorts nor drags. It never takes
         // the keyboard itself: an edit the click cannot commit keeps it in the editor (ADR-0034), and a menu the
         // click opens takes it from where it is.
-        if (isA(event.target, 'Element') && (this.#menuButtons.has(event.target) || this.#groupToggles.has(event.target)
-            || this.#headerButtonPlace(event.target) !== undefined)) {
+        const part = this.#header.partAt(event.target);
+        if (part !== undefined && part.kind !== 'grip') {
             event.preventDefault();
             return;
         }
         // A press on a grip begins a resize (ADR-0016); its click is the gesture's, never the header's.
-        const grip = isA(event.target, 'Element') ? this.#grips.get(event.target) : undefined;
-        if (grip !== undefined) {
-            this.#beginResize(grip, event);
+        if (part !== undefined) {
+            this.#beginResize(part.index, event);
             return;
         }
-        if (event.target !== this.#header) return;
+        if (event.target !== this.#header.element) return;
         // A press on a heading commits an open edit first (ED-26); one the edit holds sorts and selects
         // nothing, and the keyboard stays in the editor (ADR-0034).
         if (!this.#commitEdit()) {
@@ -13322,28 +13207,26 @@ export class GridView<Row> {
         }
         // A ▾ carries its column's name, so a click that lands after the columns moved and before the header is
         // painted again acts on the column it showed, or on nothing once that column has gone (principle 6).
-        const menu = isA(event.target, 'Element') ? this.#menuButtons.get(event.target) : undefined;
-        if (menu !== undefined && event.button === 0) {
-            this.#toggleColumnMenu(menu);
+        const part = this.#header.partAt(event.target);
+        if (part?.kind === 'menu' && event.button === 0) {
+            this.#toggleColumnMenu(part.column);
             return;
         }
         // A Header Button carries its header's place (ADR-0911), and an open edit is settled first, as by a press on a header.
-        const place = isA(event.target, 'Element') ? this.#headerButtonPlace(event.target) : undefined;
-        if (place !== undefined) {
-            if (event.button === 0 && this.#commitEdit()) this.#pressHeaderButton(place);
+        if (part?.kind === 'button') {
+            if (event.button === 0 && this.#commitEdit()) this.#pressHeaderButton(part.place);
             return;
         }
         // A toggle carries its group's id, so a click that lands after the groups changed acts on the group as it
         // shows now, or on nothing once the group draws no toggle (ADR-0400 section 5). An open edit is settled first,
         // as by a press on a header.
-        const toggled = isA(event.target, 'Element') ? this.#groupToggles.get(event.target) : undefined;
-        if (toggled !== undefined) {
+        if (part?.kind === 'toggle') {
             if (event.button !== 0 || !this.#commitEdit()) return;
-            const group = this.#options.headerGroups.find(candidate => candidate.id === toggled);
+            const group = this.#options.headerGroups.find(candidate => candidate.id === part.group);
             if (group?.expanded !== undefined) this.#toggleGroup(group);
             return;
         }
-        if (event.button !== 0 || event.target !== this.#header) return;
+        if (event.button !== 0 || event.target !== this.#header.element) return;
         this.#reconcileSelection();
         // The corner where the two Headings meet selects all (ADR-0050), as Ctrl+A does, and puts the Focus on the
         // top-left cell on screen, as a Heading click puts it on the first row or column on screen (ADR-0052).
@@ -13373,13 +13256,13 @@ export class GridView<Row> {
     // header's need and every value the grid holds, not only the painted rows, or a column fitted a moment ago
     // shows #### a few rows down; bounded by the declaration.
     readonly #onHeaderDoubleClick = (event: MouseEvent): void => {
-        const grip = isA(event.target, 'Element') ? this.#grips.get(event.target) : undefined;
+        const part = this.#header.partAt(event.target);
         const heard = this.#options.onColumnWidthChanged;
-        if (grip === undefined || heard === undefined || this.#handedOver()) return;
+        if (part?.kind !== 'grip' || heard === undefined || this.#handedOver()) return;
         this.#answered += 1;
         this.#invalidate();
         this.#reconcileSelection();
-        const changes = columnsResizedWith(this.#held.selection.wholeColumns(this.#extent), grip)
+        const changes = columnsResizedWith(this.#held.selection.wholeColumns(this.#extent), part.index)
             // Only a column that paints its value is fitted to it (ADR-0020).
             .filter(column => itemAt(this.#options.columns, column).paintsValue)
             .map(column => ({ column: itemAt(this.#options.columns, column).column.name, widthPx: this.#fittedPx(column) }));
@@ -13712,7 +13595,7 @@ export class GridView<Row> {
             this.#scroller.after(guide);
             this.#rowGuide = guide;
         }
-        setAttribute(guide, 'style', this.#underBar(
+        writeAttribute(guide, 'style', this.#underBar(
             `top: ${ColumnGeometry.onDevicePixel(this.#bandHeightPx + top, this.#devicePixelRatio)}px; width: ${this.#visibleWidthPx}px`));
     }
 
@@ -14494,7 +14377,7 @@ export class GridView<Row> {
     #paintBandRowMarks(band: RowBand, held: RowRange): readonly HTMLElement[] {
         const runs = this.#rowHeadingMarks();
         const styles = runs === undefined ? []
-            : this.#withoutPanels(runs.rows, held).flatMap(run => present(rowMark(run, held, this.#placement, this.#styles.geometry.leadWidthPx)));
+            : rowMarkStyles(this.#withoutPanels(runs.rows, held), held, this.#placement, this.#styles.geometry.leadWidthPx);
         if (!sameItems(band.paintedRowMarks, styles)) {
             band.paintedRowMarks = styles;
             const doc = this.#root.ownerDocument;
@@ -14610,8 +14493,8 @@ export class GridView<Row> {
             const rowPx = placement.throughPx(row, row);
             const after = place === 0 ? (top === undefined ? undefined : topBand) : itemAt(heldNow, place - 1).element;
             if (held.parentNode !== spacer || (after !== undefined && after.nextSibling !== held)) spacer.insertBefore(held, viewport);
-            setAttribute(held, 'class', place === heldNow.length - 1 ? 'ex-pinned-rows ex-group-row-held ex-pinned-rows-top' : 'ex-pinned-rows ex-group-row-held');
-            setAttribute(held, 'style', `top: ${this.#bandHeightPx + topPx + heldPx}px; height: ${rowPx}px`);
+            writeAttribute(held, 'class', place === heldNow.length - 1 ? 'ex-pinned-rows ex-group-row-held ex-pinned-rows-top' : 'ex-pinned-rows ex-group-row-held');
+            writeAttribute(held, 'style', `top: ${this.#bandHeightPx + topPx + heldPx}px; height: ${rowPx}px`);
             heldPx += rowPx;
         }
         for (const band of this.#heldBands.slice(heldNow.length)) band.element.remove();
@@ -14638,7 +14521,7 @@ export class GridView<Row> {
         const runs = this.#rowHeadingMarks();
         const visible = this.#visible;
         const styles = runs === undefined || visible === undefined ? []
-            : this.#withoutPanels(runs.rows, visible).flatMap(run => present(rowMark(run, visible, this.#placement, this.#styles.geometry.leadWidthPx)));
+            : rowMarkStyles(this.#withoutPanels(runs.rows, visible), visible, this.#placement, this.#styles.geometry.leadWidthPx);
         if (!sameItems(this.#paintedRowMarks, styles)) {
             this.#paintedRowMarks = styles;
             const doc = this.#root.ownerDocument;
@@ -14847,7 +14730,7 @@ export class GridView<Row> {
                 Math.max(band, this.#visibleHeightPx - this.#options.metrics.rowHeightPx));
         }
         left = Math.min(Math.max(left, 0), Math.max(0, this.#visibleWidthPx - width));
-        setAttribute(tip, 'style', `left: ${left}px; top: ${this.#barPx + top}px; width: ${width}px`);
+        writeAttribute(tip, 'style', `left: ${left}px; top: ${this.#barPx + top}px; width: ${width}px`);
         if (tip.textContent !== text) tip.textContent = text;
         if (tip.parentNode !== this.#root) this.#scroller.after(tip);
     }
@@ -15267,397 +15150,15 @@ export class GridView<Row> {
     }
 
     #paintHeader(): void {
-        // A hidden header is no band at all (ADR-0050, item 1): taken out of the flow, and built again when it
-        // comes back.
         if (this.#options.hideHeader) {
-            this.#header.remove();
-            this.#paintedHeader = undefined;
+            this.#header.hide();
             return;
         }
-        if (this.#header.parentNode !== this.#spacer) this.#spacer.prepend(this.#header);
-        const painted = this.#paintedHeader;
-        const layout = this.#options.headerLayout;
-        const tierPx = this.#options.metrics.headerHeightPx;
-        // The Sort in force is painted too, as each header's aria-sort (ADR-0033).
-        const sorts = this.#state.sorts.map(({ column, direction }) => `${JSON.stringify(column)}:${direction}`).join(',');
-        // A column has a grip at its header's right edge while a resize is heard (ADR-0016).
-        const grips = this.#options.onColumnWidthChanged !== undefined;
-        // And a ▾ at its right, unless the Consumer hides the column menu (ADR-0044).
-        const menus = !this.#options.hideColumnMenu;
-        // A header marks a filtered column on its ▾, under either display (ADR-0500, ADR-0501), so the columns the
-        // Filter holds a spec for are painted too.
-        const display = this.#options.headerDisplay;
-        const compact = display === 'compact';
-        const filteredNames = this.#filteredColumns();
-        const filtered = JSON.stringify(filteredNames);
-        if (painted !== undefined && painted.styles === this.#styles && painted.columns === this.#options.columns
-            && sameRange(painted.scrollable, this.#scrollable) && painted.sorts === sorts && painted.layout === layout
-            && painted.tierPx === tierPx && painted.grips === grips && painted.menus === menus && painted.headingStyle === this.#rowHeadingStyle
-            && painted.display === display && painted.filtered === filtered && painted.labels === this.#options.commandLabel
-            && painted.headerButton === this.#options.headerButton) {
-            this.#paintHeadingMarks(false);
-            return;
-        }
-        this.#paintedHeader = {
-            styles: this.#styles, columns: this.#options.columns, scrollable: this.#scrollable, sorts, layout, tierPx, grips, menus,
-            headingStyle: this.#rowHeadingStyle, display, filtered, labels: this.#options.commandLabel, headerButton: this.#options.headerButton,
-        };
-        // Where the two Headings meet (ADR-0050): held at the left edge as the Row Headings are, and a click there
-        // selects all. Paint only: the header's own click reads the offsets.
-        const headingStyle = this.#rowHeadingStyle;
-        // One element for the grid's life, as the header's checkbox is (ADR-0043): a band rebuilt by a scroll takes
-        // the corner it had back, and the Heading Mark's class on it is written to the corner that stands.
-        this.#corner = headingStyle === undefined ? undefined : this.#cornerBox;
-        const corner = headingStyle === undefined ? [] : [this.#cornerBox];
-        if (headingStyle !== undefined) writeStyle(this.#cornerBox, headingStyle);
-        this.#grips = new Map();
-        this.#menuButtons = new Map();
-        this.#headerButtons = new Map();
-        const doc = this.#root.ownerDocument;
-        const tiered = layout.tierCount > 0;
-        const header = this.#header;
-        // Untiered, the header is the one row it always was. Tiered, it holds a row per tier of Header Groups,
-        // top first, and the leaf row below them; each is display: contents, so the band lays out, paints and
-        // stacks as one element of cells and rectangles would, and only the tree says rows (ADR-0032/0033).
-        this.#write(header, 'header', 'role', tiered ? 'rowgroup' : 'row');
-        // The stylesheet lays a compact header out from this mark, and a standard one wears none (ADR-0500).
-        this.#write(header, 'header', 'data-ex-header-display', compact ? 'compact' : undefined);
-        this.#write(header, 'header', 'aria-rowindex', tiered ? undefined : '1');
-        this.#write(header, 'header', 'style', tiered ? `height: ${this.#headerPx}px; line-height: ${tierPx}px` : undefined);
-        const cells: HTMLElement[] = [];
-        const headerCells: HeaderCell[] = [];
-        // While tiers stand, a leaf is anchored to the band's bottom edge, as tall as the tiers no
-        // rectangle covers above it (ADR-0032).
-        const tieredStyle = (c: number, style: string): string => {
-            if (!tiered) return style;
-            const heightPx = layout.leafTierSpanOf(c) * tierPx;
-            return `${style}; align-self: flex-end; height: ${heightPx}px; line-height: ${heightPx}px`;
-        };
-        const headerCell = (c: number, pinned: boolean): void => {
-            const { column, header: label, mark } = itemAt(this.#options.columns, c);
-            const cell = doc.createElement('div');
-            cell.className = headerClass(column.headerAlign ?? column.align, pinned, 'none', column.headingGap);
-            writeStyle(cell, tieredStyle(c, pinned ? this.#styles.pinnedCell(c) : this.#styles.cell(c)));
-            cell.setAttribute('role', 'columnheader');
-            cell.setAttribute('aria-colindex', String(c + 1));
-            // Sorted or not, a column that can be sorted says so (ADR-0033).
-            if (column.queryable !== false) cell.setAttribute('aria-sort', this.#ariaSort(column.name));
-            // A filtered column's header says so, and the stylesheet paints the funnel from it: on the ▾ under
-            // either display, and on the box that stands in its place where there is no ▾ (ADR-0500, ADR-0501,
-            // ADR-0502).
-            const marksFilter = filteredNames.includes(column.name);
-            if (marksFilter) cell.setAttribute('data-ex-filtered', '');
-            cell.textContent = label;
-            // The header's checkbox is one element for the grid's life, moved into the cell built anew (ADR-0043).
-            if (mark) cell.append(this.#rowMarks.headerBox);
-            const place: GridHeaderPlace = { column: column.name };
-            const declared = this.#headerButtonAt(place);
-            if (declared !== undefined) {
-                const button = this.#headerButtonElement(declared);
-                cell.append(button);
-                // The header's name stays its label, whatever the Consumer calls its button (ADR-0911).
-                cell.setAttribute('aria-label', label);
-                this.#headerButtons.set(button, place);
-            } else if (menus) {
-                // Pressed, never reached by Tab (ADR-0080): a Tab into the grid would otherwise go through every
-                // column's ▾ before the first cell. Alt+↓ opens it by key (ADR-0044).
-                const button = doc.createElement('button');
-                button.type = 'button';
-                button.className = 'ex-menu-button';
-                button.tabIndex = -1;
-                // The sort is the header's own aria-sort; a filter has no attribute of ARIA's, so the button that
-                // shows its mark says it, under either display (ADR-0500, ADR-0501).
-                button.setAttribute('aria-label', this.#labelOf(marksFilter ? gridLabelIds.columnMenuFiltered : gridLabelIds.columnMenu));
-                button.setAttribute('data-ex-claims', 'click');
-                cell.append(button);
-                this.#menuButtons.set(button, column.name);
-            } else if (marksFilter || (compact && column.queryable !== false)) {
-                // With no ▾, the Header Box still shows what the column holds (ADR-0500): a mark and nothing to
-                // press, named only while it says something the header's aria-sort does not. A header that has no
-                // such box, a standard one or a compact one whose column cannot be sorted, takes it while its
-                // column is filtered and only then, so that no filtered column's header is silent (ADR-0502).
-                const state = doc.createElement('span');
-                state.className = 'ex-header-state';
-                if (marksFilter) {
-                    state.setAttribute('role', 'img');
-                    state.setAttribute('aria-label', this.#labelOf(gridLabelIds.columnFiltered));
-                } else {
-                    state.setAttribute('aria-hidden', 'true');
-                }
-                cell.append(state);
-            }
-            if (grips) {
-                const grip = doc.createElement('div');
-                grip.className = 'ex-resize-grip';
-                // A press and a double click on it are the grip's own, as the C# core marks them (ADR-0240).
-                grip.setAttribute('data-ex-claims', 'mousedown dblclick');
-                cell.append(grip);
-                this.#grips.set(grip, c);
-            }
-            cells.push(cell);
-            headerCells.push({ element: cell, column: c, align: column.headerAlign ?? column.align, pinned, gap: column.headingGap });
-        };
-        for (let c = 0; c < this.#styles.geometry.pinnedCount; c++) headerCell(c, true);
-        const scrollable = this.#scrollable;
-        if (scrollable !== undefined) {
-            if (this.#styles.hasGap(scrollable.start)) cells.push(this.#gap(scrollable.start));
-            for (let c = scrollable.start; c < scrollable.start + scrollable.count; c++) headerCell(c, false);
-        }
-        cells.push(...this.#gapBeforeTrailing(scrollable));
-        for (let c = this.#styles.geometry.firstTrailing; c < this.#options.columns.length; c++) headerCell(c, true);
-        if (tiered) {
-            let tiers = this.#paintedTiers;
-            if (tiers === undefined || tiers.styles !== this.#styles || tiers.columns !== this.#options.columns || tiers.layout !== layout
-                || tiers.tierPx !== tierPx || tiers.headerButton !== this.#options.headerButton) {
-                const groups: { readonly element: HTMLElement; readonly id: string }[] = [];
-                this.#groupToggles = new Map();
-                this.#groupButtons = new Map();
-                const rows = Array.from({ length: layout.tierCount }, (_, headerRow) => this.#tierRow(headerRow, groups));
-                const leaves = doc.createElement('div');
-                leaves.setAttribute('role', 'row');
-                leaves.setAttribute('aria-rowindex', String(layout.tierCount + 1));
-                writeStyle(leaves, 'display: contents');
-                tiers = { styles: this.#styles, columns: this.#options.columns, layout, tierPx, rows, leaves, groups, labels: this.#options.commandLabel, headerButton: this.#options.headerButton };
-                this.#paintedTiers = tiers;
-                // Only where the tiers themselves are new: a horizontal scroll paints the leaves alone, and
-                // detaching the tier rows every step would move the band's whole structure (PF-3). The corner comes
-                // and goes with the lead width, which is a new ColumnStyles, so the tiers are new with it.
-                header.replaceChildren(...corner, ...rows, leaves);
-            } else if (tiers.labels !== this.#options.commandLabel) {
-                // The toggles' names are worded through commandLabel, which can change while the tiers stand: they are
-                // worded again in place, and the tiers stay (ADR-0400 section 8).
-                for (const [toggle, id] of this.#groupToggles) {
-                    const shown = defined(layout.groups.find(candidate => candidate.group.id === id), `the Header Group '${id}' a toggle names`);
-                    toggle.setAttribute('aria-label', this.#toggleLabel(shown.group));
-                }
-                tiers = { ...tiers, labels: this.#options.commandLabel };
-                this.#paintedTiers = tiers;
-            }
-            tiers.leaves.replaceChildren(...cells);
-        } else {
-            this.#paintedTiers = undefined;
-            this.#groupToggles = new Map();
-            this.#groupButtons = new Map();
-            header.replaceChildren(...corner, ...cells);
-        }
-        this.#headerCells = headerCells;
-        this.#paintHeadingMarks(true);
-    }
-
-    // One tier's row of Header Groups, the top tier first (ADR-0032). A rectangle stands from the geometry,
-    // absolutely, so it is correct whether or not its leaves are in the DOM; one inside the pinned block
-    // rides a zero-size sticky anchor held at the band's left edge, as the pinned header cells are.
-    #tierRow(headerRow: number, painted: { readonly element: HTMLElement; readonly id: string }[]): HTMLElement {
-        const doc = this.#root.ownerDocument;
-        const layout = this.#options.headerLayout;
-        const tier = layout.tierCount - headerRow;
-        const row = doc.createElement('div');
-        row.setAttribute('role', 'row');
-        row.setAttribute('aria-rowindex', String(headerRow + 1));
-        writeStyle(row, 'display: contents');
-        const geometry = this.#styles.geometry;
-        // Until the column geometry stands for these columns, as under a stretched axis not yet reported,
-        // the band paints no rectangles, as the rows paint nothing (ADR-0028).
-        if (geometry.count !== this.#options.columns.length) return row;
-        const held = (group: ResolvedHeaderGroup): boolean => geometry.isHeld(group.firstColumn);
-        const groupElement = (group: ResolvedHeaderGroup): HTMLElement => {
-            const element = this.#groupElement(group);
-            painted.push({ element, id: groupHeaderId(group) });
-            return element;
-        };
-        const inTier = layout.groups.filter(group => group.topTier === tier);
-        const pinned = inTier.filter(held);
-        if (pinned.length > 0) {
-            const anchor = doc.createElement('div');
-            anchor.className = 'ex-header-groups-pinned';
-            anchor.append(...pinned.map(groupElement));
-            row.append(anchor);
-        }
-        row.append(...inTier.filter(group => !held(group)).map(groupElement));
-        return row;
-    }
-
-    // A Header Group's toggle's name, "Expand {label}" or "Collapse {label}" as the word tables say it (ADR-0400 section 8).
-    #toggleLabel(group: HeaderGroup): string {
-        const id = group.expanded === true ? gridLabelIds.headerGroupCollapse : gridLabelIds.headerGroupExpand;
-        return filledWords(this.#labelOf(id), { label: group.label });
-    }
-
-    #groupElement(group: ResolvedHeaderGroup): HTMLElement {
-        const geometry = this.#styles.geometry;
-        const tierPx = this.#options.metrics.headerHeightPx;
-        const last = group.firstColumn + group.memberCount - 1;
-        const contentLeftPx = geometry.offsetPxOf(group.firstColumn);
-        const leftPx = contentLeftPx + geometry.heldOriginPx(geometry.bandOf(group.firstColumn));
-        const widthPx = geometry.offsetPxOf(last) + geometry.widthPxOf(last) - contentLeftPx;
-        const topPx = (this.#options.headerLayout.tierCount - group.topTier) * tierPx;
-        const heightPx = group.tierSpan * tierPx;
-        const element = this.#root.ownerDocument.createElement('div');
-        element.className = 'ex-header-group';
-        writeStyle(element, `left: ${leftPx}px; top: ${topPx}px; width: ${widthPx}px; height: ${heightPx}px; line-height: ${heightPx}px`
-            + (geometry.pinnedTrailingCount > 0 && group.firstColumn === geometry.firstTrailing ? `; ${trailingEdge}` : ''));
-        element.setAttribute('role', 'columnheader');
-        element.setAttribute('aria-colindex', String(group.firstColumn + 1));
-        element.setAttribute('aria-colspan', String(group.memberCount));
-        // A cell spans one row unless it says otherwise (ADR-0033).
-        if (group.tierSpan > 1) element.setAttribute('aria-rowspan', String(group.tierSpan));
-        element.textContent = group.label;
-        const { id, expanded, hiddenMark } = group.group;
-        if (id !== undefined && expanded !== undefined) {
-            // The toggle (ADR-0400 sections 3, 7 and 8): a button of the grid's own at the rectangle's left, pressed and
-            // never reached by Tab, named from the word tables; its look is the stylesheet's, by aria-expanded.
-            const doc = this.#root.ownerDocument;
-            const toggle = doc.createElement('button');
-            toggle.type = 'button';
-            toggle.className = 'ex-header-group-toggle';
-            toggle.tabIndex = -1;
-            toggle.setAttribute('aria-expanded', String(expanded));
-            toggle.setAttribute('aria-label', this.#toggleLabel(group.group));
-            toggle.setAttribute('data-ex-claims', 'mousedown click');
-            element.prepend(toggle);
-            this.#groupToggles.set(toggle, id);
-            // The group's own name is its label: named from its contents it would take the toggle's words in too,
-            // "Collapse Leg 1 Leg 1" (ADR-0400 section 8).
-            element.setAttribute('aria-label', group.label);
-        }
-        const place = id === undefined ? undefined : { group: id };
-        const declared = place === undefined ? undefined : this.#headerButtonAt(place);
-        if (place !== undefined && declared !== undefined) {
-            const button = this.#headerButtonElement(declared);
-            element.append(button);
-            this.#groupButtons.set(button, place);
-            element.setAttribute('aria-label', group.label);
-        }
-        if (hiddenMark !== undefined) {
-            // The Hidden Mark (ADR-0400 section 6): its state's look, and its reason as the group's description.
-            const mark = this.#root.ownerDocument.createElement('span');
-            mark.className = `ex-hidden-mark ex-hidden-mark-${hiddenMark.state}`;
-            mark.title = hiddenMark.reason;
-            mark.setAttribute('aria-hidden', 'true');
-            element.append(mark);
-            element.setAttribute('aria-description', hiddenMark.reason);
-        }
-        return element;
-    }
-
-    // The Heading Mark over the header (ADR-0008, 2026-10-13): every column holding part of the Selection
-    // is marked, and one covered whole is marked so (D1), on the header cell's class; and a rectangle per
-    // run of marked columns, over the band's last tier, on whose bottom edge the stylesheet draws the line.
-    // Its Pinned Columns' part rides a layer first in the band, emitted only while it holds a mark; the rest
-    // follows the header cells and passes beneath the pinned ones, as the columns do (ADR-0004). It is
-    // painted over the header, so no row learns the Selection (ADR-0003).
-    #paintHeadingMarks(rebuilt: boolean): void {
-        const selection = this.#held.selection;
-        const extent = this.#extent;
-        let marks = this.#marks;
-        if (marks === undefined || marks.selection !== selection
-            || marks.extent.rowCount !== extent.rowCount || marks.extent.columnCount !== extent.columnCount) {
-            marks = { selection, extent, columns: markedColumns(selection), whole: wholeColumnRuns(selection, extent) };
-            this.#marks = marks;
-        }
-        // The corner is marked while every cell is selected, as Excel marks it (ADR-0008, 2026-10-13).
-        if (this.#corner !== undefined) {
-            const [run] = marks.whole;
-            const everyCell = marks.whole.length === 1 && run?.start === 0 && run.count === extent.columnCount;
-            const className = everyCell ? 'ex-headings-corner ex-headings-corner-marked' : 'ex-headings-corner';
-            if (this.#corner.className !== className) this.#corner.className = className;
-        }
-        const heightPx = this.#options.metrics.headerHeightPx;
-        const topPx = this.#headerPx - heightPx;
-        const matches = this.#headerMatchesNow();
-        const painted = this.#paintedMarks;
-        if (!rebuilt && painted !== undefined && painted.marks === marks && painted.matches === matches && painted.styles === this.#styles
-            && painted.topPx === topPx && painted.heightPx === heightPx) {
-            return;
-        }
-
-        // The Match Mark rides the same class, and the current header says so to assistive technology as its
-        // mark says it to the eye (ADR-0333 §1).
-        for (const { element, column, align, pinned, gap } of this.#headerCells) {
-            const mark = runsHold(marks.whole, column) ? 'whole' : runsHold(marks.columns, column) ? 'marked' : 'none';
-            const match = matches === undefined ? 'none' : itemAt(matches.leaves, column);
-            const className = headerClass(align, pinned, mark, gap) + matchMarkClasses[match];
-            if (element.className !== className) element.className = className;
-            setAttribute(element, 'aria-current', match === 'current' ? 'true' : undefined);
-        }
-        for (const { element, id } of this.#paintedTiers?.groups ?? []) { // oxlint-disable-line ex-grid/no-stand-in-default -- an untiered header has no group to mark
-            const match = matches?.groups.get(id) ?? 'none'; // oxlint-disable-line ex-grid/no-stand-in-default -- a group the marks were not judged for wears none
-            const className = `ex-header-group${matchMarkClasses[match]}`;
-            if (element.className !== className) element.className = className;
-            setAttribute(element, 'aria-current', match === 'current' ? 'true' : undefined);
-        }
-
-        const geometry = this.#styles.geometry;
-        const stylesIn = (band: ColumnBand): readonly string[] =>
-            marks.columns.flatMap(run => present(columnMark(run, geometry, band, topPx, heightPx)));
-        const pinnedStyles = geometry.pinnedTrailingCount === 0 ? stylesIn('leading') : [...stylesIn('leading'), ...stylesIn('trailing')];
-        const scrollableStyles = stylesIn('scrollable');
-        let elements: { readonly pinned: HTMLElement | undefined; readonly scrollable: readonly HTMLElement[] };
-        if (painted !== undefined && sameItems(painted.pinnedStyles, pinnedStyles) && sameItems(painted.scrollableStyles, scrollableStyles)) {
-            // The same rectangles: a header rebuilt by a scroll or a Sort takes the marks it had back,
-            // rather than making them again (PF-3).
-            if (!rebuilt) {
-                this.#paintedMarks = { ...painted, marks, matches, styles: this.#styles, topPx, heightPx };
-                return;
-            }
-            elements = painted.elements;
-        } else {
-            if (painted !== undefined) {
-                painted.elements.pinned?.remove();
-                for (const element of painted.elements.scrollable) element.remove();
-            }
-            elements = this.#headingMarkElements(pinnedStyles, scrollableStyles);
-        }
-        if (elements.pinned !== undefined) this.#header.prepend(elements.pinned);
-        this.#header.append(...elements.scrollable);
-        this.#paintedMarks = { marks, matches, styles: this.#styles, topPx, heightPx, pinnedStyles, scrollableStyles, elements };
-    }
-
-    #headingMarkElements(pinnedStyles: readonly string[], scrollableStyles: readonly string[]): PaintedHeadingMarks['elements'] {
-        const doc = this.#root.ownerDocument;
-        const mark = (style: string): HTMLElement => {
-            const element = doc.createElement('div');
-            element.className = 'ex-heading-mark ex-heading-mark-column';
-            writeStyle(element, style);
-            return element;
-        };
-        let pinned: HTMLElement | undefined;
-        if (pinnedStyles.length > 0) {
-            pinned = doc.createElement('div');
-            pinned.className = 'ex-heading-marks-pinned';
-            pinned.setAttribute('aria-hidden', 'true');
-            pinned.append(...pinnedStyles.map(mark));
-        }
-        const scrollable = scrollableStyles.map(style => {
-            const element = mark(style);
-            element.setAttribute('aria-hidden', 'true');
-            return element;
+        if (this.#header.element.parentNode !== this.#spacer) this.#spacer.prepend(this.#header.element);
+        this.#header.paint({
+            options: this.#options, styles: this.#styles, scrollable: this.#scrollable, sorts: this.#state.sorts, filtered: this.#filteredColumns(),
+            cornerStyle: this.#rowHeadingStyle, selection: this.#held.selection, extent: this.#extent, matches: this.#headerMatchesNow(),
         });
-        return { pinned, scrollable };
-    }
-
-    #ariaSort(name: string): string {
-        const sort = this.#state.sorts.find(s => s.column === name);
-        if (sort === undefined) return 'none';
-        return sort.direction === 'ascending' ? 'ascending' : 'descending';
-    }
-
-    #gap(firstScrollable: number): HTMLElement {
-        return this.#gapOf(this.#styles.gap(firstScrollable));
-    }
-
-    // The gap ahead of the trailing Pinned Columns, or none where every scrollable column up to them is painted (ADR-0857).
-    #gapBeforeTrailing(painted: ColumnRange | undefined): readonly HTMLElement[] {
-        const style = this.#styles.gapBeforeTrailing(painted);
-        return style === undefined ? [] : [this.#gapOf(style)];
-    }
-
-    #gapOf(style: string): HTMLElement {
-        const gap = this.#root.ownerDocument.createElement('div');
-        gap.className = 'ex-gap';
-        writeStyle(gap, style);
-        gap.setAttribute('aria-hidden', 'true');
-        return gap;
     }
 
     #paintViewport(): void {
@@ -15833,7 +15334,7 @@ export class GridView<Row> {
                 const headingGrip = headingStyle !== undefined && this.#options.onRowHeightChanged !== undefined;
                 if (was !== undefined && was.row === row && was.index === index && was.styles === this.#styles
                     && was.rowKind === this.#options.rowKind && was.stripe === stripe && was.heading === heading && was.headingGap === headingGap && was.headingStyle === headingStyle && was.headingGrip === headingGrip
-                    && was.columns === this.#options.columns && was.placeholder === this.#placeholderMode && sameRange(was.scrollable, scrollable)
+                    && was.columns === this.#options.columns && was.placeholder === this.#placeholderMode && sameColumnRange(was.scrollable, scrollable)
                     && paint.paintsRowsAs(was.paint) && was.appearance === appearance && was.chosen === chosen && was.marked === marked && was.open === open
                     && was.toggleColumn === toggle?.column && was.toggleName === toggleName && was.depth === depth && was.merged === merged.key && was.repeats === repeated.key
                     && was.fitting === this.#rowFitting && was.widths === this.#cellWidths && (was.laidOutAtPx === undefined || was.laidOutAtPx === heightPx)
@@ -15927,8 +15428,8 @@ export class GridView<Row> {
         // A header that gained or lost a row moves every row's place in the tree, the rows painted before it did among them.
         const headerRows = this.#headerRowCount;
         if (this.#rowsPaintedUnder !== undefined && this.#rowsPaintedUnder !== headerRows) {
-            for (const { element, index } of next.values()) setAttribute(element, 'aria-rowindex', String(headerRows + index + 1));
-            for (const [index, element] of nextPlaceholders) setAttribute(element, 'aria-rowindex', String(headerRows + index + 1));
+            for (const { element, index } of next.values()) writeAttribute(element, 'aria-rowindex', String(headerRows + index + 1));
+            for (const [index, element] of nextPlaceholders) writeAttribute(element, 'aria-rowindex', String(headerRows + index + 1));
         }
         this.#rowsPaintedUnder = headerRows;
         this.#headingStates = nextStates;
@@ -16001,7 +15502,7 @@ export class GridView<Row> {
         arrange(viewport, viewportChildren);
         // What the grid element owns, in the order the rows are read: the header, then each box that stands (ADR-0610).
         // Only elements in the DOM are named, so the reference never points at a missing id (ADR-0033).
-        const owned = [this.#header, this.#filterRow.element, this.#bandTop.rows, ...heldBands.map(held => held.band.rows), this.#rows, this.#bandBottom.rows].filter(box => box.isConnected && this.#spacer.contains(box));
+        const owned = [this.#header.element, this.#filterRow.element, this.#bandTop.rows, ...heldBands.map(held => held.band.rows), this.#rows, this.#bandBottom.rows].filter(box => box.isConnected && this.#spacer.contains(box));
         this.#write(this.#table, 'table', 'aria-owns', owned.map(box => box.id).join(' '));
         if (fieldHeld && field.length > 0 && doc.activeElement !== this.#keyField) this.#keyField.focus({ preventScroll: true });
         if (editorHeld !== undefined && doc.activeElement !== editorHeld) editorHeld.focus({ preventScroll: true });
@@ -16297,9 +15798,9 @@ export class GridView<Row> {
             // In the editing dialog the field takes the dialog's width, wherever its cell has scrolled (ADR-0700 section 9).
             const look = this.#editorLook(edit);
             const base = edit.lines ? 'ex-editor ex-editor-framed ex-editor-lines' : 'ex-editor ex-editor-framed';
-            setAttribute(element, 'class', look === undefined ? base : `${base} ${look}`);
-            setAttribute(element, 'style', undefined);
-            setAttribute(element, 'data-ex-cell', `${edit.cell.row} ${edit.cell.column}`);
+            writeAttribute(element, 'class', look === undefined ? base : `${base} ${look}`);
+            writeAttribute(element, 'style', undefined);
+            writeAttribute(element, 'data-ex-cell', `${edit.cell.row} ${edit.cell.column}`);
             if (element.parentNode !== edit.dialog.field) edit.dialog.field.append(element);
         } else if (visible !== undefined) {
             // Away, it takes its column's box on the first painted row, where it holds the keyboard but is neither
@@ -16312,16 +15813,16 @@ export class GridView<Row> {
             // The coloured text's mark is the gate's (#gateReferenceTexts), and is kept here.
             const shown = element.classList.contains('ex-reference-text-shown') ? ' ex-reference-text-shown' : '';
             const base = (away ? 'ex-editor ex-editor-away' : 'ex-editor') + (edit.lines ? ' ex-editor-lines' : '');
-            setAttribute(element, 'class', `${look === undefined ? base : `${base} ${look}`}${shown}`);
+            writeAttribute(element, 'class', `${look === undefined ? base : `${base} ${look}`}${shown}`);
             const style = away ? box.style : box.style
                 + (edit.lines ? this.#editorLinesStyle(edit, band === undefined) : this.#editorLineStyle(edit, band === undefined));
-            setAttribute(element, 'style', style);
-            setAttribute(element, 'data-ex-cell', `${at.row} ${at.column}`);
+            writeAttribute(element, 'style', style);
+            writeAttribute(element, 'data-ex-cell', `${at.row} ${at.column}`);
             if (layer !== undefined) {
                 // The coloured text takes the editor's box and look, so its characters stand where the field's do.
                 const under = `ex-reference-text ex-reference-text-cell${edit.lines ? ' ex-reference-text-lines' : ''}${away ? ' ex-editor-away' : ''}`;
-                setAttribute(layer, 'class', look === undefined ? under : `${under} ${look}`);
-                setAttribute(layer, 'style', style);
+                writeAttribute(layer, 'class', look === undefined ? under : `${under} ${look}`);
+                writeAttribute(layer, 'style', style);
             }
         }
         // A checkbox's write shows no field unless it is held: its text is the grid's own words for a boolean (ADR-0850).
@@ -16331,11 +15832,11 @@ export class GridView<Row> {
         // Chrome's field as the core's own, the Chrome's words resolved by id.
         const field = this.#editorField(edit);
         if (field !== undefined) {
-            setAttribute(field, 'aria-invalid', edit.error === undefined ? undefined : 'true');
-            setAttribute(field, 'aria-describedby', edit.error === undefined ? undefined : this.#message.id);
-            setAttribute(field, 'aria-label', this.#labelOf(gridLabelIds.cellEditor)
+            writeAttribute(field, 'aria-invalid', edit.error === undefined ? undefined : 'true');
+            writeAttribute(field, 'aria-describedby', edit.error === undefined ? undefined : this.#message.id);
+            writeAttribute(field, 'aria-label', this.#labelOf(gridLabelIds.cellEditor)
                 .replaceAll('{column}', itemAt(this.#options.columns, edit.cell.column).header).replaceAll('{row}', this.#rowNumbered(edit.cell.row)));
-            setAttribute(field, 'aria-description', this.#labelOf(editorModeLabelIds[edit.mode]));
+            writeAttribute(field, 'aria-description', this.#labelOf(editorModeLabelIds[edit.mode]));
         }
         edit.slot?.review();
         if (edit.dialog !== undefined) return [];
@@ -16475,8 +15976,8 @@ export class GridView<Row> {
         // In the editing dialog, the message is said in it, under its field (ADR-0700 section 9).
         const dialog = edit?.dialog;
         if (dialog !== undefined && said !== undefined) {
-            setAttribute(this.#message, 'class', 'ex-message ex-message-error ex-message-framed');
-            setAttribute(this.#message, 'style', undefined);
+            writeAttribute(this.#message, 'class', 'ex-message ex-message-error ex-message-framed');
+            writeAttribute(this.#message, 'style', undefined);
             this.#sayMessage(said.cell, said.text, true, 'normal');
             if (this.#message.parentNode !== dialog.said) dialog.said.append(this.#message);
             return;
@@ -16536,10 +16037,10 @@ export class GridView<Row> {
     // The message's box below the column's cell, kept inside the readable width: moved left by what its text may need, where
     // that is known, and by the widest box otherwise.
     #placeMessage(classes: string, column: number, top: number, needPx = messageMaxWidthPx): void {
-        setAttribute(this.#message, 'class', classes);
+        writeAttribute(this.#message, 'class', classes);
         const width = Math.min(messageMaxWidthPx, this.#visibleWidthPx);
         const left = Math.min(Math.max(0, this.#cellLeftPx(column)), Math.max(0, this.#visibleWidthPx - Math.min(width, needPx)));
-        setAttribute(this.#message, 'style', this.#underBar(`left: ${left}px; top: ${top}px; max-width: ${width}px`));
+        writeAttribute(this.#message, 'style', this.#underBar(`left: ${left}px; top: ${top}px; max-width: ${width}px`));
     }
 
     // Says that no row is there (ADR-0859), in the middle of where they would stand, and once aloud. Nothing is said while an
@@ -16784,13 +16285,7 @@ export class GridView<Row> {
             matched += markKey(c, painted.mark);
             return painted.element;
         };
-        for (let c = 0; c < this.#styles.geometry.pinnedCount; c++) element.append(cell(c, true));
-        if (scrollable !== undefined) {
-            if (this.#styles.hasGap(scrollable.start)) element.append(this.#gap(scrollable.start));
-            for (let c = scrollable.start; c < scrollable.start + scrollable.count; c++) element.append(cell(c, false));
-        }
-        element.append(...this.#gapBeforeTrailing(scrollable));
-        for (let c = this.#styles.geometry.firstTrailing; c < this.#styles.geometry.count; c++) element.append(cell(c, true));
+        layLine(this.#root.ownerDocument, this.#styles, scrollable, cell, part => { element.append(part); });
         return { element, matched };
     }
 
@@ -17348,7 +16843,7 @@ export class GridView<Row> {
             if (button === null || !button.classList.contains('ex-cell-button-at-focus')) continue;
             this.#rowsPainted.set(button, { row, index: cell.row });
             this.#actionButtons.set(button, { column, cellButton: true });
-            setAttribute(button, 'aria-expanded', String(this.#cellButtonOpenAt(row, column.column.name)));
+            writeAttribute(button, 'aria-expanded', String(this.#cellButtonOpenAt(row, column.column.name)));
         }
     }
 
@@ -17365,7 +16860,7 @@ export class GridView<Row> {
             const stands = this.#actionButtons.get(button);
             const row = this.#pressedRowOf(button)?.row;
             if (stands === undefined || row === undefined) continue;
-            setAttribute(button, 'aria-expanded', String(this.#cellButtonOpenAt(row, stands.column.column.name)));
+            writeAttribute(button, 'aria-expanded', String(this.#cellButtonOpenAt(row, stands.column.column.name)));
         }
     }
 
@@ -17485,7 +16980,6 @@ function isUnmount(value: unknown): value is () => void {
     return typeof value === 'function';
 }
 
-/** What takes the keyboard of itself, and the text fields a container hands it to first (ADR-0037). */
 // What takes the keyboard for an element a Consumer names, as the C# core's script finds it (boxTarget): the
 // element itself when it is a control; else its first enabled text field, one with a caret, not read-only and
 // not a design system's combobox; else its first enabled control, a read-only input such as that combobox among
@@ -17526,49 +17020,6 @@ function innerPopupOpen(popover: OpenPopover): boolean {
 /** A painted cell's Match Mark as a row's record of its marks writes it: nothing for none. */
 function markKey(column: number, mark: MatchMark): string {
     return mark === 'none' ? '' : mark === 'current' ? `${column}*,` : `${column},`;
-}
-
-/** Whether one of `runs`, disjoint and in order, holds `index`: a binary search, so a header cell's mark
- * costs nothing per heading in the runs (ADR-0008's economy). */
-function runsHold(runs: readonly ColumnRange[], index: number): boolean {
-    let low = 0;
-    let high = runs.length - 1;
-    while (low <= high) {
-        const middle = low + Math.floor((high - low) / 2);
-        const run = itemAt(runs, middle);
-        if (index < run.start) high = middle - 1;
-        else if (index >= run.start + run.count) low = middle + 1;
-        else return true;
-    }
-    return false;
-}
-
-const present = (style: string | undefined): readonly string[] => (style === undefined ? [] : [style]);
-
-/** How the Heading Mark marks a column's header (ADR-0008): not, as holding part of the Selection, or as
- * covered whole by it (D1). */
-type HeadingMark = 'none' | 'marked' | 'whole';
-
-/** A header's Match Mark (ADR-0333 §1), after its other classes, as the C# core composes them. */
-const matchMarkClasses: Readonly<Record<MatchMark, string>> = {
-    none: '', match: ' ex-match-mark', current: ' ex-match-mark ex-match-mark-current',
-};
-
-const headingMarkClasses: Readonly<Record<HeadingMark, string>> = {
-    none: '', marked: ' ex-heading-marked', whole: ' ex-heading-marked ex-heading-whole',
-};
-
-/** A heading's mark of what is left out beside it (ADR-0731). */
-const headingGapClasses: Readonly<Record<HeadingGap, string>> = {
-    before: ' ex-heading-gap-before', after: ' ex-heading-gap-after', both: ' ex-heading-gap-before ex-heading-gap-after',
-};
-
-/** A header cell's classes: pinned or not, its alignment, its Heading Mark and what is left out beside it, as the C#
- * core composes them. */
-function headerClass(align: GridColumn<unknown>['align'], pinned: boolean, mark: HeadingMark, gap: HeadingGap | undefined): string {
-    const base = pinned ? 'ex-header-cell ex-pinned' : 'ex-header-cell';
-    return (align === undefined || align === 'auto' ? base : `${base} ex-align-${align}`) + headingMarkClasses[mark]
-        + (gap === undefined ? '' : headingGapClasses[gap]);
 }
 
 // The core's own editor, the field its edit's box is (ADR-0010): a text area where its text stands on lines (ADR-0879).
