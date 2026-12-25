@@ -436,6 +436,8 @@ export type EditVerdict = {
 } | {
     readonly kind: 'reject';
     readonly message: string;
+} | {
+    readonly kind: 'discard';
 };
 
 // @public
@@ -825,6 +827,7 @@ export interface GridActionEvent<Row> {
 
 // @public
 export interface GridCellButton {
+    readonly atFocus?: boolean;
     readonly filtered?: boolean;
     readonly label: string;
     readonly sorted?: 'ascending' | 'descending';
