@@ -62,33 +62,41 @@ export function ruleWithout<T extends RangedRule<T>>(rule: T, cut: CellRange): T
     return ranges.length === 0 ? undefined : rule.over(ranges);
 }
 
+/** The cells of a copied block that are laid down together, and the cell their top-left one lands on: the whole block, or the
+ * rows of it that fall between two rows a paste leaves out (ADR-0733 section 5). @internal */
+export interface PastedPart {
+    readonly source: CellRange;
+    readonly origin: CellAddress;
+}
+
 /**
- * `rules` after a paste of `block` with its top-left cell at each of `origins`, over the cells of `written` (ADR-0770
+ * `rules` after a paste of `parts` of what was copied, over the cells of `written` (ADR-0770
  * section 4, ADR-0773 section 6): the cells written leave the rules they were under, and take those of the cells copied. A rule judged on each
  * cell is extended where the Sheet has one that says the same, and goes first where it has none; one that reads its
  * ranges keeps the cells it covered already, and over the others is a rule of its own. @internal
  */
 export function rulesAfterPaste<T extends RangedRule<T>>(
-    rules: readonly T[], copied: readonly T[], source: CellRange, origins: readonly CellAddress[], written: readonly CellRange[],
+    rules: readonly T[], copied: readonly T[], parts: readonly PastedPart[], written: readonly CellRange[],
 ): readonly T[] {
-    const placed = copied.map(rule => {
-        const inside = rule.ranges.map(range => overlap(range, source)).filter(range => range !== undefined);
-        return { rule, ranges: origins.flatMap(origin => inside.map(range => moved(range, origin.row - source.first.row, origin.column - source.first.column))) };
-    });
+    const placed = copied.map(rule => ({
+        rule,
+        ranges: parts.flatMap(({ source, origin }) => within(rule.ranges, source).map(range => moved(range, origin.row - source.first.row, origin.column - source.first.column))),
+    }));
     return rulesWritten(rules, placed, written, false);
 }
 
 /**
  * `rules` after a fill from `source` over `target`, which extends it along one axis: every rule of the source goes on over
- * the cells its own cells are repeated on, and the target's own go (ADR-0770 section 4). @internal
+ * the cells its own cells are repeated on, and the target's own go (ADR-0770 section 4). `written` is the target less the
+ * rows the fill leaves out, whose cells keep the rules they have (ADR-0733 section 5). @internal
  */
-export function rulesAfterFill<T extends RangedRule<T>>(rules: readonly T[], source: CellRange, target: CellRange): readonly T[] {
+export function rulesAfterFill<T extends RangedRule<T>>(rules: readonly T[], source: CellRange, target: CellRange, written: readonly CellRange[]): readonly T[] {
     const vertical = target.first.column === source.first.column && target.last.column === source.last.column;
     const placed = rules.map(rule => ({
         rule,
-        ranges: rule.ranges.map(range => overlap(range, source)).filter(range => range !== undefined).flatMap(range => repeated(range, source, target, vertical)),
+        ranges: within(rule.ranges, source).flatMap(range => repeated(range, source, target, vertical)).flatMap(range => within(written, range)),
     })).filter(({ ranges }) => ranges.length > 0);
-    return rulesWritten(rules, placed, [target], true);
+    return rulesWritten(rules, placed, written, true);
 }
 
 /**
@@ -167,6 +175,11 @@ export function overlap(a: CellRange, b: CellRange): CellRange | undefined {
     const bottom = Math.min(a.last.row, b.last.row);
     const right = Math.min(a.last.column, b.last.column);
     return top > bottom || left > right ? undefined : new CellRange(new CellAddress(top, left), new CellAddress(bottom, right));
+}
+
+// The parts of `ranges` inside `area`, in their order.
+function within(ranges: readonly CellRange[], area: CellRange): CellRange[] {
+    return ranges.map(range => overlap(range, area)).filter(range => range !== undefined);
 }
 
 /** `range` less the cells of `cut`: the rows above it, those beside it left then right, and the rows below. @internal */

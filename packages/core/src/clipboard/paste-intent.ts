@@ -3,7 +3,7 @@
 // so a bulk paste is one intent, and one undo.
 
 import { itemAt } from '../must';
-import { rangeCellCount } from '../selection/range';
+import { rangeCellCount, selectionRange } from '../selection/range';
 import type { CellPosition } from '../selection/cell';
 import type { SelectionRange } from '../selection/range';
 import type { PasteFieldOrigin } from './clipboard-parse';
@@ -50,6 +50,7 @@ export class GridPasteIntent {
     readonly signal: AbortSignal;
     readonly #marks: readonly (readonly (string | undefined)[])[] | undefined;
     #refused = false;
+    #stoodIn: SelectionRange | undefined;
     #sealed = false;
     #answersCancel = false;
 
@@ -86,6 +87,23 @@ export class GridPasteIntent {
                 : 'This paste was answered when onPaste returned, or when its promise settled: refuse it before then (ADR-0050, item 3, ADR-0380).');
         }
         this.#refused = true;
+    }
+
+    /**
+     * Says that a block pasted onto one cell stands in `range` of the grid, not in the plan's target, because the Consumer
+     * leaves rows or columns inside the block out of the grid, as ExSheet does over hidden rows (ADR-0731): the
+     * Selection takes `range` once the paste is taken as written (ADR-0050, item 3). Called before the intent is
+     * answered, as {@link GridPasteIntent.refuse} is.
+     * @throws Error The intent was already answered.
+     */
+    standsIn(range: SelectionRange): void {
+        if (this.#sealed) throw new Error('This intent was already answered: say where its block stands before then (ADR-0731).');
+        this.#stoodIn = selectionRange(range.topRow, range.leftColumn, range.rowCount, range.columnCount);
+    }
+
+    /** @internal The cells {@link GridPasteIntent.standsIn} named, or `undefined`. */
+    get stoodIn(): SelectionRange | undefined {
+        return this.#stoodIn;
     }
 
     /**

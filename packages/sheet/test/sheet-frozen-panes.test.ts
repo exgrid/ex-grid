@@ -165,6 +165,38 @@ describe('the Freeze Panes menu and the handle (ADR-0730 section 4)', () => {
         expect(sheet.workbook.shown.frozenRows).toBe(0);
     });
 
+    it('SH-86: while an edit is open the item cannot be pressed and says why, and once it is closed it can', async () => {
+        const { element, sheet } = await sheetOf({ document: workbookOf({ Sheet1: [0, 0] }), showToolbar: true, toolbar: viewRow });
+        const pressable = (): boolean => {
+            const item = toolbarItem(element, 'Freeze Panes');
+            return !item.disabled && item.getAttribute('aria-disabled') !== 'true';
+        };
+        press(element, 2, 2);
+        expect(pressable()).toBe(true);
+        document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'F2', bubbles: true, cancelable: true }));
+        await vi.waitFor(() => { expect(sheet.isEditing).toBe(true); });
+        expect(pressable()).toBe(false);
+        expect(toolbarItem(element, 'Freeze Panes').title).toContain('A cell is being edited');
+        document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        await vi.waitFor(() => { expect(sheet.isEditing).toBe(false); });
+        expect(pressable()).toBe(true);
+    });
+
+    it('SH-86: in Japanese the item, its choices and the notice are said in Japanese', async () => {
+        const { element } = await sheetOf({ document: workbookOf({ Sheet1: [0, 0] }), showToolbar: true, toolbar: viewRow, japanese: true });
+        press(element, 0, 0);
+        toolbarItem(element, 'ウィンドウ枠の固定').click();
+        expect(choiceNames(element)).toEqual(['ウィンドウ枠の固定', '先頭行の固定', '先頭列の固定']);
+        choose(element, 'ウィンドウ枠の固定');
+        expect(noticeOf(element)).toContain('何も固定されませんでした');
+        press(element, 3, 2);
+        toolbarItem(element, 'ウィンドウ枠の固定').click();
+        choose(element, 'ウィンドウ枠の固定');
+        await vi.waitFor(() => { expect(panesShown(element)).toEqual([3, 2]); });
+        toolbarItem(element, 'ウィンドウ枠の固定').click();
+        expect(choiceNames(element)).toEqual(['ウィンドウ枠固定の解除', '先頭行の固定', '先頭列の固定']);
+    });
+
     it('SH-86: the handle freezes the Sheet named, refuses a count past the edge and refuses while an edit is open', async () => {
         const { element, sheet } = await sheetOf({ document: workbookOf({ Sheet1: [0, 0], Sheet2: [0, 0] }) });
         expect(sheet.freezePanes(1, 1, 'Sheet2')).toBe(true);

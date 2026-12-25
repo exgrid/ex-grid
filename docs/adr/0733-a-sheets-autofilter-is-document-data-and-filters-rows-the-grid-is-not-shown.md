@@ -99,8 +99,36 @@ operator, as Excel's Custom AutoFilter does.
   wrong looks right (the spine's first rule). Ctrl+Enter writes the shown cells only, as Delete clears them.
   **Copy** over rows left out copies the shown rows cell by cell, the rows hidden by hand inside it going
   with them, as Excel's copy of a filtered range does; such a copy carries no Entries for a paste back.
-- **Paste** over a range that spans filtered rows is refused, and the notice says why: Excel pastes into the
-  filtered rows too, which looks like it pasted into the shown ones (the spine's first rule).
+
+  *Note, 2026-12-24:* **Ctrl+D and Ctrl+R are no longer refused**: they copy and never continue a series, so
+  the question above is not theirs, and they write the shown rows as a paste does. The drag of the Fill Handle is still
+  refused, and so is Ctrl+R over whole columns, whose format would reach the rows left out.
+- **Paste** over a range that spans filtered rows writes the shown rows only. The block's rows are laid onto the shown
+  rows one after another: over a Selection they repeat to fill it, and must do so whole, the rows shown counted
+  (ADR-0014); onto one cell they run over as many shown rows from it as the block has. A Formula's relative References
+  shift to the row it lands on. Nothing is written into a row left out, the paste is one step, and the Selection covers
+  what was pasted. On a Protected Sheet it is judged on the cells it writes (ADR-0650). The Conditional Formats, Data
+  Validations and Annotations of the cells copied go where those cells land (ADR-0770, ADR-0773, ADR-0776), as the rules
+  of a row filled down go to the rows it is filled into, and a row left out keeps its own.
+
+  *Decided with the user on 2026-12-24, before 0.7.0 was released. The first build refused such a paste, for this
+  reason: "Excel pastes into the filtered rows too, which looks like it pasted into the shown ones". The user asked for
+  it to work in 0.7.0, a paste into a filtered table being too basic to be without, and the reason was only partly
+  right. Microsoft's documentation does not say what Excel does, and an answer by its staff says that there is no official
+  explanation ([Q&A](https://learn.microsoft.com/en-us/answers/questions/875213/after-i-filtered-in-excel-and-paste-a-value-into-e)).
+  Users report that one copied cell reaches the shown rows only, and that a block of several, or Paste Values, can also
+  write the rows left out
+  ([Microsoft's community](https://techcommunity.microsoft.com/discussions/excelgeneral/how-to-not-overwrite-cells-in-filtered-table-using-copy-and-paste-values/3658532)).
+  Writing the shown rows alone is what the first case does; for a block it is a difference from Excel as reported, taken
+  because a value written where nobody can see it is the quiet error the spine's first rule refuses. It is said on the
+  Docs Site.*
+
+  **One rule for every write over filtered rows** (2026-12-24): a paste, Ctrl+D, Ctrl+R, Ctrl+Enter and Delete whose
+  range spans filtered rows reach the rows the grid shows, so a row hidden by hand inside that range is passed over too,
+  as Copy passes over it; a block copied there and pasted back lands on the rows it came from. The first build passed
+  over the filtered rows alone. Where the range spans no filtered row, rows hidden by hand are written as ADR-0731 says.
+  Columns hidden by hand are written, and copied, in either case: the first build's copy over filtered rows left them
+  out, so its paste put a value in the wrong column.
 - **Insert and delete rows** inside the range keep the AutoFilter's range in step, as Excel's.
 - **Sort** inside the range sorts the shown rows, the filtered ones keeping their places (ADR-0732).
 - **SUBTOTAL**, every function number, and **AGGREGATE**'s options that skip hidden rows pass over
@@ -117,6 +145,8 @@ A Protected Sheet refuses turning AutoFilter on or off and setting a criterion, 
 - Whether setting or clearing a criterion is a step Excel's undo takes back.
 - Whether the value list matches the shown text or the value, for a number shown under two formats.
 - Which of Delete, Fill and a Flash Fill write filtered rows in the version Excel runs today.
+- Which rows a paste writes over a filtered range: one copied cell, a block of the same height as the rows shown, and
+  Paste Values of each, over a Selection and onto one cell.
 - How Excel's Fill Handle continues a series over the rows a filter leaves out, and whether a copy of a filtered
   range skips rows hidden by hand inside it.
 

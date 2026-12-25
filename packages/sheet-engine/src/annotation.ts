@@ -3,6 +3,7 @@
 
 import { CellAddress } from './cell-address';
 import type { CellRange } from './cell-range';
+import type { PastedPart } from './ranged-rule';
 
 /** Who wrote a Comment (ADR-0776): a name, and the account behind it where a file or the Consumer has one. */
 export interface CommentAuthor {
@@ -189,12 +190,12 @@ export class Annotations {
 }
 
 /**
- * The Annotations a paste of the ones copied from `source` leaves (ADR-0776 section 2): each cell written that comes from one
+ * The Annotations a paste of `parts` of what was copied leaves (ADR-0776 section 2): each cell written that comes from one
  * with an Annotation takes it, a repeat included, and every other keeps its own. @internal
  */
-export function annotationsAfterPaste(now: Annotations, copied: readonly AnnotatedCell[], source: CellRange, origins: readonly CellAddress[]): Annotations {
+export function annotationsAfterPaste(now: Annotations, copied: readonly AnnotatedCell[], parts: readonly PastedPart[]): Annotations {
     if (copied.length === 0) return now;
-    return now.with(origins.flatMap(origin => copied.map(({ address, annotation }) => ({
+    return now.with(parts.flatMap(({ source, origin }) => copied.filter(({ address }) => source.contains(address)).map(({ address, annotation }) => ({
         address: new CellAddress(address.row - source.first.row + origin.row, address.column - source.first.column + origin.column), annotation,
     }))));
 }
