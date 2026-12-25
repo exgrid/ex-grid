@@ -15,16 +15,21 @@ import {
     type PivotBaseItem, type PivotFieldPlacement, type PivotLabelFilter, type PivotLayout, type PivotValueField, type PivotValueFilter,
 } from './pivot-layout';
 
-/** The version this writer writes for a layout with no Label or Value Filter, which every reader reads. */
+/** The version this writer writes for a layout that says nothing a later version added, which every reader reads. */
 export const pivotLayoutJsonVersion = 1;
 
-/** The newest version this reader reads, and the one this writer writes for a layout with a Label or Value
- * Filter (ADR-0641): a reader of version 1 refuses it, where it would otherwise show the report unfiltered. */
-export const pivotLayoutJsonNewestVersion = 2;
+/** The newest version this reader reads, and the one this writer writes for a layout that places Σ Values
+ * (ADR-0782): a reader of an earlier version refuses it, where it would otherwise show Σ Values innermost. */
+export const pivotLayoutJsonNewestVersion = 3;
+
+// A Label or Value Filter's version (ADR-0641): a reader of version 1 refuses it, where it would otherwise show the
+// report unfiltered.
+const filtersVersion = 2;
 
 function versionOf(layout: PivotLayout): number {
+    if (layout.valuesPosition !== undefined) return pivotLayoutJsonNewestVersion;
     return [...layout.filters, ...layout.rows, ...layout.columns].some(placement => placement.labelFilter !== undefined || placement.valueFilter !== undefined)
-        ? pivotLayoutJsonNewestVersion : pivotLayoutJsonVersion;
+        ? filtersVersion : pivotLayoutJsonVersion;
 }
 
 /** The layout as JSON, its members in the C# writer's order. */
@@ -33,6 +38,7 @@ export function writePivotLayoutJson(layout: PivotLayout): string {
         version: versionOf(layout),
         form: layout.form,
         valuesAxis: layout.valuesAxis,
+        ...(layout.valuesPosition === undefined ? {} : { valuesPosition: layout.valuesPosition }),
         subtotalsAtTop: layout.subtotalsAtTop,
         grandTotalRow: layout.grandTotalRow,
         grandTotalColumn: layout.grandTotalColumn,
@@ -101,18 +107,26 @@ export function readPivotLayoutJson(json: string): PivotLayout {
     if (!isObject(parsed)) throw new PivotFormatError('A Pivot Layout is a JSON object.');
     const version = member(parsed, 'version');
     if (!(version instanceof JsonNumber)) throw new PivotFormatError('A Pivot Layout names its version.');
-    if (version.int32 !== pivotLayoutJsonVersion && version.int32 !== pivotLayoutJsonNewestVersion) {
-        throw new PivotVersionError(`A Pivot Layout of version ${version.raw} cannot be read; this reader reads versions ${pivotLayoutJsonVersion} and ${pivotLayoutJsonNewestVersion}.`);
+    const read = version.int32;
+    if (read === undefined || read < pivotLayoutJsonVersion || read > pivotLayoutJsonNewestVersion) {
+        throw new PivotVersionError(`A Pivot Layout of version ${version.raw} cannot be read; this reader reads versions ${pivotLayoutJsonVersion} to ${pivotLayoutJsonNewestVersion}.`);
     }
-    if (version.int32 === pivotLayoutJsonVersion && [...array(parsed, 'filters'), ...array(parsed, 'rows'), ...array(parsed, 'columns')].some(p => member(p, 'labelFilter') !== undefined)) {
+    if (read === pivotLayoutJsonVersion && [...array(parsed, 'filters'), ...array(parsed, 'rows'), ...array(parsed, 'columns')].some(p => member(p, 'labelFilter') !== undefined)) {
         throw new PivotFormatError("A Pivot Layout of version 1 has no 'labelFilter'.");
     }
-    if (version.int32 === pivotLayoutJsonVersion && [...array(parsed, 'filters'), ...array(parsed, 'rows'), ...array(parsed, 'columns')].some(p => member(p, 'valueFilter') !== undefined)) {
+    if (read === pivotLayoutJsonVersion && [...array(parsed, 'filters'), ...array(parsed, 'rows'), ...array(parsed, 'columns')].some(p => member(p, 'valueFilter') !== undefined)) {
         throw new PivotFormatError("A Pivot Layout of version 1 has no 'valueFilter'.");
+    }
+    const position = member(parsed, 'valuesPosition');
+    const valuesPosition = position instanceof JsonNumber ? position.int32 : undefined;
+    if (position !== undefined) {
+        if (read < pivotLayoutJsonNewestVersion) throw new PivotFormatError(`A Pivot Layout of version ${read} has no 'valuesPosition'.`);
+        if (valuesPosition === undefined || valuesPosition < 0) throw new PivotFormatError("'valuesPosition' is a whole number from 0.");
     }
     return createPivotLayout({
         form: parse(parsed, 'form', 'form', ['compact', 'outline', 'tabular'], 'compact'),
         valuesAxis: parse(parsed, 'valuesAxis', 'valuesAxis', ['columns', 'rows'], 'columns'),
+        ...(valuesPosition === undefined ? {} : { valuesPosition }),
         subtotalsAtTop: boolean(parsed, 'subtotalsAtTop', true),
         grandTotalRow: boolean(parsed, 'grandTotalRow', true),
         grandTotalColumn: boolean(parsed, 'grandTotalColumn', true),

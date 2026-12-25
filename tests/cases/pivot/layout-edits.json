@@ -431,6 +431,7 @@
           "layout": {
             "form": "compact",
             "valuesAxis": "rows",
+            "valuesPosition": 0,
             "subtotalsAtTop": true,
             "grandTotalRow": true,
             "grandTotalColumn": true,
@@ -444,6 +445,499 @@
         {"same": true},
         {"same": true},
         {"same": true}
+      ]
+    },
+    {
+      "name": "ADR-0782: Σ Values is dropped at any place of its Area, and innermost says no position",
+      "layout": {
+        "valuesAxis": "rows",
+        "rows": [{"field": "Region"}, {"field": "Product"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+      },
+      "edits": [
+        {"move": "values", "to": "rows", "index": 0},
+        {"move": "values", "to": "rows", "index": 1},
+        {"move": "values", "to": "rows", "index": 2},
+        {"move": "values", "to": "rows", "index": 3},
+        {"move": "values", "to": "columns", "index": 0}
+      ],
+      "expect": [
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "rows",
+            "valuesPosition": 0,
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "filters": [],
+            "rows": [{"field": "Region"}, {"field": "Product"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "rows",
+            "valuesPosition": 1,
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "filters": [],
+            "rows": [{"field": "Region"}, {"field": "Product"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+          }
+        },
+        {"same": true},
+        {"same": true},
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "columns",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "filters": [],
+            "rows": [{"field": "Region"}, {"field": "Product"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0782: from the middle of its Area Σ Values moves either way, and stays where it is dropped beside itself",
+      "layout": {
+        "valuesAxis": "rows",
+        "valuesPosition": 1,
+        "rows": [{"field": "Region"}, {"field": "Product"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+      },
+      "edits": [
+        {"move": "values", "to": "rows", "index": 0},
+        {"move": "values", "to": "rows", "index": 1},
+        {"move": "values", "to": "rows", "index": 2},
+        {"move": "values", "to": "rows", "index": 3},
+        {"remove": "values"}
+      ],
+      "expect": [
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "rows",
+            "valuesPosition": 0,
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "filters": [],
+            "rows": [{"field": "Region"}, {"field": "Product"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+          }
+        },
+        {"same": true},
+        {"same": true},
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "rows",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "filters": [],
+            "rows": [{"field": "Region"}, {"field": "Product"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+          }
+        },
+        {"same": true}
+      ]
+    },
+    {
+      "name": "ADR-0782: an index counts Σ Values, so a field is dropped before it or inside its blocks",
+      "layout": {
+        "valuesAxis": "rows",
+        "valuesPosition": 1,
+        "rows": [{"field": "Region"}, {"field": "Product"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+      },
+      "edits": [
+        {"move": {"area": "rows", "index": 0}, "to": "rows", "index": 2, "field": "Region"},
+        {"move": {"area": "rows", "index": 0}, "to": "rows", "index": 3, "field": "Region"},
+        {"move": {"area": "rows", "index": 1}, "to": "rows", "index": 1, "field": "Product"},
+        {"move": {"area": "rows", "index": 1}, "to": "rows", "index": 0, "field": "Product"},
+        {"move": {"area": "rows", "index": 0}, "to": "rows", "index": 1, "field": "Region"},
+        {"move": {"area": "rows", "index": 1}, "to": "rows", "index": 2, "field": "Product"},
+        {"place": "Online", "area": "rows", "index": 1},
+        {"place": "Online", "area": "rows", "index": 2},
+        {"place": "Online", "area": "rows", "index": 9}
+      ],
+      "expect": [
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "rows",
+            "valuesPosition": 0,
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "filters": [],
+            "rows": [{"field": "Region"}, {"field": "Product"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "rows",
+            "valuesPosition": 0,
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "filters": [],
+            "rows": [{"field": "Product"}, {"field": "Region"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "rows",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "filters": [],
+            "rows": [{"field": "Region"}, {"field": "Product"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "rows",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "filters": [],
+            "rows": [{"field": "Product"}, {"field": "Region"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+          }
+        },
+        {"same": true},
+        {"same": true},
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "rows",
+            "valuesPosition": 2,
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "filters": [],
+            "rows": [{"field": "Region"}, {"field": "Online"}, {"field": "Product"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "rows",
+            "valuesPosition": 1,
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "filters": [],
+            "rows": [{"field": "Region"}, {"field": "Online"}, {"field": "Product"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "rows",
+            "valuesPosition": 1,
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "filters": [],
+            "rows": [{"field": "Region"}, {"field": "Product"}, {"field": "Online"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0782: a field that leaves takes Σ Values one place up, or leaves it innermost",
+      "layout": {
+        "valuesAxis": "rows",
+        "valuesPosition": 1,
+        "rows": [{"field": "Region"}, {"field": "Product"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+      },
+      "edits": [
+        {"remove": {"area": "rows", "index": 0}},
+        {"remove": {"area": "rows", "index": 1}},
+        {"untick": "Region"},
+        {"move": {"area": "rows", "index": 0}, "to": "columns", "index": 0, "field": "Region"}
+      ],
+      "expect": [
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "rows",
+            "valuesPosition": 0,
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "filters": [],
+            "rows": [{"field": "Product"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "rows",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "filters": [],
+            "rows": [{"field": "Region"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "rows",
+            "valuesPosition": 0,
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "filters": [],
+            "rows": [{"field": "Product"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "rows",
+            "valuesPosition": 0,
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "filters": [],
+            "rows": [{"field": "Product"}],
+            "columns": [{"field": "Region"}],
+            "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0782: a field that is ticked leaves an innermost Σ Values innermost, and stands inside the blocks of one that is not",
+      "layout": {
+        "valuesAxis": "rows",
+        "rows": [{"field": "Region"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+      },
+      "edits": [
+        {"tick": "Online"},
+        {"place": "Online", "area": "rows", "index": 1},
+        {"place": "Online", "area": "rows", "index": 2},
+        {"tick": "Online", "on": "previous"}
+      ],
+      "expect": [
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "rows",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "filters": [],
+            "rows": [{"field": "Region"}, {"field": "Online"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "rows",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "filters": [],
+            "rows": [{"field": "Region"}, {"field": "Online"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "rows",
+            "valuesPosition": 1,
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "filters": [],
+            "rows": [{"field": "Region"}, {"field": "Online"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+          }
+        },
+        {"same": true}
+      ]
+    },
+    {
+      "name": "ADR-0782: a field ticked where Σ Values stands above others is the innermost inside its blocks",
+      "layout": {
+        "valuesAxis": "rows",
+        "valuesPosition": 0,
+        "rows": [{"field": "Region"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+      },
+      "edits": [
+        {"tick": "Online"}
+      ],
+      "expect": [
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "rows",
+            "valuesPosition": 0,
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "filters": [],
+            "rows": [{"field": "Region"}, {"field": "Online"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0782: Σ Values leaves with the second-to-last Value Field, and comes back innermost",
+      "layout": {
+        "valuesAxis": "rows",
+        "valuesPosition": 0,
+        "rows": [{"field": "Region"}, {"field": "Product"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+      },
+      "edits": [
+        {"remove": {"area": "values", "index": 1}},
+        {"tick": "Quantity", "on": "previous"},
+        {"move": {"area": "values", "index": 1}, "to": "rows", "index": 3, "field": "Quantity"},
+        {"move": {"area": "values", "index": 1}, "to": "rows", "index": 1, "field": "Quantity"},
+        {"move": {"area": "values", "index": 1}, "to": "rows", "index": 0, "field": "Quantity"}
+      ],
+      "expect": [
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "rows",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "filters": [],
+            "rows": [{"field": "Region"}, {"field": "Product"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "rows",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "filters": [],
+            "rows": [{"field": "Region"}, {"field": "Product"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "rows",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "filters": [],
+            "rows": [{"field": "Region"}, {"field": "Product"}, {"field": "Quantity"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "rows",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "filters": [],
+            "rows": [{"field": "Quantity"}, {"field": "Region"}, {"field": "Product"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}]
+          }
+        },
+        {
+          "layout": {
+            "form": "compact",
+            "valuesAxis": "rows",
+            "subtotalsAtTop": true,
+            "grandTotalRow": true,
+            "grandTotalColumn": true,
+            "repeatItemLabels": false,
+            "filters": [],
+            "rows": [{"field": "Quantity"}, {"field": "Region"}, {"field": "Product"}],
+            "columns": [],
+            "values": [{"field": "Amount", "aggregation": "sum"}]
+          }
+        }
       ]
     },
     {

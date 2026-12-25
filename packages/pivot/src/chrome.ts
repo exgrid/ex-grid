@@ -474,8 +474,8 @@ export interface PivotFieldListEntryView {
     readonly dragging: boolean;
     /** Whether a drop now would land before it. */
     readonly dropBefore: boolean;
-    /** The index a `dragenter` on it hands `dragEnter`, and a `drop` on it hands `drop`: its own, or for Σ Values,
-     * which always stands last, its Area's `end`. */
+    /** The index a `dragenter` on it hands `dragEnter`, and a `drop` on it hands `drop`: its place among its Area's
+     * entries, Σ Values one of them (ADR-0782). */
     readonly dropIndex: number;
 }
 
@@ -485,7 +485,7 @@ export interface PivotFieldListAreaView {
     readonly area: PivotArea;
     /** Its name: Filters, Columns, Rows, Values. */
     readonly title: string;
-    /** What stands in it, Σ Values last where it stands. */
+    /** What stands in it, in order, Σ Values where it stands. */
     readonly entries: readonly PivotFieldListEntryView[];
     /** The index a `dragenter` or a `drop` on the Area's box itself hands on: past its last entry. */
     readonly end: number;

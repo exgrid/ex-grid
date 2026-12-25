@@ -312,6 +312,8 @@ public static class PivotEngine
         }
         if (!Enum.IsDefined(layout.ValuesAxis))
             throw new InvalidOperationException($"Unknown ValuesAxis ({layout.ValuesAxis}).");
+        if (layout.ValuesPosition is < 0)
+            throw new InvalidOperationException($"Σ Values stands after a whole number of fields from 0, not {layout.ValuesPosition} (ADR-0782).");
         if (!Enum.IsDefined(layout.Form))
             throw new InvalidOperationException($"Unknown report form ({layout.Form}).");
     }

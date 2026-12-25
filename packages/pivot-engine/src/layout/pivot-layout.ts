@@ -104,6 +104,9 @@ export interface PivotLayout {
     readonly values: readonly PivotValueField[];
     /** Where Σ Values stands when there are two or more Value Fields. */
     readonly valuesAxis: PivotAxis;
+    /** How many fields of its axis stand before Σ Values (ADR-0782): 0 for outermost, and absent, or at least as many
+     * as there are, for innermost. */
+    readonly valuesPosition?: number;
     /** How the row labels are set out. */
     readonly form: PivotReportForm;
     /** Whether a subtotal is carried on its group row (Excel's default) or has a row of its own at the
@@ -171,6 +174,8 @@ export interface PivotLayoutInput {
     readonly values?: readonly (string | PivotValueFieldInput)[];
     /** Where Σ Values stands. */
     readonly valuesAxis?: PivotAxis;
+    /** How many fields of its axis stand before Σ Values; innermost when left out (ADR-0782). */
+    readonly valuesPosition?: number;
     /** How the row labels are set out. */
     readonly form?: PivotReportForm;
     /** Whether a subtotal is carried on its group row. */
@@ -326,7 +331,7 @@ export function createPivotValueField(input: string | PivotValueFieldInput): Piv
 /** A layout, every setting left out taking its default, and every placement and Value Field made by
  * {@link createPivotFieldPlacement} and {@link createPivotValueField}. */
 export function createPivotLayout({
-    filters = [], rows = [], columns = [], values = [], valuesAxis = 'columns', form = 'compact', subtotalsAtTop = true,
+    filters = [], rows = [], columns = [], values = [], valuesAxis = 'columns', valuesPosition, form = 'compact', subtotalsAtTop = true,
     grandTotalRow = true, grandTotalColumn = true, repeatItemLabels = false,
 }: PivotLayoutInput = {}): PivotLayout {
     return Object.freeze({
@@ -335,6 +340,7 @@ export function createPivotLayout({
         columns: Object.freeze(columns.map(createPivotFieldPlacement)),
         values: Object.freeze(values.map(createPivotValueField)),
         valuesAxis,
+        ...(valuesPosition === undefined ? {} : { valuesPosition }),
         form,
         subtotalsAtTop,
         grandTotalRow,
@@ -355,6 +361,14 @@ export function withPlacement(placement: PivotFieldPlacement, changes: Partial<P
 
 /** No field anywhere: the report is empty and asks for fields. */
 export const emptyPivotLayout: PivotLayout = createPivotLayout();
+
+/** How many fields of `axis` stand before Σ Values, all of them where it is innermost; `undefined` where it does not
+ * stand on that axis, or fewer than two Value Fields leave none to stand (ADR-0782). */
+export function valuesPlace(layout: PivotLayout, axis: PivotAxis): number | undefined {
+    if (layout.valuesAxis !== axis || layout.values.length < 2) return undefined;
+    const fields = (axis === 'rows' ? layout.rows : layout.columns).length;
+    return layout.valuesPosition === undefined ? fields : Math.min(layout.valuesPosition, fields);
+}
 
 /** Whether the layout places no field at all. */
 export function isEmptyLayout(layout: PivotLayout): boolean {

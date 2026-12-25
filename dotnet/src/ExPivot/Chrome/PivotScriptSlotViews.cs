@@ -490,7 +490,7 @@ public sealed record PivotFieldListEntryView(string Key, string Caption, string 
 /// <param name="Name">The Area's name as the script reads it, which marks its box
 /// (<see cref="PivotScriptSlotAttributes.Area"/>).</param>
 /// <param name="Title">Its words: Filters, Columns, Rows, Values.</param>
-/// <param name="Entries">What stands in it, Σ Values last where it stands.</param>
+/// <param name="Entries">What stands in it, in order, Σ Values where it stands.</param>
 /// <param name="DropTarget">Whether what is dragged is over it, and may be dropped there.</param>
 /// <param name="OverCap">While a drop there would pass the leaf cap, the words that say so, as a status: a hint,
 /// never a refusal (ADR-0370 section 3); null otherwise.</param>

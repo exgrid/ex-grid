@@ -7,10 +7,10 @@
 // place; Clear Filter takes a row or column field's Hidden Items, Label Filter or Value Filter away (ADR-0641).
 
 import {
-    isValuesPseudoField, moveEntry, placementOf, placementsIn, removeEntry, setFieldCollapsed, setHiddenItems, setLabelFilter, setSort, setValueFilter, valuesPseudoField, type PivotArea,
+    entriesIn, isValuesPseudoField, moveEntry, placementOf, placementsIn, removeEntry, setFieldCollapsed, setHiddenItems, setLabelFilter, setSort, setValueFilter, valuesPseudoField, type PivotArea,
     type PivotEntry, type PivotField, type PivotLayout,
 } from '@ex-grid/pivot-engine';
-import { fieldOf, type FieldListEdit } from './field-list';
+import { fieldOf, lastFieldPlace, sameEntry, type FieldListEdit } from './field-list';
 import type { PivotMenuCommand } from './menu';
 import { defined, elementAt } from './must';
 import type { PivotScreenWords } from './words';
@@ -49,9 +49,6 @@ export function entryOfField(layout: PivotLayout, field: string | undefined, nea
     return placementOf(layout, field) ?? (inValues >= 0 ? { area: 'values', index: inValues } : undefined);
 }
 
-// Past an Area's last entry: a move there puts the entry last.
-const end = Number.MAX_SAFE_INTEGER;
-
 /** The commands of the menu of `entry`. */
 export function entryMenuCommands(model: EntryMenuModel, entry: PivotEntry): readonly EntryMenuCommand[] {
     const { layout, fields, words } = model;
@@ -65,30 +62,40 @@ export function entryMenuCommands(model: EntryMenuModel, entry: PivotEntry): rea
     const edit = (next: PivotLayout, at: PivotEntry | undefined, moved?: { readonly field: string; readonly area: PivotArea }): EntryMenuEdit =>
         ({ layout: next, against: layout, moved, entry: at });
 
+    // Within its Area an entry moves among the entries as the pane shows them, Σ Values one of them (ADR-0782): a field
+    // moved down past Σ Values stands inside its blocks.
+    const count = entriesIn(layout, entry.area).length;
+    const at = entriesIn(layout, entry.area).findIndex(placed => sameEntry(placed, entry));
+    const moves = (within: (place: number) => EntryMenuEdit): void => {
+        add('move-up', at > 0, () => within(at - 1));
+        add('move-down', at < count - 1, () => within(at + 2));
+        add('move-to-beginning', at > 0, () => within(0));
+        add('move-to-end', at < count - 1, () => within(count));
+    };
+
     if (isValuesPseudoField(entry)) {
-        // Σ Values moves between Rows and Columns only (ADR-0060).
+        // Σ Values moves within and between Rows and Columns only (ADR-0060, ADR-0782), and goes innermost in the other.
         const onRows = layout.valuesAxis === 'rows';
-        add('move-to-rows', !onRows, () => edit(moveEntry(layout, entry, 'rows', end, undefined), valuesPseudoField('rows')));
-        add('move-to-columns', onRows, () => edit(moveEntry(layout, entry, 'columns', end, undefined), valuesPseudoField('columns')));
+        moves(place => edit(moveEntry(layout, entry, entry.area, place, undefined), entry));
+        add('move-to-rows', !onRows, () => edit(moveEntry(layout, entry, 'rows', lastFieldPlace(layout, 'rows'), undefined), valuesPseudoField('rows')));
+        add('move-to-columns', onRows, () => edit(moveEntry(layout, entry, 'columns', lastFieldPlace(layout, 'columns'), undefined), valuesPseudoField('columns')));
         return Object.freeze(commands);
     }
 
     const name = fieldOf(layout, entry);
     const field = defined(fields.find(f => f.name === name), `the field '${name}'`);
-    const count = entry.area === 'values' ? layout.values.length : placementsIn(layout, entry.area).length;
-    // Within its Area the entry lands where it was put; moved to another, it stands last there, where a field already
-    // in that Area is moved to (moveEntry).
-    const within = (index: number, at: number): EntryMenuEdit =>
-        edit(moveEntry(layout, entry, entry.area, index, field), { area: entry.area, index: at }, { field: name, area: entry.area });
+    // Moved to another Area, the entry stands last among the fields there, where a field already in that Area is moved to
+    // (moveEntry).
     const to = (area: PivotArea): EntryMenuEdit => {
-        const next = moveEntry(layout, entry, area, end, field);
+        const next = moveEntry(layout, entry, area, lastFieldPlace(layout, area), field);
         const index = area === 'values' ? next.values.length - 1 : placementsIn(next, area).findIndex(placement => placement.field === name);
         return edit(next, { area, index }, { field: name, area });
     };
-    add('move-up', entry.index > 0, () => within(entry.index - 1, entry.index - 1));
-    add('move-down', entry.index < count - 1, () => within(entry.index + 2, entry.index + 1));
-    add('move-to-beginning', entry.index > 0, () => within(0, 0));
-    add('move-to-end', entry.index < count - 1, () => within(count, count - 1));
+    moves(place => {
+        const next = moveEntry(layout, entry, entry.area, place, field);
+        const index = entry.area === 'values' ? (place > at ? place - 1 : place) : placementsIn(next, entry.area).findIndex(placement => placement.field === name);
+        return edit(next, { area: entry.area, index }, { field: name, area: entry.area });
+    });
     add('move-to-filters', entry.area !== 'filters', () => to('filters'));
     add('move-to-rows', entry.area !== 'rows', () => to('rows'));
     add('move-to-columns', entry.area !== 'columns', () => to('columns'));
@@ -120,7 +127,7 @@ export function entryMenuCommands(model: EntryMenuModel, entry: PivotEntry): rea
     opens('top-10', layout.values.length > 0);
     opens('filter-items', true);
     // The innermost field has nothing under its Items to collapse (ADR-0060).
-    const outer = entry.index < count - 1;
+    const outer = entry.index < placementsIn(layout, entry.area).length - 1;
     const toggled = placement.toggledItems.length > 0;
     add('expand-field', outer && (placement.collapsed || toggled), () => edit(setFieldCollapsed(layout, name, false), entry));
     add('collapse-field', outer && (!placement.collapsed || toggled), () => edit(setFieldCollapsed(layout, name, true), entry));

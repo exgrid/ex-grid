@@ -47,6 +47,7 @@ import { checkedName, PartElements, swap, type PartRefs } from './parts';
 import { cellItems, ReportColumns, reportMatch, reportRowKind, reportRows, ReportToggles, type PivotCellItems, type ReportColumnSet } from './report-grid';
 import type { ReportFindGivenUp } from './report-find';
 import { captionOfRemove, removeNamedFieldId, reportMenuCommands, valueFieldAt } from './report-menu';
+import { valuesPlaceOn } from './values-place';
 import { layoutChoiceId, PivotScreenWords } from './words';
 
 /** A Pivot Layout the user made and the report now shows. */
@@ -269,10 +270,12 @@ const inertKeys: ReadonlySet<string> = new Set(['Shift', 'Control', 'Alt', 'Meta
 type ToggledItem = (ToggledRowItem | ToggledColumnItem) & { readonly gestures: number };
 
 /** An Item toggled on a row: the row Items down to it, the last of them the Item, which tell its place from the same
- * Item's under another parent. */
+ * Item's under another parent, and the Value Field whose block it was toggled in, which tells it from the same Item's in
+ * another block; none above the blocks (ADR-0782). */
 interface ToggledRowItem {
     readonly axis: 'rows';
     readonly path: readonly PivotFieldItem[];
+    readonly block: number | undefined;
 }
 
 /** An Item toggled in the header (ADR-0781): what its Header Group's toggle said, and the row the Focus was on, a
@@ -298,9 +301,10 @@ function toggledColumnCell(metadata: PivotReportState['metadata'], { columns, he
 }
 
 // The label cell of the toggled Item among the rows held: the one that paints its button on the toggled row's path.
-function toggledRowCell(rows: readonly PivotDisplayRow[], start: number, { path }: ToggledRowItem): CellPosition | undefined {
+function toggledRowCell(rows: readonly PivotDisplayRow[], start: number, { path, block }: ToggledRowItem): CellPosition | undefined {
     const toggled = elementAt(path, path.length - 1);
     for (const [i, row] of rows.entries()) {
+        if (block !== undefined && row.valueField !== block) continue;
         if (row.rowPath.length < path.length || path.some((step, level) => {
             const at = elementAt(row.rowPath, level);
             return at.field !== step.field || !itemKeysEqual(at.item, step.item);
@@ -1985,7 +1989,9 @@ export class PivotView {
     #toggledItemOf(row: PivotDisplayRow, toggled: PivotFieldItem): ToggledItem {
         const level = row.rowPath.findIndex(step => step.field === toggled.field && itemKeysEqual(step.item, toggled.item));
         if (level < 0) throw new Error(`Internal: the row toggled holds no '${toggled.field}' Item there.`);
-        return Object.freeze({ axis: 'rows', path: Object.freeze(row.rowPath.slice(0, level + 1)), gestures: this.#gestures });
+        const place = valuesPlaceOn(this.#shown.layout, 'rows');
+        const block = place !== undefined && level >= place ? row.valueField : undefined;
+        return Object.freeze({ axis: 'rows', path: Object.freeze(row.rowPath.slice(0, level + 1)), block, gestures: this.#gestures });
     }
 
     // The Item keeps the Focus in the report the press brings.

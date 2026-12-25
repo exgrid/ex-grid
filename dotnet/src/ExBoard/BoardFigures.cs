@@ -194,7 +194,7 @@ public static partial class BoardSpec
             return ": no rows.";
         // Each row its Items' names in full and each Value Field a column, whatever form the view is shown in: a form
         // arranges the figures and changes none.
-        var flat = view.Layout with { Form = PivotReportForm.Tabular, RepeatItemLabels = true, ValuesAxis = PivotAxis.Columns };
+        var flat = view.Layout with { Form = PivotReportForm.Tabular, RepeatItemLabels = true, ValuesAxis = PivotAxis.Columns, ValuesPosition = null };
         var whole = ReportOf(data, flat);
         var values = $", {And(whole.Metadata.ValueCaptions.Select(Label))}";
         var rows = whole.Rows.Where(row => row.CarriesValues).ToList();

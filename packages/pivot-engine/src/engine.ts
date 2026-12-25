@@ -99,6 +99,9 @@ export function validateLayout(layout: PivotLayout, declared: ReadonlyMap<string
         }
     }
     if (!axes.includes(layout.valuesAxis)) throw new Error(`Unknown ValuesAxis (${layout.valuesAxis}).`);
+    if (layout.valuesPosition !== undefined && (!Number.isInteger(layout.valuesPosition) || layout.valuesPosition < 0)) {
+        throw new Error(`Σ Values stands after a whole number of fields from 0, not ${layout.valuesPosition} (ADR-0782).`);
+    }
     if (!forms.includes(layout.form)) throw new Error(`Unknown report form (${layout.form}).`);
 }
 

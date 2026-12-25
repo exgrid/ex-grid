@@ -4,7 +4,7 @@
 // engine's PivotQuery, PivotQueryField and PivotQueryValue, with their checks and messages.
 
 import { pivotItemKey, publicKeyId, type PivotItemKey } from '../items/item-key';
-import { takenBaseField, type PivotFieldPlacement, type PivotLayout } from '../layout/pivot-layout';
+import { takenBaseField, valuesPlace, type PivotFieldPlacement, type PivotLayout } from '../layout/pivot-layout';
 import { pivotAggregations, type PivotAggregation } from '../layout/pivot-enums';
 import { partExtremes, partProduct, partSum, partVariance, partsOf } from '../aggregates/parts';
 import { elementAt } from '../must';
@@ -458,17 +458,20 @@ export function queryForLayout(layout: PivotLayout, maxLeaves: number = defaultM
  * ExPivot asks a source that answers Level Aggregates. With a `window`, each row field whose Items show no groups
  * below them — the innermost, or one collapsed with none toggled — and that the layout sorts by a value shown as it
  * is computed carries that order, so a set of it too large to answer whole is answered as a Sibling Window; a value
- * shown as a calculation, a sort by label, a field with groups shown below it, or one whose Items a Value Field
- * compares or that stands below one (ADR-0780), carries none. */
+ * shown as a calculation, a sort by label, a field with groups shown below it, one whose Items a Value Field
+ * compares or that stands below one (ADR-0780), or one below Σ Values, whose Items stand in the report once for each
+ * Value Field (ADR-0782), carries none. */
 export function levelQueryForLayout(layout: PivotLayout, maxLeaves: number = defaultMaxLeaves, window?: PivotLevelWindowInput): PivotQuery {
     const query = queryForLayout(layout, maxLeaves);
     if (window === undefined) return Object.freeze({ ...query, levels: levelsOfLayout(layout) });
     const levels = levelsOfLayout(layout);
     const compared = comparedFields(layout);
     const whole = layout.rows.findIndex(placement => compared.has(placement.field));
+    const blocks = valuesPlace(layout, 'rows');
     const orderOf = (placement: PivotFieldPlacement, level: number): PivotLevelOrder | undefined => {
         const byValue = placement.sort.byValue;
         if (whole >= 0 && level >= whole) return undefined;
+        if (blocks !== undefined && level >= blocks) return undefined;
         const showsNoGroups = level === layout.rows.length - 1 || (placement.collapsed && placement.toggledItems.length === 0);
         if (byValue === undefined || !showsNoGroups) return undefined;
         const shown = layout.values[byValue];

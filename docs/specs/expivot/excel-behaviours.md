@@ -185,4 +185,21 @@ cell.
 50. **Collapsing an Item that stands under several parents** collapses it under all of them, on the columns as on the
     rows.
 
+## Added by ADR-0782 (Σ Values at any position)
+
+51. **Σ Values above other row fields** puts a row with each Value Field's caption under the Item above, and the fields
+    below are laid out under each caption. The caption's row has no values and no `+` or `−`.
+52. **An Item above Σ Values** has one subtotal for each Value Field, at the bottom of its group whatever the choice of
+    top or bottom: "East Sum of Amount". An Item below Σ Values has one, at the top or the bottom as chosen:
+    "Widget Total".
+53. **The grand totals** are one row or column for each Value Field, "Total Sum of Amount", together after the last
+    block and not at the end of each.
+54. **Σ Values above other column fields** puts each Value Field's caption over its columns, with no `+` or `−`. In the
+    Outline and Tabular forms the row captions stand in a column of their own, headed "Values", where Σ Values stands
+    among the fields.
+55. **Collapsing an Item** below Σ Values collapses it under every Value Field.
+56. **In the pane** Σ Values can be dragged to any place in Rows or Columns, and its menu offers Move Up, Move Down, Move
+    to Beginning and Move to End. A field ticked, or sent to the Area by its menu, goes above an innermost Σ Values. When
+    the second-to-last Value Field leaves and one comes back, Σ Values stands innermost.
+
 ## Comments

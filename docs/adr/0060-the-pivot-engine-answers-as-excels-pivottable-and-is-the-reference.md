@@ -315,7 +315,9 @@ Columns, where Excel puts it, or in Rows.
 
 - **In the first version, Σ Values is always the innermost level of its Area.** Excel lets it stand
   anywhere. At an outer position, a subtotal splits into one per Value Field above the fields it
-  totals, which needs rules of its own. Those rules wait (ADR-0059's table).
+  totals, which needs rules of its own. Those rules wait (ADR-0059's table). *(Note, 2026-12-24: they are
+  [ADR-0782](./0782-the-values-pseudo-field-stands-at-any-position-of-its-area.md)'s. What follows is Σ Values innermost,
+  still the default.)*
 - **In Columns**, every column position splits into one column per Value Field, headed by its
   caption. A subtotal's columns and the grand total's columns stand under a rectangle labelled
   `<item> Total` or `Grand Total`.
@@ -497,4 +499,4 @@ on 2026-10-08, the user took ADR-0153.)*
   and the screen therefore cannot disagree about them.
 - **Anything Excel does that ExPivot does not is listed in ADR-0059's table and never approximated.**
   That includes Σ Values at an outer position, collapsing one column Item, ranges of numbers, and
-  Max of dates.
+  Max of dates. *(Note, 2026-12-24: the first two are built, ADR-0782 and ADR-0781.)*

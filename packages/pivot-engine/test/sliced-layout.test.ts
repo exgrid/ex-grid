@@ -243,6 +243,7 @@ describe('A large answer, in slices', { timeout: 20_000 }, () => {
             large,
             createPivotLayout({ ...largeInput, form: 'tabular', rows: [{ field: 'Day', sort: { direction: 'descending' } }, { field: 'Book', sort: { direction: 'descending', byValue: 0 } }] }),
             createPivotLayout({ ...largeInput, rows: [{ field: 'Day', collapsed: true }, 'Book'], valuesAxis: 'rows' }),
+            createPivotLayout({ ...largeInput, form: 'outline', valuesAxis: 'rows', valuesPosition: 1 }),
         ]) {
             const reportPieces = everyStep();
             const report = await pivotReportAsync(cube, layout, undefined, reportPieces.slicing);

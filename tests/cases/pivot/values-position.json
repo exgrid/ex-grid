@@ -1,0 +1,790 @@
+{
+  "about": "Σ Values at any position of its Area (ADR-0782): the blocks it divides the rows and the columns into, their subtotals and the grand totals. The expected reports are written from the ADR, not from an engine.",
+  "kind": "pivotReport",
+  "data": "sales",
+  "locale": "en-US",
+  "words": "english",
+  "cases": [
+    {
+      "name": "ADR-0782: between two row fields, each outer Item is divided into a block per Value Field, and its subtotal into one row each",
+      "layout": {
+        "valuesAxis": "rows",
+        "valuesPosition": 1,
+        "rows": [{"field": "Region"}, {"field": "Product"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Values"],
+        "lines": [
+          "g [-]East ||",
+          "g   Sum of Amount ||",
+          "i     Apples || 130",
+          "i     Pears || 50",
+          "g   Sum of Quantity ||",
+          "i     Apples || 13",
+          "i     Pears || 5",
+          "s East Sum of Amount || 180",
+          "s East Sum of Quantity || 18",
+          "g [-]North ||",
+          "g   Sum of Amount ||",
+          "i     Pears || 10",
+          "g   Sum of Quantity ||",
+          "i     Pears || 1",
+          "s North Sum of Amount || 10",
+          "s North Sum of Quantity || 1",
+          "g [-]West ||",
+          "g   Sum of Amount ||",
+          "i     Apples || 70",
+          "i     Plums || 20",
+          "g   Sum of Quantity ||",
+          "i     Apples || 7",
+          "i     Plums || 2",
+          "s West Sum of Amount || 90",
+          "s West Sum of Quantity || 9",
+          "g [-](blank) ||",
+          "g   Sum of Amount ||",
+          "i     Plums || 5",
+          "g   Sum of Quantity ||",
+          "i     Plums || 1",
+          "s (blank) Sum of Amount || 5",
+          "s (blank) Sum of Quantity || 1",
+          "t Total Sum of Amount || 285",
+          "t Total Sum of Quantity || 29"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0782: over every row field, a block is a report of its one Value Field, its subtotals at the top; the grand totals follow the last block",
+      "layout": {
+        "valuesAxis": "rows",
+        "valuesPosition": 0,
+        "rows": [{"field": "Region"}, {"field": "Product"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Values"],
+        "lines": [
+          "g Sum of Amount ||",
+          "g   [-]East || 180",
+          "i     Apples || 130",
+          "i     Pears || 50",
+          "g   [-]North || 10",
+          "i     Pears || 10",
+          "g   [-]West || 90",
+          "i     Apples || 70",
+          "i     Plums || 20",
+          "g   [-](blank) || 5",
+          "i     Plums || 5",
+          "g Sum of Quantity ||",
+          "g   [-]East || 18",
+          "i     Apples || 13",
+          "i     Pears || 5",
+          "g   [-]North || 1",
+          "i     Pears || 1",
+          "g   [-]West || 9",
+          "i     Apples || 7",
+          "i     Plums || 2",
+          "g   [-](blank) || 1",
+          "i     Plums || 1",
+          "t Total Sum of Amount || 285",
+          "t Total Sum of Quantity || 29"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0782: a subtotal inside a block at the bottom is one row, \"<item> Total\"",
+      "layout": {
+        "valuesAxis": "rows",
+        "valuesPosition": 0,
+        "subtotalsAtTop": false,
+        "rows": [{"field": "Region"}, {"field": "Product"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Values"],
+        "lines": [
+          "g Sum of Amount ||",
+          "g   [-]East ||",
+          "i     Apples || 130",
+          "i     Pears || 50",
+          "s   East Total || 180",
+          "g   [-]North ||",
+          "i     Pears || 10",
+          "s   North Total || 10",
+          "g   [-]West ||",
+          "i     Apples || 70",
+          "i     Plums || 20",
+          "s   West Total || 90",
+          "g   [-](blank) ||",
+          "i     Plums || 5",
+          "s   (blank) Total || 5",
+          "g Sum of Quantity ||",
+          "g   [-]East ||",
+          "i     Apples || 13",
+          "i     Pears || 5",
+          "s   East Total || 18",
+          "g   [-]North ||",
+          "i     Pears || 1",
+          "s   North Total || 1",
+          "g   [-]West ||",
+          "i     Apples || 7",
+          "i     Plums || 2",
+          "s   West Total || 9",
+          "g   [-](blank) ||",
+          "i     Plums || 1",
+          "s   (blank) Total || 1",
+          "t Total Sum of Amount || 285",
+          "t Total Sum of Quantity || 29"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0782: over the one row field, its Items are the rows of each block",
+      "layout": {
+        "valuesAxis": "rows",
+        "valuesPosition": 0,
+        "rows": [{"field": "Region"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Values"],
+        "lines": [
+          "g Sum of Amount ||",
+          "i   East || 180",
+          "i   North || 10",
+          "i   West || 90",
+          "i   (blank) || 5",
+          "g Sum of Quantity ||",
+          "i   East || 18",
+          "i   North || 1",
+          "i   West || 9",
+          "i   (blank) || 1",
+          "t Total Sum of Amount || 285",
+          "t Total Sum of Quantity || 29"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0782: in the Outline form the Values column stands where Σ Values does among the fields",
+      "layout": {
+        "form": "outline",
+        "valuesAxis": "rows",
+        "valuesPosition": 1,
+        "rows": [{"field": "Region"}, {"field": "Product"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Region", "Values", "Product", "Values"],
+        "lines": [
+          "g [-]East |  |  ||",
+          "g  | Sum of Amount |  ||",
+          "i  |  | Apples || 130",
+          "i  |  | Pears || 50",
+          "g  | Sum of Quantity |  ||",
+          "i  |  | Apples || 13",
+          "i  |  | Pears || 5",
+          "s East Total | Sum of Amount |  || 180",
+          "s East Total | Sum of Quantity |  || 18",
+          "g [-]North |  |  ||",
+          "g  | Sum of Amount |  ||",
+          "i  |  | Pears || 10",
+          "g  | Sum of Quantity |  ||",
+          "i  |  | Pears || 1",
+          "s North Total | Sum of Amount |  || 10",
+          "s North Total | Sum of Quantity |  || 1",
+          "g [-]West |  |  ||",
+          "g  | Sum of Amount |  ||",
+          "i  |  | Apples || 70",
+          "i  |  | Plums || 20",
+          "g  | Sum of Quantity |  ||",
+          "i  |  | Apples || 7",
+          "i  |  | Plums || 2",
+          "s West Total | Sum of Amount |  || 90",
+          "s West Total | Sum of Quantity |  || 9",
+          "g [-](blank) |  |  ||",
+          "g  | Sum of Amount |  ||",
+          "i  |  | Plums || 5",
+          "g  | Sum of Quantity |  ||",
+          "i  |  | Plums || 1",
+          "s (blank) Total | Sum of Amount |  || 5",
+          "s (blank) Total | Sum of Quantity |  || 1",
+          "t Grand Total | Sum of Amount |  || 285",
+          "t Grand Total | Sum of Quantity |  || 29"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0782: Repeat Item Labels repeats a block's caption with its outer Items, in the Outline form",
+      "layout": {
+        "form": "outline",
+        "repeatItemLabels": true,
+        "valuesAxis": "rows",
+        "valuesPosition": 1,
+        "rows": [{"field": "Region"}, {"field": "Product"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Region", "Values", "Product", "Values"],
+        "lines": [
+          "g [-]East |  |  ||",
+          "g East | Sum of Amount |  ||",
+          "i East | Sum of Amount | Apples || 130",
+          "i East | Sum of Amount | Pears || 50",
+          "g East | Sum of Quantity |  ||",
+          "i East | Sum of Quantity | Apples || 13",
+          "i East | Sum of Quantity | Pears || 5",
+          "s East Total | Sum of Amount |  || 180",
+          "s East Total | Sum of Quantity |  || 18",
+          "g [-]North |  |  ||",
+          "g North | Sum of Amount |  ||",
+          "i North | Sum of Amount | Pears || 10",
+          "g North | Sum of Quantity |  ||",
+          "i North | Sum of Quantity | Pears || 1",
+          "s North Total | Sum of Amount |  || 10",
+          "s North Total | Sum of Quantity |  || 1",
+          "g [-]West |  |  ||",
+          "g West | Sum of Amount |  ||",
+          "i West | Sum of Amount | Apples || 70",
+          "i West | Sum of Amount | Plums || 20",
+          "g West | Sum of Quantity |  ||",
+          "i West | Sum of Quantity | Apples || 7",
+          "i West | Sum of Quantity | Plums || 2",
+          "s West Total | Sum of Amount |  || 90",
+          "s West Total | Sum of Quantity |  || 9",
+          "g [-](blank) |  |  ||",
+          "g (blank) | Sum of Amount |  ||",
+          "i (blank) | Sum of Amount | Plums || 5",
+          "g (blank) | Sum of Quantity |  ||",
+          "i (blank) | Sum of Quantity | Plums || 1",
+          "s (blank) Total | Sum of Amount |  || 5",
+          "s (blank) Total | Sum of Quantity |  || 1",
+          "t Grand Total | Sum of Amount |  || 285",
+          "t Grand Total | Sum of Quantity |  || 29"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0782: in the Tabular form a block's caption stands on its first row",
+      "layout": {
+        "form": "tabular",
+        "valuesAxis": "rows",
+        "valuesPosition": 1,
+        "rows": [{"field": "Region"}, {"field": "Product"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Region", "Values", "Product", "Values"],
+        "lines": [
+          "i [-]East | Sum of Amount | Apples || 130",
+          "i  |  | Pears || 50",
+          "i  | Sum of Quantity | Apples || 13",
+          "i  |  | Pears || 5",
+          "s East Total | Sum of Amount |  || 180",
+          "s East Total | Sum of Quantity |  || 18",
+          "i [-]North | Sum of Amount | Pears || 10",
+          "i  | Sum of Quantity | Pears || 1",
+          "s North Total | Sum of Amount |  || 10",
+          "s North Total | Sum of Quantity |  || 1",
+          "i [-]West | Sum of Amount | Apples || 70",
+          "i  |  | Plums || 20",
+          "i  | Sum of Quantity | Apples || 7",
+          "i  |  | Plums || 2",
+          "s West Total | Sum of Amount |  || 90",
+          "s West Total | Sum of Quantity |  || 9",
+          "i [-](blank) | Sum of Amount | Plums || 5",
+          "i  | Sum of Quantity | Plums || 1",
+          "s (blank) Total | Sum of Amount |  || 5",
+          "s (blank) Total | Sum of Quantity |  || 1",
+          "t Grand Total | Sum of Amount |  || 285",
+          "t Grand Total | Sum of Quantity |  || 29"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0782: Repeat Item Labels repeats a block's caption with its outer Items, in the Tabular form",
+      "layout": {
+        "form": "tabular",
+        "repeatItemLabels": true,
+        "valuesAxis": "rows",
+        "valuesPosition": 1,
+        "rows": [{"field": "Region"}, {"field": "Product"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Region", "Values", "Product", "Values"],
+        "lines": [
+          "i [-]East | Sum of Amount | Apples || 130",
+          "i East | Sum of Amount | Pears || 50",
+          "i East | Sum of Quantity | Apples || 13",
+          "i East | Sum of Quantity | Pears || 5",
+          "s East Total | Sum of Amount |  || 180",
+          "s East Total | Sum of Quantity |  || 18",
+          "i [-]North | Sum of Amount | Pears || 10",
+          "i North | Sum of Quantity | Pears || 1",
+          "s North Total | Sum of Amount |  || 10",
+          "s North Total | Sum of Quantity |  || 1",
+          "i [-]West | Sum of Amount | Apples || 70",
+          "i West | Sum of Amount | Plums || 20",
+          "i West | Sum of Quantity | Apples || 7",
+          "i West | Sum of Quantity | Plums || 2",
+          "s West Total | Sum of Amount |  || 90",
+          "s West Total | Sum of Quantity |  || 9",
+          "i [-](blank) | Sum of Amount | Plums || 5",
+          "i (blank) | Sum of Quantity | Plums || 1",
+          "s (blank) Total | Sum of Amount |  || 5",
+          "s (blank) Total | Sum of Quantity |  || 1",
+          "t Grand Total | Sum of Amount |  || 285",
+          "t Grand Total | Sum of Quantity |  || 29"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0782: over every field in the Tabular form, the Values column is the first and the grand totals say their caption in it",
+      "layout": {
+        "form": "tabular",
+        "valuesAxis": "rows",
+        "valuesPosition": 0,
+        "rows": [{"field": "Region"}, {"field": "Product"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Values", "Region", "Product", "Values"],
+        "lines": [
+          "i Sum of Amount | [-]East | Apples || 130",
+          "i  |  | Pears || 50",
+          "s  | East Total |  || 180",
+          "i  | [-]North | Pears || 10",
+          "s  | North Total |  || 10",
+          "i  | [-]West | Apples || 70",
+          "i  |  | Plums || 20",
+          "s  | West Total |  || 90",
+          "i  | [-](blank) | Plums || 5",
+          "s  | (blank) Total |  || 5",
+          "i Sum of Quantity | [-]East | Apples || 13",
+          "i  |  | Pears || 5",
+          "s  | East Total |  || 18",
+          "i  | [-]North | Pears || 1",
+          "s  | North Total |  || 1",
+          "i  | [-]West | Apples || 7",
+          "i  |  | Plums || 2",
+          "s  | West Total |  || 9",
+          "i  | [-](blank) | Plums || 1",
+          "s  | (blank) Total |  || 1",
+          "t Total Sum of Amount |  |  || 285",
+          "t Total Sum of Quantity |  |  || 29"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0782: a collapsed Item above Σ Values is followed by one row per Value Field",
+      "layout": {
+        "valuesAxis": "rows",
+        "valuesPosition": 1,
+        "rows": [{"field": "Region", "toggledItems": [{"kind": "text", "value": "East"}]}, {"field": "Product"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Values"],
+        "lines": [
+          "g [+]East ||",
+          "i   Sum of Amount || 180",
+          "i   Sum of Quantity || 18",
+          "g [-]North ||",
+          "g   Sum of Amount ||",
+          "i     Pears || 10",
+          "g   Sum of Quantity ||",
+          "i     Pears || 1",
+          "s North Sum of Amount || 10",
+          "s North Sum of Quantity || 1",
+          "g [-]West ||",
+          "g   Sum of Amount ||",
+          "i     Apples || 70",
+          "i     Plums || 20",
+          "g   Sum of Quantity ||",
+          "i     Apples || 7",
+          "i     Plums || 2",
+          "s West Sum of Amount || 90",
+          "s West Sum of Quantity || 9",
+          "g [-](blank) ||",
+          "g   Sum of Amount ||",
+          "i     Plums || 5",
+          "g   Sum of Quantity ||",
+          "i     Plums || 1",
+          "s (blank) Sum of Amount || 5",
+          "s (blank) Sum of Quantity || 1",
+          "t Total Sum of Amount || 285",
+          "t Total Sum of Quantity || 29"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0782: an Item collapsed in one block is collapsed in every block",
+      "layout": {
+        "valuesAxis": "rows",
+        "valuesPosition": 0,
+        "rows": [{"field": "Region", "toggledItems": [{"kind": "text", "value": "East"}]}, {"field": "Product"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Values"],
+        "lines": [
+          "g Sum of Amount ||",
+          "g   [+]East || 180",
+          "g   [-]North || 10",
+          "i     Pears || 10",
+          "g   [-]West || 90",
+          "i     Apples || 70",
+          "i     Plums || 20",
+          "g   [-](blank) || 5",
+          "i     Plums || 5",
+          "g Sum of Quantity ||",
+          "g   [+]East || 18",
+          "g   [-]North || 1",
+          "i     Pears || 1",
+          "g   [-]West || 9",
+          "i     Apples || 7",
+          "i     Plums || 2",
+          "g   [-](blank) || 1",
+          "i     Plums || 1",
+          "t Total Sum of Amount || 285",
+          "t Total Sum of Quantity || 29"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0782: subtotals and the grand total switched off leave the blocks alone",
+      "layout": {
+        "valuesAxis": "rows",
+        "valuesPosition": 1,
+        "grandTotalRow": false,
+        "rows": [{"field": "Region", "subtotals": false}, {"field": "Product"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Values"],
+        "lines": [
+          "g [-]East ||",
+          "g   Sum of Amount ||",
+          "i     Apples || 130",
+          "i     Pears || 50",
+          "g   Sum of Quantity ||",
+          "i     Apples || 13",
+          "i     Pears || 5",
+          "g [-]North ||",
+          "g   Sum of Amount ||",
+          "i     Pears || 10",
+          "g   Sum of Quantity ||",
+          "i     Pears || 1",
+          "g [-]West ||",
+          "g   Sum of Amount ||",
+          "i     Apples || 70",
+          "i     Plums || 20",
+          "g   Sum of Quantity ||",
+          "i     Apples || 7",
+          "i     Plums || 2",
+          "g [-](blank) ||",
+          "g   Sum of Amount ||",
+          "i     Plums || 5",
+          "g   Sum of Quantity ||",
+          "i     Plums || 1"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0782: a sort by a Value Field orders the Items alike in every block, by the Item's total of that Value Field",
+      "layout": {
+        "valuesAxis": "rows",
+        "valuesPosition": 0,
+        "rows": [{"field": "Region", "sort": {"direction": "descending", "byValue": 0}}],
+        "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Values"],
+        "lines": [
+          "g Sum of Amount ||",
+          "i   East || 180",
+          "i   West || 90",
+          "i   North || 10",
+          "i   (blank) || 5",
+          "g Sum of Quantity ||",
+          "i   East || 18",
+          "i   West || 9",
+          "i   North || 1",
+          "i   (blank) || 1",
+          "t Total Sum of Amount || 285",
+          "t Total Sum of Quantity || 29"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0782: a position at or past the last field is innermost",
+      "layout": {
+        "valuesAxis": "rows",
+        "valuesPosition": 4,
+        "rows": [{"field": "Region"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Values"],
+        "lines": [
+          "g East ||",
+          "i   Sum of Amount || 180",
+          "i   Sum of Quantity || 18",
+          "g North ||",
+          "i   Sum of Amount || 10",
+          "i   Sum of Quantity || 1",
+          "g West ||",
+          "i   Sum of Amount || 90",
+          "i   Sum of Quantity || 9",
+          "g (blank) ||",
+          "i   Sum of Amount || 5",
+          "i   Sum of Quantity || 1",
+          "t Total Sum of Amount || 285",
+          "t Total Sum of Quantity || 29"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0782: with one Value Field there is no Σ Values, and its position is not read",
+      "layout": {
+        "valuesAxis": "rows",
+        "valuesPosition": 0,
+        "rows": [{"field": "Region"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}]
+      },
+      "expect": {
+        "headers": ["Row Labels", "Sum of Amount"],
+        "lines": [
+          "i East || 180",
+          "i North || 10",
+          "i West || 90",
+          "i (blank) || 5",
+          "t Grand Total || 285"
+        ],
+        "spans": []
+      }
+    },
+    {
+      "name": "ADR-0782: between two column fields, each outer Item's columns are divided into a block per Value Field under its caption; its subtotal and the grand total are one column each under the captions",
+      "layout": {
+        "valuesPosition": 1,
+        "rows": [{"field": "Region"}],
+        "columns": [{"field": "Online"}, {"field": "Product"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+      },
+      "also": ["columns", "tiers"],
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Apples",
+          "Pears",
+          "Apples",
+          "Pears",
+          "Sum of Amount",
+          "Sum of Quantity",
+          "Apples",
+          "Plums",
+          "Apples",
+          "Plums",
+          "Sum of Amount",
+          "Sum of Quantity",
+          "Sum of Amount",
+          "Sum of Quantity"
+        ],
+        "lines": [
+          "i East ||  | 50 |  | 5 | 50 | 5 | 130 |  | 13 |  | 130 | 13 | 180 | 18",
+          "i North ||  | 10 |  | 1 | 10 | 1 |  |  |  |  |  |  | 10 | 1",
+          "i West || 70 |  | 7 |  | 70 | 7 |  | 20 |  | 2 | 20 | 2 | 90 | 9",
+          "i (blank) ||  |  |  |  |  |  |  | 5 |  | 1 | 5 | 1 | 5 | 1",
+          "t Grand Total || 70 | 60 | 7 | 6 | 130 | 13 | 130 | 25 | 13 | 3 | 155 | 16 | 285 | 29"
+        ],
+        "spans": [
+          "FALSE@0+4 t2x1",
+          "FALSE Total@4+2 t2x1",
+          "TRUE@6+4 t2x1",
+          "TRUE Total@10+2 t2x1",
+          "Grand Total@12+2 t2x1",
+          "Sum of Amount@0+2 t1x1",
+          "Sum of Quantity@2+2 t1x1",
+          "Sum of Amount@6+2 t1x1",
+          "Sum of Quantity@8+2 t1x1"
+        ],
+        "columns": [
+          {"role": "item", "valueField": 0},
+          {"role": "item", "valueField": 0},
+          {"role": "item", "valueField": 1},
+          {"role": "item", "valueField": 1},
+          {"role": "subtotal", "valueField": 0},
+          {"role": "subtotal", "valueField": 1},
+          {"role": "item", "valueField": 0},
+          {"role": "item", "valueField": 0},
+          {"role": "item", "valueField": 1},
+          {"role": "item", "valueField": 1},
+          {"role": "subtotal", "valueField": 0},
+          {"role": "subtotal", "valueField": 1},
+          {"role": "grandTotal", "valueField": 0},
+          {"role": "grandTotal", "valueField": 1}
+        ],
+        "tiers": 2
+      }
+    },
+    {
+      "name": "ADR-0782: over every column field, a block's subtotals are one column each, and the grand totals are headed \"Total <caption>\"",
+      "layout": {
+        "valuesPosition": 0,
+        "rows": [{"field": "Region"}],
+        "columns": [{"field": "Online"}, {"field": "Product"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+      },
+      "also": ["columns", "tiers"],
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Apples",
+          "Pears",
+          "FALSE Total",
+          "Apples",
+          "Plums",
+          "TRUE Total",
+          "Apples",
+          "Pears",
+          "FALSE Total",
+          "Apples",
+          "Plums",
+          "TRUE Total",
+          "Total Sum of Amount",
+          "Total Sum of Quantity"
+        ],
+        "lines": [
+          "i East ||  | 50 | 50 | 130 |  | 130 |  | 5 | 5 | 13 |  | 13 | 180 | 18",
+          "i North ||  | 10 | 10 |  |  |  |  | 1 | 1 |  |  |  | 10 | 1",
+          "i West || 70 |  | 70 |  | 20 | 20 | 7 |  | 7 |  | 2 | 2 | 90 | 9",
+          "i (blank) ||  |  |  |  | 5 | 5 |  |  |  |  | 1 | 1 | 5 | 1",
+          "t Grand Total || 70 | 60 | 130 | 130 | 25 | 155 | 7 | 6 | 13 | 13 | 3 | 16 | 285 | 29"
+        ],
+        "spans": ["Sum of Amount@0+6 t2x1", "Sum of Quantity@6+6 t2x1", "FALSE@0+2 t1x1", "TRUE@3+2 t1x1", "FALSE@6+2 t1x1", "TRUE@9+2 t1x1"],
+        "columns": [
+          {"role": "item", "valueField": 0},
+          {"role": "item", "valueField": 0},
+          {"role": "subtotal", "valueField": 0},
+          {"role": "item", "valueField": 0},
+          {"role": "item", "valueField": 0},
+          {"role": "subtotal", "valueField": 0},
+          {"role": "item", "valueField": 1},
+          {"role": "item", "valueField": 1},
+          {"role": "subtotal", "valueField": 1},
+          {"role": "item", "valueField": 1},
+          {"role": "item", "valueField": 1},
+          {"role": "subtotal", "valueField": 1},
+          {"role": "grandTotal", "valueField": 0},
+          {"role": "grandTotal", "valueField": 1}
+        ],
+        "tiers": 2
+      }
+    },
+    {
+      "name": "ADR-0782: over the one column field, the captions stand over its Items",
+      "layout": {
+        "valuesPosition": 0,
+        "rows": [{"field": "Region"}],
+        "columns": [{"field": "Product"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+      },
+      "also": ["tiers"],
+      "expect": {
+        "headers": ["Row Labels", "Apples", "Pears", "Plums", "Apples", "Pears", "Plums", "Total Sum of Amount", "Total Sum of Quantity"],
+        "lines": [
+          "i East || 130 | 50 |  | 13 | 5 |  | 180 | 18",
+          "i North ||  | 10 |  |  | 1 |  | 10 | 1",
+          "i West || 70 |  | 20 | 7 |  | 2 | 90 | 9",
+          "i (blank) ||  |  | 5 |  |  | 1 | 5 | 1",
+          "t Grand Total || 200 | 60 | 25 | 20 | 6 | 3 | 285 | 29"
+        ],
+        "spans": ["Sum of Amount@0+3 t1x1", "Sum of Quantity@3+3 t1x1"],
+        "tiers": 1
+      }
+    },
+    {
+      "name": "ADR-0782: a collapsed column Item above Σ Values is one column per Value Field, its rectangle reaching down to their captions",
+      "layout": {
+        "valuesPosition": 1,
+        "rows": [{"field": "Region"}],
+        "columns": [{"field": "Online", "toggledItems": [{"kind": "boolean", "value": "FALSE"}]}, {"field": "Product"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+      },
+      "also": ["tiers"],
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "Sum of Amount",
+          "Sum of Quantity",
+          "Apples",
+          "Plums",
+          "Apples",
+          "Plums",
+          "Sum of Amount",
+          "Sum of Quantity",
+          "Sum of Amount",
+          "Sum of Quantity"
+        ],
+        "lines": [
+          "i East || 50 | 5 | 130 |  | 13 |  | 130 | 13 | 180 | 18",
+          "i North || 10 | 1 |  |  |  |  |  |  | 10 | 1",
+          "i West || 70 | 7 |  | 20 |  | 2 | 20 | 2 | 90 | 9",
+          "i (blank) ||  |  |  | 5 |  | 1 | 5 | 1 | 5 | 1",
+          "t Grand Total || 130 | 13 | 130 | 25 | 13 | 3 | 155 | 16 | 285 | 29"
+        ],
+        "spans": ["FALSE@0+2 t2x1", "TRUE@2+4 t2x1", "TRUE Total@6+2 t2x1", "Grand Total@8+2 t2x1", "Sum of Amount@2+2 t1x1", "Sum of Quantity@4+2 t1x1"],
+        "tiers": 2
+      }
+    },
+    {
+      "name": "ADR-0782: a column Item collapsed in one block is collapsed in every block, one column in each",
+      "layout": {
+        "valuesPosition": 0,
+        "rows": [{"field": "Region"}],
+        "columns": [{"field": "Online", "toggledItems": [{"kind": "boolean", "value": "FALSE"}]}, {"field": "Product"}],
+        "values": [{"field": "Amount", "aggregation": "sum"}, {"field": "Quantity", "aggregation": "sum"}]
+      },
+      "also": ["tiers"],
+      "expect": {
+        "headers": [
+          "Row Labels",
+          "FALSE",
+          "Apples",
+          "Plums",
+          "TRUE Total",
+          "FALSE",
+          "Apples",
+          "Plums",
+          "TRUE Total",
+          "Total Sum of Amount",
+          "Total Sum of Quantity"
+        ],
+        "lines": [
+          "i East || 50 | 130 |  | 130 | 5 | 13 |  | 13 | 180 | 18",
+          "i North || 10 |  |  |  | 1 |  |  |  | 10 | 1",
+          "i West || 70 |  | 20 | 20 | 7 |  | 2 | 2 | 90 | 9",
+          "i (blank) ||  |  | 5 | 5 |  |  | 1 | 1 | 5 | 1",
+          "t Grand Total || 130 | 130 | 25 | 155 | 13 | 13 | 3 | 16 | 285 | 29"
+        ],
+        "spans": ["Sum of Amount@0+4 t2x1", "Sum of Quantity@4+4 t2x1", "TRUE@1+2 t1x1", "TRUE@5+2 t1x1"],
+        "tiers": 2
+      }
+    }
+  ]
+}

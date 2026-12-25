@@ -179,6 +179,8 @@ function drawLayout(next: () => number, ordinal: number): PivotLayout {
         grandTotalColumn: between(next, 0, 4) !== 0,
         repeatItemLabels: between(next, 0, 3) === 0,
         valuesAxis: next() < 0.5 ? 'rows' : 'columns',
+        // Σ Values innermost, or at any place among the fields, so that a node stands once in each block (ADR-0782).
+        ...(next() < 0.5 ? {} : { valuesPosition: between(next, 0, 3) }),
     });
 }
 

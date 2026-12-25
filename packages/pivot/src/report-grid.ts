@@ -16,6 +16,7 @@ import {
 import { elementAt, unreachable } from './must';
 import { findAllInReport, findInReport, type ReportFindAllMatches, type ReportFindGivenUp } from './report-find';
 import { summarizeReport } from './report-summary';
+import { valuesPlaceOn } from './values-place';
 import type { PivotScreenWords } from './words';
 
 /**
@@ -243,9 +244,11 @@ function columnToggleOf(column: PivotDisplayColumn, level: number, fields: numbe
     return Object.freeze({ field, item, isCollapsed: column.columnPath.length === level + 1 });
 }
 
-/** A Header Group's `id`: its Item's place among the column Items, so it names the same group in every report. */
-function columnGroupId(column: PivotDisplayColumn, level: number): string {
-    return column.columnPath.slice(0, level + 1).map(step => `${step.field}\u001F${pivotItemKeyId(step.item)}`).join('\u001E');
+/** A Header Group's `id`: its Item's place among the column Items, so it names the same group in every report, and inside
+ * a Value Field's block, where an Item stands once in each (ADR-0782), the Value Field. */
+function columnGroupId(column: PivotDisplayColumn, level: number, inBlock: boolean): string {
+    const path = column.columnPath.slice(0, level + 1).map(step => `${step.field}\u001F${pivotItemKeyId(step.item)}`).join('\u001E');
+    return inBlock ? `${column.valueField}\u001D${path}` : path;
 }
 
 /** The narrowest and the widest a label column is laid out at when the user has not set its width (ADR-0059). */
@@ -329,18 +332,27 @@ export class ReportColumns {
     #headerGroups(metadata: PivotReportMetadata): HeaderGroupsMade {
         const { valueColumns, headerSpans, headerTierCount } = metadata;
         const fields = metadata.layout.columns.length;
+        // Σ Values takes a tier of its own where it stands among the column fields (ADR-0782): the levels above it stand
+        // one tier higher, and its own rectangles, a Value Field's caption over its block, stand for no Item.
+        const values = valuesPlaceOn(metadata.layout, 'columns');
+        const levelAt = (tier: number): number | undefined => {
+            const depth = headerTierCount - tier;
+            return values === undefined || depth < values ? depth : depth === values ? undefined : depth - 1;
+        };
         const groups: GridHeaderGroup[] = [];
         const toggles = new Map<string, ColumnToggle>();
         const alone = new Map<number, number>();
         const unheaded = new Set<number>();
-        const add = (label: string, first: number, count: number, tier: number, tierSpan: number, toggle: ColumnToggle | undefined): void => {
-            const columns = Object.freeze(valueColumns.slice(first, first + count).map(column => column.name));
+        const add = (label: string, first: number, count: number, tier: number, tierSpan: number, level: number | undefined): void => {
+            const column = elementAt(valueColumns, first);
+            const toggle = level === undefined ? undefined : columnToggleOf(column, level, fields);
+            const columns = Object.freeze(valueColumns.slice(first, first + count).map(each => each.name));
             // A Header Group with no label is a spacer, which takes no toggle (ADR-0400 section 2).
-            if (toggle === undefined || label === '') {
+            if (level === undefined || toggle === undefined || label === '') {
                 groups.push(Object.freeze({ label, columns, tier, tierSpan }));
                 return;
             }
-            const id = columnGroupId(elementAt(valueColumns, first), headerTierCount - tier);
+            const id = columnGroupId(column, level, values !== undefined && level >= values);
             toggles.set(id, toggle);
             groups.push(Object.freeze({ label, columns, tier, tierSpan, id, expanded: !toggle.isCollapsed }));
             if (count === 1) {
@@ -348,18 +360,15 @@ export class ReportColumns {
                 alone.set(first, Math.max(minColumnWidthPx, px, alone.get(first) ?? 0)); // oxlint-disable-line ex-grid/no-stand-in-default -- the first label over the column is the widest so far
             }
         };
-        for (const span of headerSpans) {
-            add(span.label, span.firstColumn, span.columnCount, span.tier, span.tierSpan,
-                columnToggleOf(elementAt(valueColumns, span.firstColumn), headerTierCount - span.tier, fields));
-        }
-        // A collapsed Item under Σ Values in Columns is already a span over its Value Fields' columns.
+        for (const span of headerSpans) add(span.label, span.firstColumn, span.columnCount, span.tier, span.tierSpan, levelAt(span.tier));
+        // A collapsed Item above Σ Values in Columns is already a span over its Value Fields' columns.
         valueColumns.forEach((column, index) => {
-            if (column.valueField >= 0) return;
             const level = column.columnPath.length - 1;
-            const toggle = level < 0 ? undefined : columnToggleOf(column, level, fields);
-            if (toggle === undefined || column.header === '') return;
+            const inBlock = values !== undefined && level >= values;
+            if (level < 0 || (values !== undefined && !inBlock) || column.header === '' || columnToggleOf(column, level, fields) === undefined) return;
             unheaded.add(index);
-            add(column.header, index, 1, headerTierCount - level, headerTierCount - level, toggle);
+            const tier = headerTierCount - level - (inBlock ? 1 : 0);
+            add(column.header, index, 1, tier, tier, level);
         });
         return { groups: Object.freeze(groups), toggles, alone, unheaded };
     }

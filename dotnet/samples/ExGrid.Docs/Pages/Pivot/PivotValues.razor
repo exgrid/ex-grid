@@ -23,8 +23,8 @@
         </ul>
         <p>
             Values may hold several Value Fields, the same field more than once. They stand side by side
-            under <strong>Σ Values</strong>, innermost in Columns; set <code>PivotLayout.ValuesAxis</code> to
-            <code>PivotAxis.Rows</code>, or drag Σ Values to Rows, to stack them instead. Each is captioned as
+            under <strong>Σ Values</strong>, innermost in Columns, and can stand
+            <a href="expivot/values#where-the-values-stand">elsewhere</a>. Each is captioned as
             Excel captions it: <code>Sum of Revenue</code>, and <code>Count of Revenue</code> for Count and Count
             Numbers alike; a caption a second one would repeat takes the next free number, <code>Count of
             Revenue2</code>. <code>Caption</code> gives a Value Field a name of its own, Excel's <em>Custom
@@ -53,6 +53,41 @@
         <DocsExample Builtin="typeof(UnitedKingdomWords)" Mud="typeof(UnitedKingdomWordsMud)" Files="@(["Examples/Pivot/Sales.cs"])">
             The English (UK) words for every reader, through <code>Label</code>: open a Value Field's menu for
             Value Field Settings… and its list.
+        </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="Where the values stand">
+        <p>
+            With two or more Value Fields, <strong>Σ Values</strong> is an entry of Columns, below the fields there:
+            each year has its Revenue and its Units side by side. Set <code>PivotLayout.ValuesAxis</code> to
+            <code>PivotAxis.Rows</code>, or drag Σ Values to Rows, and they are stacked under each Item instead.
+        </p>
+        <p>
+            Σ Values can stand above other fields too. Drag it, or use <em>Move Up</em> and the commands beside it in its
+            menu, or set <code>ValuesPosition</code> (<code>valuesPosition</code>), the number of fields of its axis that
+            stand before it. The report is then divided into one block for each Value Field, headed by its caption, and
+            the fields below Σ Values are laid out in each:
+        </p>
+        <ul>
+            <li>Over the years, all of Revenue comes first and then all of Units, so one figure's years stand side by side.</li>
+            <li>
+                An Item above Σ Values has a subtotal for each Value Field, at the bottom of its group. The grand totals
+                stand together after the last block, <code>Total Sum of Revenue</code> and <code>Total Sum of Units</code>.
+            </li>
+            <li>An Item collapsed in one block is collapsed in all of them.</li>
+            <li>
+                A field you tick, or send to the Area from its menu, goes above an innermost Σ Values; one you drop below
+                Σ Values goes inside its blocks.
+            </li>
+        </ul>
+        <p>
+            No figure changes with the place, and a source is not asked anything new. A layout that names a position is
+            saved as version 3 of its JSON, which an ExPivot before this feature refuses rather than show Σ Values
+            somewhere else.
+        </p>
+        <DocsExample Builtin="typeof(ValuesApart)" Mud="typeof(ValuesApartMud)" Files="@(["Examples/Pivot/Sales.cs"])">
+            Drag <em>Σ Values</em> below Year in the pane, or open its menu and choose <em>Move Down</em>, to put
+            each year's Revenue and Units side by side.
         </DocsExample>
     </DocsSection>
 

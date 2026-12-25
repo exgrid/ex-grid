@@ -116,6 +116,8 @@ public class IncrementalOracleTests
             GrandTotalColumn = random.Next(4) != 0,
             RepeatItemLabels = random.Next(3) == 0,
             ValuesAxis = random.Next(2) == 0 ? PivotAxis.Rows : PivotAxis.Columns,
+            // Σ Values innermost, or at any place among the fields, so that a node stands once in each block (ADR-0782).
+            ValuesPosition = random.Next(2) == 0 ? null : random.Next(3),
         };
         if (random.Next(2) == 0)
         {

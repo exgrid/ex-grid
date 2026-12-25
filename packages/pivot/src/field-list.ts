@@ -10,8 +10,8 @@
 
 import { machineLocale } from '@ex-grid/data';
 import {
-    formatPivotCount, isValuesPseudoField, moveEntry, pivotLeafBound, placeField, placementOf, placementsIn, placesField, removeEntry,
-    tickField, untickField, valuesPseudoField, type PivotArea, type PivotEntry, type PivotField, type PivotFieldPlacement, type PivotItemCounts, type PivotLayout,
+    entriesIn, formatPivotCount, isValuesPseudoField, moveEntry, pivotLeafBound, placeField, placementOf, placementsIn, placesField, removeEntry,
+    tickField, untickField, type PivotArea, type PivotEntry, type PivotField, type PivotFieldPlacement, type PivotItemCounts, type PivotLayout,
 } from '@ex-grid/pivot-engine';
 import { element } from './dom';
 import { pivotGripClass } from './touch-field-drag';
@@ -91,7 +91,8 @@ export interface Drag {
     readonly layout: PivotLayout;
 }
 
-/** Where a drop would land: an Area, and the index of the entry it goes before (the Area's count for its end). */
+/** Where a drop would land: an Area, and the place of the entry it goes before among its entries, Σ Values counted where
+ * it stands (ADR-0782), or their count for its end. */
 export interface DropAt {
     readonly area: PivotArea;
     readonly index: number;
@@ -160,9 +161,26 @@ export function startDragData(event: DragEvent, subject: DragSubject, layout: Pi
     event.dataTransfer.setData('text/plain', subject.kind === 'field' ? subject.field : fieldOrValues(layout, subject.entry));
 }
 
-/** The index past an Area's last entry: Σ Values, which always stands last, is not counted. */
+/** The place past an Area's last entry, Σ Values among them (ADR-0782). */
 export function endOf(layout: PivotLayout, area: PivotArea): number {
-    return area === 'values' ? layout.values.length : placementsIn(layout, area).length;
+    return entriesIn(layout, area).length;
+}
+
+/** The place that puts a field last among an Area's fields, and before Σ Values where that is last: where a command that
+ * names no place puts one, so an innermost Σ Values stays innermost (ADR-0782). */
+export function lastFieldPlace(layout: PivotLayout, area: PivotArea): number {
+    const entries = entriesIn(layout, area);
+    const last = entries.at(-1);
+    return last !== undefined && isValuesPseudoField(last) ? entries.length - 1 : entries.length;
+}
+
+/** What a placed entry shows, whichever pane draws it: its caption, and whether it carries the filter mark. */
+export function entryShown(model: Pick<FieldListModel, 'layout' | 'fields' | 'valueCaptions' | 'words'>, entry: PivotEntry): { readonly caption: string; readonly filtered: boolean } {
+    if (isValuesPseudoField(entry)) return { caption: model.words.word('values-pseudo-field'), filtered: false };
+    if (entry.area === 'values') return { caption: elementAt(model.valueCaptions, entry.index), filtered: false };
+    const placement = elementAt(placementsIn(model.layout, entry.area), entry.index);
+    const field = defined(model.fields.find(f => f.name === placement.field), `the field '${placement.field}'`);
+    return { caption: field.caption, filtered: isFilteredPlacement(placement) };
 }
 
 /** A field's item in the list, and the parts of it a redraw changes. */
@@ -453,10 +471,8 @@ export class FieldListView {
             const title = words.area(area);
             elementAt([...box.children], 0).textContent = title;
             entries.setAttribute('aria-label', title);
-            const drawn: HTMLElement[] = [];
-            const end = this.#endOf(area);
-            const add = (entry: PivotEntry, caption: string, filtered: boolean): void => {
-                const index = isValuesPseudoField(entry) ? end : entry.index;
+            const drawn = entriesIn(layout, area).map((entry, index) => {
+                const { caption, filtered } = entryShown(model, entry);
                 const item = element(document, 'div', isValuesPseudoField(entry) ? 'ex-pivot-entry ex-pivot-entry-values' : 'ex-pivot-entry');
                 item.setAttribute('role', 'listitem');
                 item.draggable = true;
@@ -492,19 +508,8 @@ export class FieldListView {
                     this.#drop(area, index);
                 });
                 this.#entryItems.push({ entry, element: item, button, index });
-                drawn.push(item);
-            };
-            if (area === 'values') {
-                layout.values.forEach((_, i) => { add({ area, index: i }, elementAt(model.valueCaptions, i), false); });
-            } else {
-                placementsIn(layout, area).forEach((placement, i) => {
-                    const field = model.fields.find(f => f.name === placement.field);
-                    add({ area, index: i }, defined(field, `the field '${placement.field}'`).caption, isFilteredPlacement(placement));
-                });
-                if (layout.values.length >= 2 && area === (layout.valuesAxis === 'rows' ? 'rows' : 'columns')) {
-                    add(valuesPseudoField(layout.valuesAxis), words.word('values-pseudo-field'), false);
-                }
-            }
+                return item;
+            });
             entries.replaceChildren(...drawn);
         }
     }
@@ -528,7 +533,6 @@ export class FieldListView {
         }
     }
 
-    // The index past an Area's last entry: Σ Values, which always stands last, is not counted.
     #endOf(area: PivotArea): number {
         return endOf(this.#current.layout, area);
     }

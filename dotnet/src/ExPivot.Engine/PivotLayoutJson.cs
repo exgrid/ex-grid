@@ -11,14 +11,23 @@ namespace ExPivot.Engine;
 /// </summary>
 public static class PivotLayoutJson
 {
-    /// <summary>The version this writer writes for a layout with no Label or Value Filter, which
-    /// every reader reads.</summary>
+    /// <summary>The version this writer writes for a layout that says nothing a later version added,
+    /// which every reader reads.</summary>
     public const int Version = 1;
 
     /// <summary>The newest version this reader reads, and the one this writer writes for a layout
-    /// with a Label or Value Filter (ADR-0641): a reader of version 1 refuses it, where it would
-    /// otherwise show the report unfiltered.</summary>
-    public const int NewestVersion = 2;
+    /// that places Σ Values (ADR-0782): a reader of an earlier version refuses it, where it would
+    /// otherwise show Σ Values innermost.</summary>
+    public const int NewestVersion = 3;
+
+    // A Label or Value Filter's version (ADR-0641): a reader of version 1 refuses it, where it would
+    // otherwise show the report unfiltered.
+    private const int FiltersVersion = 2;
+
+    private static int VersionOf(PivotLayout layout)
+        => layout.ValuesPosition is not null ? NewestVersion
+            : layout.Filters.Concat(layout.Rows).Concat(layout.Columns).Any(p => p.LabelFilter is not null || p.ValueFilter is not null) ? FiltersVersion
+            : Version;
 
     /// <summary>The layout as JSON.</summary>
     public static string Write(PivotLayout layout)
@@ -28,9 +37,11 @@ public static class PivotLayoutJson
         using (var json = new Utf8JsonWriter(buffer))
         {
             json.WriteStartObject();
-            json.WriteNumber("version", layout.Filters.Concat(layout.Rows).Concat(layout.Columns).Any(p => p.LabelFilter is not null || p.ValueFilter is not null) ? NewestVersion : Version);
+            json.WriteNumber("version", VersionOf(layout));
             json.WriteString("form", Name(layout.Form));
             json.WriteString("valuesAxis", layout.ValuesAxis == PivotAxis.Rows ? "rows" : "columns");
+            if (layout.ValuesPosition is { } position)
+                json.WriteNumber("valuesPosition", position);
             json.WriteBoolean("subtotalsAtTop", layout.SubtotalsAtTop);
             json.WriteBoolean("grandTotalRow", layout.GrandTotalRow);
             json.WriteBoolean("grandTotalColumn", layout.GrandTotalColumn);
@@ -84,12 +95,22 @@ public static class PivotLayoutJson
             throw new FormatException("A Pivot Layout is a JSON object.");
         if (!root.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.Number)
             throw new FormatException("A Pivot Layout names its version.");
-        if (!version.TryGetInt32(out var number) || (number != Version && number != NewestVersion))
-            throw new NotSupportedException($"A Pivot Layout of version {version.GetRawText()} cannot be read; this reader reads versions {Version} and {NewestVersion}.");
+        if (!version.TryGetInt32(out var number) || number is < Version or > NewestVersion)
+            throw new NotSupportedException($"A Pivot Layout of version {version.GetRawText()} cannot be read; this reader reads versions {Version} to {NewestVersion}.");
         if (number == Version && new[] { "filters", "rows", "columns" }.Any(area => Array(root, area).Any(p => p.TryGetProperty("labelFilter", out _))))
             throw new FormatException("A Pivot Layout of version 1 has no 'labelFilter'.");
         if (number == Version && new[] { "filters", "rows", "columns" }.Any(area => Array(root, area).Any(p => p.TryGetProperty("valueFilter", out _))))
             throw new FormatException("A Pivot Layout of version 1 has no 'valueFilter'.");
+
+        int? valuesPosition = null;
+        if (root.TryGetProperty("valuesPosition", out var position))
+        {
+            if (number < NewestVersion)
+                throw new FormatException($"A Pivot Layout of version {number} has no 'valuesPosition'.");
+            if (position.ValueKind != JsonValueKind.Number || !position.TryGetInt32(out var place) || place < 0)
+                throw new FormatException("'valuesPosition' is a whole number from 0.");
+            valuesPosition = place;
+        }
 
         var layout = new PivotLayout
         {
@@ -100,6 +121,7 @@ public static class PivotLayoutJson
                 "rows" => PivotAxis.Rows,
                 _ => throw Unknown("valuesAxis", text),
             }, PivotAxis.Columns),
+            ValuesPosition = valuesPosition,
             SubtotalsAtTop = Boolean(root, "subtotalsAtTop", true),
             GrandTotalRow = Boolean(root, "grandTotalRow", true),
             GrandTotalColumn = Boolean(root, "grandTotalColumn", true),

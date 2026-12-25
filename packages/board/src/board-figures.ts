@@ -169,7 +169,8 @@ function pivot(view: BoundPivotView): string {
     if (data.rowCount === 0) return ': no rows.';
     // Each row its Items' names in full and each Value Field a column, whatever form the view is shown in: a form
     // arranges the figures and changes none.
-    const flat = createPivotLayout({ ...view.layout, form: 'tabular', repeatItemLabels: true, valuesAxis: 'columns' });
+    const { valuesPosition: _position, ...placed } = view.layout;
+    const flat = createPivotLayout({ ...placed, form: 'tabular', repeatItemLabels: true, valuesAxis: 'columns' });
     const whole = computeSnapshotPivot(data, flat, { locale: 'invariant' });
     const values = `, ${and(whole.valueCaptions.map(label))}`;
     const rows = whole.rows.filter(row => row.carriesValues);
