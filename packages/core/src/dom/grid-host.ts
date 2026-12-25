@@ -18,9 +18,10 @@ import type { BrowserReports } from './browser-reports';
 import type { ColumnStyles } from './column-styles';
 import type { VisualRect } from './menu-popover';
 import type { FindPlace } from './find-panel';
-import type { GridMarks, MarkPress } from './grid-marks';
+import type { GridMarks } from './grid-marks';
 import type { WordedRefusal } from './grid-refusal';
 import type { ResolvedColumn } from './grid-column';
+import type { GroupPanelPlace } from './group-panel';
 import type { FormulaBar } from './formula-bar';
 import type { EntryContext } from './column-editor';
 import type { ReferenceOutlines } from './reference-outlines';
@@ -31,6 +32,7 @@ import type { OpenEdit } from './open-edit';
 import type { EditText } from './edit-text';
 import type { Pointing } from './pointing';
 import type { Pager } from './pager';
+import type { OrderTaken, PressedRow } from './order-taken';
 import type { GridFillIntent } from '../selection/fill-intent';
 
 /** What a commit under way says of itself as it is placed (ADR-0380 section 3). */
@@ -59,6 +61,10 @@ export interface GridHost<Row> {
      * source, so a gesture taken under one source is never taken as under the next. Never handed to a Consumer, who is
      * handed the source's own, `state.rowSequenceVersion` (ADR-0142). */
     sequence(): number;
+    /** The order and the source the rows stand in now, for something that names them by position to be taken against. */
+    orderNow(): OrderTaken;
+    /** Whether the order something named a row under is still the order of the rows held now (ADR-0011). */
+    stillUnder(given: OrderTaken): boolean;
     /** The Row Sequence Version every value handed to a Consumer carries. */
     handedVersion(): number;
     /** How many rows the result holds, those outside the Window included. */
@@ -97,6 +103,8 @@ export interface GridHost<Row> {
     rowNumberOf(index: number): number;
     /** That number as the words hold it. */
     rowNumbered(index: number): string;
+    /** The row a button was painted in, under the order and source of the pass that painted it (ADR-0142). */
+    pressedRowOf(button: Element): PressedRow<Row> | undefined;
     /** Where the column of a name stands, or none where the grid shows no such column. */
     columnNamed(name: string): number | undefined;
     /** The Row Marks (ADR-0043): who holds them, and the header's checkbox. */
@@ -104,12 +112,14 @@ export interface GridHost<Row> {
     /** Whether a press on a mark that names rows by position still names them. Made on what a source since replaced
      * painted, or under an order that has moved since, it marks nothing and is refused once, for the Consumer to word
      * (MK-9). A click no press came before names what is there now. */
-    markPressHolds(press: MarkPress | undefined): boolean;
+    markPressHolds(press: OrderTaken | undefined): boolean;
     /** Hands one marking gesture to the marks as one intent, never one per row (ADR-0043, MK-3). They apply it in their
      * own time, and the grid paints what they answer when they say they changed. */
     raiseMark(marks: RowMarks<Row>, intent: RowMarkIntent<Row>): void;
     /** The box the rows are painted in, which a press on a cell is aimed at. */
     readonly viewport: HTMLElement;
+    /** The scroll content, which holds the header band and the rows. */
+    readonly spacer: HTMLElement;
     /** The header band. */
     readonly header: HeaderBand<Row>;
     /** How tall its cells' part is: the Filter Row stands under it (ADR-0853). */
@@ -118,6 +128,8 @@ export interface GridHost<Row> {
     readonly bandHeightPx: number;
     /** The columns' geometry, and what places a cell by it. */
     readonly styles: ColumnStyles;
+    /** How many Device Pixels a CSS pixel is, as the browser reports it (ADR-0090). */
+    readonly devicePixelRatio: number | undefined;
     /** The Formula Bar's band and its fields (ADR-0051). */
     readonly bar: FormulaBar;
     /** How tall the bands above the header are together: the Formula Bar's, the Search Box's and the Group Panel's. */
@@ -156,6 +168,16 @@ export interface GridHost<Row> {
     columnUnderHeader(event: MouseEvent): number | undefined;
     /** The column whose own header is under a pointer on the header: none under a Header Group's rectangle (ADR-0032). */
     headerColumnAt(event: MouseEvent): number | undefined;
+    /** Whether the user may group by a column (ADR-0862): one with values to group by, unless it is declared otherwise. */
+    groupable(column: number): boolean;
+    /** Where a column let go over the Group Panel would go in it: nowhere outside it (ADR-0862). */
+    groupPlaceAt(target: EventTarget | null): GroupPanelPlace | undefined;
+    /** Paints the Group Panel: a chip per column grouped by, and where one held over it would go (ADR-0862). */
+    paintGroupPanel(): void;
+    /** What the user asked to group by, said to the Consumer: nothing where it is nothing new (ADR-0862). */
+    groupBy(by: readonly string[] | undefined): void;
+    /** The click that ends a gesture on the header is its tail, which has been answered: it sorts nothing. */
+    consumeClick(): void;
     /** Whether an event is on what holds the keyboard with no edit open: the grid's own, never a control's inside it. */
     onGridKeyboard(target: EventTarget | null): boolean;
     /** Puts the keyboard where the grid holds it with no edit open (ADR-0080, ADR-0610). */
@@ -189,6 +211,9 @@ export interface GridHost<Row> {
     readonly aimDropped: EditDiscardReason | undefined;
     /** Where the first key places the Focus while nothing is selected (ADR-0012): the first cell in view, or none. */
     firstVisibleCell(): CellPosition | undefined;
+    /** The first column on screen, which the Focus lands in when a Row Heading is pressed, so the Viewport does not
+     * move for it (KB-9). */
+    readonly firstVisibleColumn: number;
     /** Takes a gesture's Selection; whether it changed anything. */
     apply(next: Selection): boolean;
     /** The next pass brings a cell into view, in place of what it was to bring there before (ADR-0012); `toEdit` where
@@ -289,6 +314,9 @@ export interface GridHost<Row> {
     /** Runs work of the grid's own in its place in the Input Order: at once where nothing is pending, else after the
      * inputs held so far. */
     placeWork(work: () => void | PromiseLike<void>): void;
+    /** The user's height for a row, or for every whole row selected where it is one of them, said once (ADR-0871):
+     * `undefined` is the height each needs. Nothing is said once the order it was named under has moved. */
+    hearRowHeight(row: number, heightPx: number | undefined, against: OrderTaken): void;
     /** Commits the open edit (ADR-0007). True once no edit stands; `retake` is false where no gesture of the user's is
      * to be taken again as the commit lands. */
     commitEdit(retake?: boolean, judged?: { readonly verdict: EditVerdict; readonly controller: AbortController }): boolean;

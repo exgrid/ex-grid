@@ -14,12 +14,6 @@ type Checked = 'false' | 'true' | 'mixed';
 
 const headerChecked: Readonly<Record<ReturnType<typeof rowMarkHeaderState>, Checked>> = { none: 'false', some: 'mixed', all: 'true' };
 
-/** A press on a mark of the grid's own, held to the order and source it was taken against (MK-9). */
-export interface MarkPress {
-    readonly sequence: number;
-    readonly source: unknown;
-}
-
 /** The marks a grid binds, and what it paints of them outside its rows. */
 export class GridMarks<Row> {
     /** The header's checkbox: one element for the grid's life, so a header built again keeps the press made on

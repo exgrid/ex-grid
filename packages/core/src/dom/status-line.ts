@@ -16,13 +16,13 @@ import { sameItems } from '../same-items';
 import { SummaryMenu, toggledFigures } from './summary-menu';
 import { rowsMovedUnder, selectsTwoCells, summaryFiguresShown, SummaryBox, SummaryQuestions, type SummaryAnswerer } from './selection-summary';
 import type { GridHost } from './grid-host';
-import type { MarkPress } from './grid-marks';
+import type { OrderTaken } from './order-taken';
 
 /** What the status line asks of the grid. */
 export type StatusLineHost<Row> = Pick<GridHost<Row>,
     'answer' | 'apply' | 'closeFrameAround' | 'columnNames' | 'commitEdit' | 'destroyed' | 'extent' | 'invalidate'
-    | 'labelOf' | 'markPressHolds' | 'options' | 'pager' | 'raiseMark' | 'reconcileSelection' | 'reveal' | 'root'
-    | 'rowMarks' | 'selection' | 'selectionInView' | 'sequence' | 'source' | 'standAtFoot' | 'standFrame' | 'state'
+    | 'labelOf' | 'markPressHolds' | 'options' | 'orderNow' | 'pager' | 'raiseMark' | 'reconcileSelection' | 'reveal'
+    | 'root' | 'rowMarks' | 'selection' | 'selectionInView' | 'source' | 'standAtFoot' | 'standFrame' | 'state'
     | 'stepToError' | 'takeKeyboard' | 'totalRows'>;
 
 /** Draws the line after the rows, asks for the figures it shows, and takes its buttons' presses. */
@@ -46,7 +46,7 @@ export class StatusLine<Row> {
     // The offer of the whole result under a pager, and the Mark Column's, one each for the grid's life.
     readonly #selectWholeResult: HTMLElement;
     readonly #markResult: HTMLElement;
-    #markResultPress: MarkPress | undefined;
+    #markResultPress: OrderTaken | undefined;
     // How many times the marks have said they changed, and the page's checkbox state with what it was asked over, so a
     // pass that changed none of it asks no row again (ADR-0027).
     #marksStamp = 0;
@@ -239,7 +239,7 @@ export class StatusLine<Row> {
     }
 
     readonly #onMarkResultPress = (event: MouseEvent): void => {
-        if (event.button === 0) this.#markResultPress = { sequence: this.#grid.sequence(), source: this.#grid.source };
+        if (event.button === 0) this.#markResultPress = this.#grid.orderNow();
     };
 
     // "Mark all N rows" under a pager (ADR-0015, ADR-0043): the explicit step past the page, every row of the result

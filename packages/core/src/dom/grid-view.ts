@@ -33,7 +33,7 @@ import { FilterPanelModel } from '../chrome/filter-panel-model';
 import { filterOperatorsFor, searchWords, type FilterSpec, type GridFilter } from '../query/filter';
 import { GridPasteIntent } from '../clipboard/paste-intent';
 import { ColumnGeometry, sameColumnRange, type ColumnRange } from '../columns/column-geometry';
-import type { HeaderGroup, HeaderGroupLayout, HeaderGroupToggle } from '../columns/header-groups';
+import type { HeaderGroup, HeaderGroupToggle } from '../columns/header-groups';
 import { reorderColumns } from '../columns/header-reorder';
 import { hashesWhenOverflowing, decideOverflow, type OverflowDecision } from '../columns/overflow-rules';
 import { changeHighlightShowingUntil } from '../cells/change-highlight';
@@ -94,9 +94,7 @@ import { rowsRefusal } from '../rows/row-intents';
 import { emptyLabelIds } from '../chrome/empty-words';
 import { ColumnStyles, layLine } from './column-styles';
 import { cellBox, editorAway, keyFieldBox, opensAnEdit } from './cell-editing';
-import {
-    boundaryLeftPx, columnsResizedWith, dragThresholdPx, dropBoundaries, grabbedAt, guideLeftPx, nearestBoundary, type ColumnGesture,
-} from './column-gestures';
+import { columnsResizedWith, dropBoundaries } from './column-gestures';
 import { fieldLines, fieldText, handOver, hasLines, oneLine, builtInEditor } from './editor-lines';
 import { declaredWidthPxOf, isFirstOf, mergedClasses, mergedRowOf, type MergedPiece } from './merged-paint';
 import { noRepeats, RepeatedValues, type RepeatedCell, type RepeatedRow } from './repeated-values';
@@ -105,7 +103,7 @@ import { CellWidths, type TextWidths } from './cell-widths';
 import { edgePx, LineMetrics, RowFitting, textShiftPx } from './row-fitting';
 import { RowPanelSlots, type RoomEdges, type RowPanelPass } from './row-panel-slots';
 import { lineCount } from '../columns/wrapped-text';
-import { draggedRowHeightPx, leastRowHeightPx, rowsResizedWith, type RowResizeGesture } from './row-gestures';
+import { leastRowHeightPx, rowsResizedWith } from './row-gestures';
 import type { GridCommand, GridContextMenuContext } from './grid-command';
 import {
     contextMenuRoomPx, contextMenuStyle, editDialogStyle, fillBarStyle, framedContextMenuStyle, MenuItems, popoverAcross, popoverMinWidthPx,
@@ -117,7 +115,7 @@ import {
 } from './grid-chrome';
 import { FilterPanel, type FilterPlace, type FilterUi } from './filter-panel';
 import type { FindPlace } from './find-panel';
-import { GridMarks, rowMarkBox, rowsSelectedIn, type MarkPress } from './grid-marks';
+import { GridMarks, rowMarkBox, rowsSelectedIn } from './grid-marks';
 import type { ActionRefusalReason, GridRefusal } from './grid-refusal';
 import {
     headerOf, type GridAction, type GridColumn, type GridTemplate, type GridTemplateCell, type HeadingGap, type ResolvedColumn,
@@ -127,7 +125,7 @@ import { selectionLayers, type CellButtonPaint, type FillPaint, type LayerPiece,
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
 import { barElements, iconElement, markElement } from './cell-drawing';
 import { indentWithin, type CellPaint, type CellLayout, type GridCellButton, type GridVerticalAlign } from './cell-paint';
-import { GroupPanel, groupedWith } from './group-panel';
+import { GroupPanel, type GroupPanelPlace } from './group-panel';
 import { checkedHeaderButton, type GridHeaderBox, type GridHeaderButton, type GridHeaderPlace } from './header-button';
 import { EmptyMessage } from './empty-message';
 import { FilterRow, type FilterRowField } from './filter-row';
@@ -179,6 +177,9 @@ import { ColouredText } from './coloured-text';
 import { Pager } from './pager';
 import { StatusLine } from './status-line';
 import { CellMessage } from './cell-message';
+import type { OrderTaken, PressedRow } from './order-taken';
+import { ColumnDrag } from './column-drag';
+import { RowResize } from './row-resize';
 
 /** Where the fill handle stands: the range it fills from and the corner it is drawn at (ADR-0050, item 5). */
 type FillHandleAt = { readonly range: SelectionRange; readonly corner: FillHandleCorner };
@@ -204,15 +205,6 @@ interface SelectionDrag {
     readonly downY: number;
     moved: boolean;
     reached: CellPosition | undefined;
-}
-// A column handle standing (ADR-0700 section 10): what a drag of it does, the column it stands on by name, its element,
-// whether a drag of it is under way, and where that drag has taken it, in content space.
-interface ColumnHandle {
-    readonly kind: 'resize' | 'move';
-    readonly name: string;
-    readonly element: HTMLElement;
-    dragging: boolean;
-    dragLeftPx: number | undefined;
 }
 
 /** One band of Pinned Rows (ADR-0600): a sticky element in the scroll content, outside the rows' translated layer
@@ -525,12 +517,6 @@ type OpenPopover = MenuPopover | { readonly kind: 'find'; readonly element: HTML
         readonly against: OrderTaken | undefined;
     };
 
-// An order and the source it is of, as something that names a row by its position was taken against them (ADR-0011).
-interface OrderTaken {
-    readonly version: number;
-    readonly source: unknown;
-}
-
 type MenuPopover = {
     readonly element: HTMLElement;
     readonly commands: readonly GridCommand[];
@@ -573,15 +559,6 @@ interface MountedTemplate<Row> {
     readonly column: string;
     cell: GridTemplateCell<Row> | undefined;
     unmount: (() => void) | undefined;
-}
-
-/** A row pressed on, as its element was painted: its row, its position, and the order and source it was
- * painted under (ADR-0142). */
-interface PressedRow<Row> {
-    readonly row: Row;
-    readonly index: number;
-    readonly sequence: number;
-    readonly source: unknown;
 }
 
 /** A row Action or row Mark click held behind earlier input (ADR-0240's note of 2026-10-19): the row it was made
@@ -723,11 +700,6 @@ function keepKeyboard(event: Event): void {
     event.preventDefault();
 }
 
-// A long press on a column handle opens no menu of the browser's: the press is the handle's.
-function preventDefault(event: Event): void {
-    event.preventDefault();
-}
-
 // A touch pointer event's facts, as the recogniser takes them.
 function touchFact(event: PointerEvent): { readonly pointerId: number; readonly x: number; readonly y: number; readonly time: number } {
     return { pointerId: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp };
@@ -784,7 +756,7 @@ function stretchRootStyle(width: ViewportSize, height: ViewportSize): string {
 }
 
 /** A press on the header's checkbox: under a pager, the page it was pressed on too (ADR-0015). */
-interface HeaderMarkPress extends MarkPress {
+interface HeaderMarkPress extends OrderTaken {
     readonly paged: boolean;
     readonly page: RowRange | undefined;
 }
@@ -1085,21 +1057,6 @@ export class GridView<Row> {
     #headerPress: { readonly column: number; readonly extends: boolean; readonly toggles: boolean } | undefined;
     #headingPress = { x: 0, y: 0, clientX: 0, clientY: 0 };
     #gestureConsumedClick = false;
-    // A drag on the header's grip or of a header (ADR-0011, ADR-0016): what it holds, and the one element it
-    // paints, the resize guide or the drop indicator, over the band and the rows.
-    #columnGesture: ColumnGesture | undefined;
-    // Whether the drag in hand is a pointer's from a column handle (ADR-0700 section 10), heard as pointer events, and
-    // followed by no click of its own to swallow.
-    #columnGesturePointer = false;
-    #gestureLine: HTMLElement | undefined;
-    // A drag on a Row Heading's lower edge (ADR-0871): what it holds, how far it has gone, and the line it paints.
-    #rowGesture: RowResizeGesture | undefined;
-    #rowGestureHeightPx = 0;
-    #rowGuide: HTMLElement | undefined;
-    readonly #rowGrips = new WeakSet<Element>();
-    // The column handle a touch drags a column's width or place by, while it stands (ADR-0700 section 10).
-    #columnHandle: ColumnHandle | undefined;
-    #reorderDrops: { readonly geometry: ColumnGeometry; readonly layout: HeaderGroupLayout; readonly boundaries: readonly number[] } | undefined;
     // The popover standing: the Context Menu (ADR-0036), a column's menu, a panel, one at a time.
     #popover: OpenPopover | undefined;
     // The Focus a Header Group's toggle remembers for the columns push that answers it (ADR-0400, ADR-0011's section on the
@@ -1255,6 +1212,8 @@ export class GridView<Row> {
             get source() { return view.#source; },
             get state() { return view.#state; },
             sequence: () => view.#sequence(),
+            orderNow: () => view.#orderNow(),
+            stillUnder: given => view.#stillUnder(given),
             handedVersion: () => view.#handedVersion(),
             get totalRows() { return view.#totalRows; },
             get pager() { return view.#pager; },
@@ -1273,15 +1232,18 @@ export class GridView<Row> {
             spanOf: at => view.#spanOf(at),
             rowNumberOf: index => view.#rowNumberOf(index),
             rowNumbered: index => view.#rowNumbered(index),
+            pressedRowOf: button => view.#pressedRowOf(button),
             columnNamed: name => view.#columnNamed(name),
             get rowMarks() { return view.#rowMarks; },
             markPressHolds: press => view.#markPressHolds(press),
             raiseMark: (marks, intent) => { view.#raiseMark(marks, intent); },
             get viewport() { return view.#viewport; },
+            get spacer() { return view.#spacer; },
             get header() { return view.#header; },
             get headerPx() { return view.#headerPx; },
             get bandHeightPx() { return view.#bandHeightPx; },
             get styles() { return view.#styles; },
+            get devicePixelRatio() { return view.#devicePixelRatio; },
             get bar() { return view.#bar; },
             get barPx() { return view.#barPx; },
             underBar: style => view.#underBar(style),
@@ -1300,6 +1262,11 @@ export class GridView<Row> {
             inRowHeadings: event => view.#inRowHeadings(event),
             columnUnderHeader: event => view.#columnUnderHeader(event),
             headerColumnAt: event => view.#headerColumnAt(event),
+            groupable: column => view.#groupable(column),
+            groupPlaceAt: target => view.#groupPlaceAt(target),
+            paintGroupPanel: () => { view.#paintGroupPanel(); },
+            groupBy: by => { view.#groupBy(by); },
+            consumeClick: () => { view.#consumeClick(); },
             onGridKeyboard: target => view.#onGridKeyboard(target),
             takeKeyboard: () => { view.#takeKeyboard(); },
             setDragging: dragging => { view.#setDragging(dragging); },
@@ -1314,6 +1281,7 @@ export class GridView<Row> {
             reconcileSelection: () => { view.#reconcileSelection(); },
             get aimDropped() { return view.#aimDropped; },
             firstVisibleCell: () => view.#firstVisibleCell(),
+            get firstVisibleColumn() { return view.#firstVisibleColumn; },
             apply: next => view.#apply(next),
             reveal: (target, toEdit) => { view.#reveal(target, toEdit); },
             focusAt: target => { view.#focusAt(target); },
@@ -1356,6 +1324,7 @@ export class GridView<Row> {
             get pendingUnderWay() { return view.#pendingUnderWay; },
             inOrder: handling => view.inOrder(handling),
             placeWork: work => { view.#placeOwnWork(work); },
+            hearRowHeight: (row, heightPx, against) => { view.#hearRowHeight(row, heightPx, against); },
             commitEdit: (retake, judged) => view.#commitEdit(retake, judged),
             commitCancelled: (edit, column) => { view.#commitCancelled(edit, column); },
             paintedTextAt: at => view.#paintedTextAt(at),
@@ -1415,6 +1384,10 @@ export class GridView<Row> {
     readonly #statusLine: StatusLine<Row>;
     // What is said at a cell in a tooltip of its own (ADR-0034, ADR-0583).
     readonly #message: CellMessage<Row>;
+    // A column's width or place, dragged (ADR-0011, ADR-0016, ADR-0032, ADR-0700 section 10, ADR-0862).
+    readonly #columnDrag = new ColumnDrag<Row>(this.#host);
+    // A row's height by its heading's lower edge (ADR-0871).
+    readonly #rowResize = new RowResize<Row>(this.#host);
 
     constructor(root: HTMLElement, options: GridOptions<Row>, reports: BrowserReports) {
         this.#root = root;
@@ -1517,7 +1490,7 @@ export class GridView<Row> {
         this.#bar = new FormulaBar(doc, this.#barHooks, { text: undefined, nameBox: undefined });
         this.#groupPanel = new GroupPanel(doc, {
             pressed: (name, event) => {
-                if (this.#commitEdit()) this.#beginColumnGesture({ kind: 'grouped', name, startClientX: event.clientX, place: undefined });
+                if (this.#commitEdit()) this.#columnDrag.beginChip(name, event);
             },
             removed: name => { if (this.#commitEdit()) this.#groupBy(this.#options.grouping?.by.filter(each => each !== name)); },
         });
@@ -1680,8 +1653,8 @@ export class GridView<Row> {
                 () => { this.#header.element.removeEventListener('mousedown', this.#onHeaderPress); },
                 () => { this.#header.element.removeEventListener('click', this.#onHeaderClick); },
                 () => { this.#header.element.removeEventListener('dblclick', this.#onHeaderDoubleClick); },
-                () => { this.#endColumnGesture(); },
-                () => { this.#endRowGesture(); },
+                () => { this.#columnDrag.end(); },
+                () => { this.#rowResize.end(); },
                 () => { this.#header.element.removeEventListener('mousemove', this.#onDrag); },
                 () => { root.removeEventListener('mouseleave', this.#onLeave); },
                 () => { root.removeEventListener('mousemove', this.#onHover); },
@@ -2134,7 +2107,7 @@ export class GridView<Row> {
             }
         }
         this.#message.optionsTaken(was);
-        if (taken.onRowHeightChanged === undefined) this.#endRowGesture();
+        if (taken.onRowHeightChanged === undefined) this.#rowResize.end();
         this.#lineKey = taken.lineFont?.key;
         this.#watchFonts(this.#heardFonts(taken));
         // A toggle or a move no longer heard remembers no Focus for an answer that will not come.
@@ -3222,9 +3195,7 @@ export class GridView<Row> {
             return;
         }
         // A column handle standing is peeled next: it goes, and a drag of it applies nothing (ADR-0700 section 10).
-        if (escape && !event.repeat && this.#columnHandle !== undefined) {
-            this.#endColumnGesture();
-            this.#dropColumnHandle();
+        if (escape && !event.repeat && this.#columnDrag.cancelHandle()) {
             this.#escapeAnswered = true;
             this.#invalidate();
             this.#taken(event);
@@ -3688,8 +3659,8 @@ export class GridView<Row> {
     // Whether a press on a mark that names rows by position still names them: made on what a source since replaced
     // painted, or under an order that has moved since, it marks nothing and is refused once, for the Consumer to word
     // (MK-9). A click no press came before names what is there now.
-    #markPressHolds(press: MarkPress | undefined): boolean {
-        if (press === undefined || (press.source === this.#source && press.sequence === this.#sequence())) return true;
+    #markPressHolds(press: OrderTaken | undefined): boolean {
+        if (press === undefined || this.#stillUnder(press)) return true;
         this.#options.onRefused?.({ kind: 'mark', reason: press.source === this.#source ? 'orderMoved' : 'sourceChanged' });
         return false;
     }
@@ -4185,14 +4156,14 @@ export class GridView<Row> {
         const secondary = event.button === 2 || (event.button === 0 && event.ctrlKey);
         this.#secondaryPress = !secondary ? undefined
             : event.target === this.#viewport ? { at: this.#cellUnder(event), leftPx: event.offsetX - this.#scrollLeftPx, topPx: this.#viewportYOf(event) }
-                : this.#rowGripPoint(event);
+                : this.#rowResize.gripPoint(event);
         // A Reference Outline's grip (ADR-0480) takes the pointer of its own, for its cursor: where it was drawn says
         // where on the rows the press is.
         const grip = event.button === 0 ? this.#referenceDrag.gripAt(event.target) : undefined;
         // Otherwise only a press on the rows' own box, whose cells take no pointer events: its offsets are the
         // Viewport's, which the arithmetic reads (ADR-0012). Or on the scroll content where the rows' box had not been
         // painted yet when the browser aimed the press (#pointOf).
-        if (event.button === 0 && !secondary && this.#beginRowResize(event)) return;
+        if (event.button === 0 && !secondary && this.#rowResize.begin(event)) return;
         if (event.button !== 0 || (grip === undefined && event.target !== this.#viewport && event.target !== this.#spacer)) return;
         const modified = event.shiftKey || event.ctrlKey || event.metaKey || event.altKey;
         if (grip !== undefined && !modified && this.#referenceDrag.press(grip.grip, this.#referenceDrag.cellAt(event, grip, true))) {
@@ -6541,6 +6512,11 @@ export class GridView<Row> {
         });
     }
 
+    // Where a column let go over the Group Panel would go in it: nowhere outside it (ADR-0862).
+    #groupPlaceAt(target: EventTarget | null): GroupPanelPlace | undefined {
+        return this.#groupPanel.placeAt(target);
+    }
+
     // The Group Panel (ADR-0862): a chip per column grouped by, in its header's words, or the name where the grid has no
     // such column.
     #paintGroupPanel(): void {
@@ -6551,9 +6527,7 @@ export class GridView<Row> {
             return;
         }
         if (panel.band.parentNode !== this.#root) this.#scroller.after(panel.band);
-        const gesture = this.#columnGesture;
-        const name = gesture === undefined || gesture.kind === 'resize' ? undefined : gesture.name;
-        const place = gesture === undefined || gesture.kind === 'resize' ? undefined : gesture.place;
+        const { name, place } = this.#columnDrag.held;
         panel.paint({
             topPx: this.#groupPanelTopPx, heightPx: this.#options.metrics.headerHeightPx, widthPx: this.#options.width === 'stretch' ? undefined : this.#options.width,
             chips: grouping.by.map(each => {
@@ -6935,7 +6909,7 @@ export class GridView<Row> {
             return;
         }
         // The grip on a Row Heading's edge is that heading's: the menu opens there as it does a pixel above (ADR-0871).
-        const onGrip = this.#rowGripPoint(event);
+        const onGrip = this.#rowResize.gripPoint(event);
         if (event.target !== this.#viewport && onGrip === undefined) return;
         event.preventDefault();
         // The browser's own menu for a held touch (Android's long press) is the grid's long press, made now and once;
@@ -6971,12 +6945,7 @@ export class GridView<Row> {
     // Keyboard Field in `inputmode="none"`, so focusing it opens no software keyboard, and an actual mouse press takes
     // that off. A pen or a pointer the browser cannot name changes nothing.
     readonly #onPointerKind = (event: PointerEvent): void => {
-        // A contact anywhere else in the grid takes a standing column handle away (ADR-0700 section 10).
-        const handle = this.#columnHandle;
-        if (handle !== undefined && event.target !== handle.element && this.#columnGesture === undefined) {
-            this.#dropColumnHandle();
-            this.#invalidate();
-        }
+        this.#columnDrag.contactAt(event.target);
         if (event.pointerType === 'touch') {
             this.#keyField.setAttribute('inputmode', 'none');
             // A touch takes the Selection Handle, but not while a drag holds the meaning it began with (Q9). A first touch
@@ -7925,10 +7894,10 @@ export class GridView<Row> {
             coreCommand(gridCommandIds.selectColumn, true, () => { this.#selectWholeColumn(name); }),
             // While touch is the input, the header's drags start here, from a handle the menu stands (ADR-0700 section 10).
             ...(this.#touchHandles ? [
-                coreCommand(gridCommandIds.resizeColumn, widths !== undefined, () => { this.#standColumnHandle('resize', name); }),
+                coreCommand(gridCommandIds.resizeColumn, widths !== undefined, () => { this.#columnDrag.standHandle('resize', name); }),
                 coreCommand(gridCommandIds.moveColumn,
                     this.#moveBoundary(column, -1) !== undefined || this.#moveBoundary(column, 1) !== undefined,
-                    () => { this.#standColumnHandle('move', name); }),
+                    () => { this.#columnDrag.standHandle('move', name); }),
             ] : []),
         ]);
     }
@@ -7965,80 +7934,6 @@ export class GridView<Row> {
         this.#reconcileSelection();
         if (this.#apply(this.#held.selection.selectColumn(column, extent, this.#firstVisibleRow))) this.#invalidate();
     }
-
-    // Resize by dragging or Move by dragging (ADR-0700 section 10): the column's handle stands in the header band until
-    // a drag of it ends, a contact anywhere else in the grid, or Escape.
-    #standColumnHandle(kind: ColumnHandle['kind'], name: string): void {
-        this.#dropColumnHandle();
-        const element = this.#root.ownerDocument.createElement('div');
-        element.className = `ex-selection-handle ex-column-handle ex-column-handle-${kind}`;
-        element.setAttribute('aria-hidden', 'true');
-        element.addEventListener('pointerdown', this.#onColumnHandleDown);
-        element.addEventListener('contextmenu', preventDefault);
-        this.#spacer.append(element);
-        this.#columnHandle = { kind, name, element, dragging: false, dragLeftPx: undefined };
-        this.#invalidate();
-    }
-
-    #dropColumnHandle(): void {
-        const handle = this.#columnHandle;
-        if (handle === undefined) return;
-        this.#columnHandle = undefined;
-        handle.element.removeEventListener('pointerdown', this.#onColumnHandleDown);
-        handle.element.removeEventListener('contextmenu', preventDefault);
-        handle.element.remove();
-    }
-
-    // The handle stands in the header band, which sticks to the scroller's top: on the column's right edge for a resize,
-    // on its middle for a move, and under the finger's place while it is dragged. Placed from the geometry, never
-    // measured; a column gone takes the handle with it.
-    #placeColumnHandle(): void {
-        const handle = this.#columnHandle;
-        if (handle === undefined) return;
-        const column = this.#columnNamed(handle.name);
-        if (column === undefined) {
-            this.#dropColumnHandle();
-            return;
-        }
-        const geometry = this.#styles.geometry;
-        const rides = geometry.heldShiftPx(column, this.#scrollLeftPx);
-        const leftPx = handle.dragLeftPx ?? (handle.kind === 'resize'
-            ? guideLeftPx(geometry, column, geometry.declaredWidthPxOf(column), this.#scrollLeftPx)
-            : rides + geometry.offsetPxOf(column) + (geometry.widthPxOf(column) / 2));
-        const grabPx = touchParameters.selectionHandleGrabPx;
-        // Under Header Groups it stands on the column's own leaf, anchored to the band's bottom, never on a group's
-        // label above it (ADR-0032).
-        const layout = this.#options.headerLayout;
-        const leafPx = layout.tierCount === 0 ? this.#headerPx : layout.leafTierSpanOf(column) * this.#options.metrics.headerHeightPx;
-        const topPx = this.#scrollTopPx + this.#headerPx - (leafPx / 2) - (grabPx / 2);
-        writeStyle(handle.element, `left: ${leftPx - (grabPx / 2)}px; top: ${topPx}px; width: ${grabPx}px; height: ${grabPx}px; `
-            + `--ex-selection-handle-dot: ${touchParameters.selectionHandleDotPx}px`);
-    }
-
-    // A contact on the handle begins the drag the handle stands for, as the mouse's grip or header drag would begin it,
-    // heard as pointer events until it lifts or is cancelled.
-    readonly #onColumnHandleDown = (event: PointerEvent): void => {
-        const handle = this.#columnHandle;
-        if (handle === undefined || event.button !== 0 || this.#columnGesture !== undefined) return;
-        const column = this.#columnNamed(handle.name);
-        if (column === undefined) return;
-        event.preventDefault();
-        if (typeof handle.element.setPointerCapture === 'function') handle.element.setPointerCapture(event.pointerId);
-        const geometry = this.#styles.geometry;
-        if (handle.kind === 'resize') {
-            const startWidthPx = geometry.declaredWidthPxOf(column);
-            this.#beginColumnGesture({ kind: 'resize', name: handle.name, startClientX: event.clientX, startWidthPx }, true);
-            this.#showGestureLine('ex-resize-guide', guideLeftPx(geometry, column, startWidthPx, this.#scrollLeftPx));
-        } else {
-            const rides = geometry.heldShiftPx(column, this.#scrollLeftPx);
-            this.#beginColumnGesture({
-                kind: 'reorder', names: this.#options.columns.map(({ column: { name } }) => name), unitFirst: column, unitCount: 1,
-                startClientX: event.clientX, startContentX: rides + geometry.offsetPxOf(column) + (geometry.widthPxOf(column) / 2),
-                reordering: false, boundary: undefined, name: undefined, place: undefined,
-            }, true);
-        }
-        handle.dragging = true;
-    };
 
     // Column width… (ADR-0581): the grid's own form in the popover frame, its field holding the declared width,
     // selected. A width it accepts is reported as a grip's drag would report it.
@@ -8132,12 +8027,12 @@ export class GridView<Row> {
     }
 
     #orderNow(): OrderTaken {
-        return { version: this.#sequence(), source: this.#source };
+        return { sequence: this.#sequence(), source: this.#source };
     }
 
     // Whether the order something named a row under is still the order of the rows held now (ADR-0011).
-    #stillUnder({ version, source }: OrderTaken): boolean {
-        return version === this.#sequence() && source === this.#source;
+    #stillUnder({ sequence, source }: OrderTaken): boolean {
+        return sequence === this.#sequence() && source === this.#source;
     }
 
     // The user's height for the row at `row`, or for every whole row selected where it is one of them, said once
@@ -8436,7 +8331,7 @@ export class GridView<Row> {
     // elsewhere the Consumer hears it, with the Focus its presses placed. While an edit is open it is the
     // editor's, and the editor's own takes no part here.
     readonly #onDoubleClick = (event: MouseEvent): void => {
-        if (event.button === 0 && this.#fitRowAt(event)) return;
+        if (event.button === 0 && this.#rowResize.fit(event)) return;
         // A double click on a Row Heading is two presses on it, and opens nothing (ADR-0050, item 1).
         if (event.button !== 0 || event.target !== this.#viewport || this.#edit !== undefined || this.#inRowHeadings(event) || this.#pointed.tookPress()) return;
         this.#reconcileSelection();
@@ -8555,7 +8450,7 @@ export class GridView<Row> {
         if (event.target === this.#rowMarks.headerBox) {
             event.preventDefault();
             if (event.button === 0) {
-                this.#headerMarkPress = { sequence: this.#sequence(), source: this.#source, paged: this.#options.pageSize !== undefined, page: this.#pager.rows() };
+                this.#headerMarkPress = { ...this.#orderNow(), paged: this.#options.pageSize !== undefined, page: this.#pager.rows() };
             }
             return;
         }
@@ -8570,7 +8465,7 @@ export class GridView<Row> {
         }
         // A press on a grip begins a resize (ADR-0016); its click is the gesture's, never the header's.
         if (part !== undefined) {
-            this.#beginResize(part.index, event);
+            this.#columnDrag.beginResize(part.index, event);
             return;
         }
         if (event.target !== this.#header.element) return;
@@ -8584,7 +8479,7 @@ export class GridView<Row> {
         // Where a reorder is heard, or a Group Panel stands to drop it on (ADR-0862), dragging a header moves it
         // (ADR-0011); elsewhere a press on a heading begins a Heading drag (ADR-0050, item 1).
         if (this.#options.onColumnOrderChanged !== undefined || this.#options.grouping?.shown === true) {
-            this.#beginReorder(event);
+            this.#columnDrag.beginReorder(event);
             return;
         }
         this.#reconcileSelection();
@@ -8606,6 +8501,11 @@ export class GridView<Row> {
         this.#headerPress = { column, extends: event.shiftKey, toggles: this.#toggles(event) };
         this.#headingDrag = true;
     };
+
+    // The click that ends a gesture on the header is its tail, which has been answered: it sorts nothing.
+    #consumeClick(): void {
+        this.#gestureConsumedClick = true;
+    }
 
     // Clicking a column header sorts, and never selects the column; Shift+click selects whole columns and
     // Ctrl+click adds or takes one out, and neither sorts (ADR-0012). What the Sort does to the rows is the
@@ -8716,318 +8616,9 @@ export class GridView<Row> {
         return spec.sizeToFit(required).fixedPx;
     }
 
-    // ---- The header's drags: a resize from a grip and a reorder (ADR-0011, ADR-0016, ADR-0032) ----------
-
-    // The guide starts at the width the column declares, not the one painted on Device Pixels (ADR-0090): a
-    // resize reports the declared width moved by the drag, never a rounding the Consumer did not ask for.
-    #beginResize(column: number, event: MouseEvent): void {
-        const geometry = this.#styles.geometry;
-        const startWidthPx = geometry.declaredWidthPxOf(column);
-        this.#beginColumnGesture({ kind: 'resize', name: itemAt(this.#options.columns, column).column.name, startClientX: event.clientX, startWidthPx });
-        this.#showGestureLine('ex-resize-guide', guideLeftPx(geometry, column, startWidthPx, this.#scrollLeftPx));
-    }
-
-    // What a press grabs is the unit that moves (ADR-0032): the leaf under it, or the rectangle standing over it
-    // in a tier above. Nothing moves until the pointer passes the threshold, so a plain click stays a sort.
-    #beginReorder(event: MouseEvent): void {
-        const column = this.#columnUnderHeader(event);
-        if (column === undefined) return;
-        const grabbed = grabbedAt(this.#options.headerLayout, column, event.offsetY, this.#headerPx, this.#options.metrics.headerHeightPx);
-        if (grabbed === undefined) return;
-        const leaf = grabbed === 'leaf';
-        this.#beginColumnGesture({
-            kind: 'reorder', names: this.#options.columns.map(({ column: { name } }) => name),
-            unitFirst: leaf ? column : grabbed.firstColumn, unitCount: leaf ? 1 : grabbed.memberCount,
-            startClientX: event.clientX, startContentX: event.offsetX, reordering: false, boundary: undefined,
-            name: leaf && this.#groupable(column) ? itemAt(this.#options.columns, column).column.name : undefined, place: undefined,
-        });
-    }
-
-    // The drag is heard on the root, over the header and the rows alike, and only while it runs.
-    #beginColumnGesture(gesture: ColumnGesture, pointer = false): void {
-        this.#endColumnGesture();
-        this.#columnGesture = gesture;
-        this.#columnGesturePointer = pointer;
-        if (pointer) {
-            this.#root.addEventListener('pointermove', this.#onColumnGestureMove);
-            this.#root.addEventListener('pointerup', this.#onColumnGestureEnd);
-            this.#root.addEventListener('pointercancel', this.#onColumnGestureCancel);
-            return;
-        }
-        this.#root.addEventListener('mousemove', this.#onColumnGestureMove);
-        this.#root.addEventListener('mouseup', this.#onColumnGestureEnd);
-    }
-
-    // A cancelled contact applies nothing (RT-12): the guide or the indicator goes, and the handle with it.
-    readonly #onColumnGestureCancel = (): void => {
-        if (this.#columnGesture === undefined) return;
-        this.#endColumnGesture();
-        this.#invalidate();
-    };
-
-    #endColumnGesture(): void {
-        const over = this.#columnGesture !== undefined && this.#columnGesture.kind !== 'resize' && this.#columnGesture.place !== undefined;
-        this.#columnGesture = undefined;
-        // The Group Panel shows no drop once nothing is held over it.
-        if (over) this.#paintGroupPanel();
-        this.#reorderDrops = undefined;
-        this.#gestureLine?.remove();
-        this.#gestureLine = undefined;
-        this.#root.removeEventListener('mousemove', this.#onColumnGestureMove);
-        this.#root.removeEventListener('mouseup', this.#onColumnGestureEnd);
-        this.#root.removeEventListener('pointermove', this.#onColumnGestureMove);
-        this.#root.removeEventListener('pointerup', this.#onColumnGestureEnd);
-        this.#root.removeEventListener('pointercancel', this.#onColumnGestureCancel);
-        // A handle's drag is one operation: it ends with the drag, applied or not.
-        if (this.#columnHandle?.dragging === true) this.#dropColumnHandle();
-    }
-
-    // The guide or the indicator: one element over the band and the rows, its left edge on a Device Pixel as a
-    // column's is (ADR-0090), the selection overlay's mechanism for the overlay's reason (ADR-0016).
-    #showGestureLine(className: string, leftPx: number): void {
-        let line = this.#gestureLine;
-        if (line === undefined) {
-            line = this.#root.ownerDocument.createElement('div');
-            line.className = className;
-            line.setAttribute('aria-hidden', 'true');
-            this.#spacer.append(line);
-            this.#gestureLine = line;
-        }
-        writeStyle(line, `left: ${ColumnGeometry.onDevicePixel(leftPx, this.#devicePixelRatio)}px`);
-    }
-
     #columnNamed(name: string): number | undefined {
         const index = this.#options.columns.findIndex(({ column }) => column.name === name);
         return index < 0 ? undefined : index;
-    }
-
-    // Whether the columns still stand in the order a reorder lifted its unit from: a drop against another order
-    // would report a move of other columns, so the drag ends instead (a gesture carries what it was taken
-    // against).
-    #inOrder(names: readonly string[]): boolean {
-        return sameItems(names, this.#options.columns.map(({ column }) => column.name));
-    }
-
-    readonly #onColumnGestureMove = (event: MouseEvent): void => {
-        const gesture = this.#columnGesture;
-        if (gesture === undefined) return;
-        // Released outside the grid: nothing is applied, and a vanished drag drops nowhere.
-        if ((event.buttons & 1) === 0) {
-            this.#endColumnGesture();
-            return;
-        }
-        const geometry = this.#styles.geometry;
-        if (gesture.kind === 'resize') {
-            // A column handed over meanwhile is followed by its name; one gone takes the drag with it.
-            const column = this.#columnNamed(gesture.name);
-            if (column === undefined) {
-                this.#endColumnGesture();
-                return;
-            }
-            const widthPx = Math.max(itemAt(this.#options.columns, column).spec.minWidthPx, gesture.startWidthPx + (event.clientX - gesture.startClientX));
-            const guidePx = guideLeftPx(geometry, column, widthPx, this.#scrollLeftPx);
-            this.#showGestureLine('ex-resize-guide', guidePx);
-            this.#followColumnHandle(guidePx);
-            return;
-        }
-        // Over the Group Panel the column is grouped by, not moved (ADR-0862).
-        const place = this.#options.grouping?.shown === true && gesture.name !== undefined ? this.#groupPanel.placeAt(event.target) : undefined;
-        if (gesture.kind === 'grouped') {
-            if (gesture.place === place || (gesture.place === undefined && Math.abs(event.clientX - gesture.startClientX) <= dragThresholdPx)) return;
-            this.#columnGesture = { ...gesture, place };
-            this.#paintGroupPanel();
-            return;
-        }
-        if (!this.#inOrder(gesture.names)) {
-            this.#endColumnGesture();
-            return;
-        }
-        if (place !== undefined) {
-            this.#gestureLine?.remove();
-            this.#gestureLine = undefined;
-            this.#columnGesture = { ...gesture, reordering: true, boundary: undefined, place };
-            this.#paintGroupPanel();
-            return;
-        }
-        if (gesture.place !== undefined) {
-            this.#columnGesture = { ...gesture, place: undefined };
-            this.#paintGroupPanel();
-        }
-        if (!gesture.reordering && Math.abs(event.clientX - gesture.startClientX) <= dragThresholdPx) return;
-        const contentX = gesture.startContentX + (event.clientX - gesture.startClientX);
-        // Worked out once per geometry and layout, not on every move.
-        let drops = this.#reorderDrops;
-        if (drops === undefined || drops.geometry !== geometry || drops.layout !== this.#options.headerLayout) {
-            drops = { geometry, layout: this.#options.headerLayout, boundaries: dropBoundaries(geometry, this.#options.headerLayout, gesture.unitFirst, gesture.unitCount) };
-            this.#reorderDrops = drops;
-        }
-        const boundary = nearestBoundary(geometry, drops.boundaries, gesture.unitFirst, contentX, this.#scrollLeftPx);
-        // With no reorder heard the header goes nowhere but the Group Panel, so no place is promised here.
-        if (this.#options.onColumnOrderChanged === undefined) {
-            this.#columnGesture = { ...gesture, reordering: true, boundary: undefined, place: undefined };
-            return;
-        }
-        this.#columnGesture = { ...gesture, reordering: true, boundary, place: undefined };
-        // Where the unit will land: it stops at the pinned boundary and at a group's edge rather than promising a
-        // drop that would be refused (ADR-0011).
-        this.#showGestureLine('ex-drop-indicator', boundaryLeftPx(geometry, boundary, gesture.unitFirst, this.#scrollLeftPx));
-        this.#followColumnHandle(contentX);
-    };
-
-    // A dragged handle stands where the finger has taken it: on the guide, or under the finger along the header.
-    #followColumnHandle(leftPx: number): void {
-        const handle = this.#columnHandle;
-        if (handle?.dragging !== true) return;
-        handle.dragLeftPx = leftPx;
-        this.#placeColumnHandle();
-    }
-
-    readonly #onColumnGestureEnd = (event: MouseEvent): void => {
-        const gesture = this.#columnGesture;
-        // Another button let go mid-drag ends nothing: the drag is the left button's.
-        if (gesture === undefined || event.button !== 0) return;
-        this.#endColumnGesture();
-        this.#answered += 1;
-        this.#invalidate();
-        // A pointer's drag from a handle is followed by no click of its own: the next click is the user's.
-        const pointer = this.#columnGesturePointer;
-        if (gesture.kind === 'resize') {
-            // The click that ends it is the gesture's tail, not a sort.
-            if (!pointer) this.#gestureConsumedClick = true;
-            const deltaPx = event.clientX - gesture.startClientX;
-            const grabbed = this.#columnNamed(gesture.name);
-            const heard = this.#options.onColumnWidthChanged;
-            // A press that barely moved is a click, or half of a double click: it reports nothing, or it would turn
-            // an Auto column Fixed behind the user's back (ADR-0016).
-            if (Math.abs(deltaPx) <= dragThresholdPx || grabbed === undefined || heard === undefined) return;
-            this.#reconcileSelection();
-            // Every whole column takes the grabbed one's new width, the guide's, as in Excel, each bounded below
-            // by its own MinWidth (FN-12c), and decided before the first is heard.
-            const widthPx = Math.max(itemAt(this.#options.columns, grabbed).spec.minWidthPx, gesture.startWidthPx + deltaPx);
-            const changes = columnsResizedWith(this.#held.selection.wholeColumns(this.#extent), grabbed).map(column => {
-                const { column: { name }, spec } = itemAt(this.#options.columns, column);
-                return { column: name, widthPx: Math.max(spec.minWidthPx, widthPx) };
-            });
-            for (const change of changes) heard(change);
-            return;
-        }
-        if (gesture.place !== undefined && gesture.name !== undefined) {
-            this.#gestureConsumedClick = true;
-            const grouping = this.#options.grouping;
-            if (grouping?.shown === true) this.#groupBy(groupedWith(grouping.by, gesture.name, gesture.place));
-            return;
-        }
-        // A chip let go outside the panel stays in it: its button takes it out.
-        if (gesture.kind === 'grouped') return;
-        // A candidate that never crossed the threshold: the click that follows stays a sort.
-        if (!gesture.reordering) return;
-        if (!pointer) this.#gestureConsumedClick = true;
-        const { boundary, unitFirst, unitCount, names } = gesture;
-        const heard = this.#options.onColumnOrderChanged;
-        // Dropped on its own edges, the unit stays where it was, and nothing is heard.
-        if (boundary === undefined || heard === undefined || !this.#inOrder(names)
-            || (boundary >= unitFirst && boundary <= unitFirst + unitCount)) return;
-        heard(reorderColumns({ names, unitFirst, unitCount, insertAt: boundary }));
-    };
-
-    // ---- A row's height by its heading's lower edge (ADR-0871) --------------------------------------------
-
-    // A press on the grip of a Row Heading begins a resize, as a header's does (ADR-0016): applied on release, and never
-    // the heading's own press. Whether the press was a grip's.
-    #beginRowResize(event: MouseEvent): boolean {
-        const grip = event.target;
-        if (!isA(grip, 'Element') || !this.#rowGrips.has(grip)) return false;
-        this.#answered += 1;
-        this.#invalidate();
-        const pressed = this.#pressedRowOf(grip);
-        const geometry = this.#geometry;
-        if (pressed === undefined || geometry === undefined) return true;
-        this.#endRowGesture();
-        const heightPx = geometry.heightPxOf(pressed.index);
-        this.#rowGesture = {
-            row: pressed.index, startClientY: event.clientY, startHeightPx: heightPx, against: { version: pressed.sequence, source: pressed.source },
-        };
-        this.#rowGestureHeightPx = heightPx;
-        this.#root.addEventListener('mousemove', this.#onRowGestureMove);
-        this.#root.addEventListener('mouseup', this.#onRowGestureEnd);
-        return true;
-    }
-
-    // Where a press on a Row Heading's grip is, as the Viewport reads one beside it: its row, in the first column on
-    // screen, as a press on the heading itself. None where the press is not a grip's.
-    #rowGripPoint(event: MouseEvent): { readonly at: CellPosition; readonly leftPx: number; readonly topPx: number } | undefined {
-        const grip = event.target;
-        const geometry = this.#geometry;
-        if (!isA(grip, 'Element') || !this.#rowGrips.has(grip) || geometry === undefined) return undefined;
-        const pressed = this.#pressedRowOf(grip);
-        if (pressed === undefined) return undefined;
-        const endPx = geometry.viewportTopPxOf(pressed.index, this.#scrollTopPx) + geometry.heightPxOf(pressed.index);
-        return { at: cellPosition(pressed.index, this.#firstVisibleColumn), leftPx: event.offsetX, topPx: endPx - this.#options.metrics.resizeGripWidthPx + event.offsetY };
-    }
-
-    #endRowGesture(): void {
-        this.#rowGesture = undefined;
-        this.#rowGuide?.remove();
-        this.#rowGuide = undefined;
-        this.#root.removeEventListener('mousemove', this.#onRowGestureMove);
-        this.#root.removeEventListener('mouseup', this.#onRowGestureEnd);
-    }
-
-    readonly #onRowGestureMove = (event: MouseEvent): void => {
-        const gesture = this.#rowGesture;
-        if (gesture === undefined) return;
-        // Released outside the grid, nothing is applied.
-        if ((event.buttons & 1) === 0) this.#endRowGesture();
-        else this.#rowGestureHeightPx = draggedRowHeightPx(gesture, event.clientY);
-        this.#invalidate();
-    };
-
-    readonly #onRowGestureEnd = (event: MouseEvent): void => {
-        const gesture = this.#rowGesture;
-        // Another button let go mid-drag ends nothing: the drag is the left button's.
-        if (gesture === undefined || event.button !== 0) return;
-        this.#answered += 1;
-        this.#invalidate();
-        this.#endRowGesture();
-        // A press that barely moved is a click, or half of a double click (ADR-0016).
-        if (Math.abs(event.clientY - gesture.startClientY) <= dragThresholdPx) return;
-        this.#hearRowHeight(gesture.row, draggedRowHeightPx(gesture, event.clientY), gesture.against);
-    };
-
-    // A double click on a grip asks for the height the row needs (ADR-0871). Whether it was a grip's.
-    #fitRowAt(event: MouseEvent): boolean {
-        const grip = event.target;
-        if (!isA(grip, 'Element') || !this.#rowGrips.has(grip)) return false;
-        this.#answered += 1;
-        this.#invalidate();
-        const pressed = this.#pressedRowOf(grip);
-        if (pressed !== undefined) this.#hearRowHeight(pressed.index, undefined, { version: pressed.sequence, source: pressed.source });
-        return true;
-    }
-
-    // The line where the dragged row would end, across the grid's box: painted beside the scroller as a message is, so
-    // it adds nothing to what scrolls, and placed in the pass, so it stays on its row as the rows scroll under it.
-    #paintRowGuide(): void {
-        const gesture = this.#rowGesture;
-        if (gesture !== undefined && !this.#stillUnder(gesture.against)) this.#endRowGesture();
-        const geometry = this.#geometry;
-        const top = this.#rowGesture === undefined || geometry === undefined ? undefined
-            : geometry.viewportTopPxOf(this.#rowGesture.row, this.#scrollTopPx) + this.#rowGestureHeightPx;
-        if (top === undefined || geometry === undefined || top < 0 || top > geometry.viewportHeightPx) {
-            this.#rowGuide?.remove();
-            this.#rowGuide = undefined;
-            return;
-        }
-        let guide = this.#rowGuide;
-        if (guide === undefined) {
-            guide = this.#root.ownerDocument.createElement('div');
-            guide.className = 'ex-row-resize-guide';
-            guide.setAttribute('aria-hidden', 'true');
-            this.#scroller.after(guide);
-            this.#rowGuide = guide;
-        }
-        writeAttribute(guide, 'style', this.#underBar(
-            `top: ${ColumnGeometry.onDevicePixel(this.#bandHeightPx + top, this.#devicePixelRatio)}px; width: ${this.#visibleWidthPx}px`));
     }
 
     // Read through a getter: after #moveHeadingDrag, which may clear the press, the narrowing at the call
@@ -10109,7 +9700,7 @@ export class GridView<Row> {
         this.#pager.paint();
         this.#statusLine.paint();
         this.#message.paint();
-        this.#paintRowGuide();
+        this.#rowResize.paint();
         this.#paintSizeTip();
         this.#paintLoading();
         this.#paintEmpty();
@@ -10119,7 +9710,7 @@ export class GridView<Row> {
         this.#paintFilterBuilder();
         this.#help.paint();
         this.#placePopover();
-        this.#placeColumnHandle();
+        this.#columnDrag.placeHandle();
     }
 
     // The Size Tip's text (ADR-0052, 2026-09-29): the Consumer's size label for the range, while a Heading drag covers
@@ -11194,13 +10785,6 @@ export class GridView<Row> {
         return heading;
     }
 
-    #rowGrip(): HTMLElement {
-        const grip = this.#root.ownerDocument.createElement('div');
-        grip.className = 'ex-row-resize-grip';
-        this.#rowGrips.add(grip);
-        return grip;
-    }
-
     #headingStateElement(): HTMLElement {
         const marker = this.#root.ownerDocument.createElement('div');
         marker.setAttribute('aria-hidden', 'true');
@@ -11259,7 +10843,7 @@ export class GridView<Row> {
         if (paint.heading !== undefined && this.#rowHeadingStyle !== undefined) {
             const heading = this.#rowHeadingElement(paint.heading, this.#rowHeadingStyle, paint.headingGap);
             // Its lower edge is dragged where a height is heard (ADR-0871); a row that has not arrived has none.
-            if (this.#options.onRowHeightChanged !== undefined) heading.append(this.#rowGrip());
+            if (this.#options.onRowHeightChanged !== undefined) heading.append(this.#rowResize.grip());
             element.append(heading);
         }
         this.#rowsPainted.set(element, { row, index });
