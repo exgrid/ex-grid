@@ -1,0 +1,40 @@
+@using System.Globalization
+@using ExGrid.Cells
+@using ExGrid.Columns
+
+@* Every month's figure in a colour of one scale (ADR-0957): red below zero and blue above it. *@
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExGrid TRow="DeskYear" Source="_source" Columns="_columns" CellAppearance="_appearance" PinnedColumnCount="1" Chrome="_chrome"
+            ViewportHeight="310" ViewportWidth="ViewportSize.Stretch" />
+</MudExGridPaper>
+
+@code {
+    private static readonly MudGridChrome _chrome = new();
+    private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+
+    private static readonly DeskYear[] Years = DeskYear.Sample();
+
+    private readonly InMemoryGridSource<DeskYear> _source = GridSource.From(Years);
+
+    private readonly GridColumn<DeskYear>[] _columns =
+    [
+        new("Desk", ColumnType.Text, year => year.Desk, width: Fixed(160)),
+        .. DeskYear.MonthNames.Select((name, month) => new GridColumn<DeskYear>(name, ColumnType.Number, year => year.Months[month],
+            width: Fixed(74), format: figure => ((double)figure).ToString("N0", Invariant))),
+    ];
+
+    // As far on one side of zero as on the other, so that white is nothing gained and nothing lost. Worked out once, over
+    // every row: from the rows in sight a colour would change as the user scrolls.
+    private static readonly double Furthest = Years.Max(year => year.Figures.Max(Math.Abs));
+
+    // Red for a loss and blue for a gain, which nearly every reader tells apart, and the number stays in the cell. The scale
+    // also answers the text's colour, black or white, whichever reads better on the fill.
+    private static readonly CellColourScale Scale = new(
+        new(-Furthest, RgbColour.FromRgb(0xb2182b)), new(0, RgbColour.FromRgb(0xffffff)), new(Furthest, RgbColour.FromRgb(0x2166ac)));
+
+    // Asked for each painted cell: kept in a field, so the grid sees the same delegate on every render.
+    private readonly CellAppearanceOf<DeskYear> _appearance = (year, column) =>
+        Array.IndexOf(DeskYear.MonthNames, column.Name) is >= 0 and var month ? Scale.Of(year.Months[month]) : CellAppearance.None;
+
+    private static ColumnWidthSpec Fixed(double px) => new(ColumnWidth.Fixed(px));
+}

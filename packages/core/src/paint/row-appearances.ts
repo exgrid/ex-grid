@@ -9,7 +9,7 @@
 // same, so a new instance repaints its own row, and its neighbours only where a line they share has moved.
 
 import type { CellAppearance, CellBorder, EdgeBorderOf } from '../cells/cell-appearance';
-import { checkBar, checkIcon, checkMark, drawingKey, type CellBar, type CellIcon, type CellMark } from '../cells/cell-drawing';
+import { checkBar, checkIcon, checkMark, checkSparkline, drawingKey, type CellBar, type CellIcon, type CellMark, type CellSparkline } from '../cells/cell-drawing';
 import { checkedGridFont } from '../columns/measured-font';
 import { itemAt } from '../must';
 import type { ColumnRange } from '../columns/column-geometry';
@@ -21,11 +21,12 @@ const noLine: CellBorder = Object.freeze({ style: 'none' });
 /** The parts of a cell's Font its text is judged by: its own font, and whether it is bold. */
 export type JudgedFont = Pick<CellAppearance, 'font' | 'bold'>;
 
-/** What a cell has drawn beside its text (ADR-0771, ADR-0775), and the text that is the same for two cells drawn alike. */
+/** What a cell has drawn beside its text (ADR-0771, ADR-0775, ADR-0956), and the text that is the same for two cells drawn alike. */
 export interface CellDrawing {
     readonly bar: CellBar | undefined;
     readonly icon: CellIcon | undefined;
     readonly mark: CellMark | undefined;
+    readonly sparkline: CellSparkline | undefined;
     readonly key: string;
 }
 
@@ -226,9 +227,9 @@ export class RowAppearances<Row> {
             const name = this.styles.classFor(cell, top, share(rightLine), share(bottomLine), leftShare, rightCover, bottomCover);
             classes.push(name);
             fonts.push(cell);
-            const { bar, icon, mark } = cell;
-            const key = drawingKey(bar, icon, mark);
-            drawings.push(key === undefined ? undefined : Object.freeze({ bar, icon, mark, key }));
+            const { bar, icon, mark, sparkline } = cell;
+            const key = drawingKey(bar, icon, mark, sparkline);
+            drawings.push(key === undefined ? undefined : Object.freeze({ bar, icon, mark, sparkline, key }));
             any ||= name !== undefined || cell.bold === true || key !== undefined || cell.font !== undefined;
         }
         return any ? new RowAppearance(this.#pinned, scrollStart, { first: this.#firstTrailing, slot: trailingSlot }, classes, fonts, drawings) : undefined;
@@ -310,6 +311,7 @@ export function checkedAppearance(appearance: CellAppearance): CellAppearance {
     if (appearance.bar !== undefined) checkBar(appearance.bar);
     if (appearance.icon !== undefined) checkIcon(appearance.icon);
     if (appearance.mark !== undefined) checkMark(appearance.mark);
+    if (appearance.sparkline !== undefined) checkSparkline(appearance.sparkline);
     return appearance;
 }
 

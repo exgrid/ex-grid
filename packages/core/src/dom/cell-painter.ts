@@ -16,7 +16,8 @@ import type { TextWidths } from './cell-widths';
 import { textShiftPx } from './row-fitting';
 import { rowMarkBox } from './grid-marks';
 import type { GridColumn } from './grid-column';
-import { barElements, iconElement, markElement } from './cell-drawing';
+import { drawnRoomPx } from '../cells/cell-drawing';
+import { barElements, iconElement, markElement, sparklineElement } from './cell-drawing';
 import { indentWithin, type CellLayout, type GridCellButton } from './cell-paint';
 import type { ColumnType } from '../query/columns';
 import type { CellDrawing, RowAppearance } from '../paint/row-appearances';
@@ -36,9 +37,10 @@ const currentIn = (merged: MergedPiece | undefined, c: number, current: number):
     (merged !== undefined && merged.range.leftColumn === current ? c : current);
 
 // What stands beside a cell's text, summed once for its Auto width and for whether it fits: a toggle's place (ADR-0710), the
-// band of a Cell Button (ADR-0734 section 2), a Cell Icon's room (ADR-0771 section 3) and the indent (ADR-0873).
-export const besideTextPx = ({ togglePx, buttonPx, iconPx, indentPx }: { readonly togglePx: number; readonly buttonPx: number; readonly iconPx: number; readonly indentPx: number }): number =>
-    togglePx + buttonPx + iconPx + indentPx;
+// band of a Cell Button (ADR-0734 section 2), the room of a Cell Icon and a Cell Sparkline (ADR-0771 section 3, ADR-0956) and
+// the indent (ADR-0873).
+export const besideTextPx = ({ togglePx, buttonPx, drawnPx, indentPx }: { readonly togglePx: number; readonly buttonPx: number; readonly drawnPx: number; readonly indentPx: number }): number =>
+    togglePx + buttonPx + drawnPx + indentPx;
 
 /** What a cell that paints its value holds, and how it fits (ADR-0016). */
 interface CellFit {
@@ -160,7 +162,7 @@ export class CellPainter<Row> {
         const layout = cellPaint.layoutOf(row, column);
         const beside = {
             togglePx: toggles ? this.#grid.columnWidths.toggleRoomPx(column.name, row) : 0, buttonPx: button === undefined || button.atFocus === true ? 0 : this.#grid.options.metrics.menuButtonBandPx,
-            iconPx: appearance?.drawingOf(c)?.icon === undefined ? 0 : this.#grid.options.metrics.cellIconRoomPx, indentPx: 0,
+            drawnPx: drawnRoomPx(appearance?.drawingOf(c), this.#grid.options.metrics.cellIconRoomPx), indentPx: 0,
         };
         // A number is judged with its whole indent, and a text's gives way to its column (ADR-0873's note of 2026-12-25).
         const declaredIndentPx = cellPaint.indentPxOf(row, column, layout);
@@ -233,7 +235,7 @@ export class CellPainter<Row> {
             this.#paintMerged(cell, merged, index, c, {
                 shown, text, filled, isHashed: decision.isHashed, linePx, wrapped, indentPx, contentPx: widths.metrics.contentWidthPx(widthPx), metrics: widths.metrics, alignsRight: align === 'right' || (align === 'auto' && numeric),
                 shiftPx: textShiftPx(layout.vertical, heightPx, linePx), appearance: this.#grid.options.cellPaint.appearanceOf(row, column),
-                iconRoomPx: drawing?.icon === undefined ? 0 : cellIconRoomPx,
+                drawnRoomPx: drawnRoomPx(drawing, cellIconRoomPx),
             });
         } else if (wrapped !== undefined) {
             cell.classList.add('ex-wrapped');
@@ -303,7 +305,7 @@ export class CellPainter<Row> {
             this.#draw(cell, over ?? cell, drawing, text, decision.displayText);
         }
         this.#keepWidth(cell, c, {
-            leftPx: (toggles ? this.#grid.columnWidths.toggleRoomPx(column.name, row) : 0) + (merged === undefined && drawing?.icon !== undefined ? cellIconRoomPx : 0),
+            leftPx: (toggles ? this.#grid.columnWidths.toggleRoomPx(column.name, row) : 0) + (merged === undefined ? drawnRoomPx(drawing, cellIconRoomPx) : 0),
             rightPx: button === undefined || button.atFocus === true ? 0 : menuButtonBandPx, indentPx: merged === undefined ? indentPx : 0,
         });
         return { element: cell, mark };
@@ -322,25 +324,35 @@ export class CellPainter<Row> {
     }
 
     // A cell's bar and icon (ADR-0771): the bar beneath the text, the icon at its left, or where the text would stand when
-    // none is painted; and its mark, in the corner beneath the text (ADR-0775). A cell with an icon or a mark is named by its
-    // value and their words, since a reader is told no drawing.
+    // none is painted; its small chart, over the bar and beneath the text, or in a width of its own after the icon (ADR-0956); and
+    // its mark, in the corner beneath the text (ADR-0775). A cell with an icon, a small chart or a mark is named by its value and
+    // their words, since a reader is told no drawing.
     // `over` is what they are placed in: the cell, or the box of the whole Merged Cell it is one cell of (ADR-0877).
-    #draw(cell: HTMLElement, over: HTMLElement, { bar, icon, mark }: CellDrawing, text: string, shown: string): void {
+    #draw(cell: HTMLElement, over: HTMLElement, { bar, icon, mark, sparkline }: CellDrawing, text: string, shown: string): void {
         const document = this.#grid.root.ownerDocument;
+        const { cellIconRoomPx } = this.#grid.options.metrics;
         if (bar !== undefined) {
             cell.classList.add('ex-cell-bar-cell');
             over.append(...barElements(document, bar));
         }
+        if (sparkline !== undefined) {
+            cell.classList.add('ex-cell-bar-cell');
+            over.append(sparklineElement(document, sparkline, drawnRoomPx({ icon }, cellIconRoomPx)));
+            if (sparkline.widthPx !== undefined) {
+                over.classList.add('ex-cell-icon-cell');
+                over.style.setProperty('--ex-cell-drawn-room', `${String(drawnRoomPx({ icon, sparkline }, cellIconRoomPx))}px`);
+            }
+        }
         if (icon !== undefined) {
-            over.classList.add(shown === '' ? 'ex-cell-icon-alone' : 'ex-cell-icon-cell');
+            over.classList.add(shown === '' && sparkline?.widthPx === undefined ? 'ex-cell-icon-alone' : 'ex-cell-icon-cell');
             over.append(iconElement(document, icon));
         }
         if (mark !== undefined) {
             cell.classList.add('ex-cell-mark-cell');
             over.append(markElement(document, mark));
         }
-        if (icon !== undefined || mark !== undefined) {
-            cell.setAttribute('aria-label', [text, icon?.label, mark?.label].filter(word => word !== undefined && word !== '').join(', '));
+        if (icon !== undefined || mark !== undefined || sparkline !== undefined) {
+            cell.setAttribute('aria-label', [text, icon?.label, sparkline?.label, mark?.label].filter(word => word !== undefined && word !== '').join(', '));
         }
     }
 
@@ -383,12 +395,12 @@ export class CellPainter<Row> {
     #paintMerged(cell: HTMLElement, merged: MergedPiece, index: number, c: number, look: {
         readonly shown: string; readonly text: string; readonly filled: FilledText | undefined; readonly isHashed: boolean; readonly linePx: number; readonly shiftPx: number;
         readonly indentPx: number; readonly contentPx: number; readonly metrics: CellTextMeasure;
-        readonly alignsRight: boolean; readonly iconRoomPx: number; readonly wrapped: { readonly pitchPx: number; readonly topPx: number } | undefined; readonly appearance: CellAppearance | undefined;
+        readonly alignsRight: boolean; readonly drawnRoomPx: number; readonly wrapped: { readonly pitchPx: number; readonly topPx: number } | undefined; readonly appearance: CellAppearance | undefined;
     }): void {
         const { range, topPx, heightPx, widthPx } = merged;
         const { rowHeightPx, cellPaddingXPx } = this.#grid.options.metrics;
-        const { wrapped, linePx, indentPx, alignsRight, iconRoomPx } = look;
-        const leftPx = iconRoomPx + (alignsRight ? 0 : indentPx);
+        const { wrapped, linePx, indentPx, alignsRight } = look;
+        const leftPx = look.drawnRoomPx + (alignsRight ? 0 : indentPx);
         const { geometry } = this.#grid.columnWidths.styles;
         const box = this.#grid.root.ownerDocument.createElement('span');
         const font = look.appearance === undefined ? undefined : this.#grid.appearances.styles.overhangClassFor(look.appearance);

@@ -130,6 +130,37 @@ public class ScriptGridSurfaceTests : BunitContext
         Assert.Throws<ArgumentException>(() => new CellMark(" ", RgbColour.Black));
     }
 
+    [Fact] // ADR-0956: a cell's small chart crosses with its row, its width only where it has one of its own
+    public void ADR0956_a_cells_sparkline_crosses_with_its_appearance()
+    {
+        var colour = RgbColour.FromRgb(1);
+        var trend = CellSparkline.Of([1, 3], new("up", colour) { Marks = new() { Last = RgbColour.FromRgb(2) } })!;
+        var columns = TestRows.Columns();
+        Grid(ps => ps.Add(g => g.CellAppearance, (TestRow row, GridColumn<TestRow> column) => (row.Book, column.Name) switch
+        {
+            ("Alpha", "Amount") => new CellAppearance { Sparkline = trend },
+            ("Beta", "Amount") => new CellAppearance { Sparkline = new CellSparkline("down", new CellIconPath("M0 0z") { Fill = colour }) { WidthPx = 90 } },
+            _ => CellAppearance.None,
+        }), columns);
+
+        var amount = columns.ToList().FindIndex(column => column.Name == "Amount");
+        var window = Window();
+        Assert.Equal("""{"sparkline":{"label":"up","paths":[{"d":"M0 100h0L100 0","stroke":1,"strokeWidth":1.5},{"d":"M100 0h0","stroke":2,"strokeWidth":4.5}]}}""",
+            window[0].GetProperty("a")[amount].GetRawText());
+        Assert.Equal("""{"sparkline":{"label":"down","paths":[{"d":"M0 0z","fill":1}],"widthPx":90}}""", window[1].GetProperty("a")[amount].GetRawText());
+    }
+
+    [Fact] // ADR-0956: one with no words, no path or a width that is none is refused where it is made
+    public void ADR0956_a_sparkline_that_is_none_is_refused_where_it_is_made()
+    {
+        var path = new CellIconPath("M0 0z");
+        Assert.Throws<ArgumentException>(() => new CellSparkline(" ", path));
+        Assert.Throws<ArgumentException>(() => new CellSparkline("up"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CellSparkline("up", path) { WidthPx = 0 });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CellSparkline("up", path) { WidthPx = double.PositiveInfinity });
+        Assert.Throws<ArgumentException>(() => CellSparkline.Of([1], new("", RgbColour.Black)));
+    }
+
     [Fact] // ADR-0771: a bar and an icon the grid could only draw as something else are refused where they are made
     public void ADR0771_a_bar_or_an_icon_that_is_none_is_refused_where_it_is_made()
     {

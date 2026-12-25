@@ -46,7 +46,7 @@ One directory per area, one file per group of cases. Each file is an object:
 | Key | Meaning |
 |---|---|
 | `about` | What the file covers, and where its cases came from |
-| `kind` | Which runner reads it: `selection`, `scriptSelection`, `range`, `edgeBand`, `held`, `calls`, `clipboard`, `query`, `source`, `undo`, `fetch`, `displayText`, `operand`, `find`, `replace`, `summary`, `aggregation`, `decimalArithmetic`, `arrowRead`, `arrowShape`, `arrowWrite`, `changeBatch`, `csvRead`, `csvSuggest`, `listSeparator`, `heldCultures`, `xlsxRead`, `xlsxWrite`, `xlsxReference`, `xlsxEscape`, `xlsxColor`, `sheetXlsx`, `sheetXlsxCall`, `pivotXlsx`, `pivotTableXlsx`, `pivotXlsxFormat`, `boardInput`, `computedColumn`, `rowFormula`, `gridComputedColumn`, `boardSpec`, `boardDiff`, `boardCall`, `dataDescription`, `boardSheetReading`, `chart`, `wireValue`, `documentChanges`, `mcpCalls` and `mcpTools` (the MCP servers', below), ExPivot's (`pivot/`), `scriptCalls`, read as `calls` by the Script Core's runner alone (a behaviour new to the Script Core), `sheetKeys`, no runner's: the keys ExSheet takes, which `@ex-grid/sheet` and the Docs Site's Keyboard page are both held to (`sheet/sheet-keys.json`), and `keyboardReference`, no runner's either: the keys the Script Core's table takes and answers, which the Docs Site's Keyboard page is held to (`keys/keyboard-reference.json`) |
+| `kind` | Which runner reads it: `selection`, `scriptSelection`, `range`, `edgeBand`, `held`, `calls`, `clipboard`, `query`, `source`, `undo`, `fetch`, `displayText`, `cellSparkline`, `cellColourScale`, `operand`, `find`, `replace`, `summary`, `aggregation`, `decimalArithmetic`, `arrowRead`, `arrowShape`, `arrowWrite`, `changeBatch`, `csvRead`, `csvSuggest`, `listSeparator`, `heldCultures`, `xlsxRead`, `xlsxWrite`, `xlsxReference`, `xlsxEscape`, `xlsxColor`, `sheetXlsx`, `sheetXlsxCall`, `pivotXlsx`, `pivotTableXlsx`, `pivotXlsxFormat`, `boardInput`, `computedColumn`, `rowFormula`, `gridComputedColumn`, `boardSpec`, `boardDiff`, `boardCall`, `dataDescription`, `boardSheetReading`, `chart`, `wireValue`, `documentChanges`, `mcpCalls` and `mcpTools` (the MCP servers', below), ExPivot's (`pivot/`), `scriptCalls`, read as `calls` by the Script Core's runner alone (a behaviour new to the Script Core), `sheetKeys`, no runner's: the keys ExSheet takes, which `@ex-grid/sheet` and the Docs Site's Keyboard page are both held to (`sheet/sheet-keys.json`), and `keyboardReference`, no runner's either: the keys the Script Core's table takes and answers, which the Docs Site's Keyboard page is held to (`keys/keyboard-reference.json`) |
 | `extent` | `[rows, columns]`, the grid every case of the file runs against unless it names its own |
 | `cases` | The cases. Each has a `name`, which starts with the ADR it holds to (CLAUDE.md, "Put the ADR number in the test name") |
 
@@ -316,6 +316,21 @@ The text a value cell displays (ADR-0006, ADR-0350 section 16), run by
 `packages/core/test/display-text.test.ts` against the Script Core's `textFor`. A case lists `texts`, each a
 `value` written as a `query` case writes it, an optional `format` as a `source` column names one, and the
 text it `is`.
+
+## `cellSparkline` and `cellColourScale`
+
+What two functions a Consumer calls make for a cell's appearance, run by
+`dotnet/tests/ExGrid.Tests/Cases/CellSparklineCaseTests.cs` against `CellSparkline.Of` and `CellColourScale.Of` and
+`packages/core/test/cell-sparkline.test.ts` against the Script Core's `cellSparkline` and `cellColourScale`.
+
+A `cellSparkline` case (ADR-0956) lists `values`, numbers and `null` for a missing one, and the `options` as the Script Core
+takes them. `is` is the drawing's paths, or `none` is true where there is no drawing. `refused` is the kind of refusal. A
+long list is written with `zeros`, how many numbers of zero, and `but`, the numbers that stand at an index in place of one;
+`points` is then how many points the drawing's line has, and `holds` a part of its path.
+
+A `cellColourScale` case (ADR-0957) has the scale's `points`, each `at` and `colour`, and in `of` one entry a number asked:
+`[number, fill, text colour]`, with `null` for a missing number and for no paint. `refused` is as above, of the points, or of
+the number `asked`.
 
 ## `operand`
 

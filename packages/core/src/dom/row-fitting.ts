@@ -7,6 +7,7 @@ import type { CellTextMetrics } from '../columns/cell-text-metrics';
 import type { MeasuredFont } from '../columns/measured-font';
 import { hashesWhenOverflowing } from '../columns/overflow-rules';
 import { lineCount, paintedLines, type PaintedLines, type WrapGeometry } from '../columns/wrapped-text';
+import { drawnRoomPx } from '../cells/cell-drawing';
 import { textOf } from '../cells/display-text';
 import type { GridRowFit, GridRowFitTerms } from '../source/row-fit';
 import { textGeometryOf } from '../text-geometry';
@@ -303,7 +304,7 @@ export class RowFitting<Row> implements GridRowFit<Row> {
         const togglePx = this.#toggle?.column === column.name ? this.#toggle.levelPx * (1 + this.#toggle.depthOf(row)) : 0;
         // A Cell Button beside its cell takes no room of it (ADR-0774).
         const unindentedPx = columnRoomPx - togglePx - (button === undefined || button.atFocus === true ? 0 : this.#buttonPx)
-            - (appearance?.icon === undefined ? 0 : this.#iconPx);
+            - drawnRoomPx(appearance, this.#iconPx);
         const roomPx = unindentedPx - indentWithin(this.#cellPaint.indentPxOf(row, column, layout), unindentedPx + edgePx, this.#given.cellMetrics.fullWidthPx);
         const text = paintedText?.(row, column, roomPx, metrics) ?? plain;
         // A text that fills its cell from edge to edge is one line (ADR-0830).

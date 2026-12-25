@@ -1654,13 +1654,27 @@ _Avoid_: dropdown cell, filter button (for the grid's seam)
 A band the Consumer declares behind one cell's text, from one share of the cell's width to another, with an axis where
 it wants one. The grid draws it and does not know what its length means
 ([ADR-0771](./docs/adr/0771-a-consumer-declares-a-bar-and-an-icon-in-a-cells-appearance-and-the-grid-draws-them.md)).
-_Avoid_: data bar (that is a Sheet's **Data Bar**, below), progress bar, sparkline
+_Avoid_: data bar (that is a Sheet's **Data Bar**, below), progress bar, sparkline (that is a **Cell Sparkline**)
 
 **Cell Icon**:
 A small drawing the Consumer declares at the left of one cell's text, with the words a reader is told. The text keeps
 out from under it. It is no button: a press on it is a press on the cell
 ([ADR-0771](./docs/adr/0771-a-consumer-declares-a-bar-and-an-icon-in-a-cells-appearance-and-the-grid-draws-them.md)).
 _Avoid_: icon set (that is a Sheet's **Icon Set**, below), badge, glyph
+
+**Cell Sparkline**:
+A small chart the Consumer declares in one cell, behind its text or beside it: a line, columns, or wins and losses, of a
+row's own numbers, with the words a reader is told. The grid draws it and does not know what it is of; a
+function the Consumer calls makes it from numbers
+([ADR-0956](./docs/adr/0956-a-consumer-declares-a-small-chart-in-a-cell-and-the-grid-draws-it.md)).
+_Avoid_: mini chart, trend column, chart (that is ExChart's)
+
+**Cell Colour Scale**:
+What turns a Consumer's number into a cell's Fill and the text's colour that reads on it: two numbers or more, each with its
+colour, and a colour between theirs for a number between them. A function the Consumer calls, not a setting of the grid's; a
+Sheet's **Conditional Format** of colours is the Sheet's own
+([ADR-0957](./docs/adr/0957-a-colour-scale-turns-a-consumers-number-into-a-cells-fill-and-a-text-that-reads-on-it.md)).
+_Avoid_: heat map (that is a chart), gradient, colour rule
 
 **Cell Mark**:
 A small triangle the Consumer declares in one cell's top-right corner, with the words a reader is told, for a cell that has

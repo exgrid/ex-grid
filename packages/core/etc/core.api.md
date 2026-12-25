@@ -95,6 +95,7 @@ export interface CellAppearance {
     readonly lowerRightFill?: number;
     readonly mark?: CellMark;
     readonly right?: CellBorder;
+    readonly sparkline?: CellSparkline | undefined;
     readonly strikethrough?: boolean;
     readonly top?: CellBorder;
     readonly underline?: boolean;
@@ -124,6 +125,18 @@ export interface CellBorder {
 
 // @public
 export type CellChangedAt<Row> = (row: Row, column: string) => number | undefined;
+
+// @public
+export interface CellColourPoint {
+    readonly at: number;
+    readonly colour: number;
+}
+
+// @public
+export type CellColourScale = (value: number | null | undefined) => CellAppearance;
+
+// @public
+export function cellColourScale(points: readonly CellColourPoint[]): CellColourScale;
 
 // @public
 export interface CellEditorView {
@@ -186,6 +199,41 @@ export interface CellPaintOptions<Row> {
 export interface CellPosition {
     readonly column: number;
     readonly row: number;
+}
+
+// @public
+export interface CellSparkline {
+    readonly label: string;
+    readonly paths: readonly CellIconPath[];
+    readonly widthPx?: number;
+}
+
+// @public
+export function cellSparkline(values: readonly (number | null)[], options: CellSparklineOptions): CellSparkline | undefined;
+
+// @public
+export type CellSparklineKind = 'line' | 'columns' | 'winLoss';
+
+// @public
+export interface CellSparklineMarks {
+    readonly first?: number;
+    readonly highest?: number;
+    readonly last?: number;
+    readonly lowest?: number;
+}
+
+// @public
+export interface CellSparklineOptions {
+    readonly axisColour?: number;
+    readonly colour: number;
+    readonly high?: number;
+    readonly kind?: CellSparklineKind;
+    readonly label: string;
+    readonly lineWidth?: number;
+    readonly low?: number;
+    readonly marks?: CellSparklineMarks;
+    readonly negativeColour?: number;
+    readonly widthPx?: number;
 }
 
 // @public

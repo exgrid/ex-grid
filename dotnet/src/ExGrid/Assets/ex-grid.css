@@ -529,11 +529,27 @@
 .ex-cell-bar[data-ex-fade="right"] { background-image: linear-gradient(to right, var(--ex-cell-bar-color), color-mix(in srgb, var(--ex-cell-bar-color) 10%, transparent)); background-color: transparent; }
 .ex-cell-bar[data-ex-fade="left"] { background-image: linear-gradient(to left, var(--ex-cell-bar-color), color-mix(in srgb, var(--ex-cell-bar-color) 10%, transparent)); background-color: transparent; }
 .ex-cell-bar-axis { top: 0; bottom: 0; border-left: var(--ex-dp, 1px) dashed var(--ex-cell-bar-color); }
+/* A Cell Sparkline (ADR-0956): over the bar and beneath the text, its box stretched over the cell while its lines keep their
+   thickness, or in a width of its own after the icon's place. The inset leaves a dot at its edge whole. */
+.ex-cell-sparkline {
+    --ex-cell-sparkline-inset: 4px;
+    position: absolute;
+    z-index: -2;
+    left: var(--ex-cell-sparkline-inset);
+    top: var(--ex-cell-sparkline-inset);
+    width: calc(100% - 2 * var(--ex-cell-sparkline-inset));
+    height: calc(100% - 2 * var(--ex-cell-sparkline-inset) - var(--ex-rule-dp, 1px));
+    overflow: visible;
+    pointer-events: none;
+}
+.ex-cell-icon-cell > .ex-cell-sparkline-beside { width: var(--ex-cell-sparkline-width); left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-cell-sparkline-left)); }
+.ex-cell-icon-cell.ex-row-toggle-cell > .ex-cell-sparkline-beside { left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-header-group-toggle-width, 20px) * (1 + var(--ex-row-depth, 0)) + var(--ex-cell-sparkline-left)); }
+.ex-cell-sparkline > path { vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
 /* The icon stands in the cell's left padding, widened by the room the core charges the cell's text
    for, after a row's toggle where its cell has one. Beside no text it stands where the text would. */
 :where(.ex-cell.ex-cell-icon-cell) { position: relative; }
-.ex-cell.ex-cell-icon-cell { padding-left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-cell-icon-room, 20px) + var(--ex-indent-left)); }
-.ex-cell.ex-cell-icon-cell.ex-row-toggle-cell { padding-left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-header-group-toggle-width, 20px) * (1 + var(--ex-row-depth, 0)) + var(--ex-cell-icon-room, 20px) + var(--ex-indent-left)); }
+.ex-cell.ex-cell-icon-cell { padding-left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-cell-drawn-room, var(--ex-cell-icon-room, 20px)) + var(--ex-indent-left)); }
+.ex-cell.ex-cell-icon-cell.ex-row-toggle-cell { padding-left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-header-group-toggle-width, 20px) * (1 + var(--ex-row-depth, 0)) + var(--ex-cell-drawn-room, var(--ex-cell-icon-room, 20px)) + var(--ex-indent-left)); }
 .ex-cell-icon { width: var(--ex-cell-icon-size, 16px); height: var(--ex-cell-icon-size, 16px); pointer-events: none; }
 /* On the first line of the text beside it, however tall the row (ADR-0870), and wherever that text is placed in it
    (ADR-0873). */
@@ -2407,6 +2423,10 @@ textarea.ex-editor, .ex-editor textarea {
        legible; its axis is a border, which forced colours keep (ADR-0771). An icon keeps its colours. */
     .ex-cell-bar, .ex-cell-bar[data-ex-fade] { background: none; border-color: CanvasText; }
     .ex-cell-icon { forced-color-adjust: none; }
+    /* A Cell Sparkline is read by its shape alone, so it takes the reader's colour (ADR-0956). */
+    .ex-cell-sparkline { forced-color-adjust: none; }
+    .ex-cell-sparkline > path[stroke] { stroke: CanvasText; }
+    .ex-cell-sparkline > path:not([stroke]) { fill: CanvasText; }
     /* A Cell Mark is one shape of one colour, so it takes the reader's (ADR-0775). */
     .ex-cell-mark { forced-color-adjust: none; background: CanvasText; }
     /* A header's marks keep their pictures too, in the header's text colour: the funnel of a

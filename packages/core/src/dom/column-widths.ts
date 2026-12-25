@@ -3,6 +3,7 @@
 
 import { AutoWidth } from '../columns/auto-width';
 import { ColumnGeometry } from '../columns/column-geometry';
+import { drawnRoomPx } from '../cells/cell-drawing';
 import { textFor } from '../cells/display-text';
 import type { GridMetrics, GridHeaderDisplay } from '../grid-metrics';
 import { itemAt } from '../must';
@@ -105,12 +106,12 @@ export class ColumnWidths<Row> {
         return this.#grid.options.rowToggle?.column === column ? this.#grid.options.metrics.headerGroupToggleWidthPx * (1 + depthOf(this.#grid.options.rowToggle, row)) : 0;
     }
 
-    // The room a cell keeps beside its text: a toggle's, a Cell Button's, a Cell Icon's and its indent's (ADR-0710, ADR-0734,
-    // ADR-0771, ADR-0873).
+    // The room a cell keeps beside its text: a toggle's, a Cell Button's, a Cell Icon's, a Cell Sparkline's and its indent's (ADR-0710,
+    // ADR-0734, ADR-0771, ADR-0956, ADR-0873).
     #besideTextPx(row: Row, resolved: ResolvedColumn<Row>): number {
         const { column } = resolved;
         return besideTextPx({
-            togglePx: this.toggleRoomPx(column.name, row), buttonPx: this.#grid.buttons.roomPx(row, resolved), iconPx: this.cellIconRoomPx(row, column),
+            togglePx: this.toggleRoomPx(column.name, row), buttonPx: this.#grid.buttons.roomPx(row, resolved), drawnPx: this.cellDrawnRoomPx(row, column),
             indentPx: this.#grid.options.cellPaint.indentPxOf(row, column, this.#grid.options.cellPaint.layoutOf(row, column)),
         });
     }
@@ -179,9 +180,9 @@ export class ColumnWidths<Row> {
         if (this.#grid.rowHeadings.restyle(leadPx)) this.#grid.rowPainter.forgetPlaceholders();
     }
 
-    /** The room a Cell Icon takes from its cell's text (ADR-0771 section 3). */
-    cellIconRoomPx(row: Row, column: GridColumn<Row>): number {
-        return this.#grid.options.cellPaint.cellAppearance?.(row, column).icon === undefined ? 0 : this.#grid.options.metrics.cellIconRoomPx;
+    /** The room a Cell Icon and a Cell Sparkline of a width of its own take from their cell's text (ADR-0771 section 3, ADR-0956). */
+    cellDrawnRoomPx(row: Row, column: GridColumn<Row>): number {
+        return drawnRoomPx(this.#grid.options.cellPaint.cellAppearance?.(row, column), this.#grid.options.metrics.cellIconRoomPx);
     }
 
     /** The width that fits a column to what the Window holds of it and to its header, as a double press on its edge asks (ADR-0016). */

@@ -105,6 +105,7 @@ internal sealed record RowPaint<TRow>(
         WriteBar(json, appearance.Bar);
         WriteIcon(json, appearance.Icon);
         WriteMark(json, appearance.Mark);
+        WriteSparkline(json, appearance.Sparkline);
         json.WriteEndObject();
     }
 
@@ -136,8 +137,26 @@ internal sealed record RowPaint<TRow>(
             return;
         json.WriteStartObject("icon");
         json.WriteString("label", icon.Label);
+        WritePaths(json, icon.Paths);
+        json.WriteEndObject();
+    }
+
+    private static void WriteSparkline(Utf8JsonWriter json, CellSparkline? sparkline)
+    {
+        if (sparkline is null)
+            return;
+        json.WriteStartObject("sparkline");
+        json.WriteString("label", sparkline.Label);
+        WritePaths(json, sparkline.Paths);
+        if (sparkline.WidthPx is double widthPx)
+            json.WriteNumber("widthPx", widthPx);
+        json.WriteEndObject();
+    }
+
+    private static void WritePaths(Utf8JsonWriter json, IReadOnlyList<CellIconPath> paths)
+    {
         json.WriteStartArray("paths");
-        foreach (var path in icon.Paths)
+        foreach (var path in paths)
         {
             json.WriteStartObject();
             json.WriteString("d", path.Data);
@@ -151,7 +170,6 @@ internal sealed record RowPaint<TRow>(
             json.WriteEndObject();
         }
         json.WriteEndArray();
-        json.WriteEndObject();
     }
 
     private static void WriteMark(Utf8JsonWriter json, CellMark? mark)
