@@ -171,7 +171,7 @@ for (const chrome of ['builtin', 'mud']) {
             const grid = sheet(page);
             await pressCell(grid, 'F2');
             await clickBarEnd(grid);
-            await typeSteadily(page, bar(grid), '=RO');
+            await typeSteadily(page, bar(grid), '=ROU');
             await expect(items(grid).first()).toHaveText('ROUND');
             const list = await boxOf(completion(grid));
             const root = await boxOf(grid);

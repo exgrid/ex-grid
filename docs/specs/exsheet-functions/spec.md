@@ -176,6 +176,33 @@ function marked **Decide** waits for its ADR, and the P1 functions marked **Read
 | `LOG10` | Supported | — | |
 | `LOG` | Supported | — | Base 10 when left out, through `LOG10`'s logarithm; base 1 is `#DIV/0!`, as Excel's (the seventeenth run, LOG-007) |
 | `PI` | Supported | — | |
+| `CEILING` | Supported | — | As `CEILING.MATH` near a multiple; a significance of 0 is refused |
+| `FLOOR` | Supported | — | As `CEILING` |
+| `CEILING.PRECISE` | Supported | — | `CEILING.MATH` without its mode |
+| `ISO.CEILING` | Supported | — | `CEILING.PRECISE` under its other name |
+| `FLOOR.PRECISE` | Supported | — | `FLOOR.MATH` without its mode |
+| `EVEN` | Supported | — | |
+| `ODD` | Supported | — | |
+| `QUOTIENT` | Supported | — | |
+| `GCD` | Supported | — | |
+| `LCM` | Supported | — | |
+| `FACT` | Supported | — | Exact, rounded once |
+| `FACTDOUBLE` | Supported | — | |
+| `COMBIN` | Supported | — | Exact, rounded once |
+| `COMBINA` | Supported | — | |
+| `PERMUT` | Supported | — | |
+| `PERMUTATIONA` | Supported | — | |
+| `MULTINOMIAL` | Supported | — | |
+| `SQRTPI` | Supported | — | |
+| `SERIESSUM` | Supported | — | |
+| `ROMAN` | Supported | — | All five forms |
+| `ARABIC` | Supported | — | A numeral `ROMAN` writes in none of its forms is refused |
+| `BASE` | Supported | — | |
+| `DECIMAL` | Supported | — | |
+| `MMULT` | Supported | — | Spills |
+| `MDETERM` | Supported | — | Exact, rounded once: Excel leaves a rounding error such as 6.66E-16 where the determinant is 0 |
+| `MINVERSE` | Supported | — | As `MDETERM`; spills |
+| `MUNIT` | Supported | — | Spills |
 
 ### Trigonometry
 
@@ -266,6 +293,18 @@ Dates are serial day numbers in Excel's 1900 date system, 29 February 1900 inclu
 | `TEXT` | Supported | — | Its code in the invariant spelling, under every culture, shown as a cell format shows it (ADR-0120) |
 | `VALUE` | Supported | — | Under the Sheet's culture, as the operators read text (ADR-0124) |
 | `NUMBERVALUE` | Supported | — | Its separators are arguments, so it does not depend on a culture |
+| `CHAR` | Supported | — | 1 to 127; above it the computer's own character set decides, and it is refused |
+| `CODE` | Supported | — | As `CHAR` |
+| `UNICHAR` | Supported | — | |
+| `UNICODE` | Supported | — | |
+| `CLEAN` | Supported | — | |
+| `FIXED` | Supported | — | |
+| `DOLLAR` | Supported | — | Under en-US; refused under another culture |
+| `VALUETOTEXT` | Supported | — | |
+| `ARRAYTOTEXT` | Supported | — | |
+| `ENCODEURL` | Supported | — | |
+| `ASC` | Supported | — | Under a Japanese culture |
+| `DBCS` | Supported | — | As `ASC`; a Japanese Excel names it `JIS` |
 
 ### Financial
 
@@ -365,6 +404,32 @@ Computed in doubles as Microsoft writes each formula, and refused where its page
 | `TRUE` | Supported | — | `TRUE()`; without parentheses it is the constant |
 | `FALSE` | Supported | — | As `TRUE` |
 
+### Engineering
+
+Admitted from Microsoft's documentation (ADR-0840).
+
+| Function | Status | Priority | Notes |
+|---|---|---|---|
+| `BIN2DEC` | Supported | — | |
+| `BIN2HEX` | Supported | — | |
+| `BIN2OCT` | Supported | — | |
+| `DEC2BIN` | Supported | — | |
+| `DEC2HEX` | Supported | — | |
+| `DEC2OCT` | Supported | — | |
+| `HEX2BIN` | Supported | — | |
+| `HEX2DEC` | Supported | — | |
+| `HEX2OCT` | Supported | — | |
+| `OCT2BIN` | Supported | — | |
+| `OCT2DEC` | Supported | — | |
+| `OCT2HEX` | Supported | — | |
+| `BITAND` | Supported | — | |
+| `BITOR` | Supported | — | |
+| `BITXOR` | Supported | — | |
+| `BITLSHIFT` | Supported | — | |
+| `BITRSHIFT` | Supported | — | |
+| `DELTA` | Supported | — | |
+| `GESTEP` | Supported | — | |
+
 ## Excel's functions not in the queue
 
 The rest of Excel's worksheet functions, as Microsoft documents them. None of them is queued: each
@@ -378,51 +443,46 @@ Excel has beyond its rows, and `LetTests` binds each name-shaped one as a `LET` 
 letter, in order, and has no row. Cataloguing a function moves its name from here to a row; a
 function Excel adds is listed here.
 
-- **A**: `ACCRINT`, `ACCRINTM`, `AMORDEGRC`, `AMORLINC`, `ARABIC`, `AREAS`, `ARRAYTOTEXT`, `ASC`
-- **B**: `BAHTTEXT`, `BASE`, `BESSELI`, `BESSELJ`, `BESSELK`, `BESSELY`, `BETA.DIST`, `BETA.INV`,
-  `BETADIST`, `BETAINV`, `BIN2DEC`, `BIN2HEX`, `BIN2OCT`, `BINOM.DIST`, `BINOM.DIST.RANGE`,
-  `BINOM.INV`, `BINOMDIST`, `BITAND`, `BITLSHIFT`, `BITOR`, `BITRSHIFT`, `BITXOR`, `BYCOL`, `BYROW`
-- **C**: `CALL`, `CEILING`, `CEILING.PRECISE`, `CELL`, `CHAR`, `CHIDIST`, `CHIINV`, `CHISQ.DIST`,
-  `CHISQ.DIST.RT`, `CHISQ.INV`, `CHISQ.INV.RT`, `CHISQ.TEST`, `CHITEST`, `CHOOSECOLS`, `CHOOSEROWS`,
-  `CLEAN`, `CODE`, `COMBIN`, `COMBINA`, `COMPLEX`, `CONFIDENCE`, `CONFIDENCE.NORM`, `CONFIDENCE.T`,
-  `CONVERT`, `COPILOT`, `COUPDAYBS`, `COUPDAYS`, `COUPDAYSNC`, `COUPNCD`, `COUPNUM`, `COUPPCD`,
-  `CRITBINOM`, `CUBEKPIMEMBER`, `CUBEMEMBER`, `CUBEMEMBERPROPERTY`, `CUBERANKEDMEMBER`, `CUBESET`,
-  `CUBESETCOUNT`, `CUBEVALUE`, `CUMIPMT`, `CUMPRINC`
-- **D**: `DAVERAGE`, `DB`, `DBCS`, `DCOUNT`, `DCOUNTA`, `DDB`, `DEC2BIN`, `DEC2HEX`, `DEC2OCT`,
-  `DECIMAL`, `DELTA`, `DETECTLANGUAGE`, `DGET`, `DISC`, `DMAX`, `DMIN`, `DOLLAR`, `DOLLARDE`,
-  `DOLLARFR`, `DPRODUCT`, `DROP`, `DSTDEV`, `DSTDEVP`, `DSUM`, `DURATION`, `DVAR`, `DVARP`
-- **E**: `ECMA.CEILING`, `EFFECT`, `ENCODEURL`, `ERF`, `ERF.PRECISE`, `ERFC`, `ERFC.PRECISE`,
-  `EUROCONVERT`, `EVEN`, `EXPAND`, `EXPON.DIST`, `EXPONDIST`
-- **F**: `F.DIST`, `F.DIST.RT`, `F.INV`, `F.INV.RT`, `F.TEST`, `FACT`, `FACTDOUBLE`, `FDIST`,
-  `FIELDVALUE`, `FILTERXML`, `FINDB`, `FINV`, `FISHER`, `FISHERINV`, `FIXED`, `FLOOR`,
-  `FLOOR.PRECISE`, `FORECAST.ETS`, `FORECAST.ETS.CONFINT`, `FORECAST.ETS.SEASONALITY`,
-  `FORECAST.ETS.STAT`, `FTEST`, `FVSCHEDULE`
+- **A**: `ACCRINT`, `ACCRINTM`, `AMORDEGRC`, `AMORLINC`, `AREAS`
+- **B**: `BAHTTEXT`, `BESSELI`, `BESSELJ`, `BESSELK`, `BESSELY`, `BETA.DIST`, `BETA.INV`,
+  `BETADIST`, `BETAINV`, `BINOM.DIST`, `BINOM.DIST.RANGE`, `BINOM.INV`, `BINOMDIST`, `BYCOL`,
+  `BYROW`
+- **C**: `CALL`, `CELL`, `CHIDIST`, `CHIINV`, `CHISQ.DIST`, `CHISQ.DIST.RT`, `CHISQ.INV`,
+  `CHISQ.INV.RT`, `CHISQ.TEST`, `CHITEST`, `CHOOSECOLS`, `CHOOSEROWS`, `COMPLEX`, `CONFIDENCE`,
+  `CONFIDENCE.NORM`, `CONFIDENCE.T`, `CONVERT`, `COPILOT`, `COUPDAYBS`, `COUPDAYS`, `COUPDAYSNC`,
+  `COUPNCD`, `COUPNUM`, `COUPPCD`, `CRITBINOM`, `CUBEKPIMEMBER`, `CUBEMEMBER`, `CUBEMEMBERPROPERTY`,
+  `CUBERANKEDMEMBER`, `CUBESET`, `CUBESETCOUNT`, `CUBEVALUE`, `CUMIPMT`, `CUMPRINC`
+- **D**: `DAVERAGE`, `DB`, `DCOUNT`, `DCOUNTA`, `DDB`, `DETECTLANGUAGE`, `DGET`, `DISC`, `DMAX`,
+  `DMIN`, `DOLLARDE`, `DOLLARFR`, `DPRODUCT`, `DROP`, `DSTDEV`, `DSTDEVP`, `DSUM`, `DURATION`,
+  `DVAR`, `DVARP`
+- **E**: `ECMA.CEILING`, `EFFECT`, `ERF`, `ERF.PRECISE`, `ERFC`, `ERFC.PRECISE`, `EUROCONVERT`,
+  `EXPAND`, `EXPON.DIST`, `EXPONDIST`
+- **F**: `F.DIST`, `F.DIST.RT`, `F.INV`, `F.INV.RT`, `F.TEST`, `FDIST`, `FIELDVALUE`, `FILTERXML`,
+  `FINDB`, `FINV`, `FISHER`, `FISHERINV`, `FORECAST.ETS`, `FORECAST.ETS.CONFINT`,
+  `FORECAST.ETS.SEASONALITY`, `FORECAST.ETS.STAT`, `FTEST`, `FVSCHEDULE`
 - **G**: `GAMMA`, `GAMMA.DIST`, `GAMMA.INV`, `GAMMADIST`, `GAMMAINV`, `GAMMALN`, `GAMMALN.PRECISE`,
-  `GAUSS`, `GCD`, `GESTEP`, `GETPIVOTDATA`, `GROUPBY`, `GROWTH`
-- **H**: `HEX2BIN`, `HEX2DEC`, `HEX2OCT`, `HSTACK`, `HYPERLINK`, `HYPGEOM.DIST`, `HYPGEOMDIST`
+  `GAUSS`, `GETPIVOTDATA`, `GROUPBY`, `GROWTH`
+- **H**: `HSTACK`, `HYPERLINK`, `HYPGEOM.DIST`, `HYPGEOMDIST`
 - **I**: `IMABS`, `IMAGE`, `IMAGINARY`, `IMARGUMENT`, `IMCONJUGATE`, `IMCOS`, `IMCOSH`, `IMCOT`,
   `IMCSC`, `IMCSCH`, `IMDIV`, `IMEXP`, `IMLN`, `IMLOG10`, `IMLOG2`, `IMPOWER`, `IMPRODUCT`,
   `IMREAL`, `IMSEC`, `IMSECH`, `IMSIN`, `IMSINH`, `IMSQRT`, `IMSUB`, `IMSUM`, `IMTAN`, `INFO`,
-  `INTRATE`, `IPMT`, `ISO.CEILING`, `ISOMITTED`, `ISPMT`
+  `INTRATE`, `IPMT`, `ISOMITTED`, `ISPMT`
 - **J**: `JIS`
-- **L**: `LAMBDA`, `LCM`, `LEFTB`, `LENB`, `LINEST`, `LOGEST`, `LOGINV`, `LOGNORM.DIST`,
-  `LOGNORM.INV`, `LOGNORMDIST`
-- **M**: `MAKEARRAY`, `MAP`, `MDETERM`, `MDURATION`, `MIDB`, `MINVERSE`, `MIRR`, `MMULT`,
-  `MULTINOMIAL`, `MUNIT`
+- **L**: `LAMBDA`, `LEFTB`, `LENB`, `LINEST`, `LOGEST`, `LOGINV`, `LOGNORM.DIST`, `LOGNORM.INV`,
+  `LOGNORMDIST`
+- **M**: `MAKEARRAY`, `MAP`, `MDURATION`, `MIDB`, `MIRR`
 - **N**: `NEGBINOM.DIST`, `NEGBINOMDIST`, `NOMINAL`, `NORM.DIST`, `NORM.INV`, `NORM.S.DIST`,
   `NORM.S.INV`, `NORMDIST`, `NORMINV`, `NORMSDIST`, `NORMSINV`, `NPER`
-- **O**: `OCT2BIN`, `OCT2DEC`, `OCT2HEX`, `ODD`, `ODDFPRICE`, `ODDFYIELD`, `ODDLPRICE`, `ODDLYIELD`
-- **P**: `PDURATION`, `PERCENTOF`, `PERMUT`, `PERMUTATIONA`, `PHI`, `PHONETIC`, `PIVOTBY`,
-  `POISSON`, `POISSON.DIST`, `PPMT`, `PRICE`, `PRICEDISC`, `PRICEMAT`, `PY`
-- **Q**: `QUOTIENT`
+- **O**: `ODDFPRICE`, `ODDFYIELD`, `ODDLPRICE`, `ODDLYIELD`
+- **P**: `PDURATION`, `PERCENTOF`, `PHI`, `PHONETIC`, `PIVOTBY`, `POISSON`, `POISSON.DIST`, `PPMT`,
+  `PRICE`, `PRICEDISC`, `PRICEMAT`, `PY`
 - **R**: `RANDARRAY`, `RECEIVED`, `REDUCE`, `REGEXEXTRACT`, `REGEXREPLACE`, `REGEXTEST`,
-  `REGISTER.ID`, `REPLACEB`, `RIGHTB`, `ROMAN`, `RRI`, `RTD`
-- **S**: `SCAN`, `SEARCHB`, `SERIESSUM`, `SHEET`, `SHEETS`, `SLN`, `SQRTPI`, `STOCKHISTORY`, `SYD`
+  `REGISTER.ID`, `REPLACEB`, `RIGHTB`, `RRI`, `RTD`
+- **S**: `SCAN`, `SEARCHB`, `SHEET`, `SHEETS`, `SLN`, `STOCKHISTORY`, `SYD`
 - **T**: `T.DIST`, `T.DIST.2T`, `T.DIST.RT`, `T.INV`, `T.INV.2T`, `T.TEST`, `TAKE`, `TBILLEQ`,
   `TBILLPRICE`, `TBILLYIELD`, `TDIST`, `TEXTAFTER`, `TEXTBEFORE`, `TEXTSPLIT`, `TINV`, `TOCOL`,
   `TOROW`, `TRANSLATE`, `TREND`, `TRIMRANGE`, `TTEST`
-- **U**: `UNICHAR`, `UNICODE`
-- **V**: `VALUETOTEXT`, `VDB`, `VSTACK`
+- **V**: `VDB`, `VSTACK`
 - **W**: `WEBSERVICE`, `WEIBULL`, `WEIBULL.DIST`, `WRAPCOLS`, `WRAPROWS`
 - **Y**: `YIELD`, `YIELDDISC`, `YIELDMAT`
 - **Z**: `Z.TEST`, `ZTEST`
@@ -525,5 +585,5 @@ Formula's, and every Formula's that reads its cell, which no Formula catches (AD
 decided with the user). The engine's
 README lists the admitted domains; broadening one requires evidence, not a relaxed assertion.
 17. **The rest of Excel's functions, from Microsoft's documentation** (2026-12-24, asked for by the user, ADR-0840), in
-    groups: the statistics (ticket 19) first, then `LOOKUP`, the information functions and the calendar ones (ticket 20). A case the documentation leaves open is refused, and its
+    groups: the statistics (ticket 19) first, then `LOOKUP`, the information functions and the calendar ones (ticket 20), then whole numbers, matrices, engineering and text (ticket 21). A case the documentation leaves open is refused, and its
     `uncertain` and `documented` cases go to Excel by `oracle.ps1 -Area` before the next release candidate.

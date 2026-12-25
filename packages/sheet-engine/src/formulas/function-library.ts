@@ -9,6 +9,7 @@ import { type FunctionCall, FunctionDefinition, type ThreeDArgument } from './fu
 import type { Operand } from './operand';
 import * as arrays from './functions/arrays';
 import * as calendar from './functions/calendar';
+import * as characters from './functions/characters';
 import * as core from './functions/core';
 import * as criteria from './functions/criteria';
 import * as dates from './functions/dates';
@@ -17,10 +18,12 @@ import * as information from './functions/information';
 import * as logic from './functions/logic';
 import * as lookup from './functions/lookup';
 import * as math from './functions/math';
+import * as matrices from './functions/matrices';
 import * as statistics from './functions/statistics';
 import * as subtotal from './functions/subtotal';
 import * as text from './functions/text';
 import * as trigonometry from './functions/trigonometry';
+import * as wholeNumbers from './functions/whole-numbers';
 
 /** The most arguments an open-ended function takes: Excel's limit. */
 const open = 255;
@@ -450,6 +453,65 @@ function declare(): FunctionDefinition[] {
         new FunctionDefinition('WORKDAY.INTL', 2, 4, 'start_date, days, [weekend], [holidays]', 'Returns the serial number of the date before or after a specified number of workdays, with the weekend days named.', calendar.workdayIntl, { threeD: unasked }),
         new FunctionDefinition('DATEVALUE', 1, 1, 'date_text', 'Converts a date in the form of text to a serial number.', calendar.dateValue, { threeD: unasked }),
         new FunctionDefinition('TIMEVALUE', 1, 1, 'time_text', 'Converts a time in the form of text to a serial number.', calendar.timeValue, { threeD: unasked }),
+        // ADR-0840: the functions of whole numbers, the matrices, and the text functions that were left.
+        new FunctionDefinition('CEILING', 2, 2, 'number, significance', 'Rounds a number to the nearest multiple of significance, away from zero where both have one sign.', wholeNumbers.ceiling, { threeD: unasked }),
+        new FunctionDefinition('FLOOR', 2, 2, 'number, significance', 'Rounds a number down to a multiple of significance, toward zero where both have one sign.', wholeNumbers.floor, { threeD: unasked }),
+        new FunctionDefinition('CEILING.PRECISE', 1, 2, 'number, [significance]', 'Rounds a number up to the nearest multiple of significance, whatever its sign.', math.ceilingMath, { threeD: unasked }),
+        new FunctionDefinition('ISO.CEILING', 1, 2, 'number, [significance]', 'Rounds a number up to the nearest multiple of significance, whatever its sign. The same as CEILING.PRECISE.', math.ceilingMath, { threeD: unasked }),
+        new FunctionDefinition('FLOOR.PRECISE', 1, 2, 'number, [significance]', 'Rounds a number down to the nearest multiple of significance, whatever its sign.', math.floorMath, { threeD: unasked }),
+        new FunctionDefinition('EVEN', 1, 1, 'number', 'Rounds a number away from zero to the nearest even integer.', wholeNumbers.even, { threeD: unasked }),
+        new FunctionDefinition('ODD', 1, 1, 'number', 'Rounds a number away from zero to the nearest odd integer.', wholeNumbers.odd, { threeD: unasked }),
+        new FunctionDefinition('QUOTIENT', 2, 2, 'numerator, denominator', 'Returns the integer portion of a division.', wholeNumbers.quotient, { threeD: unasked }),
+        new FunctionDefinition('GCD', 1, open, 'number1, [number2], ...', 'Returns the greatest common divisor.', wholeNumbers.gcd, { threeD: unasked }),
+        new FunctionDefinition('LCM', 1, open, 'number1, [number2], ...', 'Returns the least common multiple.', wholeNumbers.lcm, { threeD: unasked }),
+        new FunctionDefinition('FACT', 1, 1, 'number', 'Returns the factorial of a number.', wholeNumbers.fact, { threeD: unasked }),
+        new FunctionDefinition('FACTDOUBLE', 1, 1, 'number', 'Returns the double factorial of a number.', wholeNumbers.factDouble, { threeD: unasked }),
+        new FunctionDefinition('COMBIN', 2, 2, 'number, number_chosen', 'Returns the number of combinations for a given number of objects.', wholeNumbers.combin, { threeD: unasked }),
+        new FunctionDefinition('COMBINA', 2, 2, 'number, number_chosen', 'Returns the number of combinations with repetitions for a given number of items.', wholeNumbers.combinA, { threeD: unasked }),
+        new FunctionDefinition('PERMUT', 2, 2, 'number, number_chosen', 'Returns the number of permutations for a given number of objects.', wholeNumbers.permut, { threeD: unasked }),
+        new FunctionDefinition('PERMUTATIONA', 2, 2, 'number, number_chosen', 'Returns the number of permutations for a given number of objects, with repetitions.', wholeNumbers.permutationA, { threeD: unasked }),
+        new FunctionDefinition('MULTINOMIAL', 1, open, 'number1, [number2], ...', 'Returns the multinomial of a set of numbers.', wholeNumbers.multinomial, { threeD: unasked }),
+        new FunctionDefinition('SQRTPI', 1, 1, 'number', 'Returns the square root of a number multiplied by pi.', wholeNumbers.sqrtPi, { threeD: unasked }),
+        new FunctionDefinition('SERIESSUM', 4, 4, 'x, n, m, coefficients', 'Returns the sum of a power series based on the formula.', wholeNumbers.seriesSum, { threeD: unasked }),
+        new FunctionDefinition('ROMAN', 1, 2, 'number, [form]', 'Converts an arabic numeral to roman, as text.', wholeNumbers.roman, { threeD: unasked }),
+        new FunctionDefinition('ARABIC', 1, 1, 'text', 'Converts a Roman number to Arabic, as a number.', wholeNumbers.arabic, { threeD: unasked }),
+        new FunctionDefinition('BASE', 2, 3, 'number, radix, [min_length]', 'Converts a number into a text representation with the given radix (base).', wholeNumbers.base, { threeD: unasked }),
+        new FunctionDefinition('DECIMAL', 2, 2, 'text, radix', 'Converts a text representation of a number in a given base into a decimal number.', wholeNumbers.decimal, { threeD: unasked }),
+        new FunctionDefinition('MMULT', 2, 2, 'array1, array2', 'Returns the matrix product of two arrays.', matrices.mMult, { threeD: unasked }),
+        new FunctionDefinition('MDETERM', 1, 1, 'array', 'Returns the matrix determinant of an array.', matrices.mDeterm, { threeD: unasked }),
+        new FunctionDefinition('MINVERSE', 1, 1, 'array', 'Returns the matrix inverse of an array.', matrices.mInverse, { threeD: unasked }),
+        new FunctionDefinition('MUNIT', 1, 1, 'dimension', 'Returns the unit matrix for the specified dimension.', matrices.mUnit, { threeD: unasked }),
+        new FunctionDefinition('BIN2DEC', 1, 1, 'number', 'Converts a binary number to decimal.', wholeNumbers.bin2Dec, { threeD: unasked }),
+        new FunctionDefinition('BIN2HEX', 1, 2, 'number, [places]', 'Converts a binary number to hexadecimal.', wholeNumbers.bin2Hex, { threeD: unasked }),
+        new FunctionDefinition('BIN2OCT', 1, 2, 'number, [places]', 'Converts a binary number to octal.', wholeNumbers.bin2Oct, { threeD: unasked }),
+        new FunctionDefinition('DEC2BIN', 1, 2, 'number, [places]', 'Converts a decimal number to binary.', wholeNumbers.dec2Bin, { threeD: unasked }),
+        new FunctionDefinition('DEC2HEX', 1, 2, 'number, [places]', 'Converts a decimal number to hexadecimal.', wholeNumbers.dec2Hex, { threeD: unasked }),
+        new FunctionDefinition('DEC2OCT', 1, 2, 'number, [places]', 'Converts a decimal number to octal.', wholeNumbers.dec2Oct, { threeD: unasked }),
+        new FunctionDefinition('HEX2BIN', 1, 2, 'number, [places]', 'Converts a hexadecimal number to binary.', wholeNumbers.hex2Bin, { threeD: unasked }),
+        new FunctionDefinition('HEX2DEC', 1, 1, 'number', 'Converts a hexadecimal number to decimal.', wholeNumbers.hex2Dec, { threeD: unasked }),
+        new FunctionDefinition('HEX2OCT', 1, 2, 'number, [places]', 'Converts a hexadecimal number to octal.', wholeNumbers.hex2Oct, { threeD: unasked }),
+        new FunctionDefinition('OCT2BIN', 1, 2, 'number, [places]', 'Converts a octal number to binary.', wholeNumbers.oct2Bin, { threeD: unasked }),
+        new FunctionDefinition('OCT2DEC', 1, 1, 'number', 'Converts a octal number to decimal.', wholeNumbers.oct2Dec, { threeD: unasked }),
+        new FunctionDefinition('OCT2HEX', 1, 2, 'number, [places]', 'Converts a octal number to hexadecimal.', wholeNumbers.oct2Hex, { threeD: unasked }),
+        new FunctionDefinition('BITAND', 2, 2, 'number1, number2', 'Returns a bitwise And of two numbers.', wholeNumbers.bitAnd, { threeD: unasked }),
+        new FunctionDefinition('BITOR', 2, 2, 'number1, number2', 'Returns a bitwise OR of two numbers.', wholeNumbers.bitOr, { threeD: unasked }),
+        new FunctionDefinition('BITXOR', 2, 2, 'number1, number2', 'Returns a bitwise Exclusive Or of two numbers.', wholeNumbers.bitXor, { threeD: unasked }),
+        new FunctionDefinition('BITLSHIFT', 2, 2, 'number, shift_amount', 'Returns a number shifted left by the specified number of bits.', wholeNumbers.bitLShift, { threeD: unasked }),
+        new FunctionDefinition('BITRSHIFT', 2, 2, 'number, shift_amount', 'Returns a number shifted right by the specified number of bits.', wholeNumbers.bitRShift, { threeD: unasked }),
+        new FunctionDefinition('DELTA', 1, 2, 'number1, [number2]', 'Tests whether two values are equal.', wholeNumbers.delta, { threeD: unasked }),
+        new FunctionDefinition('GESTEP', 1, 2, 'number, [step]', 'Tests whether a number is greater than a threshold value.', wholeNumbers.geStep, { threeD: unasked }),
+        new FunctionDefinition('CHAR', 1, 1, 'number', 'Returns the character specified by the code number.', characters.char, { threeD: unasked }),
+        new FunctionDefinition('CODE', 1, 1, 'text', 'Returns a numeric code for the first character in a text string.', characters.code, { threeD: unasked }),
+        new FunctionDefinition('UNICHAR', 1, 1, 'number', 'Returns the Unicode character referenced by the given numeric value.', characters.uniChar, { threeD: unasked }),
+        new FunctionDefinition('UNICODE', 1, 1, 'text', 'Returns the number (code point) that corresponds to the first character of the text.', characters.unicode, { threeD: unasked }),
+        new FunctionDefinition('CLEAN', 1, 1, 'text', 'Removes all nonprintable characters from text.', characters.clean, { threeD: unasked }),
+        new FunctionDefinition('FIXED', 1, 3, 'number, [decimals], [no_commas]', 'Formats a number as text with a fixed number of decimals.', characters.fixed, { threeD: unasked }),
+        new FunctionDefinition('DOLLAR', 1, 2, 'number, [decimals]', 'Converts a number to text, using the dollar currency format.', characters.dollar, { threeD: unasked }),
+        new FunctionDefinition('VALUETOTEXT', 1, 2, 'value, [format]', 'Returns text from any specified value.', characters.valueToText, { threeD: unasked }),
+        new FunctionDefinition('ARRAYTOTEXT', 1, 2, 'array, [format]', 'Returns an array of text values from any specified range.', characters.arrayToText, { threeD: unasked }),
+        new FunctionDefinition('ENCODEURL', 1, 1, 'text', 'Returns a URL-encoded string.', characters.encodeUrl, { threeD: unasked }),
+        new FunctionDefinition('ASC', 1, 1, 'text', 'Changes full-width letters or katakana within a character string to half-width characters.', characters.asc, { threeD: unasked }),
+        new FunctionDefinition('DBCS', 1, 1, 'text', 'Changes half-width letters or katakana within a character string to full-width characters.', characters.dbcs, { threeD: unasked }),
     ];
 }
 

@@ -1,0 +1,17 @@
+{
+  "about": "The text functions of ADR-0840's third group where the Sheet's culture decides, and what ExcelCases cannot state of them.",
+  "kind": "sheet",
+  "culture": "en-US",
+  "cases": [
+    {"name": "ADR-0840: DOLLAR writes the en-US currency, and is refused under a culture with another", "culture": "ja-JP", "steps": [{"enter": {"A1": "=DOLLAR(5)"}, "expect": {"values": {"A1": {"error": "#VALUE!", "refused": true}}}}]},
+    {"name": "ADR-0840: FIXED writes the culture's separators", "culture": "de-DE", "steps": [{"enter": {"A1": "=FIXED(A2,1)", "A2": "1234,567"}, "expect": {"values": {"A1": "1.234,6"}}}]},
+    {"name": "ADR-0840: ARRAYTOTEXT is refused under a culture that writes a decimal comma", "culture": "de-DE", "steps": [{"enter": {"A1": "=ARRAYTOTEXT(A2:A3)"}, "expect": {"values": {"A1": {"error": "#VALUE!", "refused": true}}}}]},
+    {"name": "ADR-0840: ASC under a Japanese culture: letters, digits, signs, a space and katakana in half width", "culture": "ja-JP", "steps": [{"enter": {"A1": "=ASC(A2)", "A2": "ＥＸＣＥＬ　１２，ガパヴー漢あ"}, "expect": {"values": {"A1": "EXCEL 12,ｶﾞﾊﾟｳﾞｰ漢あ"}}}]},
+    {"name": "ADR-0840: DBCS under a Japanese culture is ASC the other way round", "culture": "ja-JP", "steps": [{"enter": {"A1": "=DBCS(A2)", "A2": "EXCEL 12,ｶﾞﾊﾟｳﾞｰﾞ漢あ"}, "expect": {"values": {"A1": "ＥＸＣＥＬ　１２，ガパヴー゛漢あ"}}}]},
+    {"name": "ADR-0840: every katakana goes to half width and back", "culture": "ja-JP", "steps": [{"enter": {"A1": "=DBCS(ASC(A2))=A2", "A2": "アイウエオガギグゲゴザジズゼゾダヂヅデドバビブベボパピプペポァィゥェォャュョッ。「」、・ヲン"}, "expect": {"values": {"A1": true}}}]},
+    {"name": "ADR-0840: ASC and DBCS are refused under another culture where there is something to change", "steps": [{"enter": {"A1": "=ASC(A3)", "B1": "=DBCS(\"a\")", "A3": "ＥＸ"}, "expect": {"values": {"A1": {"error": "#VALUE!", "refused": true}, "B1": {"error": "#VALUE!", "refused": true}}}}]},
+    {"name": "ADR-0840: the marks no page gives the counterpart of are refused", "culture": "ja-JP", "steps": [{"enter": {"A1": "=ASC(\"￥\")", "B1": "=DBCS(\"\\\")"}, "expect": {"values": {"A1": {"error": "#VALUE!", "refused": true}, "B1": {"error": "#VALUE!", "refused": true}}}}]},
+    {"name": "ADR-0840: the encoder's open characters, and half a surrogate pair, are refused", "steps": [{"enter": {"A1": "=ENCODEURL(\"a~b\")", "B1": "=ENCODEURL(LEFT(\"😀\"))"}, "expect": {"values": {"A1": {"error": "#VALUE!", "refused": true}, "B1": {"error": "#VALUE!", "refused": true}}}}]},
+    {"name": "ADR-0840: data that has not arrived is never written as a text", "steps": [{"declareTable": {"name": "Rates", "columns": ["Pair", "Mid"]}}, {"enter": {"A1": "=VALUETOTEXT(INDEX(Rates[Mid],1))", "B1": "=ARRAYTOTEXT(Rates[Mid])"}, "expect": {"values": {"A1": {"error": "#GETTING_DATA"}, "B1": {"error": "#GETTING_DATA"}}}}]}
+  ]
+}

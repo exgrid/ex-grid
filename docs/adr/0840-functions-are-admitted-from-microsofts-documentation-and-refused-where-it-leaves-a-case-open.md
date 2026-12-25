@@ -77,6 +77,34 @@ Refused, and asked: `LOOKUP` with a result vector of another size; `ADDRESS` wit
 February's last day, where the page's rule and the answers people report part, and backwards from a 31st;
 `DATEVALUE` of a time alone, `TIMEVALUE` of a date alone, and a text ExSheet does not read as a typed date.
 
+## The third group: whole numbers, matrices, engineering and text
+
+`CEILING`, `FLOOR`, `CEILING.PRECISE`, `ISO.CEILING`, `FLOOR.PRECISE`, `EVEN`, `ODD`, `QUOTIENT`, `GCD`, `LCM`, `FACT`,
+`FACTDOUBLE`, `COMBIN`, `COMBINA`, `PERMUT`, `PERMUTATIONA`, `MULTINOMIAL`, `SQRTPI`, `SERIESSUM`, `ROMAN`, `ARABIC`,
+`BASE`, `DECIMAL`; `MMULT`, `MDETERM`, `MINVERSE`, `MUNIT`; the twelve conversions from `BIN2DEC` to `OCT2HEX`,
+`BITAND`, `BITOR`, `BITXOR`, `BITLSHIFT`, `BITRSHIFT`, `DELTA`, `GESTEP`; `CHAR`, `CODE`, `UNICHAR`, `UNICODE`, `CLEAN`,
+`FIXED`, `DOLLAR`, `VALUETOTEXT`, `ARRAYTOTEXT`, `ENCODEURL`, `ASC`, `DBCS`.
+
+- **What has a whole or an exact answer is computed exactly and rounded once**: the factorials and counts, `MDETERM` and
+  `MINVERSE`, of the doubles the cells hold. A matrix of 2, 4; 1, 2 has determinant 0 and no inverse, and is answered so. Excel eliminates in rounded
+  arithmetic, and its page says that a singular matrix may give a determinant such as 1E-16 in place of 0; its last digits
+  can therefore differ from these, and the exact answer is the one given. A matrix of more than 64 rows is refused,
+  because exact arithmetic on it takes too long.
+- **A character the computer's own settings decide is refused**: `CHAR` and `CODE` answer 1 to 127, which every
+  character set of Windows shares. `UNICHAR` and `UNICODE` answer all of them.
+- **`DOLLAR` answers under en-US**, whose currency it writes, and is refused under another culture. `ASC` and `DBCS`
+  answer under a Japanese culture; under another, a text with nothing to change is itself and any other is refused. A
+  Japanese Excel shows `DBCS` as `JIS`, and the file says `DBCS`.
+- **`ENCODEURL` refuses `~`, `!`, `*`, `'`, `(` and `)`**, which encoders disagree on, until Excel is asked.
+
+Left out: `BAHTTEXT` and `PHONETIC`, which read what ExSheet does not hold; the functions that count bytes
+(`LENB` and its kin), whose answer depends on the language Excel runs in; and `CELL`, `INFO`, `SHEET`, `SHEETS` and
+`AREAS`, which ask about the workbook and not about Values.
+
+Refused, and asked: `CEILING` and `FLOOR` with a significance of 0; a boolean or a text in a range `GCD`, `LCM` and
+`MULTINOMIAL` read; `FACTDOUBLE(-1)`; `COMBINA` of fewer items than are chosen; `ARABIC` of numerals `ROMAN` writes in
+none of its forms; `DECIMAL` where its page says "`#NUM!` or `#VALUE!`"; `SERIESSUM` at 0; and places past 10.
+
 ## Considered options
 
 - **Observe each function first, as before.** Kept for what documentation cannot settle (the financial functions'
