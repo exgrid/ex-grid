@@ -17,7 +17,7 @@
 
   <ItemGroup>
     <PackageReference Include="xunit.v3" Version="2.0.3" />
-    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" Version="17.14.2" />
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
     <!-- The generator runs inside the compiler; the tests drive it with the compiler's own API,
          at the version the generator is built against. -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />

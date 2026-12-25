@@ -23,7 +23,7 @@
     <!-- Coverage for CI (ADR-0041), on the same Microsoft.Testing.Platform 1.6 line
          xunit.v3 2.0 runs on; the 18.x extensions move to platform 2. Inert unless
          the coverage switch is passed. -->
-    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" Version="17.14.2" />
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
     <!-- bunit 2.x carries no test-framework dependency of its own, so it composes
          with xunit.v3 on Microsoft.Testing.Platform. -->
     <PackageReference Include="bunit" Version="2.9.0" />
