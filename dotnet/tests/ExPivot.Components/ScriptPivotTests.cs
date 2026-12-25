@@ -642,6 +642,20 @@ public class ScriptPivotTests : BunitContext
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => cut.InvokeAsync(() => cut.Instance.PictureAsync(new() { Scale = 0 })));
     }
 
+    [Fact] // ADR-0888
+    public void ADR0888_the_custom_aggregations_offered_cross_as_the_data_they_are()
+    {
+        Pivot(SalesData.Bundled(), ps => ps.Add(p => p.CustomAggregations,
+        [
+            new("Average price", PivotExpression.Sum("Amount") / PivotExpression.Sum("Units")) { Fields = ["Amount"], NumberFormat = "0.00" },
+            new("Range", PivotExpression.Max() - PivotExpression.Min()),
+        ]));
+        var options = Parsed(Assert.Single(_module.Invocations["attach"]).Arguments[2]).GetProperty("options");
+        Assert.Equal(
+            """[{"name":"Average price","expression":{"divide":[{"sum":"Amount"},{"sum":"Units"}]},"fields":["Amount"],"numberFormat":"0.00"},{"name":"Range","expression":{"subtract":["max","min"]}}]""",
+            options.GetProperty("customAggregations").GetRawText());
+    }
+
     [Fact] // ADR-0887
     public async Task ADR0887_saved_reports_cross_with_their_layouts_and_what_the_user_asks_comes_back()
     {

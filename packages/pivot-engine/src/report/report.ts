@@ -3,6 +3,7 @@
 // Outline or Tabular form, each Item in its field's order; and the value at each row and column, as the
 // Value Field shows it. The C# engine's ReportBuilder, CellReader, ValueCaptions, PivotReport and PivotRowKey.
 
+import { readsOwnField } from '../aggregates/expression';
 import type { PivotCube } from '../cube/cube';
 import { cubeParts, placedMetas, type AxisNode, type CubeAxis, type CubeWindow, type ItemRef } from '../cube/cube';
 import { detailsHidingOf, everyRecord, pivotDetailsQuery, type PivotDetailsQuery, type PivotFieldItem } from '../cube/query';
@@ -46,7 +47,9 @@ export function valueCaptions(values: readonly PivotValueField[], fields: Readon
         if (captions[i] !== undefined) return;
         const meta = fields.get(value.field);
         const fieldCaption = meta === undefined ? value.field : meta.field.caption;
-        const basis = fillWord(options.word(captionId(value.aggregation)), fieldCaption);
+        const custom = value.customAggregation;
+        const basis = custom === undefined ? fillWord(options.word(captionId(value.aggregation)), fieldCaption)
+            : readsOwnField(custom.expression) ? fillWord(options.word('caption-custom'), fieldCaption, custom.name) : custom.name;
         let caption = basis;
         for (let n = 2; taken.has(foldedText(caption)) || fieldCaptions.has(foldedText(caption)); n++) caption = basis + String(n);
         taken.add(foldedText(caption));
@@ -679,8 +682,7 @@ export class ReportBuilder {
         this.#columnCollapse = layout.columns.map(p => new CollapseState(p));
         const captions = valueCaptions(layout.values, cubeParts(cube).meta, options);
         this.#values = layout.values.map((value, i) => Object.freeze({
-            source: cubeParts(cube).sources.indexOf(value.field),
-            aggregation: value.aggregation,
+            value,
             caption: elementAt(captions, i),
             showValuesAs: value.showValuesAs,
             numberFormat: value.numberFormat,

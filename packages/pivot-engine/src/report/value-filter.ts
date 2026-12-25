@@ -5,7 +5,7 @@
 // hides Items; one on a field below hides Item paths, one list a parent, which the question carries as
 // `hiddenPaths`. The C# engine's PivotValueFilters.
 
-import { cubeParts, type AxisNode, type PivotCube } from '../cube/cube';
+import { cubeParts, readValueField, type AxisNode, type PivotCube } from '../cube/cube';
 import { hiddenPathsOf, queryForLayout, withHiddenPaths, type PivotQuery, type PivotQueryField } from '../cube/query';
 import type { PivotItemKey } from '../items/item-key';
 import {
@@ -66,7 +66,10 @@ export function valueFilterQuestion(working: PivotLayout, step: ValueFilterStep,
         rows: step.axis === 'rows' ? own : across,
         columns: step.axis === 'rows' ? across : own,
         filters,
-        values: [{ field: valueField.field, aggregation: valueField.aggregation }],
+        values: [{
+            field: valueField.field, aggregation: valueField.aggregation,
+            ...(valueField.customAggregation === undefined ? {} : { customAggregation: valueField.customAggregation }),
+        }],
         ...(working.groups === undefined ? {} : { groups: working.groups }),
     });
     const paths = new Map([...own, ...across].map(each => [each.field, hiddenPathsOf(working, each.field)] as const));
@@ -80,14 +83,12 @@ export function failingPaths(working: PivotLayout, step: ValueFilterStep, cube: 
     const placement = elementAt(working[step.axis], step.level);
     const filter = placement.valueFilter;
     if (filter === undefined) throw new Error(`Internal: '${placement.field}' carries no Value Filter to judge.`);
-    const aggregation = elementAt(working.values, filter.value).aggregation;
+    const valueField = elementAt(working.values, filter.value);
     const parts = cubeParts(cube);
     const axis = step.axis === 'rows' ? parts.rows : parts.columns;
     const otherRoot = step.axis === 'rows' ? parts.columns.root : parts.rows.root;
     const figure = (node: AxisNode): number | undefined => {
-        const read = step.axis === 'rows'
-            ? parts.cells.read(node.id, otherRoot.id, 0, aggregation)
-            : parts.cells.read(otherRoot.id, node.id, 0, aggregation);
+        const read = step.axis === 'rows' ? readValueField(parts, node, otherRoot, valueField) : readValueField(parts, otherRoot, node, valueField);
         return read.kind === 'number' ? read.number : undefined;
     };
     const failing: (readonly PivotItemKey[])[] = [];

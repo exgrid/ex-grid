@@ -9,16 +9,17 @@
 
 import {
     dateFiltersEqual, pivotDateComparisons, pivotDateFilter, pivotDateOperands, setDateFilter,
-    formatPivotNumber, labelFiltersEqual, pivotTopBases, pivotValueComparisons, pivotValueFilter, setValueFilter, valueFiltersEqual, pivotAggregationNameId, pivotLabelComparisons, pivotLabelFilter, pivotAggregations, pivotCaptionId, pivotNumberFormatProblem, pivotShowValuesAsList,
-    pivotShowValuesAsNameId, pivotSort, refusalWord, setLabelFilter, setSort, setSubtotals, setValueField, sortsEqual,
-    createPivotValueField, formatPivotCount, isPivotPercentage, pivotItemKeyId, pivotTakesBaseField, pivotTakesBaseItem, valueFieldsEqual, type PivotAggregation, type PivotBaseItem, type PivotField,
+    formatPivotNumber, labelFiltersEqual, pivotTopBases, pivotValueComparisons, pivotValueFilter, setValueFilter, valueFiltersEqual, pivotAggregationNameId, pivotLabelComparisons, pivotLabelFilter, pivotCaptionId, pivotNumberFormatProblem, pivotShowValuesAsList,
+    pivotShowValuesAsNameId, pivotSort, refusalWord, setLabelFilter, setSort, setSubtotals, setValueField, sortsEqual, pivotReadsOwnField,
+    createPivotValueField, formatPivotCount, isPivotPercentage, pivotItemKeyId, pivotTakesBaseField, pivotTakesBaseItem, valueFieldsEqual, type PivotBaseItem, type PivotField,
     type PivotFieldPlacement, type PivotLabelComparison, type PivotLayout, type PivotValueComparison, type PivotValueFilter, type PivotShowValuesAs, type PivotSort, type PivotSourceFeatures, type PivotValueFieldInput,
 } from '@ex-grid/pivot-engine';
 import {
-    SlotMount, ViewListeners, type PivotChoice, type PivotChromeSlot, type PivotFieldSettingsSlotContext, type PivotFieldSettingsView, type PivotLabelFilterSlotContext,
+    SlotMount, ViewListeners, type PivotAggregationChoice, type PivotChoice, type PivotChromeSlot, type PivotFieldSettingsSlotContext, type PivotFieldSettingsView, type PivotLabelFilterSlotContext,
     type PivotLabelFilterView, type PivotPanelSlotContext, type PivotValueFilterSlotContext, type PivotValueFilterView,
     type PivotValueFieldSettingsSlotContext, type PivotValueFieldSettingsView,
 } from './chrome';
+import { SummarizeChoices, unansweredBy, type PivotOfferedAggregation, type SummarizeBy } from './custom-aggregations';
 import { heldCulture } from '@ex-grid/data';
 import { element as made } from './dom';
 import { itemListCap, itemsProblemText, type FieldItems } from './items';
@@ -787,6 +788,8 @@ export interface ValueFieldSettingsModel {
     readonly caption: string;
     readonly fields: readonly PivotField[];
     readonly features: PivotSourceFeatures;
+    /** The Custom Aggregations the Consumer offers (ADR-0888). */
+    readonly customAggregations: readonly PivotOfferedAggregation[];
     readonly locale: string;
     readonly words: PivotScreenWords;
 }
@@ -812,7 +815,9 @@ export class ValueFieldSettingsDraft implements PanelDraft<PivotValueFieldSettin
     readonly #model: ValueFieldSettingsModel;
     readonly #handlers: ValueFieldSettingsHandlers;
     readonly #baseFields: readonly PivotChoice<string>[];
+    readonly #summarize: SummarizeChoices;
     #captionTouched = false;
+    #formatTouched = false;
     // The Base Field and the Base Item the draft would take, kept while a calculation that takes none is chosen.
     #baseField: string;
     #baseItem: PivotBaseItem;
@@ -826,14 +831,9 @@ export class ValueFieldSettingsDraft implements PanelDraft<PivotValueFieldSettin
     constructor(model: ValueFieldSettingsModel, handlers: ValueFieldSettingsHandlers) {
         this.#model = model;
         this.#handlers = handlers;
-        const { layout, index, words, features } = model;
+        const { layout, index, words, features, customAggregations } = model;
         const value = elementAt(layout.values, index);
-        const aggregations = pivotAggregations.map(choice => {
-            const name = words.word(pivotAggregationNameId(choice));
-            return Object.freeze<PivotChoice<PivotAggregation>>(features.offers(choice)
-                ? { value: choice, label: name, enabled: true }
-                : { value: choice, label: name, enabled: false, reason: words.fill('aggregation-not-offered', name) });
-        });
+        this.#summarize = new SummarizeChoices(value, customAggregations, features, words);
         const showValuesAsChoices = pivotShowValuesAsList.map(choice => Object.freeze<PivotChoice<PivotShowValuesAs>>({
             value: choice, label: words.word(pivotShowValuesAsNameId(choice)), enabled: true,
         }));
@@ -847,8 +847,8 @@ export class ValueFieldSettingsDraft implements PanelDraft<PivotValueFieldSettin
         this.#view = Object.freeze({
             sourceCaption: model.fieldCaption,
             caption: model.caption,
-            aggregation: value.aggregation,
-            aggregations: Object.freeze(aggregations),
+            aggregation: this.#summarize.held,
+            aggregations: this.#summarize.choices,
             showValuesAs: value.showValuesAs,
             showValuesAsChoices: Object.freeze(showValuesAsChoices),
             ...this.#baseOf(value.showValuesAs),
@@ -868,16 +868,22 @@ export class ValueFieldSettingsDraft implements PanelDraft<PivotValueFieldSettin
         this.#change({ caption: text });
     }
 
-    setAggregation(aggregation: PivotAggregation): void {
-        if (!pivotAggregations.includes(aggregation)) throw new RangeError(`'${aggregation}' is not an Aggregation.`);
+    setAggregation(aggregation: PivotAggregationChoice): void {
+        const by = this.#summarize.of(aggregation);
         // An Aggregation the source does not answer is never chosen: it is never asked for (ADR-0066).
-        if (!this.#model.features.offers(aggregation)) {
+        const value = elementAt(this.#model.layout.values, this.#model.index);
+        if (unansweredBy(by, value.field, this.#model.features) !== undefined) {
             this.listeners.tell();
             return;
         }
-        const value = elementAt(this.#model.layout.values, this.#model.index);
+        // A number format the user has not typed is the one the Custom Aggregation is offered with, else the Value Field's.
+        const numberFormat = this.#formatTouched ? this.#view.numberFormat
+            : by.numberFormat ?? value.numberFormat ?? ''; // oxlint-disable-line ex-grid/no-stand-in-default -- no format of its own is General, which the field shows empty
         // A caption the user has not written follows the Aggregation, as Excel's Custom Name box does.
-        this.#change({ aggregation, ...(!this.#captionTouched && value.caption === undefined ? { caption: this.#defaultCaption(aggregation) } : {}) });
+        this.#change({
+            aggregation, numberFormat, sample: this.#sampleOf(this.#view.showValuesAs, numberFormat),
+            ...(!this.#captionTouched && value.caption === undefined ? { caption: this.#defaultCaption(by) } : {}),
+        });
     }
 
     setShowValuesAs(showValuesAs: PivotShowValuesAs): void {
@@ -915,17 +921,20 @@ export class ValueFieldSettingsDraft implements PanelDraft<PivotValueFieldSettin
 
     setNumberFormat(text: string): void {
         if (typeof text !== 'string') throw new TypeError('setNumberFormat is handed the number format as typed.');
+        this.#formatTouched = true;
         this.#change({ numberFormat: text, sample: this.#sampleOf(this.#view.showValuesAs, text) });
     }
 
     apply(): void {
         const { layout, index, words, features } = this.#model;
         const value = elementAt(layout.values, index);
-        const { aggregation: chosen, showValuesAs: shown } = this.#view;
+        const { showValuesAs: shown } = this.#view;
+        const chosen = this.#summarize.of(this.#view.aggregation);
+        const unanswered = unansweredBy(chosen, value.field, features);
         // A Value Field the Consumer handed in with an Aggregation the source does not answer is refused here, never
         // asked for (ADR-0066).
-        if (!features.offers(chosen)) {
-            this.#refuse(words.fill('aggregation-not-offered', words.word(pivotAggregationNameId(chosen))));
+        if (unanswered !== undefined) {
+            this.#refuse(words.fill('aggregation-not-offered', words.word(pivotAggregationNameId(unanswered))));
             return;
         }
         const trimmed = this.#view.caption.trim();
@@ -934,7 +943,8 @@ export class ValueFieldSettingsDraft implements PanelDraft<PivotValueFieldSettin
         const numberFormat = this.#view.numberFormat.trim();
         const input: PivotValueFieldInput = {
             field: value.field,
-            aggregation: chosen,
+            aggregation: chosen.aggregation,
+            ...(chosen.custom === undefined ? {} : { customAggregation: chosen.custom }),
             showValuesAs: shown,
             ...(pivotTakesBaseField(shown) ? { baseField: this.#baseField } : {}),
             ...(pivotTakesBaseItem(shown) ? { baseItem: this.#baseItem } : {}),
@@ -953,8 +963,11 @@ export class ValueFieldSettingsDraft implements PanelDraft<PivotValueFieldSettin
         this.#handlers.apply(result.layout);
     }
 
-    #defaultCaption(aggregation: PivotAggregation): string {
-        return this.#model.words.fill(pivotCaptionId(aggregation), this.#model.fieldCaption);
+    // The caption the report gives a Value Field that has none of its own, as the engine writes it.
+    #defaultCaption({ aggregation, custom }: SummarizeBy): string {
+        const { words, fieldCaption } = this.#model;
+        if (custom === undefined) return words.fill(pivotCaptionId(aggregation), fieldCaption);
+        return pivotReadsOwnField(custom.expression) ? words.fill('caption-custom', fieldCaption, custom.name) : custom.name;
     }
 
     // What the panel offers for the calculation `showValuesAs`: the Base Field where it takes one, and the Base Item
@@ -1035,7 +1048,7 @@ export function valueFieldSettingsPanel(document: Document, model: ValueFieldSet
     if (mount !== undefined) {
         return slottedPanel(document, words.word('value-field-settings'), 'field-list', 'valueFieldSettings', mount, draft, handlers.cancel, words, input => ({
             setCaption: input((text: string) => { draft.setCaption(text); }),
-            setAggregation: input((aggregation: PivotAggregation) => { draft.setAggregation(aggregation); }),
+            setAggregation: input((aggregation: PivotAggregationChoice) => { draft.setAggregation(aggregation); }),
             setShowValuesAs: input((showValuesAs: PivotShowValuesAs) => { draft.setShowValuesAs(showValuesAs); }),
             setBaseField: input((field: string) => { draft.setBaseField(field); }),
             setBaseItem: input((item: string) => { draft.setBaseItem(item); }),
@@ -1150,9 +1163,9 @@ export function valueFieldSettingsPanel(document: Document, model: ValueFieldSet
     draft.listeners.subscribe(drawn);
     caption.addEventListener('input', () => { draft.setCaption(caption.value); });
     aggregation.addEventListener('change', () => {
-        const picked = pivotAggregations.find(a => a === aggregation.value);
-        if (picked === undefined) throw new Error(`Internal: '${aggregation.value}' is not an Aggregation.`);
-        draft.setAggregation(picked);
+        const picked = view().aggregations.find(choice => choice.value === aggregation.value);
+        if (picked === undefined) throw new Error(`Internal: '${aggregation.value}' is not an Aggregation the panel offers.`);
+        draft.setAggregation(picked.value);
     });
     showAs.addEventListener('change', () => {
         const picked = pivotShowValuesAsList.find(s => s === showAs.value);

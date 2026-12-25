@@ -148,6 +148,7 @@ describe('ADR-0370: the bundled sources\' Level Aggregates are what a server is 
                         values: [
                             { field: 'Amount', aggregation: 'sum' }, { field: 'Amount', aggregation: 'max' },
                             { field: 'Amount', aggregation: 'product' }, { field: 'Amount', aggregation: 'stdDev' },
+                            { field: 'Amount', customAggregation: { name: 'Skew', expression: { subtract: ['average', 'median'] } } },
                         ],
                     });
                     const leafQuery = queryForLayout(layout, 1000);

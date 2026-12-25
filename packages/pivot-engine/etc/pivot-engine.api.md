@@ -350,6 +350,18 @@ export function pivotCube(query: PivotQuery, answer: PivotAnswer, fields: readon
 export function pivotCubeAsync(query: PivotQuery, answer: PivotAnswer, fields: readonly PivotField[], slicing?: PivotSlicing, signal?: AbortSignal): Promise<PivotCube>;
 
 // @public
+export interface PivotCustomAggregation {
+    readonly expression: PivotExpression;
+    readonly name: string;
+}
+
+// @public
+export function pivotCustomAggregation(input: PivotCustomAggregation): PivotCustomAggregation;
+
+// @public
+export function pivotCustomAggregationsEqual(a: PivotCustomAggregation | undefined, b: PivotCustomAggregation | undefined): boolean;
+
+// @public
 export type PivotDateComparison = 'equals' | 'doesNotEqual' | 'before' | 'beforeOrEqual' | 'after' | 'afterOrEqual' | 'between' | 'notBetween' | 'tomorrow' | 'today' | 'yesterday' | 'nextWeek' | 'thisWeek' | 'lastWeek' | 'nextMonth' | 'thisMonth' | 'lastMonth' | 'nextQuarter' | 'thisQuarter' | 'lastQuarter' | 'nextYear' | 'thisYear' | 'lastYear' | 'yearToDate' | 'quarter1' | 'quarter2' | 'quarter3' | 'quarter4' | 'january' | 'february' | 'march' | 'april' | 'may' | 'june' | 'july' | 'august' | 'september' | 'october' | 'november' | 'december';
 
 // @public
@@ -474,6 +486,43 @@ export interface PivotEntry {
 export const pivotErrorText = "#NUM!";
 
 // @public
+export type PivotExpression = number | PivotAggregation | PivotFieldAggregate | PivotExpressionCall;
+
+// @public
+export type PivotExpressionCall = {
+    readonly add: readonly PivotExpression[];
+} | {
+    readonly subtract: readonly [PivotExpression, PivotExpression];
+} | {
+    readonly multiply: readonly PivotExpression[];
+} | {
+    readonly divide: readonly [PivotExpression, PivotExpression];
+} | {
+    readonly power: readonly [PivotExpression, PivotExpression];
+} | {
+    readonly largest: readonly PivotExpression[];
+} | {
+    readonly smallest: readonly PivotExpression[];
+} | {
+    readonly abs: PivotExpression;
+} | {
+    readonly sqrt: PivotExpression;
+} | {
+    readonly ln: PivotExpression;
+} | {
+    readonly exp: PivotExpression;
+};
+
+// @public
+export interface PivotExpressionRead {
+    readonly aggregation: PivotAggregation;
+    readonly field: string;
+}
+
+// @public
+export function pivotExpressionReads(expression: PivotExpression, own: string): readonly PivotExpressionRead[];
+
+// @public
 export interface PivotFetchers {
     readonly aggregate: (query: PivotQuery, signal?: AbortSignal) => Promise<PivotAnswer>;
     readonly details: (query: PivotDetailsQuery, signal?: AbortSignal) => Promise<PivotDetailPage>;
@@ -497,6 +546,13 @@ export interface PivotField {
 
 // @public
 export function pivotField(input: PivotFieldInput): PivotField;
+
+// @public
+export type PivotFieldAggregate = {
+    [K in PivotAggregation]: {
+        readonly [P in K]: string;
+    };
+}[PivotAggregation];
 
 // @public
 export type PivotFieldGroup = PivotRangeGroup | PivotDateGroup;
@@ -783,7 +839,7 @@ export interface PivotLayoutInput {
 }
 
 // @public
-export const pivotLayoutJsonNewestVersion = 6;
+export const pivotLayoutJsonNewestVersion = 7;
 
 // @public
 export const pivotLayoutJsonVersion = 1;
@@ -962,6 +1018,9 @@ export interface PivotRangeGroup {
     readonly start?: number;
     readonly width: number;
 }
+
+// @public
+export function pivotReadsOwnField(expression: PivotExpression): boolean;
 
 // @public
 export interface PivotRecordField<TRecord> extends PivotField {
@@ -1458,6 +1517,7 @@ export interface PivotValueField {
     readonly baseField?: string;
     readonly baseItem?: PivotBaseItem;
     readonly caption?: string;
+    readonly customAggregation?: PivotCustomAggregation;
     readonly field: string;
     readonly numberFormat?: string;
     readonly showValuesAs: PivotShowValuesAs;
@@ -1469,6 +1529,7 @@ export interface PivotValueFieldInput {
     readonly baseField?: string;
     readonly baseItem?: PivotBaseItem;
     readonly caption?: string;
+    readonly customAggregation?: PivotCustomAggregation;
     readonly field: string;
     readonly numberFormat?: string;
     readonly showValuesAs?: PivotShowValuesAs;

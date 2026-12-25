@@ -25,6 +25,7 @@ import { operandNumber } from '../src/panels';
 import { PartElements } from '../src/parts';
 import { stylesheetStamp } from '../src/shipped-stylesheet';
 import { PivotView, type PivotFailedEvent, type PivotSelectionChangedEvent, type PivotViewOptions } from '../src/pivot-view';
+import type { PivotOfferedAggregation } from '../src/custom-aggregations';
 import type { PivotSavedReport } from '../src/saved-reports';
 import { timelinePeriods } from '../src/timeline';
 
@@ -1983,6 +1984,16 @@ function panelList(root: HTMLElement, index = 0): HTMLSelectElement | undefined 
     return panel(root).querySelectorAll<HTMLSelectElement>('.ex-pivot-select')[index];
 }
 
+/** A Custom Aggregation as a Consumer offers it (ADR-0888). */
+const perDeal = { name: 'Per deal', expression: { divide: ['sum', 'count'] }, numberFormat: '0.0' } as const;
+/** What "Summarize value field by" lists after the thirteen Aggregations. */
+const summarizeBy = (root: HTMLElement): readonly string[] => [...defined(panelList(root), 'the first list').options].map(option => `${option.disabled ? '-' : ''}${option.text}`).slice(13);
+const openSettings = (root: HTMLElement): void => {
+    entryButton(root, 'values', 0).click();
+    command(root, 'Value Field Settings…').click();
+};
+const offering = (customAggregations: unknown) => (): void => { mount({ source: local(), customAggregations: customAggregations as readonly PivotOfferedAggregation[] }); };
+
 /** Value Field Settings…' lists after the Aggregation and Show Values As, each by its label, its choice and its options. */
 function baseLists(root: HTMLElement): (readonly [string | null | undefined, string, readonly string[]])[] {
     return [...panel(root).querySelectorAll<HTMLSelectElement>('.ex-pivot-select')].slice(2)
@@ -2058,6 +2069,59 @@ describe('ExPivot\'s panels (ADR-0061)', () => {
         expect(menu(root).getAttribute('aria-label')).toBe('Options for Sum of Amount');
         await settled();
         expect(changed).toHaveLength(0);
+    });
+
+    it('ADR-0888 (PV-103): the Custom Aggregations offered on the field stand after the thirteen, and one chosen brings its caption and its number format into the layout', async () => {
+        const { root, view } = mount({ source: local(), layout: byRegion, customAggregations: [perDeal, { name: 'Another\'s', expression: 'sum', fields: ['Desk'] }] });
+        await settled();
+        openSettings(root);
+        expect(summarizeBy(root)).toEqual(['Per deal']);
+        choose(panelList(root), 'custom:Per deal');
+        const [caption, format] = [...panel(root).querySelectorAll<HTMLInputElement>('.ex-pivot-text')];
+        expect([caption?.value, format?.value]).toEqual(['Per deal of Amount', '0.0']);
+        // Back on an Aggregation, the Value Field has the format it had.
+        choose(panelList(root), 'max');
+        expect([caption?.value, format?.value]).toEqual(['Max of Amount', '']);
+        choose(panelList(root), 'custom:Per deal');
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(view.shownLayout.values).toEqual([{
+            field: 'Amount', aggregation: 'sum', customAggregation: { name: 'Per deal', expression: { divide: ['sum', 'count'] } }, showValuesAs: 'noCalculation', numberFormat: '0.0',
+        }]);
+        openSettings(root);
+        expect(panelList(root)?.value).toBe('custom:Per deal');
+        press(root, 'ex-pivot-ok');
+        expect(root.querySelector('.ex-pivot-popup')).toBeNull();
+    });
+
+    it('ADR-0888 (PV-103): one the layout carries stays chosen where the list no longer offers it, and is told from another of its name', async () => {
+        const layout = createPivotLayout({ rows: ['Region'], values: [{ field: 'Amount', customAggregation: { name: 'Per deal', expression: 'average' } }] });
+        const { root, view, update } = mountUpdated({ source: local(), layout });
+        await settled();
+        openSettings(root);
+        expect([summarizeBy(root), panelList(root)?.value]).toEqual([['Per deal'], 'held']);
+        press(root, 'ex-pivot-cancel');
+        update({ customAggregations: [perDeal] });
+        openSettings(root);
+        expect([summarizeBy(root), panelList(root)?.value]).toEqual([['Per deal', 'Per deal (as saved)'], 'held']);
+        press(root, 'ex-pivot-ok');
+        expect(view.shownLayout).toBe(layout);
+    });
+
+    it('ADR-0888, ADR-0066 (PV-104): one whose Aggregations the source does not answer is offered and never chosen, the reason said', async () => {
+        const { root } = mount({ source: server(), layout: byRegion, customAggregations: [perDeal, { name: 'Range', expression: { subtract: ['max', 'min'] } }] });
+        await settled();
+        openSettings(root);
+        expect(summarizeBy(root)).toEqual(['Per deal', '-Range']);
+        expect([...panel(root).querySelectorAll('.ex-pivot-not-offered')].at(-1)?.textContent).toBe('The source does not answer Max.');
+    });
+
+    it('ADR-0888: customAggregations handed by a script are checked where they arrive', () => {
+        expect(offering([perDeal, perDeal])).toThrow("Two Custom Aggregations are named 'Per deal'");
+        expect(offering([{ name: 'Wrong', expression: { ratio: ['sum', 'count'] } }])).toThrow('ADR-0888');
+        expect(offering([{ name: 'Wrong', expression: () => 1 }])).toThrow('ADR-0888');
+        expect(offering([{ ...perDeal, fields: 'Amount' }])).toThrow('in a list');
+        expect(offering([{ ...perDeal, numberFormat: '' }])).toThrow('has a number format that is empty');
     });
 
     it('ADR-0061: in Value Field Settings… a caption the user has not written follows the Aggregation, and OK applies them', async () => {

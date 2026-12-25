@@ -42,6 +42,7 @@
           "caption-varp": {"english": "Varp of {0}", "japanese": "分散 / {0}", "unitedKingdom": null},
           "caption-distinct-count": {"english": "Distinct Count of {0}", "japanese": "重複しない値の数 / {0}", "unitedKingdom": null},
           "caption-median": {"english": "Median of {0}", "japanese": "中央値 / {0}", "unitedKingdom": null},
+          "caption-custom": {"english": "{1} of {0}", "japanese": "{1} / {0}", "unitedKingdom": null},
           "show-no-calculation": {"english": "No Calculation", "japanese": "計算なし", "unitedKingdom": null},
           "show-percent-of-grand-total": {"english": "% of Grand Total", "japanese": "総計に対する比率", "unitedKingdom": null},
           "show-percent-of-column-total": {"english": "% of Column Total", "japanese": "列集計に対する比率", "unitedKingdom": null},
@@ -370,6 +371,11 @@
           "aggregation-not-offered": {
             "english": "The source does not answer {0}.",
             "japanese": "ソースは {0} に対応していません。",
+            "unitedKingdom": null
+          },
+          "aggregation-as-saved": {
+            "english": "{0} (as saved)",
+            "japanese": "{0} (保存時の計算)",
             "unitedKingdom": null
           },
           "source-failed": {

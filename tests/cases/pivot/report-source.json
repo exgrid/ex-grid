@@ -2044,6 +2044,7 @@
           ]
         }
       ]
-    }
+    },
+    {"name": "ADR-0153, ADR-0011: a column Item whose last record leaves as another's first arrives in its place shows the new Item's figures, in every row, though nothing else of the row moved", "data": "entries", "rows": [[1, "A", {"decimal": "10"}], [2, "A", {"decimal": "20"}]], "asks": [{"window": [0, 5], "layout": {"rows": [{"field": "Label"}], "columns": [{"field": "Amount"}], "values": [{"field": "Amount", "aggregation": "sum", "numberFormat": "0"}], "grandTotalColumn": false}}, {"apply": {"changed": [[2, "A", {"decimal": "30"}]]}}, {"window": [0, 5]}], "expect": [{"version": "v1", "sourceVersion": "s1", "rowSequence": "r1", "rowCount": 2, "headers": ["Row Labels", "10", "20"], "lines": ["i A || 10 | 20", "t Grand Total || 10 | 20"], "changeMarks": []}, {"applied": "s2"}, {"version": "v2", "sourceVersion": "s2", "rowSequence": "r1", "rowCount": 2, "headers": ["Row Labels", "10", "30"], "lines": ["i A || 10 | 30", "t Grand Total || 10 | 30"], "changeMarks": ["v2"], "changed": [[null, "v2"], [null, "v2"]]}]}
   ]
 }

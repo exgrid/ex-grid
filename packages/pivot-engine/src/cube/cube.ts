@@ -3,14 +3,15 @@
 // engine's PivotCube, AxisNode and ItemRef. The order totals are merged in is C#'s, leaf by leaf, each
 // leaf into its row's ancestors and its column's, so a double total agrees with C#'s to the last bit.
 
+import { evaluateExpression } from '../aggregates/expression';
 import { PartColumns, emptyValue, type AggregateValue } from '../aggregates/parts';
 import { fromPublicKey, itemValueOf, type ItemKey, type PivotItemKey } from '../items/item-key';
 import { metasUnder } from '../fields/grouped-fields';
 import type { FieldMeta, PivotOrderKeyValue } from '../fields/pivot-field';
 import { groupNamed, sameGroupOf, type PivotFieldGroup } from '../layout/field-group';
-import { hiddenPathsOf, samePaths, sameKeys, hidingFilters, levelQueryForLayout, levelsOfLayout, placedFields, sameLevels, type PivotQuery, type PivotQueryField } from './query';
+import { hiddenPathsOf, samePaths, sameKeys, hidingFilters, levelQueryForLayout, levelsOfLayout, placedFields, readsOf, sameLevels, type PivotQuery, type PivotQueryField } from './query';
 import { answerColumns, type PivotAnswer, type PivotAnswerAxis, type PivotRestSide } from './answer';
-import type { PivotLayout, PivotFieldPlacement } from '../layout/pivot-layout';
+import type { PivotLayout, PivotFieldPlacement, PivotValueField } from '../layout/pivot-layout';
 import { pivotAggregations, type PivotAggregation } from '../layout/pivot-enums';
 import { defined, elementAt } from '../must';
 import { inPieces, runWhole } from '../source/slicing';
@@ -223,6 +224,17 @@ export function readCell(parts: CubeParts, row: AxisNode, column: AxisNode, sour
     return parts.cells.read(row.id, column.id, source, aggregation);
 }
 
+/** A Value Field's figure at a row and a column of a cube: its Aggregation's answer, or its Custom Aggregation evaluated over
+ * the Aggregations it reads there (ADR-0888). */
+export function readValueField(parts: CubeParts, row: AxisNode, column: AxisNode, value: Pick<PivotValueField, 'field' | 'aggregation' | 'customAggregation'>): AggregateValue {
+    const read = (field: string, aggregation: PivotAggregation): AggregateValue => {
+        const source = parts.sources.indexOf(field);
+        if (source < 0) throw new Error(`Internal: the cube holds no '${field}'.`);
+        return readCell(parts, row, column, source, aggregation);
+    };
+    return value.customAggregation === undefined ? read(value.field, value.aggregation) : evaluateExpression(value.customAggregation.expression, value.field, read);
+}
+
 let partsOfCube: (cube: PivotCube) => CubeParts;
 let makeCube: (query: PivotQuery, sourceVersion: string, included: number, parts: CubeParts, values: readonly PartColumns[], levels: boolean) => PivotCube;
 let withCells: (cube: PivotCube, sourceVersion: string, included: number, rows: CubeAxis, columns: CubeAxis, cells: CubeCells) => PivotCube;
@@ -295,8 +307,10 @@ export class PivotCube {
             return false;
         }
         for (const value of layout.values) {
-            const source = this.#parts.sources.indexOf(value.field);
-            if (source < 0 || !pivotAggregations.includes(value.aggregation) || !elementAt(this.#values, source).answers(value.aggregation)) return false;
+            for (const { field, aggregation } of readsOf(value)) {
+                const source = this.#parts.sources.indexOf(field);
+                if (source < 0 || !pivotAggregations.includes(aggregation) || !elementAt(this.#values, source).answers(aggregation)) return false;
+            }
         }
         return true;
     }

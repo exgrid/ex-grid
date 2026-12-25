@@ -15,6 +15,18 @@
       "text": "The Board: 1 view in 1 row. trades, by value: 2 rows; age sums to 60; pnl sums to 15. byMonth is a pivot of 2 rows of trades: rows day by year and day by month; columns age in ranges of 10; filtered by settled by 7 days; values Sum of pnl. No view narrows another, and nothing is handed on.\nFigures, as the views show them:\n- byMonth, Sum of pnl:\n  Years (day) | day | 20-29 | 30-39 | Grand Total\n  2026 | Jan | 10 |  | 10\n  2026 | Feb |  | 5 | 5\n  2026 Total |  | 10 | 5 | 15\n  Grand Total |  | 10 | 5 | 15"
     },
     {
+      "name": "ADR-0888: a pivot of Custom Aggregations is said by their names, of the field where they read it",
+      "call": "{\"board\": {\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"amount\", \"type\": \"decimal\"}, {\"name\": \"units\", \"type\": \"integer\"}]}}, \"views\": [{\"id\": \"prices\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 7, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"amount\", \"customAggregation\": {\"name\": \"Average price\", \"expression\": {\"divide\": [{\"sum\": \"amount\"}, {\"sum\": \"units\"}]}}}, {\"field\": \"amount\", \"customAggregation\": {\"name\": \"Range\", \"expression\": {\"subtract\": [\"max\", \"min\"]}}}]}}}], \"layout\": [{\"views\": [\"prices\"]}]}, \"data\": {\"trades\": [[\"Rates\", \"100\", 10], [\"FX\", \"90\", 30]]}}",
+      "accepted": true,
+      "text": "The Board: 1 view in 1 row. trades, by value: 2 rows; amount sums to 190; units sums to 40. prices is a pivot of 2 rows of trades: rows desk; values Average price and Range of amount. No view narrows another, and nothing is handed on.\nFigures, as the views show them:\n- prices, Average price and Range of amount:\n  desk | Average price | Range of amount\n  FX | 3 | 0\n  Rates | 10 | 0\n  Grand Total | 4.75 | 10"
+    },
+    {
+      "name": "ADR-0888: an expression that cannot be read is refused by the layout's path",
+      "call": "{\"board\": {\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"amount\", \"type\": \"decimal\"}, {\"name\": \"units\", \"type\": \"integer\"}]}}, \"views\": [{\"id\": \"prices\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 7, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"amount\", \"customAggregation\": {\"name\": \"Average price\", \"expression\": {\"ratio\": [\"sum\", \"count\"]}}}, {\"field\": \"amount\", \"customAggregation\": {\"name\": \"Range\", \"expression\": {\"subtract\": [\"max\", \"min\"]}}}]}}}], \"layout\": [{\"views\": [\"prices\"]}]}, \"data\": {\"trades\": [[\"Rates\", \"100\", 10], [\"FX\", \"90\", 30]]}}",
+      "accepted": false,
+      "text": "board.views[0].pivot.layout: The pivot's layout cannot be read: A 'customAggregation' cannot be: 'ratio' is not an operation an expression knows (ADR-0888)."
+    },
+    {
       "name": "ADR-0720: no rows at all is an input of no rows, said as such",
       "call": "{\"board\": {\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"count\", \"type\": \"integer\"}, {\"name\": \"rate\", \"type\": \"double\"}, {\"name\": \"day\", \"type\": \"date\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\"}, {\"column\": \"count\"}, {\"column\": \"rate\", \"format\": \"0.000\"}, {\"column\": \"day\"}]}}], \"layout\": [{\"views\": [\"blotter\"]}]}, \"data\": {\"trades\": []}}",
       "accepted": true,

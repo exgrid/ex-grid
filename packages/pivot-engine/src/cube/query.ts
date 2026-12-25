@@ -3,9 +3,10 @@
 // A question is a serialisable value; a source answers it with the Leaf Aggregates, or refuses it. The C#
 // engine's PivotQuery, PivotQueryField and PivotQueryValue, with their checks and messages.
 
+import { expressionReads, type ExpressionRead } from '../aggregates/expression';
 import { pivotItemKey, publicKeyId, type PivotItemKey } from '../items/item-key';
 import { groupNamed, pivotFieldGroup, pivotFieldGroups, sameGroupOf, type PivotFieldGroup, type PivotFieldGroupInput } from '../layout/field-group';
-import { takenBaseField, valuesPlace, type PivotFieldPlacement, type PivotLayout } from '../layout/pivot-layout';
+import { takenBaseField, valuesPlace, type PivotFieldPlacement, type PivotLayout, type PivotValueField } from '../layout/pivot-layout';
 import { pivotAggregations, type PivotAggregation } from '../layout/pivot-enums';
 import { partExtremes, partItemTally, partNumberTally, partProduct, partSum, partVariance, partsOf } from '../aggregates/parts';
 import { elementAt } from '../must';
@@ -456,15 +457,25 @@ function askedOf(p: PivotFieldPlacement, paths: readonly (readonly PivotItemKey[
     return Object.freeze({ field: p.field, hiddenItems: p.hiddenItems, hiddenPaths: paths });
 }
 
+/** The Aggregations a Value Field is computed from: its own, or each its Custom Aggregation reads (ADR-0888). Not part of
+ * the public surface. */
+export function readsOf(value: PivotValueField): readonly ExpressionRead[] {
+    return value.customAggregation === undefined
+        ? [{ field: value.field, aggregation: value.aggregation }]
+        : expressionReads(value.customAggregation.expression, value.field);
+}
+
 /** The question a layout asks (ADR-0066): its row and column fields, the Filters that hide something, and
  * each field in Values once, with the parts of every Value Field of it. */
 export function queryForLayout(layout: PivotLayout, maxLeaves: number = defaultMaxLeaves): PivotQuery {
     const values: { field: string; parts: number }[] = [];
     for (const value of layout.values) {
-        const parts = partsOf(value.aggregation);
-        const held = values.find(asked => asked.field === value.field);
-        if (held === undefined) values.push({ field: value.field, parts });
-        else held.parts |= parts;
+        for (const { field, aggregation } of readsOf(value)) {
+            const parts = partsOf(aggregation);
+            const held = values.find(asked => asked.field === field);
+            if (held === undefined) values.push({ field, parts });
+            else held.parts |= parts;
+        }
     }
     layout.filters.forEach(placement => askedOf(placement));
     const asked = [...layout.rows, ...layout.columns, ...hidingFilters(layout.filters)];
@@ -501,7 +512,8 @@ export function levelQueryForLayout(layout: PivotLayout, maxLeaves: number = def
         if (byValue === undefined || !showsNoGroups) return undefined;
         const shown = layout.values[byValue];
         if (shown === undefined) throw new Error(`'${placement.field}' is ordered by Value Field ${byValue}, and the layout has ${layout.values.length} (ADR-0060).`);
-        if (shown.showValuesAs !== 'noCalculation') return undefined;
+        // A Custom Aggregation is computed here, from the parts the source answers, so no source orders by it (ADR-0888).
+        if (shown.showValuesAs !== 'noCalculation' || shown.customAggregation !== undefined) return undefined;
         return { value: query.values.findIndex(value => value.field === shown.field), aggregation: shown.aggregation, descending: placement.sort.direction === 'descending' };
     };
     return pivotQuery({

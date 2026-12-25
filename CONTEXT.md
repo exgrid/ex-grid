@@ -1691,6 +1691,12 @@ records, never from the totals below it
 ([ADR-0060](./docs/adr/0060-the-pivot-engine-answers-as-excels-pivottable-and-is-the-reference.md)).
 _Avoid_: function (that is a Formula's), rollup, reduce
 
+**Custom Aggregation**:
+A name and arithmetic over Aggregations of one field or several, which a Value Field carries in place of an
+Aggregation, such as Sum of Revenue divided by Sum of Units; evaluated at every cell and total over its own records'
+([ADR-0888](./docs/adr/0888-a-custom-aggregation-is-arithmetic-over-aggregations-carried-in-the-layout.md)).
+_Avoid_: calculated field (Excel's, which its user types), measure, aggregate function
+
 **Σ Values**:
 The pseudo-field that says where the Value Fields' captions stand when there are two or more — in
 Columns, where Excel puts it, or in Rows, innermost or at any place among the fields there. Above others, it

@@ -224,7 +224,7 @@ internal sealed class PivotChartMaking(PivotReportMetadata metadata, IReadOnlyLi
     // Whether a Value Field's figures for the parts of a row add up to the row's: a sum or a count, as it is or as a share of
     // one total the whole row has.
     private static bool AddsUp(PivotValueField value)
-        => value.Aggregation is PivotAggregation.Sum or PivotAggregation.Count or PivotAggregation.CountNumbers
+        => value.CustomAggregation is null && value.Aggregation is PivotAggregation.Sum or PivotAggregation.Count or PivotAggregation.CountNumbers
             && value.ShowValuesAs is PivotShowValuesAs.NoCalculation or PivotShowValuesAs.PercentOfGrandTotal or PivotShowValuesAs.PercentOfRowTotal;
 
     private List<DrawnValue> DrawnValues()

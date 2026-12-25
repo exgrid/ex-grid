@@ -70,7 +70,7 @@ internal static class PivotValueFilters
             Rows = step.Axis == PivotAxis.Rows ? own : across,
             Columns = step.Axis == PivotAxis.Rows ? across : own,
             Filters = filters,
-            Values = [new PivotValueField(valueField.Field, valueField.Aggregation)],
+            Values = [new PivotValueField(valueField.Field, valueField.Aggregation) { CustomAggregation = valueField.CustomAggregation }],
         };
         return (layout, PivotQuery.For(layout, maxLeaves));
     }
@@ -82,12 +82,12 @@ internal static class PivotValueFilters
     {
         var placement = On(working, step.Axis)[step.Level];
         var filter = placement.ValueFilter ?? throw new InvalidOperationException($"Internal: '{placement.Field}' carries no Value Filter to judge.");
-        var aggregation = working.Values[filter.Value].Aggregation;
+        var valueField = working.Values[filter.Value];
         var root = step.Axis == PivotAxis.Rows ? cube.RowRoot : cube.ColumnRoot;
         var otherRoot = step.Axis == PivotAxis.Rows ? cube.ColumnRoot : cube.RowRoot;
         double? Figure(AxisNode node)
         {
-            var read = step.Axis == PivotAxis.Rows ? cube.Read(node, otherRoot, 0, aggregation) : cube.Read(otherRoot, node, 0, aggregation);
+            var read = step.Axis == PivotAxis.Rows ? cube.Read(node, otherRoot, valueField) : cube.Read(otherRoot, node, valueField);
             return read.IsEmpty || read.IsError ? null : read.Number;
         }
         var failing = new List<IReadOnlyList<PivotItemKey>>();

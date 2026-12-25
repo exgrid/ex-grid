@@ -10,7 +10,7 @@ import {
     jsonRawText, jsonStringText, JsonTextError, readJsonText, type BoardInput, type DataShape, type EnteredColumn, type JsonValue, type Snapshot,
     type SnapshotDecimal,
 } from '@ex-grid/data';
-import { aggregationTitle, type PivotLayout } from '@ex-grid/pivot-engine';
+import { aggregationTitle, pivotReadsOwnField, type PivotLayout, type PivotValueField } from '@ex-grid/pivot-engine';
 import { CellAddress, CellRange, Culture } from '@ex-grid/sheet-engine';
 import { BoardDiff, BoardEnteredChange, BoardSheetChange, sameSorts } from './board-diff';
 import { sayFigures } from './board-figures';
@@ -594,6 +594,13 @@ function openedOn(spec: GridViewSpecReading): string {
     return filter === undefined || Object.keys(filter.columns).length === 0 ? '' : `; opened filtered on ${and(Object.keys(filter.columns).map(name => headerOf(spec, name)))}`;
 }
 
+// What a Value Field shows, as the answer says it: a Custom Aggregation by its name, of its field where it reads it (ADR-0888).
+function summarized(value: PivotValueField): string {
+    const custom = value.customAggregation;
+    if (custom === undefined) return `${aggregationTitle(value.aggregation)} of ${value.field}`;
+    return pivotReadsOwnField(custom.expression) ? `${custom.name} of ${value.field}` : custom.name;
+}
+
 // A field a pivot places, as the answer says it: a Field Group by the field it groups and how (ADR-0783).
 function placedAs(layout: PivotLayout, name: string): string {
     const group = layout.groups?.find(each => each.name === name);
@@ -621,7 +628,7 @@ function sayView(view: BoundView): string {
             if (layout.rows.length > 0) parts.push(`rows ${and(layout.rows.map(f => placedAs(layout, f.field)))}`);
             if (layout.columns.length > 0) parts.push(`columns ${and(layout.columns.map(f => placedAs(layout, f.field)))}`);
             if (layout.filters.length > 0) parts.push(`filtered by ${and(layout.filters.map(f => placedAs(layout, f.field)))}`);
-            parts.push(layout.values.length === 0 ? 'no values' : `values ${and(layout.values.map(v => `${aggregationTitle(v.aggregation)} of ${v.field}`))}`);
+            parts.push(layout.values.length === 0 ? 'no values' : `values ${and(layout.values.map(summarized))}`);
             const rows = view.snapshot === undefined ? 'a report' : count(view.snapshot.rowCount, 'row');
             return `${named} is a pivot of ${rows} of ${view.view.input}: ${parts.join('; ')}.`;
         }
@@ -1243,7 +1250,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
       "required": ["version"],
       "description": "A pivot layout, its fields named by the input's columns. Every member left out takes Excel's default.",
       "properties": {
-        "version": { "enum": [1, 2, 3, 4, 5, 6], "description": "6 with emptyCells or a showItemsWithNoData; else 5 with multipleFilters or a dateFilter; else 4 with groups; else 3 with a valuesPosition; else 2 where a field has a labelFilter or a valueFilter; else 1." },
+        "version": { "enum": [1, 2, 3, 4, 5, 6, 7], "description": "7 with a customAggregation; else 6 with emptyCells or a showItemsWithNoData; else 5 with multipleFilters or a dateFilter; else 4 with groups; else 3 with a valuesPosition; else 2 where a field has a labelFilter or a valueFilter; else 1." },
         "form": { "enum": ["compact", "outline", "tabular"], "description": "How row labels are set out; by default compact." },
         "valuesAxis": { "enum": ["columns", "rows"], "description": "Where two or more values stand; by default across the columns." },
         "valuesPosition": { "type": "integer", "minimum": 0, "description": "How many of the valuesAxis' fields the values stand under: 0 divides the whole report into one block for each value. By default all of them, so the values stand side by side under each item." },
@@ -1443,6 +1450,16 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
         "aggregation": {
           "enum": ["sum", "count", "average", "max", "min", "product", "countNumbers", "stdDev", "stdDevp", "var", "varp", "distinctCount", "median"],
           "description": "By default sum. distinctCount counts each different value once; median is the middle number."
+        },
+        "customAggregation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "expression"],
+          "description": "In place of aggregation, a ratio or other arithmetic over aggregations, computed again for every cell and total from its own rows; the layout is then version 7. A weighted average is {\"divide\":[{\"sum\":\"amount\"},{\"sum\":\"units\"}]}.",
+          "properties": {
+            "name": { "type": "string", "description": "What it is called, such as Average price; also its header unless caption says another." },
+            "expression": { "type": ["number", "string", "object"], "description": "A number; an aggregation's name, such as \"max\", of this value field's own field; {\"sum\":\"units\"}, one of a named input column; or {op:[...]}, op one of add, subtract, multiply, divide, power, largest and smallest, or {op:expression}, op one of abs, sqrt, ln and exp. At most 32 levels deep." }
+          }
         },
         "caption": { "type": "string", "description": "Its header, never a column's name; by default Excel's, such as Sum of pnl." },
         "showValuesAs": {

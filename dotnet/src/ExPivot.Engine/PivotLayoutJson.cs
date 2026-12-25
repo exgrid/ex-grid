@@ -17,9 +17,13 @@ public static class PivotLayoutJson
     public const int Version = 1;
 
     /// <summary>The newest version this reader reads, and the one this writer writes for a layout
-    /// that shows Items with no data, or says what an empty cell shows (ADR-0885): a reader of an earlier
-    /// version refuses it, where it would otherwise leave rows out.</summary>
-    public const int NewestVersion = 6;
+    /// with a Custom Aggregation (ADR-0888): a reader of an earlier version refuses it, where it would
+    /// otherwise show the sum.</summary>
+    public const int NewestVersion = 7;
+
+    // A layout that shows Items with no data, or says what an empty cell shows (ADR-0885): a reader of an
+    // earlier version would leave rows out.
+    private const int EmptyCellsVersion = 6;
 
     // A Date Filter, or a layout that lets a field carry several filters (ADR-0882): a reader of an
     // earlier version would show the report unfiltered.
@@ -40,7 +44,8 @@ public static class PivotLayoutJson
     private const int FiltersVersion = 2;
 
     private static int VersionOf(PivotLayout layout)
-        => layout.EmptyCells is not null || layout.Filters.Concat(layout.Rows).Concat(layout.Columns).Any(p => p.ShowItemsWithNoData) ? NewestVersion
+        => layout.Values.Any(value => value.CustomAggregation is not null) ? NewestVersion
+            : layout.EmptyCells is not null || layout.Filters.Concat(layout.Rows).Concat(layout.Columns).Any(p => p.ShowItemsWithNoData) ? EmptyCellsVersion
             : layout.MultipleFilters || layout.Filters.Concat(layout.Rows).Concat(layout.Columns).Any(p => p.DateFilter is not null) ? DateFiltersVersion
             : layout.Groups.Count > 0 ? GroupsVersion
             : layout.ValuesPosition is not null ? ValuesPositionVersion
@@ -77,7 +82,19 @@ public static class PivotLayoutJson
             {
                 json.WriteStartObject();
                 json.WriteString("field", value.Field);
-                json.WriteString("aggregation", Name(value.Aggregation));
+                // The Aggregation is not read beside a Custom Aggregation, and is not written as though it were.
+                if (value.CustomAggregation is { } custom)
+                {
+                    json.WriteStartObject("customAggregation");
+                    json.WriteString("name", custom.Name);
+                    json.WritePropertyName("expression");
+                    custom.Expression.Write(json);
+                    json.WriteEndObject();
+                }
+                else
+                {
+                    json.WriteString("aggregation", Name(value.Aggregation));
+                }
                 if (value.Caption is not null)
                     json.WriteString("caption", value.Caption);
                 if (value.ShowValuesAs != PivotShowValuesAs.NoCalculation)
@@ -129,9 +146,11 @@ public static class PivotLayoutJson
             throw new FormatException($"A Pivot Layout of version {number} has no 'dateFilter'.");
         if (number < DateFiltersVersion && root.TryGetProperty("multipleFilters", out _))
             throw new FormatException($"A Pivot Layout of version {number} has no 'multipleFilters'.");
-        if (number < NewestVersion && root.TryGetProperty("emptyCells", out _))
+        if (number < NewestVersion && Array(root, "values").Any(value => value.TryGetProperty("customAggregation", out _)))
+            throw new FormatException($"A Pivot Layout of version {number} has no 'customAggregation'.");
+        if (number < EmptyCellsVersion && root.TryGetProperty("emptyCells", out _))
             throw new FormatException($"A Pivot Layout of version {number} has no 'emptyCells'.");
-        if (number < NewestVersion && new[] { "filters", "rows", "columns" }.Any(area => Array(root, area).Any(p => p.TryGetProperty("showItemsWithNoData", out _))))
+        if (number < EmptyCellsVersion && new[] { "filters", "rows", "columns" }.Any(area => Array(root, area).Any(p => p.TryGetProperty("showItemsWithNoData", out _))))
             throw new FormatException($"A Pivot Layout of version {number} has no 'showItemsWithNoData'.");
         var emptyCells = OptionalString(root, "emptyCells");
         if (emptyCells?.AsSpan().IndexOfAny('\r', '\n', '\t') >= 0)
@@ -434,6 +453,7 @@ public static class PivotLayoutJson
     {
         var value = new PivotValueField(String(element, "field"), Parse(element, "aggregation", ParseAggregation, PivotAggregation.Sum))
         {
+            CustomAggregation = ReadCustomAggregation(element),
             Caption = OptionalString(element, "caption"),
             ShowValuesAs = Parse(element, "showValuesAs", ParseShowValuesAs, PivotShowValuesAs.NoCalculation),
             BaseField = OptionalString(element, "baseField"),
@@ -441,6 +461,28 @@ public static class PivotLayoutJson
             NumberFormat = OptionalString(element, "numberFormat"),
         };
         return value.BaseProblem is { } problem ? throw new FormatException(problem) : value;
+    }
+
+    // A Custom Aggregation (ADR-0888): one this reader cannot evaluate whole is refused, and says why.
+    private static PivotCustomAggregation? ReadCustomAggregation(JsonElement element)
+    {
+        if (!element.TryGetProperty("customAggregation", out var value))
+            return null;
+        if (value.ValueKind != JsonValueKind.Object)
+            throw new FormatException("'customAggregation' is an object.");
+        if (element.TryGetProperty("aggregation", out _))
+            throw new FormatException("A Value Field has an 'aggregation' or a 'customAggregation', not both.");
+        var name = String(value, "name");
+        try
+        {
+            return new PivotCustomAggregation(name, value.TryGetProperty("expression", out var expression)
+                ? PivotExpression.Read(expression)
+                : throw new FormatException("An expression is a number, the name of an Aggregation, or an object of one member (ADR-0888)."));
+        }
+        catch (Exception error) when (error is ArgumentException or FormatException)
+        {
+            throw new FormatException($"A 'customAggregation' cannot be: {error.Message}", error);
+        }
     }
 
     private static IEnumerable<JsonElement> Array(JsonElement element, string name)

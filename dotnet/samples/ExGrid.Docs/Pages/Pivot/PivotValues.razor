@@ -88,6 +88,48 @@
         <DocsExample Builtin="typeof(DistinctAndMedian)" Mud="typeof(DistinctAndMedianMud)" Files="@(["Examples/Pivot/Sales.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="Your own aggregations">
+        <p>
+            Some figures are no sum of others. The average price of a region is its revenue over its units, not the average
+            of its countries' prices, and a report that averaged them would look right and be wrong. A <strong>Custom
+            Aggregation</strong> says such a figure as arithmetic over Aggregations: <em>Average price</em> is Sum of Revenue
+            divided by Sum of Units. Every cell, subtotal and grand total computes it from its own records.
+        </p>
+        <ul>
+            <li>
+                <code>CustomAggregations</code> (<code>customAggregations</code> in TypeScript) lists those your users may
+                choose, after Excel's own in Value Field Settings. Each may name the fields it is offered on, and the number
+                format it brings.
+            </li>
+            <li>
+                An expression reads any Aggregation, of a field you name (<code>PivotExpression.Sum("Units")</code>) or of
+                the Value Field's own (<code>PivotExpression.Max()</code>), and has <code>+ - * /</code>, numbers,
+                <code>Power</code>, <code>Largest</code>, <code>Smallest</code>, <code>Abs</code>, <code>Sqrt</code>,
+                <code>Ln</code> and <code>Exp</code>.
+            </li>
+            <li>
+                It is data and not a function. The layout carries it whole, so a saved report keeps its figures, a server
+                computes the same ones without your code, and an AI writes one through <code>draw_board</code>. A report
+                saved before you changed the list shows what it was saved with.
+            </li>
+            <li>
+                A cell with no value at all is empty. In a cell with some, a missing one counts as 0, as a blank cell does
+                in an Excel formula. Dividing by 0 is <code>#DIV/0!</code>, and what has no answer, such as the square root
+                of a negative number, is <code>#NUM!</code>.
+            </li>
+            <li>
+                What is computed of each record first, such as price times units where the data has no revenue, is a field
+                you declare on the source. A percentile cannot be said this way, except the
+                <a href="expivot/values#distinct-count-and-median">Median</a>.
+            </li>
+        </ul>
+        <p>
+            In the Example, open the arrow of <em>Sum of Revenue</em> in Values, choose <em>Value Field Settings…</em>, and
+            pick <em>Margin</em> under <em>Summarize value field by</em>.
+        </p>
+        <DocsExample Builtin="typeof(CustomAggregations)" Mud="typeof(CustomAggregationsMud)" Files="@(["Examples/Pivot/Sales.cs"])" />
+    </DocsSection>
+
     <DocsSection Title="Where the values stand">
         <p>
             With two or more Value Fields, <strong>Σ Values</strong> is an entry of Columns, below the fields there:

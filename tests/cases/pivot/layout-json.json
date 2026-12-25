@@ -14,10 +14,10 @@
     },
     {
       "name": "ADR-0059: a document of another version is refused, never half-read",
-      "read": "{\"version\":7}",
+      "read": "{\"version\":8}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 7 cannot be read; this reader reads versions 1 to 6."
+        "saying": "A Pivot Layout of version 8 cannot be read; this reader reads versions 1 to 7."
       }
     },
     {
@@ -30,7 +30,7 @@
       "read": "{\"version\":1.0}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 1.0 cannot be read; this reader reads versions 1 to 6."
+        "saying": "A Pivot Layout of version 1.0 cannot be read; this reader reads versions 1 to 7."
       }
     },
     {
@@ -38,7 +38,7 @@
       "read": "{\"version\":1e0}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 1e0 cannot be read; this reader reads versions 1 to 6."
+        "saying": "A Pivot Layout of version 1e0 cannot be read; this reader reads versions 1 to 7."
       }
     },
     {
@@ -46,7 +46,7 @@
       "read": "{\"version\":-0}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version -0 cannot be read; this reader reads versions 1 to 6."
+        "saying": "A Pivot Layout of version -0 cannot be read; this reader reads versions 1 to 7."
       }
     },
     {
@@ -54,15 +54,15 @@
       "read": "{\"version\":12345678901234567890}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 12345678901234567890 cannot be read; this reader reads versions 1 to 6."
+        "saying": "A Pivot Layout of version 12345678901234567890 cannot be read; this reader reads versions 1 to 7."
       }
     },
     {
-      "name": "ADR-0059: a number is read from its spelling, as an integer or not at all: {\"version\":1,\"version\":7}",
-      "read": "{\"version\":1,\"version\":7}",
+      "name": "ADR-0059: a number is read from its spelling, as an integer or not at all: {\"version\":1,\"version\":8}",
+      "read": "{\"version\":1,\"version\":8}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 7 cannot be read; this reader reads versions 1 to 6."
+        "saying": "A Pivot Layout of version 8 cannot be read; this reader reads versions 1 to 7."
       }
     },
     {
@@ -172,10 +172,10 @@
     },
     {
       "name": "ADR-0783: version 6 is refused",
-      "read": "{\"version\":7}",
+      "read": "{\"version\":8}",
       "expect": {
         "refusal": "version",
-        "saying": "A Pivot Layout of version 7 cannot be read; this reader reads versions 1 to 6."
+        "saying": "A Pivot Layout of version 8 cannot be read; this reader reads versions 1 to 7."
       }
     },
     {
@@ -296,6 +296,20 @@
     {"name": "ADR-0885: a version that says nothing of empty cells refuses a document that does", "read": "{\"version\":5,\"emptyCells\":\"0\"}", "expect": {"refusal": "format", "saying": "A Pivot Layout of version 5 has no 'emptyCells'."}},
     {"name": "ADR-0885: a version that shows no Items with no data refuses a document that does", "read": "{\"version\":5,\"rows\":[{\"field\":\"Region\",\"showItemsWithNoData\":true}]}", "expect": {"refusal": "format", "saying": "A Pivot Layout of version 5 has no 'showItemsWithNoData'."}},
     {"name": "ADR-0885: what an empty cell shows is one line", "read": "{\"version\":6,\"emptyCells\":\"a\\nb\"}", "expect": {"refusal": "format", "saying": "'emptyCells' is one line of text, without a tab."}},
-    {"name": "ADR-0885: what an empty cell shows is text", "read": "{\"version\":6,\"emptyCells\":0}", "expect": {"refusal": "format", "saying": "'emptyCells' is a string."}}
+    {"name": "ADR-0885: what an empty cell shows is text", "read": "{\"version\":6,\"emptyCells\":0}", "expect": {"refusal": "format", "saying": "'emptyCells' is a string."}},
+    {"name": "ADR-0888 (PV-101): a Custom Aggregation is written whole, in the Aggregation's place, as version 7, and read back", "read": "{\"version\":7,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"Amount\",\"customAggregation\":{\"name\":\"All of it\",\"expression\":{\"largest\":[{\"divide\":[{\"sum\":\"Amount\"},{\"count\":\"Quantity\"}]},{\"power\":[\"max\",2]},{\"add\":[1.5,{\"abs\":\"min\"},{\"sqrt\":\"var\"}]},{\"multiply\":[{\"ln\":\"sum\"},{\"exp\":-1},{\"smallest\":[\"stdDevp\",{\"median\":\"Quantity\"}]},{\"subtract\":[\"distinctCount\",3]}]}]}},\"caption\":\"Mine\",\"numberFormat\":\"0.0\"}]}", "expect": "{\"version\":7,\"form\":\"compact\",\"valuesAxis\":\"columns\",\"subtotalsAtTop\":true,\"grandTotalRow\":true,\"grandTotalColumn\":true,\"repeatItemLabels\":false,\"filters\":[],\"rows\":[],\"columns\":[],\"values\":[{\"field\":\"Amount\",\"customAggregation\":{\"name\":\"All of it\",\"expression\":{\"largest\":[{\"divide\":[{\"sum\":\"Amount\"},{\"count\":\"Quantity\"}]},{\"power\":[\"max\",2]},{\"add\":[1.5,{\"abs\":\"min\"},{\"sqrt\":\"var\"}]},{\"multiply\":[{\"ln\":\"sum\"},{\"exp\":-1},{\"smallest\":[\"stdDevp\",{\"median\":\"Quantity\"}]},{\"subtract\":[\"distinctCount\",3]}]}]}},\"caption\":\"Mine\",\"numberFormat\":\"0.0\"}]}"},
+    {"name": "ADR-0888: a Value Field has an Aggregation or a Custom Aggregation", "read": "{\"version\":7,\"values\":[{\"field\":\"A\",\"aggregation\":\"sum\",\"customAggregation\":{\"name\":\"X\",\"expression\":\"max\"}}]}", "expect": {"refusal": "format", "saying": "A Value Field has an 'aggregation' or a 'customAggregation', not both."}},
+    {"name": "ADR-0888: a Custom Aggregation is an object", "read": "{\"version\":7,\"values\":[{\"field\":\"A\",\"customAggregation\":\"max\"}]}", "expect": {"refusal": "format", "saying": "'customAggregation' is an object."}},
+    {"name": "ADR-0888: a Custom Aggregation has a name", "read": "{\"version\":7,\"values\":[{\"field\":\"A\",\"customAggregation\":{\"name\":\" \",\"expression\":\"max\"}}]}", "expect": {"refusal": "format", "saying": "A 'customAggregation' cannot be: A Custom Aggregation has a name, on one line (ADR-0888)."}},
+    {"name": "ADR-0888: a Custom Aggregation has an expression", "read": "{\"version\":7,\"values\":[{\"field\":\"A\",\"customAggregation\":{\"name\":\"X\"}}]}", "expect": {"refusal": "format", "saying": "A 'customAggregation' cannot be: An expression is a number, the name of an Aggregation, or an object of one member (ADR-0888)."}},
+    {"name": "ADR-0888: an Aggregation the reader does not know is refused", "read": "{\"version\":7,\"values\":[{\"field\":\"A\",\"customAggregation\":{\"name\":\"X\",\"expression\":\"mode\"}}]}", "expect": {"refusal": "format", "saying": "A 'customAggregation' cannot be: 'mode' is not an Aggregation an expression can read (ADR-0888)."}},
+    {"name": "ADR-0888: an operation the reader does not know is refused", "read": "{\"version\":7,\"values\":[{\"field\":\"A\",\"customAggregation\":{\"name\":\"X\",\"expression\":{\"round\":[\"sum\",2]}}}]}", "expect": {"refusal": "format", "saying": "A 'customAggregation' cannot be: 'round' is not an operation an expression knows (ADR-0888)."}},
+    {"name": "ADR-0888: an expression's object has one member", "read": "{\"version\":7,\"values\":[{\"field\":\"A\",\"customAggregation\":{\"name\":\"X\",\"expression\":{\"sum\":\"A\",\"max\":\"A\"}}}]}", "expect": {"refusal": "format", "saying": "A 'customAggregation' cannot be: An expression's object has one member, not 2 (ADR-0888)."}},
+    {"name": "ADR-0888: a division takes two operands", "read": "{\"version\":7,\"values\":[{\"field\":\"A\",\"customAggregation\":{\"name\":\"X\",\"expression\":{\"divide\":[\"sum\",\"count\",\"max\"]}}}]}", "expect": {"refusal": "format", "saying": "A 'customAggregation' cannot be: An expression's 'divide' takes two operands (ADR-0888)."}},
+    {"name": "ADR-0888: an addition takes two operands or more", "read": "{\"version\":7,\"values\":[{\"field\":\"A\",\"customAggregation\":{\"name\":\"X\",\"expression\":{\"add\":[\"sum\"]}}}]}", "expect": {"refusal": "format", "saying": "A 'customAggregation' cannot be: An expression's 'add' takes two operands or more (ADR-0888)."}},
+    {"name": "ADR-0888: an Aggregation of a field names it", "read": "{\"version\":7,\"values\":[{\"field\":\"A\",\"customAggregation\":{\"name\":\"X\",\"expression\":{\"sum\":[\"A\",\"B\"]}}}]}", "expect": {"refusal": "format", "saying": "A 'customAggregation' cannot be: An expression's 'sum' names the field it is of (ADR-0888)."}},
+    {"name": "ADR-0888: an expression that reads no field is refused", "read": "{\"version\":7,\"values\":[{\"field\":\"A\",\"customAggregation\":{\"name\":\"X\",\"expression\":{\"add\":[1,2]}}}]}", "expect": {"refusal": "format", "saying": "A 'customAggregation' cannot be: The Custom Aggregation 'X' reads no Aggregation of any field (ADR-0888)."}},
+    {"name": "ADR-0888: an expression nests 32 deep at most", "read": "{\"version\":7,\"values\":[{\"field\":\"A\",\"customAggregation\":{\"name\":\"X\",\"expression\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":{\"abs\":\"sum\"}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}]}", "expect": {"refusal": "format", "saying": "A 'customAggregation' cannot be: An expression nests 32 deep at most (ADR-0888)."}},
+    {"name": "ADR-0888: a version that knows no Custom Aggregation refuses a document that has one", "read": "{\"version\":6,\"values\":[{\"field\":\"A\",\"customAggregation\":{\"name\":\"X\",\"expression\":\"max\"}}]}", "expect": {"refusal": "format", "saying": "A Pivot Layout of version 6 has no 'customAggregation'."}}
   ]
 }

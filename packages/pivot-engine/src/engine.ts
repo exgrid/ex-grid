@@ -2,6 +2,7 @@
 // builds from them the row and column trees and every total, and lays them out into a Pivot Report. Pure,
 // with no UI. The C# engine's PivotEngine.
 
+import { expressionReads } from './aggregates/expression';
 import type { Snapshot } from '@ex-grid/data';
 import { PivotRefusals, type PivotAnswer } from './cube/answer';
 import { groupedField, groupedMeta, metasUnder } from './fields/grouped-fields';
@@ -110,6 +111,11 @@ export function validateLayout(layout: PivotLayout, declared: ReadonlyMap<string
         }
         if (!pivotAggregations.includes(value.aggregation)) {
             throw new Error(`The Value Field of '${value.field}' has an unknown Aggregation (${value.aggregation}).`);
+        }
+        for (const { field } of value.customAggregation === undefined ? [] : expressionReads(value.customAggregation.expression, value.field)) {
+            if (!declared.has(field)) {
+                throw new Error(`The Custom Aggregation '${value.customAggregation?.name}' of '${value.field}' reads '${field}', and no Pivot Field of that name is declared (ADR-0888).`);
+            }
         }
         if (!pivotShowValuesAsList.includes(value.showValuesAs)) {
             throw new Error(`The Value Field of '${value.field}' has an unknown Show Values As (${value.showValuesAs}).`);

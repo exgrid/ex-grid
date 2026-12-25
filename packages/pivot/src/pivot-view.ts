@@ -53,6 +53,7 @@ import { boxAway, checkedName, keyboardIsThePivots, PartElements, pivotContains,
 import { cellItems, ReportColumns, reportMatch, reportRowKind, reportRows, ReportToggles, type PivotCellItems, type ReportColumnSet } from './report-grid';
 import type { ReportFindGivenUp } from './report-find';
 import { captionOfRemove, removeNamedFieldId, reportMenuCommands, valueFieldAt } from './report-menu';
+import { checkedCustomAggregations, type PivotOfferedAggregation } from './custom-aggregations';
 import { checkedSavedReports, saveReportPanel, type PivotDeleteReportEvent, type PivotSavedReport } from './saved-reports';
 import { valuesPlaceOn } from './values-place';
 import { layoutChoiceId, PivotScreenWords } from './words';
@@ -112,6 +113,9 @@ export interface PivotViewOptions {
     /** Raised with the layout the report shows after each change the user made, once it is answered: never
      * for one a newer move superseded, nor for one refused. */
     readonly onLayoutChanged?: (event: PivotLayoutChangedEvent) => void;
+    /** The Custom Aggregations Value Field Settings… offers after Excel's own (ADR-0888), in the order given, no two of one
+     * name. One the user chooses goes into the layout whole; a layout needs none of them listed to be shown. */
+    readonly customAggregations?: readonly PivotOfferedAggregation[];
     /** The Saved Reports the Pivot Toolbar's Reports ▾ lists (ADR-0887), the Consumer's to keep: in the order given, no two
      * of one name. An empty list has the button too; left out, there is none. */
     readonly savedReports?: readonly PivotSavedReport[];
@@ -539,6 +543,7 @@ function checkedOptions(options: PivotViewOptions): PivotViewOptions {
     if (detailsView !== undefined && detailsView !== 'tab' && detailsView !== 'dialog') {
         throw new TypeError(`detailsView is 'tab' or 'dialog', not ${JSON.stringify(detailsView)}.`);
     }
+    checkedCustomAggregations(given['customAggregations']);
     checkedSavedReports(given['savedReports']);
     checkedPivotChrome(given['chrome']);
     const locale = given['locale'];
@@ -2667,6 +2672,7 @@ export class PivotView {
                     caption: elementAt(captions, entry.index),
                     fields,
                     features: this.#options.source.features,
+                    customAggregations: this.#options.customAggregations ?? [], // oxlint-disable-line ex-grid/no-stand-in-default -- none offered is an empty list
                     locale: this.#locale,
                     words,
                 }, { ...handlers, items: field => this.#itemsOf(field) }, this.#chrome?.valueFieldSettings);

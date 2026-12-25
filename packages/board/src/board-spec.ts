@@ -6,7 +6,7 @@ import {
     BoardInput, BoardRefusedError, JsonNumber, JsonTextError, isJsonArray, isJsonObject, jsonMember, jsonMemberNames, jsonRawText,
     readJsonText, shapeColumn, type DataShape, type JsonObject, type JsonValue,
 } from '@ex-grid/data';
-import { isPivotTimeline, pivotFoldedText, pivotTakesBaseField, PivotFormatError, PivotVersionError, readPivotLayoutJson, type PivotLayout } from '@ex-grid/pivot-engine';
+import { isPivotTimeline, pivotExpressionReads, pivotFoldedText, pivotTakesBaseField, PivotFormatError, PivotVersionError, readPivotLayoutJson, type PivotLayout } from '@ex-grid/pivot-engine';
 import { readChartView } from './chart-view';
 import { figureInputs, readFigureSpec, type FigureSpecReading } from './figure-spec';
 import { readGridViewSpec, type GridViewSpecReading } from './grid-view-spec';
@@ -544,7 +544,14 @@ function readPivot(id: string, title: string, spec: JsonValue, path: string, sha
     }
     checkLayout(layout, input, `${path}.layout`);
     // Written by whoever wrote the Board: a user who drops a ratio on Values sees `Sum of margin`, said for what it is (ADR-0802).
-    for (const { field, aggregation } of layout.values) {
+    const reads = layout.values.flatMap(({ field, aggregation, customAggregation }, i) => {
+        if (customAggregation === undefined) return [{ field, aggregation }];
+        return pivotExpressionReads(customAggregation.expression, field).map(read => {
+            if (shapeColumn(input, read.field) !== undefined) return read;
+            throw new BoardRefusedError(`${path}.layout.values[${String(i)}].customAggregation`, `The custom aggregation '${customAggregation.name}' reads '${read.field}', which input '${data}' does not declare.`);
+        });
+    });
+    for (const { field, aggregation } of reads) {
         const computed = shapeColumn(input, field)?.computed;
         if (aggregation === 'sum' && computed?.isRatio === true) {
             throw new BoardRefusedError(`${path}.layout`, `The pivot sums '${field}', which divides by ${quoted(computed.dividesBy)}, and a sum of ratios is no figure; `

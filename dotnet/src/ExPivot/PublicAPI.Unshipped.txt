@@ -137,6 +137,8 @@ ExPivot.Chrome.PivotValueFieldSettingsView.BaseField.get -> ExPivot.Chrome.Pivot
 ExPivot.Chrome.PivotValueFieldSettingsView.BaseField.init -> void
 ExPivot.Chrome.PivotValueFieldSettingsView.BaseItem.get -> ExPivot.Chrome.PivotBaseChoiceView?
 ExPivot.Chrome.PivotValueFieldSettingsView.BaseItem.init -> void
+ExPivot.Components.ExPivot.CustomAggregations.get -> System.Collections.Generic.IReadOnlyList<ExPivot.PivotOfferedAggregation!>?
+ExPivot.Components.ExPivot.CustomAggregations.set -> void
 ExPivot.Components.ExPivot.FieldListPlace.get -> ExPivot.Components.PivotFieldListPlace?
 ExPivot.Components.ExPivot.FieldListPlace.set -> void
 ExPivot.Components.ExPivot.OnDeleteReport.get -> Microsoft.AspNetCore.Components.EventCallback<string!>
@@ -166,6 +168,19 @@ ExPivot.Components.PivotPictureOptions.Scale.get -> double?
 ExPivot.Components.PivotPictureOptions.Scale.init -> void
 ExPivot.Components.PivotPictureOptions.Title.get -> string?
 ExPivot.Components.PivotPictureOptions.Title.init -> void
+ExPivot.PivotOfferedAggregation
+ExPivot.PivotOfferedAggregation.<Clone>$() -> ExPivot.PivotOfferedAggregation!
+ExPivot.PivotOfferedAggregation.Deconstruct(out string! Name, out ExPivot.Engine.PivotExpression! Expression) -> void
+ExPivot.PivotOfferedAggregation.Equals(ExPivot.PivotOfferedAggregation? other) -> bool
+ExPivot.PivotOfferedAggregation.Expression.get -> ExPivot.Engine.PivotExpression!
+ExPivot.PivotOfferedAggregation.Expression.init -> void
+ExPivot.PivotOfferedAggregation.Fields.get -> System.Collections.Generic.IReadOnlyList<string!>?
+ExPivot.PivotOfferedAggregation.Fields.init -> void
+ExPivot.PivotOfferedAggregation.Name.get -> string!
+ExPivot.PivotOfferedAggregation.Name.init -> void
+ExPivot.PivotOfferedAggregation.NumberFormat.get -> string?
+ExPivot.PivotOfferedAggregation.NumberFormat.init -> void
+ExPivot.PivotOfferedAggregation.PivotOfferedAggregation(string! Name, ExPivot.Engine.PivotExpression! Expression) -> void
 ExPivot.PivotSavedReport
 ExPivot.PivotSavedReport.<Clone>$() -> ExPivot.PivotSavedReport!
 ExPivot.PivotSavedReport.Deconstruct(out string! Name, out ExPivot.Engine.PivotLayout! Layout) -> void
@@ -193,6 +208,9 @@ override ExPivot.Chrome.PivotSaveReportView.ToString() -> string!
 override ExPivot.Components.PivotPictureOptions.Equals(object? obj) -> bool
 override ExPivot.Components.PivotPictureOptions.GetHashCode() -> int
 override ExPivot.Components.PivotPictureOptions.ToString() -> string!
+override ExPivot.PivotOfferedAggregation.Equals(object? obj) -> bool
+override ExPivot.PivotOfferedAggregation.GetHashCode() -> int
+override ExPivot.PivotOfferedAggregation.ToString() -> string!
 override ExPivot.PivotSavedReport.Equals(object? obj) -> bool
 override ExPivot.PivotSavedReport.GetHashCode() -> int
 override ExPivot.PivotSavedReport.ToString() -> string!
@@ -208,5 +226,7 @@ static ExPivot.Chrome.PivotSaveReportView.operator !=(ExPivot.Chrome.PivotSaveRe
 static ExPivot.Chrome.PivotSaveReportView.operator ==(ExPivot.Chrome.PivotSaveReportView? left, ExPivot.Chrome.PivotSaveReportView? right) -> bool
 static ExPivot.Components.PivotPictureOptions.operator !=(ExPivot.Components.PivotPictureOptions? left, ExPivot.Components.PivotPictureOptions? right) -> bool
 static ExPivot.Components.PivotPictureOptions.operator ==(ExPivot.Components.PivotPictureOptions? left, ExPivot.Components.PivotPictureOptions? right) -> bool
+static ExPivot.PivotOfferedAggregation.operator !=(ExPivot.PivotOfferedAggregation? left, ExPivot.PivotOfferedAggregation? right) -> bool
+static ExPivot.PivotOfferedAggregation.operator ==(ExPivot.PivotOfferedAggregation? left, ExPivot.PivotOfferedAggregation? right) -> bool
 static ExPivot.PivotSavedReport.operator !=(ExPivot.PivotSavedReport? left, ExPivot.PivotSavedReport? right) -> bool
 static ExPivot.PivotSavedReport.operator ==(ExPivot.PivotSavedReport? left, ExPivot.PivotSavedReport? right) -> bool

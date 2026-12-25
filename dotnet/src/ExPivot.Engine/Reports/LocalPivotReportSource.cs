@@ -362,6 +362,11 @@ public sealed class LocalPivotReportSource : PivotReportSource
                 changed[c] ??= keepMarks ? prior.ChangedIn[oldColumn] : null;
                 same &= oldColumn == c && prior.Values[oldColumn] == values[c] && prior.ChangedIn[oldColumn] == changed[c];
             }
+            else
+            {
+                // A column the prior Window did not have, which may stand where one now gone stood.
+                same = false;
+            }
         }
         if (same) return prior!;
         return new(row.Key, row.Role, row.ValueField, row.CarriesValues, row.Labels, values,

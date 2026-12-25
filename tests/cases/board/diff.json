@@ -279,10 +279,10 @@
     },
     {
       "name": "ADR-0340 Q7: a pivot's layout of another version is refused by its path",
-      "read": "{\"version\": 1, \"views\": {\"byDesk\": {\"pivot\": {\"layout\": {\"version\": 7}}}}}",
+      "read": "{\"version\": 1, \"views\": {\"byDesk\": {\"pivot\": {\"layout\": {\"version\": 8}}}}}",
       "refused": {
         "path": "views.byDesk.pivot.layout",
-        "message": "The pivot's layout cannot be read: A Pivot Layout of version 7 cannot be read; this reader reads versions 1 to 6."
+        "message": "The pivot's layout cannot be read: A Pivot Layout of version 8 cannot be read; this reader reads versions 1 to 7."
       }
     },
     {

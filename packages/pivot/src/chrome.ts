@@ -334,16 +334,21 @@ export interface PivotChoice<T> {
     readonly reason?: string;
 }
 
+/** A choice of "Summarize value field by": an Aggregation by its name, a Custom Aggregation the Consumer offers as
+ * `custom:` and its name, or `held`, the one the Value Field carries that the Consumer no longer offers (ADR-0888). */
+export type PivotAggregationChoice = PivotAggregation | `custom:${string}` | 'held';
+
 /** What Value Field Settings… shows now (ADR-0061): a new object at each change, and the same one otherwise. */
 export interface PivotValueFieldSettingsView {
     /** The Pivot Field's caption, the Source Name. */
     readonly sourceCaption: string;
     /** The draft's caption, as its field shows it: one the user has not written follows the Aggregation. */
     readonly caption: string;
-    /** The draft's Aggregation. */
-    readonly aggregation: PivotAggregation;
-    /** Every Aggregation, with its name and whether the source answers it. */
-    readonly aggregations: readonly PivotChoice<PivotAggregation>[];
+    /** The draft's Aggregation, as its choice's value. */
+    readonly aggregation: PivotAggregationChoice;
+    /** Every Aggregation, then the Custom Aggregations offered on the field (ADR-0888), each with its name and whether the
+     * source answers it. */
+    readonly aggregations: readonly PivotChoice<PivotAggregationChoice>[];
     /** The draft's Show Values As. */
     readonly showValuesAs: PivotShowValuesAs;
     /** Every Show Values As, with its name. */
@@ -377,8 +382,8 @@ export interface PivotValueFieldSettingsSlotContext extends PivotPanelSlotContex
     readonly view: () => PivotValueFieldSettingsView;
     /** The caption as typed. */
     readonly setCaption: (text: string) => void;
-    /** Sets the draft's Aggregation: one the source does not answer is never chosen. */
-    readonly setAggregation: (aggregation: PivotAggregation) => void;
+    /** Sets the draft's Aggregation, by a choice's value: one the source does not answer is never chosen. */
+    readonly setAggregation: (aggregation: PivotAggregationChoice) => void;
     /** Sets the draft's Show Values As. */
     readonly setShowValuesAs: (showValuesAs: PivotShowValuesAs) => void;
     /** Sets the draft's Base Field, by a choice's value (ADR-0780). */
