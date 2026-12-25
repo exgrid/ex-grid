@@ -24,14 +24,14 @@ import { markedRows, wholeRowRuns } from '../selection/heading-marks';
 export type SelectionPainterHost<Row> = Pick<GridHost<Row>,
     'bands' | 'buttons' | 'colouring' | 'columnNames' | 'copies' | 'extent' | 'fillHandle' | 'geometry' | 'hover'
     | 'openEdit' | 'options' | 'placement' | 'point' | 'pointed' | 'readableEdge' | 'referenceDrag'
-    | 'referenceOutlines' | 'root' | 'rowHeadingStyle' | 'rowHeightsNow' | 'rowPanelHeightsNow' | 'scrollLeftPx'
+    | 'referenceOutlines' | 'root' | 'rowHeadings' | 'rowHeightsNow' | 'rowPanelHeightsNow' | 'scrollLeftPx'
     | 'scrollTopPx' | 'selection' | 'state' | 'styles' | 'totalRows' | 'touch' | 'visible'>;
 
 /** Where the fill handle stands: the range it fills from and the corner it is drawn at (ADR-0050, item 5). */
 type FillHandleAt = { readonly range: SelectionRange; readonly corner: FillHandleCorner };
 
 /** The rows the Heading Mark marks over the Row Headings, and the Selection and extent they were made for. */
-interface RowHeadingMarks {
+export interface RowHeadingMarks {
     readonly selection: Selection;
     readonly extent: GridExtent;
     readonly rows: readonly RowRange[];
@@ -281,7 +281,7 @@ export class SelectionPainter<Row> {
     // The rows the Heading Mark marks, made once per Selection and extent, or none while no Row Headings stand
     // (ADR-0008, 2026-10-13).
     headingMarks(): RowHeadingMarks | undefined {
-        if (this.#grid.rowHeadingStyle === undefined) return undefined;
+        if (this.#grid.rowHeadings.style === undefined) return undefined;
         const { selection, extent } = this.#grid;
         let marks = this.#marks;
         if (marks === undefined || marks.selection !== selection

@@ -7,6 +7,7 @@ import type { GridPasteIntent } from '../clipboard/paste-intent';
 import type { ColumnRange } from '../columns/column-geometry';
 import type { EditDiscardReason, EditVerdict } from '../cells/edit-intent';
 import type { HeldInput, PendingCommit, GridTurn } from './pending-commit';
+import type { CellAppearance } from '../cells/cell-appearance';
 import type { CellPosition, GridExtent } from '../selection/cell';
 import type { HeldSelection } from '../selection/held';
 import type { SelectionRange } from '../selection/range';
@@ -20,10 +21,11 @@ import type { ViewportGeometry } from '../viewport/viewport-geometry';
 import type { BrowserReports } from './browser-reports';
 import type { ColumnStyles } from './column-styles';
 import type { CellWidths } from './cell-widths';
+import type { RowFitting } from './row-fitting';
 import type { RowPanelSlots } from './row-panel-slots';
 import type { CellBoxPx, VisualRect } from './menu-popover';
 import type { GridMarks } from './grid-marks';
-import type { ResolvedColumn } from './grid-column';
+import type { GridColumn, ResolvedColumn } from './grid-column';
 import type { FormulaBar } from './formula-bar';
 import type { RowAppearances } from '../paint/row-appearances';
 import type { EntryContext } from './column-editor';
@@ -31,6 +33,7 @@ import type { ReferenceOutlines } from './reference-outlines';
 import type { ReferenceColouring } from '../cells/reference-colouring';
 import type { TakenOptions } from './taken-options';
 import type { HeaderBand } from './header-band';
+import type { FindAndReplace } from './find-and-replace';
 import type { UserWrite } from './user-writes';
 import type { OpenEdit, ClientPoint } from './open-edit';
 import type { OutsidePointing } from './outside-pointing';
@@ -60,9 +63,14 @@ import type { RowBands } from './row-bands';
 import type { HoverBand } from './hover-band';
 import type { Reveals } from './reveals';
 import type { EditorPlace } from './editor-place';
+import type { TemplateCells } from './template-cells';
+import type { RowPanelKeyboard } from './row-panel-keyboard';
+import type { SelectionPainter } from './selection-painter';
+import type { HighlightTimer } from './highlight-timer';
+import type { RowHeadings } from './row-headings';
+import type { CellPainter } from './cell-painter';
 import type { WordedRefusal } from './grid-refusal';
 import type { GridFillIntent } from '../selection/fill-intent';
-import type { SelectionPainter } from './selection-painter';
 
 /** What a commit under way says of itself as it is placed (ADR-0380 section 3). */
 export type PendingDetails<Row> =
@@ -184,27 +192,39 @@ export interface GridHost<Row> {
     rowNumbered(index: number): string;
     /** What the Row Heading at a position says; none where no headings stand (ADR-0050, item 1). */
     headingOf(index: number): string | undefined;
-    /** The style of a Row Heading's cell; none where no Row Headings stand. */
-    readonly rowHeadingStyle: string | undefined;
+    /** The Row Headings (ADR-0050): their width, what each says, and what the Selection marks them by. */
+    readonly rowHeadings: RowHeadings<Row>;
     /** The rows as painted, and the row a press on one acts on now (ADR-0142). */
     readonly pressedRows: PressedRows<Row>;
     /** Where the column of a name stands, or none where the grid shows no such column. */
     columnNamed(name: string): number | undefined;
     /** The id a painted cell carries, by which the Focus is announced (ADR-0033). */
     cellId(position: CellPosition): string;
+    /** The painted cell that stands for the Focus to assistive technology: its own, or, on a Merged Cell whose first
+     * cell is scrolled away, the first of its cells on screen (ADR-0877 section 5). */
+    cellNaming(focus: CellPosition): CellPosition | undefined;
     /** The Row Marks (ADR-0043): who holds them, and the header's checkbox. */
     readonly rowMarks: GridMarks<Row>;
+    /** Find and Replace: what is searched for, and the matches as painted (ADR-0332). */
+    readonly find: FindAndReplace<Row>;
     /** The presses on the rows' checkboxes and on the header's (ADR-0043). */
     readonly markPresses: MarkPresses<Row>;
     /** The buttons in the rows' cells: actions, toggles, Cell Buttons and checkboxes (ADR-0020, ADR-0710, ADR-0734,
      * ADR-0850). */
     readonly buttons: RowButtons<Row>;
+    /** The room a cell's icon takes beside its text (ADR-0771), or none. */
+    cellIconRoomPx(row: Row, column: GridColumn<Row>): number;
+    /** The room a row's toggle takes in its column's cells (ADR-0710): kept in every one of them, as wide as a Header
+     * Group's, and as much again for each level its row stands in (ADR-0860). */
+    toggleRoomPx(column: string, row: Row): number;
     /** The box the rows are painted in, which a press on a cell is aimed at. */
     readonly viewport: HTMLElement;
     /** The scroll content, which holds the header band and the rows. */
     readonly spacer: HTMLElement;
     /** The Row Panels' slots (ADR-0876). */
     readonly rowPanels: RowPanelSlots<Row>;
+    /** The keyboard's way into a Row Panel and back (ADR-0876 section 6). */
+    readonly panelKeyboard: RowPanelKeyboard<Row>;
     /** The heights of the Row Panels open now (ADR-0876). Their room is painted only where something fills it: a grid
      * given no `rowPanel` would show the reader a gap that says nothing. */
     rowPanelHeightsNow(): RowHeights | undefined;
@@ -216,18 +236,28 @@ export interface GridHost<Row> {
     readonly header: HeaderBand<Row>;
     /** How tall its cells' part is: the Filter Row stands under it (ADR-0853). */
     readonly headerPx: number;
+    /** The rows the header stands for in the accessibility tree, ahead of the data rows (ADR-0033). */
+    readonly headerRowCount: number;
     /** How tall the header band is with its Filter Row. */
     readonly bandHeightPx: number;
     /** The bands of Pinned Rows, and of the group rows held under the header (ADR-0600, ADR-0711). */
     readonly bands: RowBands<Row>;
     /** The Selection as painted over the rows, and what else the selection layers carry (ADR-0008, ADR-0206). */
     readonly layers: SelectionPainter<Row>;
+    /** What paints a cell: its text or the number it does not fit, its look, and what stands beside its text. */
+    readonly cells: CellPainter<Row>;
+    /** What takes the Change Highlights away once their time is up (ADR-0068). */
+    readonly highlights: HighlightTimer<Row>;
     /** The columns' geometry, and what places a cell by it. */
     readonly styles: ColumnStyles;
     /** The Cell Appearances the Consumer declared, resolved to the classes a cell wears (ADR-0050). */
     readonly appearances: RowAppearances<Row>;
+    /** A cell's appearance as the Consumer answers it, checked, for a cell asked about by itself. */
+    appearanceOf(row: Row, column: GridColumn<Row>): CellAppearance | undefined;
     /** The widths a cell's text is judged by, made as the grid took its options. */
     readonly widths: CellWidths;
+    /** The same, for a row to be painted again when they are others (ADR-0003). */
+    readonly cellWidths: CellWidths | undefined;
     /** The Auto widths as resolved, one for each column (ADR-0004). */
     readonly autoWidths: readonly AutoWidth[];
     /** A column's width as a double click on its grip fits it, from the rows painted (ADR-0016). */
@@ -259,6 +289,8 @@ export interface GridHost<Row> {
     /** The heights the source names, kept to what a grid can scroll where they were counted from its text (ADR-0872,
      * ADR-0870). */
     rowHeightsNow(): RowHeights | undefined;
+    /** The wrapped columns laid out by the options in force (ADR-0872), or none while no column wraps. */
+    readonly rowFitting: RowFitting<Row> | undefined;
     /** How far the grid is scrolled across. */
     readonly scrollLeftPx: number;
     /** How far it is scrolled down, in the content's own coordinates. */
@@ -557,4 +589,6 @@ export interface GridHost<Row> {
     raiseWrite(intent: GridPasteIntent | GridFillIntent, controller: AbortController, targets: readonly SelectionRange[], hear: () => unknown, landed: () => void): void;
     /** Pointed at from outside (ADR-0058). */
     readonly pointed: OutsidePointing<Row>;
+    /** The content a Consumer's templates mount in cells (ADR-0020). */
+    readonly templateCells: TemplateCells<Row>;
 }

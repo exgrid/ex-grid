@@ -22,8 +22,7 @@ import type { GridHost } from './grid-host';
 export type FilterBandsHost<Row> = Pick<GridHost<Row>,
     'answer' | 'columnMenu' | 'columnNamed' | 'commitEdit' | 'fieldFocused' | 'formulaBarPx' | 'header' | 'headerPx'
     | 'ids' | 'invalidate' | 'labelOf' | 'lookSettled' | 'options' | 'pointedAtNow' | 'popovers' | 'reports' | 'reveals'
-    | 'root' | 'rowHeadingStyle' | 'sayRefusal' | 'scrollable' | 'scroller' | 'source' | 'state' | 'styles'
-    | 'takeKeyboard'>;
+    | 'root' | 'rowHeadings' | 'sayRefusal' | 'scrollable' | 'scroller' | 'source' | 'state' | 'styles' | 'takeKeyboard'>;
 
 /** The fields that search and filter the rows from the grid itself: the Search Box, the Filter Row and the Filter Builder's band. */
 export class FilterBands<Row> {
@@ -141,7 +140,7 @@ export class FilterBands<Row> {
         const painted = [...geometry.heldColumns, ...slice].toSorted((a, b) => a - b);
         row.paint({
             topPx: this.#grid.headerPx, heightPx: this.#grid.options.metrics.headerHeightPx, rowIndex: headerRowsOf(this.#grid.options.headerLayout) + 1,
-            lead: this.#grid.rowHeadingStyle, gap: scrollable !== undefined && this.#grid.styles.hasGap(scrollable.start) ? this.#grid.styles.gap(scrollable.start) : undefined,
+            lead: this.#grid.rowHeadings.style, gap: scrollable !== undefined && this.#grid.styles.hasGap(scrollable.start) ? this.#grid.styles.gap(scrollable.start) : undefined,
             trailing: { first: geometry.firstTrailing, gap: this.#grid.styles.gapBeforeTrailing(scrollable) },
             fields: stands ? painted.map(field) : [],
             fieldOf: name => {
