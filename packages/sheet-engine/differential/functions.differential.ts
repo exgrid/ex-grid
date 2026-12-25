@@ -73,6 +73,14 @@ const kinds = {
     instance: (r: Draw) => r.pick(['', '1', '-1', '2', '-2', '3', '0', '99']),
     pattern: (r: Draw) => r.pick(['"[0-9]+"', '"(\\d)(\\d)?"', '"\\w+"', '"[a-z]"', '"(a|b)+"', '"^.*$"', '"\\bb"', '"(?<y>\\d+)-(\\d+)"', '"[^ -]+"', '"x*"', '"("', '"(.)\\1"', '"東."', '".(?=,)"', '"(?<=-)."']),
     swap: (r: Draw) => r.pick(['""', '"x"', '"$1"', '"[$2$1]"', '"${y}"', '"$$"', '"$"']),
+    /** Money paid and received, and the terms of a loan or of an asset written down. */
+    flows: (r: Draw) => r.pick([`Q1:Q${String(2 + r.int(rows - 1))}`, `R1:R${String(2 + r.int(rows - 1))}`]),
+    onDates: (r: Draw) => `S1:S${String(2 + r.int(rows - 1))}`,
+    rate: (r: Draw) => r.pick([`${String(r.int(400) - 40)}/1000`, `${String(r.int(120))}/1200`, '0', '0.1', '-1', '1E-9', '-0.99', '3']),
+    term: (r: Draw) => r.pick([String(1 + r.int(12)), String(1 + r.int(360)), '0', '7.5', '-3']),
+    money: (r: Draw) => r.pick([String(r.int(200000) - 100000), `${String(r.int(9000))}/7`, '0', '10000', '-250.5']),
+    due: (r: Draw) => r.pick(['', '0', '1', '0', '1', '2']),
+    basis: (r: Draw) => r.pick(['', '0', '1', '2', '3', '4', '5']),
     table: (r: Draw) => r.pick(['A1:C12', 'A1:E3', 'C1:D12', 'E1:E12']),
 } as const;
 type Kind = keyof typeof kinds;
@@ -142,6 +150,13 @@ const calls: readonly (readonly [string, ...Kind[]])[] = [
     ...['TEXTBEFORE', 'TEXTAFTER'].flatMap(name => [[name, 'sentence', 'cut'], [name, 'sentence', 'cut', 'instance', 'flag', 'flag'], [name, 'sentence', 'cut', 'instance', 'flag', 'flag', 'anything']] as const),
     ['REGEXTEST', 'sentence', 'pattern', 'flag'], ['REGEXEXTRACT', 'sentence', 'pattern', 'small', 'flag'], ['REGEXEXTRACT', 'sentence', 'pattern'],
     ['REGEXREPLACE', 'sentence', 'pattern', 'swap'], ['REGEXREPLACE', 'sentence', 'pattern', 'swap', 'instance', 'flag'],
+    ['IRR', 'flows'], ['IRR', 'flows', 'rate'], ['XIRR', 'flows', 'onDates'], ['XIRR', 'flows', 'onDates', 'rate'], ['NPV', 'rate', 'flows'], ['NPV', 'rate', 'money', 'money', 'xs'],
+    ['MIRR', 'flows', 'rate', 'rate'], ['RATE', 'term', 'money', 'money'], ['RATE', 'term', 'money', 'money', 'money', 'due', 'rate'], ['NPER', 'rate', 'money', 'money', 'money', 'due'],
+    ...['IPMT', 'PPMT'].map(name => [name, 'rate', 'term', 'term', 'money', 'money', 'due'] as const), ...['CUMIPMT', 'CUMPRINC'].map(name => [name, 'rate', 'term', 'money', 'term', 'term', 'due'] as const),
+    ['ISPMT', 'rate', 'term', 'term', 'money'], ['FVSCHEDULE', 'money', 'xs'], ['PDURATION', 'rate', 'money', 'money'], ['RRI', 'term', 'money', 'money'],
+    ...['EFFECT', 'NOMINAL', 'DOLLARDE', 'DOLLARFR'].map(name => [name, 'number', 'term'] as const), ['SLN', 'money', 'money', 'term'], ['SYD', 'money', 'money', 'term', 'term'],
+    ['DB', 'money', 'money', 'term', 'term', 'count'], ['DDB', 'money', 'money', 'term', 'term', 'abs'], ['VDB', 'money', 'money', 'term', 'term', 'term', 'abs', 'flag'],
+    ...['AMORLINC', 'AMORDEGRC'].map(name => [name, 'money', 'day', 'day', 'money', 'abs', 'rate', 'basis'] as const),
     ['FORECAST', 'number', 'x', 'y'], ['FREQUENCY', 'positive', 'bins'], ['STANDARDIZE', 'number', 'number', 'number'], ['PROB', 'ties', 'ties', 'small', 'small'],
 ];
 
@@ -165,6 +180,12 @@ function request(r: Draw): SheetRequest {
         entries.push([`C${at}`, String(row * 3)]);
         cell(`D${at}`, () => `${String(1 + r.int(4000))}/${r.pick(['1', '7', '100', '64'])}`);
         cell(`E${at}`, () => String(r.int(6)));
+    }
+    for (let row = 1; row <= rows; row++) {
+        const at = String(row);
+        entries.push([`Q${at}`, String(row === 1 ? -1000 - r.int(9000) : r.int(4000) - (r.chance(0.1) ? 3000 : 0))]);
+        cell(`R${at}`, () => `${String(r.int(9000) - 4500)}/${r.pick(['1', '7', '100'])}`);
+        entries.push([`S${at}`, String(43831 + (row * 91) + r.int(120))]);
     }
     for (const [column, label] of [['K', 'Fruit'], ['L', 'Height'], ['M', 'Yield'], ['N', 'fruit'], ['O', 'Height'], ['P', 'Yield']] as const) entries.push([`${column}1`, label]);
     for (let row = 2; row <= rows; row++) {

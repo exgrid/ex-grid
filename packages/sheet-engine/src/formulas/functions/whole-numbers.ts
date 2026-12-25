@@ -19,7 +19,7 @@ function textResult(text: string): Operand {
 }
 
 /** A number argument as the older engineering functions take it: a boolean is refused, as no page says how it is read. */
-function plainNumber(call: FunctionCall, index: number): number | Operand {
+export function plainNumber(call: FunctionCall, index: number): number | Operand {
     const value = scalarArgument(call, index);
     if (value instanceof Operand) return value;
     return value?.kind === 'boolean' ? call.evaluator.refuse() : numberArgument(call, index);

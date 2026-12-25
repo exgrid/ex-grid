@@ -1681,7 +1681,8 @@ so this section gates the tag ([ADR-0200](adr/0200-the-first-stable-version-is-0
   2026-10-12.)*
 - **SH-66 to SH-68 are built.** `IRR`, `XIRR` and `RATE` (ticket 13) and dragging a Reference Outline
   (ticket 31) are not in `0.1.0`, and are said as known limitations. *(2026-10-12: so is `NPV`, refused
-  by ADR-0202's note of that date, and so are `PMT`'s last digits, kept by ADR-0047's.)*
+  by ADR-0202's note of that date, and so are `PMT`'s last digits, kept by ADR-0047's.)* *(2026-12-24, decided
+  with the user: `IRR`, `XIRR`, `RATE` and `NPV` are declared after `0.7.0` and answer the exact value, ADR-0844.)*
 
 | ID | Level | Statement | Verification | Pass |
 |---|---|---|---|---|

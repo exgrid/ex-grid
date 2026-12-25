@@ -127,7 +127,7 @@ describe('sheetSummaryCells', () => {
 
     it('ADR-0130, ADR-0047 (2026-10-13): a refused #NAME? declines, and the line names what the cell shows', () => {
         expect.hasAssertions();
-        const cells = sheetSummaryCells(sheetOf(['A1', '1'], ['A2', '=NPV(0.1,1,2)']), request('A1:A2'));
+        const cells = sheetSummaryCells(sheetOf(['A1', '1'], ['A2', '=CUBESET(0.1,1,2)']), request('A1:A2'));
         expect(cells).toMatchObject({ kind: 'refused', shown: '#NAME?' });
     });
 

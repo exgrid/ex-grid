@@ -1,8 +1,7 @@
 # 13: Financial iteration that reproduces Excel
 
-Status: needs-info
-Roadmap: ExSheet — NPV, IRR, XIRR and RATE, once an evaluation is found that gives every answer Excel
-was seen to give; until then they are `#NAME?` (ADR-0047, ADR-0202).
+Status: done
+Roadmap: ExSheet — NPV, IRR, XIRR and RATE
 
 **What to build:** IRR, XIRR and RATE under ADR-0047's existing admission rule, including the
 selected root, stopping result and failure cases at 15 significant digits.
@@ -150,3 +149,9 @@ Excel's double and the exact payment rounded once differ by 1 to 11 units in the
 PMT-026 that shows in General's 15th digit; `PMT` is kept there too (ADR-0047's note of that date). The bound of
 2^6 is kept: where a reading magnifies its own roundings more than 2^6 times, `PMT` refuses until Excel is asked
 (PMT-047 to PMT-053). No question of this ticket's `PMT` part is open.
+
+2026-12-24, decided with the user: the four functions answer the mathematically exact value rather than wait for Excel's
+iteration to be found, and cash flows with two possible rates are refused
+([ADR-0844](../../../adr/0844-the-financial-functions-answer-the-exact-value-and-refuse-cash-flows-with-more-than-one-rate.md)).
+Built in [ticket 27](27-rates-loans-and-depreciation.md). Where Excel's recorded answers differ, the corpus keeps them
+beside the engine's. This ticket is closed.

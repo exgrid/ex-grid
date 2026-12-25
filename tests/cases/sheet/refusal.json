@@ -662,21 +662,21 @@
       ]
     },
     {
-      "name": "ADR-0047 (2026-10-13, decided with the user): a call of a function Excel has and ExSheet does not declare is a Refused Formula: it shows #NAME?, as before, and nothing catches it, in its cell or in a cell that reads it: NPV(0.1,1,2)",
+      "name": "ADR-0047 (2026-10-13, decided with the user): a call of a function Excel has and ExSheet does not declare is a Refused Formula: it shows #NAME?, as before, and nothing catches it, in its cell or in a cell that reads it: CUBESET(0.1,1,2)",
       "steps": [
-        {"enter": {"G1": "1", "G2": "2", "G3": "3", "B1": "=NPV(0.1,1,2)", "C1": "=IFERROR(NPV(0.1,1,2),0)", "C2": "=ISERROR(NPV(0.1,1,2))", "C3": "=IF(TRUE,1,NPV(0.1,1,2))", "C4": "=IFERROR(B1,0)", "C5": "=ISNA(B1)"}, "expect": {"values": {"B1": {"error": "#NAME?", "refused": true}, "C1": {"error": "#NAME?", "refused": true}, "C2": {"error": "#NAME?", "refused": true}, "C3": 1, "C4": {"error": "#VALUE!", "refused": true}, "C5": {"error": "#VALUE!", "refused": true}}, "texts": {"B1": "#NAME?"}}}
+        {"enter": {"G1": "1", "G2": "2", "G3": "3", "B1": "=CUBESET(0.1,1,2)", "C1": "=IFERROR(CUBESET(0.1,1,2),0)", "C2": "=ISERROR(CUBESET(0.1,1,2))", "C3": "=IF(TRUE,1,CUBESET(0.1,1,2))", "C4": "=IFERROR(B1,0)", "C5": "=ISNA(B1)"}, "expect": {"values": {"B1": {"error": "#NAME?", "refused": true}, "C1": {"error": "#NAME?", "refused": true}, "C2": {"error": "#NAME?", "refused": true}, "C3": 1, "C4": {"error": "#VALUE!", "refused": true}, "C5": {"error": "#VALUE!", "refused": true}}, "texts": {"B1": "#NAME?"}}}
       ]
     },
     {
-      "name": "ADR-0047 (2026-10-13, decided with the user): a call of a function Excel has and ExSheet does not declare is a Refused Formula: it shows #NAME?, as before, and nothing catches it, in its cell or in a cell that reads it: IRR(G1:G3)",
+      "name": "ADR-0047 (2026-10-13, decided with the user): a call of a function Excel has and ExSheet does not declare is a Refused Formula: it shows #NAME?, as before, and nothing catches it, in its cell or in a cell that reads it: RTD(G1:G3)",
       "steps": [
-        {"enter": {"G1": "1", "G2": "2", "G3": "3", "B1": "=IRR(G1:G3)", "C1": "=IFERROR(IRR(G1:G3),0)", "C2": "=ISERROR(IRR(G1:G3))", "C3": "=IF(TRUE,1,IRR(G1:G3))", "C4": "=IFERROR(B1,0)", "C5": "=ISNA(B1)"}, "expect": {"values": {"B1": {"error": "#NAME?", "refused": true}, "C1": {"error": "#NAME?", "refused": true}, "C2": {"error": "#NAME?", "refused": true}, "C3": 1, "C4": {"error": "#VALUE!", "refused": true}, "C5": {"error": "#VALUE!", "refused": true}}, "texts": {"B1": "#NAME?"}}}
+        {"enter": {"G1": "1", "G2": "2", "G3": "3", "B1": "=RTD(G1:G3)", "C1": "=IFERROR(RTD(G1:G3),0)", "C2": "=ISERROR(RTD(G1:G3))", "C3": "=IF(TRUE,1,RTD(G1:G3))", "C4": "=IFERROR(B1,0)", "C5": "=ISNA(B1)"}, "expect": {"values": {"B1": {"error": "#NAME?", "refused": true}, "C1": {"error": "#NAME?", "refused": true}, "C2": {"error": "#NAME?", "refused": true}, "C3": 1, "C4": {"error": "#VALUE!", "refused": true}, "C5": {"error": "#VALUE!", "refused": true}}, "texts": {"B1": "#NAME?"}}}
       ]
     },
     {
-      "name": "ADR-0047 (2026-10-13, decided with the user): a call of a function Excel has and ExSheet does not declare is a Refused Formula: it shows #NAME?, as before, and nothing catches it, in its cell or in a cell that reads it: npv(0.1,1,2)",
+      "name": "ADR-0047 (2026-10-13, decided with the user): a call of a function Excel has and ExSheet does not declare is a Refused Formula: it shows #NAME?, as before, and nothing catches it, in its cell or in a cell that reads it: cubeset(0.1,1,2)",
       "steps": [
-        {"enter": {"G1": "1", "G2": "2", "G3": "3", "B1": "=npv(0.1,1,2)", "C1": "=IFERROR(npv(0.1,1,2),0)", "C2": "=ISERROR(npv(0.1,1,2))", "C3": "=IF(TRUE,1,npv(0.1,1,2))", "C4": "=IFERROR(B1,0)", "C5": "=ISNA(B1)"}, "expect": {"values": {"B1": {"error": "#NAME?", "refused": true}, "C1": {"error": "#NAME?", "refused": true}, "C2": {"error": "#NAME?", "refused": true}, "C3": 1, "C4": {"error": "#VALUE!", "refused": true}, "C5": {"error": "#VALUE!", "refused": true}}, "texts": {"B1": "#NAME?"}}}
+        {"enter": {"G1": "1", "G2": "2", "G3": "3", "B1": "=cubeset(0.1,1,2)", "C1": "=IFERROR(cubeset(0.1,1,2),0)", "C2": "=ISERROR(cubeset(0.1,1,2))", "C3": "=IF(TRUE,1,cubeset(0.1,1,2))", "C4": "=IFERROR(B1,0)", "C5": "=ISNA(B1)"}, "expect": {"values": {"B1": {"error": "#NAME?", "refused": true}, "C1": {"error": "#NAME?", "refused": true}, "C2": {"error": "#NAME?", "refused": true}, "C3": 1, "C4": {"error": "#VALUE!", "refused": true}, "C5": {"error": "#VALUE!", "refused": true}}, "texts": {"B1": "#NAME?"}}}
       ]
     },
     {

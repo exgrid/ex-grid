@@ -1045,15 +1045,15 @@
       ]
     },
     {
-      "name": "ADR-0202, note of 2026-10-12: NPV is undeclared for 0.1.0, #NAME? as IRR is; XNPV stays: =NPV(10%,-10000,3000,4200,6800)",
+      "name": "ADR-0844: NPV is the exact value rounded once, Excel's NPV-001 being 9 units in the last place below: =NPV(10%,-10000,3000,4200,6800)",
       "steps": [
-        {"enter": {"ZZ1000": "=NPV(10%,-10000,3000,4200,6800)"}, "expect": {"values": {"ZZ1000": {"error": "#NAME?", "refused": true}}}}
+        {"enter": {"ZZ1000": "=NPV(10%,-10000,3000,4200,6800)"}, "expect": {"values": {"ZZ1000": 1188.4434123352228}}}
       ]
     },
     {
-      "name": "ADR-0202, note of 2026-10-12: NPV is undeclared for 0.1.0, #NAME? as IRR is; XNPV stays: =NPV(-1,1,2)",
+      "name": "ADR-0844: NPV at a rate of -1 is Excel's #DIV/0!, NPV-004: =NPV(-1,1,2)",
       "steps": [
-        {"enter": {"ZZ1000": "=NPV(-1,1,2)"}, "expect": {"values": {"ZZ1000": {"error": "#NAME?", "refused": true}}}}
+        {"enter": {"ZZ1000": "=NPV(-1,1,2)"}, "expect": {"values": {"ZZ1000": {"error": "#DIV/0!"}}}}
       ]
     },
     {

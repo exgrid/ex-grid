@@ -90,6 +90,13 @@
             <code>\w</code>, whose answer depends on a setting Excel does not publish, are refused with
             <code>#VALUE!</code>.
         </DocsExample>
+        <DocsExample Title="Loans, rates and depreciation" Builtin="typeof(LoansAndRates)" Mud="typeof(LoansAndRatesMud)" Files="@(["Examples/Sheet/FinancingPlan.cs"])">
+            Change the loan, a date or a cash flow. <code>IPMT</code> and <code>PPMT</code> split each payment, and
+            <code>IRR</code> and <code>XIRR</code> find the rate at which the project is worth nothing, exactly. Type
+            <code>-20000</code> in the project's last row: the money changes direction twice, so there may be two rates
+            or none, and <code>IRR</code> is refused with <code>#VALUE!</code> where Excel would show one figure or none.
+            <a href="exsheet/formulas">Formulas</a> says how far Excel's own search is off.
+        </DocsExample>
     </DocsSection>
 
     <DocsSection Title="Functions of your own">
@@ -154,7 +161,7 @@
             </MudText>
             <p>
                 Excel functions the catalogue lists, which the engine does not answer yet: in a Formula each is
-                <code>#NAME?</code> today, which no Formula catches: <code>=IFERROR(NPV(0.1,A1:A3),0)</code> is not
+                <code>#NAME?</code> today, which no Formula catches: <code>=IFERROR(LEFTB(A1,2),0)</code> is not
                 0, and a cell that reads such a Formula is <code>#VALUE!</code>. Each links the place on the Roadmap
                 that holds the work on it.
             </p>

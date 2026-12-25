@@ -360,17 +360,21 @@ export function yearFrac(call: FunctionCall): Operand {
     basis = Math.trunc(basis);
     if (basis < 0 || basis > 4) return Operand.ofError('#NUM!');
     const [start, end] = startGiven > endGiven ? [endGiven, startGiven] : [startGiven, endGiven];
+    const { days, year } = yearFraction(start, end, basis);
+    return Operand.of(Value.fromNumber(days / year));
+}
+
+/** The days from `start` to an `end` not before it, and the days of a year, under a basis from 0 to 4. */
+export function yearFraction(start: number, end: number, basis: number): { readonly days: number; readonly year: number } {
     const first = dateFromSerial(start);
     const last = dateFromSerial(end);
-    let result: number;
     switch (basis) {
-        case 0: result = thirtyDayCount(first, last, false) / 360; break;
-        case 1: result = (end - start) / actualYearLength(first, last); break;
-        case 2: result = (end - start) / 360; break;
-        case 3: result = (end - start) / 365; break;
-        default: result = thirtyDayCount(first, last, true) / 360; break;
+        case 0: return { days: thirtyDayCount(first, last, false), year: 360 };
+        case 1: return { days: end - start, year: actualYearLength(first, last) };
+        case 2: return { days: end - start, year: 360 };
+        case 3: return { days: end - start, year: 365 };
+        default: return { days: thirtyDayCount(first, last, true), year: 360 };
     }
-    return Operand.of(Value.fromNumber(result));
 }
 
 /**
