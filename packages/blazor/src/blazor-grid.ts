@@ -784,6 +784,8 @@ function handlers(dotnet: DotNetHandle, numbers: InputNumbers, write: Write, ask
                 const answered = await write('paste', {
                     answer, targets: intent.plan.targets, source: intent.plan.source, values: intent.values,
                     origins: intent.origins, rowSequenceVersion: intent.rowSequenceVersion, enteredAt: intent.enteredAt, fillSource: intent.fillSource,
+                    // As JSON: null in the place of a field that carried none, and no member at all where no field did.
+                    marks: intent.marks,
                 });
                 if (answered instanceof LostCall) {
                     intent.signal.throwIfAborted();

@@ -1955,6 +1955,8 @@ export class GridPasteIntent {
     readonly enteredAt: CellPosition | undefined;
     readonly fillSource: SelectionRange | undefined;
     markFor(target: CellPosition): string | undefined;
+    // @internal
+    readonly marks: readonly (readonly (string | undefined)[])[] | undefined;
     originFor(target: CellPosition): PasteFieldOrigin;
     readonly origins: readonly (readonly PasteFieldOrigin[])[];
     readonly plan: PastePlan;

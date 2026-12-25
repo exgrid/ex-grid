@@ -48,7 +48,9 @@ export class GridPasteIntent {
     /** Aborted when the user cancels the paste with Escape while `onPaste`'s promise is out (ADR-0380 section 3):
      * nothing is to be written then, and a refusal after it throws. */
     readonly signal: AbortSignal;
-    readonly #marks: readonly (readonly (string | undefined)[])[] | undefined;
+    /** @internal Each field's mark, at the position of `values`: what {@link GridPasteIntent.markFor} reads, for an adapter
+     * that hands the whole intent to another runtime. `undefined` where no field carried one. */
+    readonly marks: readonly (readonly (string | undefined)[])[] | undefined;
     #refused = false;
     #stoodIn: SelectionRange | undefined;
     #sealed = false;
@@ -64,7 +66,7 @@ export class GridPasteIntent {
         this.values = values;
         this.origins = origins;
         this.rowSequenceVersion = rowSequenceVersion;
-        this.#marks = marks;
+        this.marks = marks;
         this.enteredAt = enteredAt;
         this.fillSource = fillSource;
         this.signal = signal;
@@ -151,8 +153,8 @@ export class GridPasteIntent {
      * written; `undefined` for a field that carried none, and for every field of another program's
      * clipboard. The grid gives it no meaning; the Consumer that wrote it reads it. */
     markFor(target: CellPosition): string | undefined {
-        if (this.#marks === undefined) return undefined;
+        if (this.marks === undefined) return undefined;
         const { row, column } = this.plan.sourceCellFor(target);
-        return itemAt(this.#marks, row)[column];
+        return itemAt(this.marks, row)[column];
     }
 }

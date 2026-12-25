@@ -2836,9 +2836,11 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
             .Select(row => (IReadOnlyList<PasteFieldOrigin>)[.. row.EnumerateArray().Select(ScriptJson.Member<PasteFieldOrigin>)])];
         var fillSource = ScriptJson.Present(payload, "fillSource", out var fill) ? ScriptJson.Range(fill) : (SelectionRange?)null;
         var enteredAt = ScriptJson.Present(payload, "enteredAt", out var entered) ? ScriptJson.Cell(entered) : (CellPosition?)null;
+        IReadOnlyList<IReadOnlyList<string?>>? marks = ScriptJson.Present(payload, "marks", out var marked)
+            ? [.. marked.EnumerateArray().Select(ScriptJson.TextsOrNulls)] : null;
         return Answered(payload.GetProperty("answer").GetInt64(), async cancelled =>
         {
-            var intent = new GridPasteIntent(plan, values, version, origins, fillSource, enteredAt) { CancellationToken = cancelled };
+            var intent = new GridPasteIntent(plan, values, version, origins, fillSource, enteredAt, marks) { CancellationToken = cancelled };
             await AsOneStepAsync(() => OnPaste.InvokeAsync(intent));
             return WriteAnswer(intent.IsRefused ? "" : null);
         }, WriteCancelled);
