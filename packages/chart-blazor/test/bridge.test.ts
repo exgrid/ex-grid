@@ -33,7 +33,7 @@ function series(overrides: Partial<WireSeries> = {}): WireSeries {
 
 function definition(s: WireSeries = series()): WireDefinition {
     return {
-        axis: { values: 'numbers', title: '', scale: null, labels: [], groups: [], named: [], daysPerYear: 365, packed: false, down: false, opens: [], periods: [], navigator: false, crosshair: false, binWidth: null, formatCode: null, formatScript: null },
+        axis: { values: 'numbers', title: '', scale: null, labels: [], groups: [], named: [], daysPerYear: 365, packed: false, down: false, opens: [], periods: [], navigator: false, crosshair: false, grouped: false, binWidth: null, formatCode: null, formatScript: null },
         series: [s],
         referenceLines: [],
         axisBreaks: [],

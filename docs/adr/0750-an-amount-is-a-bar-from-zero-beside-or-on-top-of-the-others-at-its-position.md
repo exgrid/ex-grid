@@ -136,3 +136,6 @@ with what a Stack comes to written past its end.*
 
 *(2026-12-25: a bar may have a piece of its length left out where the Consumer asks for it, and is then cut in two where all can see it
 ([ADR-0945](0945-a-vertical-axis-may-leave-a-stretch-out-and-the-chart-says-which.md)). It still starts at zero.)*
+
+*(2026-12-25: a date's tick under bars stands at the first bar of its step and says that bar's date. It stood at the calendar's place, so the bar of 30 September stood over `2025-10`
+([ADR-0946](0946-a-dates-axis-may-say-each-year-once-under-its-months-and-a-bars-tick-is-its-own.md)).)*

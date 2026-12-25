@@ -47,6 +47,11 @@
             the data's own clock has none, and <code>"format": "hh:mm"</code> is refused over days alone. A column finer than a millisecond is placed at the
             millisecond, which the Notes say.
         </p>
+        <p>
+            For a long stretch of months or days <code>"grouped": true</code> in the axis says each month over its year, or each day over its month, the
+            year or the month <a href="exchart/series#dates-in-groups">once under them</a> (ADR-0946). "Months over their year" above loads one, a bar for each
+            month's last day.
+        </p>
     </DocsSection>
 
     <DocsSection Title="Hourly candles">

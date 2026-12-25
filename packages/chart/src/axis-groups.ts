@@ -1,6 +1,6 @@
 // The groups the positions of a labels axis stand in, whose names are said once under them (ADR-0755).
 
-import { dateOf, isoDate, momentOf } from './day-numbers';
+import { spanLines, type AxisSpan, type Sessions } from './axis-spans';
 import { elementAt } from './must';
 import type { ChartAxis } from './model';
 import { cut } from './ticks';
@@ -55,35 +55,13 @@ export function groupsOf(axis: ChartAxis, positions: readonly number[]): readonl
 export const levelsOf = (groups: readonly AxisGroup[]): number => groups.reduce((most, group) => Math.max(most, group.level + 1), 0);
 
 /**
- * The days under their times (ADR-0816): each day between `from` and `to` on a line as long as the part of it that is shown, from `map` or, where
- * dates are spaced evenly, over its `sessions`. A day's name that does not fit under its line is left out, since a cut one names no day.
+ * The days under their times (ADR-0816), the months under their days or the years under their months (ADR-0946): each between `from` and `to` on a line as long
+ * as the part of it that is shown. A name that does not fit under its line is left out, since a cut one names no day.
  */
-export function placeDays(from: number, to: number, map: (position: number) => number, sessions: readonly number[] | undefined, plot: { readonly start: number; readonly length: number },
+export function placeSpans(span: AxisSpan, from: number, to: number, map: (position: number) => number, sessions: Sessions | undefined, plot: { readonly start: number; readonly length: number },
     textWidth: (text: string) => number, away: number, gap: number): readonly PlacedGroup[] {
-    const slot = sessions === undefined ? 0 : plot.length / Math.max(1, sessions.length);
-    const days: { readonly day: number; readonly start: number; readonly end: number }[] = [];
-    if (sessions === undefined) {
-        const last = momentOf(to);
-        // A range that ends at midnight ends with the day before it.
-        for (let { day } = momentOf(from); day < last.day || (day === last.day && (last.ms > 0 || days.length === 0)); day++) {
-            days.push({ day, start: Math.max(plot.start, map(day)), end: Math.min(plot.start + plot.length, map(day + 1)) });
-        }
-    } else {
-        sessions.forEach((x, i) => {
-            const { day } = momentOf(x);
-            const start = plot.start + i * slot;
-            const before = days.at(-1);
-            if (before !== undefined && before.day === day) {
-                days[days.length - 1] = { ...before, end: start + slot };
-            } else {
-                days.push({ day, start, end: start + slot });
-            }
-        });
-    }
-    return Object.freeze(days.map(({ day, start, end }): PlacedGroup => {
-        const name = isoDate(dateOf(day));
-        return Object.freeze({ level: 0, name, label: textWidth(name) + gap <= end - start ? name : null, start, end, away });
-    }));
+    return Object.freeze(spanLines(span, from, to, map, sessions, plot).map(({ name, start, end }): PlacedGroup =>
+        Object.freeze({ level: 0, name, label: textWidth(name) + gap <= end - start ? name : null, start, end, away })));
 }
 
 /** The widest each of `widths` may be for all of them to come to `room`: the widest give way first, to one another's width. */

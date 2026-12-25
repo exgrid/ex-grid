@@ -14,7 +14,7 @@ import { binsOf, mostBins, type BinRule, type Bins } from './bins';
 import type { ChartData } from './chart-data';
 import type { ChartSource, ChartSourceAnswer, ChartSourceQuery } from './chart-source';
 import { clockOf, dateOf, finerThanMillisecond, isoDate, momentText, positionOfTicks, readMoment } from './day-numbers';
-import { ChartDefinition, chartSeries, checkAxisCode, checkSeriesCode, checkedEventMark, checkedReferenceLine, clockOfSeries, crosshairRefusal, meanLine, medianLine, navigatorRefusal } from './definition';
+import { ChartDefinition, chartSeries, checkAxisCode, checkSeriesCode, checkedEventMark, checkedReferenceLine, clockOfSeries, crosshairRefusal, groupedRefusal, meanLine, medianLine, navigatorRefusal } from './definition';
 import { distributionOf, listed, type DistributionRule } from './distributions';
 import { priceFormKinds, priceFormOrRefusal, type PriceForm, type PriceFormKind, type PriceFormRule } from './price-forms';
 import { indicatorOf, indicatorRecipes, indicatorRefusal, numbersOf, type IndicatorKind, type IndicatorRule } from './indicators';
@@ -271,7 +271,7 @@ const surfaceKeys = [
     'xFormat', 'yFormat', 'zFormat',
 ];
 const triangleKeys = ['data', 'a', 'b', 'c'];
-const axisKeys = ['values', 'title', 'scale', 'packed', 'down', 'format', 'groups', 'bins', 'order', 'drill', 'periods', 'shows', 'navigator', 'crosshair'];
+const axisKeys = ['values', 'title', 'scale', 'packed', 'down', 'format', 'groups', 'bins', 'order', 'drill', 'periods', 'shows', 'navigator', 'crosshair', 'grouped'];
 const binKeys = ['width', 'count'];
 const orderKeys = ['by', 'first', 'most'];
 const seriesKeys = [
@@ -741,6 +741,7 @@ class Reader {
         const { periods, shows } = periodsOfAxis(axisElement, values);
         const navigator = optionalBool(axisElement, 'navigator', 'axis') === true;
         const crosshair = optionalBool(axisElement, 'crosshair', 'axis') === true;
+        const inGroups = optionalBool(axisElement, 'grouped', 'axis') === true;
         const rule = binsOfAxis(axisElement, values, scale, seriesArray);
         const order = orderOfAxis(axisElement, values, seriesArray);
         this.#drill = drillOf(root, axisElement, values, seriesArray, this.#opened);
@@ -763,6 +764,10 @@ class Reader {
         if (noCrosshair !== undefined) {
             throw refuse('axis.crosshair', `axis.crosshair: ${noCrosshair}`);
         }
+        const noGroups = groupedRefusal({ grouped: inGroups, down: down === true, values }, round);
+        if (noGroups !== undefined) {
+            throw refuse('axis.grouped', `axis.grouped: ${noGroups}`);
+        }
         const formatCode = optionalString(axisElement, 'format', 'axis');
         const opensInto = this.#drill === undefined ? [] : this.#drill.columns.slice(this.#opened.length);
         const axis: ChartAxisOptions = {
@@ -781,6 +786,7 @@ class Reader {
             periods,
             navigator,
             crosshair,
+            grouped: inGroups,
         };
         // A format code is refused at its own path (ADR-0810).
         defined('axis.format', () => { checkAxisCode(axis, clockOfSeries(placed.map(p => ({ points: [], ...p.series })))); });

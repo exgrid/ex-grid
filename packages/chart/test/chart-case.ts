@@ -1137,7 +1137,7 @@ function run(given: Json | undefined, what: string): number[] {
 }
 
 function axis(given: Json | undefined): ChartAxisOptions {
-    const e = allow(given, 'an axis', ['values', 'title', 'scale', 'labels', 'groups', 'named', 'daysPerYear', 'packed', 'down', 'binWidth', 'opens', 'periods', 'navigator', 'crosshair', 'formatCode']);
+    const e = allow(given, 'an axis', ['values', 'title', 'scale', 'labels', 'groups', 'grouped', 'named', 'daysPerYear', 'packed', 'down', 'binWidth', 'opens', 'periods', 'navigator', 'crosshair', 'formatCode']);
     return {
         values: oneOf(e['values'], ['dates', 'numbers', 'labels'], 'AxisValues'),
         ...optionalPart('title', optional(e, 'title', v => string(v, 'title'))),
@@ -1149,6 +1149,7 @@ function axis(given: Json | undefined): ChartAxisOptions {
             return [position(pair[0]), string(pair[1], 'a label')] as const;
         }))),
         ...optionalPart('daysPerYear', optional(e, 'daysPerYear', number)),
+        ...optionalPart('grouped', optional(e, 'grouped', v => boolean(v, 'grouped'))),
         ...optionalPart('packed', optional(e, 'packed', v => boolean(v, 'packed'))),
         ...optionalPart('down', optional(e, 'down', v => boolean(v, 'down'))),
         ...optionalPart('binWidth', optional(e, 'binWidth', number)),

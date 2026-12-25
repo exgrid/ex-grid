@@ -48,7 +48,7 @@ export function wholeDay(position: number): number {
     return Math.trunc(position);
 }
 
-function daysInMonth(year: number, month: number): number {
+export function daysInMonth(year: number, month: number): number {
     return dayNumber(month === 12 ? year + 1 : year, month === 12 ? 1 : month + 1, 1) - dayNumber(year, month, 1);
 }
 
@@ -180,7 +180,12 @@ export function yearOnly(date: CivilDate): string {
     return four(date.year);
 }
 
+/** `MMM`, the month abbreviated as the invariant culture abbreviates it. */
+export function monthName(date: CivilDate): string {
+    return elementAt(monthNames, date.month - 1);
+}
+
 /** `MMM yyyy`, the month abbreviated as the invariant culture abbreviates it. */
 export function monthYear(date: CivilDate): string {
-    return `${elementAt(monthNames, date.month - 1)} ${four(date.year)}`;
+    return `${monthName(date)} ${four(date.year)}`;
 }

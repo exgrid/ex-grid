@@ -22,6 +22,11 @@ public static class IndexCloses
     /// <summary>The closes with the whole of them drawn small under the plots, and a frame round what is shown (ADR-0934).</summary>
     public static readonly ChartDefinition WithNavigator = new(ChartAxis.Dates("Day") with { Navigator = true }, Definition.Series);
 
+    /// <summary>The closes over the months or the years their ticks stand in, whichever the range shown has room for (ADR-0946).</summary>
+    public static readonly ChartDefinition InGroups = new(
+        ChartAxis.Dates("Day") with { Grouped = true, Navigator = true, Periods = [ChartPeriod.Months(1), ChartPeriod.Months(6), ChartPeriod.Years(1), ChartPeriod.All] },
+        Definition.Series);
+
     /// <summary>A position of the axis as a date.</summary>
     public static string Day(double position) => DateOnly.FromDayNumber((int)position).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 

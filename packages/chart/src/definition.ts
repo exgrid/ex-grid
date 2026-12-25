@@ -34,13 +34,14 @@ const kinds = new Set(['level', 'rateOverInterval', 'amountPerPeriod', 'observat
 
 /** The horizontal axis with its defaults applied. */
 export function chartAxis(options: ChartAxisOptions): ChartAxis {
-    const { values, title = '', labels = [], groups = [], named = [], daysPerYear = 365.25, packed = false, down = false, opens = [], periods = [], navigator = false, crosshair = false } = options;
+    const { values, title = '', labels = [], groups = [], grouped = false, named = [], daysPerYear = 365.25, packed = false, down = false, opens = [], periods = [], navigator = false, crosshair = false } = options;
     const effectiveScale = options.scale === undefined ? (values === 'labels' ? 'categories' : 'proportional') : options.scale;
     return Object.freeze({
         values, title,
         ...(options.scale === undefined ? {} : { scale: options.scale }),
         labels: Object.freeze([...labels]),
         groups: Object.freeze(groups.map(names => Object.freeze([...names]))),
+        grouped,
         named: Object.freeze(named.map(n => Object.freeze([n[0], n[1]] as const))),
         daysPerYear, packed, down,
         opens: Object.freeze([...opens]),
@@ -414,7 +415,7 @@ export class ChartDefinition {
             throw new ChartRefusedError(breakProblem);
         }
         this.#firstKeys = Object.freeze(firstKeys.map(k => Object.freeze({ ...k })));
-        const axisProblem = navigatorRefusal(this.#axis, options.round) ?? wholeRefusal(this.#axis, options.whole) ?? crosshairRefusal(this.#axis.crosshair, options.round, heat);
+        const axisProblem = navigatorRefusal(this.#axis, options.round) ?? wholeRefusal(this.#axis, options.whole) ?? crosshairRefusal(this.#axis.crosshair, options.round, heat) ?? groupedRefusal(this.#axis, options.round);
         if (axisProblem !== undefined) {
             throw new ChartRefusedError(axisProblem);
         }
@@ -687,6 +688,15 @@ function checkOpens(axis: ChartAxis): void {
 export function navigatorRefusal({ navigator, down }: Pick<ChartAxis, 'navigator' | 'down'>, round: RoundShape | undefined): string | undefined {
     return !navigator ? undefined : down ? 'A Navigator lies under the plots, and these positions run down their side.'
         : round !== undefined ? 'A Navigator narrows an axis, and circles have none.' : undefined;
+}
+
+/** Why the ticks of the axis stand in no groups of dates (ADR-0946), or `undefined` where they do or are not asked to. */
+export function groupedRefusal({ grouped, down, values }: Pick<ChartAxis, 'grouped' | 'down' | 'values'>, round: RoundShape | undefined): string | undefined {
+    return !grouped ? undefined
+        : values === 'labels' ? 'Grouped ticks stand in the years and months of their dates, and the axis places labels: its groups are named by the labels\' own.'
+        : values === 'numbers' ? 'Grouped ticks stand in the years and months of their dates, and the axis places numbers.'
+        : down ? 'Grouped ticks have their years and months under them, and these positions run down the side: each date is written in full there.'
+        : round !== undefined ? 'Grouped ticks stand along an axis, and circles have none.' : undefined;
 }
 
 /** Why the axis takes no Crosshair (ADR-0818), or `undefined` where it does or asks for none. */

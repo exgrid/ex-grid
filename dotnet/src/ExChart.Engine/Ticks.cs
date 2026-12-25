@@ -72,12 +72,9 @@ public sealed record AxisTicks(IReadOnlyList<AxisTick> Ticks, double Depth)
     /// <summary>The angle the labels are written at: the one asked for, or the one at which the names under bars fit (ADR-0750).</summary>
     public int Angle { get; init; }
 
-    /// <summary>Whether the labels are times whose days are to be named under them (ADR-0816).</summary>
-    internal bool OfDays { get; init; }
+    /// <summary>What the labels leave unsaid and is to be named under them: the day of a time (ADR-0816), the month of a day or the year of a month (ADR-0946).</summary>
+    internal AxisSpan? Under { get; init; }
 }
-
-// The sessions of an axis that spaces dates evenly: those shown, in order, and the last one before them, where the range leaves one out.
-internal sealed record Sessions(double[] Shown, double? Before);
 
 /// <summary>Ticks and labels for both axes (ticket 04). Text is never measured: widths come from the estimate the caller hands in (ADR-0021).</summary>
 public static class TickLayout
@@ -171,13 +168,18 @@ public static class TickLayout
         Func<double, double> map, Func<string, double> textWidth, double lineHeight, double gap = 4) => Horizontal(axis, style, from, to, points, map, null, textWidth, lineHeight, gap);
 
     /// <summary>
-    /// The same, <paramref name="sessions"/> being those of an axis that spaces dates evenly, where a tick stands at the
-    /// first session of its step and a step with none has no tick (ADR-0816); null on any other.
+    /// The same, <paramref name="sessions"/> being those of an axis that spaces dates evenly, or the bars and candles of one that does not, where a tick
+    /// stands at the first of its step and a step with none has no tick (ADR-0816, ADR-0946); null on any other.
     /// </summary>
     internal static AxisTicks Horizontal(ChartAxis axis, AxisStyle style, double from, double to, IReadOnlyCollection<double> points,
         Func<double, double> map, Sessions? sessions, Func<string, double> textWidth, double lineHeight, double gap)
     {
-        var ofDays = false;
+        AxisSpan? under = null;
+        // A style that names how dates are written says it for every tick, and times without a date are of no day (ADR-0946).
+        var grouped = axis.Grouped && style.Label == DateLabel.Auto && !TimesAlone(from, to);
+        // Two short numbers side by side need more between them than two dates do.
+        var room = new TickRoom(sessions is { Half: null } ? RoomOf(sessions.Shown, map) : Math.Abs(map(to + HalfOf(sessions)) - map(from - HalfOf(sessions))), textWidth, grouped ? Math.Max(gap, lineHeight / 2) : gap);
+        bool IsNamedUnder(AxisSpan span) => AreNamedUnder(span, from, to, map, sessions, room);
         var placement = style.Placement == TickPlacement.Auto
             ? axis.Values switch
             {
@@ -200,13 +202,24 @@ public static class TickLayout
         {
             ticks.AddRange(axis.Named.Where(n => n.Position >= from && n.Position <= to).Select(n => (n.Position, n.Label)));
         }
+        else if (axis.Values == AxisValues.Dates && from == to && (placement is TickPlacement.Calendar or TickPlacement.EveryPoint))
+        {
+            // One date alone has no step and no room under it: it says all of itself.
+            ticks.Add((from, style.Label == DateLabel.Auto ? axis.WritePoint(from) : OwnLabel(style.Label, from, from, Unit.Day, AxisClock.Day)));
+        }
         else if (placement == TickPlacement.EveryPoint)
         {
             var xs = points.Where(x => x >= from && x <= to).Distinct().Order().ToList();
             var digits = TickWriting.Between(axis.Values == AxisValues.Numbers ? xs : []);
-            var unit = UnitOf(axis.Clock);
-            ofDays = axis.Values == AxisValues.Dates && style.Label == DateLabel.Auto && unit != Unit.Day && !(axis.CodeWritesTicks && WritesDay(axis)) && !TimesAlone(from, to);
-            ticks.AddRange(xs.Select(x => (x, axis.Values == AxisValues.Numbers ? NumberLabel(axis, x, digits) : LabelOf(axis, style, x, from, unit, axis.Clock))));
+            var unit = grouped && xs.Count > 1 ? Coarser(UnitOf(axis.Clock), UnitApart(xs.Zip(xs.Skip(1), (a, b) => b - a).Min())) : UnitOf(axis.Clock);
+            var over = SpanOver(unit);
+            var parted = grouped && (over is null or AxisSpan.Day || IsNamedUnder(over.Value));
+            if (parted)
+                under = over;
+            else if (axis is { Values: AxisValues.Dates, Clock: not AxisClock.Day } && style.Label == DateLabel.Auto)
+                under = !(axis.CodeWritesTicks && WritesDay(axis)) && !TimesAlone(from, to) ? AxisSpan.Day : null;
+            ticks.AddRange(xs.Select(x => (x, axis.Values == AxisValues.Numbers ? NumberLabel(axis, x, digits)
+                : parted ? PartLabel(x, unit, axis.Clock) : LabelOf(axis, style, x, from, UnitOf(axis.Clock), axis.Clock))));
         }
         else if (placement == TickPlacement.Tenors)
         {
@@ -218,13 +231,18 @@ public static class TickLayout
         }
         else if (axis.Values == AxisValues.Dates)
         {
-            var room = new TickRoom(sessions is null ? Math.Abs(map(to) - map(from)) : RoomOf(sessions.Shown, map), textWidth, gap);
-            var coded = axis.CodeWritesTicks && style.Label == DateLabel.Auto ? CodedCalendar(axis, from, to, sessions, room) : null;
-            var (unit, standing) = coded ?? OwnCalendar(axis, style.Label, from, to, sessions, room);
-            ofDays = OfClock(unit) && style.Label == DateLabel.Auto && !(coded is not null && WritesDay(axis)) && !TimesAlone(from, to);
+            var coded = axis.CodeWritesTicks && style.Label == DateLabel.Auto && !grouped ? CodedCalendar(axis, from, to, sessions, room) : null;
+            var (unit, standing) = coded ?? OwnCalendar(axis, style.Label, from, to, sessions, room, grouped ? IsNamedUnder : null);
+            if (OfClock(unit))
+                under = style.Label == DateLabel.Auto && !(coded is not null && WritesDay(axis)) && !TimesAlone(from, to) ? AxisSpan.Day : null;
+            else if (grouped)
+                under = SpanOver(unit);
             // A tick at a session says the session's own time, and one of a clock's step what the step has.
             var clock = sessions is not null ? axis.Clock : ClockOf(unit);
-            foreach (var x in standing) ticks.Add((x, coded is null ? OwnLabel(style.Label, x, from, unit, clock) : axis.WriteTick(x)));
+            foreach (var x in standing) ticks.Add((x, coded is not null ? axis.WriteTick(x) : grouped ? PartLabel(x, unit, clock) : OwnLabel(style.Label, x, from, unit, clock)));
+            // The first bar of a month whose rest is not there gives way to the next month's.
+            if (sessions is { Half: not null } && ticks is [var first, var second, ..] && Math.Abs(map(second.X) - map(first.X)) < (textWidth(first.Label) + textWidth(second.Label)) / 2 + room.Gap)
+                ticks.RemoveAt(0);
         }
         else
         {
@@ -233,8 +251,25 @@ public static class TickLayout
             foreach (var x in Steps(lo, hi, step).Where(x => x >= from - 1e-9 && x <= to + 1e-9))
                 ticks.Add((x, TickWriting.Write(x, digits, axis.CheckedCode)));
         }
-        return Fit(ticks, style.Angle, map, textWidth, lineHeight, gap) with { OfDays = ofDays };
+        return Fit(ticks, style.Angle, map, textWidth, lineHeight, room.Gap) with { Under = under };
     }
+
+    // What the labels of a unit leave unsaid where they stand in groups (ADR-0946).
+    private static AxisSpan? SpanOver(Unit unit) => unit switch { < Unit.Day => AxisSpan.Day, Unit.Day => AxisSpan.Month, Unit.Year => null, _ => AxisSpan.Year };
+
+    // A tick's own part of its date, which what stands under it makes whole: `19`, `Oct`, or a time.
+    private static string PartLabel(double x, Unit unit, AxisClock clock)
+    {
+        if (OfClock(unit) || unit == Unit.Year) return OwnLabel(DateLabel.Auto, x, x, unit, clock);
+        var date = DateOnly.FromDayNumber((int)x);
+        return unit == Unit.Day ? date.Day.ToString(CultureInfo.InvariantCulture) : date.ToString("MMM", CultureInfo.InvariantCulture);
+    }
+
+    // Whether the months or the years under the ticks have the room for their names (ADR-0946).
+    private static bool AreNamedUnder(AxisSpan span, double from, double to, Func<double, double> map, Sessions? sessions, TickRoom room) =>
+        AxisSpans.AreNamed(AxisSpans.Lines(span, from, to, map, sessions, map(from - HalfOf(sessions)), room.Plot), room.TextWidth, room.Gap);
+
+    private static double HalfOf(Sessions? sessions) => sessions?.Half ?? 0;
 
     /// <summary>Keeps each label whose footprint along the axis clears the last kept one's; every tick stays.</summary>
     internal static AxisTicks Fit(IReadOnlyList<(double X, string Label)> ticks, int angle, Func<double, double> map, Func<string, double> textWidth, double lineHeight, double gap)
@@ -355,6 +390,13 @@ public static class TickLayout
         _ => Unit.Millisecond,
     };
 
+    private static Unit Coarser(Unit a, Unit b) => (Unit)Math.Max((int)a, (int)b);
+
+    // What tells positions from one another where at least so many days lie between any two: a bar of a month is said by its month, whichever of its days it stands at.
+    private static Unit UnitApart(double days) => days >= 365 ? Unit.Year : days >= 28 ? Unit.Month : Unit.Millisecond;
+
+    private static Unit ApartOf(Sessions? sessions) => sessions is { Half: { } half, Shown.Length: > 1 } ? UnitApart(2 * half) : Unit.Millisecond;
+
     // The Clock a tick of a step within the day is written to.
     private static AxisClock ClockOf(Unit unit) => unit switch
     {
@@ -366,20 +408,21 @@ public static class TickLayout
     // Whether every position is a time without a date, held on 0001-01-01 (ADR-0816).
     private static bool TimesAlone(double from, double to) => from >= 0 && to < 1;
 
-    // The finest step whose labels, at their usual width, fit side by side across the plot, and none finer than the positions' Clock.
-    private static Calendar OwnCalendar(ChartAxis axis, DateLabel label, double from, double to, Sessions? sessions, TickRoom room)
+    // The finest step whose labels, at their usual width, fit side by side across the plot, and none finer than the positions' Clock. `isNamedUnder` is there where
+    // the labels stand in groups: then they are each their own part of a date, and a step is taken only where what stands under it is named (ADR-0946).
+    private static Calendar OwnCalendar(ChartAxis axis, DateLabel label, double from, double to, Sessions? sessions, TickRoom room, Func<AxisSpan, bool>? isNamedUnder)
     {
         double Width(Unit unit) => room.TextWidth(unit switch
         {
             Unit.Year => "2026",
-            Unit.Day => "2026-10-19",
+            Unit.Day => isNamedUnder is null ? "2026-10-19" : "30",
             // A tick at a session says the session's own time.
             _ when OfClock(unit) => Moments.TimeText(0, sessions is not null ? axis.Clock : ClockOf(unit)),
-            _ => "2026-10",
+            _ => isNamedUnder is null ? "2026-10" : "May",
         });
         // Times without a date have no day to be ticked at.
         var steps = TimesAlone(from, to) && axis.Clock != AxisClock.Day ? CalendarSteps.Where(s => OfClock(s.Kind)).ToArray() : CalendarSteps;
-        return FinestThatFits(steps, label == DateLabel.Auto ? UnitOf(axis.Clock) : Unit.Day, from, to, sessions, room, Width)
+        return FinestThatFits(steps, Coarser(label == DateLabel.Auto ? UnitOf(axis.Clock) : Unit.Day, ApartOf(sessions)), from, to, sessions, room, Width, isNamedUnder)
             ?? new Calendar(steps[^1].Kind, StandingAt(from, to, steps[^1], sessions, double.PositiveInfinity));
     }
 
@@ -392,21 +435,23 @@ public static class TickLayout
             throw new InvalidOperationException("Internal: a code that tells no dates apart was not refused.");
         var steps = WritesDate(parts) ? CalendarSteps : CalendarSteps.Where(s => OfClock(s.Kind)).ToArray();
         var width = room.TextWidth(axis.WriteTick(WidestDay));
-        var found = FinestThatFits(steps, (Unit)Math.Max((int)UnitOf(axis.Clock), (int)written), from, to, sessions, room, _ => width);
+        var found = FinestThatFits(steps, Coarser(Coarser(UnitOf(axis.Clock), written), ApartOf(sessions)), from, to, sessions, room, _ => width);
         return found is { Standing.Count: > 0 } ? found : null;
     }
 
-    private static Calendar? FinestThatFits(CalendarStep[] steps, Unit finest, double from, double to, Sessions? sessions, TickRoom room, Func<Unit, double> width)
+    private static Calendar? FinestThatFits(CalendarStep[] steps, Unit finest, double from, double to, Sessions? sessions, TickRoom room, Func<Unit, double> width,
+        Func<AxisSpan, bool>? isNamedUnder = null)
     {
         // A step within the day needs the room for each day's name under it (ADR-0816).
-        var days = sessions is null ? to - from : sessions.Shown.Select(x => Moments.Of(x).Day).Distinct().Count();
+        var days = sessions is not { Half: null } ? to - from : sessions.Shown.Select(x => Moments.Of(x).Day).Distinct().Count();
         var named = Math.Floor(from) == Math.Floor(to) || room.Plot / days >= room.TextWidth("2026-10-19") + room.Gap;
         foreach (var s in steps)
         {
             if (s.Kind < finest || (OfClock(s.Kind) && !named)) continue;
             var label = width(s.Kind) + room.Gap;
             var standing = StandingAt(from, to, s, sessions, room.Plot / label);
-            if (room.Plot / Math.Max(1, standing.Count) >= label) return new Calendar(s.Kind, standing);
+            if (room.Plot / Math.Max(1, standing.Count) < label) continue;
+            if (isNamedUnder is null || OfClock(s.Kind) || SpanOver(s.Kind) is not { } span || isNamedUnder(span)) return new Calendar(s.Kind, standing);
         }
         return null;
     }
@@ -461,6 +506,7 @@ public static class TickLayout
     // the first session of its step, and a step with none has no tick: Monday's is not Saturday's (ADR-0816).
     private static List<double> StandingAt(double from, double to, CalendarStep step, Sessions? sessions, double most)
     {
+        if (sessions is { Half: { } half }) return StandingAtBars(from, to, step, sessions, half, most);
         // Every other day is every other day that traded, or a weekend would leave two side by side.
         if (sessions is not null && step is { Kind: Unit.Day, Every: < 7 })
             return FirstSessions(sessions, Moments.MsPerDay, double.PositiveInfinity).Where((_, i) => i % step.Every == 0).ToList();
@@ -473,8 +519,7 @@ public static class TickLayout
             var held = new List<double>();
             for (var i = 0; i < starts.Count; i++)
             {
-                var at = Array.BinarySearch(sessions.Shown, starts[i]);
-                if (at < 0) at = ~at;
+                var at = AxisSpans.LowerBound(sessions.Shown, starts[i]);
                 if (at < sessions.Shown.Length && !(i + 1 < starts.Count && sessions.Shown[at] >= starts[i + 1])) held.Add(sessions.Shown[at]);
             }
             return held;
@@ -485,6 +530,66 @@ public static class TickLayout
         var end = Moments.Milliseconds(to);
         for (var ms = Math.Ceiling(Moments.Milliseconds(from) / length) * length; ms <= end && ticks.Count <= most; ms += length)
             ticks.Add(Moments.AtMilliseconds(ms));
+        return ticks;
+    }
+
+    // Where the ticks of an axis in proportion to time stand among its bars (ADR-0946): each at the first bar of its step, and at the step's own start where it has none and
+    // no bar lies there. A step the range starts in the middle of has none.
+    private static List<double> StandingAtBars(double from, double to, CalendarStep step, Sessions sessions, double half, double most)
+    {
+        if (OfClock(step.Kind)) return StandingWithin(from, to, LengthOf(step), sessions, half, most);
+        var shown = sessions.Shown;
+        // A step of days is counted from the range's first, and a longer one from the month or the year the first bar is of, where the bars lie so far apart.
+        var day = DateOnly.FromDayNumber((int)Math.Floor(from));
+        var first = ApartOf(sessions) switch { Unit.Year => new DateOnly(day.Year, 1, 1), Unit.Month => new DateOnly(day.Year, day.Month, 1), _ => day };
+        var starts = CalendarTicks(first.DayNumber, to, step);
+        var held = new List<double>();
+        for (var i = 0; i < starts.Count; i++)
+        {
+            var start = starts[i];
+            var at = AxisSpans.LowerBound(shown, start);
+            var last = at > 0 ? shown[at - 1] : double.NegativeInfinity;
+            var bar = at < shown.Length ? shown[at] : double.PositiveInfinity;
+            if (bar < (i + 1 < starts.Count ? starts[i + 1] : double.PositiveInfinity))
+            {
+                if (!(sessions.Before >= start)) held.Add(bar);
+            }
+            else if (start >= from && start - last > half && bar - start > half)
+            {
+                held.Add(start);
+            }
+        }
+        return held;
+    }
+
+    // The same for a step of so many milliseconds, which may be far shorter than the bars are apart: the starts that lie under a bar are passed over at once.
+    private static List<double> StandingWithin(double from, double to, double length, Sessions sessions, double half, double most)
+    {
+        // Whole milliseconds, which a position's fraction of a day is a little off.
+        var bars = Array.ConvertAll(sessions.Shown, Moments.Milliseconds);
+        var (first, end, room) = (Moments.Milliseconds(from), Moments.Milliseconds(to), Math.Round(2 * half * Moments.MsPerDay) / 2);
+        double StepOf(double ms) => Math.Floor(ms / length) * length;
+        var ticks = new List<double>();
+        for (var start = StepOf(first); start <= end && ticks.Count <= most;)
+        {
+            var at = AxisSpans.LowerBound(bars, start);
+            var last = at > 0 ? bars[at - 1] : double.NegativeInfinity;
+            var bar = at < bars.Length ? bars[at] : double.PositiveInfinity;
+            if (bar < start + length)
+            {
+                if (sessions.Before is not { } before || Moments.Milliseconds(before) < start) ticks.Add(sessions.Shown[at]);
+                start += length;
+            }
+            else if (start - last <= room || bar - start <= room)
+            {
+                start = Math.Max(start + length, StepOf(bar - start <= room ? bar : last + room));
+            }
+            else
+            {
+                if (start >= first) ticks.Add(Moments.AtMilliseconds(start));
+                start += length;
+            }
+        }
         return ticks;
     }
 

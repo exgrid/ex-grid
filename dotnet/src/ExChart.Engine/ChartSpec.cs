@@ -198,7 +198,7 @@ public static class ChartSpec
         ["data", "x", "y", "z", "xTitle", "yTitle", "zTitle", "xScale", "yScale", "zScale", "centre", "method", "interpolated", "key", "triangles",
          "xFormat", "yFormat", "zFormat"];
     internal static readonly string[] TriangleKeys = ["data", "a", "b", "c"];
-    internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed", "down", "format", "groups", "bins", "order", "drill", "periods", "shows", "navigator", "crosshair"];
+    internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed", "down", "format", "groups", "bins", "order", "drill", "periods", "shows", "navigator", "crosshair", "grouped"];
     internal static readonly string[] BinKeys = ["width", "count"];
     internal static readonly string[] OrderKeys = ["by", "first", "most"];
     internal static readonly string[] SeriesKeys =
@@ -524,7 +524,8 @@ public static class ChartSpec
                 "periods": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Buttons over a chart of dates that show its last stretch, counted back from the end of the data: a number and minute, hour, day, week, month, quarter or year, or \"year to date\", or \"all\", such as [\"1 month\", \"3 months\", \"year to date\", \"all\"]. Hand in all the rows, and cut none yourself." },
                 "shows": { "type": "string", "description": "The period the chart opens at, written as in periods, such as \"3 months\"; the whole without it." },
                 "navigator": { "type": "boolean", "description": "Draws the whole small under the chart, with a frame round the part shown that the reader drags: for a long series. Hand in all the rows." },
-                "crosshair": { "type": "boolean", "description": "Writes on the axes the value and the position under the pointer, with a line across at its height: where levels are compared, as of prices, rates and spreads." }
+                "crosshair": { "type": "boolean", "description": "Writes on the axes the value and the position under the pointer, with a line across at its height: where levels are compared, as of prices, rates and spreads." },
+                "grouped": { "type": "boolean", "description": "On an axis of dates: each tick says its month or its day alone, and the year or the month it is in stands once under them. For a stretch of months or days whose dates in full would crowd or thin out." }
               }
             },
             "series": {
@@ -966,6 +967,7 @@ public static class ChartSpec
             var (periods, shows) = PeriodsOfAxis(axisElement, values);
             var navigator = Bool(axisElement, "navigator", "axis") ?? false;
             var crosshair = Bool(axisElement, "crosshair", "axis") ?? false;
+            var grouped = Bool(axisElement, "grouped", "axis") ?? false;
             var rule = BinsOfAxis(axisElement, values, scale, seriesArray);
             var order = OrderOfAxis(axisElement, values, seriesArray);
             _drill = DrillOf(root, axisElement, values, seriesArray);
@@ -985,6 +987,8 @@ public static class ChartSpec
                 throw Refuse("axis.navigator", $"axis.navigator: {noNavigator}");
             if (ChartAxis.CrosshairRefusal(crosshair, round, heatMap) is { } noCrosshair)
                 throw Refuse("axis.crosshair", $"axis.crosshair: {noCrosshair}");
+            if (ChartAxis.GroupedRefusal(grouped, values, down, round) is { } noGroups)
+                throw Refuse("axis.grouped", $"axis.grouped: {noGroups}");
             var axis = new ChartAxis
             {
                 Values = values,
@@ -1002,6 +1006,7 @@ public static class ChartSpec
                 Periods = periods,
                 Navigator = navigator,
                 Crosshair = crosshair,
+                Grouped = grouped,
             };
             // A format code is refused at its own path (ADR-0810).
             Defined("axis.format", () => ChartCodes.CheckAxis(axis, Moments.ClockOf(placed.Select(p => p.Series))));

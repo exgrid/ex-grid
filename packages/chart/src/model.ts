@@ -336,6 +336,11 @@ export interface ChartAxisOptions {
      * groups, `North America / Canada`. A list for every label, empty for one in no group.
      */
     readonly groups?: readonly (readonly string[])[];
+    /**
+     * Whether each tick of a Dates axis says its own part of its date, `Jan` or `19`, with the year or the month it stands in said once under it
+     * (ADR-0946); `false`, the default, writes each in full, `2026-01`. Refused on any other axis and where the positions run down the side.
+     */
+    readonly grouped?: boolean;
     /** Labels for declared positions, shown in place of the number. */
     readonly named?: readonly NamedPosition[];
     /** How many days a year has when an Amount per period on a Dates axis is drawn per year; 365.25 by default. */
@@ -394,6 +399,8 @@ export interface ChartAxis {
     readonly labels: readonly string[];
     /** For each label, the names of the groups its position stands in, outermost first (ADR-0755); empty where none is in any. */
     readonly groups: readonly (readonly string[])[];
+    /** Whether a date's ticks say their own part of it, over the year or the month they stand in (ADR-0946). */
+    readonly grouped: boolean;
     /** The declared positions' labels. */
     readonly named: readonly NamedPosition[];
     /** Days in a year, for an Amount per period on dates. */

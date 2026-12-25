@@ -213,6 +213,8 @@ public sealed record ChartDefinition
             throw new ChartRefusedException(unnarrowed);
         if (ChartAxis.CrosshairRefusal(Axis.Crosshair, Round, HeatMap) is { } unread)
             throw new ChartRefusedException(unread);
+        if (ChartAxis.GroupedRefusal(Axis.Grouped, Axis.Values, Axis.Down, Round) is { } ungrouped)
+            throw new ChartRefusedException(ungrouped);
         if (Round is { } shape && Engine.Round.Refusal(shape, Axis, Series, ReferenceLines, EventMarks) is { } unround)
             throw new ChartRefusedException(unround);
         if (HeatMap is { } heat && HeatMaps.Refusal(heat, Axis, Series, ReferenceLines, EventMarks, Round) is { } refusal)

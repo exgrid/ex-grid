@@ -110,3 +110,6 @@ A `split` still refuses a column of times, and a surface too: neither has an axi
 ## What this leaves
 
 - **Packed sessions of a line.** Only a Price Range packs; an intraday line keeps its nights.
+
+*(2026-12-25: with `grouped` the days of a chart stand over their month and its months over their year, as its times stand over their day; and where the axis carries bars, a tick of the
+clock too stands at a bar and says that bar's own time ([ADR-0946](0946-a-dates-axis-may-say-each-year-once-under-its-months-and-a-bars-tick-is-its-own.md)). One time alone is written whole, with its day.)*
