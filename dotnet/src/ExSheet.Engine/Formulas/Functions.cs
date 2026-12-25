@@ -465,6 +465,23 @@ internal static partial class FunctionLibrary
         new("ENCODEURL", 1, 1, "text", "Returns a URL-encoded string.", EncodeUrl) { ThreeD = Unasked },
         new("ASC", 1, 1, "text", "Changes full-width letters or katakana within a character string to half-width characters.", Asc) { ThreeD = Unasked },
         new("DBCS", 1, 1, "text", "Changes half-width letters or katakana within a character string to full-width characters.", Dbcs) { ThreeD = Unasked },
+        // ADR-0840: the database functions and the regressions.
+        new("DAVERAGE", 3, 3, "database, field, criteria", "Averages the values in a column of a list or database that match conditions you specify.", DAverage) { ThreeD = Unasked },
+        new("DCOUNT", 3, 3, "database, field, criteria", "Counts the cells that contain numbers in a column of a list or database that match conditions you specify.", DCount) { ThreeD = Unasked },
+        new("DCOUNTA", 3, 3, "database, field, criteria", "Counts the nonblank cells in a column of a list or database that match conditions you specify.", DCountA) { ThreeD = Unasked },
+        new("DGET", 3, 3, "database, field, criteria", "Extracts a single value from a column of a list or database that matches conditions you specify.", DGet) { ThreeD = Unasked },
+        new("DMAX", 3, 3, "database, field, criteria", "Returns the largest number in a column of a list or database that matches conditions you specify.", DMax) { ThreeD = Unasked },
+        new("DMIN", 3, 3, "database, field, criteria", "Returns the smallest number in a column of a list or database that matches conditions you specify.", DMin) { ThreeD = Unasked },
+        new("DPRODUCT", 3, 3, "database, field, criteria", "Multiplies the values in a column of a list or database that match conditions you specify.", DProduct) { ThreeD = Unasked },
+        new("DSTDEV", 3, 3, "database, field, criteria", "Estimates the standard deviation from the selected database entries as a sample.", DStDev) { ThreeD = Unasked },
+        new("DSTDEVP", 3, 3, "database, field, criteria", "Calculates the standard deviation of the selected database entries as the entire population.", DStDevP) { ThreeD = Unasked },
+        new("DSUM", 3, 3, "database, field, criteria", "Adds the numbers in a column of a list or database that match conditions you specify.", DSum) { ThreeD = Unasked },
+        new("DVAR", 3, 3, "database, field, criteria", "Estimates the variance from the selected database entries as a sample.", DVar) { ThreeD = Unasked },
+        new("DVARP", 3, 3, "database, field, criteria", "Calculates the variance of the selected database entries as the entire population.", DVarP) { ThreeD = Unasked },
+        new("LINEST", 1, 4, "known_y's, [known_x's], [const], [stats]", "Returns the statistics of the straight line that best fits the data, by least squares.", Linest) { ThreeD = Unasked },
+        new("LOGEST", 1, 4, "known_y's, [known_x's], [const], [stats]", "Returns the statistics of the exponential curve that best fits the data.", Logest) { ThreeD = Unasked },
+        new("TREND", 1, 4, "known_y's, [known_x's], [new_x's], [const]", "Returns values along the straight line that best fits the data.", Trend) { ThreeD = Unasked },
+        new("GROWTH", 1, 4, "known_y's, [known_x's], [new_x's], [const]", "Returns values along the exponential curve that best fits the data.", Growth) { ThreeD = Unasked },
     ];
 
     // ---- Aggregates: SUM, AVERAGE, MIN, MAX ----------------------------------------------

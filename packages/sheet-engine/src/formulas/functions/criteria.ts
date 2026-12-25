@@ -231,7 +231,7 @@ function shortNumericText(text: string): boolean {
 }
 
 /** A criterion as `COUNTIF` and its kin read one: an operator and the Value it compares with, or a test for absent cells alone. */
-class Criterion {
+export class Criterion {
     readonly operator: CriterionOperator;
     readonly wanted: Value | undefined;
     readonly onlyAbsent: boolean;

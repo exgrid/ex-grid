@@ -430,6 +430,35 @@ Admitted from Microsoft's documentation (ADR-0840).
 | `DELTA` | Supported | — | |
 | `GESTEP` | Supported | — | |
 
+### Database
+
+Admitted from Microsoft's documentation (ADR-0840). A criterion is read as `COUNTIF` reads one, but a text
+with no operator finds the texts that begin with it, and the rows of the criteria are alternatives.
+
+| Function | Status | Priority | Notes |
+|---|---|---|---|
+| `DAVERAGE` | Supported | — | |
+| `DCOUNT` | Supported | — | |
+| `DCOUNTA` | Supported | — | |
+| `DGET` | Supported | — | |
+| `DMAX` | Supported | — | |
+| `DMIN` | Supported | — | |
+| `DPRODUCT` | Supported | — | |
+| `DSTDEV` | Supported | — | |
+| `DSTDEVP` | Supported | — | |
+| `DSUM` | Supported | — | A criterion under a label that is not the list's (Excel's computed criterion) is refused |
+| `DVAR` | Supported | — | |
+| `DVARP` | Supported | — | |
+
+### Statistical
+
+| Function | Status | Priority | Notes |
+|---|---|---|---|
+| `LINEST` | Supported | — | Exact, each answer rounded once; spills. Variables of which one follows from the others are refused, where Excel leaves one out |
+| `LOGEST` | Supported | — | As `LINEST` |
+| `TREND` | Supported | — | As `LINEST` |
+| `GROWTH` | Supported | — | As `LINEST` |
+
 ## Excel's functions not in the queue
 
 The rest of Excel's worksheet functions, as Microsoft documents them. None of them is queued: each
@@ -452,24 +481,21 @@ function Excel adds is listed here.
   `CONFIDENCE.NORM`, `CONFIDENCE.T`, `CONVERT`, `COPILOT`, `COUPDAYBS`, `COUPDAYS`, `COUPDAYSNC`,
   `COUPNCD`, `COUPNUM`, `COUPPCD`, `CRITBINOM`, `CUBEKPIMEMBER`, `CUBEMEMBER`, `CUBEMEMBERPROPERTY`,
   `CUBERANKEDMEMBER`, `CUBESET`, `CUBESETCOUNT`, `CUBEVALUE`, `CUMIPMT`, `CUMPRINC`
-- **D**: `DAVERAGE`, `DB`, `DCOUNT`, `DCOUNTA`, `DDB`, `DETECTLANGUAGE`, `DGET`, `DISC`, `DMAX`,
-  `DMIN`, `DOLLARDE`, `DOLLARFR`, `DPRODUCT`, `DROP`, `DSTDEV`, `DSTDEVP`, `DSUM`, `DURATION`,
-  `DVAR`, `DVARP`
+- **D**: `DB`, `DDB`, `DETECTLANGUAGE`, `DISC`, `DOLLARDE`, `DOLLARFR`, `DROP`, `DURATION`
 - **E**: `ECMA.CEILING`, `EFFECT`, `ERF`, `ERF.PRECISE`, `ERFC`, `ERFC.PRECISE`, `EUROCONVERT`,
   `EXPAND`, `EXPON.DIST`, `EXPONDIST`
 - **F**: `F.DIST`, `F.DIST.RT`, `F.INV`, `F.INV.RT`, `F.TEST`, `FDIST`, `FIELDVALUE`, `FILTERXML`,
   `FINDB`, `FINV`, `FISHER`, `FISHERINV`, `FORECAST.ETS`, `FORECAST.ETS.CONFINT`,
   `FORECAST.ETS.SEASONALITY`, `FORECAST.ETS.STAT`, `FTEST`, `FVSCHEDULE`
 - **G**: `GAMMA`, `GAMMA.DIST`, `GAMMA.INV`, `GAMMADIST`, `GAMMAINV`, `GAMMALN`, `GAMMALN.PRECISE`,
-  `GAUSS`, `GETPIVOTDATA`, `GROUPBY`, `GROWTH`
+  `GAUSS`, `GETPIVOTDATA`, `GROUPBY`
 - **H**: `HSTACK`, `HYPERLINK`, `HYPGEOM.DIST`, `HYPGEOMDIST`
 - **I**: `IMABS`, `IMAGE`, `IMAGINARY`, `IMARGUMENT`, `IMCONJUGATE`, `IMCOS`, `IMCOSH`, `IMCOT`,
   `IMCSC`, `IMCSCH`, `IMDIV`, `IMEXP`, `IMLN`, `IMLOG10`, `IMLOG2`, `IMPOWER`, `IMPRODUCT`,
   `IMREAL`, `IMSEC`, `IMSECH`, `IMSIN`, `IMSINH`, `IMSQRT`, `IMSUB`, `IMSUM`, `IMTAN`, `INFO`,
   `INTRATE`, `IPMT`, `ISOMITTED`, `ISPMT`
 - **J**: `JIS`
-- **L**: `LAMBDA`, `LEFTB`, `LENB`, `LINEST`, `LOGEST`, `LOGINV`, `LOGNORM.DIST`, `LOGNORM.INV`,
-  `LOGNORMDIST`
+- **L**: `LAMBDA`, `LEFTB`, `LENB`, `LOGINV`, `LOGNORM.DIST`, `LOGNORM.INV`, `LOGNORMDIST`
 - **M**: `MAKEARRAY`, `MAP`, `MDURATION`, `MIDB`, `MIRR`
 - **N**: `NEGBINOM.DIST`, `NEGBINOMDIST`, `NOMINAL`, `NORM.DIST`, `NORM.INV`, `NORM.S.DIST`,
   `NORM.S.INV`, `NORMDIST`, `NORMINV`, `NORMSDIST`, `NORMSINV`, `NPER`
@@ -481,7 +507,7 @@ function Excel adds is listed here.
 - **S**: `SCAN`, `SEARCHB`, `SHEET`, `SHEETS`, `SLN`, `STOCKHISTORY`, `SYD`
 - **T**: `T.DIST`, `T.DIST.2T`, `T.DIST.RT`, `T.INV`, `T.INV.2T`, `T.TEST`, `TAKE`, `TBILLEQ`,
   `TBILLPRICE`, `TBILLYIELD`, `TDIST`, `TEXTAFTER`, `TEXTBEFORE`, `TEXTSPLIT`, `TINV`, `TOCOL`,
-  `TOROW`, `TRANSLATE`, `TREND`, `TRIMRANGE`, `TTEST`
+  `TOROW`, `TRANSLATE`, `TRIMRANGE`, `TTEST`
 - **V**: `VDB`, `VSTACK`
 - **W**: `WEBSERVICE`, `WEIBULL`, `WEIBULL.DIST`, `WRAPCOLS`, `WRAPROWS`
 - **Y**: `YIELD`, `YIELDDISC`, `YIELDMAT`
@@ -585,5 +611,5 @@ Formula's, and every Formula's that reads its cell, which no Formula catches (AD
 decided with the user). The engine's
 README lists the admitted domains; broadening one requires evidence, not a relaxed assertion.
 17. **The rest of Excel's functions, from Microsoft's documentation** (2026-12-24, asked for by the user, ADR-0840), in
-    groups: the statistics (ticket 19) first, then `LOOKUP`, the information functions and the calendar ones (ticket 20), then whole numbers, matrices, engineering and text (ticket 21). A case the documentation leaves open is refused, and its
+    groups: the statistics (ticket 19) first, then `LOOKUP`, the information functions and the calendar ones (ticket 20), then whole numbers, matrices, engineering and text (ticket 21), then the database functions and the regressions (ticket 22). A case the documentation leaves open is refused, and its
     `uncertain` and `documented` cases go to Excel by `oracle.ps1 -Area` before the next release candidate.
