@@ -32,6 +32,7 @@ meaning, without an ADR. It marks a **meaning**, never a mechanism.
 | `ex-mark` | a Row Mark's checkbox — on each Detail row of the Mark Column, and in its header, where `ex-mark-all` joins it; whether it is ticked is `aria-checked` (`true` / `false` / `mixed`), never a class *(added later, by [ADR-0043](./0043-row-marks-belong-to-identity-and-are-held-by-the-consumer.md))* |
 | `ex-editor` | the floating Cell Editor; `ex-editing` joins the root while it stands ([ADR-0010](./0010-chrome-seams-column-menu-editor-loading.md)) |
 | `ex-resize-guide` | the vertical guide a column resize drags, applied on release ([ADR-0016](./0016-column-width-and-overflow.md)) |
+| `ex-row-resize-guide` | the horizontal guide a row resize drags, applied on release *(added later, by [ADR-0871](./0871-a-row-is-made-taller-by-its-headings-edge-and-the-consumer-keeps-the-height.md))* |
 | `ex-drop-indicator` | where a dragged header will land; it stops at the pinned boundary rather than promising a drop that is refused ([ADR-0011](./0011-selection-is-rectangles-in-index-space-and-is-dropped-on-reorder.md)) |
 
 ## The internal classes — and why the line sits exactly there
@@ -415,6 +416,8 @@ is added to the stable table, so what a Consumer may style does not grow:
   `-add`, …);
 - Find's parts: every class that begins `ex-find-` (`-field`, `-match-case`, `-next`, `-previous`,
   `-outcome`, `-whole-cell`, …);
+- the edge between two Row Headings that sets a height, `ex-row-resize-grip`, and its guide, `ex-row-resize-guide`
+  ([ADR-0871](./0871-a-row-is-made-taller-by-its-headings-edge-and-the-consumer-keeps-the-height.md), entered here on 2026-12-24);
 - the Sheet's appearance families, generated from document data: `ex-lined`, `ex-fill-<rgb>`,
   `ex-font-xb`, `ex-font-xi`, and the Border sides `ex-lt-…`, `ex-lr-…`, `ex-lb-…`, `ex-ll-…` (a side,
   a style and a colour); and beside them a Split Fill's `ex-fill-<rgb>-<rgb>`, its upper-left colour

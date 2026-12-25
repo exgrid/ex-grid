@@ -1,0 +1,52 @@
+@using System.Globalization
+@using ExGrid.Data
+
+@* A row's height by its heading's lower edge (ADR-0871): the grid tells it, and the page keeps it and has the source name it. *@
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExGrid TRow="Position" Source="_source" Columns="_columns" Chrome="_chrome" RowHeadings="Number" OnRowHeightChanged="KeepHeight"
+            ViewportHeight="360" ViewportWidth="ViewportSize.Stretch" />
+</MudExGridPaper>
+
+@code {
+    private static readonly MudGridChrome _chrome = new();
+    private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+
+    // The browser asks each row's heading as it paints it, so the page's own script answers: row => String(row + 1).
+    private static readonly ScriptFunction Number = ScriptFunction.Of("./js/row-headings.js", "rowNumber");
+
+    // The heights the user gave, by position Id: the row keeps its own through a Sort and a Filter.
+    private readonly Dictionary<int, double> _heights = [];
+    private readonly InMemoryGridSource<Position> _source = GridSource.From(Position.Sample(3_000));
+
+    protected override void OnInitialized() => _source.RowHeightOf = p => _heights.TryGetValue(p.Id, out var height) ? height : null;
+
+    private async Task KeepHeight(RowHeightChange change)
+    {
+        // Every run is asked for at once, so all of them are read in the order the change was told in.
+        var runs = await Task.WhenAll(change.Rows.Select(rows => _source.GetRowsAsync(rows, CancellationToken.None)));
+        foreach (var position in runs.SelectMany(rows => rows))
+        {
+            // Null asks for the height the row needs, which here is the grid's own.
+            if (change.HeightPx is { } height)
+            {
+                _heights[position.Id] = height;
+            }
+            else
+            {
+                _heights.Remove(position.Id);
+            }
+        }
+
+        _source.RowHeightsChanged();
+    }
+
+    private readonly GridColumn<Position>[] _columns =
+    [
+        new("Id", ColumnType.Number, p => p.Id),
+        new("Desk", ColumnType.Text, p => p.Desk),
+        new("Trader", ColumnType.Text, p => p.Trader),
+        new("Instrument", ColumnType.Text, p => p.Instrument),
+        new("Quantity", ColumnType.Number, p => p.Quantity, format: v => ((int)v).ToString("N0", Invariant)),
+        new("Pnl", ColumnType.Number, p => p.Pnl, header: "P&L", format: v => ((decimal)v).ToString("N2", Invariant)),
+    ];
+}

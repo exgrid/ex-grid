@@ -2,6 +2,7 @@ using System.Text.Json;
 using Bunit;
 using ExGrid.Cells;
 using ExGrid.Components.Tests.Support;
+using Microsoft.JSInterop;
 using Xunit;
 
 namespace ExGrid.Components.Tests;
@@ -63,6 +64,27 @@ public class ScriptGridRowHeightTests : BunitContext
     {
         Render<global::ExGrid.Components.ExGrid<TestRow>>(ps => ps.Add(g => g.Rows, TestRows.Window()).Add(g => g.Columns, Columns));
         Assert.False(Attached().TryGetProperty("heights", out _));
+    }
+
+    [Theory] // ADR-0871: the height asked for reaches OnRowHeightChanged with its rows; none crosses for the height a row needs
+    [InlineData(""","heightPx":55.5""", 55.5)]
+    [InlineData("", null)]
+    public async Task ADR0871_a_height_the_user_set_reaches_OnRowHeightChanged(string heightPx, double? expected)
+    {
+        var heard = new List<RowHeightChange>();
+        var cut = Render<global::ExGrid.Components.ExGrid<TestRow>>(ps => ps
+            .Add(g => g.Rows, TestRows.Many(9)).Add(g => g.Columns, Columns).Add(g => g.OnRowHeightChanged, (RowHeightChange change) => heard.Add(change)));
+
+        var hears = Payload(Assert.IsType<string>(Assert.Single(_module.Invocations["attach"]).Arguments[2])).GetProperty("options").GetProperty("hears");
+        Assert.Contains("rowHeightChanged", hears.EnumerateArray().Select(name => name.GetString()));
+
+        var bridge = Assert.IsType<DotNetObjectReference<global::ExGrid.Components.ScriptBridge<TestRow>>>(Assert.Single(_module.Invocations["attach"]).Arguments[1]).Value;
+        await cut.InvokeAsync(() => bridge.Heard("rowHeightChanged", Payload(
+            $$"""{"rows":[{"start":1,"count":3},{"start":6,"count":1}]{{heightPx}},"rowSequenceVersion":4}""")));
+
+        var change = Assert.Single(heard);
+        Assert.Equal([new RowRange(1, 3), new RowRange(6, 1)], change.Rows);
+        Assert.Equal((expected, 4), (change.HeightPx, change.RowSequenceVersion));
     }
 
     private static JsonElement Payload(string json)

@@ -1248,6 +1248,8 @@ export const gridCommandIds: Readonly<{
     readonly insertRowsAbove: 'insert-rows-above';
     readonly insertRowsBelow: 'insert-rows-below';
     readonly deleteRows: 'delete-rows';
+    readonly rowHeight: 'row-height';
+    readonly fitRowHeight: 'fit-row-height';
 }>;
 
 // @public
@@ -1842,6 +1844,7 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly onReferenceKeyColoursChanged?: (keys: readonly ReferenceKeyColour[]) => void;
     readonly onRefused?: (refusal: GridRefusal<Row>) => void;
     readonly onReplace?: (request: GridReplaceRequest) => GridReplaceResult | Promise<GridReplaceResult>;
+    readonly onRowHeightChanged?: (change: GridRowHeightChange) => void;
     readonly onRowToggled?: (toggle: GridRowToggled<Row>) => void;
     readonly onSelectionChanged?: (selection: GridSelection) => void;
     readonly onSelectionSummaryChanged?: (summary: SelectionSummary) => void;
@@ -2229,6 +2232,13 @@ export interface GridRowGrouping<Row> {
     readonly openLevels?: number;
     readonly orderValue?: (group: GridRowGroup<Row>, column: string) => number | undefined;
     readonly subtotalRow?: (group: GridRowGroup<Row>) => Row | undefined;
+}
+
+// @public
+export interface GridRowHeightChange {
+    readonly heightPx: number | undefined;
+    readonly rows: readonly RowRange[];
+    readonly rowSequenceVersion: number;
 }
 
 // @public
@@ -2892,6 +2902,15 @@ export interface RowGroups<Row> {
     readonly setToggled: (paths: Iterable<readonly unknown[]>) => void;
     readonly toggled: readonly (readonly unknown[])[];
 }
+
+// @public
+export const rowHeightLabelIds: Readonly<{
+    readonly title: 'row-height-title';
+    readonly field: 'row-height-field';
+    readonly apply: 'row-height-apply';
+    readonly cancel: 'row-height-cancel';
+    readonly outOfRange: 'row-height-out-of-range';
+}>;
 
 // @public
 export interface RowHeightRun {

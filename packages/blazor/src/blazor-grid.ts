@@ -26,7 +26,7 @@ import { WriteGate } from './write-gate';
 /** The events .NET listens to: each one the component has a handler for, and no other, since a grid given a
  * handler can behave otherwise than one without (a grid without `onEdit` edits nothing). */
 export type HeardKind =
-    | 'selectionChanged' | 'edit' | 'paste' | 'fill' | 'clear' | 'undo' | 'redo' | 'refused' | 'columnWidthChanged' | 'computedColumnChanged' | 'columnOrderChanged' | 'groupedByChanged' | 'columnsChosen'
+    | 'selectionChanged' | 'edit' | 'paste' | 'fill' | 'clear' | 'undo' | 'redo' | 'refused' | 'columnWidthChanged' | 'computedColumnChanged' | 'rowHeightChanged' | 'columnOrderChanged' | 'groupedByChanged' | 'columnsChosen'
     | 'columnHidden' | 'pinnedCountChanged' | 'pinnedTrailingCountChanged' | 'headerGroupToggled' | 'rowToggled' | 'editingChanged' | 'editDiscarded' | 'editNotOpened' | 'cellDoubleClick' | 'leave' | 'overwriteNotice'
     | 'action' | 'nameBoxEntered' | 'referenceKeyColoursChanged' | 'declaredKey' | 'selectionSummaryChanged' | 'summaryFiguresChanged'
     | 'replace' | 'mark' | 'parentWithoutHeight' | 'fontProblem' | 'insertRows' | 'deleteRows' | 'step';
@@ -731,7 +731,7 @@ export function parsed<T>(json: string): T {
 }
 
 type Handlers = Required<Pick<GridOptions<BlazorRow>,
-    | 'onSelectionChanged' | 'onEdit' | 'onPaste' | 'onFill' | 'onClear' | 'onUndo' | 'onRedo' | 'onRefused' | 'onColumnWidthChanged' | 'onComputedColumnChanged' | 'onColumnOrderChanged' | 'onGroupedByChanged' | 'onColumnsChosen'
+    | 'onSelectionChanged' | 'onEdit' | 'onPaste' | 'onFill' | 'onClear' | 'onUndo' | 'onRedo' | 'onRefused' | 'onColumnWidthChanged' | 'onComputedColumnChanged' | 'onRowHeightChanged' | 'onColumnOrderChanged' | 'onGroupedByChanged' | 'onColumnsChosen'
     | 'onColumnHidden' | 'onPinnedCountChanged' | 'onPinnedTrailingCountChanged' | 'onHeaderGroupToggled' | 'onRowToggled' | 'onEditingChanged' | 'onEditDiscarded' | 'onEditNotOpened' | 'onCellDoubleClick' | 'onLeave'
     | 'onOverwriteNotice' | 'onInsertRows' | 'onDeleteRows' | 'onAction' | 'onNameBoxEntered' | 'onReferenceKeyColoursChanged' | 'onParentWithoutHeight' | 'onFontProblem'>>;
 
@@ -829,6 +829,8 @@ function handlers(dotnet: DotNetHandle, numbers: InputNumbers, write: Write, ask
         onRefused: (refusal: GridRefusal<BlazorRow>) => { if (refusal.kind !== 'history') send('refused', wireRefusal(refusal)); },
         onColumnWidthChanged: change => { send('columnWidthChanged', change); },
         onComputedColumnChanged: change => { send('computedColumnChanged', change); },
+        // The height the rows need crosses as no height: JSON has no `undefined` (ADR-0871).
+        onRowHeightChanged: change => { send('rowHeightChanged', change); },
         onColumnOrderChanged: order => { send('columnOrderChanged', order); },
         onGroupedByChanged: groupedBy => { send('groupedByChanged', groupedBy); },
         onColumnsChosen: chosen => { send('columnsChosen', chosen); },
@@ -1182,6 +1184,7 @@ function gridOptions(
         ...(hears.has('refused') ? { onRefused: heard.onRefused } : {}),
         ...(hears.has('columnWidthChanged') ? { onColumnWidthChanged: heard.onColumnWidthChanged } : {}),
         ...(hears.has('computedColumnChanged') ? { onComputedColumnChanged: heard.onComputedColumnChanged } : {}),
+        ...(hears.has('rowHeightChanged') ? { onRowHeightChanged: heard.onRowHeightChanged } : {}),
         ...(hears.has('columnOrderChanged') ? { onColumnOrderChanged: heard.onColumnOrderChanged } : {}),
         ...(hears.has('groupedByChanged') ? { onGroupedByChanged: heard.onGroupedByChanged } : {}),
         ...(hears.has('columnsChosen') ? { onColumnsChosen: heard.onColumnsChosen } : {}),

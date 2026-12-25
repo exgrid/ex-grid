@@ -25,6 +25,7 @@ import { builtInCommandLabel } from '../chrome/command-labels';
 import { summaryLabelIds } from '../chrome/summary-words';
 import { columnWidthLabelIds } from '../chrome/column-width-words';
 import { computedColumnLabelIds } from '../chrome/computed-column-words';
+import { rowHeightLabelIds } from '../chrome/row-height-words';
 import { markLabelIds } from '../chrome/mark-words';
 import { selectionLabelIds } from '../chrome/selection-words';
 import { findOutcomeText, findPanelLabelIds, type FindOutcome, type FindPanelRefusedCell } from '../chrome/find-panel-labels';
@@ -115,6 +116,7 @@ import { cellBox, editorAway, keyFieldBox, opensAnEdit } from './cell-editing';
 import {
     boundaryLeftPx, columnsResizedWith, dragThresholdPx, dropBoundaries, grabbedAt, guideLeftPx, nearestBoundary, type ColumnGesture, type GridColumnWidthChange,
 } from './column-gestures';
+import { draggedRowHeightPx, leastRowHeightPx, rowsResizedWith, type GridRowHeightChange, type RowResizeGesture } from './row-gestures';
 import { CopiedRange } from './copied-range';
 import type { GridCommand, GridContextMenuContext } from './grid-command';
 import {
@@ -162,7 +164,7 @@ import { checkedAppearance, RowAppearances, type CellDrawing, type RowAppearance
 import { hashesWhenOverflowing } from '../columns/overflow-rules';
 import { ConsumerPopoverFrame, type GridPopoverContext, type GridPopoverPlace } from './consumer-popover';
 import { formulaReads, type ComputedColumnChange, type ComputedColumnDefinition } from '../columns/computed-columns';
-import { ColumnWidthForm } from './column-width-form';
+import { SizeForm } from './size-form';
 import { ComputedColumnForm, type ComputedFormColumn } from './computed-column-form';
 import { columnEditorLabelIds } from '../chrome/column-editor-words';
 import {
@@ -794,6 +796,14 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
      */
     readonly onComputedColumnChanged?: (change: ComputedColumnChange) => void;
     /**
+     * Hears a row's height set by the user (ADR-0871), once per gesture: a drag on the lower edge of its Row Heading,
+     * applied on release and never live, a double click there, which asks for the height the row needs, and the Context
+     * Menu's Row height… and Fit row height, which do the same without a drag. On a row wholly selected it acts on every
+     * whole row selected, as in Excel. The grid changes nothing: a row moves when its source names another height for it
+     * (ADR-0870). Without it no Row Heading has a grip and the Context Menu has neither command.
+     */
+    readonly onRowHeightChanged?: (change: GridRowHeightChange) => void;
+    /**
      * Hears the column order after the user dragged a header (ADR-0011): the unit grabbed moves whole, a leaf
      * within its Header Group or a group's rectangle among its peers, and never across the pinned boundary or a
      * group's edge (ADR-0032). Every column's `name`, in the new order; the grid changes nothing until the
@@ -1234,6 +1244,9 @@ const typedWidthCeilingPx = 4096;
 // How often a grid filtered by a period looks whether the day has turned, at the longest: a timer for the midnight alone
 // is late by as long as the machine slept (ADR-0854).
 const dayTurnCheckMs = 600_000;
+// The tallest a typed height may be (ADR-0871): as wide as a typed width goes. Excel's own Row Height stops at 409.5
+// points, 546 px, which a Consumer that wants it holds to itself.
+const typedHeightCeilingPx = 4096;
 
 function setAttribute(element: Element, name: string, value: string | undefined): void {
     if (name === 'style') {
@@ -1344,6 +1357,8 @@ interface PaintedRow<Row> {
     /** What its Row Heading marked as left out beside it (ADR-0731). */
     readonly headingGap: HeadingGap | undefined;
     readonly headingStyle: string | undefined;
+    /** Whether its Row Heading had a grip to drag its height by (ADR-0871). */
+    readonly headingGrip: boolean;
     /** The earliest end among the Change Highlights it painted, or none (ADR-0068): the time that paints it again. */
     readonly highlightEnd: number | undefined;
 }
@@ -1488,6 +1503,7 @@ interface Taken<Row> {
     readonly onLeave: (() => void) | undefined;
     readonly onColumnWidthChanged: ((change: GridColumnWidthChange) => void) | undefined;
     readonly onComputedColumnChanged: ((change: ComputedColumnChange) => void) | undefined;
+    readonly onRowHeightChanged: ((change: GridRowHeightChange) => void) | undefined;
     readonly onColumnOrderChanged: ((order: readonly string[]) => void) | undefined;
     readonly contextCommands: ((context: GridContextMenuContext<Row>) => readonly GridCommand[] | PromiseLike<readonly GridCommand[]>) | undefined;
     readonly commandLabel: ((id: string) => string | undefined) | undefined;
@@ -1595,7 +1611,15 @@ type OpenPopover = MenuPopover | { readonly kind: 'find'; readonly element: HTML
         readonly under: { readonly row: unknown; readonly column: string; readonly box: CellBoxPx } | undefined;
         // The Focus's cell's box as it stood when it was opened beside it (ADR-0776).
         readonly beside: CellBoxPx | undefined;
+        // The order and the source the grid's own contents name a row under (ADR-0871): one that moved takes them away.
+        readonly against: OrderTaken | undefined;
     };
+
+// An order and the source it is of, as something that names a row by its position was taken against them (ADR-0011).
+interface OrderTaken {
+    readonly version: number;
+    readonly source: unknown;
+}
 
 type MenuPopover = {
     readonly element: HTMLElement;
@@ -2752,6 +2776,12 @@ export class GridView<Row> {
     // followed by no click of its own to swallow.
     #columnGesturePointer = false;
     #gestureLine: HTMLElement | undefined;
+    // A drag on a Row Heading's lower edge (ADR-0871): what it holds, how far it has gone, and the line it paints.
+    #onRowHeightChanged: ((change: GridRowHeightChange) => void) | undefined;
+    #rowGesture: RowResizeGesture | undefined;
+    #rowGestureHeightPx = 0;
+    #rowGuide: HTMLElement | undefined;
+    readonly #rowGrips = new WeakSet<Element>();
     // The column handle a touch drags a column's width or place by, while it stands (ADR-0700 section 10).
     #columnHandle: ColumnHandle | undefined;
     // Each painted grip's column, so a press tells this grid's grips from anything else in its header.
@@ -3303,6 +3333,7 @@ export class GridView<Row> {
                 () => { this.#header.removeEventListener('click', this.#onHeaderClick); },
                 () => { this.#header.removeEventListener('dblclick', this.#onHeaderDoubleClick); },
                 () => { this.#endColumnGesture(); },
+                () => { this.#endRowGesture(); },
                 () => { this.#header.removeEventListener('mousemove', this.#onDrag); },
                 () => { root.removeEventListener('mouseleave', this.#onLeave); },
                 () => { root.removeEventListener('mousemove', this.#onHover); },
@@ -3729,7 +3760,7 @@ export class GridView<Row> {
         }
         const {
             onSelectionChanged, onRefused, onAction, onCellButtonPress, headerButton, onHeaderButtonPress, onPaste, pasteMaySpill, onClear, onUndo, onRedo, onEdit, onEditingChanged,
-            onEditDiscarded, onEditNotOpened, onOverwriteNotice, onCellDoubleClick, onLeave, onColumnWidthChanged, onComputedColumnChanged, onColumnOrderChanged, contextCommands, commandLabel, hideCopyWithHeaders,
+            onEditDiscarded, onEditNotOpened, onOverwriteNotice, onCellDoubleClick, onLeave, onColumnWidthChanged, onComputedColumnChanged, onRowHeightChanged, onColumnOrderChanged, contextCommands, commandLabel, hideCopyWithHeaders,
             hideColumnMenu, onColumnHidden, onPinnedCountChanged, onPinnedTrailingCountChanged, onParentWithoutHeight,
         }: {
             readonly onSelectionChanged?: unknown; readonly onRefused?: unknown; readonly onAction?: unknown; readonly onCellButtonPress?: unknown; readonly onPaste?: unknown; readonly headerButton?: unknown; readonly onHeaderButtonPress?: unknown;
@@ -3737,7 +3768,7 @@ export class GridView<Row> {
             readonly onClear?: unknown; readonly onUndo?: unknown; readonly onRedo?: unknown;
             readonly onEdit?: unknown; readonly onEditingChanged?: unknown; readonly onEditDiscarded?: unknown; readonly onEditNotOpened?: unknown;
             readonly onOverwriteNotice?: unknown; readonly onCellDoubleClick?: unknown; readonly onLeave?: unknown;
-            readonly onColumnWidthChanged?: unknown; readonly onComputedColumnChanged?: unknown; readonly onColumnOrderChanged?: unknown;
+            readonly onColumnWidthChanged?: unknown; readonly onComputedColumnChanged?: unknown; readonly onRowHeightChanged?: unknown; readonly onColumnOrderChanged?: unknown;
             readonly contextCommands?: unknown; readonly commandLabel?: unknown; readonly hideCopyWithHeaders?: unknown;
             readonly hideColumnMenu?: unknown; readonly onColumnHidden?: unknown; readonly onPinnedCountChanged?: unknown; readonly onPinnedTrailingCountChanged?: unknown;
             readonly onParentWithoutHeight?: unknown;
@@ -3885,6 +3916,9 @@ export class GridView<Row> {
         }
         if (onComputedColumnChanged !== undefined && typeof onComputedColumnChanged !== 'function') {
             throw new TypeError('onComputedColumnChanged is a function of the change to a Computed Column.');
+        }
+        if (onRowHeightChanged !== undefined && typeof onRowHeightChanged !== 'function') {
+            throw new TypeError('onRowHeightChanged is a function of the height change.');
         }
         if (onColumnOrderChanged !== undefined && typeof onColumnOrderChanged !== 'function') {
             throw new TypeError('onColumnOrderChanged is a function of the columns\' new order.');
@@ -4034,7 +4068,7 @@ export class GridView<Row> {
             onEdit: options.onEdit, onEditingChanged: options.onEditingChanged, onEditDiscarded: options.onEditDiscarded,
             onEditNotOpened: options.onEditNotOpened,
             onOverwriteNotice: options.onOverwriteNotice, onCellDoubleClick: options.onCellDoubleClick, onLeave: options.onLeave,
-            onColumnWidthChanged: options.onColumnWidthChanged, onComputedColumnChanged: options.onComputedColumnChanged, onColumnOrderChanged: options.onColumnOrderChanged,
+            onColumnWidthChanged: options.onColumnWidthChanged, onComputedColumnChanged: options.onComputedColumnChanged, onRowHeightChanged: options.onRowHeightChanged, onColumnOrderChanged: options.onColumnOrderChanged,
             contextCommands: options.contextCommands, commandLabel: options.commandLabel, ariaLabel: options.ariaLabel, hideCopyWithHeaders: options.hideCopyWithHeaders === true,
             chrome: checkedChrome<Row>(options.chrome), hideColumnMenu: options.hideColumnMenu === true, headerDisplay, onColumnHidden: options.onColumnHidden,
             onPinnedCountChanged: options.onPinnedCountChanged, onPinnedTrailingCountChanged: options.onPinnedTrailingCountChanged, onParentWithoutHeight: options.onParentWithoutHeight, onHeaderGroupToggled: options.onHeaderGroupToggled, rowToggle, culture, temporal,
@@ -4348,6 +4382,8 @@ export class GridView<Row> {
         this.#leaveHeard = taken.onLeave;
         this.#onColumnWidthChanged = taken.onColumnWidthChanged;
         this.#onComputedColumnChanged = taken.onComputedColumnChanged;
+        this.#onRowHeightChanged = taken.onRowHeightChanged;
+        if (taken.onRowHeightChanged === undefined) this.#endRowGesture();
         this.#onColumnOrderChanged = taken.onColumnOrderChanged;
         this.#contextCommands = taken.contextCommands;
         this.#commandLabel = taken.commandLabel;
@@ -5035,7 +5071,9 @@ export class GridView<Row> {
         // menu is hidden.
         // The find panel stands through both: a step's answer is judged against the order it was asked under.
         const popover = this.#popover;
-        // So does a Consumer's popover: what it acts on is the Consumer's to judge (ADR-0050, item 16).
+        // So does a Consumer's popover: what it acts on is the Consumer's to judge (ADR-0050, item 16). The grid's own Row
+        // height form names its row by position, and goes with the order it was opened under (ADR-0871).
+        if (popover?.kind === 'consumer' && popover.against !== undefined && !this.#stillUnder(popover.against)) this.#closePopover(true);
         if (popover !== undefined && popover.kind !== 'find' && popover.kind !== 'consumer' && (popover.kind === 'context'
             ? columnsMoved || popover.version !== version || popover.source !== this.#source
             : !names.includes(popover.column) || this.#hideColumnMenu)) {
@@ -6362,15 +6400,17 @@ export class GridView<Row> {
         this.#pressHandedOver = false;
         // A press that raises the Context Menu, the secondary button's or Control with the primary on macOS, is read
         // where it was made, before anything that follows it moves the page (ADR-0036, ADR-0240).
-        this.#secondaryPress = event.target === this.#viewport && (event.button === 2 || (event.button === 0 && event.ctrlKey))
-            ? { at: this.#cellUnder(event), leftPx: event.offsetX - this.#scrollLeftPx, topPx: this.#viewportYOf(event) }
-            : undefined;
+        const secondary = event.button === 2 || (event.button === 0 && event.ctrlKey);
+        this.#secondaryPress = !secondary ? undefined
+            : event.target === this.#viewport ? { at: this.#cellUnder(event), leftPx: event.offsetX - this.#scrollLeftPx, topPx: this.#viewportYOf(event) }
+                : this.#rowGripPoint(event);
         // A Reference Outline's grip (ADR-0480) takes the pointer of its own, for its cursor: where it was drawn says
         // where on the rows the press is.
         const grip = event.button === 0 && isA(event.target, 'Element') ? this.#gripElements.get(event.target) : undefined;
         // Otherwise only a press on the rows' own box, whose cells take no pointer events: its offsets are the
         // Viewport's, which the arithmetic reads (ADR-0012). Or on the scroll content where the rows' box had not been
         // painted yet when the browser aimed the press (#pointOf).
+        if (event.button === 0 && !secondary && this.#beginRowResize(event)) return;
         if (event.button !== 0 || (grip === undefined && event.target !== this.#viewport && event.target !== this.#spacer)) return;
         const modified = event.shiftKey || event.ctrlKey || event.metaKey || event.altKey;
         if (grip !== undefined && !modified && this.#pressGrip(grip.grip, this.#cellAtGrip(event, grip, true))) {
@@ -11030,7 +11070,9 @@ export class GridView<Row> {
             event.preventDefault();
             return;
         }
-        if (event.target !== this.#viewport) return;
+        // The grip on a Row Heading's edge is that heading's: the menu opens there as it does a pixel above (ADR-0871).
+        const onGrip = this.#rowGripPoint(event);
+        if (event.target !== this.#viewport && onGrip === undefined) return;
         event.preventDefault();
         // The browser's own menu for a held touch (Android's long press) is the grid's long press, made now and once;
         // any other contextmenu while a touch is down, or for one the grid has answered, opens nothing more (ADR-0700).
@@ -11046,7 +11088,7 @@ export class GridView<Row> {
         if (!this.#commitEdit()) return;
         // The press that raised it says the cell, read before the commit or the page's answer to it moved anything;
         // a contextmenu with no press of its own reads the cell under it now.
-        const pressed = this.#secondaryPress;
+        const pressed = this.#secondaryPress ?? onGrip;
         this.#secondaryPress = undefined;
         this.#reconcileSelection();
         const at = pressed === undefined ? this.#cellUnder(event) : pressed.at;
@@ -11430,6 +11472,12 @@ export class GridView<Row> {
                 coreCommand(gridCommandIds.insertRowsBelow, named, () => { this.#insertRows('below'); }));
         }
         if (this.#onDeleteRows !== undefined) core.push(coreCommand(gridCommandIds.deleteRows, named, () => { this.#deleteRows(); }));
+        // A row's height without a drag, for a keyboard and a touch, where a grid hears one (ADR-0871, WCAG 2.5.7).
+        if (this.#onRowHeightChanged !== undefined) {
+            const against = this.#orderNow();
+            core.push(coreCommand(gridCommandIds.rowHeight, true, () => { this.#openRowHeight(cell.row, against); }),
+                coreCommand(gridCommandIds.fitRowHeight, true, () => { this.#hearRowHeight(cell.row, undefined, against); }));
+        }
         const { column } = itemAt(this.#columns, cell.column);
         const version = this.#sequence();
         const context: GridContextMenuContext<Row> = Object.freeze({
@@ -11656,7 +11704,7 @@ export class GridView<Row> {
 
     // Stands contents in the popover frame, the Consumer's or the grid's own, in place of any popover that stands.
     #standFrame(content: (context: GridPopoverContext) => HTMLElement, label: string, own: boolean, closed?: () => void,
-        under?: { readonly row: Row; readonly column: string; readonly box: CellBoxPx }, beside?: CellBoxPx): void {
+        under?: { readonly row: Row; readonly column: string; readonly box: CellBoxPx }, beside?: CellBoxPx, against?: OrderTaken): void {
         // The context speaks for this opening only: once another popover stands, its close closes nothing.
         const opening = {};
         const standing = (): ConsumerPopoverFrame | undefined => {
@@ -11675,7 +11723,7 @@ export class GridView<Row> {
         // The contents may have opened another popover as they were made: this one takes its place.
         this.#closePopover(false);
         const frame = new ConsumerPopoverFrame(this.#root.ownerDocument, label, contents, this.#answer);
-        this.#popover = { kind: 'consumer', element: frame.element, frame, opening, own, closed, under, beside };
+        this.#popover = { kind: 'consumer', element: frame.element, frame, opening, own, closed, under, beside, against };
         this.#placePopover();
         if (under !== undefined) this.#markCellButtonsOpen();
         this.#scroller.after(frame.element);
@@ -12128,8 +12176,8 @@ export class GridView<Row> {
         const column = this.#columnNamed(name);
         if (column === undefined) return;
         const { header, spec } = itemAt(this.#columns, column);
-        const form = new ColumnWidthForm(this.#root.ownerDocument, {
-            id: `${this.#ids}width`, widthPx: this.#styles.geometry.declaredWidthPxOf(column),
+        const form = new SizeForm(this.#root.ownerDocument, {
+            id: `${this.#ids}width`, labels: columnWidthLabelIds, sizePx: this.#styles.geometry.declaredWidthPxOf(column),
             minPx: spec.minWidthPx, maxPx: Math.max(spec.maxWidthPx, typedWidthCeilingPx),
             words: id => this.#labelOf(id),
             apply: widthPx => {
@@ -12190,6 +12238,46 @@ export class GridView<Row> {
             return { column: named, widthPx: Math.max(spec.minWidthPx, widthPx) };
         });
         for (const change of changes) heard(change);
+    }
+
+    // Row height… (ADR-0871): the same form for a row, its field holding the height it is painted at. It names the row by
+    // position, so it goes with the order it was opened under.
+    #openRowHeight(row: number, against: OrderTaken): void {
+        const geometry = this.#geometry;
+        if (geometry === undefined || !this.#stillUnder(against)) return;
+        const form = new SizeForm(this.#root.ownerDocument, {
+            id: `${this.#ids}height`, labels: rowHeightLabelIds, sizePx: geometry.heightPxOf(row), minPx: leastRowHeightPx, maxPx: typedHeightCeilingPx,
+            words: id => this.#labelOf(id),
+            apply: heightPx => {
+                this.#closePopover(true);
+                this.#hearRowHeight(row, heightPx, against);
+            },
+            cancel: () => { this.#closePopover(true); },
+            refused: words => { this.#sayRefusal(words); },
+        });
+        const named = this.#rowHeadingStyle === undefined ? String(row + 1) : this.#headingAt(row);
+        this.#standFrame(() => form.element, this.#labelOf(rowHeightLabelIds.title).replaceAll('{row}', named), true, undefined, undefined, undefined, against);
+        form.field.select();
+    }
+
+    #orderNow(): OrderTaken {
+        return { version: this.#sequence(), source: this.#source };
+    }
+
+    // Whether the order something named a row under is still the order of the rows held now (ADR-0011).
+    #stillUnder({ version, source }: OrderTaken): boolean {
+        return version === this.#sequence() && source === this.#source;
+    }
+
+    // The user's height for the row at `row`, or for every whole row selected where it is one of them, said once
+    // (ADR-0871): `undefined` is the height each needs. The rows move when the Consumer's source names their height. An
+    // order that moved since the row was named makes its position another row's, and nothing is said (ADR-0011).
+    #hearRowHeight(row: number, heightPx: number | undefined, against: OrderTaken): void {
+        const heard = this.#onRowHeightChanged;
+        if (heard === undefined || !this.#stillUnder(against)) return;
+        this.#reconcileSelection();
+        const rows = rowsResizedWith(wholeRowRuns(this.#held.selection, this.#extent), row);
+        heard(Object.freeze({ rows, heightPx, rowSequenceVersion: this.#handedVersion() }));
     }
 
     // Clear filter (ADR-0044): the column's own spec goes, every other column's and the Opaque Filter stay.
@@ -13961,6 +14049,7 @@ export class GridView<Row> {
     // elsewhere the Consumer hears it, with the Focus its presses placed. While an edit is open it is the
     // editor's, and the editor's own takes no part here.
     readonly #onDoubleClick = (event: MouseEvent): void => {
+        if (event.button === 0 && this.#fitRowAt(event)) return;
         // A double click on a Row Heading is two presses on it, and opens nothing (ADR-0050, item 1).
         if (event.button !== 0 || event.target !== this.#viewport || this.#edit !== undefined || this.#inRowHeadings(event) || this.#handedOver()) return;
         this.#reconcileSelection();
@@ -14705,6 +14794,106 @@ export class GridView<Row> {
             || (boundary >= unitFirst && boundary <= unitFirst + unitCount)) return;
         heard(reorderColumns({ names, unitFirst, unitCount, insertAt: boundary }));
     };
+
+    // ---- A row's height by its heading's lower edge (ADR-0871) --------------------------------------------
+
+    // A press on the grip of a Row Heading begins a resize, as a header's does (ADR-0016): applied on release, and never
+    // the heading's own press. Whether the press was a grip's.
+    #beginRowResize(event: MouseEvent): boolean {
+        const grip = event.target;
+        if (!isA(grip, 'Element') || !this.#rowGrips.has(grip)) return false;
+        this.#answered += 1;
+        this.#invalidate();
+        const pressed = this.#pressedRowOf(grip);
+        const geometry = this.#geometry;
+        if (pressed === undefined || geometry === undefined) return true;
+        this.#endRowGesture();
+        const heightPx = geometry.heightPxOf(pressed.index);
+        this.#rowGesture = {
+            row: pressed.index, startClientY: event.clientY, startHeightPx: heightPx, against: { version: pressed.sequence, source: pressed.source },
+        };
+        this.#rowGestureHeightPx = heightPx;
+        this.#root.addEventListener('mousemove', this.#onRowGestureMove);
+        this.#root.addEventListener('mouseup', this.#onRowGestureEnd);
+        return true;
+    }
+
+    // Where a press on a Row Heading's grip is, as the Viewport reads one beside it: its row, in the first column on
+    // screen, as a press on the heading itself. None where the press is not a grip's.
+    #rowGripPoint(event: MouseEvent): { readonly at: CellPosition; readonly leftPx: number; readonly topPx: number } | undefined {
+        const grip = event.target;
+        const geometry = this.#geometry;
+        if (!isA(grip, 'Element') || !this.#rowGrips.has(grip) || geometry === undefined) return undefined;
+        const pressed = this.#pressedRowOf(grip);
+        if (pressed === undefined) return undefined;
+        const edgePx = geometry.viewportTopPxOf(pressed.index, this.#scrollTopPx) + geometry.heightPxOf(pressed.index);
+        return { at: cellPosition(pressed.index, this.#firstVisibleColumn), leftPx: event.offsetX, topPx: edgePx - this.#metrics.resizeGripWidthPx + event.offsetY };
+    }
+
+    #endRowGesture(): void {
+        this.#rowGesture = undefined;
+        this.#rowGuide?.remove();
+        this.#rowGuide = undefined;
+        this.#root.removeEventListener('mousemove', this.#onRowGestureMove);
+        this.#root.removeEventListener('mouseup', this.#onRowGestureEnd);
+    }
+
+    readonly #onRowGestureMove = (event: MouseEvent): void => {
+        const gesture = this.#rowGesture;
+        if (gesture === undefined) return;
+        // Released outside the grid, nothing is applied.
+        if ((event.buttons & 1) === 0) this.#endRowGesture();
+        else this.#rowGestureHeightPx = draggedRowHeightPx(gesture, event.clientY);
+        this.#invalidate();
+    };
+
+    readonly #onRowGestureEnd = (event: MouseEvent): void => {
+        const gesture = this.#rowGesture;
+        // Another button let go mid-drag ends nothing: the drag is the left button's.
+        if (gesture === undefined || event.button !== 0) return;
+        this.#answered += 1;
+        this.#invalidate();
+        this.#endRowGesture();
+        // A press that barely moved is a click, or half of a double click (ADR-0016).
+        if (Math.abs(event.clientY - gesture.startClientY) <= dragThresholdPx) return;
+        this.#hearRowHeight(gesture.row, draggedRowHeightPx(gesture, event.clientY), gesture.against);
+    };
+
+    // A double click on a grip asks for the height the row needs (ADR-0871). Whether it was a grip's.
+    #fitRowAt(event: MouseEvent): boolean {
+        const grip = event.target;
+        if (!isA(grip, 'Element') || !this.#rowGrips.has(grip)) return false;
+        this.#answered += 1;
+        this.#invalidate();
+        const pressed = this.#pressedRowOf(grip);
+        if (pressed !== undefined) this.#hearRowHeight(pressed.index, undefined, { version: pressed.sequence, source: pressed.source });
+        return true;
+    }
+
+    // The line where the dragged row would end, across the grid's box: painted beside the scroller as a message is, so
+    // it adds nothing to what scrolls, and placed in the pass, so it stays on its row as the rows scroll under it.
+    #paintRowGuide(): void {
+        const gesture = this.#rowGesture;
+        if (gesture !== undefined && !this.#stillUnder(gesture.against)) this.#endRowGesture();
+        const geometry = this.#geometry;
+        const top = this.#rowGesture === undefined || geometry === undefined ? undefined
+            : geometry.viewportTopPxOf(this.#rowGesture.row, this.#scrollTopPx) + this.#rowGestureHeightPx;
+        if (top === undefined || geometry === undefined || top < 0 || top > geometry.viewportHeightPx) {
+            this.#rowGuide?.remove();
+            this.#rowGuide = undefined;
+            return;
+        }
+        let guide = this.#rowGuide;
+        if (guide === undefined) {
+            guide = this.#root.ownerDocument.createElement('div');
+            guide.className = 'ex-row-resize-guide';
+            guide.setAttribute('aria-hidden', 'true');
+            this.#scroller.after(guide);
+            this.#rowGuide = guide;
+        }
+        setAttribute(guide, 'style', this.#underBar(
+            `top: ${ColumnGeometry.onDevicePixel(this.#bandHeightPx + top, this.#devicePixelRatio)}px; width: ${this.#visibleWidthPx}px`));
+    }
 
     // Read through a getter: after #moveHeadingDrag, which may clear the press, the narrowing at the call
     // would still hold it set.
@@ -15467,7 +15656,12 @@ export class GridView<Row> {
         band.addEventListener('mouseup', this.#onRelease);
         // A Reference Outline's grip drawn in a band (ADR-0480): #onPress answers only a grip there.
         band.addEventListener('mousedown', this.#onPress);
+        // A Row Heading's grip in it is double-clicked, and opens the Context Menu, as one in the rows does (ADR-0871).
+        band.addEventListener('dblclick', this.#onDoubleClick);
+        band.addEventListener('contextmenu', this.#onContextMenu);
         this.#stops.push(() => {
+            band.removeEventListener('contextmenu', this.#onContextMenu);
+            band.removeEventListener('dblclick', this.#onDoubleClick);
             band.removeEventListener('mousedown', this.#onPress);
             band.removeEventListener('mousedown', this.#onActionPress);
             band.removeEventListener('click', this.#onActionClick);
@@ -15693,6 +15887,7 @@ export class GridView<Row> {
         this.#paintViewport();
         this.#paintStatus();
         this.#paintMessage();
+        this.#paintRowGuide();
         this.#paintSizeTip();
         this.#paintLoading();
         this.#paintEmpty();
@@ -16729,8 +16924,9 @@ export class GridView<Row> {
                 const headingStyle = this.#rowHeadingStyle;
                 const heading = headingStyle === undefined ? undefined : this.#headingAt(index);
                 const headingGap = headingStyle === undefined ? undefined : this.#headingGapAt(index);
+                const headingGrip = headingStyle !== undefined && this.#onRowHeightChanged !== undefined;
                 if (was !== undefined && was.row === row && was.index === index && was.styles === this.#styles
-                    && was.rowKind === this.#rowKind && was.stripe === stripe && was.heading === heading && was.headingGap === headingGap && was.headingStyle === headingStyle
+                    && was.rowKind === this.#rowKind && was.stripe === stripe && was.heading === heading && was.headingGap === headingGap && was.headingStyle === headingStyle && was.headingGrip === headingGrip
                     && was.columns === this.#columns && was.placeholder === this.#placeholderMode && sameRange(was.scrollable, scrollable)
                     && paint.paintsRowsAs(was.paint) && was.appearance === appearance && was.chosen === chosen && was.marked === marked && was.open === open
                     && was.toggleColumn === toggle?.column && was.toggleName === toggleName && was.depth === depth
@@ -16767,7 +16963,7 @@ export class GridView<Row> {
                 next.set(key, {
                     element, row, index, styles: this.#styles, columns: this.#columns, placeholder: this.#placeholderMode, scrollable,
                     marks, current, matched, paint, appearance, chosen, slots: rowPaint.slots, marked, open, depth, toggleColumn: toggle?.column, toggleName, rowKind: this.#rowKind, stripe,
-                    heading, headingGap, headingStyle, highlightEnd: rowPaint.highlightEnd,
+                    heading, headingGap, headingStyle, headingGrip, highlightEnd: rowPaint.highlightEnd,
                 });
                 into.push(element);
                 headingState(index, into);
@@ -17347,6 +17543,13 @@ export class GridView<Row> {
         return heading;
     }
 
+    #rowGrip(): HTMLElement {
+        const grip = this.#root.ownerDocument.createElement('div');
+        grip.className = 'ex-row-resize-grip';
+        this.#rowGrips.add(grip);
+        return grip;
+    }
+
     #headingStateElement(): HTMLElement {
         const marker = this.#root.ownerDocument.createElement('div');
         marker.setAttribute('aria-hidden', 'true');
@@ -17403,7 +17606,10 @@ export class GridView<Row> {
         if (this.#rowToggle?.depth !== undefined) element.setAttribute('aria-level', String(paint.depth + 1));
         if (this.#placeholderMode) element.setAttribute('aria-busy', 'true');
         if (paint.heading !== undefined && this.#rowHeadingStyle !== undefined) {
-            element.append(this.#rowHeadingElement(paint.heading, this.#rowHeadingStyle, paint.headingGap));
+            const heading = this.#rowHeadingElement(paint.heading, this.#rowHeadingStyle, paint.headingGap);
+            // Its lower edge is dragged where a height is heard (ADR-0871); a row that has not arrived has none.
+            if (this.#onRowHeightChanged !== undefined) heading.append(this.#rowGrip());
+            element.append(heading);
         }
         this.#rowsPainted.set(element, { row, index });
         let matched = '';

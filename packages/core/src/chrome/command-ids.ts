@@ -72,6 +72,11 @@ export const gridCommandIds = Object.freeze({
     insertRowsBelow: 'insert-rows-below',
     /** Deletes the rows selected, on a grid that takes it. */
     deleteRows: 'delete-rows',
+    /** Opens the Row height form, where a height is typed (ADR-0871): shown on a grid that hears a row's height. */
+    rowHeight: 'row-height',
+    /** Gives the row back the height it needs, as a double click on its heading's edge does (ADR-0871): shown on a grid that
+     * hears a row's height. */
+    fitRowHeight: 'fit-row-height',
 } as const);
 
 /**
