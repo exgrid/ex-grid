@@ -36,6 +36,7 @@ import { SheetSource } from './sheet-source';
 import { SheetPlaces } from './sheet-places';
 import { absoluteText, nameOfRange, readNameBoxPlace, tableData, type NameBoxPlace } from './name-box-text';
 import { SheetEdges } from './sheet-edges';
+import { StandingPanel, type Standing } from './view/standing-panel';
 import { SheetWords, type SheetAnnotationRefusal, type SheetLabel, type SheetRulePreset, type SheetRulesChoice, type SheetRuleType, type SheetMergeChoice, type SheetSortChoice, type SheetTabCommand, type SheetToolbarBorder, type SheetToolbarCommand } from './sheet-words';
 import { currentRegion, guessesHeader, sortTargetOf } from './sheet-sort';
 import { SheetFilterPanel } from './sheet-filter-panel';
@@ -957,14 +958,30 @@ class SheetView {
     // copy of the Sheet's own was last refused with (ADR-0049).
     #ownCopy: SheetOwnCopy | undefined;
     #copyRefusal: string | undefined;
-    // Format Cells while it stands in the grid's popover, and the Sheet, the Selection and the ranges it was opened
-    // over; and the tab it last showed, which the next opening shows again (ADR-0071). The grid closing the popover
-    // itself, by Escape or a press elsewhere, tells the Sheet nothing: the record stands, its frame gone, until the
-    // next opening or move drops it, and nothing reads it as open meanwhile, as only the frame's OK sets anything.
-    #formatCells: {
+    // Closes the grid's popover where `element` stands in it, which gives the keyboard back.
+    readonly #closeFrame = (element: HTMLElement): void => {
+        // Its frame is in the grid's element, attached to the page or not, until the grid closes it.
+        if (this.#gridElement.contains(element)) this.#grid?.closePopover();
+    };
+    // Format Cells, and the Sheet and the ranges it was opened over.
+    readonly #formatCellsPanel = new StandingPanel<{
         readonly panel: FormatCellsPanel | SlottedFormatCells; readonly draft: FormatCellsDraft; readonly sheet: Sheet; readonly selection: GridSelection;
         readonly ranges: readonly CellRange[];
-    } | undefined;
+    }>(this.#closeFrame);
+    // A Toolbar Item's list, and the row whose KeyTips opened it, where one did.
+    readonly #choices = new StandingPanel<{ readonly panel: SheetChoicesPanel; readonly selection: GridSelection; readonly keyTipRow: number | undefined }>(this.#closeFrame);
+    // The Sort dialog (ADR-0732).
+    readonly #sortDialog = new StandingPanel<{ readonly panel: SheetSortPanel; readonly selection: GridSelection }>(this.#closeFrame);
+    // The rule dialog, the Rules Manager (ADR-0770 section 5) or the Data Validation dialog (ADR-0773 section 7).
+    readonly #rulesDialog = new StandingPanel<{ readonly panel: SheetDialogPanel; readonly selection: GridSelection }>(this.#closeFrame);
+    // A cell's list of allowed values (ADR-0773 section 4).
+    readonly #validationList = new StandingPanel<{ readonly panel: SheetListPanel; readonly selection: GridSelection }>(this.#closeFrame);
+    // A Note's or a thread's panel (ADR-0776 section 4). An operation under it does not end it, as it ends the dialogs: what is typed there is
+    // somebody's words, and it says so where its cell is another by then.
+    readonly #annotationPanel = new StandingPanel<{ readonly panel: SheetNotePanel | SheetThreadPanel; readonly selection: GridSelection }>(this.#closeFrame);
+    // A column's AutoFilter popover (ADR-0733 section 4).
+    readonly #filterPopover = new StandingPanel<{ readonly panel: SheetFilterPanel }>(this.#closeFrame);
+    // The tab Format Cells last showed, which the next opening shows again (ADR-0071).
     #formatCellsTab: FormatCellsTab = 'number';
     // What each colour control's face sets: the colour chosen last from its list, red for the Font and yellow for the
     // Fill until one is, as Excel's start (ADR-0100). Taking the colour away is not kept.
@@ -980,16 +997,6 @@ class SheetView {
     readonly #readings = new WeakMap<FocusFormatReading, { readonly sheet: Sheet; readonly selection: GridSelection }>();
     // The grid's slots made from the chrome last given.
     #gridChromeOf: { readonly given: SheetChrome | undefined; readonly made: GridChrome<SheetRow> } | undefined;
-    // A Toolbar Item's list while it stands in the grid's popover frame, and the Selection it was opened over.
-    #choices: { readonly panel: SheetChoicesPanel; readonly selection: GridSelection; readonly keyTipRow: number | undefined } | undefined;
-    // The Sort dialog while it stands in the grid's popover frame, the Sheet and the Selection it was opened over (ADR-0732).
-    // The rule dialog or the Rules Manager while it stands (ADR-0770 section 5), over the Sheet and the Selection it was opened over.
-    #rulesDialog: { readonly panel: SheetDialogPanel; readonly selection: GridSelection } | undefined;
-    // A Note's or a thread's panel while it stands (ADR-0776 section 4), and the Selection it was opened over. An operation under it does not
-    // end it, as it ends the dialogs: what is typed there is somebody's words, and it says so where its cell is another by then.
-    #annotationPanel: { readonly panel: SheetNotePanel | SheetThreadPanel; readonly selection: GridSelection } | undefined;
-    // A cell's list of allowed values where one stands (ADR-0773 section 4), and the Selection it was opened over.
-    #validationList: { readonly panel: SheetListPanel; readonly selection: GridSelection } | undefined;
     // The question an Error Alert asks, while an entry waits behind it (ADR-0773 section 3).
     #alert: SheetAlert | undefined;
     // The Sheets whose invalid data is circled (ADR-0773 section 5): the component's own state, recorded nowhere.
@@ -1001,9 +1008,6 @@ class SheetView {
     } | undefined;
     // Counts the changes under circled data: each may move what a cell breaks.
     #circleReading = 0;
-    #sortDialog: { readonly panel: SheetSortPanel; readonly sheet: Sheet; readonly selection: GridSelection } | undefined;
-    // A column's AutoFilter popover where one stands (ADR-0733 section 4).
-    #filterPopover: { readonly panel: SheetFilterPanel; readonly sheet: Sheet } | undefined;
     // The header cells' buttons the grid was last handed, by the Sheet, its AutoFilter and the words they were made with:
     // a new function only when one of those changes, as ADR-0734 asks of a Cell Button's declaration.
     #buttons: {
@@ -1050,16 +1054,16 @@ class SheetView {
     constructor(element: HTMLElement, options: SheetOptions) {
         this.#element = element;
         this.#lateFonts = new LateFonts(element, () => { this.#faceLoaded(); });
-        this.#options = SheetView.#checked(options);
+        this.#options = checkedOptions(options);
         this.#words = new SheetWords({ japanese: this.#options.japanese, label: this.#options.label });
         this.#unreadMessage = unreadMessage(this.#words);
-        this.#commandLabel = SheetView.#commandLabelOf(this.#words, this.#options.commandLabel);
+        this.#commandLabel = commandLabelOf(this.#words, this.#options.commandLabel);
         this.#document = this.#options.document;
         this.#chosenSeed = chooseSeed();
-        this.#workbook = this.#open(this.#options);
+        this.#workbook = this.#openGiven(this.#options);
         this.#source = new SheetSource(this.#workbook.shown, () => this.#words, () => this.#fonts, this.#findStepOf);
-        this.#columnMetrics = SheetView.#metricsOf(this.#options, element.ownerDocument);
-        this.#fonts = SheetView.#fontsOf(this.#options, element.ownerDocument);
+        this.#columnMetrics = metricsOf(this.#options, element.ownerDocument);
+        this.#fonts = fontsOf(this.#options, element.ownerDocument);
         this.#columns = new SheetColumns(this.#columnMetrics, this.#judge);
         this.#columns.read(this.#workbook.shown);
         this.#icons = new SheetIcons(this.#words);
@@ -1086,46 +1090,28 @@ class SheetView {
         this.#tabs = new SheetTabs(document, {
             pressed: this.#onTabPressed, added: this.#onTabAdded, listKey: this.#onTabListKey,
             renameAsked: sheet => { this.#beginRename(sheet, false); },
-            renameInput: text => {
-                if (text === this.#renameText) return;
-                this.#renameText = text;
-                this.#tabs.markRenameRefused(false);
-            },
-            renameKey: key => {
-                if (key === 'Enter') this.#commitRename(this.#renameFromTab ? 'tab' : 'grid');
-                else this.#endRename(this.#renameFromTab ? 'tab' : 'grid');
-            },
-            renameLeft: session => {
-                if (session !== this.#renameSession || this.#tabs.renaming === undefined) return;
-                if (!this.#commitRename('nowhere')) this.#endRename('nowhere');
-            },
+            renameInput: text => { this.#renameTyped(text); }, renameKey: key => { this.#onRenameKey(key); },
+            renameLeft: session => { this.#renameLeft(session); },
             menuAsked: sheet => { this.#openTabMenu(sheet, false); },
             menuKey: this.#onTabMenuKey,
             menuCommand: command => { this.#tabCommand(command); },
-            menuLeft: session => {
-                if (session !== this.#menuSession || this.#menuSheet === undefined) return;
-                this.#menuSheet = undefined;
-                this.#tabs.closeMenu();
-            },
+            menuLeft: session => { this.#tabMenuLeft(session); },
             dropped: (sheet, target) => { this.#moveByDrag(sheet, target); },
         });
         this.#toolbar = new SheetToolbar(document, {
             giveBack: () => { this.#grid?.focus(); },
             // A choice of a list the Chrome draws, made as the built-in list's is.
             chosen: choice => {
-                if (this.#editing) this.#tell(this.#words.toolbarWhileEditing);
-                else choice.choose();
+                if (!this.#refusedByOpenEdit(this.#words.toolbarWhileEditing)) choice.choose();
                 this.#paintToolbar();
             },
-            opening: () => { this.#chromeListsOver = this.#grid?.readView().selection; },
+            opening: () => { this.#chromeListOpening(); },
         });
         element.replaceChildren(this.#gridElement, this.#notice, this.#stylesheetNotice);
         element.addEventListener('focusout', this.#onSheetFocusOut);
         element.addEventListener('pointerdown', this.#forgetAlt, { capture: true });
         element.addEventListener('wheel', this.#forgetAlt, { capture: true, passive: true });
-        element.addEventListener('focusin', this.#onKeyboardIn);
-        element.addEventListener('focusout', this.#onKeyboardOut);
-        this.#holdsKeyboard = element.contains(element.ownerDocument.activeElement);
+        this.#followKeyboard();
         this.#grid = createGrid(this.#gridElement, gridOptions);
         // Heard once the grid hears it, so the grid has read the face again when the columns are measured again.
         this.#watchFont();
@@ -1136,8 +1122,7 @@ class SheetView {
         element.addEventListener('keyup', this.#onSheetKeyUp, { capture: true });
         this.#bindPointingScope();
         this.#paintFrame();
-        this.#armTheDay();
-        this.#armTheMinute();
+        this.#startClock();
         this.#tellFunctionFailures();
     }
 
@@ -1151,12 +1136,12 @@ class SheetView {
 
     update(options: SheetOptions): void {
         this.#alive();
-        const next = SheetView.#checked(options);
+        const next = checkedOptions(options);
         // A height too short for the bands is refused before anything changes, so the Sheet keeps the options it had.
         this.#gridHeight(next);
         // A font whose line does not fit the row is refused before anything changes too (ADR-0630). Measured again only
         // where the widths are others: defaults made again with the same widths change nothing.
-        const metrics = SheetView.#metricsOf(next, this.#element.ownerDocument);
+        const metrics = metricsOf(next, this.#element.ownerDocument);
         // Judged by the culture the Sheet holds, so a locale naming that culture again changes nothing; with a document,
         // the document's culture is the one, as the option says.
         // A file opened since is a document of its own, whose culture the file's opening declared (ADR-0330 §10).
@@ -1167,7 +1152,7 @@ class SheetView {
         // Another Sheet Size gives every Sheet of the Workbook held the new edge, refused before anything changes when it
         // would leave an Entry outside (ADR-0460). A document opened in this update opens at the size it names.
         const size = sheetSizeOf(next);
-        const reopening = next.document !== this.#document && !(next.document !== undefined && this.#raised.has(next.document));
+        const reopening = next.document !== this.#document && !this.#isOwn(next.document);
         const before = this.#workbook.size;
         const shrinks = size.rows < before.rows || size.columns < before.columns;
         // An edit open may stand on a cell past a smaller edge, so a smaller size waits for it, as a command does.
@@ -1176,24 +1161,16 @@ class SheetView {
         const fontsBefore = this.#fonts;
         this.#readFonts(next);
         if (!metrics.equals(this.#columnMetrics)) {
-            this.#columnMetrics = metrics;
-            this.#layout = layoutLookup(metrics, this.#hiddenColumns);
-            this.#columns = new SheetColumns(metrics, this.#judge);
-            this.#columns.read(this.#source.sheet);
+            this.#measureAgain(metrics);
         }
         const wordsMoved = next.label !== this.#options.label || next.japanese !== this.#options.japanese;
         if (wordsMoved) {
             this.#words = new SheetWords({ japanese: next.japanese, label: next.label });
-            this.#icons = new SheetIcons(this.#words);
-            this.#annotationMarks = new SheetMarks(this.#words);
-            // A cell's icon and its mark are told in the Sheet's words, so every painted row is read again where one may stand.
-            const { conditionalFormats, annotations } = this.#source.sheet;
-            if (annotations.length > 0 || conditionalFormats.some(({ condition }) => condition.kind === 'iconSet')) this.#appearance = this.#appearanceFor(++this.#reading);
-            this.#unreadMessage = unreadMessage(this.#words);
+            this.#wordLooks();
+            this.#wordUnread();
         }
         if (wordsMoved || next.commandLabel !== this.#options.commandLabel) {
-            this.#commandLabel = SheetView.#commandLabelOf(this.#words, next.commandLabel);
-            this.#wordStylesheetNotice();
+            this.#wordCommands(next.commandLabel);
         }
         const seedBefore = this.#options.seed;
         const previous = this.#options;
@@ -1208,11 +1185,10 @@ class SheetView {
         // Other figures handed over replace the choice made in the menu; the same figures again leave it standing.
         if (!sameFigures(next.summaryFigures, previous.summaryFigures)) this.#summaryChoice = undefined;
         // A document this Sheet raised, handed back, is its own state: nothing is opened again.
-        if (next.document !== undefined && this.#raised.has(next.document)) this.#document = next.document;
+        if (this.#isOwn(next.document)) this.#document = next.document;
         if (next.document !== this.#document) {
             this.#document = next.document;
-            this.#chosenSeed = chooseSeed();
-            this.#replaceWorkbook(this.#open(next), false);
+            this.#replaceWorkbook(this.#openAnew(next), false);
             return;
         }
         if (resized !== undefined) {
@@ -1229,14 +1205,13 @@ class SheetView {
         }
         // A new seed, or none, which goes back to the one chosen at opening, draws again at the same count of changes:
         // no change of the Sheet's, so neither the document nor the notice hears it.
-        if (next.seed !== seedBefore) this.#changed([this.#workbook.setSeed(next.seed ?? this.#chosenSeed)], false, false);
+        if (next.seed !== seedBefore) this.#changed([this.#workbook.setSeed(this.#seedOf(next))], false, false);
         // The same functions again change nothing: each is the one it was while it is the same object (ADR-0843).
         if (next.functions !== previous.functions) this.#changed([this.#workbook.setCustomFunctions(functionsOf(next))], false, false);
         // A new fixed day or zone sets the day at once, and NOW reads the new zone.
         if (!sameDay(next.today, previous.today) || next.timeZone !== previous.timeZone) {
             this.#changed([this.#workbook.setToday(this.#resolveDay(next)), this.#workbook.recalculateVolatile()], false, false);
-            this.#armTheDay();
-            this.#armTheMinute();
+            this.#startClock();
         }
         this.#grid?.update(this.#gridOptions());
         // The faces to wait for are the font's given now.
@@ -1273,12 +1248,7 @@ class SheetView {
     }
 
     #protectionByConsumer(sheet: string | undefined, on: boolean): boolean {
-        this.#alive();
-        if (sheet !== undefined && typeof sheet !== 'string') throw new TypeError('A Sheet is named by its name.');
-        if (sheet === undefined) this.#refuseUnnamedSheet();
-        const target = sheet === undefined ? this.#source.sheet : this.#named(sheet);
-        this.#refuseWhileEditing();
-        return this.#setProtection(target, on);
+        return this.#setProtection(this.#namedForCode(sheet), on);
     }
 
     // Protection switched on `sheet` (ADR-0650 section 2): no step, and the undo stack is emptied. On the Sheet shown,
@@ -1288,11 +1258,11 @@ class SheetView {
     #setProtection(sheet: Sheet, on: boolean): boolean {
         const switched = on ? this.#workbook.protect(sheet.name) : this.#workbook.unprotect(sheet.name);
         if (!switched) return false;
-        this.#resizing = undefined;
+        this.#endResize();
         this.#history.clear();
         if (sheet === this.#source.sheet) {
-            this.#endFormatCells();
-            this.#endChoices();
+            this.#formatCellsPanel.end();
+            this.#endLists();
             this.#columns.read(sheet);
             this.#grid?.update(this.#gridOptions());
         }
@@ -1302,21 +1272,12 @@ class SheetView {
     }
 
     freezePanes(rows: number, columns: number, sheet?: string): boolean {
-        this.#alive();
-        if (sheet !== undefined && typeof sheet !== 'string') throw new TypeError('A Sheet is named by its name.');
-        if (sheet === undefined) this.#refuseUnnamedSheet();
-        const target = sheet === undefined ? this.#source.sheet : this.#named(sheet);
-        this.#refuseWhileEditing();
-        return this.#freeze(target, rows, columns);
+        return this.#freeze(this.#namedForCode(sheet), rows, columns);
     }
 
     setTabColourByCode(colour: string | undefined, sheet?: string): boolean {
-        this.#alive();
-        if (sheet !== undefined && typeof sheet !== 'string') throw new TypeError('A Sheet is named by its name.');
+        const target = this.#namedForCode(sheet);
         if (colour !== undefined && typeof colour !== 'string') throw new TypeError('A tab colour is #RRGGBB, or undefined for none.');
-        if (sheet === undefined) this.#refuseUnnamedSheet();
-        const target = sheet === undefined ? this.#source.sheet : this.#named(sheet);
-        this.#refuseWhileEditing();
         return this.#colourTab(target, colour);
     }
 
@@ -1329,12 +1290,7 @@ class SheetView {
     }
 
     hideByCode(rows: boolean, hide: boolean, start: number, count: number, sheet?: string): boolean {
-        this.#alive();
-        if (sheet !== undefined && typeof sheet !== 'string') throw new TypeError('A Sheet is named by its name.');
-        if (sheet === undefined) this.#refuseUnnamedSheet();
-        const target = sheet === undefined ? this.#source.sheet : this.#named(sheet);
-        this.#refuseWhileEditing();
-        return this.#hide(target, rows, hide, [{ first: start, count }]);
+        return this.#hide(this.#namedForCode(sheet), rows, hide, [{ first: start, count }]);
     }
 
     setAutoFilterByCode(range: CellRange | undefined, sheet?: string): boolean {
@@ -1373,7 +1329,7 @@ class SheetView {
             this.#filterByUser(sheet, () => this.#workbook.setAutoFilter(sheet.name, undefined));
             return;
         }
-        const selection = this.#grid?.readView().selection;
+        const selection = this.#selectionNow;
         if (selection === undefined || selection.isEmpty) return;
         const only = selection.ranges[0];
         if (only === undefined || selection.ranges.length > 1) {
@@ -1416,10 +1372,7 @@ class SheetView {
     // A filter the user asks for: refused while an edit is open and on a Protected Sheet, the notice saying why; then
     // Excel's status while a criterion filters, "3 of 6 records found".
     #filterByUser(sheet: Sheet, act: () => WorkbookChange): void {
-        if (this.#editing) {
-            this.#tell(this.#words.filterWhileEditing);
-            return;
-        }
+        if (this.#refusedByOpenEdit(this.#words.filterWhileEditing)) return;
         if (sheet.isProtected) {
             this.#tell(this.#words.filterProtected(sheet.name));
             return;
@@ -1443,41 +1396,27 @@ class SheetView {
         const filterBefore = sheet.autoFilter;
         const rowsBefore = sheet.filteredRows;
         const shown = sheet === this.#source.sheet;
-        const view = shown ? this.#grid?.readView() : undefined;
-        const places = this.#source.places;
         const change = act();
         const filter = sheet.autoFilter;
         const sameFilter = filter === undefined ? filterBefore === undefined : filter.equals(filterBefore);
         const sameRows = sheet.filteredRows.equals(rowsBefore);
         if (sameFilter && sameRows) return false;
         if (!shown) {
-            if (!sameRows) this.#views.delete(sheet);
+            if (!sameRows) this.#forgetView(sheet);
             this.#changed([change]);
             return true;
         }
-        this.#endFilterPopover();
+        this.#filterPopover.end();
         if (sameRows) {
             this.#grid?.update(this.#gridOptions());
             this.#changed([change]);
             return true;
         }
         this.#dropWorkbookFindAll();
-        this.#endFormatCells();
-        this.#endChoices();
+        this.#formatCellsPanel.end();
+        this.#endLists();
         this.#clearNotice();
-        this.#resizing = undefined;
-        this.#edges = undefined;
-        this.#columns.read(sheet);
-        this.#source.show(sheet);
-        const grid = this.#grid;
-        if (grid !== undefined && view !== undefined) {
-            const version = this.#source.snapshot().rowSequenceVersion;
-            grid.showViewWith(view, version);
-            const placed = mappedSelection(view.selection, places, this.#source.places);
-            grid.placeSelection(placed.ranges, placed.focus, version);
-        }
-        grid?.update(this.#gridOptions());
-        grid?.refreshSummary();
+        this.#showPlacesMoved();
         this.#paintFrame();
         this.#changed([change]);
         return true;
@@ -1518,6 +1457,12 @@ class SheetView {
         return of;
     }
 
+    // Whether the buttons handed over are of other validations than `sheet` has now.
+    #buttonsMoved(sheet: Sheet): boolean {
+        const held = this.#buttons;
+        return held?.sheet === sheet && held.validations !== sheet.dataValidations;
+    }
+
     // A cell's button pressed, by the pointer or Alt+Down (ADR-0734): a header cell's column's popover opens under it, or the
     // cell's list of allowed values.
     readonly #onCellButtonPress = (press: GridCellButtonPress<SheetRow>): void => {
@@ -1529,10 +1474,7 @@ class SheetView {
             this.#openValidationList(press, sheet, new CellAddress(press.row.index, column));
             return;
         }
-        if (this.#editing) {
-            this.#tell(this.#words.filterWhileEditing);
-            return;
-        }
+        if (this.#refusedByOpenEdit(this.#words.filterWhileEditing)) return;
         const words = this.#words;
         const listed = this.#workbook.autoFilterValues(sheet.name, column);
         let numeric = false;
@@ -1543,8 +1485,8 @@ class SheetView {
             break;
         }
         const close = (): void => {
-            if (this.#filterPopover?.panel !== panel) return;
-            this.#endFilterPopover();
+            if (!this.#filterPopover.is(panel)) return;
+            this.#filterPopover.end();
         };
         const panel: SheetFilterPanel = new SheetFilterPanel(this.#element.ownerDocument, words, {
             name: headerName(sheet, filter.headerRow, column), values: listed.values, blanks: listed.blanks,
@@ -1569,28 +1511,14 @@ class SheetView {
             },
             cancel: close,
         });
-        this.#endFormatCells();
-        this.#endChoices();
-        this.#endSortDialog();
-        this.#clearNotice();
-        if (!press.openPopover(() => panel.element, words.filterPanel('title'), () => {
-            if (this.#filterPopover?.panel === panel) this.#filterPopover = undefined;
-        })) return;
-        this.#filterPopover = { panel, sheet };
-        panel.takeKeyboard();
+        this.#openPanel(this.#filterPopover, { panel }, () => press.openPopover(() => panel.element, words.filterPanel('title'), () => {
+            if (this.#filterPopover.is(panel)) this.#filterPopover.forget();
+        }));
     };
-
-    // Ends a column's AutoFilter popover where it stands: the grid's popover closes and gives the keyboard back.
-    #endFilterPopover(): void {
-        const standing = this.#filterPopover;
-        if (standing === undefined) return;
-        this.#filterPopover = undefined;
-        if (this.#gridElement.contains(standing.panel.element)) this.#grid?.closePopover();
-    }
 
     // Whether the Selection is one range that holds the grid's `range`.
     #selectionHolds(range: SelectionRange): boolean {
-        const selection = this.#grid?.readView().selection;
+        const selection = this.#selectionNow;
         if (selection?.ranges.length !== 1) return false;
         const [only] = selection.ranges;
         return only !== undefined && only.topRow <= range.topRow && only.leftColumn <= range.leftColumn
@@ -1623,10 +1551,7 @@ class SheetView {
     // The user's Hide or Unhide over the Sheet's `ranges`, from the Context Menu or a key (ADR-0731 section 5): refused
     // while an edit is open, over a Protected Sheet, and where it would hide every row or column, the notice saying why.
     #hideByUser(rows: boolean, hide: boolean, ranges: readonly CellRange[]): void {
-        if (this.#editing) {
-            this.#tell(this.#words.hidingWhileEditing);
-            return;
-        }
+        if (this.#refusedByOpenEdit(this.#words.hidingWhileEditing)) return;
         if (this.#refusedByProtection()) return;
         const sheet = this.#source.sheet;
         const runs = mergedRuns(ranges.map(range => (rows
@@ -1645,11 +1570,8 @@ class SheetView {
 
     // A hiding key over the Selection (ADR-0731 section 5): the rows or the columns every range spans.
     #hidingKey(kind: SheetHidingKey): void {
-        if (this.#editing) {
-            this.#tell(this.#words.hidingWhileEditing);
-            return;
-        }
-        const selection = this.#grid?.readView().selection;
+        if (this.#refusedByOpenEdit(this.#words.hidingWhileEditing)) return;
+        const selection = this.#selectionNow;
         if (selection === undefined || selection.isEmpty) return;
         this.#hideByUser(kind !== 'hideColumns', kind !== 'unhideRows', selection.ranges.map(range => this.#source.places.span(range)));
     }
@@ -1661,35 +1583,21 @@ class SheetView {
     #hide(sheet: Sheet, rows: boolean, hide: boolean, runs: readonly { readonly first: number; readonly count: number }[]): boolean {
         const before = rows ? sheet.hiddenRows : sheet.hiddenColumns;
         const shown = sheet === this.#source.sheet;
-        const view = shown ? this.#grid?.readView() : undefined;
-        const places = this.#source.places;
         const changes = runs.map(({ first, count }) => {
             if (rows) return hide ? this.#workbook.hideRows(sheet.name, first, count) : this.#workbook.unhideRows(sheet.name, first, count);
             return hide ? this.#workbook.hideColumns(sheet.name, first, count) : this.#workbook.unhideColumns(sheet.name, first, count);
         });
         if ((rows ? sheet.hiddenRows : sheet.hiddenColumns).equals(before)) return false;
         if (!shown) {
-            this.#views.delete(sheet);
+            this.#forgetView(sheet);
             this.#changed(changes);
             return true;
         }
         this.#dropWorkbookFindAll();
-        this.#endFormatCells();
-        this.#endChoices();
+        this.#formatCellsPanel.end();
+        this.#endLists();
         this.#clearNotice();
-        this.#resizing = undefined;
-        this.#edges = undefined;
-        this.#columns.read(sheet);
-        this.#source.show(sheet);
-        const grid = this.#grid;
-        if (grid !== undefined && view !== undefined) {
-            const version = this.#source.snapshot().rowSequenceVersion;
-            grid.showViewWith(view, version);
-            const placed = mappedSelection(view.selection, places, this.#source.places);
-            grid.placeSelection(placed.ranges, placed.focus, version);
-        }
-        grid?.update(this.#gridOptions());
-        grid?.refreshSummary();
+        this.#showPlacesMoved();
         this.#paintFrame();
         this.#raiseDocument();
         return true;
@@ -1702,7 +1610,7 @@ class SheetView {
         if (!this.#workbook.freezePanes(sheet.name, rows, columns)) return false;
         if (sheet === this.#source.sheet) {
             // Frozen at another row, the rows pinned are others: a list or a resize under way ends with them.
-            this.#endChoices();
+            this.#endLists();
             this.#grid?.update(this.#gridOptions());
         }
         this.#paintFrame();
@@ -1754,6 +1662,12 @@ class SheetView {
         return { rows: places.shownRowsOf(sheet.frozenRows), columns: places.shownColumnsOf(sheet.frozenColumns) };
     }
 
+    // Whether the panes are others than those the grid was given.
+    get #panesMoved(): boolean {
+        const panes = this.#panes();
+        return panes.rows !== this.#panesGiven.rows || panes.columns !== this.#panesGiven.columns;
+    }
+
     // Whether the Consumer's counts fix the panes (ADR-0730 section 3).
     get #panesFixed(): boolean {
         return this.#options.pinnedRowCount !== undefined || this.#options.pinnedColumnCount !== undefined;
@@ -1771,6 +1685,32 @@ class SheetView {
         return this.#words.refused(refusal);
     }
 
+    // What the user asked for while an edit is open: nothing changes, and the notice says `sentence`. Whether it was refused.
+    #refusedByOpenEdit(sentence: string): boolean {
+        if (!this.#editing) return false;
+        this.#tell(sentence);
+        return true;
+    }
+
+    // What is said of `error` where it is an answer to the user: the engine's refusal, or a Formula it cannot read. Anything else is
+    // thrown again.
+    #sentenceOf(error: unknown): string {
+        if (error instanceof FormulaSyntaxError) return this.#words.formulaUnreadable(error);
+        if (error instanceof SheetRefusedError) return this.#refusalWords(error.refusal);
+        throw error;
+    }
+
+    // What `act` answers, or `undefined` where the engine refused it, which the notice says.
+    #orTold<T>(act: () => T): T | undefined {
+        try {
+            return act();
+        } catch (error) { // oxlint-disable-line ex-grid/no-catch -- the engine's refusal is an answer told to the user; anything else is rethrown
+            if (!(error instanceof SheetRefusedError)) throw error;
+            this.#tell(this.#refusalWords(error.refusal));
+            return undefined;
+        }
+    }
+
     // A change to formats asked for by the user on a Protected Sheet: nothing opens and nothing is set, and the notice
     // says why (ADR-0650 section 9). Whether it was refused.
     #refusedByProtection(): boolean {
@@ -1784,8 +1724,7 @@ class SheetView {
         this.#alive();
         if (change.isEmpty) throw new RangeError('The change sets no part of a Cell Format.');
         this.#refuseWhileEditing();
-        // The Selection as the grid holds it now, which a Selection notice still on its way may not have said yet.
-        const selection = this.#grid?.readView().selection;
+        const selection = this.#selectionNow;
         if (selection === undefined || selection.isEmpty) return false;
         const cells = selection.ranges.map(this.#rangeOf);
         this.#perform(SheetEdit.setCellFormat(cells, change), undefined, widensAsAKeyDoes(change) ? cells : undefined);
@@ -1803,8 +1742,7 @@ class SheetView {
         this.#alive();
         // Read for a change, which an open edit refuses: refused here, before the change is made from it.
         this.#refuseWhileEditing();
-        // The Selection as the grid holds it now, which a Selection notice still on its way may not have said yet.
-        const selection = this.#grid?.readView().selection;
+        const selection = this.#selectionNow;
         const focus = selection?.focus;
         if (selection === undefined || focus === undefined) return undefined;
         const sheet = this.#source.sheet;
@@ -1826,7 +1764,7 @@ class SheetView {
         // changed since, it would be a plausible change to cells, or in a direction, it was not made for (ADR-0100).
         // Cells moved under a Selection that stands, their Focus format unchanged, take the change a call made now would
         // make.
-        const selection = this.#grid?.readView().selection;
+        const selection = this.#selectionNow;
         const focus = selection?.focus;
         if (selection === undefined || focus === undefined || this.#source.sheet !== against.sheet || !selection.equals(against.selection)) {
             this.#refuseAndTell('selectionMoved', this.#words.selectionMoved);
@@ -1851,7 +1789,7 @@ class SheetView {
         this.#alive();
         this.#refuseWhileEditing();
         this.#openFormatCells();
-        return this.#formatCells !== undefined;
+        return this.#formatCellsPanel.kept !== undefined;
     }
 
     cellFormatAt(sheetOrAddress: string | CellAddress, address?: CellAddress): CellFormat {
@@ -1910,7 +1848,7 @@ class SheetView {
         const declared = before !== this.#workbook.changes;
         this.#changed([change], declared, false);
         if (declared) {
-            this.#referencesIn = this.#referencesOnSheetShown();
+            this.#readReferencesAgain();
             this.#grid?.update(this.#gridOptions());
         }
     }
@@ -1968,10 +1906,7 @@ class SheetView {
         this.#alive();
         const sheet = this.#workbook.find(name);
         if (this.#editing || sheet === undefined || sheet.isHidden) return false;
-        if (sheet !== this.#source.sheet) {
-            this.#showSheet(sheet);
-            this.#raiseDocument();
-        }
+        this.#goTo(sheet);
         return this.#select(new CellRange(CellAddress.parse(at)));
     }
 
@@ -1985,11 +1920,11 @@ class SheetView {
         const from = this.#source.sheet;
         const steps = this.#workbook.revise(document);
         if (steps === undefined) return false;
-        this.#resizing = undefined;
+        this.#endResize();
         if (steps.length > 0) this.#history.record(steps, from);
         this.#changed(steps.map(step => step.change), false);
         // A Linked Table declared or panes frozen change what the grid is given, and are no step.
-        this.#referencesIn = this.#referencesOnSheetShown();
+        this.#readReferencesAgain();
         this.#grid?.update(this.#gridOptions());
         this.#paintFrame();
         this.#raiseDocument();
@@ -2066,20 +2001,13 @@ class SheetView {
         }
         // The Sheet still stands here: destroying it destroys the grid, which aborts the signal looked at above.
         let opened: Workbook;
-        // A seed of its own, as a new document gets one, and the names the Consumer has heard, which a change to the
-        // Sheets is said against once it lands (ADR-0180, ADR-0331 §6).
-        const seed = chooseSeed();
-        const heard = this.#sheetNames;
         try {
             // Read before anything is replaced: a document the engine refuses leaves the Workbook as it was.
-            opened = this.#open(this.#options, document, seed);
+            opened = this.#openRead(document);
         } catch (error) {
-            this.#sheetNames = heard;
             this.#tell(this.#words.openingRefused(messageOf(error)), { outlivesMove: true });
             throw error;
         }
-        this.#sheetNames = heard;
-        this.#chosenSeed = seed;
         // The inputs held behind the opening are taken after it, on the Workbook opened.
         this.#replaceWorkbook(opened, true);
         this.#tell(this.#words.opened, { outlivesMove: true });
@@ -2106,8 +2034,7 @@ class SheetView {
         this.#lateFonts.clear();
         this.#raiseHistory();
         this.#showSheet(opened.shown);
-        this.#armTheDay();
-        this.#armTheMinute();
+        this.#startClock();
         this.#tellFunctionFailures();
     }
 
@@ -2161,6 +2088,17 @@ class SheetView {
         this.#tell(sentence);
     }
 
+    // The Selection as the grid holds it now, which a Selection notice still on its way may not have said yet.
+    get #selectionNow(): GridSelection | undefined {
+        return this.#grid?.readView().selection;
+    }
+
+    // The cell the Focus stands on now, on the Sheet shown.
+    get #focusCell(): CellAddress | undefined {
+        const focus = this.#selectionNow?.focus;
+        return focus === undefined ? undefined : this.#source.places.address(focus);
+    }
+
     // The Sheet's grid, while the Sheet stands.
     #liveGrid(): GridHandle<SheetRow> {
         this.#alive();
@@ -2179,23 +2117,17 @@ class SheetView {
     destroy(): void {
         if (this.#destroyed) return;
         this.#destroyed = true;
-        clearTimeout(this.#dayTimer);
-        clearTimeout(this.#minuteTimer);
+        this.#stopClock();
         // Let go of first, so nothing the grid tells as it goes reads it again.
         const grid = this.#grid;
         this.#grid = undefined;
         grid?.destroy();
-        this.#fontWatch?.();
-        this.#fontWatch = undefined;
+        this.#stopHearingFonts();
         this.#lateFonts.clear();
         // A Chrome's toolbar contents and tab faces go with the Sheet.
         this.#toolbar.dispose();
         this.#tabs.dispose();
-        // A destroyed Sheet points at nothing.
-        this.#joinedScope?.leave(this.#pointingSheet);
-        this.#joinedScope = undefined;
-        this.#element.removeEventListener('focusin', this.#onKeyboardIn);
-        this.#element.removeEventListener('focusout', this.#onKeyboardOut);
+        this.#stopPointing();
         this.#element.removeEventListener('keydown', this.#onSheetKey, { capture: true });
         this.#element.removeEventListener('keyup', this.#onSheetKeyUp, { capture: true });
         this.#element.removeEventListener('focusout', this.#onSheetFocusOut);
@@ -2212,8 +2144,7 @@ class SheetView {
     // Hears the faces of the Sheet's font while it has one, and measures its columns again when one loads: they are sized
     // in the font's characters, which the grid has read again by then (ADR-0630 section 4, issue #637).
     #watchFont(): void {
-        this.#fontWatch?.();
-        this.#fontWatch = undefined;
+        this.#stopHearingFonts();
         const { font, density, presentationDefaults } = this.#options;
         if (font === undefined) return;
         this.#fontWatch = onGridFontLoaded(this.#element, {
@@ -2221,25 +2152,35 @@ class SheetView {
         }, () => { this.#fontLoaded(); });
     }
 
+    #stopHearingFonts(): void {
+        this.#fontWatch?.();
+        this.#fontWatch = undefined;
+    }
+
     // What the cells' Fonts are painted as under `options`: every row's look is read again where that moved (ADR-0875).
     #readFonts(options: SheetOptions): void {
-        const fonts = SheetView.#fontsOf(options, this.#element.ownerDocument);
+        const fonts = fontsOf(options, this.#element.ownerDocument);
         if (fonts.answersAs(this.#fonts)) return;
         this.#fonts = fonts;
-        this.#appearance = this.#appearanceFor(++this.#reading);
+        this.#readLooksAgain();
         this.#editorAppearance = editorAppearanceLookup(fonts);
     }
 
     #fontLoaded(): void {
         if (this.#destroyed) return;
-        const metrics = SheetView.#metricsOf(this.#options, this.#element.ownerDocument);
+        const metrics = metricsOf(this.#options, this.#element.ownerDocument);
         if (metrics.equals(this.#columnMetrics)) return;
-        this.#columnMetrics = metrics;
         this.#readFonts(this.#options);
+        this.#measureAgain(metrics);
+        this.#grid?.update(this.#gridOptions());
+    }
+
+    // The columns and the texts laid out by other Cell Metrics.
+    #measureAgain(metrics: CellTextMetrics): void {
+        this.#columnMetrics = metrics;
         this.#layout = layoutLookup(metrics, this.#hiddenColumns);
         this.#columns = new SheetColumns(metrics, this.#judge);
         this.#columns.read(this.#source.sheet);
-        this.#grid?.update(this.#gridOptions());
     }
 
     // The panes as the grid's counts, noted as given, so a change that moves them is told to the grid (ADR-0730).
@@ -2251,10 +2192,6 @@ class SheetView {
 
     #gridOptions(): GridOptions<SheetRow> {
         const { rowHeight, viewportWidth, density, presentationDefaults, font, onFontProblem } = this.#options;
-        if (this.#namesLabelled !== this.#workbook.heldNames) {
-            this.#namesLabelled = this.#workbook.heldNames;
-            this.#nameBoxLabel = this.#nameBoxLabelNow();
-        }
         const viewportHeight = this.#gridHeight(this.#options);
         return {
             columns: this.#columns.all,
@@ -2285,7 +2222,7 @@ class SheetView {
             ...(this.#source.places.hiddenRows.isEmpty ? {} : { rowNumber: this.#source.places.rowNumber }),
             hideHeader: this.#options.showColumnHeadings === false,
             showFormulaBar: this.#options.showFormulaBar !== false,
-            nameBoxLabel: this.#nameBoxLabel,
+            nameBoxLabel: this.#nameBoxLabelOfNow(),
             nameBoxSizeLabel,
             onNameBoxEntered: this.#onNameBoxEntered,
             dataEdge: this.#dataEdge,
@@ -2345,6 +2282,16 @@ class SheetView {
             onOverwriteNotice: this.#onOverwriteNotice,
             ...this.#gridChrome(),
         };
+    }
+
+    // Whether the Workbook has come to hold what the engine does not read, or holds none of it, since the marks were handed over.
+    get #unreadMoved(): boolean {
+        return this.#marksUnread !== this.#workbook.hasHeldUnread;
+    }
+
+    // Why an Unread Cell is one, said in the Sheet's words, which are others.
+    #wordUnread(): void {
+        this.#unreadMessage = unreadMessage(this.#words);
     }
 
     // The marks of cells the grid is handed beside its validations' and Annotations': a Board's (ADR-0890), and those over what a
@@ -2413,8 +2360,7 @@ class SheetView {
                 return;
             }
             // Shown, and told, before the commit, which may yet be refused.
-            this.#showSheet(intent.row.sheet);
-            this.#raiseDocument();
+            this.#goTo(intent.row.sheet);
         }
         const address = intent.row.placeAt(column);
         try {
@@ -2424,15 +2370,7 @@ class SheetView {
             // Refused, so the grid holds the edit with the reason, or a Replace names the cell, rather than taking a
             // write that did not happen as made. The column's verdict rejects an unreadable Formula before the intent
             // is raised (ADR-0034); this is the net under it.
-            if (error instanceof FormulaSyntaxError) {
-                intent.refuse(this.#words.formulaUnreadable(error));
-                return;
-            }
-            if (error instanceof SheetRefusedError) {
-                intent.refuse(this.#refusalWords(error.refusal));
-                return;
-            }
-            throw error;
+            intent.refuse(this.#sentenceOf(error));
         }
     };
 
@@ -2444,7 +2382,7 @@ class SheetView {
         const { answer, own } = sheetCopyAnswer(this.#source.sheet, request, refusal => this.#refusalWords(refusal), this.#source.places);
         if (answer.kind === 'refuse') {
             // The clipboard still holds the last copy, so the Entries kept for it still stand.
-            this.#copyRefusal = answer.sentence;
+            this.#copyRefusedAs(answer.sentence);
             return answer;
         }
         this.#ownCopy = own;
@@ -2584,7 +2522,7 @@ class SheetView {
 
     // Whether the grid's `target` is a block run from one selected cell, not the Selection it was pasted over.
     #pastesOntoOneCell(target: SelectionRange): boolean {
-        const selection = this.#grid?.readView().selection;
+        const selection = this.#selectionNow;
         if (selection?.ranges.length !== 1) return false;
         const [only] = selection.ranges;
         return only?.rowCount === 1 && only.columnCount === 1 && only.topRow === target.topRow && only.leftColumn === target.leftColumn;
@@ -2634,12 +2572,7 @@ class SheetView {
             return;
         }
         if (sheet.entriesIn(ranges).length === 0) return;
-        try {
-            this.#perform(edit, ranges);
-        } catch (error) { // oxlint-disable-line ex-grid/no-catch -- the engine's refusal and an unreadable Formula are answers told to the user; anything else is rethrown
-            if (!(error instanceof SheetRefusedError)) throw error;
-            this.#tell(this.#refusalWords(error.refusal));
-        }
+        this.#orTold(() => { this.#perform(edit, ranges); });
     };
 
     /**
@@ -2670,9 +2603,7 @@ class SheetView {
         try {
             this.#perform(SheetEdit.enterMany(plan.writes.map(write => [write.address, write.text] as const)), undefined, written);
         } catch (error) { // oxlint-disable-line ex-grid/no-catch -- the engine's refusal and an unreadable Formula are answers told to the user; anything else is rethrown
-            const message = error instanceof FormulaSyntaxError ? this.#words.formulaUnreadable(error)
-                : error instanceof SheetRefusedError ? this.#refusalWords(error.refusal) : undefined;
-            if (message === undefined) throw error;
+            const message = this.#sentenceOf(error);
             return refusedCells(plan.writes.map(write => cellAt(write.address, positions.get(write.address.column) ?? unreachableColumn(write.address.column), message)), version);
         }
         return replacedCells(plan.writes.length, version);
@@ -2705,6 +2636,25 @@ class SheetView {
         this.#changed([step.change]);
     };
 
+    // The resize of several whole columns under way ends: a column resized after this is a step of its own.
+    #endResize(): void {
+        this.#resizing = undefined;
+    }
+
+    // The label for the grid: another function once the Workbook's names are others.
+    #nameBoxLabelOfNow(): (focus: CellPosition, range?: SelectionRange) => string {
+        if (this.#namesMoved) {
+            this.#namesLabelled = this.#workbook.heldNames;
+            this.#nameBoxLabel = this.#nameBoxLabelNow();
+        }
+        return this.#nameBoxLabel;
+    }
+
+    // Whether the names are others than those the label was made over: the Name Box names a Defined Name's place (ADR-0832).
+    get #namesMoved(): boolean {
+        return this.#namesLabelled !== this.#workbook.heldNames;
+    }
+
     // What was typed into the Name Box, read as a Defined Name (ADR-0832), as Excel's: the place it stands for; 'answered'
     // where it stands for none, which is said, or where no such name is defined and it is now, for the Selection.
     #placeOfName(typed: string): NameBoxPlace | 'answered' | undefined {
@@ -2720,7 +2670,7 @@ class SheetView {
             this.#tell(this.#words.nameOfNoPlace(name));
             return 'answered';
         }
-        const ranges = this.#grid?.readView().selection.ranges;
+        const ranges = this.#selectionNow?.ranges;
         const only = ranges?.[0];
         if (ranges === undefined || only === undefined || ranges.length > 1) {
             this.#tell(this.#words.nameNeedsOneRange(name));
@@ -2776,10 +2726,7 @@ class SheetView {
             return;
         }
         this.#clearNotice();
-        if (sheet !== this.#source.sheet) {
-            this.#showSheet(sheet);
-            this.#raiseDocument();
-        }
+        this.#goTo(sheet);
         this.#select(range);
     };
 
@@ -2803,6 +2750,17 @@ class SheetView {
         return { row, column };
     };
 
+    // The Sheet shown is another, or its rows and columns stand elsewhere: its cells are indexed again at the next Ctrl+arrow.
+    #forgetEdges(): void {
+        this.#edges = undefined;
+    }
+
+    // Cells of the Sheet shown were filled or emptied.
+    #edgesMoved(changes: readonly SheetChange[]): void {
+        const edges = this.#edges;
+        if (edges !== undefined) for (const change of changes) edges.update(this.#source.sheet, change);
+    }
+
     // Places the Selection on `range`, its Focus on its first shown cell, against the rows shown now (ADR-0050, item 4);
     // a range the grid shows no cell of places nothing, and answers false (ADR-0731 section 3).
     #select(range: CellRange): boolean {
@@ -2820,34 +2778,21 @@ class SheetView {
     };
 
     #followSelection(selection: GridSelection): void {
-        // A Chrome's toolbar list reads the Selection it opened over, as the built-in one does: a Selection moved
-        // since ends it. The notice of the Selection it opened over, given after the grid's paint, is no move.
-        if (this.#chromeListsOver?.equals(selection) === false) {
-            this.#chromeListsOver = selection;
-            this.#toolbar.endLists();
-        }
+        this.#endChromeListsMovedFrom(selection);
         const before = this.#selection?.focus;
         this.#selection = selection;
         // The Toolbar shows the Focus cell's state: a Selection grown or shrunk around the same Focus changes none of it.
         const focus = selection.focus;
         if (before === undefined || focus === undefined || before.row !== focus.row || before.column !== focus.column) this.#paintToolbar();
-        // Format Cells shows the Selection it opened over and sets what OK names on it: a Selection moved under it,
-        // by the Name Box or a Consumer, ends it. The notice of the Selection it opened over, which the grid gives after
-        // its paint, is no move.
-        if (this.#formatCells?.selection.equals(selection) === false) this.#endFormatCells();
-        if (this.#choices?.selection.equals(selection) === false) this.#endChoices();
-        if (this.#sortDialog?.selection.equals(selection) === false) this.#endSortDialog();
-        if (this.#rulesDialog?.selection.equals(selection) === false) this.#endRulesDialog();
-        if (this.#validationList?.selection.equals(selection) === false) this.#endValidationList();
-        if (this.#annotationPanel?.selection.equals(selection) === false) this.#endAnnotationPanel();
+        this.#endPanelsMovedFrom(selection);
         // A Selection the grid dropped, as another Sheet is shown, is no move of the user's: the notice stands.
         if (selection.isEmpty) return;
-        // The user moved on: what the notice said is behind them, unless it was told by the gesture that moved.
-        if (this.#noticeOutlivesMove) {
-            this.#noticeOutlivesMove = false;
-            return;
-        }
-        this.#clearNotice();
+        this.#noticePassed();
+    }
+
+    // A copy of the Sheet's own refused with `sentence`, which is said as the grid tells of the refusal.
+    #copyRefusedAs(sentence: string): void {
+        this.#copyRefusal = sentence;
     }
 
     readonly #onRefused = (refusal: GridRefusal): void => {
@@ -2888,7 +2833,7 @@ class SheetView {
     #lockedWriteWords(reason: PasteRefusalReason): string | undefined {
         const sheet = this.#source.sheet;
         if (!sheet.isProtected || (reason !== 'targetCellNotEditable' && reason !== 'tooLarge' && reason !== 'targetRowsUnavailable')) return undefined;
-        const selection = this.#grid?.readView().selection;
+        const selection = this.#selectionNow;
         const locked = selection === undefined ? undefined : sheet.lockedRefusal(selection.ranges.map(this.#rangeOf));
         if (locked !== undefined) return this.#refusalWords(locked);
         return reason === 'targetCellNotEditable' ? this.#words.writeCoversLocked(sheet.name) : undefined;
@@ -2917,6 +2862,10 @@ class SheetView {
     // declared, and with each Sheet shown: the grid asks again of a new function (ADR-0057, ADR-0331 §5).
     #referencesIn = this.#referencesOnSheetShown();
 
+    #readReferencesAgain(): void {
+        this.#referencesIn = this.#referencesOnSheetShown();
+    }
+
     #referencesOnSheetShown(): (text: string) => readonly GridEditorReference[] {
         return text => sheetReferences(this.#source.sheet, text, this.#editHome, this.#source.places, this.#editAt());
     }
@@ -2936,8 +2885,7 @@ class SheetView {
     // The cell the open edit is typed in, on the Sheet it is typed on: the Focus, which stays there while the edit points.
     #editAt(): CellAddress | undefined {
         if (this.#editHome !== undefined) return this.#editHomeAt;
-        const focus = this.#grid?.readView().selection.focus;
-        return focus === undefined ? undefined : this.#source.places.address(focus);
+        return this.#focusCell;
     }
 
     // The Linked Tables offered are the Workbook's, whichever of its Sheets is shown while the Formula is typed.
@@ -2949,7 +2897,7 @@ class SheetView {
         const columns = linkedColumnsOf(this.#source.sheet, keys);
         if (sameLinkedColumns(columns, this.#linkedColumnsTold)) return;
         this.#linkedColumnsTold = columns;
-        this.#joinedScope?.outlineLinkedColumns(this.#pointingSheet, columns);
+        this.#outlineInScope(columns);
         this.#options.onLinkedColumnColoursChanged?.(columns);
     };
 
@@ -2963,6 +2911,22 @@ class SheetView {
         tellPointingRefused: async refusal => { this.#options.onPointingRefused?.(refusal); },
     });
 
+    // Hears whether the keyboard is inside the Sheet, from where it is now.
+    #followKeyboard(): void {
+        const element = this.#element;
+        element.addEventListener('focusin', this.#onKeyboardIn);
+        element.addEventListener('focusout', this.#onKeyboardOut);
+        this.#holdsKeyboard = element.contains(element.ownerDocument.activeElement);
+    }
+
+    // A destroyed Sheet points at nothing.
+    #stopPointing(): void {
+        this.#joinedScope?.leave(this.#pointingSheet);
+        this.#joinedScope = undefined;
+        this.#element.removeEventListener('focusin', this.#onKeyboardIn);
+        this.#element.removeEventListener('focusout', this.#onKeyboardOut);
+    }
+
     // Joins the Scope given, leaving one no longer given.
     #bindPointingScope(): void {
         const scope = this.#options.pointingScope;
@@ -2975,6 +2939,11 @@ class SheetView {
         // The columns an edit already open reads are outlined in the new Scope's grids.
         scope.outlineLinkedColumns(this.#pointingSheet, this.#linkedColumnsTold);
         this.#tellScopeWhetherPointing();
+    }
+
+    // Outlines the columns this Sheet's Formula reads in the grids of the Scope.
+    #outlineInScope(columns: readonly LinkedColumnColour[]): void {
+        this.#joinedScope?.outlineLinkedColumns(this.#pointingSheet, columns);
     }
 
     // Tells the Scope whether this Sheet points, when that changed: it holds the keyboard and its edit is in Point.
@@ -3028,54 +2997,11 @@ class SheetView {
     // A band of the Sheet's own, a Toolbar Row or the tabs: the Formula Bar's height, so they read as bands of one
     // frame, as the C# Sheet draws them.
     get #bandRowPx(): number {
-        return SheetView.#bandRowPxOf(this.#options);
-    }
-
-    static #bandRowPxOf(options: SheetOptions): number {
-        return formulaBarHeight(SheetView.#densityOf(options), options.rowHeight);
-    }
-
-    // The grid's Density as it resolves it (ADR-0028, ADR-0030): the Sheet's, a Wrapper's, then compact. The band's
-    // height reads it; the widths are the grid's own resolution (#metricsOf).
-    static #densityOf(options: SheetOptions): GridDensity {
-        // oxlint-disable-next-line ex-grid/no-stand-in-default -- ADR-0028: an untouched grid is compact, as createGrid's is
-        return options.density ?? options.presentationDefaults?.density ?? 'compact';
-    }
-
-    // What the grid's text is charged by, as the core's helpers take it, `doc` being where its fonts are measured.
-    static #textOptionsOf(options: SheetOptions, doc: Document): GridTextOptions {
-        const { density, presentationDefaults, font } = options;
-        return {
-            ...(density === undefined ? {} : { density }), ...(presentationDefaults === undefined ? {} : { presentationDefaults }),
-            ...(font === undefined ? {} : { font }), document: doc,
-        };
-    }
-
-    static #fontsOf(options: SheetOptions, doc: Document): SheetFonts {
-        return new SheetFonts(SheetView.#textOptionsOf(options, doc));
-    }
-
-    // The Cell Metrics the grid paints with, as it resolves them: its Density's, a Wrapper's widths at it (ADR-0030), or
-    // its font's as the browser measured them in `doc`, the grid's own document (ADR-0630).
-    static #metricsOf(options: SheetOptions, doc: Document): CellTextMetrics {
-        const { font, rowHeight } = options;
-        const metrics = gridCellMetrics(SheetView.#textOptionsOf(options, doc));
-        // A size whose line does not fit the row is refused here, before anything changes, as the grid would refuse it
-        // once the Sheet had taken it (ADR-0630 section 5).
-        if (font?.sizePx !== undefined) {
-            GridMetrics.resolve({
-                density: SheetView.#densityOf(options), fontSizePx: font.sizePx, cellMetrics: metrics, ...(rowHeight === undefined ? {} : { rowHeightPx: rowHeight }),
-            });
-        }
-        return metrics;
+        return bandRowPxOf(this.#options);
     }
 
     get #tabsHeightPx(): number {
-        return SheetView.#tabsHeightOf(this.#options);
-    }
-
-    static #tabsHeightOf(options: SheetOptions): number {
-        return options.showSheetTabs === false ? 0 : SheetView.#bandRowPxOf(options);
+        return tabsHeightOf(this.#options);
     }
 
     // The Sheet's box, its toolbar and its tabs. With neither band the element lays out as if they were not there.
@@ -3093,7 +3019,7 @@ class SheetView {
             // A band taken away takes its KeyTips and an item's list with it, and while it holds the keyboard hands it
             // back first, so the next key is not the page's.
             this.#toolbar.dropKeyTips();
-            this.#endChoices();
+            this.#endLists();
             const holds = this.#toolbar.holdsKeyboard;
             this.#toolbar.band.remove();
             if (holds) this.#grid?.focus();
@@ -3143,8 +3069,8 @@ class SheetView {
     #gridHeight(options: SheetOptions): ViewportSize | undefined {
         const height = options.viewportHeight;
         if (typeof height !== 'number') return height;
-        const tabs = SheetView.#tabsHeightOf(options);
-        const toolbar = options.showToolbar === true ? SheetToolbar.heightPx(toolbarRowsOf(options).length, SheetView.#bandRowPxOf(options)) : 0;
+        const tabs = tabsHeightOf(options);
+        const toolbar = options.showToolbar === true ? SheetToolbar.heightPx(toolbarRowsOf(options).length, bandRowPxOf(options)) : 0;
         if (height <= tabs + toolbar) {
             const bands = [
                 ...(toolbar > 0 ? [`its Sheet Toolbar's ${String(toolbar)}px band (ADR-0100)`] : []),
@@ -3160,17 +3086,30 @@ class SheetView {
     #paintToolbar(): void {
         if (this.#options.showToolbar !== true) return;
         // What a list a Chrome draws stands over from here, whether the band's keys or a press opens it.
-        this.#chromeListsOver = this.#grid?.readView().selection;
+        this.#chromeListsOver = this.#selectionNow;
         const rows = this.#toolbarRows();
         this.#toolbar.paint({ name: this.#words.toolbarName, rowHeightPx: this.#bandRowPx, rows, itemSlot: this.#options.chrome?.toolbarItem });
+    }
+
+    // A list the Chrome draws opens, over the Selection of now.
+    #chromeListOpening(): void {
+        this.#chromeListsOver = this.#selectionNow;
+    }
+
+    // A Chrome's toolbar list reads the Selection it opened over, as the built-in one does: a Selection moved
+    // since ends it. The notice of the Selection it opened over, given after the grid's paint, is no move.
+    #endChromeListsMovedFrom(selection: GridSelection): void {
+        if (this.#chromeListsOver?.equals(selection) !== false) return;
+        this.#chromeListsOver = selection;
+        this.#toolbar.endLists();
     }
 
     // The rows the options give, the default one Excel's Home tab's commands in its order (ADR-0100), each item's state
     // the Focus cell's as the grid holds it now. While an edit is open every item is unavailable, the Consumer's
     // included, and says why.
     #toolbarRows(): SheetToolbarPaint['rows'] {
-        const focus = this.#grid?.readView().selection.focus;
-        const format = focus === undefined ? undefined : this.#source.sheet.getCellFormat(this.#source.places.address(focus));
+        const focus = this.#focusCell;
+        const format = focus === undefined ? undefined : this.#source.sheet.getCellFormat(focus);
         const words = this.#words;
         const item = (key: SheetToolbarCommand, icon: SheetToolbarIcon | undefined, act: ((focused: CellFormat) => CellFormatChange) | 'formatCells' | 'filter' | 'merge' | undefined,
             { pressed, shortcut, disabledReason, list, text, swatch }: {
@@ -3324,8 +3263,7 @@ class SheetView {
             disabledReason: this.#editing ? this.#words.toolbarWhileEditing : button.disabledReason,
             // An edit opened since the last pass refuses the press, as ExSheet's own items do, whatever that pass showed.
             press: () => {
-                if (this.#editing) this.#tell(this.#words.toolbarWhileEditing);
-                else button.onPress();
+                if (!this.#refusedByOpenEdit(this.#words.toolbarWhileEditing)) button.onPress();
             },
             open: undefined,
             list: undefined,
@@ -3344,6 +3282,11 @@ class SheetView {
         return [normalFont.name, ...this.#fontNames.names].map((name, at) => this.#choice(at === 0 ? this.#words.normalFontName(name) : name, () => {
             this.#formatByUser(() => new CellFormatChange({ fontName: name }), widensAsAHomeTabButtonDoes);
         }, { selected: focused === undefined ? at === 0 : sameFontName(focused, name) }));
+    }
+
+    // The Workbook's own typefaces may be others.
+    #forgetFontNames(): void {
+        this.#fontNames = undefined;
     }
 
     #categoryOf(format: NumberFormat, culture: Culture): NumberFormatCategory {
@@ -3417,16 +3360,13 @@ class SheetView {
     // where no cell is selected.
     #onRules(of: 'selection' | 'sheet', act: (over: { readonly grid: GridHandle<SheetRow>; readonly sheet: Sheet; readonly selection: GridSelection; readonly ranges: readonly CellRange[] }) => void): void {
         const grid = this.#grid;
-        const selection = grid?.readView().selection;
+        const selection = this.#selectionNow;
         if (grid === undefined || selection === undefined) return;
         if (selection.isEmpty && of === 'selection') {
             this.#tell(this.#words.rulesNeedSelection);
             return;
         }
-        if (this.#editing) {
-            this.#tell(this.#words.rulesWhileEditing);
-            return;
-        }
+        if (this.#refusedByOpenEdit(this.#words.rulesWhileEditing)) return;
         if (this.#refusedByProtection()) return;
         act({ grid, sheet: this.#source.sheet, selection, ranges: selection.ranges.map(this.#rangeOf) });
     }
@@ -3448,12 +3388,12 @@ class SheetView {
             if (type !== undefined) draft.type = type;
             const panel: SheetRuleForm = new SheetRuleForm(this.#element.ownerDocument, this.#words, draft, {
                 ok: rule => {
-                    if (this.#rulesDialog?.panel !== panel) return undefined;
+                    if (!this.#rulesDialog.is(panel)) return undefined;
                     const refused = this.#setRules(sheet, SheetEdit.addConditionalFormat(rule));
-                    if (refused === undefined) this.#endRulesDialog();
+                    if (refused === undefined) this.#rulesDialog.end();
                     return refused;
                 },
-                cancel: () => { if (this.#rulesDialog?.panel === panel) this.#endRulesDialog(); },
+                cancel: () => { if (this.#rulesDialog.is(panel)) this.#rulesDialog.end(); },
             });
             this.#showRulesDialog(grid, selection, panel, this.#words.rule('title.new'), () => panel.element);
         });
@@ -3468,13 +3408,13 @@ class SheetView {
             const panel: SheetRulesManager = new SheetRulesManager(this.#element.ownerDocument, this.#words, culture, rules,
                 rule => (rule === undefined ? SheetRuleDraft.of('moreRules', ranges, culture) : SheetRuleDraft.from(rule, culture)), {
                     ok: list => {
-                        if (this.#rulesDialog?.panel !== panel) return undefined;
+                        if (!this.#rulesDialog.is(panel)) return undefined;
                         const changed = list.length !== rules.length || list.some((rule, at) => rule !== rules[at]);
                         const refused = changed ? this.#setRules(sheet, SheetEdit.setConditionalFormats(list)) : undefined;
-                        if (refused === undefined) this.#endRulesDialog();
+                        if (refused === undefined) this.#rulesDialog.end();
                         return refused;
                     },
-                    cancel: () => { if (this.#rulesDialog?.panel === panel) this.#endRulesDialog(); },
+                    cancel: () => { if (this.#rulesDialog.is(panel)) this.#rulesDialog.end(); },
                     writing: open => { writing?.(open); },
                 });
             this.#showRulesDialog(grid, selection, panel, this.#words.rule('title.manage'), context => {
@@ -3486,20 +3426,7 @@ class SheetView {
 
     #showRulesDialog(grid: GridHandle<SheetRow>, selection: GridSelection, panel: SheetDialogPanel, title: string,
         mount: Parameters<GridHandle<SheetRow>['openPopover']>[0]): void {
-        this.#endFormatCells();
-        this.#endChoices();
-        this.#clearNotice();
-        if (!grid.openPopover(mount, title)) return;
-        this.#rulesDialog = { panel, selection };
-        panel.takeKeyboard();
-    }
-
-    // Ends the rule dialog or the Rules Manager where it stands, as the Sort dialog is ended.
-    #endRulesDialog(): void {
-        const standing = this.#rulesDialog;
-        if (standing === undefined) return;
-        this.#rulesDialog = undefined;
-        if (this.#gridElement.contains(standing.panel.element)) this.#grid?.closePopover();
+        this.#openPanel(this.#rulesDialog, { panel, selection }, () => grid.openPopover(mount, title));
     }
 
     // ---- Data Validations (ADR-0773) ----
@@ -3554,6 +3481,13 @@ class SheetView {
         });
     }
 
+    // Values of `sheet` moved, and what its circled cells break may have: read again. Whether its invalid data is circled.
+    #circlesMoved(sheet: Sheet): boolean {
+        if (!this.#circled.has(sheet)) return false;
+        this.#circleReading += 1;
+        return true;
+    }
+
     // What the grid is told of the validations and the Annotations of the Sheet shown: nothing where it has none, so that the grid
     // hears no pointer for messages there are none of.
     #validationOptions(): ValidationOptions {
@@ -3573,9 +3507,7 @@ class SheetView {
             if (validation === undefined) return undefined;
             if (breaks(row, column)) return alertSentence(validation, words);
             // An Input Message is the selected cell's: a pointer resting on another shows none, as Excel shows none.
-            const focus = this.#grid?.readView().selection.focus;
-            const focused = focus === undefined ? undefined : this.#source.places.address(focus);
-            return focused?.equals(addressOf(row, column)) === true ? inputMessageOf(validation) : undefined;
+            return this.#focusCell?.equals(addressOf(row, column)) === true ? inputMessageOf(validation) : undefined;
         };
         const momentOf = (comment: CellComment): string => momentText(comment.posted, zone, sheet.culture);
         const options: ValidationOptions = {
@@ -3622,15 +3554,15 @@ class SheetView {
             const draft = new SheetValidationDraft(ranges, sheet.culture, opened);
             const panel: SheetValidationPanel = new SheetValidationPanel(this.#element.ownerDocument, words, draft, mixed, hasAlike, {
                 ok: validation => {
-                    if (this.#rulesDialog?.panel !== panel) return undefined;
+                    if (!this.#rulesDialog.is(panel)) return undefined;
                     // The cells already say so: no step is recorded.
                     const same = !mixed && (opened === undefined ? validation.isEmpty : opened.saysAs(validation));
                     const reached = draft.alike && opened !== undefined ? [validation.over(opened.ranges)] : [];
                     const refused = same ? undefined : this.#setRules(sheet, ...reached.map(each => SheetEdit.setDataValidation(each)), SheetEdit.setDataValidation(validation));
-                    if (refused === undefined) this.#endRulesDialog();
+                    if (refused === undefined) this.#rulesDialog.end();
                     return refused;
                 },
-                cancel: () => { if (this.#rulesDialog?.panel === panel) this.#endRulesDialog(); },
+                cancel: () => { if (this.#rulesDialog.is(panel)) this.#rulesDialog.end(); },
             });
             this.#showRulesDialog(grid, selection, panel, words.validation('title'), () => panel.element);
         });
@@ -3662,8 +3594,7 @@ class SheetView {
     // it has changed.
     #annotationActions(): SheetContextActions['annotation'] {
         const { sheet } = this.#source;
-        const focus = this.#grid?.readView().selection.focus;
-        const address = focus === undefined ? undefined : this.#source.places.address(focus);
+        const address = this.#focusCell;
         if (address === undefined) return [];
         const opened = this.#cellRead(sheet, address);
         return annotationCommands(opened.annotation).map(command => ({
@@ -3736,14 +3667,14 @@ class SheetView {
         const begins = author === undefined ? '' : `${author.name}:\n`;
         const panel: SheetNotePanel = new SheetNotePanel(this.#element.ownerDocument, words, opened === undefined ? begins : opened.text, sheet.isProtected, {
             ok: text => {
-                if (this.#annotationPanel?.panel !== panel) return undefined;
+                if (!this.#annotationPanel.is(panel)) return undefined;
                 if (text.trim() === '' || (opened === undefined && text.trim() === begins.trim())) return words.annotationRefused('empty');
                 const refused = opened?.text === text ? undefined
                     : this.#annotate(sheet, address, against, { kind: 'note', author: opened === undefined ? this.#commentAuthor().name : opened.author, text });
-                if (refused === undefined) this.#endAnnotationPanel();
+                if (refused === undefined) this.#annotationPanel.end();
                 return refused;
             },
-            cancel: () => { if (this.#annotationPanel?.panel === panel) this.#endAnnotationPanel(); },
+            cancel: () => { if (this.#annotationPanel.is(panel)) this.#annotationPanel.end(); },
         });
         this.#showAnnotation(grid, selection, panel, words.annotationTitle('note', address), () => panel.element);
     }
@@ -3757,7 +3688,7 @@ class SheetView {
         const zone = this.#zoneOf(this.#options);
         // Puts `next` in place of what the panel shows; where the cell has something else by now, the panel shows that instead.
         const put = (next: CommentThread | undefined): string | undefined => {
-            if (this.#annotationPanel?.panel !== panel) return undefined;
+            if (!this.#annotationPanel.is(panel)) return undefined;
             const refused = this.#annotate(sheet, address, against, next);
             const now = this.#cellRead(sheet, address);
             if (refused === undefined) {
@@ -3772,7 +3703,7 @@ class SheetView {
             return refused;
         };
         const done = (refused: string | undefined): string | undefined => {
-            if (refused === undefined && this.#annotationPanel?.panel === panel) this.#endAnnotationPanel();
+            if (refused === undefined && this.#annotationPanel.is(panel)) this.#annotationPanel.end();
             return refused;
         };
         const panel: SheetThreadPanel = new SheetThreadPanel(this.#element.ownerDocument, words, opened, {
@@ -3802,7 +3733,7 @@ class SheetView {
                 return undefined;
             },
             remove: () => done(put(undefined)),
-            cancel: () => { if (this.#annotationPanel?.panel === panel) this.#endAnnotationPanel(); },
+            cancel: () => { if (this.#annotationPanel.is(panel)) this.#annotationPanel.end(); },
             editing: open => { editing?.(open); },
         });
         this.#showAnnotation(grid, selection, panel, words.annotationTitle('thread', address), context => {
@@ -3812,21 +3743,8 @@ class SheetView {
     }
 
     #showAnnotation(grid: GridHandle<SheetRow>, selection: GridSelection, panel: SheetNotePanel | SheetThreadPanel, title: string, mount: Parameters<GridHandle<SheetRow>['openPopover']>[0]): void {
-        this.#endFormatCells();
-        this.#endChoices();
-        this.#clearNotice();
         // Beside its cell, which is seen while something is said about it.
-        if (!grid.openPopover(mount, title, undefined, 'besideFocus')) return;
-        this.#annotationPanel = { panel, selection };
-        panel.takeKeyboard();
-    }
-
-    // Ends a Note's or a thread's panel where it stands, as the rule dialog is ended.
-    #endAnnotationPanel(): void {
-        const standing = this.#annotationPanel;
-        if (standing === undefined) return;
-        this.#annotationPanel = undefined;
-        if (this.#gridElement.contains(standing.panel.element)) this.#grid?.closePopover();
+        this.#openPanel(this.#annotationPanel, { panel, selection }, () => grid.openPopover(mount, title, undefined, 'besideFocus'));
     }
 
     // What a panel's actions are taken against: what the cell says and what is said about it.
@@ -3853,7 +3771,7 @@ class SheetView {
 
     // A cell's list of allowed values under it (ADR-0773 section 4), the value it holds chosen. Choosing one enters it as one step.
     #openValidationList(press: GridCellButtonPress<SheetRow>, sheet: Sheet, address: CellAddress): void {
-        const selection = this.#grid?.readView().selection;
+        const selection = this.#selectionNow;
         if (selection === undefined || !hasDropDown(sheet.dataValidationAt(address))) return;
         const words = this.#words;
         const choices = sheet.validationChoices(address);
@@ -3865,18 +3783,13 @@ class SheetView {
         const widthPx = this.#columns.widthPxOf(address.column);
         const panel: SheetListPanel = new SheetListPanel(this.#element.ownerDocument, words.validation('list'), choices.map(({ text }) => text),
             now === undefined ? -1 : choices.findIndex(({ value }) => value.equals(now)), widthPx, at => {
-                if (this.#validationList?.panel !== panel) return;
-                this.#endValidationList();
+                if (!this.#validationList.is(panel)) return;
+                this.#validationList.end();
                 this.#enterChoice(sheet, address, elementAt(choices, at));
             });
-        this.#endFormatCells();
-        this.#endChoices();
-        this.#clearNotice();
-        if (!press.openPopover(() => panel.element, words.validation('list'), () => {
-            if (this.#validationList?.panel === panel) this.#validationList = undefined;
-        })) return;
-        this.#validationList = { panel, selection };
-        panel.takeKeyboard();
+        this.#openPanel(this.#validationList, { panel, selection }, () => press.openPopover(() => panel.element, words.validation('list'), () => {
+            if (this.#validationList.is(panel)) this.#validationList.forget();
+        }));
     }
 
     // Enters a value chosen from a cell's list, as one step with the Number Format it comes with where the cell has none of its
@@ -3900,14 +3813,6 @@ class SheetView {
         this.#performAll(edits, [new CellRange(address)], sheet);
     }
 
-    // Ends a cell's list where it stands, as a column's AutoFilter popover is ended.
-    #endValidationList(): void {
-        const standing = this.#validationList;
-        if (standing === undefined) return;
-        this.#validationList = undefined;
-        if (this.#gridElement.contains(standing.panel.element)) this.#grid?.closePopover();
-    }
-
     // The Freeze Panes menu, Excel's three choices in its order (ADR-0730 section 4): the first unfreezes where the Sheet
     // shown has a pane frozen, and with the Focus at A1 freezes nothing and says so.
     #freezeChoices(): SheetToolbarChoice[] {
@@ -3917,9 +3822,8 @@ class SheetView {
         const first = frozen
             ? this.#choice(words.freezeChoice('unfreezePanes'), () => { this.#freezeByUser(0, 0); })
             : this.#choice(words.freezeChoice('freezePanes'), () => {
-                const focus = this.#grid?.readView().selection.focus;
                 // The Sheet's rows above the Focus and columns left of it, hidden ones among them (ADR-0731 section 6).
-                const at = focus === undefined ? undefined : this.#source.places.address(focus);
+                const at = this.#focusCell;
                 if (at === undefined || (at.row === 0 && at.column === 0)) {
                     this.#tell(words.nothingToFreeze);
                     return;
@@ -3934,19 +3838,16 @@ class SheetView {
     }
 
     #focusIsMerged(): boolean {
-        const focus = this.#grid?.readView().selection.focus;
+        const focus = this.#selectionNow?.focus;
         const { places, sheet } = this.#source;
         return focus !== undefined && sheet.mergedCells.at(places.place(focus)) !== undefined;
     }
 
     // Cells the user merges or unmerges from the toolbar or the Context Menu (ADR-0877 section 2), over each range of the Selection.
     #mergeByUser(kind: SheetMergeChoice): void {
-        const selection = this.#grid?.readView().selection;
+        const selection = this.#selectionNow;
         if (selection === undefined || selection.isEmpty) return;
-        if (this.#editing) {
-            this.#tell(this.#words.toolbarWhileEditing);
-            return;
-        }
+        if (this.#refusedByOpenEdit(this.#words.toolbarWhileEditing)) return;
         this.#merge(kind, selection.ranges.map(this.#rangeOf));
     }
 
@@ -3981,12 +3882,9 @@ class SheetView {
     // first where data stands beside a range of more than one cell; Custom Sort… opens the Sort dialog on what it found.
     #sortByUser(kind: SheetSortChoice): void {
         const grid = this.#grid;
-        const selection = grid?.readView().selection;
+        const selection = this.#selectionNow;
         if (grid === undefined || selection === undefined || selection.isEmpty) return;
-        if (this.#editing) {
-            this.#tell(this.#words.sortWhileEditing);
-            return;
-        }
+        if (this.#refusedByOpenEdit(this.#words.sortWhileEditing)) return;
         if (selection.ranges.length > 1) {
             this.#tell(this.#words.sortMultipleSelections);
             return;
@@ -4038,7 +3936,7 @@ class SheetView {
     // another Sheet shown ends it, as each ends Format Cells.
     #openSortDialog(sheet: Sheet, range: CellRange, header: boolean, focusColumn: number): void {
         const grid = this.#grid;
-        const selection = grid?.readView().selection;
+        const selection = this.#selectionNow;
         if (grid === undefined || selection === undefined) return;
         const columns: SheetSortColumn[] = [];
         for (let column = range.first.column; column <= range.last.column; column++) {
@@ -4055,37 +3953,20 @@ class SheetView {
         const panel: SheetSortPanel = new SheetSortPanel(this.#element.ownerDocument, this.#words, columns,
             { levels: [{ column: focusColumn, descending: false }], header, caseSensitive: false }, {
                 ok: choices => {
-                    if (this.#sortDialog?.panel !== panel) return undefined;
+                    if (!this.#sortDialog.is(panel)) return undefined;
                     if (this.#editing) return this.#words.sortWhileEditing;
                     const refused = this.#sortRange(sheet, range, choices.levels, { header: choices.header, caseSensitive: choices.caseSensitive });
-                    if (refused === undefined) this.#endSortDialog();
+                    if (refused === undefined) this.#sortDialog.end();
                     return refused;
                 },
-                cancel: () => { if (this.#sortDialog?.panel === panel) this.#endSortDialog(); },
+                cancel: () => { if (this.#sortDialog.is(panel)) this.#sortDialog.end(); },
             });
-        this.#endFormatCells();
-        this.#endChoices();
-        this.#clearNotice();
-        if (!grid.openPopover(() => panel.element, this.#words.sortDialog('title'))) return;
-        this.#sortDialog = { panel, sheet, selection };
-        panel.takeKeyboard();
-    }
-
-    // Ends the Sort dialog where it stands: the grid's popover closes and gives the keyboard back. One the grid already
-    // closed, by Escape or a press elsewhere, has left its frame, and only the record goes.
-    #endSortDialog(): void {
-        const standing = this.#sortDialog;
-        if (standing === undefined) return;
-        this.#sortDialog = undefined;
-        if (this.#gridElement.contains(standing.panel.element)) this.#grid?.closePopover();
+        this.#openPanel(this.#sortDialog, { panel, selection }, () => grid.openPopover(() => panel.element, this.#words.sortDialog('title')));
     }
 
     // Panes a user's choice sets on the Sheet shown: refused while an edit is open, as every Toolbar Item is.
     #freezeByUser(rows: number, columns: number): void {
-        if (this.#editing) {
-            this.#tell(this.#words.toolbarWhileEditing);
-            return;
-        }
+        if (this.#refusedByOpenEdit(this.#words.toolbarWhileEditing)) return;
         this.#freeze(this.#source.sheet, rows, columns);
     }
 
@@ -4132,54 +4013,58 @@ class SheetView {
     // opening shows nothing, and the notice says why.
     #openChoices(title: string, choices: readonly SheetToolbarChoice[], keyTipRow: number | undefined): void {
         const grid = this.#grid;
-        const selection = grid?.readView().selection;
+        const selection = this.#selectionNow;
         if (grid === undefined || selection === undefined) return;
-        if (this.#editing) {
-            this.#tell(this.#words.toolbarWhileEditing);
-            return;
-        }
+        if (this.#refusedByOpenEdit(this.#words.toolbarWhileEditing)) return;
         const panel: SheetChoicesPanel = new SheetChoicesPanel(this.#element.ownerDocument, title, choices, {
             chosen: choice => {
-                if (this.#choices?.panel !== panel) return;
-                if (!choice.opensPopover) this.#endChoices();
-                else this.#choices = undefined;
-                if (this.#editing) this.#tell(this.#words.toolbarWhileEditing);
-                else choice.choose();
+                if (!this.#choices.is(panel)) return;
+                if (!choice.opensPopover) this.#endLists();
+                else this.#choices.forget();
+                if (!this.#refusedByOpenEdit(this.#words.toolbarWhileEditing)) choice.choose();
                 if (this.#gridElement.contains(panel.element)) grid.closePopover();
                 // The face sets what was chosen last, though the choice changed nothing.
                 this.#paintToolbar();
             },
         });
-        this.#endFormatCells();
-        this.#endChoices();
-        this.#clearNotice();
-        if (!grid.openPopover(() => panel.element, title)) return;
-        this.#choices = { panel, selection, keyTipRow };
-        panel.takeKeyboard();
+        this.#openPanel(this.#choices, { panel, selection, keyTipRow }, () => grid.openPopover(() => panel.element, title));
     }
 
-    // Ends a Toolbar Item's list where it stands: the grid's popover closes and gives the keyboard back. One the grid
-    // already closed, by Escape or a press elsewhere, has left its frame, and only the record goes.
-    #endChoices(): void {
-        this.#endSortDialog();
-        this.#endRulesDialog();
-        this.#endValidationList();
-        // A list a Chrome draws ends with it.
+    // Ends what an operation, another Sheet shown or another panel opened ends: a Toolbar Item's list, a dialog, a cell's list, and a list a
+    // Chrome draws.
+    #endLists(): void {
+        this.#sortDialog.end();
+        this.#rulesDialog.end();
+        this.#validationList.end();
         this.#toolbar.endLists();
-        const standing = this.#choices;
-        if (standing === undefined) return;
-        this.#choices = undefined;
-        if (this.#gridElement.contains(standing.panel.element)) this.#grid?.closePopover();
+        this.#choices.end();
+    }
+
+    // A panel shows the Selection it opened over and sets what it names on it: a Selection moved under it, by the Name Box or a Consumer, ends
+    // it.
+    #endPanelsMovedFrom(selection: GridSelection): void {
+        if (this.#choices.movedFrom(selection)) this.#endLists();
+        for (const panel of [this.#formatCellsPanel, this.#sortDialog, this.#rulesDialog, this.#validationList, this.#annotationPanel]) {
+            if (panel.movedFrom(selection)) panel.end();
+        }
+    }
+
+    // Opens a panel in the grid's popover frame, in place of what stands there, with the keyboard on it. `open` is the grid's own opening,
+    // which answers whether it opened.
+    #openPanel<Kept extends Standing & { readonly panel: { takeKeyboard(): void } }>(as: StandingPanel<Kept>, kept: Kept, open: () => boolean): void {
+        this.#formatCellsPanel.end();
+        this.#endLists();
+        this.#clearNotice();
+        if (!open()) return;
+        as.stand(kept);
+        kept.panel.takeKeyboard();
     }
 
     // A Toolbar Item pressed: its change of the Focus cell's format on the Selection, widening as Excel's Home tab
     // buttons do, or Format Cells… opened. An edit open at the press, whatever the last pass showed, changes nothing,
     // and the notice says why.
     #toolbarPressed(act: ((focused: CellFormat) => CellFormatChange) | 'formatCells' | 'filter' | 'merge'): void {
-        if (this.#editing) {
-            this.#tell(this.#words.toolbarWhileEditing);
-            return;
-        }
+        if (this.#refusedByOpenEdit(this.#words.toolbarWhileEditing)) return;
         if (act === 'formatCells') this.#openFormatCells();
         else if (act === 'filter') this.#toggleAutoFilterByUser();
         else if (act === 'merge') this.#mergeByUser(this.#focusIsMerged() ? 'unmergeCells' : 'mergeCenter');
@@ -4193,10 +4078,7 @@ class SheetView {
         if (this.#tabs.renaming === sheet) return;
         this.#leaveTabGestures('grid');
         this.#sayLeftOrClear();
-        if (sheet !== this.#source.sheet) {
-            this.#showSheet(sheet);
-            this.#raiseDocument();
-        }
+        this.#goTo(sheet);
         // Pressed while the keyboard is on the tab list, it moves with the selection, as the list's keys move it.
         if (this.#tabs.holdsKeyboard) this.#tabs.focus(sheet);
     };
@@ -4226,10 +4108,7 @@ class SheetView {
                 const sheet = sheets[to];
                 if (sheet === undefined) return true;
                 this.#clearNotice();
-                if (sheet !== this.#source.sheet) {
-                    this.#showSheet(sheet);
-                    this.#raiseDocument();
-                }
+                this.#goTo(sheet);
                 this.#tabs.focus(sheet);
                 return true;
             }
@@ -4267,8 +4146,7 @@ class SheetView {
         if (sheet === undefined) return;
         this.#clearNotice();
         const onTabs = this.#tabs.holdsKeyboard;
-        this.#showSheet(sheet);
-        this.#raiseDocument();
+        this.#goTo(sheet);
         if (onTabs) this.#tabs.focus(sheet);
     };
 
@@ -4281,12 +4159,12 @@ class SheetView {
         const target = event.target;
         // While the KeyTips stand every key typed on the band is theirs, a key the Sheet would claim among them.
         if (this.#toolbar.showsKeyTips && target === this.#toolbar.band) return true;
-        const choices = this.#choices;
+        const choices = this.#choices.kept;
         const keyTipRow = choices?.keyTipRow;
         if (event.key === 'Escape' && keyTipRow !== undefined && target instanceof Node && choices?.panel.element.contains(target) === true) {
             event.preventDefault();
             event.stopPropagation();
-            this.#endChoices();
+            this.#endLists();
             this.#toolbar.backToKeyTips(keyTipRow);
             return true;
         }
@@ -4422,7 +4300,7 @@ class SheetView {
     // the columns a number no longer fits where `widens` says the gesture does (ADR-0071, ADR-0100); false over no
     // Selection, where `changeOf` is not asked.
     #formatFromFocus(changeOf: (focus: CellFormat) => CellFormatChange, widens: (change: CellFormatChange) => boolean): boolean {
-        const selection = this.#grid?.readView().selection;
+        const selection = this.#selectionNow;
         const focus = selection?.focus;
         if (selection === undefined || focus === undefined) return false;
         const change = changeOf(this.#source.sheet.getCellFormat(this.#source.places.address(focus)));
@@ -4436,7 +4314,7 @@ class SheetView {
     // on the Focus cell's Cell Format and on the tab it last showed. Opened while it stands, it opens afresh.
     #openFormatCells(): void {
         const grid = this.#grid;
-        const selection = grid?.readView().selection;
+        const selection = this.#selectionNow;
         const focus = selection?.focus;
         if (grid === undefined || selection === undefined || focus === undefined) return;
         // On a Protected Sheet Format Cells does not open: it could set nothing (ADR-0650 section 9).
@@ -4445,14 +4323,14 @@ class SheetView {
         const draft = FormatCellsDraft.open(this.#source.sheet, this.#source.places.address(focus), ranges, this.#options.fontNames);
         const callbacks = {
             ok: () => this.#formatCellsOk(panel),
-            cancel: () => { if (this.#formatCells?.panel === panel) this.#endFormatCells(); },
+            cancel: () => { if (this.#formatCellsPanel.is(panel)) this.#formatCellsPanel.end(); },
             tabShown: (tab: FormatCellsTab) => { this.#formatCellsTab = tab; },
         };
         const mount = this.#options.chrome?.formatCells;
         const panel: FormatCellsPanel | SlottedFormatCells = mount === undefined
             ? new FormatCellsPanel(this.#element.ownerDocument, draft, this.#words, this.#formatCellsTab, callbacks)
             : new SlottedFormatCells(this.#element.ownerDocument, mount);
-        this.#endFormatCells();
+        this.#formatCellsPanel.end();
         this.#clearNotice();
         const sheet = this.#source.sheet;
         const tab = this.#formatCellsTab;
@@ -4467,7 +4345,7 @@ class SheetView {
             }
             return panel.element;
         }, words.formatCellsTitle, panel instanceof SlottedFormatCells ? () => { panel.dispose(); } : undefined);
-        if (opened) this.#formatCells = { panel, draft, sheet, selection, ranges };
+        if (opened) this.#formatCellsPanel.stand({ panel, draft, sheet, selection, ranges });
     }
 
     // Format Cells' OK (ADR-0071, SH-45): the parts the user touched, set on the ranges it was opened over as one undo
@@ -4476,31 +4354,18 @@ class SheetView {
     // stays open, for the panel to show why. It is taken against the Sheet it was opened over: shown another, which
     // ends it, an OK that still arrives sets nothing (the spine's sixth rule).
     #formatCellsOk(panel: FormatCellsPanel | SlottedFormatCells): boolean {
-        const standing = this.#formatCells;
+        const standing = this.#formatCellsPanel.kept;
         if (standing?.panel !== panel) return true;
         if (standing.draft.refusal !== undefined) return false;
         const { change, mergeChange } = standing.draft;
-        this.#endFormatCells();
+        this.#formatCellsPanel.end();
         if ((change.isEmpty && mergeChange === undefined) || standing.sheet !== this.#source.sheet) return true;
-        if (this.#editing) {
-            this.#tell(this.#words.formatKeyWhileEditing);
-            return true;
-        }
+        if (this.#refusedByOpenEdit(this.#words.formatKeyWhileEditing)) return true;
         const widenOver = widensAsFormatCellsOkDoes(change) ? standing.ranges : undefined;
         // Merge cells is set with the formats, as one step (ADR-0877 section 2).
         if (mergeChange === undefined) this.#perform(SheetEdit.setCellFormat(standing.ranges, change), undefined, widenOver);
         else this.#merge(mergeChange ? 'mergeCells' : 'unmergeCells', standing.ranges, change.isEmpty ? undefined : { change, widenOver });
         return true;
-    }
-
-    // Ends Format Cells where it stands: the grid's popover closes and gives the keyboard back. One the grid already
-    // closed, by Escape or a press elsewhere, has left its frame, and only the record goes.
-    #endFormatCells(): void {
-        const standing = this.#formatCells;
-        if (standing === undefined) return;
-        this.#formatCells = undefined;
-        // Its frame is in the grid's element, attached to the page or not, until the grid closes it.
-        if (this.#gridElement.contains(standing.panel.element)) this.#grid?.closePopover();
     }
 
     // ---- Find Within (ADR-0332 §5, ADR-0331 §8) -------------------------------------------------------------------
@@ -4621,10 +4486,7 @@ class SheetView {
     // open nothing moves, and the notice says why. Answers whether the Focus moved, so the list marks the line only then.
     #chooseWorkbookMatch({ sheet, address }: { readonly sheet: Sheet; readonly address: CellAddress }): boolean {
         if (this.#destroyed) return false;
-        if (this.#editing) {
-            this.#tell(this.#words.editIsOpen);
-            return false;
-        }
+        if (this.#refusedByOpenEdit(this.#words.editIsOpen)) return false;
         // The cell where that Sheet's grid shows it (ADR-0731); a cell hidden since the list was read is not gone to.
         const cell = SheetPlaces.of(sheet).position(address);
         if (cell === undefined) {
@@ -4660,10 +4522,7 @@ class SheetView {
         this.#findMoved();
         const view = context.view();
         if (!view.replaceShown || view.replaceWaiting || view.text === '') return;
-        if (this.#editing) {
-            this.#tell(this.#words.editIsOpen);
-            return;
-        }
+        if (this.#refusedByOpenEdit(this.#words.editIsOpen)) return;
         const pattern: GridFindPattern = { text: view.text, matchCase: view.matchCase, wholeCell: view.wholeCell };
         const plan = planWorkbookReplace(this.#shownSheets, pattern, view.replaceText, (sheet, address, text) => {
             const verdict = new SheetRow(sheet, address.row).judge(text, address.column, error => this.#words.formulaUnreadable(error));
@@ -4700,7 +4559,7 @@ class SheetView {
             return;
         }
         // The widths a typed number widens its column to, as typing it would (ADR-0047), in the same undo step.
-        this.#resizing = undefined;
+        this.#endResize();
         for (const [sheet, addresses] of bySheet) {
             // A Protected Sheet's widths stay as they are (ADR-0650 section 4).
             if (sheet.isProtected) continue;
@@ -4719,20 +4578,17 @@ class SheetView {
     // only then.
     #commandLabel: (id: string) => string | undefined;
 
+    // The words of the grid's ids, which are others.
+    #wordCommands(consumer: SheetOptions['commandLabel']): void {
+        this.#commandLabel = commandLabelOf(this.#words, consumer);
+        this.#wordStylesheetNotice();
+    }
+
     // The stylesheet's notice says the Consumer's words where its commandLabel has some, as the grid's does.
     #wordStylesheetNotice(): void {
         const id = reloadNoticeLabelIds.stylesheet;
         const words = this.#commandLabel(id) ?? builtInCommandLabel(id);
         if (this.#stylesheetNotice.textContent !== words) this.#stylesheetNotice.textContent = words;
-    }
-
-    static #commandLabelOf(words: SheetWords, consumer: ((id: string) => string | undefined) | undefined): (id: string) => string | undefined {
-        if (consumer === undefined) return id => sheetCommandWord(words, id);
-        return id => {
-            const given: unknown = consumer(id);
-            if (given !== undefined && typeof given !== 'string') throw new TypeError(`commandLabel answers a word or undefined, not ${typeof given} (ADR-0036).`);
-            return given ?? sheetCommandWord(words, id);
-        };
     }
 
     // Inserting and deleting the rows or columns the Selection spans, and Format Cells (ADR-0071), after the grid's
@@ -4749,24 +4605,13 @@ class SheetView {
     // A structural command from the menu: one step on the undo stack; refused while an edit is open, or by the
     // engine, it changes nothing and the notice says why (ADR-0048).
     #structureCommand(edit: SheetEdit): void {
-        if (this.#editing) {
-            this.#tell(this.#words.editIsOpen);
-            return;
-        }
-        try {
-            this.#perform(edit);
-        } catch (error) { // oxlint-disable-line ex-grid/no-catch -- the engine's refusal is an answer told to the user; anything else is rethrown
-            if (!(error instanceof SheetRefusedError)) throw error;
-            this.#tell(this.#refusalWords(error.refusal));
-        }
+        if (this.#refusedByOpenEdit(this.#words.editIsOpen)) return;
+        this.#orTold(() => { this.#perform(edit); });
     }
 
     // Format Cells chosen by the user, from the menu: refused while an edit is open, and said (ADR-0071).
     #formatCellsByUser(): void {
-        if (this.#editing) {
-            this.#tell(this.#words.editIsOpen);
-            return;
-        }
+        if (this.#refusedByOpenEdit(this.#words.editIsOpen)) return;
         this.#openFormatCells();
     }
 
@@ -4775,23 +4620,15 @@ class SheetView {
     // (ADR-0050 item 14).
     #structureKey(kind: SheetStructureKey): void {
         const insert = kind === 'insert';
-        if (this.#editing) {
-            this.#tell(this.#words.structureKeyWhileEditing(insert));
-            return;
-        }
-        const selection = this.#grid?.readView().selection;
+        if (this.#refusedByOpenEdit(this.#words.structureKeyWhileEditing(insert))) return;
+        const selection = this.#selectionNow;
         if (selection === undefined || selection.isEmpty) return;
         const edit = sheetStructureEditFor(kind, selection, this.#extent, range => this.#source.places.span(range));
         if (edit === undefined) {
             this.#tell(this.#words.structureKeyNeedsWholeRowsOrColumns(insert));
             return;
         }
-        try {
-            this.#perform(edit);
-        } catch (error) { // oxlint-disable-line ex-grid/no-catch -- the engine's refusal is an answer told to the user; anything else is rethrown
-            if (!(error instanceof SheetRefusedError)) throw error;
-            this.#tell(this.#refusalWords(error.refusal));
-        }
+        this.#orTold(() => { this.#perform(edit); });
     }
 
     // While an edit is open another Sheet is shown only to point at its cells: with `pointing`, while the edit's text is
@@ -4818,11 +4655,10 @@ class SheetView {
         if (home === undefined) return;
         this.#editHome = undefined;
         if (home !== this.#source.sheet && this.#workbook.sheets.includes(home)) {
-            this.#showSheet(home);
-            this.#raiseDocument();
+            this.#goTo(home);
         } else {
             // The References on the Sheet shown are all its own again.
-            this.#referencesIn = this.#referencesOnSheetShown();
+            this.#readReferencesAgain();
             this.#grid?.update(this.#gridOptions());
         }
     }
@@ -4836,11 +4672,10 @@ class SheetView {
         const onTabs = this.#tabs.holdsKeyboard && this.#tabs.renaming === undefined && !this.#tabs.menuOpen;
         this.#leaveTabGestures('grid');
         const from = this.#source.sheet;
-        this.#resizing = undefined;
+        this.#endResize();
         const step = this.#workbook.do(from.name, SheetEdit.insertSheet(undefined, before));
         this.#history.record([step], from);
-        this.#showSheet(step.sheet);
-        this.#raiseDocument();
+        this.#goTo(step.sheet);
         // The tabs moved to make room lose the keyboard: one on the list goes to the new Sheet's tab, selected now.
         if (onTabs) this.#tabs.focus(step.sheet);
         this.#say(this.#words.sheetAdded(step.sheet.name), { outlivesMove: true });
@@ -4873,9 +4708,7 @@ class SheetView {
 
     // Any open edit refuses a Sheet operation, and the notice says why.
     #refusedSheetOperation(): boolean {
-        if (!this.#editing) return false;
-        this.#tell(this.#words.sheetOperationWhileEditing);
-        return true;
+        return this.#refusedByOpenEdit(this.#words.sheetOperationWhileEditing);
     }
 
     // Where the keyboard goes as a gesture on the tabs ends: nowhere, where the input that ends it hands it on itself;
@@ -4921,12 +4754,29 @@ class SheetView {
         this.#leaveTabGestures('nowhere');
         if (sheet !== this.#source.sheet) {
             this.#sayLeftOrClear();
-            this.#showSheet(sheet);
-            this.#raiseDocument();
+            this.#goTo(sheet);
         }
         this.#renameText = sheet.name;
         this.#renameFromTab = fromTab;
         this.#renameSession = this.#tabs.beginRename(sheet, sheet.name, this.#words.sheetNameField);
+    }
+
+    #renameTyped(text: string): void {
+        if (text === this.#renameText) return;
+        this.#renameText = text;
+        this.#tabs.markRenameRefused(false);
+    }
+
+    // Enter commits the name typed, and Escape leaves the name as it was.
+    #onRenameKey(key: 'Enter' | 'Escape'): void {
+        if (key === 'Enter') this.#commitRename(this.#renameFromTab ? 'tab' : 'grid');
+        else this.#endRename(this.#renameFromTab ? 'tab' : 'grid');
+    }
+
+    // The keyboard left the field of the edit `session`.
+    #renameLeft(session: number): void {
+        if (session !== this.#renameSession || this.#tabs.renaming === undefined) return;
+        if (!this.#commitRename('nowhere')) this.#endRename('nowhere');
     }
 
     // Commits the name typed: one step, every Formula naming the Sheet rewritten (ADR-0331 §4). A name Excel's rules
@@ -4990,8 +4840,7 @@ class SheetView {
         this.#leaveTabGestures('nowhere');
         if (sheet !== this.#source.sheet) {
             this.#sayLeftOrClear();
-            this.#showSheet(sheet);
-            this.#raiseDocument();
+            this.#goTo(sheet);
         }
         this.#menuSheet = sheet;
         this.#menuFromTab = fromTab;
@@ -5076,6 +4925,13 @@ class SheetView {
         }
     };
 
+    // The keyboard left the menu of `session`.
+    #tabMenuLeft(session: number): void {
+        if (session !== this.#menuSession || this.#menuSheet === undefined) return;
+        this.#menuSheet = undefined;
+        this.#tabs.closeMenu();
+    }
+
     // Closes the menu, handing the keyboard on first, while the menu still holds it.
     #closeTabMenu(keyboard: 'nowhere' | 'grid' | 'tab'): void {
         const sheet = this.#menuSheet;
@@ -5159,21 +5015,14 @@ class SheetView {
 
     // Hide on a tab's menu: refused, and said, where the engine refuses it.
     #hideSheetByUser(sheet: Sheet): boolean {
-        try {
-            return this.#hideSheet(sheet);
-        } catch (error) { // oxlint-disable-line ex-grid/no-catch -- the engine's refusal is an answer told to the user; anything else is rethrown
-            if (!(error instanceof SheetRefusedError)) throw error;
-            this.#tell(this.#refusalWords(error.refusal));
-            return false;
-        }
+        return this.#orTold(() => this.#hideSheet(sheet)) === true;
     }
 
     // A Sheet chosen from Unhide's list: shown again, and shown, as Excel shows the Sheet it unhides.
     #unhideSheetByUser(sheet: Sheet): void {
         if (!this.#workbook.sheets.includes(sheet) || !sheet.isHidden) return;
         this.#unhideSheet(sheet);
-        this.#showSheet(sheet);
-        this.#raiseDocument();
+        this.#goTo(sheet);
         this.#tell(this.#words.sheetUnhidden(sheet.name), { outlivesMove: true });
     }
 
@@ -5181,15 +5030,9 @@ class SheetView {
     // where it stands — the next, where the shown one was deleted. A refusal is said. Answers the step, or none.
     #sheetOperation(sheet: Sheet, edit: SheetEdit, show?: (step: WorkbookStep) => Sheet): WorkbookStep | undefined {
         if (!this.#workbook.sheets.includes(sheet)) return undefined;
-        this.#resizing = undefined;
-        let step: WorkbookStep;
-        try {
-            step = this.#workbook.do(sheet.name, edit);
-        } catch (error) { // oxlint-disable-line ex-grid/no-catch -- the engine's refusal is an answer told to the user; anything else is rethrown
-            if (!(error instanceof SheetRefusedError)) throw error;
-            this.#tell(this.#refusalWords(error.refusal));
-            return undefined;
-        }
+        this.#endResize();
+        const step = this.#orTold(() => this.#workbook.do(sheet.name, edit));
+        if (step === undefined) return undefined;
         this.#history.record([step], sheet);
         const shown = show?.(step);
         const target = shown !== undefined && this.#workbook.sheets.includes(shown) ? shown : this.#workbook.shown;
@@ -5198,8 +5041,7 @@ class SheetView {
             this.#changed([step.change]);
             return step;
         }
-        this.#showSheet(target);
-        this.#raiseDocument();
+        this.#goTo(target);
         this.#paintFrame();
         return step;
     }
@@ -5212,10 +5054,7 @@ class SheetView {
         const to = target === undefined ? sheets.length - 1 : sheets.indexOf(target);
         if (to === sheets.indexOf(sheet)) {
             this.#sayLeftOrClear();
-            if (sheet !== this.#source.sheet) {
-                this.#showSheet(sheet);
-                this.#raiseDocument();
-            }
+            this.#goTo(sheet);
             return;
         }
         const name = sheet.name;
@@ -5266,7 +5105,7 @@ class SheetView {
     }
 
     #performStep(done: () => WorkbookStep, selects: readonly CellRange[] | undefined, widenOver: readonly CellRange[] | undefined, sheet: Sheet, typedInto?: readonly CellRange[]): void {
-        this.#resizing = undefined;
+        this.#endResize();
         const steps: WorkbookStep[] = [done()];
         // An entry does not widen its column on a Protected Sheet: a width is refused there (ADR-0650 section 4).
         if (widenOver !== undefined && !sheet.isProtected) {
@@ -5332,17 +5171,9 @@ class SheetView {
         try {
             this.#perform(make(), selects, undefined, undefined, typedInto);
         } catch (error) { // oxlint-disable-line ex-grid/no-catch -- the engine's refusal and an unreadable Formula are answers told to the user; anything else is rethrown
-            if (error instanceof FormulaSyntaxError) {
-                intent.refuse();
-                this.#tell(this.#words.formulaUnreadable(error));
-                return;
-            }
-            if (error instanceof SheetRefusedError) {
-                intent.refuse();
-                this.#tell(this.#refusalWords(error.refusal));
-                return;
-            }
-            throw error;
+            const sentence = this.#sentenceOf(error);
+            intent.refuse();
+            this.#tell(sentence);
         }
     }
 
@@ -5351,12 +5182,8 @@ class SheetView {
         const named = stepped.operation.shownAfter(this.#workbook);
         // A step on a hidden Sheet is undone or redone where it stands, the Sheet shown staying (ADR-0735 section 4).
         const target = named.isHidden ? this.#source.sheet : named;
-        if (target === this.#source.sheet) {
-            this.#changed(stepped.changes);
-        } else {
-            this.#showSheet(target);
-            this.#raiseDocument();
-        }
+        if (target === this.#source.sheet) this.#changed(stepped.changes);
+        else this.#goTo(target);
         // Excel selects what the step changed (ADR-0048), on the Sheet it changed it on.
         const selects = target === stepped.operation.from ? stepped.operation.selects() : undefined;
         if (selects !== undefined) this.#select(selects);
@@ -5373,13 +5200,13 @@ class SheetView {
      */
     #changed(changes: readonly WorkbookChange[], raiseDocument = true, byUser = true): void {
         this.#tellFunctionFailures();
-        this.#fontNames = undefined;
+        this.#forgetFontNames();
         this.#dropWorkbookFindAll();
         // Format Cells read the cells it was opened over: an operation under it, an undo or a Toolbar press, ends it,
         // so its OK never sets a draft read from formats or places that no longer stand (the spine's sixth rule).
         if (byUser) {
-            this.#endFormatCells();
-            this.#endChoices();
+            this.#formatCellsPanel.end();
+            this.#endLists();
         }
         const sheet = this.#source.sheet;
         if (changes.some(change => change.changesSheets) && !this.#workbook.sheets.includes(sheet)) {
@@ -5391,6 +5218,20 @@ class SheetView {
         if (changes.some(change => change.changesSheets)) this.#paintFrame();
         else this.#paintToolbar();
         if (raiseDocument) this.#raiseDocument();
+    }
+
+    // The icons and the marks named in the Sheet's words, which are others.
+    #wordLooks(): void {
+        this.#icons = new SheetIcons(this.#words);
+        this.#annotationMarks = new SheetMarks(this.#words);
+        // A cell's icon and its mark are told in the Sheet's words, so every painted row is read again where one may stand.
+        const { conditionalFormats, annotations } = this.#source.sheet;
+        if (annotations.length > 0 || conditionalFormats.some(({ condition }) => condition.kind === 'iconSet')) this.#readLooksAgain();
+    }
+
+    // Every painted row's look is read again.
+    #readLooksAgain(): void {
+        this.#appearance = this.#appearanceFor(++this.#reading);
     }
 
     // How the cells look in one reading of the formatting. A rule is judged as its cell is painted, so what a Custom
@@ -5423,8 +5264,7 @@ class SheetView {
 
     #sheetChanged(changes: readonly SheetChange[], byUser = true): void {
         if (byUser) this.#clearNotice();
-        const edges = this.#edges;
-        if (edges !== undefined) for (const change of changes) edges.update(this.#source.sheet, change);
+        this.#edgesMoved(changes);
         let options = false;
         // A whole row's or column's Cell Format reaches cells that hold nothing, which the engine names no row of:
         // every painted row is read again, and the grid repaints those whose look changed (ADR-0071). An insertion or a
@@ -5432,14 +5272,13 @@ class SheetView {
         // section 2): the grid is then shown the rows and columns that are left, as a Hide shows them.
         const reformats = changes.some(change => change.reformatsUnnamedRows);
         if (reformats) {
-            this.#appearance = this.#appearanceFor(++this.#reading);
+            this.#readLooksAgain();
             options = true;
         }
         // What a circled cell breaks may have moved with any Value; and a validation set or taken away moves its cells' buttons
         // and messages (ADR-0773).
         const { sheet } = this.#source;
-        if (this.#circled.has(sheet)) this.#circleReading += 1;
-        if (this.#circled.has(sheet) || (this.#buttons?.sheet === sheet && this.#buttons.validations !== sheet.dataValidations)) options = true;
+        if (this.#circlesMoved(sheet) || this.#buttonsMoved(sheet)) options = true;
         if (reformats && !this.#source.places.isOf(sheet)) {
             this.#showPlacesMoved();
             return;
@@ -5448,11 +5287,7 @@ class SheetView {
         const widths = [...new Set(changes.flatMap(change => change.columns))];
         if (widths.length > 0 && this.#columns.read(this.#source.sheet, widths)) options = true;
         // An insertion or a deletion above the split moved it (ADR-0730 section 2).
-        const panes = this.#panes();
-        if (panes.rows !== this.#panesGiven.rows || panes.columns !== this.#panesGiven.columns) options = true;
-        if (this.#marksUnread !== this.#workbook.hasHeldUnread) options = true;
-        // The Name Box names a Defined Name's place (ADR-0832).
-        if (this.#namesLabelled !== this.#workbook.heldNames) options = true;
+        if (this.#panesMoved || this.#unreadMoved || this.#namesMoved) options = true;
         if (options) this.#grid?.update(this.#gridOptions());
         this.#source.changed(changes);
         // A change may reach cells under the Selection that the Window does not hold, a recalculation or a whole
@@ -5467,8 +5302,8 @@ class SheetView {
         const sheet = this.#source.sheet;
         const before = this.#source.places;
         const view = grid?.readView();
-        this.#resizing = undefined;
-        this.#edges = undefined;
+        this.#endResize();
+        this.#forgetEdges();
         this.#columns.read(sheet);
         this.#source.show(sheet);
         if (grid !== undefined && view !== undefined) {
@@ -5481,26 +5316,31 @@ class SheetView {
         grid?.refreshSummary();
     }
 
+    // The view of a Sheet not shown is dropped: read under the rows and columns it showed then, it opens on A1.
+    #forgetView(sheet: Sheet): void {
+        this.#views.delete(sheet);
+    }
+
     // `match`, where given, is a Find step's match on `sheet` (ADR-0332 §5): selected and taken as the current match in
     // place of the view the Sheet was left with.
     #showSheet(sheet: Sheet, match?: CellPosition): void {
         // Format Cells read the Sheet it was opened over: another shown, or this one opened again, ends it, and so does
         // a Toolbar Item's list.
-        this.#endFormatCells();
-        this.#endChoices();
-        this.#endAnnotationPanel();
+        this.#formatCellsPanel.end();
+        this.#endLists();
+        this.#annotationPanel.end();
         const grid = this.#grid;
         const leaving = this.#source.sheet;
         if (grid !== undefined && leaving !== sheet) this.#views.set(leaving, grid.readView());
         // The Workbook records the Sheet shown: its document reopens on it, and its volatile functions recalculate
         // there (ADR-0331).
         this.#workbook.shown = sheet;
-        this.#resizing = undefined;
-        this.#edges = undefined;
+        this.#endResize();
+        this.#forgetEdges();
         this.#columns.read(sheet);
-        this.#appearance = this.#appearanceFor(++this.#reading);
+        this.#readLooksAgain();
         this.#source.show(sheet);
-        this.#referencesIn = this.#referencesOnSheetShown();
+        this.#readReferencesAgain();
         // The view it was left with comes with its rows, under the version they are shown with; a Sheet shown for the
         // first time opens on A1, scrolled to it, as Excel's does. Either is rows of their own, so an edit open stays
         // with the Sheet it was typed on (ADR-0331 §5).
@@ -5515,13 +5355,20 @@ class SheetView {
         if (match !== undefined) grid?.placeMatch(match, version);
     }
 
+    // Shows `sheet` where another is shown, and raises the document, which records the Sheet shown.
+    #goTo(sheet: Sheet): void {
+        if (sheet === this.#source.sheet) return;
+        this.#showSheet(sheet);
+        this.#raiseDocument();
+    }
+
     // The undo stack where it moved, then the document, then a change to the Sheets where the names moved. The stack goes
     // first so a Consumer that renders its own Undo when it hears the document, as a Blazor one does, reads it as it stands. The names are taken as heard before either
     // handler runs, so one that throws or acts on the Sheet again leaves the next change said against these.
     #raiseDocument(): void {
         this.#raiseHistory();
         const before = this.#sheetNames;
-        const after = this.#workbook.sheets.map(sheet => sheet.name);
+        const after = namesOf(this.#workbook);
         const sheetsChanged = after.length !== before.length || after.some((name, at) => name !== before[at]);
         this.#sheetNames = after;
         const change: SheetsChange = { before, after, shown: this.#workbook.shown.name };
@@ -5536,7 +5383,38 @@ class SheetView {
 
     // A document opened, with its seed: the Consumer's, or the one just chosen, at a count of 0 changes (ADR-0180). Its
     // Sheets' names are the ones the Consumer has heard.
-    #open(options: SheetOptions, document = options.document, chosenSeed = this.#chosenSeed): Workbook {
+    // The seed the options give, or the one chosen as the document was opened (ADR-0180).
+    #seedOf(options: SheetOptions): bigint {
+        return options.seed ?? this.#chosenSeed;
+    }
+
+    // Whether the Sheet handed `document` out itself: handed back, it is the Sheet's own state.
+    #isOwn(document: SheetOptions['document']): boolean {
+        return document !== undefined && this.#raised.has(document);
+    }
+
+    #openAnew(options: SheetOptions): Workbook {
+        this.#chosenSeed = chooseSeed();
+        return this.#openGiven(options);
+    }
+
+    #openGiven(options: SheetOptions): Workbook {
+        const workbook = this.#open(options, options.document, this.#chosenSeed);
+        this.#sheetNames = namesOf(workbook);
+        return workbook;
+    }
+
+    // A document read from a file opened with the options that stand: a seed of its own, as a new document gets one, which is the Sheet's once it
+    // lands. The names heard are not touched, since a change to the Sheets is said against those the Consumer has heard (ADR-0180, ADR-0331 §6).
+    #openRead(document: WorkbookDocument): Workbook {
+        const seed = chooseSeed();
+        const workbook = this.#open(this.#options, document, seed);
+        this.#chosenSeed = seed;
+        return workbook;
+    }
+
+    // `document` opened with `options` around it, and `chosenSeed` where they name no seed.
+    #open(options: SheetOptions, document: SheetDocument | WorkbookDocument | undefined, chosenSeed: bigint): Workbook {
         const size = sheetSizeOf(options);
         const workbook = document === undefined ? new Workbook(Culture.of(options.locale ?? navigator.language), undefined, size) : Workbook.open(document, size);
         workbook.setSeed(options.seed ?? chosenSeed, 0);
@@ -5550,7 +5428,6 @@ class SheetView {
         workbook.setToday(this.#resolveDay(options));
         // The document's NOW was computed before the clock was given, and waits until it is read again.
         workbook.recalculateVolatile();
-        this.#sheetNames = workbook.sheets.map(sheet => sheet.name);
         return workbook;
     }
 
@@ -5596,6 +5473,17 @@ class SheetView {
         }, untilTheMinuteTurnsMs(Date.now()));
     }
 
+    // Reads the day and the minute from now on, by the options that stand.
+    #startClock(): void {
+        this.#armTheDay();
+        this.#armTheMinute();
+    }
+
+    #stopClock(): void {
+        clearTimeout(this.#dayTimer);
+        clearTimeout(this.#minuteTimer);
+    }
+
     // What the clock moved, painted only where it reached a row of the Sheet shown, or what a Conditional Format shows on
     // one (ADR-0770): a RAND or an OFFSET recalculated by the minute changes nothing there, and the Sheet is left as it stands.
     #changedByTheClock(change: WorkbookChange): void {
@@ -5619,6 +5507,12 @@ class SheetView {
         this.#notice.textContent = sentence;
     }
 
+    // The user moved on: what the notice said is behind them, unless it was told by the gesture that moved.
+    #noticePassed(): void {
+        if (this.#noticeOutlivesMove) this.#noticeOutlivesMove = false;
+        else this.#clearNotice();
+    }
+
     #clearNotice(): void {
         this.#noticeOutlivesMove = false;
         this.#notice.replaceChildren();
@@ -5628,73 +5522,6 @@ class SheetView {
         if (this.#destroyed) throw new Error('This Sheet was destroyed.');
     }
 
-    static #checked(options: SheetOptions): SheetOptions {
-        // Checked as an untyped caller may hand them, where they arrive (CONVENTIONS.md).
-        const given: unknown = options;
-        if (typeof given !== 'object' || given === null) throw new TypeError("A Sheet's options are an object.");
-        const { locale, seed }: { readonly locale?: unknown; readonly seed?: unknown } = options;
-        if (locale !== undefined && typeof locale !== 'string') throw new TypeError("A Sheet's locale is a language tag, such as 'en-US'.");
-        // Refused here, before anything changes, where the engine would refuse it only once the Sheet had taken it.
-        if (seed !== undefined && (typeof seed !== 'bigint' || seed < 0n || seed > maxSeed)) {
-            throw new RangeError(`${typeof seed === 'bigint' ? seed.toString() : typeof seed} is not a seed: a seed is a bigint from 0 to 2^64 - 1.`);
-        }
-        const { timeZone, today }: { readonly timeZone?: unknown; readonly today?: unknown } = options;
-        if (timeZone !== undefined) {
-            if (typeof timeZone !== 'string') throw new TypeError("A Sheet's time zone is an IANA name, such as 'Asia/Tokyo'.");
-            checkTimeZone(timeZone);
-        }
-        if (today !== undefined && !isSheetDay(today)) throw new RangeError("A Sheet Day is a calendar day from 1900 to 9999: { year, month, day }.");
-        // The day is taken as it is now: one the Consumer changes in place afterwards is a new day only when handed over again.
-        const taken = today === undefined ? options : { ...options, today: { year: today.year, month: today.month, day: today.day } };
-        const author: unknown = options.commentAuthor;
-        if (author !== undefined) {
-            const { name, userId, providerId }: { readonly name?: unknown; readonly userId?: unknown; readonly providerId?: unknown } = typeof author === 'object' && author !== null ? author : {};
-            if (typeof name !== 'string' || name.trim() === '') throw new TypeError("A Sheet's commentAuthor is { name, userId?, providerId? }, its name not empty (ADR-0776).");
-            if ([userId, providerId].some(each => each !== undefined && typeof each !== 'string')) throw new TypeError("The userId and the providerId of a Sheet's commentAuthor are texts (ADR-0776).");
-        }
-        checkToolbar(options.toolbar);
-        checkFontNames(options.fontNames);
-        // Refused here by name, as the engine's size refuses one (ADR-0460).
-        sheetSizeOf(options);
-        const figures: unknown = options.summaryFigures;
-        if (figures !== undefined && (!Array.isArray(figures) || figures.some((figure: unknown) => !summaryFigureOrder.some(known => known === figure)))) {
-            throw new TypeError(`summaryFigures is a list of the figures ${summaryFigureOrder.join(', ')} (ADR-0130).`);
-        }
-        if (options.functions !== undefined) checkCustomFunctions(options.functions);
-        const onFunctionFailed: unknown = options.onFunctionFailed;
-        if (onFunctionFailed !== undefined && typeof onFunctionFailed !== 'function') throw new TypeError('onFunctionFailed is a function of the failure (ADR-0843).');
-        const onFontProblem: unknown = options.onFontProblem;
-        if (onFontProblem !== undefined && typeof onFontProblem !== 'function') throw new TypeError('onFontProblem is a function of the font problem (ADR-0630).');
-        const defaults: unknown = options.presentationDefaults;
-        if (defaults !== undefined && !(defaults instanceof GridPresentationDefaults)) {
-            throw new TypeError('presentationDefaults is a GridPresentationDefaults, as a Wrapper makes one (ADR-0030).');
-        }
-        const chrome: unknown = options.chrome;
-        if (chrome !== undefined) {
-            if (typeof chrome !== 'object' || chrome === null) throw new TypeError("A Sheet's chrome is an object of Chrome slots, each a mount function (ADR-0390).");
-            const names: readonly string[] = [...sheetSlotNames, ...gridChromeSlotNames];
-            for (const [name, slot] of Object.entries(chrome)) {
-                // The stylesheets the Chrome brings are the grid's to check, as it renders their notices (ADR-0123).
-                if (name === 'stylesheets') continue;
-                if (!names.includes(name)) throw new TypeError(`A Sheet's chrome has no slot '${name}': its slots are ${names.join(', ')} (ADR-0390).`);
-                if (slot !== undefined && typeof slot !== 'function') throw new TypeError(`chrome.${name} is a mount function (ADR-0390).`);
-            }
-        }
-        const handlers: readonly (readonly [string, unknown])[] = [
-            ['onWorkbookChanged', options.onWorkbookChanged], ['onSheetsChanged', options.onSheetsChanged], ['onHistoryChanged', options.onHistoryChanged],
-            ['onEditingChanged', options.onEditingChanged], ['onSelectionChanged', options.onSelectionChanged],
-            ['onShowToolbarChanged', options.onShowToolbarChanged], ['onLinkedColumnColoursChanged', options.onLinkedColumnColoursChanged],
-            ['onPointingRefused', options.onPointingRefused], ['onSummaryFiguresChanged', options.onSummaryFiguresChanged],
-            ['onSelectionSummaryChanged', options.onSelectionSummaryChanged], ['onFormatKeyRefused', options.onFormatKeyRefused],
-            ['commandLabel', options.commandLabel],
-        ];
-        const scope: unknown = options.pointingScope;
-        if (scope !== undefined && !(scope instanceof PointingScope)) throw new TypeError('pointingScope is a PointingScope (ADR-0058).');
-        for (const [name, handler] of handlers) {
-            if (handler !== undefined && typeof handler !== 'function') throw new TypeError(`${name} is a function.`);
-        }
-        return taken;
-    }
 }
 
 // A Sheet as its Pointing Scope reads it (ADR-0058): its declared tables, read as they stand when asked.
@@ -6060,3 +5887,126 @@ function discardedBy(sheet: Sheet, ranges: readonly CellRange[], across: boolean
     }
     return discarded;
 }
+
+function bandRowPxOf(options: SheetOptions): number {
+    return formulaBarHeight(densityOf(options), options.rowHeight);
+}
+
+// The grid's Density as it resolves it (ADR-0028, ADR-0030): the Sheet's, a Wrapper's, then compact. The band's
+// height reads it; the widths are the grid's own resolution (#metricsOf).
+function densityOf(options: SheetOptions): GridDensity {
+    // oxlint-disable-next-line ex-grid/no-stand-in-default -- ADR-0028: an untouched grid is compact, as createGrid's is
+    return options.density ?? options.presentationDefaults?.density ?? 'compact';
+}
+
+// What the grid's text is charged by, as the core's helpers take it, `doc` being where its fonts are measured.
+function textOptionsOf(options: SheetOptions, doc: Document): GridTextOptions {
+    const { density, presentationDefaults, font } = options;
+    return {
+        ...(density === undefined ? {} : { density }), ...(presentationDefaults === undefined ? {} : { presentationDefaults }),
+        ...(font === undefined ? {} : { font }), document: doc,
+    };
+}
+
+function fontsOf(options: SheetOptions, doc: Document): SheetFonts {
+    return new SheetFonts(textOptionsOf(options, doc));
+}
+
+// The Cell Metrics the grid paints with, as it resolves them: its Density's, a Wrapper's widths at it (ADR-0030), or
+// its font's as the browser measured them in `doc`, the grid's own document (ADR-0630).
+function metricsOf(options: SheetOptions, doc: Document): CellTextMetrics {
+    const { font, rowHeight } = options;
+    const metrics = gridCellMetrics(textOptionsOf(options, doc));
+    // A size whose line does not fit the row is refused here, before anything changes, as the grid would refuse it
+    // once the Sheet had taken it (ADR-0630 section 5).
+    if (font?.sizePx !== undefined) {
+        GridMetrics.resolve({
+            density: densityOf(options), fontSizePx: font.sizePx, cellMetrics: metrics, ...(rowHeight === undefined ? {} : { rowHeightPx: rowHeight }),
+        });
+    }
+    return metrics;
+}
+
+function tabsHeightOf(options: SheetOptions): number {
+    return options.showSheetTabs === false ? 0 : bandRowPxOf(options);
+}
+
+function commandLabelOf(words: SheetWords, consumer: ((id: string) => string | undefined) | undefined): (id: string) => string | undefined {
+    if (consumer === undefined) return id => sheetCommandWord(words, id);
+    return id => {
+        const given: unknown = consumer(id);
+        if (given !== undefined && typeof given !== 'string') throw new TypeError(`commandLabel answers a word or undefined, not ${typeof given} (ADR-0036).`);
+        return given ?? sheetCommandWord(words, id);
+    };
+}
+
+function checkedOptions(options: SheetOptions): SheetOptions {
+    // Checked as an untyped caller may hand them, where they arrive (CONVENTIONS.md).
+    const given: unknown = options;
+    if (typeof given !== 'object' || given === null) throw new TypeError("A Sheet's options are an object.");
+    const { locale, seed }: { readonly locale?: unknown; readonly seed?: unknown } = options;
+    if (locale !== undefined && typeof locale !== 'string') throw new TypeError("A Sheet's locale is a language tag, such as 'en-US'.");
+    // Refused here, before anything changes, where the engine would refuse it only once the Sheet had taken it.
+    if (seed !== undefined && (typeof seed !== 'bigint' || seed < 0n || seed > maxSeed)) {
+        throw new RangeError(`${typeof seed === 'bigint' ? seed.toString() : typeof seed} is not a seed: a seed is a bigint from 0 to 2^64 - 1.`);
+    }
+    const { timeZone, today }: { readonly timeZone?: unknown; readonly today?: unknown } = options;
+    if (timeZone !== undefined) {
+        if (typeof timeZone !== 'string') throw new TypeError("A Sheet's time zone is an IANA name, such as 'Asia/Tokyo'.");
+        checkTimeZone(timeZone);
+    }
+    if (today !== undefined && !isSheetDay(today)) throw new RangeError("A Sheet Day is a calendar day from 1900 to 9999: { year, month, day }.");
+    // The day is taken as it is now: one the Consumer changes in place afterwards is a new day only when handed over again.
+    const taken = today === undefined ? options : { ...options, today: { year: today.year, month: today.month, day: today.day } };
+    const author: unknown = options.commentAuthor;
+    if (author !== undefined) {
+        const { name, userId, providerId }: { readonly name?: unknown; readonly userId?: unknown; readonly providerId?: unknown } = typeof author === 'object' && author !== null ? author : {};
+        if (typeof name !== 'string' || name.trim() === '') throw new TypeError("A Sheet's commentAuthor is { name, userId?, providerId? }, its name not empty (ADR-0776).");
+        if ([userId, providerId].some(each => each !== undefined && typeof each !== 'string')) throw new TypeError("The userId and the providerId of a Sheet's commentAuthor are texts (ADR-0776).");
+    }
+    checkToolbar(options.toolbar);
+    checkFontNames(options.fontNames);
+    // Refused here by name, as the engine's size refuses one (ADR-0460).
+    sheetSizeOf(options);
+    const figures: unknown = options.summaryFigures;
+    if (figures !== undefined && (!Array.isArray(figures) || figures.some((figure: unknown) => !summaryFigureOrder.some(known => known === figure)))) {
+        throw new TypeError(`summaryFigures is a list of the figures ${summaryFigureOrder.join(', ')} (ADR-0130).`);
+    }
+    if (options.functions !== undefined) checkCustomFunctions(options.functions);
+    const onFunctionFailed: unknown = options.onFunctionFailed;
+    if (onFunctionFailed !== undefined && typeof onFunctionFailed !== 'function') throw new TypeError('onFunctionFailed is a function of the failure (ADR-0843).');
+    const onFontProblem: unknown = options.onFontProblem;
+    if (onFontProblem !== undefined && typeof onFontProblem !== 'function') throw new TypeError('onFontProblem is a function of the font problem (ADR-0630).');
+    const defaults: unknown = options.presentationDefaults;
+    if (defaults !== undefined && !(defaults instanceof GridPresentationDefaults)) {
+        throw new TypeError('presentationDefaults is a GridPresentationDefaults, as a Wrapper makes one (ADR-0030).');
+    }
+    const chrome: unknown = options.chrome;
+    if (chrome !== undefined) {
+        if (typeof chrome !== 'object' || chrome === null) throw new TypeError("A Sheet's chrome is an object of Chrome slots, each a mount function (ADR-0390).");
+        const names: readonly string[] = [...sheetSlotNames, ...gridChromeSlotNames];
+        for (const [name, slot] of Object.entries(chrome)) {
+            // The stylesheets the Chrome brings are the grid's to check, as it renders their notices (ADR-0123).
+            if (name === 'stylesheets') continue;
+            if (!names.includes(name)) throw new TypeError(`A Sheet's chrome has no slot '${name}': its slots are ${names.join(', ')} (ADR-0390).`);
+            if (slot !== undefined && typeof slot !== 'function') throw new TypeError(`chrome.${name} is a mount function (ADR-0390).`);
+        }
+    }
+    const handlers: readonly (readonly [string, unknown])[] = [
+        ['onWorkbookChanged', options.onWorkbookChanged], ['onSheetsChanged', options.onSheetsChanged], ['onHistoryChanged', options.onHistoryChanged],
+        ['onEditingChanged', options.onEditingChanged], ['onSelectionChanged', options.onSelectionChanged],
+        ['onShowToolbarChanged', options.onShowToolbarChanged], ['onLinkedColumnColoursChanged', options.onLinkedColumnColoursChanged],
+        ['onPointingRefused', options.onPointingRefused], ['onSummaryFiguresChanged', options.onSummaryFiguresChanged],
+        ['onSelectionSummaryChanged', options.onSelectionSummaryChanged], ['onFormatKeyRefused', options.onFormatKeyRefused],
+        ['commandLabel', options.commandLabel],
+    ];
+    const scope: unknown = options.pointingScope;
+    if (scope !== undefined && !(scope instanceof PointingScope)) throw new TypeError('pointingScope is a PointingScope (ADR-0058).');
+    for (const [name, handler] of handlers) {
+        if (handler !== undefined && typeof handler !== 'function') throw new TypeError(`${name} is a function.`);
+    }
+    return taken;
+}
+
+/** The Sheets' names, in tab order. */
+const namesOf = (workbook: Workbook): readonly string[] => workbook.sheets.map(sheet => sheet.name);
