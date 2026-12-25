@@ -1421,6 +1421,20 @@ above it. Immutable: the same object says that none changed
 ([ADR-0870](./docs/adr/0870-a-row-may-have-a-height-of-its-own-named-by-the-source-for-the-whole-result.md)).
 _Avoid_: height map, size cache, offsets (the sums the grid makes of them)
 
+**Wrapped Column**:
+A Column whose text stands on as many lines as it takes in the column's width, broken by the grid and
+never by the browser, instead of on one line cut with an ellipsis. Only text wraps: a number or a date is
+shown whole or as `####`
+([ADR-0872](./docs/adr/0872-text-wraps-in-its-column-and-its-row-is-as-tall-as-the-lines-counted-from-the-fonts-widths.md)).
+_Avoid_: multiline column, word wrap (it also breaks between words, and inside one)
+
+**Row Fit**:
+How tall a row stands to show the text of its **Wrapped Columns** whole, counted from the text and the
+font's widths. The grid tells its source what to count by, and the source answers with its **Row
+Heights**; a height of the row's own, one the user gave it, say, comes first
+([ADR-0872](./docs/adr/0872-text-wraps-in-its-column-and-its-row-is-as-tall-as-the-lines-counted-from-the-fonts-widths.md)).
+_Avoid_: auto height (it is not measured), auto-fit (Excel's command)
+
 **Pinned Row**:
 One of the result's first rows held under the header, or one of its last rows held against the Viewport's
 bottom edge, while the rows between them scroll. It is **a row of the result at its position**, in index

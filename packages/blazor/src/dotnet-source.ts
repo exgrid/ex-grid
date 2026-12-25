@@ -6,7 +6,7 @@
 // Consumer's: it sorts, filters and answers in .NET, and the grid neither holds nor executes.
 
 import {
-    engineFilterOf, readGridQueryJson, RowHeights, RowMarkCounts, type DistinctValues, type GridFilter, type GridFindAllPage, type GridFindAllRequest, type GridFindRequest, type GridFindResult, type GridSource,
+    engineFilterOf, readGridQueryJson, RowHeights, RowMarkCounts, type DistinctValues, type GridFilter, type GridFindAllPage, type GridFindAllRequest, type GridFindRequest, type GridFindResult, type GridRowFit, type GridRowFitTerms, type GridSource,
     type GridSourceState, type GridRestoredRun, type GridStepDirection, type GridSummaryRequest, type GridSummaryResult, type QueryColumn, type RowKey, type RowHeightRun, type RowKeyOf, type RowRange, type SortSpec,
 } from '@ex-grid/core';
 import { LostCall } from './input-numbers';
@@ -89,6 +89,28 @@ export interface WireSourceTraits {
     /** Whether the source hands Pinned Rows wherever its Window stands (`IPinnedRowsSource`, ADR-0600): where it does
      * not, the grid refuses Pinned Rows by name. */
     readonly pinsRows?: boolean;
+    /** Whether the source's rows grow to show their wrapped cells whole (`IRowFitSource`, ADR-0872): where it does not, a
+     * row keeps the height it had, and shows the lines that holds. */
+    readonly fitsRows?: boolean;
+}
+
+/** What .NET counts the lines of the wrapped columns by (ADR-0872): the terms as the grid hands them, with each glyph's
+ * regular and bold width beside its code point, since a measured font holds hundreds of them. */
+interface WireRowFit extends Pick<GridRowFitTerms, 'rowHeightPx' | 'linePitchPx' | 'linesInRow' | 'columns'> {
+    readonly text: Omit<GridRowFitTerms['text'], 'glyphWidths'>;
+    readonly boldText: Omit<GridRowFitTerms['text'], 'glyphWidths'>;
+    readonly glyphs: readonly (readonly [codePoint: number, regularPx: number, boldPx: number])[];
+}
+
+function rowFitOf({ text: { glyphWidths, ...text }, boldText: { glyphWidths: boldWidths, ...boldText }, ...rest }: GridRowFitTerms): WireRowFit {
+    return {
+        ...rest, text, boldText,
+        glyphs: Object.entries(glyphWidths).map(([point, regularPx]) => {
+            const boldPx = boldWidths[Number(point)];
+            if (boldPx === undefined) throw new Error(`Internal: the font's glyph ${point} was measured at the regular weight and not at the bold one.`);
+            return [Number(point), regularPx, boldPx];
+        }),
+    };
 }
 
 /** A Find step asked of .NET's source, the one numbered `generation` (ADR-0055). */
@@ -133,6 +155,9 @@ export class DotNetSource implements GridSource<BlazorRow> {
     /** Tells .NET the Pinned Rows the grid holds, where .NET's source hands them (ADR-0600): the core refuses Pinned
      * Rows where this is absent. */
     readonly setPinnedRows?: (leading: number, trailing: number) => void;
+    /** Tells .NET what the wrapped columns' lines are counted by, where .NET's source fits its rows (ADR-0872). */
+    readonly setRowFit?: (fit: GridRowFit<BlazorRow> | undefined) => void;
+    #stopped = false;
 
     constructor(dotnet: DotNetHandle, rows: RowSet, columns: ColumnSet, traits: WireSourceTraits, find: FindOf, summarize?: SummarizeOf, findAll?: FindAllOf) {
         this.#dotnet = dotnet;
@@ -155,10 +180,22 @@ export class DotNetSource implements GridSource<BlazorRow> {
                 void this.#dotnet.invokeMethodAsync('SetPinnedRows', this.generation, leading, trailing);
             };
         }
+        if (traits.fitsRows === true) {
+            this.setRowFit = fit => {
+                // A grid that goes lets its source go: .NET, which let go of the grid, has done so already.
+                if (this.#stopped) return;
+                void this.#dotnet.invokeMethodAsync('SetRowFit', this.generation, fit === undefined ? null : rowFitOf(fit.terms));
+            };
+        }
         this.#sent = Object.freeze({
             window: Object.freeze([]), windowStart: 0, totalCount: undefined, loading: true, rowSequenceVersion: 0, sorts: Object.freeze([]), filter: undefined,
         });
         this.#state = this.#sent;
+    }
+
+    /** Tells .NET nothing more of the grid: it has let go of the bridge. */
+    stop(): void {
+        this.#stopped = true;
     }
 
     /** Takes the state .NET sent, and tells everyone who listens. */

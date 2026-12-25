@@ -30,6 +30,7 @@ public class CallCaseTests
         ["ColumnWidthSpec"] = typeof(ColumnWidthSpec),
         ["GlyphWidthTable"] = typeof(GlyphWidthTable),
         ["FilterOperators"] = typeof(FilterOperators),
+        ["WrappedText"] = typeof(WrappedText),
         ["GridFind"] = typeof(ExGrid.Finding.GridFind),
         ["GridMetrics"] = typeof(GridMetrics),
         ["GridPresentationDefaults"] = typeof(GridPresentationDefaults),

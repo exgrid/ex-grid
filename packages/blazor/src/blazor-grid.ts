@@ -275,7 +275,7 @@ function pageFunctionOf(script: WireScript): LoadedScriptFunction {
 
 /** The calls that can carry more than a message holds, and that .NET's `Held` makes: `ScriptBridge.Held`. */
 const heldGridCalls: ReadonlySet<string> = new Set([
-    'Call', 'Heard', 'Complete', 'Release', 'MountSlot', 'UpdateSlot', 'Summarize',
+    'Call', 'Heard', 'Complete', 'Release', 'MountSlot', 'UpdateSlot', 'Summarize', 'SetRowFit',
 ]);
 
 /** Where a grid's root keeps its input journal, which a failed layer-3 test reads and prints (ADR-0451). */
@@ -708,6 +708,7 @@ export function attach(
             // Nothing is let go once .NET has let go of the bridge, and nothing held is taken in.
             gate.stop();
             rows.stop();
+            source.stop();
             slots.dispose();
             claims.dispose();
             holding.clear();

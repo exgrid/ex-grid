@@ -197,8 +197,8 @@ describe('the text-geometry helpers given a font', () => {
             restore();
         }
         expect(metrics.digitWidthPx).toBe(10);
-        // Any other glyph is charged no less than a digit, though this face lays its letters out narrower.
-        expect(metrics.otherWidthPx).toBe(10);
+        // Any other glyph is charged no less than the em, which a fallback paints it on, though this face lays its letters out narrower.
+        expect(metrics.otherWidthPx).toBe(20);
         expect(metrics.fullWidthPx).toBe(20);
         const { told } = mount(options({ sizePx: 20, family: 'Arial' }));
         await painted();

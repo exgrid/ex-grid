@@ -1,0 +1,105 @@
+{
+  "about": "How many lines a text takes in a width (ADR-0872): the Script Core paints by it, and .NET's in-memory source counts a row's height by it, so the two break a text at the same places. Every character is charged 10px by the plain metrics; by the Japanese ones a full-width character is charged an em of 14px and any other but a separator 7px, a letter 14px.",
+  "kind": "calls",
+  "subject": "WrappedText",
+  "cases": [
+    {
+      "name": "ADR-0872: a text that fits its room is one line, an empty one too",
+      "expect": [
+        {"static": "count", "args": ["ten digits", 100, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 99], "is": 1},
+        {"static": "count", "args": ["", 100, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 99], "is": 1},
+        {"static": "count", "args": ["", 0, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 99], "is": 1}
+      ]
+    },
+    {
+      "name": "ADR-0872: a line breaks after a space, and the space hangs past its end",
+      "expect": [
+        {"static": "count", "args": ["The quick brown fox", 100, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 99], "is": 2},
+        {"static": "count", "args": ["The quick  brown fox", 100, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 99], "is": 2},
+        {"static": "count", "args": ["The quick ", 90, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 99], "is": 1},
+        {"static": "count", "args": ["a          ", 20, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 99], "is": 1}
+      ]
+    },
+    {
+      "name": "ADR-0872: the text's own line breaks break it, CR LF being one, and a last one starts a line",
+      "expect": [
+        {"static": "count", "args": ["a\nb", 100, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 99], "is": 2},
+        {"static": "count", "args": ["a\r\nb", 100, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 99], "is": 2},
+        {"static": "count", "args": ["a\rb", 100, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 99], "is": 2},
+        {"static": "count", "args": ["a\n\nb", 100, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 99], "is": 3},
+        {"static": "count", "args": ["a\n", 100, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 99], "is": 2}
+      ]
+    },
+    {
+      "name": "ADR-0872: a word wider than the room breaks between two of its characters, and starts a line of its own",
+      "expect": [
+        {"static": "count", "args": ["Supercalifragilistic word", 100, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 99], "is": 3},
+        {"static": "count", "args": ["a bbbbbbbbbbbb", 100, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 99], "is": 3}
+      ]
+    },
+    {
+      "name": "ADR-0872: a room narrower than a character takes one a line, never none",
+      "expect": [
+        {"static": "count", "args": ["abc", 5, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 99], "is": 3},
+        {"static": "count", "args": ["abc", 0, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 99], "is": 3},
+        {"static": "count", "args": ["abc", -20, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 99], "is": 3}
+      ]
+    },
+    {
+      "name": "ADR-0872: a line breaks after a hyphen inside a word, not inside a date, nor after one that starts a word",
+      "expect": [
+        {"static": "count", "args": ["well-known", 60, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 99], "is": 2},
+        {"static": "count", "args": ["2026-12-24 x", 100, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 99], "is": 2},
+        {"static": "count", "args": ["ab -c d", 40, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 99], "is": 2},
+        {"static": "count", "args": ["ab -c d", 30, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 99], "is": 3}
+      ]
+    },
+    {
+      "name": "ADR-0872: Japanese breaks between any two characters, short of the marks that start and end no line",
+      "expect": [
+        {"static": "count", "args": ["株式会社", 28, {"new": "CellTextMetrics", "with": {"digitWidthPx": 7, "cellHorizontalPaddingPx": 8, "wideWidthPx": 10, "narrowWidthPx": 4, "fullWidthPx": 14}}, 99], "is": 2},
+        {"static": "count", "args": ["受渡日、翌日", 42, {"new": "CellTextMetrics", "with": {"digitWidthPx": 7, "cellHorizontalPaddingPx": 8, "wideWidthPx": 10, "narrowWidthPx": 4, "fullWidthPx": 14}}, 99], "is": 3},
+        {"static": "count", "args": ["東京（本社）", 42, {"new": "CellTextMetrics", "with": {"digitWidthPx": 7, "cellHorizontalPaddingPx": 8, "wideWidthPx": 10, "narrowWidthPx": 4, "fullWidthPx": 14}}, 99], "is": 3},
+        {"static": "count", "args": ["データ", 28, {"new": "CellTextMetrics", "with": {"digitWidthPx": 7, "cellHorizontalPaddingPx": 8, "wideWidthPx": 10, "narrowWidthPx": 4, "fullWidthPx": 14}}, 99], "is": 2},
+        {"static": "count", "args": ["データー", 28, {"new": "CellTextMetrics", "with": {"digitWidthPx": 7, "cellHorizontalPaddingPx": 8, "wideWidthPx": 10, "narrowWidthPx": 4, "fullWidthPx": 14}}, 99], "is": 2}
+      ]
+    },
+    {
+      "name": "ADR-0872: a Latin word beside Japanese is kept whole, and a line breaks beside it",
+      "expect": [
+        {"static": "count", "args": ["要abc社", 42, {"new": "CellTextMetrics", "with": {"digitWidthPx": 7, "cellHorizontalPaddingPx": 8, "wideWidthPx": 10, "narrowWidthPx": 4, "fullWidthPx": 14}}, 99], "is": 3},
+        {"static": "count", "args": ["要abc社", 56, {"new": "CellTextMetrics", "with": {"digitWidthPx": 7, "cellHorizontalPaddingPx": 8, "wideWidthPx": 10, "narrowWidthPx": 4, "fullWidthPx": 14}}, 99], "is": 2}
+      ]
+    },
+    {
+      "name": "ADR-0872: a mark drawn into the character before it takes no room and starts no line",
+      "expect": [
+        {"static": "count", "args": ["か\u3099き\u3099", 28, {"new": "CellTextMetrics", "with": {"digitWidthPx": 7, "cellHorizontalPaddingPx": 8, "wideWidthPx": 10, "narrowWidthPx": 4, "fullWidthPx": 14}}, 99], "is": 1},
+        {"static": "count", "args": ["か\u3099き\u3099", 14, {"new": "CellTextMetrics", "with": {"digitWidthPx": 7, "cellHorizontalPaddingPx": 8, "wideWidthPx": 10, "narrowWidthPx": 4, "fullWidthPx": 14}}, 99], "is": 2},
+        {"static": "count", "args": ["e\u0301e\u0301", 10, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 99], "is": 2}
+      ]
+    },
+    {
+      "name": "ADR-0872: an emoji joined of several is one character",
+      "expect": [
+        {"static": "count", "args": ["\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67", 14, {"new": "CellTextMetrics", "with": {"digitWidthPx": 7, "cellHorizontalPaddingPx": 8, "wideWidthPx": 10, "narrowWidthPx": 4, "fullWidthPx": 14}}, 99], "is": 1},
+        {"static": "count", "args": ["\ud83d\udc4d\ud83c\udffd\ud83d\udc4d\ud83c\udffd", 14, {"new": "CellTextMetrics", "with": {"digitWidthPx": 7, "cellHorizontalPaddingPx": 8, "wideWidthPx": 10, "narrowWidthPx": 4, "fullWidthPx": 14}}, 99], "is": 2}
+      ]
+    },
+    {
+      "name": "ADR-0872: lines past the most asked for are not counted",
+      "expect": [
+        {"static": "count", "args": ["a b c d e", 10, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 2], "is": 3},
+        {"static": "count", "args": ["a\nb\nc", 100, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 1], "is": 2},
+        {"static": "count", "args": ["a\nb\nc", 100, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 3], "is": 3}
+      ]
+    },
+    {
+      "name": "ADR-0872: a zero-width space takes no room and lets a line break there",
+      "expect": [
+        {"static": "count", "args": ["aaa\u200bbbb", 40, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 99], "is": 2},
+        {"static": "count", "args": ["aaa\u200bbbb", 60, {"new": "CellTextMetrics", "with": {"digitWidthPx": 10, "cellHorizontalPaddingPx": 8}}, 99], "is": 1}
+      ]
+    }
+  ]
+}

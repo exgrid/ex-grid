@@ -342,6 +342,30 @@ public sealed record GridColumn<TRow>
     /// width below its MinWidth, naming the column (ADR-0016, FN-12).</summary>
     public ColumnWidthSpec Width { get; }
 
+    /// <summary>
+    /// How the column's text wraps onto as many lines as it takes in the column's width, its rows growing to show them
+    /// (ADR-0872), or null, as it is unless set, for one line cut with an ellipsis. The text's own line breaks are shown.
+    /// Over a source that cannot fit its rows (<see cref="IRowFitSource{TRow}"/>), a cell shows the lines its row has room
+    /// for. Text and Boolean columns wrap; a number or a date is shown whole or as <c>####</c> (ADR-0016).
+    /// </summary>
+    /// <exception cref="ArgumentException">Set on a Number or Date column, on one that paints actions, a template or
+    /// checkboxes, or on one whose width is Auto: an Auto width is taken from the text, which leaves nothing to wrap
+    /// at.</exception>
+    public GridColumnWrap? Wrap
+    {
+        get;
+        init
+        {
+            if (value is not null && !PaintsValue)
+                throw new ArgumentException($"Column '{Name}' wraps and paints {(Actions.Count > 0 ? "actions" : Template is not null ? "a template" : "checkboxes")}: only text wraps (ADR-0872).", nameof(Wrap));
+            if (value is not null && OverflowRules.HashesWhenOverflowing(Type))
+                throw new ArgumentException($"Column '{Name}' holds {(Type == ColumnType.Number ? "numbers" : "dates")} and wraps: a {(Type == ColumnType.Number ? "number" : "date")} over two lines reads as two, so it is shown whole or as #### (ADR-0016, ADR-0872).", nameof(Wrap));
+            if (value is not null && Width.Width.IsAuto)
+                throw new ArgumentException($"Column '{Name}' wraps and declares no width: an Auto width is taken from the text, which leaves nothing to wrap at. Give it a width in pixels (ADR-0872).", nameof(Wrap));
+            field = value;
+        }
+    }
+
     /// <summary>The actions this column's cells carry — empty for every other column
     /// (ADR-0020).</summary>
     public IReadOnlyList<GridAction> Actions { get; }

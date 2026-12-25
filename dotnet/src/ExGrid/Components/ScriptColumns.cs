@@ -86,6 +86,13 @@ internal static class ScriptColumns
             }
             if (column.IsMarkColumn)
                 json.WriteBoolean("mark", true);
+            if (column.Wrap is { } wrap)
+            {
+                json.WriteStartObject("wrap");
+                if (wrap.MaxLines is { } maxLines)
+                    json.WriteNumber("maxLines", maxLines);
+                json.WriteEndObject();
+            }
             if (column.Actions.Count > 0)
             {
                 json.WriteStartArray("actions");

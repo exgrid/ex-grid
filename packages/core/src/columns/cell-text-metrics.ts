@@ -259,7 +259,8 @@ export class CellTextMetrics {
     get boldOtherWidthPx(): number { return this.#widths.boldOtherWidthPx; }
 
     /** Single glyphs charged their own measured width instead of their class's, or `undefined` (ticket 83).
-     * The classes come first: a glyph a class names is charged the class, whatever the table holds. */
+     * The classes come first: a glyph a class names is charged the class, whatever the table holds. The full-width
+     * class names blocks, not glyphs, so a full-width glyph the table holds is charged its own (ADR-0630). */
     get glyphWidths(): GlyphWidthTable | undefined { return this.#glyphs; }
 
     /**
@@ -325,17 +326,26 @@ export class CellTextMetrics {
     }
 
     // One character's charge (ADR-0016): its class's, or its own width where the table holds it. Anything
-    // no class names and no table holds is the other class. A lone surrogate is charged as U+FFFD, the
-    // character C#'s rune enumeration reads it as, so both cores charge the same text alike.
+    // no class names and no table holds is the full-width class where it is one, and the other class where it
+    // is not. A pictograph the table does not hold is charged as the table's pictograph where it holds that
+    // one (ADR-0630's note of 2026-12-24). A lone surrogate is charged as U+FFFD, the character C#'s rune
+    // enumeration reads it as, so both cores charge the same text alike.
     #widthOf(character: number): number {
         const codePoint = character >= 0xD800 && character <= 0xDFFF ? 0xFFFD : character;
         const w = this.#widths;
         if (wide.has(codePoint)) return w.wideWidthPx;
         if (narrow.has(codePoint)) return w.narrowWidthPx;
-        if (isFullWidth(codePoint)) return w.fullWidthPx;
         if (isDigitClass(codePoint)) return w.digitWidthPx;
-        const own = this.#glyphs?.widthPxOf(codePoint, this.#glyphBold);
-        return own === undefined ? w.otherWidthPx : own * this.#glyphScale;
+        const table = this.#glyphs;
+        const own = table === undefined ? undefined : table.widthPxOf(codePoint, this.#glyphBold)
+            ?? (isPictograph(codePoint) ? table.widthPxOf(pictograph, this.#glyphBold) : undefined);
+        if (own !== undefined) return own * this.#glyphScale;
+        return isFullWidth(codePoint) ? w.fullWidthPx : w.otherWidthPx;
+    }
+
+    /** What one character is charged, by its code point: what a text is broken over lines by (ADR-0872). @internal */
+    glyphWidthPx(codePoint: number): number {
+        return this.#widthOf(codePoint);
     }
 
     /** Each glyph the table holds, by code point, at the width these metrics charge it: the glyphs a report
@@ -439,4 +449,26 @@ export function isFullWidth(c: number): boolean {
         || (c >= 0x1F300 && c <= 0x1F64F)     // pictographs and emoticons
         || (c >= 0x1F900 && c <= 0x1F9FF)     // supplemental pictographs
         || (c >= 0x20000 && c <= 0x3FFFD);    // CJK Extensions B onward
+}
+
+/**
+ * The glyph a table charges every pictograph by that it does not hold on its own (ADR-0630's note of 2026-12-24): an
+ * emoji face draws its glyphs on one advance, wider than the em, and there are too many to measure each.
+ *
+ * @internal
+ */
+export const pictograph = 0x1F300;
+
+/**
+ * Whether `c` is one a platform may paint from its emoji face: the pictographic planes, and the blocks of symbols that
+ * hold emoji. A symbol the text face draws narrower is charged over its width, the safe direction.
+ *
+ * @internal
+ */
+export function isPictograph(c: number): boolean {
+    return (c >= 0x1F000 && c <= 0x1FAFF)     // mahjong tiles to Symbols and Pictographs Extended-A
+        || (c >= 0x2600 && c <= 0x27BF)       // miscellaneous symbols and dingbats
+        || (c >= 0x2B00 && c <= 0x2BFF)       // arrows, squares and stars
+        || (c >= 0x231A && c <= 0x231B)       // watch and hourglass
+        || (c >= 0x23E9 && c <= 0x23FA);      // media controls and clocks
 }

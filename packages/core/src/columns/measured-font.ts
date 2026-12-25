@@ -2,7 +2,7 @@
 // reading is the browser's (BrowserReports.readFont); the rules that turn it into Cell Metrics are here, free of
 // any DOM, so layer 1 holds them.
 
-import { CellTextMetrics, classGlyphs, isDigitClass, isFullWidth } from './cell-text-metrics';
+import { CellTextMetrics, classGlyphs, isDigitClass, isFullWidth, isPictograph, pictograph } from './cell-text-metrics';
 import { GlyphWidthTable } from './glyph-width-table';
 import { defined, itemAt } from '../must';
 
@@ -69,11 +69,23 @@ export function familyNames(family: string): readonly string[] {
     return family.split(',').map(name => name.trim().replace(/^(["'])(.*)\1$/u, '$2').trim().toLowerCase()).filter(name => name !== '');
 }
 
+/** The pictographs {@link pictograph} is measured by, from the blocks isPictograph names: each painted from the emoji
+ * face wherever there is one. */
+const pictographs = glyphsOf('🌀😀🚀🧠🪐✅⭐⏰');
+/** What the full-width class is measured by: ideographs from the first to a late one, Hangul and the fullwidth forms.
+ * The em is their advance in nearly every face, and a face that draws them wider is charged what it draws. */
+const ideographs = glyphsOf('一国決鬱龍가힣！０Ｗ￥');
+/** The halfwidth katakana, which a face draws on one advance, and the few that are measured for all of them. */
+const halfwidthKana = { glyphs: range(0xFF61, 0xFF9F), by: glyphsOf('｡ｰｱﾝﾟ') } as const;
+
 /**
- * The glyphs a Measured Font measures (ADR-0630 section 2): the ones the offline records measure, short of the
- * full-width ones the em is charged for — the Latin, Greek and Cyrillic letters and the currency signs a table may
- * charge on their own (`tests/GlyphWidths/measure.mjs`), the letters of the corpus's names, and every glyph a class
- * names.
+ * The glyphs a Measured Font measures (ADR-0630 section 2): the ones the offline records measure — the Latin, Greek
+ * and Cyrillic letters and the currency signs a table may charge on their own (`tests/GlyphWidths/measure.mjs`), the
+ * letters of the corpus's names, and every glyph a class names — and, since a line is broken by them (ADR-0872), the
+ * typographic punctuation, and the kana and the CJK punctuation, which many Japanese faces draw narrower than the em
+ * and some fallbacks wider, with a few glyphs of each group a face draws on one advance. A sign a text face often
+ * lacks (an arrow, `※`, a circled number) is not here: which fallback paints it depends on the text beside it, so it
+ * is charged the other class, which is never under the em.
  *
  * @internal
  */
@@ -84,6 +96,9 @@ export const measuredGlyphs: readonly string[] = Object.freeze([...new Set([
     // The Hebrew and Thai letters of the month and day names `tests/GlyphWidths/corpus.json` holds: the widest of them
     // stand in the other class.
     ...glyphsOf('אבגדוטילמנספץצקר׳กคงจฎตถธนพภมยรฤลวศษสหัาิีุเ์'),
+    ...glyphsOf('‐‑‒–—‘’‚“”„†‡•…‰‹›™'),
+    ...glyphsOf('　、。〃々〆〇〈〉《》「」『』【】〒〓〔〕〖〗〜'), ...range(0x3041, 0x3096), ...range(0x309B, 0x309F), ...range(0x30A0, 0x30FF),
+    ...ideographs, ...pictographs, ...halfwidthKana.by,
     ...glyphsOf(classGlyphs.wide), ...glyphsOf(classGlyphs.narrow), ...glyphsOf(classGlyphs.digit),
 ])].toSorted((a, b) => codePointOf(a) - codePointOf(b)));
 
@@ -134,13 +149,15 @@ export class MeasuredFont {
     readonly glyphWidths: GlyphWidthTable;
     readonly #regular: ClassWidths;
     readonly #bold: ClassWidths;
+    readonly #fullWidthPx: number;
     readonly #text: string;
 
-    private constructor(key: FontKey, glyphWidths: GlyphWidthTable, regular: ClassWidths, bold: ClassWidths, text: string) {
+    private constructor(key: FontKey, glyphWidths: GlyphWidthTable, regular: ClassWidths, bold: ClassWidths, fullWidthPx: number, text: string) {
         this.key = key;
         this.glyphWidths = glyphWidths;
         this.#regular = regular;
         this.#bold = bold;
+        this.#fullWidthPx = fullWidthPx;
         this.#text = text;
     }
 
@@ -171,17 +188,22 @@ export class MeasuredFont {
         const rows: [string, number, number][] = [];
         measuredGlyphs.forEach((glyph, i) => {
             const point = codePointOf(glyph);
-            if (isClassed(point) || isFullWidth(point)) return;
+            if (isClassed(point) || grouped.has(point)) return;
             const r = itemAt(regular, i);
             const b = itemAt(bold, i);
             // A glyph the face paints as nothing (a control or a format character) is charged its class: a table
             // holds widths a glyph paints.
             if (r > 0 && b > 0) rows.push([glyph, r, b]);
         });
+        const widestOf = (widths: readonly number[], test: (point: number) => boolean): number =>
+            Math.max(0, ...measuredGlyphs.flatMap((glyph, i) => (test(codePointOf(glyph)) ? [itemAt(widths, i)] : [])));
+        const widestBy = (by: readonly string[], widths: readonly number[]): number => widestOf(widths, point => by.includes(String.fromCodePoint(point)));
+        const kana = [widestBy(halfwidthKana.by, regular), widestBy(halfwidthKana.by, bold)] as const;
+        if (kana[0] > 0 && kana[1] > 0) rows.push(...halfwidthKana.glyphs.map((glyph): [string, number, number] => [glyph, ...kana]));
+        rows.push([String.fromCodePoint(pictograph), Math.max(key.sizePx, widestBy(pictographs, regular)), Math.max(key.sizePx, widestBy(pictographs, bold))]);
         const table = new GlyphWidthTable(key.sizePx, rows);
         const classes = (widths: readonly number[]): ClassWidths => {
-            const widest = (test: (point: number) => boolean): number =>
-                Math.max(0, ...measuredGlyphs.flatMap((glyph, i) => (test(codePointOf(glyph)) ? [itemAt(widths, i)] : [])));
+            const widest = (test: (point: number) => boolean): number => widestOf(widths, test);
             // The orders CellTextMetrics holds (a separator no wider than a digit, a wide glyph and any other no
             // narrower): where a family breaks one, the class it would undercharge takes the wider width, so `####`
             // comes early, never late (ADR-0630 section 2).
@@ -192,23 +214,25 @@ export class MeasuredFont {
                 digit,
                 narrow: narrow === 0 ? digit : narrow,
                 wide: Math.max(widest(point => widePoints.has(point)), digit),
-                other: Math.max(widest(point => !isClassed(point) && !isFullWidth(point)), digit),
+                // A glyph not measured is as a rule one the face lacks, painted from a fallback on the em square.
+                other: Math.max(widest(point => !isClassed(point) && !isFullWidth(point) && !isPictograph(point)), digit, key.sizePx),
             };
         };
         const r = classes(regular);
         const b = classes(bold);
-        return new MeasuredFont(Object.freeze({ sizePx: key.sizePx, family: key.family }), table, r, b,
+        const full = Math.max(key.sizePx, r.digit, b.digit, widestBy(ideographs, regular), widestBy(ideographs, bold));
+        return new MeasuredFont(Object.freeze({ sizePx: key.sizePx, family: key.family }), table, r, b, full,
             JSON.stringify([fontKeyText(key), regular, bold]));
     }
 
-    /** The Cell Metrics this font gives a cell of `cellHorizontalPaddingPx` padding: the class widths, the em for the
-     * full-width class, and the glyph table at scale 1. */
+    /** The Cell Metrics this font gives a cell of `cellHorizontalPaddingPx` padding: the class widths, the
+     * full-width class at the em or what an ideograph is drawn at where that is wider, and the glyph table at scale 1. */
     cellMetrics(cellHorizontalPaddingPx: number): CellTextMetrics {
         const r = this.#regular;
         const b = this.#bold;
         return new CellTextMetrics({
             wideWidthPx: r.wide, digitWidthPx: r.digit, narrowWidthPx: r.narrow,
-            fullWidthPx: Math.max(this.key.sizePx, r.digit, b.digit), cellHorizontalPaddingPx,
+            fullWidthPx: this.#fullWidthPx, cellHorizontalPaddingPx,
             boldWideWidthPx: b.wide, boldDigitWidthPx: b.digit, boldNarrowWidthPx: b.narrow,
             otherWidthPx: r.other, boldOtherWidthPx: b.other,
         }).withGlyphWidths(this.glyphWidths, this.key.sizePx);
@@ -221,6 +245,8 @@ export class MeasuredFont {
 }
 
 const widePoints: ReadonlySet<number> = new Set(Array.from(classGlyphs.wide, codePointOf));
+/** The glyphs measured for a group, whose table entries, where they have any, are the group's. */
+const grouped: ReadonlySet<number> = new Set([...ideographs, ...pictographs, ...halfwidthKana.by].map(codePointOf));
 const narrowPoints: ReadonlySet<number> = new Set(Array.from(classGlyphs.narrow, codePointOf));
 
 function isClassed(point: number): boolean {

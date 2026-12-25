@@ -221,7 +221,8 @@ public readonly record struct CellTextMetrics
     /// Single glyphs charged their own measured width instead of their class's (ticket 83):
     /// letters and currency signs the face draws itself, so a month name or a currency symbol is
     /// charged what it paints. Null charges every glyph by its class. The classes come first: a
-    /// glyph a class names is charged the class, whatever the table holds.
+    /// glyph a class names is charged the class, whatever the table holds. The full-width class
+    /// names blocks, not glyphs, so a full-width glyph the table holds is charged its own (ADR-0630).
     /// </summary>
     public GlyphWidthTable? GlyphWidths { get; }
 
@@ -305,21 +306,37 @@ public readonly record struct CellTextMetrics
     }
 
     /// <summary>One character's charge (ADR-0016): its class's, or its own width where the glyph
-    /// table holds it (ticket 83). Anything no class names and no table holds is the other class —
-    /// the widest glyph measured, so a glyph nobody listed errs toward <c>####</c>. A surrogate
-    /// half is charged as the other class; <see cref="TextWidthPx"/> charges the pair as the one
-    /// character it encodes.</summary>
+    /// table holds it (ticket 83), a full-width one's included (ADR-0630). A pictograph the table
+    /// does not hold is charged as the table's pictograph where it holds that one. Anything no
+    /// class names and no table holds is the other class — the widest glyph measured, so a glyph
+    /// nobody listed errs toward <c>####</c>. A surrogate half is charged as the other class;
+    /// <see cref="TextWidthPx"/> charges the pair as the one character it encodes.</summary>
     internal double WidthOf(char c) => WidthOf((int)c);
 
-    private double WidthOf(int codePoint) => codePoint switch
+    /// <summary>One code point's charge, as <see cref="WidthOf(char)"/> answers a character's.</summary>
+    internal double WidthOf(int codePoint) => codePoint switch
     {
         '%' or '€' or '\u2212' or '+' or '#' => WideWidthPx,
         '.' or ',' or '(' or ')' or '/' or ':' or ' ' => NarrowWidthPx,
-        _ when IsFullWidth(codePoint) => FullWidthPx,
         _ when IsDigitClass(codePoint) => DigitWidthPx,
-        _ when GlyphWidths is { } table && table.TryGetWidthPx(codePoint, _glyphBold, out var px) => px * _glyphScale,
+        _ when GlyphWidths is { } table && (table.TryGetWidthPx(codePoint, _glyphBold, out var px)
+            || (IsPictograph(codePoint) && table.TryGetWidthPx(Pictograph, _glyphBold, out px))) => px * _glyphScale,
+        _ when IsFullWidth(codePoint) => FullWidthPx,
         _ => OtherWidthPx,
     };
+
+    /// <summary>The glyph a table charges every pictograph by that it does not hold on its own
+    /// (ADR-0630's note of 2026-12-24), as the Script Core's <c>pictograph</c>.</summary>
+    internal const int Pictograph = 0x1F300;
+
+    /// <summary>Whether <paramref name="c"/> is one a platform may paint from its emoji face, by the
+    /// blocks the Script Core's <c>isPictograph</c> names.</summary>
+    internal static bool IsPictograph(int c) =>
+        c is (>= 0x1F000 and <= 0x1FAFF)     // mahjong tiles to Symbols and Pictographs Extended-A
+            or (>= 0x2600 and <= 0x27BF)     // miscellaneous symbols and dingbats
+            or (>= 0x2B00 and <= 0x2BFF)     // arrows, squares and stars
+            or (>= 0x231A and <= 0x231B)     // watch and hourglass
+            or (>= 0x23E9 and <= 0x23FA);    // media controls and clocks
 
     /// <summary>
     /// The digit class: the digits, and the glyphs number formats put among them that were
@@ -355,7 +372,7 @@ public readonly record struct CellTextMetrics
     /// characters are not here — they are an em only in a CJK face, and the other class
     /// covers what the text faces draw them at.
     /// </summary>
-    private static bool IsFullWidth(int c) =>
+    internal static bool IsFullWidth(int c) =>
         c is (>= 0x1100 and <= 0x115F)       // Hangul Jamo initials
             or (>= 0x2E80 and <= 0x303E)     // CJK radicals, Kangxi, ideographic space and punctuation
             or (>= 0x3041 and <= 0x33FF)     // kana, Bopomofo, Hangul compatibility, enclosed and compatibility CJK

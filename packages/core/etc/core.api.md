@@ -216,6 +216,8 @@ export class CellTextMetrics {
     exportGlyphWidths(): Readonly<Record<number, number>>;
     for(type: ColumnType): CellTextMetrics;
     get fullWidthPx(): number;
+    // @internal
+    glyphWidthPx(codePoint: number): number;
     get glyphWidths(): GlyphWidthTable | undefined;
     get narrowWidthPx(): number;
     static readonly otherWidthAllowance = 2;
@@ -1192,6 +1194,7 @@ export interface GridColumn<Row> extends QueryColumn<Row> {
     readonly tone?: (value: unknown) => CellTone;
     readonly validate?: (row: Row, text: string, signal: AbortSignal) => EditVerdict | PromiseLike<EditVerdict>;
     readonly width?: GridColumnWidth;
+    readonly wrap?: boolean | GridColumnWrap;
 }
 
 // @public
@@ -1208,6 +1211,11 @@ export type GridColumnWidth = number | FixedColumnWidth | AutoColumnWidth;
 export interface GridColumnWidthChange {
     readonly column: string;
     readonly widthPx: number;
+}
+
+// @public
+export interface GridColumnWrap {
+    readonly maxLines?: number;
 }
 
 // @public
@@ -2215,6 +2223,29 @@ export interface GridRestoredRun {
 }
 
 // @public
+export interface GridRowFit<Row> {
+    readonly heightOf: (row: Row) => number | undefined;
+    readonly terms: GridRowFitTerms;
+}
+
+// @public
+export interface GridRowFitColumn {
+    readonly column: string;
+    readonly maxLines?: number;
+    readonly roomPx: number;
+}
+
+// @public
+export interface GridRowFitTerms {
+    readonly boldText: GridTextGeometry;
+    readonly columns: readonly GridRowFitColumn[];
+    readonly linePitchPx: number;
+    readonly linesInRow: number;
+    readonly rowHeightPx: number;
+    readonly text: GridTextGeometry;
+}
+
+// @public
 export interface GridRowGroup<Row> {
     aggregate(aggregation: Aggregation, value: (row: Row) => unknown): AggregateResult;
     readonly level: number;
@@ -2321,6 +2352,7 @@ export interface GridSource<Row> {
     setColumns(columns: readonly QueryColumn<Row>[]): void;
     setFilter(filter: GridFilter | undefined): void;
     setPinnedRows?(leading: number, trailing: number): void;
+    setRowFit?(fit: GridRowFit<Row> | undefined): void;
     setSorts(sorts: readonly SortSpec[]): void;
     snapshot(): GridSourceState<Row>;
     subscribe(listener: () => void): () => void;
@@ -2636,6 +2668,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
     setColumns(columns: readonly QueryColumn<Row>[]): void;
     setFilter(filter: GridFilter | undefined): void;
     setPinnedRows(leading: number, trailing: number): void;
+    setRowFit(fit: GridRowFit<Row> | undefined): void;
     setSorts(sorts: readonly SortSpec[]): void;
     snapshot(): GridSourceState<Row>;
     subscribe(listener: () => void): () => void;
@@ -2921,6 +2954,8 @@ export interface RowHeightRun {
 
 // @public
 export class RowHeights {
+    // @internal
+    atMost(heightPx: number): RowHeights;
     readonly end: number;
     equals(other: RowHeights): boolean;
     heightOf(row: number): number | undefined;

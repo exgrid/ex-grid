@@ -136,14 +136,9 @@ export function gridCellMetrics(options: GridTextOptions = {}): CellTextMetrics 
     return metricsAt(options).cellMetrics;
 }
 
-/** The text geometry of a grid drawn with `options`, as `createGrid` resolves it: plain data, which crosses to a
- * Worker as it is. A row height does not move it. */
-export function gridTextGeometry(options: GridTextOptions = {}): GridTextGeometry {
-    const resolved = metricsAt(options);
-    const held = geometries.get(resolved);
-    if (held !== undefined) return held;
-    const metrics = resolved.cellMetrics;
-    const geometry: GridTextGeometry = Object.freeze({
+/** What `metrics` charge, as plain data. @internal */
+export function textGeometryOf(metrics: CellTextMetrics): GridTextGeometry {
+    return Object.freeze({
         wideWidthPx: metrics.wideWidthPx,
         digitWidthPx: metrics.digitWidthPx,
         narrowWidthPx: metrics.narrowWidthPx,
@@ -152,6 +147,15 @@ export function gridTextGeometry(options: GridTextOptions = {}): GridTextGeometr
         cellHorizontalPaddingPx: metrics.cellHorizontalPaddingPx,
         glyphWidths: metrics.exportGlyphWidths(),
     });
+}
+
+/** The text geometry of a grid drawn with `options`, as `createGrid` resolves it: plain data, which crosses to a
+ * Worker as it is. A row height does not move it. */
+export function gridTextGeometry(options: GridTextOptions = {}): GridTextGeometry {
+    const resolved = metricsAt(options);
+    const held = geometries.get(resolved);
+    if (held !== undefined) return held;
+    const geometry = textGeometryOf(resolved.cellMetrics);
     geometries.set(resolved, geometry);
     return geometry;
 }

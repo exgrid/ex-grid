@@ -92,9 +92,9 @@ A **Font Key** is the size and the family, as resolved. The first grid that reso
 
 - **What is measured** is the glyphs the offline tables measure: the Latin, Greek and Cyrillic letters and
   currency signs a table may charge on their own, and every glyph `CellTextMetrics` names in a class. Each is
-  measured at 400 and 600 for the regular weights and at 700 for bold. Full-width glyphs stay charged the em
-  (ADR-0016).
-- **How** is one hidden container, out of view and outside the layout of any grid, holding two block boxes
+  measured at 400 and 600 for the regular weights and at 700 for bold. ~~Full-width glyphs stay charged the em
+  (ADR-0016).~~ *(2026-12-24: kana, CJK punctuation and pictographs are measured too; the last note below.)*
+- **How** is one hidden container, out of view and outside the layout of any grid, holding two boxes
   per glyph and weight, the glyph alone and ten of it in a row, styled with the cell's own font properties
   (`font-variant-numeric: tabular-nums` included) and laid out at their own width, read in one pass. Each
   reading has its own box, so nothing is shaped across glyphs. The container is removed in the same task.
@@ -281,3 +281,35 @@ Issue #637. `SheetOptions` and `PivotViewOptions` take `font` and `onFontProblem
   a pivot's maybe long after.
 - **A Sheet's per-cell Cell Formats are unchanged.** The font is the whole Sheet's, as the Density's size was; a
   size or a family per cell is not carried.
+
+## Note of 2026-12-24: a grid whose columns wrap has its font measured
+
+A line breaks by each letter's own width, which the widths recorded for a Density do not hold: they charge a letter as one class. So a grid with a
+column that wraps ([ADR-0872](./0872-text-wraps-in-its-column-and-its-row-is-as-tall-as-the-lines-counted-from-the-fonts-widths.md)) and no `font` has the font it paints in measured by this
+ADR's rules, once per Font Key and document, and hears its faces load. **The widths serve its lines alone**: `####` and Auto widths go by the recorded ones until the Consumer gives a `font`. Cell Metrics given are used for both, and nothing is measured.
+
+## Note of 2026-12-24: kana, CJK punctuation and pictographs are measured, and a full-width glyph may be charged its own width
+
+"Full-width glyphs stay charged the em" was wrong in both directions. WenQuanYi Zen Hei, a common Linux fallback,
+draws its kana 1.023 em wide, so a wrapped line of Japanese was painted wider than it was charged, and cut (ADR-0872).
+A Number whose format holds kana was charged short the same way. Yu Gothic UI, Meiryo UI and MS PGothic draw most kana
+well under the em, and a line charged the em would break long before its cell is full. An emoji is drawn about 1.25 em
+wide.
+
+- **Measured one by one**: the kana, the CJK punctuation and the typographic punctuation (dashes, quotation marks, the
+  ellipsis). Each has its entry in the glyph table.
+- **Measured by a few of them**, because a face draws the group on one advance: the ideographs, Hangul and fullwidth
+  forms, which give the full-width class (never under the em); the halfwidth katakana; and the pictographs, all
+  charged what the widest of eight emoji is.
+- **A glyph table is asked before the full-width class**, in both cores: that class names blocks, not glyphs. The
+  tables recorded offline hold no full-width glyph, so nothing judged by them changes.
+- **The other class is never under the em.** A glyph nobody measured is as a rule one the face lacks, and its fallback
+  is as a rule on the em square. Which fallback paints a sign (`※`, an arrow, a circled number) depends on the text
+  beside it, so signs are left to this class instead of being measured alone.
+- **`text-autospace: no-autospace`** joins what the root of a grid given a font writes back, and what the reading is
+  taken under: a page that spaces ideographs from Latin letters does not space the grid's cells.
+- **What it costs.** 813 glyphs instead of 560. Each is now read in an inline box on a line of its own, ended by a
+  forced break, instead of a block: the same widths to the last digit on every reading compared (6,192 of them), in
+  about half the time. On a 4-core cloud container, the layout and its reading take 47 to 98 ms where the earlier
+  glyphs in blocks took 41 to 75, and the first font of a page, which loads the fallbacks for Japanese and for emoji,
+  146 to 173 ms instead of 87 to 132.

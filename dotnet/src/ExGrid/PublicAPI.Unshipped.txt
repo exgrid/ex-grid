@@ -559,15 +559,45 @@ const ExGrid.Chrome.RowHeightLabelIds.OutOfRange = "row-height-out-of-range" -> 
 const ExGrid.Chrome.RowHeightLabelIds.RowPlaceholder = "{row}" -> string!
 const ExGrid.Chrome.RowHeightLabelIds.Title = "row-height-title" -> string!
 ExGrid.Chrome.RowHeightLabelIds
+ExGrid.Columns.GridColumnWrap
+ExGrid.Columns.GridColumnWrap.<Clone>$() -> ExGrid.Columns.GridColumnWrap!
+ExGrid.Columns.GridColumnWrap.Equals(ExGrid.Columns.GridColumnWrap? other) -> bool
+ExGrid.Columns.GridColumnWrap.GridColumnWrap(int? maxLines = null) -> void
+ExGrid.Columns.GridColumnWrap.MaxLines.get -> int?
 ExGrid.Components.ExGrid<TRow>.OnRowHeightChanged.get -> Microsoft.AspNetCore.Components.EventCallback<ExGrid.RowHeightChange!>
 ExGrid.Components.ExGrid<TRow>.OnRowHeightChanged.set -> void
 ExGrid.FetchingGridSource<TRow>.RowHeights.get -> ExGrid.RowHeights?
+ExGrid.GridColumn<TRow>.Wrap.get -> ExGrid.Columns.GridColumnWrap?
+ExGrid.GridColumn<TRow>.Wrap.init -> void
 ExGrid.GridPage<TRow>.RowHeights.get -> ExGrid.RowHeights?
 ExGrid.GridPage<TRow>.RowHeights.init -> void
+ExGrid.GridRowFit<TRow>
+ExGrid.GridRowFit<TRow>.HeightOf(TRow row) -> double?
+ExGrid.GridRowFit<TRow>.Terms.get -> ExGrid.GridRowFitTerms!
+ExGrid.GridRowFitColumn
+ExGrid.GridRowFitColumn.Column.get -> string!
+ExGrid.GridRowFitColumn.Column.init -> void
+ExGrid.GridRowFitColumn.Deconstruct(out string! Column, out double RoomPx, out int? MaxLines) -> void
+ExGrid.GridRowFitColumn.Equals(ExGrid.GridRowFitColumn other) -> bool
+ExGrid.GridRowFitColumn.GridRowFitColumn() -> void
+ExGrid.GridRowFitColumn.GridRowFitColumn(string! Column, double RoomPx, int? MaxLines) -> void
+ExGrid.GridRowFitColumn.MaxLines.get -> int?
+ExGrid.GridRowFitColumn.MaxLines.init -> void
+ExGrid.GridRowFitColumn.RoomPx.get -> double
+ExGrid.GridRowFitColumn.RoomPx.init -> void
+ExGrid.GridRowFitTerms
+ExGrid.GridRowFitTerms.Columns.get -> System.Collections.Generic.IReadOnlyList<ExGrid.GridRowFitColumn>!
+ExGrid.GridRowFitTerms.LinePitchPx.get -> double
+ExGrid.GridRowFitTerms.LinesInRow.get -> int
+ExGrid.GridRowFitTerms.RowHeightPx.get -> double
+ExGrid.GridRowFitTerms.TextMetrics.get -> ExGrid.Columns.CellTextMetrics
+ExGrid.InMemoryGridSource<TRow>.OnRowFitChanged(ExGrid.GridRowFit<TRow>? fit) -> void
 ExGrid.InMemoryGridSource<TRow>.RowHeightOf.get -> System.Func<TRow, double?>?
 ExGrid.InMemoryGridSource<TRow>.RowHeightOf.set -> void
 ExGrid.InMemoryGridSource<TRow>.RowHeights.get -> ExGrid.RowHeights?
 ExGrid.InMemoryGridSource<TRow>.RowHeightsChanged() -> void
+ExGrid.IRowFitSource<TRow>
+ExGrid.IRowFitSource<TRow>.OnRowFitChanged(ExGrid.GridRowFit<TRow>? fit) -> void
 ExGrid.IRowHeightsSource
 ExGrid.IRowHeightsSource.RowHeights.get -> ExGrid.RowHeights?
 ExGrid.RowHeightChange
@@ -802,12 +832,20 @@ override ExGrid.Undo.GridStepOutcome.Equals(object? obj) -> bool
 override ExGrid.Undo.GridStepOutcome.GetHashCode() -> int
 override ExGrid.Undo.GridStepOutcome.ToString() -> string!
 override sealed ExGrid.Components.GridRefusal<TRow>.History.Equals(ExGrid.Components.GridRefusal<TRow!>? other) -> bool
+override ExGrid.Columns.GridColumnWrap.Equals(object? obj) -> bool
+override ExGrid.Columns.GridColumnWrap.GetHashCode() -> int
+override ExGrid.Columns.GridColumnWrap.ToString() -> string!
+override ExGrid.GridRowFitColumn.GetHashCode() -> int
 override ExGrid.RowHeightChange.Equals(object? obj) -> bool
 override ExGrid.RowHeightChange.GetHashCode() -> int
 override ExGrid.RowHeightChange.ToString() -> string!
 override ExGrid.RowHeightRun.GetHashCode() -> int
 override ExGrid.RowHeights.Equals(object? obj) -> bool
 override ExGrid.RowHeights.GetHashCode() -> int
+static ExGrid.Columns.GridColumnWrap.operator !=(ExGrid.Columns.GridColumnWrap? left, ExGrid.Columns.GridColumnWrap? right) -> bool
+static ExGrid.Columns.GridColumnWrap.operator ==(ExGrid.Columns.GridColumnWrap? left, ExGrid.Columns.GridColumnWrap? right) -> bool
+static ExGrid.GridRowFitColumn.operator !=(ExGrid.GridRowFitColumn left, ExGrid.GridRowFitColumn right) -> bool
+static ExGrid.GridRowFitColumn.operator ==(ExGrid.GridRowFitColumn left, ExGrid.GridRowFitColumn right) -> bool
 static ExGrid.GridViewStateJson.Read<TRow>(string! json, System.Collections.Generic.IEnumerable<ExGrid.GridColumn<TRow>!>! columns) -> ExGrid.GridViewState!
 ExGrid.Components.ExGrid<TRow>.OnRowToggled.get -> Microsoft.AspNetCore.Components.EventCallback<ExGrid.Rows.RowToggled<TRow!>!>
 ExGrid.Components.ExGrid<TRow>.OnRowToggled.set -> void
@@ -936,6 +974,8 @@ static ExGrid.Undo.GridStepOutcome.Refused(object? row = null, string? column = 
 ~override ExGrid.Undo.GridRestoredRow<TRow>.ToString() -> string
 ~static ExGrid.Components.GridRefusal<TRow>.History.operator !=(ExGrid.Components.GridRefusal<TRow>.History? left, ExGrid.Components.GridRefusal<TRow>.History? right) -> bool
 ~static ExGrid.Components.GridRefusal<TRow>.History.operator ==(ExGrid.Components.GridRefusal<TRow>.History? left, ExGrid.Components.GridRefusal<TRow>.History? right) -> bool
+~override ExGrid.GridRowFitColumn.Equals(object obj) -> bool
+~override ExGrid.GridRowFitColumn.ToString() -> string
 ~override ExGrid.RowHeightRun.Equals(object obj) -> bool
 ~override ExGrid.RowHeightRun.ToString() -> string
 ~static ExGrid.Components.GridRefusal<TRow>.RowToggle.operator !=(ExGrid.Components.GridRefusal<TRow>.RowToggle? left, ExGrid.Components.GridRefusal<TRow>.RowToggle? right) -> bool

@@ -96,6 +96,39 @@
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="Text that wraps">
+        <p>
+            Set <code>Wrap = new()</code> on a text column (<code>wrap: true</code> in script) and its text stands on as many
+            lines as it takes in the column's width, its own line breaks included. Over <code>GridSource.From</code> each
+            row is as tall as its text, at a million rows as at ten. <code>Wrap = new(maxLines: 2)</code>
+            (<code>wrap: { maxLines: 2 }</code>) bounds what a row grows for; a cell with more lines than its row shows ends
+            in an ellipsis, and its whole value is what a screen reader hears, and what is copied and found.
+        </p>
+        <p>
+            English breaks at spaces and hyphens, Japanese and Chinese between characters, with no line starting with a
+            closing mark or ending with an opening one. The grid breaks the lines itself, by the widths of the font it paints
+            in, so the height of a row far below is known without painting it. Only text wraps: a number or a date over two
+            lines would read as two, and is shown whole or as <code>####</code>. A column that wraps declares a width.
+        </p>
+        <p>
+            A height of the row's own, <a href="#rows-of-their-own-height"><code>RowHeightOf</code></a>'s, comes before the
+            one its text asks for. So a row
+            <a href="#a-height-set-by-the-user">a user dragged</a> stays as dragged, and a double click on its edge, which the page
+            answers by dropping the height it kept, fits it to its text again.
+        </p>
+        <p>
+            With <code>GridSource.Fetch</code> the grid does not have every row to count, so rows keep their height, and a
+            wrapped cell shows the lines that holds; a server that wants them taller names the heights with its page. A source of your own is
+            told what to count by through <code>IRowFitSource</code> (<code>setRowFit</code> in script).
+            Counting a million notes takes about a second, once, when they arrive and when the column's width changes.
+        </p>
+        <DocsExample Title="Notes as tall as their text" Builtin="typeof(WrappedNotes)" Mud="typeof(WrappedNotesMud)"
+                     Files="@(["Examples/Grid/DeskNote.cs"])">
+            Drag the right edge of Note, or double-click it: the lines break again and the rows follow. Next step asks its
+            row for two lines at most.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Font size and family">
         <p>
             The Density's type size is 14&nbsp;px, 12&nbsp;px under <code>Excel</code>, in the stylesheet's family or a

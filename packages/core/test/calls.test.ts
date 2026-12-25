@@ -18,6 +18,7 @@ import { editingKeysByMode } from '../src/keys/editing-keys';
 import {
     canonicalKey, clipboardKeys, copiesWithHeaders, declareKeys, headerGroupKeyOf, headerGroupKeys, keysTakenFor, resolveKey, takenOnEveryGrid,
 } from '../src/keys/grid-keys';
+import { lineCount, paintedLines } from '../src/columns/wrapped-text';
 import { decideOverflow, hashesWhenOverflowing } from '../src/columns/overflow-rules';
 import { GridMetrics } from '../src/grid-metrics';
 import { findMatches } from '../src/finding/find';
@@ -267,6 +268,11 @@ const subjects: Readonly<Record<string, Subject>> = {
     ViewportGeometry: {
         create: (args, via) => via === undefined ? new ViewportGeometry(args as never) : noFactory('ViewportGeometry', via),
         statics: ViewportGeometry,
+    },
+    // C#'s WrappedText is a static class that counts and paints nothing.
+    WrappedText: {
+        create: (_, via) => noFactory('WrappedText', via),
+        statics: { count: lineCount, painted: paintedLines },
     },
 };
 

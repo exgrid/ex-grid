@@ -101,7 +101,7 @@ import { clamp } from '../viewport/checks';
 import { ViewportBox } from '../viewport/viewport-box';
 import { PageGeometry } from '../viewport/page-geometry';
 import { GroupSpanIndex } from '../viewport/group-spans';
-import { EvenRows, type RowHeights, type RowPlacement } from '../viewport/row-heights';
+import { EvenRows, rowOffsetsOf, type RowHeights, type RowPlacement } from '../viewport/row-heights';
 import { ViewportGeometry } from '../viewport/viewport-geometry';
 import type { BrowserReports, FontLoadReport, ViewportReport } from './browser-reports';
 import { FontLedger } from './font-ledger';
@@ -116,6 +116,7 @@ import { cellBox, editorAway, keyFieldBox, opensAnEdit } from './cell-editing';
 import {
     boundaryLeftPx, columnsResizedWith, dragThresholdPx, dropBoundaries, grabbedAt, guideLeftPx, nearestBoundary, type ColumnGesture, type GridColumnWidthChange,
 } from './column-gestures';
+import { RowFitting } from './row-fitting';
 import { draggedRowHeightPx, leastRowHeightPx, rowsResizedWith, type GridRowHeightChange, type RowResizeGesture } from './row-gestures';
 import { CopiedRange } from './copied-range';
 import type { GridCommand, GridContextMenuContext } from './grid-command';
@@ -188,7 +189,7 @@ import { isImeKey } from './ime-key';
 // What a Measured Font was read under (ADR-0630 section 2), written on the root of a grid given a font so its cells paint
 // under the same: browser-reports.ts's readFont sets these on what it lays out.
 const measuredTextStyle = 'letter-spacing: normal; word-spacing: normal; font-stretch: normal; font-feature-settings: normal; '
-    + 'font-variation-settings: normal; font-kerning: normal; text-transform: none';
+    + 'font-variation-settings: normal; font-kerning: normal; text-transform: none; text-autospace: no-autospace';
 
 /** A Viewport axis: a number of pixels the Consumer declares, or `'stretch'`, the parent's (ADR-0028). */
 export type ViewportSize = number | 'stretch';
@@ -1359,6 +1360,10 @@ interface PaintedRow<Row> {
     readonly headingStyle: string | undefined;
     /** Whether its Row Heading had a grip to drag its height by (ADR-0871). */
     readonly headingGrip: boolean;
+    /** The wrapped columns' lines it was painted by, and the height it had where it paints a cell of one (ADR-0872): its
+     * text is broken for the room it has. */
+    readonly fitting: RowFitting<Row> | undefined;
+    readonly wrappedAtPx: number | undefined;
     /** The earliest end among the Change Highlights it painted, or none (ADR-0068): the time that paints it again. */
     readonly highlightEnd: number | undefined;
 }
@@ -1522,6 +1527,9 @@ interface Taken<Row> {
     readonly rowToggle: RowToggles<Row> | undefined;
     /** The font the grid was given, resolved (ADR-0630), or none. */
     readonly fontKey: FontKey | undefined;
+    /** What the wrapped columns' text is broken by where the grid was given no font (ADR-0872): the font it paints in,
+     * measured, and its widths. */
+    readonly lineFont: { readonly key: FontKey; readonly metrics: CellTextMetrics } | undefined;
     readonly onFontProblem: ((problem: FontProblem) => void) | undefined;
     readonly culture: GridCulture;
     readonly temporal: TemporalLike | undefined;
@@ -1751,6 +1759,9 @@ interface RowPaint<Row> {
      * and the earliest end among the marks its cells painted, gathered as they are. */
     readonly now: number | undefined;
     highlightEnd: number | undefined;
+    /** Its height, and whether a cell of it is of a wrapped column, noted as it is painted (ADR-0872). */
+    readonly heightPx: number;
+    wraps: boolean;
 }
 
 /** A reveal's repaint under way (ADR-0012, 2026-10-08): where the reveal left the scroller, and what stops
@@ -2872,6 +2883,11 @@ export class GridView<Row> {
     #filterFieldOwed: string | undefined;
     #barRead: BarReading<Row> | undefined;
     readonly #appearances = new RowAppearances<Row>();
+    // The wrapped columns' lines (ADR-0872), the source last told of them, and the heights in force where the rows it
+    // fitted stand past what a grid can scroll.
+    #rowFitting: RowFitting<Row> | undefined;
+    #rowFitToldTo: GridSource<Row> | undefined;
+    #cappedHeights: { readonly named: RowHeights; readonly fitting: RowFitting<Row>; readonly total: number; readonly bandPx: number; readonly heights: RowHeights } | undefined;
     #appearanceStyle: OwnStyleSheet | undefined;
     #appearanceVersion = -1;
     #headerClickSelects = false;
@@ -3640,6 +3656,7 @@ export class GridView<Row> {
         this.#stopVisualViewport = undefined;
         this.#visualViewport = undefined;
         this.#unsubscribe?.();
+        this.#letGoOfRowFit();
         this.#rowMarks.destroy();
         this.#summary.destroy();
         this.#errorCount.destroy();
@@ -3746,6 +3763,12 @@ export class GridView<Row> {
                     asText.estimatePx('')));
             });
         }
+        // A line is broken by each letter's own width, which the recorded widths of a preset do not hold for text: a grid
+        // whose columns wrap has the font it paints in measured as one given a `font` does, for its lines alone (ADR-0872).
+        const lineKey = fontKey === undefined && cellMetrics === undefined && columns.some(({ wrap }) => wrap !== undefined)
+            ? gridFontKey({}, density, defaults) : undefined;
+        const lineFont = lineKey === undefined ? undefined
+            : { key: lineKey, metrics: this.#measuredFont(lineKey).cellMetrics(metrics.cellPaddingXPx).withFullWidthAtLeast(metrics.fontSizePx) };
         const width = sizeOf(options.viewportWidth, defaultViewportWidthPx, 'viewportWidth');
         const height = sizeOf(options.viewportHeight, defaultViewportHeightPx, 'viewportHeight');
         if (!Number.isSafeInteger(pinnedColumnCount) || pinnedColumnCount < 0) {
@@ -4072,7 +4095,7 @@ export class GridView<Row> {
             contextCommands: options.contextCommands, commandLabel: options.commandLabel, ariaLabel: options.ariaLabel, hideCopyWithHeaders: options.hideCopyWithHeaders === true,
             chrome: checkedChrome<Row>(options.chrome), hideColumnMenu: options.hideColumnMenu === true, headerDisplay, onColumnHidden: options.onColumnHidden,
             onPinnedCountChanged: options.onPinnedCountChanged, onPinnedTrailingCountChanged: options.onPinnedTrailingCountChanged, onParentWithoutHeight: options.onParentWithoutHeight, onHeaderGroupToggled: options.onHeaderGroupToggled, rowToggle, culture, temporal,
-            fontKey, onFontProblem: options.onFontProblem,
+            fontKey, lineFont, onFontProblem: options.onFontProblem,
             onReplace: options.onReplace, findMatch: options.findMatch, findError: options.findError, countErrors: options.countErrors, findsHeaders: options.findsHeaders !== false,
             cellPaint: CellPaint.take(options, this.#cellPaint), headerClickSelects: headerClickSelects === true, formulaBar, grouping, showSearchBox: showSearchBox === true, hideFullText: hideFullText === true, showEmptyMessage: showEmptyMessage === true, showFilterBuilder: showFilterBuilder === true, columnPanel: columnPanelDeclaration(options, columns.map(({ column: { name } }) => name)), showFilterRow: filterPx > 0,
             rowHeadings: options.rowHeadings, rowHeadingGaps: options.rowHeadingGaps, rowNumber: options.rowNumber, rowHeadingWidth: options.rowHeadingWidth, hideHeader: hideHeader === true,
@@ -4221,6 +4244,7 @@ export class GridView<Row> {
             // position may now name another row (ADR-0011), whatever version the new source counts from.
             const shown = this.#unsubscribe === undefined ? undefined : this.#sequence();
             this.#unsubscribe?.();
+            this.#letGoOfRowFit();
             this.#source = source;
             this.#unsubscribe = source.subscribe(this.#onSource);
             const { window, windowStart } = this.#state;
@@ -4403,7 +4427,7 @@ export class GridView<Row> {
         this.#onParentWithoutHeight = taken.onParentWithoutHeight;
         this.#onHeaderGroupToggled = taken.onHeaderGroupToggled;
         this.#onFontProblem = taken.onFontProblem;
-        this.#watchFonts(taken.fontKey);
+        this.#watchFonts(taken.fontKey ?? taken.lineFont?.key);
         // A toggle or a move no longer heard remembers no Focus for an answer that will not come.
         const kept = this.#toggleFocus;
         if (kept !== undefined && ('moved' in kept.toggle ? taken.onColumnOrderChanged : taken.onHeaderGroupToggled) === undefined) {
@@ -4464,6 +4488,52 @@ export class GridView<Row> {
         const columnPanel = this.#standingColumnPanel;
         if (columnPanel !== undefined && columnPanel.on !== this.#columnPanelSubject()) this.#closePopover(true);
         this.#renewPeriods();
+        this.#fitRows(source, taken);
+    }
+
+    // The wrapped columns laid out by what was just taken, and the source told how tall their rows stand (ADR-0872). Only
+    // where something it answers by moved: a source asks every row again for a new fit.
+    #fitRows(source: GridSource<Row>, taken: Taken<Row>): void {
+        const toggles = this.#rowToggle;
+        const fitting = RowFitting.of({
+            rowHeightPx: taken.metrics.rowHeightPx, fontSizePx: taken.metrics.fontSizePx,
+            metrics: taken.lineFont?.metrics ?? taken.metrics.cellMetrics,
+            columns: this.#columns.map((resolved, c) => ({ resolved, widthPx: resolved.spec.resolveWidthPx(itemAt(this.#autoWidths, c)) })),
+            toggle: toggles === undefined ? undefined
+                : { column: toggles.column, levelPx: this.#metrics.headerGroupToggleWidthPx, depthOf: row => depthOf(toggles, row), from: toggles.depth },
+            cellPaint: this.#cellPaint, buttonPx: this.#metrics.menuButtonBandPx, iconPx: this.#metrics.cellIconRoomPx,
+        }, this.#rowFitting);
+        if (fitting === this.#rowFitting && (fitting === undefined || this.#rowFitToldTo === source)) return;
+        this.#rowFitting = fitting;
+        this.#rowFitToldTo = source;
+        source.setRowFit?.(fitting);
+    }
+
+    // A source let go fits its rows to nothing: it may outlive the grid, or be shown by one whose columns do not wrap.
+    #letGoOfRowFit(): void {
+        const told = this.#rowFitToldTo;
+        this.#rowFitToldTo = undefined;
+        if (this.#rowFitting !== undefined) told?.setRowFit?.(undefined);
+    }
+
+    // The heights the source names, kept to what a grid can scroll where they were counted from its text (ADR-0872): a
+    // column dragged narrow over a very long result asks for more, and its rows then all stop at the lines there is room
+    // for, each saying it is cut, rather than the grid refusing to be drawn. Heights nobody counted are refused as they
+    // are (ADR-0870).
+    #rowHeightsNow(): RowHeights | undefined {
+        const named = this.#state.rowHeights;
+        const fitting = this.#rowFitting;
+        const total = this.#totalRows;
+        if (named === undefined || fitting === undefined || total === 0 || this.#pageSize !== undefined) return named;
+        const bandPx = this.#bandHeightPx;
+        const held = this.#cappedHeights;
+        if (held?.named === named && held.fitting === fitting && held.total === total && held.bandPx === bandPx) return held.heights;
+        const { rowHeightPx } = this.#metrics;
+        const roomPx = ViewportGeometry.maxVariedHeightPx - bandPx;
+        const offsets = rowOffsetsOf(named, 0, total, rowHeightPx);
+        const heights = offsets === undefined || offsets.contentHeightPx <= roomPx ? named : named.atMost(fitting.heightPxWithin(roomPx / total));
+        this.#cappedHeights = { named, fitting, total, bandPx, heights };
+        return heights;
     }
 
     // The order the grid's own gestures are judged under: the source's Row Sequence Version, carried past every
@@ -4768,12 +4838,12 @@ export class GridView<Row> {
             trailingPinnedCount: this.#pinnedRows.trailing,
             // Under a pager nothing is held, as no row is pinned there (ADR-0600 section 9, ADR-0711).
             groupSpans: size === undefined ? this.#groupSpansNow() : undefined,
-            rowHeights: this.#state.rowHeights,
+            rowHeights: this.#rowHeightsNow(),
         };
         const geometry = size === undefined ? new ViewportGeometry(rows) : new PageGeometry(firstRow, rows);
         const top = this.#topRowOwed === undefined ? this.#topKeptUnderHeights(firstRow) : { row: this.#topRowOwed, intoPx: 0 };
         this.#geometry = geometry;
-        this.#geometryHeights = this.#state.rowHeights;
+        this.#geometryHeights = rows.rowHeights;
         this.#topRowOwed = undefined;
         if (top !== undefined && top.row >= firstRow && top.row < firstRow + rows.totalRowCount) {
             const offset = Math.min(Math.max(geometry.scrollTopAt(geometry.offsetPxOf(top.row) + Math.min(top.intoPx, geometry.heightPxOf(top.row))), 0), geometry.maxScrollTopPx);
@@ -4800,7 +4870,7 @@ export class GridView<Row> {
     // (ADR-0028). None at the top of the result, where nothing is above.
     #topKeptUnderHeights(firstRow: number): { readonly row: number; readonly intoPx: number } | undefined {
         const was = this.#geometry;
-        const now = this.#state.rowHeights;
+        const now = this.#rowHeightsNow();
         if (was === undefined || now === this.#geometryHeights || this.#scrollTopPx <= 0) return undefined;
         if (now !== undefined && this.#geometryHeights?.equals(now) === true) return undefined;
         // Another page is another set of rows, shown from where the turn put it (ADR-0015).
@@ -6687,7 +6757,11 @@ export class GridView<Row> {
         }
         const row = this.#placeholderMode && this.#bandOf(target.row) === undefined ? undefined : this.#rowAt(target.row)?.row;
         const column = this.#columns[target.column];
-        if (row === undefined || column === undefined || !column.paintsValue || column.editor?.kind === 'checkbox') return undefined;
+        const geometry = this.#geometry;
+        if (row === undefined || column === undefined || geometry === undefined || !column.paintsValue || column.editor?.kind === 'checkbox') return undefined;
+        // A wrapped cell is cut where its text has more lines than its row has room for (ADR-0872).
+        const lines = this.#rowFitting?.linesOf(row, column.column.name, geometry.heightPxOf(target.row));
+        if (lines !== undefined) return lines.cut ? textFor(column.column, column.column.value(row)) : undefined;
         const { text, painted, decision, metrics, widthPx } = this.#fitOf(row, target.column, [...this.#painted.values()].find(({ index }) => index === target.row)?.appearance);
         return text !== '' && (decision.isHashed || metrics.estimatePx(painted) > widthPx) ? text : undefined;
     }
@@ -14570,12 +14644,13 @@ export class GridView<Row> {
     };
 
     #fittedPx(index: number): number {
-        const { column, spec } = itemAt(this.#columns, index);
+        const { column, spec, wrap } = itemAt(this.#columns, index);
         const metrics = this.#metrics.cellMetrics.for(column.type);
         // The header as it stands, its funnel's box included where it takes one for a Filter (ADR-0502).
         let required = this.#headerNeedPx(index);
+        const fitting = wrap === undefined ? undefined : this.#rowFitting;
         for (const row of this.#state.window) {
-            required = Math.max(required, metrics.estimatePx(textFor(column, column.value(row))) + this.#toggleRoomPx(column.name, row)
+            required = Math.max(required, (fitting?.widthPxFor(row, column.name) ?? metrics.estimatePx(textFor(column, column.value(row)))) + this.#toggleRoomPx(column.name, row)
                 + this.#cellButtonRoomPx(row, itemAt(this.#columns, index)) + this.#cellIconRoomPx(row, column));
         }
         return spec.sizeToFit(required).fixedPx;
@@ -15481,7 +15556,7 @@ export class GridView<Row> {
         const button = this.#buttonBesideFocus();
         return {
             selection: this.#held.selection, copied: this.#copied, start: visible?.start, count: visible?.count, styles: this.#styles,
-            rowHeightPx: this.#metrics.rowHeightPx, rowHeights: this.#state.rowHeights, scrollLeftPx: this.#scrollLeftPx, firstOpenRow, underHeader,
+            rowHeightPx: this.#metrics.rowHeightPx, rowHeights: this.#rowHeightsNow(), scrollLeftPx: this.#scrollLeftPx, firstOpenRow, underHeader,
             handleRange: handle?.range, handleCorner: handle?.corner, handleSizePx: this.#metrics.fillHandleSizePx,
             readableTopPx: readable?.topPx, readableLeftPx: readable?.leftPx, fillOutline: this.#handleOutline ?? this.#touchFill?.outline,
             // The Selection Handle's presentation, and an edit that takes it away (ADR-0700).
@@ -15828,6 +15903,9 @@ export class GridView<Row> {
             + `--ex-resize-grip-width: ${metrics.resizeGripWidthPx}px; --ex-column-guide-width: ${metrics.columnGuideWidthPx}px; `
             + `--ex-header-group-toggle-width: ${metrics.headerGroupToggleWidthPx}px; `
             + `--ex-cell-icon-size: ${metrics.cellIconSizePx}px; --ex-cell-icon-room: ${metrics.cellIconRoomPx}px`
+            // A wrapped column's lines stand this far apart, and are painted as the font was read (ADR-0872, ADR-0630).
+            + (this.#rowFitting === undefined ? '' : `; --ex-line-pitch: ${this.#rowFitting.linePitchPx}px`)
+            + (this.#rowFitting === undefined || metrics.fontFamily !== undefined ? '' : `; ${measuredTextStyle}`)
             + stretchRootStyle(this.#width, this.#height)
             // The room at the root's top the bands stand in: the scroller starts below it (ADR-0051).
             + (this.#barPx === 0 ? '' : `; padding-top: ${this.#barPx}px; box-sizing: border-box`)
@@ -16930,6 +17008,7 @@ export class GridView<Row> {
                     && was.columns === this.#columns && was.placeholder === this.#placeholderMode && sameRange(was.scrollable, scrollable)
                     && paint.paintsRowsAs(was.paint) && was.appearance === appearance && was.chosen === chosen && was.marked === marked && was.open === open
                     && was.toggleColumn === toggle?.column && was.toggleName === toggleName && was.depth === depth
+                    && was.fitting === this.#rowFitting && (was.wrappedAtPx === undefined || was.wrappedAtPx === heightPx)
                     && (was.highlightEnd === undefined || (now !== undefined && now < was.highlightEnd))) {
                     // A row whose height alone changed is made taller or shorter as it stands: no cell of it paints again
                     // (ADR-0870, ADR-0003).
@@ -16954,7 +17033,7 @@ export class GridView<Row> {
                     }
                 }
                 const kind = this.#rowKind === undefined ? 'detail' : this.#rowKind(row);
-                const rowPaint: RowPaint<Row> = { key, chosen: chosenHere, marked, open, toggleName, depth, used, slots: [], appearance, kind, heading, headingGap, now, highlightEnd: undefined };
+                const rowPaint: RowPaint<Row> = { key, chosen: chosenHere, marked, open, toggleName, depth, used, slots: [], appearance, kind, heading, headingGap, now, highlightEnd: undefined, heightPx, wraps: false };
                 const { element, matched } = this.#rowElement(row, index, scrollable, marks, current, rowPaint, stripe);
                 this.#sizeRow(element, heightPx);
                 ended(rowPaint.highlightEnd);
@@ -16963,7 +17042,8 @@ export class GridView<Row> {
                 next.set(key, {
                     element, row, index, styles: this.#styles, columns: this.#columns, placeholder: this.#placeholderMode, scrollable,
                     marks, current, matched, paint, appearance, chosen, slots: rowPaint.slots, marked, open, depth, toggleColumn: toggle?.column, toggleName, rowKind: this.#rowKind, stripe,
-                    heading, headingGap, headingStyle, headingGrip, highlightEnd: rowPaint.highlightEnd,
+                    heading, headingGap, headingStyle, headingGrip, fitting: this.#rowFitting, wrappedAtPx: rowPaint.wraps ? heightPx : undefined,
+                    highlightEnd: rowPaint.highlightEnd,
                 });
                 into.push(element);
                 headingState(index, into);
@@ -17702,8 +17782,17 @@ export class GridView<Row> {
         cell.setAttribute('role', 'gridcell');
         cell.setAttribute('id', `${this.#ids}r${index}c${c}`);
         cell.setAttribute('aria-colindex', String(c + 1));
+        // A wrapped cell paints the lines its row has room for, broken by the arithmetic its row was fitted by (ADR-0872). A text
+        // that fills its cell from edge to edge is one line (ADR-0830).
+        if (this.#rowFitting?.wraps(column.name) === true) paint.wraps = true;
+        const wrapped = this.#rowFitting?.linesOf(row, column.name, paint.heightPx);
+        const shown = wrapped === undefined ? decision.displayText : wrapped.lines.join('\n');
         // The accessible name is the value wherever what is painted is not (ADR-0016, ADR-0033).
-        if (decision.isHashed || decision.displayText !== text || filled !== undefined) cell.setAttribute('aria-label', text);
+        if (decision.isHashed || shown !== text || filled !== undefined) cell.setAttribute('aria-label', text);
+        if (wrapped !== undefined) {
+            cell.classList.add('ex-wrapped');
+            cell.style.setProperty('--ex-lines-top', `${String(wrapped.topPx)}px`);
+        }
         if (decision.isHashed) {
             const hashes = this.#root.ownerDocument.createElement('span');
             hashes.className = 'ex-hashes';
@@ -17712,7 +17801,7 @@ export class GridView<Row> {
         } else if (filled !== undefined) {
             cell.append(this.#filledText(filled, metrics.contentWidthPx(widthPx), metrics));
         } else {
-            cell.textContent = decision.displayText;
+            cell.textContent = shown;
         }
         const { editor } = itemAt(this.#columns, c);
         if (editor?.kind === 'checkbox' && paint.kind === 'detail' && (value === null || value === undefined || typeof value === 'boolean')) {

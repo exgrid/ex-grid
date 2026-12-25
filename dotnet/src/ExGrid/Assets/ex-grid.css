@@ -254,6 +254,12 @@
 .ex-filled-text { flex: none; }
 /* Its first line alone: the browser breaks the run where no further whole character fits, so none is cut. */
 .ex-filled-run { flex: 1 1 0; min-width: 0; max-height: 1lh; overflow: hidden; line-break: anywhere; text-align: right; white-space: normal; }
+/* A wrapped cell (ADR-0872): its lines are broken by the core, a line break between each and the next, so none is
+   broken again here and none is wider than the cell. Its pitch is a Geometry Token, and how far down the first line
+   starts is written on the cell: level with the text beside it. A text with more lines than its row has room for runs
+   its last one on, where the ellipsis cuts it. */
+.ex-cell.ex-wrapped { white-space: pre; line-height: var(--ex-line-pitch); padding-top: var(--ex-lines-top); }
+.ex-wrapped > .ex-row-toggle { margin-top: calc(-1 * var(--ex-lines-top)); }
 /* The header is the delegated click target the way .ex-viewport is for the rows: its
    cells and gap spacer are transparent to the mouse, so the sort click's offsets are
    measured from the header's own left edge and the column is read from the geometry
@@ -428,7 +434,8 @@
 .ex-cell.ex-cell-icon-cell { padding-left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-cell-icon-room, 20px)); }
 .ex-cell.ex-cell-icon-cell.ex-row-toggle-cell { padding-left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-header-group-toggle-width, 20px) + var(--ex-cell-icon-room, 20px)); }
 .ex-cell-icon { width: var(--ex-cell-icon-size, 16px); height: var(--ex-cell-icon-size, 16px); pointer-events: none; }
-.ex-cell-icon-cell > .ex-cell-icon { position: absolute; top: 50%; left: var(--ex-cell-padding-x, 8px); transform: translateY(-50%); }
+/* On the row's first line, where the text beside it is, however tall the row (ADR-0870). */
+.ex-cell-icon-cell > .ex-cell-icon { position: absolute; top: calc(var(--ex-row-height) / 2); left: var(--ex-cell-padding-x, 8px); transform: translateY(-50%); }
 .ex-cell-icon-cell.ex-row-toggle-cell > .ex-cell-icon { left: calc(var(--ex-cell-padding-x, 8px) + var(--ex-header-group-toggle-width, 20px)); }
 .ex-cell-icon-alone { text-align: left; }
 /* On the text's line, its middle where the text's middle is, and no taller to the line than nothing. */

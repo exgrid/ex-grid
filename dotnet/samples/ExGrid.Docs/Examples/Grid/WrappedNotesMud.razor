@@ -1,0 +1,39 @@
+@using ExGrid.Columns
+
+@* Notes on trades, wrapped in their column, each row as tall as its text (ADR-0872). The source counts the lines of every row,
+   painted or not, from the widths of the font the grid paints in. *@
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExGrid TRow="DeskNote" Source="_source" Columns="_columns" Chrome="_chrome" OnColumnWidthChanged="Widen" ViewportHeight="420"
+            ViewportWidth="ViewportSize.Stretch" />
+</MudExGridPaper>
+
+@code {
+    private static readonly MudGridChrome _chrome = new();
+
+    // Every row is in hand, so the source knows how tall each one's text makes it.
+    private readonly InMemoryGridSource<DeskNote> _source = GridSource.From(DeskNote.Sample(3_000));
+
+    // The columns' widths, which the page keeps: a column that wraps declares one.
+    private readonly Dictionary<string, double> _widths = new() { ["Id"] = 64, ["Desk"] = 84, ["Author"] = 92, ["Text"] = 340, ["Next"] = 190 };
+    private GridColumn<DeskNote>[] _columns = [];
+
+    protected override void OnInitialized() => _columns = Columns();
+
+    // The width the user dragged a column to, or double-clicked its edge for.
+    private void Widen(ColumnWidthChange change)
+    {
+        _widths[change.Column] = change.WidthPx;
+        _columns = Columns();
+    }
+
+    private GridColumn<DeskNote>[] Columns() =>
+    [
+        new("Id", ColumnType.Number, n => n.Id, width: Width("Id")),
+        new("Desk", ColumnType.Text, n => n.Desk, width: Width("Desk")),
+        new("Author", ColumnType.Text, n => n.Author, width: Width("Author")),
+        new("Text", ColumnType.Text, n => n.Text, header: "Note", width: Width("Text")) { Wrap = new() },
+        new("Next", ColumnType.Text, n => n.Next, header: "Next step", width: Width("Next")) { Wrap = new(maxLines: 2) },
+    ];
+
+    private ColumnWidthSpec Width(string column) => new(ColumnWidth.Fixed(_widths[column]));
+}

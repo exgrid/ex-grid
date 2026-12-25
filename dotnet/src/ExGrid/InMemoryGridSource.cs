@@ -31,7 +31,7 @@ namespace ExGrid;
 /// test, they are replaced on the thread that applies them. The grid's own calls (a sort, a filter,
 /// <see cref="ReplaceRow"/>, <see cref="PublishGathered"/>) arrive on that context.</para>
 /// </summary>
-public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSource<TRow>, IGroupSpansSource<TRow>, IRestoringSource<TRow>, IRowHeightsSource, IBindsToOneCircuit
+public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSource<TRow>, IGroupSpansSource<TRow>, IRestoringSource<TRow>, IRowFitSource<TRow>, IBindsToOneCircuit
 {
     CircuitBinding IBindsToOneCircuit.Binding { get; } = new();
 
@@ -317,8 +317,9 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
     private IReadOnlyList<TRow>? _heightsOf;
 
     /// <summary>
-    /// The height of a row that is not the grid's row height, in CSS pixels, and null for one that is (ADR-0870); null, as
-    /// it is unless set, where every row stands at the grid's. Asked of every row of the result each time the result
+    /// The height of a row that is not the grid's row height, in CSS pixels, and null for one that is (ADR-0870), which
+    /// where a column wraps is the height its text takes (ADR-0872); null, as it is unless set, where no row has one of its
+    /// own. Asked of every row of the result each time the result
     /// changes, the group, subtotal and trailing rows among them, so the grid knows where each row stands without painting
     /// it. Heights kept beside the rows, one the user dragged, say, are asked again by <see cref="RowHeightsChanged"/>.
     /// Setting it asks every row, and raises <see cref="StateChanged"/>.
@@ -332,29 +333,83 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
                 return;
             _rowHeightOf = value;
             _heightsOf = null;
-            if (value is null)
-                _rowHeights = null;
             StateChanged?.Invoke();
         }
     }
 
-    /// <summary>The heights <see cref="RowHeightOf"/> answers for the rows of the result (ADR-0870), or null where it is not
-    /// set. The same instance while no height has changed.</summary>
+    /// <summary>The heights of the rows of the result (ADR-0870): what <see cref="RowHeightOf"/> answers, and for a row it
+    /// answers nothing for, what the text of its wrapped cells takes (ADR-0872); null where neither is asked. The same
+    /// instance while no height has changed.</summary>
     public RowHeights? RowHeights
     {
         get
         {
-            if (_rowHeightOf is not { } heightOf)
+            var (own, fitted) = (_rowHeightOf, _fitted);
+            if (own is null && fitted is null)
                 return null;
             var window = Window;
             if (!ReferenceEquals(_heightsOf, window))
             {
-                var heights = global::ExGrid.RowHeights.OfRows(window.Count, at => heightOf(window[at]));
+                fitted?.LetGo(BaseCount(), BaseRows, window);
+                var heights = global::ExGrid.RowHeights.OfRows(window.Count, at => own?.Invoke(window[at]) ?? fitted?.HeightOf(window[at]));
                 if (!heights.Equals(_rowHeights))
                     _rowHeights = heights;
                 _heightsOf = window;
             }
             return _rowHeights;
+        }
+    }
+
+    // What the grid's wrapped columns ask of each row, and what was counted (ADR-0872); null where none wraps.
+    private FittedHeights? _fitted;
+
+    /// <summary>Every row is in hand, so each is as tall as the text of its wrapped cells takes (ADR-0872), unless
+    /// <see cref="RowHeightOf"/> answers a height of its own for it. A row's text is counted once, and again when the row, a
+    /// wrapped column or its width changes.</summary>
+    /// <param name="fit">What a row's height is counted by, or null for nothing.</param>
+    public void OnRowFitChanged(GridRowFit<TRow>? fit)
+    {
+        if (ReferenceEquals(fit, _fitted?.Fit))
+            return;
+        var before = RowHeights;
+        _fitted = fit is null ? null : new FittedHeights(fit);
+        _heightsOf = null;
+        if (!ReferenceEquals(before, RowHeights))
+            StateChanged?.Invoke();
+    }
+
+    // The height each row's text takes, counted once for each row: a row that changed is another instance (ADR-0003), and
+    // one that is a value is counted each time. The rows a Filter hides are kept, since it may show them again.
+    private sealed class FittedHeights(GridRowFit<TRow> fit)
+    {
+        private const int LeastKept = 4096;
+
+        private Dictionary<object, double?> _heights = new(ReferenceEqualityComparer.Instance);
+
+        internal GridRowFit<TRow> Fit => fit;
+
+        // Lets go the rows no longer in hand, as soon as they are as many as the rows that are: a live source's old versions, and
+        // the group rows of arrangements before.
+        internal void LetGo(int inHandCount, Func<IReadOnlyList<TRow>> inHand, IReadOnlyList<TRow> window)
+        {
+            if (_heights.Count <= Math.Max(LeastKept, 2 * ((long)inHandCount + window.Count)))
+                return;
+            var held = new Dictionary<object, double?>(inHandCount, ReferenceEqualityComparer.Instance);
+            foreach (var row in inHand().Concat(window))
+            {
+                if (row is not null && _heights.TryGetValue(row, out var height))
+                    held.TryAdd(row, height);
+            }
+            _heights = held;
+        }
+
+        internal double? HeightOf(TRow row)
+        {
+            if (typeof(TRow).IsValueType || row is null)
+                return fit.HeightOf(row);
+            if (!_heights.TryGetValue(row, out var height))
+                _heights.Add(row, height = fit.HeightOf(row));
+            return height;
         }
     }
 
@@ -1530,6 +1585,15 @@ public sealed class InMemoryGridSource<TRow> : IGridSource<TRow>, IPinnedRowsSou
             return _rows;
         lock (_gate)
             return _keyed.Snapshot().Rows;
+    }
+
+    /// <summary>How many rows the base holds.</summary>
+    private int BaseCount()
+    {
+        if (_keyed is null)
+            return _rows.Length;
+        lock (_gate)
+            return _keyed.Count;
     }
 
     private void Commit(

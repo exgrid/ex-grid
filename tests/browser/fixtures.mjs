@@ -1638,6 +1638,25 @@ export const dataRowCount = (grid) => grid.evaluate((root) => {
 // (headerRowsOf): its aria-rowindex counts the header's rows first (ADR-0033).
 export const rowAt = (grid, row, headerRows) => grid.locator(`.ex-row[aria-rowindex="${row + 1 + headerRows}"]`);
 
+/**
+ * Scrolls a grid (its `.ex-grid` root) to a share of its way down, from 0 to 1, and returns once the rows the grid
+ * painted fill what is in view. `settled` alone does not say so: it answers for the inputs of the key gate, and the
+ * browser tells a scroll in its next frame, so until then the grid is settled at the place it left.
+ */
+export async function scrollToShare(grid, share) {
+    await grid.locator(':scope > .ex-scroller').evaluate((scroller, to) => {
+        scroller.scrollTop = to * (scroller.scrollHeight - scroller.clientHeight);
+    }, share);
+    await expect.poll(() => grid.evaluate((root) => {
+        const scroller = root.querySelector(':scope > .ex-scroller');
+        const top = scroller.querySelector('.ex-header').getBoundingClientRect().bottom;
+        const bottom = scroller.getBoundingClientRect().top + scroller.clientHeight;
+        const boxes = [...root.querySelectorAll('.ex-row')].map((row) => row.getBoundingClientRect());
+        return boxes.some((box) => box.top <= top + 1) && boxes.some((box) => box.bottom >= bottom - 1);
+    }), { message: `the grid never painted the rows at ${share} of its way down`, timeout: 10_000 }).toBe(true);
+    await settled(grid);
+}
+
 // Scrolls a grid (its `.ex-grid` root) so that `row`, 0-based among the rows its scrollbar spans,
 // is the top row of the readable area — through ADR-0053's mapping, never as row × row height.
 // Above the Layout Ceiling the spacer is compressed and a scroll offset s shows the content offset

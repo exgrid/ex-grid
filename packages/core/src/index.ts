@@ -76,7 +76,7 @@ export type { CommitRefusalReason, EditDiscardReason, EditVerdict, GridEditInten
 export { GridRuleset, type Breach, type BreachCell, type GridErrorCount, type GridErrorCountRequest, type GridErrorStepRequest, type RuleViolation } from './cells/grid-ruleset';
 export { actionColumn, markColumn } from './dom/grid-column';
 export type {
-    ActionColumnOptions, AutoColumnWidth, FixedColumnWidth, GridAction, GridActionEvent, GridCellButtonPress, GridRowToggled, GridColumn, GridColumnWidth, GridTemplate, GridTemplateCell, HeadingGap,
+    ActionColumnOptions, AutoColumnWidth, FixedColumnWidth, GridAction, GridActionEvent, GridCellButtonPress, GridRowToggled, GridColumn, GridColumnWidth, GridColumnWrap, GridTemplate, GridTemplateCell, HeadingGap,
 } from './dom/grid-column';
 export type { FilterUi } from './dom/filter-panel';
 export type { TemporalLike } from './chrome/operand-reading';
@@ -118,6 +118,7 @@ export type { MarkRefusalReason, RowMarkHeaderState, RowMarks } from './rows/row
 export { RowHeights } from './viewport/row-heights';
 export type { RowHeightRun } from './viewport/row-heights';
 export type { RowRange } from './viewport/row-range';
+export type { GridRowFit, GridRowFitColumn, GridRowFitTerms } from './source/row-fit';
 export type { RowKeyOf } from './source/row-key';
 export { searchWords, type GridFilter, type GridSearch } from './query/filter';
 export type { SortSpec } from './query/sort';
