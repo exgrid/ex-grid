@@ -75,7 +75,8 @@ stays a run by hand.
 
 **A tree a run has judged green is not judged again** (ADR-0920). The run leaves an artifact named for its git
 tree, kept for three days; the merge queue's group, `main`'s push and a pull request's push that build that very
-tree skip every job and name the run that judged it.
+tree skip every job and name the run that judged it. **A stack of pull requests is judged once, at its top**, whose
+tree holds those under it (section 8): their runs judge nothing and name the one that does.
 
 CI does not start the hosts with `dotnet run`. One job publishes the WebAssembly DemoHost, the
 Server host and the demo API server with `dotnet publish -c Release`, once, and every runner

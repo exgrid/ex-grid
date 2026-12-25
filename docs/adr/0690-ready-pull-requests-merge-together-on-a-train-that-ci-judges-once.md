@@ -140,6 +140,8 @@ CI once, and merged with a merge commit.
   `main` into it, gets it green again, and queues it again. A conflict that is a decision is still the user's.
 - **A stack** goes in from the bottom: a pull request is queued once its base is `main`, after the one below it
   merged and it was retargeted.
+  *(Since 2026-12-24 a stack made with GitHub's stacked pull requests is queued as a whole, from its top, and merges in
+  one go. ADR-0920 section 8 judges it once.)*
 - **What does not change** (section 2): a release cut is queued alone, and nothing else is queued from the
   cut's merge until its tag, so the commit the sign-off names is the cut's own.
 - **`tools/scripts/train.sh` is removed**, with `browser-repeat`'s exception for `claude/train-` branches.

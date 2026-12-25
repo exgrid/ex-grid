@@ -49,7 +49,7 @@
     "build": "npm run build -w packages && npm run build -w starters/create",
     "api": "npm run api -w packages",
     "lint": "node tools/lint/check.mjs",
-    "test": "npm run test -w packages && npm run test -w starters/create",
+    "test": "npm run test -w packages && npm run test -w starters/create && node --test tools/scripts/judged-by.test.mjs",
     "coverage": "vitest run --config tools/coverage/vitest.config.mjs --coverage --testTimeout=30000",
     "typecheck": "npm run typecheck -w packages && npm run typecheck -w starters/create && npm run typecheck -w samples/ExBoard.Chat"
   },
