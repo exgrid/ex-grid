@@ -26,9 +26,15 @@ public class PivotWordsTests
         => PivotEngine.Compute([new Obs("A", 1)], ObsFields, new PivotLayout { Values = values }, options).ValueCaptions;
 
     [Fact] // ADR-0060's note of 2026-10-14, observed (R3 (a) and (d)): only five of the English (UK) edition's words differ, and each takes the arguments the English one takes
-    public void ADR0060_The_English_UK_edition_differs_in_five_words_of_the_same_arguments()
+    public void ADR0060_The_English_UK_edition_differs_in_its_spelling_and_Excels_five_words_of_the_same_arguments()
     {
-        Assert.Equal(["aggregation-max", "aggregation-min", "caption-max", "caption-min", "summarize-by"],
+        Assert.Equal(
+            [
+                "aggregation-max", "aggregation-min", "caption-max", "caption-min",
+                "rule-bar-colour", "rule-bar-negative", "rule-colour", "rule-fill", "rule-font-colour",
+                "rule-icons-3Arrows", "rule-icons-3ArrowsGray", "rule-icons-4Arrows", "rule-icons-4ArrowsGray", "rule-icons-5Arrows", "rule-icons-5ArrowsGray", "rule-kind-colourScale", "rule-refused-look",
+                "rule-scale-2", "rule-scale-3", "rule-scale-points", "summarize-by",
+            ],
             PivotWords.Ids.Where(id => PivotWords.EnglishUnitedKingdomFor(id) is not null).Order(StringComparer.Ordinal));
         Assert.All(PivotWords.Ids.Where(id => PivotWords.EnglishUnitedKingdomFor(id) is not null), id =>
             Assert.Equal(Holes(PivotWords.EnglishFor(id)!), Holes(PivotWords.EnglishUnitedKingdomFor(id)!)));

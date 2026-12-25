@@ -30,6 +30,7 @@ export type { BorderStyle, CellAppearance, CellBorder, CellTextMeasure, EdgeBord
 export type { CellBar, CellBarAxis, CellIcon, CellIconPath, CellMark } from './cells/cell-drawing';
 export type { CheckboxEditor, ChoiceEditor, ColumnEditor, DateEditor, NumberEditor } from './dom/column-editor';
 export { columnEditorLabelIds } from './chrome/column-editor-words';
+export { cellIconDrawings, cellIconSets, type CellIconDrawing, type CellIconSetName } from './cells/icon-drawings';
 export type { ActionRefusalReason, FindRefusalReason, GridRefusal, HistoryRefusalReason, PlacementRefusalReason } from './dom/grid-refusal';
 export type { GridColumnWidthChange } from './dom/column-gestures';
 export type { GridCommand, GridContextMenuContext } from './dom/grid-command';

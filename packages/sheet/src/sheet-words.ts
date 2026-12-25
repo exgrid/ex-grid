@@ -8,7 +8,7 @@
 // A sentence with arguments is a function of them here, and a template by its id: {0}, {1} and {2} stand for
 // its arguments in the order the function takes them, so a language that orders them otherwise moves them.
 
-import type { CommitRefusalReason, CopyRefusalReason, EditDiscardReason, PasteRefusalReason, PlacementRefusalReason } from '@ex-grid/core';
+import type { CellIconDrawing, CommitRefusalReason, CopyRefusalReason, EditDiscardReason, PasteRefusalReason, PlacementRefusalReason } from '@ex-grid/core';
 import {
     SheetSize, type AutoFilterOperator, type BorderLineStyle, type CellAddress, type ConditionOperator, type ConditionPeriod, type ConditionTextOperator,
     type Culture, type DataBarAxis, type DataBarDirection, type DataBarEnd, type FormulaSyntaxError, type HorizontalAlignment, type IconSetName, type SheetRefusal,
@@ -98,16 +98,7 @@ export type SheetDataBarFill = 'gradient' | 'solid';
 export type SheetIconSetGroup = 'directional' | 'shapes' | 'indicators' | 'ratings';
 
 /** One of the drawings the icon sets are made of (ADR-0772 section 4), which a reader is told with the number beside it. */
-export type SheetIconName = 'greenUpArrow' | 'yellowSideArrow' | 'redDownArrow' | 'yellowUpInclineArrow' | 'yellowDownInclineArrow'
-    | 'greyUpArrow' | 'greySideArrow' | 'greyDownArrow' | 'greyUpInclineArrow' | 'greyDownInclineArrow'
-    | 'greenUpTriangle' | 'yellowDash' | 'redDownTriangle'
-    | 'greenCircle' | 'yellowCircle' | 'redCircle' | 'pinkCircle' | 'greyCircle' | 'blackCircle'
-    | 'greenTrafficLight' | 'yellowTrafficLight' | 'redTrafficLight' | 'yellowTriangle' | 'redDiamond'
-    | 'greenCheckSymbol' | 'yellowExclamationSymbol' | 'redCrossSymbol' | 'greenCheck' | 'yellowExclamation' | 'redCross'
-    | 'greenFlag' | 'yellowFlag' | 'redFlag' | 'goldStar' | 'halfGoldStar' | 'silverStar'
-    | 'noQuarters' | 'oneQuarter' | 'twoQuarters' | 'threeQuarters'
-    | 'noBars' | 'oneBar' | 'twoBars' | 'threeBars' | 'fourBars'
-    | 'noBoxes' | 'oneBox' | 'twoBoxes' | 'threeBoxes' | 'fourBoxes';
+export type SheetIconName = CellIconDrawing;
 
 /** A rule type of the rule dialog: Excel's six (ADR-0770 section 5), its first in three, a colour scale, a Data Bar and an Icon Set (ADR-0772). */
 export type SheetRuleType = 'colourScale' | 'dataBar' | 'iconSet' | 'cells' | 'top' | 'average' | 'duplicate' | 'formula';

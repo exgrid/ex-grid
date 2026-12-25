@@ -5,6 +5,7 @@
 
 import { pivotCustomAggregation, type PivotCustomAggregation, type PivotExpression } from '../aggregates/expression';
 import { PivotFormatError, PivotVersionError } from '../errors';
+import { pivotConditionalFormat, type PivotConditionalFormat, type PivotConditionalFormatInput } from './conditional-format';
 import { isObject, JsonNumber, member, readJson, type Json, type JsonObject } from '../json/json-text';
 import { pivotItemKey, type PivotItemKey } from '../items/item-key';
 import { pivotFieldGroups } from './field-group';
@@ -21,9 +22,12 @@ import {
 /** The version this writer writes for a layout that says nothing a later version added, which every reader reads. */
 export const pivotLayoutJsonVersion = 1;
 
-/** The newest version this reader reads, and the one this writer writes for a layout with a Custom Aggregation (ADR-0888): a
- * reader of an earlier version refuses it, where it would otherwise show the sum. */
-export const pivotLayoutJsonNewestVersion = 7;
+/** The newest version this reader reads, and the one this writer writes for a layout with Conditional Formats (ADR-0913): a
+ * reader of an earlier version refuses it, where it would otherwise show every figure alike. */
+export const pivotLayoutJsonNewestVersion = 8;
+
+// A Custom Aggregation (ADR-0888): a reader of an earlier version would show the sum.
+const customAggregationVersion = 7;
 
 // A layout that shows Items with no data, or says what an empty cell shows (ADR-0885): a reader of an earlier version would
 // leave rows out.
@@ -46,7 +50,8 @@ const valuesPositionVersion = 3;
 const filtersVersion = 2;
 
 function versionOf(layout: PivotLayout): number {
-    if (layout.values.some(value => value.customAggregation !== undefined)) return pivotLayoutJsonNewestVersion;
+    if (layout.values.some(value => value.conditionalFormats !== undefined)) return pivotLayoutJsonNewestVersion;
+    if (layout.values.some(value => value.customAggregation !== undefined)) return customAggregationVersion;
     if (layout.emptyCells !== undefined || [...layout.filters, ...layout.rows, ...layout.columns].some(placement => placement.showItemsWithNoData === true)) {
         return emptyCellsVersion;
     }
@@ -132,6 +137,7 @@ function valueJson(value: PivotValueField): Record<string, unknown> {
     if (value.baseField !== undefined) json['baseField'] = value.baseField;
     if (value.baseItem !== undefined) json['baseItem'] = typeof value.baseItem === 'object' ? keyJson(value.baseItem) : value.baseItem;
     if (value.numberFormat !== undefined) json['numberFormat'] = value.numberFormat;
+    if (value.conditionalFormats !== undefined) json['conditionalFormats'] = value.conditionalFormats;
     return json;
 }
 
@@ -173,8 +179,11 @@ export function readPivotLayoutJson(json: string): PivotLayout {
     if (read < emptyCellsVersion && [...array(parsed, 'filters'), ...array(parsed, 'rows'), ...array(parsed, 'columns')].some(p => member(p, 'showItemsWithNoData') !== undefined)) {
         throw new PivotFormatError(`A Pivot Layout of version ${read} has no 'showItemsWithNoData'.`);
     }
-    if (read < pivotLayoutJsonNewestVersion && array(parsed, 'values').some(value => member(value, 'customAggregation') !== undefined)) {
+    if (read < customAggregationVersion && array(parsed, 'values').some(value => member(value, 'customAggregation') !== undefined)) {
         throw new PivotFormatError(`A Pivot Layout of version ${read} has no 'customAggregation'.`);
+    }
+    if (read < pivotLayoutJsonNewestVersion && array(parsed, 'values').some(value => member(value, 'conditionalFormats') !== undefined)) {
+        throw new PivotFormatError(`A Pivot Layout of version ${read} has no 'conditionalFormats'.`);
     }
     const emptyCells = optionalString(parsed, 'emptyCells');
     if (emptyCells !== undefined && /[\r\n\t]/u.test(emptyCells)) throw new PivotFormatError("'emptyCells' is one line of text, without a tab.");
@@ -341,6 +350,7 @@ function readValue(element: JsonObject): PivotValueField {
     const baseItem = readBaseItem(element);
     const caption = optionalString(element, 'caption');
     const numberFormat = optionalString(element, 'numberFormat');
+    const conditionalFormats = entries(element, 'conditionalFormats').map(readConditionalFormat);
     const read = createPivotValueField({
         field: string(element, 'field'),
         aggregation,
@@ -350,6 +360,7 @@ function readValue(element: JsonObject): PivotValueField {
         ...(baseItem === undefined ? {} : { baseItem }),
         ...(caption === undefined ? {} : { caption }),
         ...(numberFormat === undefined ? {} : { numberFormat }),
+        conditionalFormats,
     });
     const problem = baseProblem(read);
     if (problem !== undefined) throw new PivotFormatError(problem);
@@ -368,6 +379,16 @@ function readCustomAggregation(element: JsonObject): PivotCustomAggregation | un
     } catch (error) {
         if (error instanceof PivotFormatError) throw error;
         throw new PivotFormatError(`A 'customAggregation' cannot be: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+    }
+}
+
+// A Conditional Format (ADR-0913): one this reader cannot judge whole is refused, and says why.
+function readConditionalFormat(value: Json): PivotConditionalFormat {
+    try {
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- checked whole by pivotConditionalFormat, which refuses what is no rule
+        return pivotConditionalFormat(plain(value) as PivotConditionalFormatInput);
+    } catch (error) {
+        throw new PivotFormatError(`'conditionalFormats' cannot be: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
     }
 }
 

@@ -57,6 +57,7 @@ export interface PivotChoice<T> {
 
 // @public
 export interface PivotChrome {
+    readonly conditionalFormats?: PivotChromeSlot<PivotConditionalFormatsSlotContext>;
     readonly detailsDialog?: PivotChromeSlot<PivotDetailsDialogSlotContext>;
     readonly detailsTabs?: PivotChromeSlot<PivotDetailsTabsSlotContext>;
     readonly emptyCells?: PivotChromeSlot<PivotEmptyCellsSlotContext>;
@@ -83,6 +84,25 @@ export type PivotChromeSlot<Context> = (slot: HTMLElement, context: Context) => 
 export interface PivotChromeStylesheet {
     readonly name: string;
     readonly stamp: string;
+}
+
+// @public
+export interface PivotConditionalFormatsSlotContext extends PivotPanelSlotContext {
+    readonly press: (command: PivotFormatCommandId) => void;
+    readonly select: (key: string) => void;
+    readonly set: (id: string, value: string | boolean) => void;
+    readonly view: () => PivotConditionalFormatsView;
+}
+
+// @public
+export interface PivotConditionalFormatsView {
+    readonly commands: readonly PivotFormatCommand[];
+    readonly none: string;
+    readonly refusal?: string;
+    readonly rows: readonly PivotFormatRow[];
+    readonly rules: readonly PivotFormatRule[];
+    readonly rulesLabel: string;
+    readonly title: string;
 }
 
 // @public
@@ -287,6 +307,52 @@ export interface PivotFieldSettingsView {
     readonly sort: number;
     readonly sorts: readonly string[];
     readonly subtotals: boolean;
+}
+
+// @public
+export interface PivotFormatChoice {
+    readonly label: string;
+    readonly value: string;
+}
+
+// @public
+export interface PivotFormatCommand {
+    readonly enabled: boolean;
+    readonly id: PivotFormatCommandId;
+    readonly label: string;
+}
+
+// @public
+export type PivotFormatCommandId = 'new' | 'delete' | 'up' | 'down';
+
+// @public
+export type PivotFormatControl = {
+    readonly id: string;
+    readonly label: string;
+} & ({
+    readonly kind: 'choice';
+    readonly value: string;
+    readonly choices: readonly PivotFormatChoice[];
+} | {
+    readonly kind: 'number' | 'colour';
+    readonly value: string;
+} | {
+    readonly kind: 'check';
+    readonly value: boolean;
+});
+
+// @public
+export interface PivotFormatRow {
+    readonly controls: readonly PivotFormatControl[];
+    readonly id: string;
+    readonly label: string;
+}
+
+// @public
+export interface PivotFormatRule {
+    readonly key: string;
+    readonly label: string;
+    readonly selected: boolean;
 }
 
 // @public

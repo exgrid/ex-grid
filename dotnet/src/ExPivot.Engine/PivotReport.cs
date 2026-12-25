@@ -237,6 +237,17 @@ internal sealed class PivotReport
                 "whose Value Fields and Items it names. Read a row through the report it came from.", nameof(row));
     }
 
+    /// <summary>The figure at a cell as <see cref="ValueAt"/> answers its number, without writing its text; null
+    /// for an empty cell and an Error Value.</summary>
+    internal double? FigureAt(PivotReportRow row, int valueColumn)
+    {
+        var vf = ValueFieldAt(row, valueColumn);
+        if (!row.CarriesValues || vf < 0)
+            return null;
+        var value = _reader.Shown(row.Node, ValueColumns[valueColumn].Node, vf);
+        return value.IsEmpty || value.IsError ? null : value.Number;
+    }
+
     internal PivotValue? Compute(PivotReportRow row, int valueColumn)
     {
         if (!row.CarriesValues)

@@ -13,6 +13,7 @@ import { CellColour } from '@ex-grid/sheet-engine';
 import { CellFill } from '@ex-grid/sheet-engine';
 import { CellFormat } from '@ex-grid/sheet-engine';
 import { CellFormatChange } from '@ex-grid/sheet-engine';
+import type { CellIconDrawing } from '@ex-grid/core';
 import { CellRange } from '@ex-grid/sheet-engine';
 import { CommentAuthor } from '@ex-grid/sheet-engine';
 import type { CommitRefusalReason } from '@ex-grid/core';
@@ -479,7 +480,7 @@ export interface SheetHistoryState {
 }
 
 // @public
-export type SheetIconName = 'greenUpArrow' | 'yellowSideArrow' | 'redDownArrow' | 'yellowUpInclineArrow' | 'yellowDownInclineArrow' | 'greyUpArrow' | 'greySideArrow' | 'greyDownArrow' | 'greyUpInclineArrow' | 'greyDownInclineArrow' | 'greenUpTriangle' | 'yellowDash' | 'redDownTriangle' | 'greenCircle' | 'yellowCircle' | 'redCircle' | 'pinkCircle' | 'greyCircle' | 'blackCircle' | 'greenTrafficLight' | 'yellowTrafficLight' | 'redTrafficLight' | 'yellowTriangle' | 'redDiamond' | 'greenCheckSymbol' | 'yellowExclamationSymbol' | 'redCrossSymbol' | 'greenCheck' | 'yellowExclamation' | 'redCross' | 'greenFlag' | 'yellowFlag' | 'redFlag' | 'goldStar' | 'halfGoldStar' | 'silverStar' | 'noQuarters' | 'oneQuarter' | 'twoQuarters' | 'threeQuarters' | 'noBars' | 'oneBar' | 'twoBars' | 'threeBars' | 'fourBars' | 'noBoxes' | 'oneBox' | 'twoBoxes' | 'threeBoxes' | 'fourBoxes';
+export type SheetIconName = CellIconDrawing;
 
 // @public
 export type SheetIconSetGroup = 'directional' | 'shapes' | 'indicators' | 'ratings';

@@ -321,6 +321,104 @@ export interface PivotSaveReportSlotContext extends PivotPanelSlotContext {
     readonly setName: (name: string) => void;
 }
 
+/** A control of a rule's in Conditional Formatting… (ADR-0913): what it is, what it is called and what it holds. */
+export type PivotFormatControl = {
+    /** The control, by a name no other rule's has: `set` is handed it. */
+    readonly id: string;
+    /** What it is called. */
+    readonly label: string;
+} & ({
+    /** One of several choices. */
+    readonly kind: 'choice';
+    /** The chosen one's value. */
+    readonly value: string;
+    /** The choices, in order. */
+    readonly choices: readonly PivotFormatChoice[];
+} | {
+    /** A number as typed, or a colour written `#RRGGBB`, as a browser's colour input holds one. */
+    readonly kind: 'number' | 'colour';
+    /** Its text. */
+    readonly value: string;
+} | {
+    /** On or off. */
+    readonly kind: 'check';
+    /** Whether it is on. */
+    readonly value: boolean;
+});
+
+/** A choice of a {@link PivotFormatControl}. */
+export interface PivotFormatChoice {
+    /** What `set` is handed. */
+    readonly value: string;
+    /** What it is called. */
+    readonly label: string;
+}
+
+/** A line of a rule's controls (ADR-0913). */
+export interface PivotFormatRow {
+    /** The line, by a name no other rule's has. */
+    readonly id: string;
+    /** What stands before the controls; empty where they say it themselves. */
+    readonly label: string;
+    /** The controls, in order. */
+    readonly controls: readonly PivotFormatControl[];
+}
+
+/** A rule in Conditional Formatting…'s list (ADR-0913). */
+export interface PivotFormatRule {
+    /** The rule while the panel stands, wherever it is moved. */
+    readonly key: string;
+    /** What it says: "is greater than 1000 (Light Red Fill)". */
+    readonly label: string;
+    /** Whether its controls are the ones shown. */
+    readonly selected: boolean;
+}
+
+/** What a press of Conditional Formatting…'s buttons does: a new rule, or the selected one deleted or moved. */
+export type PivotFormatCommandId = 'new' | 'delete' | 'up' | 'down';
+
+/** A button of Conditional Formatting…. */
+export interface PivotFormatCommand {
+    /** What it does. */
+    readonly id: PivotFormatCommandId;
+    /** What it is called. */
+    readonly label: string;
+    /** Whether it can be pressed. */
+    readonly enabled: boolean;
+}
+
+/** What Conditional Formatting… shows now (ADR-0913): a new object at each change, and the same one otherwise. */
+export interface PivotConditionalFormatsView {
+    /** The panel's title: "Conditional Formatting: Sum of Revenue". */
+    readonly title: string;
+    /** The list's name: "Rules". */
+    readonly rulesLabel: string;
+    /** The rules, the first to set a part of a look first. */
+    readonly rules: readonly PivotFormatRule[];
+    /** What stands in place of an empty list. */
+    readonly none: string;
+    /** The buttons under the list, in order. */
+    readonly commands: readonly PivotFormatCommand[];
+    /** The selected rule's controls, a line at a time; none without a rule. */
+    readonly rows: readonly PivotFormatRow[];
+    /** Why OK last refused, in words; absent otherwise. */
+    readonly refusal?: string;
+}
+
+/** What Conditional Formatting…'s contents are handed (ADR-0913): a Value Field's rules as data, each control of the selected
+ * one's named, so a Chrome draws whatever the rule has. A request for the keyboard is for the selected rule in the list, or New
+ * Rule where there is none. */
+export interface PivotConditionalFormatsSlotContext extends PivotPanelSlotContext {
+    /** What the panel shows now. */
+    readonly view: () => PivotConditionalFormatsView;
+    /** Selects a rule, by its key. */
+    readonly select: (key: string) => void;
+    /** Presses a button under the list. */
+    readonly press: (command: PivotFormatCommandId) => void;
+    /** Sets a control, by its id: a choice's value, a text or a colour as typed, or whether a check is on. */
+    readonly set: (id: string, value: string | boolean) => void;
+}
+
 /** A choice a panel offers: its value, its words, and whether it may be chosen. */
 export interface PivotChoice<T> {
     /** The choice. */
@@ -817,6 +915,8 @@ export interface PivotChrome {
     readonly group?: PivotChromeSlot<PivotGroupSlotContext>;
     /** Empty Cells… of the Layout menu. */
     readonly emptyCells?: PivotChromeSlot<PivotEmptyCellsSlotContext>;
+    /** Conditional Formatting… of a Value Field. */
+    readonly conditionalFormats?: PivotChromeSlot<PivotConditionalFormatsSlotContext>;
     /** Save Report As… of the Reports menu. */
     readonly saveReport?: PivotChromeSlot<PivotSaveReportSlotContext>;
     /** The Pivot Toolbar above the report. */
@@ -834,7 +934,7 @@ export interface PivotChrome {
     readonly detailsDialog?: PivotChromeSlot<PivotDetailsDialogSlotContext>;
 }
 
-const slotNames: readonly Exclude<keyof PivotChrome, 'stylesheets'>[] = ['grid', 'menu', 'itemFilter', 'fieldSettings', 'valueFieldSettings', 'labelFilter', 'valueFilter', 'group', 'emptyCells', 'saveReport', 'toolbar', 'reportFilters', 'staleReport',
+const slotNames: readonly Exclude<keyof PivotChrome, 'stylesheets'>[] = ['grid', 'menu', 'itemFilter', 'fieldSettings', 'valueFieldSettings', 'labelFilter', 'valueFilter', 'group', 'emptyCells', 'conditionalFormats', 'saveReport', 'toolbar', 'reportFilters', 'staleReport',
     'fieldList', 'detailsTabs', 'detailsDialog'];
 
 /** A pivot's `chrome`, checked as a script may hand it: an object whose slots are each a mount function, and whose

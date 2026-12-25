@@ -281,6 +281,10 @@ function windowJson(run: Run, state: PivotReportState, also: readonly string[]):
                     .map(s => `${s.label}@${s.firstColumn}+${s.columnCount} t${s.tier}x${s.tierSpan}`);
                 break;
             case 'captions': read[more] = [...metadata.valueCaptions]; break;
+            case 'scales':
+                if (metadata.conditionalScales === undefined) throw new Error('The case reads scales and the report names none.');
+                read[more] = metadata.conditionalScales.map(s => ({ valueField: s.valueField, rule: s.rule, ...(s.numbers === undefined ? {} : { numbers: [...s.numbers] }) }));
+                break;
             case 'tiers': read[more] = metadata.headerTierCount; break;
             default: throw new Error(`'${more}' is not a reading of a Window the cases name.`);
         }

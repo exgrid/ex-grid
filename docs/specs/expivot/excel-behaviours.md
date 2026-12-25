@@ -278,4 +278,11 @@ cell.
     picture on the button for A to Z chosen by hand, which ExPivot draws as no order. With Defer Layout Update ticked, whether the
     dropdowns can be opened at all.
 
+## Added by ADR-0913 (conditional formatting)
+
+86. **All cells showing "Sum of Revenue" values**: whether Excel's scale takes the subtotals and grand totals in, which ExPivot leaves
+    out unless the rule says all cells, and what a rule on a collapsed Item's cell does.
+87. **Top 10% and the average** over a Value Field: which figures they count, those of hidden Items and of empty cells above all.
+88. **Under Show Values As**, whether a rule judges the percentage shown or the figure beneath it.
+
 ## Comments

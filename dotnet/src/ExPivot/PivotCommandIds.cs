@@ -43,6 +43,9 @@ public static class PivotCommandIds
     /// <summary>Open Value Field Settings….</summary>
     public const string ValueFieldSettings = "value-field-settings";
 
+    /// <summary>Open Conditional Formatting… (ADR-0913).</summary>
+    public const string ConditionalFormats = "conditional-formats";
+
     /// <summary>Order the field's Items A to Z.</summary>
     public const string SortAscending = "sort-ascending";
 

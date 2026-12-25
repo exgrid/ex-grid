@@ -60,6 +60,10 @@ public enum PivotScriptSlots
 
     /// <summary>Save Report As…, through <see cref="IPivotChrome.SaveReport(PivotSaveReportView)"/> (ADR-0887).</summary>
     SaveReport = 16384,
+
+    /// <summary>Conditional Formatting…, through <see cref="IPivotChrome.ConditionalFormats(PivotConditionalFormatsView)"/>
+    /// (ADR-0913).</summary>
+    ConditionalFormats = 32768,
 }
 
 /// <summary>
@@ -95,7 +99,8 @@ public static class PivotScriptSlotAttributes
 
     /// <summary>On a panel's text field, or an element holding it: Filter…'s <c>search</c>, Value Field
     /// Settings…' <c>caption</c> and <c>number-format</c>, and Group…'s <c>start</c>, <c>end</c>, <c>width</c> and
-    /// <c>days</c>, Empty Cells…'s <c>text</c>, and Save Report As…'s <c>name</c>. The script reads its text as it is typed, and writes the
+    /// <c>days</c>, Empty Cells…'s <c>text</c>, Save Report As…'s <c>name</c>, and Conditional
+    /// Formatting…'s numbers and colours by their ids. The script reads its text as it is typed, and writes the
     /// draft into it where the two differ, so draw it with the text its view opens with and no value bound after: a
     /// render arrives a round trip behind the typing.</summary>
     public const string Text = "data-ex-pivot-text";
@@ -113,7 +118,7 @@ public static class PivotScriptSlotAttributes
 
     /// <summary>On Filter…'s checkbox for one Item: the Item's index in <see cref="PivotItemFilterView.Items"/>. The
     /// script ticks the Item the checkbox was drawn for. On Group…'s checkbox for one unit of dates: the unit's index in
-    /// <see cref="PivotGroupView.Units"/>.</summary>
+    /// <see cref="PivotGroupView.Units"/>, and on Conditional Formatting…'s, its <see cref="PivotFormatControlView.Item"/>.</summary>
     public const string Item = "data-ex-pivot-item";
 
     /// <summary>On Filter…'s (Select All): a press ticks every Item listed, or unticks them while all are.</summary>
@@ -540,6 +545,82 @@ public sealed record PivotEmptyCellsView(
     string Title,
     string TextLabel,
     string Text,
+    string? Refusal,
+    string FrameLabel,
+    string OkLabel,
+    string CancelLabel);
+
+/// <summary>What a control of Conditional Formatting… is (ADR-0913).</summary>
+public enum PivotFormatControlKind
+{
+    /// <summary>One of several choices: a native select marked <see cref="PivotScriptSlotAttributes.Choice"/> with the control's
+    /// id.</summary>
+    Choice,
+
+    /// <summary>A number as typed: a text field marked <see cref="PivotScriptSlotAttributes.Text"/> with the control's id.</summary>
+    Number,
+
+    /// <summary>A colour: an <c>input</c> of the type <c>color</c>, marked as a number's field is.</summary>
+    Colour,
+
+    /// <summary>On or off: a checkbox marked <see cref="PivotScriptSlotAttributes.Item"/> with the control's
+    /// <see cref="PivotFormatControlView.Item"/>.</summary>
+    Check,
+}
+
+/// <summary>A control of a rule's in Conditional Formatting… (ADR-0913).</summary>
+/// <param name="Id">The control, by a name no other rule's has: key it by this.</param>
+/// <param name="Label">What it is called, which it carries as its accessible name.</param>
+/// <param name="Kind">What it is.</param>
+/// <param name="Value">The chosen value, or the text its field opens with; null for a checkbox.</param>
+/// <param name="Choices">The choices of a <see cref="PivotFormatControlKind.Choice"/>; empty for any other.</param>
+/// <param name="Item">A checkbox's number in the panel; null for any other.</param>
+/// <param name="Checked">Whether a checkbox is on.</param>
+public sealed record PivotFormatControlView(string Id, string Label, PivotFormatControlKind Kind, string? Value, IReadOnlyList<PivotChoiceView> Choices, int? Item, bool Checked);
+
+/// <summary>A line of a rule's controls in Conditional Formatting… (ADR-0913).</summary>
+/// <param name="Id">The line, by a name no other rule's has: key it by this.</param>
+/// <param name="Label">What stands before the controls; empty where they say it themselves.</param>
+/// <param name="Controls">The controls, in order.</param>
+public sealed record PivotFormatRowView(string Id, string Label, IReadOnlyList<PivotFormatControlView> Controls);
+
+/// <summary>A rule in Conditional Formatting…'s list (ADR-0913).</summary>
+/// <param name="Key">The rule: its button is marked <see cref="PivotScriptSlotAttributes.Press"/> with this.</param>
+/// <param name="Label">What it says: <c>is greater than 1000 (Light Red Fill)</c>.</param>
+/// <param name="Selected">Whether its controls are the ones shown.</param>
+public sealed record PivotFormatRuleView(string Key, string Label, bool Selected);
+
+/// <summary>A button under Conditional Formatting…'s list (ADR-0913).</summary>
+/// <param name="Id">What it does, <c>new</c>, <c>delete</c>, <c>up</c> or <c>down</c>: it is marked
+/// <see cref="PivotScriptSlotAttributes.Press"/> with this.</param>
+/// <param name="Label">What it is called.</param>
+/// <param name="Enabled">Whether it can be pressed.</param>
+public sealed record PivotFormatCommandView(string Id, string Label, bool Enabled);
+
+/// <summary>
+/// Conditional Formatting… when the Script Core draws the pivot (ADR-0913, ADR-0410): the draft as data, drawn again at each
+/// change. The Razor draws the rules' buttons, the selected one, or <c>new</c> where there is no rule, also marked
+/// <see cref="PivotScriptSlotAttributes.First"/>; the buttons under the list; the selected rule's controls, each marked as its
+/// <see cref="PivotFormatControlKind"/> says; the refusal; and OK and Cancel, marked
+/// <see cref="PivotScriptSlotAttributes.Press"/>.
+/// </summary>
+/// <param name="Title">The panel's title: <c>Conditional Formatting: Sum of Revenue</c>.</param>
+/// <param name="RulesLabel">The list's accessible name: <c>Rules</c>.</param>
+/// <param name="Rules">The rules, the first to set a part of a look first.</param>
+/// <param name="None">What stands in place of an empty list.</param>
+/// <param name="Commands">The buttons under the list, in order.</param>
+/// <param name="Rows">The selected rule's controls, a line at a time; none without a rule.</param>
+/// <param name="Refusal">Why OK last refused, in words, or <see langword="null"/>.</param>
+/// <param name="FrameLabel">The panel's name: <c>Conditional Formatting…</c>.</param>
+/// <param name="OkLabel">OK's words.</param>
+/// <param name="CancelLabel">Cancel's words.</param>
+public sealed record PivotConditionalFormatsView(
+    string Title,
+    string RulesLabel,
+    IReadOnlyList<PivotFormatRuleView> Rules,
+    string None,
+    IReadOnlyList<PivotFormatCommandView> Commands,
+    IReadOnlyList<PivotFormatRowView> Rows,
     string? Refusal,
     string FrameLabel,
     string OkLabel,

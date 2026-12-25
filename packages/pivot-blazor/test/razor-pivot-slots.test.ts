@@ -7,7 +7,7 @@ import { drawnVersionAttribute } from '@ex-grid/blazor-shared';
 import { pivotItemKeyId, textItemKey } from '@ex-grid/pivot-engine';
 import type {
     PivotDetailsDialogSlotContext, PivotDetailsTabsSlotContext, PivotFieldListSlotContext, PivotFieldListView, PivotFieldSettingsSlotContext, PivotItemFilterSlotContext, PivotItemFilterView, PivotMenuSlotContext, PivotMenuView, PivotPartRef, PivotReportFiltersSlotContext,
-    PivotEmptyCellsSlotContext, PivotEmptyCellsView, PivotSaveReportSlotContext, PivotSaveReportView, PivotGroupSlotContext, PivotGroupView, PivotToolbarSlotContext, PivotToolbarView, PivotValueFieldSettingsSlotContext, PivotValueFieldSettingsView,
+    PivotConditionalFormatsSlotContext, PivotConditionalFormatsView, PivotEmptyCellsSlotContext, PivotEmptyCellsView, PivotSaveReportSlotContext, PivotSaveReportView, PivotGroupSlotContext, PivotGroupView, PivotToolbarSlotContext, PivotToolbarView, PivotValueFieldSettingsSlotContext, PivotValueFieldSettingsView,
 } from '@ex-grid/pivot';
 import type { DotNetHandle } from '../src/dotnet-pivot-source';
 import { RazorPivotSlots, type PivotGrids, type PivotRazorSlotName } from '../src/razor-pivot-slots';
@@ -87,6 +87,16 @@ function entryOf(area: 'rows' | 'values', index: number, caption: string, menuOp
 function choice(value: string, label: string): { readonly value: string; readonly label: string; readonly enabled: boolean } {
     return { value, label, enabled: true };
 }
+
+const formatsView = (operand: string): PivotConditionalFormatsView => ({
+    title: 'Conditional Formatting: Sum', rulesLabel: 'Rules', rules: [{ key: 'rule-1', label: 'is greater than', selected: true }], none: 'No rules yet.',
+    commands: [{ id: 'new', label: 'New Rule', enabled: true }],
+    rows: [{ id: 'rule-1-condition', label: 'Condition', controls: [
+        { id: 'rule-1-comparison', label: 'Condition', kind: 'choice', value: 'greaterThan', choices: [{ value: 'greaterThan', label: 'is greater than' }, { value: 'equals', label: 'equals' }] },
+        { id: 'rule-1-operand', label: 'Number', kind: 'number', value: operand }, { id: 'rule-1-fill', label: 'Fill color', kind: 'colour', value: '#FFC7CE' },
+        { id: 'rule-1-bold', label: 'Bold', kind: 'check', value: true },
+    ] }],
+});
 
 describe('ExPivot\'s Razor slots', () => {
     it('ADR-0410 section 2: the toolbar\'s presses run its callbacks, and its controls and anchors are handed in by name and back as it goes', () => {
@@ -377,6 +387,47 @@ describe('ExPivot\'s Razor slots', () => {
         const sent = dotnet.calls.filter(call => call.method === 'MountSlot' || call.method === 'UpdateSlot').map(call => JSON.parse(String(call.args.at(-1))) as Record<string, unknown>);
         expect(sent.map(each => [each['text'], each['refusal']])).toEqual([['-', null], ['-', 'One line.']]);
         expect(sent[0]).toMatchObject({ title: 'Empty Cells', textLabel: 'For empty cells show', words: { label: 'empty-cells', ok: 'ok', cancel: 'cancel' } });
+        slots.dispose();
+    });
+
+    it('ADR-0913 (PV-117): Conditional Formatting… crosses as its rules and controls, and a press, a number, a choice and a tick go to the pivot in the browser', () => {
+        const dotnet = new FakeDotNet();
+        const slots = new RazorPivotSlots(dotnet, { pivot: ['conditionalFormats'], grid: [] }, noGrids);
+        const listeners = new Set<() => void>();
+        const heard: unknown[] = [];
+        let view = formatsView('');
+        const panel: PivotConditionalFormatsSlotContext = {
+            view: () => view, subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+            label: id => id, focusRequest: 0, takeFocus: () => undefined, apply: () => { heard.push('apply'); }, cancel: () => undefined, innerPopupChanged: () => undefined,
+            select: key => { heard.push(key); }, press: command => { heard.push(command); },
+            set: (id, value) => {
+                heard.push([id, value]);
+                if (id !== 'rule-1-operand') return;
+                view = formatsView(String(value));
+                for (const listener of listeners) listener();
+            },
+        };
+        mountOf(slots, 'conditionalFormats')(slotted(), panel);
+        const contents = rendered('<button data-ex-pivot-press="rule-1" data-ex-pivot-first>r</button><button data-ex-pivot-press="new">n</button>'
+            + '<select data-ex-pivot-choice="rule-1-comparison"><option value="greaterThan"></option><option value="equals"></option></select>'
+            + '<input data-ex-pivot-text="rule-1-operand"><input type="color" data-ex-pivot-text="rule-1-fill"><input type="checkbox" data-ex-pivot-item="0" checked>', 1);
+        slots.rendered(1, 1, contents);
+        for (const button of contents.querySelectorAll('button')) button.click();
+        const select = contents.querySelector('select');
+        const [operand, fill, bold] = contents.querySelectorAll('input');
+        if (select === null || operand === undefined || fill === undefined || bold === undefined) throw new Error('The controls stand.');
+        expect(fill.value).toBe('#ffc7ce');
+        select.value = 'equals';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        operand.value = '5';
+        operand.dispatchEvent(new Event('input', { bubbles: true }));
+        bold.click();
+        expect(heard).toEqual(['rule-1', 'new', ['rule-1-comparison', 'equals'], ['rule-1-operand', '5'], ['rule-1-bold', false]]);
+        const sent = dotnet.calls.filter(call => call.method === 'MountSlot' || call.method === 'UpdateSlot').map(call => JSON.parse(String(call.args.at(-1))) as Record<string, unknown>);
+        expect(sent[0]).toMatchObject({
+            title: 'Conditional Formatting: Sum', words: { label: 'conditional-formats' }, refusal: null,
+            rows: [{ controls: [{ kind: 'choice', value: 'greaterThan', item: null }, { kind: 'number', value: '', choices: [] }, { kind: 'colour', value: '#ffc7ce' }, { kind: 'check', value: null, item: 0, checked: true }] }],
+        });
         slots.dispose();
     });
 

@@ -213,6 +213,7 @@ public sealed class LocalPivotReportSource : PivotReportSource
                         Slicer.Of(_slicing, cancellationToken)).ConfigureAwait(false);
                 else
                     _labelSizing.Forget();
+                var scales = await PivotConditionalScales.OfAsync(report, Slicer.Of(_slicing, cancellationToken)).ConfigureAwait(false);
                 var version = new PivotReportVersion(Guid.NewGuid().ToString("N"));
                 var marks = RememberHighlight(version, report, request, last);
                 var metadata = new PivotReportMetadata(version, cube.SourceVersion,
@@ -224,6 +225,7 @@ public sealed class LocalPivotReportSource : PivotReportSource
                 {
                     LabelWidths = widths,
                     ChangeMarks = marks,
+                    ConditionalScales = scales,
                     FilteredItems = PivotValueFilters.JudgedHiding(request.Layout, report.Layout),
                     WholeNumbers = [.. cube.WholeNumbers],
                 };

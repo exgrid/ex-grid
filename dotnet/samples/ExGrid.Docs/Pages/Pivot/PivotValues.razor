@@ -233,6 +233,45 @@
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="Conditional formatting">
+        <p>
+            <strong>Conditional Formatting…</strong> gives a value field's figures a look by what they are: a data bar, a colour
+            scale, an icon set, the top or bottom figures, those above or below the average, those compared with a number, and
+            cells with an error. It is in the value field's menu in Values, and in the menu of a right click on one of its
+            figures. The panel lists the field's rules, the first winning where two set the same part of a look.
+        </p>
+        <ul>
+            <li>
+                <strong>A rule belongs to the value field, not to cells.</strong> It holds on when the report is pivoted,
+                filtered or refreshed, and it is saved with the layout (<code>ConditionalFormats</code>,
+                <code>conditionalFormats</code> in TypeScript). An AI asks for one through <code>draw_board</code>.
+            </li>
+            <li>
+                <strong>Totals take no part unless you say so.</strong> A grand total is the sum of the others: in one scale
+                with them it would take the darkest colour and leave every other cell pale. A rule over all cells is
+                <code>AllCells</code> (<code>cells: 'all'</code>).
+            </li>
+            <li>
+                A rule judges the figure the cell shows, so under <em>Show Values As</em> it is the percentage or the
+                difference. An empty cell takes no look, whatever text it shows.
+            </li>
+            <li>
+                The lowest, the highest and the average are those of the whole report, not of the rows on screen. Where the
+                rows of a report arrive in parts, from a server that sends no such figures, a rule that needs them is not
+                judged, and the pivot says so.
+            </li>
+            <li>
+                A rule that sets a fill and no font colour paints its text black or white, whichever reads better on it, so
+                the figure can be read in a dark theme too.
+            </li>
+            <li>An Excel file written from the report has the figures without these looks.</li>
+        </ul>
+        <p>
+            In the Example, right-click a figure under <em>Sum of Profit</em> and choose <em>Conditional Formatting…</em>.
+        </p>
+        <DocsExample Builtin="typeof(ConditionalFormats)" Mud="typeof(ConditionalFormatsMud)" Files="@(["Examples/Pivot/Sales.cs"])" />
+    </DocsSection>
+
     <DocsSection Title="Number formats and ####">
         <p>
             <code>NumberFormat</code> is a .NET format string, applied under the report's <code>Culture</code>:

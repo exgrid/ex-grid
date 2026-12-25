@@ -38,6 +38,13 @@ export {
 } from './items/item-key';
 export { pivotItemKeyAt, pivotItemKeyOf } from './items/snapshot-item';
 export type {
+    PivotAverageRule, PivotCellComparison, PivotCellRule, PivotColourScaleRule, PivotConditionalCells, PivotConditionalFormat, PivotConditionalFormatInput, PivotConditionalLook,
+    PivotDataBarRule, PivotErrorRule, PivotIconSetName, PivotIconSetRule, PivotIconStep, PivotScalePlace, PivotScalePoint, PivotTopRule,
+} from './layout/conditional-format';
+export { conditionalFormatsEqual as pivotConditionalFormatsEqual, pivotCellComparisons, pivotConditionalFormat, pivotIconCount, pivotIconSets, pivotStartingSteps } from './layout/conditional-format';
+export type { PivotConditionalScale } from './report/conditional-scales';
+export { isTotalColumn as pivotIsTotalColumn, isTotalRow as pivotIsTotalRow } from './report/conditional-scales';
+export type {
     PivotBaseItem, PivotDateFilter, PivotFieldPlacement, PivotFieldPlacementInput, PivotLabelFilter, PivotLayout, PivotLayoutInput, PivotSort, PivotValueField, PivotValueFieldInput,
     PivotValueFilter,
 } from './layout/pivot-layout';

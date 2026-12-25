@@ -2207,6 +2207,94 @@ describe('ExPivot\'s panels (ADR-0061)', () => {
         expect(changed).toHaveLength(0);
     });
 
+    it('ADR-0913 (PV-117): Conditional Formatting… adds, edits, moves and deletes a Value Field\'s rules, which OK applies as one change and the grid paints', async () => {
+        const changed: PivotLayout[] = [];
+        const { root, view, grid } = mount({ source: local(), layout: byRegion, onLayoutChanged: event => changed.push(event.layout) });
+        await settled();
+        expect(grid.options?.cellAppearance).toBeUndefined();
+        const open = (): void => {
+            entryButton(root, 'values', 0).click();
+            command(root, 'Conditional Formatting…').click();
+        };
+        const rules = (): readonly (string | null)[] => [...panel(root).querySelectorAll('.ex-pivot-format-rule')].map(rule => `${rule.getAttribute('aria-pressed') === 'true' ? '> ' : ''}${rule.textContent}`);
+        const button = (label: string): HTMLButtonElement => defined([...panel(root).querySelectorAll<HTMLButtonElement>('.ex-pivot-format-command')].find(({ textContent }) => textContent === label), label);
+        const list = (label: string): HTMLSelectElement => defined(panel(root).querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`) ?? undefined, label); // oxlint-disable-line ex-grid/no-stand-in-default -- absent is refused by name
+        const box = (label: string): HTMLInputElement => defined(panel(root).querySelector<HTMLInputElement>(`input[aria-label="${label}"]`) ?? undefined, label); // oxlint-disable-line ex-grid/no-stand-in-default -- absent is refused by name
+
+        open();
+        expect(panel(root).querySelector('.ex-pivot-panel-title')?.textContent).toBe('Conditional Formatting: Sum of Amount');
+        expect(panel(root).querySelector('.ex-pivot-format-rules')?.textContent).toBe('No rules yet.');
+        expect(document.activeElement).toBe(button('New Rule'));
+        button('New Rule').click();
+        expect(rules()).toEqual(['> is greater than … (Light Red Fill with Dark Red Text)']);
+        press(root, 'ex-pivot-ok');
+        expect(panel(root).querySelector('.ex-pivot-refusal')?.textContent).toBe('Enter a number.');
+        const operand = box('Number');
+        operand.focus();
+        typeInto(operand, '1,000');
+        // The box being typed in stays the one it was, and holds the keyboard.
+        expect(box('Number')).toBe(operand);
+        expect(document.activeElement).toBe(operand);
+        expect(panel(root).querySelector('.ex-pivot-refusal')).toBeNull();
+        button('New Rule').click();
+        const kind = list('Rule type');
+        kind.focus();
+        choose(kind, 'dataBar');
+        expect(document.activeElement).toBe(kind);
+        expect(rules()).toEqual(['> Data bar', 'is greater than 1,000 (Light Red Fill with Dark Red Text)']);
+        expect(button('Move Up').disabled).toBe(true);
+        button('Move Down').focus();
+        button('Move Down').click();
+        expect(rules()).toEqual(['is greater than 1,000 (Light Red Fill with Dark Red Text)', '> Data bar']);
+        // At the end of the list the button is disabled, and the keyboard goes to the rule it moved.
+        expect(document.activeElement?.textContent).toBe('Data bar');
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(changed).toHaveLength(1);
+        expect(view.shownLayout.values[0]?.conditionalFormats).toEqual([
+            { kind: 'cell', comparison: 'greaterThan', operand: 1000, look: { fontColour: '#9C0006', fill: '#FFC7CE' } },
+            { kind: 'dataBar', colour: '#638EC6', negativeColour: '#FF0000' },
+        ]);
+        expect(grid.options?.cellAppearance).toBeTypeOf('function');
+
+        // Opened again and closed with OK, nothing changed; a rule deleted leaves the other, and the last one leaves none.
+        open();
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(changed).toHaveLength(1);
+        open();
+        button('Delete Rule').click();
+        expect(rules()).toEqual(['> Data bar']);
+        button('Delete Rule').click();
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(changed).toHaveLength(2);
+        expect(view.shownLayout.values[0]).not.toHaveProperty('conditionalFormats');
+        expect(grid.options?.cellAppearance).toBeUndefined();
+    });
+
+    it('ADR-0913 (PV-117): a rule not touched keeps the digits its box does not show, and Value Field Settings… keeps the rules', async () => {
+        const rule = { kind: 'cell', comparison: 'between', operand: 0.1234567890123456, operand2: 1, look: { bold: true } } as const;
+        const { root, view } = mount({ source: local(), layout: createPivotLayout({ rows: ['Region'], values: [{ field: 'Amount', aggregation: 'sum', conditionalFormats: [rule, { kind: 'iconSet', set: '3Arrows' }] }] }) });
+        await settled();
+        entryButton(root, 'values', 0).click();
+        command(root, 'Conditional Formatting…').click();
+        const [between, icons] = panel(root).querySelectorAll<HTMLElement>('.ex-pivot-format-rule');
+        expect(between?.textContent).toBe('is between 0.123456789012346 and 1 (Custom Format)');
+        icons?.click();
+        choose(defined(panel(root).querySelector<HTMLSelectElement>('select[aria-label="Icon set"]') ?? undefined, 'the icon set'), '5Arrows'); // oxlint-disable-line ex-grid/no-stand-in-default -- absent is refused by name
+        expect(panel(root).querySelectorAll('.ex-pivot-text')).toHaveLength(4);
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(view.shownLayout.values[0]?.conditionalFormats?.[0]).toEqual(rule);
+        expect(view.shownLayout.values[0]?.conditionalFormats?.[1]).toMatchObject({ set: '5Arrows', steps: [20, 40, 60, 80].map(value => ({ at: 'percent', value })) });
+        openSettings(root);
+        typeInto(panelText(root), 'Total');
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(view.shownLayout.values[0]).toMatchObject({ caption: 'Total', conditionalFormats: [{ kind: 'cell' }, { kind: 'iconSet' }] });
+    });
+
     it('ADR-0888 (PV-103): the Custom Aggregations offered on the field stand after the thirteen, and one chosen brings its caption and its number format into the layout', async () => {
         const { root, view } = mount({ source: local(), layout: byRegion, customAggregations: [perDeal, { name: 'Another\'s', expression: 'sum', fields: ['Desk'] }] });
         await settled();
@@ -4323,7 +4411,7 @@ describe('ExPivot\'s Context Menu (ADR-0036, ADR-0059)', () => {
         await settled();
         const commands = await contextMenu(grid, 0, 3);
         expect(labelled(grid, commands)).toEqual([
-            'Sort Smallest to Largest', 'Sort Largest to Smallest', 'Show Details', 'Value Field Settings…', 'Remove "Region"', 'Show Field List',
+            'Sort Smallest to Largest', 'Sort Largest to Smallest', 'Show Details', 'Value Field Settings…', 'Conditional Formatting…', 'Remove "Region"', 'Show Field List',
         ]);
         run(commands, 'sort-largest-to-smallest');
         await settled();

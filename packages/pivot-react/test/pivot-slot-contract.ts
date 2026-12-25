@@ -244,6 +244,40 @@ export function pivotSlotContract(name: string, chrome: ExPivotChrome, host: Piv
             expect([root.querySelector('.ex-pivot-popup'), layouts.at(-1)?.emptyCells, document.activeElement]).toEqual([null, '-', opener]);
         });
 
+        it('ADR-0913 (PV-117): Conditional Formatting… draws the pivot\'s rules and each control of the selected one, a refusal said, and OK applies them', async () => {
+            const { root, layouts } = await mounted(chrome, host);
+            const opener = within(root).getByRole('button', { name: 'Options for Sum of Amount' });
+            await press(opener);
+            await press(commandOf(frameOf(root, 'menu'), 'Conditional Formatting…'));
+            const settings = frameOf(root, 'dialog');
+            const pick = async (label: string, words: string): Promise<void> => {
+                const select = within(settings).getByLabelText(label);
+                if (!(select instanceof HTMLSelectElement)) throw new Error(`'${label}' is a select.`);
+                await choose(select, words);
+            };
+            expect(document.activeElement).toBe(buttonOf(settings, 'New Rule'));
+            await press(buttonOf(settings, 'New Rule'));
+            const operand = within(settings).getByLabelText('Number');
+            if (!(operand instanceof HTMLInputElement)) throw new Error('What a figure is compared with is a text field.');
+            await press(buttonOf(settings, 'OK'));
+            expect(within(settings).getByRole('alert').textContent).toContain('Enter a number.');
+            await typeText(operand, '5');
+            await pick('Format', 'Custom Format');
+            await press(within(settings).getByLabelText('Bold'));
+            const [fill] = within(settings).getAllByLabelText('Fill color').filter(control => control instanceof HTMLInputElement && control.type === 'color');
+            if (!(fill instanceof HTMLInputElement)) throw new Error('A Fill is chosen in a colour input.');
+            await typeText(fill, '#00ff00');
+            expect(within(within(settings).getByRole('group', { name: 'Rules' })).getByRole('button', { pressed: true }).textContent).toBe('is greater than 5 (Custom Format)');
+            await press(buttonOf(settings, 'New Rule'));
+            await pick('Rule type', 'Icon set');
+            await press(buttonOf(settings, 'Move Down'));
+            await press(buttonOf(settings, 'OK'));
+            expect([root.querySelector('.ex-pivot-popup'), document.activeElement]).toEqual([null, opener]);
+            expect(layouts.at(-1)?.values[0]?.conditionalFormats).toMatchObject([
+                { kind: 'cell', operand: 5, look: { fontColour: '#9C0006', bold: true, fill: '#00FF00' } }, { kind: 'iconSet', set: '3TrafficLights1' },
+            ]);
+        });
+
         it('ADR-0887: Reports draws the Saved Reports, the one on screen marked, and Save Report As… the draft in its place, a name replaced and a blank one said', async () => {
             const saved: string[] = [];
             const byDesk = createPivotLayout({ rows: ['Desk'], values: ['Amount'] });
