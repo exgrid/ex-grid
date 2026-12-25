@@ -122,6 +122,9 @@ async function take(writer: XlsxWriter, sheets: XlsxSheetWriter[], step: JsonObj
         case 'addTable':
             last().addTable(tableInput(argument));
             return undefined;
+        case 'addPivotTable':
+            last().addPivotTable({ definition: text(key(argument, 'definition')), cache: text(key(argument, 'cache')) });
+            return undefined;
         case 'autoFilter':
             last().autoFilter(autoFilterInput(argument));
             return undefined;

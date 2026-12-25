@@ -256,6 +256,7 @@ measurements, and the Japanese words with Q6.
 | **The words of Excel's Japanese edition**, chosen by the Consumer (ADR-0060) | ✓ | | |
 | **The report written to `.xlsx`**, as the cells it shows, by a package beside the component *(added 2026-12-16, [ADR-0640](./0640-a-pivot-report-is-written-to-xlsx-as-the-cells-it-shows.md); it was in neither column before)* | ✓ | | |
 | **The report's chart**, a Chart Definition made from the report by a package beside the component *(added 2026-12-24, [ADR-0752](./0752-a-pivot-chart-is-the-chart-of-a-pivot-report-made-from-the-report-itself.md); it was in neither column before)* | ✓ | | |
+| **The report written to `.xlsx` as a PivotTable of Excel's own**, over its records *(added 2026-12-24, [ADR-0889](./0889-a-pivot-report-is-also-written-as-a-pivottable-of-excels-own.md))* | | ✓ | |
 | Σ Values at any position but the innermost *(built 2026-12-24, [ADR-0782](./0782-the-values-pseudo-field-stands-at-any-position-of-its-area.md))* | | ✓ | its subtotal rules differ, ADR-0060 |
 | Collapsing one column Item *(built 2026-12-24, [ADR-0781](./0781-an-outer-column-item-collapses-from-its-header-groups-toggle.md))* | | ✓ | the ± would sit in a header cell, which ExGrid draws |
 | Excel's Group… command: ranges of numbers, and dates grouped from the report *(built 2026-12-24, [ADR-0783](./0783-a-layout-groups-a-field-and-the-source-sorts-its-records-into-the-groups.md))* | | ✓ | the date parts serve the common case |

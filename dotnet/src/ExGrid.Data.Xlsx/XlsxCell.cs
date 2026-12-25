@@ -280,3 +280,14 @@ public sealed partial record XlsxTable(string Name, int HeaderRow, int FirstColu
     public string Reference =>
         XlsxCellReference.Format(HeaderRow, FirstColumn) + ":" + XlsxCellReference.Format(HeaderRow + DataRows, FirstColumn + Columns.Count - 1);
 }
+
+/// <summary>
+/// A PivotTable of a worksheet (ECMA-376 Part 1, §18.10), as <see cref="XlsxSheetWriter.AddPivotTable"/> writes it: the two
+/// parts it is made of, each the text of its root element, which the caller makes. The file layer gives them their parts,
+/// their relationships and their place in the workbook; it does not read what they say (ADR-0889).
+/// </summary>
+/// <param name="Definition">The table's definition: a <c>pivotTableDefinition</c> element, whose <c>cacheId</c> is the
+/// workbook's count of PivotTables with this one, 1 for the first.</param>
+/// <param name="Cache">The definition of its cache: a <c>pivotCacheDefinition</c> element, with no records part
+/// (<c>saveData</c> 0).</param>
+public sealed record XlsxPivotTable(string Definition, string Cache);

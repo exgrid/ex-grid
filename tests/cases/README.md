@@ -40,7 +40,7 @@ One directory per area, one file per group of cases. Each file is an object:
 | Key | Meaning |
 |---|---|
 | `about` | What the file covers, and where its cases came from |
-| `kind` | Which runner reads it: `selection`, `scriptSelection`, `range`, `edgeBand`, `held`, `calls`, `clipboard`, `query`, `source`, `fetch`, `displayText`, `operand`, `find`, `replace`, `summary`, `aggregation`, `decimalArithmetic`, `arrowRead`, `arrowShape`, `arrowWrite`, `changeBatch`, `csvRead`, `csvSuggest`, `listSeparator`, `heldCultures`, `xlsxRead`, `xlsxWrite`, `xlsxReference`, `xlsxEscape`, `xlsxColor`, `sheetXlsx`, `sheetXlsxCall`, `pivotXlsx`, `pivotXlsxFormat`, `boardInput`, `computedColumn`, `rowFormula`, `gridComputedColumn`, `boardSpec`, `boardDiff`, `boardCall`, `dataDescription`, `boardTools`, `boardSheetReading`, `chart`, `wireValue`, `documentChanges`, `mcpCalls` and `mcpTools` (the MCP servers', below), ExPivot's (`pivot/`), `scriptCalls`, read as `calls` by the Script Core's runner alone (a behaviour new to the Script Core), `sheetKeys`, no runner's: the keys ExSheet takes, which `@ex-grid/sheet` and the Docs Site's Keyboard page are both held to (`sheet/sheet-keys.json`), and `keyboardReference`, no runner's either: the keys the Script Core's table takes and answers, which the Docs Site's Keyboard page is held to (`keys/keyboard-reference.json`) |
+| `kind` | Which runner reads it: `selection`, `scriptSelection`, `range`, `edgeBand`, `held`, `calls`, `clipboard`, `query`, `source`, `fetch`, `displayText`, `operand`, `find`, `replace`, `summary`, `aggregation`, `decimalArithmetic`, `arrowRead`, `arrowShape`, `arrowWrite`, `changeBatch`, `csvRead`, `csvSuggest`, `listSeparator`, `heldCultures`, `xlsxRead`, `xlsxWrite`, `xlsxReference`, `xlsxEscape`, `xlsxColor`, `sheetXlsx`, `sheetXlsxCall`, `pivotXlsx`, `pivotTableXlsx`, `pivotXlsxFormat`, `boardInput`, `computedColumn`, `rowFormula`, `gridComputedColumn`, `boardSpec`, `boardDiff`, `boardCall`, `dataDescription`, `boardTools`, `boardSheetReading`, `chart`, `wireValue`, `documentChanges`, `mcpCalls` and `mcpTools` (the MCP servers', below), ExPivot's (`pivot/`), `scriptCalls`, read as `calls` by the Script Core's runner alone (a behaviour new to the Script Core), `sheetKeys`, no runner's: the keys ExSheet takes, which `@ex-grid/sheet` and the Docs Site's Keyboard page are both held to (`sheet/sheet-keys.json`), and `keyboardReference`, no runner's either: the keys the Script Core's table takes and answers, which the Docs Site's Keyboard page is held to (`keys/keyboard-reference.json`) |
 | `extent` | `[rows, columns]`, the grid every case of the file runs against unless it names its own |
 | `cases` | The cases. Each has a `name`, which starts with the ADR it holds to (CLAUDE.md, "Put the ADR number in the test name") |
 
@@ -747,7 +747,7 @@ cells or its `columns`, `rows` (each `[row, style]`), `cells`, `otherElements`, 
 list left out taken from the default styles, `activeSheet`, `date1904`, `fullCalculationOnLoad`, `definedNames`,
 `maxUncompressedBytes`); and may ask for `"parts": true`, the parts written, and `read`, the aspects of reading them back. A
 step is `{"addSheet": name}` with any of `columns`, `visibility` and `frozen` (`[rows, columns]`, the panes its view freezes), `{"write": cell}`, `{"writeAll": [cells]}`, `{"writeRow":
-[row, style]}`, `{"addTable": table}`, `{"note": note}` or `{"commentThread": thread}` (as `comments` answers one, on the cell `at`, or at `[row, column]` for a place no sheet has), `{"flush": true}` or `{"complete": true}`; each writes to the sheet added last, and a
+[row, style]}`, `{"addTable": table}`, `{"addPivotTable": {definition, cache}}` (each the text of its part's element, ADR-0889), `{"note": note}` or `{"commentThread": thread}` (as `comments` answers one, on the cell `at`, or at `[row, column]` for a place no sheet has), `{"flush": true}` or `{"complete": true}`; each writes to the sheet added last, and a
 cell is written as an answer's is. Its `expect` is `create` (`null`, or how creating the writer threw, when nothing else
 follows), `outcomes`, one per step, `null` or how it threw, as `{kind, message}` with `kind` one of the refusals above or
 `{"kind": "refused", reason, part, sheet, message}`, and, where asked, `parts`, each `[name, text]` in the zip's order with its
@@ -1076,7 +1076,7 @@ A case names its data, `locale`, `words`, `today` and `maxLeaves` as a report so
 the options of each file it is written as. It is answered by `csv` and `html`, the texts in that order, or by `refused`, the
 kind of the source's refusal or `argument`, with what it says.
 
-### `pivotXlsx` and `pivotXlsxFormat`
+### `pivotXlsx`, `pivotTableXlsx` and `pivotXlsxFormat`
 
 A Pivot Report written to `.xlsx` as the cells it shows (ADR-0640): xUnit runs them against ExPivot.Xlsx
 (`dotnet/tests/ExPivot.Xlsx.Tests/Cases/PivotXlsxCaseTests.cs`) and Vitest against `@ex-grid/pivot-xlsx`
@@ -1090,6 +1090,11 @@ format was `notCarried` (`valueField`, `caption`, `format`), and the `parts` of 
 `[name, text]` in the zip's order: the sheet, the shared strings and the styles. A write refused by name is answered
 by `{"refused": reason, "saying", "source"}`, `source` the report source's own kind where it refused; a sheet name
 the file layer refuses by a refusal as an engine case's.
+
+**`pivotTableXlsx`.** The same report written as a PivotTable of Excel's own over its records (ADR-0889), its `dataSheetName`
+in the place of `sheetName`. It is answered by the counts, `recordCount` with them, what was `notCarried` and the
+`fieldsNotCarried` (`field`, `what`), and the `parts` the case `holds`: the PivotTable's definition and its cache's where it
+names none.
 
 **`pivotXlsxFormat`.** Each of a case's `formats`, a .NET number format, is answered by the Excel format code that
 shows the same under the case's `locale`, or `null` where Excel has none.

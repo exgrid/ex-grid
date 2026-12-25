@@ -1996,6 +1996,9 @@ combination cap are recorded in Step 6 and said as a known limitation; they do n
 | **PV-103** | MUST | Value Field Settings… offers those handed in for the field after Excel's own, one chosen bringing its caption and number format; one the layout carries stays chosen where the list lacks it, told apart from another of its name (ADR-0888) | `packages/pivot/test/pivot-view.test.ts` ("ADR-0888") | as stated |
 | **PV-104** | MUST | One whose Aggregations the source does not answer is offered disabled, with the one it lacks named, and never asked for (ADR-0888/0066) | `pivot-view.test.ts` | as stated |
 | **PV-105** | MUST | Under Blazor one offered in .NET is chosen in MudBlazor's select, its number format in the field, and the total equals Excel's own Aggregation of the same records (ADR-0888) | Layer 2: `ScriptPivotTests` ("ADR0888"); layer 3: `script-pivot.spec.mjs` *Hosts: both Blazor.* | as stated |
+| **PV-106** | MUST | A Pivot Report is written to `.xlsx` as a PivotTable of Excel's own over its records: the report's cells, the PivotTable's definition and its cache's, and the records as an Excel Table, the two writers alike to the character (ADR-0889 §1 to §3) | `tests/cases/pivot/xlsx-pivot-table.json`, both runners; `tests/cases/xlsx/write.json` for the file layer | as stated |
+| **PV-107** | MUST | Whatever a PivotTable would show another figure for is refused by name and nothing is written, and what of a field is not carried is said (ADR-0889 §4, §5) | the same file; `PivotTableXlsxWriterTests`, `write-pivot-table.test.ts` | as stated |
+| **PV-108** | MUST | The records are those of the Source Version the report was computed from, every one of them, whether a source answers a date part as its number or its whole date; a source whose data moved on, or that answers fewer than it counts, refuses the write (ADR-0889 §1) | the same tests | as stated |
 
 ## 30. The Snapshot and its packages (DA)
 

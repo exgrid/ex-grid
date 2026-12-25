@@ -26,6 +26,8 @@ export const commentsType = `${relationshipsNamespace}/comments`;
 export const vmlDrawingType = `${relationshipsNamespace}/vmlDrawing`;
 export const threadedCommentType = 'http://schemas.microsoft.com/office/2017/10/relationships/threadedComment';
 export const personType = 'http://schemas.microsoft.com/office/2017/10/relationships/person';
+export const pivotTableType = `${relationshipsNamespace}/pivotTable`;
+export const pivotCacheType = `${relationshipsNamespace}/pivotCacheDefinition`;
 
 export const workbookContent = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml';
 export const templateContent = 'application/vnd.openxmlformats-officedocument.spreadsheetml.template.main+xml';
@@ -39,6 +41,8 @@ export const commentsContent = 'application/vnd.openxmlformats-officedocument.sp
 export const vmlDrawingContent = 'application/vnd.openxmlformats-officedocument.vmlDrawing';
 export const threadedCommentsContent = 'application/vnd.ms-excel.threadedcomments+xml';
 export const personContent = 'application/vnd.ms-excel.person+xml';
+export const pivotTableContent = 'application/vnd.openxmlformats-officedocument.spreadsheetml.pivotTable+xml';
+export const pivotCacheContent = 'application/vnd.openxmlformats-officedocument.spreadsheetml.pivotCacheDefinition+xml';
 export const relationshipsContent = 'application/vnd.openxmlformats-package.relationships+xml';
 export const vbaProjectContent = 'application/vnd.ms-office.vbaProject';
 

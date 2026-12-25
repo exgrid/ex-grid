@@ -36,7 +36,7 @@ export {
     blankItemKey, booleanItemKey, dateItemKey, errorItemKey, itemKeysEqual, numberItemKey, pivotErrorText, pivotItemKey, publicKeyId as pivotItemKeyId,
     pivotItemValue, textItemKey,
 } from './items/item-key';
-export { pivotItemKeyAt } from './items/snapshot-item';
+export { pivotItemKeyAt, pivotItemKeyOf } from './items/snapshot-item';
 export type {
     PivotBaseItem, PivotDateFilter, PivotFieldPlacement, PivotFieldPlacementInput, PivotLabelFilter, PivotLayout, PivotLayoutInput, PivotSort, PivotValueField, PivotValueFieldInput,
     PivotValueFilter,

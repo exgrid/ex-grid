@@ -11,7 +11,7 @@ namespace ExPivot.Xlsx.Tests.Cases;
 
 /// <summary>
 /// The shared cases of a Pivot Report written to .xlsx (<c>tests/cases/pivot</c>; ADR-0640, ADR-0370 section 2), kinds
-/// <c>pivotXlsx</c> and <c>pivotXlsxFormat</c>, run against ExPivot.Xlsx. A writer of .xlsx has no differential run, so
+/// <c>pivotXlsx</c>, <c>pivotTableXlsx</c> (ADR-0889) and <c>pivotXlsxFormat</c>, run against ExPivot.Xlsx. A writer of .xlsx has no differential run, so
 /// these cases are what holds <c>@ex-grid/pivot-xlsx</c> to this package; its runner is
 /// <c>packages/pivot-xlsx/test/pivot-xlsx-cases.test.ts</c>, and <c>tests/cases/README.md</c> says what a file holds.
 /// With <c>EXGRID_WRITE_PIVOT_XLSX_CASES=1</c>, the runner writes what ExPivot.Xlsx answers into the source files.
@@ -25,6 +25,11 @@ public class PivotXlsxCaseTests
 
     public static TheoryData<string, string> Reports() => PivotTheories.Of("pivotXlsx");
 
+    // The parts of a PivotTable's file a case's answer holds where it names none.
+    private static readonly string[] PivotTable = ["xl/pivotCache/pivotCacheDefinition1.xml", "xl/pivotTables/pivotTable1.xml"];
+
+    public static TheoryData<string, string> PivotTables() => PivotTheories.Of("pivotTableXlsx");
+
     public static TheoryData<string, string> Formats() => PivotTheories.Of("pivotXlsxFormat");
 
     [Theory, MemberData(nameof(Reports))] // ADR-0640: a report is written to .xlsx alike by both packages
@@ -32,6 +37,13 @@ public class PivotXlsxCaseTests
     {
         var (document, entry) = PivotCases.Find(file, name);
         Judge(file, name, entry, await Answer(document, entry, TestContext.Current.CancellationToken));
+    }
+
+    [Theory, MemberData(nameof(PivotTables))] // ADR-0889: a report is written as a PivotTable of Excel alike by both packages
+    public async Task Pivot_table_written(string file, string name)
+    {
+        var (document, entry) = PivotCases.Find(file, name);
+        Judge(file, name, entry, await PivotTableAnswer(document, entry, TestContext.Current.CancellationToken));
     }
 
     [Theory, MemberData(nameof(Formats))] // ADR-0640 §5: a .NET number format has the same Excel format code in both packages
@@ -64,32 +76,67 @@ public class PivotXlsxCaseTests
     {
         var bench = PivotSourceCases.Open(document, entry);
         await using var reports = PivotReportSource.From(bench.Source);
-        var locale = (string)PivotCases.Inherited(document, entry, "locale")!;
-        var options = new PivotXlsxOptions
-        {
-            Settings = PivotReportSettings.From(new PivotOptions
-            {
-                Culture = locale == "invariant" ? CultureInfo.InvariantCulture : CultureInfo.GetCultureInfo(locale),
-                Label = PivotCases.Words(PivotCases.Inherited(document, entry, "words")),
-            }),
-            MaxLeaves = (int?)entry["maxLeaves"],
-        };
+        var options = new PivotXlsxOptions { Settings = Settings(document, entry), MaxLeaves = (int?)entry["maxLeaves"] };
         if (entry["sheetName"] is { } sheetName)
             options = options with { SheetName = (string)sheetName! };
-        using var stream = new MemoryStream();
-        try
+        return await Written(async stream =>
         {
             var written = await PivotReportXlsxWriter.WriteAsync(reports, PivotCases.Layout(PivotCases.Must(entry, "layout")), stream, options, ct);
             return new JsonObject
             {
                 ["rowCount"] = written.RowCount,
                 ["columnCount"] = written.ColumnCount,
-                ["notCarried"] = new JsonArray([.. written.NotCarried.Select(field => (JsonNode)new JsonObject
-                {
-                    ["valueField"] = field.ValueField, ["caption"] = field.Caption, ["format"] = field.Format,
-                })]),
-                ["parts"] = PartsOf(stream.ToArray()),
+                ["notCarried"] = Formats(written.NotCarried),
+                ["parts"] = PartsOf(stream.ToArray(), Held),
             };
+        });
+    }
+
+    private static async Task<JsonNode> PivotTableAnswer(JsonObject document, JsonObject entry, CancellationToken ct)
+    {
+        var bench = PivotSourceCases.Open(document, entry);
+        await using var reports = PivotReportSource.From(bench.Source);
+        var options = new PivotTableXlsxOptions { Settings = Settings(document, entry), MaxLeaves = (int?)entry["maxLeaves"] };
+        if (entry["dataSheetName"] is { } dataSheetName)
+            options = options with { DataSheetName = (string)dataSheetName! };
+        var holds = entry["holds"]?.AsArray().Select(part => (string)part!).ToArray() ?? PivotTable;
+        return await Written(async stream =>
+        {
+            var written = await PivotTableXlsxWriter.WriteAsync(reports, PivotCases.Layout(PivotCases.Must(entry, "layout")), stream, options, ct);
+            return new JsonObject
+            {
+                ["rowCount"] = written.RowCount,
+                ["columnCount"] = written.ColumnCount,
+                ["recordCount"] = written.RecordCount,
+                ["notCarried"] = Formats(written.NotCarried),
+                ["fieldsNotCarried"] = new JsonArray([.. written.FieldsNotCarried.Select(field => (JsonNode)new JsonObject { ["field"] = field.Field, ["what"] = Name(field.What) })]),
+                ["parts"] = PartsOf(stream.ToArray(), holds),
+            };
+        });
+    }
+
+    private static PivotReportSettings Settings(JsonObject document, JsonObject entry)
+    {
+        var locale = (string)PivotCases.Inherited(document, entry, "locale")!;
+        return PivotReportSettings.From(new PivotOptions
+        {
+            Culture = locale == "invariant" ? CultureInfo.InvariantCulture : CultureInfo.GetCultureInfo(locale),
+            Label = PivotCases.Words(PivotCases.Inherited(document, entry, "words")),
+        });
+    }
+
+    private static JsonArray Formats(IReadOnlyList<PivotXlsxNotCarried> fields) => new([.. fields.Select(field => (JsonNode)new JsonObject
+    {
+        ["valueField"] = field.ValueField, ["caption"] = field.Caption, ["format"] = field.Format,
+    })]);
+
+    // What a write answered, or how it was refused, nothing reaching the stream.
+    private static async Task<JsonNode> Written(Func<MemoryStream, Task<JsonNode>> write)
+    {
+        using var stream = new MemoryStream();
+        try
+        {
+            return await write(stream);
         }
         catch (PivotXlsxException refused)
         {
@@ -109,10 +156,10 @@ public class PivotXlsxCaseTests
     private static string Name<T>(T value) where T : struct, Enum => JsonNamingPolicy.CamelCase.ConvertName(value.ToString());
 
     // Each held part of the zip, in its order, as text with its line endings made one.
-    internal static JsonArray PartsOf(byte[] file)
+    internal static JsonArray PartsOf(byte[] file, string[] held)
     {
         using var zip = new ZipArchive(new MemoryStream(file), ZipArchiveMode.Read);
-        return new JsonArray([.. zip.Entries.Where(e => Held.Contains(e.FullName)).Select(e =>
+        return new JsonArray([.. zip.Entries.Where(e => held.Contains(e.FullName)).Select(e =>
         {
             using var reader = new StreamReader(e.Open(), Encoding.UTF8);
             return (JsonNode)new JsonArray(e.FullName, reader.ReadToEnd().ReplaceLineEndings("\n"));

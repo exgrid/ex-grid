@@ -22,6 +22,9 @@ var written = await PivotReportXlsxWriter.WriteAsync(reports, layout, file);
   `N`, `F`, `P`, `C` and `E` and the custom formats both languages share are written as the code
   that shows the same; any other format is listed in the answer's `NotCarried`, and its cells are
   numbers in General. Excel writes separators as its own locale does.
+- **As a PivotTable of Excel's own**, for a reader who will pivot it again: `PivotTableXlsxWriter.WriteAsync(reports,
+  layout, file)` writes the report under a PivotTable and every record behind it on a second sheet, and refuses by name
+  what Excel would show another figure for.
 - **What cannot be written is refused by name**, and nothing reaches the stream: a report the
   source refuses, more rows or columns than a worksheet has, a label a cell cannot hold.
 

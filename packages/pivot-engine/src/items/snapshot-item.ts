@@ -6,6 +6,7 @@ import { decimalToNumber } from '../aggregates/exact-decimal';
 import { FieldGrouping } from '../groups/grouping';
 import type { PivotFieldGroup } from '../layout/field-group';
 import { unreachable } from '../must';
+import type { PivotDetailValue } from '../source/pivot-source';
 import { ItemKeys, toPublicKey, type ItemKey, type PivotItemKey } from './item-key';
 
 /** The Item the value of `column` at `row` belongs to, as the engine groups a field over that column: a number
@@ -15,6 +16,22 @@ import { ItemKeys, toPublicKey, type ItemKey, type PivotItemKey } from './item-k
 export function pivotItemKeyAt(column: SnapshotColumn, row: number, group?: PivotFieldGroup): PivotItemKey {
     const key = itemKeyOf(column, row);
     return toPublicKey(group === undefined ? key : groupedKeyOf(key, group));
+}
+
+/** The Item a value belongs to, as a record behind a cell carries it: the Item
+ * {@link pivotItemKeyAt} answers for the same value in a Snapshot, its group's where one is given (ADR-0783). */
+export function pivotItemKeyOf(value: PivotDetailValue, group?: PivotFieldGroup): PivotItemKey {
+    const key = itemKeyOfDetail(value);
+    return toPublicKey(group === undefined ? key : groupedKeyOf(key, group));
+}
+
+function itemKeyOfDetail(value: PivotDetailValue): ItemKey {
+    if (value === null) return ItemKeys.blank;
+    if (typeof value === 'string') return ItemKeys.text(value);
+    if (typeof value === 'number') return ItemKeys.number(value);
+    if (typeof value === 'bigint') return ItemKeys.date(value);
+    if (typeof value === 'boolean') return ItemKeys.boolean(value);
+    return ItemKeys.number(decimalToNumber(value));
 }
 
 /** The Item of a value's Item in a group: a Blank and `#NUM!` stay themselves. */
