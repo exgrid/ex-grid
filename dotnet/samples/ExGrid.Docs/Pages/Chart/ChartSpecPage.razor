@@ -88,6 +88,13 @@
             "A donut a currency" does. A pie of a series that is no share, or with a limit on it, is refused in words that say what to write.
         </p>
         <p>
+            <code>"bins"</code> on an axis of numbers makes a <a href="exchart/series#histograms">histogram</a> (ADR-0903): an
+            <code>"amount"</code> then names <code>x</code> and no <code>y</code>, and is how many of its rows lie in each bin. The model counts
+            nothing and names no edges. It writes <code>"bins": {}</code> for the width the values ask for, or
+            <code>{ "width": 5000 }</code> or <code>{ "count": 20 }</code> where the question names one, and the answer tells it the width and
+            the rule. With a <code>split</code> each value of the column is counted in the same bins, as the "A histogram" button shows.
+        </p>
+        <p>
             Without a split, two rows of a line at one position are refused, naming the rows, the position and
             <code>split</code>, since the chart never adds up or picks one of them. A split is not said beside
             <code>edges</code>, or a <code>colour</code> or <code>size</code> read from a column, and a series read through a

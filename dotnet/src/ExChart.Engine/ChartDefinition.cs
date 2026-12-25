@@ -136,6 +136,8 @@ public sealed record ChartDefinition
             throw new ChartRefusedException("Only a number axis can be logarithmic.");
         ChartCodes.CheckAxis(Axis, Moments.ClockOf(Series));
         Axis.CheckGroups();
+        if (Bins.Refusal(Axis, Series) is { } binned)
+            throw new ChartRefusedException(binned);
         foreach (var s in Series)
         {
             if (!ids.Add(s.Id))

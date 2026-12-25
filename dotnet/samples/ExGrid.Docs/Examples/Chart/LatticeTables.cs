@@ -37,6 +37,7 @@ public static class LatticeTables
         "countries" => Countries,
         "deposits" => StackedBalances.Table,
         "regions" => Regions,
+        "days" => PnlSpread.Table,
         _ => null,
     };
 
@@ -247,6 +248,19 @@ public static class LatticeTables
               "split": "product", "stack": "Notional", "share": true, "format": "#,##0", "pointLabels": { "at": ["all"] } }
           ],
           "stackLabels": { "at": ["all"] }
+        }
+        """;
+
+    /// <summary>How each desk's days are spread: the spec asks for bins and names no y, for the amount is how many rows each bin holds.</summary>
+    public const string BinsSpec = """
+        {
+          "version": 1,
+          "title": "Days of the year by P&L",
+          "axis": { "values": "numbers", "title": "Daily P&L", "format": "$#,##0,\"K\"", "bins": { "count": 20 } },
+          "series": [
+            { "id": "days", "name": "Days", "kind": "amount", "data": "days", "x": "pnl",
+              "split": "desk" }
+          ]
         }
         """;
 

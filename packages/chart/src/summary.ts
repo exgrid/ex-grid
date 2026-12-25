@@ -2,6 +2,7 @@
 // described still says what it is. The port of the C# engine's `ChartSummary`, held to it by the shared
 // cases under tests/cases/chart/.
 import { stackedAt, stackOf, stacksOf } from './bars';
+import { edgesOf } from './bin-edges';
 import { axisTitle } from './csv';
 import type { ChartDefinition } from './definition';
 import { summaryOfEvents } from './event-marks';
@@ -14,7 +15,7 @@ import type { ChartScene } from './scene';
 import { writeShare } from './shares';
 import { isStackedLevel } from './stacked-areas';
 import { writeWithin } from './tick-writing';
-import { toNumber, writePosition, writeValue } from './values';
+import { toNumber, writePoint, writePosition, writeValue } from './values';
 import { walkNotes, walkOf } from './walks';
 
 /**
@@ -28,7 +29,7 @@ export function chartSummary(definition: ChartDefinition, scene: ChartScene, tit
     if (title !== undefined && title.trim() !== '') {
         parts.push(`${title.trim().replace(/\.+$/, '')}.`);
     }
-    parts.push(scene.round !== null && definition.series.length > 0 ? circles(definition, scene, scene.round) : `${axisTitle(axis)}, ${writePosition(axis, scene.xFrom)} to ${writePosition(axis, scene.xTo)}.`);
+    parts.push(scene.round !== null && definition.series.length > 0 ? circles(definition, scene, scene.round) : `${axisTitle(axis)}, ${shownRange(axis, scene)}.`);
     // What stands on the axis of the positions, once however many panels it runs through (ADR-0814).
     parts.push(...new Set(scene.panels.flatMap(p => p.referenceLines.filter(l => l.axis === 'positions').map(l => `${l.says}.`))));
     const events = summaryOfEvents(definition.eventMarks, axis, definition.series, scene.eventStrip);
@@ -61,6 +62,17 @@ export function chartSummary(definition: ChartDefinition, scene: ChartScene, tit
         parts.push(description.trim());
     }
     return parts.join(' ');
+}
+
+// The range the chart shows, and the bins an axis divided into them has there (ADR-0903).
+function shownRange(axis: ChartAxis, { xFrom, xTo, positions }: ChartScene): string {
+    const { binWidth: width } = axis;
+    if (width === undefined) {
+        return `${writePosition(axis, xFrom)} to ${writePosition(axis, xTo)}`;
+    }
+    const middles = positions.map(p => p[0]);
+    const [from, to] = middles.length === 0 ? [xFrom, xTo] : [edgesOf(least(middles), width)[0], edgesOf(greatest(middles), width)[1]];
+    return `${writePoint(axis, from)} to ${writePoint(axis, to)} in bins of ${writePoint(axis, width)}`;
 }
 
 // What a round chart shows (ADR-0902): one circle, or how many and of what.

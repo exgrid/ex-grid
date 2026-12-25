@@ -12,6 +12,14 @@ ExChart.Engine.BarRole.Fall = 2 -> ExChart.Engine.BarRole
 ExChart.Engine.BarRole.Rise = 1 -> ExChart.Engine.BarRole
 ExChart.Engine.BarRole.Total = 4 -> ExChart.Engine.BarRole
 ExChart.Engine.BarRole.Unchanged = 3 -> ExChart.Engine.BarRole
+ExChart.Engine.Bins
+ExChart.Engine.Bins.Count(System.Collections.Generic.IEnumerable<ExChart.Engine.ChartValue?>! values) -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartPoint>!
+ExChart.Engine.Bins.From.get -> double
+ExChart.Engine.Bins.Length.get -> int
+ExChart.Engine.Bins.Method.get -> string!
+ExChart.Engine.Bins.Note.get -> string!
+ExChart.Engine.Bins.To.get -> double
+ExChart.Engine.Bins.Width.get -> double
 ExChart.Engine.CandlePeriod.Day = 11 -> ExChart.Engine.CandlePeriod
 ExChart.Engine.CandlePeriod.FifteenMinutes = 7 -> ExChart.Engine.CandlePeriod
 ExChart.Engine.CandlePeriod.FiveMinutes = 6 -> ExChart.Engine.CandlePeriod
@@ -32,6 +40,8 @@ ExChart.Engine.ChangeKeyEntry.Name.get -> string!
 ExChart.Engine.ChangeKeyEntry.Name.init -> void
 ExChart.Engine.ChangeKeyEntry.Role.get -> ExChart.Engine.BarRole
 ExChart.Engine.ChangeKeyEntry.Role.init -> void
+ExChart.Engine.ChartAxis.BinWidth.get -> double?
+ExChart.Engine.ChartAxis.BinWidth.init -> void
 ExChart.Engine.ChartAxis.Clock.get -> ExChart.Engine.AxisClock
 ExChart.Engine.ChartAxis.Down.get -> bool
 ExChart.Engine.ChartAxis.Down.init -> void
@@ -282,6 +292,7 @@ override ExChart.Engine.PlacedTotal.GetHashCode() -> int
 override ExChart.Engine.ReadingTotal.Equals(object? obj) -> bool
 override ExChart.Engine.ReadingTotal.GetHashCode() -> int
 override ExChart.Engine.ReadingTotal.ToString() -> string!
+static ExChart.Engine.Bins.Of(System.Collections.Generic.IEnumerable<ExChart.Engine.ChartValue?>! values, double? width = null, int? count = null) -> ExChart.Engine.Bins!
 static ExChart.Engine.ChangeKeyEntry.operator !=(ExChart.Engine.ChangeKeyEntry? left, ExChart.Engine.ChangeKeyEntry? right) -> bool
 static ExChart.Engine.ChangeKeyEntry.operator ==(ExChart.Engine.ChangeKeyEntry? left, ExChart.Engine.ChangeKeyEntry? right) -> bool
 static ExChart.Engine.ChartAxis.PositionOf(System.DateOnly date) -> double

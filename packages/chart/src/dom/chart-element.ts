@@ -15,6 +15,7 @@
 // against another (spine rule 6).
 import { densityText, type DensityText, type GridDensity } from '@ex-grid/core';
 import { isBars } from '../bars';
+import { edgesOf } from '../bin-edges';
 import { ChartDefinition } from '../definition';
 import { resolveMetrics, type ChartMetrics, type ChartView } from '../metrics';
 import type { AxisScale, ChartAxis } from '../model';
@@ -964,7 +965,10 @@ export class ChartElement {
         const a = elementAt(scene.positions, Math.min(press.index, index))[0];
         const b = elementAt(scene.positions, Math.max(press.index, index))[0];
         // Numbers rise on a down axis (ADR-0753), so the first in pixels is not always the lesser.
-        this.#setRange({ from: Math.min(a, b), to: Math.max(a, b) });
+        const [from, to] = [Math.min(a, b), Math.max(a, b)];
+        const { binWidth } = this.#options.definition.axis;
+        // From bin to bin is from the one's lower edge to the other's upper, which is what is shown (ADR-0903).
+        this.#setRange(binWidth === undefined ? { from, to } : { from: edgesOf(from, binWidth)[0], to: edgesOf(to, binWidth)[1] });
     }
 
     // The series a click at `point` names (ADR-0258): the one whose value there stands nearest. A bar is as near as
@@ -1784,9 +1788,23 @@ export class ChartElement {
         }
         const p = this.#press;
         const i = this.#pointerIndex;
-        const span = scene.round === null && p !== null && p.version === this.#version && i !== null && i !== p.index
+        const pressed = scene.round === null && p !== null && p.version === this.#version && i !== null && i !== p.index
             ? [elementAt(scene.positions, p.index)[1], elementAt(scene.positions, i)[1]] as const : null;
+        const span = pressed === null ? null : this.#overBins(Math.min(...pressed), Math.max(...pressed));
         return { key: 'band', markup: bandMarkup(span, this.#plotsStart, this.#plotsEnd, scene.down) };
+    }
+
+    // A drag from bin to bin covers what it narrows to: the bins whole, as far as the plot shows them (ADR-0903).
+    #overBins(from: number, to: number): readonly [from: number, to: number] {
+        const scene = this.#scene;
+        const { binWidth } = this.#options.definition.axis;
+        if (binWidth === undefined) {
+            return [from, to];
+        }
+        const { plot } = elementAt(scene.panels, 0);
+        const [start, length] = scene.down ? [plot.y, plot.height] : [plot.x, plot.width];
+        const half = binWidth / Math.abs(positionAt(scene, 1) - positionAt(scene, 0)) / 2;
+        return [Math.max(start, from - half), Math.min(start + length, to + half)];
     }
 
     #tooltipPlace(): TooltipPlace {

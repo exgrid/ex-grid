@@ -72,7 +72,7 @@ public static partial class ChartCsv
         }
         foreach (var mark in ShownEvents(definition, metrics, view ?? ChartView.All))
         {
-            string[] tail = [X(definition.Axis, mark.At), "", "event", mark.Text ?? ""];
+            string[] tail = [Place(definition.Axis, mark.At), "", "event", mark.Text ?? ""];
             Row(sb, named ? [mark.Name, "", .. tail] : [mark.Name, .. tail], sanitizeFormulas);
         }
         return sb.ToString();
@@ -141,15 +141,16 @@ public static partial class ChartCsv
             columns.AddRange(forecasts.Where(f => f.Values.Count > 0).Select(f => ($"{s.Name} ({f.Meaning})", f.Values)));
             columns.AddRange(Extra(s, points));
         }
+        var held = columns.SelectMany(c => c.Values.Keys).ToHashSet();
         if (events.Count > 0)
         {
             // One with a time on a chart of days has its day's row, and says its time (ADR-0816).
             var axis = definition.Axis;
             columns.Add(("Events", events.GroupBy(m => axis.StandsAt(m.At))
-                .ToDictionary(g => g.Key, g => string.Join("; ", g.Select(m => m.At == g.Key ? EventMarks.Write(m) : $"{X(axis, m.At)} {EventMarks.Write(m)}")))));
+                .ToDictionary(g => g.Key, g => string.Join("; ", g.Select(m => m.At == g.Key ? EventMarks.Write(m) : $"{Place(axis, m.At)} {EventMarks.Write(m)}")))));
         }
         var rows = columns.SelectMany(c => c.Values.Keys).Distinct().Order()
-            .Select(x => (IReadOnlyList<string>)[X(definition.Axis, x), .. columns.Select(c => c.Values.GetValueOrDefault(x, ""))]).ToList();
+            .Select(x => (IReadOnlyList<string>)[held.Contains(x) ? X(definition.Axis, x) : Place(definition.Axis, x), .. columns.Select(c => c.Values.GetValueOrDefault(x, ""))]).ToList();
         return new ChartTable([Title(definition.Axis), .. columns.Select(c => c.Header)], rows);
     }
 
@@ -245,7 +246,7 @@ public static partial class ChartCsv
         // What happened comes last, each named where a point is (ADR-0815).
         foreach (var mark in events)
         {
-            var row = new List<string> { "Events", EventMarks.Write(mark), X(d.Axis, mark.At) };
+            var row = new List<string> { "Events", EventMarks.Write(mark), Place(d.Axis, mark.At) };
             while (row.Count < header.Count) row.Add("");
             rows.Add(row);
         }
@@ -302,7 +303,12 @@ public static partial class ChartCsv
 
     internal static string Title(ChartAxis axis) => axis.Title.Length > 0 ? axis.Title : axis.Values == AxisValues.Dates ? "Date" : "X";
 
-    private static string X(ChartAxis axis, double x) => axis.Values switch
+    // A series' position as the files write it: one in bins by its bin's edges, as the chart says it (ADR-0903).
+    private static string X(ChartAxis axis, double x) => axis.BinWidth is { } width
+        ? string.Create(CultureInfo.InvariantCulture, $"{Bins.Edges(x, width).From:R} – {Bins.Edges(x, width).To:R}") : Place(axis, x);
+
+    // A place on the axis as the files write it.
+    private static string Place(ChartAxis axis, double x) => axis.Values switch
     {
         // With its time where it has one (ADR-0816).
         AxisValues.Dates => Moments.Text(x, Moments.Finer(axis.Clock, Moments.ClockOf(x))),

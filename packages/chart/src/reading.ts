@@ -18,7 +18,7 @@ import { segmentAt } from './series-drawing';
 import { withoutShares, writeShare, type Shares } from './shares';
 import { isStackedLevel, standingAt } from './stacked-areas';
 import { writeComputed } from './tick-writing';
-import { invariantText, toNumber, writeObject, writePosition, writeValue, yearsBetween } from './values';
+import { invariantText, toNumber, writeObject, writePosition, writeSpan, writeValue, yearsBetween } from './values';
 import { lacking, walkOf, type WalkStep } from './walks';
 
 /** One series' line in the tooltip (ADR-0270). */
@@ -392,7 +392,7 @@ function line(s: ChartSeries, piece: SeriesPiece, panel: PanelScene, axis: Chart
             const hi = firstBy(held, toNumber, (a, b) => a > b);
             const at = s.kind === 'amountPerPeriod' ? null : stands((toNumber(lo) + toNumber(hi)) / 2);
             return make(`${writeValue(s, lo)} – ${writeValue(s, hi)}`,
-                `${String(held.length)} points, ${writePosition(axis, thinned.from)} – ${writePosition(axis, thinned.to)}`, at);
+                `${String(held.length)} points, ${writeSpan(axis, thinned.from, thinned.to)}`, at);
         }
     }
 

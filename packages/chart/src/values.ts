@@ -1,4 +1,5 @@
 import { FormatCode } from '@ex-grid/core';
+import { edgesOf } from './bin-edges';
 import { roundTrip } from './invariant-text';
 import type { AxisValues, ChartAxis, ChartSeries, ChartValue, SeriesKind } from './model';
 import { clockOf, finerClock, momentOf, momentText } from './day-numbers';
@@ -108,11 +109,24 @@ export function labelName(axis: ChartAxis, index: number): string {
 /** A position as a tick is written: through the axis' code where it has one, whatever the code leaves out (ADR-0420). */
 export function writeTickPosition(axis: ChartAxis, position: number): string {
     return axis.format === undefined && axis.formatCode !== undefined ? writeCodePosition(codeOf(axis.formatCode), axis.values, position)
-        : writePosition(axis, position);
+        : writePoint(axis, position);
 }
 
-/** A position said alone, written as the axis writes it (ADR-0250), or in full where its code writes two of the chart's alike (ADR-0816). */
+/** A position said alone, written as the axis writes it (ADR-0250), or in full where its code writes two of the chart's alike (ADR-0816); one in bins as its bin (ADR-0903). */
 export function writePosition(axis: ChartAxis, position: number): string {
+    return axis.binWidth === undefined || axis.named.some(n => n[0] === position) ? writePoint(axis, position)
+        : edgesOf(position, axis.binWidth).map(edge => writePoint(axis, edge)).join(' – ');
+}
+
+/** The stretch from one position to another: `a – b`, or in bins from the first one's lower edge to the last one's upper (ADR-0903). */
+export function writeSpan(axis: ChartAxis, from: number, to: number): string {
+    const { binWidth } = axis;
+    return binWidth === undefined ? `${writePosition(axis, from)} – ${writePosition(axis, to)}`
+        : `${writePoint(axis, edgesOf(from, binWidth)[0])} – ${writePoint(axis, edgesOf(to, binWidth)[1])}`;
+}
+
+/** A place on the axis said alone, as {@link writePosition} says a position: on one divided into bins the place itself, and not the bin it is the middle of (ADR-0903). */
+export function writePoint(axis: ChartAxis, position: number): string {
     if (axis.format !== undefined) {
         return axis.format(position);
     }
@@ -144,7 +158,7 @@ const lastDay = 3_652_058;
  */
 export function writePlace(axis: ChartAxis, at: number): string {
     if (axis.values !== 'dates') {
-        return writePosition(axis, at);
+        return writePoint(axis, at);
     }
     const clock = finerClock(axis.clock, clockOf(at));
     const inFull = momentText(at, clock);

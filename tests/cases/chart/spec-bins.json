@@ -1,0 +1,364 @@
+{
+  "about": "A Chart Spec that divides its axis into bins (ADR-0903): an amount that names no y is how many of its rows each bin holds, one set of bins for the whole chart, the width it was given or the one the values ask for, which the answer says; and what is refused, each in words that say what to write.",
+  "kind": "chart",
+  "tables": {
+    "days": {
+      "date": ["2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09", "2026-01-12", "2026-01-13", "2026-01-14"],
+      "desk": ["Rates", "Credit", "Rates", "Credit", "Rates", "Credit", "Rates", "Credit"],
+      "pnl": [-12000, 3000, 4500, 0, 12000, -3000, 8000, 21000],
+      "limit": [-9000, -9000, -9000, -9000, -9000, -9000, -9000, -9000],
+      "note": ["a", "a", "a", "a", "a", "a", "a", "a"]
+    },
+    "gaps": {"pnl": [1, null, 12, null, 3]},
+    "empty": {"pnl": [], "desk": []},
+    "missing": {"pnl": [null, null]},
+    "wide": {"rates": [1, 12, 3], "credit": [14, 2, 38]},
+    "curve": {"middle": [-2500, 2500, 7500], "expected": [1.5, 3, 2]},
+    "far": {"pnl": [0, 1000000]}
+  },
+  "cases": [
+    {
+      "name": "ADR-0903: an amount on an axis of bins is how many of its rows each bin holds",
+      "spec": {
+        "version": 1,
+        "title": "Daily P&L",
+        "axis": {"values": "numbers", "bins": {"width": 10000}},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "data": "days", "x": "pnl"}]
+      },
+      "expect": [
+        {"at": "definition.axis.binWidth", "is": 10000},
+        {"at": "definition.series.0.points", "map": "x", "is": [-15000, -5000, 5000, 15000, 25000]},
+        {"at": "definition.series.0.points", "map": "y", "is": [1, 1, 4, 1, 1]},
+        {"at": "definition.notes", "is": ["8 values in 5 bins of 10,000, each from its lower edge up to its upper one."]},
+        {"at": "remarks", "is": ["8 values in 5 bins of 10,000, each from its lower edge up to its upper one."]}
+      ]
+    },
+    {
+      "name": "ADR-0903: bins with no width have the one the values ask for, and the answer says the rule",
+      "spec": {
+        "version": 1,
+        "title": "Daily P&L",
+        "axis": {"values": "numbers", "bins": {}},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "data": "days", "x": "pnl"}]
+      },
+      "expect": [
+        {"at": "definition.axis.binWidth", "is": 10000},
+        {"at": "remarks", "is": ["8 values in 5 bins of 10,000, each from its lower edge up to its upper one (Sturges, rounded up)."]}
+      ]
+    },
+    {
+      "name": "ADR-0903: a number of bins gives a round width",
+      "spec": {
+        "version": 1,
+        "title": "Daily P&L",
+        "axis": {"values": "numbers", "bins": {"count": 12}},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "data": "days", "x": "pnl"}]
+      },
+      "expect": [{"at": "definition.axis.binWidth", "is": 5000}]
+    },
+    {
+      "name": "ADR-0903: a split counts each of its values in the same bins",
+      "spec": {
+        "version": 1,
+        "title": "Daily P&L",
+        "axis": {"values": "numbers", "bins": {"width": 10000}},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "data": "days", "x": "pnl", "split": "desk", "stack": "Days"}]
+      },
+      "expect": [
+        {"at": "definition.series", "map": "name", "is": ["Rates", "Credit"]},
+        {"at": "definition.series.0.points", "map": "y", "is": [1, 0, 2, 1, 0]},
+        {"at": "definition.series.1.points", "map": "y", "is": [0, 1, 2, 0, 1]},
+        {"at": "definition.series", "map": "stack", "is": ["Days", "Days"]}
+      ]
+    },
+    {
+      "name": "ADR-0903: two columns are counted in one set of bins",
+      "spec": {
+        "version": 1,
+        "title": "Daily P&L",
+        "axis": {"values": "numbers", "bins": {"width": 10}},
+        "series": [
+          {"id": "r", "name": "Rates", "kind": "amount", "data": "wide", "x": "rates"},
+          {"id": "c", "name": "Credit", "kind": "amount", "data": "wide", "x": "credit"}
+        ]
+      },
+      "expect": [
+        {"at": "definition.series.0.points", "map": "y", "is": [2, 1, 0, 0]},
+        {"at": "definition.series.1.points", "map": "y", "is": [1, 1, 0, 1]},
+        {"at": "remarks", "is": ["6 values in 4 bins of 10, each from its lower edge up to its upper one."]}
+      ]
+    },
+    {
+      "name": "ADR-0903: a row with no value is counted in no bin, and the answer says how many",
+      "spec": {
+        "version": 1,
+        "title": "Daily P&L",
+        "axis": {"values": "numbers", "bins": {"width": 10}},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "data": "gaps", "x": "pnl"}]
+      },
+      "expect": [
+        {"at": "definition.series.0.points", "map": "y", "is": [2, 1]},
+        {"at": "remarks", "is": ["3 values in 2 bins of 10, each from its lower edge up to its upper one. 2 more have no value."]}
+      ]
+    },
+    {
+      "name": "ADR-0903: a level stands in the middles of the bins it is read in",
+      "spec": {
+        "version": 1,
+        "title": "Daily P&L",
+        "axis": {"values": "numbers", "bins": {"width": 5000}},
+        "series": [
+          {"id": "d", "name": "Days", "kind": "amount", "data": "days", "x": "pnl"},
+          {"id": "e", "name": "Expected", "kind": "level", "data": "curve", "x": "middle", "y": "expected"}
+        ]
+      },
+      "expect": [{"at": "definition.series", "map": "kind", "is": ["amount", "level"]}]
+    },
+    {
+      "name": "ADR-0903: a table with no rows has no bins, and says so",
+      "spec": {
+        "version": 1,
+        "title": "Daily P&L",
+        "axis": {"values": "numbers", "bins": {}},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "data": "empty", "x": "pnl", "split": "desk"}]
+      },
+      "expect": [{"at": "definition.series.0.points", "empty": true}, {"at": "remarks", "is": ["There are no values to divide into bins."]}]
+    },
+    {
+      "name": "ADR-0903: rows that hold no value have no bins, and the answer says how many",
+      "spec": {
+        "version": 1,
+        "title": "Daily P&L",
+        "axis": {"values": "numbers", "bins": {"width": 10}},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "data": "missing", "x": "pnl"}]
+      },
+      "expect": [{"at": "definition.axis.binWidth", "is": 10}, {"at": "remarks", "is": ["There are no values to divide into bins. 2 have no value."]}]
+    },
+    {
+      "name": "ADR-0903: a line stands on the axis of the bins, and labels say the counts",
+      "spec": {
+        "version": 1,
+        "title": "Daily P&L",
+        "axis": {"values": "numbers", "bins": {}, "format": "#,##0", "down": true},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "data": "days", "x": "pnl", "pointLabels": {"at": ["highest"]}}],
+        "referenceLines": [{"name": "Limit", "axis": "positions", "at": {"data": "days", "column": "limit"}}]
+      },
+      "expect": [{"at": "definition.referenceLines.0.at", "is": -9000}, {"at": "definition.axis.down", "is": true}]
+    },
+    {
+      "name": "ADR-0903: bins on dates are refused",
+      "spec": {
+        "version": 1,
+        "title": "Daily P&L",
+        "axis": {"values": "dates", "bins": {}},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "data": "days", "x": "date"}]
+      },
+      "refused": {"path": "axis.bins", "message": "axis.bins divides an axis of numbers, and axis.values is \"dates\"."}
+    },
+    {
+      "name": "ADR-0903: bins on names are refused",
+      "spec": {
+        "version": 1,
+        "title": "Daily P&L",
+        "axis": {"values": "labels", "bins": {}},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "data": "days", "x": "desk"}]
+      },
+      "refused": {"path": "axis.bins", "message": "axis.bins divides an axis of numbers, and axis.values is \"labels\"."}
+    },
+    {
+      "name": "ADR-0903: bins on a logarithmic axis are refused",
+      "spec": {
+        "version": 1,
+        "title": "Daily P&L",
+        "axis": {"values": "numbers", "bins": {}, "scale": "logarithmic"},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "data": "days", "x": "pnl"}]
+      },
+      "refused": {"path": "axis.scale", "message": "axis.scale \"logarithmic\" is not said beside bins: each is one width of the axis' own units."}
+    },
+    {
+      "name": "ADR-0903: bins on an axis of categories are refused",
+      "spec": {
+        "version": 1,
+        "title": "Daily P&L",
+        "axis": {"values": "numbers", "bins": {}, "scale": "categories"},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "data": "days", "x": "pnl"}]
+      },
+      "refused": {"path": "axis.scale", "message": "axis.scale \"categories\" is not said beside bins: each is one width of the axis' own units."}
+    },
+    {
+      "name": "ADR-0903: bins said as a number are refused",
+      "spec": {
+        "version": 1,
+        "title": "Daily P&L",
+        "axis": {"values": "numbers", "bins": 20},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "data": "days", "x": "pnl"}]
+      },
+      "refused": {"path": "axis.bins", "message": "axis.bins is a JSON object."}
+    },
+    {
+      "name": "ADR-0903: a width and a number together are refused",
+      "spec": {
+        "version": 1,
+        "title": "Daily P&L",
+        "axis": {"values": "numbers", "bins": {"width": 5000, "count": 20}},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "data": "days", "x": "pnl"}]
+      },
+      "refused": {"path": "axis.bins.count", "message": "axis.bins.count is not said beside width, which says how many bins there are."}
+    },
+    {
+      "name": "ADR-0903: a width of nothing is refused",
+      "spec": {
+        "version": 1,
+        "title": "Daily P&L",
+        "axis": {"values": "numbers", "bins": {"width": 0}},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "data": "days", "x": "pnl"}]
+      },
+      "refused": {"path": "axis.bins.width", "message": "axis.bins.width is a number above zero: how wide each bin is, in the units of x."}
+    },
+    {
+      "name": "ADR-0903: a width in words is refused",
+      "spec": {
+        "version": 1,
+        "title": "Daily P&L",
+        "axis": {"values": "numbers", "bins": {"width": "5000"}},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "data": "days", "x": "pnl"}]
+      },
+      "refused": {"path": "axis.bins.width", "message": "axis.bins.width is a number above zero: how wide each bin is, in the units of x."}
+    },
+    {
+      "name": "ADR-0903: a part of a bin is refused",
+      "spec": {
+        "version": 1,
+        "title": "Daily P&L",
+        "axis": {"values": "numbers", "bins": {"count": 7.5}},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "data": "days", "x": "pnl"}]
+      },
+      "refused": {"path": "axis.bins.count", "message": "axis.bins.count is a whole number from 1 to 1,000: about how many bins there are to be."}
+    },
+    {
+      "name": "ADR-0903: too many bins are refused",
+      "spec": {
+        "version": 1,
+        "title": "Daily P&L",
+        "axis": {"values": "numbers", "bins": {"count": 5000}},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "data": "days", "x": "pnl"}]
+      },
+      "refused": {"path": "axis.bins.count", "message": "axis.bins.count is a whole number from 1 to 1,000: about how many bins there are to be."}
+    },
+    {
+      "name": "ADR-0903: a width that makes too many bins is refused",
+      "spec": {
+        "version": 1,
+        "title": "Daily P&L",
+        "axis": {"values": "numbers", "bins": {"width": 10}},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "data": "far", "x": "pnl"}]
+      },
+      "refused": {"path": "axis.bins", "message": "axis.bins: From 0 to 1,000,000 there are more than 1,000 bins of 10: give a wider one."}
+    },
+    {
+      "name": "ADR-0903: a key bins do not take is refused with those they do",
+      "spec": {
+        "version": 1,
+        "title": "Daily P&L",
+        "axis": {"values": "numbers", "bins": {"start": -20000}},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "data": "days", "x": "pnl"}]
+      },
+      "refused": {"path": "axis.bins.start", "message": "axis.bins.start is not part of a Chart Spec: axis.bins takes width, count."}
+    },
+    {
+      "name": "ADR-0903: bins with no amount are refused, and told of one",
+      "spec": {
+        "version": 1,
+        "title": "Daily P&L",
+        "axis": {"values": "numbers", "bins": {}},
+        "series": [{"id": "d", "name": "Days", "kind": "level", "data": "days", "x": "pnl", "y": "pnl"}]
+      },
+      "refused": {
+        "path": "axis.bins",
+        "message": "axis.bins counts the rows of an amount in each bin, and the chart has none: a histogram is a series of kind amount that names data and x, and no y."
+      }
+    },
+    {
+      "name": "ADR-0903: an amount in bins that names y is told to leave it out",
+      "spec": {
+        "version": 1,
+        "title": "Daily P&L",
+        "axis": {"values": "numbers", "bins": {}},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "data": "days", "x": "pnl", "y": "pnl"}]
+      },
+      "refused": {
+        "path": "series[0].y",
+        "message": "series[0].y is left out where axis.bins divides x: the amount is how many of its rows each bin holds."
+      }
+    },
+    {
+      "name": "ADR-0903: a label a row is refused",
+      "spec": {
+        "version": 1,
+        "title": "Daily P&L",
+        "axis": {"values": "numbers", "bins": {}},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "data": "days", "x": "pnl", "label": "note"}]
+      },
+      "refused": {"path": "series[0].label", "message": "series[0].label names one row, and a bar over a bin stands for every row in it."}
+    },
+    {
+      "name": "ADR-0903: a key a row is refused",
+      "spec": {
+        "version": 1,
+        "title": "Daily P&L",
+        "axis": {"values": "numbers", "bins": {}},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "data": "days", "x": "pnl", "key": "date"}]
+      },
+      "refused": {"path": "series[0].key", "message": "series[0].key names one row, and a bar over a bin stands for every row in it."}
+    },
+    {
+      "name": "ADR-0903: rows marked as a forecast are refused, and told of split",
+      "spec": {
+        "version": 1,
+        "title": "Daily P&L",
+        "axis": {"values": "numbers", "bins": {}},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "data": "days", "x": "pnl", "forecast": {"column": "desk", "values": ["Credit"]}}]
+      },
+      "refused": {
+        "path": "series[0].forecast",
+        "message": "series[0].forecast marks single rows, and a bar over a bin stands for every row in it: name the column in split, and each of its values is counted apart."
+      }
+    },
+    {
+      "name": "ADR-0903: names in x are refused",
+      "spec": {
+        "version": 1,
+        "title": "Daily P&L",
+        "axis": {"values": "numbers", "bins": {}},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "data": "days", "x": "desk"}]
+      },
+      "refused": {"path": "series[0].x", "message": "series[0].x: row 1 of \"days\" holds \"Rates\", which is not a number."}
+    },
+    {
+      "name": "ADR-0903: a kind that does not stand in bins is refused",
+      "spec": {
+        "version": 1,
+        "title": "Daily P&L",
+        "axis": {"values": "numbers", "bins": {}},
+        "series": [
+          {"id": "d", "name": "Days", "kind": "amount", "data": "days", "x": "pnl"},
+          {"id": "t", "name": "Trades", "kind": "observation", "data": "days", "x": "pnl", "y": "pnl"}
+        ]
+      },
+      "refused": {
+        "path": "series[1]",
+        "message": "series[1]: 'Trades' is an Observation, which does not stand in bins: an axis with a bin width takes Amounts, and Levels over them."
+      }
+    },
+    {
+      "name": "ADR-0903: an amount with no y and no bins is told of y",
+      "spec": {
+        "version": 1,
+        "title": "Daily P&L",
+        "axis": {"values": "numbers"},
+        "series": [{"id": "d", "name": "Days", "kind": "amount", "data": "days", "x": "pnl"}]
+      },
+      "refused": {"path": "series[0].y", "message": "series[0].y is missing: the column it is read from."}
+    }
+  ]
+}

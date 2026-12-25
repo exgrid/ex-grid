@@ -49,6 +49,27 @@ export type AxisValues = 'dates' | 'numbers' | 'labels';
 export type BarRole = 'amount' | 'rise' | 'fall' | 'unchanged' | 'total';
 
 // @public
+export interface BinRule {
+    readonly count?: number;
+    readonly width?: number;
+}
+
+// @public
+export class Bins {
+    count(values: Iterable<ChartValue | null>): readonly ChartPoint[];
+    get from(): number;
+    get length(): number;
+    get method(): string;
+    get note(): string;
+    static of(values: Iterable<ChartValue | null>, rule?: BinRule): Bins;
+    get to(): number;
+    get width(): number;
+}
+
+// @public
+export const binsOf: (values: Iterable<ChartValue | null>, rule?: BinRule) => Bins;
+
+// @public
 export type Bounds = readonly [lower: number, upper: number];
 
 // @public
@@ -78,6 +99,7 @@ export type ChangeWords = Readonly<Record<ChangeKeyEntry['role'], string>>;
 
 // @public
 export interface ChartAxis {
+    readonly binWidth?: number;
     readonly clock: AxisClock;
     readonly daysPerYear: number;
     readonly down: boolean;
@@ -96,6 +118,7 @@ export interface ChartAxis {
 
 // @public
 export interface ChartAxisOptions {
+    readonly binWidth?: number;
     readonly daysPerYear?: number;
     readonly down?: boolean;
     readonly format?: (position: number) => string;

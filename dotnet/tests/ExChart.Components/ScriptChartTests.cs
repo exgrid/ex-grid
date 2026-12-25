@@ -400,6 +400,16 @@ public class ScriptChartTests : BunitContext
         Assert.Equal("""{"at":["all"],"text":["value"]}""", Parsed(ChartWire.Definition(chart with { StackLabels = new([LabelAt.All]) }).Json).GetProperty("stackLabels").GetRawText());
     }
 
+    [Fact] // ADR-0903: the browser half is told how wide the axis' bins are, and that any other axis has none
+    public void The_width_of_the_bins_reaches_the_browser_half()
+    {
+        var bins = Bins.Of(new ChartValue?[] { -2.5m, 0.1m, 0.4m, 1.1m }, width: 0.5);
+        JsonElement Width(ChartAxis axis) => Parsed(ChartWire.Definition(new ChartDefinition(axis,
+            [ChartSeries.Of("a", "Days", SeriesKind.Amount, bins.Count([-2.5m, 0.1m, 0.4m, 1.1m]))])).Json).GetProperty("axis").GetProperty("binWidth");
+        Assert.Equal(0.5, Width(ChartAxis.Numbers("P&L") with { BinWidth = bins.Width }).GetDouble());
+        Assert.Equal(JsonValueKind.Null, Width(ChartAxis.Numbers("P&L")).ValueKind);
+    }
+
     [Fact] // ADR-0902: the browser half is told that a chart is drawn round, and that any other is not
     public void The_circle_a_chart_is_drawn_as_reaches_the_browser_half()
     {

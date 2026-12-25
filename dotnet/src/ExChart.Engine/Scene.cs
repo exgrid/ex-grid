@@ -329,6 +329,9 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     // Past what fraction of the axis a lone Amount's bar takes its room, as the gap to neighbours it does not have.
     private const double LoneShare = 0.1;
 
+    // The least a bin is wide, in pixels, for a pixel between its bar and the next (ADR-0903).
+    private const double LeastParted = 4;
+
     // A bar's widest, in lines of text (ADR-0750).
     private const double WidestBar = 4;
 
@@ -398,7 +401,9 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         notes.AddRange(Unmatched(definition, view));
         // A scale asked for and not drawn is said by name (ADR-0290).
         var way = axis.Down ? "down" : "across";
-        if (view.Scale == AxisScale.Logarithmic && !logX && axis.Values == AxisValues.Numbers
+        if (view.Scale == AxisScale.Logarithmic && !logX && axis.BinWidth is not null)
+            notes.Add($"The axis {way} stays proportional: it is divided into bins, each one width of its own units.");
+        else if (view.Scale == AxisScale.Logarithmic && !logX && axis.Values == AxisValues.Numbers
             && visible.FirstOrDefault(s => LowBound(s.XInterval) is not null) is { } bounded && !visible.Any(s => s.Points.Any(p => !(p.X > 0)) || s.Sampler is { From: <= 0 }))
             notes.Add($"The axis {way} stays proportional: '{bounded.Name}' has a bound of {Alone(LowBound(bounded.XInterval)!.Value.Bound)} in its {bounded.XInterval!.Meaning} at {axis.Write(LowBound(bounded.XInterval)!.Value.X)}, which a logarithmic axis cannot place.");
         else if (view.Scale == AxisScale.Logarithmic && !logX)
@@ -442,14 +447,14 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         // Numbers rise on a down axis, as on every vertical axis of numbers; names and dates read down it (ADR-0753).
         var rises = axis.Down && axis.Values == AxisValues.Numbers;
 
-        var room = BarRoomOf(visible, categories ? slots.Count : null, logX, from, to, plotWidth, lh, metrics.DevicePixelRatio);
+        var room = BarRoomOf(visible, categories ? slots.Count : null, logX, axis.BinWidth, from, to, plotWidth, lh, metrics.DevicePixelRatio);
         var inset = Math.Max(room?.Inset ?? 0, categories ? 0 : CandleInset(visible, from, to, plotWidth));
         var forward = PositionMap(axis, slots, from, to, plotLeft, plotWidth, inset);
         Func<double, double> map = rises ? x => 2 * plotLeft + plotWidth - forward(x) : forward;
 
-        var positions = PositionsOf(visible, from, to, plotWidth, map, categories ? slots.Keys : null);
+        var positions = PositionsOf(visible, from, to, plotWidth, map, categories ? slots.Keys : null, axis.BinWidth is null ? null : definition.Series);
         if (visible.Count > 0 && positions.Count == 0)
-            notes.Add($"No series has a point between {axis.Write(from)} and {axis.Write(to)}.");
+            notes.Add($"No series has a point between {axis.WritePoint(from)} and {axis.WritePoint(to)}.");
 
         // On packed sessions a date tick (a month's start) stands at the first session on or after it (ADR-0301).
         var sessions = SessionsOf(axis, slots, from);
@@ -480,7 +485,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         var beyond = new List<int>();
         // One about a bar stands over the bar itself, which in a group is beside its position.
         var barLayouts = room is null ? [] : visible.Where(Bars.Drawn).Select(s => s.Panel).Distinct()
-            .ToDictionary(panel => panel, panel => BarLayoutOf(visible.Where(s => s.Panel == panel).ToList(), room, plotLeft, metrics.DevicePixelRatio, axis.Down));
+            .ToDictionary(panel => panel, panel => BarLayoutOf(visible.Where(s => s.Panel == panel).ToList(), room, plotLeft, metrics.DevicePixelRatio, axis));
         double OverBar(EventMark mark, double at) => visible.FirstOrDefault(s => s.Id == mark.Series) is { } of && Bars.Drawn(of) && barLayouts.GetValueOrDefault(of.Panel) is { Fits: true } own
             && EventMarks.HeightAt(of, axis, [], sessionAt(at)) is not null ? own.Offsets[of.Id] : 0;
         var shownEvents = new List<ShownEvent>();
@@ -1020,7 +1025,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             return axis;
         if (scale == AxisScale.Categories && d.Series.Any(s => s.Sampler is not null || s.Kind == SeriesKind.Observation))
             return axis;
-        if (scale == AxisScale.Logarithmic && (axis.Values != AxisValues.Numbers
+        if (scale == AxisScale.Logarithmic && (axis.Values != AxisValues.Numbers || axis.BinWidth is not null
                 || d.Series.Any(s => s.Points.Any(p => !(p.X > 0)) || s.Sampler is { From: <= 0 } || LowBound(s.XInterval) is not null)))
             return axis;
         if (scale == AxisScale.Categories && axis.Named.Count == 0)
@@ -1034,12 +1039,15 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
 
     // The positions the pointer can be over: each point a visible series has in range, every slot of
     // a category axis, and for a sampled series one position per CSS pixel, which is as finely as
-    // the pointer can tell them apart.
-    private static List<(double Position, double X)> PositionsOf(List<ChartSeries> visible, double from, double to, double plotWidth, Func<double, double> map, IEnumerable<double>? categories)
+    // the pointer can tell them apart. On an axis divided into bins they are the bins, those of the series the viewer hid where
+    // none is left, and a curve over them is read at each one's middle (ADR-0903).
+    private static List<(double Position, double X)> PositionsOf(List<ChartSeries> visible, double from, double to, double plotWidth, Func<double, double> map, IEnumerable<double>? categories,
+        IReadOnlyList<ChartSeries>? binned)
     {
-        var xs = categories is not null ? categories.ToHashSet()
-            : visible.SelectMany(s => s.Points.Select(p => p.X)).Where(x => x >= from && x <= to).ToHashSet();
-        if (categories is null)
+        HashSet<double> Held(IEnumerable<ChartSeries> series) => series.SelectMany(s => s.Points.Select(p => p.X)).Where(x => x >= from && x <= to).ToHashSet();
+        var seen = Held(visible);
+        var xs = categories is not null ? categories.ToHashSet() : seen.Count == 0 && binned is not null ? Held(binned) : seen;
+        if (categories is null && binned is null)
             foreach (var f in visible.Select(s => s.Sampler).OfType<SeriesSampler>())
             {
                 var n = Math.Max(1, (int)Math.Ceiling(plotWidth));
@@ -1172,7 +1180,11 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             var nice = TickLayout.Nice(lo, hi, 6);
             (lo, hi) = axis.EffectiveScale == AxisScale.Logarithmic ? TickLayout.Decades(lo, hi) : (nice.Min, nice.Max);
         }
-        return (view.From ?? lo, view.To ?? hi);
+        var (from, to) = (view.From ?? lo, view.To ?? hi);
+        if (axis.BinWidth is not { } width) return (from, to);
+        // Every bin whose middle is in the range, whole, whatever a curve over the bars reaches to (ADR-0903).
+        var middles = visible.SelectMany(s => s.Points.Select(p => p.X)).Where(x => x >= from && x <= to).ToList();
+        return middles.Count == 0 ? (from, to) : (Bins.Edges(middles.Min(), width).From, Bins.Edges(middles.Max(), width).To);
     }
 
     // The key each series' legend entry hides it by, by its identity (ADR-0257): the quotes and the
@@ -1846,7 +1858,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     // device pixel, and the space beside a group too; and how far the first and the last position stand inside the plot.
     private sealed record BarRoom(double Width, bool Fits, double Inset);
 
-    private static BarRoom? BarRoomOf(List<ChartSeries> visible, int? categories, bool logarithmic, double from, double to, double plotWidth, double lineHeight, double dpr)
+    private static BarRoom? BarRoomOf(List<ChartSeries> visible, int? categories, bool logarithmic, double? binWidth, double from, double to, double plotWidth, double lineHeight, double dpr)
     {
         var amounts = visible.Where(Bars.Drawn).ToList();
         if (amounts.Count == 0) return null;
@@ -1854,6 +1866,12 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         BarRoom Of(double slot, double inset) => new(Math.Min(slot / (groups + 1), WidestBar * lineHeight), slot * dpr >= groups + 1, inset);
         if (categories is { } count) return Of(plotWidth / Math.Max(1, count), 0);
         if (to == from) return Of(plotWidth, 0);
+        if (binWidth is { } width)
+        {
+            // A bar is as wide as its bin, a pixel of the page between it and the next; several share the bin, half a bar's room beside them (ADR-0903).
+            var bin = plotWidth * width / (to - from);
+            return new(groups > 1 ? bin / (groups + 0.5) : bin >= LeastParted ? bin - 1 : bin, bin * dpr >= (groups > 1 ? groups + 1 : 1), 0);
+        }
         double Share(double x) => logarithmic ? Math.Log(x / from) / Math.Log(to / from) : (x - from) / (to - from);
         // Half a position's room is kept at each end of the plot, and the rest is the axis.
         var between = Bars.NarrowestGap(amounts.SelectMany(s => s.Points.Where(p => p.X >= from && p.X <= to).Select(p => Share(p.X)))) ?? LoneShare;
@@ -1871,13 +1889,14 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     }
 
     // Where the bars of one panel stand: each series' place in the group centred on its position. `Alone` says
-    // whether one Amount stands alone at each position, so that a pixel can stand for several of its bars.
-    private sealed record BarLayout(bool Down, double Width, bool Fits, double PlotLeft, double Dpr, bool Alone, IReadOnlyDictionary<string, double> Offsets);
+    // whether one Amount stands alone at each position, so that a pixel can stand for several of its bars, and `Binned` whether they stand in bins,
+    // where one that holds nothing shows no bar (ADR-0903).
+    private sealed record BarLayout(bool Down, bool Binned, double Width, bool Fits, double PlotLeft, double Dpr, bool Alone, IReadOnlyDictionary<string, double> Offsets);
 
-    private static BarLayout BarLayoutOf(List<ChartSeries> members, BarRoom room, double plotLeft, double dpr, bool down)
+    private static BarLayout BarLayoutOf(List<ChartSeries> members, BarRoom room, double plotLeft, double dpr, ChartAxis axis)
     {
         var (places, count) = Bars.PlacesOf(members);
-        return new BarLayout(down, room.Width, room.Fits, plotLeft, dpr, places.Count == 1 && !members.Any(s => s.Kind == SeriesKind.Change),
+        return new BarLayout(axis.Down, axis.BinWidth is not null, room.Width, room.Fits, plotLeft, dpr, places.Count == 1 && !members.Any(s => s.Kind == SeriesKind.Change),
             places.ToDictionary(p => p.Key, p => (p.Value - (count - 1) / 2d) * room.Width));
     }
 
@@ -1885,6 +1904,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     {
         // A bar is cut at the axis' edge where the range was narrowed (ADR-0290), and left out where it stands past it.
         double Y(double v) => YOf(axis, Math.Min(Math.Max(v, axis.Min), axis.Max), plot);
+        double Seen(double baseY, double endY, bool below) => laid.Binned && endY == baseY ? endY : VisibleEnd(baseY, endY, below, plot, axis.Lies);
         SeriesPiece Of(IEnumerable<PlacedBar> placed, IEnumerable<PixelSummary> thinned) =>
             new(s.Id, s.Name, s.EffectiveKeys, look, s.Kind, false, EquatableList<EquatableList<DrawnPoint>>.Empty,
                 EquatableList<DrawnMarker>.Empty, EquatableList<(double, double)>.Empty, thinned.ToEquatableList()) { Bars = placed.ToEquatableList(), ForecastLineStyle = forecastStyle };
@@ -1897,7 +1917,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             return Of(shown.Select(b =>
             {
                 var baseY = Y(b.Base);
-                return new PlacedBar(map(b.X) + offset, laid.Width / 2, baseY, s.Stack is null ? VisibleEnd(baseY, Y(b.End), b.End < b.Base, plot, axis.Lies) : Y(b.End), b.Point, 1, b.X, b.X, b.Role,
+                return new PlacedBar(map(b.X) + offset, laid.Width / 2, baseY, s.Stack is null ? Seen(baseY, Y(b.End), b.End < b.Base) : Y(b.End), b.Point, 1, b.X, b.X, b.Role,
                     Forecasts.At(s, b.X) is not null);
             }), []) with { Joins = s.Kind == SeriesKind.Change ? JoinsOf(s, bars, axis, x => map(x) + offset, laid.Width / 2, plot).ToEquatableList() : EquatableList<PlacedJoin>.Empty };
         }
@@ -1916,7 +1936,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             {
                 var up = hi > 0 || lo == 0;
                 var baseY = Y(up ? lo : hi);
-                columns.Add(new PlacedBar(laid.PlotLeft + (column.Key + 0.5) / laid.Dpr, 0.5 / laid.Dpr, baseY, VisibleEnd(baseY, Y(up ? hi : lo), !up, plot, axis.Lies),
+                columns.Add(new PlacedBar(laid.PlotLeft + (column.Key + 0.5) / laid.Dpr, 0.5 / laid.Dpr, baseY, Seen(baseY, Y(up ? hi : lo), !up),
                     held.Count == 1 ? first.Point : -1, held.Count, first.X, last.X, BarRole.Amount,
                     // A column that holds a forecast is drawn as one: a value expected is never drawn as one measured (ADR-0812).
                     held.Any(b => Forecasts.At(s, b.X) is not null)));
@@ -1973,6 +1993,10 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 yield return $"The bars at {Grouped(positions)} positions do not fit; narrow the range or {(laid.Down ? "make the chart taller" : "widen the chart")}.";
             yield break;
         }
+        // Elsewhere a zero shows a bar and a missing value none; in bins neither does, so the missing ones are said (ADR-0903).
+        foreach (var s in members.Where(s => laid.Binned && Bars.Drawn(s) && s.Stack is null))
+            if (s.Points.Count(p => p.Y is null && p.X >= from && p.X <= to) is > 0 and var missing)
+                yield return $"{s.Name}: {(missing == 1 ? "1 bin has no value." : $"{Grouped(missing)} bins have no value.")}";
         foreach (var stack in stacks.Where(stack => !stack.OfLevels))
         {
             if (stack.Shares is { } shares)

@@ -13,6 +13,7 @@ import type {
     AxisScale, EventMark, ForecastPart, PointLabels, ReferenceLine, Segment, SeriesInterval, SeriesKind, SeriesSampler,
 } from '../src/model';
 import { chartCsvLong, chartCsvWide, chartTable } from '../src/csv';
+import { binsOf } from '../src/bins';
 import { fitLeastSquares, fitPolynomial, fitTheilSen, type FitSpace, type FittedCurve } from '../src/fitting';
 import {
     Interpolant1D, Interpolant2D, interpolateBilinear, interpolateLinear, interpolateNaturalCubicSpline, interpolateTriangles,
@@ -58,7 +59,7 @@ export interface ChartFile {
 const operations = [
     'scene', 'drawing', 'thin', 'through', 'tenor', 'nice', 'steps', 'decades', 'logSteps', 'fit', 'horizontal', 'candles', 'legendMembers',
     'format', 'appearance', 'mesh', 'slice', 'slicePath', 'reading', 'summary', 'figures', 'csv', 'surfaceSummary', 'curve',
-    'interpolate', 'sourceThin',
+    'interpolate', 'sourceThin', 'bins',
 ] as const;
 
 // What a scene is laid out with, which the tooltip and the summary read their scene by.
@@ -381,6 +382,13 @@ export class ChartCase {
                 const a = allow(args, 'curve', [...curveKeys(args), 'at']);
                 const fit = fitted(a);
                 return a['at'] === undefined ? fit : list(a['at'], 'at').map(x => fit.valueAt(position(x)));
+            }
+            case 'bins': {
+                // The bins a Consumer asks for (ADR-0903), and what each holds of their own values, or of those `counted` names.
+                const a = allow(args, 'bins', ['values', 'width', 'count', 'counted']);
+                const values = (of: string): (ChartValue | null)[] => list(a[of], of).map(chartValue);
+                const made = binsOf(values('values'), { ...optionalPart('width', optional(a, 'width', number)), ...optionalPart('count', optional(a, 'count', number)) });
+                return { bins: made, counts: made.count(values(a['counted'] === undefined ? 'values' : 'counted')) };
             }
             case 'drawing': {
                 const a = allow(args, 'drawing', ['axis', 'series', 'from', 'to', 'pixels', 'quotes']);
@@ -1010,7 +1018,7 @@ function run(given: Json | undefined, what: string): number[] {
 }
 
 function axis(given: Json | undefined): ChartAxisOptions {
-    const e = allow(given, 'an axis', ['values', 'title', 'scale', 'labels', 'groups', 'named', 'daysPerYear', 'packed', 'down', 'formatCode']);
+    const e = allow(given, 'an axis', ['values', 'title', 'scale', 'labels', 'groups', 'named', 'daysPerYear', 'packed', 'down', 'binWidth', 'formatCode']);
     return {
         values: oneOf(e['values'], ['dates', 'numbers', 'labels'], 'AxisValues'),
         ...optionalPart('title', optional(e, 'title', v => string(v, 'title'))),
@@ -1024,6 +1032,7 @@ function axis(given: Json | undefined): ChartAxisOptions {
         ...optionalPart('daysPerYear', optional(e, 'daysPerYear', number)),
         ...optionalPart('packed', optional(e, 'packed', v => boolean(v, 'packed'))),
         ...optionalPart('down', optional(e, 'down', v => boolean(v, 'down'))),
+        ...optionalPart('binWidth', optional(e, 'binWidth', number)),
         ...optionalPart('formatCode', optional(e, 'formatCode', v => string(v, 'formatCode'))),
     };
 }

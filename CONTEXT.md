@@ -70,7 +70,14 @@ _Avoid_: chart type (a series kind is the data's, not the drawing's), series typ
 A Series Kind whose value belongs whole to one position: a desk's P&L, a counterparty's notional, a cash
 flow on its date. It claims no interval, which is what sets it apart from an Amount per period
 ([ADR-0750](./docs/adr/0750-an-amount-is-a-bar-from-zero-beside-or-on-top-of-the-others-at-its-position.md)).
-_Avoid_: bar series, column (a grid's), histogram (it counts, over intervals)
+_Avoid_: bar series, column (a grid's), histogram (what Amounts in Bins are called on the Docs Site)
+
+**Bin**:
+One of the equal stretches a chart's axis of numbers may be divided into, and what a position on such an axis stands for: an Amount there
+belongs to the whole stretch, most often how many values lie in it. It holds its lower edge and not its upper one. The Consumer counts, with a
+helper that says the width and the rule it came from
+([ADR-0903](./docs/adr/0903-a-numbers-axis-may-be-divided-into-bins-and-a-histogram-counts-what-each-holds.md)).
+_Avoid_: bucket (an Amount per period's interval, which may be longer than its neighbour), class, group
 
 **Stack**:
 Amounts, or Levels, of one panel that name the same stack and are drawn on top of one another at each position, the

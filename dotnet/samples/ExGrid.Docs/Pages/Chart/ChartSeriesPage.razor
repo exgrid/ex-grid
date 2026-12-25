@@ -149,6 +149,38 @@
         <DocsExample Builtin="typeof(RoundShares)" Mud="typeof(RoundSharesMud)" Files="@(["Examples/Chart/RegionalMix.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="Histograms">
+        <p>
+            How a year of daily P&amp;L is spread, or how large the trades are: a histogram counts how many values lie in each stretch of an
+            axis. <code>BinWidth = 5000</code> on an axis of numbers (<code>binWidth: 5000</code> in TypeScript, ADR-0903) divides it into
+            <strong>bins</strong> of that width, and an <a href="exchart/series#amounts-as-bars">Amount</a> on it is a bar as wide as its bin,
+            touching its neighbours. A position stands in the middle of its bin and is said by its edges, <code>0 – 5,000</code>, in the
+            tooltip, the table and the CSV.
+        </p>
+        <p>
+            <strong>The chart counts nothing itself</strong>, as it <a href="exchart/scatter#a-fitted-line-is-the-page-s">fits nothing</a>.
+            <code>Bins.Of(values)</code> from <code>ExChart.Engine</code> (<code>binsOf</code> in TypeScript) saves writing the arithmetic, and
+            says how it was done: give the axis its <code>Width</code>, hand in <code>Count(values)</code> as the Amount's points, and put its
+            <code>Note</code> under the chart. With <code>width: 5000</code> you choose the width, with <code>count: 20</code> about how many
+            bins there are, and with neither the values do, by the narrower of the Sturges and the Freedman–Diaconis rule, rounded up to a round
+            width. Try the three widths below: the same days look calm or ragged, which is why the note names the width.
+        </p>
+        <p>
+            Bins start at multiples of their width, so zero is always an edge and never inside a bin, and
+            <strong>a bin holds its lower edge and not its upper one</strong>: a day of exactly 0 is counted from 0 up. A value that no bin holds
+            is refused rather than left out, and missing ones are counted in the note. A bin that holds nothing has no bar at all, so one day far
+            out is not mistaken for an empty bin.
+        </p>
+        <p>
+            Several Amounts share the bins, side by side or as a <code>Stack</code>, once each is counted in the same <code>Bins</code>, as the
+            products below are. A Level may be drawn over the bars, with its points in the bins' middles, for a distribution to compare with, and
+            a <a href="exchart/series#limits--targets-and-averages">limit</a> across them, as the Value at Risk below. A drag narrows to whole
+            bins, and a click's position is the middle of its bin. All the bins of a chart are equally wide: heights over unequal ones would be
+            read as counts and be none. A logarithmic axis has no bins, for the same reason.
+        </p>
+        <DocsExample Builtin="typeof(Histogram)" Mud="typeof(HistogramMud)" Files="@(["Examples/Chart/PnlSpread.cs"])" />
+    </DocsSection>
+
     <DocsSection Title="Horizontal bars">
         <p>
             Where the names are long, or many, run the positions down the chart's side: <code>Down = true</code> on the axis

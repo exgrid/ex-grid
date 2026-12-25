@@ -31,7 +31,7 @@ function series(overrides: Partial<WireSeries> = {}): WireSeries {
 
 function definition(s: WireSeries = series()): WireDefinition {
     return {
-        axis: { values: 'numbers', title: '', scale: null, labels: [], groups: [], named: [], daysPerYear: 365, packed: false, down: false, formatCode: null, formatScript: null },
+        axis: { values: 'numbers', title: '', scale: null, labels: [], groups: [], named: [], daysPerYear: 365, packed: false, down: false, binWidth: null, formatCode: null, formatScript: null },
         series: [s],
         referenceLines: [],
         eventMarks: [],
@@ -94,6 +94,12 @@ describe('a definition .NET wrote', () => {
         const pnl = series({ kind: 'amount', stack: 'Desks', share: true, names: null, rows: null });
         expect(readDefinition(definition(pnl)).series[0]?.share).toBe(true);
         expect(readDefinition(definition()).series[0]?.share).toBe(false);
+    });
+
+    it('ADR-0903: the width of an axis\' bins crosses, and none as none', () => {
+        const wire = definition(series({ kind: 'amount', x: [5, 15], y: [1, 2], names: null, rows: null }));
+        expect(readDefinition({ ...wire, axis: { ...wire.axis, binWidth: 10 } }).axis.binWidth).toBe(10);
+        expect(readDefinition(wire).axis.binWidth).toBeUndefined();
     });
 
     it('ADR-0902: a chart drawn round crosses as one, and any other as none', () => {

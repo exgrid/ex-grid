@@ -889,6 +889,42 @@ describe('createChart', () => {
         expect(heard).toEqual([{ from: 2 }, { from: 2 }]);
     });
 
+    it('ADR-0903, CH-52: bars cover their bins, the pointer reads a bin by its edges, and a drag narrows to whole bins', () => {
+        const heard: (ChartRange | null)[] = [];
+        const clicks: string[] = [];
+        const binned = new ChartDefinition({
+            axis: { values: 'numbers', title: 'P&L', binWidth: 10 },
+            series: [{ id: 'days', name: 'Days', kind: 'amount', points: [2, 0, 5, 3].map((y, i) => ({ x: i * 10 - 5, y })) }],
+        });
+        const { root } = mount({ definition: binned, onRangeChanged: range => { heard.push(range); }, onPointClick: c => { clicks.push(`${c.seriesId} ${String(c.position)}`); } });
+        const bars = barsOf(root, 'days');
+        const plot = q(root, '.ex-chart-plot');
+        const [left, width] = ['x', 'width'].map(a => Number(plot.getAttribute(a))) as [number, number];
+        expect(nth(bars, 0).left).toBeCloseTo(left + 0.5, 1);
+        expect(nth(bars, bars.length - 1).right).toBeCloseTo(left + width - 0.5, 1);
+        pointer('pointermove', at(root, 0.6));
+        expect(q(root, '.ex-chart-tooltip').textContent).toContain('10 – 20Days5');
+        pointer('pointermove', at(root, 0.3));
+        expect(q(root, '.ex-chart-tooltip').textContent).toContain('0 – 10Days0');
+        pointer('pointermove', at(root, 0.9, 0.9));
+        pointer('pointerdown', at(root, 0.9, 0.9));
+        pointer('pointerup', at(root, 0.9, 0.9));
+        expect(clicks).toEqual(['days 25']);
+        pointer('pointermove', at(root, 0.3));
+        pointer('pointerdown', at(root, 0.3));
+        pointer('pointermove', at(root, 0.6));
+        // Shaded as far as it narrows: the two bins under the pointer, from edge to edge.
+        const band = q(root, '.ex-chart-band');
+        expect(Number(band.getAttribute('x'))).toBeCloseTo(left + width / 4, 1);
+        expect(Number(band.getAttribute('width'))).toBeCloseTo(width / 2, 1);
+        pointer('pointerup', at(root, 0.6));
+        expect(heard).toEqual([{ from: 0, to: 20 }]);
+        expect([...root.querySelectorAll('.ex-chart-tick-x')].map(t => t.textContent)).toEqual(['0', '5', '10', '15', '20']);
+        // Drawn as one bin where the drag's range holds one.
+        const { root: one } = mount({ definition: binned, range: { from: 10, to: 20 } });
+        expect(barsOf(one, 'days')).toHaveLength(1);
+    });
+
     it('ADR-0753, ADR-0270: the guide lies along the row, the tooltip opens under its bars, and over them near the foot', () => {
         const root = lying();
         pointer('pointermove', at(root, 0.9, 0.1));

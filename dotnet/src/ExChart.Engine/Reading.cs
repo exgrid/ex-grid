@@ -306,7 +306,7 @@ public static class ChartReadings
                 var lo = held.MinBy(v => v.ToDouble());
                 var hi = held.MaxBy(v => v.ToDouble());
                 var height = s.Kind == SeriesKind.AmountPerPeriod ? (double?)null : Mid(lo, hi);
-                return Make($"{s.Write(lo)} – {s.Write(hi)}", $"{held.Count} points, {axis.Write(thinned.From)} – {axis.Write(thinned.To)}", height is { } h ? Stands(h) : null);
+                return Make($"{s.Write(lo)} – {s.Write(hi)}", $"{held.Count} points, {axis.WriteSpan(thinned.From, thinned.To)}", height is { } h ? Stands(h) : null);
             }
         }
 

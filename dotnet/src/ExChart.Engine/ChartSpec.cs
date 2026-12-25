@@ -95,7 +95,8 @@ public static class ChartSpec
         ["data", "x", "y", "z", "xTitle", "yTitle", "zTitle", "xScale", "yScale", "zScale", "centre", "method", "interpolated", "key", "triangles",
          "xFormat", "yFormat", "zFormat"];
     internal static readonly string[] TriangleKeys = ["data", "a", "b", "c"];
-    internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed", "down", "format", "groups"];
+    internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed", "down", "format", "groups", "bins"];
+    internal static readonly string[] BinKeys = ["width", "count"];
     internal static readonly string[] SeriesKeys =
         ["id", "name", "kind", "data", "x", "y", "open", "high", "low", "close", "volume", "mergeTo", "label", "panel", "stack", "share", "total", "sum", "axis", "fromZero", "step", "colour", "size", "key", "edges", "tooltip", "interval", "xInterval", "format",
          "split", "line", "marker", "colourAs", "forecast", "pointLabels"];
@@ -142,7 +143,7 @@ public static class ChartSpec
         "Draws a chart of data a capability already made. Name each table by the Data Handle the capability returned, and its columns; "
         + "never copy its values into the spec. Every series says its kind: level (a quantity at an instant), rateOverInterval "
         + "(a rate constant over an interval), amountPerPeriod (a total over its interval), amount (a quantity that "
-        + "belongs whole to one position, such as a desk's P&L: a bar from zero, one row a position), change (what a position "
+        + "belongs whole to one position, such as a desk's P&L: a bar from zero, one row a position; on an axis with bins, how many rows each bin holds, a histogram), change (what a position "
         + "adds to the ones before it, such as what a risk factor added to a book's value: a bar from where they had come to, "
         + "a waterfall, its totals marked in a column or added up by the chart), observation (one thing "
         + "measured on two quantities, never joined) or priceRange (open, high, low and close); a level or an observation may carry an interval "
@@ -345,7 +346,8 @@ public static class ChartSpec
                 "packed": { "type": "boolean", "description": "A dates axis with a priceRange: one slot a session, the days nobody traded skipped." },
                 "down": { "type": "boolean", "description": "Runs the positions down the left side, each name whole beside its row, so that amounts and changes lie as horizontal bars: for long names, or for more than about ten. Takes amount, change and level series only." },
                 "format": { "type": "string", "description": "An Excel format code the positions are written by: a date code across dates, such as mmm yyyy or hh:mm, or a number code across numbers." },
-                "groups": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Columns that say which groups the labels stand in, outermost first, such as [\"Region\"] with x \"Country\": each group's positions stand together, its name said once under them; a change's rows keep their own order. Not x itself. Every series' table holds them, and a position is then named whole as \"Europe / Italy\"." }
+                "groups": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Columns that say which groups the labels stand in, outermost first, such as [\"Region\"] with x \"Country\": each group's positions stand together, its name said once under them; a change's rows keep their own order. Not x itself. Every series' table holds them, and a position is then named whole as \"Europe / Italy\"." },
+                "bins": { "type": "object", "additionalProperties": false, "maxProperties": 1, "description": "Divides an axis of numbers into bins of one width, for how values spread, a histogram: an amount then names x and no y, and is how many of its rows each bin holds. {} takes the width the values ask for, which the answer says.", "properties": { "width": { "type": "number", "exclusiveMinimum": 0 }, "count": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "About how many bins; their width is round." } } }
               }
             },
             "series": {
@@ -358,7 +360,7 @@ public static class ChartSpec
                 "kind": { "enum": ["level", "rateOverInterval", "amountPerPeriod", "amount", "change", "observation", "priceRange"] },
                 "data": { "type": "string", "description": "The Data Handle of the table its values are read from." },
                 "x": { "type": "string", "description": "The column of its positions across; left out only beside round, for one circle." },
-                "y": { "type": "string", "description": "The column of its values; every kind but priceRange." },
+                "y": { "type": "string", "description": "The column of its values; every kind but priceRange, and left out for an amount on an axis with bins." },
                 "open": { "type": "string", "description": "A priceRange's open column, optional." },
                 "high": { "type": "string", "description": "A priceRange's high column." },
                 "low": { "type": "string", "description": "A priceRange's low column." },
@@ -578,13 +580,14 @@ public static class ChartSpec
     private sealed record SplitValue(string Value, List<int> Rows);
 
     // A series as the spec says it, before its split is drawn as a series a value and its look is chosen (ADR-0811). Expected
-    // is what each row's value is where it is a forecast (ADR-0812), null where the spec marks none.
+    // is what each row's value is where it is a forecast (ADR-0812), null where the spec marks none, and Counted what each row holds where the
+    // series is a count of its rows in bins (ADR-0903), which has no points until every series is read.
     private sealed record SeriesRead(ChartSeries Series, List<SplitValue>? Split, string? Line, string? Marker, string? ColourAs, string? Sum,
-        double[] Positions, string?[]? Expected);
+        double[] Positions, string?[]? Expected, ChartValue?[]? Counted);
 
     // A series of the chart, the path of the spec's series it was read from, and the bar a walk asks to have added up after
-    // its last row (ADR-0751).
-    private sealed record PlacedSeries(ChartSeries Series, string Path, string? Sum);
+    // its last row (ADR-0751); and what the rows hold that it counts in bins (ADR-0903).
+    private sealed record PlacedSeries(ChartSeries Series, string Path, string? Sum, IReadOnlyList<ChartValue?>? Counted);
 
     // A reader through Chart Sources is handed each series' answer, in the series' order (ReadAsync).
     private sealed class Reader(Func<string, IChartData?> tables, IReadOnlyList<ChartSourceAnswer>? answers = null)
@@ -643,11 +646,12 @@ public static class ChartSpec
             if (round is { } shape)
                 CheckRound(Round.Name(shape), root, axisElement, values, seriesArray);
             _groupColumns = GroupColumns(axisElement, values);
+            var rule = BinsOfAxis(axisElement, values, scale, seriesArray);
             Gather(seriesArray);
             var read = new List<SeriesRead>();
             foreach (var s in seriesArray.EnumerateArray())
-                read.Add(Series(s, $"series[{read.Count}]", values, round is not null));
-            var placed = Summed(Placed(read));
+                read.Add(Series(s, $"series[{read.Count}]", values, round is not null, rule is not null));
+            var (binWidth, placed) = Counted(Summed(Placed(read)), rule);
             var notes = Notes(root);
             var axis = new ChartAxis
             {
@@ -658,6 +662,7 @@ public static class ChartSpec
                 Groups = _groupColumns.Count == 0 ? [] : _labels.Groups,
                 Packed = Bool(axisElement, "packed", "axis") ?? false,
                 Down = Bool(axisElement, "down", "axis") ?? false,
+                BinWidth = binWidth,
                 FormatCode = String(axisElement, "format", "axis"),
             };
             // A format code is refused at its own path (ADR-0810).
@@ -666,7 +671,7 @@ public static class ChartSpec
             var uncoded = axis with { FormatCode = null };
             // Each series is checked on its own first, so a refusal names the series it belongs to.
             var first = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (var (own, path, _) in placed)
+            foreach (var (own, path, _, _) in placed)
             {
                 if (!first.TryAdd(own.Id, path))
                     throw Refuse($"{path}.id", $"{path}.id \"{own.Id}\" is {first[own.Id]}'s too: each series needs an identity of its own.");
@@ -686,6 +691,49 @@ public static class ChartSpec
                 Defined("stackLabels", () => chart with { StackLabels = totals });
             }
             return new ChartSpecReading(title, Defined("", () => new ChartDefinition(axis, series, notes) { ReferenceLines = lines, EventMarks = events, StackLabels = totals, Round = round })) { Remarks = _remarks };
+        }
+
+        // What an amount that is a count does not say beside its x (ADR-0903).
+        private static readonly (string Key, string Why)[] CountRefuses =
+        [
+            ("y", "is left out where axis.bins divides x: the amount is how many of its rows each bin holds"),
+            ("label", "names one row, and a bar over a bin stands for every row in it"),
+            ("key", "names one row, and a bar over a bin stands for every row in it"),
+            ("forecast", "marks single rows, and a bar over a bin stands for every row in it: name the column in split, and each of its values is counted apart"),
+        ];
+
+        // The bins an axis of numbers is divided into, as the spec asks for them (ADR-0903).
+        private static (double? Width, int? Count)? BinsOfAxis(JsonElement axis, AxisValues values, AxisScale? scale, JsonElement series)
+        {
+            if (!axis.TryGetProperty("bins", out _)) return null;
+            const string at = "axis.bins";
+            var e = Object(axis, "bins", "axis");
+            Known(e, at, BinKeys);
+            if (values != AxisValues.Numbers)
+                throw Refuse(at, $"{at} divides an axis of numbers, and axis.values is \"{(values == AxisValues.Dates ? "dates" : "labels")}\".");
+            if (scale is AxisScale.Categories or AxisScale.Logarithmic)
+                throw Refuse("axis.scale", $"axis.scale \"{(scale == AxisScale.Categories ? "categories" : "logarithmic")}\" is not said beside bins: each is one width of the axis' own units.");
+            var (hasWidth, hasCount) = (e.TryGetProperty("width", out var width), e.TryGetProperty("count", out var count));
+            if (hasWidth && hasCount)
+                throw Refuse($"{at}.count", $"{at}.count is not said beside width, which says how many bins there are.");
+            var wide = 0d;
+            if (hasWidth && !(width.ValueKind == JsonValueKind.Number && width.TryGetDouble(out wide) && double.IsFinite(wide) && wide > 0))
+                throw Refuse($"{at}.width", $"{at}.width is a number above zero: how wide each bin is, in the units of x.");
+            var many = 0;
+            if (hasCount && !(count.ValueKind == JsonValueKind.Number && count.TryGetInt32(out many) && many is >= 1 and <= Bins.Most))
+                throw Refuse($"{at}.count", $"{at}.count is a whole number from 1 to {Bins.Most.ToString("N0", CultureInfo.InvariantCulture)}: about how many bins there are to be.");
+            if (!series.EnumerateArray().Any(s => s.ValueKind == JsonValueKind.Object && s.TryGetProperty("kind", out var kind) && kind.ValueKind == JsonValueKind.String && kind.GetString() == "amount"))
+                throw Refuse(at, $"{at} counts the rows of an amount in each bin, and the chart has none: a histogram is a series of kind amount that names data and x, and no y.");
+            return (hasWidth ? wide : null, hasCount ? many : null);
+        }
+
+        // The series that count their rows, each counted in one set of bins made of what they all hold, whose note says the width and the rule (ADR-0903).
+        private (double? BinWidth, List<PlacedSeries> Placed) Counted(List<PlacedSeries> placed, (double? Width, int? Count)? rule)
+        {
+            if (rule is not { } asked) return (null, placed);
+            var bins = Defined("axis.bins", () => Bins.Of(placed.SelectMany(p => p.Counted ?? []), asked.Width, asked.Count));
+            _remarks.Add(bins.Note);
+            return (bins.Width, placed.ConvertAll(p => p.Counted is null ? p : p with { Series = p.Series with { Points = bins.Count(p.Counted) } }));
         }
 
         // What a chart drawn round cannot be read with, refused by the path that says it (ADR-0902), before its rows are read.
@@ -1028,12 +1076,12 @@ public static class ChartSpec
             var splitIn = new Dictionary<(bool Bars, string Panel), int>();
             for (var i = 0; i < read.Count; i++)
             {
-                var (series, split, line, marker, colourAs, sum, positions, expected) = read[i];
+                var (series, split, line, marker, colourAs, sum, positions, expected, counted) = read[i];
                 var path = $"series[{i}]";
                 if (split is null)
                 {
                     var colour = colourAs is null ? series.Id : ColourOf(read, colourAs, path);
-                    placed.Add(new(colourAs is null && line is null && marker is null ? series : series with { Keys = new AppearanceKeys(colour, line, marker) }, path, sum));
+                    placed.Add(new(colourAs is null && line is null && marker is null ? series : series with { Keys = new AppearanceKeys(colour, line, marker) }, path, sum, counted));
                     continue;
                 }
                 if (colourAs is not null)
@@ -1044,18 +1092,18 @@ public static class ChartSpec
                 var lineStyle = line ?? (nth > 0 && !drawnAsBars ? Appearance.LinePatterns[nth % Appearance.LinePatterns.Length] : null);
                 // No rows, as where a Board checks a spec against what its inputs declare: the series stands, with no points.
                 if (split.Count == 0)
-                    placed.Add(new(series, path, sum));
+                    placed.Add(new(series, path, sum, counted));
                 foreach (var (value, rows) in split)
                 {
                     var named = $"{series.Name} · {value}";
-                    placed.Add(new(RowsOf(series, rows) with
+                    placed.Add(new((counted is null ? RowsOf(series, rows) : series) with
                     {
                         Id = $"{series.Id}/{value}",
                         Name = read.Count == 1 ? value : named,
                         // A bar has no pattern to tell a second split's from the first's by, so its values have colours of their own.
                         Keys = new AppearanceKeys(drawnAsBars && nth > 0 ? named : value, lineStyle, marker ?? (series.Kind == SeriesKind.Observation ? value : null)),
                         Forecasts = expected is null ? [] : ForecastParts(positions, rows, expected),
-                    }, path, sum));
+                    }, path, sum, counted is null ? null : rows.ConvertAll(r => counted[r])));
                 }
             }
             return placed;
@@ -1514,7 +1562,7 @@ public static class ChartSpec
             var v => throw Refuse(path, $"{path}: row {row + 1} of \"{handle}\" holds \"{Text(v)}\", which is not true or false."),
         };
 
-        private SeriesRead Series(JsonElement s, string path, AxisValues values, bool round)
+        private SeriesRead Series(JsonElement s, string path, AxisValues values, bool round, bool binned)
         {
             if (s.ValueKind != JsonValueKind.Object)
                 throw Refuse(path, $"{path} is a JSON object.");
@@ -1533,8 +1581,13 @@ public static class ChartSpec
             if (x is not null)
                 CheckGroups(table, x, path, handle);
             var rows = table.RowCount;
-            var positions = new double[rows];
-            for (var r = 0; r < rows; r++)
+            // An amount on an axis of bins is how many of its rows each bin holds, and has a place once every series' rows are read (ADR-0903).
+            var counted = binned && kind == SeriesKind.Amount && x is not null ? Enumerable.Range(0, rows).Select(r => ValueOf(table.Value(x, r), $"{path}.x", handle, r)).ToArray() : null;
+            foreach (var (other, why) in counted is null ? [] : CountRefuses)
+                if (s.TryGetProperty(other, out _))
+                    throw Refuse($"{path}.{other}", $"{path}.{other} {why}.");
+            var positions = new double[counted is null ? rows : 0];
+            for (var r = 0; r < positions.Length; r++)
                 positions[r] = x is null ? _labels.At([String(s, "stack", path) ?? throw Missing(path, "stack", "the whole its shares are of")])
                     : values == AxisValues.Labels && table.Value(x, r) is string category
                     ? _labels.At([.. GroupNames(table, r, handle), category])
@@ -1567,10 +1620,10 @@ public static class ChartSpec
                 foreach (var c in PriceColumns)
                     if (s.TryGetProperty(c, out _))
                         throw Refuse($"{path}.{c}", $"{path}.{c} belongs to a priceRange; a {kindText} reads one value a row, from y.");
-                var y = Column(s, "y", path, handle, table, required: true)!;
+                var y = counted is null ? Column(s, "y", path, handle, table, required: true)! : "";
                 (var total, sum) = WalkOf(s, path, kindText, values, handle, table);
-                var points = new ChartPoint[rows];
-                for (var r = 0; r < rows; r++)
+                var points = new ChartPoint[positions.Length];
+                for (var r = 0; r < points.Length; r++)
                     points[r] = new ChartPoint(positions[r], ValueOf(table.Value(y, r), $"{path}.y", handle, r))
                     {
                         Name = label is null ? null : Text(table.Value(label, r)),
@@ -1673,12 +1726,12 @@ public static class ChartSpec
             var expected = s.TryGetProperty("forecast", out var forecastElement) ? Expected(forecastElement, $"{path}.forecast", kind, kindText, handle, table) : null;
             if (s.TryGetProperty("pointLabels", out var labelsElement))
                 result = result with { PointLabels = Labels(labelsElement, $"{path}.pointLabels", kind, kindText) };
-            if (kind != SeriesKind.Observation)
+            if (kind != SeriesKind.Observation && counted is null)
                 OnePosition(positions, split, splitColumn, values, kindText, path, handle, splittable: answer is null, placed: x is not null);
             if (expected is not null)
                 result = result with { Forecasts = ForecastParts(positions, Enumerable.Range(0, positions.Length), expected) };
             var (own, ofSplit) = Along(result, split, positions);
-            return new SeriesRead(own, ofSplit, line, marker, colourAs, sum, positions, expected);
+            return new SeriesRead(own, ofSplit, line, marker, colourAs, sum, positions, expected, counted);
         }
 
         // The labels a series writes beside its points (ADR-0813), refused where its kind has no such point.
@@ -1859,9 +1912,9 @@ public static class ChartSpec
                 if (!keys.Contains(p.Name))
                 {
                     var at = path.Length == 0 ? p.Name : $"{path}.{p.Name}";
-                    // A Reference Line's and an Event Mark's own places take what the spec writes (ADR-0814, ADR-0815), so there the
-                    // sentence would send an AI the wrong way.
-                    var numbers = !path.StartsWith("referenceLines[", StringComparison.Ordinal) && !path.StartsWith("eventMarks[", StringComparison.Ordinal) && p.Value.ValueKind is JsonValueKind.Number or JsonValueKind.Array
+                    // A Reference Line's and an Event Mark's own places take what the spec writes (ADR-0814, ADR-0815), and the bins their width
+                    // (ADR-0903), so there the sentence would send an AI the wrong way.
+                    var numbers = !path.StartsWith("referenceLines[", StringComparison.Ordinal) && !path.StartsWith("eventMarks[", StringComparison.Ordinal) && path != "axis.bins" && p.Value.ValueKind is JsonValueKind.Number or JsonValueKind.Array
                         ? " a spec holds no values of the data, only the columns they are read from;" : "";
                     throw Refuse(at, $"{at} is not part of a Chart Spec:{numbers} {(path.Length == 0 ? "a spec" : path)} takes {string.Join(", ", keys)}.");
                 }
