@@ -2,12 +2,16 @@
 const ExPivot.PivotCommandIds.AddSlicer = "add-slicer" -> string!
 const ExPivot.PivotCommandIds.AddTimeline = "add-timeline" -> string!
 const ExPivot.PivotCommandIds.DateFilters = "date-filters" -> string!
+const ExPivot.PivotCommandIds.EmptyCells = "empty-cells" -> string!
 const ExPivot.PivotCommandIds.Group = "group" -> string!
+const ExPivot.PivotCommandIds.HideItemsWithNoData = "hide-items-with-no-data" -> string!
 const ExPivot.PivotCommandIds.MultipleFiltersPerField = "multiple-filters-per-field" -> string!
 const ExPivot.PivotCommandIds.OneFilterPerField = "one-filter-per-field" -> string!
 const ExPivot.PivotCommandIds.RemoveSlicer = "remove-slicer" -> string!
 const ExPivot.PivotCommandIds.RemoveTimeline = "remove-timeline" -> string!
+const ExPivot.PivotCommandIds.ShowItemsWithNoData = "show-items-with-no-data" -> string!
 const ExPivot.PivotCommandIds.Ungroup = "ungroup" -> string!
+ExPivot.Chrome.IPivotChrome.EmptyCells(ExPivot.Chrome.PivotEmptyCellsView! view) -> Microsoft.AspNetCore.Components.RenderFragment?
 ExPivot.Chrome.IPivotChrome.Group(ExPivot.Chrome.PivotGroupView! view) -> Microsoft.AspNetCore.Components.RenderFragment?
 ExPivot.Chrome.PivotBaseChoiceView
 ExPivot.Chrome.PivotBaseChoiceView.<Clone>$() -> ExPivot.Chrome.PivotBaseChoiceView!
@@ -22,6 +26,25 @@ ExPivot.Chrome.PivotBaseChoiceView.Label.init -> void
 ExPivot.Chrome.PivotBaseChoiceView.Note.get -> string?
 ExPivot.Chrome.PivotBaseChoiceView.Note.init -> void
 ExPivot.Chrome.PivotBaseChoiceView.PivotBaseChoiceView(string! Label, string! Chosen, System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotChoiceView!>! Choices, string? Note) -> void
+ExPivot.Chrome.PivotEmptyCellsView
+ExPivot.Chrome.PivotEmptyCellsView.<Clone>$() -> ExPivot.Chrome.PivotEmptyCellsView!
+ExPivot.Chrome.PivotEmptyCellsView.CancelLabel.get -> string!
+ExPivot.Chrome.PivotEmptyCellsView.CancelLabel.init -> void
+ExPivot.Chrome.PivotEmptyCellsView.Deconstruct(out string! Title, out string! TextLabel, out string! Text, out string? Refusal, out string! FrameLabel, out string! OkLabel, out string! CancelLabel) -> void
+ExPivot.Chrome.PivotEmptyCellsView.Equals(ExPivot.Chrome.PivotEmptyCellsView? other) -> bool
+ExPivot.Chrome.PivotEmptyCellsView.FrameLabel.get -> string!
+ExPivot.Chrome.PivotEmptyCellsView.FrameLabel.init -> void
+ExPivot.Chrome.PivotEmptyCellsView.OkLabel.get -> string!
+ExPivot.Chrome.PivotEmptyCellsView.OkLabel.init -> void
+ExPivot.Chrome.PivotEmptyCellsView.PivotEmptyCellsView(string! Title, string! TextLabel, string! Text, string? Refusal, string! FrameLabel, string! OkLabel, string! CancelLabel) -> void
+ExPivot.Chrome.PivotEmptyCellsView.Refusal.get -> string?
+ExPivot.Chrome.PivotEmptyCellsView.Refusal.init -> void
+ExPivot.Chrome.PivotEmptyCellsView.Text.get -> string!
+ExPivot.Chrome.PivotEmptyCellsView.Text.init -> void
+ExPivot.Chrome.PivotEmptyCellsView.TextLabel.get -> string!
+ExPivot.Chrome.PivotEmptyCellsView.TextLabel.init -> void
+ExPivot.Chrome.PivotEmptyCellsView.Title.get -> string!
+ExPivot.Chrome.PivotEmptyCellsView.Title.init -> void
 ExPivot.Chrome.PivotGroupUnitView
 ExPivot.Chrome.PivotGroupUnitView.<Clone>$() -> ExPivot.Chrome.PivotGroupUnitView!
 ExPivot.Chrome.PivotGroupUnitView.Chosen.get -> bool
@@ -78,6 +101,7 @@ ExPivot.Chrome.PivotLabelFilterView.Operand.get -> bool
 ExPivot.Chrome.PivotLabelFilterView.Operand.init -> void
 ExPivot.Chrome.PivotLabelFilterView.Refusal.get -> string?
 ExPivot.Chrome.PivotLabelFilterView.Refusal.init -> void
+ExPivot.Chrome.PivotScriptSlots.EmptyCells = 8192 -> ExPivot.Chrome.PivotScriptSlots
 ExPivot.Chrome.PivotScriptSlots.Group = 4096 -> ExPivot.Chrome.PivotScriptSlots
 ExPivot.Chrome.PivotValueFieldSettingsView.BaseField.get -> ExPivot.Chrome.PivotBaseChoiceView?
 ExPivot.Chrome.PivotValueFieldSettingsView.BaseField.init -> void
@@ -97,6 +121,9 @@ ExPivot.Components.PivotFieldListPlace.PivotFieldListPlace() -> void
 override ExPivot.Chrome.PivotBaseChoiceView.Equals(object? obj) -> bool
 override ExPivot.Chrome.PivotBaseChoiceView.GetHashCode() -> int
 override ExPivot.Chrome.PivotBaseChoiceView.ToString() -> string!
+override ExPivot.Chrome.PivotEmptyCellsView.Equals(object? obj) -> bool
+override ExPivot.Chrome.PivotEmptyCellsView.GetHashCode() -> int
+override ExPivot.Chrome.PivotEmptyCellsView.ToString() -> string!
 override ExPivot.Chrome.PivotGroupUnitView.Equals(object? obj) -> bool
 override ExPivot.Chrome.PivotGroupUnitView.GetHashCode() -> int
 override ExPivot.Chrome.PivotGroupUnitView.ToString() -> string!
@@ -105,6 +132,8 @@ override ExPivot.Chrome.PivotGroupView.GetHashCode() -> int
 override ExPivot.Chrome.PivotGroupView.ToString() -> string!
 static ExPivot.Chrome.PivotBaseChoiceView.operator !=(ExPivot.Chrome.PivotBaseChoiceView? left, ExPivot.Chrome.PivotBaseChoiceView? right) -> bool
 static ExPivot.Chrome.PivotBaseChoiceView.operator ==(ExPivot.Chrome.PivotBaseChoiceView? left, ExPivot.Chrome.PivotBaseChoiceView? right) -> bool
+static ExPivot.Chrome.PivotEmptyCellsView.operator !=(ExPivot.Chrome.PivotEmptyCellsView? left, ExPivot.Chrome.PivotEmptyCellsView? right) -> bool
+static ExPivot.Chrome.PivotEmptyCellsView.operator ==(ExPivot.Chrome.PivotEmptyCellsView? left, ExPivot.Chrome.PivotEmptyCellsView? right) -> bool
 static ExPivot.Chrome.PivotGroupUnitView.operator !=(ExPivot.Chrome.PivotGroupUnitView? left, ExPivot.Chrome.PivotGroupUnitView? right) -> bool
 static ExPivot.Chrome.PivotGroupUnitView.operator ==(ExPivot.Chrome.PivotGroupUnitView? left, ExPivot.Chrome.PivotGroupUnitView? right) -> bool
 static ExPivot.Chrome.PivotGroupView.operator !=(ExPivot.Chrome.PivotGroupView? left, ExPivot.Chrome.PivotGroupView? right) -> bool

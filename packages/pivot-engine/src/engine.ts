@@ -3,11 +3,11 @@
 // with no UI. The C# engine's PivotEngine.
 
 import type { Snapshot } from '@ex-grid/data';
-import type { PivotAnswer } from './cube/answer';
+import { PivotRefusals, type PivotAnswer } from './cube/answer';
 import { groupedField, groupedMeta, metasUnder } from './fields/grouped-fields';
 import { groupNamed, pivotFieldGroups, type PivotFieldGroup } from './layout/field-group';
 import type { FieldItems } from './source/aggregation-pass';
-import { buildCube, buildCubeSteps, cubeHoldsFields, cubeHoldsWindows, cubeParts, ItemRef, type PivotCube } from './cube/cube';
+import { buildCube, buildCubeSteps, cubeHoldsFields, cubeHoldsWindows, cubeParts, ItemRef, unfilledCube, type PivotCube } from './cube/cube';
 import { defaultMaxLeaves, detailsHidingOf, pivotDetailsQuery, placedFields, queryForLayout, type PivotQuery } from './cube/query';
 import { fieldMeta, fieldMetas, numberFormatProblem, type FieldMeta, type PivotField, type PivotRecordField } from './fields/pivot-field';
 import { fromPublicKey, keyIdOf, toPublicKey, type PivotItemKey } from './items/item-key';
@@ -16,10 +16,11 @@ import { baseProblem, createPivotFieldPlacement, placementOf, placementsIn, filt
 import { defined, elementAt } from './must';
 import { effectiveLayout, failingItems, itemFilteredPlacements, todayOf } from './report/effective-layout';
 import { failingPaths, hasValueFilters, valueFilterQuestion, valueFilterSteps, withJudged } from './report/value-filter';
+import { everyItem, noDataPlacements, withNoDataItems } from './report/no-data-items';
 import { ItemLabels, ItemOrder, resolveOptions, type PivotOptions } from './report/labels';
 import { buildReport, buildReportSteps, type PivotReport, type PivotReportRow } from './report/report';
 import { presentRecords, presentSnapshot, RecordPivotSource, type PivotItemPage, type PresentSource } from './source/pivot-source';
-import { Slicer, checkedSlicing, type PivotSlicing } from './source/slicing';
+import { Slicer, checkedSlicing, runWhole, type PivotSlicing } from './source/slicing';
 
 /** One Item as Filter… lists it (ADR-0061): its key as a layout writes it, what it is painted as, and
  * whether the layout hides it now. */
@@ -180,7 +181,7 @@ export async function pivotCubeAsync(query: PivotQuery, answer: PivotAnswer, fie
  */
 export function pivotReport(cube: PivotCube, layout: PivotLayout, options?: PivotOptions): PivotReport {
     checkCubeHolds(cube, layout);
-    return buildReport(cube, layout, resolveOptions(options));
+    return buildReport(runWhole(laidOutCube(cube, layout)), layout, resolveOptions(options));
 }
 
 /**
@@ -193,7 +194,34 @@ export async function pivotReportAsync(cube: PivotCube, layout: PivotLayout, opt
     slicing?: PivotSlicing, signal?: AbortSignal): Promise<PivotReport> {
     const slicer = new Slicer(checkedSlicing(slicing), signal);
     checkCubeHolds(cube, layout);
-    return slicer.run(buildReportSteps(cube, layout, resolveOptions(options)));
+    return slicer.run(buildReportSteps(await slicer.run(laidOutCube(cube, layout)), layout, resolveOptions(options)));
+}
+
+// The cube a layout is laid out from: with every Item of each field that shows those with no data (ADR-0885), which a cube
+// made from records reads from them.
+function* laidOutCube(cube: PivotCube, layout: PivotLayout): Generator<void, PivotCube> {
+    const base = unfilledCube(cube);
+    const shown = noDataPlacements(layout);
+    if (shown.length === 0) return base;
+    const { allItems, meta } = cubeParts(base);
+    if (allItems === undefined) {
+        throw new Error("The layout shows Items with no data, and this cube was built from a Pivot Source's answer, which carries only the Items its leaves "
+            + 'have; a report source (LocalPivotReportSource) asks for the others (ADR-0885).');
+    }
+    const items = new Map(shown.map(({ field }) => {
+        const { keys, wholeNumbers } = allItems(field, layout.groups);
+        return [field, everyItemOf(field, keys.map(toPublicKey), wholeNumbers, layout, meta)] as const;
+    }));
+    const filled = yield* withNoDataItems(base, layout, items, defaultMaxLeaves);
+    if (filled === undefined) throw new Error(PivotRefusals.tooManyLeaves(defaultMaxLeaves).message);
+    return filled;
+}
+
+function everyItemOf(field: string, keys: readonly PivotItemKey[], wholeNumbers: boolean, layout: PivotLayout, metas: ReadonlyMap<string, FieldMeta>): readonly PivotItemKey[] {
+    const meta = defined(metasUnder(metas, layout.groups, new Set(wholeNumbers ? [field] : [])).get(field), `the field '${field}' has its meta`);
+    const every = everyItem(meta, keys, defaultMaxLeaves);
+    if (every === undefined) throw new Error(PivotRefusals.tooManyLeaves(defaultMaxLeaves).message);
+    return every;
 }
 
 /** Refuses a layout the cube cannot lay out: one {@link validateLayout} refuses, or one it was not aggregated
@@ -245,7 +273,10 @@ function judgedLayout(source: PresentSource, layout: PivotLayout, options: Pivot
         const { keys, wholeNumbers } = groupItemsOf(source, placement.field, layout.groups);
         const ofField = metasUnder(meta, layout.groups, new Set(wholeNumbers ? [placement.field] : [])).get(placement.field);
         if (ofField === undefined) throw new Error(`The layout filters '${placement.field}', which is not declared.`);
-        return [placement.field, failingItems(placement, keys.map(toPublicKey), ofField, resolved, today)] as const;
+        const items = keys.map(toPublicKey);
+        // The Items with no data are judged with the rest: a filter that leaves out Q3 leaves it out with or without records.
+        const judged = placement.showItemsWithNoData === true ? everyItemOf(placement.field, items, wholeNumbers, layout, meta) : items;
+        return [placement.field, failingItems(placement, judged, ofField, resolved, today)] as const;
     }));
     let effective = effectiveLayout(layout, hidden);
     for (const step of valueFilterSteps(effective)) {

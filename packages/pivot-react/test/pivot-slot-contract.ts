@@ -211,7 +211,7 @@ export function pivotSlotContract(name: string, chrome: ExPivotChrome, host: Piv
                 'Do Not Show Subtotals', 'Show all Subtotals at Bottom of Group', 'Show all Subtotals at Top of Group',
                 'Off for Rows and Columns', 'On for Rows and Columns', 'On for Rows Only', 'On for Columns Only',
                 'Show in Compact Form', 'Show in Outline Form', 'Show in Tabular Form', 'Repeat All Item Labels', 'Do Not Repeat Item Labels',
-                'Allow One Filter per Field', 'Allow Multiple Filters per Field',
+                'Allow One Filter per Field', 'Allow Multiple Filters per Field', 'Empty Cells…',
             ]);
             const compact = commandOf(menu, 'Show in Compact Form');
             expect([compact.getAttribute('role'), compact.getAttribute('aria-checked'), isDisabled(compact)]).toEqual(['menuitemradio', 'true', true]);
@@ -225,6 +225,23 @@ export function pivotSlotContract(name: string, chrome: ExPivotChrome, host: Piv
             await press(opener);
             await press(commandOf(frameOf(root, 'menu'), 'Show in Tabular Form'));
             expect([root.querySelector('.ex-pivot-popup'), layouts.at(-1)?.form, document.activeElement]).toEqual([null, 'tabular', opener]);
+        });
+
+        it('ADR-0885: Empty Cells… draws the pivot\'s draft in the Layout menu\'s place, its text holding the keyboard, a refusal said, and OK applies the text', async () => {
+            const { root, layouts } = await mounted(chrome, host);
+            const opener = within(root).getByRole('button', { name: /^Layout/ });
+            await press(opener);
+            await press(commandOf(frameOf(root, 'menu'), 'Empty Cells…'));
+            const settings = frameOf(root, 'dialog');
+            const text = within(settings).getByLabelText('For empty cells show');
+            if (!(text instanceof HTMLInputElement)) throw new Error('What an empty cell shows is a text field.');
+            expect(document.activeElement).toBe(text);
+            await typeText(text, 'a\tb');
+            await press(buttonOf(settings, 'OK'));
+            expect(within(settings).getByRole('alert').textContent).toContain('What an empty cell shows is one line, without a tab.');
+            await typeText(text, '-');
+            await press(buttonOf(settings, 'OK'));
+            expect([root.querySelector('.ex-pivot-popup'), layouts.at(-1)?.emptyCells, document.activeElement]).toEqual([null, '-', opener]);
         });
 
         it('ADR-0061: a field\'s menu draws the pivot\'s moves under its entry, each enabled only where it changes something, and Escape in the frame closes it, the keyboard back on the entry', async () => {

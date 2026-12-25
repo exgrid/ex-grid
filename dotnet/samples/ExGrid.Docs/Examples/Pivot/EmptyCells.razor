@@ -1,0 +1,18 @@
+@using ExPivot.Components
+@using ExPivot.Engine
+
+<ExPivot Source="_source" @bind-Layout="_layout" ViewportHeight="560" />
+
+@code {
+    private readonly PivotSource _source = PivotSource.From(Sales.Sample(), Sales.Fields);
+
+    private PivotLayout _layout = new()
+    {
+        // All twelve months of 2026, though the data ends in September, and a dash where there is no sale.
+        EmptyCells = "-",
+        Filters = [new PivotFieldPlacement("Year") { HiddenItems = [PivotItemKey.Number(2025)] }],
+        Rows = [new PivotFieldPlacement("Month") { ShowItemsWithNoData = true }],
+        Columns = [new PivotFieldPlacement("Region")],
+        Values = [new PivotValueField("Revenue", PivotAggregation.Sum) { NumberFormat = "#,##0" }],
+    };
+}

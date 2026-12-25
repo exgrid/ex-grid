@@ -10,10 +10,11 @@ import {
 } from '@ex-grid/data';
 import { decimalEquals } from '../aggregates/exact-decimal';
 import { PivotComputationSession, type PivotComputationResult } from '../computation/session';
-import { cubeParts, type PivotCube } from '../cube/cube';
+import { cubeParts, unfilledCube, type PivotCube } from '../cube/cube';
 import { defaultMaxLeaves, levelQueryForLayout, pivotItemsQuery, type PivotDetailsQuery, type PivotItemsQuery, type PivotLevelWindowInput, type PivotWindowStart } from '../cube/query';
 import type { PivotNumber } from '../cube/answer';
 import { checkCubeHolds, itemsOfPage } from '../engine';
+import { noDataPlacements } from '../report/no-data-items';
 import { pivotDay } from '../layout/pivot-layout';
 import { filteredPlacements, judgedHiding, withoutJudgedFilters } from '../report/value-filter';
 import { PivotOrderKeyError } from '../errors';
@@ -352,7 +353,11 @@ function copiedCell(report: PivotReport, row: PivotReportRow, column: SelectedCo
         return Object.freeze(label.text === undefined ? { text, isNumber: false } : { text, raw: label.text, isNumber: false });
     }
     const cell = report.valueAt(row, column.index);
-    if (cell === undefined) return Object.freeze({ text: '', isNumber: false });
+    if (cell === undefined) {
+        // What the report shows there, as text (ADR-0885).
+        const empty = row.carriesValues ? report.layout.emptyCells : undefined;
+        return Object.freeze(empty === undefined ? { text: '', isNumber: false } : { text: empty, raw: empty, isNumber: false });
+    }
     const raw = cell.error ?? (cell.exact === undefined ? invariantText(cell.number) : decimalText(cell.exact));
     return Object.freeze({ text: cell.text, raw, isNumber: cell.error === undefined });
 }
@@ -723,13 +728,14 @@ export class LocalPivotReportSource implements PivotReportSource {
         const newest = this.#session?.heldCube;
         if (markChanges || request.baseline === undefined || newest === undefined) return undefined;
         // A Label or Value Filter is judged by the computation, against the data it answers from (ADR-0641).
-        if (filteredPlacements(request.layout).length > 0) return undefined;
+        // So are the Items with no data asked for, of the data it answers from (ADR-0885).
+        if (filteredPlacements(request.layout).length > 0 || noDataPlacements(request.layout).length > 0) return undefined;
         const shown = this.#held(request.baseline);
         if (shown === undefined || shown.report.cube === newest || shown.source !== this.#source || policiesKey(shown.metadata.settings) !== policies) return undefined;
         const cube = shown.report.cube;
         // A cube of Sibling Windows is laid out by the computation, which moves its windows where the request reaches.
         if (cubeParts(cube).windows.size > 0) return undefined;
-        return cube.holds(request.layout) && cube.query.maxLeaves === maxLeaves ? cube : undefined;
+        return cube.holds(request.layout) && cube.query.maxLeaves === maxLeaves ? unfilledCube(cube) : undefined;
     }
 
     // The fields under the settings' Order Key policies, or the refusal of a policy that names an unknown field

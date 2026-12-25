@@ -28,6 +28,7 @@ internal static class PivotRazorSlot
         (PivotScriptSlots.LabelFilter, "labelFilter"),
         (PivotScriptSlots.ValueFilter, "valueFilter"),
         (PivotScriptSlots.Group, "group"),
+        (PivotScriptSlots.EmptyCells, "emptyCells"),
         (PivotScriptSlots.FieldList, "fieldList"),
         (PivotScriptSlots.DetailsTabs, "detailsTabs"),
         (PivotScriptSlots.DetailsDialog, "detailsDialog"),
@@ -93,6 +94,7 @@ internal static class PivotRazorSlot
             PivotScriptSlots.LabelFilter => LabelFilterViewOf(json),
             PivotScriptSlots.ValueFilter => ValueFilterViewOf(json),
             PivotScriptSlots.Group => GroupViewOf(json),
+            PivotScriptSlots.EmptyCells => EmptyCellsViewOf(json),
             PivotScriptSlots.FieldList => FieldListViewOf(json),
             PivotScriptSlots.DetailsTabs => new PivotDetailsTabsView(
                 ScriptJson.Text(json, "name"),
@@ -240,6 +242,19 @@ internal static class PivotRazorSlot
             ScriptJson.Text(words, "cancel"));
     }
 
+    private static PivotEmptyCellsView EmptyCellsViewOf(JsonElement json)
+    {
+        var words = json.GetProperty("words");
+        return new PivotEmptyCellsView(
+            ScriptJson.Text(json, "title"),
+            ScriptJson.Text(json, "textLabel"),
+            ScriptJson.Text(json, "text"),
+            TextOrNull(json, "refusal"),
+            ScriptJson.Text(words, "label"),
+            ScriptJson.Text(words, "ok"),
+            ScriptJson.Text(words, "cancel"));
+    }
+
     private static PivotLabelFilterView LabelFilterViewOf(JsonElement json)
     {
         var words = json.GetProperty("words");
@@ -340,6 +355,7 @@ internal static class PivotRazorSlot
             (PivotScriptSlots.LabelFilter, PivotLabelFilterView filter) => chrome.LabelFilter(filter),
             (PivotScriptSlots.ValueFilter, PivotValueFilterView filter) => chrome.ValueFilter(filter),
             (PivotScriptSlots.Group, PivotGroupView group) => chrome.Group(group),
+            (PivotScriptSlots.EmptyCells, PivotEmptyCellsView empty) => chrome.EmptyCells(empty),
             (PivotScriptSlots.FieldList, PivotFieldListView list) => chrome.FieldList(list),
             (PivotScriptSlots.DetailsTabs, PivotDetailsTabsView tabs) => chrome.DetailsTabs(tabs),
             (PivotScriptSlots.DetailsDialog, PivotDetailsDialogView dialog) => chrome.DetailsDialog(dialog),

@@ -45,7 +45,7 @@ export { pivotLayoutJsonNewestVersion, pivotLayoutJsonVersion, readPivotLayoutJs
 export type { PivotEditResult, PivotEntry, PivotFieldInfo, PivotGrouping, PivotGroupingProblem, PivotLayoutChoice, PivotRefusal } from './layout/layout-edits';
 export {
     carriesSeveralFilters, chooseLayout, clearFilters, defaultAggregation, entriesIn, groupingOf, isLayoutChosen, isValuesPseudoField, layoutChoiceChanges, moveEntry, pivotGroupingProblem, pivotLayoutChoices, pivotValueCaptions,
-    placeField, refusalWord, removeEntry, setCollapsed, setDateFilter, setFieldCollapsed, setGrouping, setHiddenItems, setLabelFilter, setMultipleFilters, setSlicer, setSort, setSubtotals, setValueField, setValueFilter, tickField,
+    placeField, refusalWord, removeEntry, setCollapsed, setDateFilter, setFieldCollapsed, setGrouping, setHiddenItems, setLabelFilter, setEmptyCells, setMultipleFilters, setShowItemsWithNoData, setSlicer, setSort, setSubtotals, setValueField, setValueFilter, tickField,
     untickField, valuesPseudoField,
 } from './layout/layout-edits';
 export type {

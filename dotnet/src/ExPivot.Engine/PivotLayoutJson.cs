@@ -17,9 +17,13 @@ public static class PivotLayoutJson
     public const int Version = 1;
 
     /// <summary>The newest version this reader reads, and the one this writer writes for a layout
-    /// with a Date Filter, or one that lets a field carry several filters (ADR-0882): a reader of an
-    /// earlier version refuses it, where it would otherwise show the report unfiltered.</summary>
-    public const int NewestVersion = 5;
+    /// that shows Items with no data, or says what an empty cell shows (ADR-0885): a reader of an earlier
+    /// version refuses it, where it would otherwise leave rows out.</summary>
+    public const int NewestVersion = 6;
+
+    // A Date Filter, or a layout that lets a field carry several filters (ADR-0882): a reader of an
+    // earlier version would show the report unfiltered.
+    private const int DateFiltersVersion = 5;
 
     // A layout that groups a field (ADR-0783): a reader of an earlier version would show every number
     // or date by itself.
@@ -36,7 +40,8 @@ public static class PivotLayoutJson
     private const int FiltersVersion = 2;
 
     private static int VersionOf(PivotLayout layout)
-        => layout.MultipleFilters || layout.Filters.Concat(layout.Rows).Concat(layout.Columns).Any(p => p.DateFilter is not null) ? NewestVersion
+        => layout.EmptyCells is not null || layout.Filters.Concat(layout.Rows).Concat(layout.Columns).Any(p => p.ShowItemsWithNoData) ? NewestVersion
+            : layout.MultipleFilters || layout.Filters.Concat(layout.Rows).Concat(layout.Columns).Any(p => p.DateFilter is not null) ? DateFiltersVersion
             : layout.Groups.Count > 0 ? GroupsVersion
             : layout.ValuesPosition is not null ? ValuesPositionVersion
             : layout.Filters.Concat(layout.Rows).Concat(layout.Columns).Any(p => p.LabelFilter is not null || p.ValueFilter is not null) ? FiltersVersion
@@ -61,6 +66,8 @@ public static class PivotLayoutJson
             json.WriteBoolean("repeatItemLabels", layout.RepeatItemLabels);
             if (layout.MultipleFilters)
                 json.WriteBoolean("multipleFilters", true);
+            if (layout.EmptyCells is not null)
+                json.WriteString("emptyCells", layout.EmptyCells);
             PivotFieldGroupJson.WriteGroups(json, layout.Groups);
             WritePlacements(json, "filters", layout.Filters);
             WritePlacements(json, "rows", layout.Rows);
@@ -118,10 +125,17 @@ public static class PivotLayoutJson
         if (number == Version && new[] { "filters", "rows", "columns" }.Any(area => Array(root, area).Any(p => p.TryGetProperty("valueFilter", out _))))
             throw new FormatException("A Pivot Layout of version 1 has no 'valueFilter'.");
 
-        if (number < NewestVersion && new[] { "filters", "rows", "columns" }.Any(area => Array(root, area).Any(p => p.TryGetProperty("dateFilter", out _))))
+        if (number < DateFiltersVersion && new[] { "filters", "rows", "columns" }.Any(area => Array(root, area).Any(p => p.TryGetProperty("dateFilter", out _))))
             throw new FormatException($"A Pivot Layout of version {number} has no 'dateFilter'.");
-        if (number < NewestVersion && root.TryGetProperty("multipleFilters", out _))
+        if (number < DateFiltersVersion && root.TryGetProperty("multipleFilters", out _))
             throw new FormatException($"A Pivot Layout of version {number} has no 'multipleFilters'.");
+        if (number < NewestVersion && root.TryGetProperty("emptyCells", out _))
+            throw new FormatException($"A Pivot Layout of version {number} has no 'emptyCells'.");
+        if (number < NewestVersion && new[] { "filters", "rows", "columns" }.Any(area => Array(root, area).Any(p => p.TryGetProperty("showItemsWithNoData", out _))))
+            throw new FormatException($"A Pivot Layout of version {number} has no 'showItemsWithNoData'.");
+        var emptyCells = OptionalString(root, "emptyCells");
+        if (emptyCells?.AsSpan().IndexOfAny('\r', '\n', '\t') >= 0)
+            throw new FormatException("'emptyCells' is one line of text, without a tab.");
         var several = Boolean(root, "multipleFilters", false);
 
         int? valuesPosition = null;
@@ -162,6 +176,7 @@ public static class PivotLayoutJson
             GrandTotalColumn = Boolean(root, "grandTotalColumn", true),
             RepeatItemLabels = Boolean(root, "repeatItemLabels", false),
             MultipleFilters = several,
+            EmptyCells = emptyCells,
             Filters = ReadPlacements(root, "filters", several),
             Rows = ReadPlacements(root, "rows", several),
             Columns = ReadPlacements(root, "columns", several),
@@ -224,6 +239,8 @@ public static class PivotLayoutJson
             }
             if (placement.Slicer is not null)
                 json.WriteString("slicer", placement.Slicer.ToString()!.ToLowerInvariant());
+            if (placement.ShowItemsWithNoData)
+                json.WriteBoolean("showItemsWithNoData", true);
             json.WriteEndObject();
         }
         json.WriteEndArray();
@@ -312,6 +329,8 @@ public static class PivotLayoutJson
                         _ => throw new FormatException($"'{slicer}' is not a slicer this reader knows."),
                     },
                 };
+            if (Boolean(element, "showItemsWithNoData", false))
+                placement = placement with { ShowItemsWithNoData = true };
             return placement;
         }).ToArray();
 

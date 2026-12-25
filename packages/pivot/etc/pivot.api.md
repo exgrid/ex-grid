@@ -53,6 +53,7 @@ export interface PivotChoice<T> {
 export interface PivotChrome {
     readonly detailsDialog?: PivotChromeSlot<PivotDetailsDialogSlotContext>;
     readonly detailsTabs?: PivotChromeSlot<PivotDetailsTabsSlotContext>;
+    readonly emptyCells?: PivotChromeSlot<PivotEmptyCellsSlotContext>;
     readonly fieldList?: PivotChromeSlot<PivotFieldListSlotContext>;
     readonly fieldSettings?: PivotChromeSlot<PivotFieldSettingsSlotContext>;
     readonly grid?: GridChrome<unknown>;
@@ -127,6 +128,20 @@ export type PivotDragSubject = {
 } | {
     readonly entry: PivotEntry;
 };
+
+// @public
+export interface PivotEmptyCellsSlotContext extends PivotPanelSlotContext {
+    readonly setText: (text: string) => void;
+    readonly view: () => PivotEmptyCellsView;
+}
+
+// @public
+export interface PivotEmptyCellsView {
+    readonly refusal?: string;
+    readonly text: string;
+    readonly textLabel: string;
+    readonly title: string;
+}
 
 // @public
 export interface PivotFailedEvent {

@@ -575,7 +575,7 @@ function path(node: AxisNode, placements: readonly PivotFieldPlacement[], axis: 
 // ---- Laying it out ------------------------------------------------------------------------------
 
 /** Whether a placement's Item is collapsed, its Items compared as the engine tells them apart. */
-class CollapseState {
+export class CollapseState {
     readonly #collapsed: boolean;
     readonly #toggled: ReadonlySet<string>;
 
@@ -1018,7 +1018,7 @@ export class ReportBuilder {
         if (node.item === undefined) return 0;
         const level = node.level;
         const innermost = level === this.#columnLevels - 1;
-        const collapsed = !innermost && elementAt(this.#columnCollapse, level).isCollapsed(node.item);
+        const collapsed = !innermost && (this.#columnAxis.isBare(node) || elementAt(this.#columnCollapse, level).isCollapsed(node.item));
         if (!innermost && !collapsed) return columns.length;
         const meta = elementAt(this.#columnMeta, level);
         const label = this.#label(node, meta);
@@ -1156,7 +1156,7 @@ export class ReportBuilder {
 
     #toggleOf(node: AxisNode): PivotToggle | undefined {
         const level = node.level;
-        if (level >= this.#rowLevels - 1) return undefined;
+        if (level >= this.#rowLevels - 1 || this.#rowAxis.isBare(node)) return undefined;
         const item = itemOf(node);
         return Object.freeze({
             field: elementAt(this.#rowPlacements, level).field,
@@ -1174,7 +1174,7 @@ export class ReportBuilder {
     }
 
     // The Compact and Outline forms: a group row heads each outer Item's block. An innermost or collapsed
-    // Item is its rows, and its children are not walked; an outer one is its group row, then its children,
+    // Item, or one with no data and nothing under it (ADR-0885), is its rows, and its children are not walked; an outer one is its group row, then its children,
     // then — when they stand at the bottom — its subtotals.
     // A Value Field's block is headed by its caption's row.
     #enterGrouped(node: AxisNode, block: number, rows: PivotReportRow[]): number {
@@ -1185,7 +1185,7 @@ export class ReportBuilder {
         if (node.item === undefined) return 0;
         const level = node.level;
         const innermost = level === this.#rowLevels - 1;
-        const collapsed = !innermost && elementAt(this.#rowCollapse, level).isCollapsed(node.item);
+        const collapsed = !innermost && (this.#rowAxis.isBare(node) || elementAt(this.#rowCollapse, level).isCollapsed(node.item));
         if (innermost || collapsed) {
             if (this.#valuesOnRows && block < 0) {
                 rows.push(this.#row('group', node, -1, false, this.#itemLabels(node, block)));
@@ -1282,7 +1282,7 @@ export class ReportBuilder {
         const level = node.level;
         this.#pending[depth] = node;
         const innermost = level === this.#rowLevels - 1;
-        const collapsed = !innermost && elementAt(this.#rowCollapse, level).isCollapsed(node.item);
+        const collapsed = !innermost && (this.#rowAxis.isBare(node) || elementAt(this.#rowCollapse, level).isCollapsed(node.item));
         if (!innermost && !collapsed) return 0;
         const role: PivotRowRole = innermost ? 'item' : 'group';
         if (this.#valuesOnRows && block < 0) {

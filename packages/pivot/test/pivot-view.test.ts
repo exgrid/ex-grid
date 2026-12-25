@@ -1752,7 +1752,7 @@ describe('ExPivot\'s menus (ADR-0061)', () => {
         const frame = menu(root);
         expect(frame.parentElement?.className).toBe('ex-pivot-toolbar-anchor');
         expect(frame.className).toBe('ex-pivot-popup ex-pivot-popup-overlay ex-pivot-popup-end');
-        expect([...frame.querySelectorAll('.ex-pivot-menu-heading')].map(heading => heading.textContent)).toEqual(['Subtotals', 'Grand Totals', 'Report Layout', 'Filters per Field']);
+        expect([...frame.querySelectorAll('.ex-pivot-menu-heading')].map(heading => heading.textContent)).toEqual(['Subtotals', 'Grand Totals', 'Report Layout', 'Filters per Field', 'Format']);
         const compact = command(root, 'Show in Compact Form');
         expect(compact.getAttribute('role')).toBe('menuitemradio');
         expect(compact.getAttribute('aria-checked')).toBe('true');
@@ -3028,6 +3028,73 @@ function visitsSource(): RecordPivotSource<Visit> {
 async function dayLabels(grid: GridStandIn): Promise<readonly (string | undefined)[]> {
     return (await grid.texts()).map(row => row[0]);
 }
+
+describe('ExPivot\'s empty cells and Items with no data (ADR-0885)', () => {
+    const byDesk = createPivotLayout({ rows: ['Region'], columns: ['Desk'], values: ['Amount'], grandTotalRow: false, grandTotalColumn: false });
+
+    it('ADR-0885 (PV-90): Empty Cells… opens in the Layout menu\'s place, and OK shows its text where the report has no value, and nowhere else', async () => {
+        const { root, view, grid } = mount({ source: local(), layout: byDesk });
+        await settled();
+        const before = await grid.texts();
+        expect(before.flat()).toContain('');
+        layoutButton(root).click();
+        command(root, 'Empty Cells…').click();
+        expect(document.activeElement).toBe(panelText(root));
+        typeInto(panelText(root), '-');
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(view.shownLayout.emptyCells).toBe('-');
+        expect(await grid.texts()).toEqual(before.map(row => row.map(text => (text === '' ? '-' : text))));
+        expect(document.activeElement).toBe(layoutButton(root));
+        // Opened again it holds the text, and emptied, the cells are empty again.
+        layoutButton(root).click();
+        command(root, 'Empty Cells…').click();
+        expect(panelText(root)?.value).toBe('-');
+        typeInto(panelText(root), '');
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(view.shownLayout.emptyCells).toBeUndefined();
+        expect(await grid.texts()).toEqual(before);
+    });
+
+    it('ADR-0885 (PV-90): a text with a tab is refused in words and changes nothing, and Escape hands the keyboard back to Layout', async () => {
+        const { root, view } = mount({ source: local(), layout: byDesk });
+        await settled();
+        layoutButton(root).click();
+        command(root, 'Empty Cells…').click();
+        typeInto(panelText(root), 'a\tb');
+        press(root, 'ex-pivot-ok');
+        expect(root.querySelector('.ex-pivot-refusal')?.textContent).toBe('What an empty cell shows is one line, without a tab.');
+        panelText(root)?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(root.querySelector('.ex-pivot-popup')).toBeNull();
+        expect(root.querySelector('.ex-pivot-backdrop')).toBeNull();
+        expect(document.activeElement).toBe(layoutButton(root));
+        expect(view.shownLayout).toEqual(byDesk);
+    });
+
+    it('ADR-0885 (PV-91): a row field\'s menu shows its Items with no data under each parent and hides them again, and offers neither under a Value Filter', async () => {
+        const nested = createPivotLayout({ rows: ['Region', 'Desk'], values: ['Amount'], grandTotalRow: false });
+        const { root, view, grid } = mount({ source: local(), layout: nested });
+        await settled();
+        const before = await grid.texts();
+        entryButton(root, 'rows', 1).click();
+        command(root, 'Show Items with No Data').click();
+        await settled();
+        expect(document.activeElement).toBe(entryButton(root, 'rows', 1));
+        expect(before.map(([label]) => label)).toEqual(['EU', 'Credit', 'Rates', 'US', 'FX', 'Rates']);
+        expect(await grid.texts()).toEqual([['EU', '30'], ['Credit', '20'], ['FX', ''], ['Rates', '10'], ['US', '12'], ['Credit', ''], ['FX', '7'], ['Rates', '5']]);
+        entryButton(root, 'rows', 1).click();
+        command(root, 'Hide Items with No Data').click();
+        await settled();
+        expect(await grid.texts()).toEqual(before);
+        expect(view.shownLayout).toEqual(nested);
+
+        const filtered = mount({ source: local(), layout: createPivotLayout({ rows: [{ field: 'Region', valueFilter: { value: 0, comparison: 'top', operand: 1, basis: 'items' } }], values: ['Amount'] }) });
+        await settled();
+        entryButton(filtered.root, 'rows', 0).click();
+        expect(command(filtered.root, 'Show Items with No Data').disabled).toBe(true);
+    });
+});
 
 describe('ExPivot\'s Date Filters… and several filters on a field (ADR-0882)', () => {
     afterEach(() => { vi.useRealTimers(); });

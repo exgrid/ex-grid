@@ -15,10 +15,10 @@ internal static class ShippedAssets
     internal const string StylesheetPath = "_content/ExPivot/ex-pivot.min.css";
 
     /// <summary>The first 12 hex digits of the SHA-256 of that file as shipped: the version its address carries.</summary>
-    internal const string StylesheetVersion = "d857ad20f1b6";
+    internal const string StylesheetVersion = "d19caf461a06";
 
     /// <summary>The SHA-256 of <c>Assets/ex-pivot.css</c>, which the shipped file names and answers: its stamp.</summary>
-    internal const string StylesheetStamp = "83cb85f9eb3afc2069c13a591e61131ed0b161f3e7b87229f56338d6a4bf6b0b";
+    internal const string StylesheetStamp = "211fc9295a51a7b4f0d510e5f5e7ddb03995921b93a5b2bee6cded53830b8cc6";
 
     /// <summary>The source's name, by which the stylesheet's notice rules find this package's notice.</summary>
     internal const string StylesheetName = "ex-pivot.css";

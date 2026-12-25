@@ -23,10 +23,41 @@ internal sealed class PivotCube
     internal ComputationAxis? ComputedRows { get; private init; }
     internal ComputationAxis? ComputedColumns { get; private init; }
     internal IReadOnlyList<AxisNode> ChildrenOf(AxisNode node, bool rows)
-        => (rows ? ComputedRows : ComputedColumns)?.ChildrenOf(node.Id) ?? node.Children;
+        => (rows ? _filledRows : _filledColumns)?.ChildrenOf(node.Id) ?? (rows ? ComputedRows : ComputedColumns)?.ChildrenOf(node.Id) ?? node.Children;
     internal AxisNode NodeOf(AxisNode node, bool rows)
-        => (rows ? ComputedRows : ComputedColumns)?.Node(node.Id) ?? node;
-    internal AxisNode RowNode(int id) => ComputedRows?.Node(id) ?? RowNodes[id];
+        => (rows ? _filledRows : _filledColumns)?.Holds(node.Id) == true ? node : (rows ? ComputedRows : ComputedColumns)?.Node(node.Id) ?? node;
+    internal AxisNode RowNode(int id) => _filledRows?.Holds(id) == true ? _filledRows.Node(id) : ComputedRows?.Node(id) ?? RowNodes[id];
+
+    // The Items with no data a report shows beside the answer's (ADR-0885), and the cube without them.
+    private FilledAxis? _filledRows;
+    private FilledAxis? _filledColumns;
+
+    /// <summary>The cube as its answer made it, for one whose trees hold Items with no data too
+    /// (ADR-0885); null for that cube itself.</summary>
+    internal PivotCube? Unfilled { get; private init; }
+
+    /// <summary>This cube with Items with no data in its trees (ADR-0885).</summary>
+    internal PivotCube Filled(FilledAxis rows, FilledAxis columns)
+        => new(Query, SourceVersion, IncludedRecordCount, Meta, RowRoot, ColumnRoot, RowNodes, ColumnNodes, Sources, _cells, _values)
+        {
+            WholeNumbers = WholeNumbers,
+            ComputedCells = ComputedCells,
+            ComputedRows = ComputedRows,
+            ComputedColumns = ComputedColumns,
+            RecordsIdentity = RecordsIdentity,
+            FieldsIdentity = FieldsIdentity,
+            AllItems = AllItems,
+            Unfilled = this,
+            _filledRows = rows,
+            _filledColumns = columns,
+        };
+
+    /// <summary>How many ids an axis's nodes take, from 0, without the Items with no data.</summary>
+    internal int NodeCount(bool rows) => (rows ? ComputedRows : ComputedColumns)?.Size ?? (rows ? RowNodes : ColumnNodes).Length;
+
+    /// <summary>Whether an outer Item has nothing to lay out under it: one with no data over a field that
+    /// shows only Items with data (ADR-0885).</summary>
+    internal bool IsBare(AxisNode node, bool rows) => (rows ? _filledRows : _filledColumns)?.IsBare(node) == true;
 
     /// <summary>The nodes the answer's trees were made of, by id: the root first. A computation's
     /// trees start as these, and nothing writes them (ADR-0153).</summary>
@@ -303,6 +334,7 @@ internal sealed class PivotCube
     public bool Holds(PivotLayout layout)
     {
         ArgumentNullException.ThrowIfNull(layout);
+        // The Items with no data are the report's, not the answer's (ADR-0885), and nothing here reads them.
         if (!layout.Rows.Concat(layout.Columns).Concat(PivotQuery.Hiding(layout.Filters)).All(p => PivotFieldGroups.Same(p.Field, layout.Groups, Query.Groups)))
             return false;
         if (!SameFields(layout.Rows, Query.Rows, ordered: true)

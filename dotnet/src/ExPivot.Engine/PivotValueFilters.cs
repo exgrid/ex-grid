@@ -194,8 +194,8 @@ internal static class PivotValueFilters
         var placements = On(working, step.Axis).ToArray();
         var placement = placements[step.Level];
         placements[step.Level] = step.Level == 0
-            ? placement with { ValueFilter = null, HiddenItems = placement.HiddenItems.Union(failing.Select(path => path[0])).ToArray() }
-            : placement with { ValueFilter = null, HiddenPaths = failing };
+            ? placement with { ValueFilter = null, ShowItemsWithNoData = false, HiddenItems = placement.HiddenItems.Union(failing.Select(path => path[0])).ToArray() }
+            : placement with { ValueFilter = null, ShowItemsWithNoData = false, HiddenPaths = failing };
         return step.Axis == PivotAxis.Rows ? working with { Rows = placements } : working with { Columns = placements };
     }
 

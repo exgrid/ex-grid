@@ -224,6 +224,12 @@ public sealed record PivotFieldPlacement
     /// report with it.</summary>
     public PivotSlicer? Slicer { get; init; }
 
+    /// <summary>Whether every Item of a row or column field is laid out under each of its parents, those
+    /// no record of the report carries with empty cells: Excel's "Show items with no data" (ADR-0885). A
+    /// field with a <see cref="ValueFilter"/> shows only Items with a value to judge, whatever this
+    /// says.</summary>
+    public bool ShowItemsWithNoData { get; init; }
+
     // Whether the slicer is a timeline, which reads dates (ADR-0883).
     internal bool IsTimeline => Slicer is not (null or PivotSlicer.Buttons);
 
@@ -441,6 +447,18 @@ public sealed record PivotLayout
     /// Excel's "Allow multiple filters per field" (ADR-0882). False, as Excel starts, for one filter a
     /// field.</summary>
     public bool MultipleFilters { get; init; }
+
+    private readonly string? _emptyCells;
+
+    /// <summary>What a value cell with no value shows: Excel's "For empty cells show" (ADR-0885). Text,
+    /// a <c>0</c> included, which no total and no sort reads. Null, or empty, for an empty cell.</summary>
+    public string? EmptyCells
+    {
+        get => _emptyCells;
+        init => _emptyCells = string.IsNullOrEmpty(value) ? null
+            : value.AsSpan().IndexOfAny('\r', '\n', '\t') < 0 ? value
+            : throw new ArgumentException("What an empty cell shows is one line of text, without a tab (ADR-0885).", nameof(value));
+    }
 
     /// <summary>Whether the layout places no field at all — the report then asks for fields.</summary>
     public bool IsEmpty => Filters.Count == 0 && Rows.Count == 0 && Columns.Count == 0 && Values.Count == 0;

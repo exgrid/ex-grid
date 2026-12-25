@@ -10,6 +10,7 @@ import { GridPortals } from '@ex-grid/react';
 import type { PivotChrome } from '@ex-grid/pivot';
 import type { PivotDetailsDialogSlotContext } from '@ex-grid/pivot';
 import type { PivotDetailsTabsSlotContext } from '@ex-grid/pivot';
+import type { PivotEmptyCellsSlotContext } from '@ex-grid/pivot';
 import type { PivotFieldListSlotContext } from '@ex-grid/pivot';
 import type { PivotFieldSettingsSlotContext } from '@ex-grid/pivot';
 import type { PivotGroupSlotContext } from '@ex-grid/pivot';
@@ -35,6 +36,7 @@ export function ExPivot(props: ExPivotProps): ReactElement;
 export interface ExPivotChrome {
     readonly detailsDialog?: (context: PivotDetailsDialogSlotContext) => ReactNode;
     readonly detailsTabs?: (context: PivotDetailsTabsSlotContext) => ReactNode;
+    readonly emptyCells?: (context: PivotEmptyCellsSlotContext) => ReactNode;
     readonly fieldList?: (context: PivotFieldListSlotContext) => ReactNode;
     readonly fieldSettings?: (context: PivotFieldSettingsSlotContext) => ReactNode;
     readonly grid?: ExGridChrome<unknown>;

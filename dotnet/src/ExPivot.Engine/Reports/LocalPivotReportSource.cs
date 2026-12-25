@@ -308,7 +308,9 @@ public sealed class LocalPivotReportSource : PivotReportSource
             || Held(baseline) is not { } shown || ReferenceEquals(shown.Report.Cube, held) || !ReferenceEquals(shown.Source, _source)
             || PivotReportJson.Write(shown.Metadata.Settings.OrderKeyPolicies) != policies
             // A Label or Value Filter is judged by the computation, against the data it answers from (ADR-0641).
-            || PivotValueFilters.Filtered(request.Layout).Length > 0)
+            || PivotValueFilters.Filtered(request.Layout).Length > 0
+            // So are the Items with no data asked for, of the data it answers from (ADR-0885).
+            || PivotNoDataItems.Placements(request.Layout).Length > 0)
             return null;
         var cube = shown.Report.Cube;
         return cube.Holds(request.Layout) && cube.Query.MaxLeaves == request.MaxLeaves ? cube : null;
@@ -521,8 +523,13 @@ public sealed class LocalPivotReportSource : PivotReportSource
                     }
                     else
                     {
-                        var cell = held.Report.ValueAt(held.Report.Rows[r], index);
-                        cells.Add(new(cell?.Text ?? "", cell?.ToString(null, CultureInfo.InvariantCulture), cell is { IsError: false }));
+                        var row = held.Report.Rows[r];
+                        var cell = held.Report.ValueAt(row, index);
+                        // What the report shows in an empty cell, as text (ADR-0885).
+                        if (cell is null && row.CarriesValues && held.Report.Layout.EmptyCells is { } empty)
+                            cells.Add(new(empty, empty, false));
+                        else
+                            cells.Add(new(cell?.Text ?? "", cell?.ToString(null, CultureInfo.InvariantCulture), cell is { IsError: false }));
                     }
                 }
                 rows.Add(cells);

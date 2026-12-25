@@ -85,6 +85,15 @@ public static class PivotCommandIds
     /// <summary>Take the field's timeline away; its filter stays (ADR-0883).</summary>
     public const string RemoveTimeline = "remove-timeline";
 
+    /// <summary>Show Items with No Data (ADR-0885), offered while the field shows only Items with data.</summary>
+    public const string ShowItemsWithNoData = "show-items-with-no-data";
+
+    /// <summary>Hide Items with No Data (ADR-0885), offered while the field shows them.</summary>
+    public const string HideItemsWithNoData = "hide-items-with-no-data";
+
+    /// <summary>Empty Cells… (ADR-0885), in the Layout menu.</summary>
+    public const string EmptyCells = "empty-cells";
+
     /// <summary>Open Group…: a field's numbers in ranges, or its dates by years, quarters, months, days, hours, minutes
     /// and seconds (ADR-0783).</summary>
     public const string Group = "group";

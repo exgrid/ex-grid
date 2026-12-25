@@ -280,19 +280,20 @@ describe('a Board over a source held on a server (ADR-0343)', () => {
         const source = server.source();
         let heard = 0;
         // Answered once the Board is listened to: a page that came before it is in the grid's failure as the Board is handed back.
-        const listening = Promise.withResolvers<undefined>();
+        let listen: (() => void) | undefined;
+        const listening = new Promise<void>(resolve => { listen = resolve; });
         const bound = await bindBoardThrough(board(`${pnlOnly}, ${other}`, '{"from": "blotter", "to": ["other"], "on": ["desk"]}'), {}, {
             trades: {
                 ...source,
                 fetch: async (query, signal) => {
                     const page = await source.fetch(query, signal);
-                    await listening.promise;
+                    await listening;
                     return { ...page, rows: createSnapshot({ version: 7, columns: [{ name: 'pnl', kind: 'decimal', values: [] }] }), totalCount: 0, start: 0 };
                 },
             },
         });
         bound.subscribe(() => { heard++; });
-        listening.resolve(undefined);
+        listen?.();
 
         await desks(bound, 'blotter');
 

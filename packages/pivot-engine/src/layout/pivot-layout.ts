@@ -83,6 +83,10 @@ export interface PivotFieldPlacement {
     /** The field's slicer above the report, or absent for none (ADR-0881): it changes how the field's filter is shown and
      * set, and no figure. It goes where the field goes, and leaves the report with it. */
     readonly slicer?: PivotSlicer;
+    /** Whether every Item of a row or column field is laid out under each of its parents, those no record of the report
+     * carries with empty cells: Excel's "Show items with no data" (ADR-0885). A field with a Value Filter shows only Items
+     * with a value to judge, whatever this says. Absent for the Items the records carry. */
+    readonly showItemsWithNoData?: boolean;
 }
 
 /** The Item a Show Values As is calculated against (ADR-0780): the one before or after the cell's own, in the
@@ -142,6 +146,9 @@ export interface PivotLayout {
     /** Whether a field may carry several filters at once, each on what the others leave: Excel's "Allow multiple filters per
      * field" (ADR-0882). Absent for one filter a field, as Excel starts. */
     readonly multipleFilters?: boolean;
+    /** What a value cell with no value shows: Excel's "For empty cells show" (ADR-0885). Text, a `0` included, which no total
+     * and no sort reads. Absent for an empty cell. */
+    readonly emptyCells?: string;
 }
 
 /** A placement's settings, each its default when left out: by label ascending, nothing hidden, subtotals
@@ -167,6 +174,8 @@ export interface PivotFieldPlacementInput {
     readonly dateFilter?: PivotDateFilter;
     /** The field's slicer; none when left out. */
     readonly slicer?: PivotSlicer;
+    /** Whether every Item is laid out, those with no data too; only those with data when left out (ADR-0885). */
+    readonly showItemsWithNoData?: boolean;
 }
 
 /** A Value Field's settings, each its default when left out: Sum, the default caption, no calculation,
@@ -218,6 +227,8 @@ export interface PivotLayoutInput {
     readonly groups?: readonly PivotFieldGroupInput[];
     /** Whether a field may carry several filters at once; one when left out (ADR-0882). */
     readonly multipleFilters?: boolean;
+    /** What a value cell with no value shows; nothing when left out or empty (ADR-0885). */
+    readonly emptyCells?: string;
 }
 
 const ascending: PivotSort = Object.freeze({ direction: 'ascending' });
@@ -288,7 +299,7 @@ function keys(list: readonly PivotItemKey[] | undefined): readonly PivotItemKey[
 
 /** A placement of the field, its settings checked and frozen. */
 export function createPivotFieldPlacement(input: string | PivotFieldPlacementInput): PivotFieldPlacement {
-    const { field, sort, hiddenItems, subtotals = true, collapsed = false, toggledItems, labelFilter, valueFilter, dateFilter, slicer }: PivotFieldPlacementInput =
+    const { field, sort, hiddenItems, subtotals = true, collapsed = false, toggledItems, labelFilter, valueFilter, dateFilter, slicer, showItemsWithNoData }: PivotFieldPlacementInput =
         typeof input === 'string' ? { field: input } : input;
     const placement: { -readonly [K in keyof PivotFieldPlacement]: PivotFieldPlacement[K] } = {
         field: fieldName(field),
@@ -305,6 +316,7 @@ export function createPivotFieldPlacement(input: string | PivotFieldPlacementInp
         if (!pivotSlicers.includes(slicer)) throw new TypeError(`'${slicer as string}' is not a slicer: ${pivotSlicers.join(', ')} (ADR-0881).`);
         placement.slicer = slicer;
     }
+    if (showItemsWithNoData === true) placement.showItemsWithNoData = true;
     return Object.freeze(placement);
 }
 
@@ -405,11 +417,18 @@ export function createPivotValueField(input: string | PivotValueFieldInput): Piv
     return Object.freeze(value);
 }
 
+// What an empty cell shows is text on one line: a cell has no second one (ADR-0885).
+function emptyCellsText(text: string): string {
+    if (typeof text !== 'string') throw new TypeError('What an empty cell shows is text.');
+    if (/[\r\n\t]/u.test(text)) throw new TypeError('What an empty cell shows is one line of text, without a tab (ADR-0885).');
+    return text;
+}
+
 /** A layout, every setting left out taking its default, and every placement and Value Field made by
  * {@link createPivotFieldPlacement} and {@link createPivotValueField}. */
 export function createPivotLayout({
     filters = [], rows = [], columns = [], values = [], valuesAxis = 'columns', valuesPosition, form = 'compact', subtotalsAtTop = true,
-    grandTotalRow = true, grandTotalColumn = true, repeatItemLabels = false, groups = [], multipleFilters = false,
+    grandTotalRow = true, grandTotalColumn = true, repeatItemLabels = false, groups = [], multipleFilters = false, emptyCells = '',
 }: PivotLayoutInput = {}): PivotLayout {
     return Object.freeze({
         filters: Object.freeze(filters.map(createPivotFieldPlacement)),
@@ -425,6 +444,7 @@ export function createPivotLayout({
         repeatItemLabels,
         ...(groups.length === 0 ? {} : { groups: pivotFieldGroups(groups) }),
         ...(multipleFilters ? { multipleFilters } : {}),
+        ...(emptyCells === '' ? {} : { emptyCells: emptyCellsText(emptyCells) }),
     });
 }
 

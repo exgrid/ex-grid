@@ -54,6 +54,9 @@ public enum PivotScriptSlots
 
     /// <summary>Group…, through <see cref="IPivotChrome.Group(PivotGroupView)"/> (ADR-0783).</summary>
     Group = 4096,
+
+    /// <summary>Empty Cells…, through <see cref="IPivotChrome.EmptyCells(PivotEmptyCellsView)"/> (ADR-0885).</summary>
+    EmptyCells = 8192,
 }
 
 /// <summary>
@@ -89,7 +92,7 @@ public static class PivotScriptSlotAttributes
 
     /// <summary>On a panel's text field, or an element holding it: Filter…'s <c>search</c>, Value Field
     /// Settings…' <c>caption</c> and <c>number-format</c>, and Group…'s <c>start</c>, <c>end</c>, <c>width</c> and
-    /// <c>days</c>. The script reads its text as it is typed, and writes the
+    /// <c>days</c>, and Empty Cells…'s <c>text</c>. The script reads its text as it is typed, and writes the
     /// draft into it where the two differ, so draw it with the text its view opens with and no value bound after: a
     /// render arrives a round trip behind the typing.</summary>
     public const string Text = "data-ex-pivot-text";
@@ -479,6 +482,28 @@ public sealed record PivotGroupView(
     string Days,
     bool DaysEnabled,
     string? Note,
+    string? Refusal,
+    string FrameLabel,
+    string OkLabel,
+    string CancelLabel);
+
+/// <summary>
+/// Empty Cells… when the Script Core draws the pivot (ADR-0885, ADR-0410): the draft as data, drawn again at each change.
+/// The Razor draws the text's field, marked <see cref="PivotScriptSlotAttributes.Text"/> <c>text</c> and
+/// <see cref="PivotScriptSlotAttributes.First"/>; the refusal; and OK and Cancel, marked
+/// <see cref="PivotScriptSlotAttributes.Press"/>.
+/// </summary>
+/// <param name="Title">The panel's title: <c>Empty Cells</c>.</param>
+/// <param name="TextLabel">The text's words: <c>For empty cells show</c>.</param>
+/// <param name="Text">The text its field opens with; the script writes the draft's after.</param>
+/// <param name="Refusal">Why OK last refused, in words, or <see langword="null"/>.</param>
+/// <param name="FrameLabel">The panel's name: <c>Empty Cells…</c>.</param>
+/// <param name="OkLabel">OK's words.</param>
+/// <param name="CancelLabel">Cancel's words.</param>
+public sealed record PivotEmptyCellsView(
+    string Title,
+    string TextLabel,
+    string Text,
     string? Refusal,
     string FrameLabel,
     string OkLabel,

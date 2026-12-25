@@ -35,8 +35,8 @@ cell.
    over no numbers, which is so over text and not over blanks.)*
 6. **Product over no numbers.** ExPivot shows an empty cell where there are no values, and Product
    over values none of which is a number shows 0. *Unverified in both halves.*
-7. **An empty cell stays empty**, never 0, unless "For empty cells show" is set — which ExPivot
-   does not offer.
+7. **An empty cell stays empty**, never 0, unless "For empty cells show" is set, which ExPivot
+   offers as a text of the layout (ADR-0885).
 8. **A subtotal and a grand total are aggregated from the records**, not from the rows above them:
    an Average's total is the average of every record, and a Count's grand total counts records.
 9. **Compact form**: the one label column headed "Row Labels", each level indented one step, the
@@ -250,5 +250,13 @@ cell.
 73. **A Timeline's tiles** run from the first of the data's first year to the end of its last, or from its first period.
 74. **Shift and Ctrl** on a Timeline: both stretch the run, and from which end. The filter it writes, read in *Date Filters*.
 75. **The words** in the Japanese edition: `タイムラインの挿入`, `すべての期間`, and the four levels.
+
+## Added by ADR-0885 (empty cells, Items with no data)
+
+76. **Show items with no data** on Months under Quarters lays out all twelve under each quarter. On a field in groups it lays
+    out `<start` and `>end` too, which ExPivot does only when a record is in them.
+77. **For empty cells show** a `0`: Copy and Paste gives a number or a text, and no total changes. Whether a group's own row,
+    its subtotal at the bottom, shows it.
+78. **The words** in the Japanese edition: `データのないアイテムを表示する`, `空白セルに表示する値`.
 
 ## Comments

@@ -468,7 +468,7 @@ internal sealed class ReportBuilder
             return 0;
         var level = node.Level;
         var innermost = level == ColumnLevels - 1;
-        var collapsed = !innermost && _columnCollapse[level].IsCollapsed(node.Item.Key);
+        var collapsed = !innermost && (_cube.IsBare(node, rows: false) || _columnCollapse[level].IsCollapsed(node.Item.Key));
         if (!innermost && !collapsed)
             return columns.Count;
         var label = Label(node, _columnMeta[level]);
@@ -624,7 +624,7 @@ internal sealed class ReportBuilder
     private PivotToggle? ToggleOf(AxisNode node)
     {
         var level = node.Level;
-        if (level >= RowLevels - 1)
+        if (level >= RowLevels - 1 || _cube.IsBare(node, rows: true))
             return null;
         return new PivotToggle(_rowPlacements[level].Field, node.Item!.PublicKey, Label(node, _rowMeta[level]),
             _rowCollapse[level].IsCollapsed(node.Item.Key));
@@ -653,7 +653,7 @@ internal sealed class ReportBuilder
             return 0;
         var level = node.Level;
         var innermost = level == RowLevels - 1;
-        var collapsed = !innermost && _rowCollapse[level].IsCollapsed(node.Item.Key);
+        var collapsed = !innermost && (_cube.IsBare(node, rows: true) || _rowCollapse[level].IsCollapsed(node.Item.Key));
         if (innermost || collapsed)
         {
             if (_valuesOnRows && block < 0)
@@ -783,7 +783,7 @@ internal sealed class ReportBuilder
         var level = node.Level;
         _pending[depth] = node;
         var innermost = level == RowLevels - 1;
-        var collapsed = !innermost && _rowCollapse[level].IsCollapsed(node.Item.Key);
+        var collapsed = !innermost && (_cube.IsBare(node, rows: true) || _rowCollapse[level].IsCollapsed(node.Item.Key));
         if (!innermost && !collapsed)
             return 0;
         var role = innermost ? PivotRowRole.Item : PivotRowRole.Group;
@@ -998,14 +998,14 @@ internal sealed class ReportBuilder
             return comparisons;
         }
     }
+}
 
-    /// <summary>A field's collapse state, read per Item without searching the layout's list.</summary>
-    private sealed class CollapseState(PivotFieldPlacement placement)
-    {
-        private readonly HashSet<ItemKey> _toggled = placement.ToggledItems.Select(ItemKey.FromPublic).ToHashSet();
+/// <summary>A field's collapse state, read per Item without searching the layout's list.</summary>
+internal sealed class CollapseState(PivotFieldPlacement placement)
+{
+    private readonly HashSet<ItemKey> _toggled = placement.ToggledItems.Select(ItemKey.FromPublic).ToHashSet();
 
-        public bool IsCollapsed(ItemKey item) => placement.Collapsed != _toggled.Contains(item);
-    }
+    public bool IsCollapsed(ItemKey item) => placement.Collapsed != _toggled.Contains(item);
 }
 
 /// <summary>
