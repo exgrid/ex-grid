@@ -795,10 +795,11 @@ export function readsBeyondItsRow(rule: ConditionalFormat): boolean {
         if (reference.sheetName !== undefined || reference.spilled || reference.shape === 'columns' || reference.shape === 'rows'
             || reference.row1Absolute || reference.row2Absolute || reference.row1 !== row || reference.row2 !== row) return true;
     }
-    for (const call of judged.calls()) if (movesAlone.has(call.name)) return true;
+    // A Custom Function answers another way when the application declares it, or says its data has come (ADR-0843).
+    for (const call of judged.calls()) if (call.function === undefined || movesAlone.has(call.name)) return true;
     return false;
 }
 
 /** The functions whose answer moves though no cell they name does. */
-const movesAlone = new Set(['TODAY', 'NOW', 'RAND', 'RANDBETWEEN', 'OFFSET', 'INDIRECT', 'SUBTOTAL', 'AGGREGATE']);
+const movesAlone = new Set(['TODAY', 'NOW', 'RAND', 'RANDBETWEEN', 'RANDARRAY', 'OFFSET', 'INDIRECT', 'SUBTOTAL', 'AGGREGATE']);
 

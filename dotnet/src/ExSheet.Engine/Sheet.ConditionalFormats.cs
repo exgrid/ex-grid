@@ -66,9 +66,10 @@ public sealed partial class Sheet
     /// <summary>Whether what a rule shows can move on a row no change names, since it reads beyond the row (ADR-0770 section 3).</summary>
     internal bool LooksReachOtherRows => _conditionalFormats.Any(rule => rule.ReadsBeyondItsRow);
 
-    /// <summary>Whether a Conditional Format's Formula calls a volatile function.</summary>
-    private bool HasVolatileRules =>
-        _conditionalFormats.Any(rule => rule.Formulas.Any(node => node.Calls.Any(call => VolatileFunctions.Contains(call.Name))));
+    /// <summary>Whether a Conditional Format's Formula calls a volatile function, a Custom Function declared so among them (ADR-0843).</summary>
+    private bool HasVolatileRules => _conditionalFormats.Any(rule => rule.Formulas.Any(node => node.Calls.Any(call => call.Function is null
+        ? Workbook.VolatileCustomFunctions.Contains(call.Name, StringComparer.OrdinalIgnoreCase)
+        : VolatileFunctions.Contains(call.Name))));
 
     /// <summary>The Values of the cells in <paramref name="ranges"/> that are not blank, each cell once, in row-major order.</summary>
     internal IEnumerable<Value> ValuesIn(IEnumerable<CellRange> ranges) =>

@@ -159,6 +159,73 @@ public class CustomFunctionTests
         Assert.Equal([calls.ToString(CultureInfo.InvariantCulture)], Shown(workbook, "A1"));
     }
 
+    private static string[] Flagged(Workbook workbook) =>
+        [.. new[] { "A1", "A2", "A3" }.Where(cell => workbook.Shown.GetLook(CellAddress.Parse(cell)).Bold == true)];
+
+    private static void Rule(Workbook workbook, string formula) => workbook.Do("Sheet1",
+        SheetEdit.SetConditionalFormats([new ConditionalFormat([CellRange.Parse("A1:A3")], new FormulaCondition(formula), new ConditionalLook { Bold = true })]));
+
+    private static bool Moves(Workbook workbook, WorkbookChange change) => change.For(workbook.Shown).ReformatsUnnamedRows;
+
+    [Fact] // ADR-0770 section 2, ADR-0843: a rule's Formula calls one, and the rows may look another way when it is declared or taken away
+    public void A_conditional_format_calls_a_custom_function()
+    {
+        var over = Declare("DESK.OVER", [Number("n")], call => call.Number(0) > 4);
+        var workbook = WorkbookOf([], ("A1", "3"), ("A2", "5"), ("A3", "9"));
+        Rule(workbook, "=DESK.OVER(A1)");
+        Assert.Empty(Flagged(workbook));
+        Assert.True(Moves(workbook, workbook.SetCustomFunctions([over])));
+        Assert.Equal(["A2", "A3"], Flagged(workbook));
+        Assert.False(Moves(workbook, workbook.SetCustomFunctions([over])));
+        Assert.True(Moves(workbook, workbook.SetCustomFunctions([])));
+        Assert.Empty(Flagged(workbook));
+    }
+
+    [Fact] // ADR-0770 section 2, ADR-0843: a rule whose function waits for its data holds on nothing, and is judged again when it is named
+    public void A_conditional_format_waits_for_a_custom_function()
+    {
+        double? limit = null;
+        var workbook = WorkbookOf([Declare("DESK.OVER", [Number("n")], call => limit is { } most ? call.Number(0) > most : ErrorValue.GettingData)], ("A1", "3"), ("A2", "5"), ("A3", "9"));
+        Rule(workbook, "=NOT(DESK.OVER(A1))");
+        Assert.Empty(Flagged(workbook));
+        limit = 4;
+        Assert.True(Moves(workbook, workbook.RecalculateFunctions("desk.over")));
+        Assert.Equal(["A1"], Flagged(workbook));
+    }
+
+    [Fact] // ADR-0770 section 3, ADR-0843: a rule whose function is volatile is judged at every change
+    public void A_volatile_function_in_a_conditional_format_is_judged_at_every_change()
+    {
+        var limit = 4;
+        var workbook = WorkbookOf([new CustomFunction("DESK.OVER", "Whether a number is over the limit.", [Number("n")], call => call.Number(0) > limit) { Volatile = true }],
+            ("A1", "3"), ("A2", "5"), ("A3", "9"));
+        Rule(workbook, "=DESK.OVER(A1)");
+        Assert.Equal(["A2", "A3"], Flagged(workbook));
+        limit = 8;
+        Assert.True(Moves(workbook, workbook.RecalculateVolatile()));
+        Assert.Equal(["A3"], Flagged(workbook));
+    }
+
+    [Fact] // ADR-0770 section 2, ADR-0843: a rule whose function throws holds on nothing, and the failure names the cell it was judged for
+    public void A_function_that_throws_in_a_conditional_format_is_handed_on()
+    {
+        var workbook = WorkbookOf([Declare("DESK.FAILS", [], _ => throw new InvalidOperationException("no curve today"))], ("A1", "3"));
+        Rule(workbook, "=NOT(IFERROR(DESK.FAILS(),FALSE))");
+        Assert.Empty(Flagged(workbook));
+        var failure = Assert.Single(workbook.TakeFunctionFailures());
+        Assert.Equal(("DESK.FAILS", "Sheet1", "A1", "no curve today"), (failure.Name, failure.Sheet, failure.Cell.ToString(), failure.Error.Message));
+    }
+
+    [Fact] // ADR-0770 section 3, ADR-0845: a rule may be a LAMBDA's, and a RANDARRAY in one is drawn again at every change
+    public void A_conditional_format_may_be_a_lambdas()
+    {
+        var workbook = WorkbookOf([Declare("DESK.OVER", [Number("n")], call => call.Number(0) > 4)], ("A1", "3"), ("A2", "5"), ("A3", "9"));
+        Rule(workbook, "=LAMBDA(x,DESK.OVER(x+1))(A1)");
+        Assert.Equal(["A2", "A3"], Flagged(workbook));
+        Rule(workbook, "=RANDARRAY()>2");
+        Assert.True(Moves(workbook, workbook.RecalculateVolatile()));
+    }
+
     [Fact] // ADR-0843: declared later answers the Formulas that called it, and taken away leaves #NAME?
     public void A_function_may_be_declared_later_and_taken_away()
     {

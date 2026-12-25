@@ -777,6 +777,8 @@ export class Workbook {
     }
 
     #recalculateCallers(keys: readonly string[]): SheetChange {
+        // A Conditional Format's Formula calls them too, and is no Formula cell to recalculate (ADR-0770 section 3).
+        if (keys.length > 0) this.forgetLooks();
         const callers = new SheetCellSet(this.#sheets.flatMap(sheet => keys.flatMap(key => sheet.customCallers(key))));
         return callers.size === 0 ? SheetChange.none : this.#shown.recalculateCells(callers);
     }

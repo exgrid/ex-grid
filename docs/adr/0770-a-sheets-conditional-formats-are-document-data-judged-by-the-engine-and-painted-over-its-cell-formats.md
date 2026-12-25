@@ -71,6 +71,11 @@ every number.
   refuses included. A cell that shows `#GETTING_DATA` is neither, because what it will show is not known yet.
 - A rule's Formula may read other cells and other Sheets. It may not read a Linked Table by name, as Excel refuses
   structured references in a rule; a cell that reads the table can be read instead.
+- A rule's Formula calls the application's Custom Functions
+  ([ADR-0843](0843-an-application-declares-functions-of-its-own-which-a-formula-calls-as-it-calls-excels.md)) as a cell's does. The rules are
+  judged again when one is declared, taken away or named to `recalculateFunctions`, and at every change where it is
+  volatile. A rule whose function throws or waits for its data holds on nothing, and the failure is told with the cell it
+  was judged for.
 - `between` holds between its two operands whichever is the larger.
 - A duplicate is judged as `COUNTIF` compares: text without regard to case, and text that reads as a number as
   that number. A blank cell is neither a duplicate nor unique.

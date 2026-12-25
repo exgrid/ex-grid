@@ -97,6 +97,8 @@ public sealed partial class Workbook
 
     private SheetChange RecalculateCallers(IReadOnlyList<string> names)
     {
+        // A Conditional Format's Formula calls them too, and is no Formula cell to recalculate (ADR-0770 section 3).
+        if (names.Count > 0) ForgetLooks();
         var callers = new HashSet<SheetCell>(_sheets.SelectMany(sheet => names.SelectMany(sheet.CustomCallers)));
         return callers.Count == 0 ? SheetChange.None : _shown.RecalculateCells(callers);
     }

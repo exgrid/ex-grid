@@ -924,7 +924,7 @@ class SheetView {
         this.#columnMetrics = SheetView.#metricsOf(this.#options, element.ownerDocument);
         this.#columns = new SheetColumns(this.#columnMetrics, error => this.#words.formulaUnreadable(error));
         this.#columns.read(this.#workbook.shown);
-        this.#appearance = appearanceLookup(this.#reading);
+        this.#appearance = this.#appearanceFor(this.#reading);
         // Everything a refusal could come from is asked before the element is touched, so a refused Sheet leaves it as
         // it was.
         const gridOptions = this.#gridOptions();
@@ -4401,6 +4401,17 @@ class SheetView {
         if (raiseDocument) this.#raiseDocument();
     }
 
+    // How the cells look in one reading of the formatting. A rule is judged as its cell is painted, so what a Custom
+    // Function of its Formula threw is told from here (ADR-0770 section 3, ADR-0843).
+    #appearanceFor(reading: number): ReturnType<typeof appearanceLookup> {
+        const lookup = appearanceLookup(reading);
+        return (row, column) => {
+            const appearance = lookup(row, column);
+            this.#tellFunctionFailures();
+            return appearance;
+        };
+    }
+
     // What the Custom Functions threw as the change recalculated, told once whatever is under way has ended, so a handler
     // that acts on the Sheet, or a Framework Adapter still making it, finds it whole (ADR-0843).
     #tellFunctionFailures(): void {
@@ -4426,7 +4437,7 @@ class SheetView {
         // A whole row's or column's Cell Format reaches cells that hold nothing, which the engine names no row of:
         // every painted row is read again, and the grid repaints those whose look changed (ADR-0071).
         if (changes.some(change => change.reformatsUnnamedRows)) {
-            this.#appearance = appearanceLookup(++this.#reading);
+            this.#appearance = this.#appearanceFor(++this.#reading);
             options = true;
         }
         // The widths the Sheet records follow the change, its undo and redo included (ADR-0046).
@@ -4458,7 +4469,7 @@ class SheetView {
         this.#resizing = undefined;
         this.#edges = undefined;
         this.#columns.read(sheet);
-        this.#appearance = appearanceLookup(++this.#reading);
+        this.#appearance = this.#appearanceFor(++this.#reading);
         this.#source.show(sheet);
         this.#referencesIn = this.#referencesOnSheetShown();
         // The view it was left with comes with its rows, under the version they are shown with; a Sheet shown for the

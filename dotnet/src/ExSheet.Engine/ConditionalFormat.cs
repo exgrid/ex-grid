@@ -173,13 +173,14 @@ public sealed class ConditionalFormat : IEquatable<ConditionalFormat>
             if (Look.Top is not null || Look.Bottom is not null || Judged is not { } judged) return true;
             return judged.References.Any(r => r.SheetName is not null || r.Spilled || r.Shape is ReferenceShape.Columns or ReferenceShape.Rows
                     || r.Row1Absolute || r.Row2Absolute || r.Row1 != Corner.Row || r.Row2 != Corner.Row)
-                || judged.Calls.Any(call => MovesAlone.Contains(call.Name));
+                // A Custom Function answers another way when the application declares it, or says its data has come (ADR-0843).
+                || judged.Calls.Any(call => call.Function is null || MovesAlone.Contains(call.Name));
         }
     }
 
     /// <summary>The functions whose answer moves though no cell they name does.</summary>
     private static readonly HashSet<string> MovesAlone =
-        new(StringComparer.Ordinal) { "TODAY", "NOW", "RAND", "RANDBETWEEN", "OFFSET", "INDIRECT", "SUBTOTAL", "AGGREGATE" };
+        new(StringComparer.Ordinal) { "TODAY", "NOW", "RAND", "RANDBETWEEN", "RANDARRAY", "OFFSET", "INDIRECT", "SUBTOTAL", "AGGREGATE" };
 
     /// <summary>A Formula a condition holds, as the engine writes it.</summary>
     /// <exception cref="ArgumentException">It does not begin with <c>=</c>, or it names a Linked Table.</exception>

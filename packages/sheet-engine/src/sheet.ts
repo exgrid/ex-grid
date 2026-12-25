@@ -1318,9 +1318,11 @@ export class Sheet {
         return this.#conditionalFormats.some(readsBeyondItsRow);
     }
 
-    /** Whether a Conditional Format's Formula calls a volatile function. */
+    /** Whether a Conditional Format's Formula calls a volatile function, a Custom Function declared so among them (ADR-0843). */
     get #hasVolatileRules(): boolean {
-        return this.#conditionalFormats.some(rule => rule.formulas.some(node => [...node.calls()].some(call => volatileFunctions.has(call.name))));
+        const custom = this.workbook.volatileCustomFunctions;
+        return this.#conditionalFormats.some(rule => rule.formulas.some(node => [...node.calls()]
+            .some(call => (call.function === undefined ? custom.includes(ignoreCaseKey(call.name)) : volatileFunctions.has(call.name)))));
     }
 
     /** The Values of the cells in `ranges` that are not blank, each cell once, in row-major order. @internal */
