@@ -651,6 +651,54 @@
       ]
     },
     {
+      "name": "ADR-0884: a link by a pivot's filters compares any column of its input, placed or not",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}, \"limits\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"limit\", \"type\": \"decimal\"}]}, \"quotes\": {\"columns\": [{\"name\": \"desk\", \"type\": \"integer\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\"}]}}, {\"id\": \"other\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}]}}, {\"id\": \"limits\", \"grid\": {\"data\": \"limits\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"limit\", \"format\": \"#,##0\"}]}}, {\"id\": \"quotes\", \"grid\": {\"data\": \"quotes\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"blotter\", \"other\", \"limits\", \"quotes\", \"byDesk\", \"curve\"]}], \"links\": [{\"from\": \"byDesk\", \"to\": [\"blotter\"], \"on\": [\"month\", \"day\"], \"by\": \"filters\"}]}",
+      "links": [
+        {
+          "from": "byDesk",
+          "to": [
+            "blotter"
+          ],
+          "on": [
+            "month",
+            "day"
+          ],
+          "by": "filters"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0884: a link that says 'selection' is one that says nothing",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}, \"limits\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"limit\", \"type\": \"decimal\"}]}, \"quotes\": {\"columns\": [{\"name\": \"desk\", \"type\": \"integer\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\"}]}}, {\"id\": \"other\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}]}}, {\"id\": \"limits\", \"grid\": {\"data\": \"limits\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"limit\", \"format\": \"#,##0\"}]}}, {\"id\": \"quotes\", \"grid\": {\"data\": \"quotes\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"blotter\", \"other\", \"limits\", \"quotes\", \"byDesk\", \"curve\"]}], \"links\": [{\"from\": \"byDesk\", \"to\": [\"blotter\"], \"on\": [\"desk\"], \"by\": \"selection\"}]}",
+      "links": [
+        {
+          "from": "byDesk",
+          "to": [
+            "blotter"
+          ],
+          "on": [
+            "desk"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0884: a link by the filters of a grid is refused",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}, \"limits\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"limit\", \"type\": \"decimal\"}]}, \"quotes\": {\"columns\": [{\"name\": \"desk\", \"type\": \"integer\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\"}]}}, {\"id\": \"other\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}]}}, {\"id\": \"limits\", \"grid\": {\"data\": \"limits\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"limit\", \"format\": \"#,##0\"}]}}, {\"id\": \"quotes\", \"grid\": {\"data\": \"quotes\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"blotter\", \"other\", \"limits\", \"quotes\", \"byDesk\", \"curve\"]}], \"links\": [{\"from\": \"blotter\", \"to\": [\"other\"], \"on\": [\"desk\"], \"by\": \"filters\"}]}",
+      "refused": {
+        "path": "links[0].by",
+        "message": "The link narrows by the filters of view 'blotter', a grid; only a pivot's filters narrow other views."
+      }
+    },
+    {
+      "name": "ADR-0884: a link by anything else is refused",
+      "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}, \"limits\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"limit\", \"type\": \"decimal\"}]}, \"quotes\": {\"columns\": [{\"name\": \"desk\", \"type\": \"integer\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\"}]}}, {\"id\": \"other\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}]}}, {\"id\": \"limits\", \"grid\": {\"data\": \"limits\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"limit\", \"format\": \"#,##0\"}]}}, {\"id\": \"quotes\", \"grid\": {\"data\": \"quotes\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 1, \"rows\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}]}}}, {\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"blotter\", \"other\", \"limits\", \"quotes\", \"byDesk\", \"curve\"]}], \"links\": [{\"from\": \"byDesk\", \"to\": [\"blotter\"], \"on\": [\"desk\"], \"by\": \"cells\"}]}",
+      "refused": {
+        "path": "links[0].by",
+        "message": "A link narrows by 'selection', the view's own unless it says otherwise, or by 'filters', a pivot's."
+      }
+    },
+    {
       "name": "ADR-0783: a pivot's link compares a field it places in a group, by the input's column",
       "read": "{\"version\": 1, \"inputs\": {\"trades\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"month\", \"type\": \"text\"}, {\"name\": \"pnl\", \"type\": \"decimal\"}, {\"name\": \"day\", \"type\": \"date\"}]}, \"limits\": {\"columns\": [{\"name\": \"desk\", \"type\": \"text\"}, {\"name\": \"limit\", \"type\": \"decimal\"}]}, \"quotes\": {\"columns\": [{\"name\": \"desk\", \"type\": \"integer\"}]}}, \"views\": [{\"id\": \"blotter\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}, {\"column\": \"pnl\", \"format\": \"#,##0.00\"}]}}, {\"id\": \"other\", \"grid\": {\"data\": \"trades\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"month\"}]}}, {\"id\": \"limits\", \"grid\": {\"data\": \"limits\", \"columns\": [{\"column\": \"desk\"}, {\"column\": \"limit\", \"format\": \"#,##0\"}]}}, {\"id\": \"quotes\", \"grid\": {\"data\": \"quotes\", \"columns\": [{\"column\": \"desk\"}]}}, {\"id\": \"byDesk\", \"pivot\": {\"data\": \"trades\", \"layout\": {\"version\": 4, \"rows\": [{\"field\": \"Years (day)\"}], \"columns\": [{\"field\": \"desk\"}], \"values\": [{\"field\": \"pnl\", \"aggregation\": \"sum\"}], \"groups\": [{\"name\": \"Years (day)\", \"field\": \"day\", \"kind\": \"date\", \"unit\": \"year\"}]}}}, {\"id\": \"curve\", \"chart\": {\"version\": 1, \"axis\": {\"values\": \"dates\"}, \"series\": [{\"id\": \"pnl\", \"name\": \"P&L\", \"kind\": \"level\", \"data\": \"trades\", \"x\": \"day\", \"y\": \"pnl\"}]}}], \"layout\": [{\"views\": [\"blotter\", \"other\", \"limits\", \"quotes\", \"byDesk\", \"curve\"]}], \"links\": [{\"from\": \"byDesk\", \"to\": [\"blotter\"], \"on\": [\"day\"]}]}",
       "links": [{"from": "byDesk", "to": ["blotter"], "on": ["day"]}]

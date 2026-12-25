@@ -20,6 +20,12 @@ public sealed class BoundBoard
 {
     private readonly Dictionary<BoardLink, LinkCondition> _conditions = [];
     private readonly Dictionary<string, (LinkCondition Condition, Snapshot From)> _taken = new(StringComparer.Ordinal);
+    private readonly CultureInfo _culture;
+    // The questions for what a pivot's filters let through, still to be answered.
+    private readonly HashSet<Task> _filtering = [];
+    // Whether the charts and the figures read through their sources were asked a first time: until then a narrowing asks
+    // nothing of them.
+    private bool _begun;
 
     // The Snapshots the views read: the host's, or, for an input whose user fills columns in or that computes some, one that
     // holds them after the host's own (ADR-0802, ADR-0806).
@@ -27,8 +33,9 @@ public sealed class BoundBoard
     private readonly Dictionary<string, EnteredInput> _entered;
 
     private BoundBoard(BoardReading board, BoundData data, IReadOnlyDictionary<string, BoardSource> sources,
-        IReadOnlyList<BoundView> views, IReadOnlyList<string> dropped)
+        IReadOnlyList<BoundView> views, IReadOnlyList<string> dropped, CultureInfo culture)
     {
+        _culture = culture;
         Board = board;
         Data = data.Host;
         _read = data.Read;
@@ -141,13 +148,24 @@ public sealed class BoundBoard
     public LinkCondition? ConditionOf(BoardLink link, IReadOnlyList<PivotCellItems> cells)
     {
         ArgumentNullException.ThrowIfNull(cells);
+        if (link is { By: BoardLinkBy.Filters })
+            throw new ArgumentException($"The link narrows by the filters of pivot '{link.From}', not by its cells.", nameof(link));
         return LinkFrom(link) is BoundPivotView pivot
             ? CellCondition(pivot, link.On, cells)
             : throw new ArgumentException($"The link starts at grid '{link.From}', whose selection narrows by its rows.", nameof(link));
     }
 
-    private static LinkCondition? CellCondition(BoundPivotView pivot, IReadOnlyList<string> on, IReadOnlyList<PivotCellItems> cells) =>
-        cells.Count == 0 ? null : BoardSource.ValuesUnder(pivot.Source!.Snapshot, new BoardCellsQuery(pivot.View.Id, pivot.Layout, cells, on, []));
+    // The grand total's cell, which stands for every row a pivot shows.
+    private static readonly PivotCellItems[] EveryRow = [new([], [])];
+
+    // The question for the values of a link's columns under cells of a pivot, as its layout is now.
+    private BoardCellsQuery Under(BoundPivotView pivot, IReadOnlyList<PivotCellItems> cells, IReadOnlyList<string> on, IReadOnlyList<LinkCondition> narrowing) =>
+        new(pivot.View.Id, pivot.Layout, cells, on, narrowing) { Culture = _culture, Today = DateOnly.FromDateTime(DateTime.Now) };
+
+    private BoardLink[] LinksFrom(string from, BoardLinkBy by) => [.. Board.Links.Where(l => l.From == from && l.By == by)];
+
+    private LinkCondition? CellCondition(BoundPivotView pivot, IReadOnlyList<string> on, IReadOnlyList<PivotCellItems> cells) =>
+        cells.Count == 0 ? null : BoardSource.ValuesUnder(pivot.Source!.Snapshot, Under(pivot, cells, on, []));
 
     internal sealed class ItemsComparer : IEqualityComparer<PivotItemKey[]>
     {
@@ -317,7 +335,7 @@ public sealed class BoundBoard
         if (pivot.ReportSource is not null)
             throw new InvalidOperationException($"Pivot '{from}' is over a source held on a server, which is asked for the values under its cells: select them with SelectCellsAsync.");
         var targets = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var link in Board.Links.Where(l => l.From == from))
+        foreach (var link in LinksFrom(from, BoardLinkBy.Selection))
         {
             if (Set(link, cells is null ? null : CellCondition(pivot, link.On, cells)))
                 targets.UnionWith(link.To);
@@ -343,7 +361,7 @@ public sealed class BoundBoard
         if (pivot.ReportSource is null)
             return SelectCells(from, cells);
         var selected = ++pivot.Selected;
-        var links = Board.Links.Where(l => l.From == from).ToArray();
+        var links = LinksFrom(from, BoardLinkBy.Selection);
         var conditions = new LinkCondition?[links.Length];
         if (cells is { Count: > 0 })
         {
@@ -351,7 +369,7 @@ public sealed class BoundBoard
             var under = Sources[pivot.Input].Under!;
             // Asked together, and resumed where the Board was called (no ConfigureAwait(false)): what follows
             // narrows views, whose renderer is the caller's.
-            var asks = links.Select(l => under(new BoardCellsQuery(from, pivot.Layout, cells, l.On, narrowing), cancellationToken).AsTask()).ToArray();
+            var asks = links.Select(l => under(Under(pivot, cells, l.On, narrowing), cancellationToken).AsTask()).ToArray();
             try
             {
                 var answered = await Task.WhenAll(asks);
@@ -377,8 +395,12 @@ public sealed class BoundBoard
                 return false;
             }
         }
-        if (selected != pivot.Selected)
-            return false;
+        return selected == pivot.Selected && NarrowBy(links, conditions);
+    }
+
+    // Sets each link's condition, and narrows each view they reach once; whether any was.
+    private bool NarrowBy(BoardLink[] links, LinkCondition?[] conditions)
+    {
         var targets = new HashSet<string>(StringComparer.Ordinal);
         for (var i = 0; i < links.Length; i++)
         {
@@ -397,6 +419,101 @@ public sealed class BoundBoard
         : _taken.ContainsKey(name);
 
     private string InputOf(BoardOutputDeclaration output) => ((BoardGridView)Board.View(output.From)!).Grid.Data;
+    /// <summary>
+    /// Narrows by the filters of pivot view <paramref name="from"/> as its layout has them now (ADR-0884): each link
+    /// from it by <see cref="BoardLinkBy.Filters"/> narrows by the values in its columns of the rows the pivot shows,
+    /// once its Hidden Items and its Label, Date and Value Filters are judged, and each view they reach is narrowed
+    /// once. A pivot that leaves no row out narrows nothing, and one whose filters cannot be judged says why in
+    /// <see cref="BoundPivotView.FilterFailure"/>. The Board does so itself as it is bound and as a link narrows the
+    /// pivot; call it when the pivot's layout changed.
+    /// </summary>
+    /// <returns>Whether any view was narrowed again.</returns>
+    /// <exception cref="ArgumentException">View <paramref name="from"/> is not a pivot.</exception>
+    /// <exception cref="InvalidOperationException">The pivot is over a source held on a server, whose rows
+    /// are asked for there (<see cref="ApplyFiltersAsync"/>).</exception>
+    public bool ApplyFilters(string from)
+    {
+        ArgumentNullException.ThrowIfNull(from);
+        if (this[from] is not BoundPivotView pivot)
+            throw new ArgumentException($"View '{from}' is not a pivot.", nameof(from));
+        if (pivot.ReportSource is not null)
+            throw new InvalidOperationException($"Pivot '{from}' is over a source held on a server, which is asked for the rows its filters let through: apply them with ApplyFiltersAsync.");
+        var links = LinksFrom(from, BoardLinkBy.Filters);
+        var conditions = new LinkCondition?[links.Length];
+        string? failure = null;
+        if (BoardSource.Filters(pivot.Layout))
+        {
+            try
+            {
+                conditions = [.. links.Select(l => CellCondition(pivot, l.On, EveryRow))];
+            }
+            catch (InvalidOperationException e)
+            {
+                // A layout the pivot cannot lay out narrows nothing and says why, as its report does (spine rule 1).
+                failure = $"The pivot's filters cannot be judged, so they narrow nothing: {e.Message}";
+            }
+        }
+        pivot.FilterFailure = failure;
+        return NarrowBy(links, conditions);
+    }
+
+    /// <summary>
+    /// <see cref="ApplyFilters"/> for any pivot: over a source held on a server, each link by
+    /// <see cref="BoardLinkBy.Filters"/> asks the source for the values under the grand total, whose rows are all the
+    /// pivot shows (<see cref="BoardSource.Under"/>), and the views it reaches are narrowed once every answer has come.
+    /// Filters changed again meanwhile drop the answers for these, and it answers false (spine rule 6). A source that
+    /// fails for the newest filters lets its links go, and says so in <see cref="BoundPivotView.FilterFailure"/>.
+    /// </summary>
+    /// <returns>Whether any view was narrowed again.</returns>
+    /// <exception cref="ArgumentException">View <paramref name="from"/> is not a pivot.</exception>
+    public async Task<bool> ApplyFiltersAsync(string from, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(from);
+        if (this[from] is not BoundPivotView pivot)
+            throw new ArgumentException($"View '{from}' is not a pivot.", nameof(from));
+        if (pivot.ReportSource is null)
+            return ApplyFilters(from);
+        var links = LinksFrom(from, BoardLinkBy.Filters);
+        if (links.Length == 0)
+            return false;
+        var filtered = ++pivot.Filtered;
+        var conditions = new LinkCondition?[links.Length];
+        string? failure = null;
+        if (BoardSource.Filters(pivot.Layout))
+        {
+            var narrowing = _conditions.Where(c => c.Key.To.Contains(from)).Select(c => c.Value).ToArray();
+            var under = Sources[pivot.Input].Under!;
+            try
+            {
+                // Asked together, and resumed where the Board was called, as a selection's are.
+                conditions = await Task.WhenAll(links.Select(l => under(Under(pivot, EveryRow, l.On, narrowing), cancellationToken).AsTask()));
+            }
+            catch (Exception e) when (e is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                failure = $"The source did not answer for the pivot's filters, so they narrow nothing: {e.Message}";
+            }
+            if (filtered != pivot.Filtered)
+                return false;
+        }
+        pivot.FilterFailure = failure;
+        return NarrowBy(links, conditions);
+    }
+
+    // Applies a pivot's filters as something else moved: the answer over a server comes later, and is waited for only
+    // while the Board is bound.
+    private void Refilter(string pivot)
+    {
+        if (LinksFrom(pivot, BoardLinkBy.Filters).Length == 0)
+            return;
+        if (this[pivot] is BoundPivotView { ReportSource: null })
+        {
+            ApplyFilters(pivot);
+            return;
+        }
+        var asked = ApplyFiltersAsync(pivot);
+        if (!_begun)
+            _filtering.Add(asked);
+    }
 
     /// <summary>
     /// What confirming output <paramref name="name"/> hands on (ADR-0340, Q6): the values its grid's
@@ -480,19 +597,23 @@ public sealed class BoundBoard
                 // Its report changed, so its selection is dropped, with an answer still on its way for it,
                 // and what it narrowed is let go now (ADR-0345).
                 pivot.Selected++;
-                foreach (var link in Board.Links.Where(l => l.From == id))
+                foreach (var link in LinksFrom(id, BoardLinkBy.Selection))
                     Narrow(link, null);
+                // What its filters let through changed with its rows (ADR-0884).
+                Refilter(id);
                 break;
             case BoundPivotView pivot:
                 var data = _read[pivot.Input];
                 pivot.Source = conditions.Length == 0 ? pivot.Unnarrowed : PivotSource.From(Narrowing.Copy(data, Narrowing.Positions(data, conditions)));
                 // Its report changed, so its selection is dropped, and what it narrowed is let go now.
-                foreach (var link in Board.Links.Where(l => l.From == id))
+                foreach (var link in LinksFrom(id, BoardLinkBy.Selection))
                     Narrow(link, null);
+                Refilter(id);
                 break;
             case BoundChartView { Thinned: true } chart:
                 // Asked again, handed the conditions, as a fetched grid is; drawn when the answer comes.
-                _ = AskAsync(chart, default);
+                if (_begun)
+                    _ = AskAsync(chart, default);
                 break;
             case BoundChartView chart:
                 var path = $"views[{Board.Views.ToList().FindIndex(v => v.Id == id)}].chart";
@@ -509,7 +630,8 @@ public sealed class BoundBoard
                 break;
             case BoundFigureView { Served: true } figure:
                 // Asked again, handed the conditions; shown as asked until the answer comes (ADR-0760).
-                _ = AskFigureAsync(figure, default);
+                if (_begun)
+                    _ = AskFigureAsync(figure, default);
                 break;
             case BoundFigureView figure:
                 ReadFigure(figure);
@@ -726,6 +848,13 @@ public sealed class BoundBoard
         }
         var laid = LaidOver(board, diff, null);
         var made = Make(board, BindData(board, data, held, laid), held, culture, laid);
+        // The views a pivot's filters narrow from the start (ADR-0884) are narrowed before the Board is drawn.
+        while (made._filtering.Count > 0)
+        {
+            var asked = made._filtering.ToArray();
+            await Task.WhenAll(asked).WaitAsync(cancellationToken).ConfigureAwait(false);
+            made._filtering.ExceptWith(asked);
+        }
         // A figure over a server input is asked with the charts, and waited for, so that the Board is drawn, and said to an
         // AI, with its number; a source that fails one says so in its place, as a pivot's does (ADR-0760, section 10).
         var figures = Task.WhenAll(made.Views.OfType<BoundFigureView>().Where(f => f.Served).Select(f => made.AskFigureAsync(f, cancellationToken)));
@@ -737,7 +866,7 @@ public sealed class BoundBoard
             {
                 try
                 {
-                    var read = await made.ReadThroughSourcesAsync(chart, [], cancellationToken).ConfigureAwait(false);
+                    var read = await made.ReadThroughSourcesAsync(chart, [.. made._conditions.Where(c => c.Key.To.Contains(chart.View.Id)).Select(c => c.Value)], cancellationToken).ConfigureAwait(false);
                     chart.Reading = read.Reading;
                     chart.Versions = read.Versions;
                 }
@@ -748,6 +877,7 @@ public sealed class BoundBoard
             }
         }
         await figures.ConfigureAwait(false);
+        made._begun = true;
         return made;
     }
 
@@ -927,11 +1057,14 @@ public sealed class BoundBoard
         // Told of a layout only once what the Diff laid out is laid: a range the user chose is of that report.
         foreach (var chart in views.OfType<BoundPivotChartView>())
             views.OfType<BoundPivotView>().First(pivot => pivot.View.Id == ((BoardPivotChartView)chart.View).Chart.Pivot).Charts.Add(chart);
-        var made = new BoundBoard(board, data, held, views, laid.Dropped.AsReadOnly());
+        var made = new BoundBoard(board, data, held, views, laid.Dropped.AsReadOnly(), culture ?? CultureInfo.InvariantCulture);
         foreach (var chart in views.OfType<BoundChartView>().Where(c => c.Thinned))
             chart.Ask = () => made.AskAsync(chart, default);
         foreach (var figure in views.OfType<BoundFigureView>().Where(f => !f.Served))
             made.ReadFigure(figure);
+        // What each pivot's filters narrow, from the start (ADR-0884); over a server, asked for and still to come.
+        foreach (var pivot in views.OfType<BoundPivotView>())
+            made.Refilter(pivot.View.Id);
         return made;
     }
 
@@ -1239,6 +1372,13 @@ public sealed class BoundPivotView : BoundView
 
     // The selections made in a pivot over a server, so only the newest one's answers narrow (ADR-0345).
     internal int Selected { get; set; }
+
+    // The filters asked about over a server, so only the newest ones' answers narrow (ADR-0884).
+    internal int Filtered { get; set; }
+
+    /// <summary>Why the pivot's filters narrow nothing (ADR-0884): the source held on a server did not answer for them,
+    /// or they cannot be judged over the data; null while neither is so.</summary>
+    public string? FilterFailure { get; internal set; }
 
     internal string Input { get; }
 

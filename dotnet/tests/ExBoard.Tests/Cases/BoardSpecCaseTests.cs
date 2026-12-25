@@ -88,7 +88,13 @@ public class BoardSpecCaseTests
             ["cells"] = new JsonArray([.. r.Cells.Select(c => (JsonNode)new JsonArray(c.View, c.Width))]),
             ["height"] = r.Height,
         })]),
-        ["links"] = new JsonArray([.. board.Links.Select(l => (JsonNode)new JsonObject { ["from"] = l.From, ["to"] = Names(l.To), ["on"] = Names(l.On) })]),
+        ["links"] = new JsonArray([.. board.Links.Select(l =>
+        {
+            var link = new JsonObject { ["from"] = l.From, ["to"] = Names(l.To), ["on"] = Names(l.On) };
+            if (l.By == BoardLinkBy.Filters)
+                link["by"] = "filters";
+            return (JsonNode)link;
+        })]),
         ["outputs"] = new JsonArray([.. board.Outputs.Select(o =>
         {
             var shown = new JsonObject { ["name"] = o.Name, ["from"] = o.From, ["on"] = Names(o.On), ["confirm"] = o.Confirm };

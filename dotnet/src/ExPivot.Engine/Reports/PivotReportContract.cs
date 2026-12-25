@@ -233,8 +233,9 @@ public sealed record PivotReportMetadata(PivotReportVersion Version, string Sour
         if (row.Values.Count != ValueColumns.Count)
             throw new ArgumentException("The row is not a row of this report's columns.", nameof(row));
         var columnItems = valueColumn < 0 ? [] : ValueColumns[valueColumn].ColumnPath;
-        var (hidden, paths) = PivotValueFilters.DetailsHiding(PivotQuery.For(PivotValueFilters.JudgedAs(Layout, FilteredItems)));
-        return new PivotDetailsQuery(SourceVersion, row.RowPath, columnItems, hidden, start, count) { HiddenPaths = paths };
+        var query = PivotQuery.For(PivotValueFilters.JudgedAs(Layout, FilteredItems));
+        var (hidden, paths) = PivotValueFilters.DetailsHiding(query);
+        return new PivotDetailsQuery(SourceVersion, row.RowPath, columnItems, hidden, start, count) { HiddenPaths = paths, Groups = query.Groups };
     }
 }
 

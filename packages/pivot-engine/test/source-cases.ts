@@ -6,7 +6,7 @@
 import { createChangeBatch, decimalText, decimalToNumber, SnapshotError, ticksText } from '@ex-grid/data';
 import {
     datePartField, FetchingPivotSource, PivotJson, pivotAggregations, pivotCube, pivotDetailsQuery, pivotField, pivotItemsQuery, pivotParts, pivotQuery,
-    pivotLeafBound, pivotReport, PivotItemCounts, PivotSourceFeatures, queryForLayout, RecordPivotSource, SnapshotPivotSource, type PivotAggregation, type PivotAnswer,
+    pivotLeafBound, pivotReport, rowsShown, PivotItemCounts, PivotSourceFeatures, queryForLayout, RecordPivotSource, SnapshotPivotSource, type PivotAggregation, type PivotAnswer,
     type PivotAnswerAxis, type PivotDatePart, type PivotDetailValue, type PivotField, type PivotFieldGroup, type PivotFieldItem, type PivotFieldType,
     type PivotNumber, type PivotOptions, type PivotPart, type PivotLevelRuleInput, type PivotLevelWindowInput, type PivotQuery, type PivotQueryField, type PivotSource, type PivotSourceChanged, type PivotSourceRefusal,
 } from '../src/index';
@@ -166,6 +166,10 @@ async function ask(bench: Bench, step: JsonObject, options: PivotOptions): Promi
         const counted = await source.itemCounts();
         bench.counts = counted;
         return { version: counted.sourceVersion === bench.version ? 'answered' : counted.sourceVersion, counts: Object.fromEntries(counted.counts) };
+    }
+    if (step['rowsShown'] !== undefined) {
+        if (!(source instanceof SnapshotPivotSource)) throw new Error('The rows a layout shows are found in a Snapshot.');
+        return { rows: [...rowsShown(source.snapshot, layoutOf(step['rowsShown']), options)] };
     }
     const bounded = step['leafBound'];
     if (bounded !== undefined) {

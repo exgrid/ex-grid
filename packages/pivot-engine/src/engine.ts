@@ -8,7 +8,7 @@ import { groupedField, groupedMeta, metasUnder } from './fields/grouped-fields';
 import { groupNamed, pivotFieldGroups, type PivotFieldGroup } from './layout/field-group';
 import type { FieldItems } from './source/aggregation-pass';
 import { buildCube, buildCubeSteps, cubeHoldsFields, cubeHoldsWindows, cubeParts, ItemRef, type PivotCube } from './cube/cube';
-import { defaultMaxLeaves, placedFields, queryForLayout, type PivotQuery } from './cube/query';
+import { defaultMaxLeaves, detailsHidingOf, pivotDetailsQuery, placedFields, queryForLayout, type PivotQuery } from './cube/query';
 import { fieldMeta, fieldMetas, numberFormatProblem, type FieldMeta, type PivotField, type PivotRecordField } from './fields/pivot-field';
 import { fromPublicKey, keyIdOf, toPublicKey, type PivotItemKey } from './items/item-key';
 import { isPivotTimeline, pivotAggregations, pivotShowValuesAsList, type PivotArea } from './layout/pivot-enums';
@@ -228,27 +228,43 @@ export function computeSnapshotPivot(snapshot: Snapshot, layout: PivotLayout, op
 }
 
 function computePresent(source: PresentSource, layout: PivotLayout, options: PivotOptions | undefined): PivotReport {
-    const filtered = itemFilteredPlacements(layout);
-    if (filtered.length === 0 && !hasValueFilters(layout)) return pivotReport(aggregatePresent(source, layout), layout, options);
+    if (itemFilteredPlacements(layout).length === 0 && !hasValueFilters(layout)) return pivotReport(aggregatePresent(source, layout), layout, options);
+    const effective = judgedLayout(source, layout, options);
+    return pivotReport(aggregatePresent(source, effective), effective, options);
+}
+
+// A layout with filters as its effective layout (ADR-0641): the Items that fail each Label or Date Filter, judged over all
+// the data under the options' locale and day, are its Hidden Items; then each Value Filter's, outermost first, from a cube
+// of its own over what the filters before it left.
+function judgedLayout(source: PresentSource, layout: PivotLayout, options: PivotOptions | undefined): PivotLayout {
     const meta = fieldMetas(source.fields);
     validateLayout(layout, meta);
-    // A layout with Label Filters is computed as its effective layout (ADR-0641): the Items that fail each filter,
-    // judged over all the records under the report's locale, are its Hidden Items.
     const resolved = resolveOptions(options);
     const today = todayOf(resolved);
-    const hidden = new Map(filtered.map(placement => {
+    const hidden = new Map(itemFilteredPlacements(layout).map(placement => {
         const { keys, wholeNumbers } = groupItemsOf(source, placement.field, layout.groups);
         const ofField = metasUnder(meta, layout.groups, new Set(wholeNumbers ? [placement.field] : [])).get(placement.field);
         if (ofField === undefined) throw new Error(`The layout filters '${placement.field}', which is not declared.`);
         return [placement.field, failingItems(placement, keys.map(toPublicKey), ofField, resolved, today)] as const;
     }));
-    // Then each Value Filter, outermost first, from a cube of its own over what the filters before it left.
     let effective = effectiveLayout(layout, hidden);
     for (const step of valueFilterSteps(effective)) {
         const question = valueFilterQuestion(effective, step, defaultMaxLeaves);
         effective = withJudged(effective, step, failingPaths(effective, step, aggregatePresent(source, question.layout)));
     }
-    return pivotReport(aggregatePresent(source, effective), effective, options);
+    return effective;
+}
+
+/**
+ * The rows of a Snapshot a pivot under `layout` shows, by position, ascending (ADR-0884): those no Hidden Item leaves out and
+ * every Label, Date and Value Filter lets through, as a report over the Snapshot judges them under `options`' locale and
+ * day. Every row where the layout hides nothing. What a host narrows another view of the same data by, or a server answers
+ * a dashboard's question with. Refuses by name a layout {@link validateLayout} refuses over the Snapshot's columns.
+ */
+export function rowsShown(snapshot: Snapshot, layout: PivotLayout, options?: PivotOptions): readonly number[] {
+    const source = presentSnapshot(snapshot);
+    const effective = judgedLayout(source, layout, options);
+    return source.rowsNow(pivotDetailsQuery({ sourceVersion: '', ...detailsHidingOf(queryForLayout(effective)) }));
 }
 
 /**

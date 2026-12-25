@@ -477,7 +477,11 @@ export function sayBoard(bound: BoundBoard): string {
         if (input.computed.length > 0) text += ` ${sayComputed(input, bound)}`;
     }
     for (const cell of cells) text += ` ${sayView(bound.view(cell.view))}`;
-    for (const link of reading.links) text += ` A selection in ${link.from} narrows ${and(link.to)} on ${and(link.on)}.`;
+    for (const link of reading.links) {
+        text += link.by === 'filters'
+            ? ` The filters of ${link.from} narrow ${and(link.to)} on ${and(link.on)}.`
+            : ` A selection in ${link.from} narrows ${and(link.to)} on ${and(link.on)}.`;
+    }
     for (const output of reading.outputs) {
         text += ` "${output.confirm}" hands on ${and(output.on)} of ${output.entered ? 'every row filled in' : `the rows selected in ${output.from}`}, as output ${output.name}.`;
     }
@@ -957,7 +961,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
         },
         "links": {
           "type": "array",
-          "description": "A selection in a grid's rows or a pivot's cells narrows other views to the rows whose values in 'on' it selects.",
+          "description": "A selection in a grid's rows or a pivot's cells narrows other views to the rows whose values in 'on' it selects. With \"by\": \"filters\", a pivot's own filters, its slicers and timelines among them, do instead, from the start and as the user changes them: put in 'on' the columns those filters are on.",
           "items": {
             "type": "object",
             "required": ["from", "to", "on"],
@@ -965,7 +969,8 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
             "properties": {
               "from": { "type": "string" },
               "to": { "type": "array", "items": { "type": "string" } },
-              "on": { "type": "array", "items": { "type": "string" } }
+              "on": { "type": "array", "items": { "type": "string" } },
+              "by": { "enum": ["selection", "filters"] }
             }
           }
         },

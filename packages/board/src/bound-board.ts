@@ -13,10 +13,10 @@ import {
 import {
     BoardRefusedError, type BoardInput, type ComputedSnapshot, type DataShape, type DataShapeColumn, type EnteredColumn, type Snapshot, type SnapshotKind,
 } from '@ex-grid/data';
-import { SnapshotPivotSource, writePivotLayoutJson, type PivotLayout, type PivotSource } from '@ex-grid/pivot-engine';
+import { localToday, SnapshotPivotSource, writePivotLayoutJson, type PivotLayout, type PivotSource } from '@ex-grid/pivot-engine';
 import { BoardChartChange, BoardDiff, BoardGridChange, BoardGridGroups, BoardPivotChange, kindsOf, placed, type BoardSheetChange } from './board-diff';
 import { BoardOutput, valueJson } from './board-output';
-import { valuesUnder, type BoardSource, type PivotCellItems } from './board-source';
+import { filters, valuesUnder, type BoardCellsQuery, type BoardSource, type PivotCellItems } from './board-source';
 import {
     declaredInput, type BoardChartView, type BoardFigureView, type BoardGridView, type BoardLink, type BoardOutputDeclaration, type BoardPivotChartView, type BoardPivotView, type BoardReading,
 } from './board-spec';
@@ -40,6 +40,9 @@ import { quoted } from './words';
 
 /** What a grid's selection is read by: its rectangles, in the rows the grid shows; a {@link @ex-grid/core#GridSelection} is one. */
 export type SelectedRows = Pick<GridSelection, 'ranges'>;
+
+// The grand total's cell, which stands for every row a pivot shows.
+const everyRow: readonly PivotCellItems[] = Object.freeze([Object.freeze({ row: Object.freeze([]), column: Object.freeze([]) })]);
 
 /** How a Board is bound. */
 export interface BindBoardOptions {
@@ -132,16 +135,19 @@ export async function bindBoardThrough(board: BoardReading, data: Readonly<Recor
     options.signal?.throwIfAborted();
     const laid = laidOver(board, options);
     const made = make(board, bindData(board, data, held, laid), held, options, laid);
-    // A figure over a server input is asked with the charts, and waited for, so that it is drawn, and said to an AI,
-    // with its number; a source that fails one says so in its place, as a pivot's does (ADR-0760, section 10).
-    const figures = Promise.all(made.figures.map(figure => made.board.askFigure(figure.view.id, options.signal)));
     try {
+        // The views a pivot's filters narrow from the start (ADR-0884) are narrowed before the Board is handed back.
+        await made.board.settled();
+        options.signal?.throwIfAborted();
+        // A figure over a server input is asked with the charts, and waited for, so that it is drawn, and said to an AI,
+        // with its number; a source that fails one says so in its place, as a pivot's does (ADR-0760, section 10).
+        const figures = Promise.all(made.figures.map(figure => made.board.askFigure(figure.view.id, options.signal)));
         // A chart over a server input is read from its sources' first answers before the Board is handed back, and a
         // spec they cannot draw is refused by path, as one over a Snapshot is. The charts are asked together.
         const readings = await Promise.allSettled(made.thinned.map(async ({ chart, at }) => {
             const path = `views[${at}].chart`;
             try {
-                return await made.board.readThrough(chart, [], options.signal);
+                return await made.board.readThrough(chart, made.board.narrowingOf(chart.view.id), options.signal);
             } catch (error) {
                 if (!(error instanceof ChartSpecRefusedError)) throw error;
                 throw new BoardRefusedError(error.path === '' ? path : `${path}.${error.path}`, error.message, { cause: error });
@@ -150,6 +156,7 @@ export async function bindBoardThrough(board: BoardReading, data: Readonly<Recor
         firstFailure(readings).forEach((reading, i) => { elementAt(made.thinned, i).chart.read(reading); });
         await figures;
         options.signal?.throwIfAborted();
+        made.board.begin();
     } catch (error) {
         // A Board that is not handed back lets go of the sources its grids already asked, and the failure goes on.
         made.board.dispose();
@@ -337,8 +344,10 @@ function make(board: BoardReading, data: BoundData, held: ReadonlyMap<string, Bo
         if (pivot?.kind !== 'pivot') throw new Error(`Internal: chart '${view.view.id}' is of no pivot.`);
         view.follow(pivot);
     }
-    const made = new BoundBoard(board, data.host, data.read, data.computed, held, inputs, views, dropped);
+    const made = new BoundBoard(board, data.host, data.read, data.computed, held, inputs, views, dropped, locale);
     fillFrom(made, data.entered);
+    // What each pivot's filters narrow, from the start (ADR-0884); over a server, asked for and still to come.
+    for (const view of views) if (view.kind === 'pivot') void made.applyFiltersThrough(view.view.id);
     for (const view of views) if (view.kind === 'grid') view.begin(() => { made.tellFailed(); });
     const thinned = views.flatMap((view, at) => view.kind === 'chart' && view.thinned ? [{ chart: view, at }] : []);
     for (const { chart } of thinned) chart.asks(() => made.askChart(chart.view.id));
@@ -372,6 +381,12 @@ export class BoundBoard {
     readonly #taken = new Map<string, { readonly condition: LinkCondition; readonly from: Snapshot }>();
     readonly #listeners = new Set<() => void>();
     readonly #disposed = new AbortController();
+    readonly #locale: string;
+    // The questions for what a pivot's filters let through, still to be answered.
+    readonly #filtering = new Set<Promise<boolean>>();
+    // Whether the charts and the figures read through their sources were asked a first time: until then a narrowing asks
+    // nothing of them.
+    #begun = false;
 
     /** The Board. */
     readonly board: BoardReading;
@@ -410,7 +425,9 @@ export class BoundBoard {
 
     /** @internal Made by {@link bindBoard} and {@link bindBoardThrough}. */
     constructor(board: BoardReading, data: ReadonlyMap<string, Snapshot>, read: Map<string, Snapshot>, computed: Map<string, ComputedSnapshot>,
-        sources: ReadonlyMap<string, BoardSource>, inputs: ReadonlyMap<string, BoardInput>, views: readonly BoundView[], dropped: readonly string[]) {
+        sources: ReadonlyMap<string, BoardSource>, inputs: ReadonlyMap<string, BoardInput>, views: readonly BoundView[], dropped: readonly string[],
+        locale: string) {
+        this.#locale = locale;
         this.board = board;
         this.data = data;
         this.#computed = computed;
@@ -523,7 +540,7 @@ export class BoundBoard {
         if (computed !== undefined) this.#computed.set(name, computed);
         const changed = new Set([...columns, ...input.computed.map(column => column.name)]);
         for (const grid of grids) {
-            grid.refresh(read, this.#narrowingOf(grid.view.id));
+            grid.refresh(read, this.narrowingOf(grid.view.id));
             const id = grid.view.id;
             const last = this.#selections.get(id);
             if (last === undefined) continue;
@@ -536,8 +553,9 @@ export class BoundBoard {
             switch (view.kind) {
                 case 'grid': break;
                 case 'pivot':
-                    // One that places nothing of what changed keeps its report, its selection and what that narrows.
-                    if (view.view.input === name) view.refresh(read, changed, () => { this.#narrowView(id); });
+                    // One that places nothing of what changed keeps its report, its selection and what that narrows; one whose
+                    // filters narrow by a column that changed is read again for what they let through (ADR-0884).
+                    if (view.view.input === name) view.refresh(read, changed, this.#linksFrom(id, 'filters').flatMap(link => link.on), () => { this.#narrowView(id); });
                     break;
                 case 'chart': if (view.view.data.includes(name)) this.#narrowView(id); break;
                 // It is made again as its pivot's source or layout is.
@@ -586,6 +604,17 @@ export class BoundBoard {
         return () => { this.#listeners.delete(listener); };
     }
 
+    /** @internal Waits until every question for what a pivot's filters let through is answered, or has failed. */
+    async settled(): Promise<void> {
+        while (this.#filtering.size > 0) await Promise.all(this.#filtering);
+    }
+
+    /** @internal The charts and the figures read through their sources were asked a first time: from now on a narrowing asks
+     * them again. */
+    begin(): void {
+        this.#begun = true;
+    }
+
     /** Lets go of the Board's questions to its sources: each fetched grid's source is disposed, and a chart's question
      * still on its way is aborted and its answer dropped. A Board drawn again over new data lets go of the old one. */
     dispose(): void {
@@ -627,7 +656,13 @@ export class BoundBoard {
     cellCondition(link: BoardLink, cells: readonly PivotCellItems[]): LinkCondition | undefined {
         const from = this.#linkFrom(link);
         if (from.kind !== 'pivot') throw new RangeError(`The link starts at grid '${link.from}', whose selection narrows by its rows.`);
-        return cells.length === 0 ? undefined : valuesUnder(from.shownData(), { view: from.view.id, layout: from.layout, cells, on: link.on, narrowing: [] });
+        if (link.by !== 'selection') throw new RangeError(`The link narrows by the filters of pivot '${link.from}', not by its cells.`);
+        return cells.length === 0 ? undefined : valuesUnder(from.shownData(), this.#under(from, cells, link, []));
+    }
+
+    // The question for the values of a link's columns under cells of a pivot, as its layout is now.
+    #under(pivot: BoundPivotView, cells: readonly PivotCellItems[], link: BoardLink, narrowing: readonly LinkCondition[]): BoardCellsQuery {
+        return { view: pivot.view.id, layout: pivot.layout, cells, on: link.on, narrowing, locale: this.#locale, today: localToday() };
     }
 
     /**
@@ -696,7 +731,7 @@ export class BoundBoard {
             throw new Error(`Pivot '${from}' is over a source held on a server, which is asked for the values under its cells: select them with selectCellsThrough.`);
         }
         const targets = new Set<string>();
-        for (const link of this.board.links.filter(l => l.from === from)) {
+        for (const link of this.#linksFrom(from, 'selection')) {
             const condition = cells === undefined || cells.length === 0 ? undefined : this.cellCondition(link, cells);
             if (this.#set(link, condition)) for (const target of link.to) targets.add(target);
         }
@@ -717,15 +752,15 @@ export class BoundBoard {
         if (pivot.kind !== 'pivot') throw new RangeError(`View '${from}' is not a pivot.`);
         if (!pivot.served) return this.selectCells(from, cells);
         const { selected, signal } = pivot.select(this.#disposed.signal);
-        const links = this.board.links.filter(l => l.from === from);
+        const links = this.#linksFrom(from, 'selection');
         let conditions: readonly (LinkCondition | undefined)[] = links.map(() => undefined);
         if (cells !== undefined && cells.length > 0) {
-            const narrowing = this.#narrowingOf(from);
+            const narrowing = this.narrowingOf(from);
             const source = this.#source(pivot.view.input);
             const under = source.under?.bind(source);
             if (under === undefined) throw new Error(`Internal: pivot '${from}' is linked over a source that answers nothing under cells.`);
             try {
-                conditions = await Promise.all(links.map(link => under({ view: from, layout: pivot.layout, cells, on: link.on, narrowing }, signal)));
+                conditions = await Promise.all(links.map(link => under(this.#under(pivot, cells, link, narrowing), signal)));
             } catch (error) { // oxlint-disable-line ex-grid/no-catch -- a selection a later one replaced is dropped, failure and all (spine rule 6); the newest's failure is rethrown
                 // A selection a later one replaced, or a Board let go: its failure says nothing about what is shown.
                 if (selected !== pivot.selected || this.#disposed.signal.aborted) return false;
@@ -739,6 +774,88 @@ export class BoundBoard {
             }
         }
         if (selected !== pivot.selected || this.#disposed.signal.aborted) return false;
+        return this.#narrowBy(links, conditions);
+    }
+
+    /**
+     * Narrows by the filters of pivot view `from` as its layout has them now (ADR-0884): each link from it by `filters`
+     * narrows by the values in its columns of the rows the pivot shows, once its Hidden Items and its Label, Date and Value
+     * Filters are judged, a slicer's and a timeline's among them, and each view they reach is narrowed once. A pivot that
+     * leaves no row out narrows nothing. The Board does so itself as it is bound and as a link narrows the pivot; call it
+     * when the pivot's layout changed. Answers whether any view was narrowed. A pivot over a source held on a server is
+     * refused with an `Error`: see {@link BoundBoard.applyFiltersThrough}.
+     */
+    applyFilters(from: string): boolean {
+        const pivot = this.view(from);
+        if (pivot.kind !== 'pivot') throw new RangeError(`View '${from}' is not a pivot.`);
+        if (pivot.served) {
+            throw new Error(`Pivot '${from}' is over a source held on a server, which is asked for the rows its filters let through: apply them with applyFiltersThrough.`);
+        }
+        const links = this.#linksFrom(from, 'filters');
+        let conditions: readonly (LinkCondition | undefined)[] = links.map(() => undefined);
+        let failure: string | undefined;
+        if (filters(pivot.layout)) {
+            try {
+                conditions = links.map(link => valuesUnder(pivot.shownData(), this.#under(pivot, everyRow, link, [])));
+            } catch (error) { // oxlint-disable-line ex-grid/no-catch -- a layout the pivot cannot lay out narrows nothing and says why in its place, as its report does (spine rule 1)
+                failure = `The pivot's filters cannot be judged, so they narrow nothing: ${messageOf(error)}`;
+            }
+        }
+        return this.#filtersJudged(pivot, links, conditions, failure);
+    }
+
+    // Narrows by what the filters were judged to let through, and says why where they were not.
+    #filtersJudged(pivot: BoundPivotView, links: readonly BoardLink[], conditions: readonly (LinkCondition | undefined)[], failure: string | undefined): boolean {
+        const said = pivot.filterFailure !== failure;
+        pivot.filterFailure = failure;
+        const narrowed = this.#narrowBy(links, conditions);
+        if (said && !narrowed) this.#tell();
+        return narrowed;
+    }
+
+    /**
+     * {@link BoundBoard.applyFilters} for any pivot: over a source held on a server, each link by `filters` asks the
+     * source's {@link BoardSource.under} for the values under the grand total, whose rows are all the pivot shows, and the
+     * views it reaches are narrowed once every answer has come. Filters changed again meanwhile drop the answers for these,
+     * and it answers false (spine rule 6). A source that fails for the newest filters lets its links go, and says so in the
+     * pivot's {@link BoundPivotView.filterFailure}; the promise does not reject for it.
+     */
+    applyFiltersThrough(from: string): Promise<boolean> {
+        const pivot = this.view(from);
+        if (pivot.kind !== 'pivot') return Promise.reject(new RangeError(`View '${from}' is not a pivot.`));
+        if (!pivot.served) return Promise.resolve(this.applyFilters(from));
+        const asked = this.#applyServed(from, pivot);
+        this.#filtering.add(asked);
+        return asked.finally(() => { this.#filtering.delete(asked); });
+    }
+
+    async #applyServed(from: string, pivot: BoundPivotView): Promise<boolean> {
+        const links = this.#linksFrom(from, 'filters');
+        if (links.length === 0) return false;
+        const { filtered, signal } = pivot.filter(this.#disposed.signal);
+        let conditions: readonly (LinkCondition | undefined)[] = links.map(() => undefined);
+        let failure: string | undefined;
+        if (filters(pivot.layout)) {
+            const narrowing = this.narrowingOf(from);
+            const source = this.#source(pivot.view.input);
+            const under = source.under?.bind(source);
+            if (under === undefined) throw new Error(`Internal: pivot '${from}' is linked over a source that answers nothing under cells.`);
+            try {
+                conditions = await Promise.all(links.map(link => under(this.#under(pivot, everyRow, link, narrowing), signal)));
+            } catch (error) { // oxlint-disable-line ex-grid/no-catch -- the newest filters' failure is said in the pivot's place, and nothing stays narrowed by the filters before them (spine rule 1)
+                failure = `The source did not answer for the pivot's filters, so they narrow nothing: ${messageOf(error)}`;
+            }
+            if (filtered !== pivot.filtered || this.#disposed.signal.aborted) return false;
+        }
+        return this.#filtersJudged(pivot, links, conditions, failure);
+    }
+
+    #linksFrom(from: string, by: BoardLink['by']): readonly BoardLink[] {
+        return this.board.links.filter(link => link.from === from && link.by === by);
+    }
+
+    // Sets each link's condition, and narrows each view they reach once; whether any was.
+    #narrowBy(links: readonly BoardLink[], conditions: readonly (LinkCondition | undefined)[]): boolean {
         const targets = new Set<string>();
         links.forEach((link, i) => {
             if (this.#set(link, conditions[i])) for (const target of link.to) targets.add(target);
@@ -806,7 +923,7 @@ export class BoundBoard {
         let refusal: string | undefined;
         let read: ChartSourceReading | undefined;
         try {
-            read = await this.readThrough(chart, this.#narrowingOf(id), signal);
+            read = await this.readThrough(chart, this.narrowingOf(id), signal);
         } catch (error) { // oxlint-disable-line ex-grid/no-catch -- a chart its sources do not answer says why in its place (spine rule 1)
             if (error instanceof ChartSpecRefusedError) refusal = `${error.path === '' ? `views[${at}].chart` : `views[${at}].chart.${error.path}`}: ${error.message}`;
             else refusal = `The source did not answer the chart: ${messageOf(error)}`;
@@ -860,7 +977,7 @@ export class BoundBoard {
 
     /** @internal Computes a figure over the Snapshots its inputs are bound to, under the narrowing it has now. */
     readFigure(view: BoundFigureView): void {
-        const narrowing = this.#narrowingOf(view.view.id);
+        const narrowing = this.narrowingOf(view.view.id);
         const { figure } = view.view;
         const data = (name: string): Snapshot => heldData(this.#read, name);
         view.show({
@@ -893,7 +1010,7 @@ export class BoundBoard {
         const view = this.view(id);
         if (view.kind !== 'figure' || !view.served) throw new RangeError(`View '${id}' is not a figure asked of a source.`);
         const { asked, signal } = view.ask(given === undefined ? this.#disposed.signal : AbortSignal.any([this.#disposed.signal, given]));
-        const narrowing = this.#narrowingOf(id);
+        const narrowing = this.narrowingOf(id);
         const { figure } = view.view;
         const ask = this.#asker(narrowing, signal);
         const measured = async (measure: FigureMeasure): Promise<FigureAnswer> => {
@@ -954,7 +1071,8 @@ export class BoundBoard {
         for (const listener of this.#listeners) listener();
     }
 
-    #narrowingOf(id: string): LinkCondition[] {
+    /** @internal The conditions the links to view `id` narrow it by now. */
+    narrowingOf(id: string): LinkCondition[] {
         return [...this.#conditions].filter(([link]) => link.to.includes(id)).map(([, condition]) => condition);
     }
 
@@ -977,7 +1095,7 @@ export class BoundBoard {
     }
 
     #narrowView(id: string): void {
-        const conditions = this.#narrowingOf(id);
+        const conditions = this.narrowingOf(id);
         const view = this.view(id);
         switch (view.kind) {
             case 'grid': {
@@ -1003,14 +1121,15 @@ export class BoundBoard {
                     view.narrowTo(conditions.length === 0 ? undefined : narrowedSnapshot(snapshot, narrowedPositions(snapshot, conditions)), undefined);
                 }
                 // Its report changed, so its selection is dropped, with an answer still on its way for it, and what it
-                // narrowed is let go now (ADR-0345).
+                // narrowed is let go now (ADR-0345). What its filters let through changed with its rows (ADR-0884).
                 this.#letGo(id);
+                void this.applyFiltersThrough(id);
                 break;
             }
             case 'chart': {
                 if (view.thinned) {
                     // Asked again, handed the conditions, as a fetched grid is; drawn when the answer comes.
-                    void this.askChart(id);
+                    if (this.#begun) void this.askChart(id);
                     break;
                 }
                 const path = `views[${this.board.views.findIndex(v => v.id === id)}].chart`;
@@ -1026,8 +1145,8 @@ export class BoundBoard {
             // No link reaches it: its pivot is narrowed (ADR-0895).
             case 'pivotChart': break;
             case 'figure': {
-                if (view.served) void this.askFigure(id);
-                else this.readFigure(view);
+                if (!view.served) this.readFigure(view);
+                else if (this.#begun) void this.askFigure(id);
                 break;
             }
             case 'sheet':
@@ -1039,7 +1158,7 @@ export class BoundBoard {
     }
 
     #letGo(id: string): void {
-        for (const link of this.board.links.filter(l => l.from === id)) {
+        for (const link of this.#linksFrom(id, 'selection')) {
             if (this.#set(link, undefined)) for (const target of link.to) this.#narrowView(target);
         }
     }
@@ -1458,6 +1577,8 @@ export class BoundPivotView {
     #selected = 0;
     #asking: AbortController | undefined;
     readonly #charts: BoundPivotChartView[] = [];
+    #filtered = 0;
+    #filtering: AbortController | undefined;
 
     /** What kind of view it is. */
     readonly kind = 'pivot';
@@ -1477,6 +1598,9 @@ export class BoundPivotView {
     source: PivotSource;
     /** The layout shown: the Board's, until the user changes it. */
     layout: PivotLayout;
+    /** Why the pivot's filters narrow nothing (ADR-0884): the source held on a server did not answer for them, or they
+     * cannot be judged over the data; undefined while neither is so. */
+    filterFailure: string | undefined;
 
     /** @internal Made by {@link bindBoard} and {@link bindBoardThrough}: over `snapshot`, or over `served`. */
     constructor(view: BoardPivotView, shape: DataShape, snapshot: Snapshot | undefined, served: PivotSource | undefined) {
@@ -1508,10 +1632,10 @@ export class BoundPivotView {
     /** @internal Its input's rows as the user has filled them in now (ADR-0806). `show` draws them: at once where the report reads one
      * of the columns `changed`, and otherwise once a layout is laid that may, so that until then the report and its selection
      * stay. */
-    refresh(snapshot: Snapshot, changed: ReadonlySet<string>, show: () => void): void {
+    refresh(snapshot: Snapshot, changed: ReadonlySet<string>, narrowsBy: readonly string[], show: () => void): void {
         this.#snapshot = snapshot;
         this.#unnarrowed = new SnapshotPivotSource(snapshot);
-        if (placed(this.layout).some(field => changed.has(field))) show();
+        if ([...placed(this.layout), ...narrowsBy].some(field => changed.has(field))) show();
         else this.#overdue = show;
     }
 
@@ -1544,6 +1668,19 @@ export class BoundPivotView {
         const asking = new AbortController();
         this.#asking = asking;
         return { selected: ++this.#selected, signal: AbortSignal.any([asking.signal, stop]) };
+    }
+
+    /** @internal The filters applied so far: newer ones drop the answer still on its way for older ones (spine rule 6). */
+    get filtered(): number {
+        return this.#filtered;
+    }
+
+    /** @internal Its filters are asked about: their number, and the signal the questions are asked under. */
+    filter(stop: AbortSignal): { readonly filtered: number; readonly signal: AbortSignal } {
+        this.#filtering?.abort();
+        const filtering = new AbortController();
+        this.#filtering = filtering;
+        return { filtered: ++this.#filtered, signal: AbortSignal.any([filtering.signal, stop]) };
     }
 
     /** @internal Shows the rows of `narrowed`, or every row given undefined; over a server, the source made for the

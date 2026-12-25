@@ -299,4 +299,100 @@ public sealed class BoardLinkTests : BunitContext
         Assert.Equal("plan!A1 and what it comes from:\n- A1 =SUM(trades[pnl]) is 400\n- trades[pnl] is 2 rows, those a selection on the Board lets through",
             BoardSpec.ReadSheet("""{"cells": "plan!A1"}""", board).Text);
     }
+
+    private const string AfterJanuary6 = """, "filters": [{"field": "day", "dateFilter": {"comparison": "after", "value": "2026-01-06"}}]""";
+    private const string ByFilters = """{"from": "byDesk", "to": ["blotter", "curve"], "on": ["day"], "by": "filters"}""";
+
+    private static BoundBoard FilteredBoard(string filters, string links)
+    {
+        var pivot = """{"id": "byDesk", "pivot": {"data": "trades", "layout": {"version": 5, "rows": [{"field": "desk"}], "values": [{"field": "pnl", "aggregation": "sum"}]FILTERS}}}"""
+            .Replace("FILTERS", filters, StringComparison.Ordinal);
+        var reading = BoardSpec.Read(Board(links, $"{Blotter}, {Other}, {Limits}, {pivot}, {Chart}"));
+        return BoundBoard.Bind(reading, Data(reading));
+    }
+
+    [Fact] // ADR-0884: a pivot's filters narrow from the start, on any column of its input, and only the views its link names
+    public void A_pivots_filters_narrow_from_the_start()
+    {
+        var board = FilteredBoard(AfterJanuary6, ByFilters);
+
+        Assert.Equal(["Rates", "Credit", "FX"], Desks((BoundGridView)board["blotter"]));
+        Assert.Equal(3, ((BoundChartView)board["curve"]).Reading.Definition.Series[0].Points.Count);
+        Assert.Equal(5, ((BoundGridView)board["other"]).Grid!.Source.Window.Count);
+    }
+
+    [Fact] // ADR-0884: they are applied again as the layout changes, and a pivot that leaves no row out narrows nothing
+    public void A_pivots_filters_narrow_as_its_layout_changes()
+    {
+        var board = FilteredBoard("", ByFilters);
+        var pivot = (BoundPivotView)board["byDesk"];
+        var unfiltered = pivot.Layout;
+        Assert.Null(board.ConditionOf(board.Board.Links[0]));
+        Assert.False(board.ApplyFilters("byDesk"));
+
+        pivot.ChangeLayout(((BoundPivotView)FilteredBoard(AfterJanuary6, "")["byDesk"]).Layout);
+        Assert.True(board.ApplyFilters("byDesk"));
+        Assert.Equal(["Rates", "Credit", "FX"], Desks((BoundGridView)board["blotter"]));
+        Assert.False(board.ApplyFilters("byDesk"));
+
+        pivot.ChangeLayout(unfiltered);
+        Assert.True(board.ApplyFilters("byDesk"));
+        Assert.Equal(5, ((BoundGridView)board["blotter"]).Grid!.Source.Window.Count);
+        Assert.Throws<ArgumentException>(() => board.ApplyFilters("blotter"));
+    }
+
+    [Fact] // ADR-0884: the pivot's cells narrow along their own links, and leave what its filters narrow alone
+    public void Selected_cells_and_filters_narrow_along_their_own_links()
+    {
+        var board = FilteredBoard(AfterJanuary6, ByFilters + """, {"from": "byDesk", "to": ["other"], "on": ["desk"]}""");
+
+        Assert.True(board.SelectCells("byDesk", [Cell("FX")]));
+        Assert.Equal(["FX"], Desks((BoundGridView)board["other"]));
+        Assert.Equal(3, ((BoundGridView)board["blotter"]).Grid!.Source.Window.Count);
+        board.SelectCells("byDesk", null);
+        Assert.Equal(5, ((BoundGridView)board["other"]).Grid!.Source.Window.Count);
+        Assert.Equal(3, ((BoundGridView)board["blotter"]).Grid!.Source.Window.Count);
+        Assert.Throws<ArgumentException>(() => board.ConditionOf(board.Board.Links[0], [Cell("FX")]));
+    }
+
+    [Fact] // ADR-0884: a Value Filter is judged again over the rows another link leaves the pivot
+    public void A_pivot_narrowed_again_judges_its_filters_again()
+    {
+        var board = FilteredBoard("", """{"from": "other", "to": ["byDesk"], "on": ["month"]}, {"from": "byDesk", "to": ["limits"], "on": ["desk"], "by": "filters"}""");
+        var pivot = (BoundPivotView)board["byDesk"];
+        pivot.ChangeLayout(pivot.Layout with { Rows = [pivot.Layout.Rows[0] with { ValueFilter = new PivotValueFilter(0, PivotValueComparison.Top, 1, basis: PivotTopBasis.Items) }] });
+        board.ApplyFilters("byDesk");
+        Assert.Equal(["Credit"], Desks((BoundGridView)board["limits"]));
+
+        // January's rows alone: FX's 500 is above Credit's 400.
+        board.Select("other", Rows(0));
+        Assert.Equal(["FX"], Desks((BoundGridView)board["limits"]));
+        board.Select("other", GridSelection.Empty);
+        Assert.Equal(["Credit"], Desks((BoundGridView)board["limits"]));
+    }
+
+    [Fact] // ADR-0884 / spine rule 1: filters that cannot be judged narrow nothing and say why
+    public void Filters_that_cannot_be_judged_narrow_nothing_and_say_why()
+    {
+        var board = FilteredBoard(AfterJanuary6, ByFilters);
+        var pivot = (BoundPivotView)board["byDesk"];
+        var layout = pivot.Layout;
+        pivot.ChangeLayout(layout with { Rows = [layout.Rows[0] with { DateFilter = layout.Filters[0].DateFilter }], Filters = [] });
+        board.ApplyFilters("byDesk");
+
+        Assert.StartsWith("The pivot's filters cannot be judged, so they narrow nothing: 'desk' carries a Date Filter", pivot.FilterFailure, StringComparison.Ordinal);
+        Assert.Equal(5, ((BoundGridView)board["blotter"]).Grid!.Source.Window.Count);
+
+        pivot.ChangeLayout(layout);
+        board.ApplyFilters("byDesk");
+        Assert.Null(pivot.FilterFailure);
+        Assert.Equal(3, ((BoundGridView)board["blotter"]).Grid!.Source.Window.Count);
+    }
+
+    [Fact] // ADR-0340 Q5 / ADR-0641: a row any of the pivot's filters leaves out is under no cell, as a hidden Item is
+    public void A_filtered_row_is_under_no_cell()
+    {
+        var board = FilteredBoard(AfterJanuary6.Replace("01-06", "01-07", StringComparison.Ordinal), """{"from": "byDesk", "to": ["blotter"], "on": ["desk"]}""");
+        Assert.Equal([["Credit"], ["FX"]], board.ConditionOf(board.Board.Links[0], [Cell()])!.Values);
+    }
 }

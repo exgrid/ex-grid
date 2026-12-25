@@ -1,0 +1,65 @@
+{
+  "about": "The rows of a Snapshot a layout shows once its Hidden Items and its Label, Date and Value Filters are judged (ADR-0884): what a dashboard narrows its other views by.",
+  "kind": "pivotSource",
+  "data": "filtered",
+  "locale": "en-US",
+  "words": "english",
+  "today": "2026-12-24",
+  "cases": [
+    {
+      "name": "ADR-0884: nothing hidden shows every row",
+      "asks": [{"rowsShown": {"rows": [{"field": "Text"}], "values": [{"field": "Money", "aggregation": "sum"}]}}],
+      "expect": [{"rows": [0, 1, 2, 3, 4, 5]}]
+    },
+    {
+      "name": "ADR-0884: a layout that places nothing shows every row",
+      "asks": [{"rowsShown": {}}],
+      "expect": [{"rows": [0, 1, 2, 3, 4, 5]}]
+    },
+    {
+      "name": "ADR-0884: a Hidden Item's rows are left out, whatever their case",
+      "asks": [{"rowsShown": {"rows": [{"field": "Text", "hiddenItems": [{"kind": "text", "value": "Rates"}]}], "values": [{"field": "Money", "aggregation": "sum"}]}}],
+      "expect": [{"rows": [2, 3, 4]}]
+    },
+    {
+      "name": "ADR-0884: a Hidden Item of a field in Filters leaves its rows out",
+      "asks": [{"rowsShown": {"filters": [{"field": "Flag", "hiddenItems": [{"kind": "boolean", "value": "TRUE"}]}], "values": [{"field": "Money", "aggregation": "sum"}]}}],
+      "expect": [{"rows": [2, 4, 5]}]
+    },
+    {
+      "name": "ADR-0884: a Label Filter's rows are those whose label passes",
+      "asks": [{"rowsShown": {"rows": [{"field": "Text", "labelFilter": {"comparison": "contains", "value": "r"}}], "values": [{"field": "Money", "aggregation": "sum"}]}}],
+      "expect": [{"rows": [0, 1, 2, 5]}]
+    },
+    {
+      "name": "ADR-0884: a Date Filter in Filters is told from the day",
+      "asks": [{"rowsShown": {"filters": [{"field": "When", "dateFilter": {"comparison": "lastMonth"}}], "values": [{"field": "Money", "aggregation": "sum"}]}}],
+      "expect": [{"rows": [0, 2]}]
+    },
+    {
+      "name": "ADR-0884: a Value Filter's rows are those of the Items it keeps",
+      "asks": [{"rowsShown": {"rows": [{"field": "Text", "valueFilter": {"value": 0, "comparison": "top", "operand": 2, "basis": "items"}}], "values": [{"field": "Money", "aggregation": "sum"}]}}],
+      "expect": [{"rows": [0, 1, 2, 5]}]
+    },
+    {
+      "name": "ADR-0884: a Value Filter below the outermost field leaves paths out, not Items",
+      "asks": [{"rowsShown": {"rows": [{"field": "Text"}, {"field": "Count", "valueFilter": {"value": 0, "comparison": "top", "operand": 1, "basis": "items"}}], "values": [{"field": "Money", "aggregation": "sum"}]}}],
+      "expect": [{"rows": [0, 2, 3, 4]}]
+    },
+    {
+      "name": "ADR-0884: a Value Filter is judged over what the filters before it left",
+      "asks": [{"rowsShown": {"filters": [{"field": "When", "dateFilter": {"comparison": "thisMonth"}}], "rows": [{"field": "Text", "valueFilter": {"value": 0, "comparison": "top", "operand": 1, "basis": "items"}}], "values": [{"field": "Money", "aggregation": "sum"}]}}],
+      "expect": [{"rows": [1]}]
+    },
+    {
+      "name": "ADR-0884: a hidden group leaves out every value in it",
+      "asks": [{"rowsShown": {"rows": [{"field": "Count", "hiddenItems": [{"kind": "number", "value": "0"}]}], "groups": [{"name": "Count", "field": "Count", "kind": "range", "width": 10}], "values": [{"field": "Money", "aggregation": "sum"}]}}],
+      "expect": [{"rows": [1, 3]}]
+    },
+    {
+      "name": "ADR-0884: a field the Snapshot does not hold is refused by name",
+      "asks": [{"rowsShown": {"rows": [{"field": "Region"}]}}],
+      "expect": [{"refusal": "invalidOperation", "saying": "The layout places 'Region' in Rows, and no Pivot Field of that name is declared (ADR-0060)."}]
+    }
+  ]
+}

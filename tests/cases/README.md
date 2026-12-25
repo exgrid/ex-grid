@@ -1022,6 +1022,7 @@ and `replies`, an answer document its server sends whatever it is asked. Each of
 | `{"report": layout}` | The report the layout makes from the source's answer, read as a `pivotReport` case reads one, `also` included |
 | `{"cube": question, "from": question}` | Whether a cube is made of one question from the answer to another |
 | `{"itemCounts": true}` | Each field's count of Items (ADR-0370 section 3): `counts`, by field, and the `version` counted, `"answered"` where it is the last answer's |
+| `{"rowsShown": layout}` | The rows of the case's Snapshot the layout shows, by position, once its Hidden Items and filters are judged (`rows`; ADR-0884) |
 | `{"leafBound": layout}` | The most leaves the layout can make by the counts last answered (`bound`), or `null` where a field it places in Rows or Columns was not counted |
 | `{"asked": true}` | How often the fetching source asked its server for Leaf Aggregates |
 | `{"refresh": true}` | The source made again over the same data, which is Excel's Refresh |

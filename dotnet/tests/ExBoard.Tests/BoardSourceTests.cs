@@ -478,4 +478,55 @@ public sealed class BoardSourceTests : BunitContext
         Assert.Equal("views[0].pivot", refused.Path);
     }
 
+    private const string PivotByDay = """{"id": "byDesk", "pivot": {"data": "trades", "layout": {"version": 5, "rows": [{"field": "desk"}], "values": [{"field": "pnl", "aggregation": "sum"}], "filters": [{"field": "day", "dateFilter": {"comparison": "after", "value": "2026-10-20"}}]}}}""";
+
+    [Fact] // ADR-0884: over a server, a pivot's filters narrow before the Board is handed back, a chart's first reading with them
+    public async Task A_server_pivots_filters_narrow_before_the_Board_is_handed_back()
+    {
+        var server = new Server();
+        var board = await Bind(Board($"{PivotByDay}, {Blotter}, {Chart}", """{"from": "byDesk", "to": ["blotter", "curve"], "on": ["day"], "by": "filters"}"""), server);
+
+        var asked = Assert.Single(server.Cells);
+        Assert.Equal(["day"], asked.On);
+        Assert.Empty(asked.Narrowing);
+        var cell = Assert.Single(asked.Cells);
+        Assert.Empty(cell.Row);
+        Assert.Empty(cell.Column);
+        Assert.NotNull(asked.Today);
+        Assert.Single(Assert.Single(server.Charted).Narrowing);
+        Assert.Equal(2, board.ConditionOf(board.Board.Links[0])!.Values.Count);
+        Assert.Throws<InvalidOperationException>(() => board.ApplyFilters("byDesk"));
+    }
+
+    [Fact] // ADR-0884 / spine rule 6: only the newest filters' answer narrows, and a pivot unfiltered again asks nothing
+    public async Task An_answer_for_replaced_filters_narrows_nothing()
+    {
+        var server = new Server();
+        var board = await Bind(Board($"{PivotByDay}, {Blotter}", """{"from": "byDesk", "to": ["blotter"], "on": ["day"], "by": "filters"}"""), server);
+        var pivot = (BoundPivotView)board["byDesk"];
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        server.HoldCells = _ => gate.Task;
+
+        var first = board.ApplyFiltersAsync("byDesk", Xunit.TestContext.Current.CancellationToken);
+        pivot.ChangeLayout(pivot.Layout with { Filters = [] });
+        Assert.True(await board.ApplyFiltersAsync("byDesk", Xunit.TestContext.Current.CancellationToken));
+        gate.SetResult();
+        Assert.False(await first);
+
+        Assert.Equal(2, server.Cells.Count);
+        Assert.Null(board.ConditionOf(board.Board.Links[0]));
+    }
+
+    [Fact] // ADR-0884 / spine rule 1: a source that fails for the filters lets their links go and says so
+    public async Task A_source_that_fails_for_the_filters_lets_their_links_go()
+    {
+        var server = new Server();
+        var board = await Bind(Board($"{PivotByDay}, {Blotter}", """{"from": "byDesk", "to": ["blotter"], "on": ["day"], "by": "filters"}"""), server);
+        server.HoldCells = _ => Task.FromException(new InvalidOperationException("the server is down"));
+
+        Assert.True(await board.ApplyFiltersAsync("byDesk", Xunit.TestContext.Current.CancellationToken));
+
+        Assert.Equal("The source did not answer for the pivot's filters, so they narrow nothing: the server is down", ((BoundPivotView)board["byDesk"]).FilterFailure);
+        Assert.Null(board.ConditionOf(board.Board.Links[0]));
+    }
 }

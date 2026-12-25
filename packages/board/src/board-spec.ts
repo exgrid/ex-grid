@@ -130,14 +130,21 @@ export interface BoardRow {
     readonly height: number;
 }
 
-/** A link (ADR-0340, Q5): a selection in one view narrows the views it reaches by the values of `on`. */
+/** What of a view narrows along a link (ADR-0340, ADR-0884): the selection the user makes in it, or, from a pivot, the
+ * filters of its layout. */
+export type BoardLinkBy = 'selection' | 'filters';
+
+/** A link (ADR-0340, Q5): a selection in one view, or a pivot's filters (ADR-0884), narrows the views it reaches by the
+ * values of `on`. */
 export interface BoardLink {
-    /** The view whose selection narrows. */
+    /** The view whose selection or filters narrow. */
     readonly from: string;
     /** The views it narrows. */
     readonly to: readonly string[];
     /** The columns compared. */
     readonly on: readonly string[];
+    /** What of the view narrows: its selection, unless the Board says `filters`. */
+    readonly by: BoardLinkBy;
 }
 
 /** An output a Board declares (ADR-0340, Q6): a grid's selected rows, or every row the user filled in (ADR-0806), handed on by a
@@ -179,7 +186,7 @@ export const boardDefaultRowHeight = 320;
 
 const rootKeys = ['version', 'title', 'inputs', 'views', 'layout', 'links', 'outputs'];
 const outputKeys = ['from', 'on', 'entered', 'confirm'];
-const linkKeys = ['from', 'to', 'on'];
+const linkKeys = ['from', 'to', 'on', 'by'];
 const viewKeys = ['id', 'title', 'grid', 'pivot', 'chart', 'figure', 'sheet'];
 const kinds = ['grid', 'pivot', 'chart', 'figure', 'sheet'] as const;
 const pivotKeys = ['data', 'layout'];
@@ -374,6 +381,11 @@ function readLinks(root: JsonObject, views: readonly BoardView[], shape: Shapes)
             default: throw new Error(`Internal: ${String(from satisfies never)} is not a view.`);
         }
 
+        const by = linkBy(jsonMember(link, 'by'), `${path}.by`);
+        if (by === 'filters' && from.kind !== 'pivot') {
+            throw new BoardRefusedError(`${path}.by`, `The link narrows by the filters of view '${fromId}', a ${kindOf(from)}; only a pivot's filters narrow other views.`);
+        }
+
         const to = names(link, 'to', `${path}.to`, "A link names the views it narrows, in 'to'.");
         to.forEach((target, t) => {
             if (target === fromId) throw new BoardRefusedError(`${path}.to[${t}]`, `The link narrows its own view '${fromId}'; a view's selection narrows other views.`);
@@ -393,8 +405,8 @@ function readLinks(root: JsonObject, views: readonly BoardView[], shape: Shapes)
                 throw new BoardRefusedError(`${path}.on[${c}]`, `The link compares column '${column}', which input '${fromData}' of view '${fromId}' does not declare.`);
             }
             // A pivot's cell names the Items of its rows and columns, never of a value or a filter: a link on one
-            // would narrow by nothing the cell says (ADR-0340, Q5).
-            if (from.kind === 'pivot' && ![...from.layout.rows, ...from.layout.columns].some(f => sourceField(from.layout, f.field) === column)) {
+            // would narrow by nothing the cell says (ADR-0340, Q5). A link by filters reads whole rows, so any column does.
+            if (from.kind === 'pivot' && by === 'selection' && ![...from.layout.rows, ...from.layout.columns].some(f => sourceField(from.layout, f.field) === column)) {
                 throw new BoardRefusedError(`${path}.on[${c}]`, `The link compares field '${column}', which pivot '${fromId}' does not place in its rows or columns; `
                     + "a pivot's cell names the items of its rows and columns.");
             }
@@ -413,7 +425,7 @@ function readLinks(root: JsonObject, views: readonly BoardView[], shape: Shapes)
                 }
             }
         });
-        links.push(Object.freeze({ from: fromId, to, on }));
+        links.push(Object.freeze({ from: fromId, to, on, by }));
 
         // Links run one way: a view narrowed, directly or along other links, by the view it would narrow would
         // drop its own selection each time it narrowed, and never settle.
@@ -424,6 +436,12 @@ function readLinks(root: JsonObject, views: readonly BoardView[], shape: Shapes)
         }
     });
     return Object.freeze(links);
+}
+
+function linkBy(value: JsonValue | undefined, path: string): BoardLinkBy {
+    if (value === undefined || value === 'selection') return 'selection';
+    if (value === 'filters') return 'filters';
+    throw new BoardRefusedError(path, "A link narrows by 'selection', the view's own unless it says otherwise, or by 'filters', a pivot's.");
 }
 
 function reaches(links: readonly BoardLink[], from: string, to: string): boolean {

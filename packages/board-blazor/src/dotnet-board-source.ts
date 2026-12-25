@@ -148,7 +148,8 @@ function rangesOf(ranges: readonly BoardRange[], input: BoardInput): string {
 function underJson(query: BoardCellsQuery, input: BoardInput): string {
     const cells = query.cells.map(cell => PivotJson.writeDetailsQuery(pivotDetailsQuery({ sourceVersion: '', rowItems: cell.row, columnItems: cell.column })));
     return `{"view":${JSON.stringify(query.view)},"layout":${JSON.stringify(writePivotLayoutJson(query.layout))},"cells":${JSON.stringify(cells)},`
-        + `"on":${JSON.stringify(query.on)},"narrowing":${narrowingOf(query.narrowing, input)}}`;
+        + `"on":${JSON.stringify(query.on)},"narrowing":${narrowingOf(query.narrowing, input)}`
+        + `${query.locale === undefined ? '' : `,"locale":${JSON.stringify(query.locale)}`}${query.today === undefined ? '' : `,"today":${JSON.stringify(query.today)}`}}`;
 }
 
 // The values under the cells as .NET wrote them, rows of the link's columns, read as the input declares them, as a

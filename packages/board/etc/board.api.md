@@ -148,8 +148,10 @@ export interface BoardCellRevision {
 export interface BoardCellsQuery {
     readonly cells: readonly PivotCellItems[];
     readonly layout: PivotLayout;
+    readonly locale?: string;
     readonly narrowing: readonly LinkCondition[];
     readonly on: readonly string[];
+    readonly today?: string;
     readonly view: string;
 }
 
@@ -309,10 +311,14 @@ export function boardInput(board: BoardReading, name: string): BoardInput | unde
 
 // @public
 export interface BoardLink {
+    readonly by: BoardLinkBy;
     readonly from: string;
     readonly on: readonly string[];
     readonly to: readonly string[];
 }
+
+// @public
+export type BoardLinkBy = 'selection' | 'filters';
 
 // @public
 export interface BoardMounts {
@@ -512,17 +518,21 @@ export function boardView(board: BoardReading, id: string): BoardView | undefine
 // @public
 export class BoundBoard {
     // @internal
-    constructor(board: BoardReading, data: ReadonlyMap<string, Snapshot>, read: Map<string, Snapshot>, computed: Map<string, ComputedSnapshot>, sources: ReadonlyMap<string, BoardSource>, inputs: ReadonlyMap<string, BoardInput>, views: readonly BoundView[], dropped: readonly string[]);
+    constructor(board: BoardReading, data: ReadonlyMap<string, Snapshot>, read: Map<string, Snapshot>, computed: Map<string, ComputedSnapshot>, sources: ReadonlyMap<string, BoardSource>, inputs: ReadonlyMap<string, BoardInput>, views: readonly BoundView[], dropped: readonly string[], locale: string);
     answer(name: string, column: string, answers: readonly {
         readonly row: number;
         readonly value: BoardValue;
     }[]): string | undefined;
     answered(name: string, row: number, column: string): BoardValue | undefined;
     answeredCount(name: string, column: string): number;
+    applyFilters(from: string): boolean;
+    applyFiltersThrough(from: string): Promise<boolean>;
     // @internal
     askChart(id: string): Promise<void>;
     // @internal
     askFigure(id: string, given?: AbortSignal): Promise<void>;
+    // @internal
+    begin(): void;
     readonly board: BoardReading;
     canConfirm(name: string): boolean;
     cellCondition(link: BoardLink, cells: readonly PivotCellItems[]): LinkCondition | undefined;
@@ -542,6 +552,8 @@ export class BoundBoard {
     isFromAi(name: string, row: number, column: string): boolean;
     narrow(link: BoardLink, condition: LinkCondition | undefined): void;
     // @internal
+    narrowingOf(id: string): LinkCondition[];
+    // @internal
     readBy(name: string): Snapshot | undefined;
     // @internal
     readFigure(view: BoundFigureView): void;
@@ -550,6 +562,8 @@ export class BoundBoard {
     select(from: string, selection: SelectedRows): boolean;
     selectCells(from: string, cells: readonly PivotCellItems[] | undefined): boolean;
     selectCellsThrough(from: string, cells: readonly PivotCellItems[] | undefined): Promise<boolean>;
+    // @internal
+    settled(): Promise<void>;
     readonly sources: ReadonlyMap<string, BoardSource>;
     subscribe(listener: () => void): () => void;
     // @internal
@@ -710,12 +724,20 @@ export class BoundPivotView {
     constructor(view: BoardPivotView, shape: DataShape, snapshot: Snapshot | undefined, served: PivotSource | undefined);
     get change(): BoardPivotChange | undefined;
     changeLayout(layout: PivotLayout): void;
+    // @internal
+    filter(stop: AbortSignal): {
+        readonly filtered: number;
+        readonly signal: AbortSignal;
+    };
+    // @internal
+    get filtered(): number;
+    filterFailure: string | undefined;
     readonly kind = "pivot";
     layout: PivotLayout;
     // @internal
     narrowTo(narrowed: Snapshot | undefined, served: PivotSource | undefined): void;
     // @internal
-    refresh(snapshot: Snapshot, changed: ReadonlySet<string>, show: () => void): void;
+    refresh(snapshot: Snapshot, changed: ReadonlySet<string>, narrowsBy: readonly string[], show: () => void): void;
     // @internal
     select(stop: AbortSignal): {
         readonly selected: number;

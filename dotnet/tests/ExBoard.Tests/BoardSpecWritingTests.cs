@@ -24,7 +24,7 @@ public class BoardSpecWritingTests
             again.Inputs.Select(i => string.Join(",", i.Computed.Select(c => $"{c.Name}{c.Formula}"))));
         Assert.Equal(board.Views.Select(Said), again.Views.Select(Said));
         Assert.Equal(board.Layout.Select(r => (string.Join(",", r.Cells), r.Height)), again.Layout.Select(r => (string.Join(",", r.Cells), r.Height)));
-        Assert.Equal(board.Links.Select(l => $"{l.From}>{string.Join(",", l.To)}:{string.Join(",", l.On)}"), again.Links.Select(l => $"{l.From}>{string.Join(",", l.To)}:{string.Join(",", l.On)}"));
+        Assert.Equal(board.Links.Select(l => $"{l.From}>{string.Join(",", l.To)}:{string.Join(",", l.On)}:{l.By}"), again.Links.Select(l => $"{l.From}>{string.Join(",", l.To)}:{string.Join(",", l.On)}:{l.By}"));
         Assert.Equal(board.Outputs, again.Outputs, (a, b) => a.Name == b.Name && a.From == b.From && a.On.SequenceEqual(b.On) && a.Confirm == b.Confirm);
     }
 

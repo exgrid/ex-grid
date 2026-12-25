@@ -89,7 +89,7 @@ function summary(board: BoardReading): JsonObject {
         })),
         views: board.views.map(view),
         layout: board.layout.map(row => ({ cells: row.cells.map(c => [c.view, c.width]), height: row.height })),
-        links: board.links.map(l => ({ from: l.from, to: [...l.to], on: [...l.on] })),
+        links: board.links.map(l => ({ from: l.from, to: [...l.to], on: [...l.on], ...(l.by === 'filters' ? { by: l.by } : {}) })),
         outputs: board.outputs.map(o => ({ name: o.name, from: o.from, on: [...o.on], confirm: o.confirm, ...(o.entered ? { entered: true } : {}) })),
     };
 }

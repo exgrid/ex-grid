@@ -1474,6 +1474,9 @@ export function refusalWord(refusal: PivotRefusal): string;
 export function removeEntry(layout: PivotLayout, entry: PivotEntry): PivotLayout;
 
 // @public
+export function rowsShown(snapshot: Snapshot, layout: PivotLayout, options?: PivotOptions): readonly number[];
+
+// @public
 export function setCollapsed(layout: PivotLayout, field: string, item: PivotItemKey, collapsed: boolean): PivotLayout;
 
 // @public

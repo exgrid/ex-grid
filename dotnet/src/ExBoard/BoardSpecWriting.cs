@@ -62,6 +62,8 @@ public static partial class BoardSpec
                 json.WriteString("from", link.From);
                 WriteNames(json, "to", link.To);
                 WriteNames(json, "on", link.On);
+                if (link.By == BoardLinkBy.Filters)
+                    json.WriteString("by", "filters");
                 json.WriteEndObject();
             }
             json.WriteEndArray();

@@ -31,10 +31,16 @@ public class DetailsQueryTests
             Columns = [P("Product")],
             Values = [Sum("Amount"), Value("Amount", PivotAggregation.Max)],
         },
+        ["a field in ranges, one of them hidden"] = new()
+        {
+            Groups = [new PivotRangeGroup("Quantity", 5)],
+            Rows = [P("Region"), P("Quantity") with { HiddenItems = [PivotItemKey.Number(5)] }],
+            Values = [Sum("Amount")],
+        },
         ["no rows"] = new() { Columns = [P("Product")], Values = [Sum("Amount")] },
     };
 
-    [Theory] // ADR-0151/0063: the question resolved from a detached display row is the engine's own question for that cell, and answers the same records
+    [Theory] // ADR-0151/0063, ADR-0783: the question resolved from a detached display row is the engine's own question for that cell, and answers the same records
     [MemberData(nameof(Layouts))]
     public async Task A_cells_question_resolved_from_the_window_is_the_engines(string name)
     {

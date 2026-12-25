@@ -408,7 +408,10 @@ public static partial class BoardSpec
         foreach (var cell in cells)
             text.Append(' ').Append(SayView(board[cell.View]));
         foreach (var link in reading.Links)
-            text.Append(CultureInfo.InvariantCulture, $" A selection in {link.From} narrows {And(link.To)} on {And(link.On)}.");
+        {
+            var narrows = link.By == BoardLinkBy.Filters ? $"The filters of {link.From} narrow" : $"A selection in {link.From} narrows";
+            text.Append(CultureInfo.InvariantCulture, $" {narrows} {And(link.To)} on {And(link.On)}.");
+        }
         foreach (var output in reading.Outputs)
             text.Append(CultureInfo.InvariantCulture, $" \"{output.Confirm}\" hands on {And(output.On)} of {(output.Entered ? "every row filled in" : $"the rows selected in {output.From}")}, as output {output.Name}.");
         if (reading.Links.Count == 0 && reading.Outputs.Count == 0)
@@ -1002,7 +1005,7 @@ public static partial class BoardSpec
                 },
                 "links": {
                   "type": "array",
-                  "description": "A selection in a grid's rows or a pivot's cells narrows other views to the rows whose values in 'on' it selects.",
+                  "description": "A selection in a grid's rows or a pivot's cells narrows other views to the rows whose values in 'on' it selects. With \"by\": \"filters\", a pivot's own filters, its slicers and timelines among them, do instead, from the start and as the user changes them: put in 'on' the columns those filters are on.",
                   "items": {
                     "type": "object",
                     "required": ["from", "to", "on"],
@@ -1010,7 +1013,8 @@ public static partial class BoardSpec
                     "properties": {
                       "from": { "type": "string" },
                       "to": { "type": "array", "items": { "type": "string" } },
-                      "on": { "type": "array", "items": { "type": "string" } }
+                      "on": { "type": "array", "items": { "type": "string" } },
+                      "by": { "enum": ["selection", "filters"] }
                     }
                   }
                 },
