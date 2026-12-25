@@ -358,6 +358,28 @@ function changeKeyMarkup(entries: readonly ChangeKeyEntry[], lh: number): string
     }).join(''));
 }
 
+/**
+ * A panel's labels, over its lines and marks (ADR-0813): each series' in a group of its own, a line of the series' colour to
+ * one that stands away from its point. The letters keep a halo of the background, and a text with a space in it a patch behind
+ * its middle, since a line that shows through the space of `FX: $600K` reads as a minus sign.
+ */
+export function labelsMarkup(panel: PanelScene, lineHeight: number): string {
+    return panel.series.map(piece => {
+        const own = panel.labels.filter(l => l.seriesId === piece.id);
+        const leaders = own.flatMap(({ leader }) => (leader === null ? [] : [`M${n(leader.x1)},${n(leader.y1)}L${n(leader.x2)},${n(leader.y2)}`])).join('');
+        // From inside its first letter to inside its last, and no higher than they are, so it hides no mark and no frame beside the text.
+        const inset = lineHeight / 2;
+        const backs = own.filter(l => l.text.includes(' ') && l.width > lineHeight).map(l => element('rect', [
+            ['class', 'ex-chart-label-back'],
+            ['x', n((l.anchor === 'start' ? l.x : l.anchor === 'end' ? l.x - l.width : l.x - l.width / 2) + inset)], ['y', n(l.y - inset / 2)],
+            ['width', n(l.width - lineHeight)], ['height', n(inset)],
+        ]));
+        const texts = own.map(l => element('text', [['class', 'ex-chart-label'], ['x', n(l.x)], ['y', n(l.y)], ['dy', '0.35em'], ['text-anchor', l.anchor]], escapeText(l.text)));
+        return own.length === 0 ? ''
+            : element('g', [['class', `ex-chart-labels ${lookClasses(piece.look)}`], ['data-series', piece.id]], path('ex-chart-label-leader', leaders) + backs.join('') + texts.join(''));
+    }).join('');
+}
+
 /** A panel's legend (ADR-0271): every series of the panel, a hidden one faded; a click or Enter hides or shows it. After
  * them, where the panel draws a Change, what each way its bars are filled means (ADR-0751). */
 export function legendMarkup(entries: readonly LegendEntry[], changeKey: readonly ChangeKeyEntry[], lineHeight: number): string {
@@ -434,6 +456,9 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
             parts.push({ key: `totals:${panel.name}`, markup: totalsMarkup(panel.totals, scene.down) });
         }
         parts.push(...panel.series.filter(p => !isBars(p)).map(drawn));
+        if (panel.labels.length > 0) {
+            parts.push({ key: `labels:${panel.name}`, markup: labelsMarkup(panel, lineHeight) });
+        }
         parts.push({ key: `legend:${panel.name}`, markup: legendMarkup(panel.legend, panel.changeKey, lineHeight) });
     });
     for (const key of scene.colourKeys) {

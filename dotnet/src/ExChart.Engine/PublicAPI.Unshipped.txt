@@ -192,6 +192,8 @@ static ExChart.Engine.ReadingTotal.operator ==(ExChart.Engine.ReadingTotal? left
 static ExChart.Engine.ChartSummary.Figures(ExChart.Engine.ChartDefinition! definition, ExChart.Engine.ChartScene! scene) -> System.Collections.Generic.IReadOnlyList<string!>!
 ExChart.Engine.ChartSeries.Forecasts.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ForecastPart!>!
 ExChart.Engine.ChartSeries.Forecasts.init -> void
+ExChart.Engine.ChartSeries.PointLabels.get -> ExChart.Engine.PointLabels?
+ExChart.Engine.ChartSeries.PointLabels.init -> void
 ExChart.Engine.ChartSpecReading.Remarks.get -> System.Collections.Generic.IReadOnlyList<string!>!
 ExChart.Engine.ChartSpecReading.Remarks.init -> void
 ExChart.Engine.ForecastPart
@@ -205,6 +207,65 @@ ExChart.Engine.ForecastPart.Meaning.get -> string!
 ExChart.Engine.ForecastPart.Meaning.init -> void
 ExChart.Engine.ForecastPart.To.get -> double
 ExChart.Engine.ForecastPart.To.init -> void
+ExChart.Engine.LabelAnchor
+ExChart.Engine.LabelAnchor.End = 2 -> ExChart.Engine.LabelAnchor
+ExChart.Engine.LabelAnchor.Middle = 1 -> ExChart.Engine.LabelAnchor
+ExChart.Engine.LabelAnchor.Start = 0 -> ExChart.Engine.LabelAnchor
+ExChart.Engine.LabelAt
+ExChart.Engine.LabelAt.All = 4 -> ExChart.Engine.LabelAt
+ExChart.Engine.LabelAt.First = 0 -> ExChart.Engine.LabelAt
+ExChart.Engine.LabelAt.Highest = 2 -> ExChart.Engine.LabelAt
+ExChart.Engine.LabelAt.Last = 1 -> ExChart.Engine.LabelAt
+ExChart.Engine.LabelAt.Lowest = 3 -> ExChart.Engine.LabelAt
+ExChart.Engine.LabelLeader
+ExChart.Engine.LabelLeader.<Clone>$() -> ExChart.Engine.LabelLeader!
+ExChart.Engine.LabelLeader.Deconstruct(out double X1, out double Y1, out double X2, out double Y2) -> void
+ExChart.Engine.LabelLeader.Equals(ExChart.Engine.LabelLeader? other) -> bool
+ExChart.Engine.LabelLeader.LabelLeader(double X1, double Y1, double X2, double Y2) -> void
+ExChart.Engine.LabelLeader.X1.get -> double
+ExChart.Engine.LabelLeader.X1.init -> void
+ExChart.Engine.LabelLeader.X2.get -> double
+ExChart.Engine.LabelLeader.X2.init -> void
+ExChart.Engine.LabelLeader.Y1.get -> double
+ExChart.Engine.LabelLeader.Y1.init -> void
+ExChart.Engine.LabelLeader.Y2.get -> double
+ExChart.Engine.LabelLeader.Y2.init -> void
+ExChart.Engine.LabelText
+ExChart.Engine.LabelText.Name = 1 -> ExChart.Engine.LabelText
+ExChart.Engine.LabelText.Series = 0 -> ExChart.Engine.LabelText
+ExChart.Engine.LabelText.Value = 2 -> ExChart.Engine.LabelText
+ExChart.Engine.PanelScene.Labels.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedLabel!>!
+ExChart.Engine.PanelScene.Labels.init -> void
+ExChart.Engine.PlacedLabel
+ExChart.Engine.PlacedLabel.<Clone>$() -> ExChart.Engine.PlacedLabel!
+ExChart.Engine.PlacedLabel.Anchor.get -> ExChart.Engine.LabelAnchor
+ExChart.Engine.PlacedLabel.Anchor.init -> void
+ExChart.Engine.PlacedLabel.Deconstruct(out string! SeriesId, out int Point, out string! Text, out double X, out double Y, out ExChart.Engine.LabelAnchor Anchor, out double Width, out ExChart.Engine.LabelLeader? Leader) -> void
+ExChart.Engine.PlacedLabel.Equals(ExChart.Engine.PlacedLabel? other) -> bool
+ExChart.Engine.PlacedLabel.Leader.get -> ExChart.Engine.LabelLeader?
+ExChart.Engine.PlacedLabel.Leader.init -> void
+ExChart.Engine.PlacedLabel.PlacedLabel(string! SeriesId, int Point, string! Text, double X, double Y, ExChart.Engine.LabelAnchor Anchor, double Width, ExChart.Engine.LabelLeader? Leader) -> void
+ExChart.Engine.PlacedLabel.Point.get -> int
+ExChart.Engine.PlacedLabel.Point.init -> void
+ExChart.Engine.PlacedLabel.SeriesId.get -> string!
+ExChart.Engine.PlacedLabel.SeriesId.init -> void
+ExChart.Engine.PlacedLabel.Text.get -> string!
+ExChart.Engine.PlacedLabel.Text.init -> void
+ExChart.Engine.PlacedLabel.Width.get -> double
+ExChart.Engine.PlacedLabel.Width.init -> void
+ExChart.Engine.PlacedLabel.X.get -> double
+ExChart.Engine.PlacedLabel.X.init -> void
+ExChart.Engine.PlacedLabel.Y.get -> double
+ExChart.Engine.PlacedLabel.Y.init -> void
+ExChart.Engine.PointLabels
+ExChart.Engine.PointLabels.<Clone>$() -> ExChart.Engine.PointLabels!
+ExChart.Engine.PointLabels.At.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.LabelAt>!
+ExChart.Engine.PointLabels.At.init -> void
+ExChart.Engine.PointLabels.Deconstruct(out System.Collections.Generic.IReadOnlyList<ExChart.Engine.LabelAt>! At) -> void
+ExChart.Engine.PointLabels.Equals(ExChart.Engine.PointLabels? other) -> bool
+ExChart.Engine.PointLabels.PointLabels(System.Collections.Generic.IReadOnlyList<ExChart.Engine.LabelAt>! At) -> void
+ExChart.Engine.PointLabels.Text.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.LabelText>!
+ExChart.Engine.PointLabels.Text.init -> void
 ExChart.Engine.SeriesPiece.ForecastLines.get -> ExChart.Engine.EquatableList<ExChart.Engine.EquatableList<ExChart.Engine.DrawnPoint>!>!
 ExChart.Engine.SeriesPiece.ForecastLines.init -> void
 ExChart.Engine.SeriesPiece.ForecastLineStyle.get -> int
@@ -214,5 +275,20 @@ ExChart.Engine.VerticalAxis.FormatCode.init -> void
 override ExChart.Engine.ForecastPart.Equals(object? obj) -> bool
 override ExChart.Engine.ForecastPart.GetHashCode() -> int
 override ExChart.Engine.ForecastPart.ToString() -> string!
+override ExChart.Engine.LabelLeader.Equals(object? obj) -> bool
+override ExChart.Engine.LabelLeader.GetHashCode() -> int
+override ExChart.Engine.LabelLeader.ToString() -> string!
+override ExChart.Engine.PlacedLabel.Equals(object? obj) -> bool
+override ExChart.Engine.PlacedLabel.GetHashCode() -> int
+override ExChart.Engine.PlacedLabel.ToString() -> string!
+override ExChart.Engine.PointLabels.Equals(object? obj) -> bool
+override ExChart.Engine.PointLabels.GetHashCode() -> int
+override ExChart.Engine.PointLabels.ToString() -> string!
 static ExChart.Engine.ForecastPart.operator !=(ExChart.Engine.ForecastPart? left, ExChart.Engine.ForecastPart? right) -> bool
 static ExChart.Engine.ForecastPart.operator ==(ExChart.Engine.ForecastPart? left, ExChart.Engine.ForecastPart? right) -> bool
+static ExChart.Engine.LabelLeader.operator !=(ExChart.Engine.LabelLeader? left, ExChart.Engine.LabelLeader? right) -> bool
+static ExChart.Engine.LabelLeader.operator ==(ExChart.Engine.LabelLeader? left, ExChart.Engine.LabelLeader? right) -> bool
+static ExChart.Engine.PlacedLabel.operator !=(ExChart.Engine.PlacedLabel? left, ExChart.Engine.PlacedLabel? right) -> bool
+static ExChart.Engine.PlacedLabel.operator ==(ExChart.Engine.PlacedLabel? left, ExChart.Engine.PlacedLabel? right) -> bool
+static ExChart.Engine.PointLabels.operator !=(ExChart.Engine.PointLabels? left, ExChart.Engine.PointLabels? right) -> bool
+static ExChart.Engine.PointLabels.operator ==(ExChart.Engine.PointLabels? left, ExChart.Engine.PointLabels? right) -> bool

@@ -141,6 +141,51 @@ public enum CandlePeriod
     Year,
 }
 
+/// <summary>Which of a series' points carries a label (ADR-0813).</summary>
+public enum LabelAt
+{
+    /// <summary>Its first point.</summary>
+    First,
+
+    /// <summary>Its last point.</summary>
+    Last,
+
+    /// <summary>The one drawn highest.</summary>
+    Highest,
+
+    /// <summary>The one drawn lowest.</summary>
+    Lowest,
+
+    /// <summary>Every point.</summary>
+    All,
+}
+
+/// <summary>What a label says (ADR-0813).</summary>
+public enum LabelText
+{
+    /// <summary>The series' name.</summary>
+    Series,
+
+    /// <summary>The point's own name, or its position as the axis writes it.</summary>
+    Name,
+
+    /// <summary>Its value, as the tooltip writes it.</summary>
+    Value,
+}
+
+/// <summary>Which part of a label's text stands at its place across (ADR-0813).</summary>
+public enum LabelAnchor
+{
+    /// <summary>The text starts there.</summary>
+    Start,
+
+    /// <summary>It is centred there.</summary>
+    Middle,
+
+    /// <summary>It ends there.</summary>
+    End,
+}
+
 /// <summary>How a series' Interval is drawn (ADR-0303): the data is the same either way.</summary>
 public enum IntervalStyle
 {

@@ -40,6 +40,14 @@ public sealed record ForecastPart(double From, string Meaning)
     public double To { get; init; } = double.PositiveInfinity;
 }
 
+/// <summary>The labels a series writes on the chart beside its points (ADR-0813).</summary>
+/// <param name="At">Which points carry one; at least one.</param>
+public sealed record PointLabels(IReadOnlyList<LabelAt> At)
+{
+    /// <summary>What each says, always in the order series, name, value; the value alone by default.</summary>
+    public IReadOnlyList<LabelText> Text { get; init; } = [LabelText.Value];
+}
+
 /// <summary>The keys a series' look is chosen by; the same key always takes the same look (ADR-0256).</summary>
 /// <param name="Colour">The colour key.</param>
 /// <param name="LineStyle">The line-style key, or null for a solid line.</param>

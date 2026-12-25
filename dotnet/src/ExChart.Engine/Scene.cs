@@ -145,6 +145,24 @@ public sealed record SeriesPiece(string Id, string Name, AppearanceKeys Keys, Se
     public EquatableList<PlacedJoin> Joins { get; init; } = EquatableList<PlacedJoin>.Empty;
 }
 
+/// <summary>A line from a point to its label, where the label had to stand away from it (ADR-0813), in pixels.</summary>
+/// <param name="X1">Its start across, at the point.</param>
+/// <param name="Y1">Its start's height.</param>
+/// <param name="X2">Its end across, at the label.</param>
+/// <param name="Y2">Its end's height.</param>
+public sealed record LabelLeader(double X1, double Y1, double X2, double Y2);
+
+/// <summary>A label written beside a point of a series (ADR-0813), in pixels.</summary>
+/// <param name="SeriesId">The series' identity.</param>
+/// <param name="Point">The index of the series' point, or -1 for a candle's price.</param>
+/// <param name="Text">What it says.</param>
+/// <param name="X">Where the text starts, is centred or ends, as <paramref name="Anchor"/> says.</param>
+/// <param name="Y">The middle of the text's height.</param>
+/// <param name="Anchor">Which part of the text stands at <paramref name="X"/>.</param>
+/// <param name="Width">The text's estimated width, over which no line shows through it.</param>
+/// <param name="Leader">The line from its point, where it had to stand away from it, or null.</param>
+public sealed record PlacedLabel(string SeriesId, int Point, string Text, double X, double Y, LabelAnchor Anchor, double Width, LabelLeader? Leader);
+
 /// <summary>A panel: its plot's box, its vertical axes and its series.</summary>
 /// <param name="Name">The panel's name.</param>
 /// <param name="Plot">The plot's box.</param>
@@ -163,6 +181,9 @@ public sealed record PanelScene(string Name, Box Plot, VerticalAxis? Left, Verti
 
     /// <summary>What each way its Changes' bars are filled means, after its legend's entries; none where it draws no Change (ADR-0751).</summary>
     public EquatableList<ChangeKeyEntry> ChangeKey { get; init; } = EquatableList<ChangeKeyEntry>.Empty;
+
+    /// <summary>The labels written beside its series' points, over every line and mark (ADR-0813).</summary>
+    public EquatableList<PlacedLabel> Labels { get; init; } = EquatableList<PlacedLabel>.Empty;
 }
 
 /// <summary>
@@ -280,16 +301,18 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         style ??= AxisStyle.Default;
         legend ??= LegendPlacement.Default;
         var usual = UsualRoom(metrics);
-        var scene = LayOut(definition, metrics, view, style, independentScales, legend, usual);
+        var (scene, end) = LayOut(definition, metrics, view, style, independentScales, legend, usual);
         // Laid out once more where a label did not fit beside the plot (ADR-0810). A narrower plot changes no tick's
         // label but a sampled series', so the room is not asked for again.
         double Widest(Func<PanelScene, VerticalAxis?> side) =>
             scene.Panels.Select(side).OfType<VerticalAxis>().SelectMany(a => a.Ticks).Select(t => metrics.EffectiveTextWidth(t.Label)).DefaultIfEmpty(0).Max() + metrics.Padding;
-        var room = new AxisRoom(Math.Max(usual.Left, Widest(p => p.Left)), Math.Max(usual.Right, Widest(p => p.Right)));
-        return room == usual ? scene : LayOut(definition, metrics, view, style, independentScales, legend, room);
+        // The last values written at the plot's right take their room the same way (ADR-0813).
+        var room = new AxisRoom(Math.Max(usual.Left, Widest(p => p.Left)), Math.Max(usual.Right, Widest(p => p.Right)), end);
+        return room == usual ? scene : LayOut(definition, metrics, view, style, independentScales, legend, room).Scene;
     }
 
-    private static ChartScene LayOut(ChartDefinition definition, ChartMetrics metrics, ChartView view, AxisStyle style,
+    // `End` is the width the last values' labels ask for at the plot's right (ADR-0813).
+    private static (ChartScene Scene, double End) LayOut(ChartDefinition definition, ChartMetrics metrics, ChartView view, AxisStyle style,
         IReadOnlySet<string>? independentScales, LegendPlacement legend, AxisRoom beside)
     {
         var (looks, coloursRepeat) = Appearance.Of(definition, metrics.ColourSlots);
@@ -414,6 +437,9 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         var panels = new List<PanelScene>();
         var marks = new List<ChartMark>();
         var edgeMarks = new List<ChartEdgeMark>();
+        var labelCounts = new List<PointLabelling.Count>();
+        var atRight = RightRoom(visible, beside);
+        var end = 0d;
         var y = pad;
         for (var pi = 0; pi < specs.Count; pi++)
         {
@@ -454,9 +480,11 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 : s.Kind == SeriesKind.Amount ? new SeriesDrawing([], []) { Bars = bars[s.Id] }
                 : s.Kind == SeriesKind.Change ? new SeriesDrawing([], []) { Bars = Walks.Bars(s) }
                 : SeriesDrawing.Of(s, axis, from, to, devicePixels, Quotes(s, visible)));
+            List<PointLabelling.LabelledPoint> LabelsOf(ChartSeries s, Func<double, bool> shown) =>
+                PointLabelling.Of(s, definition.Axis, s.Kind == SeriesKind.PriceRange ? merged[s.Id].Candles : [], from, to, shown);
             (VerticalAxis? Left, VerticalAxis? Right, bool Independent) Axes(int count) =>
                 VerticalAxes(members, drawings, from, to, plot, independentScales?.Contains(name) == true, logY, view.YFrom, view.YTo, axis.Down, count,
-                    side => TickWriting.SharedCode(definition.Series, name, side));
+                    side => TickWriting.SharedCode(definition.Series, name, side), s => LabelsOf(s, _ => true), s => LabelReach(s, lh) + PointLabelling.LabelHeight(lh));
             var (left, right, independent) = lain is null ? Axes(UsualSteps) : LyingAxes(Axes, metrics.EffectiveTextWidth, lh);
             var apart = axis.Down ? "places" : "heights";
             if (independent)
@@ -477,6 +505,23 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 ? BarPiece(s, looks[s.Id], drawings[s.Id], s.Axis == AxisSide.Right ? right! : left!, map, plot, from, to, laid)
                 : Piece(s, looks[s.Id], Marked(s, visible), drawings[s.Id], s.Axis == AxisSide.Right ? right! : left!, map, plot, from, to, metrics.DevicePixelRatio, devicePixels, rowWidth, PointScales.MaxRadius(lh))
                 with { Period = merged.TryGetValue(s.Id, out var m) ? m.Period : CandlePeriod.Row, ForecastLineStyle = Forecasts.LineStyle(s, definition.Series, looks) }).ToEquatableList();
+            var asked = members.Where(s => s.PointLabels is not null).Select(s =>
+            {
+                var own = s.Axis == AxisSide.Right ? right! : left!;
+                var reach = LabelReach(s, lh);
+                return (s, LabelsOf(s, v => OnAxis(own, v)).Select(l =>
+                {
+                    var (x, across) = s.Kind == SeriesKind.PriceRange ? Extent(l.From, l.To, map, rowWidth)
+                        : ((map(l.From) + map(l.To)) / 2, (map(l.To) - map(l.From)) / 2 + reach);
+                    return new PointLabelling.ToPlace(l, x, YOf(own, l.Height, plot), reach, across);
+                }).ToList());
+            }).ToList();
+            var zero = left is { } l && l.Min <= 0 && l.Max >= 0 ? YOf(l, 0, plot) : right is { } r && r.Min <= 0 && r.Max >= 0 ? YOf(r, 0, plot) : (double?)null;
+            var drawnPieces = asked.Count == 0 ? EquatableList<SeriesPiece>.Empty : pieces;
+            var (labels, panelEnd, counts) = PointLabelling.PlaceAll(asked, new PointLabelling.Room(plot, DrawnColumns(drawnPieces, plot, zero), MarkColumns(drawnPieces, plot, lh),
+                right is null ? atRight : 0, right is not null || (categories && !axis.Packed), lh, metrics.EffectiveTextWidth));
+            labelCounts.AddRange(counts);
+            end = Math.Max(end, panelEnd);
             if (scatter)
                 foreach (var piece in pieces.Where(p => p.Kind == SeriesKind.Observation))
                     foreach (var m in piece.Markers)
@@ -484,7 +529,6 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             foreach (var piece in pieces)
                 foreach (var e in piece.Edges)
                     edgeMarks.Add(new ChartEdgeMark(piece.Id, pi, e));
-            var zero = left is { } l && l.Min <= 0 && l.Max >= 0 ? YOf(l, 0, plot) : right is { } r && r.Min <= 0 && r.Max >= 0 ? YOf(r, 0, plot) : (double?)null;
             // At the chart's side the legends of plots side by side are one column.
             (int Above, int All)? column = lain is null ? null
                 : (specs.Take(pi).Sum(p => ItemsOf(p.Name).Count), specs.Sum(p => ItemsOf(p.Name).Count));
@@ -497,7 +541,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 else if (item.Series is { } s)
                     entries.Add(new LegendEntry(legendKeys[s.Id], item.Name, looks[s.Id],
                         definition.Series.Where(o => legendKeys[o.Id] == legendKeys[s.Id]).All(o => !visible.Contains(o)), box) { Kind = s.Kind });
-            panels.Add(new PanelScene(name, plot, left, right, zero, pieces, entries.ToEquatableList()) { Totals = totals.ToEquatableList(), ChangeKey = changeKey.ToEquatableList() });
+            panels.Add(new PanelScene(name, plot, left, right, zero, pieces, entries.ToEquatableList()) { Totals = totals.ToEquatableList(), ChangeKey = changeKey.ToEquatableList(), Labels = labels.ToEquatableList() });
         }
 
         foreach (var s in visible.Where(s => s.Segments.Count > 0))
@@ -506,14 +550,15 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         notes.AddRange(Forecasts.Notes(visible, s => Forecasts.LineStyle(s, definition.Series, looks), x => XLabel(axis, x)));
         foreach (var s in visible)
             notes.AddRange(PointScales.Notes(s));
+        notes.AddRange(PointLabelling.Notes(labelCounts));
         var plots = panels.Where(p => p.VolumeOf is null).ToList();
         var (colourKeys, sizeKeys) = plots.Count == 0 ? ([], []) : PointScales.Keys(visible,
-            plotLeft + plotWidth + (visible.Any(s => s.Axis == AxisSide.Right) ? beside.Right : 0) + PointScales.Gap(metrics),
+            plotLeft + plotWidth + atRight + PointScales.Gap(metrics),
             plots[0].Plot.Y, plots[^1].Plot.Y + plots[^1].Plot.Height - plots[0].Plot.Y, metrics);
         if (coloursRepeat)
             notes.Add("Colours repeat: there are more series than colours. The legend and the tooltip name each series.");
 
-        return new ChartScene(panels.ToEquatableList(),
+        return (new ChartScene(panels.ToEquatableList(),
             xTicks.Ticks.Select(t => (t.Position, tickMap(t.Position), t.Label)).Where(t => double.IsFinite(t.Item2)).ToEquatableList(), from, to, notes.ToEquatableList(),
             positions.ToEquatableList())
         {
@@ -529,7 +574,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             XAngle = xTicks.Angle,
             XGroups = xGroups,
             XInset = inset,
-        };
+        }, end);
     }
 
     // A value named in a sentence of its own, to three digits, or to four decimals where that is more (ADR-0810).
@@ -587,7 +632,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             : 0;
         var plotLeft = pad + (legend?.Position == LegendPosition.Left ? column : 0) + room.Left;
         var plotRight = metrics.Width - pad - (legend?.Position == LegendPosition.Right ? column : 0)
-            - (visible.Any(s => s.Axis == AxisSide.Right) ? room.Right : 0)
+            - RightRoom(visible, room)
             - PointScales.ColumnWidth(visible, metrics);
         var plotWidth = Math.Max(1, plotRight - plotLeft);
         return (axis, visible, from, to, plotLeft, plotWidth, (int)Math.Ceiling(plotWidth * metrics.DevicePixelRatio),
@@ -727,14 +772,17 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     /// <summary>The quotes an Interpolated series is paired with.</summary>
     internal static IReadOnlyCollection<double> QuotesOf(ChartSeries s, List<ChartSeries> visible) => Quotes(s, visible);
 
-    // The width beside the plots each side's vertical axes write their labels in (ADR-0810).
-    private readonly record struct AxisRoom(double Left, double Right);
+    // The width beside the plots each side's vertical axes write their labels in (ADR-0810), and the last values' labels at the right (ADR-0813).
+    private readonly record struct AxisRoom(double Left, double Right, double End);
+
+    // What stands at the plots' right: a right axis' labels, or the last values', whichever is wider.
+    private static double RightRoom(List<ChartSeries> visible, AxisRoom room) => Math.Max(visible.Any(s => s.Axis == AxisSide.Right) ? room.Right : 0, room.End);
 
     // The least an axis is given, so a chart whose labels are short keeps its plot where it was.
     private static AxisRoom UsualRoom(ChartMetrics m)
     {
         var width = m.EffectiveTextWidth("-0,000.00") + m.Padding;
-        return new(width, width);
+        return new(width, width, 0);
     }
 
     // The categories in range, each with its slot: evenly spaced, in order.
@@ -899,7 +947,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     }
 
     private static (VerticalAxis? Left, VerticalAxis? Right, bool Independent) VerticalAxes(List<ChartSeries> members, Dictionary<string, SeriesDrawing> drawings, double from, double to, Box plot, bool declaredIndependent,
-        bool logarithmic, double? yFrom, double? yTo, bool lies, int count, Func<AxisSide, string?> codeOf)
+        bool logarithmic, double? yFrom, double? yTo, bool lies, int count, Func<AxisSide, string?> codeOf,
+        Func<ChartSeries, List<PointLabelling.LabelledPoint>> labelsOf, Func<ChartSeries, double> labelRoom)
     {
         (double Lo, double Hi, double Step, bool Zero)? Range(AxisSide side)
         {
@@ -923,7 +972,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             }
             if (narrowed && hi > lo) return (lo, hi, TickLayout.Nice(lo, hi, count).Step, lo <= 0 && hi >= 0);
             if (ss.Any(s => s.ReachesZero)) { lo = Math.Min(lo, 0); hi = Math.Max(hi, 0); }
-            var (nlo, nhi, step) = TickLayout.Nice(lo, hi, count);
+            var (nlo, nhi, step) = NiceWithLabels(lo, hi, count, ss.SelectMany(s => labelsOf(s).Select(l => (l.Side, l.Height, labelRoom(s)))).ToList(), plot.Height);
             // Away from zero, a total that ends on the axis' foot, or its head where negative, would have no bar to
             // see: the axis goes one step further (ADR-0751).
             var ends = ss.SelectMany(s => drawings[s.Id].Bars).Where(b => b.Role == BarRole.Total && b.X >= from && b.X <= to).Select(b => b.End).ToList();
@@ -950,6 +999,76 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             }
         }
         return (l is { } x ? Axis(AxisSide.Left, x, plot, lies, codeOf(AxisSide.Left)) : null, r is { } y ? Axis(AxisSide.Right, y, plot, lies, codeOf(AxisSide.Right)) : null, independent);
+    }
+
+    // Round steps from `lo` to `hi`, and as many more as the labels above the highest and below the lowest of the points
+    // need inside the plot (ADR-0813), never past zero for a label's sake.
+    private static (double Min, double Max, double Step) NiceWithLabels(double lo, double hi, int count, List<(PointLabelling.Side Side, double Height, double Room)> labels, double height)
+    {
+        var n = TickLayout.Nice(lo, hi, count);
+        var above = labels.Where(l => l.Side == PointLabelling.Side.Above).ToList();
+        var below = labels.Where(l => l.Side == PointLabelling.Side.Below).ToList();
+        if (above.Count + below.Count == 0 || height <= 4 * labels.Max(l => l.Room))
+            return n;
+        // A step more makes every pixel worth more, so the room is asked for again; three times settles it.
+        for (var i = 0; i < 3; i++)
+        {
+            var pixel = (n.Max - n.Min) / height;
+            var top = above.Select(l => l.Height + l.Room * pixel).Append(hi).Max();
+            var foot = below.Select(l => l.Height - l.Room * pixel).Append(lo).Min();
+            var from = lo >= 0 ? Math.Max(0, foot) : foot;
+            var to = hi <= 0 ? Math.Min(0, top) : top;
+            if (from >= n.Min && to <= n.Max)
+                break;
+            n = TickLayout.Nice(Math.Min(from, n.Min), Math.Max(to, n.Max), count);
+        }
+        return n;
+    }
+
+    // How far what is drawn at a series' point reaches from it, which its label stands clear of.
+    private static double LabelReach(ChartSeries s, double lineHeight) =>
+        s.SizeBy is not null ? PointScales.MaxRadius(lineHeight) : s.Kind == SeriesKind.PriceRange ? 0 : lineHeight / 5;
+
+    // Whether the axis shows a height; one narrowed by a rectangle does not show every one (ADR-0290).
+    private static bool OnAxis(VerticalAxis axis, double height)
+    {
+        var reach = Math.Abs(axis.Max - axis.Min) * 1e-9;
+        return height >= axis.Min - reach && height <= axis.Max + reach;
+    }
+
+    // The panel's marks, by pixel column, which its labels never cover (ADR-0813).
+    private static PointLabelling.DrawnColumns MarkColumns(IEnumerable<SeriesPiece> pieces, Box plot, double lineHeight)
+    {
+        var columns = new PointLabelling.DrawnColumns(plot);
+        foreach (var m in pieces.SelectMany(p => p.Markers))
+        {
+            var r = m.Radius ?? lineHeight / 5;
+            columns.Box(m.X - r, m.Y - r, m.X + r, m.Y + r);
+        }
+        return columns;
+    }
+
+    // What the panel's series draw and its line at zero, by pixel column, for its labels to cross the least of (ADR-0813).
+    private static PointLabelling.DrawnColumns DrawnColumns(EquatableList<SeriesPiece> pieces, Box plot, double? zeroY)
+    {
+        var columns = new PointLabelling.DrawnColumns(plot);
+        if (pieces.Count > 0 && zeroY is { } zero)
+            columns.Line([new DrawnPoint(plot.X, zero), new DrawnPoint(plot.X + plot.Width, zero)]);
+        foreach (var p in pieces)
+        {
+            foreach (var l in p.Lines.Concat(p.ForecastLines))
+                columns.Line(l);
+            foreach (var c in p.Candles)
+            {
+                columns.Box(c.X, c.HighY, c.X, c.LowY);
+                columns.Box(c.X - c.HalfWidth, c.OpenY ?? c.CloseY, c.X + c.HalfWidth, c.CloseY);
+            }
+            foreach (var w in p.Whiskers)
+                columns.Box(w.X, w.Lower, w.X, w.Upper);
+            foreach (var e in p.Edges)
+                columns.Line([new DrawnPoint(e.X1, e.Y1), new DrawnPoint(e.X2, e.Y2)]);
+        }
+        return columns;
     }
 
     private static double Below(double lo, double hi) => hi == lo ? 0 : -lo / (hi - lo);
@@ -1012,7 +1131,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             drawing.Markers.Where(m => m.X >= from && m.X <= to).ToList());
         // What the axis does not show is not drawn: a mark outside it is left out, and a line is cut at
         // its edge (a rectangle narrows the left axis, ADR-0290).
-        bool Shown(double v) => v >= axis.Min - Math.Abs(axis.Max - axis.Min) * 1e-9 && v <= axis.Max + Math.Abs(axis.Max - axis.Min) * 1e-9;
+        bool Shown(double v) => OnAxis(axis, v);
         inRange = new SeriesDrawing(inRange.Lines.SelectMany(l => ClipLine(l, axis.Min, axis.Max, axis.Logarithmic)).ToList(), inRange.Markers.Where(m => Shown(m.Y)).ToList());
         if (s.Kind == SeriesKind.Observation)
             return new SeriesPiece(s.Id, s.Name, s.EffectiveKeys, look, s.Kind, s.Interpolated, EquatableList<EquatableList<DrawnPoint>>.Empty,
@@ -1225,10 +1344,12 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
 
     // A candle centred on what it stands for, 70% as wide: one row's width, or a merged candle's rows
     // from first to last (ADR-0302).
-    private static (double X, double Half) Extent(DrawnCandle c, Func<double, double> map, double rowWidth)
+    private static (double X, double Half) Extent(DrawnCandle c, Func<double, double> map, double rowWidth) => Extent(c.From, c.To, map, rowWidth);
+
+    private static (double X, double Half) Extent(double from, double to, Func<double, double> map, double rowWidth)
     {
-        var a = map(c.From) - rowWidth / 2;
-        var b = map(c.To) + rowWidth / 2;
+        var a = map(from) - rowWidth / 2;
+        var b = map(to) + rowWidth / 2;
         return ((a + b) / 2, Math.Max(0.5, BodyShare / 2 * (b - a)));
     }
 

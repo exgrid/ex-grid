@@ -5,9 +5,10 @@ import { edgeRefusal } from './edges';
 import { forecastRefusal } from './forecast';
 import { roundTrip } from './invariant-text';
 import type {
-    AppearanceKeys, ChartAxis, ChartAxisOptions, ChartPoint, ChartSeries, ChartSeriesOptions, ChartValue, SeriesInterval,
+    AppearanceKeys, ChartAxis, ChartAxisOptions, ChartPoint, ChartSeries, ChartSeriesOptions, ChartValue, PointLabels, SeriesInterval,
 } from './model';
 import { elementAt, unreachable } from './must';
+import { pointLabelsRefusal } from './point-labels';
 import { pointScaleRefusal } from './point-scales';
 import { disagreement, hasOpen, wholeBar } from './price-ranges';
 import { codeResolution } from './ticks';
@@ -99,6 +100,7 @@ export function chartSeries(options: ChartSeriesOptions): ChartSeries {
         // in cannot reach past the checks (CONVENTIONS.md, "Immutable base plus a thin diff").
         segments: Object.freeze(segments.map(g => Object.freeze({ ...g }))),
         forecasts: Object.freeze(forecasts.map(f => Object.freeze({ from: f.from, to: f.to === undefined ? Infinity : f.to, meaning: f.meaning }))),
+        ...(options.pointLabels === undefined ? {} : { pointLabels: labelled(options.pointLabels) }),
         points: Object.freeze(points),
         ...(options.colourBy === undefined ? {} : { colourBy: Object.freeze({ ...options.colourBy, values: scaled(options.colourBy.values, options.colourBy.title) }) }),
         ...(options.sizeBy === undefined ? {} : { sizeBy: Object.freeze({ ...options.sizeBy, values: scaled(options.sizeBy.values, options.sizeBy.title) }) }),
@@ -115,6 +117,11 @@ export function chartSeries(options: ChartSeriesOptions): ChartSeries {
         effectiveKeys,
         reachesZero,
     });
+}
+
+function labelled(labels: PointLabels): Required<PointLabels> {
+    const { at, text = ['value'] } = labels;
+    return Object.freeze({ at: Object.freeze([...at]), text: Object.freeze([...text]) });
 }
 
 function checkedInterval(interval: SeriesInterval, where: string): SeriesInterval {
@@ -423,6 +430,10 @@ function validate(axis: ChartAxis, series: readonly ChartSeries[]): void {
             if (!(g.from < g.to)) {
                 throw new ChartRefusedError(`'${s.name}' has an empty segment, '${g.method}'.`);
             }
+        }
+        const labelProblem = pointLabelsRefusal(s, axis);
+        if (labelProblem !== undefined) {
+            throw new ChartRefusedError(labelProblem);
         }
         const forecastProblem = forecastRefusal(s, x => writePosition(axis, x));
         if (forecastProblem !== undefined) {

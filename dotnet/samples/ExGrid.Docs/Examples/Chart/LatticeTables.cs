@@ -139,6 +139,20 @@ public static class LatticeTables
         }
         """;
 
+    /// <summary>A line a desk, each named and valued at its end, so the chart is read without its legend.</summary>
+    public const string LabelsSpec = """
+        {
+          "version": 1,
+          "title": "P&L to date by desk",
+          "axis": { "values": "dates", "title": "Month end", "format": "mmm yyyy" },
+          "series": [
+            { "id": "pnl", "name": "P&L", "kind": "level", "data": "desks", "x": "month", "y": "pnl",
+              "split": "desk", "format": "$#,##0,\"K\"",
+              "pointLabels": { "at": ["last"], "text": ["series", "value"] } }
+          ]
+        }
+        """;
+
     /// <summary>A year whose last three months are expected: the column that says so changes the line's pattern there.</summary>
     public const string ForecastSpec = """
         {

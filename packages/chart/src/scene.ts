@@ -15,6 +15,9 @@ import type {
 } from './model';
 import { defined, elementAt, unreachable } from './must';
 import { greatest, least, roundToDigits } from './numbers';
+import {
+    DrawnColumns, labelHeight, labelNotes, labelledPoints, placeLabels, type LabelCount, type LabelledPoint, type LabelRoom, type LabelToPlace, type PlacedLabel, type SeriesLabels,
+} from './point-labels';
 import { keyColumnWidth, keyGap, maxRadius, pointKeys, pointScaleNotes, type ColourKey, type SizeKey } from './point-scales';
 import { candlePeriods, candlesOf, periodName, type DrawnCandle } from './price-ranges';
 import { drawSeries, seriesDrawing, type Bounds, type DrawnMarker, type DrawnPoint, type DrawnWhisker, type SeriesDrawing } from './series-drawing';
@@ -296,6 +299,8 @@ export interface PanelScene {
     readonly volumeOf: string | null;
     /** The totals of its Stacks that hold values of both signs, drawn over their bars (ADR-0750). */
     readonly totals: readonly PlacedTotal[];
+    /** The labels written beside its series' points, over every line and mark (ADR-0813). */
+    readonly labels: readonly PlacedLabel[];
 }
 
 /** A tick of the horizontal axis: its position, its pixel, and its label or `null`. */
@@ -436,6 +441,12 @@ export interface Frame {
     readonly column: { readonly left: number; readonly right: number };
 }
 
+interface LaidOut {
+    readonly scene: ChartScene;
+    /** The width the last values' labels ask for at the plot's right (ADR-0813). */
+    readonly end: number;
+}
+
 interface PanelSpec {
     readonly name: string;
     readonly volumeOf: ChartSeries | null;
@@ -461,18 +472,19 @@ interface AxisRange {
 export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, options: SceneOptions = {}): ChartScene {
     const m = resolveMetrics(metrics);
     const usual = usualRoom(m);
-    const scene = layOut(definition, m, options, usual);
+    const { scene, end } = layOut(definition, m, options, usual);
     // Laid out once more where a label did not fit beside the plot (ADR-0810). A narrower plot changes no tick's
     // label but a sampled series', so the room is not asked for again.
     const widest = (side: (p: PanelScene) => VerticalAxis | null): number => greatest([0, ...scene.panels.flatMap(p => {
         const axis = side(p);
         return axis === null ? [] : axis.ticks.map(t => m.textWidth(t[2]));
     })]) + m.padding;
-    const room = { left: Math.max(usual.left, widest(p => p.left)), right: Math.max(usual.right, widest(p => p.right)) };
-    return room.left > usual.left || room.right > usual.right ? layOut(definition, m, options, room) : scene;
+    // The last values written at the plot's right take their room the same way (ADR-0813).
+    const room = { left: Math.max(usual.left, widest(p => p.left)), right: Math.max(usual.right, widest(p => p.right)), end };
+    return room.left > usual.left || room.right > usual.right || room.end > usual.end ? layOut(definition, m, options, room).scene : scene;
 }
 
-function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: SceneOptions, beside: AxisRoom): ChartScene {
+function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: SceneOptions, beside: AxisRoom): LaidOut {
     const { view = {}, style = {}, independentScales = [], legend = {}, changeWords = englishChangeWords } = options;
     const { position: legendPosition = 'top', align: legendAlign = 'start' } = legend;
     const { hidden: hiddenKeys = [] } = view;
@@ -622,6 +634,9 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
     const panels: PanelScene[] = [];
     const marks: ChartMark[] = [];
     const edgeMarks: ChartEdgeMark[] = [];
+    const labelCounts: LabelCount[] = [];
+    const atRight = rightRoom(visible, beside);
+    let end = 0;
     let y = pad;
     for (let pi = 0; pi < specs.length; pi++) {
         const spec = elementAt(specs, pi);
@@ -658,8 +673,10 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
             : s.kind === 'change' ? seriesDrawing([], [], { bars: walkBars(s) })
             : drawSeries(s, axis, { from, to, pixels: devicePixels, quotes: quotesOf(s, visible) })] as const));
         const drawingOf = (s: ChartSeries): SeriesDrawing => defined(drawings.get(s.id), `the drawing of '${s.id}'`);
+        const labelsOf = (s: ChartSeries, shown: (height: number) => boolean): LabelledPoint[] =>
+            labelledPoints(s, definition.axis, s.kind === 'priceRange' ? mergedOf(s).candles : [], from, to, shown);
         const axes = (count: number): VerticalAxes => verticalAxes(members, drawingOf, from, to, plot, independentPanels.has(name), logY, view.yFrom, view.yTo,
-            axis.down, count, side => sharedCode(definition.series, name, side));
+            axis.down, count, side => sharedCode(definition.series, name, side), s => labelsOf(s, () => true), s => labelReach(s, lh) + labelHeight(lh));
         const { left, right, independent } = lain === undefined ? axes(usualSteps) : lyingAxes(axes, m.textWidth, lh);
         if (independent) {
             const apart = axis.down ? 'places' : 'heights';
@@ -678,6 +695,23 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         const pieces = members.map(s => (isBars(s) && laid !== undefined ? barPiece(s, lookOf(s), drawingOf(s), axisFor(s, left, right), map, plot, from, to, laid) : piece(s, lookOf(s), marked(s, visible), drawingOf(s),
             axisFor(s, left, right), map, plot, from, to, m.devicePixelRatio, devicePixels, rowWidth,
             maxRadius(lh), s.kind === 'priceRange' ? mergedOf(s).period : 'row', forecastStyleOf(s))));
+        const toLabel = members.filter(s => s.pointLabels !== undefined).map((s): SeriesLabels => {
+            const own = axisFor(s, left, right);
+            const inPixels = (label: LabelledPoint): LabelToPlace => {
+                const [x, across] = s.kind === 'priceRange' ? extent(label, map, rowWidth)
+                    : [(map(label.from) + map(label.to)) / 2, (map(label.to) - map(label.from)) / 2 + labelReach(s, lh)];
+                return { label, x, y: yOf(own, label.height, plot), reach: labelReach(s, lh), across };
+            };
+            return { series: s, labels: labelsOf(s, v => onAxis(own, v)).map(inPixels) };
+        });
+        const zero = left !== null && left.min <= 0 && left.max >= 0 ? yOf(left, 0, plot)
+            : right !== null && right.min <= 0 && right.max >= 0 ? yOf(right, 0, plot) : null;
+        const drawn = toLabel.length === 0 ? [] : pieces;
+        const placed = placeLabels(toLabel, {
+            plot, drawn: drawnColumns(drawn, plot, zero), marks: markColumns(drawn, plot, lh), end: right === null ? atRight : 0, beside: right !== null || (categories && !axis.packed), lineHeight: lh, textWidth: m.textWidth,
+        } satisfies LabelRoom);
+        labelCounts.push(...placed.counts);
+        end = Math.max(end, placed.end);
         if (scatter) {
             for (const p of pieces.filter(q => q.kind === 'observation')) {
                 for (const mk of p.markers) {
@@ -690,8 +724,6 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
                 edgeMarks.push(Object.freeze({ seriesId: p.id, panel: pi, edge: e }));
             }
         }
-        const zero = left !== null && left.min <= 0 && left.max >= 0 ? yOf(left, 0, plot)
-            : right !== null && right.min <= 0 && right.max >= 0 ? yOf(right, 0, plot) : null;
         // At the chart's side the legends of plots side by side are one column.
         const above = lain === undefined ? 0 : specs.slice(0, pi).reduce((sum, p) => sum + itemsOf(p.name).length, 0);
         const column = lain === undefined ? undefined : { above, all: specs.reduce((sum, p) => sum + itemsOf(p.name).length, 0) };
@@ -707,7 +739,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
                 changeKey.push(Object.freeze({ role: item.role, name: item.name, look: item.series === undefined ? null : lookOf(item.series), box }));
             }
         }
-        panels.push(Object.freeze({ name, plot, left, right, zeroY: zero, series: Object.freeze(pieces), legend: Object.freeze(entries), changeKey: Object.freeze(changeKey), volumeOf: null, totals: Object.freeze(totals) }));
+        panels.push(Object.freeze({ name, plot, left, right, zeroY: zero, series: Object.freeze(pieces), legend: Object.freeze(entries), changeKey: Object.freeze(changeKey), volumeOf: null, totals: Object.freeze(totals), labels: placed.labels }));
     }
 
     for (const s of visible) {
@@ -719,17 +751,18 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
     for (const s of visible) {
         notes.push(...pointScaleNotes(s));
     }
+    notes.push(...labelNotes(labelCounts));
     const plots = panels.filter(p => p.volumeOf === null);
     const firstPlot = plots[0];
     const lastPlot = plots[plots.length - 1];
     const [colourKeys, sizeKeys] = firstPlot === undefined || lastPlot === undefined ? [[], []] : pointKeys(visible,
-        plotLeft + plotWidth + (visible.some(s => s.axis === 'right') ? beside.right : 0) + keyGap(m),
+        plotLeft + plotWidth + atRight + keyGap(m),
         firstPlot.plot.y, lastPlot.plot.y + lastPlot.plot.height - firstPlot.plot.y, m);
     if (coloursRepeat) {
         notes.push('Colours repeat: there are more series than colours. The legend and the tooltip name each series.');
     }
 
-    return Object.freeze({
+    const scene: ChartScene = Object.freeze({
         down: axis.down,
         rises,
         panels: Object.freeze(panels),
@@ -750,6 +783,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         xAngle: xTicks.angle, xGroups,
         xInset: inset,
     });
+    return { scene, end };
 }
 
 /**
@@ -869,7 +903,7 @@ function frame(definition: ChartDefinition, m: ChartMetricsResolved, view: Chart
         : 0;
     const plotLeft = pad + (legend === 'left' ? column : 0) + room.left;
     const plotRight = m.width - pad - (legend === 'right' ? column : 0)
-        - (visible.some(s => s.axis === 'right') ? room.right : 0)
+        - rightRoom(visible, room)
         - keyColumnWidth(visible, m);
     const plotWidth = Math.max(1, plotRight - plotLeft);
     return { axis, visible, from, to, plotLeft, plotWidth, devicePixels: Math.ceil(plotWidth * m.devicePixelRatio),
@@ -1031,16 +1065,20 @@ function placeLegend(items: readonly LegendItem[], rows: readonly (readonly Lege
     return placed;
 }
 
-/** The width beside the plots each side's vertical axes write their labels in (ADR-0810). */
+/** The width beside the plots each side's vertical axes write their labels in (ADR-0810), and the last values' labels at the right (ADR-0813). */
 interface AxisRoom {
     readonly left: number;
     readonly right: number;
+    readonly end: number;
 }
+
+// What stands at the plots' right: a right axis' labels, or the last values', whichever is wider.
+const rightRoom = (visible: readonly ChartSeries[], room: AxisRoom): number => Math.max(visible.some(s => s.axis === 'right') ? room.right : 0, room.end);
 
 // The least an axis is given, so a chart whose labels are short keeps its plot where it was.
 function usualRoom(m: ChartMetricsResolved): AxisRoom {
     const width = m.textWidth('-0,000.00') + m.padding;
-    return { left: width, right: width };
+    return { left: width, right: width, end: 0 };
 }
 
 // The categories in range, each with its slot: evenly spaced, in order.
@@ -1249,7 +1287,8 @@ function lyingAxes(axes: (count: number) => VerticalAxes, textWidth: (text: stri
 
 function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSeries) => SeriesDrawing, from: number, to: number, plot: Box,
     declaredIndependent: boolean, logarithmic: boolean, yFrom: number | undefined, yTo: number | undefined, lies: boolean, count: number,
-    codeOf: (side: AxisSide) => string | undefined): VerticalAxes {
+    codeOf: (side: AxisSide) => string | undefined,
+    labelsOf: (s: ChartSeries) => readonly LabelledPoint[], labelRoom: (s: ChartSeries) => number): VerticalAxes {
     const inRange = (x: number): boolean => x >= from && x <= to;
     const range = (side: AxisSide): AxisRange | undefined => {
         const ss = members.filter(s => s.axis === side);
@@ -1286,7 +1325,7 @@ function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSerie
             lo = Math.min(lo, 0);
             hi = Math.max(hi, 0);
         }
-        const n = nice(lo, hi, count);
+        const n = niceWithLabels(lo, hi, count, ss.flatMap(s => labelsOf(s).map(l => ({ side: l.side, height: l.height, room: labelRoom(s) }))), plot.height);
         // Away from zero, a total that ends on the axis' foot, or its head where negative, would have no bar to
         // see: the axis goes one step further (ADR-0751).
         const ends = ss.flatMap(s => drawingOf(s).bars.filter(b => b.role === 'total' && inRange(b.x)).map(b => b.end));
@@ -1321,6 +1360,79 @@ function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSerie
         right: r === undefined ? null : linearAxis('right', r, plot, lies, codeOf('right')),
         independent,
     };
+}
+
+interface LabelHeadroom {
+    readonly side: LabelledPoint['side'];
+    readonly height: number;
+    readonly room: number;
+}
+
+// Round steps from `lo` to `hi`, and as many more as the labels above the highest and below the lowest of the points
+// need inside the plot (ADR-0813), never past zero for a label's sake.
+function niceWithLabels(lo: number, hi: number, count: number, labels: readonly LabelHeadroom[], height: number): ReturnType<typeof nice> {
+    let n = nice(lo, hi, count);
+    const above = labels.filter(l => l.side === 'above');
+    const below = labels.filter(l => l.side === 'below');
+    if (above.length + below.length === 0 || height <= 4 * greatest(labels.map(l => l.room))) {
+        return n;
+    }
+    // A step more makes every pixel worth more, so the room is asked for again; three times settles it.
+    for (let i = 0; i < 3; i++) {
+        const pixel = (n.max - n.min) / height;
+        const top = above.length === 0 ? hi : Math.max(hi, greatest(above.map(l => l.height + l.room * pixel)));
+        const foot = below.length === 0 ? lo : Math.min(lo, least(below.map(l => l.height - l.room * pixel)));
+        const [from, to] = [lo >= 0 ? Math.max(0, foot) : foot, hi <= 0 ? Math.min(0, top) : top];
+        if (from >= n.min && to <= n.max) {
+            break;
+        }
+        n = nice(Math.min(from, n.min), Math.max(to, n.max), count);
+    }
+    return n;
+}
+
+// How far what is drawn at a series' point reaches from it, which its label stands clear of.
+const labelReach = (s: ChartSeries, lineHeight: number): number =>
+    (s.sizeBy !== undefined ? maxRadius(lineHeight) : s.kind === 'priceRange' ? 0 : lineHeight / 5);
+
+// Whether the axis shows a height; one narrowed by a rectangle does not show every one (ADR-0290).
+function onAxis(axis: VerticalAxis, height: number): boolean {
+    const reach = Math.abs(axis.max - axis.min) * 1e-9;
+    return height >= axis.min - reach && height <= axis.max + reach;
+}
+
+// The panel's marks, by pixel column, which its labels never cover (ADR-0813).
+function markColumns(pieces: readonly SeriesPiece[], plot: Box, lineHeight: number): DrawnColumns {
+    const columns = new DrawnColumns(plot);
+    for (const mk of pieces.flatMap(p => p.markers)) {
+        const r = mk.radius ?? lineHeight / 5;
+        columns.box(mk.x - r, mk.y - r, mk.x + r, mk.y + r);
+    }
+    return columns;
+}
+
+// What the panel's series draw and its line at zero, by pixel column, for its labels to cross the least of (ADR-0813).
+function drawnColumns(pieces: readonly SeriesPiece[], plot: Box, zeroY: number | null): DrawnColumns {
+    const columns = new DrawnColumns(plot);
+    if (pieces.length > 0 && zeroY !== null) {
+        columns.line([{ x: plot.x, y: zeroY }, { x: plot.x + plot.width, y: zeroY }]);
+    }
+    for (const p of pieces) {
+        for (const l of [...p.lines, ...p.forecastLines]) {
+            columns.line(l);
+        }
+        for (const c of p.candles) {
+            columns.box(c.x, c.highY, c.x, c.lowY);
+            columns.box(c.x - c.halfWidth, c.openY ?? c.closeY, c.x + c.halfWidth, c.closeY);
+        }
+        for (const w of p.whiskers) {
+            columns.box(w.x, w.lower, w.x, w.upper);
+        }
+        for (const e of p.edges) {
+            columns.line([{ x: e.x1, y: e.y1 }, { x: e.x2, y: e.y2 }]);
+        }
+    }
+    return columns;
 }
 
 // The axis a series reads on, which `verticalAxes` laid out because the series is there.
@@ -1426,8 +1538,7 @@ function piece(s: ChartSeries, look: SeriesLook, isMarked: boolean, drawing: Ser
     const inX = (x: number): boolean => x >= from && x <= to;
     // What the axis does not show is not drawn: a mark outside it is left out, and a line is cut at its
     // edge (a rectangle narrows the left axis, ADR-0290).
-    const reach = Math.abs(axis.max - axis.min) * 1e-9;
-    const shown = (v: number): boolean => v >= axis.min - reach && v <= axis.max + reach;
+    const shown = (v: number): boolean => onAxis(axis, v);
     const inRange = seriesDrawing(
         drawing.lines.map(l => l.filter(p => inX(p.x))).filter(l => l.length > 1).flatMap(l => clipLine(l, axis.min, axis.max, axis.logarithmic)),
         drawing.markers.filter(mk => inX(mk.x) && shown(mk.y)));
@@ -1703,7 +1814,7 @@ function intervals(inWhiskers: readonly DrawnWhisker[], inBands: readonly (reado
 
 // A candle centred on what it stands for, 70% as wide: one row's width, or a merged candle's rows from first
 // to last (ADR-0302).
-function extent(c: DrawnCandle, map: Map1, rowWidth: number): readonly [x: number, half: number] {
+function extent(c: Pick<DrawnCandle, 'from' | 'to'>, map: Map1, rowWidth: number): readonly [x: number, half: number] {
     const a = map(c.from) - rowWidth / 2;
     const b = map(c.to) + rowWidth / 2;
     return [(a + b) / 2, Math.max(0.5, bodyShare / 2 * (b - a))];
@@ -1764,7 +1875,7 @@ function volumePanel(name: string, s: ChartSeries, look: SeriesLook, candles: re
     });
     const p = pieceOf(s, look, name, false, { volumes });
     return Object.freeze({
-        name, plot, left: axis, right: null, zeroY: yOf(axis, 0, plot), series: Object.freeze([p]), legend: Object.freeze([]), changeKey: Object.freeze([]), volumeOf: s.id, totals: Object.freeze([]),
+        name, plot, left: axis, right: null, zeroY: yOf(axis, 0, plot), series: Object.freeze([p]), legend: Object.freeze([]), changeKey: Object.freeze([]), volumeOf: s.id, totals: Object.freeze([]), labels: Object.freeze([]),
     });
 }
 

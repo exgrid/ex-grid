@@ -23,7 +23,7 @@ class FakeDotNet implements DotNetHandle {
 function series(overrides: Partial<WireSeries> = {}): WireSeries {
     return {
         id: 'bonds', name: 'Bonds', kind: 'observation', step: 'following', axis: 'left', panel: '', stack: null, formatCode: null, formatScript: null, keys: null, fromZero: null, interpolated: false,
-        segments: [], forecasts: [], sampler: null, x: [0, 10, 5], y: [0, 10, 2], names: ['A', 'B', 'C'], rows: ['a', 7, true], parts: null, colourBy: null, sizeBy: null, details: [],
+        segments: [], forecasts: [], pointLabels: null, sampler: null, x: [0, 10, 5], y: [0, 10, 2], names: ['A', 'B', 'C'], rows: ['a', 7, true], parts: null, colourBy: null, sizeBy: null, details: [],
         edges: [], bars: null, mergeTo: null, interval: null, xInterval: null, thinned: [], texts: null,
         ...overrides,
     };
@@ -114,6 +114,12 @@ describe('a definition .NET wrote', () => {
             forecasts: [{ from: 0, to: 0, meaning: 'Estimate' }, { from: 2, to: 'Infinity', meaning: 'Forecast' }],
         })));
         expect(read.series[0]?.forecasts).toEqual([{ from: 0, to: 0, meaning: 'Estimate' }, { from: 2, to: Infinity, meaning: 'Forecast' }]);
+    });
+    it('ADR-0813: the labels beside a series\' points cross as they are, and a series without any has none', () => {
+        const line = { kind: 'level', x: [0, 1], y: [1, 2], names: null, rows: null } as const;
+        expect(readDefinition(definition(series({ ...line, pointLabels: { at: ['last', 'highest'], text: ['series', 'value'] } }))).series[0]?.pointLabels)
+            .toEqual({ at: ['last', 'highest'], text: ['series', 'value'] });
+        expect(readDefinition(definition(series(line))).series[0]?.pointLabels).toBeUndefined();
     });
 
     it('ADR-0420: a series sampled from the family\'s own curve crosses as what it was made from, and is made again', () => {

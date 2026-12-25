@@ -132,8 +132,7 @@ public static class ChartReadings
         foreach (var d in s.Details)
             note = Join(note, $"{d.Title} {d.Values[m.Point] ?? "has no value"}");
         // A node with no label is named by its key (ADR-0321).
-        var named = p.Name ?? (s.Edges.Count > 0 ? Convert.ToString(p.Row, CultureInfo.InvariantCulture) : null);
-        return new ChartReading(named ?? axis.Write(p.X), new[] { new ReadingLine(s.Id, s.Name, look, value, note, m.Y) { Kind = s.Kind } }.ToEquatableList(), 0);
+        return new ChartReading(PointLabelling.PointName(s, axis, p), new[] { new ReadingLine(s.Id, s.Name, look, value, note, m.Y) { Kind = s.Kind } }.ToEquatableList(), 0);
     }
 
     /// <summary>

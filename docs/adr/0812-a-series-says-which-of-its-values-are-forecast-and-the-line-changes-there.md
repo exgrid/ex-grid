@@ -67,6 +67,6 @@ where it holds true and false or numbers, and `meaning` where the spec gives one
 
 ## What this leaves
 
-- **Bars.** An amount's bar that is a forecast is drawn paler with an outline by convention. It belongs to
-  [ADR-0250](0250-exchart-is-a-chart-of-the-familys-data-in-three-packages-drawn-as-its-own-svg.md)'s bars, being built at the
-  same time, and is added where the two meet; until then a bar kind refuses a Forecast Part.
+- **Bars.** An amount's bar that is a forecast is drawn paler with an outline by convention. It belongs to the bars of
+  [ADR-0750](0750-an-amount-is-a-bar-from-zero-beside-or-on-top-of-the-others-at-its-position.md), built at the same time, and
+  is added next; until then an Amount or a Change refuses a Forecast Part.

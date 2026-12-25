@@ -9,6 +9,7 @@ import { resolveMetrics, type ChartMetrics } from './metrics';
 import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, SeriesInterval, SeriesKind, SeriesLook, StepSide } from './model';
 import { defined, elementAt, unreachable } from './must';
 import { firstBy } from './numbers';
+import { pointName } from './point-labels';
 import { candlesOf, hasOpen, percentChange, periodStart, wholeBar } from './price-ranges';
 import { yOf, type ChartScene, type PanelScene, type SeriesPiece } from './scene';
 import { segmentAt } from './series-drawing';
@@ -121,8 +122,7 @@ export function readingOfMark(definition: ChartDefinition, scene: ChartScene, ma
         note = join(note, `${d.title} ${v === null ? 'has no value' : v}`);
     }
     // A node with no label is named by its key (ADR-0321).
-    const named = p.name !== undefined ? p.name : s.edges.length > 0 ? writeObject(p.row) : writePosition(axis, p.x);
-    return reading(named, [readingLine(s, s.name, look, value, note, m.y)], 0);
+    return reading(pointName(s, axis, p), [readingLine(s, s.name, look, value, note, m.y)], 0);
 }
 
 /**
