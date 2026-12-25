@@ -53,7 +53,7 @@ public sealed record PartWhole(double Size, ChartValue? Total, int Count, int La
 /// <param name="IsName">Whether it is of the name, or the total in the hole of the rings, which stands out as one.</param>
 public sealed record PartText(string Text, double X, double Y, LabelAnchor Anchor, double Angle, bool IsName);
 
-/// <summary>An arc of a sunburst (ADR-0950).</summary>
+/// <summary>An arc of a ring: a part of a sunburst (ADR-0950), or a name of a chord diagram (ADR-0953).</summary>
 /// <param name="From">Where it begins, in turns clockwise from the top.</param>
 /// <param name="To">Where it ends.</param>
 /// <param name="Inner">Its inner radius, in CSS pixels.</param>
@@ -89,7 +89,7 @@ public sealed record PlacedPart(string SeriesId, EquatableList<string> Path, int
 public sealed record PlacedParts(PartShape As, EquatableList<string> Levels, string Title, PartWhole Whole, EquatableList<PlacedPart> Nodes, EquatableList<ProfileColours> Colours,
     PartCentre? Centre, EquatableList<PartText> Texts);
 
-/// <summary>The middle of a sunburst's rings, in CSS pixels (ADR-0950).</summary>
+/// <summary>The middle of a sunburst's rings (ADR-0950), or of a chord diagram's (ADR-0953), in CSS pixels.</summary>
 /// <param name="X">Across.</param>
 /// <param name="Y">Down.</param>
 public readonly record struct PartCentre(double X, double Y);

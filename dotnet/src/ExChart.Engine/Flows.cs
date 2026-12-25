@@ -28,7 +28,7 @@ internal static class Flows
 
     /// <summary>A Node with what meets it.</summary>
     /// <param name="Place">Its place among the axis' names.</param>
-    /// <param name="Column">The column it stands in, from 0.</param>
+    /// <param name="Column">The column it stands in, from 0; 0 in a chord diagram, which has none.</param>
     /// <param name="ComesIn">What comes into it.</param>
     /// <param name="GoesOut">What goes out of it.</param>
     public sealed record Node(int Place, int Column, FlowSide ComesIn, FlowSide GoesOut);
@@ -36,12 +36,13 @@ internal static class Flows
     /// <summary>The Flows of a chart as a graph, those of the hidden series included.</summary>
     /// <param name="Flows">Every flow, series by series.</param>
     /// <param name="Nodes">The Nodes a flow meets, in the axis' order.</param>
-    /// <param name="Columns">How many columns there are.</param>
-    public sealed record Graph(IReadOnlyList<FlowAt> Flows, IReadOnlyList<Node> Nodes, int Columns);
+    /// <param name="Columns">How many columns there are; none in a chord diagram.</param>
+    /// <param name="As">The form it is drawn in.</param>
+    public sealed record Graph(IReadOnlyList<FlowAt> Flows, IReadOnlyList<Node> Nodes, int Columns, FlowShape As);
 
     public static IReadOnlyList<ChartFlow> Of(ChartSeries s) => s.Flows ?? throw new InvalidOperationException($"'{s.Id}' has no flows.");
 
-    /// <summary>Why a chart cannot draw its Flows as asked, or null.</summary>
+    /// <summary>Why a chart cannot draw its Flows as asked, or null; <see cref="ReturnRefusal"/> says apart what a Sankey diagram alone refuses.</summary>
     public static string? Refusal(FlowDrawing? drawing, ChartAxis axis, IReadOnlyList<ChartSeries> series, Beside beside)
     {
         if (series.FirstOrDefault(s => s.Kind == SeriesKind.Flow) is not { } first)
@@ -49,21 +50,25 @@ internal static class Flows
                 : drawing is null || series.Count == 0 ? null : $"The chart says what its Flows are, and '{series[0].Name}' is none.";
         if (series.FirstOrDefault(s => s.Kind != SeriesKind.Flow) is { } other)
             return $"'{first.Name}' is a Flow, and '{other.Name}' beside it is none: only flows between the same names are drawn together.";
-        return AxisRefusal(first.Name, axis) ?? BesideRefusal(first.Name, beside) ?? series.Select(s => FlowsRefusal(s, first, axis)).FirstOrDefault(r => r is not null) ?? WayRefusal(axis, series);
+        var isChord = drawing?.As == FlowShape.Chord;
+        return AxisRefusal(first.Name, axis, isChord) ?? BesideRefusal(first.Name, beside) ?? series.Select(s => FlowsRefusal(s, first, axis)).FirstOrDefault(r => r is not null)
+            ?? (isChord ? null : ColumnsRefusal(axis, series));
     }
 
-    private static string? AxisRefusal(string name, ChartAxis axis)
+    private static string? AxisRefusal(string name, ChartAxis axis, bool isChord)
     {
         if (axis.Values != AxisValues.Labels)
             return $"'{name}' is a Flow, which runs between the names of a labels axis, and this chart's positions are {axis.Values.ToString().ToLowerInvariant()}.";
         if (axis.Down)
-            return $"'{name}' is a Flow, whose names stand in columns and along no axis: it has none that runs down.";
+            return $"'{name}' is a Flow, whose names stand along no axis: it has none that runs down.";
         for (var i = 0; i < axis.Labels.Count; i++)
             if (string.IsNullOrWhiteSpace(axis.Labels[i]))
                 return $"Name {i + 1} of the axis is blank, and nothing else says where a flow comes from or goes.";
         var seen = new HashSet<string>(StringComparer.Ordinal);
         if (axis.Labels.Select((_, i) => axis.LabelName(i)).FirstOrDefault(n => !seen.Add(n)) is { } twice)
             return $"Two names of the axis are '{twice}', and no flow says which it means.";
+        if (isChord && axis.Groups.Count > 0)
+            return "The names of a chord diagram stand around one ring, and in no groups.";
         for (var i = 0; i < axis.Groups.Count; i++)
             if (axis.Groups[i].Count != 1)
                 return $"The groups of a chart of Flows are its columns, and '{axis.Labels[i]}' stands in {(axis.Groups[i].Count == 0 ? "none" : "more than one")}.";
@@ -100,27 +105,38 @@ internal static class Flows
             foreach (var name in new[] { from, to })
                 if (nodes.Find(name) is null)
                     return $"Flow {i + 1} of '{s.Name}' {(name == from ? "comes from" : "goes to")} '{name}', {(nodes.Among(name) is [var one, ..] ? $"a name in several columns: say which, as in '{axis.LabelName(one)}'" : "which the axis does not name")}.";
-            if (nodes.Find(from) == nodes.Find(to))
-                return $"Flow {i + 1} of '{s.Name}' runs from '{from}' to itself, and a flow between columns goes on to another.";
         }
         return null;
     }
 
-    // Why the flows of a chart cannot all run on from column to column.
-    private static string? WayRefusal(ChartAxis axis, IReadOnlyList<ChartSeries> series)
+    // Why the flows of a chart whose groups are its columns cannot all run on from one to a later one.
+    private static string? ColumnsRefusal(ChartAxis axis, IReadOnlyList<ChartSeries> series)
     {
-        var hops = series.SelectMany(s => EndsOf(axis, s).Select(ends => (Series: s, ends.From, ends.To))).ToList();
-        if (axis.Groups.Count > 0)
-        {
-            var columns = ColumnNames(axis);
-            int At(int node) => columns.IndexOf(axis.Groups[node][0]);
-            foreach (var (s, from, to) in hops)
-                if (At(to) <= At(from))
-                    return $"'{s.Name}' flows from '{axis.LabelName(from)}' to '{axis.LabelName(to)}', {(At(to) == At(from) ? "in the same column" : "back to an earlier column")}: the groups are the columns, in their order, and a flow goes on to a later one.";
+        if (axis.Groups.Count == 0)
             return null;
-        }
-        return LoopIn(axis.Labels.Count, hops.Select(h => new Ends(h.From, h.To))) is { } loop
-            ? $"The flows run in a loop, {string.Join(" → ", loop.Select(axis.LabelName))}, and so have no first column and no last." : null;
+        var columns = ColumnNames(axis);
+        int At(int node) => columns.IndexOf(axis.Groups[node][0]);
+        foreach (var s in series)
+            foreach (var (from, to) in EndsOf(axis, s))
+                if (from != to && At(to) <= At(from))
+                    return $"'{s.Name}' flows from '{axis.LabelName(from)}' to '{axis.LabelName(to)}', {(At(to) == At(from) ? "in the same column" : "back to an earlier column")}: the groups are the columns, in their order, and a flow goes on to a later one.";
+        return null;
+    }
+
+    /// <summary>
+    /// Why the Flows of a chart, which <see cref="Refusal"/> finds nothing against, cannot be drawn as a Sankey diagram, or null: one comes back to the name it leaves, at once or in a loop.
+    /// A chord diagram draws them (ADR-0953).
+    /// </summary>
+    public static string? ReturnRefusal(ChartAxis axis, IReadOnlyList<ChartSeries> series)
+    {
+        if (series.Count == 0 || series[0].Kind != SeriesKind.Flow)
+            return null;
+        var hops = series.SelectMany(s => EndsOf(axis, s).Select((ends, i) => (Series: s, Flow: i, Ends: ends))).ToList();
+        foreach (var (s, i, ends) in hops)
+            if (ends.From == ends.To)
+                return $"Flow {i + 1} of '{s.Name}' runs from '{Of(s)[i].From}' to itself, and a flow between columns goes on to another: a chord diagram draws such flows.";
+        return axis.Groups.Count == 0 && LoopIn(axis.Labels.Count, hops.Select(h => h.Ends)) is { } loop
+            ? $"The flows run in a loop, {string.Join(" → ", loop.Select(axis.LabelName))}, and so have no first column and no last: a chord diagram draws such flows." : null;
     }
 
     // The first way round found, its first Node said again at its end.
@@ -200,7 +216,7 @@ internal static class Flows
     private static bool IsLacking(FlowAt f) => f.Flow.Value is not { } value || value.ToDouble() < 0;
 
     /// <summary>The graph of a chart's Flows, which it has been found not to refuse.</summary>
-    public static Graph GraphOf(ChartAxis axis, IReadOnlyList<ChartSeries> series)
+    public static Graph GraphOf(ChartAxis axis, IReadOnlyList<ChartSeries> series, FlowShape drawnAs)
     {
         var flows = series.SelectMany(s => EndsOf(axis, s).Select((ends, point) => new FlowAt(s, point, Of(s)[point], ends.From, ends.To))).ToList();
         var into = Enumerable.Range(0, axis.Labels.Count).Select(_ => new List<FlowAt>()).ToArray();
@@ -211,9 +227,10 @@ internal static class Flows
             outOf[f.From].Add(f);
         }
         var named = ColumnNames(axis);
-        var columns = named.Count > 0 ? axis.Groups.Select(g => named.IndexOf(g[0])).ToArray() : StepsTo(into, outOf);
+        var isChord = drawnAs == FlowShape.Chord;
+        var columns = isChord ? new int[into.Length] : named.Count > 0 ? axis.Groups.Select(g => named.IndexOf(g[0])).ToArray() : StepsTo(into, outOf);
         var nodes = Enumerable.Range(0, axis.Labels.Count).Where(n => into[n].Count + outOf[n].Count > 0).Select(n => new Node(n, columns[n], SideOf(into[n]), SideOf(outOf[n]))).ToList();
-        return new(flows, nodes, named.Count > 0 ? named.Count : nodes.Select(n => n.Column + 1).DefaultIfEmpty(0).Max());
+        return new(flows, nodes, isChord ? 0 : named.Count > 0 ? named.Count : nodes.Select(n => n.Column + 1).DefaultIfEmpty(0).Max(), drawnAs);
     }
 
     // How many steps lead to each Node by the longest way: a Node is reached once every one that flows into it is.
@@ -262,7 +279,8 @@ internal static class Flows
         var missing = shown.Count(f => f.Flow.Value is null);
         var below = shown.Count(f => f.Flow.Value is { } v && v.ToDouble() < 0);
         var zero = shown.Count(f => f.Flow.Value is { } v && v.ToDouble() == 0);
-        var uneven = graph.Nodes.Count(IsUneven);
+        // That the two differ is what a chord diagram is about (ADR-0953).
+        var uneven = graph.As == FlowShape.Chord ? 0 : graph.Nodes.Count(IsUneven);
         var unmet = axis.Labels.Count - graph.Nodes.Count;
         static string Undrawn(int count, string what, string why) => $"{Counted(count, "flow")} {what} and {(count == 1 ? "is" : "are")} not drawn: {why}.";
         if (missing > 0)
@@ -277,27 +295,19 @@ internal static class Flows
             yield return $"{Counted(unmet, "name")} of the axis {(unmet == 1 ? "meets no flow and is" : "meet no flow and are")} not drawn.";
     }
 
-    /// <summary>A chart of Flows as the summary says it: how many run between how many names, what enters at the beginning and arrives at each end, and the largest flow.</summary>
+    /// <summary>
+    /// A chart of Flows as the summary says it: how many run between how many names, what enters at the beginning and arrives at each end, or in a chord diagram what goes out of each name
+    /// and comes in, and the largest flow.
+    /// </summary>
     public static List<string> Said(ChartAxis axis, FlowDrawing drawing, IReadOnlyList<ChartSeries> all, IReadOnlySet<string> visible)
     {
-        var graph = GraphOf(axis, all);
+        var graph = GraphOf(axis, all, drawing.As);
         if (graph.Flows.Count == 0)
             return [$"{drawing.Title}: no flows."];
         var columns = ColumnNames(axis);
-        var said = new List<string>
-        {
-            $"{drawing.Title}: {Counted(graph.Flows.Count, "flow")} between {Counted(graph.Nodes.Count, "name")}, in {Counted(graph.Columns, "column")}{(columns.Count == 0 ? "" : $": {string.Join(", ", columns)}")}.",
-        };
-        // One without a total is named last.
-        void Name(string which, Func<Node, FlowSide> none, Func<Node, FlowSide> side)
-        {
-            var at = graph.Nodes.Where(n => none(n).Count == 0).OrderByDescending(n => side(n).Total is { } total ? total.ToDouble() : -1).ToList();
-            var named = at.Take(MostEnds).Select(n => $"{NameOf(axis, n.Place)} {(side(n).Total is { } total ? Parts.WriteWhole(all, total) : "without a total")}");
-            if (at.Count > 0)
-                said.Add($"{which} {string.Join(", ", named)}{(at.Count > MostEnds ? $", and {at.Count - MostEnds} more" : "")}.");
-        }
-        Name("It begins at", n => n.ComesIn, n => n.GoesOut);
-        Name("It ends at", n => n.GoesOut, n => n.ComesIn);
+        var between = $"{drawing.Title}: {Counted(graph.Flows.Count, "flow")} between {Counted(graph.Nodes.Count, "name")}";
+        List<string> said = drawing.As == FlowShape.Chord ? [$"{between}.", WaysSaid(axis, graph, all)]
+            : [$"{between}, in {Counted(graph.Columns, "column")}{(columns.Count == 0 ? "" : $": {string.Join(", ", columns)}")}.", .. EndsSaid(axis, graph, all)];
         var drawn = graph.Flows.Where(f => visible.Contains(f.Series.Id) && IsFlowing(f.Flow)).ToList();
         if (drawn.Count > 1)
         {
@@ -305,6 +315,31 @@ internal static class Flows
             said.Add($"The largest flow is {WayOf(axis, largest.From, largest.To)}, {largest.Series.Write(largest.Flow.Value!.Value)}.");
         }
         return said;
+    }
+
+    private static string SumOf(FlowSide side, IReadOnlyList<ChartSeries> all) => side.Total is { } total ? Parts.WriteWhole(all, total) : "without a total";
+
+    // The largest Nodes, each said its way, and how many more there are.
+    private static string LargestSaid(List<Node> nodes, Func<Node, double> size, Func<Node, string> say) =>
+        $"{string.Join(", ", nodes.OrderByDescending(size).Take(MostEnds).Select(say))}{(nodes.Count > MostEnds ? $", and {nodes.Count - MostEnds} more" : "")}.";
+
+    // Where the flows begin and where they end, with what enters and what arrives there; an end without a total is named last.
+    private static IEnumerable<string> EndsSaid(ChartAxis axis, Graph graph, IReadOnlyList<ChartSeries> all)
+    {
+        string Ends(string which, List<Node> at, Func<Node, FlowSide> side) =>
+            $"{which} {LargestSaid(at, n => side(n).Total is { } total ? total.ToDouble() : -1, n => $"{NameOf(axis, n.Place)} {SumOf(side(n), all)}")}";
+        if (graph.Nodes.Where(n => n.ComesIn.Count == 0).ToList() is { Count: > 0 } first)
+            yield return Ends("It begins at", first, n => n.GoesOut);
+        if (graph.Nodes.Where(n => n.GoesOut.Count == 0).ToList() is { Count: > 0 } last)
+            yield return Ends("It ends at", last, n => n.ComesIn);
+    }
+
+    // What goes out of each name and what comes in, the longest arc of the ring first (ADR-0953).
+    private static string WaysSaid(ChartAxis axis, Graph graph, IReadOnlyList<ChartSeries> all)
+    {
+        string Way(FlowSide side) => side.Count == 0 ? "nothing" : SumOf(side, all);
+        static double Size(FlowSide side) => side.Total is { } total ? total.ToDouble() : 0;
+        return LargestSaid([.. graph.Nodes], n => Size(n.ComesIn) + Size(n.GoesOut), n => $"{NameOf(axis, n.Place)} {Way(n.GoesOut)} out and {Way(n.ComesIn)} in");
     }
 
     /// <summary>A Node as a reader is told of it: by its name, with its column's before it where another column has the same one.</summary>

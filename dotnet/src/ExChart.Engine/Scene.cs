@@ -1045,11 +1045,12 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         };
     }
 
-    // Flows between Nodes (ADR-0951): the legend, and in what is left of the chart the Nodes in their columns with a band for each flow.
+    // Flows between Nodes: the legend, and in what is left of the chart the Nodes in their columns with a band for each flow (ADR-0951), or around a ring (ADR-0953).
     private static ChartScene FlowScene(ChartDefinition definition, FlowDrawing drawing, ChartMetrics metrics, ChartView view, LegendPlacement placement)
     {
         var (visible, looks, coloursRepeat, from, to, box, legendOf, _, _) = Pieces(definition, metrics, view, placement);
-        var (flows, said) = FlowLayout.Place(new(definition.Axis, drawing, definition.Series, visible, box, metrics));
+        var room = new FlowLayout.Room(definition.Axis, drawing, definition.Series, visible, box, metrics);
+        var (flows, said) = drawing.As == FlowShape.Chord ? ChordLayout.Place(room) : FlowLayout.Place(room);
         var notes = new List<string>(definition.Notes);
         notes.AddRange(Unmatched(definition, view));
         notes.AddRange(said);

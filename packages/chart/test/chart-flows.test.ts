@@ -1,15 +1,17 @@
 // @vitest-environment happy-dom
-// ADR-0951: flows between names. Whether a band is as high as its value whatever the graph, and in a DOM emulation what the pointer, a click and the keys do on a
-// Sankey diagram. How it is laid out, and what the files say, is the shared cases' (tests/cases/chart/flows.json).
+// ADR-0951, ADR-0953: flows between names. Whether a band or a ribbon is as wide as its value whatever the graph, and in a DOM emulation what the pointer, a click and
+// the keys do on a Sankey diagram and on a chord diagram. How each is laid out, and what the files say, is the shared cases' (tests/cases/chart/flows.json, chord.json).
 import { densityText } from '@ex-grid/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ChartDefinition, type ChartDefinitionOptions } from '../src/definition';
 import type { ChartOptions, ChartPointClick } from '../src/dom/chart-element';
 import { createChart, type ChartHandle } from '../src/dom/create-chart';
-import { middleOfFlow, type PlacedFlow, type PlacedFlows } from '../src/flow-layout';
+import { flowAt, middleOfFlow, type PlacedFlow, type PlacedFlowNode, type PlacedFlows } from '../src/flow-layout';
+import type { Box } from '../src/metrics';
 import type { ChartFlow } from '../src/model';
 import { defined, elementAt, present } from '../src/must';
 import { roundHalfToEven } from '../src/numbers';
+import { onCircle } from '../src/round';
 import { buildScene } from '../src/scene';
 
 const mounted: ChartHandle[] = [];
@@ -62,8 +64,10 @@ function band(definition: ChartDefinition, from: string, to: string): Point {
     return middleOfFlow(placed, placed.nodes.length + at);
 }
 
+const barOf = ({ box }: PlacedFlowNode): Box => present(box, 'the bar of a name');
+
 function bar(definition: ChartDefinition, name: string): Point {
-    const { x, y, width, height } = defined(flowsOf(definition).nodes.find(n => definition.axis.labels[n.node] === name), name).box;
+    const { x, y, width, height } = barOf(defined(flowsOf(definition).nodes.find(n => definition.axis.labels[n.node] === name), name));
     return { x: x + width / 2, y: y + height / 2 };
 }
 
@@ -114,12 +118,15 @@ function anyGraph(seed: number): ChartDefinition {
 
 const seeds = Array.from({ length: 60 }, (_, i) => i + 1);
 
+// The bars of a Sankey diagram, each where it is.
+const withBars = ({ nodes, flows }: PlacedFlows): { readonly nodes: readonly (PlacedFlowNode & { readonly box: Box })[]; readonly flows: readonly PlacedFlow[] } => ({ nodes: nodes.map(n => ({ ...n, box: barOf(n) })), flows });
+
 const endsOf = ({ stops }: PlacedFlow): readonly [number, number] => [elementAt(stops, 0).y, elementAt(stops, stops.length - 1).y];
 
 describe('a band says its value', () => {
     it('ADR-0951: whatever the names and the flows between them, every band is as high as its value on one scale, and a bar as the greater of what comes in and what goes out', () => {
         for (const seed of seeds) {
-            const { nodes, flows } = flowsOf(anyGraph(seed));
+            const { nodes, flows } = withBars(flowsOf(anyGraph(seed)));
             const scale = flows.reduce((sum, f) => sum + f.height, 0) / flows.reduce((sum, f) => sum + Number(f.value), 0);
             for (const f of flows) {
                 expect(f.height, `seed ${String(seed)}`).toBeCloseTo(Number(f.value) * scale, 6);
@@ -133,7 +140,7 @@ describe('a band says its value', () => {
 
     it('ADR-0951: bars of one column cover none of each other, and every band meets its bars side by side, on the drawing', () => {
         for (const seed of seeds) {
-            const { nodes, flows } = flowsOf(anyGraph(seed));
+            const { nodes, flows } = withBars(flowsOf(anyGraph(seed)));
             for (const [i, a] of nodes.entries()) {
                 expect(a.box.y >= -1e-6 && a.box.y + a.box.height <= size.height, `seed ${String(seed)}, bar ${String(i)}`).toBe(true);
                 for (const b of nodes.slice(i + 1).filter(n => n.column === a.column)) {
@@ -152,7 +159,7 @@ describe('a band says its value', () => {
 
     it('ADR-0951: a band runs onward from its bar to the next, and past the bars of a column it does not stop at', () => {
         for (const seed of seeds) {
-            const { nodes, flows } = flowsOf(anyGraph(seed));
+            const { nodes, flows } = withBars(flowsOf(anyGraph(seed)));
             for (const { from, to, stops, height } of flows) {
                 const [first, last] = [elementAt(nodes, from), elementAt(nodes, to)];
                 expect(last.column).toBeGreaterThan(first.column);
@@ -252,5 +259,138 @@ describe('a chart of Flows', () => {
         const flows = left.flatMap((from, i) => right.map((to, j) => flow(from, to, i === 0 && j === 0 ? 1_000_000 : 1 + (i + j) % 5)));
         const root = mount({ definition: chartOf([...left, ...right], [{ id: 'f', name: 'Flows', kind: 'flow', flows }]) });
         expect(root.querySelectorAll('.ex-chart-svg *').length).toBeLessThan(500);
+    });
+});
+
+// Who has lent to whom, one of them to itself.
+const lending = (): ChartDefinition => chartOf(['Aldgate', 'Bishopsgate', 'Cornhill'], [
+    { id: 'a', name: 'Aldgate', kind: 'flow', flows: [flow('Aldgate', 'Bishopsgate', 60, 'ab'), flow('Aldgate', 'Cornhill', 30, 'ac')] },
+    { id: 'b', name: 'Bishopsgate', kind: 'flow', flows: [flow('Bishopsgate', 'Aldgate', 20, 'ba'), flow('Bishopsgate', 'Bishopsgate', 40, 'bb')] },
+], { flows: { as: 'chord', title: 'USD m' } });
+
+// The middle of a name's arc.
+function arc(definition: ChartDefinition, name: string): Point {
+    const placed = flowsOf(definition);
+    return middleOfFlow(placed, placed.nodes.findIndex(n => definition.axis.labels[n.node] === name));
+}
+
+// Flows any way between some names, there and back and to themselves.
+function anyRing(seed: number): ChartDefinition {
+    const next = numbers(seed);
+    const names = Array.from({ length: 2 + Math.floor(next() * 9) }, (_, i) => `Counterparty ${String(i)}`);
+    const flows = names.flatMap(from => names.filter(() => next() < 0.5).map(to => flow(from, to, 1 + Math.floor(next() * 1000))));
+    return chartOf(names, [{ id: 's', name: 'S', kind: 'flow', flows: [...flows, flow(elementAt(names, 0), elementAt(names, 1), 5)] }], { flows: { as: 'chord' } });
+}
+
+describe('a ribbon says its value', () => {
+    const turn = 2 * Math.PI;
+
+    it('ADR-0953: whatever the flows, a ribbon is as wide at both its ends as its value on one scale, and an arc is filled by those that leave it and those that come to it', () => {
+        for (const seed of seeds) {
+            const { nodes, flows } = flowsOf(anyRing(seed));
+            const ribbons = flows.map(f => ({ ...f, ribbon: present(f.ribbon, 'a ribbon') }));
+            const scale = flows.reduce((sum, f) => sum + f.height, 0) / flows.reduce((sum, f) => sum + Number(f.value), 0);
+            for (const { value, height, ribbon: { leaves, arrives, radius } } of ribbons) {
+                for (const width of [height, (leaves.to - leaves.from) * turn * radius, (arrives.to - arrives.from) * turn * radius]) {
+                    expect(width, `seed ${String(seed)}`).toBeCloseTo(Number(value) * scale, 6);
+                }
+            }
+            for (const [i, node] of nodes.entries()) {
+                const { from, to } = present(node.arc, 'an arc');
+                const met = [...ribbons.filter(f => f.from === i).map(f => f.ribbon.leaves), ...ribbons.filter(f => f.to === i).map(f => f.ribbon.arrives)].toSorted((a, b) => a.from - b.from);
+                expect(met.length).toBeGreaterThan(0);
+                met.forEach((stretch, at) => { expect(stretch.from, `seed ${String(seed)}, arc ${String(i)}`).toBeCloseTo(at === 0 ? from : elementAt(met, at - 1).to, 9); });
+                expect(elementAt(met, met.length - 1).to).toBeCloseTo(to, 9);
+            }
+        }
+    });
+
+    it('ADR-0953: at the ring the pointer finds each ribbon where it leaves and where it arrives, and on an arc its name', () => {
+        for (const seed of seeds) {
+            const placed = flowsOf(anyRing(seed));
+            const { nodes, flows } = placed;
+            const centre = present(placed.centre, 'the middle of the ring');
+            flows.forEach(({ ribbon }, i) => {
+                const { leaves, arrives, radius } = present(ribbon, 'a ribbon');
+                for (const { from, to } of [leaves, arrives]) {
+                    expect(flowAt(placed, ...onCircle(centre, radius - 0.25, (from + to) / 2)), `seed ${String(seed)}, flow ${String(i)}`).toBe(nodes.length + i);
+                }
+            });
+            nodes.forEach((_, i) => { const { x, y } = middleOfFlow(placed, i); expect(flowAt(placed, x, y)).toBe(i); });
+        }
+    });
+
+    it('ADR-0953: the names stand in the chart, clear of the ring and of each other', () => {
+        const wide = densityText('standard');
+        const line = Math.ceil(wide.fontSizePx * 1.4);
+        for (const seed of seeds) {
+            const placed = flowsOf(anyRing(seed));
+            const centre = present(placed.centre, 'the middle of the ring');
+            const outer = present(elementAt(placed.nodes, 0).arc, 'an arc').outer;
+            const boxes = placed.nodes.flatMap(({ texts }, i) => texts.map(({ text, x, y, anchor }) => {
+                const width = wide.textWidthPx(text);
+                return { i, x: x - (anchor === 'end' ? width : anchor === 'middle' ? width / 2 : 0), y: y - line / 2, width, height: line };
+            }));
+            for (const own of boxes) {
+                const near = Math.hypot(Math.max(own.x - centre.x, 0, centre.x - own.x - own.width), Math.max(own.y - centre.y, 0, centre.y - own.y - own.height));
+                expect(near, `seed ${String(seed)}, name ${String(own.i)}`).toBeGreaterThanOrEqual(outer);
+                expect(own.x >= 0 && own.y >= 0 && own.x + own.width <= size.width && own.y + own.height <= size.height).toBe(true);
+                for (const other of boxes.filter(b => b.i > own.i)) {
+                    expect(own.x < other.x + other.width && other.x < own.x + own.width && own.y < other.y + other.height - 1e-6 && other.y < own.y + own.height - 1e-6, `seed ${String(seed)}`).toBe(false);
+                }
+            }
+        }
+    });
+});
+
+describe('a chord diagram', () => {
+    it('ADR-0953: the ribbon under the pointer is read with its share of each of its ends, a loop as the flow it is, and an arc with what goes out and comes in', () => {
+        const definition = lending();
+        const root = mount({ definition });
+        const columns = (): readonly (string | null)[][] => [...root.querySelectorAll('.ex-chart-tooltip-column')].map(c => [...c.children].map(own => own.textContent));
+        pointer(root, 'pointermove', band(definition, 'Aldgate', 'Cornhill'));
+        expect(q(root, '.ex-chart-tooltip-position').textContent).toBe('Aldgate → Cornhill');
+        expect(columns()).toEqual([['Share of what leaves Aldgate (90)', '33.3%'], ['Share of what enters Cornhill (30)', '100%']]);
+        pointer(root, 'pointermove', band(definition, 'Bishopsgate', 'Bishopsgate'));
+        expect(q(root, '.ex-chart-tooltip-position').textContent).toBe('Bishopsgate → Bishopsgate');
+        expect(columns()).toEqual([['Share of what leaves Bishopsgate (60)', '66.7%'], ['Share of what enters Bishopsgate (100)', '40%']]);
+        pointer(root, 'pointermove', arc(definition, 'Aldgate'));
+        expect(q(root, '.ex-chart-tooltip-position').textContent).toBe('Aldgate');
+        expect(columns()).toEqual([['Comes in (1 flow)', '20'], ['Goes out (2 flows)', '90']]);
+        // In the gap between two arcs, and beyond the ring, is nothing.
+        pointer(root, 'pointermove', { x: 2, y: size.height - 2 });
+        expect(root.querySelector('.ex-chart-tooltip')).toBeNull();
+    });
+
+    it('ADR-0953, ADR-0935: a click chooses a ribbon, and one on an arc every ribbon that meets it, a loop once', () => {
+        const definition = lending();
+        const { root, told, clicks } = selectable(definition);
+        click(root, band(definition, 'Bishopsgate', 'Aldgate'));
+        expect(told).toEqual([['ba']]);
+        expect(clicks).toEqual([{ seriesId: 'b', position: 0, row: 'ba' }]);
+        click(root, arc(definition, 'Bishopsgate'));
+        expect(told.at(-1)?.toSorted()).toEqual(['ab', 'ba', 'bb']);
+        expect(clicks).toHaveLength(1);
+    });
+
+    it('ADR-0953, ADR-0930: Right and Left go around the ring from ribbon to ribbon, and Down and Up to the name a ribbon reaches and the one it leaves', () => {
+        const root = mount({ definition: lending() });
+        const reader = q(root, '.ex-chart-reader');
+        const says = (key: string): string => {
+            reader.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+            return elementAt(String(reader.getAttribute('aria-valuetext')).split(':'), 0);
+        };
+        expect(['Home', 'ArrowRight', 'ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowLeft'].map(says)).toEqual([
+            'Aldgate → Cornhill', 'Aldgate → Bishopsgate', 'Bishopsgate', 'Bishopsgate → Aldgate', 'Bishopsgate → Bishopsgate', 'Bishopsgate', 'Aldgate → Bishopsgate',
+        ]);
+    });
+
+    it('ADR-0953: a series taken away in the legend leaves its place on the ring empty', () => {
+        const definition = lending();
+        const root = mount({ definition });
+        const ring = (): string | null => q(root, '.ex-chart-flow-node').getAttribute('d');
+        const [before, series] = [ring(), root.querySelectorAll('g.ex-chart-series').length];
+        q(root, '.ex-chart-legend-entry[data-series="b"]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        expect([ring(), series, root.querySelectorAll('g.ex-chart-series').length]).toEqual([before, 2, 1]);
     });
 });

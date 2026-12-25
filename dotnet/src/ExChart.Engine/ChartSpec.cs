@@ -286,7 +286,7 @@ public static class ChartSpec
         + "a waterfall, its totals marked in a column or added up by the chart), observation (one thing "
         + "measured on two quantities, never joined), profile (one thing measured on several, whose columns take the place of x and y: a line across a scale for each), "
         + "part (a quantity that adds up, with the names of what it is in, which levels take the place of x: a treemap or a sunburst, for which of many parts make up a whole), "
-        + "flow (a quantity that goes from one name to another and adds up, which from and to, or levels, take the place of x: a Sankey diagram, for where a total comes from and where it goes), "
+        + "flow (a quantity that goes from one name to another and adds up, which from and to, or levels, take the place of x: a Sankey diagram, for where a total comes from and where it goes, or a chord diagram, for flows both ways), "
         + "stage (how much of something got as far as each step it goes through, such as requests quoted, traded and settled, a row a step: a funnel or a pyramid, for how many get through and where they are lost) "
         + "or priceRange (open, high, low and close); a level or an observation may carry an interval "
         + "read from lower and upper columns, with its meaning. A limit, a target or an average is one of the referenceLines, "
@@ -374,9 +374,10 @@ public static class ChartSpec
     // How many of the names Flows run between are written beside them (ADR-0951). Its notes say which flows cannot be drawn, and why.
     private static IEnumerable<string> NodesSaid(ChartDefinition definition, PlacedFlows flows, string laidOut)
     {
+        var drawn = flows.As == FlowShape.Chord ? "arc" : "bar";
         var named = flows.Nodes.Count(n => n.Texts.Count > 0);
         if (flows.Nodes.Count > 0)
-            yield return $"{laidOut}{(named == flows.Nodes.Count ? "every name is written beside its bar" : $"{named} of {flows.Nodes.Count} names are written beside their bars")}.";
+            yield return $"{laidOut}{(named == flows.Nodes.Count ? $"every name is written beside its {drawn}" : $"{named} of {flows.Nodes.Count} names are written beside their {drawn}s")}.";
         if (definition.Series.All(s => Flows.Of(s).All(f => f.Value is not null))) yield return "No value is missing.";
     }
 
@@ -540,7 +541,7 @@ public static class ChartSpec
             "heatMap": { "type": "object", "additionalProperties": false, "description": "Reads the chart by colour: each series a row, first at the top, and each value a cell at its x, as P&L by desk and month or a correlation matrix. One series of kind amount or level whose split names the column of the rows. {} runs from low to high in one hue; give centre where the values part at one, as 0 for a P&L or a correlation. pointLabels at all writes the values in the cells.", "properties": { "centre": { "type": "number" }, "title": { "type": "string", "description": "What the colours are; the split series' name where left out." } } },
             "matrix": { "type": "boolean", "description": "true draws profile series as a scatter plot of every two of their columns, and not as lines: for up to some six columns." },
             "parts": { "enum": ["treemap", "sunburst"], "description": "How a part series is drawn: a treemap by default, which has room for hundreds of parts, or a sunburst, whose rings show the levels, for some tens." },
-            "flows": { "enum": ["sankey"], "description": "How a flow series is drawn: a Sankey diagram, which is also what it is without this." },
+            "flows": { "enum": ["sankey", "chord"], "description": "How a flow series is drawn: a Sankey diagram by default, whose names stand in columns from where the flows begin to where they end, so that none may come back; or a chord diagram, whose names stand around a ring, for flows both ways between some three to twenty names, given by from and to, with the column in from as the split too for a colour each." },
             "stages": { "enum": ["funnel", "pyramid"], "description": "How stage series are drawn: a funnel by default, the first stage at the top, or a pyramid, the first at its foot." },
             "surface": { "$ref": "#/$defs/surface" },
             "notes": { "type": "array", "items": { "type": "string" }, "description": "Lines said under the chart, such as the data's source." }
@@ -1364,16 +1365,16 @@ public static class ChartSpec
                 if (key != "values" && axisElement.TryGetProperty(key, out _))
                     throw Refuse($"axis.{key}", $"axis.{key} is not said of a chart of flows, which stand along no axis: the names they run between are read from the rows of series[0].");
             if (_opened.Count > 0) throw NotOpened(0);
-            // How flows are drawn, which the spec says so that one read later is what was asked for: one form today.
-            if (root.TryGetProperty("flows", out _))
-                Choice(root, "flows", "", new Dictionary<string, bool> { ["sankey"] = true }, "how flows between names are drawn");
-            var (read, labels, groups) = FlowsAsked(list[0], "series[0]");
+            // In columns, or around a ring for flows both ways (ADR-0953).
+            var drawnAs = root.TryGetProperty("flows", out _)
+                ? Choice(root, "flows", "", new Dictionary<string, FlowShape> { ["sankey"] = FlowShape.Sankey, ["chord"] = FlowShape.Chord }, "how flows between names are drawn") : FlowShape.Sankey;
+            var (read, labels, groups) = FlowsAsked(list[0], "series[0]", drawnAs);
             var axis = new ChartAxis { Values = values, Labels = labels, Groups = groups };
             var placed = Placed([read]);
             var notes = Notes(root);
             notes.AddRange(_remarks);
             return new ChartSpecReading(title,
-                Defined("series[0]", () => new ChartDefinition(axis, [.. placed.Select(p => p.Series)], notes) { Flows = new FlowDrawing { Title = read.Series.Name } }))
+                Defined("series[0]", () => new ChartDefinition(axis, [.. placed.Select(p => p.Series)], notes) { Flows = new FlowDrawing { As = drawnAs, Title = read.Series.Name } }))
             {
                 Remarks = _remarks,
                 Rows = RowsUnder(placed, null, values),
@@ -1381,7 +1382,7 @@ public static class ChartSpec
         }
 
         // The rows of a series of flows, those of one series between the same two names added up into one flow, with the names they run between.
-        private (SeriesRead Read, List<string> Labels, List<IReadOnlyList<string>> Groups) FlowsAsked(JsonElement s, string path)
+        private (SeriesRead Read, List<string> Labels, List<IReadOnlyList<string>> Groups) FlowsAsked(JsonElement s, string path, FlowShape drawnAs)
         {
             Known(s, path, SeriesKeys);
             foreach (var key in SeriesKeys.Except(FlowSeriesKeys))
@@ -1394,6 +1395,8 @@ public static class ChartSpec
             var handle = String(s, "data", path) ?? throw Missing(path, "data", "the Data Handle of the table its values are read from");
             var table = tables(handle) ?? throw Refuse($"{path}.data", $"{path}.data \"{handle}\" is not known: name a Data Handle a capability returned.");
             var (levels, steps) = FlowSteps(s, path, handle, table);
+            if (drawnAs == FlowShape.Chord && levels is not null)
+                throw Refuse($"{path}.levels", $"{path}.levels is not said of a chord diagram, whose names stand around one ring: a row is one flow, with a column for each of its ends in from and to.");
             var y = Column(s, "y", path, handle, table, required: true)!;
             var asked = Column(s, "split", path, handle, table, required: false);
             var rowKey = Column(s, "key", path, handle, table, required: false);
@@ -1416,8 +1419,8 @@ public static class ChartSpec
                 foreach (var r in rows)
                 {
                     var (one, other) = (NameAt(from, r), NameAt(to, r));
-                    if (levels is null && one == other)
-                        throw Refuse(to.Path, $"{to.Path}: row {r + 1} of \"{handle}\" runs from \"{one}\" to itself, and a flow goes on to another name.");
+                    if (drawnAs == FlowShape.Sankey && levels is null && one == other)
+                        throw Refuse(to.Path, $"{to.Path}: row {r + 1} of \"{handle}\" runs from \"{one}\" to itself, and a flow goes on to another name; \"flows\": \"chord\" draws one that comes back.");
                     var at = (SeriesAt(r), step, NodeAt(step, one), NodeAt(step + 1, other));
                     if (all.TryGetValue(at, out var own)) own.Add(r);
                     else all[at] = [r];

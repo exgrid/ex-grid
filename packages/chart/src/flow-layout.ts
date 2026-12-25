@@ -2,10 +2,12 @@
 // one end to the other. The port of the C# engine's `FlowLayout`, held to it by the shared cases under tests/cases/chart/.
 import { columnNames, graphNotes, graphOf, isFlowing, nodeTotal, type FlowAt, type FlowGraph, type FlowNode, type FlowSide } from './flows';
 import type { Box, ChartMetricsResolved } from './metrics';
-import type { ChartAxis, ChartSeries, ChartValue, FlowDrawing } from './model';
-import { elementAt } from './must';
+import type { ChartAxis, ChartSeries, ChartValue, FlowDrawing, FlowShape } from './model';
+import { elementAt, present } from './must';
 import { greatest, least } from './numbers';
+import { isOnArc, middleOfArc, type PartArc } from './part-layout';
 import { writeWhole } from './parts';
+import { isInRibbon, middleOfRibbon, type FlowRibbon } from './ribbons';
 import { toNumber } from './values';
 import { wholeWords } from './wrapped-text';
 
@@ -37,7 +39,7 @@ export interface FlowStop {
     readonly y: number;
 }
 
-/** A flow as drawn (ADR-0951): a band of one height from its first stop to its last. */
+/** A flow as drawn (ADR-0951): a band of one height from its first stop to its last, or in a chord diagram a ribbon across the ring (ADR-0953). */
 export interface PlacedFlow {
     /** The series it is in. */
     readonly seriesId: string;
@@ -49,13 +51,15 @@ export interface PlacedFlow {
     readonly to: number;
     /** Its value. */
     readonly value: ChartValue;
-    /** How high it is. */
+    /** How high it is, or how wide a ribbon is at both its ends, measured along the ring. */
     readonly height: number;
     /**
-     * Its stops, two for each time it goes from a column to the next: it curves from the first of the two to the second, and runs level from there to the next two,
+     * Its stops, none in a chord diagram: two for each time it goes from a column to the next: it curves from the first of the two to the second, and runs level from there to the next two,
      * past the Nodes of a column it does not stop at.
      */
     readonly stops: readonly FlowStop[];
+    /** Its ribbon in a chord diagram; `null` in a Sankey diagram. */
+    readonly ribbon: FlowRibbon | null;
 }
 
 /** A text of a chart of Flows: a line of a Node's name, what it comes to, or a column's name (ADR-0951). */
@@ -67,7 +71,7 @@ export interface FlowText {
     /** The middle of it down. */
     readonly y: number;
     /** What stands at `x`. */
-    readonly anchor: 'start' | 'end';
+    readonly anchor: 'start' | 'middle' | 'end';
     /** Whether it is a name, and not a value. */
     readonly isName: boolean;
 }
@@ -76,28 +80,34 @@ export interface FlowText {
 export interface PlacedFlowNode {
     /** Its place among the axis' names. */
     readonly node: number;
-    /** The column it stands in, from 0. */
+    /** The column it stands in, from 0; 0 in a chord diagram, which has none. */
     readonly column: number;
     /** What comes into it, those of the hidden series included. */
     readonly comesIn: FlowSide;
     /** What goes out of it. */
     readonly goesOut: FlowSide;
-    /** Where it is drawn. */
-    readonly box: Box;
-    /** Its name, and what it comes to; nothing where there is no room. */
+    /** Its bar in a Sankey diagram; `null` in a chord diagram. */
+    readonly box: Box | null;
+    /** Its arc in a chord diagram; `null` in a Sankey diagram. */
+    readonly arc: PartArc | null;
+    /** Its name, and in a Sankey diagram what it comes to; nothing where there is no room. */
     readonly texts: readonly FlowText[];
 }
 
 /** A chart of Flows, laid out (ADR-0951). */
 export interface PlacedFlows {
+    /** The form. */
+    readonly as: FlowShape;
     /** What the values are. */
     readonly title: string;
-    /** The Nodes a drawn flow meets, column by column from the top. */
+    /** The Nodes a drawn flow meets, column by column from the top, or clockwise around the ring. */
     readonly nodes: readonly PlacedFlowNode[];
     /** The flows drawn, in the order they leave their Nodes. */
     readonly flows: readonly PlacedFlow[];
     /** The columns' names over them, where the axis' groups say them and there is room. */
     readonly heads: readonly FlowText[];
+    /** The middle of the ring, or `null` in a Sankey diagram and where none is drawn. */
+    readonly centre: { readonly x: number; readonly y: number } | null;
 }
 
 /** What Flows are laid out from. */
@@ -148,12 +158,12 @@ interface Bundle {
 
 const sizeOf = ({ flow: { value } }: FlowAt): number => (value === null ? 0 : Math.max(0, toNumber(value)));
 
-/** Lays Flows out. */
-export function layFlows(room: FlowRoom): LaidFlows {
-    const { axis, drawing: { title }, all, visible, box, metrics: { lineHeight: lh, textWidth } } = room;
-    const graph = graphOf(axis, all);
+/** Lays Flows out as a Sankey diagram. */
+export function laySankey(room: FlowRoom): LaidFlows {
+    const { axis, drawing: { as, title }, all, visible, box, metrics: { lineHeight: lh, textWidth } } = room;
+    const graph = graphOf(axis, all, as);
     const notes = [...graphNotes(graph, axis, visible)];
-    const nothing: PlacedFlows = Object.freeze({ title, nodes: Object.freeze([]), flows: Object.freeze([]), heads: Object.freeze([]) });
+    const nothing: PlacedFlows = Object.freeze({ as, title, nodes: Object.freeze([]), flows: Object.freeze([]), heads: Object.freeze([]), centre: null });
     const { columns, bundles } = slotsOf(graph);
     if (bundles.length === 0) {
         return { flows: nothing, notes: graph.flows.length === 0 ? notes : [...notes, 'No flow has a value above zero: there is nothing to draw.'] };
@@ -192,7 +202,7 @@ export function layFlows(room: FlowRoom): LaidFlows {
         const texts = textsBeside(elementAt(axis.labels, node.node), written(node, all), own, { isLeft: column === 0, width: roomBeside(column), height: high + gap, pad, top: top - gap / 2, foot: top + height + gap / 2 }, room.metrics);
         unnamed += texts.length === 0 ? 1 : 0;
         placeOf.set(node.node, nodes.length);
-        nodes.push(Object.freeze({ node: node.node, column, comesIn: node.comesIn, goesOut: node.goesOut, box: own, texts: Object.freeze(texts) }));
+        nodes.push(Object.freeze({ node: node.node, column, comesIn: node.comesIn, goesOut: node.goesOut, box: own, arc: null, texts: Object.freeze(texts) }));
     }
     let thin = 0;
     const flows: PlacedFlow[] = [];
@@ -215,6 +225,7 @@ export function layFlows(room: FlowRoom): LaidFlows {
                 stops: Object.freeze(hops.flatMap(hop => [
                     Object.freeze({ x: xOf(hop.from.column) + width, y: top + hop.from.y + (hop.leaves + at) * scale }), Object.freeze({ x: xOf(hop.to.column), y: top + hop.to.y + (hop.arrives + at) * scale }),
                 ])),
+                ribbon: null,
             }));
         }
     }
@@ -234,7 +245,7 @@ export function layFlows(room: FlowRoom): LaidFlows {
         const without = names.length - heads.length;
         notes.push(`${without === 1 ? '1 column has' : `${String(without)} columns have`} no room for ${without === 1 ? 'its name' : 'their names'}.`);
     }
-    return { flows: Object.freeze({ title, nodes: Object.freeze(nodes), flows: Object.freeze(flows), heads: Object.freeze(heads) }), notes };
+    return { flows: Object.freeze({ as, title, nodes: Object.freeze(nodes), flows: Object.freeze(flows), heads: Object.freeze(heads), centre: null }), notes };
 }
 
 // What a Node comes to as it is written beside it, or nothing where its two sides differ or one has no total.
@@ -398,16 +409,23 @@ function textsBeside(name: string, value: string, box: Box, { isLeft, width, hei
 }
 
 /** The Node or the flow at a place of the plot: a Node by its place among them, and a flow by its own after all of them; −1 where there is none. */
-export function flowAt({ nodes, flows }: PlacedFlows, x: number, y: number): number {
-    const node = nodes.findIndex(({ box }) => x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height);
+export function flowAt({ nodes, flows, centre }: PlacedFlows, x: number, y: number): number {
+    const node = nodes.findIndex(({ box, arc }) => (box !== null ? x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height
+        : isOnArc(present(arc, 'an arc'), x - present(centre, 'the middle of the ring').x, y - present(centre, 'the middle of the ring').y)));
     if (node >= 0) {
         return node;
     }
     // Where bands cross, the thinner one: the other can be pointed at elsewhere.
     let found = -1;
-    flows.forEach((flow, i) => {
+    const isOver = (flow: PlacedFlow): boolean => {
+        if (flow.ribbon !== null) {
+            return isInRibbon(present(centre, 'the middle of the ring'), flow.ribbon, x, y);
+        }
         const upper = upperEdge(flow, x);
-        if (upper !== undefined && y >= upper && y < upper + flow.height && (found < 0 || flow.height < elementAt(flows, found).height)) {
+        return upper !== undefined && y >= upper && y < upper + flow.height;
+    };
+    flows.forEach((flow, i) => {
+        if (isOver(flow) && (found < 0 || flow.height < elementAt(flows, found).height)) {
             found = i;
         }
     });
@@ -441,12 +459,15 @@ function upperEdge({ stops }: PlacedFlow, x: number): number | undefined {
 
 /** The middle of a Node or of a flow, by its place as {@link flowAt} counts them: where a key's reading stands. */
 export function middleOfFlow(placed: PlacedFlows, index: number): { readonly x: number; readonly y: number } {
-    const { nodes, flows } = placed;
+    const { nodes, flows, centre } = placed;
     if (index < nodes.length) {
-        const { box } = elementAt(nodes, index);
-        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        const { box, arc } = elementAt(nodes, index);
+        return box === null ? middleOfArc(present(centre, 'the middle of the ring'), present(arc, 'an arc')) : { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     }
     const flow = elementAt(flows, index - nodes.length);
+    if (flow.ribbon !== null) {
+        return middleOfRibbon(present(centre, 'the middle of the ring'), flow.ribbon);
+    }
     // Half way along its first curve, whose middle stands half way between its ends.
     const [a, b] = [elementAt(flow.stops, 0), elementAt(flow.stops, 1)];
     return { x: (a.x + b.x) / 2, y: (a.y + b.y + flow.height) / 2 };

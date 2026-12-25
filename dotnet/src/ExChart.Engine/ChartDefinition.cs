@@ -51,7 +51,7 @@ public sealed record ChartDefinition
             field = value;
             CheckProfiles(Profiles);
             CheckParts(Parts);
-            CheckFlows(Flows);
+            CheckFlows(_flows);
             CheckStages(Stages);
             foreach (var line in value)
                 if (Engine.ReferenceLines.Refusal(line, Series) is { } refusal)
@@ -84,7 +84,7 @@ public sealed record ChartDefinition
             field = value;
             CheckProfiles(Profiles);
             CheckParts(Parts);
-            CheckFlows(Flows);
+            CheckFlows(_flows);
             CheckStages(Stages);
             foreach (var mark in value)
                 if (Engine.EventMarks.Refusal(mark, Axis, Series) is { } refusal)
@@ -182,17 +182,28 @@ public sealed record ChartDefinition
         }
     }
 
-    /// <summary>What the values of its Flows are (ADR-0951); null for a chart that has none.</summary>
-    /// <exception cref="ChartRefusedException">The chart has no Flows, or they do not run on from column to column.</exception>
+    /// <summary>How its Flows are drawn, and what their values are (ADR-0951, ADR-0953): as a Sankey diagram where null is handed in; null for a chart that has none.</summary>
+    /// <exception cref="ChartRefusedException">
+    /// The chart has no Flows, or they cannot be drawn so. Where one comes back to a name it has left and no form is said, this is thrown when the chart is read and not when it is
+    /// made: an initializer may still say that a chord diagram draws them.
+    /// </exception>
     public FlowDrawing? Flows
     {
-        get;
+        get => _returns is null ? _flows : throw new ChartRefusedException(_returns);
         init
         {
             CheckFlows(value);
-            field = Engine.Flows.Whole(value, Series);
+            _flows = Engine.Flows.Whole(value, Series);
+            _returns = value?.As == FlowShape.Chord ? null : Engine.Flows.ReturnRefusal(Axis, Series);
+            // Names in groups stand in columns, whatever is still said.
+            if (_returns is not null && (value is not null || Axis.Groups.Count > 0))
+                throw new ChartRefusedException(_returns);
         }
     }
+
+    // What `Flows` holds, and why a Sankey diagram cannot draw them where nothing has said a form yet.
+    private readonly FlowDrawing? _flows;
+    private readonly string? _returns;
 
     /// <summary>How its Stages are drawn, and what their values are (ADR-0952): as a funnel where null is handed in; null for a chart that has none.</summary>
     /// <exception cref="ChartRefusedException">The chart has no Stages, or they are not read one after another in one panel.</exception>
@@ -290,7 +301,7 @@ public sealed record ChartDefinition
 
     private void CheckStages(StageDrawing? drawing)
     {
-        if (Engine.Stages.Refusal(drawing, Axis, Series, new(ReferenceLines, EventMarks, AxisBreaks, Round, HeatMap, Profiles, Parts, Flows)) is { } refusal)
+        if (Engine.Stages.Refusal(drawing, Axis, Series, new(ReferenceLines, EventMarks, AxisBreaks, Round, HeatMap, Profiles, Parts, _flows)) is { } refusal)
             throw new ChartRefusedException(refusal);
     }
 
@@ -299,7 +310,7 @@ public sealed record ChartDefinition
     {
         CheckProfiles(Profiles);
         CheckParts(Parts);
-        CheckFlows(Flows);
+        CheckFlows(_flows);
         CheckStages(Stages);
         if (ChartAxis.NavigatorRefusal(Axis.Navigator, Axis.Down, Round) is { } unnarrowed)
             throw new ChartRefusedException(unnarrowed);

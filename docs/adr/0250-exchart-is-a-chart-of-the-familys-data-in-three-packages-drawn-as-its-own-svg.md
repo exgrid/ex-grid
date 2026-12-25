@@ -89,3 +89,5 @@ Consumer computes and may draw as a Heat Map.
 *Note of 2026-12-25, [ADR-0951](./0951-a-flow-runs-from-one-node-to-another-as-wide-as-its-value.md):* flows from one name to another, as a Sankey diagram, joined the first version's kinds. The chart adds up what comes into a name and what goes out of it, exactly, and says where the two differ; it draws no difference as a flow of its own.
 
 *Note of 2026-12-25, [ADR-0952](./0952-a-stage-is-what-got-that-far-a-bar-as-wide-as-its-value-with-its-share-of-the-one-before.md):* how much got as far as each of several steps, as a funnel or as a pyramid, joined the first version's kinds. The chart divides one value by the one before it and by the first; it adds none of them up, since what got to the last step is counted at every one.
+
+*Note of 2026-12-25, [ADR-0953](./0953-a-chord-diagram-draws-flows-both-ways-around-a-ring-of-names.md):* flows both ways, around a ring of names, as a chord diagram, joined them as a second form of the same series. The chart adds up what goes out of a name and what comes in as it does for a Sankey diagram, and nets nothing: two flows of opposite ways stay two.

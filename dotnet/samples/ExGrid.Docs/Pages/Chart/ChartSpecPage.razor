@@ -158,6 +158,11 @@
             one's names. Rows between the same two names are added up, and the answer says how many were, what comes in at the beginning, what arrives at each end, and the largest flow.
         </p>
         <p>
+            Flows that run <strong>both ways</strong>, such as who lends to whom, are drawn around a ring by <code>"flows": "chord"</code> at the top of the spec (ADR-0953), a <a href="exchart/series#chord-diagrams">chord diagram</a>, from a table with a row a flow and its
+            <code>from</code> and <code>to</code>. Name the column in <code>from</code> as the <code>split</code> as well, as the "A chord diagram" button does, and each colour is what one name sends. The names stand in the order the rows first name them, a row may run from a
+            name to itself, and <code>levels</code> are refused. The answer says what goes out of each name and what comes in. A Sankey diagram of flows that come back is refused, and the refusal says that a chord diagram draws them, so a model that began with the one goes on to the other.
+        </p>
+        <p>
             <code>"kind": "stage"</code> (ADR-0952) draws how many got through each step, as a <a href="exchart/series#funnels-and-pyramids">funnel</a>, from a table with a row a step: <code>x</code> names the step and
             <code>y</code> how many got that far. The steps stand in the order the rows first name them, and with a <code>split</code> each of its values is a funnel of its own beside the others, as the "A funnel" button
             shows. <code>"stages": "pyramid"</code> at the top of the spec puts the first step at the foot, and <code>"down": false</code> on the axis runs the steps across the page. Two rows at one step of one series are refused rather than added up. The answer

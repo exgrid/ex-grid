@@ -46,6 +46,7 @@ public static class LatticeTables
         "option-book" => OptionBook.Table,
         "holdings" => BookTree.Table,
         "deals" => MoneyFlows.DealTable,
+        "loans" => BranchLending.Table,
         "quotes" => QuotePipeline.Table,
         "open-interest" => OpenInterest.Table,
         "desk-risk" => DeskRisk.Table,
@@ -478,6 +479,20 @@ public static class LatticeTables
             { "id": "notional", "name": "Notional", "kind": "flow", "data": "deals",
               "levels": [{ "column": "region", "title": "Region" }, { "column": "product", "title": "Product" }, { "column": "desk", "title": "Desk" }],
               "y": "notional", "format": "#,##0" }
+          ]
+        }
+        """;
+
+    /// <summary>What the branches of a bank have lent one another, a row a loan.</summary>
+    public const string ChordSpec = """
+        {
+          "version": 1,
+          "title": "What the branches have lent one another, USD millions",
+          "axis": { "values": "labels" },
+          "flows": "chord",
+          "series": [
+            { "id": "lent", "name": "Lent", "kind": "flow", "data": "loans",
+              "from": "lender", "to": "borrower", "y": "amount", "split": "lender", "format": "#,##0" }
           ]
         }
         """;

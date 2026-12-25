@@ -3286,14 +3286,13 @@
           "width": 760,
           "height": 400
         },
-        "view": {},
-        "at": {
-          "flow": 2
-        },
         "view": {
           "hidden": [
             "spent"
           ]
+        },
+        "at": {
+          "flow": 2
         }
       },
       "expect": [
@@ -4336,7 +4335,7 @@
         ]
       },
       "throws": "chartRefused",
-      "saying": "Flow 1 of 'S' runs from 'A' to itself, and a flow between columns goes on to another."
+      "saying": "Flow 1 of 'S' runs from 'A' to itself, and a flow between columns goes on to another: a chord diagram draws such flows."
     },
     {
       "name": "ADR-0951: a loop, said by the way round it",
@@ -4388,7 +4387,7 @@
         ]
       },
       "throws": "chartRefused",
-      "saying": "The flows run in a loop, A → B → C → A, and so have no first column and no last."
+      "saying": "The flows run in a loop, A → B → C → A, and so have no first column and no last: a chord diagram draws such flows."
     },
     {
       "name": "ADR-0951: a flow back to an earlier column",

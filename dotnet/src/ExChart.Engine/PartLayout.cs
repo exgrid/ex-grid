@@ -385,6 +385,12 @@ internal static class PartLayout
             return (about.X + about.Width / 2, about.Y + about.Height / 2);
         if (part.Arc is not { } arc || parts.Centre is not { } centre)
             throw new InvalidOperationException("A part was drawn with neither a rectangle nor an arc.");
+        return MiddleOf(centre, arc);
+    }
+
+    /// <summary>The middle of an arc of a ring about <paramref name="centre"/>.</summary>
+    public static (double X, double Y) MiddleOf(PartCentre centre, PartArc arc)
+    {
         var (turn, away) = (WholeRing(arc) ? 0 : (arc.From + arc.To) / 2, (arc.Inner + arc.Outer) / 2);
         return (centre.X + away * Math.Sin(2 * Math.PI * turn), centre.Y - away * Math.Cos(2 * Math.PI * turn));
     }

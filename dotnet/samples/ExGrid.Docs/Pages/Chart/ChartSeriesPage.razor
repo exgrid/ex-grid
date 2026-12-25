@@ -14,7 +14,7 @@
             <li><strong>Span</strong>: two values at one position and what lies between them, as a day's low and high, or a desk's risk last year and this. A bar from the lower to the higher, or two circles and a line where the two have names. See <a href="exchart/series#ranges-and-dumbbells">Ranges and dumbbells</a> below.</li>
             <li><strong>Change</strong>: what a position adds to the ones before it, as each step of a P&amp;L explain. A bar from where the last one ended. See <a href="exchart/series#waterfall">Waterfall</a> below.</li>
             <li><strong>Part</strong>: a quantity that adds up with the others to one whole, as a holding's value in a book, in a tree of names. A rectangle or an arc as large as its value. See <a href="exchart/series#treemaps-and-sunbursts">Treemaps and sunbursts</a> below.</li>
-            <li><strong>Flow</strong>: a quantity that adds up and goes from one place to another, as revenue does into costs and profit. A band as wide as its value between two names. See <a href="exchart/series#sankey-diagrams">Sankey diagrams</a> below.</li>
+            <li><strong>Flow</strong>: a quantity that adds up and goes from one place to another, as revenue does into costs and profit. A band as wide as its value between two names. See <a href="exchart/series#sankey-diagrams">Sankey diagrams</a> below, and <a href="exchart/series#chord-diagrams">chord diagrams</a> for flows both ways.</li>
             <li><strong>Stage</strong>: how much of something got as far as its position, as requests that were quoted, traded and settled. A bar in the middle of its lane, as wide as its value. See <a href="exchart/series#funnels-and-pyramids">Funnels and pyramids</a> below.</li>
         </ul>
         <DocsExample Builtin="typeof(SeriesKinds)" Mud="typeof(SeriesKindsMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
@@ -267,9 +267,30 @@
         <p>
             <strong>What does not add up is said.</strong> Where less goes out of a name than comes in, no one total is written beside it, a note counts such names, and the bar reads both.
             A flow without a value, or below zero, is not drawn and is counted; hand in one below zero the other way round. Flows that run in a loop have no first column, and are refused with the way round
-            them: <code>Fund A → Fund B → Fund A</code>. A name that has no room is left out whole, and the note says how many.
+            them: <code>Fund A → Fund B → Fund A</code>. A <a href="exchart/series#chord-diagrams">chord diagram</a> draws those. A name that has no room is left out whole, and the note says how many.
         </p>
         <DocsExample Builtin="typeof(WhereItGoes)" Mud="typeof(WhereItGoesMud)" Files="@(["Examples/Chart/MoneyFlows.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Chord diagrams">
+        <p>
+            Who lends to whom, and how much comes back? Between the branches of a bank, counterparties or currencies, flows run <strong>both ways</strong>, so there is no first column and no last. Say
+            <code>As = FlowShape.Chord</code> in the definition's <code>Flows</code> (<code>as: 'chord'</code> in TypeScript), and the same <code>Flow</code> series are drawn around a ring
+            (ADR-0953): each name an arc as long as all that leaves it and all that comes to it, and each flow a ribbon across.
+        </p>
+        <p>
+            <strong>Two flows of opposite ways are two ribbons</strong>, side by side, each as wide where it meets the ring as its own value. <strong>The arrow says which way</strong> a ribbon runs, so no colour has to:
+            here a series is a lender, and its colour is what that branch has lent. A flow from a name to itself is a loop on its arc, such as a loan between two books of one branch.
+        </p>
+        <p>
+            The names stand clockwise from the top <strong>in the axis' own order</strong>, and hiding a series leaves its place empty, so a name is where it was in the last chart. Order the axis as your readers know the names.
+            One that has no room beside the ring is left out whole, and a note says how many. Beyond some twenty names, a heat map of lender by borrower is easier to read.
+        </p>
+        <p>
+            Point at a ribbon for its value and its share of what leaves the one name and enters the other, and at an arc for all that goes out and all that comes in. A click chooses a ribbon, or everything that meets the arc.
+            <kbd>→</kbd> and <kbd>←</kbd> go from ribbon to ribbon around the ring, <kbd>↑</kbd> and <kbd>↓</kbd> to the name a ribbon leaves and the one it reaches.
+        </p>
+        <DocsExample Builtin="typeof(WhoLendsToWhom)" Mud="typeof(WhoLendsToWhomMud)" Files="@(["Examples/Chart/BranchLending.cs"])" />
     </DocsSection>
 
     <DocsSection Title="Funnels and pyramids">

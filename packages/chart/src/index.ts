@@ -15,7 +15,7 @@
  */
 export type {
     AppearanceKeys, AxisBreak, AxisClock, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxis, ChartAxisOptions, ChartEdge, ChartFlow, ChartPart, ChartPeriod, ChartPeriodChoice, ChartPeriodUnit, ChartPoint, ChartProfile, ChartSeries,
-    ChartSeriesOptions, ChartSpan, ChartUpdate, ChartValue, Distribution, DistributionBox, EventMark, FlowDrawing, ForecastPart, HeatMap, IntervalBound, IntervalStyle, LabelAt, LabelText, MarkerShape, NamedPosition, OutlinePlace, OutlineWidths, PartDrawing, PartShape, PixelSummary,
+    ChartSeriesOptions, ChartSpan, ChartUpdate, ChartValue, Distribution, DistributionBox, EventMark, FlowDrawing, FlowShape, ForecastPart, HeatMap, IntervalBound, IntervalStyle, LabelAt, LabelText, MarkerShape, NamedPosition, OutlinePlace, OutlineWidths, PartDrawing, PartShape, PixelSummary,
     PointColour, PointDetail, PointLabels, PointSize, PriceBar, PriceBoxes, ProfileColumn, ProfileDrawing, ProfileShape, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, SeriesLook, SeriesSampler, SeriesTarget, SpanEnds, StageDrawing, StageShape, StepSide, TargetValue, WalkPart,
 } from './model';
 export type { LeftOut } from './axis-breaks';
@@ -40,6 +40,7 @@ export type {
 } from './scene';
 export type { PlacedGroup } from './axis-groups';
 export { readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfFlow, readingOfMark, readingOfPart, readingOfSlice, readingOfStage } from './reading';
+export type { FlowRibbon, RingStretch } from './ribbons';
 export type { FlowStop, FlowText, PlacedFlow, PlacedFlowNode, PlacedFlows } from './flow-layout';
 export type { FlowSide } from './flows';
 export type { PlacedStage, PlacedStages, StageCorner, StageText } from './stage-layout';

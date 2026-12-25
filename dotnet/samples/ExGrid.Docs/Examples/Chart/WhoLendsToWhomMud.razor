@@ -1,0 +1,15 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+@using ExChart.MudBlazor
+
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <ExChart Definition="_definition" Title="What the branches have lent one another" Width="720" Height="520"
+             Selected="_selected" OnSelectionChanged="s => _selected = s" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+<p class="docs-muted">@BranchLending.Say(_selected)</p>
+
+@code {
+    private readonly ChartDefinition _definition = BranchLending.Chart();
+    private ChartSelection _selected = ChartSelection.None;
+}

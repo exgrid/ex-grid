@@ -9,6 +9,7 @@ import { momentText } from './day-numbers';
 import { belowZeroNotes, writtenOn } from './back-to-back';
 import { edgesOf } from './bin-edges';
 import { barsOf, isBars, isHeld, lackOf, narrowestGap, placesOf, stackAt, stackedAt, standsBeside, stackOf, stacksOf, type BarRole, type DrawnBar, type Stack } from './bars';
+import { layChord } from './chord-layout';
 import type { ChartDefinition } from './definition';
 import { packedSessions, volumePanelOf } from './definition';
 import { boxesIn, placesTaken, Slots } from './price-boxes';
@@ -38,7 +39,7 @@ import {
 import {
     heatCells, heatColumns, heatKey, heatRows, heatScale, heatStep, isParted, type HeatCell, type HeatKey, type HeatRow, type PlacedHeatMap,
 } from './heat-map';
-import { layFlows, type PlacedFlows } from './flow-layout';
+import { laySankey, type PlacedFlows } from './flow-layout';
 import { layParts, type PlacedParts } from './part-layout';
 import { layStages, type PlacedStages } from './stage-layout';
 import { bandsOf, dotAt, layProfiles, plotDotRadius, wholeColour, profileNotes, profilesOf, startOfLine, type PlacedProfiles } from './profiles';
@@ -1472,11 +1473,11 @@ function partScene(definition: ChartDefinition, drawing: Required<PartDrawing>, 
     });
 }
 
-// Flows between Nodes (ADR-0951): the legend, and in what is left of the chart the Nodes in their columns with a band for each flow.
+// Flows between Nodes: the legend, and in what is left of the chart the Nodes in their columns with a band for each flow (ADR-0951), or around a ring (ADR-0953).
 function flowScene(definition: ChartDefinition, drawing: Required<FlowDrawing>, m: ChartMetricsResolved, options: SceneOptions): ChartScene {
     const { view = {} } = options;
     const { visible, lookOf, coloursRepeat, from, to, box, legendOf } = framedPieces(definition, m, options);
-    const { flows, notes: said } = layFlows({ axis: definition.axis, drawing, all: definition.series, visible, box, metrics: m });
+    const { flows, notes: said } = (drawing.as === 'chord' ? layChord : laySankey)({ axis: definition.axis, drawing, all: definition.series, visible, box, metrics: m });
     const none = Object.freeze([]);
     return Object.freeze({
         down: false, rises: false, round: null, circles: none, heatMap: null, profiles: null, parts: null, flows, stages: null,

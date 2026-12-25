@@ -822,7 +822,7 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
     }
     if (flows !== null) {
         return scene.panels.flatMap(({ name, series, legend }) => [
-            ...series.map(piece => ({ key: `series:${piece.id}`, markup: flowsMarkup(piece, flows.flows.filter(flow => flow.seriesId === piece.id)) })),
+            ...series.map(piece => ({ key: `series:${piece.id}`, markup: flowsMarkup(flows, piece, flows.flows.filter(flow => flow.seriesId === piece.id)) })),
             // Over what is chosen of the bands, as every kind's text is.
             { key: `labels:${name}`, markup: flowNodesMarkup(flows) },
             { key: `names:${name}`, markup: flowLabelsMarkup(flows) },

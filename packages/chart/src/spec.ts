@@ -20,7 +20,7 @@ import { priceFormKinds, priceFormOrRefusal, type PriceForm, type PriceFormKind,
 import { indicatorOf, indicatorRecipes, indicatorRefusal, numbersOf, type IndicatorKind, type IndicatorRule } from './indicators';
 import { grouped, roundTrip } from './invariant-text';
 import type {
-    AxisBreak, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxisOptions, ChartEdge, ChartFlow, ChartPart, ChartPeriod, ChartPeriodChoice, ChartPoint, ChartProfile, ChartSeriesOptions, ChartSpan, ChartValue, EventMark, ForecastPart, HeatMap, IntervalBound,
+    AxisBreak, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxisOptions, ChartEdge, ChartFlow, ChartPart, ChartPeriod, ChartPeriodChoice, ChartPoint, ChartProfile, ChartSeriesOptions, ChartSpan, ChartValue, EventMark, FlowShape, ForecastPart, HeatMap, IntervalBound,
     IntervalStyle, LabelAt, LabelText, OutlineWidths, PartShape, PointColour, PointDetail, PointLabels, PriceBar, ProfileColumn, ProfileDrawing, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, SeriesInterval, SeriesKind,
     SeriesTarget, SpanEnds, StageDrawing, StageShape, StepSide,
 } from './model';
@@ -327,8 +327,8 @@ const kinds: ReadonlyMap<string, SeriesKind> = new Map([
     ['flow', 'flow'], ['stage', 'stage'],
 ]);
 const stageShapes: ReadonlyMap<string, StageShape> = new Map([['funnel', 'funnel'], ['pyramid', 'pyramid']]);
-// How flows are drawn, which the spec says so that one read later is what was asked for: one form today.
-const flowShapes: ReadonlyMap<string, 'sankey'> = new Map([['sankey', 'sankey']]);
+// How flows are drawn: in columns, or around a ring for flows both ways (ADR-0953).
+const flowShapes: ReadonlyMap<string, FlowShape> = new Map([['sankey', 'sankey'], ['chord', 'chord']]);
 const partShapes: ReadonlyMap<string, PartShape> = new Map([['treemap', 'treemap'], ['sunburst', 'sunburst']]);
 const axisValueChoices: ReadonlyMap<string, AxisValues> = new Map([['dates', 'dates'], ['numbers', 'numbers'], ['labels', 'labels']]);
 // What a series may say having no row means (ADR-0905); a value that is missing has a row, and stays missing.
@@ -1104,24 +1104,22 @@ class Reader {
         if (this.#opened.length > 0) {
             throw notOpened(this.#opened, 0);
         }
-        if (jsonMember(root, 'flows') !== undefined) {
-            choice(root, 'flows', '', flowShapes, 'how flows between names are drawn');
-        }
-        const { read, labels, groups } = this.#flowsAsked(s, 'series[0]');
+        const as = jsonMember(root, 'flows') === undefined ? 'sankey' : choice(root, 'flows', '', flowShapes, 'how flows between names are drawn');
+        const { read, labels, groups } = this.#flowsAsked(s, 'series[0]', as);
         const axis: ChartAxisOptions = { values, labels, ...(groups === undefined ? {} : { groups }) };
         const placed = placedSeries([read]);
         const notes = notesOf(root);
         const remarks = [...this.#remarks];
         return new ChartSpecReading({
             title,
-            definition: defined('series[0]', () => new ChartDefinition({ axis, series: placed.map(p => p.series), notes: [...notes, ...remarks], flows: { title: read.series.name } })),
+            definition: defined('series[0]', () => new ChartDefinition({ axis, series: placed.map(p => p.series), notes: [...notes, ...remarks], flows: { as, title: read.series.name } })),
             remarks,
             rowsAt: this.#rowsUnder(placed, undefined, values),
         });
     }
 
     // The rows of a series of flows, those of one series between the same two names added up into one flow, with the names they run between.
-    #flowsAsked(s: JsonObject, path: string): { readonly read: SeriesRead; readonly labels: readonly string[]; readonly groups: readonly (readonly string[])[] | undefined } {
+    #flowsAsked(s: JsonObject, path: string, as: FlowShape): { readonly read: SeriesRead; readonly labels: readonly string[]; readonly groups: readonly (readonly string[])[] | undefined } {
         known(s, path, seriesKeys);
         for (const key of seriesKeys.filter(k => !flowSeriesKeys.includes(k) && jsonMember(s, k) !== undefined)) {
             throw refuse(`${path}.${key}`, key === 'x'
@@ -1133,6 +1131,9 @@ class Reader {
         const handle = requiredString(s, 'data', path, 'the Data Handle of the table its values are read from');
         const table = this.#table(handle, `${path}.data`);
         const { levels, steps } = flowSteps(s, path, handle, table);
+        if (as === 'chord' && levels !== undefined) {
+            throw refuse(`${path}.levels`, `${path}.levels is not said of a chord diagram, whose names stand around one ring: a row is one flow, with a column for each of its ends in from and to.`);
+        }
         const y = requiredColumn(s, 'y', path, handle, table);
         const asked = optionalColumn(s, 'split', path, handle, table);
         const key = optionalColumn(s, 'key', path, handle, table);
@@ -1156,8 +1157,8 @@ class Reader {
         for (const [step, [from, to]] of steps.entries()) {
             for (const r of rowsIn(table)) {
                 const [one, other] = [nameAt(from, r), nameAt(to, r)];
-                if (levels === undefined && one === other) {
-                    throw refuse(to.path, `${to.path}: row ${String(r + 1)} of "${handle}" runs from "${one}" to itself, and a flow goes on to another name.`);
+                if (as === 'sankey' && levels === undefined && one === other) {
+                    throw refuse(to.path, `${to.path}: row ${String(r + 1)} of "${handle}" runs from "${one}" to itself, and a flow goes on to another name; "flows": "chord" draws one that comes back.`);
                 }
                 const own = { series: seriesAt(r), from: nodeAt(step, one), to: nodeAt(step + 1, other) };
                 const at = JSON.stringify([own.series, step, own.from, own.to]);

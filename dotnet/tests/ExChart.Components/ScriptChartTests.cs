@@ -756,7 +756,10 @@ public class ScriptChartTests : BunitContext
         Assert.Equal("flow", series.GetProperty("kind").GetString());
         Assert.Equal("""[["Fees","Revenue",60.5,"t1"],["Revenue","Costs",null,null]]""", series.GetProperty("flows").GetRawText());
         Assert.Equal(0, series.GetProperty("x").GetArrayLength());
-        Assert.Equal("""{"title":"USD m"}""", sent.GetProperty("flows").GetRawText());
+        Assert.Equal("""{"as":"sankey","title":"USD m"}""", sent.GetProperty("flows").GetRawText());
+        // ADR-0953: and the form, which says that a loop is meant
+        var ring = new ChartDefinition(ChartAxis.Categories(["A", "B"]), [ChartSeries.Between("f", "Lent", [new("A", "B", 1), new("B", "A", 2)])]) { Flows = new FlowDrawing { As = FlowShape.Chord } };
+        Assert.Equal("""{"as":"chord","title":"Value"}""", Parsed(ChartWire.Definition(ring).Json).GetProperty("flows").GetRawText());
         var line = Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Categories(["x"]), [ChartSeries.Of("a", "A", SeriesKind.Amount, [P(0, 1)])])).Json);
         Assert.Equal(JsonValueKind.Null, line.GetProperty("flows").ValueKind);
         Assert.Equal(JsonValueKind.Null, line.GetProperty("series")[0].GetProperty("flows").ValueKind);

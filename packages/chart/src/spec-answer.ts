@@ -117,9 +117,10 @@ function namesSaid({ nodes, whole }: PlacedParts, metrics: ChartMetrics): readon
 }
 
 // How many of the names Flows run between are written beside them (ADR-0951). Its notes say which flows cannot be drawn, and why.
-function nodesSaid({ series }: ChartDefinition, { nodes }: PlacedFlows, metrics: ChartMetrics): readonly string[] {
+function nodesSaid({ series }: ChartDefinition, { nodes, as }: PlacedFlows, metrics: ChartMetrics): readonly string[] {
     const named = nodes.filter(n => n.texts.length > 0).length;
-    return [...(nodes.length === 0 ? [] : [`${laidOut(metrics)} ${named === nodes.length ? 'every name is written beside its bar' : `${String(named)} of ${String(nodes.length)} names are written beside their bars`}.`]),
+    const drawn = as === 'chord' ? 'arc' : 'bar';
+    return [...(nodes.length === 0 ? [] : [`${laidOut(metrics)} ${named === nodes.length ? `every name is written beside its ${drawn}` : `${String(named)} of ${String(nodes.length)} names are written beside their ${drawn}s`}.`]),
         ...(series.every(s => flowsOf(s).every(f => f.value !== null)) ? ['No value is missing.'] : [])];
 }
 
