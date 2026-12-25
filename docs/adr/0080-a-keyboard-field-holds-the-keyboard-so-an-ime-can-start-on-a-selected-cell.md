@@ -52,6 +52,11 @@ display-only grid has none, and keeps the keyboard on its root, as before.
 - **Read-only where typing opens nothing.** Over a cell that is not Editable, or over a row not in
   hand, the field is `readonly`, so an IME stays off there as it did on the root. Chrome gives a
   read-only field no input context either.
+  *(2026-12-25: a row not in hand is no longer one of the two. Typing on a cell of an Editable column whose row was
+  scrolled away from, or is still being read, now waits for the row
+  ([ADR-0204](./0204-the-page-follows-what-a-move-reveals-and-a-scripted-focus-asks-whether-the-keyboard-is-still-here.md)'s
+  section of that date), and a read-only field would keep an IME from typing at all. The field takes text there, and a
+  composition that ends on a cell whose row answers no opens nothing, as typing does.)*
 - **A composition.** When one starts in the field, the script marks it, and the stylesheet draws it
   as the Cell Editor is drawn, over the Focus cell, with the composition in it. The core is told, and
   reveals the Focus if a scroll had taken it away, as Excel scrolls to the active cell when typing

@@ -230,6 +230,14 @@
             move, and a cell already wholly in view moves nothing. An editor whose row has been scrolled right out of
             the rows on screen is not chased; the keys still reach it.
         </p>
+        <p>
+            <strong>However far the wheel has gone, typing goes into the selected cell.</strong> The grid holds only the
+            rows around what is on screen, so the row of a cell scrolled far away has to be read again, from a server
+            perhaps. Typing there scrolls back to the cell at once, and the editor opens when the row is there. Whatever is
+            typed meanwhile waits and lands in its order: a number and <kbd>Enter</kbd>, typed without a pause, are written
+            into that cell. The same holds for a row still loading after <kbd>Ctrl</kbd> + <kbd>↓</kbd>. If the row cannot
+            be read, nothing is typed, and the grid's live region says so.
+        </p>
     </DocsSection>
 
     <DocsSection Title="Driving the grid from a script">

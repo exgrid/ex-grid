@@ -429,6 +429,10 @@ handlers ([ADR-0004](./0004-cap-the-cells-touched-per-frame.md)'s economy).
   *(2026-12-24: an undo or a redo that takes the Focus to such a row holds what is typed after it until the row
   is there,
   [ADR-0790](./0790-undo-is-any-history-the-consumer-hands-the-grid-and-the-grid-shows-what-a-step-put-back.md) section 8.)*
+  *(2026-12-25: so does typing itself. What is typed on a Focus whose row is not in hand, scrolled away from or still
+  being read, brings the cell into view and waits for the row, in
+  [ADR-0204](./0204-the-page-follows-what-a-move-reveals-and-a-scripted-focus-asks-whether-the-keyboard-is-still-here.md)'s
+  section of that date. It was dropped without a word until then.)*
 - **A change of the Row Sequence Version discards the Focus and Extent too** (ADR-0011 drops
   the whole selection; a change that leaves the visible sequence identical keeps it —
   [ADR-0023](./0023-filter-and-sort-semantics-of-the-reference-implementation.md)).

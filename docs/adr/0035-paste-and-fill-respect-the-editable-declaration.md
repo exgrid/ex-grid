@@ -175,7 +175,10 @@ start typing": the editor opens exactly as a printable key opens it, minus the f
 (ADR-0010). Nothing is written until the editor commits — Escape leaves the cell as it was, which
 is also what Excel does. It is an editor entry and nothing else, so it is judged where every
 editor entry is: on an editable cell whose row is in hand, and not at all on any other cell. It is
-claimed on the same grids as the printable keys.
+claimed on the same grids as the printable keys. *(2026-12-25: an editor entry on a cell of an Editable column whose
+row is not in hand brings the cell into view and is judged once the row is there, by
+[ADR-0204](./0204-the-page-follows-what-a-move-reveals-and-a-scripted-focus-asks-whether-the-keyboard-is-still-here.md)'s
+section of that date.)*
 
 **The order of the fill keys' refusals** *(settled in review, 2026-09-27)* is this ADR's own:
 the declaration first. `EmptySelection` → `TargetNotEditable` → `MultipleRanges` →

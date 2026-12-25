@@ -17,7 +17,7 @@ import { firstCellNotEditable, targetRowsToAsk } from '../clipboard/cell-editabl
 import { defaultCellCap, pasteShape, planCopy, planFill, planPaste, type CopyPlan, type FillPlan, type PastePlan } from '../clipboard/clipboard-rules';
 import { GridClearIntent } from '../clipboard/clear-intent';
 import {
-    actionWithheldRefusalId, columnPlaceholder, commitAlreadyLandedId, commitCancelledId, copyRefusalLabelIds, errorStepMovedId, errorStepNoneId, heldInputLostId, pasteAlreadyLandedId, pasteRefusalLabelIds, pasteUnderWayId, replaceCellChangedId, rowCommandRefusalId,
+    actionWithheldRefusalId, columnPlaceholder, commitAlreadyLandedId, commitCancelledId, copyRefusalLabelIds, errorStepMovedId, errorStepNoneId, heldInputLostId, pasteAlreadyLandedId, pasteRefusalLabelIds, pasteUnderWayId, replaceCellChangedId, rowCommandRefusalId, typingNotTakenId,
     rowPlaceholder,
     shapeMismatchMaySpillLabelId,
 } from '../chrome/refusal-words';
@@ -2722,8 +2722,14 @@ export class GridView<Row> {
     // the state already held as the source was taken is an earlier step's, and is not shown.
     #restoredSeen: GridRestored<Row> | undefined;
     #restoredOwed: GridRestored<Row> | undefined;
-    /** What a step taken by a key waits with, until the row it brought the Focus to is in the Window (ADR-0790). */
+    /** What a step taken by a key (ADR-0790), or typing on a row not in hand (ADR-0204), waits with, until the Focus's row is
+     * in hand. */
     #focusRowAwaited: (() => void) | undefined;
+    // Whether what waits is typing, whose cell the view stays at until it is taken (ADR-0204's section of 2026-12-25).
+    #typingAwaitsRow = false;
+    // Whether typing that waited so was just refused: what was typed behind it goes with it, until another gesture says where
+    // the next key is aimed, or everything held has been taken.
+    #typingRefused = false;
     // A fill key's rows asked of the source, while they are: a newer fill, or the grid destroyed, stops it.
     #fill: AbortController | undefined;
     // The Copied Range (ADR-0170): the copy outlined, and the ledger every grid of the document counts the
@@ -4838,6 +4844,10 @@ export class GridView<Row> {
         // The user scrolled away from a move whose cell is not painted yet: the page no longer follows it
         // (ADR-0204).
         this.#followArmed = undefined;
+        // Typing that waits for its row keeps the view at its cell: a wheel still turning would leave the row unasked for,
+        // and the typing with nowhere to go (ADR-0204's section of 2026-12-25).
+        const focus = this.#held.selection.focus;
+        if (this.#typingAwaitsRow && focus !== undefined) this.#revealTyped(focus);
         // A pointer at rest is over another cell now: the rest is waited for again from the next movement (ADR-0034).
         this.#dropRest();
         // The rows moved under a still pointer: the band would stand on a row the pointer is no longer over. It
@@ -5541,6 +5551,7 @@ export class GridView<Row> {
     #apply(next: Selection): boolean {
         // A gesture's own Selection is what the next key is aimed at.
         this.#droppedAim = undefined;
+        this.#typingRefused = false;
         if (next.equals(this.#held.selection)) return false;
         this.#held = this.#held.with(next);
         return true;
@@ -5647,7 +5658,13 @@ export class GridView<Row> {
     // cannot start before the row is there (ADR-0012), so the step is out until it is, or until nothing brings it any more.
     #stepShown(seen: GridRestored<Row> | undefined): Promise<void> | undefined {
         const { window, totalCount } = this.#state;
-        if (this.#destroyed || this.#restoredSeen === seen || window.length === totalCount) return undefined;
+        return this.#destroyed || this.#restoredSeen === seen || window.length === totalCount ? undefined : this.#focusRowAnswered();
+    }
+
+    // Kept once the Focus's row is in hand, or once nothing brings it any more. One input waits at a time: those after it
+    // are held behind it.
+    #focusRowAnswered(): Promise<void> {
+        if (this.#focusRowAwaited !== undefined) throw new Error('Internal: one input waits for the Focus\'s row at a time.');
         return new Promise(resolve => {
             this.#focusRowAwaited = resolve;
             this.#invalidate();
@@ -5666,12 +5683,11 @@ export class GridView<Row> {
     // the source has neither answered nor said that it is done loading.
     #focusRowComing(): boolean {
         const { focus } = this.#held.selection;
-        const { window, windowStart, loading } = this.#state;
-        if (this.#destroyed || focus === undefined || (focus.row >= windowStart && focus.row < windowStart + window.length)) return false;
+        if (this.#destroyed || focus === undefined || this.#rowInHand(focus) !== undefined) return false;
         if (this.#passOwed || this.#placeholderMode) return true;
         const raised = this.#lastRaised;
         return raised !== undefined && focus.row >= raised.range.start && focus.row < raised.range.start + raised.range.count
-            && (!raised.answered || loading);
+            && (!raised.answered || this.#state.loading);
     }
 
     // What became of a step. One that the source has said more of, by the cells it put back, is said by those.
@@ -6163,9 +6179,15 @@ export class GridView<Row> {
             return;
         }
         const held = this.#rowAt(focus.row);
+        const { actions, template } = resolved;
+        // Where Space writes, it waits for the row as a character does; an action, or a control in a cell, is not
+        // reached for on a row nobody can see.
+        if (actions.length === 0 && template === undefined && this.#typingWaitsFor(focus)) {
+            if (!this.#typingRefused) this.#takeOnceRowHere(focus, () => { this.#engage(); });
+            return;
+        }
         if (held === undefined) return;
         const pressed: PressedRow<Row> = { row: held.row, index: focus.row, sequence: this.#sequence(), source: this.#source };
-        const { actions, template } = resolved;
         const open = this.#rowToggle?.column === resolved.column.name ? this.#rowToggle.isOpen(held.row) : undefined;
         if (open !== undefined) {
             this.#pressToggle(pressed, resolved, !open);
@@ -7202,9 +7224,26 @@ export class GridView<Row> {
         if (this.#editHeard === undefined || at.column < 0 || at.column >= this.#columns.length) return false;
         const column = itemAt(this.#columns, at.column);
         if (!column.editable) return false;
-        const held = this.#placeholderMode && this.#bandOf(at.row) === undefined ? undefined : this.#rowOf(at);
+        const held = this.#rowInHand(at);
         if (held === undefined) return false;
         return column.editableOf === undefined || column.editableOf(held.row);
+    }
+
+    // The row an edit on a cell would be of: none while the rows fly past, but for a Pinned Row's (ADR-0004, ADR-0600).
+    #rowInHand(at: CellPosition): { readonly row: Row } | undefined {
+        return this.#placeholderMode && this.#bandOf(at.row) === undefined ? undefined : this.#rowOf(at);
+    }
+
+    // Whether what is typed on a cell waits for its row (ADR-0204's section of 2026-12-25): its column is Editable, and the
+    // row, scrolled away from or still being read, is not there to ask or to type into.
+    #typingWaitsFor(at: CellPosition): boolean {
+        return this.#editHeard !== undefined && at.column < this.#columns.length && itemAt(this.#columns, at.column).editable
+            && this.#rowInHand(at) === undefined;
+    }
+
+    // Whether typing on a cell opens an edit, now or once its row is there: what the Keyboard Field takes text by.
+    #takesTyping(at: CellPosition): boolean {
+        return (this.#isEditableCell(at) || this.#typingWaitsFor(at)) && this.#typesInto(at);
     }
 
     // Tells the Consumer that an edit was asked for on a cell whose column is Editable and whose row answers no
@@ -7215,7 +7254,7 @@ export class GridView<Row> {
         if (heard === undefined || this.#editHeard === undefined || at.column < 0 || at.column >= this.#columns.length) return;
         const column = itemAt(this.#columns, at.column);
         if (!column.editable || column.editableOf === undefined) return;
-        const held = this.#placeholderMode && this.#bandOf(at.row) === undefined ? undefined : this.#rowOf(at);
+        const held = this.#rowInHand(at);
         if (held === undefined || column.editableOf(held.row)) return;
         heard(at);
     }
@@ -7496,6 +7535,12 @@ export class GridView<Row> {
             selection = selection.click(start, extent);
         }
         const focus = defined(selection.focus, 'the Focus of a Selection that is not empty');
+        if (this.#typingRefused) return true;
+        if (this.#typingWaitsFor(focus) && this.#typesInto(focus)) {
+            this.#apply(selection);
+            this.#takeOnceRowHere(focus, () => { this.#tryOpenEdit(mode, typed); });
+            return true;
+        }
         if (!this.#isEditableCell(focus)) {
             this.#tellEditNotOpened(focus);
             return false;
@@ -7507,13 +7552,62 @@ export class GridView<Row> {
         return true;
     }
 
+    // Typing aimed at the Focus while its row is not in hand (ADR-0204's section of 2026-12-25): a wheel took it out of the
+    // Window, or it is still being read. The cell is brought into view, as an edit opening brings it, which asks for its row,
+    // and `take` is the input's turn once the row is there; the inputs made meanwhile are held behind it, as behind a Pending
+    // Commit, so all of it lands as it would had the row been in hand. What it was aimed at is checked again then: a Selection
+    // dropped since throws it away and is told (ADR-0142), and a row that did not come, or another cell that has the Focus by
+    // now, takes none of it, which is said.
+    #takeOnceRowHere(at: CellPosition, take: () => void): void {
+        // Asked and not answered with the row, the range is asked again: typing is a new gesture, and is told to be made again.
+        if (this.#lastRaised?.answered === true && !this.#state.loading) this.#lastRaised = undefined;
+        const [drops, sequence] = [this.#drops, this.#sequence()];
+        const turn: HeldInput = {
+            kind: 'turn',
+            take: () => {
+                this.#reconcileSelection();
+                if (drops !== this.#drops) {
+                    this.#droppedAim = this.#lastDrop;
+                    this.#discardedAim();
+                    return;
+                }
+                const focus = this.#held.selection.focus;
+                if (focus === undefined || !sameCell(focus, at) || sequence !== this.#sequence() || this.#rowInHand(at) === undefined) {
+                    this.#typingRefused = true;
+                    this.#sayRefusal(this.#labelOf(typingNotTakenId));
+                    return;
+                }
+                take();
+            },
+        };
+        const retaking = this.#retaking;
+        this.#retaking = turn;
+        this.#typingAwaitsRow = true;
+        this.#revealTyped(at);
+        try {
+            this.#pend(this.#focusRowAnswered(), { controller: new AbortController(), edit: undefined, phase: 'work', cancelled: () => undefined }, true, () => {
+                this.#typingAwaitsRow = false;
+                return true;
+            });
+        } finally {
+            this.#retaking = retaking;
+        }
+    }
+
+    // The cell typed on brought whole into the Viewport, and followed by the page (ADR-0204).
+    #revealTyped(at: CellPosition): void {
+        this.#revealOwed = { target: at, extending: undefined, rowStart: false, stepRows: 0, toEdit: true };
+        this.#revealHeaderOwed = undefined;
+        this.#followArmed = { focus: at, target: at };
+    }
+
     // Typing aimed at a Selection the rows or the source took away since it was painted is thrown away, never
     // opened on the first cell of an order the user has not seen; the Consumer hears it once (ADR-0142, decided
     // 2026-10-08). Whether there was such an aim.
     #discardedAim(): boolean {
         const dropped = this.#droppedAim;
         if (dropped === undefined) return false;
-        if (!dropped.told && dropped.focus !== undefined && this.#isEditableCell(dropped.focus)) {
+        if (!dropped.told && dropped.focus !== undefined && (this.#isEditableCell(dropped.focus) || this.#typingWaitsFor(dropped.focus))) {
             dropped.told = true;
             this.#onEditDiscarded?.(dropped.reason);
         }
@@ -7540,11 +7634,7 @@ export class GridView<Row> {
         // is: the page brings it into the window at the nearest edge once it is painted, while the keyboard is still
         // this grid's. A Formula Bar edit is typed where the user already is, and moves nothing.
         const focus = this.#held.selection.focus;
-        if (surface === 'cell' && focus !== undefined && sameCell(focus, at)) {
-            this.#revealOwed = { target: at, extending: undefined, rowStart: false, stepRows: 0, toEdit: true };
-            this.#revealHeaderOwed = undefined;
-            this.#followArmed = { focus, target: at };
-        }
+        if (surface === 'cell' && focus !== undefined && sameCell(focus, at)) this.#revealTyped(at);
         const doc = this.#root.ownerDocument;
         const resolved = itemAt(this.#columns, at.column);
         const { column, editor } = resolved;
@@ -8143,7 +8233,8 @@ export class GridView<Row> {
     // The editor of a Pending Commit, and the field that holds the keyboard, take no input of their own, and the
     // editor says it is busy (ADR-0380 section 3).
     #markPending(out: PendingCommit<Row>, pending: boolean): void {
-        if (out.stilled !== undefined) out.stilled.readOnly = pending;
+        // The Keyboard Field goes back to what its cell takes, which the row that came meanwhile may have settled.
+        if (out.stilled !== undefined) out.stilled.readOnly = pending || (out.stilled === this.#keyField && !this.#keyFieldTakesText());
         const edit = out.edit;
         if (edit === undefined) return;
         const field = this.#editorField(edit);
@@ -8178,6 +8269,7 @@ export class GridView<Row> {
             }
             if (!this.#takeTyped(itemAt(inputs, i))) lost = true;
         }
+        this.#typingRefused = false;
         if (this.#destroyed) return;
         if (lost) this.#sayRefusal(this.#labelOf(heldInputLostId));
         this.#lookSettled();
@@ -17911,8 +18003,15 @@ export class GridView<Row> {
         const style = over === undefined || row === undefined || span === undefined ? box.style : box.style
             + this.#textPlaceStyle(row, itemAt(this.#columns, over.column).column, this.#placement.throughPx(span.topRow, bottomRow(span)), this.#metrics.rowHeightPx);
         this.#write(this.#keyField, 'keyField', 'style', this.#edit === undefined ? `${style}; scroll-margin: ${this.#scrollClearance(over, box.pinned)}` : style);
-        this.#write(this.#keyField, 'keyField', 'readonly', focus !== undefined && !(this.#isEditableCell(focus) && this.#typesInto(focus)) ? '' : undefined);
+        this.#write(this.#keyField, 'keyField', 'readonly', this.#keyFieldTakesText() ? undefined : '');
         return this.#keyFieldLayer;
+    }
+
+    // Whether the Keyboard Field takes text: with a Focus, only where typing opens an edit, so an IME stays off elsewhere. One
+    // composing keeps what it takes until it ends, when its text is judged as typed text is (ADR-0080).
+    #keyFieldTakesText(): boolean {
+        const focus = this.#held.selection.focus;
+        return this.#composing || focus === undefined || this.#takesTyping(focus);
     }
 
     // The widths a cell's text is judged by, made as the grid took its options.
