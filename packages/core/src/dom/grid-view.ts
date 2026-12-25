@@ -100,6 +100,7 @@ import { clamp } from '../viewport/checks';
 import { ViewportBox } from '../viewport/viewport-box';
 import { PageGeometry } from '../viewport/page-geometry';
 import { GroupSpanIndex } from '../viewport/group-spans';
+import { EvenRows, type RowHeights, type RowPlacement } from '../viewport/row-heights';
 import { ViewportGeometry } from '../viewport/viewport-geometry';
 import type { BrowserReports, FontLoadReport, ViewportReport } from './browser-reports';
 import { FontLedger } from './font-ledger';
@@ -2354,6 +2355,8 @@ export class GridView<Row> {
     #heldRows: readonly number[] = [];
     readonly #rowRooms: HTMLElement[] = [];
     // The source's spans as the geometry reads them, for the state they came with.
+    // The heights the geometry was resolved from: other ones keep the row at the top edge where it is (ADR-0870).
+    #geometryHeights: RowHeights | undefined;
     #groupSpans: { readonly state: GridSourceState<Row>; readonly index: GroupSpanIndex } | undefined;
     readonly #stamp: HTMLElement;
     // The stylesheet's notice (ADR-0123), worded through `commandLabel`.
@@ -4729,14 +4732,19 @@ export class GridView<Row> {
             trailingPinnedCount: this.#pinnedRows.trailing,
             // Under a pager nothing is held, as no row is pinned there (ADR-0600 section 9, ADR-0711).
             groupSpans: size === undefined ? this.#groupSpansNow() : undefined,
+            rowHeights: this.#state.rowHeights,
         };
         const geometry = size === undefined ? new ViewportGeometry(rows) : new PageGeometry(firstRow, rows);
+        const top = this.#topRowOwed === undefined ? this.#topKeptUnderHeights(firstRow) : { row: this.#topRowOwed, intoPx: 0 };
         this.#geometry = geometry;
-        const top = this.#topRowOwed;
+        this.#geometryHeights = this.#state.rowHeights;
         this.#topRowOwed = undefined;
-        if (top !== undefined && top >= firstRow && top < firstRow + rows.totalRowCount) {
-            this.#scrollTopPx = geometry.scrollTopAt(geometry.offsetPxOf(top));
-            this.#scrollOwed = true;
+        if (top !== undefined && top.row >= firstRow && top.row < firstRow + rows.totalRowCount) {
+            const offset = Math.min(Math.max(geometry.scrollTopAt(geometry.offsetPxOf(top.row) + Math.min(top.intoPx, geometry.heightPxOf(top.row))), 0), geometry.maxScrollTopPx);
+            if (offset !== this.#scrollTopPx || top.intoPx === 0) {
+                this.#scrollTopPx = offset;
+                this.#scrollOwed = true;
+            }
         }
         // Offsets from a view of other rows may lie past these rows' end. They are kept inside here, as the browser
         // keeps the ones written, from the arithmetic and never read back (ADR-0331, ADR-0021).
@@ -4749,6 +4757,21 @@ export class GridView<Row> {
         this.#resolveColumnGeometry(visibleWidthPx);
         if (clampView) this.#scrollLeftPx = Math.min(Math.max(this.#scrollLeftPx, 0), this.#styles.geometry.maxScrollLeftPx);
         this.#scrollable = this.#styles.geometry.scrollableSliceAt(this.#scrollLeftPx, this.#virtualiseColumns);
+    }
+
+    // The row at the top edge and how far into it the edge is, where the source has named other heights since the last
+    // pass (ADR-0870): rows that grow or shrink above the Viewport move nothing in it, as another row height does not
+    // (ADR-0028). None at the top of the result, where nothing is above.
+    #topKeptUnderHeights(firstRow: number): { readonly row: number; readonly intoPx: number } | undefined {
+        const was = this.#geometry;
+        const now = this.#state.rowHeights;
+        if (was === undefined || now === this.#geometryHeights || this.#scrollTopPx <= 0) return undefined;
+        if (now !== undefined && this.#geometryHeights?.equals(now) === true) return undefined;
+        // Another page is another set of rows, shown from where the turn put it (ADR-0015).
+        if (was instanceof PageGeometry && was.firstRow !== firstRow) return undefined;
+        const offset = was.contentOffsetAt(Math.min(this.#scrollTopPx, was.maxScrollTopPx));
+        const row = was.rowAt(offset);
+        return row === undefined ? undefined : { row, intoPx: offset - was.offsetPxOf(row) };
     }
 
     #groupSpansNow(): GroupSpanIndex | undefined {
@@ -5673,7 +5696,10 @@ export class GridView<Row> {
         // yet (ADR-0040; spine rule 6), as the C# core's does.
         const start = this.#firstVisibleCell();
         // PageUp and PageDown move by the rows fully visible, at least one (ADR-0012): one in a box that holds none.
-        const viewportRows = geometry === undefined ? 1 : Math.max(1, geometry.scrollingRowsShown);
+        const selection = this.#held.selection;
+        const from = action.kind === 'extendByViewport' ? selection.extent : selection.focus;
+        const viewportRows = geometry === undefined || from === undefined ? 1
+            : geometry.pageRowsFrom(from.row, action.direction === 'up' ? 'up' : 'down');
         // The Consumer's edge is asked on the arrows only: Home and End resolve to the same moves and keep ADR-0012's
         // meaning (ADR-0050, item 2).
         const edge = this.#dataEdge !== undefined && key.startsWith('Arrow') ? this.#dataEdge : undefined;
@@ -6059,7 +6085,7 @@ export class GridView<Row> {
         if (geometry === undefined) return undefined;
         const leftPx = this.#cellLeftPx(column);
         const topPx = this.#bandHeightPx + geometry.viewportTopPxOf(row, this.#scrollTopPx);
-        return { leftPx, rightPx: leftPx + this.#styles.geometry.widthPxOf(column), topPx, bottomPx: topPx + this.#metrics.rowHeightPx };
+        return { leftPx, rightPx: leftPx + this.#styles.geometry.widthPxOf(column), topPx, bottomPx: topPx + geometry.heightPxOf(row) };
     }
 
     // The Cell Button a cell carries (ADR-0734), checked as an untyped Consumer may answer it.
@@ -9531,6 +9557,7 @@ export class GridView<Row> {
             rowHeightPx: metrics.rowHeightPx, visibleHeightPx: this.#visibleHeightPx,
             cellLeftPx: inBar ? 0 : this.#cellLeftPx(edit.cell.column),
             cellTopPx: inBar || geometry === undefined ? 0 : geometry.viewportTopPxOf(edit.cell.row, this.#scrollTopPx),
+            cellHeightPx: inBar || geometry === undefined ? metrics.rowHeightPx : geometry.heightPxOf(edit.cell.row),
         });
     }
 
@@ -14058,12 +14085,11 @@ export class GridView<Row> {
         const columns = this.#styles.geometry;
         if (columns.isInLead(point.x, this.#scrollLeftPx)) return undefined;
         const size = this.#metrics.fillHandleSizePx;
-        const rowHeight = this.#metrics.rowHeightPx;
         const readable = this.#readableEdge(visible, geometry);
         const cornerBand = columns.bandOf(handleCell(handle.range, handle.corner).column);
         // Grabbed only where it is painted: the same judgement the layer makes.
-        if (paintedHandle(handle.range, handle.corner, columns, rowHeight, visible, size, cornerBand, readable) === undefined) return undefined;
-        const [x, y] = handleCentrePx(handle.range, handle.corner, columns, rowHeight, visible.start, size, readable);
+        if (paintedHandle(handle.range, handle.corner, columns, geometry.rows, visible, size, cornerBand, readable) === undefined) return undefined;
+        const [x, y] = handleCentrePx(handle.range, handle.corner, columns, geometry.rows, visible.start, size, readable);
         const scrollLeft = readable.leftPx - columns.pinnedWidthPx;
         // The pinned layer stays put as the content pans, and the press is read in the content's coordinates.
         const held = cornerBand !== 'scrollable';
@@ -15016,7 +15042,7 @@ export class GridView<Row> {
             // moves by rows (ADR-0053); the reveal still runs over the stepped offset.
             const stepped = reveal.stepRows === 0
                 ? this.#scrollTopPx
-                : geometry.scrollTopStepped(this.#scrollTopPx, reveal.stepRows * this.#metrics.rowHeightPx);
+                : geometry.scrollTopStepped(this.#scrollTopPx, geometry.rows.spanPx(target.row - reveal.stepRows, target.row));
             top = geometry.scrollTopToReveal(target.row, stepped);
             // A key to the result's first or last row takes the scrolling rows to their start or end with it, where
             // the row it reached is a Pinned Row the reveal does not move for (ADR-0600, section 4).
@@ -15252,7 +15278,7 @@ export class GridView<Row> {
     // readable area's top, or with a band of leading Pinned Rows below the band, whose edge covers a top side as the
     // header's does (ADR-0600).
     #firstOpenRow(visible: RowRange, geometry: ViewportGeometry): number {
-        const band = geometry.leadingBandPx + (this.#heldRows.length * this.#metrics.rowHeightPx);
+        const band = geometry.leadingBandPx + geometry.heldGroupRowsPx(this.#heldRows);
         if (band > 0) {
             const under = geometry.rowAtReadable(band, this.#scrollTopPx);
             return under === undefined ? visible.start : under + 1;
@@ -15266,7 +15292,7 @@ export class GridView<Row> {
         const button = this.#buttonBesideFocus();
         return {
             selection: this.#held.selection, copied: this.#copied, start: visible?.start, count: visible?.count, styles: this.#styles,
-            rowHeightPx: this.#metrics.rowHeightPx, scrollLeftPx: this.#scrollLeftPx, firstOpenRow, underHeader,
+            rowHeightPx: this.#metrics.rowHeightPx, rowHeights: this.#state.rowHeights, scrollLeftPx: this.#scrollLeftPx, firstOpenRow, underHeader,
             handleRange: handle?.range, handleCorner: handle?.corner, handleSizePx: this.#metrics.fillHandleSizePx,
             readableTopPx: readable?.topPx, readableLeftPx: readable?.leftPx, fillOutline: this.#handleOutline ?? this.#touchFill?.outline,
             // The Selection Handle's presentation, and an edit that takes it away (ADR-0700).
@@ -15297,7 +15323,7 @@ export class GridView<Row> {
         const colouring = this.#colouring();
         const hoverRow = this.#hoverRow !== undefined && this.#hoverRow < extentRows ? this.#hoverRow : undefined;
         const copied = this.#copied;
-        return selectionLayers(this.#held.selection, copied === undefined ? [] : copied.rectangles, this.#styles.geometry, this.#metrics.rowHeightPx, painted,
+        return selectionLayers(this.#held.selection, copied === undefined ? [] : copied.rectangles, this.#styles.geometry, this.#placement, painted,
             { firstOpenRow, scrollLeftPx: this.#scrollLeftPx, hasHeader: underHeader },
             { hoverRow, focusRow: this.#highlightFocusRow, focusColumn: this.#highlightFocusColumn, rowCount: extentRows },
             this.#fillPaint(handle, readable), {
@@ -15381,7 +15407,7 @@ export class GridView<Row> {
     #paintBandRowMarks(band: RowBand, held: RowRange): readonly HTMLElement[] {
         const runs = this.#rowHeadingMarks();
         const styles = runs === undefined ? []
-            : runs.rows.flatMap(run => present(rowMark(run, held, this.#metrics.rowHeightPx, this.#styles.geometry.leadWidthPx)));
+            : runs.rows.flatMap(run => present(rowMark(run, held, this.#placement, this.#styles.geometry.leadWidthPx)));
         if (!sameItems(band.paintedRowMarks, styles)) {
             band.paintedRowMarks = styles;
             const doc = this.#root.ownerDocument;
@@ -15398,8 +15424,16 @@ export class GridView<Row> {
 
     // The row at `px` down from the top of a band holding `band`, or none past its rows (ADR-0600).
     #bandRowAt(band: RowRange, px: number): number | undefined {
-        const index = Math.floor(px / this.#metrics.rowHeightPx);
-        return index < 0 || index >= band.count ? undefined : band.start + index;
+        if (px < 0) return undefined;
+        const placement = this.#placement;
+        // A band holds a handful of rows, each at a height that may be its own (ADR-0870).
+        for (let row = band.start; row < band.start + band.count; row++) if (px < placement.spanPx(band.start, row + 1)) return row;
+        return undefined;
+    }
+
+    // How far apart the rows stand (ADR-0870): every one at the grid's row height while no geometry is resolved.
+    get #placement(): RowPlacement {
+        return this.#geometry?.rows ?? new EvenRows(this.#metrics.rowHeightPx);
     }
 
     // The rows a band holds now, or none (ADR-0600).
@@ -15465,22 +15499,28 @@ export class GridView<Row> {
     #placeBands(top: RowRange | undefined, bottom: RowRange | undefined): void {
         const spacer = this.#spacer;
         const viewport = this.#viewport;
-        const rowPx = this.#metrics.rowHeightPx;
+        const placement = this.#placement;
+        const heightOf = (rows: RowRange): number => placement.spanPx(rows.start, rows.start + rows.count);
+        const topPx = top === undefined ? 0 : heightOf(top);
         const topBand = this.#bandTop.element;
         if (top === undefined) {
             topBand.remove();
         } else {
             if (topBand.parentNode !== spacer || topBand.nextSibling !== viewport) spacer.insertBefore(topBand, viewport);
-            this.#write(topBand, 'bandTop', 'style', `top: ${this.#bandHeightPx}px; height: ${top.count * rowPx}px`);
+            this.#write(topBand, 'bandTop', 'style', `top: ${this.#bandHeightPx}px; height: ${topPx}px`);
         }
         // The group rows held stand each in its place under it, and scroll with nothing: which rows they are is the pass's
         // to say, from the offset it paints at (ADR-0711).
         const heldNow = this.#heldBandsNow;
+        let heldPx = 0;
         for (const [place, { element: held }] of heldNow.entries()) {
+            const row = itemAt(this.#heldRows, place);
+            const rowPx = placement.spanPx(row, row + 1);
             const after = place === 0 ? (top === undefined ? undefined : topBand) : itemAt(heldNow, place - 1).element;
             if (held.parentNode !== spacer || (after !== undefined && after.nextSibling !== held)) spacer.insertBefore(held, viewport);
             setAttribute(held, 'class', place === heldNow.length - 1 ? 'ex-pinned-rows ex-group-row-held ex-pinned-rows-top' : 'ex-pinned-rows ex-group-row-held');
-            setAttribute(held, 'style', `top: ${this.#bandHeightPx + (((top?.count ?? 0) + place) * rowPx)}px; height: ${rowPx}px`); // oxlint-disable-line ex-grid/no-stand-in-default -- no top band holds no row
+            setAttribute(held, 'style', `top: ${this.#bandHeightPx + topPx + heldPx}px; height: ${rowPx}px`);
+            heldPx += rowPx;
         }
         for (const band of this.#heldBands.slice(heldNow.length)) band.element.remove();
         const filler = this.#bandFiller;
@@ -15493,9 +15533,9 @@ export class GridView<Row> {
         if (viewport.nextSibling !== filler) viewport.after(filler);
         if (filler.nextSibling !== bottomBand) filler.after(bottomBand);
         const scrollHeightPx = this.#geometry?.scrollHeightPx ?? 0; // oxlint-disable-line ex-grid/no-stand-in-default -- a bottom band stands only with a geometry
-        const between = Math.max(0, scrollHeightPx - (((top?.count ?? 0) + heldNow.length) * rowPx) - (bottom.count * rowPx)); // oxlint-disable-line ex-grid/no-stand-in-default -- no top band holds no row
+        const between = Math.max(0, scrollHeightPx - topPx - heldPx - heightOf(bottom));
         this.#write(filler, 'bandFiller', 'style', `height: ${between}px`);
-        this.#write(bottomBand, 'bandBottom', 'style', `height: ${bottom.count * rowPx}px`);
+        this.#write(bottomBand, 'bandBottom', 'style', `height: ${heightOf(bottom)}px`);
     }
 
     // The Heading Mark over the Row Headings (ADR-0008, 2026-10-13): one rectangle per run of marked rows, cut to
@@ -15506,7 +15546,7 @@ export class GridView<Row> {
         const runs = this.#rowHeadingMarks();
         const visible = this.#visible;
         const styles = runs === undefined || visible === undefined ? []
-            : runs.rows.flatMap(run => present(rowMark(run, visible, this.#metrics.rowHeightPx, this.#styles.geometry.leadWidthPx)));
+            : runs.rows.flatMap(run => present(rowMark(run, visible, this.#placement, this.#styles.geometry.leadWidthPx)));
         if (!sameItems(this.#paintedRowMarks, styles)) {
             this.#paintedRowMarks = styles;
             const doc = this.#root.ownerDocument;
@@ -16542,7 +16582,7 @@ export class GridView<Row> {
         // still spans the readable area and every press on it is read where it was made (ADR-0600).
         const topRows = this.#bandRows(this.#bandTop);
         const bottomRows = this.#bandRows(this.#bandBottom);
-        const rowPx = this.#metrics.rowHeightPx;
+        const placement = this.#placement;
         const sliceEnd = visible === undefined ? 0 : visible.start + visible.count;
         const keptAbove = visible === undefined || topRows === undefined ? 0 : Math.max(0, Math.min(topRows.count, sliceEnd) - visible.start);
         const keptBelow = visible === undefined || bottomRows === undefined ? 0 : Math.max(0, sliceEnd - Math.max(bottomRows.start, visible.start));
@@ -16550,11 +16590,11 @@ export class GridView<Row> {
         // the rows, sticky to its left edge (the Pinned Columns' selection layers, the pinned editor, the held Keyboard
         // Field), would stand below the padding, a band's height lower than the rows they are drawn over. The room
         // below stays the Viewport's, where nothing follows the rows.
-        const room = keptBelow === 0 ? '' : `; padding-bottom: ${keptBelow * rowPx}px`;
+        const room = keptBelow === 0 ? '' : `; padding-bottom: ${placement.spanPx(sliceEnd - keptBelow, sliceEnd)}px`;
         // A hidden header moves where the rows begin too (ADR-0050, item 1).
         this.#write(viewport, 'viewport', 'style', (this.#headerLayout.tierCount === 0 && !this.#hideHeader && !this.#showFilterRow
             ? transform : `top: ${this.#bandHeightPx}px; ${transform}`) + room);
-        this.#write(this.#rows, 'rows', 'style', keptAbove === 0 ? undefined : `margin-top: ${keptAbove * rowPx}px`);
+        this.#write(this.#rows, 'rows', 'style', keptAbove === 0 || visible === undefined ? undefined : `margin-top: ${placement.spanPx(visible.start, visible.start + keptAbove)}px`);
         this.#placeBands(topRows, bottomRows);
         this.#write(viewport, 'viewport', 'data-ex-first-row', visible === undefined ? undefined : String(visible.start));
         this.#write(viewport, 'viewport', 'data-ex-sequence', String(this.#handedVersion()));
@@ -16646,12 +16686,14 @@ export class GridView<Row> {
             // a Pinned Row painted before keeps its paint through one, and one not yet painted waits as the rows do.
             const paintAt = (index: number, into: HTMLElement[], held: boolean): void => {
                 const handed = this.#rowAt(index);
+                const heightPx = placement.spanPx(index, index + 1);
                 if (handed === undefined) {
                     let placeholder = this.#placeholders.get(index);
                     if (placeholder === undefined) {
                         placeholder = this.#placeholderRow(index);
                         repaint.owed = true;
                     }
+                    this.#sizeRow(placeholder, heightPx);
                     nextPlaceholders.set(index, placeholder);
                     into.push(placeholder);
                     headingState(index, into);
@@ -16661,6 +16703,7 @@ export class GridView<Row> {
                 const key: unknown = paintedKey(row, index, rowKey, next);
                 const was = this.#painted.get(key);
                 if (held && this.#placeholderMode && was !== undefined && was.row === row && was.index === index && !was.placeholder) {
+                    this.#sizeRow(was.element, heightPx);
                     next.set(key, was);
                     for (const slot of was.slots) used.add(slot);
                     into.push(was.element);
@@ -16692,6 +16735,9 @@ export class GridView<Row> {
                     && paint.paintsRowsAs(was.paint) && was.appearance === appearance && was.chosen === chosen && was.marked === marked && was.open === open
                     && was.toggleColumn === toggle?.column && was.toggleName === toggleName && was.depth === depth
                     && (was.highlightEnd === undefined || (now !== undefined && now < was.highlightEnd))) {
+                    // A row whose height alone changed is made taller or shorter as it stands: no cell of it paints again
+                    // (ADR-0870, ADR-0003).
+                    this.#sizeRow(was.element, heightPx);
                     if (was.marks === marks && was.current === current) {
                         ended(was.highlightEnd);
                         next.set(key, was);
@@ -16714,6 +16760,7 @@ export class GridView<Row> {
                 const kind = this.#rowKind === undefined ? 'detail' : this.#rowKind(row);
                 const rowPaint: RowPaint<Row> = { key, chosen: chosenHere, marked, open, toggleName, depth, used, slots: [], appearance, kind, heading, headingGap, now, highlightEnd: undefined };
                 const { element, matched } = this.#rowElement(row, index, scrollable, marks, current, rowPaint, stripe);
+                this.#sizeRow(element, heightPx);
                 ended(rowPaint.highlightEnd);
                 repaint.owed = true;
                 // A key met twice in one pass was refused above (`paintedKey`), so each painted row is kept by its own.
@@ -16733,7 +16780,7 @@ export class GridView<Row> {
                     // where they were (ADR-0711).
                     const place = this.#heldRows.indexOf(index);
                     if (place !== -1) {
-                        rows.push(this.#rowRoom(place));
+                        rows.push(this.#rowRoom(place, placement.spanPx(index, index + 1)));
                         continue;
                     }
                     if (index < (topRows?.count ?? 0) || (bottomRows !== undefined && index >= bottomRows.start)) continue; // oxlint-disable-line ex-grid/no-stand-in-default -- no top band holds no row
@@ -16838,14 +16885,27 @@ export class GridView<Row> {
     }
 
     // The room a held group row leaves among the scrolling rows, a row's height of nothing (ADR-0711).
-    #rowRoom(place: number): HTMLElement {
+    #rowRoom(place: number, heightPx: number): HTMLElement {
         for (let at = this.#rowRooms.length; at <= place; at++) {
             const room = this.#root.ownerDocument.createElement('div');
             room.className = 'ex-row-room';
             room.setAttribute('aria-hidden', 'true');
             this.#rowRooms.push(room);
         }
-        return itemAt(this.#rowRooms, place);
+        const room = itemAt(this.#rowRooms, place);
+        this.#sizeRow(room, heightPx);
+        return room;
+    }
+
+    // A row's own height, written on its element where it is not the grid's (ADR-0870): the property itself and not a
+    // Geometry Token, which a grid mounted inside one of the row's cells would inherit. Its first line stands where a row
+    // of the grid's height has it, and in the middle of one shorter than that.
+    #sizeRow(element: HTMLElement, heightPx: number): void {
+        const basePx = this.#metrics.rowHeightPx;
+        const height = heightPx === basePx ? '' : `${String(heightPx)}px`;
+        if (element.style.height === height) return;
+        element.style.height = height;
+        element.style.lineHeight = heightPx < basePx ? height : '';
     }
 
     // The Template cells' content, once the rows stand in the DOM (ADR-0020): a slot no longer painted has its
@@ -16934,7 +16994,7 @@ export class GridView<Row> {
         // Over a Pinned Row the field stands in its band, laid out against the rows the band holds (ADR-0600).
         const band = over === undefined ? undefined : this.#bandOf(over.row);
         this.#keyFieldBand = band;
-        const box = keyFieldBox(over, this.#styles.geometry, this.#metrics.rowHeightPx, band === undefined ? this.#visible : this.#bandRows(band));
+        const box = keyFieldBox(over, this.#styles.geometry, this.#placement, band === undefined ? this.#visible : this.#bandRows(band));
         this.#write(this.#keyFieldLayer, 'keyFieldLayer', 'class', box.pinned ? 'ex-key-field-layer ex-key-field-held' : 'ex-key-field-layer');
         // Its scroll margin is what covers the scroller's box (#scrollClearance): the browser, scrolling the field
         // into view as it takes the keyboard, brings the Focus in clear of the band and the Pinned Columns. Not
@@ -16983,7 +17043,7 @@ export class GridView<Row> {
             // seen nor pressed (ADR-0011's note of 2026-10-07).
             const away = band === undefined && this.#editorAway(edit.cell, visible);
             const at = away ? cellPosition(visible.start, edit.cell.column) : edit.cell;
-            const box = defined(cellBox(at, this.#styles.geometry, this.#metrics.rowHeightPx, visible), 'the box of a cell among the painted rows');
+            const box = defined(cellBox(at, this.#styles.geometry, this.#placement, visible), 'the box of a cell among the painted rows');
             const look = this.#editorLook(edit);
             // The coloured text's mark is the gate's (#gateReferenceTexts), and is kept here.
             const shown = element.classList.contains('ex-reference-text-shown') ? ' ex-reference-text-shown' : '';
@@ -17074,7 +17134,7 @@ export class GridView<Row> {
             else {
                 const columnAt = 'header' in rests ? rests.header : rests.column;
                 this.#placeMessage('ex-message ex-full-text', columnAt, 'header' in rests ? this.#bandHeightPx
-                    : this.#bandHeightPx + geometry.viewportTopPxOf(rests.row, this.#scrollTopPx) + this.#metrics.rowHeightPx,
+                    : this.#belowRowPx(rests.row, geometry),
                     this.#metrics.cellMetrics.estimatePx(whole));
                 this.#sayMessage({ row: 'header' in rests ? -1 : rests.row, column: columnAt }, whole, false, 'normal');
                 if (this.#message.parentNode !== this.#root) this.#scroller.after(this.#message);
@@ -17092,7 +17152,7 @@ export class GridView<Row> {
         const askState = this.#cellPaint.cellState;
         const cellState = askState === undefined ? 'normal' : askState(said.row, itemAt(this.#columns, said.cell.column).column);
         this.#placeMessage(edit !== undefined || cellState === 'error' ? 'ex-message ex-message-error' : 'ex-message', said.cell.column,
-            this.#bandHeightPx + geometry.viewportTopPxOf(said.cell.row, this.#scrollTopPx) + this.#metrics.rowHeightPx);
+            this.#belowRowPx(said.cell.row, geometry));
         this.#sayMessage(said.cell, said.text, edit !== undefined, cellState);
         if (this.#message.parentNode !== this.#root) this.#scroller.after(this.#message);
     }
@@ -17101,6 +17161,14 @@ export class GridView<Row> {
         this.#hearEscape(false);
         this.#messageSlot.hide();
         this.#message.remove();
+    }
+
+    // Where a message about a cell stands: under its row. A row taller than the others may end past the Viewport's bottom
+    // edge, where its message would not be seen, and is held at it (ADR-0870).
+    #belowRowPx(row: number, geometry: ViewportGeometry): number {
+        const heightPx = geometry.heightPxOf(row);
+        const below = this.#bandHeightPx + geometry.viewportTopPxOf(row, this.#scrollTopPx) + heightPx;
+        return heightPx > this.#metrics.rowHeightPx ? Math.min(below, this.#visibleHeightPx) : below;
     }
 
     // The message's box below the column's cell, kept inside the readable width: moved left by what its text may need, where

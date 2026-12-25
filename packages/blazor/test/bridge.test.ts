@@ -376,6 +376,20 @@ describe('rows let go', () => {
         expect(dotnet.calls.filter(call => call.method === 'HoldRow').map(call => call.args)).toEqual([[1, 2], [1, null]]);
     });
 
+    it('ADR-0870: the heights .NET sends once stand under every state that names their version, and one that names others without them is refused', () => {
+        const source = sourceOf(new FakeDotNet());
+        source.take(state(1, [rates], { totalCount: 50, heights: 1, rowHeights: [2, 2, 60, 10, 1, 33.5] }));
+        const heights = source.snapshot().rowHeights;
+        expect(heights?.runs()).toEqual([{ row: 2, count: 2, heightPx: 60 }, { row: 14, count: 1, heightPx: 33.5 }]);
+
+        source.take(state(2, [credit], { totalCount: 50, heights: 1 }));
+        expect(source.snapshot().rowHeights).toBe(heights);
+        expect(() => { source.take(state(3, [credit], { totalCount: 50, heights: 2 })); }).toThrow('row heights 2');
+
+        source.take(state(4, [credit], { totalCount: 50 }));
+        expect(source.snapshot().rowHeights).toBeUndefined();
+    });
+
     it('the spine\'s sixth rule: rows read by columns .NET has since replaced are asked for again', async () => {
         const dotnet = new FakeDotNet();
         const columns = new ColumnSet();

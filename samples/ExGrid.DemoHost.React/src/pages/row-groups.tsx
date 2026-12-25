@@ -2,6 +2,7 @@ import { useCallback, useState, type ReactElement } from 'react';
 import { GridSource, type GridColumn, type GridRowToggled, type RowKind } from '@ex-grid/core';
 import { ExGrid } from '@ex-grid/react';
 import { DemoNav } from '../demo-nav';
+import { useQuery } from '../router';
 
 /** A line of the page: a trade, a group's own line, or a desk's subtotal. */
 interface Line {
@@ -33,10 +34,16 @@ const columns: readonly GridColumn<Line>[] = [
 const sum = (rows: readonly Line[]): number => rows.reduce((total, line) => total + line.notional, 0);
 const kindOf = (line: Line): RowKind => line.kind;
 
-/** Row groups (ADR-0710): the source groups, the grid draws the toggles, and the page answers a press. */
+/** The heights of `?tall`: a desk's row stands higher than a book's, and a subtotal between them (ADR-0870). */
+const tallOf = (line: Line): number | undefined => (line.kind === 'group' ? (line.key.includes('/') ? 36 : 52) : line.kind === 'total' ? 40 : undefined);
+
+/** Row groups (ADR-0710): the source groups, the grid draws the toggles, and the page answers a press. `?tall` gives the
+ * groups' rows heights of their own. */
 export function RowGroupsPage(): ReactElement {
+    const tall = useQuery('tall') !== undefined;
     const [source] = useState(() => GridSource.from<Line>(trades(), {
         rowKey: line => line.key,
+        ...(tall ? { rowHeightOf: tallOf } : {}),
         grouping: {
             by: [deskColumn, bookColumn],
             groupRow: group => ({

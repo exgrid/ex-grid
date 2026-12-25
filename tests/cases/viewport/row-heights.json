@@ -1,0 +1,157 @@
+{
+  "about": "ADR-0870: the vertical arithmetic where the source names heights of their own for some rows: rows of 20px in a 100px Viewport unless a case says otherwise. The Script Core's alone: the C# grid it would mirror was removed (ADR-0370).",
+  "kind": "scriptCalls",
+  "subject": "ViewportGeometry",
+  "defaults": {"rowHeightPx": 20, "viewportHeightPx": 100},
+  "cases": [
+    {
+      "name": "ADR-0870: a row stands under the heights of the rows above it, and the result is as tall as they come to",
+      "create": {"totalRowCount": 100, "rowHeights": {"new": "RowHeights", "via": "of", "with": {"runs": [{"row": 2, "heightPx": 60}, {"row": 5, "count": 2, "heightPx": 30}, {"row": 50, "heightPx": 250}]}}},
+      "expect": [
+        {"get": "contentHeightPx", "is": 2290},
+        {"get": "scrollHeightPx", "is": 2290},
+        {"get": "compression", "is": 1},
+        {"call": "offsetPxOf", "args": [0], "is": 0},
+        {"call": "offsetPxOf", "args": [2], "is": 40},
+        {"call": "offsetPxOf", "args": [3], "is": 100},
+        {"call": "offsetPxOf", "args": [5], "is": 140},
+        {"call": "offsetPxOf", "args": [6], "is": 170},
+        {"call": "offsetPxOf", "args": [7], "is": 200},
+        {"call": "offsetPxOf", "args": [50], "is": 1060},
+        {"call": "offsetPxOf", "args": [51], "is": 1310},
+        {"call": "offsetPxOf", "args": [99], "is": 2270},
+        {"call": "heightPxOf", "args": [1], "is": 20},
+        {"call": "heightPxOf", "args": [2], "is": 60},
+        {"call": "heightPxOf", "args": [6], "is": 30},
+        {"call": "heightPxOf", "args": [50], "is": 250},
+        {"call": "heightPxOf", "args": [99], "is": 20}
+      ]
+    },
+    {
+      "name": "ADR-0870: a pixel belongs to the row that covers it, its first pixel among them and the one past it not",
+      "create": {"totalRowCount": 100, "rowHeights": {"new": "RowHeights", "via": "of", "with": {"runs": [{"row": 2, "heightPx": 60}, {"row": 5, "count": 2, "heightPx": 30}, {"row": 50, "heightPx": 250}]}}},
+      "expect": [
+        {"call": "rowAt", "args": [39.9], "is": 1},
+        {"call": "rowAt", "args": [40], "is": 2},
+        {"call": "rowAt", "args": [99.9], "is": 2},
+        {"call": "rowAt", "args": [100], "is": 3},
+        {"call": "rowAt", "args": [169], "is": 5},
+        {"call": "rowAt", "args": [170], "is": 6},
+        {"call": "rowAt", "args": [1309], "is": 50},
+        {"call": "rowAt", "args": [1310], "is": 51},
+        {"call": "rowAt", "args": [-5], "is": 0},
+        {"call": "rowAt", "args": [99999], "is": 99}
+      ]
+    },
+    {
+      "name": "ADR-0870: the rows painted are those from the top edge to the bottom one, however many that is",
+      "create": {"totalRowCount": 100, "rowHeights": {"new": "RowHeights", "via": "of", "with": {"runs": [{"row": 2, "heightPx": 60}, {"row": 5, "count": 2, "heightPx": 30}, {"row": 50, "heightPx": 250}]}}},
+      "expect": [
+        {"call": "sliceAt", "args": [0], "is": {"start": 0, "count": 4}},
+        {"call": "sliceAt", "args": [50], "is": {"start": 2, "count": 4}},
+        {"call": "sliceAt", "args": [1100], "is": {"start": 50, "count": 1}},
+        {"call": "sliceAt", "args": [2190], "is": {"start": 95, "count": 5}},
+        {"call": "sliceAt", "args": [99999], "is": {"start": 95, "count": 5}}
+      ]
+    },
+    {
+      "name": "ADR-0870 / ADR-0012: a reveal moves as little as shows the whole row, at its own height",
+      "create": {"totalRowCount": 100, "rowHeights": {"new": "RowHeights", "via": "of", "with": {"runs": [{"row": 2, "heightPx": 60}, {"row": 5, "count": 2, "heightPx": 30}, {"row": 50, "heightPx": 250}]}}},
+      "expect": [
+        {"call": "scrollTopToReveal", "args": [2, 0], "is": 0},
+        {"call": "scrollTopToReveal", "args": [3, 0], "is": 20},
+        {"call": "scrollTopToReveal", "args": [6, 0], "is": 100},
+        {"call": "scrollTopToReveal", "args": [2, 90], "is": 40}
+      ]
+    },
+    {
+      "name": "ADR-0870: a row taller than the Viewport is shown from its top, and left where it is while it fills the Viewport",
+      "create": {"totalRowCount": 100, "rowHeights": {"new": "RowHeights", "via": "of", "with": {"runs": [{"row": 2, "heightPx": 60}, {"row": 5, "count": 2, "heightPx": 30}, {"row": 50, "heightPx": 250}]}}},
+      "expect": [
+        {"call": "scrollTopToReveal", "args": [50, 0], "is": 1060},
+        {"call": "scrollTopToReveal", "args": [50, 1060], "is": 1060},
+        {"call": "scrollTopToReveal", "args": [50, 1120], "is": 1120},
+        {"call": "scrollTopToReveal", "args": [50, 1210], "is": 1210},
+        {"call": "scrollTopToReveal", "args": [50, 1250], "is": 1060}
+      ]
+    },
+    {
+      "name": "ADR-0870 / ADR-0012: PageDown and PageUp pass as many rows as stand whole together with the one reached",
+      "create": {"totalRowCount": 100, "rowHeights": {"new": "RowHeights", "via": "of", "with": {"runs": [{"row": 2, "heightPx": 60}, {"row": 5, "count": 2, "heightPx": 30}, {"row": 50, "heightPx": 250}]}}},
+      "expect": [
+        {"call": "pageRowsFrom", "args": [0, "down"], "is": 3},
+        {"call": "pageRowsFrom", "args": [2, "down"], "is": 4},
+        {"call": "pageRowsFrom", "args": [10, "down"], "is": 5},
+        {"call": "pageRowsFrom", "args": [49, "down"], "is": 1},
+        {"call": "pageRowsFrom", "args": [97, "down"], "is": 2},
+        {"call": "pageRowsFrom", "args": [3, "up"], "is": 3},
+        {"call": "pageRowsFrom", "args": [2, "up"], "is": 2},
+        {"call": "pageRowsFrom", "args": [51, "up"], "is": 1},
+        {"call": "pageRowsFrom", "args": [20, "up"], "is": 5},
+        {"call": "pageRowsFrom", "args": [0, "up"], "is": 1}
+      ]
+    },
+    {
+      "name": "ADR-0870: scrolling through a row taller than the Viewport into the next is no fling; passing a Viewport of rows is one",
+      "create": {"totalRowCount": 100, "rowHeights": {"new": "RowHeights", "via": "of", "with": {"runs": [{"row": 2, "heightPx": 60}, {"row": 5, "count": 2, "heightPx": 30}, {"row": 50, "heightPx": 250}]}}},
+      "expect": [
+        {"call": "isFling", "args": [50, 51], "is": false},
+        {"call": "isFling", "args": [49, 50], "is": false},
+        {"call": "isFling", "args": [49, 51], "is": true},
+        {"call": "isFling", "args": [10, 15], "is": false},
+        {"call": "isFling", "args": [10, 16], "is": false},
+        {"call": "isFling", "args": [10, 17], "is": true}
+      ]
+    },
+    {
+      "name": "ADR-0870 / ADR-0600: bands of Pinned Rows are as tall as the rows they hold",
+      "create": {"totalRowCount": 100, "rowHeights": {"new": "RowHeights", "via": "of", "with": {"runs": [{"row": 2, "heightPx": 60}, {"row": 5, "count": 2, "heightPx": 30}, {"row": 50, "heightPx": 250}]}}, "viewportHeightPx": 200, "leadingPinnedCount": 3, "trailingPinnedCount": 1},
+      "expect": [
+        {"get": "leadingBandPx", "is": 100},
+        {"get": "trailingBandPx", "is": 20},
+        {"get": "isPinningSuspended", "is": false},
+        {"call": "viewportTopPxOf", "args": [2, 500], "is": 40},
+        {"call": "viewportTopPxOf", "args": [99, 500], "is": 180},
+        {"call": "rowAtReadable", "args": [45, 500], "is": 2},
+        {"call": "rowAtReadable", "args": [99, 500], "is": 2},
+        {"call": "rowAtReadable", "args": [185, 500], "is": 99},
+        {"call": "scrollTopToReveal", "args": [6, 0], "is": 20},
+        {"call": "scrollTopToReveal", "args": [5, 300], "is": 40}
+      ]
+    },
+    {
+      "name": "ADR-0870 / ADR-0600: Pinned Rows whose heights leave the others less than a row are suspended",
+      "create": {"totalRowCount": 100, "rowHeights": {"new": "RowHeights", "via": "of", "with": {"runs": [{"row": 2, "heightPx": 60}, {"row": 5, "count": 2, "heightPx": 30}, {"row": 50, "heightPx": 250}]}}, "viewportHeightPx": 110, "leadingPinnedCount": 3},
+      "expect": [
+        {"get": "isPinningSuspended", "is": true},
+        {"get": "leadingBandPx", "is": 0}
+      ]
+    },
+    {
+      "name": "ADR-0870: heights that name no row of these leave the arithmetic of rows of one height",
+      "create": {"totalRowCount": 2, "rowHeights": {"new": "RowHeights", "via": "of", "with": {"runs": [{"row": 5, "heightPx": 60}]}}, "rowHeightPx": 20.3},
+      "expect": [
+        {"get": "contentHeightPx", "is": 40.6},
+        {"call": "offsetPxOf", "args": [1], "is": 20.3},
+        {"call": "pageRowsFrom", "args": [0, "down"], "is": 4}
+      ]
+    },
+    {
+      "name": "ADR-0870 / ADR-0053: rows of their own height may come to more than a browser lays out, and are compressed at every scale",
+      "create": {"totalRowCount": 1000000, "rowHeightPx": 20, "rowHeights": {"new": "RowHeights", "via": "of", "with": {"runs": [{"row": 0, "count": 1000000, "heightPx": 48}]}}},
+      "expect": [
+        {"get": "isCompressed", "is": true},
+        {"get": "contentHeightPx", "is": 48000000},
+        {"get": "scrollHeightPx", "is": 33554172},
+        {"call": "sliceAt", "args": [0], "is": {"start": 0, "count": 3}},
+        {"call": "sliceAt", "args": [33554072], "is": {"start": 999997, "count": 3}}
+      ]
+    },
+    {
+      "name": "ADR-0870: past four times what a browser lays out, the heights are refused by name",
+      "create": {"totalRowCount": 1000000, "rowHeights": {"new": "RowHeights", "via": "of", "with": {"runs": [{"row": 0, "count": 1000000, "heightPx": 140}]}}},
+      "throws": "invalidOperation",
+      "saying": "ADR-0870"
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 import { wholeAtLeast } from './checks';
+import type { RowPlacement } from './row-heights';
 import { rowRange, type RowRange } from './row-range';
 import { ViewportGeometry } from './viewport-geometry';
 
@@ -11,13 +12,33 @@ import { ViewportGeometry } from './viewport-geometry';
 export class PageGeometry extends ViewportGeometry {
     /** The position in the whole result of the page's first row. */
     readonly firstRow: number;
+    readonly #placement: RowPlacement;
 
     /** The arithmetic of the page that starts at `firstRow` and holds `totalRowCount` rows, as
-     * {@link ViewportGeometry}'s constructor takes the rest. */
-    constructor(firstRow: number, options: ConstructorParameters<typeof ViewportGeometry>[0]) {
-        super(options);
+     * {@link ViewportGeometry}'s constructor takes the rest. Row heights are named by position in the whole result, as
+     * the source names them (ADR-0870), and the page takes its own of them. */
+    constructor(firstRow: number, options: Omit<ConstructorParameters<typeof ViewportGeometry>[0], 'heightsFrom'>) {
+        super({ ...options, heightsFrom: firstRow });
         wholeAtLeast(firstRow, 0, 'firstRow');
         this.firstRow = firstRow;
+        const local = super.rows;
+        this.#placement = {
+            baseRowHeightPx: local.baseRowHeightPx,
+            spanPx: (from, to) => local.spanPx(from - firstRow, to - firstRow),
+        };
+    }
+
+    override get rows(): RowPlacement {
+        return this.#placement;
+    }
+
+    override heightPxOf(rowIndex: number): number {
+        return super.heightPxOf(this.#local(rowIndex));
+    }
+
+    override pageRowsFrom(rowIndex: number, direction: 'up' | 'down'): number {
+        // The Focus may stand on another page than the one shown: the page's nearer edge is where its rows are counted from.
+        return super.pageRowsFrom(Math.max(0, Math.min(this.#local(rowIndex), this.totalRowCount - 1)), direction);
     }
 
     override sliceAt(scrollTopPx: number): RowRange | undefined {

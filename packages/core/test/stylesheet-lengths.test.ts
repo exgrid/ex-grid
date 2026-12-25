@@ -55,6 +55,7 @@ const visualTokenDefaults = new Map<string, string>([
 /** The bare length literals, each as `selectors | property | literal`, with the reason it is no geometry.
  * `.ex-resize-grip`'s width is not here: it comes from Grid Metrics (UX-1). */
 const bareLengths = new Map<string, string>([
+    ['.ex-hashes | max-height | 1lh', 'the first line of a run of #, clipped where the browser broke it, in a row of any height: the text\'s own line, never a box the arithmetic reads (ADR-0016, ADR-0870)'],
     ['.ex-filled-run | max-height | 1lh', 'the first line of a Filled Text\'s repeated character, clipped where the browser broke it: the text\'s own line, never a box the arithmetic reads (ADR-0830)'],
     ['.ex-cell-button | border-radius | 2px', 'a Cell Button\'s painted corner, inside the box the menu button\'s Geometry Tokens give it (ADR-0734)'],
     ['.ex-cell-button | box-shadow | 1px', 'a Cell Button\'s painted edge, an inset shadow that moves no box (ADR-0734)'],

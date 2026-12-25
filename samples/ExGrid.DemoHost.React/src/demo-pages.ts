@@ -35,6 +35,10 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         description: 'A column a user computes from the others by a formula, added, changed and removed from the column menu; the grid reports it and the page holds it (ADR-0894).',
     },
     {
+        route: 'row-heights', title: 'Row heights', group: 'Rows and data',
+        description: 'Four hundred thousand lines from 12.5 to 300 pixels tall, their heights named by the source and added up by the grid to place the rows, the Selection and the scroll bar (ADR-0870).',
+    },
+    {
         route: 'row-groups', title: 'Row groups', group: 'Rows and data',
         description: 'Rows the source gathers by desk and book, with a subtotal after each desk. The grid draws a row\'s toggle and says what was asked; the page\'s source opens and closes (ADR-0710).',
     },

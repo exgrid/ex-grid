@@ -21,6 +21,7 @@ import { dateIdentity } from '../query/dates';
 import type { GridFilter } from '../query/filter';
 import { applyQuery, queryPositions } from '../query/query-engine';
 import { sortsEqual, type SortSpec } from '../query/sort';
+import { RowHeights } from '../viewport/row-heights';
 import { rowRange, type RowRange } from '../viewport/row-range';
 import type { GridChangeBatch, GridChangeBy, GridChangeOptions } from './change-batch';
 import { ChangeGatherer } from './change-gatherer';
@@ -109,6 +110,13 @@ export interface InMemorySourceOptions<Row> {
     /** Hears each step of `history` that was undone or redone in this source, once the stack has moved, with the rows as
      * they stood and stand: where an application that saves each edit saves its undo (ADR-0790 section 7). */
     readonly onRestored?: (restored: GridRestored<Row>) => void;
+    /**
+     * The height of a row that is not the grid's row height, in CSS pixels, and `undefined` for one that is (ADR-0870).
+     * Asked of every row of the result each time the result changes, the group, subtotal and trailing rows among them, so
+     * the grid knows where each row stands without painting it: answer from the row, and do no measuring here. Heights
+     * kept beside the rows, one the user dragged, say, are asked again by `rowHeightsChanged`.
+     */
+    readonly rowHeightOf?: (row: Row) => number | undefined;
 }
 
 /** The version of a row the result was last computed from, if one was held then. */
@@ -221,6 +229,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
     // group row stands for is: one the grid still paints is known until it is painted again.
     readonly #trailed = new WeakSet<object>();
     readonly #unsaved: UnsavedChanges<Row> | undefined;
+    readonly #rowHeightOf: ((row: Row) => number | undefined) | undefined;
     // The last Find All's matches, kept while the result, the columns and the question stand, so a list scrolled
     // through is walked once (ADR-0470 §2).
     readonly #findAllRowLabel: ((row: Row) => string) | undefined;
@@ -233,7 +242,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
 
     private constructor(rows: readonly Row[], {
         rowKey, clock = systemClock, findAllRowLabel, trailingRows, grouping, tree, trackUnsaved = false,
-        history, restoreRow = restoredProperties, onRestored,
+        history, restoreRow = restoredProperties, onRestored, rowHeightOf,
     }: InMemorySourceOptions<Row>) {
         if (history !== undefined && !(history instanceof GridUndoStack)) {
             throw new TypeError('A source records in a GridUndoStack. A history of your own, a store\'s, is the grid\'s to be given, and the '
@@ -245,6 +254,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         this.#rowKey = rowKey;
         this.#arranging = this.#arrangingOf(grouping, tree);
         this.#trailingRows = trailingRows;
+        this.#rowHeightOf = rowHeightOf;
         this.#findAllRowLabel = findAllRowLabel;
         let window: readonly Row[];
         if (rowKey === undefined) {
@@ -282,6 +292,7 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         this.#state = Object.freeze({
             window: shown,
             ...this.#spansOf(shown),
+            ...this.#heightsOf(shown, undefined),
             windowStart: 0,
             totalCount: shown.length,
             loading: false,
@@ -739,6 +750,20 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
      */
     publishGathered(): void {
         if (this.#live !== undefined) this.#publishNow();
+    }
+
+    /** Asks `rowHeightOf` again for every row of the result (ADR-0870): call it when a height kept beside the rows changed.
+     * The grid keeps the row at its top edge where it is. The rows, their order and the Selection stand. Refused on a
+     * source made without `rowHeightOf`. */
+    rowHeightsChanged(): void {
+        if (this.#rowHeightOf === undefined) {
+            throw new Error('This source was given no rowHeightOf, so no row of it has a height of its own to ask again (ADR-0870).');
+        }
+        const before = this.#state;
+        const heights = this.#heightsOf(before.window, before.rowHeights);
+        if (heights.rowHeights === before.rowHeights) return;
+        this.#state = Object.freeze({ ...before, ...heights });
+        this.#notify();
     }
 
     /** Everything is in hand, so the Pinned Rows are in the Window wherever the Viewport stands, and nothing is
@@ -1523,9 +1548,11 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
             }
             const moved = !same && this.#windowMoved(this.#arranging, before.window, window, stoodFor);
             const shown = painted ? window : before.window;
+            const heights = this.#heightsOf(shown, before.rowHeights);
             this.#state = Object.freeze({
                 window: shown,
                 ...this.#spansOf(shown),
+                ...heights,
                 windowStart: 0,
                 totalCount: window.length,
                 loading: false,
@@ -1541,8 +1568,10 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
         // one, a trailing row asked for again is the row at its place changed, and only their count moves it.
         const trailingMoved = window.length - this.#result.length !== trailed
             || (this.#rowKey !== undefined && !this.#sameKeys(was.slice(was.length - trailed), window.slice(this.#result.length)));
+        const heights = this.#heightsOf(window, this.#state.rowHeights);
         this.#state = Object.freeze({
             window,
+            ...heights,
             windowStart: 0,
             totalCount: window.length,
             loading: false,
@@ -1663,6 +1692,14 @@ export class InMemoryGridSource<Row> implements GridSource<Row> {
     #spansOf(window: readonly Row[]): Pick<GridSourceState<Row>, 'groupSpans'> {
         const spans = this.#arranging?.spans.get(window);
         return spans === undefined ? {} : { groupSpans: spans };
+    }
+
+    // The heights of a Window's rows (ADR-0870), the ones held before where none of them changed.
+    #heightsOf(window: readonly Row[], before: RowHeights | undefined): Pick<GridSourceState<Row>, 'rowHeights'> {
+        const rowHeightOf = this.#rowHeightOf;
+        if (rowHeightOf === undefined) return {};
+        const heights = RowHeights.ofRows(window.length, at => rowHeightOf(itemAt(window, at)));
+        return { rowHeights: before?.equals(heights) === true ? before : heights };
     }
 
     // The Window over `result`: the result, then the rows `trailingRows` puts after it, each checked to be a row of its

@@ -1,0 +1,40 @@
+@using System.Globalization
+
+@* Three thousand positions, where one of 75,000 or more has a row of its own height (ADR-0870). The grid places every row,
+   the selection and the scroll bar by the heights the source answers, and measures none. *@
+<div style="display: flex; gap: 12px; align-items: center; margin-bottom: 12px; font-size: 14px">
+    <label>
+        Height of a large position
+        <select @bind="_largeHeight" @bind:after="_source.RowHeightsChanged">
+            @foreach (var height in Heights)
+            {
+                <option value="@height">@height px</option>
+            }
+        </select>
+    </label>
+</div>
+
+<ExGrid TRow="Position" Source="_source" Columns="_columns" ViewportHeight="360" ViewportWidth="ViewportSize.Stretch" />
+
+@code {
+    private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+    private static readonly double[] Heights = [20, 28, 56, 120];
+
+    // Asked of every row of the result whenever the result changes, and again when RowHeightsChanged says so.
+    private readonly InMemoryGridSource<Position> _source = GridSource.From(Position.Sample(3_000));
+    private double _largeHeight = 56;
+
+    protected override void OnInitialized() => _source.RowHeightOf = p => IsLarge(p) ? _largeHeight : null;
+
+    private static bool IsLarge(Position position) => Math.Abs(position.Quantity) >= 75_000;
+
+    private readonly GridColumn<Position>[] _columns =
+    [
+        new("Id", ColumnType.Number, p => p.Id),
+        new("Desk", ColumnType.Text, p => p.Desk),
+        new("Trader", ColumnType.Text, p => p.Trader),
+        new("Instrument", ColumnType.Text, p => p.Instrument),
+        new("Quantity", ColumnType.Number, p => p.Quantity, format: v => ((int)v).ToString("N0", Invariant)),
+        new("Pnl", ColumnType.Number, p => p.Pnl, header: "P&L", format: v => ((decimal)v).ToString("N2", Invariant)),
+    ];
+}

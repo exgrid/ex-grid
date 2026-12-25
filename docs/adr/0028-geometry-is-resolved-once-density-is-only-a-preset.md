@@ -25,7 +25,7 @@ same value the arithmetic computed from, because both are projections of the sam
 
 | Value | Read by | Today |
 |---|---|---|
-| **RowHeightPx** | everything ([ADR-0013](./0013-fixed-row-height.md)) | a parameter already |
+| **RowHeightPx** | everything ([ADR-0013](./0013-fixed-row-height.md)); since 2026-12-24 the height of every row its source names none for ([ADR-0870](./0870-a-row-may-have-a-height-of-its-own-named-by-the-source-for-the-whole-result.md)) | a parameter already |
 | **HeaderHeightPx** | the vertical arithmetic, the spacer, the sticky header | hard-wired to `RowHeight` — see below |
 | **FontSizePx** | the stylesheet; states the size `DigitWidthPx` is true at | hard-coded `14px` in `ex-grid.css` |
 | **DigitWidthPx** | `####` and Auto width ([ADR-0016](./0016-column-width-and-overflow.md)) | `CellMetrics` parameter |

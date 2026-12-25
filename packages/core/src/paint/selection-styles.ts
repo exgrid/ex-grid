@@ -23,6 +23,7 @@ import type { CellPosition } from '../selection/cell';
 import type { FillHandleCorner } from '../selection/fill-rules';
 import { selectionHandleCell, type SelectionHandleCorner } from '../selection/selection-handle';
 import { bottomRow, rangeCellCount, rangeContains, rightColumn, selectionRange, type SelectionRange } from '../selection/range';
+import type { RowPlacement } from '../viewport/row-heights';
 import type { RowRange } from '../viewport/row-range';
 
 /**
@@ -86,11 +87,11 @@ export function cellRange(cell: CellPosition): SelectionRange {
  * than any outline is wide.
  */
 export function box(
-    range: SelectionRange, focus: CellPosition, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange,
+    range: SelectionRange, focus: CellPosition, columns: ColumnGeometry, placement: RowPlacement, painted: RowRange,
     band: ColumnBand, cover: OutlineCover,
 ): string | undefined {
     if (rangeCellCount(range) === 1 && rangeContains(range, focus)) return undefined;
-    const style = whole(range, columns, rowHeightPx, painted, band, rowHeightPx);
+    const style = whole(range, columns, placement, painted, band, placement.baseRowHeightPx);
     const side = sideOf(range, columns, band);
     if (style === undefined || side === undefined) return undefined;
     return style + outlineSides(range.topRow, side.first, columns, band, cover, true);
@@ -104,7 +105,7 @@ export function box(
  * Focus's row is not among the painted rows.
  */
 export function tint(
-    range: SelectionRange, focus: CellPosition, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange,
+    range: SelectionRange, focus: CellPosition, columns: ColumnGeometry, placement: RowPlacement, painted: RowRange,
     band: ColumnBand,
 ): string | undefined {
     const side = sideOf(range, columns, band);
@@ -112,13 +113,13 @@ export function tint(
     const rows = clip(range, painted);
     if (rows === undefined) return undefined;
     const leftPx = columns.offsetPxOf(side.first);
-    let style = rect(leftPx + columns.heldOriginPx(band), columns.offsetPxOf(side.last + 1) - leftPx, rows, rowHeightPx, painted.start);
+    let style = rect(leftPx + columns.heldOriginPx(band), columns.offsetPxOf(side.last + 1) - leftPx, rows, placement, painted.start);
     if (rangeContains(range, focus) && sideOf(cellRange(focus), columns, band) !== undefined
         && focus.row >= rows.top && focus.row < rows.top + rows.count) {
         const holeLeftPx = columns.offsetPxOf(focus.column) - leftPx;
         const holeRightPx = columns.offsetPxOf(focus.column + 1) - leftPx;
-        const holeTopPx = (focus.row - rows.top) * rowHeightPx;
-        const holeBottomPx = holeTopPx + rowHeightPx;
+        const holeTopPx = placement.spanPx(rows.top, focus.row);
+        const holeBottomPx = holeTopPx + placement.spanPx(focus.row, focus.row + 1);
         // evenodd: the box, then the Focus's cell inside it, is the box less the cell.
         style += `; --ex-range-hole: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${holeLeftPx}px ${holeTopPx}px, `
             + `${holeRightPx}px ${holeTopPx}px, ${holeRightPx}px ${holeBottomPx}px, ${holeLeftPx}px ${holeBottomPx}px, ${holeLeftPx}px ${holeTopPx}px)`;
@@ -145,14 +146,14 @@ export function reaches(range: SelectionRange, columns: ColumnGeometry, painted:
  * every side but a boundary it crosses: zero for what is drawn inside the edge.
  */
 export function whole(
-    range: SelectionRange, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange, band: ColumnBand,
+    range: SelectionRange, columns: ColumnGeometry, placement: RowPlacement, painted: RowRange, band: ColumnBand,
     outsidePx = 0,
 ): string | undefined {
     const rows = clip(range, painted);
     if (sideOf(range, columns, band) === undefined || rows === undefined) return undefined;
     const leftPx = columns.offsetPxOf(range.leftColumn);
     const rightPx = columns.offsetPxOf(rightColumn(range) + 1);
-    const style = rect(leftPx + columns.heldOriginPx(band), rightPx - leftPx, rows, rowHeightPx, painted.start);
+    const style = rect(leftPx + columns.heldOriginPx(band), rightPx - leftPx, rows, placement, painted.start);
     // Cut at each edge of the band the range runs on past, and open by `outsidePx` at the others.
     const [firstOfBand, endOfBand] = extentOf(columns, band);
     const cutLeft = range.leftColumn < firstOfBand;
@@ -167,9 +168,9 @@ export function whole(
 /** A rectangle of the Copied Range as one layer paints it (ADR-0170): whole and clipped to the layer's
  * side, as a selected range is, with covered sides kept inside so the dashes stay visible. */
 export function copied(
-    range: SelectionRange, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange, band: ColumnBand, cover: OutlineCover,
+    range: SelectionRange, columns: ColumnGeometry, placement: RowPlacement, painted: RowRange, band: ColumnBand, cover: OutlineCover,
 ): string | undefined {
-    const style = whole(range, columns, rowHeightPx, painted, band, rowHeightPx);
+    const style = whole(range, columns, placement, painted, band, placement.baseRowHeightPx);
     const side = sideOf(range, columns, band);
     if (style === undefined || side === undefined) return undefined;
     return style + outlineSides(range.topRow, side.first, columns, band, cover, false);
@@ -178,9 +179,9 @@ export function copied(
 /** The Focus as one layer paints it: its cell, cut to the layer's side, with the sides of its outline that
  * stay inside the cell; `undefined` when the layer holds no part of it. */
 export function focusStyle(
-    focus: CellPosition, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange, band: ColumnBand, cover: OutlineCover,
+    focus: CellPosition, columns: ColumnGeometry, placement: RowPlacement, painted: RowRange, band: ColumnBand, cover: OutlineCover,
 ): string | undefined {
-    const style = part(cellRange(focus), columns, rowHeightPx, painted, band);
+    const style = part(cellRange(focus), columns, placement, painted, band);
     if (style === undefined) return undefined;
     return style + outlineSides(focus.row, focus.column, columns, band, cover, true);
 }
@@ -225,7 +226,7 @@ export function gripCursor(kind: ReferenceGripKind): 'move' | 'nwse' | 'nesw' {
  * squares come last, so a corner is a corner's.
  */
 export function referenceGrips(
-    range: SelectionRange, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange, band: ColumnBand,
+    range: SelectionRange, columns: ColumnGeometry, placement: RowPlacement, painted: RowRange, band: ColumnBand,
     gripPx: number, squarePx: number, readableLeftPx: number, named: SelectionRange = range,
 ): readonly ReferenceGripBox[] {
     const side = sideOf(range, columns, band);
@@ -242,12 +243,12 @@ export function referenceGrips(
     const originPx = columns.heldOriginPx(band);
     const leftX = columns.offsetPxOf(range.leftColumn) + originPx;
     const rightX = columns.offsetPxOf(rightColumn(range) + 1) + originPx;
-    const topY = (range.topRow - painted.start) * rowHeightPx;
-    const bottomY = (bottomRow(range) + 1 - painted.start) * rowHeightPx;
+    const topY = placement.spanPx(painted.start, range.topRow);
+    const bottomY = placement.spanPx(painted.start, bottomRow(range) + 1);
     const spanLeft = Math.max(columns.offsetPxOf(side.first) + originPx, readableLeftPx);
     const spanRight = columns.offsetPxOf(side.last + 1) + originPx;
-    const spanTop = (rows.top - painted.start) * rowHeightPx;
-    const spanBottom = spanTop + (rows.count * rowHeightPx);
+    const spanTop = placement.spanPx(painted.start, rows.top);
+    const spanBottom = spanTop + placement.spanPx(rows.top, rows.top + rows.count);
     const half = gripPx / 2;
     const grips: ReferenceGripBox[] = [];
     const strip = (kind: ReferenceGripKind, leftPx: number, topPx: number, widthPx: number, heightPx: number): void => {
@@ -281,14 +282,14 @@ export function referenceGrips(
  * with row 1 scrolled away. Where it lies about the corner is `handleCentrePx`'s.
  */
 export function handle(
-    range: SelectionRange, corner: FillHandleCorner, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange,
+    range: SelectionRange, corner: FillHandleCorner, columns: ColumnGeometry, placement: RowPlacement, painted: RowRange,
     sizePx: number, band: ColumnBand, readable: ReadableEdge,
 ): string | undefined {
     const cell = handleCell(range, corner);
     if (sideOf(cellRange(cell), columns, band) === undefined) return undefined;
     const heldAtTheTop = corner === 'topRight';
     if ((!heldAtTheTop && cell.row < painted.start - 1) || cell.row > painted.start + painted.count) return undefined;
-    const [leftPx, topPx] = handleCentrePx(range, corner, columns, rowHeightPx, painted.start, sizePx, readable);
+    const [leftPx, topPx] = handleCentrePx(range, corner, columns, placement, painted.start, sizePx, readable);
     return `left: ${leftPx - (sizePx / 2)}px; top: ${topPx - (sizePx / 2)}px; width: ${sizePx}px; height: ${sizePx}px`;
 }
 
@@ -314,21 +315,21 @@ export function handleCell(range: SelectionRange, corner: FillHandleCorner): Cel
  * scrollable layer never lies left of the Row Headings' and the pinned block's edge.
  */
 export function handleCentrePx(
-    range: SelectionRange, corner: FillHandleCorner, columns: ColumnGeometry, rowHeightPx: number, firstPaintedRow: number,
+    range: SelectionRange, corner: FillHandleCorner, columns: ColumnGeometry, placement: RowPlacement, firstPaintedRow: number,
     sizePx: number, readable: ReadableEdge,
 ): readonly [number, number] {
     const half = sizePx / 2;
     const [leftEdgePx, rightEdgePx] = heldEdgesPx(range, columns, readable);
     switch (corner) {
         case 'topRight':
-            return [rightEdgePx, Math.max((range.topRow - firstPaintedRow) * rowHeightPx, readable.topPx) + half];
+            return [rightEdgePx, Math.max(placement.spanPx(firstPaintedRow, range.topRow), readable.topPx) + half];
         case 'bottomLeft':
             return [
                 leftEdgePx + half,
-                (bottomRow(range) + 1 - firstPaintedRow) * rowHeightPx,
+                placement.spanPx(firstPaintedRow, bottomRow(range) + 1),
             ];
         case 'bottomRight':
-            return [rightEdgePx, (bottomRow(range) + 1 - firstPaintedRow) * rowHeightPx];
+            return [rightEdgePx, placement.spanPx(firstPaintedRow, bottomRow(range) + 1)];
         default:
             return unreachable(corner);
     }
@@ -343,13 +344,13 @@ export function handleCentrePx(
  * cover none of it. Its box's top-left comes with the style, so a contact on it is read without the layout.
  */
 export function selectionHandle(
-    range: SelectionRange, corner: SelectionHandleCorner, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange,
+    range: SelectionRange, corner: SelectionHandleCorner, columns: ColumnGeometry, placement: RowPlacement, painted: RowRange,
     grabPx: number, dotPx: number, band: ColumnBand, readable: ReadableEdge,
 ): { readonly style: string; readonly leftPx: number; readonly topPx: number } | undefined {
     const cell = selectionHandleCell(range, corner);
     if (sideOf(cellRange(cell), columns, band) === undefined) return undefined;
     if ((!corner.wholeColumns && cell.row < painted.start - 1) || cell.row > painted.start + painted.count) return undefined;
-    const [centreX, centreY] = selectionHandleCentrePx(range, corner, columns, rowHeightPx, painted.start, dotPx, readable);
+    const [centreX, centreY] = selectionHandleCentrePx(range, corner, columns, placement, painted.start, dotPx, readable);
     const leftPx = centreX - (grabPx / 2);
     const topPx = centreY - (grabPx / 2);
     return Object.freeze({
@@ -369,14 +370,14 @@ export function selectionHandle(
  * the style, as the handle's does.
  */
 export function selectionActions(
-    range: SelectionRange, corner: SelectionHandleCorner, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange,
+    range: SelectionRange, corner: SelectionHandleCorner, columns: ColumnGeometry, placement: RowPlacement, painted: RowRange,
     grabPx: number, band: ColumnBand, readable: ReadableEdge,
 ): { readonly style: string; readonly leftPx: number; readonly topPx: number } | undefined {
     if (corner.wholeColumns || corner.wholeRows) return undefined;
     const onLeft = corner.horizontal === 'right';
     const column = onLeft ? range.leftColumn : rightColumn(range);
     if (sideOf(cellRange({ row: range.topRow, column }), columns, band) === undefined) return undefined;
-    const aboveTopPx = ((range.topRow - painted.start) * rowHeightPx) - grabPx;
+    const aboveTopPx = placement.spanPx(painted.start, range.topRow) - grabPx;
     const above = corner.vertical === 'bottom' && aboveTopPx >= readable.topPx;
     const row = above ? range.topRow : bottomRow(range);
     if (row < painted.start - 1 || row > painted.start + painted.count) return undefined;
@@ -384,7 +385,7 @@ export function selectionActions(
     const originPx = columns.heldOriginPx(band);
     const leftPx = onLeft ? Math.max(columns.offsetPxOf(range.leftColumn) + originPx - grabPx, firstLeftPx)
         : columns.offsetPxOf(rightColumn(range) + 1) + originPx;
-    const topPx = above ? aboveTopPx : (bottomRow(range) + 1 - painted.start) * rowHeightPx;
+    const topPx = above ? aboveTopPx : placement.spanPx(painted.start, bottomRow(range) + 1);
     return Object.freeze({
         style: `left: ${String(leftPx)}px; top: ${String(topPx)}px; width: ${String(grabPx)}px; height: ${String(grabPx)}px`,
         leftPx, topPx,
@@ -398,7 +399,7 @@ export function selectionActions(
  * begin (ADR-0857), the button is held inside, over its own cell. In the layer of the cell's column; `undefined` for the other layer and while the cell's row is not painted.
  */
 export function buttonBesideCell(
-    cell: CellPosition, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange, sizePx: number, band: ColumnBand, rightPx: number,
+    cell: CellPosition, columns: ColumnGeometry, placement: RowPlacement, painted: RowRange, sizePx: number, band: ColumnBand, rightPx: number,
 ): string | undefined {
     if (sideOf(cellRange(cell), columns, band) === undefined) return undefined;
     if (cell.row < painted.start || cell.row >= painted.start + painted.count) return undefined;
@@ -406,12 +407,13 @@ export function buttonBesideCell(
     const besidePx = columns.offsetPxOf(cell.column + 1) + originPx;
     const endPx = cell.column === columns.count - 1 || cell.column === columns.firstTrailing - 1 ? besidePx : rightPx;
     const leftPx = Math.max(Math.min(besidePx, endPx - sizePx), columns.offsetPxOf(cell.column) + originPx);
-    return `left: ${String(leftPx)}px; top: ${String(((cell.row - painted.start) * rowHeightPx) + ((rowHeightPx - sizePx) / 2))}px`;
+    const topPx = placement.spanPx(painted.start, cell.row) + ((placement.spanPx(cell.row, cell.row + 1) - sizePx) / 2);
+    return `left: ${String(leftPx)}px; top: ${String(topPx)}px`;
 }
 
 /** The Selection Handle's centre, `[left, top]`, in the coordinates its layer paints in, as `handleCentrePx`'s. */
 export function selectionHandleCentrePx(
-    range: SelectionRange, corner: SelectionHandleCorner, columns: ColumnGeometry, rowHeightPx: number, firstPaintedRow: number,
+    range: SelectionRange, corner: SelectionHandleCorner, columns: ColumnGeometry, placement: RowPlacement, firstPaintedRow: number,
     dotPx: number, readable: ReadableEdge,
 ): readonly [number, number] {
     const half = dotPx / 2;
@@ -420,8 +422,8 @@ export function selectionHandleCentrePx(
     const cornerPx = corner.horizontal === 'left' ? leftCornerPx : rightEdgePx;
     const left = corner.wholeRows ? leftEdgePx + half : cornerPx;
     const top = corner.wholeColumns
-        ? Math.max((range.topRow - firstPaintedRow) * rowHeightPx, readable.topPx) + half
-        : ((corner.vertical === 'top' ? range.topRow : bottomRow(range) + 1) - firstPaintedRow) * rowHeightPx;
+        ? Math.max(placement.spanPx(firstPaintedRow, range.topRow), readable.topPx) + half
+        : placement.spanPx(firstPaintedRow, corner.vertical === 'top' ? range.topRow : bottomRow(range) + 1);
     return [left, top];
 }
 
@@ -458,11 +460,11 @@ function focusAlone(range: SelectionRange, side: Side, focus: CellPosition): boo
 
 /** A rectangle's part in one band, cut at the band's edges, or `undefined` where it has none among the painted
  * rows. */
-export function part(range: SelectionRange, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange, band: ColumnBand): string | undefined {
+export function part(range: SelectionRange, columns: ColumnGeometry, placement: RowPlacement, painted: RowRange, band: ColumnBand): string | undefined {
     const side = sideOf(range, columns, band);
     const rows = clip(range, painted);
     if (side === undefined || rows === undefined) return undefined;
-    return rect(columns.offsetPxOf(side.first) + columns.heldOriginPx(band), columns.offsetPxOf(side.last + 1) - columns.offsetPxOf(side.first), rows, rowHeightPx, painted.start);
+    return rect(columns.offsetPxOf(side.first) + columns.heldOriginPx(band), columns.offsetPxOf(side.last + 1) - columns.offsetPxOf(side.first), rows, placement, painted.start);
 }
 
 // The columns a band holds: its first, and the one past its last.
@@ -490,7 +492,7 @@ function clip(range: SelectionRange, painted: RowRange): ClippedRows | undefined
     return bottom < top ? undefined : { top, count: bottom - top + 1 };
 }
 
-function rect(leftPx: number, widthPx: number, rows: ClippedRows, rowHeightPx: number, firstPaintedRow: number): string {
-    const topPx = (rows.top - firstPaintedRow) * rowHeightPx;
-    return `left: ${leftPx}px; top: ${topPx}px; width: ${widthPx}px; height: ${rows.count * rowHeightPx}px`;
+function rect(leftPx: number, widthPx: number, rows: ClippedRows, placement: RowPlacement, firstPaintedRow: number): string {
+    const topPx = placement.spanPx(firstPaintedRow, rows.top);
+    return `left: ${leftPx}px; top: ${topPx}px; width: ${widthPx}px; height: ${placement.spanPx(rows.top, rows.top + rows.count)}px`;
 }

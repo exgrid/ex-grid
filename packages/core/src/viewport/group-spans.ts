@@ -69,10 +69,10 @@ export class GroupSpanIndex {
         return found.toReversed();
     }
 
-    /** How many group rows a row stands under, from the position `first` on: as many as there can be for a row past the
-     * Window, whose groups the source has not named yet. */
-    countAbove(row: number, first = 0): number {
-        if (row < this.#from || row >= this.#to) return this.levels;
-        return this.over(row).filter(position => position >= first && position < row).length;
+    /** The positions of the group rows a row stands under, from the position `first` on, outermost first; `undefined`
+     * for a row past the Window, whose groups the source has not named yet. */
+    above(row: number, first = 0): readonly number[] | undefined {
+        if (row < this.#from || row >= this.#to) return undefined;
+        return this.over(row).filter(position => position >= first && position < row);
     }
 }

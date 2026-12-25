@@ -6,6 +6,7 @@
 import type { ColumnGeometry } from '../columns/column-geometry';
 import { cellRange, part } from '../paint/selection-styles';
 import type { CellPosition } from '../selection/cell';
+import type { RowPlacement } from '../viewport/row-heights';
 import type { RowRange } from '../viewport/row-range';
 
 /** A box over one cell: its inline style, and whether it rides the pinned layer's sticky anchor. */
@@ -28,10 +29,13 @@ export function opensAnEdit(key: string, ctrl: boolean, alt: boolean, meta: bool
 }
 
 /** The cell's box in the layer its column belongs to: the pinned one over a Pinned Column, the scrollable one
- * otherwise. `undefined` while the cell lies outside the painted rows and the row beyond each end. */
-export function cellBox(at: CellPosition, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange): CellBox | undefined {
-    const style = part(cellRange(at), columns, rowHeightPx, painted, columns.bandOf(at.column));
-    return style === undefined ? undefined : { style, pinned: columns.isHeld(at.column) };
+ * otherwise. Over a row taller than the grid's row height the field's one line stands where the cell's first line does,
+ * the room beneath it padding (ADR-0870). `undefined` while the cell lies outside the painted rows and the row beyond each end. */
+export function cellBox(at: CellPosition, columns: ColumnGeometry, placement: RowPlacement, painted: RowRange): CellBox | undefined {
+    const style = part(cellRange(at), columns, placement, painted, columns.bandOf(at.column));
+    if (style === undefined) return undefined;
+    const beneathPx = placement.spanPx(at.row, at.row + 1) - placement.baseRowHeightPx;
+    return { style: beneathPx > 0 ? `${style}; padding-bottom: ${beneathPx}px` : style, pinned: columns.isHeld(at.column) };
 }
 
 /**
@@ -39,8 +43,8 @@ export function cellBox(at: CellPosition, columns: ColumnGeometry, rowHeightPx: 
  * the Cell Editor's box; and, with that cell not painted, at the painted rows' top-left, held at the
  * Viewport's left edge, until a composition reveals the Focus.
  */
-export function keyFieldBox(at: CellPosition | undefined, columns: ColumnGeometry, rowHeightPx: number, painted: RowRange | undefined): CellBox {
-    const box = at === undefined || painted === undefined ? undefined : cellBox(at, columns, rowHeightPx, painted);
+export function keyFieldBox(at: CellPosition | undefined, columns: ColumnGeometry, placement: RowPlacement, painted: RowRange | undefined): CellBox {
+    const box = at === undefined || painted === undefined ? undefined : cellBox(at, columns, placement, painted);
     return box ?? { style: waitingStyle, pinned: true };
 }
 

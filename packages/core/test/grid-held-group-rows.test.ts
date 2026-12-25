@@ -8,6 +8,7 @@ import type { GridOptions } from '../src/dom/grid-view';
 import type { GridSource as GridSourceShape, GroupSpans } from '../src/source/grid-source';
 import { GridSource } from '../src/source/grid-source';
 import { GroupSpanIndex } from '../src/viewport/group-spans';
+import { RowHeights } from '../src/viewport/row-heights';
 import { ViewportGeometry } from '../src/viewport/viewport-geometry';
 import { mount, painted, q, scrollTo, unmountAll } from './grid-harness';
 
@@ -235,11 +236,18 @@ describe('a group row held under the header', () => {
 
 const index = (spans: GroupSpans<unknown>): GroupSpanIndex => new GroupSpanIndex(spans, 10, 20);
 
+/** The group rows held 300 px into a group of a group whose rows stand at the heights given, 200 px readable. */
+const heldUnder = (outer: number, inner: number): readonly number[] => new ViewportGeometry({
+    rowHeightPx: 20, viewportHeightPx: 200, totalRowCount: 60,
+    groupSpans: new GroupSpanIndex({ levels: 2, spans: [{ position: 0, through: 50 }, { position: 1, through: 40 }] }, 0, 60),
+    rowHeights: RowHeights.of([{ row: 0, heightPx: outer }, { row: 1, heightPx: inner }]),
+}).heldGroupRowsAt(300);
+
 describe('the spans a source hands', () => {
     it('ADR-0711: a row past the Window is taken to stand under as many group rows as there can be', () => {
         const spans = index({ levels: 3, spans: [{ position: 2, through: 30 }, { position: 12, through: 14 }] });
         expect([spans.over(13), spans.over(12), spans.over(15)]).toEqual([[2, 12], [2, 12], [2]]);
-        expect([spans.countAbove(12), spans.countAbove(13), spans.countAbove(20), spans.countAbove(9)]).toEqual([1, 2, 3, 3]);
+        expect([spans.above(12)?.length, spans.above(13)?.length, spans.above(20), spans.above(9)]).toEqual([1, 2, undefined, undefined]);
     });
 
     it('ADR-0711: spans out of order, crossing, or deeper than said are refused by name', () => {
@@ -254,6 +262,10 @@ describe('the spans a source hands', () => {
         expect(geometry.heldGroupRowsAt(100)).toEqual([1]);
         expect([geometry.viewportTopPxOf(1, 100), geometry.rowAtReadable(15, 100), geometry.rowAtReadable(25, 100)]).toEqual([10, 1, 12]);
         expect(geometry.scrollTopToReveal(11, 100)).toBe(90);
+    });
+
+    it('ADR-0870, ADR-0711: group rows of their own heights are held as tall as they are, the outermost first, up to half the room', () => {
+        expect([heldUnder(60, 40), heldUnder(60, 41), heldUnder(101, 20)]).toEqual([[0, 1], [0], []]);
     });
 
     it('ADR-0711, ADR-0053: over a compressed height each row revealed upwards stands clear of the ones held', () => {

@@ -1272,6 +1272,8 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
 
     private string AttachJson(string options) => Json(json =>
     {
+        // A grid attached has been sent no heights, whatever one before it was.
+        _heightsSent = default;
         json.WriteStartObject();
         json.WritePropertyName("options");
         json.WriteRawValue(options);
@@ -1317,6 +1319,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
             WriteBeyond(json, source, window, from, to);
             WritePinned(json, source, window, from, to);
             WriteGroupSpans(json, source, window, from, to);
+            WriteRowHeights(json, source);
             json.WriteNumber("windowStart", to > from ? from : source.WindowStart);
             if (source.TotalCount is { } total)
                 json.WriteNumber("totalCount", total);
@@ -1895,6 +1898,36 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
     }
 
     private string WordsOf(string id) => CommandLabel?.Invoke(id) ?? BuiltInCommandLabels.For(id);
+
+    // The heights the browser was last sent, and the source numbered so that they are of; the version names them to it.
+    private (int Generation, RowHeights? Heights, int Version) _heightsSent;
+    private int _heightsVersion;
+
+    // The heights of the result's rows (ADR-0870). They are the whole result's, so they cross once: a state says which it
+    // was read under by their version, and carries them only where the browser has not been sent those.
+    private void WriteRowHeights(Utf8JsonWriter json, IGridSource<TRow> source)
+    {
+        if ((source as IRowHeightsSource)?.RowHeights is not { } heights)
+            return;
+        if (_heightsSent.Generation == _generation && ReferenceEquals(_heightsSent.Heights, heights))
+        {
+            json.WriteNumber("heights", _heightsSent.Version);
+            return;
+        }
+        _heightsSent = (_generation, heights, ++_heightsVersion);
+        json.WriteNumber("heights", _heightsVersion);
+        json.WriteStartArray("rowHeights");
+        // Three numbers a run: the rows between it and the one before, its rows, and their height.
+        var end = 0;
+        foreach (var run in heights.Runs())
+        {
+            json.WriteNumberValue(run.Row - end);
+            json.WriteNumberValue(run.Count);
+            json.WriteNumberValue(run.HeightPx);
+            end = run.Row + run.Count;
+        }
+        json.WriteEndArray();
+    }
 
     // What the grid tells its source is the Consumer's code running: what it throws fails the component as a
     // handler of Blazor's own does, so the error UI or an error boundary says so, rather than a promise the

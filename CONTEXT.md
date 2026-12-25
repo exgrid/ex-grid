@@ -1406,6 +1406,21 @@ back where virtualisation found it
 ([ADR-0857](./docs/adr/0857-the-last-columns-can-be-pinned-at-the-viewports-right-edge.md)).
 _Avoid_: frozen, sticky, locked (those name the mechanism or Excel's wording, not the state)
 
+**Row Height**:
+How tall a row stands, in CSS pixels. Every row stands at the grid's, one number the Consumer sets or the
+**Density** gives, but for those the source names a height of their own for. It is declared and never
+measured from what a row holds
+([ADR-0013](./docs/adr/0013-fixed-row-height.md),
+[ADR-0870](./docs/adr/0870-a-row-may-have-a-height-of-its-own-named-by-the-source-for-the-whole-result.md)).
+_Avoid_: line height (a line of text's), auto height, dynamic height
+
+**Row Heights**:
+What a Grid Source names of the rows that are not at the grid's **Row Height**: the whole result's, by
+position, the rows outside the Window among them, because where a row stands is the sum of every height
+above it. Immutable: the same object says that none changed
+([ADR-0870](./docs/adr/0870-a-row-may-have-a-height-of-its-own-named-by-the-source-for-the-whole-result.md)).
+_Avoid_: height map, size cache, offsets (the sums the grid makes of them)
+
 **Pinned Row**:
 One of the result's first rows held under the header, or one of its last rows held against the Viewport's
 bottom edge, while the rows between them scroll. It is **a row of the result at its position**, in index
