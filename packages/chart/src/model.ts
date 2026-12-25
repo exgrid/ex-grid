@@ -455,6 +455,21 @@ export interface ReferenceLine {
     readonly method?: string;
 }
 
+/**
+ * A stretch a vertical axis leaves out, so that values far from the others leave those readable (ADR-0945). With no ends of its own, the chart leaves out the widest one
+ * nothing it shows stands in, and none where that would not at least double the height of the rest.
+ */
+export interface AxisBreak {
+    /** The axis it is on; `left` by default. */
+    readonly axis?: AxisSide;
+    /** Its panel; the one of no name by default. */
+    readonly panel?: string;
+    /** The last value before it; given with `to`, or not at all. */
+    readonly from?: ChartValue;
+    /** The first value after it. */
+    readonly to?: ChartValue;
+}
+
 /** Something that happened at a position of the chart, named in a strip above its plots (ADR-0815). */
 export interface EventMark {
     /** The position it stands at, in the axis' terms: a day number with its time, a number, or a label's index. */

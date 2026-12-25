@@ -40,7 +40,8 @@ public static class ChartSummary
                 // An axis of shares is of a whole, whatever room it has past it (ADR-0901).
                 var ofShares = panel.VolumeOf is null && definition.Series.Any(s => s.Panel == panel.Name && s.Axis == v.Side && s.Share);
                 var (from, to) = ofShares ? (Math.Max(v.Min, 0), Math.Min(v.Max, 1)) : (v.Min, v.Max);
-                parts.Add($"{named}{(v.Side == AxisSide.Left ? "Left" : "Right")} axis, {TickWriting.Range(from, to, v.FormatCode)}.");
+                var without = string.Join(" and ", v.LeftOut.Select(b => TickWriting.Range(b.From, b.To, v.FormatCode)));
+                parts.Add($"{named}{(v.Side == AxisSide.Left ? "Left" : "Right")} axis, {TickWriting.Range(from, to, v.FormatCode)}{(without.Length == 0 ? "" : $", leaving out {without}")}.");
             }
             foreach (var line in panel.ReferenceLines.Where(l => l.Axis != ReferenceAxis.Positions))
                 parts.Add($"{named}{line.Says}.");

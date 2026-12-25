@@ -51,6 +51,19 @@ public sealed record ChartDefinition
         }
     } = [];
 
+    /// <summary>The stretches its vertical axes leave out (ADR-0945); none by default.</summary>
+    /// <exception cref="ChartRefusedException">One of them cannot be left out of this chart.</exception>
+    public IReadOnlyList<AxisBreak> AxisBreaks
+    {
+        get;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            field = value;
+            CheckDrawnAs();
+        }
+    } = [];
+
     /// <summary>What happened along the axis, named in a strip above the plots (ADR-0815); none by default.</summary>
     /// <exception cref="ChartRefusedException">One of them cannot be drawn on this chart.</exception>
     public IReadOnlyList<EventMark> EventMarks
@@ -177,7 +190,7 @@ public sealed record ChartDefinition
         var own = update.Own();
         var next = new ChartDefinition(Axis, Updates.Of(Series, Axis, own), own.Notes ?? Notes)
         {
-            ReferenceLines = own.ReferenceLines ?? ReferenceLines, EventMarks = own.EventMarks ?? EventMarks, StackLabels = StackLabels, PanelHeights = PanelHeights, Round = Round, HeatMap = HeatMap, FirstKeys = FirstKeys,
+            ReferenceLines = own.ReferenceLines ?? ReferenceLines, AxisBreaks = AxisBreaks, EventMarks = own.EventMarks ?? EventMarks, StackLabels = StackLabels, PanelHeights = PanelHeights, Round = Round, HeatMap = HeatMap, FirstKeys = FirstKeys,
         };
         Descent.Record(next, this, own);
         return next;
@@ -193,7 +206,7 @@ public sealed record ChartDefinition
         return Descent.Between(before, this);
     }
 
-    // Held whichever of the four is said last (ADR-0902, ADR-0906).
+    // Held whichever of the five is said last (ADR-0902, ADR-0906, ADR-0945).
     private void CheckDrawnAs()
     {
         if (ChartAxis.NavigatorRefusal(Axis.Navigator, Axis.Down, Round) is { } unnarrowed)
@@ -204,6 +217,8 @@ public sealed record ChartDefinition
             throw new ChartRefusedException(unround);
         if (HeatMap is { } heat && HeatMaps.Refusal(heat, Axis, Series, ReferenceLines, EventMarks, Round) is { } refusal)
             throw new ChartRefusedException(refusal);
+        if (Engine.AxisBreaks.Refusal(AxisBreaks, Series, HeatMap) is { } unbroken)
+            throw new ChartRefusedException(unbroken);
     }
 
     /// <summary>

@@ -85,6 +85,8 @@ Handle, which lives for one conversation. What changed (Q4 of that grilling):
 In the same way it may ask for its prices as averaged candles, bricks or columns, `"form": { "kind": "renko" }`,
 [ADR-0943](0943-averaged-candles-bricks-and-columns-are-made-by-a-helper-and-stand-in-whole-boxes.md), and for the orders of a book added up from the best price,
 `"depth": { "of": "bids" }`, [ADR-0944](0944-a-level-may-hold-its-value-between-its-points-and-an-order-books-depth-is-two-that-do.md).)*
+*(2026-12-25: a spec may ask that a vertical axis leave out the stretch nothing stands in, `"axisBreaks": [{ "axis": "left" }]`, and need not know where that is; the answer
+says what was left out ([ADR-0945](0945-a-vertical-axis-may-leave-a-stretch-out-and-the-chart-says-which.md)).)*
 
 ## Consequences
 

@@ -188,6 +188,9 @@
 .ex-chart-grid { stroke: var(--_ex-chart-grid); stroke-width: 1; }
 .ex-chart-zero { stroke: var(--_ex-chart-axis); stroke-width: 1; }
 .ex-chart-break { fill: none; stroke: var(--_ex-chart-text); stroke-width: 1.25; }
+/* What an axis leaves out, over all that passes through it (ADR-0945): the background, between two torn edges. */
+.ex-chart-left-out { fill: var(--_ex-chart-background); stroke: none; }
+.ex-chart-left-out-edge { fill: none; stroke: var(--_ex-chart-muted); stroke-width: 1; stroke-linejoin: round; }
 .ex-chart-tick { fill: var(--_ex-chart-muted); }
 /* The groups the names stand in (ADR-0755): a line as long as their positions, and the name in the text's own colour. */
 .ex-chart-tick-group { fill: var(--_ex-chart-text); }

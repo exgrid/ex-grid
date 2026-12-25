@@ -133,3 +133,6 @@ bars, and an Amount through a Chart Source. The waterfall is
 *Bars lying down were in this list and are [ADR-0753](0753-a-charts-positions-run-down-its-side-and-its-bars-lie-across.md). A value's
 label on its bar was too, and is [ADR-0817](0817-a-bar-carries-its-value-past-its-end-or-inside-it-and-a-stack-says-what-it-comes-to.md),
 with what a Stack comes to written past its end.*
+
+*(2026-12-25: a bar may have a piece of its length left out where the Consumer asks for it, and is then cut in two where all can see it
+([ADR-0945](0945-a-vertical-axis-may-leave-a-stretch-out-and-the-chart-says-which.md)). It still starts at zero.)*

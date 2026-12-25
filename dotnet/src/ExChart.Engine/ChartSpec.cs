@@ -103,6 +103,13 @@ public sealed record ChartSpecReading
             said.Add("A navigator under it draws the whole and frames what is shown.");
         if (axis.Crosshair)
             said.Add("Its axes say the value and the position under the pointer.");
+        foreach (var b in definition.AxisBreaks)
+        {
+            var where = $"{(b.Axis == AxisSide.Right ? "right" : "left")} axis{(b.Panel.Length == 0 ? "" : $" of the panel \"{b.Panel}\"")}";
+            said.Add(b is { From: { } from, To: { } to }
+                ? $"Its {where} leaves out {from.ToDouble().ToString("R", CultureInfo.InvariantCulture)} to {to.ToDouble().ToString("R", CultureInfo.InvariantCulture)}, unless a value stands there, and the chart says so."
+                : $"Its {where} leaves out the widest stretch with nothing in it, where the rest could not be read beside it, and the chart says which.");
+        }
         return said;
 
         static string Quoted(IEnumerable<ChartPeriod> periods) => string.Join(", ", periods.Select(p => $"\"{p}\""));
@@ -185,7 +192,7 @@ public static class ChartSpec
     /// <summary>The version of the Chart Spec this reader reads.</summary>
     public const int Version = 1;
 
-    internal static readonly string[] RootKeys = ["version", "title", "axis", "series", "referenceLines", "eventMarks", "stackLabels", "round", "heatMap", "surface", "notes"];
+    internal static readonly string[] RootKeys = ["version", "title", "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap", "surface", "notes"];
     internal static readonly string[] HeatMapKeys = ["centre", "title"];
     internal static readonly string[] SurfaceKeys =
         ["data", "x", "y", "z", "xTitle", "yTitle", "zTitle", "xScale", "yScale", "zScale", "centre", "method", "interpolated", "key", "triangles",
@@ -214,6 +221,7 @@ public static class ChartSpec
         ["all"] = LabelAt.All,
     };
     private static readonly Dictionary<string, LabelText> LabelTexts = new() { ["series"] = LabelText.Series, ["name"] = LabelText.Name, ["value"] = LabelText.Value };
+    internal static readonly string[] AxisBreakKeys = ["axis", "panel", "from", "to"];
     internal static readonly string[] ReferenceLineKeys = ["name", "at", "from", "to", "axis", "panel", "tone", "reach"];
     internal static readonly string[] LineEnds = ["at", "from", "to"];
     internal static readonly string[] EventRowKeys = ["data", "x", "label", "text", "where", "series", "tone"];
@@ -451,6 +459,7 @@ public static class ChartSpec
             "axis": { "$ref": "#/$defs/axis" },
             "series": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/series" } },
             "referenceLines": { "type": "array", "items": { "$ref": "#/$defs/referenceLine" }, "description": "What the values are read against: a limit, a target, an average, a quarter. Never a series of equal points." },
+            "axisBreaks": { "type": "array", "description": "Leaves out of a vertical axis a stretch no value stands in: [{\"axis\": \"left\"}] where one value is many times the others and they could not be read beside it. The chart finds the stretch, cuts across it and says what is left out. Heights across it do not compare, so not where the point is how much larger the one is.", "items": { "type": "object", "additionalProperties": false, "properties": { "axis": { "enum": ["left", "right"], "description": "By default left. No series may read on the other axis of its panel." }, "panel": { "type": "string", "description": "The panel of the series it is for, if they name one." }, "from": { "type": "number", "description": "Where it starts, with to where it ends: only where the user says so." }, "to": { "type": "number" } } } },
             "eventMarks": { "type": "array", "items": { "$ref": "#/$defs/eventMark" }, "description": "What happened along the axis, named above the chart: a rate cut, a limit raised, two trades booked twice." },
             "stackLabels": { "$ref": "#/$defs/pointLabels", "description": "What each stack comes to, written past its end; its series is the stack's name." },
             "round": { "enum": ["pie", "donut"], "description": "Draws a stack of shares as circles, for the few parts of a whole: every series gives stack and share, split names the column whose values are the slices, and x the column whose values are a circle each, left out for one circle. Bars compare parts better." },
@@ -922,7 +931,7 @@ public static class ChartSpec
             var title = String(root, "title", "") ?? "";
             if (root.TryGetProperty("surface", out var surfaceElement))
             {
-                foreach (var other in new[] { "axis", "series", "referenceLines", "eventMarks", "stackLabels", "round", "heatMap" })
+                foreach (var other in new[] { "axis", "series", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "round", "heatMap" })
                     if (root.TryGetProperty(other, out _))
                         throw Refuse(other, $"{other} belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z.");
                 var surface = Surface(surfaceElement, "surface", Notes(root));
@@ -1021,6 +1030,12 @@ public static class ChartSpec
                 Defined("heatMap", () => new ChartDefinition(axis, series) { HeatMap = heatMap });
             IReadOnlyList<ReferenceLine> lines = root.TryGetProperty("referenceLines", out var linesElement)
                 ? [.. middles, .. ownLines, .. ReferenceLinesOf(linesElement, values, read, series, whole.ConvertAll(p => p.Series))] : [.. middles, .. ownLines];
+            IReadOnlyList<AxisBreak> breaks = root.TryGetProperty("axisBreaks", out var breaksElement) ? AxisBreaksOf(breaksElement) : [];
+            if (breaks.Count > 0)
+            {
+                var chart = Defined("", () => new ChartDefinition(axis, series));
+                Defined("axisBreaks", () => chart with { AxisBreaks = breaks });
+            }
             IReadOnlyList<EventMark> events = root.TryGetProperty("eventMarks", out var eventsElement) ? EventMarksOf(eventsElement, values, read, axis, series) : [];
             notes.AddRange(_remarks);
             var totals = root.TryGetProperty("stackLabels", out var totalsElement) ? Labels(totalsElement, "stackLabels", SeriesKind.Amount, "the total of a stack") : null;
@@ -1029,7 +1044,7 @@ public static class ChartSpec
                 var chart = Defined("", () => new ChartDefinition(axis, series));
                 Defined("stackLabels", () => chart with { StackLabels = totals });
             }
-            return new ChartSpecReading(title, Defined("", () => new ChartDefinition(axis, series, notes) { ReferenceLines = lines, EventMarks = events, PanelHeights = panelHeights, StackLabels = totals, Round = round, HeatMap = heatMap }))
+            return new ChartSpecReading(title, Defined("", () => new ChartDefinition(axis, series, notes) { ReferenceLines = lines, AxisBreaks = breaks, EventMarks = events, PanelHeights = panelHeights, StackLabels = totals, Round = round, HeatMap = heatMap }))
             {
                 Remarks = _remarks,
                 Opened = _opened,
@@ -1139,7 +1154,7 @@ public static class ChartSpec
                 throw Refuse("axis.values", $"axis.values is \"{(values == AxisValues.Dates ? "dates" : "numbers")}\", and {a} is a circle for each name of an axis of labels.");
             if (Bool(axis, "down", "axis") == true)
                 throw Refuse("axis.down", $"axis.down runs the names down an axis, and {a} has none.");
-            foreach (var key in new[] { "referenceLines", "eventMarks" })
+            foreach (var key in new[] { "referenceLines", "axisBreaks", "eventMarks" })
                 if (root.TryGetProperty(key, out _))
                     throw Refuse(key, $"{key} stand on an axis, and {a} has none.");
             var own = list.EnumerateArray().Select((s, i) => (S: s, Path: $"series[{i}]")).Where(o => o.S.ValueKind == JsonValueKind.Object).ToList();
@@ -1199,7 +1214,7 @@ public static class ChartSpec
                 throw Refuse("axis.down", "axis.down runs the positions down, where a heat map has its series: leave it out, or let split name the other column.");
             if (scale == AxisScale.Logarithmic)
                 throw Refuse("axis.scale", "axis.scale \"logarithmic\" makes every column narrower than the last, and the columns of a heat map are each a step of the axis' own units.");
-            foreach (var key in new[] { "referenceLines", "eventMarks", "stackLabels" })
+            foreach (var key in new[] { "referenceLines", "axisBreaks", "eventMarks", "stackLabels" })
                 if (root.TryGetProperty(key, out _))
                     throw Refuse(key, $"{key} is not said beside heatMap, which has no heights: its values are colours.");
             var own = list.EnumerateArray().Select((s, i) => (S: s, Path: $"series[{i}]")).Where(o => o.S.ValueKind == JsonValueKind.Object).ToList();
@@ -1221,6 +1236,26 @@ public static class ChartSpec
         {
             if (!_remarks.Contains(remark))
                 _remarks.Add(remark);
+        }
+
+        // The stretches the vertical axes leave out (ADR-0945).
+        private static List<AxisBreak> AxisBreaksOf(JsonElement list)
+        {
+            if (list.ValueKind != JsonValueKind.Array)
+                throw Refuse("axisBreaks", "axisBreaks is a list of breaks, each with its axis, such as [{\"axis\": \"left\"}].");
+            var breaks = new List<AxisBreak>();
+            foreach (var b in list.EnumerateArray())
+            {
+                var path = $"axisBreaks[{breaks.Count}]";
+                if (b.ValueKind != JsonValueKind.Object)
+                    throw Refuse(path, $"{path} is a JSON object.");
+                Known(b, path, AxisBreakKeys);
+                var axis = b.TryGetProperty("axis", out _) ? Choice(b, "axis", path, Sides, "the vertical axis it is on") : AxisSide.Left;
+                var panel = String(b, "panel", path) ?? "";
+                ChartValue? End(string key) => b.TryGetProperty(key, out var e) ? ChartValue.Of(WrittenPlace(e, $"{path}.{key}", AxisValues.Numbers, "")) : null;
+                breaks.Add(new AxisBreak { Axis = axis, Panel = panel, From = End("from"), To = End("to") });
+            }
+            return breaks;
         }
 
         // The lines the chart's values are read against (ADR-0814). One whose value the data does not hold is a remark and no
@@ -1392,6 +1427,7 @@ public static class ChartSpec
         private static SeriesRead SeriesNamed(string id, string path, List<SeriesRead> read) => read.Find(r => r.Series.Id == id)
             ?? throw Refuse(path, $"{path} \"{id}\" is no series of this chart: it names the id of a series, one of {string.Join(", ", read.Select(r => r.Series.Id))}.");
 
+        private static readonly Dictionary<string, AxisSide> Sides = new() { ["left"] = AxisSide.Left, ["right"] = AxisSide.Right };
         private static readonly Dictionary<string, ReferenceTone> Tones = new() { ["negative"] = ReferenceTone.Negative, ["positive"] = ReferenceTone.Positive };
 
         // The line at a statistic of one of the chart's series, on that series' own axis; null where it has no value.
@@ -2481,6 +2517,11 @@ public static class ChartSpec
             foreach (var (key, why) in DrillRefusesOfChart)
                 if (root.TryGetProperty(key, out _))
                     throw Refuse(key, $"{key} is not said beside axis.drill: {why}.");
+            if (root.TryGetProperty("axisBreaks", out var breaks) && breaks.ValueKind == JsonValueKind.Array)
+                foreach (var (b, n) in breaks.EnumerateArray().Select((b, n) => (b, n)))
+                    foreach (var key in new[] { "from", "to" })
+                        if (b.ValueKind == JsonValueKind.Object && b.TryGetProperty(key, out _))
+                            throw Refuse($"axisBreaks[{n}].{key}", $"axisBreaks[{n}].{key} is where the bars it was said for leave a stretch out, and a click opens others: with neither from nor to the chart finds the stretch among each.");
             var i = 0;
             foreach (var s in series.EnumerateArray())
             {
@@ -2754,7 +2795,7 @@ public static class ChartSpec
                 Stack = stack,
                 Share = share,
                 Axis = s.TryGetProperty("axis", out _)
-                    ? Choice(s, "axis", path, new Dictionary<string, AxisSide> { ["left"] = AxisSide.Left, ["right"] = AxisSide.Right }, "the vertical axis it reads on")
+                    ? Choice(s, "axis", path, Sides, "the vertical axis it reads on")
                     : AxisSide.Left,
                 FromZero = Bool(s, "fromZero", path),
                 FormatCode = String(s, "format", path),
@@ -3220,10 +3261,10 @@ public static class ChartSpec
                 if (!keys.Contains(p.Name))
                 {
                     var at = path.Length == 0 ? p.Name : $"{path}.{p.Name}";
-                    // A Reference Line's and an Event Mark's own places take what the spec writes (ADR-0814, ADR-0815), the bins their width
+                    // A Reference Line's, an axis break's (ADR-0945) and an Event Mark's own places take what the spec writes (ADR-0814, ADR-0815), the bins their width
                     // (ADR-0903), a target its values (ADR-0909), an indicator what it is computed over (ADR-0940), a form its box (ADR-0943) and an order how many names it keeps (ADR-0904), so there the
                     // sentence would send an AI the wrong way.
-                    var numbers = !path.StartsWith("referenceLines[", StringComparison.Ordinal) && !path.StartsWith("eventMarks[", StringComparison.Ordinal) && path is not ("axis.bins" or "axis.order") && !path.Contains(".target", StringComparison.Ordinal) && !path.Contains(".indicators[", StringComparison.Ordinal) && !path.EndsWith(".form", StringComparison.Ordinal) && p.Value.ValueKind is JsonValueKind.Number or JsonValueKind.Array
+                    var numbers = !path.StartsWith("referenceLines[", StringComparison.Ordinal) && !path.StartsWith("axisBreaks[", StringComparison.Ordinal) && !path.StartsWith("eventMarks[", StringComparison.Ordinal) && path is not ("axis.bins" or "axis.order") && !path.Contains(".target", StringComparison.Ordinal) && !path.Contains(".indicators[", StringComparison.Ordinal) && !path.EndsWith(".form", StringComparison.Ordinal) && p.Value.ValueKind is JsonValueKind.Number or JsonValueKind.Array
                         ? " a spec holds no values of the data, only the columns they are read from;" : "";
                     throw Refuse(at, $"{at} is not part of a Chart Spec:{numbers} {(path.Length == 0 ? "a spec" : path)} takes {string.Join(", ", keys)}.");
                 }

@@ -10,7 +10,7 @@ import type { ChartScene, PanelScene, SeriesPiece } from '../scene';
 import { placer, standingStacks, type ChosenPoints, type Place } from '../selected-points';
 import type { StandingStack } from '../stacked-areas';
 import type { DrawnMarker } from '../series-drawing';
-import { cellOutline, isByColour, seriesMarkup, slicesMarkup, targetsMarkup } from './chart-drawing';
+import { breaksMarkup, cellOutline, isByColour, leavesOut, seriesMarkup, slicesMarkup, targetsMarkup } from './chart-drawing';
 import { element, lookClasses, markerPath } from './svg-markup';
 
 /** What is drawn over panel `panel` for the points chosen in it; empty where none of them is shown there. */
@@ -22,7 +22,8 @@ export function selectionMarkup(definition: ChartDefinition, scene: ChartScene, 
             const points = chosen.get(piece.id);
             return points === undefined ? '' : pieceMarkup(definition, scene, p, piece, points, standing.get(piece.id), lineHeight, devicePixelRatio);
         }).join('');
-    return drawn === '' ? '' : element('g', [['class', 'ex-chart-selected']], drawn);
+    // A bar drawn again is cut again where the axis leaves a stretch out (ADR-0945).
+    return drawn === '' ? '' : element('g', [['class', 'ex-chart-selected']], drawn) + (leavesOut(p) ? breaksMarkup(p, lineHeight) : '');
 }
 
 function pieceMarkup(definition: ChartDefinition, scene: ChartScene, panel: PanelScene, piece: SeriesPiece, chosen: ReadonlySet<number>, standing: StandingStack | undefined,

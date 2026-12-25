@@ -63,10 +63,17 @@ public sealed record VerticalAxis(AxisSide Side, double Min, double Max, Equatab
     /// </summary>
     public bool Lies { get; init; }
 
+    /// <summary>The stretches it leaves out between its Min and its Max, the lowest first (ADR-0945).</summary>
+    public EquatableList<LeftOut> LeftOut { get; init; } = EquatableList<LeftOut>.Empty;
+
+    /// <summary>The pixels each of them takes, where the plot has room for them.</summary>
+    public double Gap { get; init; }
+
     /// <summary>The height in pixels at which <paramref name="value"/> stands on <paramref name="plot"/>, or how far across where the axis lies.</summary>
     public double YOf(double value, Box plot)
     {
-        var share = Max == Min ? 0.5 : Logarithmic ? Math.Log(value / Min) / Math.Log(Max / Min) : (value - Min) / (Max - Min);
+        var length = Lies ? plot.Width : plot.Height;
+        var share = Max == Min ? 0.5 : LeftOut.Count > 0 ? AxisBreaks.AlongOf(this, value, length) / length : Logarithmic ? Math.Log(value / Min) / Math.Log(Max / Min) : (value - Min) / (Max - Min);
         return Lies ? plot.X + share * plot.Width : plot.Y + plot.Height - share * plot.Height;
     }
 
@@ -74,7 +81,8 @@ public sealed record VerticalAxis(AxisSide Side, double Min, double Max, Equatab
     public double ValueAt(double y, Box plot)
     {
         var share = Lies ? (plot.Width == 0 ? 0.5 : (y - plot.X) / plot.Width) : plot.Height == 0 ? 0.5 : (plot.Y + plot.Height - y) / plot.Height;
-        return Logarithmic ? Min * Math.Pow(Max / Min, share) : Min + share * (Max - Min);
+        var length = Lies ? plot.Width : plot.Height;
+        return LeftOut.Count > 0 ? AxisBreaks.ValueAlong(this, share * length, length) : Logarithmic ? Min * Math.Pow(Max / Min, share) : Min + share * (Max - Min);
     }
 }
 
@@ -669,17 +677,20 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 return members.Where(s => s.Axis == side).SelectMany(s => Rooms(LabelsOf(s, _ => true), LabelReach(s, lh)))
                     .Concat(stacks.Where(stack => stack.Members[0].Axis == side).SelectMany(stack => Rooms(TotalLabelsOf(stack, _ => true), lh / 5))).ToList();
             }
-            (VerticalAxis? Left, VerticalAxis? Right, bool Independent) Axes(int count) =>
+            (VerticalAxis? Left, VerticalAxis? Right, bool Independent, List<Engine.AxisBreaks.Unbroken> Unbroken) Axes(int count) =>
                 VerticalAxes(members, drawings, from, to, plot, independentScales?.Contains(name) == true, logY, view.YFrom, view.YTo, axis.Down, axis.BinWidth is not null, count,
                     side => TickWriting.SharedCode(definition.Series, name, side), Headroom,
-                side => definition.ReferenceLines.Where(l => l.Axis != ReferenceAxis.Positions && Engine.ReferenceLines.Side(l) == side && l.OwnPanel == name && l.Reach).SelectMany(Engine.ReferenceLines.Values));
-            var (left, right, independent) = lain is null ? UprightAxes(Axes, lh) : LyingAxes(Axes, metrics.EffectiveTextWidth, lh);
+                side => definition.ReferenceLines.Where(l => l.Axis != ReferenceAxis.Positions && Engine.ReferenceLines.Side(l) == side && l.OwnPanel == name && l.Reach).SelectMany(Engine.ReferenceLines.Values),
+                    side => definition.AxisBreaks.Where(b => b.Axis == side && b.Panel == name).ToList(), lh * 1.25);
+            var (left, right, independent, unbroken) = lain is null ? UprightAxes(Axes, lh) : LyingAxes(Axes, metrics.EffectiveTextWidth, lh);
             var apart = axis.Down ? "places" : "heights";
             if (independent)
                 notes.Add(panelNames.Count > 1 && name.Length > 0
                     ? $"{name}: the left and right axes put zero at different {apart}."
                     : $"The left and right axes put zero at different {apart}.");
             var where = panelNames.Count > 1 && name.Length > 0 ? $"{name}: " : "";
+            notes.AddRange(Engine.AxisBreaks.Notes(new[] { left, right }.OfType<VerticalAxis>(), unbroken, ValuesAxis(axis.Down), axis.Down)
+                .Select(note => where.Length == 0 ? note : $"{where}{char.ToLowerInvariant(note[0])}{note[1..]}"));
             var laid = barLayouts.GetValueOrDefault(name);
             var totals = new List<PlacedTotal>();
             if (laid is not null)
@@ -757,7 +768,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                     return [ToPlace(l, x, y, Math.Max(reach, ring), Math.Max(across, ring), null)];
                 }).ToList());
             })).ToList();
-            var zero = left is { } l && l.Min <= 0 && l.Max >= 0 ? YOf(l, 0, plot) : right is { } r && r.Min <= 0 && r.Max >= 0 ? YOf(r, 0, plot) : (double?)null;
+            static bool ShowsZero(VerticalAxis axis) => axis.Min <= 0 && axis.Max >= 0 && !Engine.AxisBreaks.IsLeftOut(axis.LeftOut, 0);
+            var zero = left is { } l && ShowsZero(l) ? YOf(l, 0, plot) : right is { } r && ShowsZero(r) ? YOf(r, 0, plot) : (double?)null;
             var references = new List<ReferenceLines.Piece>();
             foreach (var line in definition.ReferenceLines.Where(l => l.Axis != ReferenceAxis.Positions && l.OwnPanel == name))
             {
@@ -1468,7 +1480,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             ? new([.. slots.Positions], axis.Named.Select(n => (double?)n.Position).Where(x => x < from).Max()) : null;
 
     // The axes with as many round steps as their labels have room for above one another, each a line high (ADR-0941).
-    private static (VerticalAxis? Left, VerticalAxis? Right, bool Independent) UprightAxes(Func<int, (VerticalAxis? Left, VerticalAxis? Right, bool Independent)> axes, double lineHeight)
+    private static (VerticalAxis? Left, VerticalAxis? Right, bool Independent, List<Engine.AxisBreaks.Unbroken> Unbroken) UprightAxes(Func<int, (VerticalAxis? Left, VerticalAxis? Right, bool Independent, List<Engine.AxisBreaks.Unbroken> Unbroken)> axes, double lineHeight)
     {
         bool StandsClear(VerticalAxis? axis) => axis is null || axis.Ticks.Zip(axis.Ticks.Skip(1)).All(t => Math.Abs(t.Second.Y - t.First.Y) >= lineHeight);
         for (var count = UsualSteps; ; count--)
@@ -1479,7 +1491,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     }
 
     // The axes with as many round steps as their labels have room for side by side (ADR-0753).
-    private static (VerticalAxis? Left, VerticalAxis? Right, bool Independent) LyingAxes(Func<int, (VerticalAxis? Left, VerticalAxis? Right, bool Independent)> axes,
+    private static (VerticalAxis? Left, VerticalAxis? Right, bool Independent, List<Engine.AxisBreaks.Unbroken> Unbroken) LyingAxes(Func<int, (VerticalAxis? Left, VerticalAxis? Right, bool Independent, List<Engine.AxisBreaks.Unbroken> Unbroken)> axes,
         Func<string, double> textWidth, double lineHeight)
     {
         // The labels that stand clear of the one before; those that do not are empty.
@@ -1501,16 +1513,18 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         static bool Whole(VerticalAxis? axis) => axis is null || axis.Ticks.All(t => t.Label.Length > 0);
         for (var count = UsualSteps; ; count--)
         {
-            var (left, right, independent) = axes(count);
+            var (left, right, independent, unbroken) = axes(count);
             var (l, r) = (Clear(left), Clear(right));
-            if (count == 1 || (Whole(l) && Whole(r))) return (l, r, independent);
+            if (count == 1 || (Whole(l) && Whole(r))) return (l, r, independent, unbroken);
         }
     }
 
-    private static (VerticalAxis? Left, VerticalAxis? Right, bool Independent) VerticalAxes(List<ChartSeries> members, Dictionary<string, SeriesDrawing> drawings, double from, double to, Box plot, bool declaredIndependent,
+    private static (VerticalAxis? Left, VerticalAxis? Right, bool Independent, List<Engine.AxisBreaks.Unbroken> Unbroken) VerticalAxes(List<ChartSeries> members, Dictionary<string, SeriesDrawing> drawings, double from, double to, Box plot, bool declaredIndependent,
         bool logarithmic, double? yFrom, double? yTo, bool lies, bool binned, int count, Func<AxisSide, string?> codeOf,
-        Func<AxisSide, List<(PointLabelling.Side Side, double Height, double Room)>> headroom, Func<AxisSide, IEnumerable<double>> reaching)
+        Func<AxisSide, List<(PointLabelling.Side Side, double Height, double Room)>> headroom, Func<AxisSide, IEnumerable<double>> reaching,
+        Func<AxisSide, List<AxisBreak>> breaks, double gap)
     {
+        var unbroken = new List<Engine.AxisBreaks.Unbroken>();
         AxisRange? Range(AxisSide side)
         {
             var ss = members.Where(s => s.Axis == side).ToList();
@@ -1525,7 +1539,6 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 // A walk that may leave zero is not held to it by its totals (ADR-0751).
                 .Concat(drawings[s.Id].Bars.Where(b => b.X >= from && b.X <= to).SelectMany(b => b.Role == BarRole.Total && !s.ReachesZero ? new[] { b.End } : [b.Base, b.End]))
                 .Concat(drawings[s.Id].Whiskers.Concat(drawings[s.Id].Bands.SelectMany(b => b)).Where(w => w.X >= from && w.X <= to).SelectMany(w => new[] { w.Lower, w.Upper }))).ToList();
-            // Counts, and nothing between two of them (ADR-0903).
             var counts = binned && ys.TrueForAll(double.IsInteger);
             // A line the values are read against is on the chart however far from them it lies (ADR-0814).
             ys.AddRange(reaching(side));
@@ -1540,24 +1553,41 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 var (dlo, dhi) = narrowed && lo > 0 && hi > lo ? (lo, hi) : TickLayout.Decades(lo, hi);
                 return new(dlo, dhi, 0, false, ofShares);
             }
-            if (narrowed && hi > lo) return new(lo, hi, TickLayout.Nice(lo, hi, count).Step, lo <= 0 && hi >= 0, ofShares);
-            if (ofShares) return new(0, RoomOverWhole(headroom(side), lies ? plot.Width : plot.Height), TickLayout.Nice(0, 1, count).Step, true, ofShares);
-            if (ss.Any(s => s.ReachesZero)) { lo = Math.Min(lo, 0); hi = Math.Max(hi, 0); }
+            var asked = breaks(side);
+            var length = lies ? plot.Width : plot.Height;
+            // Counts, and nothing between two of them (ADR-0903).
             Func<double, double, int, (double, double, double)> round = counts ? TickLayout.NiceCounts : TickLayout.Nice;
-            var (nlo, nhi, step) = NiceWithLabels(lies ? round : (from, to, about) => OrItsEnds(round, from, to, about), lo, hi, count, headroom(side), lies ? plot.Width : plot.Height);
+            // The axis without what it is asked to leave out, or null where it is whole (ADR-0945).
+            Engine.AxisBreaks.BrokenScale? Parted()
+            {
+                if (asked.Count == 0) return null;
+                var within = ys.Concat(ss.SelectMany(s => Engine.AxisBreaks.InsideOf(drawings[s.Id], from, to))).Where(v => v >= lo && v <= hi).ToList();
+                var (made, inside) = Engine.AxisBreaks.Broken(asked, new(lo, hi, narrowed, within, headroom(side), length, gap, count, round));
+                unbroken.AddRange(inside);
+                return made;
+            }
+            if (narrowed && hi > lo)
+                return Parted() is { } own ? new(own.Lo, own.Hi, own.Step, lo <= 0 && hi >= 0 && !Engine.AxisBreaks.IsLeftOut(own.LeftOut, 0), ofShares) { LeftOut = own.LeftOut }
+                    : new(lo, hi, TickLayout.Nice(lo, hi, count).Step, lo <= 0 && hi >= 0, ofShares);
+            if (ofShares) return new(0, RoomOverWhole(headroom(side), length), TickLayout.Nice(0, 1, count).Step, true, ofShares);
+            if (ss.Any(s => s.ReachesZero)) { lo = Math.Min(lo, 0); hi = Math.Max(hi, 0); }
+            var parted = Parted();
+            var (nlo, nhi, step) = parted is not null ? (parted.Lo, parted.Hi, parted.Step)
+                : NiceWithLabels(lies ? round : (from, to, about) => OrItsEnds(round, from, to, about), lo, hi, count, headroom(side), length);
             // Away from zero, a total that ends on the axis' foot, or its head where negative, would have no bar to
             // see: the axis goes one step further (ADR-0751).
             var ends = ss.SelectMany(s => drawings[s.Id].Bars).Where(b => b.Role == BarRole.Total && b.X >= from && b.X <= to).Select(b => b.End).ToList();
             if (nlo > 0 && ends.Any(end => end - nlo < step / 2)) nlo = Math.Max(0, nlo - step);
             else if (nhi < 0 && ends.Any(end => nhi - end < step / 2)) nhi = Math.Min(0, nhi + step);
-            return new(nlo, nhi, step, nlo <= 0 && nhi >= 0, ofShares);
+            var leftOut = parted is null ? EquatableList<LeftOut>.Empty : parted.LeftOut;
+            return new(nlo, nhi, step, nlo <= 0 && nhi >= 0 && !Engine.AxisBreaks.IsLeftOut(leftOut, 0), ofShares) { LeftOut = leftOut };
         }
         var l = Range(AxisSide.Left);
         var r = Range(AxisSide.Right);
         var independent = false;
         // A logarithmic axis has no zero to align (ADR-0290).
         if (logarithmic)
-            return (l is { } la ? LogAxis(AxisSide.Left, la.Lo, la.Hi, plot, lies, codeOf(AxisSide.Left)) : null, r is { } ra ? LogAxis(AxisSide.Right, ra.Lo, ra.Hi, plot, lies, codeOf(AxisSide.Right)) : null, false);
+            return (l is { } la ? LogAxis(AxisSide.Left, la.Lo, la.Hi, plot, lies, codeOf(AxisSide.Left)) : null, r is { } ra ? LogAxis(AxisSide.Right, ra.Lo, ra.Hi, plot, lies, codeOf(AxisSide.Right)) : null, false, unbroken);
         if (l is { } a && r is { } b)
         {
             if (declaredIndependent || !a.Zero || !b.Zero) independent = true;
@@ -1572,7 +1602,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 r = Stretch(b, share);
             }
         }
-        return (l is { } x ? Axis(AxisSide.Left, x, plot, lies, codeOf(AxisSide.Left)) : null, r is { } y ? Axis(AxisSide.Right, y, plot, lies, codeOf(AxisSide.Right)) : null, independent);
+        return (l is { } x ? Axis(AxisSide.Left, x, plot, lies, codeOf(AxisSide.Left), gap) : null, r is { } y ? Axis(AxisSide.Right, y, plot, lies, codeOf(AxisSide.Right), gap) : null, independent, unbroken);
     }
 
     // Where there is room for one step alone, the ends of the usual scale, whose round steps no one step this long would keep to: from 0 to 300 and
@@ -1608,7 +1638,11 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     }
 
     // A vertical axis before its ticks are laid: `OfShares` is one of shares (ADR-0901), which has no tick under 0% or over 100%.
-    private readonly record struct AxisRange(double Lo, double Hi, double Step, bool Zero, bool OfShares);
+    private readonly record struct AxisRange(double Lo, double Hi, double Step, bool Zero, bool OfShares)
+    {
+        // What it leaves out (ADR-0945).
+        public EquatableList<LeftOut> LeftOut { get; init; } = EquatableList<LeftOut>.Empty;
+    }
 
     // What a label over the whole keeps between itself and the plot's frame, in pixels.
     private const double ClearOfFrame = 4;
@@ -1621,11 +1655,11 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     private static double LabelReach(ChartSeries s, double lineHeight) =>
         s.SizeBy is not null ? PointScales.MaxRadius(lineHeight) : s.Kind == SeriesKind.PriceRange ? 0 : lineHeight / 5;
 
-    // Whether the axis shows a height; one narrowed by a rectangle does not show every one (ADR-0290).
+    // Whether the axis shows a height; one narrowed by a rectangle does not show every one (ADR-0290), and none shows what it leaves out (ADR-0945).
     private static bool OnAxis(VerticalAxis axis, double height)
     {
         var reach = Math.Abs(axis.Max - axis.Min) * 1e-9;
-        return height >= axis.Min - reach && height <= axis.Max + reach;
+        return height >= axis.Min - reach && height <= axis.Max + reach && !Engine.AxisBreaks.IsLeftOut(axis.LeftOut, height);
     }
 
     // A Reference Line at zero or below, which a logarithmic axis that must reach it cannot place (ADR-0814).
@@ -1658,7 +1692,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         var says = Engine.ReferenceLines.Say(line, v => Engine.ReferenceLines.Write(line, v, axis.Max - axis.Min, axis.FormatCode));
         var lines = Engine.ReferenceLines.Values(line).Where(v => OnAxis(axis, v))
             .Select(v => ThroughPlot(axis.Lies, YOf(axis, v, plot), plot)).ToEquatableList();
-        var away = lines.Count == 0 && (from > axis.Max || to < axis.Min);
+        var away = lines.Count == 0 && (from > axis.Max || to < axis.Min || axis.LeftOut.Any(b => from > b.From && to < b.To));
         double Inside(double v) => YOf(axis, Math.Min(Math.Max(v, axis.Min), axis.Max), plot);
         return new(line, says, says, axis.Lies, line.At is not null || away ? null : BandBox(axis.Lies, Inside(to ?? axis.Max), Inside(from ?? axis.Min), plot), lines);
     }
@@ -1788,18 +1822,36 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         return a;
     }
 
-    private static VerticalAxis Axis(AxisSide side, AxisRange a, Box plot, bool lies, string? formatCode)
+    private static VerticalAxis Axis(AxisSide side, AxisRange a, Box plot, bool lies, string? formatCode, double gap = 0)
     {
-        var v = new VerticalAxis(side, a.Lo, a.Hi, EquatableList<(double, double, string)>.Empty, Broken: !a.Zero) { Lies = lies, FormatCode = formatCode };
-        var digits = TickWriting.OfStep(a.Step, a.Lo, a.Hi);
-        var first = Math.Ceiling(a.Lo / a.Step - 1e-9) * a.Step;
-        var ticks = new List<(double, double, string)>();
-        for (var t = first; t <= a.Hi + a.Step * 1e-9; t += a.Step)
+        var leftOut = a.LeftOut;
+        var v = new VerticalAxis(side, a.Lo, a.Hi, EquatableList<(double, double, string)>.Empty, Broken: !a.Zero)
         {
-            var value = Math.Round(t, 12);
-            if (value == 0) value = 0; // never "-0"
-            if (a.OfShares && value is < 0 or > 1) continue;
-            ticks.Add((value, YOf(v, value, plot), TickWriting.Write(value, digits, formatCode)));
+            Lies = lies, FormatCode = formatCode, LeftOut = leftOut, Gap = leftOut.Count == 0 ? 0 : gap,
+        };
+        var digits = TickWriting.OfStep(a.Step, a.Lo, a.Hi);
+        var ticks = new List<(double, double, string)>();
+        // Each part of the axis on its own, so that what lies between them costs nothing (ADR-0945).
+        for (var part = 0; part <= leftOut.Count; part++)
+        {
+            LeftOut? before = part == 0 ? null : leftOut[part - 1], after = part == leftOut.Count ? null : leftOut[part];
+            var (from, to) = (before is { } last ? last.To : a.Lo, after is { } next ? next.From : a.Hi);
+            var steps = new List<double>();
+            for (var t = Math.Ceiling(from / a.Step - 1e-9) * a.Step; t <= to + a.Step * 1e-9; t += a.Step)
+            {
+                var step = Math.Round(t, 12);
+                steps.Add(step == 0 ? 0 : step); // never "-0"
+            }
+            // An end that was written need stand on no step. It is said all the same, and a step too near it gives way.
+            List<double> ends = [.. before is null ? [] : new[] { from }, .. after is null || lies ? [] : new[] { to }];
+            ends.RemoveAll(end => steps.Any(s => Math.Abs(s - end) <= a.Step * 1e-9));
+            foreach (var value in steps.Where(s => ends.All(end => Math.Abs(s - end) > a.Step * 0.499)).Concat(ends).Order())
+            {
+                // Side by side there is room for one label at a break: the one the axis goes on from.
+                if ((a.OfShares && value is < 0 or > 1) || (lies && value == after?.From)) continue;
+                var own = ends.Contains(value) ? digits with { Places = Math.Max(digits.Places, TickWriting.OfTick(value).Places) } : digits;
+                ticks.Add((value, YOf(v, value, plot), TickWriting.Write(value, own, formatCode)));
+            }
         }
         return v with { Ticks = ticks.ToEquatableList() };
     }
@@ -2470,10 +2522,10 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     {
         var max = candles.Count == 0 ? 1 : Math.Max(candles.Max(c => c.Volume ?? 0), 0);
         // Its series' code is its prices', not its volume's (ADR-0810).
-        var (upright, _, _) = UprightAxes(count =>
+        var (upright, _, _, _) = UprightAxes(count =>
         {
             var (lo, hi, step) = OrItsEnds(TickLayout.Nice, 0, max == 0 ? 1 : max, count);
-            return (Axis(AxisSide.Left, new(lo, hi, step, true, false), plot, false, null), null, false);
+            return (Axis(AxisSide.Left, new(lo, hi, step, true, false), plot, false, null), null, false, []);
         }, lineHeight);
         var axis = upright!;
         var bars = candles.Where(c => c.Volume is not null).Select(c =>

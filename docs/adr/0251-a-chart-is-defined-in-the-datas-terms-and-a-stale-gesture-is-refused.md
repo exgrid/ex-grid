@@ -64,6 +64,9 @@ drawn, and nothing said so.)*
 rounding error of its own computation, and a line or a step lying there was left out whole while its markers were drawn. What
 stands within a billionth of the axis' length past its end is on it, for a line as for a marker.)*
 
+*(2026-12-25: an axis may leave a stretch out where the Consumer asks for it, one scale running on past it and the chart saying which
+([ADR-0945](./0945-a-vertical-axis-may-leave-a-stretch-out-and-the-chart-says-which.md)). Not in a panel with a right-hand axis: its band would cut the series of both.)*
+
 ## The selection bridge
 
 `ExChart` turns a grid selection into a Chart Definition through the context menu's Consumer

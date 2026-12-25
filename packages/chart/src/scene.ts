@@ -2,6 +2,7 @@
 // horizontal axis under the last, and the Notes. The port of the C# engine's `ChartScene.Build`, held to it
 // by the shared cases under tests/cases/chart/ (ADR-0370).
 import { appearanceOf } from './appearance';
+import { alongOf, broken, isLeftOut, valueAlong, worthOf, type LeftOut, type Unbroken } from './axis-breaks';
 import { groupsOf, levelsOf, placeDays, placeGroups, shareRoom, type PlacedGroup } from './axis-groups';
 import { momentText } from './day-numbers';
 import { edgesOf } from './bin-edges';
@@ -17,7 +18,7 @@ import { forecastAt, forecastLineStyle, forecastNotes, forecastReaches, narrowes
 import { grouped } from './invariant-text';
 import { resolveMetrics, type Box, type ChartMetrics, type ChartMetricsResolved, type ChartView } from './metrics';
 import type {
-    AppearanceKeys, AxisScale, AxisSide, CandlePeriod, ChartAxis, ChartSeries, EventMark, HeatMap, PixelSummary, PriceBoxes, ReferenceLine, RoundShape, SeriesInterval, SeriesKind, SeriesLook,
+    AppearanceKeys, AxisBreak, AxisScale, AxisSide, CandlePeriod, ChartAxis, ChartSeries, EventMark, HeatMap, PixelSummary, PriceBoxes, ReferenceLine, RoundShape, SeriesInterval, SeriesKind, SeriesLook,
 } from './model';
 import { defined, elementAt, unreachable } from './must';
 import { greatest, least, lowerBound, roundToDigits } from './numbers';
@@ -121,6 +122,10 @@ export interface VerticalAxis {
     readonly ticks: readonly VerticalTick[];
     /** Whether it does not reach zero, which a break mark at its foot says (ADR-0253). */
     readonly broken: boolean;
+    /** The stretches it leaves out between its `min` and its `max`, the lowest first (ADR-0945). */
+    readonly leftOut: readonly LeftOut[];
+    /** The pixels each of them takes, where the plot has room for them. */
+    readonly gap: number;
     /** Whether it is logarithmic, its `min` and `max` then both above zero (ADR-0290). */
     readonly logarithmic: boolean;
     /**
@@ -511,7 +516,9 @@ const englishChangeWords: ChangeWords = Object.freeze({ rise: 'Increase', fall: 
 
 /** The height in pixels at which `value` stands on `plot`. */
 export function yOf(axis: VerticalAxis, value: number, plot: Box): number {
+    const length = axis.lies ? plot.width : plot.height;
     const share = axis.max === axis.min ? 0.5
+        : axis.leftOut.length > 0 ? alongOf(axis, value, length) / length
         : axis.logarithmic ? Math.log(value / axis.min) / Math.log(axis.max / axis.min) : (value - axis.min) / (axis.max - axis.min);
     return axis.lies ? plot.x + share * plot.width : plot.y + plot.height - share * plot.height;
 }
@@ -519,7 +526,28 @@ export function yOf(axis: VerticalAxis, value: number, plot: Box): number {
 /** The value that stands at height `y` on `plot`. */
 export function valueAt(axis: VerticalAxis, y: number, plot: Box): number {
     const share = axis.lies ? (plot.width === 0 ? 0.5 : (y - plot.x) / plot.width) : plot.height === 0 ? 0.5 : (plot.y + plot.height - y) / plot.height;
+    if (axis.leftOut.length > 0) {
+        const length = axis.lies ? plot.width : plot.height;
+        return valueAlong(axis, share * length, length);
+    }
     return axis.logarithmic ? axis.min * (axis.max / axis.min) ** share : axis.min + share * (axis.max - axis.min);
+}
+
+/** What a pixel is worth at height `y` on `plot`; beside a break as much as anywhere on its axis (ADR-0945). */
+export function pixelWorth(axis: VerticalAxis, y: number, plot: Box): number {
+    return axis.leftOut.length > 0 ? worthOf(axis, axis.lies ? plot.width : plot.height) : Math.abs(valueAt(axis, y - 0.5, plot) - valueAt(axis, y + 0.5, plot));
+}
+
+/**
+ * The values between two heights of `plot`, the lower first: an end inside a break is the value the axis goes on from there (ADR-0945). `null` where both are
+ * inside one, and nothing is between them.
+ */
+export function valuesBetween(axis: VerticalAxis, one: number, other: number, plot: Box): readonly [from: number, to: number] | null {
+    const [a, b] = [valueAt(axis, one, plot), valueAt(axis, other, plot)];
+    const [low, high] = a < b ? [a, b] : [b, a];
+    const [under, over] = [axis.leftOut.find(s => low > s.from && low < s.to), axis.leftOut.find(s => high > s.from && high < s.to)];
+    const [from, to] = [under === undefined ? low : under.to, over === undefined ? high : over.from];
+    return under !== undefined && under === over ? null : [from, to];
 }
 
 /** The position that stands at `x` pixels along a proportional or logarithmic axis: across the chart, or down it where its positions run down. */
@@ -616,6 +644,8 @@ interface AxisRange {
     readonly zero: boolean;
     /** Whether it is of shares (ADR-0901), which has no tick under 0% or over 100%. */
     readonly shares: boolean;
+    /** What it leaves out (ADR-0945). */
+    readonly leftOut?: readonly LeftOut[];
 }
 
 /**
@@ -936,8 +966,9 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         };
         const axes = (count: number): VerticalAxes => verticalAxes(members, drawingOf, from, to, plot, independentPanels.has(name), logY, view.yFrom, view.yTo,
             axis.down, axis.binWidth !== undefined, count, side => sharedCode(definition.series, name, side), headroom,
-            side => definition.referenceLines.filter(l => l.axis === side && l.panel === name && l.reach !== false).flatMap(valuesOf));
-        const { left, right, independent } = lain === undefined ? withSteps(axes, a => [a.left, a.right], lh) : lyingAxes(axes, m.textWidth, lh);
+            side => definition.referenceLines.filter(l => l.axis === side && l.panel === name && l.reach !== false).flatMap(valuesOf),
+            { asked: side => definition.axisBreaks.filter(b => b.axis === side && b.panel === name), gap: lh * 1.25 });
+        const { left, right, independent, unbroken } = lain === undefined ? withSteps(axes, a => [a.left, a.right], lh) : lyingAxes(axes, m.textWidth, lh);
         if (independent) {
             const apart = axis.down ? 'places' : 'heights';
             notes.push(panelNames.length > 1 && name.length > 0
@@ -945,6 +976,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
                 : `The left and right axes put zero at different ${apart}.`);
         }
         const where = panelNames.length > 1 && name.length > 0 ? `${name}: ` : '';
+        notes.push(...breakNotes([left, right], unbroken, axis.down).map(note => (where === '' ? note : `${where}${note.charAt(0).toLowerCase()}${note.slice(1)}`)));
         const laid = barLayouts.get(name);
         const totals: PlacedTotal[] = [];
         if (laid !== undefined) {
@@ -1021,8 +1053,8 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
             return { name: stack.name, series: null, labels: totalLabelsOf(stack, v => onAxis(own, v)).flatMap(inPixels) };
         };
         const toLabel = [...stacks.map(labelsOfTotals).filter(a => a.labels.length > 0), ...members.filter(s => s.pointLabels !== undefined).map(labelsOfSeries)];
-        const zero = left !== null && left.min <= 0 && left.max >= 0 ? yOf(left, 0, plot)
-            : right !== null && right.min <= 0 && right.max >= 0 ? yOf(right, 0, plot) : null;
+        const showsZero = (side: VerticalAxis): boolean => side.min <= 0 && side.max >= 0 && !isLeftOut(side, 0);
+        const zero = left !== null && showsZero(left) ? yOf(left, 0, plot) : right !== null && showsZero(right) ? yOf(right, 0, plot) : null;
         const references = definition.referenceLines.filter(l => l.panel === name).flatMap((line): ReferencePiece[] => {
             const own = line.axis === 'positions' ? null : line.axis === 'right' ? right : left;
             if (own === null) {
@@ -1779,6 +1811,8 @@ interface VerticalAxes {
     readonly left: VerticalAxis | null;
     readonly right: VerticalAxis | null;
     readonly independent: boolean;
+    // The breaks that are not drawn, a value standing inside each (ADR-0945).
+    readonly unbroken: readonly Unbroken[];
 }
 
 // The map of the positions' axis, from `start` and `length` pixels long: proportional or logarithmic, or categories evenly
@@ -1960,10 +1994,10 @@ function lyingAxes(axes: (count: number) => VerticalAxes, textWidth: (text: stri
         })) });
     };
     for (let count = usualSteps; ; count--) {
-        const { left, right, independent } = axes(count);
+        const { left, right, ...rest } = axes(count);
         const [l, r] = [clear(left), clear(right)];
         if (count === 1 || (labelled(l) && labelled(r))) {
-            return { left: l, right: r, independent };
+            return { left: l, right: r, ...rest };
         }
     }
 }
@@ -1971,7 +2005,9 @@ function lyingAxes(axes: (count: number) => VerticalAxes, textWidth: (text: stri
 function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSeries) => SeriesDrawing, from: number, to: number, plot: Box,
     declaredIndependent: boolean, logarithmic: boolean, yFrom: number | undefined, yTo: number | undefined, lies: boolean, binned: boolean, count: number,
     codeOf: (side: AxisSide) => string | undefined,
-    headroom: (side: AxisSide) => readonly LabelHeadroom[], reaching: (side: AxisSide) => readonly number[]): VerticalAxes {
+    headroom: (side: AxisSide) => readonly LabelHeadroom[], reaching: (side: AxisSide) => readonly number[],
+    breaks: { readonly asked: (side: AxisSide) => readonly AxisBreak[]; readonly gap: number }): VerticalAxes {
+    const unbroken: Unbroken[] = [];
     const inRange = (x: number): boolean => x >= from && x <= to;
     const range = (side: AxisSide): AxisRange | undefined => {
         const ss = members.filter(s => s.axis === side);
@@ -1993,7 +2029,6 @@ function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSerie
                 ...[...d.whiskers, ...d.bands.flat()].filter(w => inRange(w.x)).flatMap(w => [w.lower, w.upper]),
             ];
         });
-        // Counts, and nothing between two of them (ADR-0903).
         const counts = binned && ys.every(Number.isInteger);
         // A line the values are read against is on the chart however far from them it lies (ADR-0814).
         ys.push(...reaching(side));
@@ -2010,24 +2045,41 @@ function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSerie
             const [dlo, dhi] = narrowed && lo > 0 && hi > lo ? [lo, hi] : decades(lo, hi);
             return { lo: dlo, hi: dhi, step: 0, zero: false, shares };
         }
+        const asked = breaks.asked(side);
+        const length = lies ? plot.width : plot.height;
+        // Counts, and nothing between two of them (ADR-0903).
+        const round = counts ? niceCounts : nice;
+        // The axis without what it is asked to leave out, or `undefined` where it is whole (ADR-0945).
+        const parted = (): Pick<AxisRange, 'lo' | 'hi' | 'step'> & Required<Pick<AxisRange, 'leftOut'>> | undefined => {
+            if (asked.length === 0) {
+                return undefined;
+            }
+            const within = [...ys, ...ss.flatMap(s => insideOf(drawingOf(s), inRange))].filter(v => v >= lo && v <= hi);
+            const made = broken(asked, { lo, hi, exact: narrowed, values: within, labels: headroom(side), length, gap: breaks.gap, count, round });
+            unbroken.push(...made.unbroken);
+            return made.scale === null ? undefined : made.scale;
+        };
         if (narrowed && hi > lo) {
-            return { lo, hi, step: nice(lo, hi, count).step, zero: lo <= 0 && hi >= 0, shares };
+            const left = parted();
+            return left === undefined ? { lo, hi, step: nice(lo, hi, count).step, zero: lo <= 0 && hi >= 0, shares }
+                : { ...left, zero: lo <= 0 && hi >= 0 && !isLeftOut(left, 0), shares };
         }
         if (shares) {
-            return { lo: 0, hi: roomOverWhole(headroom(side), lies ? plot.width : plot.height), step: nice(0, 1, count).step, zero: true, shares };
+            return { lo: 0, hi: roomOverWhole(headroom(side), length), step: nice(0, 1, count).step, zero: true, shares };
         }
         if (ss.some(s => s.reachesZero)) {
             lo = Math.min(lo, 0);
             hi = Math.max(hi, 0);
         }
-        const round = counts ? niceCounts : nice;
-        const n = niceWithLabels(lies ? round : orItsEnds(round), lo, hi, count, headroom(side), lies ? plot.width : plot.height);
+        const left = parted();
+        const n = left === undefined ? niceWithLabels(lies ? round : orItsEnds(round), lo, hi, count, headroom(side), length) : { min: left.lo, max: left.hi, step: left.step };
         // Away from zero, a total that ends on the axis' foot, or its head where negative, would have no bar to
         // see: the axis goes one step further (ADR-0751).
         const ends = ss.flatMap(s => drawingOf(s).bars.filter(b => b.role === 'total' && inRange(b.x)).map(b => b.end));
         const min = n.min > 0 && ends.some(end => end - n.min < n.step / 2) ? Math.max(0, n.min - n.step) : n.min;
         const max = n.max < 0 && ends.some(end => n.max - end < n.step / 2) ? Math.min(0, n.max + n.step) : n.max;
-        return { lo: min, hi: max, step: n.step, zero: min <= 0 && max >= 0, shares };
+        const leftOut = left === undefined ? [] : left.leftOut;
+        return { lo: min, hi: max, step: n.step, zero: min <= 0 && max >= 0 && !isLeftOut({ leftOut }, 0), shares, leftOut };
     };
     let l = range('left');
     let r = range('right');
@@ -2036,7 +2088,7 @@ function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSerie
         return {
             left: l === undefined ? null : logAxis('left', l.lo, l.hi, plot, lies, codeOf('left')),
             right: r === undefined ? null : logAxis('right', r.lo, r.hi, plot, lies, codeOf('right')),
-            independent: false,
+            independent: false, unbroken,
         };
     }
     let independent = false;
@@ -2054,9 +2106,9 @@ function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSerie
         }
     }
     return {
-        left: l === undefined ? null : linearAxis('left', l, plot, lies, codeOf('left')),
-        right: r === undefined ? null : linearAxis('right', r, plot, lies, codeOf('right')),
-        independent,
+        left: l === undefined ? null : linearAxis('left', l, plot, lies, codeOf('left'), breaks.gap),
+        right: r === undefined ? null : linearAxis('right', r, plot, lies, codeOf('right'), breaks.gap),
+        independent, unbroken,
     };
 }
 
@@ -2109,10 +2161,10 @@ const clearOfFrame = 4;
 const labelReach = (s: ChartSeries, lineHeight: number): number =>
     (s.sizeBy !== undefined ? maxRadius(lineHeight) : s.kind === 'priceRange' ? 0 : lineHeight / 5);
 
-/** Whether the axis shows a height; one narrowed by a rectangle does not show every one (ADR-0290). */
+/** Whether the axis shows a height; one narrowed by a rectangle does not show every one (ADR-0290), and none shows what it leaves out (ADR-0945). */
 export function onAxis(axis: VerticalAxis, height: number): boolean {
     const reach = Math.abs(axis.max - axis.min) * 1e-9;
-    return height >= axis.min - reach && height <= axis.max + reach;
+    return height >= axis.min - reach && height <= axis.max + reach && !isLeftOut(axis, height);
 }
 
 // The values a Reference Line's axis reaches to (ADR-0814).
@@ -2151,7 +2203,8 @@ function valuePiece(line: ReferenceLine, axis: VerticalAxis, plot: Box): Referen
     const { from, to } = endsOf(line);
     const says = sayReference(line, v => writeReference(line, v, axis.max - axis.min, axis.formatCode));
     const lines = [...new Set(valuesOf(line))].filter(v => onAxis(axis, v)).map(v => throughPlot(axis.lies, yOf(axis, v, plot), plot));
-    const away = lines.length === 0 && ((from !== undefined && from > axis.max) || (to !== undefined && to < axis.min));
+    const away = lines.length === 0 && ((from !== undefined && from > axis.max) || (to !== undefined && to < axis.min)
+        || (from !== undefined && to !== undefined && axis.leftOut.some(b => from > b.from && to < b.to)));
     const inside = (v: number): number => yOf(axis, Math.min(Math.max(v, axis.min), axis.max), plot);
     return { line, says, text: says, standing: axis.lies, lines, band: line.at !== undefined || away ? null : bandBox(axis.lies, inside(to ?? axis.max), inside(from ?? axis.min), plot) };
 }
@@ -2324,6 +2377,28 @@ function drawnColumns(pieces: readonly SeriesPiece[], plot: Box, zeroY: number |
     return columns;
 }
 
+// What a drawing holds between the ends its axis reaches to: the open and the close of a candle, and the quartiles of a box. A break hides none of them (ADR-0945).
+const insideOf = ({ candles, boxes }: SeriesDrawing, inRange: (x: number) => boolean): number[] => [
+    ...candles.flatMap(c => (c.open === null ? [c.close] : [c.open, c.close])),
+    ...boxes.filter(b => inRange(b.x)).flatMap(b => [b.low, b.lowerQuartile, b.median, b.upperQuartile, b.high, ...(b.mean === null ? [] : [b.mean]), ...b.beyond]),
+];
+
+// What a panel's Notes say of the breaks on its axis, and of those it does not draw (ADR-0945).
+function breakNotes(axes: readonly (VerticalAxis | null)[], unbroken: readonly Unbroken[], down: boolean): string[] {
+    const [name, reach] = [valuesAxis(down), down ? 'lengths' : 'heights'];
+    return axes.flatMap(axis => {
+        if (axis === null) {
+            return [];
+        }
+        const write = (v: number): string => writeTick(v, digitsOfTick(v), axis.formatCode);
+        const says = axis.leftOut.map(b => `${write(b.from)} to ${write(b.to)}`);
+        return [
+            ...(says.length === 0 ? [] : [`${name} leaves out ${says.join(' and ')}: ${reach} across the ${says.length === 1 ? 'break' : 'breaks'} do not compare.`]),
+            ...unbroken.map(b => `${name} is drawn whole from ${write(b.from)} to ${write(b.to)}: ${write(b.value)} stands there.`),
+        ];
+    });
+}
+
 // The axis a series reads on, which `verticalAxes` laid out because the series is there.
 function axisFor(s: ChartSeries, left: VerticalAxis | null, right: VerticalAxis | null): VerticalAxis {
     const axis = s.axis === 'right' ? right : left;
@@ -2348,24 +2423,37 @@ function stretch(a: AxisRange, share: number): AxisRange {
     return a;
 }
 
-function linearAxis(side: AxisSide, a: AxisRange, plot: Box, lies: boolean, formatCode: string | undefined): VerticalAxis {
-    const bare: VerticalAxis = { side, min: a.lo, max: a.hi, ticks: [], broken: !a.zero, logarithmic: false, lies, ...(formatCode === undefined ? {} : { formatCode }) };
+function linearAxis(side: AxisSide, a: AxisRange, plot: Box, lies: boolean, formatCode: string | undefined, gap = 0): VerticalAxis {
+    const { leftOut = [] } = a;
+    const bare: VerticalAxis = { side, min: a.lo, max: a.hi, ticks: [], broken: !a.zero, leftOut, gap: leftOut.length === 0 ? 0 : gap, logarithmic: false, lies, ...(formatCode === undefined ? {} : { formatCode }) };
     const digits = digitsOfStep(a.step, a.lo, a.hi);
-    const first = Math.ceil(a.lo / a.step - 1e-9) * a.step;
     const ticks: VerticalTick[] = [];
-    for (let t = first; t <= a.hi + a.step * 1e-9; t += a.step) {
-        // Never "-0".
-        const value = roundToDigits(t, 12) + 0;
-        if (a.shares && (value < 0 || value > 1)) {
-            continue;
+    // Each part of the axis on its own, so that what lies between them costs nothing (ADR-0945).
+    for (let part = 0; part <= leftOut.length; part++) {
+        const [before, after] = [leftOut[part - 1], leftOut[part]];
+        const [from, to] = [before === undefined ? a.lo : before.to, after === undefined ? a.hi : after.from];
+        const steps: number[] = [];
+        for (let t = Math.ceil(from / a.step - 1e-9) * a.step; t <= to + a.step * 1e-9; t += a.step) {
+            // Never "-0".
+            steps.push(roundToDigits(t, 12) + 0);
         }
-        ticks.push(Object.freeze([value, yOf(bare, value, plot), writeTick(value, digits, formatCode)] as const));
+        // An end that was written need stand on no step. It is said all the same, and a step too near it gives way.
+        const ends = [...(before === undefined ? [] : [from]), ...(after === undefined || lies ? [] : [to])].filter(end => steps.every(v => Math.abs(v - end) > a.step * 1e-9));
+        const values = [...steps.filter(v => ends.every(end => Math.abs(v - end) > a.step * 0.499)), ...ends].toSorted((one, other) => one - other);
+        for (const value of values) {
+            // Side by side there is room for one label at a break: the one the axis goes on from.
+            if ((a.shares && (value < 0 || value > 1)) || (lies && value === after?.from)) {
+                continue;
+            }
+            const own = ends.includes(value) ? { ...digits, places: Math.max(digits.places, digitsOfTick(value).places) } : digits;
+            ticks.push(Object.freeze([value, yOf(bare, value, plot), writeTick(value, own, formatCode)] as const));
+        }
     }
     return Object.freeze({ ...bare, ticks: Object.freeze(ticks) });
 }
 
 function logAxis(side: AxisSide, lo: number, hi: number, plot: Box, lies: boolean, formatCode: string | undefined): VerticalAxis {
-    const bare: VerticalAxis = { side, min: lo, max: hi, ticks: [], broken: false, logarithmic: true, lies, ...(formatCode === undefined ? {} : { formatCode }) };
+    const bare: VerticalAxis = { side, min: lo, max: hi, ticks: [], broken: false, leftOut: [], gap: 0, logarithmic: true, lies, ...(formatCode === undefined ? {} : { formatCode }) };
     const ticks = logSteps(lo, hi).map(t => Object.freeze([t, yOf(bare, t, plot), writeTick(t, digitsOfTick(t), formatCode)] as const));
     return Object.freeze({ ...bare, ticks: Object.freeze(ticks) });
 }

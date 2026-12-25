@@ -34,7 +34,7 @@ import {
     carriedPoints, chosenIn, hasPoints, noPoints, pointsAt, pointsInBox, pointsOfCell, pointsOfMark, samePoints, selectedOf, withPoints, withoutPoints,
     type ChosenPoints, type SelectedPoint,
 } from '../selected-points';
-import { buildScene, isInArea, legendKeyOf, legendMembers, positionAt, standingIn, valueAt, type ChangeWords, type ChartScene, type LegendPlacement } from '../scene';
+import { buildScene, isInArea, legendKeyOf, legendMembers, positionAt, standingIn, valuesBetween, type ChangeWords, type ChartScene, type LegendPlacement } from '../scene';
 import { seriesUnder } from '../series-under';
 import { sketchSpace, type ScenePlace, type SketchSpace } from '../sketch-layout';
 import { checkSketches, type Sketch } from '../sketches';
@@ -2333,9 +2333,8 @@ export class ChartElement {
             return;
         }
         // Down the page is down the axis: the lower edge is the larger pixel.
-        this.#setRange({
-            from: x0, to: x1, yFrom: valueAt(panel.left, Math.max(press.y, y), panel.plot), yTo: valueAt(panel.left, Math.min(press.y, y), panel.plot),
-        });
+        const between = valuesBetween(panel.left, press.y, y, panel.plot);
+        this.#setRange({ from: x0, to: x1, ...(between === null ? {} : { yFrom: between[0], yTo: between[1] }) });
     }
 
     // ---- What the user changes ----

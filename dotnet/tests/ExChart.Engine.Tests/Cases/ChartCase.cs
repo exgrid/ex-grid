@@ -362,11 +362,13 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
     {
         if (e.ValueKind == JsonValueKind.String)
             e = file.GetProperty("definitions").GetProperty(e.GetString()!);
-        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "eventMarks", "stackLabels", "panelHeights", "round", "heatMap", "firstKeys", "whole", "updates");
+        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "axisBreaks", "eventMarks", "stackLabels", "panelHeights", "round", "heatMap", "firstKeys", "whole", "updates");
         var definition = new ChartDefinition(Axis(e.GetProperty("axis")), e.GetProperty("series").EnumerateArray().Select(Series).ToList(),
             e.TryGetProperty("notes", out var notes) ? notes.EnumerateArray().Select(n => n.GetString()!).ToList() : null);
         if (e.TryGetProperty("referenceLines", out var lines))
             definition = definition with { ReferenceLines = lines.EnumerateArray().Select(l => Reference(l, definition.Series)).ToList() };
+        if (e.TryGetProperty("axisBreaks", out var breaks))
+            definition = definition with { AxisBreaks = breaks.EnumerateArray().Select(Break).ToList() };
         if (e.TryGetProperty("eventMarks", out var events))
             definition = definition with { EventMarks = events.EnumerateArray().Select(Event).ToList() };
         if (e.TryGetProperty("firstKeys", out var first))
@@ -408,6 +410,19 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
     }
 
     private static AppearanceKeys Keys(JsonElement e) => new(e.GetProperty("colour").GetString()!, Text(e, "lineStyle"), Text(e, "marker"));
+
+    // An Axis Break (ADR-0945).
+    private static AxisBreak Break(JsonElement e)
+    {
+        Allow(e, "an axis break", "axis", "panel", "from", "to");
+        return new AxisBreak
+        {
+            Axis = e.TryGetProperty("axis", out var axis) ? Enum<AxisSide>(axis) : AxisSide.Left,
+            Panel = Text(e, "panel") ?? "",
+            From = e.TryGetProperty("from", out var from) ? Value(from) : null,
+            To = e.TryGetProperty("to", out var to) ? Value(to) : null,
+        };
+    }
 
     // An Event Mark (ADR-0815).
     private static EventMark Event(JsonElement e)

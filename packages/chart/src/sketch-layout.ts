@@ -11,7 +11,7 @@ import { greatest, lowerBound } from './numbers';
 import { placesTaken, Slots } from './price-boxes';
 import { linesAt } from './reading';
 import type { ReferenceStroke } from './reference-lines';
-import { axisOf, pixelAt, positionAt, valueAt, yOf, type ChartScene, type PanelScene, type VerticalAxis } from './scene';
+import { axisOf, pixelAt, pixelWorth, positionAt, valueAt, yOf, type ChartScene, type PanelScene, type VerticalAxis } from './scene';
 import { hasTwoEnds, hasValue, standsAt, type Sketch, type SketchEnd, type SketchKind } from './sketches';
 import { placesOf, powerOf, writeTick } from './tick-writing';
 import { labelName, writePosition } from './values';
@@ -635,7 +635,7 @@ export function endAt(space: SketchSpace, panelIndex: number, place: ScenePlace,
     if (drawn !== undefined) {
         return take(at, drawn.y, drawn.side);
     }
-    const step = roundStep(Math.abs(valueAt(vertical, place.y - 0.5, panel.plot) - valueAt(vertical, place.y + 0.5, panel.plot)));
+    const step = roundStep(pixelWorth(vertical, place.y, panel.plot));
     return { end: { at, value: multipleOf(step, valueAt(vertical, place.y, panel.plot)), ...named(at) }, axis: vertical.side };
 }
 
@@ -742,6 +742,6 @@ function alongBy(space: SketchSpace, ends: readonly SketchEnd[], x: number, { x:
 
 function upBy(axis: VerticalAxis, plot: Box, y: number, by: number): (end: SketchEnd) => SketchEnd {
     const [before, after] = [valueAt(axis, y, plot), valueAt(axis, y + by, plot)];
-    const step = roundStep(Math.abs(valueAt(axis, y - 0.5, plot) - valueAt(axis, y + 0.5, plot)));
+    const step = roundStep(pixelWorth(axis, y, plot));
     return ({ value, ...rest }) => (value === undefined ? rest : { ...rest, value: withoutNoise(axis.logarithmic ? value * after / before : value + multipleOf(step, after - before)) });
 }

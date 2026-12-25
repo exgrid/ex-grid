@@ -1,0 +1,555 @@
+{
+  "about": "A Chart Spec's `axisBreaks` (ADR-0945): the axis and the panel each is on, the ends that may be written, what the answer says, and what is refused.",
+  "kind": "chart",
+  "tables": {
+    "desks": {
+      "desk": [
+        "Rates",
+        "Credit",
+        "FX",
+        "Equity",
+        "Treasury"
+      ],
+      "region": [
+        "EU",
+        "EU",
+        "US",
+        "US",
+        "US"
+      ],
+      "exposure": [
+        42,
+        35,
+        28,
+        47,
+        9000
+      ],
+      "var": [
+        4,
+        3,
+        6,
+        5,
+        7
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "ADR-0945: a break is asked for on an axis and the chart finds where, which the answer says",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "exposure"
+          }
+        ],
+        "axisBreaks": [
+          {
+            "axis": "left"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axisBreaks",
+          "is": [
+            {
+              "axis": "left",
+              "panel": ""
+            }
+          ]
+        },
+        {
+          "at": "remarks",
+          "empty": true
+        },
+        {
+          "at": "answer.text",
+          "has": "Its left axis leaves out the widest stretch with nothing in it, where the rest could not be read beside it, and the chart says which."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: the axis is the left one where none is said",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "exposure"
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axisBreaks",
+          "map": "axis",
+          "is": [
+            "left"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: a break that is written ends where it is written, and no remark says it twice",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "exposure"
+          }
+        ],
+        "axisBreaks": [
+          {
+            "from": 57.5,
+            "to": 8980
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axisBreaks",
+          "map": "from",
+          "is": [
+            57.5
+          ]
+        },
+        {
+          "at": "definition.axisBreaks",
+          "map": "to",
+          "is": [
+            8980
+          ]
+        },
+        {
+          "at": "remarks",
+          "empty": true
+        },
+        {
+          "at": "answer.text",
+          "has": "Its left axis leaves out 57.5 to 8980, unless a value stands there, and the chart says so."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: a break names its panel",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "exposure",
+            "panel": "Size"
+          },
+          {
+            "id": "v",
+            "name": "VaR",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "var",
+            "panel": "Risk"
+          }
+        ],
+        "axisBreaks": [
+          {
+            "panel": "Size"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axisBreaks",
+          "map": "panel",
+          "is": [
+            "Size"
+          ]
+        },
+        {
+          "at": "answer.text",
+          "has": "Its left axis of the panel \"Size\" leaves out the widest stretch"
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: a chart that drills finds its stretch at every depth",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels",
+          "drill": [
+            "desk"
+          ]
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "region",
+            "y": "exposure"
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axisBreaks",
+          "count": true,
+          "is": 1
+        }
+      ]
+    },
+    {
+      "name": "ADR-0945: the breaks are a list",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "exposure"
+          }
+        ],
+        "axisBreaks": {
+          "axis": "left"
+        }
+      },
+      "refused": {
+        "path": "axisBreaks",
+        "message": "axisBreaks is a list of breaks, each with its axis, such as [{\"axis\": \"left\"}]."
+      }
+    },
+    {
+      "name": "ADR-0945: a break is an object",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "exposure"
+          }
+        ],
+        "axisBreaks": [
+          "left"
+        ]
+      },
+      "refused": {
+        "path": "axisBreaks[0]",
+        "message": "axisBreaks[0] is a JSON object."
+      }
+    },
+    {
+      "name": "ADR-0945: a break has no other member, and its own places take what is written",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "exposure"
+          }
+        ],
+        "axisBreaks": [
+          {
+            "value": 60
+          }
+        ]
+      },
+      "refused": {
+        "path": "axisBreaks[0].value",
+        "message": "axisBreaks[0].value is not part of a Chart Spec: axisBreaks[0] takes axis, panel, from, to."
+      }
+    },
+    {
+      "name": "ADR-0945: a break is on a vertical axis",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "exposure"
+          }
+        ],
+        "axisBreaks": [
+          {
+            "axis": "bottom"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axisBreaks[0].axis",
+        "message": "axisBreaks[0].axis \"bottom\" is not known: it is one of left, right."
+      }
+    },
+    {
+      "name": "ADR-0945: an end is a number",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "exposure"
+          }
+        ],
+        "axisBreaks": [
+          {
+            "from": "60",
+            "to": 80
+          }
+        ]
+      },
+      "refused": {
+        "path": "axisBreaks[0].from",
+        "message": "axisBreaks[0].from is a number."
+      }
+    },
+    {
+      "name": "ADR-0945: a break with one end is refused by its list",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "exposure"
+          }
+        ],
+        "axisBreaks": [
+          {
+            "from": 60
+          }
+        ]
+      },
+      "refused": {
+        "path": "axisBreaks",
+        "message": "axisBreaks: A break on the left axis has one end: it runs from a value to a value, or has neither and the chart leaves out the widest stretch nothing stands in."
+      }
+    },
+    {
+      "name": "ADR-0945: a break is refused where a series reads on the other axis",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "exposure"
+          },
+          {
+            "id": "v",
+            "name": "VaR",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "var",
+            "axis": "right"
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ]
+      },
+      "refused": {
+        "path": "axisBreaks",
+        "message": "axisBreaks: A break is asked for on the left axis, and series read on the other axis beside it: the break runs across the plot, and they leave nothing out."
+      }
+    },
+    {
+      "name": "ADR-0945: a written break is not said beside drill",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels",
+          "drill": [
+            "desk"
+          ]
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "region",
+            "y": "exposure"
+          }
+        ],
+        "axisBreaks": [
+          {
+            "from": 60,
+            "to": 80
+          }
+        ]
+      },
+      "refused": {
+        "path": "axisBreaks[0].from",
+        "message": "axisBreaks[0].from is where the bars it was said for leave a stretch out, and a click opens others: with neither from nor to the chart finds the stretch among each."
+      }
+    },
+    {
+      "name": "ADR-0945: a pie has no axis to break",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "exposure",
+            "split": "region",
+            "stack": "All",
+            "share": true
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ],
+        "round": "pie"
+      },
+      "refused": {
+        "path": "axisBreaks",
+        "message": "axisBreaks stand on an axis, and a pie has none."
+      }
+    },
+    {
+      "name": "ADR-0945: a heat map has none either",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "exposure",
+            "split": "region"
+          }
+        ],
+        "axisBreaks": [
+          {}
+        ],
+        "heatMap": {}
+      },
+      "refused": {
+        "path": "axisBreaks",
+        "message": "axisBreaks is not said beside heatMap, which has no heights: its values are colours."
+      }
+    },
+    {
+      "name": "ADR-0945: nor has a surface",
+      "spec": {
+        "version": 1,
+        "axisBreaks": [
+          {}
+        ],
+        "surface": {
+          "data": "desks",
+          "x": {
+            "column": "exposure"
+          },
+          "y": {
+            "column": "var"
+          },
+          "z": {
+            "column": "var"
+          }
+        }
+      },
+      "refused": {
+        "path": "axisBreaks",
+        "message": "axisBreaks belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z."
+      }
+    }
+  ]
+}

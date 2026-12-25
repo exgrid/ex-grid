@@ -892,6 +892,20 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
                         "items": { "$ref": "#/$defs/referenceLine" },
                         "description": "What the values are read against: a limit, a target, an average, a quarter. Never a series of equal points."
                       },
+                      "axisBreaks": {
+                        "type": "array",
+                        "description": "Leaves out of a vertical axis a stretch no value stands in: [{\"axis\": \"left\"}] where one value is many times the others and they could not be read beside it. The chart finds the stretch, cuts across it and says what is left out. Heights across it do not compare, so not where the point is how much larger the one is.",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "axis": { "enum": ["left", "right"], "description": "By default left. No series may read on the other axis of its panel." },
+                            "panel": { "type": "string", "description": "The panel of the series it is for, if they name one." },
+                            "from": { "type": "number", "description": "Where it starts, with to where it ends: only where the user says so." },
+                            "to": { "type": "number" }
+                          }
+                        }
+                      },
                       "eventMarks": {
                         "type": "array",
                         "items": { "$ref": "#/$defs/eventMark" },

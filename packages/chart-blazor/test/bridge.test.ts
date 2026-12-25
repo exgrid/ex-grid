@@ -36,6 +36,7 @@ function definition(s: WireSeries = series()): WireDefinition {
         axis: { values: 'numbers', title: '', scale: null, labels: [], groups: [], named: [], daysPerYear: 365, packed: false, down: false, opens: [], periods: [], navigator: false, crosshair: false, binWidth: null, formatCode: null, formatScript: null },
         series: [s],
         referenceLines: [],
+        axisBreaks: [],
         eventMarks: [],
         stackLabels: null,
         panelHeights: {},
@@ -110,6 +111,13 @@ describe('a definition .NET wrote', () => {
         expect(readDefinition({ ...definition(pnl), stackLabels: { at: ['all'], text: ['value'] } }).stackLabels).toEqual({ at: ['all'], text: ['value'] });
         expect(readDefinition(definition(pnl)).stackLabels).toBeUndefined();
         expect(readDefinition({ ...definition(pnl), panelHeights: { [pnl.panel]: 0.5 } }).panelHeights).toEqual({ [pnl.panel]: 0.5 });
+    });
+
+    it('ADR-0945: what an axis leaves out crosses, with its ends or with none', () => {
+        const own = series();
+        expect(readDefinition(definition()).axisBreaks).toEqual([]);
+        expect(readDefinition({ ...definition(own), axisBreaks: [{ axis: 'left', panel: own.panel, from: null, to: null }] }).axisBreaks).toEqual([{ axis: 'left', panel: own.panel }]);
+        expect(readDefinition({ ...definition(own), axisBreaks: [{ axis: 'left', panel: own.panel, from: 2, to: 60 }] }).axisBreaks).toEqual([{ axis: 'left', panel: own.panel, from: 2, to: 60 }]);
     });
 
     it('ADR-0750: an Amount crosses with the stack it stands in, and any other series with none', () => {

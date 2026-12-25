@@ -103,6 +103,15 @@
         </p>
     </DocsSection>
 
+    <DocsSection Title="One value far from the others">
+        <p>
+            A model has not seen the values, so it cannot know that one of them flattens the rest. <code>"axisBreaks": [{"axis": "left"}]</code> asks for an
+            <a href="exchart/series#one-value-far-from-the-others">axis break</a> and <strong>the chart finds where, if anywhere</strong> (ADR-0945): on values of much the same size nothing is left out.
+            The answer says what was, so the model can tell its reader. <code>from</code> and <code>to</code> write the ends where the user has named them, and the answer says it when a value stands
+            between them and the axis was drawn whole. The "One value far from the others" button below shows it.
+        </p>
+    </DocsSection>
+
     <DocsSection Title="A line a desk from one long table">
         <p>
             A query answers a long table: a row a month and desk, not a column a desk. <code>split</code> names the column

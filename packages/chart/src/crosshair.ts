@@ -1,9 +1,10 @@
 // The pointer's place written on the axes (ADR-0818): which lines are drawn through it, and what stands in the boxes over the ticks.
 import type { ChartDefinition } from './definition';
+import { isLeftOut } from './axis-breaks';
 import { resolveMetrics, type Box, type ChartMetrics } from './metrics';
 import type { AxisSide } from './model';
 import { elementAt } from './must';
-import { positionAt, valueAt, type ChartScene, type PanelScene, type VerticalAxis } from './scene';
+import { pixelWorth, positionAt, valueAt, type ChartScene, type PanelScene, type VerticalAxis } from './scene';
 import { digitsOfStep, writeReadValue, writeTick } from './tick-writing';
 import { writePosition } from './values';
 
@@ -37,7 +38,8 @@ export function crosshairReadings(definition: ChartDefinition, scene: ChartScene
     const { y } = place;
     if (y !== null) {
         for (const axis of [panel.left, panel.right]) {
-            if (axis !== null) {
+            // Inside a break the axis has no value (ADR-0945).
+            if (axis !== null && !isLeftOut(axis, valueAt(axis, y, panel.plot))) {
                 readings.push(levelReading(axis, panel.plot, metrics, writeLevel(axis, y, panel, place.read === axis.side), y));
             }
         }
@@ -100,7 +102,7 @@ function writeLevel(axis: VerticalAxis, y: number, { plot }: PanelScene, isRead:
     if (isRead && axis.formatCode === undefined) {
         return writeReadValue(value, axis.logarithmic ? value : axis.max - axis.min);
     }
-    const step = roundStep(Math.abs(valueAt(axis, y - 0.5, plot) - valueAt(axis, y + 0.5, plot)));
+    const step = roundStep(pixelWorth(axis, y, plot));
     return writeTick(isRead ? value : multipleOf(step, value), digitsOfStep(step, axis.min, axis.max), axis.formatCode);
 }
 

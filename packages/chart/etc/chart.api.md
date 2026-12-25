@@ -27,6 +27,14 @@ export interface AppearanceKeys {
 }
 
 // @public
+export interface AxisBreak {
+    readonly axis?: AxisSide;
+    readonly from?: ChartValue;
+    readonly panel?: string;
+    readonly to?: ChartValue;
+}
+
+// @public
 export type AxisClock = 'day' | 'minute' | 'second' | 'millisecond';
 
 // @public
@@ -186,6 +194,7 @@ export function chartDataOf(columns: readonly (readonly [name: string, values: r
 export class ChartDefinition {
     constructor(options: ChartDefinitionOptions);
     get axis(): ChartAxis;
+    get axisBreaks(): readonly AxisBreak[];
     get eventMarks(): readonly EventMark[];
     get firstKeys(): readonly AppearanceKeys[];
     get heatMap(): HeatMap | undefined;
@@ -208,6 +217,7 @@ export class ChartDefinition {
 // @public
 export interface ChartDefinitionOptions {
     readonly axis: ChartAxisOptions;
+    readonly axisBreaks?: readonly AxisBreak[];
     readonly eventMarks?: readonly EventMark[];
     readonly firstKeys?: readonly AppearanceKeys[];
     readonly heatMap?: HeatMap;
@@ -1256,6 +1266,12 @@ export interface LabelLeader {
 export type LabelText = 'series' | 'name' | 'value';
 
 // @public
+export interface LeftOut {
+    readonly from: number;
+    readonly to: number;
+}
+
+// @public
 export type LegendAlign = 'start' | 'centre' | 'end';
 
 // @public
@@ -2232,6 +2248,8 @@ export function valueAt(axis: VerticalAxis, y: number, plot: Box): number;
 export interface VerticalAxis {
     readonly broken: boolean;
     readonly formatCode?: string;
+    readonly gap: number;
+    readonly leftOut: readonly LeftOut[];
     readonly lies: boolean;
     readonly logarithmic: boolean;
     readonly max: number;
