@@ -18,6 +18,10 @@ Where the pointer rests 300 ms on a cell painted cut or as `####`, or on a colum
 
 - **Judged by the widths the grid decides by, never by a measurement.** The grid does not know whether the browser drew an ellipsis, and may not ask (ADR-0021). Its own estimate errs wide (ADR-0016), so a text that
   is cut is never missed, and one that only just fits may be shown again. `####` is the grid's own decision and is exact.
+- **The box holds twelve lines, and is given no more than they can show**: the first 4,000 characters and an ellipsis.
+  *(2026-12-25: it was given all of the text, which the browser lays out, seen or not. With the pointer on one word of
+  100,000 letters the page stood still for seven seconds, minutes on a slow machine, and a circuit was lost meanwhile. The
+  daily hunt met it before any version had it.)*
 - **It is read as it is painted.** The row, the format or the width may change under a pointer that rests: the text follows, and goes where nothing is cut any more.
 - **A pointer at rest where nothing is cut changes nothing**, so it asks for no paint and leaves the grid settled (ADR-0220). *(Corrected on 2026-12-25: every rest asked for a paint, which took the Settled Mark off and back 300 ms
   after the pointer stopped, whatever was being typed then; `settled-mark.spec.mjs` counted it once in CI.)*

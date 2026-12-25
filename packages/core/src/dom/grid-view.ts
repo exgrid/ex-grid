@@ -1199,6 +1199,17 @@ const defaultViewportWidthPx = 800;
 /** The widest a cell's message lays out: emitted inline, never a stylesheet literal beside it (ADR-0027). */
 const messageMaxWidthPx = 320;
 
+/** The most of a cut text its box is given (ADR-0859): more than the box's twelve lines hold in any font a grid is read in.
+ * The browser lays out all it is given, seen or not, and one word of 100,000 letters stopped the page for seven seconds. */
+const fullTextMaxLength = 4_000;
+
+/** What the box of a cut text is given: all of `text`, or its start and an ellipsis, never half of a surrogate pair. */
+function shownFullText(text: string): string {
+    if (text.length <= fullTextMaxLength) return text;
+    const last = text.charCodeAt(fullTextMaxLength - 1);
+    return `${text.slice(0, last >= 0xd800 && last <= 0xdbff ? fullTextMaxLength - 1 : fullTextMaxLength)}…`;
+}
+
 /** One of the core's own commands, frozen as a Consumer's would be handed it. */
 const coreCommand = (id: string, enabled: boolean, invoke: () => void | PromiseLike<void>): GridCommand => Object.freeze({ id, enabled, invoke });
 
@@ -18127,9 +18138,10 @@ export class GridView<Row> {
         if (said === undefined) {
             // While the Consumer is still asked about the cell, its sentence is waited for rather than drawn over.
             const rests = edit !== undefined || this.#dragging || this.#popover !== undefined || this.#settledMessage?.awaited === true ? undefined : this.#restsOn;
-            const whole = rests === undefined ? undefined : this.#cutText(rests);
-            if (rests === undefined || whole === undefined || (!('header' in rests) && this.#editorAway(rests, visible))) this.#hideMessage();
+            const cut = rests === undefined ? undefined : this.#cutText(rests);
+            if (rests === undefined || cut === undefined || (!('header' in rests) && this.#editorAway(rests, visible))) this.#hideMessage();
             else {
+                const whole = shownFullText(cut);
                 const columnAt = 'header' in rests ? rests.header : this.#spanOf(rests).leftColumn;
                 this.#placeMessage('ex-message ex-full-text', columnAt, 'header' in rests ? this.#bandHeightPx
                     : this.#belowCellPx(rests, geometry),
