@@ -96,40 +96,29 @@ jobs:
             /*
             !/verification/
 
-      - uses: ./.github/actions/dotnet
+      - parallel:
+          - uses: ./.github/actions/sdk
+          - uses: ./.github/actions/npm
 
-      - name: Publish the WebAssembly DemoHost
-        working-directory: dotnet
-        run: dotnet publish samples/ExGrid.DemoHost -c Release -o ../hosts/wasm -p:CompressionEnabled=false
+      - name: Publish the hosts
+        run: tests/browser/publish-hosts.sh
 
-      - name: Publish the Server host
-        working-directory: dotnet
-        run: dotnet publish samples/ExGrid.DemoHost.Server -c Release -o ../hosts/server -p:CompressionEnabled=false
-
-      - name: Publish the demo API server
-        working-directory: dotnet
-        run: dotnet publish samples/ExGrid.DemoApi -c Release -o ../hosts/api
-
-      # The React DemoHost, which the behaviour specs run on (ADR-0370 section 11), as ci.yml builds it.
-      # Its dependencies are the npm workspace's, which the .NET action installed.
-      - name: Build the React DemoHost
-        working-directory: samples/ExGrid.DemoHost.React
-        run: |
-          npm run build
-          cp -r dist ../../hosts/react
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: hunt-hosts
-          path: hosts/
-          if-no-files-found: error
-          retention-days: 3
+      - parallel:
+          - uses: actions/upload-artifact@v7
+            with:
+              name: hunt-hosts
+              path: hosts/
+              if-no-files-found: error
+              retention-days: 3
+          - name: Each host starts
+            run: tests/browser/hosts-start.sh
 
   # Three shards each, every one in four lanes (lanes.sh, ADR-0920). A shard keeps a spec file's tests
   # together, except where the file deals them out, the differential test's among them: those go round the
-  # shards (shard-files.mjs). --repeat-each repeats every test inside its shard. It took ten shards while a runner drove one test at a
-  # time: with the widened run 85 jobs, 35 hours of runners a night, which held every runner the organization has
-  # from the pull requests for two hours. Four at once at most, and two of the widened run's, leave them the rest.
+  # shards (shard-files.mjs). --repeat-each repeats every test inside its shard. It took ten shards while a
+  # runner drove one test at a time: with the widened run 85 jobs, 35 hours of runners a night, which held
+  # every runner the organization has from the pull requests for two hours. Four at once at most, and two of
+  # the widened run's, leave them the rest.
   hunt:
     name: Hunt, ${{ github.event_name == 'pull_request' && 'three' || 'ten' }} times, against ${{ matrix.hosting }} on ${{ matrix.project }}, shard ${{ matrix.shard }}/3 (Linux, headed)
     needs: hosts
@@ -160,17 +149,18 @@ jobs:
             /*
             !/verification/
 
-      - uses: ./.github/actions/dotnet
+      - parallel:
+          - uses: ./.github/actions/sdk
+          - uses: ./.github/actions/npm
+          - uses: actions/download-artifact@v8
+            with:
+              name: hunt-hosts
+              path: hosts
 
       - name: The installed browsers the suite resolves by channel
         run: |
           google-chrome --version
           microsoft-edge --version
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: hunt-hosts
-          path: hosts
 
       # The shard's tests, every repetition of each (shard-files.mjs): Playwright's --shard cuts the
       # tests after --repeat-each has multiplied them, and the first run of this workflow ran a third
@@ -241,12 +231,13 @@ jobs:
             /*
             !/verification/
 
-      - uses: ./.github/actions/dotnet
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: hunt-hosts
-          path: hosts
+      - parallel:
+          - uses: ./.github/actions/sdk
+          - uses: ./.github/actions/npm
+          - uses: actions/download-artifact@v8
+            with:
+              name: hunt-hosts
+              path: hosts
 
       - name: Which tests this shard takes
         id: shard
@@ -308,12 +299,13 @@ jobs:
             /*
             !/verification/
 
-      - uses: ./.github/actions/dotnet
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: hunt-hosts
-          path: hosts
+      - parallel:
+          - uses: ./.github/actions/sdk
+          - uses: ./.github/actions/npm
+          - uses: actions/download-artifact@v8
+            with:
+              name: hunt-hosts
+              path: hosts
 
       - name: This slice's seeds
         id: seeds

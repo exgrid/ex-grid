@@ -47,6 +47,9 @@ packages/*/*.min.css.map
 # The React DemoHost (ADR-0350 section 13): what `vite build` writes for layer 3
 samples/ExGrid.DemoHost.React/dist/
 
+# The hosts published for layer 3 (tests/browser/publish-hosts.sh)
+/hosts/
+
 # The Script Core's module for Blazor ExGrid, bundled from packages/ as ExGrid builds (ADR-0350 section 7)
 dotnet/src/ExGrid/wwwroot/ex-grid-core.min.js
 dotnet/src/ExGrid/wwwroot/ex-grid-core.min.js.map

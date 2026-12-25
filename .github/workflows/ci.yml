@@ -283,7 +283,9 @@ jobs:
 
       # SDK 11 builds both targets, and each test assembly executes on its own runtime: net11.0 on the SDK's, net10.0
       # on the 10.0 the action installs beside it (ADR-0022's note of 2026-12-11, ADR-0560).
-      - uses: ./.github/actions/dotnet
+      - parallel:
+          - uses: ./.github/actions/sdk
+          - uses: ./.github/actions/npm
 
       - name: The projects of this half
         run: node ../tools/scripts/solution-half.mjs ${{ matrix.half }}
@@ -503,11 +505,9 @@ jobs:
           EXGRID_SHEET_SEED: 20261026
         run: EXGRID_SHEET_ORACLE="$PIVOT_DOTNET ${{ github.workspace }}/dotnet/tools/sheet-oracle/bin/Release/net10.0/ExSheet.Oracle.dll serve" npm run differential
 
-  # The Script Core's coverage (ADR-0041's note of 2026-11-03), reported and never gated: every package's tests in one
-  # Vitest run with V8's coverage of each package's src/ (tools/coverage/vitest.config.mjs), the same test files the
-  # script-core job's `npm test` runs. A job of its own, so that run stays the gate as each package's own script runs
-  # it, under Vitest's own timeout: coverage slows the CPU-bound property tests, and this run gives each 30 seconds.
-  # Where COVERAGE above says, which a job's own `if` cannot read.
+  # The Script Core's coverage (ADR-0041's note of 2026-11-03), reported and never gated: the script-core job's `npm test`
+  # with V8's coverage of each package's src/ (tools/coverage/vitest.config.mjs). Where COVERAGE above says, which a
+  # job's own `if` cannot read.
   script-coverage:
     name: Script Core coverage (npm)
     if: github.event_name != 'pull_request' && github.event_name != 'merge_group' && !inputs.version
@@ -545,13 +545,10 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # The hosts layer 3 drives, published once in Release and handed to every runner that drives
-  # them: the WebAssembly DemoHost, the Server host and the demo API server (ADR-0069), as
-  # `dotnet publish -c Release` writes them, which is how a Consumer deploys, but for the .br and .gz
-  # copies beside their files (ADR-0920): tests/browser/static-host.mjs, which serves WebAssembly's here, sends
-  # none of them, and to a page the Server host's own compression changes nothing. The suite starts
-  # them from EXGRID_HOSTS (playwright.config.mjs) instead of `dotnet run`; the environment they
-  # run in stays Development, as under `dotnet run`, so what changes is only how they are built.
+  # The hosts layer 3 drives, published once in Release and handed to every runner that drives them
+  # (tests/browser/publish-hosts.sh). The suite starts them from EXGRID_HOSTS (playwright.config.mjs) instead of
+  # `dotnet run`; the environment they run in stays Development, as under `dotnet run`, so what changes is only how they
+  # are built.
   hosts:
     name: Layer 3's hosts, published in Release
     needs: changes
@@ -569,7 +566,9 @@ jobs:
             /*
             !/verification/
 
-      - uses: ./.github/actions/dotnet
+      - parallel:
+          - uses: ./.github/actions/sdk
+          - uses: ./.github/actions/npm
 
       # Asked here, where Playwright is installed and every run that repeats a spec comes by: which hosts have a test
       # among the changed specs, and over how many runners each spreads them (browser-repeat).
@@ -581,34 +580,20 @@ jobs:
           shards=$(node repeat-shards.mjs ${{ needs.changes.outputs.specs }})
           echo "shards=${shards}" >> "$GITHUB_OUTPUT"
 
-      - name: Publish the WebAssembly DemoHost
-        working-directory: dotnet
-        run: dotnet publish samples/ExGrid.DemoHost -c Release -o ../hosts/wasm -p:CompressionEnabled=false
+      - name: Publish the hosts
+        run: tests/browser/publish-hosts.sh
 
-      - name: Publish the Server host
-        working-directory: dotnet
-        run: dotnet publish samples/ExGrid.DemoHost.Server -c Release -o ../hosts/server -p:CompressionEnabled=false
-
-      - name: Publish the demo API server
-        working-directory: dotnet
-        run: dotnet publish samples/ExGrid.DemoApi -c Release -o ../hosts/api
-
-      # The React DemoHost (ADR-0350 section 13): the Script Core and its React adapter built from
-      # source by Vite, as a Consumer's bundler builds them, into static files. Its dependencies are the
-      # npm workspace's, which the .NET action installed.
-      - name: Build the React DemoHost
-        working-directory: samples/ExGrid.DemoHost.React
-        run: |
-          npm run typecheck
-          npm run build
-          cp -r dist ../../hosts/react
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: layer3-hosts
-          path: hosts/
-          if-no-files-found: error
-          retention-days: 7
+      # Beside the upload, because every run waits for this job. A host that does not start is one red job here; handed on,
+      # it held every runner of layer 3 until that runner's time was up (ADR-0920 section 9).
+      - parallel:
+          - uses: actions/upload-artifact@v7
+            with:
+              name: layer3-hosts
+              path: hosts/
+              if-no-files-found: error
+              retention-days: 7
+          - name: Each host starts
+            run: tests/browser/hosts-start.sh
 
   # Layer 3, on the three hosts, in the browsers the changes job names. The React host runs the behaviour specs (ADR-0350 section 13,
   # ADR-0370 section 11): the Script Core under the built-in Chrome, with data the page holds, judged once for
@@ -646,20 +631,21 @@ jobs:
             /*
             !/verification/
 
-      # The published hosts run under .NET: the demo API server beside every host (ADR-0069), and the Server host.
-      - uses: ./.github/actions/dotnet
+      # Side by side: .NET, which the demo API server beside every host (ADR-0069) and the Server host run under; the
+      # npm workspace, which the suite is a member of; and the hosts the hosts job published, which the suite starts, one
+      # of each a lane. The demo API server's first start on a fresh runner generates the 20,000 trades the suite asks
+      # for, which takes about a second, well inside the webServer's timeout.
+      - parallel:
+          - uses: ./.github/actions/sdk
+          - uses: ./.github/actions/npm
+          - uses: actions/download-artifact@v8
+            with:
+              name: layer3-hosts
+              path: hosts
 
       # Read from the packages the image installed them from: asked themselves, each starts whole, four seconds.
       - name: The installed browsers the suite resolves by channel
         run: dpkg-query --show google-chrome-stable microsoft-edge-stable
-
-      # The hosts the hosts job published, which the suite starts, one of each a lane. The demo API server's first
-      # start on a fresh runner generates the 20,000 trades the suite asks for, which takes about a second, well
-      # inside the webServer's timeout.
-      - uses: actions/download-artifact@v8
-        with:
-          name: layer3-hosts
-          path: hosts
 
       - name: Layer 3, headed, in four lanes
         working-directory: tests/browser
@@ -712,17 +698,18 @@ jobs:
             !/verification/
 
       # The hosts run published; the demo API server beside them runs under .NET.
-      - uses: ./.github/actions/dotnet
+      - parallel:
+          - uses: ./.github/actions/sdk
+          - uses: ./.github/actions/npm
+          - uses: actions/download-artifact@v8
+            with:
+              name: layer3-hosts
+              path: hosts
 
       - name: The installed browsers the suite resolves by channel
         run: |
           (Get-Item "${env:ProgramFiles}/Google/Chrome/Application/chrome.exe").VersionInfo.ProductVersion
           (Get-Item "${env:ProgramFiles(x86)}/Microsoft/Edge/Application/msedge.exe").VersionInfo.ProductVersion
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: layer3-hosts
-          path: hosts
 
       # The runner's display starts at 1024x768, where Windows offers no scale above 100%.
       - name: The display at 1920x1080
@@ -794,17 +781,18 @@ jobs:
             /*
             !/verification/
 
-      - uses: ./.github/actions/dotnet
+      - parallel:
+          - uses: ./.github/actions/sdk
+          - uses: ./.github/actions/npm
+          - uses: actions/download-artifact@v8
+            with:
+              name: layer3-hosts
+              path: hosts
 
       - name: The installed browsers the suite resolves by channel
         run: |
           (Get-Item "${env:ProgramFiles}/Google/Chrome/Application/chrome.exe").VersionInfo.ProductVersion
           (Get-Item "${env:ProgramFiles(x86)}/Microsoft/Edge/Application/msedge.exe").VersionInfo.ProductVersion
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: layer3-hosts
-          path: hosts
 
       - name: The display at 1920x1080
         run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
@@ -863,17 +851,18 @@ jobs:
             /*
             !/verification/
 
-      - uses: ./.github/actions/dotnet
+      - parallel:
+          - uses: ./.github/actions/sdk
+          - uses: ./.github/actions/npm
+          - uses: actions/download-artifact@v8
+            with:
+              name: layer3-hosts
+              path: hosts
 
       - name: The installed browsers the suite resolves by channel
         run: |
           "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version
           "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" --version
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: layer3-hosts
-          path: hosts
 
       - name: The React host, KB-3 and FN-12e
         working-directory: tests/browser
@@ -922,7 +911,9 @@ jobs:
             /*
             !/verification/
 
-      - uses: ./.github/actions/dotnet
+      - parallel:
+          - uses: ./.github/actions/sdk
+          - uses: ./.github/actions/npm
 
       # The floor is the range's lower bound, read from the Wrappers themselves, and every Wrapper
       # declares the same range.
@@ -946,12 +937,8 @@ jobs:
           sed -i -E "s|(Include=\"MudBlazor\" Version=\")[^\"]*\"|\1${FLOOR}\"|" dotnet/samples/*/*.csproj
           git diff --stat
 
-      - name: Publish the WebAssembly DemoHost, the Server host and the demo API server
-        working-directory: dotnet
-        run: |
-          dotnet publish samples/ExGrid.DemoHost -c Release -o ../hosts/wasm -p:CompressionEnabled=false
-          dotnet publish samples/ExGrid.DemoHost.Server -c Release -o ../hosts/server
-          dotnet publish samples/ExGrid.DemoApi -c Release -o ../hosts/api
+      - name: Publish the hosts
+        run: tests/browser/publish-hosts.sh
 
       # The version each host will load, read back from the files it serves, never assumed.
       - name: Each host loads the floor
@@ -966,12 +953,15 @@ jobs:
             test "${v}" = "${FLOOR}.0" || { echo "::error::${f} is MudBlazor ${v}, not ${FLOOR}"; exit 1; }
           done
 
-      - uses: actions/upload-artifact@v7
-        with:
-          name: mudblazor-floor-hosts
-          path: hosts/
-          if-no-files-found: error
-          retention-days: 7
+      - parallel:
+          - uses: actions/upload-artifact@v7
+            with:
+              name: mudblazor-floor-hosts
+              path: hosts/
+              if-no-files-found: error
+              retention-days: 7
+          - name: Each host starts
+            run: tests/browser/hosts-start.sh
 
   mudblazor-floor:
     name: WR-10, layer 3 at the MudBlazor floor against ${{ matrix.hosting }} on ${{ matrix.browser }}, shard ${{ matrix.shard }}/2 (Linux, headed)
@@ -1000,17 +990,18 @@ jobs:
             /*
             !/verification/
 
-      - uses: ./.github/actions/dotnet
+      - parallel:
+          - uses: ./.github/actions/sdk
+          - uses: ./.github/actions/npm
+          - uses: actions/download-artifact@v8
+            with:
+              name: mudblazor-floor-hosts
+              path: hosts
 
       - name: The installed browsers the suite resolves by channel
         run: |
           google-chrome --version
           microsoft-edge --version
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: mudblazor-floor-hosts
-          path: hosts
 
       # Beside Chrome runs chrome-150, in four lanes, as in the browser job.
       - name: The tests under a Wrapper, headed, in four lanes
@@ -1054,7 +1045,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: ./.github/actions/dotnet
+      - parallel:
+          - uses: ./.github/actions/sdk
+          - uses: ./.github/actions/npm
 
       - name: This half of the listed stable versions within the range
         id: versions
@@ -1113,13 +1106,13 @@ jobs:
             /*
             !/verification/
 
-      - uses: ./.github/actions/dotnet
-
-      # As in the full run: the published hosts, the demo API server among them (ADR-0069).
-      - uses: actions/download-artifact@v8
-        with:
-          name: layer3-hosts
-          path: hosts
+      - parallel:
+          - uses: ./.github/actions/sdk
+          - uses: ./.github/actions/npm
+          - uses: actions/download-artifact@v8
+            with:
+              name: layer3-hosts
+              path: hosts
 
       - name: The changed specs, three times, headed, in four lanes
         working-directory: tests/browser
@@ -1153,9 +1146,11 @@ jobs:
       - uses: actions/checkout@v7
 
       # A release's packages are the ones this job packs: built only with the SDK it installs.
-      - uses: ./.github/actions/dotnet
-        with:
-          fallback: ${{ !inputs.version }}
+      - parallel:
+          - uses: ./.github/actions/sdk
+            with:
+              fallback: ${{ !inputs.version }}
+          - uses: ./.github/actions/npm
 
       # Packs the family's eighteen and the Starter for Blazor, reads back what each .nuspec declares, publishes a
       # net10.0 application that restores them from the packed files alone, and opens what the Starter writes in the
@@ -1191,9 +1186,11 @@ jobs:
       - uses: actions/checkout@v7
 
       # A release's packages are the ones this job packs: built only with the SDK it installs.
-      - uses: ./.github/actions/dotnet
-        with:
-          fallback: ${{ !inputs.version }}
+      - parallel:
+          - uses: ./.github/actions/sdk
+            with:
+              fallback: ${{ !inputs.version }}
+          - uses: ./.github/actions/npm
 
       # A release's text says the tag's version, as the site published after it does (ADR-0110).
       - name: Pack both, start each, and compare their answers

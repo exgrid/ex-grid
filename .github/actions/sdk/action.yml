@@ -1,0 +1,123 @@
+name: .NET SDK
+description: >-
+  Installs the newest SDK of global.json's major.minor from the .NET CDN by its exact version, and
+  unless told not to, falls back, with a warning, to an SDK the runner image already holds that
+  global.json accepts. global.json is dotnet/'s, where every dotnet command runs (ADR-0370
+  section 9). A build of ExGrid takes the npm workspace as well: ../dotnet installs both.
+
+# Not actions/setup-dotnet. It turns global.json into a channel, and dotnet-install.sh resolves a
+# channel through an aka.ms redirect: when the redirect answers but its target fails, the script
+# tries no other feed. From 2026-10-25 19:05 UTC that target, dotnetorigin.blob.core.windows.net,
+# answered 409 for every SDK and runtime, and every job of every workflow failed before its first
+# step. An exact version never goes through aka.ms, so the version is read from the CDN's own
+# latest.version, which is the file the script falls back to.
+#
+# A download cut off half way (curl's 18) is no failure that `--retry` tries again, here or inside the script, and one
+# turned a run red in the week of 2026-12-18: here every failure is tried again, and the script is run up to three times.
+inputs:
+  runtimes:
+    description: >-
+      The channels of the runtimes to install beside the SDK, each by its newest version, .NET's and ASP.NET
+      Core's, which come in one archive: the packages target net10.0 and net11.0, the SDK is 11's and carries
+      runtime 11 only, so the net10.0 tests and hosts execute on the 10.0 installed here (ADR-0022's note of
+      2026-12-11).
+    default: '10.0'
+  fallback:
+    description: >-
+      Whether a job may run on the runner's own SDK when the newest cannot be installed. A job whose
+      output is released says false: it fails rather than build with an SDK CI did not test.
+    default: 'true'
+
+runs:
+  using: composite
+  steps:
+    # The newest of the channel is what global.json accepts only while it rolls forward across
+    # feature bands.
+    - name: global.json rolls forward across feature bands, from an SDK there is
+      shell: bash
+      working-directory: dotnet
+      run: |
+        set -euo pipefail
+        roll=$(jq -r '.sdk.rollForward' global.json)
+        [[ "$roll" == latestFeature ]] || { echo "::error::global.json rolls forward by '$roll': .github/actions/sdk installs the newest SDK of its major.minor, which only latestFeature accepts."; exit 1; }
+        # Dependabot's NuGet updater downloads exactly the SDK named there, and gave up on every run where that was
+        # 11.0.100-rc.1, which no server has (ADR-0530's note of 2026-12-25).
+        named=$(jq -r '.sdk.version' global.json)
+        [[ "$named" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+\.[0-9]+\.[0-9]+)?$ ]] || { echo "::error::global.json names the SDK '$named', which cannot be downloaded: a prerelease is named with its build, as 11.0.100-rc.1.26425.128 is."; exit 1; }
+
+    - id: install
+      shell: bash
+      continue-on-error: true
+      working-directory: dotnet
+      run: |
+        set -euo pipefail
+        feed=https://builds.dotnet.microsoft.com/dotnet
+        channel=$(jq -r '.sdk.version | split(".")[0:2] | join(".")' global.json)
+        version=$(curl -fsSL --retry 3 --retry-all-errors "$feed/Sdk/$channel/latest.version" | tail -n 1 | tr -d '\r')
+        [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::warning::$feed/Sdk/$channel/latest.version names no version: '$version'"; exit 1; }
+        script="$RUNNER_TEMP/dotnet-install.sh"
+        curl -fsSL --retry 3 --retry-all-errors -o "$script" "$feed/scripts/v1/dotnet-install.sh"
+        for try in 1 2 3; do
+          bash "$script" --version "$version" --install-dir "$HOME/.dotnet" && break
+          (( try < 3 )) || exit 1
+          sleep 5
+        done
+        echo "DOTNET_ROOT=$HOME/.dotnet" >> "$GITHUB_ENV"
+        echo "$HOME/.dotnet" >> "$GITHUB_PATH"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+
+    # Run from dotnet/, `dotnet --version` resolves through global.json and fails when no SDK it
+    # accepts is installed.
+    - name: The SDK global.json resolves
+      shell: bash
+      working-directory: dotnet
+      env:
+        INSTALLED: ${{ steps.install.outputs.version }}
+        FALLBACK: ${{ inputs.fallback }}
+      run: |
+        set -euo pipefail
+        if [[ -z "$INSTALLED" ]]; then
+          if [[ "$FALLBACK" != true ]]; then
+            echo "::error::The newest .NET SDK could not be installed from builds.dotnet.microsoft.com, and this job does not run on the runner's own."
+            exit 1
+          fi
+          resolved=$(dotnet --version) || { echo "::error::The newest .NET SDK could not be installed from builds.dotnet.microsoft.com, and the runner holds none that global.json accepts."; exit 1; }
+          echo "::warning::The newest .NET SDK could not be installed from builds.dotnet.microsoft.com; this job runs on the runner's own $resolved."
+        else
+          resolved=$(dotnet --version)
+          if [[ "$resolved" != "$INSTALLED" ]]; then
+            echo "::error::.NET $INSTALLED was installed, and global.json resolves $resolved."
+            exit 1
+          fi
+        fi
+        echo ".NET SDK $resolved"
+        # The compiler's errors and warnings as annotations on the lines they name, as
+        # actions/setup-dotnet registered them (its csc.json).
+        echo "::add-matcher::$GITHUB_ACTION_PATH/csc.json"
+
+    # The net10.0 target's runtime. An SDK carries its own major's runtime only, and this one is 11's, so the
+    # tests of the net10.0 target and the hosts built for it (the samples stay net10.0) have none unless it is
+    # installed. By the exact version the CDN's latest.version names, as the SDK is. Not under the fallback: a
+    # job on the runner's own SDK has no .NET 11 to build the net11.0 target with.
+    - name: The runtimes beside the SDK
+      shell: bash
+      env:
+        RUNTIMES: ${{ inputs.runtimes }}
+        INSTALLED: ${{ steps.install.outputs.version }}
+      run: |
+        set -euo pipefail
+        [[ -n "$INSTALLED" ]] || exit 0
+        feed=https://builds.dotnet.microsoft.com/dotnet
+        script="$RUNNER_TEMP/dotnet-install.sh"
+        for channel in $RUNTIMES; do
+          version=$(curl -fsSL --retry 3 --retry-all-errors "$feed/aspnetcore/Runtime/$channel/latest.version" | tail -n 1 | tr -d '\r')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$feed/aspnetcore/Runtime/$channel/latest.version names no version: '$version'"; exit 1; }
+          for try in 1 2 3; do
+            bash "$script" --runtime aspnetcore --version "$version" --install-dir "$HOME/.dotnet" && break
+            (( try < 3 )) || exit 1
+            sleep 5
+          done
+          for runtime in Microsoft.NETCore.App Microsoft.AspNetCore.App; do
+            "$HOME/.dotnet/dotnet" --list-runtimes | grep -F "$runtime $version " || { echo "::error::ASP.NET Core's archive for $version left no $runtime of it."; exit 1; }
+          done
+        done

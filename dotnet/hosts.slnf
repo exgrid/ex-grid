@@ -1,0 +1,10 @@
+{
+  "solution": {
+    "path": "ExGrid.slnx",
+    "projects": [
+      "samples/ExGrid.DemoApi/ExGrid.DemoApi.csproj",
+      "samples/ExGrid.DemoHost/ExGrid.DemoHost.csproj",
+      "samples/ExGrid.DemoHost.Server/ExGrid.DemoHost.Server.csproj"
+    ]
+  }
+}

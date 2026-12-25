@@ -96,22 +96,21 @@ tree, kept for three days; the merge queue's group, `main`'s push and a pull req
 tree skip every job and name the run that judged it. **A stack of pull requests is judged once, at its top**, whose
 tree holds those under it (section 8): their runs judge nothing and name the one that does.
 
-CI does not start the hosts with `dotnet run`. One job publishes the WebAssembly DemoHost, the
-Server host and the demo API server with `dotnet publish -c Release`, once, and every runner
-takes those files. `EXGRID_HOSTS` names the directory that holds them, as `wasm`, `server` and
-`api`. Then the config starts the published Server host and demo API server from their own
-directories, under `ASPNETCORE_ENVIRONMENT=Development` as their launch profiles set it, and serves
-the published WebAssembly files with `static-host.mjs`, which does what the SDK's dev server does
-(the app for a path that names no file, a 404 for a missing file, `Blazor-Environment:
-Development`). Unset, the config runs the projects, which is the edit-and-rerun loop.
+CI does not start the hosts with `dotnet run`. One job publishes the React host, the WebAssembly
+DemoHost, the Server host and the demo API server once (`publish-hosts.sh`), sees that a page of each
+paints a grid (`hosts-start.sh`), and every runner takes those files. `EXGRID_HOSTS` names the
+directory that holds them, as `react`, `wasm`, `server` and `api`. Then the config starts the
+published Server host and demo API server from their own directories, under
+`ASPNETCORE_ENVIRONMENT=Development` as their launch profiles set it, and serves the published
+WebAssembly files with `static-host.mjs`, which does what the SDK's dev server does (the app for a
+path that names no file, a 404 for a missing file, `Blazor-Environment: Development`). Unset, the
+config runs the projects, which is the edit-and-rerun loop.
 
 To run one job as CI does:
 
 ```sh
-for h in wasm:ExGrid.DemoHost server:ExGrid.DemoHost.Server api:ExGrid.DemoApi; do
-  (cd ../../dotnet && dotnet publish samples/${h#*:} -c Release -o /tmp/exgrid-hosts/${h%%:*})
-done
-EXGRID_HOSTS=/tmp/exgrid-hosts ./lanes.sh 4 npx playwright test --project=chrome --project=chrome-150
+./publish-hosts.sh
+EXGRID_HOSTS=$(realpath ../../hosts) ./lanes.sh 4 npx playwright test --project=chrome --project=chrome-150
 ```
 
 ## Lanes: several tests at once on one machine
