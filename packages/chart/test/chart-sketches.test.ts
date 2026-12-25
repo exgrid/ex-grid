@@ -372,6 +372,17 @@ describe('who holds the list (ADR-0942)', () => {
         expect([root.querySelectorAll('.ex-chart-sketch').length, root.querySelector('.ex-chart-draw'), root.querySelector('.ex-chart-sketch-stop')]).toEqual([1, null, null]);
     });
 
+    it.each<[string, ChartDefinitionOptions]>([
+        ['rows on many columns', { axis: { values: 'labels', labels: ['Yield', 'Spread'] }, series: [{ id: 's', name: 'S', kind: 'profile', profiles: [{ values: [1, 2] }, { values: [2, 1] }] }] }],
+        ['parts of a whole', { axis: { values: 'labels', labels: ['Desk', 'Trade'] }, series: [{ id: 's', name: 'S', kind: 'part', parts: [{ path: ['A'], value: 2 }, { path: ['B'], value: 1 }] }] }],
+        ['flows', { axis: { values: 'labels', labels: ['A', 'B'] }, series: [{ id: 's', name: 'S', kind: 'flow', flows: [{ from: 'A', to: 'B', value: 1 }] }] }],
+        ['stages', { axis: { values: 'labels', labels: ['A', 'B'], down: true }, series: [{ id: 's', name: 'S', kind: 'stage', points: at([2, 1]) }] }],
+    ])('ADR-0942, CH-102, CH-105, CH-109: a chart of %s draws no Sketch it is handed and offers none, and says how many have no place', (_, options) => {
+        const { root } = page([rising], { definition: new ChartDefinition(options) });
+        expect([root.querySelectorAll('.ex-chart-sketch').length, root.querySelector('.ex-chart-draw')]).toEqual([0, null]);
+        expect(found(root, '.ex-chart-notes', HTMLElement).textContent).toContain('drawing');
+    });
+
     it('ADR-0942: a change stays drawn while the page has not answered, and goes with a list that has it not', () => {
         const heard: (readonly Sketch[])[] = [];
         const { root, give } = page([five], { onSketchesChanged: list => { heard.push(list); } });
