@@ -2,8 +2,9 @@
 // AI says the numbers the user is looking at. C#'s BoardFigures, held to the same words by the shared cases.
 
 import { buildScene, chartFigures, ChartRefusedError } from '@ex-grid/chart';
-import { aggregatePartsOf, AggregateAccumulator, type Aggregation, type SnapshotColumn } from '@ex-grid/data';
+import { aggregatePartsOf, AggregateAccumulator, jsonDoubleText, type Aggregation, type SnapshotColumn } from '@ex-grid/data';
 import { computeSnapshotPivot, createPivotLayout, type PivotLayout, type PivotReport } from '@ex-grid/pivot-engine';
+import { valueJson } from './board-output';
 import type { BoundBoard, BoundChartView, BoundFigureView, BoundGridView, BoundPivotView, BoundView } from './bound-board';
 import { extremesOf, isPercent, textOf, type FigureTrendPoint, type FigureTrendShown } from './figure';
 import { trendAxis } from './figure-spec';
@@ -22,6 +23,8 @@ const outermost = 10;
 const across = 6;
 /** How many number columns of a grid are told. */
 const numberColumns = 12;
+/** How many rows the user filled in are told. */
+const filledRows = 20;
 /** How many series of a chart are told. */
 const seriesTold = 8;
 
@@ -41,7 +44,25 @@ export function sayFigures(bound: BoundBoard): string {
         const { id, title } = view.view;
         return `- ${title === '' ? id : `${id} ("${oneLine(title)}")`}${told(view)}`;
     });
-    return ['Figures, as the views show them:', ...lines].join('\n');
+    return ['Figures, as the views show them:', ...lines, ...enteredLines(bound)].join('\n');
+}
+
+// What the user has filled in (ADR-0806), a row a line by its key: theirs to say, and what the AI is asked about next.
+function enteredLines(bound: BoundBoard): string[] {
+    return bound.board.inputs.flatMap(input => {
+        const rows = bound.enteredRows(input.name);
+        if (rows.length === 0) return [];
+        const read = defined(bound.readBy(input.name), `input '${input.name}'`);
+        const said = (name: string, row: number): string => {
+            const column = read.column(name);
+            return `${oneLine(name)} ${label(valueJson(column.valueAt(row), column.kind, text => text, jsonDoubleText))}`;
+        };
+        const lines = rows.slice(0, filledRows).map(row => {
+            const values = input.entered.filter(column => bound.isEntered(input.name, row, column.name)).map(column => said(column.name, row));
+            return `  - ${input.key.map(name => said(name, row)).join(', ')}: ${values.join('; ')}`;
+        });
+        return [`- filled in by the user, ${count(rows.length, 'row')} of ${oneLine(input.name)}${rows.length > filledRows ? `, the first ${String(filledRows)}` : ''}:`, ...lines];
+    });
 }
 
 function told(view: BoundView): string {

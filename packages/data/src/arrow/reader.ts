@@ -13,6 +13,7 @@ import {
 import { readSchema, type ArrowField, type ArrowSchema } from './schema';
 import { ColumnReader, chunkRows, type ArrayData, type DictionaryData } from './columns';
 import type { ComputedColumn } from '../computed-column';
+import type { EnteredColumn } from '../entered-column';
 import { elementAt, int64Max } from '../must';
 import { Pacer, type SnapshotReadOptions } from '../pacer';
 
@@ -46,6 +47,8 @@ export interface DataShapeColumn {
     /** What computes it, for a Computed Column of a Board Input's shape (ADR-0802); left out for a column a source
      * holds. */
     readonly computed?: ComputedColumn;
+    /** What the user fills in, for an Entered Column of a Board Input's shape (ADR-0806); left out for a column a source holds. */
+    readonly entered?: EnteredColumn;
 }
 
 /** The bytes of an `ArrayBuffer` or a `Uint8Array`, refused with a `TypeError` otherwise. */

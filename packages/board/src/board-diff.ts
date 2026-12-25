@@ -4,7 +4,7 @@
 
 import type { AxisScale, ChartRange } from '@ex-grid/chart';
 import {
-    GridViewState, GridViewStateJsonError, readGridViewStateJson, sameGridFilter, writeGridViewStateJson,
+    foldCase, GridViewState, GridViewStateJsonError, readGridViewStateJson, sameGridFilter, writeGridViewStateJson,
     type ColumnViewState, type FilterSpec, type GridFilter, type SortSpec,
 } from '@ex-grid/core';
 import {
@@ -21,11 +21,14 @@ import { declaredInput, type BoardGridView, type BoardReading, type BoardView } 
 import type { GridViewSpecReading } from './grid-view-spec';
 import { members } from './json-members';
 import { tupleKey, valueAt, type BoardValue } from './link-condition';
-import { elementAt } from './must';
+import { defined, elementAt } from './must';
 import { sayConflicts } from './sheet-said';
 import { sameWorkbook, sheetOver } from './sheet-workbook';
+import { count } from './words';
 
-const rootKeys = ['version', 'views'];
+const rootKeys = ['version', 'views', 'inputs'];
+const enteredKeys = ['key', 'kinds', 'rows'];
+const enteredRowKeys = ['key', 'values'];
 const partKinds = ['grid', 'pivot', 'chart', 'sheet'] as const;
 const gridKeys = ['viewState', 'hidden', 'kinds', 'groups'];
 const groupKeys = ['by', 'openLevels', 'toggled'];
@@ -156,6 +159,44 @@ export class BoardSheetChange {
     }
 }
 
+/** What the user filled in of one row (ADR-0806). */
+export interface BoardEnteredRow {
+    /** The row's values in the key's columns, in its order. */
+    readonly key: readonly BoardValue[];
+    /** What was written, by the Entered Column; none of them a Blank, which is a column left out. */
+    readonly values: ReadonlyMap<string, Exclude<BoardValue, null>>;
+}
+
+/** An input's part of a Board Diff (ADR-0806): what the user filled in of its rows, each known by its key. */
+export class BoardEnteredChange {
+    /** The columns of the key, as the input declared them then. */
+    readonly key: readonly string[];
+    /** The kinds of the key's columns and of those filled in, as the input declared them then. */
+    readonly kinds: BoardColumnKinds;
+    /** The rows filled in. */
+    readonly rows: readonly BoardEnteredRow[];
+
+    /** An input's part. A key of no column, a row whose key has another number of values, two rows with one key, a row with
+     * nothing filled in and a column whose kind `kinds` does not say are refused with a `TypeError`. */
+    constructor(key: readonly string[], kinds: BoardColumnKinds, rows: Iterable<BoardEnteredRow>) {
+        if (key.length === 0) throw new TypeError('A key names one column at least.');
+        this.key = Object.freeze([...key]);
+        this.kinds = new Map(kinds);
+        const met = new Set<string>();
+        this.rows = Object.freeze([...rows].map(row => {
+            if (row.key.length !== key.length) throw new TypeError(`A row's key holds ${key.length} values, and ${row.key.length} are given.`);
+            const text = tupleKey(row.key);
+            if (met.has(text)) throw new TypeError('Two rows filled in have one key.');
+            met.add(text);
+            if (row.values.size === 0) throw new TypeError('A row filled in holds one value at least.');
+            const unknown = [...key, ...row.values.keys()].find(column => !kinds.has(column));
+            if (unknown !== undefined) throw new TypeError(`The kind of column '${unknown}' is not given.`);
+            return Object.freeze({ key: Object.freeze([...row.key]), values: new Map(row.values) });
+        }));
+        Object.freeze(this);
+    }
+}
+
 /** The parts of a Board Diff, each keyed by its view's id; a view has one part at most. */
 export interface BoardDiffParts {
     /** The grids' parts. */
@@ -166,6 +207,8 @@ export interface BoardDiffParts {
     readonly charts?: ReadonlyMap<string, BoardChartChange>;
     /** The sheets' parts. */
     readonly sheets?: ReadonlyMap<string, BoardSheetChange>;
+    /** What the user filled in of each input (ADR-0806), by the input's name. */
+    readonly inputs?: ReadonlyMap<string, BoardEnteredChange>;
 }
 
 /** A Board Diff laid against a Board ({@link BoardDiff.fitTo}). */
@@ -179,7 +222,7 @@ export interface BoardDiffReading {
 /**
  * What the user changed in a running Board (ADR-0340, Q7), one part per view that differs from what the Board writes:
  * a grid's View State, the columns hidden from it and the groups opened or closed in it (ADR-0801), a pivot's layout, a chart's hidden series, range and axis
- * (ADR-0272), and a sheet's Workbook Document (ADR-0800). Running a Board never rewrites it; the host may keep this per user ({@link BoardDiff.toJson}), read it
+ * (ADR-0272), and a sheet's Workbook Document (ADR-0800); and what the user filled in of each input's rows (ADR-0806). Running a Board never rewrites it; the host may keep this per user ({@link BoardDiff.toJson}), read it
  * back ({@link BoardDiff.read}) and lay it over the Board next time ({@link BoardDiff.fitTo}). Making it the default
  * is writing a new Board.
  */
@@ -197,6 +240,8 @@ export class BoardDiff {
     readonly charts: ReadonlyMap<string, BoardChartChange>;
     /** The sheets' parts, by view id. */
     readonly sheets: ReadonlyMap<string, BoardSheetChange>;
+    /** What the user filled in, by the input's name (ADR-0806). */
+    readonly inputs: ReadonlyMap<string, BoardEnteredChange>;
 
     /** A Diff of these parts. A view with more than one part is refused with a `TypeError`. */
     constructor(parts: BoardDiffParts) {
@@ -204,6 +249,7 @@ export class BoardDiff {
         this.pivots = new Map(parts.pivots);
         this.charts = new Map(parts.charts);
         this.sheets = new Map(parts.sheets);
+        this.inputs = new Map([...(parts.inputs === undefined ? [] : parts.inputs)].filter(([, change]) => change.rows.length > 0));
         const named = new Set<string>();
         for (const id of this.#ids()) {
             if (named.has(id)) throw new TypeError(`View '${id}' has more than one part; a view is one of grid, pivot, chart and sheet.`);
@@ -214,7 +260,7 @@ export class BoardDiff {
 
     /** Whether the user changed nothing. */
     get isEmpty(): boolean {
-        return this.grids.size === 0 && this.pivots.size === 0 && this.charts.size === 0 && this.sheets.size === 0;
+        return this.grids.size === 0 && this.pivots.size === 0 && this.charts.size === 0 && this.sheets.size === 0 && this.inputs.size === 0;
     }
 
     /** Whether the user changed view `id`. */
@@ -233,12 +279,15 @@ export class BoardDiff {
      * are Workbook Documents, each with its own version;
      * `kinds` are the kinds the input declared the columns a part depends on as, when it was made. A grid whose groups the
      * user opened or closed has `"groups":{"by":["desk","trader"],"toggled":[["Rates","Ann"],["FX"]]}` after them, its
-     * values written as an output's are ({@link BoardOutput.toJson}), with `openLevels` where the Board opens a level.
+     * values written as an output's are ({@link BoardOutput.toJson}), with `openLevels` where the Board opens a level. What the
+     * user filled in stands after the views, `"inputs":{"breaks":{"key":["id"],"kinds":{…},"rows":[{"key":["B-7"],"values":{"decision":"Approve"}}]}}`,
+     * where anything is.
      */
     toJson(): string {
         const ids = ordinal(this.#ids());
         const views = ids.map(id => `${jsonStringText(id)}:${this.#part(id)}`);
-        return `{"version":${BoardDiff.version},"views":{${views.join(',')}}}`;
+        const inputs = ordinal([...this.inputs.keys()]).map(name => `${jsonStringText(name)}:${enteredJson(present(this.inputs, name))}`);
+        return `{"version":${BoardDiff.version},"views":{${views.join(',')}}${inputs.length === 0 ? '' : `,"inputs":{${inputs.join(',')}}`}}`;
     }
 
     #part(id: string): string {
@@ -322,7 +371,13 @@ export class BoardDiff {
                 default: throw new Error(`Internal: ${String(kind satisfies never)} is not a kind of view.`);
             }
         }
-        return new BoardDiff({ grids, pivots, charts, sheets });
+        const inputs = new Map<string, BoardEnteredChange>();
+        const entered = jsonMember(root, 'inputs');
+        if (entered !== undefined) {
+            if (!isJsonObject(entered)) throw new BoardRefusedError('inputs', "What the user filled in stands in 'inputs', an object keyed by input.");
+            for (const name of jsonMemberNames(entered)) inputs.set(name, readEntered(jsonMember(entered, name), `inputs.${name}`));
+        }
+        return new BoardDiff({ grids, pivots, charts, sheets, inputs });
     }
 
     /**
@@ -334,7 +389,9 @@ export class BoardDiff {
      * (ADR-0804), and the groups opened or
      * closed in a grid the Board groups by other columns, or by them to other levels; a group the data no longer has is kept,
      * and matches nothing until it comes back. A column the grid shows that the part neither shows nor hides — one the Board has added
-     * since — is shown, last. A part that comes to what the Board writes is left out.
+     * since — is shown, last. What the user filled in of an input the Board no longer declares, or whose rows it names by another
+     * key, is dropped, as is a column no longer filled in, one of another kind, and a text no longer among its choices
+     * (ADR-0806). A part that comes to what the Board writes is left out.
      */
     fitTo(board: BoardReading): BoardDiffReading {
         const dropped: string[] = [];
@@ -372,7 +429,17 @@ export class BoardDiff {
                 if (!sameWorkbook(laid.change.workbook, laid.change.written)) sheets.set(id, laid.change);
             }
         }
-        return Object.freeze({ diff: new BoardDiff({ grids, pivots, charts, sheets }), dropped: Object.freeze(dropped) });
+        const inputs = new Map<string, BoardEnteredChange>();
+        for (const [name, change] of this.inputs) {
+            const input = board.inputs.find(one => one.name === name);
+            if (input === undefined) {
+                dropped.push(`inputs.${name}: the Board no longer declares input '${name}', which the user filled in ${count(change.rows.length, 'row')} of.`);
+                continue;
+            }
+            const fitted = fitEntered(input, change, dropped);
+            if (fitted !== undefined) inputs.set(name, fitted);
+        }
+        return Object.freeze({ diff: new BoardDiff({ grids, pivots, charts, sheets, inputs }), dropped: Object.freeze(dropped) });
     }
 
     /**
@@ -409,17 +476,111 @@ export class BoardDiff {
                 charts.set(id, new BoardChartChange(change.hiddenSeries));
             } else charts.set(id, change);
         }
-        return Object.freeze({ diff: new BoardDiff({ grids, pivots, charts, sheets }), dropped: Object.freeze(dropped) });
+        return Object.freeze({ diff: new BoardDiff({ grids, pivots, charts, sheets, inputs: this.inputs }), dropped: Object.freeze(dropped) });
     }
 
-    /** This Diff without the parts of the views `ids` names: what the user changed there is dropped, as a call's `reset`
-     * asks (ADR-0722). */
+    /** This Diff without the parts of the views and the inputs `ids` names: what the user changed or filled in there is dropped, as
+     * a call's `reset` asks (ADR-0722, ADR-0806). */
     without(ids: Iterable<string>): BoardDiff {
         const gone = new Set(ids);
         const kept = <T>(parts: ReadonlyMap<string, T>) => new Map([...parts].filter(([id]) => !gone.has(id)));
-        return new BoardDiff({ grids: kept(this.grids), pivots: kept(this.pivots), charts: kept(this.charts), sheets: kept(this.sheets) });
+        return new BoardDiff({ grids: kept(this.grids), pivots: kept(this.pivots), charts: kept(this.charts), sheets: kept(this.sheets), inputs: kept(this.inputs) });
     }
 }
+
+// What the user filled in of `input`, as far as it still takes it; undefined where nothing of it does.
+function fitEntered(input: BoardInput, change: BoardEnteredChange, dropped: string[]): BoardEnteredChange | undefined {
+    const path = `inputs.${input.name}`;
+    const { key, entered } = input;
+    if (key.length !== change.key.length || key.some((name, i) => change.key[i] !== name || input.column(name)?.kind !== change.kinds.get(name))) {
+        dropped.push(entered.length === 0 ? `${path}: the user fills in no column of input '${input.name}' now, and had filled in ${count(change.rows.length, 'row')}.`
+            : `${path}: the Board names the rows of input '${input.name}' by another key, so what the user filled in of ${count(change.rows.length, 'row')} is dropped.`);
+        return undefined;
+    }
+    const taken = new Set<string>();
+    for (const column of ordinal(new Set(change.rows.flatMap(row => [...row.values.keys()])))) {
+        const now = entered.find(({ name }) => name === column);
+        const was = kindAt(change.kinds, column);
+        const held = count(change.rows.filter(row => row.values.has(column)).length, 'row');
+        if (now === undefined) dropped.push(`${path}: the user no longer fills in column '${column}', and had in ${held}.`);
+        else if (now.kind !== was) dropped.push(`${path}: column '${column}', filled in as ${was} in ${held}, is now ${now.kind}.`);
+        else taken.add(column);
+    }
+    // A text is held to the choices as they are now, and written as they write it.
+    const refused = new Map<string, string>();
+    const rows = change.rows.flatMap((row): readonly BoardEnteredRow[] => {
+        const values = new Map([...row.values].flatMap(([column, value]) => {
+            if (!taken.has(column)) return [];
+            const choices = entered.find(({ name }) => name === column)?.choices;
+            if (choices === undefined) return [[column, value] as const];
+            if (typeof value !== 'string') throw new Error(`Internal: column '${column}' has choices and holds no text.`);
+            const chosen = choiceOf(choices, value);
+            if (chosen === undefined) refused.set(`${column}\u0000${value}`, `${path}: '${value}' is no longer a choice of column '${column}'.`);
+            return chosen === undefined ? [] : [[column, chosen] as const];
+        }));
+        return values.size === 0 ? [] : [{ key: row.key, values }];
+    });
+    dropped.push(...refused.values());
+    if (rows.length === 0) return undefined;
+    const named = new Set([...key, ...rows.flatMap(row => [...row.values.keys()])]);
+    return new BoardEnteredChange(key, new Map([...change.kinds].filter(([column]) => named.has(column))), rows);
+}
+
+/** The choice `text` names, without regard to case, or undefined for none of them. */
+export function choiceOf(choices: readonly string[], text: string): string | undefined {
+    return choices.find(choice => foldCase(choice) === foldCase(text));
+}
+
+function present<T>(held: ReadonlyMap<string, T>, name: string): T {
+    const value = held.get(name);
+    if (value === undefined) throw new Error(`Internal: '${name}' is not held.`);
+    return value;
+}
+
+function enteredJson({ key, kinds, rows }: BoardEnteredChange): string {
+    const written = (value: BoardValue, column: string): string => valueJson(value, kindAt(kinds, column), jsonStringText, jsonDoubleText);
+    const lines = rows.map(row => `{"key":[${row.key.map((value, i) => written(value, elementAt(key, i))).join(',')}],`
+        + `"values":{${ordinal(row.values.keys()).map(column => `${jsonStringText(column)}:${written(present(row.values, column), column)}`).join(',')}}}`);
+    return `{"key":${strings(key)},"kinds":${kindsJson(kinds)},"rows":[${lines.join(',')}]}`;
+}
+
+function readEntered(node: JsonValue | undefined, path: string): BoardEnteredChange {
+    if (!isJsonObject(node)) throw new BoardRefusedError(path, "An input's part is an object holding its 'key', its 'kinds' and the 'rows' filled in.");
+    members(node, enteredKeys, path, "An input's part");
+    const key = texts(jsonMember(node, 'key'), `${path}.key`, enteredKeyList);
+    if (key.length === 0) throw new BoardRefusedError(`${path}.key`, enteredKeyList);
+    const kinds = readKinds(jsonMember(node, 'kinds'), `${path}.kinds`);
+    const of = (column: string, at: string): { readonly name: string; readonly kind: SnapshotKind } => {
+        const kind = kinds.get(column);
+        if (kind === undefined) throw new BoardRefusedError(at, `The kind of column '${column}' is not said in 'kinds'.`);
+        return { name: column, kind };
+    };
+    const keyed = key.map((column, i) => of(column, `${path}.key[${i}]`));
+    const list = jsonMember(node, 'rows');
+    if (!isJsonArray(list)) throw new BoardRefusedError(`${path}.rows`, "An input's part lists the rows the user filled in, in 'rows'.");
+    const met = new Set<string>();
+    return new BoardEnteredChange(key, kinds, list.map((row, r): BoardEnteredRow => {
+        const at = `${path}.rows[${r}]`;
+        if (!isJsonObject(row)) throw new BoardRefusedError(at, "A row filled in is an object holding its 'key' and its 'values'.");
+        members(row, enteredRowKeys, at, 'A row filled in');
+        const own = jsonMember(row, 'key');
+        if (!isJsonArray(own) || own.length !== key.length) throw new BoardRefusedError(`${at}.key`, `A row's key holds a value for each column of the input's, ${key.length} here.`);
+        const tuple = own.map((value, i) => readValue(value, elementAt(keyed, i), `${at}.key[${i}]`));
+        if (met.has(tupleKey(tuple))) throw new BoardRefusedError(`${at}.key`, 'Two rows filled in have one key.');
+        met.add(tupleKey(tuple));
+        const written = jsonMember(row, 'values');
+        if (!isJsonObject(written) || jsonMemberNames(written).length === 0) throw new BoardRefusedError(`${at}.values`, "A row filled in holds what was written, by column, in 'values'.");
+        const values = new Map(jsonMemberNames(written).map(column => {
+            const where = `${at}.values.${column}`;
+            const value = readValue(defined(jsonMember(written, column), `column '${column}'`), of(column, where), where);
+            if (value === null) throw new BoardRefusedError(where, `Column '${column}' is left out where nothing was written, and never null.`);
+            return [column, value] as const;
+        }));
+        return { key: tuple, values };
+    }));
+}
+
+const enteredKeyList = "An input's part names the columns of its key, in 'key'.";
 
 // A grid's part laid against a Board that sets its grid as `now`, where it set it as `was` when the user changed it.
 function gridSince(id: string, change: BoardGridChange, drawn: GridViewSpecReading, sent: GridViewSpecReading, dropped: string[]): BoardGridChange {

@@ -62,7 +62,9 @@ function snapshotOf(snapshot: Snapshot): Json {
 async function answer(entry: JsonObject): Promise<Json> {
     const read = entry['read'];
     if (read !== undefined) {
-        return BoardInput.read('trades', readJsonText(text(read)), 'inputs.trades').columns.map(c => ({ name: c.name, type: c.kind }));
+        const input = BoardInput.read('trades', readJsonText(text(read)), 'inputs.trades');
+        if (entry['writes'] !== undefined) expect(input.writeDeclaration()).toBe(entry['writes']);
+        return input.columns.map(c => ({ name: c.name, type: c.kind }));
     }
     const input = new BoardInput('trades', columnsOf(key(entry, 'declared')));
     const check = entry['check'];

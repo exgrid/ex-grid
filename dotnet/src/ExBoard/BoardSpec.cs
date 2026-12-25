@@ -187,7 +187,7 @@ public static partial class BoardSpec
     public const double DefaultRowHeight = 320;
 
     private static readonly string[] RootKeys = ["version", "title", "inputs", "views", "layout", "links", "outputs"];
-    private static readonly string[] OutputKeys = ["from", "on", "confirm"];
+    private static readonly string[] OutputKeys = ["from", "on", "entered", "confirm"];
     private static readonly string[] LinkKeys = ["from", "to", "on"];
     private static readonly string[] ViewKeys = ["id", "title", "grid", "pivot", "chart", "figure", "sheet"];
     private static readonly string[] Kinds = ["grid", "pivot", "chart", "figure", "sheet"];
@@ -347,10 +347,10 @@ public static partial class BoardSpec
 
         var layout = ReadLayout(root, views);
         var links = ReadLinks(root, views, Shape);
-        return new BoardReading(title, inputs, views, layout, links, ReadOutputs(root, views, Shape));
+        return new BoardReading(title, inputs, views, layout, links, ReadOutputs(root, views, inputs));
     }
 
-    private static List<BoardOutputDeclaration> ReadOutputs(JsonElement root, List<BoardView> views, Func<string, DataShape?> shape)
+    private static List<BoardOutputDeclaration> ReadOutputs(JsonElement root, List<BoardView> views, IReadOnlyList<BoardInput> inputs)
     {
         var outputs = new List<BoardOutputDeclaration>();
         if (!root.TryGetProperty("outputs", out var list))
@@ -372,8 +372,17 @@ public static partial class BoardSpec
                 ?? throw new BoardRefusedException($"{path}.from", $"Output '{member.Name}' is taken from view '{fromId}', which the Board does not have.");
             if (from is not BoardGridView grid)
                 throw new BoardRefusedException($"{path}.from", $"Output '{member.Name}' is taken from view '{fromId}', a {KindOf(from)}; an output is taken from a grid's selected rows.");
-            var on = Names(output, "on", $"{path}.on", "An output names the columns whose values it hands on, in 'on'.");
-            var declared = shape(grid.Grid.Data)!;
+            var input = inputs.First(one => one.Name == grid.Grid.Data);
+            var entered = output.TryGetProperty("entered", out var enteredValue);
+            if (entered && enteredValue.ValueKind != JsonValueKind.True)
+                throw new BoardRefusedException($"{path}.entered", "'entered' is true, for an output of what the user filled in, or left out.");
+            if (entered && output.TryGetProperty("on", out _))
+                throw new BoardRefusedException($"{path}.on", $"Output '{member.Name}' hands on what the user filled in, by the input's key, and names no columns of its own.");
+            if (entered && input.Entered.Count == 0)
+                throw new BoardRefusedException($"{path}.entered", $"Output '{member.Name}' hands on what the user filled in, and input '{input.Name}' has no column to fill in; list them in its 'entered'.");
+            var on = entered ? [.. input.Key, .. input.Entered.Select(column => column.Name)]
+                : Names(output, "on", $"{path}.on", "An output names the columns whose values it hands on, in 'on'.");
+            var declared = input.Shape;
             for (var c = 0; c < on.Count; c++)
             {
                 if (!declared.TryGetColumn(on[c], out var handed))
@@ -381,11 +390,16 @@ public static partial class BoardSpec
                 // A workflow looks the rows up in its own data, which has no such column (ADR-0802).
                 if (handed.Computed is not null)
                     throw new BoardRefusedException($"{path}.on[{c}]", $"Output '{member.Name}' hands on column '{on[c]}', which the Board computes and the workflow's data does not have.");
+                if (handed.Entered is not null && !entered)
+                {
+                    throw new BoardRefusedException($"{path}.on[{c}]", $"Output '{member.Name}' hands on column '{on[c]}' of the rows selected, which the user fills in and the workflow's data does not have; "
+                        + "an output with \"entered\": true hands on every row filled in.");
+                }
             }
             // Raised only by a confirm the Board declares, never by a selection on the way (Q6).
             if (!output.TryGetProperty("confirm", out var confirm) || confirm.ValueKind != JsonValueKind.String || confirm.GetString() is not { Length: > 0 } label)
                 throw new BoardRefusedException($"{path}.confirm", $"Output '{member.Name}' is raised by a confirm action, whose label is its 'confirm'.");
-            outputs.Add(new BoardOutputDeclaration(member.Name, fromId, on, label));
+            outputs.Add(new BoardOutputDeclaration(member.Name, fromId, on, label) { Entered = entered });
         }
         return outputs;
     }

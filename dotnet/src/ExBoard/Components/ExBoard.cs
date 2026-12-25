@@ -648,7 +648,8 @@ public sealed class ExBoard : ComponentBase, IAsyncDisposable
                 else
                 {
                     var from = _crossing[snapshot.GetInt32()];
-                    read = json => BoardOutput.Read(json, from);
+                    SnapshotKind[] kinds = [.. payload.GetProperty("enteredKinds").EnumerateArray().Select(kind => Enum.GetValues<SnapshotKind>().First(one => BoardInput.NameOf(one) == Text(kind)))];
+                    read = json => BoardOutput.Read(json, from, kinds);
                 }
                 return async () => await OnOutput.InvokeAsync(read(text));
             }

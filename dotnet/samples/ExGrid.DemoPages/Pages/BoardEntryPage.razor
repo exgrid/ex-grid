@@ -1,0 +1,58 @@
+@page "/board-entry"
+@using global::ExBoard
+@using global::ExGrid.Data
+
+<DemoNav />
+
+@* A Board whose user fills in columns the data does not have (/board-entry, ADR-0806): a decision out of three, an amount
+   which starts as the data's, a date and a note, which the pivot and the total under the grid follow, and which a press
+   hands on. The React host's page is the same Board over the same rows; here it crosses as the JSON BoardSpec writes of it. *@
+<DemoChromeAssets />
+
+<h1>Columns to fill in</h1>
+@* The host's colours for a tone, which is none until a page says so (ADR-0721). *@
+<div style="--ex-tone-positive-color: light-dark(#1b7f3b, #56d364); --ex-tone-negative-color: light-dark(#c62828, #f85149)">
+    <ExBoard.Components.ExBoard Board="Reading" Data="Data" Width="1100" OnOutput="Raised" />
+</div>
+<pre id="raised" role="log" style="white-space: pre-wrap">@_raised</pre>
+
+@code {
+    private string? _raised;
+
+    private void Raised(BoardOutput output) => _raised = output.ToJson();
+
+    private const string Json = """
+        {"version": 1, "title": "This week's breaks",
+         "inputs": {"breaks": {"columns": [{"name": "breakId", "type": "text"}, {"name": "desk", "type": "text"}, {"name": "raised", "type": "date"}, {"name": "amount", "type": "decimal"}],
+           "key": ["breakId"],
+           "entered": [{"name": "decision", "type": "text", "choices": ["Approve", "Reject", "Hold"]}, {"name": "agreed", "type": "decimal", "startsAs": "amount"},
+                       {"name": "due", "type": "date"}, {"name": "note", "type": "text"}],
+           "computed": [{"name": "change", "formula": "=[@agreed]-[@amount]"}]}},
+         "views": [
+           {"id": "blotter", "title": "Breaks to decide", "grid": {"data": "breaks",
+             "columns": [{"column": "breakId", "header": "Break", "pinned": true, "width": 80}, {"column": "desk", "header": "Desk"}, {"column": "amount", "header": "Amount", "format": "#,##0.00"},
+                         {"column": "decision", "header": "Decision", "width": 120}, {"column": "agreed", "header": "Agreed", "format": "#,##0.00", "width": 120},
+                         {"column": "change", "header": "Change", "format": "#,##0.00", "tone": "sign"}, {"column": "due", "header": "Due", "width": 130}, {"column": "note", "header": "Note", "width": 200}]}},
+           {"id": "decided", "title": "By decision", "pivot": {"data": "breaks", "layout": {"version": 1, "rows": [{"field": "decision"}],
+             "values": [{"field": "breakId", "caption": "Breaks", "aggregation": "count"}, {"field": "agreed", "caption": "Total agreed", "aggregation": "sum", "numberFormat": "#,##0.00"}]}}},
+           {"id": "total", "title": "Agreed in all", "figure": {"data": "breaks", "column": "agreed", "aggregation": "sum", "format": "#,##0.00"}}],
+         "layout": [{"views": ["blotter"], "height": 330}, {"views": ["decided", "total"], "widths": [2, 1], "height": 190}],
+         "outputs": {"decisions": {"from": "blotter", "entered": true, "confirm": "Send decisions"}}}
+        """;
+
+    private static readonly BoardReading Reading = BoardSpec.Read(Json);
+
+    // Twenty-four breaks, every value computed from the break's number, so every load, and the React host's page, is the same.
+    private static readonly string[] Desks = ["Rates", "FX", "Credit"];
+
+    private static readonly IReadOnlyDictionary<string, Snapshot> Data = new Dictionary<string, Snapshot>
+    {
+        ["breaks"] = Reading.Input("breaks")!.FromJson(System.Text.Json.JsonSerializer.Serialize(Enumerable.Range(0, 24).Select(i => new
+        {
+            breakId = $"B-{1 + i}",
+            desk = Desks[i % 3],
+            raised = $"2026-12-{14 + i % 5}",
+            amount = $"{i * 7919 % 9001 - 3000}.50",
+        }))),
+    };
+}

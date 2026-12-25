@@ -69,6 +69,7 @@ export type {
 } from './dom/grid-column';
 export type { FilterUi } from './dom/filter-panel';
 export type { TemporalLike } from './chrome/operand-reading';
+export { readTypedValue, typedValueText, type ReadTypedValueOptions, type TypedValue } from './chrome/typed-value';
 export { GridSource } from './source/grid-source';
 export type { ColumnType, DateType, QueryColumn } from './query/columns';
 export { foldCase } from './query/text-casing';

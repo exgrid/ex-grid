@@ -21,9 +21,10 @@ public sealed class BoundBoard
     private readonly Dictionary<BoardLink, LinkCondition> _conditions = [];
     private readonly Dictionary<string, (LinkCondition Condition, Snapshot From)> _taken = new(StringComparer.Ordinal);
 
-    // The Snapshots the views read: the host's, or, for an input that computes columns, one that holds them after the
-    // host's own (ADR-0802).
+    // The Snapshots the views read: the host's, or, for an input whose user fills columns in or that computes some, one that
+    // holds them after the host's own (ADR-0802, ADR-0806).
     private readonly Dictionary<string, Snapshot> _read;
+    private readonly Dictionary<string, EnteredInput> _entered;
 
     private BoundBoard(BoardReading board, BoundData data, IReadOnlyDictionary<string, BoardSource> sources,
         IReadOnlyList<BoundView> views, IReadOnlyList<string> dropped)
@@ -31,6 +32,7 @@ public sealed class BoundBoard
         Board = board;
         Data = data.Host;
         _read = data.Read;
+        _entered = data.Entered;
         Blanks = data.Blanks;
         Sources = sources;
         Views = views;
@@ -49,7 +51,8 @@ public sealed class BoundBoard
         Parts(Views.OfType<BoundGridView>().Select(v => (v.View.Id, v.Change))),
         Parts(Views.OfType<BoundPivotView>().Select(v => (v.View.Id, v.Change))),
         Parts(Views.OfType<BoundChartView>().Select(v => (v.View.Id, v.Change))),
-        Parts(Views.OfType<BoundSheetView>().Select(v => (v.View.Id, v.Change))));
+        Parts(Views.OfType<BoundSheetView>().Select(v => (v.View.Id, v.Change))),
+        Parts(_entered.Select(input => (input.Key, input.Value.Change))));
 
     // Each view's part read once, and those with none left out.
     private static Dictionary<string, T> Parts<T>(IEnumerable<(string Id, T? Part)> parts) where T : class
@@ -66,12 +69,25 @@ public sealed class BoundBoard
     /// <summary>The Board.</summary>
     public BoardReading Board { get; }
 
-    /// <summary>The Snapshot each input held in memory is bound to: the one the host gave, without the columns the Board
-    /// computes, which the views read from Snapshots of their own (ADR-0802).</summary>
+    /// <summary>The Snapshot each input held in memory is bound to: the one the host gave, without the columns the
+    /// user fills in and those the Board computes, which the views read from Snapshots of their own (ADR-0802, ADR-0806).</summary>
     public IReadOnlyDictionary<string, Snapshot> Data { get; }
 
     /// <summary>For each input that computes columns, how many of its rows each is Blank in, and why (ADR-0802).</summary>
     internal IReadOnlyDictionary<string, IReadOnlyList<ComputedBlanks>> Blanks { get; }
+
+    /// <summary>What the user has filled in of input <paramref name="name"/> (ADR-0806): the positions in
+    /// <see cref="Snapshot.Rows"/> of the rows filled in, in the data's order. Empty for an input with no Entered
+    /// Column.</summary>
+    public IReadOnlyList<int> EnteredRows(string name) => _entered.TryGetValue(name, out var entered) ? entered.Positions : [];
+
+    /// <summary>Whether the user filled in <paramref name="column"/> of input <paramref name="name"/> in the row at
+    /// <paramref name="row"/>.</summary>
+    internal bool IsEntered(string name, int row, string column) => _entered.TryGetValue(name, out var entered) && entered.Has(row, column);
+
+    /// <summary>The Snapshot the views over input <paramref name="name"/> read: the host's, with the Entered and the Computed
+    /// Columns after its own.</summary>
+    internal Snapshot ReadBy(string name) => _read[name];
 
     /// <summary>The source each input held where the data lives is bound to (ADR-0343).</summary>
     public IReadOnlyDictionary<string, BoardSource> Sources { get; }
@@ -363,28 +379,46 @@ public sealed class BoundBoard
         return targets.Count > 0;
     }
 
-    /// <summary>Whether output <paramref name="name"/> can be confirmed: its grid selects something.</summary>
-    public bool CanConfirm(string name) => _taken.ContainsKey(name);
+    /// <summary>Whether output <paramref name="name"/> can be confirmed: its grid selects something; for one of what the user
+    /// filled in, whether anything is (ADR-0806).</summary>
+    public bool CanConfirm(string name) => Board.Outputs.FirstOrDefault(output => output.Name == name) is { Entered: true } filled
+        ? EnteredRows(InputOf(filled)).Count > 0
+        : _taken.ContainsKey(name);
+
+    private string InputOf(BoardOutputDeclaration output) => ((BoardGridView)Board.View(output.From)!).Grid.Data;
 
     /// <summary>
     /// What confirming output <paramref name="name"/> hands on (ADR-0340, Q6): the values its grid's
     /// selection holds in its columns, on its input, with the version of the input's data they were
     /// taken against; null while its grid selects nothing. Its rows are of the Snapshot the host bound, never of the one
     /// the Board computed columns into (ADR-0802). Nothing is raised by a selection on the
-    /// way: only this, called when the user confirms.
+    /// way: only this, called when the user confirms. An output of what the user filled in hands on every row filled in, whether the
+    /// grid shows it or not, and is null while none is (ADR-0806).
     /// </summary>
     /// <exception cref="ArgumentException">The Board declares no output <paramref name="name"/>.</exception>
     public BoardOutput? Confirm(string name)
     {
         var declared = Board.Outputs.FirstOrDefault(o => o.Name == name)
             ?? throw new ArgumentException($"The Board declares no output '{name}'.", nameof(name));
+        var input = InputOf(declared);
+        var shape = Board.Input(input)!.Shape;
+        SnapshotKind[] kinds = [.. declared.On.Select(c => shape.Columns.First(k => k.Name == c).Kind)];
+        if (declared.Entered)
+        {
+            var positions = EnteredRows(input);
+            if (positions.Count == 0)
+                return null;
+            var whole = _read[input];
+            var columns = declared.On.Select(column => whole[column]).ToArray();
+            var filled = new LinkCondition(declared.On,
+                positions.Select(row => (IReadOnlyList<object?>)[.. columns.Select(column => whole.ValueAt(whole.Rows[row], column))]));
+            return new BoardOutput(name, input, Data[input], filled, kinds, [.. Board.Input(input)!.Entered.Select(column => column.Name)]);
+        }
         if (!_taken.TryGetValue(name, out var taken))
             return null;
-        var input = ((BoardGridView)Board.View(declared.From)!).Grid.Data;
-        var shape = Board.Input(input)!.Shape;
         // The rows stand where they stood; only the Snapshot they are told of is the host's.
         var from = _read.TryGetValue(input, out var read) && ReferenceEquals(taken.From, read) ? Data[input] : taken.From;
-        return new BoardOutput(name, input, from, taken.Condition, [.. declared.On.Select(c => shape.Columns.First(k => k.Name == c).Kind)]);
+        return new BoardOutput(name, input, from, taken.Condition, kinds);
     }
 
     // Records the link's condition; false when it is the one already held, which narrows nothing again.
@@ -619,7 +653,8 @@ public sealed class BoundBoard
         ArgumentNullException.ThrowIfNull(data);
         var held = new Dictionary<string, BoardSource>(StringComparer.Ordinal);
         BoardDiffReading? since = drawn is null || ReferenceEquals(drawn, board) || diff is null ? null : diff.Since(drawn, board);
-        return Make(board, BindData(board, data, held), held, culture, since?.Diff ?? diff, since?.Dropped);
+        var laid = LaidOver(board, since?.Diff ?? diff, since?.Dropped);
+        return Make(board, BindData(board, data, held, laid), held, culture, laid);
     }
 
     /// <summary>
@@ -632,7 +667,8 @@ public sealed class BoundBoard
     /// by the source, given that narrowing, and its report built over it; a chart is read through the source's <see cref="BoardSource.Thin"/>
     /// (ADR-0344); a figure is asked of the source's Pivot Source, and waited for (ADR-0760); and a link from a pivot asks its <see cref="BoardSource.Under"/> (ADR-0345). A chart or
     /// such a link over a source that answers no such question is refused by path, and so are a sheet, whose Formulas read
-    /// their inputs whole (ADR-0800), and an input that computes columns, whose source answers them itself (ADR-0802).
+    /// their inputs whole (ADR-0800), and an input that computes columns, whose source answers them itself (ADR-0802),
+    /// or whose columns the user fills in, which its rows there do not hold (ADR-0806).
     /// </summary>
     /// <param name="board">The Board.</param>
     /// <param name="data">The Snapshot for each input held in memory, by the input's name.</param>
@@ -662,6 +698,8 @@ public sealed class BoundBoard
                 throw new BoardRefusedException(input.Name, $"Input '{input.Name}' is held on a server, which computes no column for a Board; "
                     + $"have the source answer {Words.Quoted(input.Computed.Select(c => c.Name))}, and declare {(input.Computed.Count == 1 ? "it" : "them")} in columns.");
             }
+            if (input.Entered.Count > 0)
+                throw new BoardRefusedException(input.Name, $"Input '{input.Name}' is held on a server, whose rows hold no column the user fills in; bind it to a Snapshot.");
             try
             {
                 await input.CheckAsync(source, cancellationToken).ConfigureAwait(false);
@@ -672,7 +710,8 @@ public sealed class BoundBoard
             }
             held[input.Name] = source;
         }
-        var made = Make(board, BindData(board, data, held), held, culture, diff);
+        var laid = LaidOver(board, diff, null);
+        var made = Make(board, BindData(board, data, held, laid), held, culture, laid);
         // A figure over a server input is asked with the charts, and waited for, so that the Board is drawn, and said to an
         // AI, with its number; a source that fails one says so in its place, as a pivot's does (ADR-0760, section 10).
         var figures = Task.WhenAll(made.Views.OfType<BoundFigureView>().Where(f => f.Served).Select(f => made.AskFigureAsync(f, cancellationToken)));
@@ -772,21 +811,39 @@ public sealed class BoundBoard
             source.Thin!(new BoardChartQuery(view, query, conditions), cancellationToken);
     }
 
-    /// <summary>What the inputs held in memory are bound to: the Snapshots the host gave, those the views read, and, for each
-    /// input that computes columns, how many of its rows each is Blank in, and why (ADR-0802).</summary>
-    private sealed record BoundData(Dictionary<string, Snapshot> Host, Dictionary<string, Snapshot> Read, Dictionary<string, IReadOnlyList<ComputedBlanks>> Blanks);
+    /// <summary>The Diff as it is laid over the Board, and what of it no longer fits, to which what the data no longer holds is
+    /// added.</summary>
+    private sealed record Laid(BoardDiff Diff, List<string> Dropped);
 
-    private static BoundData BindData(BoardReading board, IReadOnlyDictionary<string, Snapshot> data, Dictionary<string, BoardSource> held)
+    private static Laid LaidOver(BoardReading board, BoardDiff? diff, IReadOnlyList<string>? droppedSince)
     {
-        var bound = new BoundData(new(StringComparer.Ordinal), new(StringComparer.Ordinal), new(StringComparer.Ordinal));
+        var fitted = (diff ?? BoardDiff.Empty).FitTo(board);
+        return new Laid(fitted.Diff, [.. droppedSince ?? [], .. fitted.Dropped]);
+    }
+
+    /// <summary>What the inputs held in memory are bound to: the Snapshots the host gave, those the views read, what the user
+    /// filled in of those that take it (ADR-0806), and, for each input that computes columns, how many of its rows each is Blank
+    /// in, and why (ADR-0802).</summary>
+    private sealed record BoundData(Dictionary<string, Snapshot> Host, Dictionary<string, Snapshot> Read, Dictionary<string, EnteredInput> Entered,
+        Dictionary<string, IReadOnlyList<ComputedBlanks>> Blanks);
+
+    private static BoundData BindData(BoardReading board, IReadOnlyDictionary<string, Snapshot> data, Dictionary<string, BoardSource> held, Laid laid)
+    {
+        var bound = new BoundData(new(StringComparer.Ordinal), new(StringComparer.Ordinal), new(StringComparer.Ordinal), new(StringComparer.Ordinal));
         foreach (var input in board.Inputs.Where(i => !held.ContainsKey(i.Name)))
         {
             if (!data.TryGetValue(input.Name, out var snapshot) || snapshot is null)
                 throw new BoardRefusedException($"inputs.{input.Name}", $"Input '{input.Name}' is bound to no data.");
             bound.Host[input.Name] = bound.Read[input.Name] = input.Bind(snapshot);
+            if (input.Entered.Count > 0)
+            {
+                var entered = new EnteredInput(input, snapshot, laid.Diff.Inputs.GetValueOrDefault(input.Name), laid.Dropped);
+                bound.Entered[input.Name] = entered;
+                bound.Read[input.Name] = entered.Snapshot;
+            }
             if (input.Computed.Count > 0)
             {
-                var computed = input.WithComputed(snapshot);
+                var computed = input.WithComputed(bound.Read[input.Name]);
                 bound.Read[input.Name] = computed.Snapshot;
                 bound.Blanks[input.Name] = computed.Blanks;
             }
@@ -794,8 +851,7 @@ public sealed class BoundBoard
         return bound;
     }
 
-    private static BoundBoard Make(BoardReading board, BoundData data, Dictionary<string, BoardSource> held, CultureInfo? culture, BoardDiff? diff,
-        IReadOnlyList<string>? droppedSince = null)
+    private static BoundBoard Make(BoardReading board, BoundData data, Dictionary<string, BoardSource> held, CultureInfo? culture, Laid laid)
     {
         var bound = data.Read;
         var inputs = board.Inputs.ToDictionary(i => i.Name, StringComparer.Ordinal);
@@ -832,26 +888,25 @@ public sealed class BoundBoard
                     $"Pivot '{pivot.Id}' is over input '{pivot.Input}', held on a server, where the rows under a cell are, and its source answers no values under cells (BoardSource.Under).");
             }
         }
-        var fitted = (diff ?? BoardDiff.Empty).FitTo(board);
         foreach (var view in views)
         {
             switch (view)
             {
-                case BoundGridView grid when fitted.Diff.Grids.TryGetValue(grid.View.Id, out var change):
+                case BoundGridView grid when laid.Diff.Grids.TryGetValue(grid.View.Id, out var change):
                     grid.LayOver(change);
                     break;
-                case BoundPivotView pivot when fitted.Diff.Pivots.TryGetValue(pivot.View.Id, out var layout):
+                case BoundPivotView pivot when laid.Diff.Pivots.TryGetValue(pivot.View.Id, out var layout):
                     pivot.ChangeLayout(layout.Layout);
                     break;
-                case BoundChartView chart when fitted.Diff.Charts.TryGetValue(chart.View.Id, out var change):
+                case BoundChartView chart when laid.Diff.Charts.TryGetValue(chart.View.Id, out var change):
                     chart.LayOver(change);
                     break;
-                case BoundSheetView sheet when fitted.Diff.Sheets.TryGetValue(sheet.View.Id, out var change):
+                case BoundSheetView sheet when laid.Diff.Sheets.TryGetValue(sheet.View.Id, out var change):
                     sheet.Edit(change.Workbook, change.Moved);
                     break;
             }
         }
-        var made = new BoundBoard(board, data, held, views, droppedSince is null ? fitted.Dropped : [.. droppedSince, .. fitted.Dropped]);
+        var made = new BoundBoard(board, data, held, views, laid.Dropped.AsReadOnly());
         foreach (var chart in views.OfType<BoundChartView>().Where(c => c.Thinned))
             chart.Ask = () => made.AskAsync(chart, default);
         foreach (var figure in views.OfType<BoundFigureView>().Where(f => !f.Served))

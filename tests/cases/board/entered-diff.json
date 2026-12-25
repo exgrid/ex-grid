@@ -1,0 +1,177 @@
+{
+  "about": "What the user filled in, as part of a Board Diff (ADR-0806): read and written again, laid against a Board, and refused.",
+  "kind": "boardDiff",
+  "boards": {
+    "breaks": "{\"version\":1,\"inputs\":{\"breaks\":{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"decision\",\"type\":\"text\",\"choices\":[\"Approve\",\"Reject\"]},{\"name\":\"agreed\",\"type\":\"decimal\",\"startsAs\":\"amount\"},{\"name\":\"due\",\"type\":\"date\"},{\"name\":\"ok\",\"type\":\"boolean\"}],\"computed\":[{\"name\":\"change\",\"formula\":\"=[@agreed]-[@amount]\"}]}},\"views\":[{\"id\":\"blotter\",\"title\":\"Breaks\",\"grid\":{\"data\":\"breaks\",\"columns\":[{\"column\":\"id\"},{\"column\":\"desk\"},{\"column\":\"amount\",\"format\":\"#,##0.00\"},{\"column\":\"decision\"},{\"column\":\"agreed\",\"format\":\"#,##0.00\"},{\"column\":\"change\",\"format\":\"#,##0.00\"}]}},{\"id\":\"report\",\"pivot\":{\"data\":\"breaks\",\"layout\":{\"version\":1,\"rows\":[{\"field\":\"decision\"}],\"values\":[{\"field\":\"agreed\",\"aggregation\":\"sum\"}]}}}],\"layout\":[{\"views\":[\"blotter\",\"report\"]}],\"outputs\":{\"decisions\":{\"from\":\"blotter\",\"entered\":true,\"confirm\":\"Send decisions\"}}}",
+    "byDay": "{\"version\":1,\"inputs\":{\"breaks\":{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"}],\"key\":[\"id\",\"day\"],\"entered\":[{\"name\":\"decision\",\"type\":\"text\",\"choices\":[\"Approve\",\"Reject\"]},{\"name\":\"agreed\",\"type\":\"decimal\",\"startsAs\":\"amount\"},{\"name\":\"due\",\"type\":\"date\"},{\"name\":\"ok\",\"type\":\"boolean\"}],\"computed\":[{\"name\":\"change\",\"formula\":\"=[@agreed]-[@amount]\"}]}},\"views\":[{\"id\":\"blotter\",\"title\":\"Breaks\",\"grid\":{\"data\":\"breaks\",\"columns\":[{\"column\":\"id\"},{\"column\":\"desk\"},{\"column\":\"amount\",\"format\":\"#,##0.00\"},{\"column\":\"decision\"},{\"column\":\"agreed\",\"format\":\"#,##0.00\"},{\"column\":\"change\",\"format\":\"#,##0.00\"}]}},{\"id\":\"report\",\"pivot\":{\"data\":\"breaks\",\"layout\":{\"version\":1,\"rows\":[{\"field\":\"decision\"}],\"values\":[{\"field\":\"agreed\",\"aggregation\":\"sum\"}]}}}],\"layout\":[{\"views\":[\"blotter\",\"report\"]}],\"outputs\":{\"decisions\":{\"from\":\"blotter\",\"entered\":true,\"confirm\":\"Send decisions\"}}}",
+    "other": "{\"version\":1,\"inputs\":{\"breaks\":{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"}],\"key\":[\"id\"],\"entered\":[{\"name\":\"decision\",\"type\":\"text\",\"choices\":[\"Approve\",\"Hold\"]},{\"name\":\"agreed\",\"type\":\"text\"}],\"computed\":[]}},\"views\":[{\"id\":\"blotter\",\"title\":\"Breaks\",\"grid\":{\"data\":\"breaks\",\"columns\":[{\"column\":\"id\"},{\"column\":\"decision\"}]}}],\"layout\":[{\"views\":[\"blotter\"]}],\"outputs\":{\"decisions\":{\"from\":\"blotter\",\"entered\":true,\"confirm\":\"Send decisions\"}}}",
+    "none": "{\"version\":1,\"inputs\":{\"breaks\":{\"columns\":[{\"name\":\"id\",\"type\":\"text\"},{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"day\",\"type\":\"date\"},{\"name\":\"amount\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"blotter\",\"grid\":{\"data\":\"breaks\",\"columns\":[{\"column\":\"id\"}]}}],\"layout\":[{\"views\":[\"blotter\"]}]}"
+  },
+  "cases": [
+    {
+      "name": "ADR-0806: what the user filled in is read and written again",
+      "read": "{\"version\":1,\"views\":{},\"inputs\":{\"breaks\":{\"key\":[\"id\"],\"kinds\":{\"id\":\"text\",\"decision\":\"text\",\"agreed\":\"decimal\",\"due\":\"date\",\"ok\":\"boolean\"},\"rows\":[{\"key\":[\"B-1\"],\"values\":{\"decision\":\"Approve\",\"agreed\":12.5,\"due\":\"2026-12-31\",\"ok\":true}},{\"key\":[\"B-2\"],\"values\":{\"decision\":\"Reject\"}}]}}}",
+      "writes": "{\"version\":1,\"views\":{},\"inputs\":{\"breaks\":{\"key\":[\"id\"],\"kinds\":{\"agreed\":\"decimal\",\"decision\":\"text\",\"due\":\"date\",\"id\":\"text\",\"ok\":\"boolean\"},\"rows\":[{\"key\":[\"B-1\"],\"values\":{\"agreed\":12.5,\"decision\":\"Approve\",\"due\":\"2026-12-31\",\"ok\":true}},{\"key\":[\"B-2\"],\"values\":{\"decision\":\"Reject\"}}]}}}"
+    },
+    {
+      "name": "ADR-0806: a decimal is written without zeros it does not need",
+      "read": "{\"version\":1,\"views\":{},\"inputs\":{\"breaks\":{\"key\":[\"id\"],\"kinds\":{\"id\":\"text\",\"agreed\":\"decimal\"},\"rows\":[{\"key\":[\"B-1\"],\"values\":{\"agreed\":12.500}}]}}}",
+      "writes": "{\"version\":1,\"views\":{},\"inputs\":{\"breaks\":{\"key\":[\"id\"],\"kinds\":{\"agreed\":\"decimal\",\"id\":\"text\"},\"rows\":[{\"key\":[\"B-1\"],\"values\":{\"agreed\":12.5}}]}}}"
+    },
+    {
+      "name": "ADR-0806: what the user filled in fits its Board",
+      "read": "{\"version\":1,\"views\":{},\"inputs\":{\"breaks\":{\"key\":[\"id\"],\"kinds\":{\"id\":\"text\",\"decision\":\"text\",\"agreed\":\"decimal\",\"due\":\"date\",\"ok\":\"boolean\"},\"rows\":[{\"key\":[\"B-1\"],\"values\":{\"decision\":\"Approve\",\"agreed\":12.5,\"due\":\"2026-12-31\",\"ok\":true}},{\"key\":[\"B-2\"],\"values\":{\"decision\":\"Reject\"}}]}}}",
+      "fitTo": "breaks",
+      "dropped": [],
+      "writes": "{\"version\":1,\"views\":{},\"inputs\":{\"breaks\":{\"key\":[\"id\"],\"kinds\":{\"agreed\":\"decimal\",\"decision\":\"text\",\"due\":\"date\",\"id\":\"text\",\"ok\":\"boolean\"},\"rows\":[{\"key\":[\"B-1\"],\"values\":{\"agreed\":12.5,\"decision\":\"Approve\",\"due\":\"2026-12-31\",\"ok\":true}},{\"key\":[\"B-2\"],\"values\":{\"decision\":\"Reject\"}}]}}}"
+    },
+    {
+      "name": "ADR-0806: a column of another kind, a choice there no longer is and a column not entered are dropped",
+      "read": "{\"version\":1,\"views\":{},\"inputs\":{\"breaks\":{\"key\":[\"id\"],\"kinds\":{\"id\":\"text\",\"decision\":\"text\",\"agreed\":\"decimal\",\"due\":\"date\",\"ok\":\"boolean\"},\"rows\":[{\"key\":[\"B-1\"],\"values\":{\"decision\":\"Approve\",\"agreed\":12.5,\"due\":\"2026-12-31\",\"ok\":true}},{\"key\":[\"B-2\"],\"values\":{\"decision\":\"Reject\"}}]}}}",
+      "fitTo": "other",
+      "dropped": [
+        "inputs.breaks: column 'agreed', filled in as decimal in 1 row, is now text.",
+        "inputs.breaks: the user no longer fills in column 'due', and had in 1 row.",
+        "inputs.breaks: the user no longer fills in column 'ok', and had in 1 row.",
+        "inputs.breaks: 'Reject' is no longer a choice of column 'decision'."
+      ],
+      "writes": "{\"version\":1,\"views\":{},\"inputs\":{\"breaks\":{\"key\":[\"id\"],\"kinds\":{\"decision\":\"text\",\"id\":\"text\"},\"rows\":[{\"key\":[\"B-1\"],\"values\":{\"decision\":\"Approve\"}}]}}}"
+    },
+    {
+      "name": "ADR-0806: what was filled in under another key is dropped",
+      "read": "{\"version\":1,\"views\":{},\"inputs\":{\"breaks\":{\"key\":[\"id\"],\"kinds\":{\"id\":\"text\",\"decision\":\"text\",\"agreed\":\"decimal\",\"due\":\"date\",\"ok\":\"boolean\"},\"rows\":[{\"key\":[\"B-1\"],\"values\":{\"decision\":\"Approve\",\"agreed\":12.5,\"due\":\"2026-12-31\",\"ok\":true}},{\"key\":[\"B-2\"],\"values\":{\"decision\":\"Reject\"}}]}}}",
+      "fitTo": "byDay",
+      "dropped": [
+        "inputs.breaks: the Board names the rows of input 'breaks' by another key, so what the user filled in of 2 rows is dropped."
+      ],
+      "writes": "{\"version\":1,\"views\":{}}"
+    },
+    {
+      "name": "ADR-0806: what was filled in is dropped where the input enters no column",
+      "read": "{\"version\":1,\"views\":{},\"inputs\":{\"breaks\":{\"key\":[\"id\"],\"kinds\":{\"id\":\"text\",\"decision\":\"text\",\"agreed\":\"decimal\",\"due\":\"date\",\"ok\":\"boolean\"},\"rows\":[{\"key\":[\"B-1\"],\"values\":{\"decision\":\"Approve\",\"agreed\":12.5,\"due\":\"2026-12-31\",\"ok\":true}},{\"key\":[\"B-2\"],\"values\":{\"decision\":\"Reject\"}}]}}}",
+      "fitTo": "none",
+      "dropped": [
+        "inputs.breaks: the user fills in no column of input 'breaks' now, and had filled in 2 rows."
+      ],
+      "writes": "{\"version\":1,\"views\":{}}"
+    },
+    {
+      "name": "ADR-0806: an input the Board does not declare is dropped",
+      "read": "{\"version\":1,\"views\":{},\"inputs\":{\"trades\":{\"key\":[\"id\"],\"kinds\":{\"id\":\"text\",\"decision\":\"text\",\"agreed\":\"decimal\",\"due\":\"date\",\"ok\":\"boolean\"},\"rows\":[{\"key\":[\"B-1\"],\"values\":{\"decision\":\"Approve\",\"agreed\":12.5,\"due\":\"2026-12-31\",\"ok\":true}},{\"key\":[\"B-2\"],\"values\":{\"decision\":\"Reject\"}}]}}}",
+      "fitTo": "breaks",
+      "dropped": [
+        "inputs.trades: the Board no longer declares input 'trades', which the user filled in 2 rows of."
+      ],
+      "writes": "{\"version\":1,\"views\":{}}"
+    },
+    {
+      "name": "ADR-0806: an input's part is an object",
+      "read": "{\"version\":1,\"views\":{},\"inputs\":{\"breaks\":1}}",
+      "refused": {
+        "path": "inputs.breaks",
+        "message": "An input's part is an object holding its 'key', its 'kinds' and the 'rows' filled in."
+      }
+    },
+    {
+      "name": "ADR-0806: the inputs are an object",
+      "read": "{\"version\":1,\"views\":{},\"inputs\":1}",
+      "refused": {
+        "path": "inputs",
+        "message": "What the user filled in stands in 'inputs', an object keyed by input."
+      }
+    },
+    {
+      "name": "ADR-0806: a part has no other member",
+      "read": "{\"version\":1,\"views\":{},\"inputs\":{\"breaks\":{\"key\":[\"id\"],\"kinds\":{\"id\":\"text\",\"decision\":\"text\",\"agreed\":\"decimal\",\"due\":\"date\",\"ok\":\"boolean\"},\"rows\":[{\"key\":[\"B-1\"],\"values\":{\"decision\":\"Approve\",\"agreed\":12.5,\"due\":\"2026-12-31\",\"ok\":true}},{\"key\":[\"B-2\"],\"values\":{\"decision\":\"Reject\"}}],\"note\":1}}}",
+      "refused": {
+        "path": "inputs.breaks.note",
+        "message": "An input's part has no member 'note'."
+      }
+    },
+    {
+      "name": "ADR-0806: a part names its key",
+      "read": "{\"version\":1,\"views\":{},\"inputs\":{\"breaks\":{\"kinds\":{\"id\":\"text\",\"decision\":\"text\",\"agreed\":\"decimal\",\"due\":\"date\",\"ok\":\"boolean\"},\"rows\":[{\"key\":[\"B-1\"],\"values\":{\"decision\":\"Approve\",\"agreed\":12.5,\"due\":\"2026-12-31\",\"ok\":true}},{\"key\":[\"B-2\"],\"values\":{\"decision\":\"Reject\"}}]}}}",
+      "refused": {
+        "path": "inputs.breaks.key",
+        "message": "An input's part names the columns of its key, in 'key'."
+      }
+    },
+    {
+      "name": "ADR-0806: a part says the kind of its key",
+      "read": "{\"version\":1,\"views\":{},\"inputs\":{\"breaks\":{\"key\":[\"id\"],\"kinds\":{\"decision\":\"text\"},\"rows\":[{\"key\":[\"B-1\"],\"values\":{\"decision\":\"Approve\",\"agreed\":12.5,\"due\":\"2026-12-31\",\"ok\":true}},{\"key\":[\"B-2\"],\"values\":{\"decision\":\"Reject\"}}]}}}",
+      "refused": {
+        "path": "inputs.breaks.key[0]",
+        "message": "The kind of column 'id' is not said in 'kinds'."
+      }
+    },
+    {
+      "name": "ADR-0806: a kind is one of a Snapshot's",
+      "read": "{\"version\":1,\"views\":{},\"inputs\":{\"breaks\":{\"key\":[\"id\"],\"kinds\":{\"id\":\"words\"},\"rows\":[{\"key\":[\"B-1\"],\"values\":{\"decision\":\"Approve\",\"agreed\":12.5,\"due\":\"2026-12-31\",\"ok\":true}},{\"key\":[\"B-2\"],\"values\":{\"decision\":\"Reject\"}}]}}}",
+      "refused": {
+        "path": "inputs.breaks.kinds.id",
+        "message": "A column's kind is one of text, decimal, double, integer, date, boolean."
+      }
+    },
+    {
+      "name": "ADR-0806: the rows are a list",
+      "read": "{\"version\":1,\"views\":{},\"inputs\":{\"breaks\":{\"key\":[\"id\"],\"kinds\":{\"id\":\"text\",\"decision\":\"text\",\"agreed\":\"decimal\",\"due\":\"date\",\"ok\":\"boolean\"},\"rows\":{}}}}",
+      "refused": {
+        "path": "inputs.breaks.rows",
+        "message": "An input's part lists the rows the user filled in, in 'rows'."
+      }
+    },
+    {
+      "name": "ADR-0806: a row has as many values in its key as the key has columns",
+      "read": "{\"version\":1,\"views\":{},\"inputs\":{\"breaks\":{\"key\":[\"id\"],\"kinds\":{\"id\":\"text\",\"decision\":\"text\",\"agreed\":\"decimal\",\"due\":\"date\",\"ok\":\"boolean\"},\"rows\":[{\"key\":[\"B-1\",2],\"values\":{\"decision\":\"Approve\"}}]}}}",
+      "refused": {
+        "path": "inputs.breaks.rows[0].key",
+        "message": "A row's key holds a value for each column of the input's, 1 here."
+      }
+    },
+    {
+      "name": "ADR-0806: a key with a Blank in it is read, and names no row",
+      "read": "{\"version\":1,\"views\":{},\"inputs\":{\"breaks\":{\"key\":[\"id\"],\"kinds\":{\"id\":\"text\",\"decision\":\"text\",\"agreed\":\"decimal\",\"due\":\"date\",\"ok\":\"boolean\"},\"rows\":[{\"key\":[null],\"values\":{\"decision\":\"Approve\"}}]}}}",
+      "writes": "{\"version\":1,\"views\":{},\"inputs\":{\"breaks\":{\"key\":[\"id\"],\"kinds\":{\"agreed\":\"decimal\",\"decision\":\"text\",\"due\":\"date\",\"id\":\"text\",\"ok\":\"boolean\"},\"rows\":[{\"key\":[null],\"values\":{\"decision\":\"Approve\"}}]}}}"
+    },
+    {
+      "name": "ADR-0806: a row holds what the user filled in",
+      "read": "{\"version\":1,\"views\":{},\"inputs\":{\"breaks\":{\"key\":[\"id\"],\"kinds\":{\"id\":\"text\",\"decision\":\"text\",\"agreed\":\"decimal\",\"due\":\"date\",\"ok\":\"boolean\"},\"rows\":[{\"key\":[\"B-1\"],\"values\":{}}]}}}",
+      "refused": {
+        "path": "inputs.breaks.rows[0].values",
+        "message": "A row filled in holds what was written, by column, in 'values'."
+      }
+    },
+    {
+      "name": "ADR-0806: a row's value is of its column's kind",
+      "read": "{\"version\":1,\"views\":{},\"inputs\":{\"breaks\":{\"key\":[\"id\"],\"kinds\":{\"id\":\"text\",\"decision\":\"text\",\"agreed\":\"decimal\",\"due\":\"date\",\"ok\":\"boolean\"},\"rows\":[{\"key\":[\"B-1\"],\"values\":{\"agreed\":\"much\"}}]}}}",
+      "refused": {
+        "path": "inputs.breaks.rows[0].values.agreed",
+        "message": "Column 'agreed' is decimal, and this value is not."
+      }
+    },
+    {
+      "name": "ADR-0806: a row's value is not a Blank",
+      "read": "{\"version\":1,\"views\":{},\"inputs\":{\"breaks\":{\"key\":[\"id\"],\"kinds\":{\"id\":\"text\",\"decision\":\"text\",\"agreed\":\"decimal\",\"due\":\"date\",\"ok\":\"boolean\"},\"rows\":[{\"key\":[\"B-1\"],\"values\":{\"decision\":null}}]}}}",
+      "refused": {
+        "path": "inputs.breaks.rows[0].values.decision",
+        "message": "Column 'decision' is left out where nothing was written, and never null."
+      }
+    },
+    {
+      "name": "ADR-0806: a row fills in a column whose kind is said",
+      "read": "{\"version\":1,\"views\":{},\"inputs\":{\"breaks\":{\"key\":[\"id\"],\"kinds\":{\"id\":\"text\",\"decision\":\"text\",\"agreed\":\"decimal\",\"due\":\"date\",\"ok\":\"boolean\"},\"rows\":[{\"key\":[\"B-1\"],\"values\":{\"note\":\"x\"}}]}}}",
+      "refused": {
+        "path": "inputs.breaks.rows[0].values.note",
+        "message": "The kind of column 'note' is not said in 'kinds'."
+      }
+    },
+    {
+      "name": "ADR-0806: a row stands once",
+      "read": "{\"version\":1,\"views\":{},\"inputs\":{\"breaks\":{\"key\":[\"id\"],\"kinds\":{\"id\":\"text\",\"decision\":\"text\",\"agreed\":\"decimal\",\"due\":\"date\",\"ok\":\"boolean\"},\"rows\":[{\"key\":[\"B-1\"],\"values\":{\"decision\":\"Approve\"}},{\"key\":[\"b-1\"],\"values\":{\"decision\":\"Reject\"}}]}}}",
+      "refused": {
+        "path": "inputs.breaks.rows[1].key",
+        "message": "Two rows filled in have one key."
+      }
+    }
+  ]
+}

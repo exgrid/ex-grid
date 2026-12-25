@@ -1,9 +1,20 @@
 #nullable enable
 ExBoard.BoardDiff.BoardDiff(System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardGridChange!>? grids, System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardPivotChange!>? pivots, System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardChartChange!>? charts, System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardSheetChange!>? sheets) -> void
+ExBoard.BoardDiff.BoardDiff(System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardGridChange!>? grids, System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardPivotChange!>? pivots, System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardChartChange!>? charts, System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardSheetChange!>? sheets, System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardEnteredChange!>? inputs) -> void
 ExBoard.BoardDiff.Has(string! id) -> bool
+ExBoard.BoardDiff.Inputs.get -> System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardEnteredChange!>!
 ExBoard.BoardDiff.Sheets.get -> System.Collections.Generic.IReadOnlyDictionary<string!, ExBoard.BoardSheetChange!>!
 ExBoard.BoardDiff.Since(ExBoard.BoardReading! drawn, ExBoard.BoardReading! board) -> ExBoard.BoardDiffReading!
 ExBoard.BoardDiff.Without(System.Collections.Generic.IEnumerable<string!>! ids) -> ExBoard.BoardDiff!
+ExBoard.BoardEnteredChange
+ExBoard.BoardEnteredChange.BoardEnteredChange(System.Collections.Generic.IReadOnlyList<string!>! key, System.Collections.Generic.IReadOnlyDictionary<string!, ExGrid.Data.SnapshotKind>! kinds, System.Collections.Generic.IEnumerable<ExBoard.BoardEnteredRow!>! rows) -> void
+ExBoard.BoardEnteredChange.Key.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExBoard.BoardEnteredChange.Kinds.get -> System.Collections.Generic.IReadOnlyDictionary<string!, ExGrid.Data.SnapshotKind>!
+ExBoard.BoardEnteredChange.Rows.get -> System.Collections.Generic.IReadOnlyList<ExBoard.BoardEnteredRow!>!
+ExBoard.BoardEnteredRow
+ExBoard.BoardEnteredRow.BoardEnteredRow(System.Collections.Generic.IReadOnlyList<object?>! key, System.Collections.Generic.IReadOnlyDictionary<string!, object!>! values) -> void
+ExBoard.BoardEnteredRow.Key.get -> System.Collections.Generic.IReadOnlyList<object?>!
+ExBoard.BoardEnteredRow.Values.get -> System.Collections.Generic.IReadOnlyDictionary<string!, object!>!
 ExBoard.BoardFigureView
 ExBoard.BoardFigureView.Equals(ExBoard.BoardFigureView? other) -> bool
 ExBoard.BoardFigureView.Figure.get -> ExBoard.FigureSpecReading!
@@ -14,6 +25,9 @@ ExBoard.BoardGridGroups.BoardGridGroups(System.Collections.Generic.IReadOnlyList
 ExBoard.BoardGridGroups.By.get -> System.Collections.Generic.IReadOnlyList<string!>!
 ExBoard.BoardGridGroups.OpenLevels.get -> int
 ExBoard.BoardGridGroups.Toggled.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<object?>!>!
+ExBoard.BoardOutput.Entered.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExBoard.BoardOutputDeclaration.Entered.get -> bool
+ExBoard.BoardOutputDeclaration.Entered.init -> void
 ExBoard.BoardRange
 ExBoard.BoardRange.Before.get -> object?
 ExBoard.BoardRange.BoardRange(string! column, object? from = null, object? to = null, object? before = null) -> void
@@ -33,6 +47,7 @@ ExBoard.BoardSheetView.Sheet.get -> ExBoard.SheetViewSpecReading!
 ExBoard.BoardSheetView.Spec.get -> string!
 ExBoard.BoardSource.PivotWithin.get -> System.Func<System.Collections.Generic.IReadOnlyList<ExBoard.LinkCondition!>!, System.Collections.Generic.IReadOnlyList<ExBoard.BoardRange!>!, ExPivot.Engine.PivotSource!>?
 ExBoard.BoardSource.PivotWithin.init -> void
+ExBoard.BoundBoard.EnteredRows(string! name) -> System.Collections.Generic.IReadOnlyList<int>!
 ExBoard.BoundFigureView
 ExBoard.BoundFigureView.Answered -> System.Action?
 ExBoard.BoundFigureView.Failure.get -> string?

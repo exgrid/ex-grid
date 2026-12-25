@@ -105,18 +105,21 @@ export const arrowStreamMediaType = "application/vnd.apache.arrow.stream";
 
 // @public
 export class BoardInput {
-    constructor(name: string, columns: readonly DataShapeColumn[], computed?: readonly ComputedColumnInput[]);
+    constructor(name: string, columns: readonly DataShapeColumn[], computed?: readonly ComputedColumnInput[], key?: readonly string[], entered?: readonly EnteredColumnInput[]);
     bind(snapshot: Snapshot): Snapshot;
     check(shape: DataShape): void;
     checkSource(source: ShapedSource, signal?: AbortSignal): Promise<DataShape>;
     column(name: string): DataShapeColumn | undefined;
     get columns(): readonly DataShapeColumn[];
     get computed(): readonly ComputedColumn[];
+    get entered(): readonly EnteredColumn[];
     fromJson(json: string): Snapshot;
+    get key(): readonly string[];
     get name(): string;
     static read(name: string, declaration: JsonValue, path: string): BoardInput;
     get shape(): DataShape;
     withComputed(snapshot: Snapshot): ComputedSnapshot;
+    withEntered(snapshot: Snapshot, values: ReadonlyMap<string, readonly SnapshotValue[]>): Snapshot;
     writeDeclaration(): string;
 }
 
@@ -275,6 +278,7 @@ export interface DataShape {
 // @public
 export interface DataShapeColumn {
     readonly computed?: ComputedColumn;
+    readonly entered?: EnteredColumn;
     readonly kind: SnapshotKind;
     readonly name: string;
 }
@@ -328,6 +332,22 @@ export const decimalZero: SnapshotDecimal;
 // @public
 export interface DoubleColumn extends SnapshotColumnBase<'double', number> {
     bitsAt(row: number): bigint;
+}
+
+// @public
+export interface EnteredColumn {
+    readonly choices: readonly string[] | undefined;
+    readonly kind: SnapshotKind;
+    readonly name: string;
+    readonly startsAs: string | undefined;
+}
+
+// @public
+export interface EnteredColumnInput {
+    readonly choices?: readonly string[] | undefined;
+    readonly kind: SnapshotKind;
+    readonly name: string;
+    readonly startsAs?: string | undefined;
 }
 
 // @public
@@ -601,6 +621,9 @@ export interface SnapshotReadOptions {
     readonly sliceBudgetMs?: number;
     readonly yield?: () => Promise<void>;
 }
+
+// @public
+export type SnapshotValue = string | SnapshotDecimal | number | bigint | boolean | null;
 
 // @public
 export function suggestCsvSchema(file: Uint8Array | ArrayBuffer | Blob, options?: CsvSuggestionOptions): Promise<CsvSuggestion>;

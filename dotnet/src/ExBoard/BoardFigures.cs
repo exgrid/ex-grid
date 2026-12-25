@@ -27,6 +27,9 @@ public static partial class BoardSpec
     /// <summary>How many series of a chart are told.</summary>
     private const int SeriesTold = 8;
 
+    /// <summary>How many rows the user filled in are told.</summary>
+    private const int FilledRows = 20;
+
     private const string Elsewhere = "computed where its data is held, on a server, so its figures are not told here.";
 
     /// <summary>
@@ -34,8 +37,8 @@ public static partial class BoardSpec
     /// pivot's followed by its report as a table, and a grid's that gathers or totals its rows by the figures of its
     /// outermost groups and of its total (ADR-0801). What the user changed is in them, and what a link narrows. A view over
     /// a source held on a server is said to be, except a Figure View, whose answer the Board holds. Written in the
-    /// invariant culture, whatever culture the Board is drawn in; no row of the data is in it, and its length is bounded
-    /// by what the Board shows.
+    /// invariant culture, whatever culture the Board is drawn in; no row of the data is in it but those the user filled in,
+    /// the first twenty by their keys (ADR-0806), and its length is bounded by what the Board shows.
     /// </summary>
     /// <param name="board">The Board bound.</param>
     public static string SayFigures(BoundBoard board)
@@ -47,7 +50,35 @@ public static partial class BoardSpec
             var (id, title) = (view.View.Id, view.View.Title);
             return $"- {(title.Length == 0 ? id : $"{id} (\"{OneLine(title)}\")")}{Told(view)}";
         });
-        return string.Join('\n', lines.Prepend("Figures, as the views show them:"));
+        return string.Join('\n', lines.Prepend("Figures, as the views show them:").Concat(board.Board.Inputs.SelectMany(input => EnteredTold(input, board))));
+    }
+
+    // A value as an output's JSON writes it, a text and a date without their quotes.
+    private static string EnteredText(object? value)
+    {
+        if (value is string text)
+            return text;
+        var buffer = new System.Buffers.ArrayBufferWriter<byte>();
+        using (var json = new System.Text.Json.Utf8JsonWriter(buffer))
+            BoardOutput.Write(json, value);
+        var written = System.Text.Encoding.UTF8.GetString(buffer.WrittenSpan);
+        return value is DateTime ? written.Trim('"') : written;
+    }
+
+    // What the user has filled in (ADR-0806), a row a line by its key: theirs to say, and what the AI is asked about next.
+    private static IEnumerable<string> EnteredTold(BoardInput input, BoundBoard board)
+    {
+        var positions = board.EnteredRows(input.Name);
+        if (positions.Count == 0)
+            yield break;
+        var read = board.ReadBy(input.Name);
+        string Said(string column, int row) => $"{OneLine(column)} {Label(EnteredText(read.ValueAt(read.Rows[row], read[column])))}";
+        yield return $"- filled in by the user, {Count(positions.Count, "row")} of {OneLine(input.Name)}{(positions.Count > FilledRows ? $", the first {FilledRows}" : "")}:";
+        foreach (var row in positions.Take(FilledRows))
+        {
+            var values = input.Entered.Where(column => board.IsEntered(input.Name, row, column.Name)).Select(column => Said(column.Name, row));
+            yield return $"  - {string.Join(", ", input.Key.Select(name => Said(name, row)))}: {string.Join("; ", values)}";
+        }
     }
 
     private static string Told(BoundView view) => view switch

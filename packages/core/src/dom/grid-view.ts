@@ -1004,8 +1004,8 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
      * Completion and the argument hint (ADR-0051): while an edit is open, the editor's text and caret are handed to
      * this as the user types or moves the caret, in the Cell Editor and in the Formula Bar alike, and the answer is
      * painted beneath the surface typed in, a list of candidates and a hint. ↑ and ↓ choose, Tab accepts the chosen
-     * candidate and closes the list, the text it wrote asked about again for its hint alone, and Escape closes the list
-     * and leaves the edit open. A list takes no other key: where `pointAt` says a Reference can go at the caret, ←, →,
+     * candidate and closes the list, the text it wrote asked about again for its hint alone, or the edit ended with it where the
+     * answer's `endsEntry` says a candidate is all the cell takes, and Escape closes the list and leaves the edit open. A list takes no other key: where `pointAt` says a Reference can go at the caret, ←, →,
      * Home, End and the Shift+arrows point past it and close it, as they point without it (ADR-0058). A press on a
      * candidate accepts it. The answer may come now or later: one for text the user has typed on from is dropped,
      * never shown. Nothing, or an answer with nothing in it, shows nothing. None, and nothing is asked or painted.
@@ -8383,7 +8383,7 @@ export class GridView<Row> {
     }
 
     // A key typed while a list is open (ADR-0051): whether it was the list's. Closed over Point by ←, →, Home, End
-    // or a Shift+arrow, the list lets the key point.
+    // or a Shift+arrow, the list lets the key point. Tab is the edit's as well where a candidate is the whole entry.
     #completionKey(canonical: string, overPoint: boolean): boolean {
         const shown = defined(this.#completion, 'the list a key is typed in');
         const last = shown.answer.candidates.length - 1;
@@ -8391,7 +8391,7 @@ export class GridView<Row> {
         switch (action) {
             case 'down': shown.selected = Math.min(last, shown.selected + 1); return true;
             case 'up': shown.selected = Math.max(0, shown.selected - 1); return true;
-            case 'accept': this.#acceptCandidate(shown.selected, shown.answer); return true;
+            case 'accept': this.#acceptCandidate(shown.selected, shown.answer); return !shown.answer.endsEntry;
             case 'close': this.#closeCompletion(); return true;
             case 'closeAndPoint': this.#closeCompletion(); return false;
             case undefined: return false;

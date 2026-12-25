@@ -3,7 +3,7 @@
 // Nothing of a Board that does not bind is drawn: a part drawn beside a refusal would look like the whole.
 
 import { createChart, type ChartChrome, type ChartHandle, type ChartOptions } from '@ex-grid/chart';
-import { createGrid, type GridChrome, type GridHandle, type GridOptions, type TemporalLike } from '@ex-grid/core';
+import { createGrid, EditorCompletion, type GridChrome, type GridHandle, type GridOptions, type PasteRefusalReason, type SelectionRange, type TemporalLike } from '@ex-grid/core';
 import { BoardRefusedError, type Snapshot } from '@ex-grid/data';
 import { createPivot, type PivotChrome, type PivotHandle, type PivotSelectionChangedEvent, type PivotViewOptions } from '@ex-grid/pivot';
 import { createSheet, type SheetChrome, type SheetHandle, type SheetOptions } from '@ex-grid/sheet';
@@ -14,11 +14,13 @@ import type { BoardSource } from './board-source';
 import type { BoardCell, BoardReading, BoardRow } from './board-spec';
 import { bindBoard, bindBoardThrough, type BoundBoard, type BoundChartView, type BoundFigureView, type BoundGridView, type BoundPivotView } from './bound-board';
 import type { BoundSheetView } from './bound-sheet';
+import type { BoardEntry } from './entered-input';
 import { sameWorkbook } from './sheet-workbook';
 import { emsOf, type FigureTrendPoint } from './figure';
 import { figureName, keptText } from './figure-spec';
-import { elementAt, messageOf } from './must';
+import { elementAt, messageOf, unreachable } from './must';
 import { shapedRowKind, type ShapedRow } from './shaped-grid';
+import { count } from './words';
 
 /** The gap between views and between rows, in CSS pixels. */
 export const boardGap = 12;
@@ -63,7 +65,7 @@ export interface BoardOptions {
      */
     readonly diff?: BoardDiff | undefined;
     /** Raised when the user changes a view — a sort, a filter, a column's width, order, pinning or hiding, a pivot's
-     * layout, a chart's series, range or axis, a sheet's cells — with the whole Board Diff. The Board is never rewritten; the host
+     * layout, a chart's series, range or axis, a sheet's cells, what they fill in of a grid's rows — with the whole Board Diff. The Board is never rewritten; the host
      * keeps this ({@link BoardDiff.toJson}) and hands it back as `diff` next time. */
     readonly onDiff?: (diff: BoardDiff) => void;
     /** The Chrome each kind of view is drawn with (ADR-0390): a Wrapper's, or the Consumer's own; the built-in
@@ -473,6 +475,7 @@ export class BoardDrawing {
                 },
             }),
         };
+        const entry = view.isEntered ? this.#entering(bound, view) : undefined;
         const options = (): GridOptions<ShapedRow> => ({
             columns: view.columns,
             source: view.source,
@@ -488,20 +491,23 @@ export class BoardDrawing {
                 if (this.#bound !== bound) return;
                 // A selection narrows the views its links reach; a dropped one, raised as an empty one, takes the
                 // narrowing away with it (ADR-0011).
+                entry?.selected(next.focus?.column);
                 bound.select(id, next);
                 for (const status of statuses) status.textContent = '';
                 say();
             },
+            ...entry?.options,
             onColumnWidthChanged: change => { taken(view.resize(change.column, change.widthPx)); },
             onColumnOrderChanged: order => { taken(view.reorder(order)); },
             onColumnHidden: column => { taken(view.hide(column)); },
-            onPinnedCountChanged: count => { taken(view.pin(count)); },
+            onPinnedCountChanged: pinned => { taken(view.pin(pinned)); },
         });
         const grid = this.#mounts.grid(host, options());
         if (view.fetched !== undefined) {
             section.append(linkStatus);
             this.#unsubscribe.push(view.fetched.subscribe(say));
         }
+        const counts: (() => void)[] = [];
         for (const output of bound.board.outputs.filter(o => o.from === id)) {
             // Never disabled: with nothing selected, a press says so (spine rule 6).
             const line = made('div', 'ex-board-confirm-row');
@@ -520,17 +526,117 @@ export class BoardDrawing {
                 if (raised === undefined) {
                     // Over a server, a selection reaching rows not fetched says so, and one holding a group without its
                     // rows that, rather than that none was made.
-                    status.textContent = whyNothing(view);
+                    status.textContent = output.entered ? 'Nothing is filled in yet.' : whyNothing(view);
                     return;
                 }
                 status.textContent = '';
                 this.#options.onOutput?.(raised);
             });
-            line.append(button, status);
+            line.append(button);
+            if (output.entered) {
+                // Some of the rows filled in may be out of sight, so how many are handed on is said before they are (ADR-0806).
+                const said = made('span', 'ex-board-entered-count');
+                said.setAttribute('role', 'status');
+                const tell = () => { said.textContent = count(bound.enteredRows(view.view.grid.data).length, 'row') + ' filled in'; };
+                tell();
+                counts.push(tell);
+                line.append(said);
+            }
+            line.append(status);
             section.append(line);
         }
+        // Last, so that what is said moves no button.
+        if (entry !== undefined) section.append(entry.status);
         // Its source tells it of the rows a link lets through; a narrowing lets go of what was said of its selection.
-        return { destroy: () => { grid.destroy(); }, redraw: say, dress: () => { grid.update(options()); } };
+        const redraw = (): void => {
+            say();
+            for (const tell of counts) tell();
+        };
+        return { destroy: () => { grid.destroy(); }, redraw, dress: () => { grid.update(options()); } };
+    }
+
+    // What a grid the user fills in is given beside a grid's own options (ADR-0806): each write read by its column's kind and handed
+    // to the Board, whole or not at all. What a paste cannot be read as is said under the grid, for a grid says only that it was
+    // refused.
+    #entering(bound: BoundBoard, view: BoundGridView): {
+        readonly options: Partial<GridOptions<ShapedRow>>; readonly status: HTMLElement; readonly selected: (column: number | undefined) => void;
+    } {
+        const input = view.view.grid.data;
+        const status = made('span', 'ex-board-entry-status');
+        status.setAttribute('role', 'status');
+        let focused: string | undefined;
+        const written = (entries: readonly BoardEntry[]): string | undefined => {
+            const refusal = bound.enter(input, entries);
+            if (refusal === undefined) this.#changed();
+            return refusal;
+        };
+        // The cells of a write over positions, which were judged against the rows' order then: one that moved since is refused.
+        const cellsOf = (targets: readonly SelectionRange[], version: number): readonly { readonly at: number; readonly row: number; readonly column: string; readonly index: number }[] | undefined => {
+            const { window, windowStart, rowSequenceVersion } = view.source.snapshot();
+            if (version !== rowSequenceVersion || this.#bound !== bound) return undefined;
+            return targets.flatMap(range => Array.from({ length: range.rowCount * range.columnCount }, (_, i) => {
+                const row = range.topRow + Math.floor(i / range.columnCount);
+                const index = range.leftColumn + i % range.columnCount;
+                const held = elementAt(window, row - windowStart);
+                if (held.kind !== 'detail') throw new Error('Internal: a grid wrote over a row that is none of the data.');
+                return { at: held.at, row, index, column: elementAt(view.columns, index).name };
+            }));
+        };
+        const options: Partial<GridOptions<ShapedRow>> = {
+            cellState: (row, column) => (row.kind === 'detail' && bound.isEntered(input, row.at, column.name) ? 'modified' : 'normal'),
+            editorText: (row, column) => view.typedText(row, column.name),
+            completeEditorText: text => {
+                const choices = focused === undefined ? [] : view.choicesFor(focused, text);
+                return new EditorCompletion({ candidates: choices.map(choice => ({ insert: choice, label: choice, start: 0, length: text.length })), endsEntry: true });
+            },
+            onEdit: intent => {
+                const { row, column } = intent;
+                if (row.kind !== 'detail' || this.#bound !== bound) return;
+                status.textContent = '';
+                // The one choice that begins so is what the editor offered, taken with the key that ends the entry as with Tab.
+                const [offered, ...others] = intent.value.trim() === '' ? [] : view.choicesFor(column, intent.value);
+                const typed = view.readTyped(column, intent.value, this.#options.temporal);
+                const read = typed.refusal !== undefined && offered !== undefined && others.length === 0 ? view.readTyped(column, offered, this.#options.temporal) : typed;
+                const refusal = read.refusal === undefined ? written([{ row: row.at, column, value: read.value }]) : read.refusal;
+                if (refusal !== undefined) intent.refuse(refusal);
+            },
+            onClear: intent => {
+                const cells = cellsOf(intent.targets, intent.rowSequenceVersion);
+                if (cells === undefined) return;
+                const refusal = written(cells.map(({ at, column }) => ({ row: at, column, value: undefined })));
+                status.textContent = refusal === undefined ? '' : `Nothing was cleared: ${refusal}`;
+            },
+            // A column of decisions copied from elsewhere is pasted onto its first cell, as a spreadsheet takes one.
+            pasteMaySpill: true,
+            onRefused: refusal => {
+                if (refusal.kind === 'paste') status.textContent = `Nothing was pasted: ${pasteRefused(refusal.reason)}`;
+            },
+            onPaste: intent => {
+                const cells = cellsOf(intent.plan.targets, intent.rowSequenceVersion);
+                if (cells === undefined) {
+                    intent.refuse();
+                    return;
+                }
+                const refused = (why: string): void => {
+                    intent.refuse();
+                    status.textContent = `Nothing was pasted: ${why}`;
+                };
+                const entries: BoardEntry[] = [];
+                for (const { at, row, index, column } of cells) {
+                    const target = { row, column: index };
+                    const read = view.readTyped(column, intent.valueFor(target), this.#options.temporal, intent.originFor(target) === 'invariant');
+                    if (read.refusal !== undefined) {
+                        refused(read.refusal);
+                        return;
+                    }
+                    entries.push({ row: at, column, value: read.value });
+                }
+                const refusal = written(entries);
+                if (refusal === undefined) status.textContent = '';
+                else refused(refusal);
+            },
+        };
+        return { options, status, selected: column => { focused = column === undefined ? undefined : view.columns[column]?.name; } };
     }
 
     #pivot(bound: BoundBoard, view: BoundPivotView, row: BoardRow, host: HTMLElement, section: HTMLElement): Mounted {
@@ -884,4 +990,27 @@ function made<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, 
     one.className = className;
     if (text !== undefined) one.textContent = text;
     return one;
+}
+
+// Why a grid took no paste, for the user to read under it: the grid says so to a screen reader alone.
+function pasteRefused(reason: PasteRefusalReason): string {
+    switch (reason) {
+        case 'targetNotEditable':
+        case 'targetCellNotEditable': return 'it would write over a column that is not one to fill in.';
+        case 'spillPastExtent': return 'more was copied than there are rows and columns here.';
+        case 'singleCellTarget':
+        case 'shapeMismatch':
+        case 'disjointTarget':
+        case 'multipleRanges': return 'what was copied does not fit the cells selected.';
+        case 'emptySelection': return 'no cell is selected.';
+        case 'tooLarge': return 'it is larger than a grid takes.';
+        case 'nothingToFillFrom': return 'there is nothing beside these cells to fill from.';
+        case 'sourceUnavailable':
+        case 'sourceChanged':
+        case 'targetRowsUnavailable':
+        case 'orderMoved': return 'the rows changed meanwhile. Paste it again.';
+        case 'unreadable': return 'the clipboard could not be read.';
+        case 'cancelled': return 'it was cancelled.';
+        default: return unreachable(reason);
+    }
 }

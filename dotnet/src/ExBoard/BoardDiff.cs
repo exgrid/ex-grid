@@ -13,7 +13,8 @@ namespace ExBoard;
 /// <summary>
 /// What the user changed in a running Board (ADR-0340, Q7), one part per view that differs from what
 /// the Board writes: a grid's View State, the columns hidden from it and the groups opened or closed in it (ADR-0801), a
-/// pivot's layout, a chart's hidden series, range and axis (ADR-0272), and a sheet's Workbook Document (ADR-0800).
+/// pivot's layout, a chart's hidden series, range and axis (ADR-0272), and a sheet's Workbook Document (ADR-0800);
+/// and what the user filled in of each input's rows (ADR-0806).
 /// Running a Board never rewrites it; the host may
 /// keep this per user (<see cref="ToJson"/>), read it back (<see cref="Read"/>) and lay it over the
 /// Board next time (the <c>ExBoard</c> component's <c>Diff</c>, <see cref="FitTo"/>). Making it the default is writing a
@@ -24,7 +25,9 @@ public sealed class BoardDiff
     /// <summary>The version this writer writes and the only one this reader reads.</summary>
     public const int Version = 1;
 
-    private static readonly string[] RootKeys = ["version", "views"];
+    private static readonly string[] RootKeys = ["version", "views", "inputs"];
+    private static readonly string[] EnteredKeys = ["key", "kinds", "rows"];
+    private static readonly string[] EnteredRowKeys = ["key", "values"];
     private static readonly string[] Kinds = ["grid", "pivot", "chart", "sheet"];
     private static readonly string[] GridKeys = ["viewState", "hidden", "kinds", "groups"];
     private static readonly string[] GroupKeys = ["by", "openLevels", "toggled"];
@@ -49,7 +52,18 @@ public sealed class BoardDiff
     /// <exception cref="ArgumentException">A view has more than one part.</exception>
     public BoardDiff(IReadOnlyDictionary<string, BoardGridChange>? grids, IReadOnlyDictionary<string, BoardPivotChange>? pivots,
         IReadOnlyDictionary<string, BoardChartChange>? charts, IReadOnlyDictionary<string, BoardSheetChange>? sheets)
+        : this(grids, pivots, charts, sheets, null)
     {
+    }
+
+    /// <summary>A Diff of these parts, each keyed by its view's id, a view having one part at most, and of what the user filled
+    /// in of each input (ADR-0806), by the input's name.</summary>
+    /// <exception cref="ArgumentException">A view has more than one part.</exception>
+    public BoardDiff(IReadOnlyDictionary<string, BoardGridChange>? grids, IReadOnlyDictionary<string, BoardPivotChange>? pivots,
+        IReadOnlyDictionary<string, BoardChartChange>? charts, IReadOnlyDictionary<string, BoardSheetChange>? sheets,
+        IReadOnlyDictionary<string, BoardEnteredChange>? inputs)
+    {
+        Inputs = (inputs ?? new Dictionary<string, BoardEnteredChange>()).Where(input => input.Value.Rows.Count > 0).ToDictionary(StringComparer.Ordinal).AsReadOnly();
         Grids = Copy(grids);
         Pivots = Copy(pivots);
         Charts = Copy(charts);
@@ -74,8 +88,11 @@ public sealed class BoardDiff
     /// <summary>The sheets' parts, by view id (ADR-0800).</summary>
     public IReadOnlyDictionary<string, BoardSheetChange> Sheets { get; }
 
+    /// <summary>What the user filled in, by the input's name (ADR-0806).</summary>
+    public IReadOnlyDictionary<string, BoardEnteredChange> Inputs { get; }
+
     /// <summary>Whether the user changed nothing.</summary>
-    public bool IsEmpty => Grids.Count == 0 && Pivots.Count == 0 && Charts.Count == 0 && Sheets.Count == 0;
+    public bool IsEmpty => Grids.Count == 0 && Pivots.Count == 0 && Charts.Count == 0 && Sheets.Count == 0 && Inputs.Count == 0;
 
     /// <summary>Whether the user changed view <paramref name="id"/>.</summary>
     public bool Has(string id) => Grids.ContainsKey(id) || Pivots.ContainsKey(id) || Charts.ContainsKey(id) || Sheets.ContainsKey(id);
@@ -91,7 +108,9 @@ public sealed class BoardDiff
     /// its own version; <c>kinds</c> are the kinds the input declared
     /// the columns a part depends on as, when it was made. A grid whose groups the user opened or closed has
     /// <c>"groups": {"by": ["desk", "trader"], "toggled": [["Rates", "Ann"], ["FX"]]}</c> after them, its values written as an
-    /// output's are (<see cref="BoardOutput.ToJson"/>), with <c>openLevels</c> where the Board opens a level.
+    /// output's are (<see cref="BoardOutput.ToJson"/>), with <c>openLevels</c> where the Board opens a level. What the user filled
+    /// in stands after the views, <c>"inputs": {"breaks": {"key": ["id"], "kinds": {…}, "rows": [{"key": ["B-7"], "values":
+    /// {"decision": "Approve"}}]}}</c>, where anything is.
     /// </summary>
     /// <exception cref="NotSupportedException">A grid's View State holds what its JSON cannot write
     /// (<see cref="GridViewStateJson.Write"/>).</exception>
@@ -115,8 +134,22 @@ public sealed class BoardDiff
                         ? new JsonObject { ["chart"] = Chart(chart) }
                         : new JsonObject { ["sheet"] = Sheet(Sheets[id]) };
         }
-        return new JsonObject { ["version"] = Version, ["views"] = views }.ToJsonString();
+        var root = new JsonObject { ["version"] = Version, ["views"] = views };
+        if (Inputs.Count > 0)
+            root["inputs"] = new JsonObject(Inputs.OrderBy(input => input.Key, StringComparer.Ordinal).Select(input => KeyValuePair.Create(input.Key, (JsonNode?)Entered(input.Value))));
+        return root.ToJsonString();
     }
+
+    private static JsonObject Entered(BoardEnteredChange change) => new()
+    {
+        ["key"] = Strings(change.Key),
+        ["kinds"] = KindsJson(change.Kinds),
+        ["rows"] = new JsonArray([.. change.Rows.Select(row => (JsonNode)new JsonObject
+        {
+            ["key"] = new JsonArray([.. row.Key.Select(Value)]),
+            ["values"] = new JsonObject(row.Values.OrderBy(value => value.Key, StringComparer.Ordinal).Select(value => KeyValuePair.Create(value.Key, Value(value.Value)))),
+        })]),
+    };
 
     private static JsonObject Sheet(BoardSheetChange sheet)
     {
@@ -191,7 +224,57 @@ public sealed class BoardDiff
                     break;
             }
         }
-        return new BoardDiff(grids, pivots, charts, sheets);
+        var inputs = new Dictionary<string, BoardEnteredChange>(StringComparer.Ordinal);
+        if (document.ContainsKey("inputs"))
+        {
+            if (document["inputs"] is not JsonObject entered)
+                throw new BoardRefusedException("inputs", "What the user filled in stands in 'inputs', an object keyed by input.");
+            foreach (var (name, value) in entered)
+                inputs[name] = ReadEntered(value, $"inputs.{name}");
+        }
+        return new BoardDiff(grids, pivots, charts, sheets, inputs);
+    }
+
+    private static BoardEnteredChange ReadEntered(JsonNode? node, string path)
+    {
+        const string KeyList = "An input's part names the columns of its key, in 'key'.";
+        if (node is not JsonObject part)
+            throw new BoardRefusedException(path, "An input's part is an object holding its 'key', its 'kinds' and the 'rows' filled in.");
+        Members(part, EnteredKeys, path, "An input's part");
+        var key = Texts(part["key"], $"{path}.key", KeyList);
+        if (key.Length == 0)
+            throw new BoardRefusedException($"{path}.key", KeyList);
+        var kinds = ReadKinds(part["kinds"], $"{path}.kinds") ?? [];
+        DataShapeColumn Of(string column, string at) => kinds.TryGetValue(column, out var kind) ? new DataShapeColumn(column, kind)
+            : throw new BoardRefusedException(at, $"The kind of column '{column}' is not said in 'kinds'.");
+        var keyed = key.Select((column, i) => Of(column, $"{path}.key[{i}]")).ToArray();
+        if (part["rows"] is not JsonArray list)
+            throw new BoardRefusedException($"{path}.rows", "An input's part lists the rows the user filled in, in 'rows'.");
+        var met = new HashSet<object?[]>(LinkCondition.TupleComparer.Instance);
+        var rows = new List<BoardEnteredRow>();
+        for (var r = 0; r < list.Count; r++)
+        {
+            var at = $"{path}.rows[{r}]";
+            if (list[r] is not JsonObject row)
+                throw new BoardRefusedException(at, "A row filled in is an object holding its 'key' and its 'values'.");
+            Members(row, EnteredRowKeys, at, "A row filled in");
+            if (row["key"] is not JsonArray own || own.Count != key.Length)
+                throw new BoardRefusedException($"{at}.key", $"A row's key holds a value for each column of the input's, {key.Length} here.");
+            object?[] tuple = [.. own.Select((value, i) => ReadValue(value, keyed[i], $"{at}.key[{i}]"))];
+            if (!met.Add(tuple))
+                throw new BoardRefusedException($"{at}.key", "Two rows filled in have one key.");
+            if (row["values"] is not JsonObject { Count: > 0 } written)
+                throw new BoardRefusedException($"{at}.values", "A row filled in holds what was written, by column, in 'values'.");
+            var values = new Dictionary<string, object>(StringComparer.Ordinal);
+            foreach (var (column, value) in written)
+            {
+                var where = $"{at}.values.{column}";
+                values[column] = ReadValue(value, Of(column, where), where)
+                    ?? throw new BoardRefusedException(where, $"Column '{column}' is left out where nothing was written, and never null.");
+            }
+            rows.Add(new BoardEnteredRow(tuple, values));
+        }
+        return new BoardEnteredChange(key, kinds, rows);
     }
 
     /// <summary>
@@ -202,7 +285,9 @@ public sealed class BoardDiff
     /// input no longer declares, and a sheet the Board writes otherwise than when the user changed it (ADR-0800), and the groups
     /// opened or closed in a grid the Board groups by other columns, or by them to other levels (ADR-0801); a group the data no
     /// longer has is kept, and matches nothing until it comes back. A column the grid shows that the part neither shows nor hides — one
-    /// the Board has added since — is shown, last. A part that comes to what the Board writes is left out.
+    /// the Board has added since — is shown, last. What the user filled in of an input the Board no longer declares, or whose
+    /// rows it names by another key, is dropped, as is a column no longer filled in, one of another kind, and a text no longer
+    /// among its choices (ADR-0806). A part that comes to what the Board writes is left out.
     /// </summary>
     public BoardDiffReading FitTo(BoardReading board)
     {
@@ -256,7 +341,66 @@ public sealed class BoardDiff
             if (!SheetViewWorkbook.Same(laid.Workbook, laid.Written))
                 sheets[id] = laid;
         }
-        return new BoardDiffReading(new BoardDiff(grids, pivots, charts, sheets), dropped.AsReadOnly());
+        var inputs = new Dictionary<string, BoardEnteredChange>(StringComparer.Ordinal);
+        foreach (var (name, change) in Inputs)
+        {
+            if (board.Input(name) is not { } input)
+                dropped.Add($"inputs.{name}: the Board no longer declares input '{name}', which the user filled in {Words.Count(change.Rows.Count, "row")} of.");
+            else if (FitEntered(input, change, dropped) is { } fitted)
+                inputs[name] = fitted;
+        }
+        return new BoardDiffReading(new BoardDiff(grids, pivots, charts, sheets, inputs), dropped.AsReadOnly());
+    }
+
+    // What the user filled in of `input`, as far as it still takes it; null where nothing of it does.
+    private static BoardEnteredChange? FitEntered(BoardInput input, BoardEnteredChange change, List<string> dropped)
+    {
+        var path = $"inputs.{input.Name}";
+        var filled = Words.Count(change.Rows.Count, "row");
+        if (!input.Key.SequenceEqual(change.Key, StringComparer.Ordinal)
+            || input.Key.Any(name => !input.Shape.TryGetColumn(name, out var column) || column.Kind != change.Kinds[name]))
+        {
+            dropped.Add(input.Entered.Count == 0 ? $"{path}: the user fills in no column of input '{input.Name}' now, and had filled in {filled}."
+                : $"{path}: the Board names the rows of input '{input.Name}' by another key, so what the user filled in of {filled} is dropped.");
+            return null;
+        }
+        var taken = new Dictionary<string, EnteredColumn>(StringComparer.Ordinal);
+        foreach (var column in change.Rows.SelectMany(row => row.Values.Keys).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
+        {
+            var was = change.Kinds[column];
+            var held = Words.Count(change.Rows.Count(row => row.Values.ContainsKey(column)), "row");
+            if (input.Entered.FirstOrDefault(entered => entered.Name == column) is not { } now)
+                dropped.Add($"{path}: the user no longer fills in column '{column}', and had in {held}.");
+            else if (now.Kind != was)
+                dropped.Add($"{path}: column '{column}', filled in as {BoardInput.NameOf(was)} in {held}, is now {BoardInput.NameOf(now.Kind)}.");
+            else
+                taken.Add(column, now);
+        }
+        // A text is held to the choices as they are now, and written as they write it.
+        var refused = new List<string>();
+        var rows = new List<BoardEnteredRow>();
+        foreach (var row in change.Rows)
+        {
+            var values = new Dictionary<string, object>(StringComparer.Ordinal);
+            foreach (var (column, value) in row.Values)
+            {
+                if (!taken.TryGetValue(column, out var now))
+                    continue;
+                if (now.Choices is not { } choices)
+                    values.Add(column, value);
+                else if (choices.FirstOrDefault(choice => string.Equals(choice, (string)value, StringComparison.OrdinalIgnoreCase)) is { } chosen)
+                    values.Add(column, chosen);
+                else if ($"{path}: '{value}' is no longer a choice of column '{column}'." is var said && !refused.Contains(said))
+                    refused.Add(said);
+            }
+            if (values.Count > 0)
+                rows.Add(new BoardEnteredRow(row.Key, values));
+        }
+        dropped.AddRange(refused);
+        if (rows.Count == 0)
+            return null;
+        var named = rows.SelectMany(row => row.Values.Keys).Concat(change.Key).ToHashSet(StringComparer.Ordinal);
+        return new BoardEnteredChange(change.Key, change.Kinds.Where(kind => named.Contains(kind.Key)).ToDictionary(StringComparer.Ordinal), rows);
     }
 
     /// <summary>
@@ -309,12 +453,12 @@ public sealed class BoardDiff
                 charts[id] = change;
             }
         }
-        return new BoardDiffReading(new BoardDiff(grids, pivots, charts, Sheets), dropped.AsReadOnly());
+        return new BoardDiffReading(new BoardDiff(grids, pivots, charts, Sheets, Inputs), dropped.AsReadOnly());
     }
 
-    /// <summary>This Diff without the parts of the views <paramref name="ids"/> names: what the user changed there
-    /// is dropped, as a call's <c>reset</c> asks (ADR-0722).</summary>
-    /// <param name="ids">The views whose parts are dropped.</param>
+    /// <summary>This Diff without the parts of the views and the inputs <paramref name="ids"/> names: what the user changed or
+    /// filled in there is dropped, as a call's <c>reset</c> asks (ADR-0722, ADR-0806).</summary>
+    /// <param name="ids">The views and the inputs whose parts are dropped.</param>
     public BoardDiff Without(IEnumerable<string> ids)
     {
         ArgumentNullException.ThrowIfNull(ids);
@@ -323,7 +467,8 @@ public sealed class BoardDiff
             Grids.Where(p => !gone.Contains(p.Key)).ToDictionary(StringComparer.Ordinal),
             Pivots.Where(p => !gone.Contains(p.Key)).ToDictionary(StringComparer.Ordinal),
             Charts.Where(p => !gone.Contains(p.Key)).ToDictionary(StringComparer.Ordinal),
-            Sheets.Where(p => !gone.Contains(p.Key)).ToDictionary(StringComparer.Ordinal));
+            Sheets.Where(p => !gone.Contains(p.Key)).ToDictionary(StringComparer.Ordinal),
+            Inputs.Where(p => !gone.Contains(p.Key)).ToDictionary(StringComparer.Ordinal));
     }
 
     // A grid's part laid against a Board that sets its grid as `now`, where it set it as `was` when the user changed it.
@@ -965,6 +1110,72 @@ public sealed class BoardChartChange
     public AxisScale? Scale { get; }
 
     internal bool IsNone => HiddenSeries.Count == 0 && Range is null && Scale is null;
+}
+
+/// <summary>What the user filled in of one row (ADR-0806).</summary>
+public sealed class BoardEnteredRow
+{
+    /// <summary>What was filled in of the row <paramref name="key"/> names.</summary>
+    /// <param name="key">The row's values in the key's columns, in its order.</param>
+    /// <param name="values">What was written, by the Entered Column, of the types <see cref="Snapshot.ValueAt"/> answers; a column
+    /// nothing was written in is left out.</param>
+    /// <exception cref="ArgumentException">Nothing was filled in.</exception>
+    public BoardEnteredRow(IReadOnlyList<object?> key, IReadOnlyDictionary<string, object> values)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(values);
+        if (values.Count == 0)
+            throw new ArgumentException("A row filled in holds one value at least.", nameof(values));
+        Key = key.ToArray().AsReadOnly();
+        Values = values.ToDictionary(StringComparer.Ordinal).AsReadOnly();
+    }
+
+    /// <summary>The row's values in the key's columns, in its order.</summary>
+    public IReadOnlyList<object?> Key { get; }
+
+    /// <summary>What was written, by the Entered Column; none of them a Blank, which is a column left out.</summary>
+    public IReadOnlyDictionary<string, object> Values { get; }
+}
+
+/// <summary>An input's part of a Board Diff (ADR-0806): what the user filled in of its rows, each known by its key.</summary>
+public sealed class BoardEnteredChange
+{
+    /// <summary>An input's part.</summary>
+    /// <param name="key">The columns of the key, as the input declared them then.</param>
+    /// <param name="kinds">The kinds of the key's columns and of those filled in, as the input declared them then.</param>
+    /// <param name="rows">The rows filled in.</param>
+    /// <exception cref="ArgumentException">The key names no column, a row's key holds another number of values, two rows have one
+    /// key, or a column's kind is not given.</exception>
+    public BoardEnteredChange(IReadOnlyList<string> key, IReadOnlyDictionary<string, SnapshotKind> kinds, IEnumerable<BoardEnteredRow> rows)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(kinds);
+        ArgumentNullException.ThrowIfNull(rows);
+        if (key.Count == 0)
+            throw new ArgumentException("A key names one column at least.", nameof(key));
+        Key = key.ToArray().AsReadOnly();
+        Kinds = kinds.ToDictionary(StringComparer.Ordinal).AsReadOnly();
+        Rows = rows.ToArray().AsReadOnly();
+        var met = new HashSet<object?[]>(LinkCondition.TupleComparer.Instance);
+        foreach (var row in Rows)
+        {
+            if (row.Key.Count != Key.Count)
+                throw new ArgumentException($"A row's key holds {Key.Count} values, and {row.Key.Count} are given.", nameof(rows));
+            if (!met.Add([.. row.Key]))
+                throw new ArgumentException("Two rows filled in have one key.", nameof(rows));
+        }
+        if (Key.Concat(Rows.SelectMany(row => row.Values.Keys)).FirstOrDefault(column => !Kinds.ContainsKey(column)) is { } unknown)
+            throw new ArgumentException($"The kind of column '{unknown}' is not given.", nameof(kinds));
+    }
+
+    /// <summary>The columns of the key, as the input declared them then.</summary>
+    public IReadOnlyList<string> Key { get; }
+
+    /// <summary>The kinds of the key's columns and of those filled in, as the input declared them then.</summary>
+    public IReadOnlyDictionary<string, SnapshotKind> Kinds { get; }
+
+    /// <summary>The rows filled in.</summary>
+    public IReadOnlyList<BoardEnteredRow> Rows { get; }
 }
 
 /// <summary>A sheet's part of a Board Diff (ADR-0800): the Workbook as the Board wrote it when the user changed it, and as

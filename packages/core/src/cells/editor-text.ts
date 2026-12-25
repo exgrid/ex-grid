@@ -72,10 +72,15 @@ export class EditorCompletion {
     /** The argument hint, or `undefined`. */
     readonly hint: EditorHint | undefined;
 
-    /** An answer: candidates, and a hint where there is one. */
-    constructor(options: { readonly candidates: readonly CompletionCandidate[]; readonly hint?: EditorHint }) {
+    /** Whether a candidate is all the cell takes, as a choice out of a list is and a function's name is not: Tab then writes the
+     * chosen one and ends the edit, as Tab does without a list (ADR-0806). */
+    readonly endsEntry: boolean;
+
+    /** An answer: candidates, a hint where there is one, and whether a candidate ends the entry, which it does not unless said. */
+    constructor(options: { readonly candidates: readonly CompletionCandidate[]; readonly hint?: EditorHint; readonly endsEntry?: boolean }) {
         this.candidates = Object.freeze([...options.candidates]);
         this.hint = options.hint;
+        this.endsEntry = options.endsEntry === true;
     }
 
     /** Whether there is anything to show. */

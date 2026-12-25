@@ -11,6 +11,7 @@ import { Appearance } from './pages/appearance';
 import { Board } from './pages/board';
 import { BoardComputed } from './pages/board-computed';
 import { BoardFigures } from './pages/board-figures';
+import { BoardEntry } from './pages/board-entry';
 import { BoardGroups } from './pages/board-groups';
 import { BoardSheet } from './pages/board-sheet';
 import { Cells } from './pages/cells';
@@ -110,6 +111,7 @@ const pages = { '': Home, virtual: Virtual, wide: Wide, fetch: Fetch, 'grid-live
     'board-computed': BoardComputed,
     'board-figures': BoardFigures,
     'board-groups': BoardGroups,
+    'board-entry': BoardEntry,
     'board-sheet': BoardSheet,
     mantine: MantineDemo,
     'mantine-chart': MantineChartDemo,
