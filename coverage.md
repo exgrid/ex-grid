@@ -7,9 +7,9 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |---|---|---|---|---|
 | ExGrid | 94.2% | 85.3% | 88.4% | 76.9% |
 | ExSheet | 93.5% | 85.1% | 86.7% | 85.3% |
-| ExPivot | 93% | 82.5% | 84.3% | 81% |
+| ExPivot | 93% | 82.6% | 84.4% | 81% |
 | ExChart | 92.9% | 84.5% | 91.2% | 85.8% |
-| ExBoard | 93.6% | 76.4% | 66.8% | 60.2% |
+| ExBoard | 93.6% | 76.4% | 66.8% | 60.4% |
 | Data | 94.7% | 84.5% | 94.9% | 90.3% |
 | **Total** | **93.7%** | **84.4%** | **86.8%** | **82.4%** |
 
@@ -36,7 +36,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 | `packages/pivot-react` | ExPivot | 94.1% | 76.6% | 86 |
 | `packages/pivot-mantine` | ExPivot | 70.9% | 62.9% | 117 |
 | `packages/pivot-mui` | ExPivot | 74.2% | 65% | 128 |
-| `packages/pivot-blazor` | ExPivot | 75.9% | 58.3% | 581 |
+| `packages/pivot-blazor` | ExPivot | 75.9% | 58.3% | 583 |
 | `packages/chart` | ExChart | 93.3% | 85.7% | 6713 |
 | `packages/chart-react` | ExChart | 93.2% | 75% | 149 |
 | `packages/chart-mantine` | ExChart | 94.5% | 80% | 37 |
@@ -55,19 +55,19 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 |||
 |:---|:---|
-| Generated on: | 12/24/2026 - 20:12:58 |
+| Generated on: | 12/25/2026 - 02:17:57 |
 | Parser: | MultiReport (46x Cobertura) |
 | Assemblies: | 16 |
 | Classes: | 1247 |
 | Files: | 541 |
-| **Line coverage:** | 86.8% (67970 of 78234) |
-| Covered lines: | 67970 |
-| Uncovered lines: | 10264 |
-| Coverable lines: | 78234 |
-| Total lines: | 118105 |
-| **Branch coverage:** | 82.4% (40922 of 49659) |
-| Covered branches: | 40922 |
-| Total branches: | 49659 |
+| **Line coverage:** | 86.8% (67988 of 78240) |
+| Covered lines: | 67988 |
+| Uncovered lines: | 10252 |
+| Coverable lines: | 78240 |
+| Total lines: | 118114 |
+| **Branch coverage:** | 82.4% (40920 of 49643) |
+| Covered branches: | 40920 |
+| Total branches: | 49643 |
 | **Method coverage:** | [Feature is only available for sponsors](https://reportgenerator.io/pro) |
 
 </details>
@@ -77,7 +77,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
-|**ExBoard**|**66.8%**|**60.2%**|
+|**ExBoard**|**66.8%**|**60.4%**|
 |ExBoard.BoardCell|100%||
 |ExBoard.BoardCellsQuery|100%||
 |ExBoard.BoardChartChange|100%|100%|
@@ -131,9 +131,9 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.Components.CrossedText|52%|38.8%|
 |ExGrid.Components.HeldCalls|79.3%|64.2%|
 |ExGrid.Components.HeldCalls<T>|79.3%|64.2%|
-|ExGrid.Components.PivotRefreshes|11.1%|0%|
-|ExGrid.Components.PivotSourceCrossing|26.6%|11.4%|
-|ExGrid.Components.PivotSourceCrossing<T>|26.6%|11.4%|
+|ExGrid.Components.PivotRefreshes|9.5%|0%|
+|ExGrid.Components.PivotSourceCrossing|26.6%|11.7%|
+|ExGrid.Components.PivotSourceCrossing<T>|26.6%|11.7%|
 |ExGrid.Components.RazorSlot|28.9%|24.1%|
 |ExGrid.Components.RazorSlotHolders|80%|83.3%|
 |ExGrid.Components.RazorSlotHolders.RazorSlotHeld|100%||
@@ -866,18 +866,18 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExGrid.MudBlazor.ScriptSlotMarkup|100%|100%|
 
 </details>
-<details><summary>ExPivot - 46.8%</summary>
+<details><summary>ExPivot - 47.5%</summary>
 
 |**Name**|**Line**|**Branch**|
 |:---|---:|---:|
-|**ExPivot**|**46.8%**|**42.7%**|
+|**ExPivot**|**47.5%**|**42.9%**|
 |ExGrid.Components.ClosingCircuit|0%|0%|
 |ExGrid.Components.CrossedText|52%|38.8%|
-|ExGrid.Components.HeldCalls|74.2%|64.2%|
-|ExGrid.Components.HeldCalls<T>|74.2%|64.2%|
-|ExGrid.Components.PivotRefreshes|94.4%|50%|
-|ExGrid.Components.PivotSourceCrossing|79.9%|69.1%|
-|ExGrid.Components.PivotSourceCrossing<T>|79.9%|69.1%|
+|ExGrid.Components.HeldCalls|79.3%|64.2%|
+|ExGrid.Components.HeldCalls<T>|79.3%|64.2%|
+|ExGrid.Components.PivotRefreshes|95.2%|50%|
+|ExGrid.Components.PivotSourceCrossing|79.9%|69.6%|
+|ExGrid.Components.PivotSourceCrossing<T>|79.9%|69.6%|
 |ExGrid.Components.RazorSlot|0%|0%|
 |ExGrid.Components.RazorSlotHolders|25.4%|33.3%|
 |ExGrid.Components.RazorSlotHolders.RazorSlotHeld|0%||
@@ -907,10 +907,10 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExPivot.Chrome.PivotToolbarView|0%||
 |ExPivot.Chrome.PivotValueFieldSettingsView|0%||
 |ExPivot.Chrome.PivotValueFilterView|0%||
-|ExPivot.Components.ExPivot|63.5%|53.7%|
+|ExPivot.Components.ExPivot|64%|54.3%|
 |ExPivot.Components.ExPivotStylesheet|100%||
 |ExPivot.Components.PivotRazorSlot|0%|0%|
-|ExPivot.Components.ScriptBridge|42.4%|19.4%|
+|ExPivot.Components.ScriptBridge|45.4%|19.4%|
 |ExPivot.PivotCaps|0%|0%|
 |ExPivot.PivotCommandIds|20%|13.3%|
 |ExPivot.PivotDetailItem|0%||
