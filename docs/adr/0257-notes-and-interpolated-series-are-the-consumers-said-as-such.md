@@ -46,6 +46,9 @@ Consumer's — and moved the line from *holds* to *runs*, under the four conditi
   extrapolated"). The tooltip names the method at its position; an extrapolated segment is drawn
   distinctly and named in the legend; a sample is always taken at each boundary and at each quote, and
   no line is joined across a boundary, where a forward may jump; the segments are added to the Notes.
+  *(2026-12-24: the Notes write a Segment's bounds as the axis writes a position, as the tooltip and the summary do. They were
+  written as tenors in years on every numbers axis without a format, so a boundary at the 30th day read `30Y`. Where the axis'
+  own ticks are written as tenors, the Notes write tenors.)*
 - **When the analytics expose only their pillars**, only the pillars are drawn: as markers, or joined
   with a note that the lines join pillars and are not the curve. Writing an interpolation in the
   application to fill the gap is the Consumer's to do and to vouch for; it draws a different curve

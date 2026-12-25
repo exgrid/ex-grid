@@ -1007,11 +1007,11 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
 
     for (const s of visible) {
         for (const g of s.segments) {
-            notes.push(`${s.name}: ${xLabel(axis, g.from)}–${xLabel(axis, g.to)} ${g.method}${g.extrapolated === true ? ' (extrapolated)' : ''}`);
+            notes.push(`${s.name}: ${positionSaid(axis, style, g.from)}–${positionSaid(axis, style, g.to)} ${g.method}${g.extrapolated === true ? ' (extrapolated)' : ''}`);
         }
     }
     const drawnForecasts = new Map(panels.flatMap(p => p.series).filter(p => !isBars(p) || p.bars.length > 0).map(p => [p.id, p.forecastLineStyle] as const));
-    notes.push(...forecastNotes(visible, s => drawnForecasts.get(s.id), x => xLabel(axis, x)));
+    notes.push(...forecastNotes(visible, s => drawnForecasts.get(s.id), x => positionSaid(axis, style, x)));
     for (const s of visible) {
         notes.push(...pointScaleNotes(s));
     }
@@ -1205,7 +1205,7 @@ function axisOf(d: ChartDefinition, view: ChartView): ChartAxis {
     if (scale === 'categories' && axis.named.length === 0) {
         const named = axis;
         return rescaled(axis, scale, Object.freeze([...new Set(d.series.flatMap(s => s.points.map(p => p.x)))].toSorted(byNumber)
-            .map(x => Object.freeze([x, xLabel(named, x)] as const))));
+            .map(x => Object.freeze([x, writePosition(named, x)] as const))));
     }
     return rescaled(axis, scale);
 }
@@ -2639,6 +2639,6 @@ function clipLine(line: readonly DrawnPoint[], lo: number, hi: number, logarithm
     return pieces;
 }
 
-function xLabel(axis: ChartAxis, x: number): string {
-    return !axisWrites(axis) && axis.values === 'numbers' && axis.named.every(n => n[0] !== x) ? tenor(x) : writePosition(axis, x);
+function positionSaid(axis: ChartAxis, { placement }: AxisStyle, x: number): string {
+    return placement === 'tenors' && !axisWrites(axis) && axis.values === 'numbers' && axis.named.every(n => n[0] !== x) ? tenor(x) : writePosition(axis, x);
 }

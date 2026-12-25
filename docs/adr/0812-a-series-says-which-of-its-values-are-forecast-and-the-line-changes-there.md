@@ -45,7 +45,8 @@ A dashed line alone says nothing of why. The Notes say it once for the series th
 dashed.`, with the series' names where not all of them do. The tooltip says it beside the value, the summary beside a maximum
 that is a forecast, the key figures an AI is told ([ADR-0761](0761-draw-boards-answer-tells-the-ai-the-key-figures-of-what-it-drew.md))
 beside each value that is one, the long file as the row's Kind with the meaning as its Method, and the table as a column of its
-own, as for an extrapolated value.
+own, as for an extrapolated value. The Notes write where a part starts and ends as the axis writes a position
+([ADR-0257](0257-notes-and-interpolated-series-are-the-consumers-said-as-such.md)).
 
 ### 4. A Chart Spec names the column and the values that mark such rows
 
