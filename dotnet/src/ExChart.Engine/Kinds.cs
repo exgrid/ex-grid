@@ -69,6 +69,9 @@ public enum SeriesKind
 
     /// <summary>How much of something got as far as its position, of what was at the one before: a bar as wide as its value, in a funnel or a pyramid (ADR-0952).</summary>
     Stage,
+
+    /// <summary>One thing by its name, which Edges join to others: a box in a tree or a dot in a network, where the chart places it (<see cref="ChartSeries.Nodes"/>, ADR-0954).</summary>
+    Node,
 }
 
 /// <summary>What a point of a Change is in its walk (ADR-0751).</summary>

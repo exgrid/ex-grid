@@ -7,6 +7,8 @@ import { roundTrip } from './invariant-text';
 import type { ChartMetrics } from './metrics';
 import type { PlacedFlows } from './flow-layout';
 import { flowsOf } from './flows';
+import type { PlacedNodes } from './node-layout';
+import { hasValues, nodesOf, valueOf } from './nodes';
 import type { PlacedParts } from './part-layout';
 import { profilesOf } from './profiles';
 import type { PlacedStages } from './stage-layout';
@@ -70,7 +72,7 @@ export function answerChartSpec(
         }
         throw error;
     }
-    const parts = [chartSummary(definition, scene, reading.title), ...(scene.profiles !== null ? rowsSaid(definition, scene, metrics) : scene.parts !== null ? namesSaid(scene.parts, metrics) : scene.flows !== null ? nodesSaid(definition, scene.flows, metrics) : scene.stages !== null ? valuesSaid(scene.stages, metrics) : pointsSaid(definition, scene, metrics))];
+    const parts = [chartSummary(definition, scene, reading.title), ...(scene.profiles !== null ? rowsSaid(definition, scene, metrics) : scene.parts !== null ? namesSaid(scene.parts, metrics) : scene.flows !== null ? nodesSaid(definition, scene.flows, metrics) : scene.stages !== null ? valuesSaid(scene.stages, metrics) : scene.nodes !== null ? joinedSaid(definition, scene.nodes, metrics) : pointsSaid(definition, scene, metrics))];
     // Where a click leads is no part of what is drawn, and is said to be checked all the same (ADR-0937).
     const { opensInto } = reading;
     if (opensInto.length > 0) {
@@ -129,6 +131,14 @@ function valuesSaid({ stages }: PlacedStages, metrics: ChartMetrics): readonly s
     const drawn = stages.filter(s => s.bar !== null);
     const written = drawn.filter(s => s.texts.some(t => t.says === 'value')).length;
     return drawn.length === 0 ? [] : [`${laidOut(metrics)} ${written === drawn.length ? 'every value is written at its bar' : `${String(written)} of ${String(drawn.length)} values are written at their bars`}.`];
+}
+
+// How many of the Nodes that Edges join have their names written (ADR-0954). Its notes say what else has no room, and which have no value.
+function joinedSaid({ series }: ChartDefinition, { nodes }: PlacedNodes, metrics: ChartMetrics): readonly string[] {
+    const named = nodes.filter(n => n.texts.length > 0).length;
+    const where = nodes.some(n => n.box !== null) ? ['in its box', 'in their boxes'] as const : ['beside its dot', 'beside their dots'] as const;
+    return [...(nodes.length === 0 ? [] : [`${laidOut(metrics)} ${named === nodes.length ? `every name is written ${where[0]}` : `${String(named)} of ${String(nodes.length)} names are written ${where[1]}`}.`]),
+        ...(hasValues(series) && series.every(s => nodesOf(s).every(n => valueOf(n) !== null)) ? ['No value is missing.'] : [])];
 }
 
 // The distinct lines of `lines` that `said` does not hold, in their order, as C#'s `Except` gives them.

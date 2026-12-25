@@ -14,7 +14,7 @@
 
 import { ChartDefinition, FittedCurve, interpolateLinear, interpolateNaturalCubicSpline, SurfaceAxis, SurfaceDefinition } from '@ex-grid/chart';
 import type {
-    AppearanceKeys, AxisBreak, AxisScale, AxisValues, CandlePeriod, ChartEdge, ChartPeriodChoice, ChartPoint, ChartSeriesOptions, ChartUpdate, ChartValue, Distribution, EventMark, FlowShape, ForecastPart, IntervalBound,
+    AppearanceKeys, AxisBreak, AxisScale, AxisValues, CandlePeriod, ChartEdge, ChartPeriodChoice, ChartPoint, ChartSeriesOptions, ChartUpdate, ChartValue, Distribution, EventMark, FlowShape, NodeShape, ForecastPart, IntervalBound,
     HeatMap, IntervalStyle, NamedPosition, OutlineWidths, PartShape, PixelSummary, PointColour, PointDetail, PointLabels, PointSize, PriceBar, PriceBoxes, ProfileDrawing, ProfileShape, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, StageShape, StepSide, AxisSide, WalkPart,
     SelectedPoint, SeriesSampler, SurfaceNode, SurfaceTriangle, SurfaceValue, FitSpace,
 } from '@ex-grid/chart';
@@ -157,6 +157,8 @@ export interface WireSeries extends WirePoints {
     readonly tree: readonly (readonly [path: readonly string[], value: WireValue, row: WireRow | null])[] | null;
     /** A Flow series' flows, each the names it runs between, its value and its Row Key; `null` for any other series (ADR-0951). */
     readonly flows: readonly (readonly [from: string, to: string, value: WireValue, row: WireRow | null])[] | null;
+    /** The Nodes of a series of them, each its name, what it says beside that, its value and its Row Key; `null` for any other series (ADR-0954). */
+    readonly nodes: readonly (readonly [name: string, detail: string | null, value: WireValue, row: WireRow | null])[] | null;
     /** What an Amount's bars are read against, `null` where nothing (ADR-0909). */
     readonly target: { readonly name: string; readonly values: readonly (readonly [x: WireNumber, value: WireValue])[] } | null;
     readonly mergeTo: CandlePeriod | null;
@@ -238,6 +240,14 @@ export interface WireDefinition {
     readonly flows: { readonly as: FlowShape; readonly title: string } | null;
     /** How its Stages are drawn, `null` where it has none (ADR-0952). */
     readonly stages: { readonly as: StageShape; readonly title: string } | null;
+    /** How its Nodes are drawn and the Edges that join them, `null` where it has none (ADR-0954). */
+    readonly nodes: {
+        readonly as: NodeShape;
+        readonly title: string;
+        readonly edges: readonly (readonly [from: WireRow, to: WireRow, text: string | null])[];
+        readonly directed: boolean;
+        readonly across: boolean | null;
+    } | null;
     readonly notes: readonly string[];
     /** The chart of everything there is, where this one holds a part of it (ADR-0934). */
     readonly whole: WireDefinition | null;
@@ -505,6 +515,7 @@ function series(s: WireSeries, calls: ScriptCalls, texts: HeldTexts): ChartSerie
             : s.profiles !== null ? { profiles: s.profiles.map(([values, name, row]) => ({ values: values.map(wireValue), ...(name === null ? {} : { name }), ...(row === null ? {} : { row }) })) }
             : s.tree !== null ? { parts: s.tree.map(([path, value, row]) => ({ path, value: wireValue(value), ...(row === null ? {} : { row }) })) }
             : s.flows !== null ? { flows: s.flows.map(([from, to, value, row]) => ({ from, to, value: wireValue(value), ...(row === null ? {} : { row }) })) }
+            : s.nodes !== null ? { nodes: s.nodes.map(([name, detail, value, row]) => ({ name, value: wireValue(value), ...(detail === null ? {} : { detail }), ...(row === null ? {} : { row }) })) }
             : s.bars === null
             ? { points: points(s, s.name) }
             : {
@@ -607,6 +618,7 @@ export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScri
         ...(wire.parts === null ? {} : { parts: wire.parts }),
         ...(wire.flows === null ? {} : { flows: wire.flows }),
         ...(wire.stages === null ? {} : { stages: wire.stages }),
+        ...(wire.nodes === null ? {} : { nodes: { ...wire.nodes, edges: wire.nodes.edges.map(([from, to, text]) => ({ from, to, ...(text === null ? {} : { text }) })) } }),
         firstKeys: wire.firstKeys.map(keys),
         notes: wire.notes,
         ...(wire.whole === null ? {} : { whole: readDefinition(wire.whole, calls) }),

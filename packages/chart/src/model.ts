@@ -34,7 +34,9 @@ export type SeriesKind =
     /** A quantity that adds up and goes from one place to another: a band as wide as its value (ADR-0951). */
     | 'flow'
     /** How much of something got as far as its position, of what was at the one before: a bar as wide as its value, in a funnel or a pyramid (ADR-0952). */
-    | 'stage';
+    | 'stage'
+    /** One thing by its name, which Edges join to others: a box in a tree or a dot in a network, where the chart places it (ADR-0954). */
+    | 'node';
 
 /** What a point of a Change is in its walk (ADR-0751): a change; a total handed in, such as an opening or a closing value;
  * or a sum the chart adds up, whose point has no value. */
@@ -115,6 +117,45 @@ export interface StageDrawing {
     readonly as?: StageShape;
     /** What the values are, which the tooltip and the summary say: `Requests`. `Value` by default. */
     readonly title?: string;
+}
+
+/** The form Nodes are drawn in (ADR-0954): each under the one above it, or each about as far from every other as there are Edges on the way between them. */
+export type NodeShape = 'tree' | 'network';
+
+/** An Edge between two Nodes of a chart, of one series or of two (ADR-0954). In a tree it runs from the one above to the one under it. */
+export interface NodeEdge {
+    /** The Node it starts at: its Row Key, or its name where it has none. */
+    readonly from: unknown;
+    /** The Node it ends at. */
+    readonly to: unknown;
+    /** What is written beside it where there is room, such as the share owned: `60%`. */
+    readonly text?: string;
+}
+
+/** How the Nodes of a chart are drawn, and what joins them (ADR-0954). */
+export interface NodeDrawing {
+    /** The form; a tree by default. */
+    readonly as?: NodeShape;
+    /** What the Nodes' values are, which the tooltip, the files and the summary say: `Exposure (USD m)`. `Value` by default. */
+    readonly title?: string;
+    /** What joins the Nodes; in a tree those under one stand in this order. None by default. */
+    readonly edges?: readonly NodeEdge[];
+    /** Whether an Edge of a network has a direction, and so ends in an arrow. Not by default; a tree says it by its places. */
+    readonly directed?: boolean;
+    /** Whether a tree runs across the page, from left to right, or down it; `null`, the default, takes the first in which every word is whole. */
+    readonly across?: boolean | null;
+}
+
+/** A Node: one thing by its name (ADR-0954). */
+export interface ChartNode {
+    /** Its name. */
+    readonly name: string;
+    /** A second line under it, such as a role or a country. */
+    readonly detail?: string;
+    /** Its value: written in its box in a tree, and its dot's area in a network; `null`, or absent, where it has none. */
+    readonly value?: ChartValue | null;
+    /** Its Row Key, by which an Edge names it and which a click and a selection carry; absent for one known by its name. */
+    readonly row?: unknown;
 }
 
 /** A Flow: a value that goes from one name of the chart's axis to another (ADR-0951). */
@@ -682,6 +723,8 @@ export interface ChartSeriesOptions {
     readonly parts?: readonly ChartPart[];
     /** A Flow series' flows (ADR-0951); its points then stand at each one's place among them, from 0, and hold its value. */
     readonly flows?: readonly ChartFlow[];
+    /** The Nodes of a series of them (ADR-0954); its points then stand at each one's place among them, from 0, and hold its value. */
+    readonly nodes?: readonly ChartNode[];
     /** What each bar of an Amount is read against (ADR-0909). */
     readonly target?: SeriesTarget;
     /** The vertical Interval (ADR-0303, ADR-0304). */
@@ -785,6 +828,8 @@ export interface ChartSeries {
     readonly parts?: readonly ChartPart[];
     /** A Flow series' flows, if it is one (ADR-0951). */
     readonly flows?: readonly ChartFlow[];
+    /** The Nodes of a series of them, if it is one (ADR-0954). */
+    readonly nodes?: readonly ChartNode[];
     /** What each of its bars is read against, if anything (ADR-0909). */
     readonly target?: SeriesTarget;
     /** Its vertical Interval, if any. */

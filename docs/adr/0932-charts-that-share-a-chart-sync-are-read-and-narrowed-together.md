@@ -67,3 +67,5 @@ refuses circles: none of the three is read along an axis.
 *Note of 2026-12-25, [ADR-0951](./0951-a-flow-runs-from-one-node-to-another-as-wide-as-its-value.md):* a Board's `sync` refuses flows between names as well, which are read along no axis.
 
 *Note of 2026-12-25, [ADR-0952](./0952-a-stage-is-what-got-that-far-a-bar-as-wide-as-its-value-with-its-share-of-the-one-before.md):* a Board's `sync` refuses a chart of Stages as well, whose steps are its own and whose values stand on no axis.
+
+*Note of 2026-12-25, [ADR-0954](./0954-a-node-is-a-name-that-edges-join-to-others-and-the-chart-places-it-in-a-tree-or-a-network.md):* a Board's `sync` refuses Nodes as well, which stand at no position of an axis.

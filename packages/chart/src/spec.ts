@@ -20,8 +20,8 @@ import { priceFormKinds, priceFormOrRefusal, type PriceForm, type PriceFormKind,
 import { indicatorOf, indicatorRecipes, indicatorRefusal, numbersOf, type IndicatorKind, type IndicatorRule } from './indicators';
 import { grouped, roundTrip } from './invariant-text';
 import type {
-    AxisBreak, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxisOptions, ChartEdge, ChartFlow, ChartPart, ChartPeriod, ChartPeriodChoice, ChartPoint, ChartProfile, ChartSeriesOptions, ChartSpan, ChartValue, EventMark, FlowShape, ForecastPart, HeatMap, IntervalBound,
-    IntervalStyle, LabelAt, LabelText, OutlineWidths, PartShape, PointColour, PointDetail, PointLabels, PriceBar, ProfileColumn, ProfileDrawing, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, SeriesInterval, SeriesKind,
+    AxisBreak, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxisOptions, ChartEdge, ChartFlow, ChartNode, ChartPart, ChartPeriod, ChartPeriodChoice, ChartPoint, ChartProfile, ChartSeriesOptions, ChartSpan, ChartValue, EventMark, FlowShape, ForecastPart, HeatMap, IntervalBound,
+    IntervalStyle, LabelAt, LabelText, NodeEdge, NodeShape, OutlineWidths, PartShape, PointColour, PointDetail, PointLabels, PriceBar, ProfileColumn, ProfileDrawing, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, SeriesInterval, SeriesKind,
     SeriesTarget, SpanEnds, StageDrawing, StageShape, StepSide,
 } from './model';
 import { LabelPositions, gathered } from './label-positions';
@@ -266,7 +266,7 @@ export interface ChartPointRows {
 /** The version of the Chart Spec this reader reads. */
 export const chartSpecVersion = 1;
 
-const rootKeys = ['version', 'title', 'axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'matrix', 'parts', 'flows', 'stages', 'surface', 'notes'];
+const rootKeys = ['version', 'title', 'axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'matrix', 'parts', 'flows', 'stages', 'nodes', 'directed', 'across', 'surface', 'notes'];
 const heatMapKeys = ['centre', 'title'];
 const surfaceKeys = [
     'data', 'x', 'y', 'z', 'xTitle', 'yTitle', 'zTitle', 'xScale', 'yScale', 'zScale', 'centre', 'flat', 'contours', 'method', 'interpolated', 'key', 'triangles',
@@ -279,7 +279,7 @@ const orderKeys = ['by', 'first', 'most'];
 const seriesKeys = [
     'id', 'name', 'kind', 'data', 'x', 'y', 'open', 'high', 'low', 'close', 'volume', 'mergeTo', 'label', 'panel', 'stack', 'share', 'total', 'sum', 'axis', 'fromZero', 'step', 'held', 'colour',
     'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval', 'format', 'split', 'line', 'marker', 'colourAs', 'forecast', 'pointLabels', 'cumulative', 'indicators', 'form', 'depth', 'noRow', 'whiskers', 'outline', 'dots',
-    'from', 'to', 'ends', 'target', 'columns', 'levels', 'mirrored',
+    'from', 'to', 'ends', 'target', 'columns', 'levels', 'mirrored', 'under', 'detail', 'text',
 ];
 // What is said of a chart of Profiles, of its axis and of its series, which stand on scales of their own and at no positions (ADR-0949).
 const profileRootKeys = ['version', 'title', 'axis', 'series', 'matrix', 'notes'];
@@ -298,6 +298,9 @@ const flowSeriesKeys = ['id', 'name', 'kind', 'data', 'from', 'to', 'levels', 'y
 const stageRootKeys = ['version', 'title', 'axis', 'series', 'stages', 'notes'];
 const stageAxisKeys = ['values', 'title', 'down'];
 const stageSeriesKeys = ['id', 'name', 'kind', 'data', 'x', 'y', 'split', 'colourAs', 'key', 'format'];
+// What is said of a chart of Nodes that Edges join, and of its series, which stand where the chart puts them (ADR-0954).
+const nodeRootKeys = ['version', 'title', 'axis', 'series', 'nodes', 'directed', 'across', 'notes'];
+const nodeSeriesKeys = ['id', 'name', 'kind', 'data', 'x', 'detail', 'y', 'under', 'edges', 'from', 'to', 'text', 'split', 'key', 'format'];
 const formKeys = ['kind', 'box', 'reversal', 'read'];
 const depthKeys = ['of', 'within', 'where'];
 const indicatorKeys = ['kind', 'periods', 'width', 'fast', 'slow', 'signal', 'smoothed', 'restarts'];
@@ -315,6 +318,7 @@ const eventKeys = ['at', 'name', 'text', 'series', 'tone'];
 const cellKeys = ['data', 'column', 'where'];
 const whereKeys = ['column', 'equals'];
 const edgeKeys = ['data', 'from', 'to'];
+const nodeEdgeKeys = [...edgeKeys, 'text'];
 const colourKeys = ['column', 'scale', 'centre', 'title'];
 const sizeKeys = ['column', 'title'];
 const intervalKeys = ['lower', 'upper', 'meaning', 'style'];
@@ -324,9 +328,10 @@ const priceColumns = ['open', 'high', 'low', 'close', 'volume'] as const;
 const kinds: ReadonlyMap<string, SeriesKind> = new Map([
     ['level', 'level'], ['rateOverInterval', 'rateOverInterval'], ['amountPerPeriod', 'amountPerPeriod'], ['amount', 'amount'], ['change', 'change'],
     ['observation', 'observation'], ['priceRange', 'priceRange'], ['distribution', 'distribution'], ['span', 'span'], ['profile', 'profile'], ['part', 'part'],
-    ['flow', 'flow'], ['stage', 'stage'],
+    ['flow', 'flow'], ['stage', 'stage'], ['node', 'node'],
 ]);
 const stageShapes: ReadonlyMap<string, StageShape> = new Map([['funnel', 'funnel'], ['pyramid', 'pyramid']]);
+const nodeShapes: ReadonlyMap<string, NodeShape> = new Map([['tree', 'tree'], ['network', 'network']]);
 // How flows are drawn: in columns, or around a ring for flows both ways (ADR-0953).
 const flowShapes: ReadonlyMap<string, FlowShape> = new Map([['sankey', 'sankey'], ['chord', 'chord']]);
 const partShapes: ReadonlyMap<string, PartShape> = new Map([['treemap', 'treemap'], ['sunburst', 'sunburst']]);
@@ -764,7 +769,7 @@ class Reader {
         const title = optionalString(root, 'title', '');
         const surfaceElement = jsonMember(root, 'surface');
         if (surfaceElement !== undefined) {
-            for (const other of ['axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'matrix', 'parts', 'flows', 'stages']) {
+            for (const other of ['axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'matrix', 'parts', 'flows', 'stages', 'nodes', 'directed', 'across']) {
                 if (jsonMember(root, other) !== undefined) {
                     throw refuse(other, `${other} belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z.`);
                 }
@@ -800,6 +805,14 @@ class Reader {
         }
         if (jsonMember(root, 'flows') !== undefined) {
             throw refuse('flows', 'flows says how flows between names are drawn, and no series here is of kind "flow".');
+        }
+        if (seriesArray.some(saysNode)) {
+            return this.#nodeChart(root, axisElement, values, seriesArray, title === undefined ? '' : title);
+        }
+        for (const key of ['nodes', 'directed', 'across']) {
+            if (jsonMember(root, key) !== undefined) {
+                throw refuse(key, `${key} says how names that edges join are drawn, and no series here is of kind "node".`);
+            }
         }
         const stages = seriesArray.some(saysStage) ? stagesAsked(root, axisElement, values, seriesArray) : undefined;
         if (stages === undefined && jsonMember(root, 'stages') !== undefined) {
@@ -1209,6 +1222,218 @@ class Reader {
                 origin: { table: stood, x: undefined, split, key: undefined, stack: undefined, endOf: undefined, summed: { table, rows: flows.map(f => f.rows) } },
             },
         };
+    }
+
+    // A chart of names that edges join (ADR-0954), which the chart places: one series, a row of which is a name, or an edge between two.
+    #nodeChart(root: JsonObject, axisElement: JsonObject, values: AxisValues, list: readonly JsonValue[], title: string): ChartSpecReading {
+        const [s] = list;
+        const beside = list.findIndex(own => !saysNode(own));
+        if (beside >= 0) {
+            throw refuse(`series[${String(beside)}].kind`, `series[${String(beside)}].kind is not "node": the chart places the names that edges join, and nothing else is drawn beside them.`);
+        }
+        if (list.length > 1 || !isJsonObject(s)) {
+            throw refuse('series[1]', 'series[1] is a second table of names, and a chart of names that edges join reads one: the column in split tells its series apart, each in a colour of its own.');
+        }
+        if (values !== 'labels') {
+            throw refuse('axis.values', 'axis.values is "labels" where a series is of names that edges join: they are read from its rows, and the chart places them.');
+        }
+        for (const key of rootKeys.filter(k => !nodeRootKeys.includes(k) && jsonMember(root, k) !== undefined)) {
+            throw refuse(key, `${key} is not said of a chart of names that edges join, which the chart places and which stand along no axis.`);
+        }
+        for (const key of axisKeys.filter(k => k !== 'values' && jsonMember(axisElement, k) !== undefined)) {
+            throw refuse(`axis.${key}`, `axis.${key} is not said of a chart of names that edges join, which stand along no axis: whether a tree runs across the page is said in across.`);
+        }
+        if (this.#opened.length > 0) {
+            throw notOpened(this.#opened, 0);
+        }
+        const { read, ties, title: measured } = this.#nodesAsked(s, 'series[0]');
+        const as = jsonMember(root, 'nodes') !== undefined ? choice(root, 'nodes', '', nodeShapes, 'how names that edges join are drawn') : jsonMember(s, 'under') !== undefined ? 'tree' : 'network';
+        const directed = optionalBool(root, 'directed', '') === true;
+        const across = optionalBool(root, 'across', '');
+        if (as === 'tree' && directed) {
+            throw refuse('directed', 'directed is said of a network, whose edges may have a direction: those of a tree run from the one above to the one under it.');
+        }
+        if (as === 'network' && across !== undefined) {
+            throw refuse('across', 'across is said of a tree, which runs down the page or across it, and a network runs neither way.');
+        }
+        const edges = this.#edgesOf(ties, as === 'tree' || directed, read.series.name);
+        const placed = placedSeries([read]);
+        const notes = notesOf(root);
+        const remarks = [...this.#remarks];
+        return new ChartSpecReading({
+            title,
+            definition: defined('series[0]', () => new ChartDefinition({
+                axis: { values, labels: [] }, series: placed.map(p => p.series), notes: [...notes, ...remarks], nodes: { as, title: measured, edges, directed, across: across === undefined ? null : across },
+            })),
+            remarks,
+            rowsAt: this.#rowsUnder(placed, undefined, values),
+        });
+    }
+
+    // Rows that join the same two names are one edge, which says what each of them does.
+    #edgesOf(ties: readonly NodeTie[], isOneWay: boolean, name: string): readonly NodeEdge[] {
+        const all = new Map<string, { readonly from: string; readonly to: string; readonly texts: Set<string> }>();
+        for (const { from, to, text } of ties) {
+            const at = JSON.stringify(isOneWay || from < to ? [from, to] : [to, from]);
+            const held = all.get(at);
+            const own = held === undefined ? { from, to, texts: new Set<string>() } : held;
+            all.set(at, own);
+            if (text !== '') {
+                own.texts.add(text);
+            }
+        }
+        if (all.size < ties.length) {
+            this.#remarks.add(`${name}: ${grouped(ties.length)} rows are ${grouped(all.size)} ${all.size === 1 ? 'edge' : 'edges'}, one for every two names that rows join.`);
+        }
+        return [...all.values()].map(({ from, to, texts }) => ({ from, to, ...(texts.size === 0 ? {} : { text: [...texts].join(', ') }) }));
+    }
+
+    // The rows of a series of names that edges join, with what joins them: a row is a name, or an edge between two.
+    #nodesAsked(s: JsonObject, path: string): NodesRead {
+        known(s, path, seriesKeys);
+        for (const key of seriesKeys.filter(k => !nodeSeriesKeys.includes(k) && jsonMember(s, k) !== undefined)) {
+            throw refuse(`${path}.${key}`, `${path}.${key} is not a node's, which is a name and what joins it to others: it says x, detail, y, split, key and format, with under or edges, or, where a row is an edge, from, to and text.`);
+        }
+        const id = requiredString(s, 'id', path, 'a series\' identity, unique in the chart');
+        const name = requiredString(s, 'name', path, 'what its names are, such as Staff, said in the legend and the tooltip');
+        const handle = requiredString(s, 'data', path, 'the Data Handle of the table its values are read from');
+        const table = this.#table(handle, `${path}.data`);
+        const ways = ['under', 'edges', 'from', 'to'].filter(key => jsonMember(s, key) !== undefined);
+        const [way, other] = ways.filter(key => key !== 'to' || !ways.includes('from'));
+        if (way === undefined) {
+            throw refuse(`${path}.under`, `${path}.under is missing: a node says what joins it to others, the column that names the one above it in under, a table of edges in edges, or, where a row is an edge, its two names in from and to.`);
+        }
+        if (other !== undefined) {
+            throw refuse(`${path}.${other}`, `${path}.${other} is not said beside ${way}: the names are joined by the one above each, in under, by a table of edges, in edges, or by the rows themselves, in from and to.`);
+        }
+        const read = (series: Pick<ChartSeriesOptions, 'nodes' | 'formatCode'>, count: number, origin: Pick<SeriesRead['origin'], 'table' | 'split' | 'key' | 'summed'>): SeriesRead => ({
+            series: { id, name, kind: 'node', ...series },
+            split: origin.split === undefined ? undefined : splitValues(table, origin.split, `${path}.split`, handle, () => true),
+            line: undefined, marker: undefined, colourAs: undefined, handle, positions: Array.from({ length: count }, (_, i) => i),
+            sum: undefined, expected: undefined, counted: undefined, spread: undefined, cumulative: undefined, indicators: [], form: undefined, depth: undefined, noRow: undefined, against: undefined,
+            origin: { x: undefined, stack: undefined, endOf: undefined, ...origin },
+        });
+        if (way === 'from' || way === 'to') {
+            const { names, ties } = this.#rowsAsEdges(s, path, name, handle, table);
+            const rows = [...names.values()];
+            const stood: ChartData = Object.freeze({ columns: table.columns, rowCount: rows.length, value(column: string): unknown { throw new Error(`Internal: a name that edges join was asked for "${column}", which it does not hold.`); } });
+            return { read: read({ nodes: [...names.keys()].map(own => ({ name: own })) }, rows.length, { table: stood, split: undefined, key: undefined, summed: { table, rows } }), ties, title: name };
+        }
+        const x = requiredColumn(s, 'x', path, handle, table);
+        const [detail, y, split, key] = [optionalColumn(s, 'detail', path, handle, table), optionalColumn(s, 'y', path, handle, table), optionalColumn(s, 'split', path, handle, table), optionalColumn(s, 'key', path, handle, table)];
+        const formatCode = optionalString(s, 'format', path);
+        if (formatCode !== undefined && y === undefined) {
+            throw refuse(`${path}.format`, `${path}.format says how the values in y are written, and the series names no y.`);
+        }
+        const values = y === undefined ? undefined : columnValues(table, y, `${path}.y`, handle);
+        const places = new Map<string, number>();
+        const nodes = rowsIn(table).map((r): ChartNode => {
+            const own = rowName(cell(table, x, r, handle), `${path}.x`, handle, r, 'names that edges join');
+            if (own.trim() === '') {
+                throw refuse(`${path}.x`, `${path}.x: row ${String(r + 1)} of "${handle}" has no name, and nothing else says what it is.`);
+            }
+            const row = key === undefined ? undefined : keyOf(cell(table, key, r, handle), `${path}.key`, handle, r);
+            const called = row === undefined ? own : row;
+            const before = places.get(called);
+            if (before !== undefined) {
+                throw key === undefined
+                    ? refuse(`${path}.x`, `${path}.x: rows ${String(before + 1)} and ${String(r + 1)} of "${handle}" are both called "${own}", so an edge could not say which it joins: name the column that tells them apart in key.`)
+                    : refuse(`${path}.key`, `${path}.key: rows ${String(before + 1)} and ${String(r + 1)} of "${handle}" both have "${called}", so an edge could not say which it joins.`);
+            }
+            places.set(called, r);
+            const second = detail === undefined ? '' : columnText(cell(table, detail, r, handle));
+            return { name: own, ...(second.trim() === '' ? {} : { detail: second }), ...(values === undefined ? {} : { value: elementAt(values, r) }), ...(row === undefined ? {} : { row }) };
+        });
+        // What names a node in a cell: its key, or its name where the nodes have none; nothing in a blank one.
+        const endAt = (of: ChartData, column: string, at: string, own: string, r: number): string => {
+            const value = cell(of, column, r, own);
+            const end = value === null || cellText(value).trim() === '' ? '' : key === undefined ? rowName(value, at, own, r, 'names that edges join') : keyOf(value, at, own, r);
+            if (end !== '' && !places.has(end)) {
+                throw refuse(at, `${at}: row ${String(r + 1)} of "${own}" says "${end}", and no row of "${handle}" has that in "${key === undefined ? x : key}".`);
+            }
+            return end;
+        };
+        const ties = way === 'under' ? this.#tiesAbove(s, path, handle, table, [...places.keys()], endAt) : this.#tiesOfTable(s, path, endAt);
+        return { read: read({ nodes, ...(formatCode === undefined ? {} : { formatCode }) }, nodes.length, { table, split, key, summed: undefined }), ties, title: y === undefined ? name : y };
+    }
+
+    // Where a row is a name and says who is above it; none where that is blank.
+    #tiesAbove(s: JsonObject, path: string, handle: string, table: ChartData, keys: readonly string[], endAt: EndAt): readonly NodeTie[] {
+        const under = requiredColumn(s, 'under', path, handle, table);
+        const text = optionalColumn(s, 'text', path, handle, table);
+        return rowsIn(table).flatMap(r => {
+            const from = endAt(table, under, `${path}.under`, handle, r);
+            const to = elementAt(keys, r);
+            if (from === to) {
+                throw refuse(`${path}.under`, `${path}.under: row ${String(r + 1)} of "${handle}" is under itself; one at the top has none above it, and its cell is blank.`);
+            }
+            return from === '' ? [] : [{ from, to, text: text === undefined ? '' : columnText(cell(table, text, r, handle)) }];
+        });
+    }
+
+    // The edges of a table of their own.
+    #tiesOfTable(s: JsonObject, path: string, endAt: EndAt): readonly NodeTie[] {
+        const at = `${path}.edges`;
+        const own = jsonMember(s, 'edges');
+        if (!isJsonObject(own)) {
+            throw refuse(at, `${at} is a JSON object, such as {"data": "deals", "from": "seller", "to": "buyer"}.`);
+        }
+        if (jsonMember(s, 'text') !== undefined) {
+            throw refuse(`${path}.text`, `${path}.text is what the edges of its own rows say; what those in edges say is a column of their table, named in edges.text.`);
+        }
+        known(own, at, nodeEdgeKeys);
+        const handle = requiredString(own, 'data', at, 'the Data Handle of the edges\' table');
+        const table = this.#table(handle, `${at}.data`);
+        const [from, to, text] = [requiredColumn(own, 'from', at, handle, table), requiredColumn(own, 'to', at, handle, table), optionalColumn(own, 'text', at, handle, table)];
+        return rowsIn(table).map(r => {
+            const [a, b] = [endAt(table, from, `${at}.from`, handle, r), endAt(table, to, `${at}.to`, handle, r)];
+            if (a === '' || b === '') {
+                const key = a === '' ? 'from' : 'to';
+                throw refuse(`${at}.${key}`, `${at}.${key}: row ${String(r + 1)} of "${handle}" is blank, and an edge joins two names.`);
+            }
+            if (a === b) {
+                throw refuse(`${at}.to`, `${at}.to: row ${String(r + 1)} of "${handle}" joins "${a}" to itself.`);
+            }
+            return { from: a, to: b, text: text === undefined ? '' : columnText(cell(table, text, r, handle)) };
+        });
+    }
+
+    // Where a row is an edge: the names in the rows, each with those it is in, and what joins them. A row with one name alone says that there is one, and joins nothing.
+    #rowsAsEdges(s: JsonObject, path: string, name: string, handle: string, table: ChartData): { readonly names: ReadonlyMap<string, readonly number[]>; readonly ties: readonly NodeTie[] } {
+        for (const key of ['x', 'detail', 'y', 'split', 'key', 'format']) {
+            if (jsonMember(s, key) !== undefined) {
+                throw refuse(`${path}.${key}`, `${path}.${key} is not said beside from and to: a row is then an edge, and the names in it are the nodes${key === 'y' ? '; a quantity that runs from one name to another is a series of kind "flow"' : ''}.`);
+            }
+        }
+        const [from, to, text] = [requiredColumn(s, 'from', path, handle, table), requiredColumn(s, 'to', path, handle, table), optionalColumn(s, 'text', path, handle, table)];
+        const names = new Map<string, number[]>();
+        let alone = 0;
+        const ties = rowsIn(table).flatMap((r): readonly NodeTie[] => {
+            const [a, b] = ([[from, 'from'], [to, 'to']] as const).map(([column, key]) => rowName(cell(table, column, r, handle), `${path}.${key}`, handle, r, 'names that edges join').trim());
+            if (a === undefined || b === undefined || (a === '' && b === '')) {
+                throw refuse(`${path}.from`, `${path}.from: row ${String(r + 1)} of "${handle}" names nobody, neither here nor in "${to}".`);
+            }
+            if (a === b) {
+                throw refuse(`${path}.to`, `${path}.to: row ${String(r + 1)} of "${handle}" joins "${a}" to itself.`);
+            }
+            for (const own of [a, b].filter(end => end !== '')) {
+                const rows = names.get(own);
+                if (rows === undefined) {
+                    names.set(own, [r]);
+                } else {
+                    rows.push(r);
+                }
+            }
+            if (a === '' || b === '') {
+                alone += 1;
+                return [];
+            }
+            return [{ from: a, to: b, text: text === undefined ? '' : columnText(cell(table, text, r, handle)) }];
+        });
+        if (alone > 0) {
+            this.#remarks.add(`${name}: ${grouped(alone)} ${alone === 1 ? 'row has one name alone and joins' : 'rows have one name alone and join'} nothing.`);
+        }
+        return { names, ties };
     }
 
     // A series of Profiles as the spec says it, before its columns are read.
@@ -2021,8 +2246,8 @@ class Reader {
                 stood = { all: [], at: new Map(), keyed: new Map() };
                 sought.set(seriesId, stood);
                 for (let row = 0; row < table.rowCount; row++) {
-                    // A Profile stands at its place among its series' rows (ADR-0949), and a Part or a Flow at its own among its series' (ADR-0950, ADR-0951).
-                    const at = of.series.kind === 'profile' || of.series.kind === 'part' || of.series.kind === 'flow' ? isOfSplit(of, row) ? stood.all.length : undefined : this.#placeOf(of, row, bins, values);
+                    // A Profile stands at its place among its series' rows (ADR-0949), and a Part, a Flow or a Node at its own among its series' (ADR-0950, ADR-0951, ADR-0954).
+                    const at = of.series.kind === 'profile' || of.series.kind === 'part' || of.series.kind === 'flow' || of.series.kind === 'node' ? isOfSplit(of, row) ? stood.all.length : undefined : this.#placeOf(of, row, bins, values);
                     if (at !== undefined) {
                         stood.all.push(row);
                         addTo(stood.at, at, row);
@@ -2200,6 +2425,11 @@ class Reader {
                 }
             }
         }
+        for (const key of ['under', 'detail', 'text']) {
+            if (jsonMember(s, key) !== undefined) {
+                throw refuse(`${path}.${key}`, `${path}.${key} belongs to a node, a name that edges join to others; a series of kind "${kindText}" is of none.`);
+            }
+        }
         if (jsonMember(s, 'levels') !== undefined) {
             throw refuse(`${path}.levels`, `${path}.levels belongs to a part, which stands in a tree of names, and to a flow, which runs through columns of them; a series of kind "${kindText}" does neither.`);
         }
@@ -2307,7 +2537,7 @@ class Reader {
         if (edgesElement !== undefined) {
             const at = `${path}.edges`;
             if (kind !== 'observation') {
-                throw refuse(at, `${at} belongs to an observation, whose points are the nodes.`);
+                throw refuse(at, `${at} belongs to an observation, whose points are the nodes, or to a series of kind "node", which the chart places.`);
             }
             if (key === undefined) {
                 throw refuse(`${path}.key`, `${path}.key is missing: an edge names its nodes by key, so the nodes say which column holds theirs.`);
@@ -3582,6 +3812,9 @@ const saysPart = (s: JsonValue): boolean => isJsonObject(s) && jsonMember(s, 'ki
 // Whether a series of a spec says it is one of flows between names (ADR-0951).
 const saysFlow = (s: JsonValue): boolean => isJsonObject(s) && jsonMember(s, 'kind') === 'flow';
 
+// Whether a series of a spec says it is one of names that edges join (ADR-0954).
+const saysNode = (s: JsonValue): boolean => isJsonObject(s) && jsonMember(s, 'kind') === 'node';
+
 const saysStage = (s: JsonValue): boolean => isJsonObject(s) && jsonMember(s, 'kind') === 'stage';
 
 // How a spec's Stages are drawn (ADR-0952), once what they have no place for is refused. Their rows are read as an amount's are.
@@ -3659,6 +3892,23 @@ function levelsOf(s: JsonObject, path: string, handle: string, table: ChartData,
         }
     }
     return levels;
+}
+
+// What joins two names, each by its key or its name, and what the row says of it, or an empty text.
+interface NodeTie {
+    readonly from: string;
+    readonly to: string;
+    readonly text: string;
+}
+
+// The name or the key in a cell of a table, empty where it is blank.
+type EndAt = (of: ChartData, column: string, at: string, handle: string, row: number) => string;
+
+// A series of names that edges join: what joins them, and what their values are.
+interface NodesRead {
+    readonly read: SeriesRead;
+    readonly ties: readonly NodeTie[];
+    readonly title: string;
 }
 
 type FlowStep = readonly [from: Pick<Level, 'column' | 'path'>, to: Pick<Level, 'column' | 'path'>];
@@ -3944,6 +4194,7 @@ function rowsOf(s: ChartSeriesOptions, rows: readonly number[]): ChartSeriesOpti
         ...(s.profiles === undefined ? {} : { profiles: pick(s.profiles) }),
         ...(s.parts === undefined ? {} : { parts: pick(s.parts) }),
         ...(s.flows === undefined ? {} : { flows: pick(s.flows) }),
+        ...(s.nodes === undefined ? {} : { nodes: pick(s.nodes) }),
         ...(s.parts === undefined || s.colourBy === undefined ? {} : { colourBy: { ...s.colourBy, values: pick(s.colourBy.values) } }),
         ...(s.target === undefined ? {} : { target: { ...s.target, values: pick(s.target.values) } }),
         ...(s.interval === undefined ? {} : { interval: bounds(s.interval) }),

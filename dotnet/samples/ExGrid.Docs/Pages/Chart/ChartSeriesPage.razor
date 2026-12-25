@@ -16,6 +16,7 @@
             <li><strong>Part</strong>: a quantity that adds up with the others to one whole, as a holding's value in a book, in a tree of names. A rectangle or an arc as large as its value. See <a href="exchart/series#treemaps-and-sunbursts">Treemaps and sunbursts</a> below.</li>
             <li><strong>Flow</strong>: a quantity that adds up and goes from one place to another, as revenue does into costs and profit. A band as wide as its value between two names. See <a href="exchart/series#sankey-diagrams">Sankey diagrams</a> below, and <a href="exchart/series#chord-diagrams">chord diagrams</a> for flows both ways.</li>
             <li><strong>Stage</strong>: how much of something got as far as its position, as requests that were quoted, traded and settled. A bar in the middle of its lane, as wide as its value. See <a href="exchart/series#funnels-and-pyramids">Funnels and pyramids</a> below.</li>
+            <li><strong>Node</strong>: one thing by its name, as a person, a company or a counterparty, joined to others by Edges. A box in a tree or a dot in a network, where the chart places it. See <a href="exchart/series#organization-charts">Organization charts</a> and <a href="exchart/series#networks">Networks</a> below.</li>
         </ul>
         <DocsExample Builtin="typeof(SeriesKinds)" Mud="typeof(SeriesKindsMud)" Files="@(["Examples/Chart/ChartData.cs"])" CodeOpen="true" />
     </DocsSection>
@@ -314,6 +315,54 @@
             <a href="exchart/series#pies-and-donuts">a pie</a> or <a href="exchart/series#treemaps-and-sunbursts">a treemap</a>.
         </p>
         <DocsExample Builtin="typeof(HowFarTheyGot)" Mud="typeof(HowFarTheyGotMud)" Files="@(["Examples/Chart/QuotePipeline.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Organization charts">
+        <p>
+            Who reports to whom, and who owns whom? Such a table has names and, for each, the one above it. No column says where to draw them, so <strong>the chart finds the places</strong> (ADR-0954).
+            <code>ChartSeries.Joined</code> takes a <code>ChartNode</code> for each: its name, and if you have them a second line such as a role, a value and its Row Key. The chart's axis is
+            <code>new ChartAxis { Values = AxisValues.Labels }</code>, and <code>Nodes</code> on the definition lists the <strong>Edges</strong>, each from the one above to the one under it, by their Row Keys, or by their names where
+            they have none. Two people may share a name, but not a key.
+        </p>
+        <p>
+            A series is some of the names, an office's here, and gives them its colour and a legend entry; its people may report to those of another. An Edge may say something, such as the share that is owned, and it is
+            written beside its line: tick <strong>Who owns whom</strong>.
+        </p>
+        <p>
+            <strong>Every word is written whole, in the size of the page's text.</strong> The tree runs down the page if all its boxes fit there. If they do not, those who have nobody under them stand in a list under the one above,
+            and if that is too wide as well, the tree runs from left to right. Say <code>Across</code> to choose the way yourself. Where no form has room, the boxes give the names alone, and in the end each name is a dot, with its name beside it
+            where there is room; a note under the chart says so, and pointing at one still reads all of it.
+        </p>
+        <p>
+            Point at a box for who is above it and how many are under it. The arrow keys go where the eye does: to the one above, to the first of those under, and to the next on the same level. Hiding a series leaves
+            its places empty, so nobody moves. <strong>A name under two others is no tree</strong>, nor is a loop, and both are refused with the names; a network draws them.
+        </p>
+        <DocsExample Builtin="typeof(WhoReportsToWhom)" Mud="typeof(WhoReportsToWhomMud)" Files="@(["Examples/Chart/TradingFloor.cs"])" />
+    </DocsSection>
+
+    <DocsSection Title="Networks">
+        <p>
+            Who deals with whom? Say <code>As = NodeShape.Network</code>, and any name may be joined to any other. The chart puts each where <strong>its distance from another comes nearest to the number of Edges on the
+            shortest way between them</strong> (ADR-0954), so those that deal with one another stand near one another, and names that nothing joins to the rest stand beside it.
+        </p>
+        <p>
+            <strong>The same data is the same picture</strong>, on every load and in a saved file: nothing is drawn by chance, and nothing moves while it is read. The place itself says nothing more. There is no left or right, no
+            axis, and what matters is who is near whom.
+        </p>
+        <p>
+            Where the names have values, a dot's <strong>area</strong> is its value, with a key beside the chart, and a name without one is a ring. Names are written beside their dots where there is room, those with the most
+            Edges first, and a note counts the rest. Hiding a series moves nothing, and may leave room for a name that had none. An Edge has no value: a quantity that runs from one name to another is a <a href="exchart/series#sankey-diagrams">flow</a>.
+        </p>
+        <p>
+            <strong>You say whether an Edge has a direction.</strong> With <code>Directed = true</code> it ends in an arrow and is read as "Aldgate → Kingsway"; without, it is a line, "Aldgate – Kingsway". Point at a dot for whom it is joined to, and at
+            a line for the two it joins and what it says, the notional here. A click chooses a name, and one on a line the two it joins, so your page can show the deals between them, as here. <kbd>→</kbd> and <kbd>←</kbd> go from
+            Edge to Edge, <kbd>↑</kbd> and <kbd>↓</kbd> from name to name.
+        </p>
+        <p>
+            A network is drawn for <strong>a thousand names at the most</strong>, which takes about a sixth of a second; a note says so where there are more. Beyond a few hundred there is room for few of the names, and a table or a heat map
+            of seller by buyer is easier to read.
+        </p>
+        <DocsExample Builtin="typeof(WhoDealsWithWhom)" Mud="typeof(WhoDealsWithWhomMud)" Files="@(["Examples/Chart/SwapMarket.cs"])" />
     </DocsSection>
 
     <DocsSection Title="Histograms">

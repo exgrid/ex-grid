@@ -59,10 +59,10 @@ _Avoid_: chart panel (a chart's panels are parts of one chart), chart window, fl
 **Series Kind**:
 What a series' numbers are — a **Level** at an instant, a **Rate over an interval**, an **Amount
 per period**, an **Amount**, a **Change**, a **Price Range**, a **Distribution**, a **Span**, an **Observation** (one thing measured on
-two quantities, a scatter's point), a **Profile** (one thing measured on several), a **Part** (a quantity that adds up, in a tree of names), a **Flow** (one that goes from a name to another), or a **Stage** (how much got as far as a position) — declared by the Consumer for every series, and what decides how it is
+two quantities, a scatter's point), a **Profile** (one thing measured on several), a **Part** (a quantity that adds up, in a tree of names), a **Flow** (one that goes from a name to another), a **Stage** (how much got as far as a position), or a **Node** (a thing by its name, which Edges join to others) — declared by the Consumer for every series, and what decides how it is
 drawn: a line only for a Level, a step for a Rate or an Amount per period, a bar from zero for an Amount and
 one from where the last ended for a Change, a candle for a Price Range, a box for a Distribution, a range or a pair for a Span, an unjoined marker for an Observation, a line
-across the scales of its quantities or a dot in a plot of every two for a Profile, a rectangle or an arc as large as its value for a Part, a band as wide as its value for a Flow, a bar in the middle of its lane for a Stage
+across the scales of its quantities or a dot in a plot of every two for a Profile, a rectangle or an arc as large as its value for a Part, a band as wide as its value for a Flow, a bar in the middle of its lane for a Stage, a box or a dot for a Node
 ([ADR-0253](./docs/adr/0253-every-series-declares-its-series-kind-and-its-drawing-follows.md),
 [ADR-0290](./docs/adr/0290-a-scatter-is-a-series-of-observations-each-a-row.md)).
 _Avoid_: chart type (a series kind is the data's, not the drawing's), series type
@@ -197,7 +197,7 @@ A Series Kind whose value is a quantity that adds up with the others to one whol
 class, desk and issuer. The chart's axis names the **levels**, outermost first; a series is a **branch** of the first level, and what a branch comes to is the
 sum of its parts. Drawn as a **treemap**, rectangles within rectangles, or as a **sunburst**, a ring a level
 ([ADR-0950](./docs/adr/0950-a-part-stands-in-a-tree-of-names-and-is-read-by-its-area-or-its-angle.md)).
-_Avoid_: leaf, node in the API (a node is a tree or network chart's, with a position), segment (a stretch of a line), slice (a pie's), Stack (parts at one position of an axis)
+_Avoid_: leaf, node in the API (a Node is a thing Edges join to others, and adds up to nothing), segment (a stretch of a line), slice (a pie's), Stack (parts at one position of an axis)
 
 **Flow**:
 A Series Kind whose value is a quantity that adds up and goes from one place to another: revenue into costs, notional from a region to a desk. The places are the
@@ -205,7 +205,7 @@ names of the chart's axis, its **Nodes**, which stand in **columns**: one after 
 out of it are two sums, and may differ. Drawn as a **Sankey diagram**, a band as wide as its value
 ([ADR-0951](./docs/adr/0951-a-flow-runs-from-one-node-to-another-as-wide-as-its-value.md)), or, where flows run both ways, as a **chord diagram**: the Nodes are arcs of a ring, in the
 axis' own order, and a flow is a **ribbon** across it with an arrow where it arrives ([ADR-0953](./docs/adr/0953-a-chord-diagram-draws-flows-both-ways-around-a-ring-of-names.md)).
-_Avoid_: sankey in the API as a kind (a kind is the data's, not the drawing's; it is a form of one), link (two views of a Board), edge (a tree or network chart's, which has no value), cash flow (an Amount on its date)
+_Avoid_: sankey in the API as a kind (a kind is the data's, not the drawing's; it is a form of one), link (two views of a Board), edge (what joins two Nodes of an organization chart or a network, which has no value), cash flow (an Amount on its date)
 
 **Stage**:
 A Series Kind whose value is how much of something got as far as its position, in the order the steps are taken: quotes asked for, quoted, traded, settled. What was
@@ -213,6 +213,15 @@ traded is counted at every Stage up to there, so the values of Stages do not add
 the top, or as a **pyramid**, the first at the foot, a bar as wide as its value
 ([ADR-0952](./docs/adr/0952-a-stage-is-what-got-that-far-a-bar-as-wide-as-its-value-with-its-share-of-the-one-before.md)).
 _Avoid_: funnel in the API but for the form (a kind is the data's, not the drawing's), step (how a Rate over an interval is drawn), phase, conversion rate (say the share of the Stage before)
+
+**Node**:
+A Series Kind for things that are known by their names and joined to one another: people, companies, counterparties. A Node may have a second line and a value of
+its own, and stands at no position: the chart finds its place, the same one for the same data. What joins two of them is an **Edge**, of whichever series they are,
+with a text at the most. Drawn as a **tree**, from the one above to those under it, each a box, or as a **network**, each a dot with its name beside it and an Edge
+an arrow where the Consumer says that it has a direction
+([ADR-0954](./docs/adr/0954-a-node-is-a-name-that-edges-join-to-others-and-the-chart-places-it-in-a-tree-or-a-network.md)). The names a Flow runs between are called its
+Nodes too; those are the axis' own. An Observation's edges join marks whose places are columns.
+_Avoid_: vertex, employee or person in the API (a kind is the data's, not one use's), parent and child (say the one above and those under), relation, link (two views of a Board), graph (a chart), force layout (nothing moves)
 
 **Held Level**:
 A Level whose value stays as it is from one point to the next, until the next one or since the one before, and changes at once: a policy rate, a

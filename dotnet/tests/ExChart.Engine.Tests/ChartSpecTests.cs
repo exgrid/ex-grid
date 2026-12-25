@@ -54,7 +54,9 @@ public class ChartSpecToolTests
         Assert.Equal(ChartSpec.LevelKeys.Order(),
             Keys(root.GetProperty("$defs").GetProperty("series").GetProperty("properties").GetProperty("levels").GetProperty("items").GetProperty("anyOf")[1]));
         Assert.Equal(ChartSpec.SizeKeys.Order(), Keys(root.GetProperty("$defs").GetProperty("size")));
-        Assert.Equal(ChartSpec.EdgeKeys.Order(), Keys(root.GetProperty("$defs").GetProperty("edges")));
+        // An Edge between Nodes says one thing more than one between points (ADR-0954).
+        Assert.Equal(ChartSpec.NodeEdgeKeys.Order(), Keys(root.GetProperty("$defs").GetProperty("edges")));
+        Assert.Equal(ChartSpec.EdgeKeys.Append("text").Order(), ChartSpec.NodeEdgeKeys.Order());
         Assert.Equal(ChartSpec.ForecastKeys.Order(), Keys(root.GetProperty("$defs").GetProperty("forecast")));
         Assert.Equal(ChartSpec.PointLabelKeys.Order(), Keys(root.GetProperty("$defs").GetProperty("pointLabels")));
         Assert.Equal(ChartSpec.ReferenceLineKeys.Order(), Keys(root.GetProperty("$defs").GetProperty("referenceLine")));

@@ -141,6 +141,7 @@ public sealed class Bins
         SeriesKind.Part => "a Part",
         SeriesKind.Flow => "a Flow",
         SeriesKind.Stage => "a Stage",
+        SeriesKind.Node => "of Nodes",
         _ => null,
     };
 

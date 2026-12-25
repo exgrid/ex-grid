@@ -250,6 +250,22 @@ public sealed record ChartSeries
 
     private readonly IReadOnlyList<ChartFlow>? _flows;
 
+    /// <summary>
+    /// The Nodes of a series of them (ADR-0954), which the chart's <see cref="ChartDefinition.Nodes"/> joins. Setting them also sets <see cref="Points"/> to one a
+    /// Node, at its place among them, from 0, with its value and its name.
+    /// </summary>
+    public IReadOnlyList<ChartNode>? Nodes
+    {
+        get => _nodes;
+        init
+        {
+            _nodes = value;
+            if (value is not null) Points = value.Select((n, i) => new ChartPoint(i, n.Value) { Name = n.Name, Row = n.Row }).ToArray();
+        }
+    }
+
+    private readonly IReadOnlyList<ChartNode>? _nodes;
+
     /// <summary>What each bar of an Amount is read against (ADR-0909), or null.</summary>
     public SeriesTarget? Target { get; init; }
 
@@ -320,7 +336,7 @@ public sealed record ChartSeries
     public AppearanceKeys EffectiveKeys => Keys ?? new AppearanceKeys(Id);
 
     /// <summary>Whether its axis reaches zero, defaults applied.</summary>
-    public bool ReachesZero => Kind is SeriesKind.AmountPerPeriod or SeriesKind.Amount || (Kind is SeriesKind.Observation or SeriesKind.PriceRange or SeriesKind.Distribution or SeriesKind.Span or SeriesKind.Profile or SeriesKind.Part or SeriesKind.Flow ? FromZero == true : FromZero != false);
+    public bool ReachesZero => Kind is SeriesKind.AmountPerPeriod or SeriesKind.Amount || (Kind is SeriesKind.Observation or SeriesKind.PriceRange or SeriesKind.Distribution or SeriesKind.Span or SeriesKind.Profile or SeriesKind.Part or SeriesKind.Flow or SeriesKind.Node ? FromZero == true : FromZero != false);
 
     /// <summary>A series of points.</summary>
     public static ChartSeries Of(string id, string name, SeriesKind kind, IEnumerable<ChartPoint> points) =>
@@ -352,6 +368,10 @@ public sealed record ChartSeries
 
     /// <summary>How much of something got as far as each stage it goes through (ADR-0952): a point at each name of the axis, whose bar is as wide as its value.</summary>
     public static ChartSeries Through(string id, string name, IEnumerable<ChartPoint> points) => Of(id, name, SeriesKind.Stage, points);
+
+    /// <summary>Things by their names, which the chart's <see cref="ChartDefinition.Nodes"/> joins (ADR-0954): boxes in a tree, or dots in a network, placed by the chart.</summary>
+    public static ChartSeries Joined(string id, string name, IEnumerable<ChartNode> nodes) =>
+        new() { Id = id, Name = name, Kind = SeriesKind.Node, Nodes = nodes.ToArray() };
 
     /// <summary>A series sampled from the Consumer's function over a range.</summary>
     public static ChartSeries Sampled(string id, string name, SeriesKind kind, double from, double to, Func<double, ChartValue?> valueAt) =>

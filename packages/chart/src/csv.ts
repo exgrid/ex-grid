@@ -10,10 +10,11 @@ import { writeEvent } from './event-marks';
 import { forecastAt, standForecastAt } from './forecast';
 import { roundTrip } from './invariant-text';
 import type { ChartMetrics, ChartView } from './metrics';
-import type { ChartAxis, ChartPart, ChartPoint, ChartSeries, ChartValue, DistributionBox, EventMark, PriceBar, ProfileColumn, SeriesInterval } from './model';
+import type { ChartAxis, ChartPart, ChartPoint, ChartSeries, ChartValue, DistributionBox, EventMark, NodeDrawing, PriceBar, ProfileColumn, SeriesInterval } from './model';
 import { defined, elementAt, unreachable } from './must';
 import { firstBy } from './numbers';
 import { flowsOf } from './flows';
+import { graphOfNodes, hasDetail, hasValues, treeOf, valueOf } from './nodes';
 import { partsOf } from './parts';
 import { profileName } from './point-labels';
 import { hasOpen } from './price-ranges';
@@ -62,6 +63,9 @@ export function chartCsvLong(definition: ChartDefinition, metrics: ChartMetrics,
     }
     if (definition.flows !== undefined) {
         return bom + longFlows(definition, metrics, view).map(row).join('');
+    }
+    if (definition.nodes !== undefined) {
+        return bom + longNodes(definition, definition.nodes, metrics, view).map(row).join('');
     }
     let csv = bom + row(named ? ['Series', 'Point', axisTitle(axis), 'Value', 'Kind', 'Method'] : ['Series', axisTitle(axis), 'Value', 'Kind', 'Method']);
     for (const [s, points] of shown(definition, metrics, view)) {
@@ -132,6 +136,9 @@ export function chartTable(definition: ChartDefinition, metrics: ChartMetrics, v
     }
     if (definition.flows !== undefined) {
         return flowsTable(definition, metrics, view);
+    }
+    if (definition.nodes !== undefined) {
+        return nodesTable(definition, definition.nodes, metrics, view);
     }
     const all = shown(definition, metrics, view);
     const events = shownEvents(definition, metrics, view);
@@ -239,8 +246,8 @@ function longParts(definition: ChartDefinition, metrics: ChartMetrics, view: Cha
     }))];
 }
 
-const visibleParts = ({ axis, series, flows }: ChartDefinition, metrics: ChartMetrics, view: ChartView): readonly ChartSeries[] =>
-    frameOf(new ChartDefinition({ axis, series, ...(flows === undefined ? {} : { flows }) }), metrics, view).visible;
+const visibleParts = ({ axis, series, flows, nodes }: ChartDefinition, metrics: ChartMetrics, view: ChartView): readonly ChartSeries[] =>
+    frameOf(new ChartDefinition({ axis, series, ...(flows === undefined ? {} : { flows }), ...(nodes === undefined ? {} : { nodes }) }), metrics, view).visible;
 
 // A flow a row, with the names it runs between, its series and its value (ADR-0951).
 const flowRows = (definition: ChartDefinition, metrics: ChartMetrics, view: ChartView): readonly string[][] =>
@@ -253,6 +260,58 @@ const flowsTable = (definition: ChartDefinition, metrics: ChartMetrics, view: Ch
 function longFlows(definition: ChartDefinition, metrics: ChartMetrics, view: ChartView): string[][] {
     const { title } = defined(definition.flows, 'what the Flows are');
     return [['From', 'To', 'Series', 'Quantity', 'Value', 'Kind'], ...flowRows(definition, metrics, view).map(([from = '', to = '', name = '', value = '']) => [from, to, name, title, value, 'flow'])];
+}
+
+// A Node a row: its name, or its name and its Row Key where another has that name; in a tree who is above it, and what the Edge from there says; its second line, its
+// series and its value. In a network the Edges between them follow, each from a name to another with what it says as its second line (ADR-0954).
+interface NodeRow { readonly name: string; readonly to: string; readonly edge: string; readonly detail: string; readonly series: string; readonly value: string; readonly isEdge: boolean }
+
+function nodeRows(definition: ChartDefinition, drawing: Required<NodeDrawing>, metrics: ChartMetrics, view: ChartView): readonly NodeRow[] {
+    // The series by their identities: `frameOf` answers for a definition made anew.
+    const shownIds = new Set(visibleParts(definition, metrics, view).map(s => s.id));
+    const graph = graphOfNodes(definition.series, drawing);
+    const { nodes, edges } = graph;
+    const names = new Map<string, number>();
+    nodes.forEach(({ node: { name } }) => { const count = names.get(name); names.set(name, count === undefined ? 1 : count + 1); });
+    const called = (i: number): string => {
+        const { node: { name, row } } = elementAt(nodes, i);
+        return names.get(name) === 1 || row === undefined || row === null ? name : `${name} (${writeObject(row)})`;
+    };
+    const isShown = (i: number): boolean => shownIds.has(elementAt(nodes, i).series.id);
+    const above = drawing.as === 'tree' ? treeOf(graph).above : [];
+    return [
+        ...nodes.flatMap(({ series, node }, i): readonly NodeRow[] => {
+            const edge = above[i];
+            const own = edge === undefined || edge === null ? null : elementAt(edges, edge);
+            return !isShown(i) ? [] : [{
+                name: called(i), to: own === null ? '' : called(own.from), edge: own === null || own.text === null ? '' : own.text,
+                detail: node.detail !== undefined && hasDetail(node) ? node.detail : '', series: series.name, value: text(valueOf(node)), isEdge: false,
+            }];
+        }),
+        ...(drawing.as === 'tree' ? [] : edges.filter(e => isShown(e.from) && isShown(e.to)).map((e): NodeRow =>
+            ({ name: called(e.from), to: called(e.to), edge: '', detail: e.text === null ? '' : e.text, series: '', value: '', isEdge: true }))),
+    ];
+}
+
+const joinedTitle = ({ as, directed }: Required<NodeDrawing>): string => (as === 'tree' ? 'Under' : directed ? 'To' : 'Joined to');
+
+// A column nothing is in is left out.
+function nodesTable(definition: ChartDefinition, drawing: Required<NodeDrawing>, metrics: ChartMetrics, view: ChartView): ChartTable {
+    const rows = nodeRows(definition, drawing, metrics, view);
+    const isIn = (value: (row: NodeRow) => string): boolean => rows.some(row => value(row) !== '');
+    const columns: readonly (readonly [header: string, value: (row: NodeRow) => string])[] = [
+        ['Name', r => r.name], [joinedTitle(drawing), r => r.to], ...(isIn(r => r.edge) ? [['Edge', (r: NodeRow) => r.edge] as const] : []),
+        ...(isIn(r => r.detail) ? [['Detail', (r: NodeRow) => r.detail] as const] : []), ['Series', r => r.series],
+        ...(hasValues(definition.series) ? [[drawing.title, (r: NodeRow) => r.value] as const] : []),
+    ];
+    return frozenTable(columns.map(([header]) => header), rows.map(r => columns.map(([, value]) => value(r))));
+}
+
+// The same with what each row is, and what its value is beside it: an empty Value beside a Quantity is a missing one.
+function longNodes(definition: ChartDefinition, drawing: Required<NodeDrawing>, metrics: ChartMetrics, view: ChartView): string[][] {
+    const quantity = hasValues(definition.series) ? drawing.title : '';
+    return [['Name', joinedTitle(drawing), 'Edge', 'Detail', 'Series', 'Quantity', 'Value', 'Kind'],
+        ...nodeRows(definition, drawing, metrics, view).map(r => [r.name, r.to, r.edge, r.detail, r.series, r.isEdge ? '' : quantity, r.value, r.isEdge ? 'edge' : 'node'])];
 }
 
 /** The horizontal axis' title in the files and the summary: its own, or what its positions are. */

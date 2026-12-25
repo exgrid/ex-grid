@@ -366,9 +366,27 @@
 .ex-chart-stage-labels { fill: var(--_ex-chart-text); font-variant-numeric: tabular-nums; }
 .ex-chart-stage-share { font-size: 0.92em; }
 
+/* Nodes that Edges join (ADR-0954): a pale box with a strong rim, so that its text reads as the page's does, or a dot; a ring is one without a value. The Edges are
+   grey and under them: they are of no series. */
+.ex-chart-node-edge { fill: none; stroke: var(--_ex-chart-muted); stroke-width: 1; stroke-linecap: square; }
+.ex-chart-node-arrow { fill: var(--_ex-chart-muted); }
+.ex-chart-node-arrow-over { fill: var(--_ex-chart-text); }
+.ex-chart-node-box { fill: color-mix(in srgb, currentColor 14%, var(--_ex-chart-background)); stroke: currentColor; stroke-width: 1; }
+/* A rim of the page's own colour, so that dots that overlap are told apart. */
+.ex-chart-node-dot { fill: currentColor; stroke: var(--_ex-chart-background); stroke-width: 0.75; }
+.ex-chart-node-ring { fill: var(--_ex-chart-background); stroke: currentColor; stroke-width: 1.5; }
+.ex-chart-line-1 .ex-chart-node-box { stroke-dasharray: var(--_ex-chart-dash-1); }
+.ex-chart-line-2 .ex-chart-node-box { stroke-dasharray: var(--_ex-chart-dash-2); }
+.ex-chart-line-3 .ex-chart-node-box { stroke-dasharray: var(--_ex-chart-dash-3); }
+.ex-chart-node-labels { fill: var(--_ex-chart-text); }
+.ex-chart-node-name { font-weight: 600; }
+.ex-chart-node-value { font-variant-numeric: tabular-nums; }
+/* On a halo of the page's own colour: a line may run under a name that stands beside its dot. */
+.ex-chart-node-beside { stroke: color-mix(in srgb, var(--_ex-chart-background) 86%, transparent); stroke-width: 3; stroke-linejoin: round; paint-order: stroke; }
+
 /* What is not chosen recedes while any point is (ADR-0935), and the chosen are drawn again over it. Where colour is the value (a heat map's cells, marks
    coloured from a column) nothing is paled, a paler colour being another value, and the chosen are outlined. */
-.ex-chart-has-selection > :is(.ex-chart-series:not(.ex-chart-by-colour), .ex-chart-areas, .ex-chart-joins, .ex-chart-targets, .ex-chart-total) { opacity: 0.3; }
+.ex-chart-has-selection > :is(.ex-chart-series:not(.ex-chart-by-colour), .ex-chart-areas, .ex-chart-joins, .ex-chart-targets, .ex-chart-total, .ex-chart-node-edges) { opacity: 0.3; }
 /* Rows not chosen are grey where their colour is a value: the colour of the chosen is what is read, and the others are only where they are (ADR-0949). */
 .ex-chart-of-rows.ex-chart-has-selection > .ex-chart-by-colour path { stroke: color-mix(in srgb, var(--_ex-chart-muted) 24%, var(--_ex-chart-background)); }
 .ex-chart-of-rows.ex-chart-has-selection > .ex-chart-by-colour .ex-chart-markers:not(.ex-chart-markers-open) { fill: color-mix(in srgb, var(--_ex-chart-muted) 24%, var(--_ex-chart-background)); }

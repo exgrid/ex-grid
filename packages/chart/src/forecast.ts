@@ -74,7 +74,7 @@ export function forecastRefusal(s: ChartSeries, write: (x: number) => string): s
     if (s.forecasts.length === 0) {
         return undefined;
     }
-    if (s.kind === 'observation' || s.kind === 'priceRange' || s.kind === 'distribution' || s.kind === 'span' || s.kind === 'profile' || s.kind === 'part' || s.kind === 'flow' || s.kind === 'stage') {
+    if (s.kind === 'observation' || s.kind === 'priceRange' || s.kind === 'distribution' || s.kind === 'span' || s.kind === 'profile' || s.kind === 'part' || s.kind === 'flow' || s.kind === 'stage' || s.kind === 'node') {
         return `'${s.name}' has a Forecast Part, which belongs to a series with one value at a position: a Level, a rate over an interval, an amount per period, an Amount or a Change.`;
     }
     if (s.interpolated || s.sampler !== undefined) {

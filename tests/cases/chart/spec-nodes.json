@@ -1,0 +1,2577 @@
+{
+  "about": "A Chart Spec of names that edges join (ADR-0954): the three ways a table says what joins them, a tree or a network, what the AI is told of either, and what such a chart refuses.",
+  "kind": "chart",
+  "tables": {
+    "staff": {
+      "id": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "name": [
+        "Mori",
+        "Sato",
+        "Clark",
+        "Sato"
+      ],
+      "role": [
+        "Head of trading",
+        "Rates",
+        "Credit",
+        "JGB"
+      ],
+      "boss": [
+        null,
+        1,
+        1,
+        2
+      ],
+      "office": [
+        "Tokyo",
+        "Tokyo",
+        "London",
+        "Tokyo"
+      ],
+      "cost": [
+        30,
+        20,
+        null,
+        10
+      ]
+    },
+    "people": {
+      "name": [
+        "Mori",
+        "Sato",
+        "Clark",
+        "Ito"
+      ],
+      "boss": [
+        "",
+        "Mori",
+        "Mori",
+        "Sato"
+      ]
+    },
+    "deals": {
+      "seller": [
+        "Akari",
+        "Cobalt",
+        "Akari",
+        "Delmar",
+        null,
+        "Akari"
+      ],
+      "buyer": [
+        "Cobalt",
+        "Akari",
+        "Delmar",
+        "Eastgate",
+        "Fenwick",
+        "Cobalt"
+      ],
+      "product": [
+        "Repo",
+        "Swap",
+        "Repo",
+        "FX",
+        "",
+        "Repo"
+      ]
+    },
+    "owners": {
+      "parent": [
+        "Kita",
+        "Kita",
+        "Leasing"
+      ],
+      "child": [
+        "Bank",
+        "Leasing",
+        "Card"
+      ],
+      "share": [
+        "100%",
+        "60%",
+        "51%"
+      ]
+    },
+    "firms": {
+      "firm": [
+        "Akari",
+        "Cobalt",
+        "Delmar",
+        "Eastgate",
+        "Fenwick"
+      ],
+      "size": [
+        10,
+        20,
+        5,
+        4,
+        1
+      ]
+    },
+    "self": {
+      "a": [
+        "x"
+      ],
+      "b": [
+        "x"
+      ]
+    },
+    "none": {
+      "a": [
+        "x",
+        null
+      ],
+      "b": [
+        "y",
+        null
+      ]
+    },
+    "two": {
+      "a": [
+        "m",
+        "n"
+      ],
+      "b": [
+        "p",
+        "p"
+      ]
+    },
+    "blank": {
+      "a": [
+        "Akari"
+      ],
+      "b": [
+        null
+      ]
+    },
+    "loop": {
+      "name": [
+        "A",
+        "B"
+      ],
+      "boss": [
+        "B",
+        "A"
+      ]
+    },
+    "own": {
+      "name": [
+        "A"
+      ],
+      "boss": [
+        "A"
+      ]
+    },
+    "unnamed": {
+      "name": [
+        "A",
+        ""
+      ],
+      "boss": [
+        null,
+        "A"
+      ]
+    },
+    "twins": {
+      "id": [
+        7,
+        7
+      ],
+      "name": [
+        "A",
+        "B"
+      ],
+      "boss": [
+        null,
+        null
+      ]
+    },
+    "deals2": {
+      "seller": [
+        "Akari",
+        "Delmar"
+      ],
+      "buyer": [
+        "Cobalt",
+        "Eastgate"
+      ],
+      "product": [
+        "Repo",
+        "FX"
+      ]
+    },
+    "many": {
+      "name": [
+        "Person 0",
+        "Person 1",
+        "Person 2",
+        "Person 3",
+        "Person 4",
+        "Person 5",
+        "Person 6",
+        "Person 7",
+        "Person 8",
+        "Person 9",
+        "Person 10",
+        "Person 11",
+        "Person 12",
+        "Person 13",
+        "Person 14",
+        "Person 15",
+        "Person 16",
+        "Person 17",
+        "Person 18",
+        "Person 19",
+        "Person 20",
+        "Person 21",
+        "Person 22",
+        "Person 23",
+        "Person 24",
+        "Person 25",
+        "Person 26",
+        "Person 27",
+        "Person 28",
+        "Person 29",
+        "Person 30",
+        "Person 31",
+        "Person 32",
+        "Person 33",
+        "Person 34",
+        "Person 35",
+        "Person 36",
+        "Person 37",
+        "Person 38",
+        "Person 39",
+        "Person 40",
+        "Person 41",
+        "Person 42",
+        "Person 43",
+        "Person 44",
+        "Person 45",
+        "Person 46",
+        "Person 47",
+        "Person 48",
+        "Person 49",
+        "Person 50",
+        "Person 51",
+        "Person 52",
+        "Person 53",
+        "Person 54",
+        "Person 55",
+        "Person 56",
+        "Person 57",
+        "Person 58",
+        "Person 59",
+        "Person 60",
+        "Person 61",
+        "Person 62",
+        "Person 63",
+        "Person 64",
+        "Person 65",
+        "Person 66",
+        "Person 67",
+        "Person 68",
+        "Person 69",
+        "Person 70",
+        "Person 71",
+        "Person 72",
+        "Person 73",
+        "Person 74",
+        "Person 75",
+        "Person 76",
+        "Person 77",
+        "Person 78",
+        "Person 79",
+        "Person 80",
+        "Person 81",
+        "Person 82",
+        "Person 83",
+        "Person 84",
+        "Person 85",
+        "Person 86",
+        "Person 87",
+        "Person 88",
+        "Person 89",
+        "Person 90",
+        "Person 91",
+        "Person 92",
+        "Person 93",
+        "Person 94",
+        "Person 95",
+        "Person 96",
+        "Person 97",
+        "Person 98",
+        "Person 99",
+        "Person 100",
+        "Person 101",
+        "Person 102",
+        "Person 103",
+        "Person 104",
+        "Person 105",
+        "Person 106",
+        "Person 107",
+        "Person 108",
+        "Person 109",
+        "Person 110",
+        "Person 111",
+        "Person 112",
+        "Person 113",
+        "Person 114",
+        "Person 115",
+        "Person 116",
+        "Person 117",
+        "Person 118",
+        "Person 119",
+        "Person 120",
+        "Person 121",
+        "Person 122",
+        "Person 123",
+        "Person 124",
+        "Person 125",
+        "Person 126",
+        "Person 127",
+        "Person 128",
+        "Person 129",
+        "Person 130",
+        "Person 131",
+        "Person 132",
+        "Person 133",
+        "Person 134",
+        "Person 135",
+        "Person 136",
+        "Person 137",
+        "Person 138",
+        "Person 139",
+        "Person 140",
+        "Person 141",
+        "Person 142",
+        "Person 143",
+        "Person 144",
+        "Person 145",
+        "Person 146",
+        "Person 147",
+        "Person 148",
+        "Person 149",
+        "Person 150",
+        "Person 151",
+        "Person 152",
+        "Person 153",
+        "Person 154",
+        "Person 155",
+        "Person 156",
+        "Person 157",
+        "Person 158",
+        "Person 159",
+        "Person 160",
+        "Person 161",
+        "Person 162",
+        "Person 163",
+        "Person 164",
+        "Person 165",
+        "Person 166",
+        "Person 167",
+        "Person 168",
+        "Person 169",
+        "Person 170",
+        "Person 171",
+        "Person 172",
+        "Person 173",
+        "Person 174",
+        "Person 175",
+        "Person 176",
+        "Person 177",
+        "Person 178",
+        "Person 179",
+        "Person 180",
+        "Person 181",
+        "Person 182",
+        "Person 183",
+        "Person 184",
+        "Person 185",
+        "Person 186",
+        "Person 187",
+        "Person 188",
+        "Person 189",
+        "Person 190",
+        "Person 191",
+        "Person 192",
+        "Person 193",
+        "Person 194",
+        "Person 195",
+        "Person 196",
+        "Person 197",
+        "Person 198",
+        "Person 199",
+        "Person 200",
+        "Person 201",
+        "Person 202",
+        "Person 203",
+        "Person 204",
+        "Person 205",
+        "Person 206",
+        "Person 207",
+        "Person 208",
+        "Person 209",
+        "Person 210",
+        "Person 211",
+        "Person 212",
+        "Person 213",
+        "Person 214",
+        "Person 215",
+        "Person 216",
+        "Person 217",
+        "Person 218",
+        "Person 219",
+        "Person 220",
+        "Person 221",
+        "Person 222",
+        "Person 223",
+        "Person 224",
+        "Person 225",
+        "Person 226",
+        "Person 227",
+        "Person 228",
+        "Person 229",
+        "Person 230",
+        "Person 231",
+        "Person 232",
+        "Person 233",
+        "Person 234",
+        "Person 235",
+        "Person 236",
+        "Person 237",
+        "Person 238",
+        "Person 239",
+        "Person 240",
+        "Person 241",
+        "Person 242",
+        "Person 243",
+        "Person 244",
+        "Person 245",
+        "Person 246",
+        "Person 247",
+        "Person 248",
+        "Person 249",
+        "Person 250",
+        "Person 251",
+        "Person 252",
+        "Person 253",
+        "Person 254",
+        "Person 255",
+        "Person 256",
+        "Person 257",
+        "Person 258",
+        "Person 259",
+        "Person 260",
+        "Person 261",
+        "Person 262",
+        "Person 263",
+        "Person 264",
+        "Person 265",
+        "Person 266",
+        "Person 267",
+        "Person 268",
+        "Person 269",
+        "Person 270",
+        "Person 271",
+        "Person 272",
+        "Person 273",
+        "Person 274",
+        "Person 275",
+        "Person 276",
+        "Person 277",
+        "Person 278",
+        "Person 279",
+        "Person 280",
+        "Person 281",
+        "Person 282",
+        "Person 283",
+        "Person 284",
+        "Person 285",
+        "Person 286",
+        "Person 287",
+        "Person 288",
+        "Person 289",
+        "Person 290",
+        "Person 291",
+        "Person 292",
+        "Person 293",
+        "Person 294",
+        "Person 295",
+        "Person 296",
+        "Person 297",
+        "Person 298",
+        "Person 299",
+        "Person 300",
+        "Person 301",
+        "Person 302",
+        "Person 303",
+        "Person 304",
+        "Person 305",
+        "Person 306",
+        "Person 307",
+        "Person 308",
+        "Person 309",
+        "Person 310",
+        "Person 311",
+        "Person 312",
+        "Person 313",
+        "Person 314",
+        "Person 315",
+        "Person 316",
+        "Person 317",
+        "Person 318",
+        "Person 319",
+        "Person 320",
+        "Person 321",
+        "Person 322",
+        "Person 323",
+        "Person 324",
+        "Person 325",
+        "Person 326",
+        "Person 327",
+        "Person 328",
+        "Person 329",
+        "Person 330",
+        "Person 331",
+        "Person 332",
+        "Person 333",
+        "Person 334",
+        "Person 335",
+        "Person 336",
+        "Person 337",
+        "Person 338",
+        "Person 339",
+        "Person 340",
+        "Person 341",
+        "Person 342",
+        "Person 343",
+        "Person 344",
+        "Person 345",
+        "Person 346",
+        "Person 347",
+        "Person 348",
+        "Person 349",
+        "Person 350",
+        "Person 351",
+        "Person 352",
+        "Person 353",
+        "Person 354",
+        "Person 355",
+        "Person 356",
+        "Person 357",
+        "Person 358",
+        "Person 359",
+        "Person 360",
+        "Person 361",
+        "Person 362",
+        "Person 363",
+        "Person 364",
+        "Person 365",
+        "Person 366",
+        "Person 367",
+        "Person 368",
+        "Person 369",
+        "Person 370",
+        "Person 371",
+        "Person 372",
+        "Person 373",
+        "Person 374",
+        "Person 375",
+        "Person 376",
+        "Person 377",
+        "Person 378",
+        "Person 379",
+        "Person 380",
+        "Person 381",
+        "Person 382",
+        "Person 383",
+        "Person 384",
+        "Person 385",
+        "Person 386",
+        "Person 387",
+        "Person 388",
+        "Person 389",
+        "Person 390",
+        "Person 391",
+        "Person 392",
+        "Person 393",
+        "Person 394",
+        "Person 395",
+        "Person 396",
+        "Person 397",
+        "Person 398",
+        "Person 399"
+      ],
+      "boss": [
+        null,
+        "Person 0",
+        "Person 0",
+        "Person 0",
+        "Person 0",
+        "Person 0",
+        "Person 0",
+        "Person 1",
+        "Person 1",
+        "Person 1",
+        "Person 1",
+        "Person 1",
+        "Person 1",
+        "Person 2",
+        "Person 2",
+        "Person 2",
+        "Person 2",
+        "Person 2",
+        "Person 2",
+        "Person 3",
+        "Person 3",
+        "Person 3",
+        "Person 3",
+        "Person 3",
+        "Person 3",
+        "Person 4",
+        "Person 4",
+        "Person 4",
+        "Person 4",
+        "Person 4",
+        "Person 4",
+        "Person 5",
+        "Person 5",
+        "Person 5",
+        "Person 5",
+        "Person 5",
+        "Person 5",
+        "Person 6",
+        "Person 6",
+        "Person 6",
+        "Person 6",
+        "Person 6",
+        "Person 6",
+        "Person 7",
+        "Person 7",
+        "Person 7",
+        "Person 7",
+        "Person 7",
+        "Person 7",
+        "Person 8",
+        "Person 8",
+        "Person 8",
+        "Person 8",
+        "Person 8",
+        "Person 8",
+        "Person 9",
+        "Person 9",
+        "Person 9",
+        "Person 9",
+        "Person 9",
+        "Person 9",
+        "Person 10",
+        "Person 10",
+        "Person 10",
+        "Person 10",
+        "Person 10",
+        "Person 10",
+        "Person 11",
+        "Person 11",
+        "Person 11",
+        "Person 11",
+        "Person 11",
+        "Person 11",
+        "Person 12",
+        "Person 12",
+        "Person 12",
+        "Person 12",
+        "Person 12",
+        "Person 12",
+        "Person 13",
+        "Person 13",
+        "Person 13",
+        "Person 13",
+        "Person 13",
+        "Person 13",
+        "Person 14",
+        "Person 14",
+        "Person 14",
+        "Person 14",
+        "Person 14",
+        "Person 14",
+        "Person 15",
+        "Person 15",
+        "Person 15",
+        "Person 15",
+        "Person 15",
+        "Person 15",
+        "Person 16",
+        "Person 16",
+        "Person 16",
+        "Person 16",
+        "Person 16",
+        "Person 16",
+        "Person 17",
+        "Person 17",
+        "Person 17",
+        "Person 17",
+        "Person 17",
+        "Person 17",
+        "Person 18",
+        "Person 18",
+        "Person 18",
+        "Person 18",
+        "Person 18",
+        "Person 18",
+        "Person 19",
+        "Person 19",
+        "Person 19",
+        "Person 19",
+        "Person 19",
+        "Person 19",
+        "Person 20",
+        "Person 20",
+        "Person 20",
+        "Person 20",
+        "Person 20",
+        "Person 20",
+        "Person 21",
+        "Person 21",
+        "Person 21",
+        "Person 21",
+        "Person 21",
+        "Person 21",
+        "Person 22",
+        "Person 22",
+        "Person 22",
+        "Person 22",
+        "Person 22",
+        "Person 22",
+        "Person 23",
+        "Person 23",
+        "Person 23",
+        "Person 23",
+        "Person 23",
+        "Person 23",
+        "Person 24",
+        "Person 24",
+        "Person 24",
+        "Person 24",
+        "Person 24",
+        "Person 24",
+        "Person 25",
+        "Person 25",
+        "Person 25",
+        "Person 25",
+        "Person 25",
+        "Person 25",
+        "Person 26",
+        "Person 26",
+        "Person 26",
+        "Person 26",
+        "Person 26",
+        "Person 26",
+        "Person 27",
+        "Person 27",
+        "Person 27",
+        "Person 27",
+        "Person 27",
+        "Person 27",
+        "Person 28",
+        "Person 28",
+        "Person 28",
+        "Person 28",
+        "Person 28",
+        "Person 28",
+        "Person 29",
+        "Person 29",
+        "Person 29",
+        "Person 29",
+        "Person 29",
+        "Person 29",
+        "Person 30",
+        "Person 30",
+        "Person 30",
+        "Person 30",
+        "Person 30",
+        "Person 30",
+        "Person 31",
+        "Person 31",
+        "Person 31",
+        "Person 31",
+        "Person 31",
+        "Person 31",
+        "Person 32",
+        "Person 32",
+        "Person 32",
+        "Person 32",
+        "Person 32",
+        "Person 32",
+        "Person 33",
+        "Person 33",
+        "Person 33",
+        "Person 33",
+        "Person 33",
+        "Person 33",
+        "Person 34",
+        "Person 34",
+        "Person 34",
+        "Person 34",
+        "Person 34",
+        "Person 34",
+        "Person 35",
+        "Person 35",
+        "Person 35",
+        "Person 35",
+        "Person 35",
+        "Person 35",
+        "Person 36",
+        "Person 36",
+        "Person 36",
+        "Person 36",
+        "Person 36",
+        "Person 36",
+        "Person 37",
+        "Person 37",
+        "Person 37",
+        "Person 37",
+        "Person 37",
+        "Person 37",
+        "Person 38",
+        "Person 38",
+        "Person 38",
+        "Person 38",
+        "Person 38",
+        "Person 38",
+        "Person 39",
+        "Person 39",
+        "Person 39",
+        "Person 39",
+        "Person 39",
+        "Person 39",
+        "Person 40",
+        "Person 40",
+        "Person 40",
+        "Person 40",
+        "Person 40",
+        "Person 40",
+        "Person 41",
+        "Person 41",
+        "Person 41",
+        "Person 41",
+        "Person 41",
+        "Person 41",
+        "Person 42",
+        "Person 42",
+        "Person 42",
+        "Person 42",
+        "Person 42",
+        "Person 42",
+        "Person 43",
+        "Person 43",
+        "Person 43",
+        "Person 43",
+        "Person 43",
+        "Person 43",
+        "Person 44",
+        "Person 44",
+        "Person 44",
+        "Person 44",
+        "Person 44",
+        "Person 44",
+        "Person 45",
+        "Person 45",
+        "Person 45",
+        "Person 45",
+        "Person 45",
+        "Person 45",
+        "Person 46",
+        "Person 46",
+        "Person 46",
+        "Person 46",
+        "Person 46",
+        "Person 46",
+        "Person 47",
+        "Person 47",
+        "Person 47",
+        "Person 47",
+        "Person 47",
+        "Person 47",
+        "Person 48",
+        "Person 48",
+        "Person 48",
+        "Person 48",
+        "Person 48",
+        "Person 48",
+        "Person 49",
+        "Person 49",
+        "Person 49",
+        "Person 49",
+        "Person 49",
+        "Person 49",
+        "Person 50",
+        "Person 50",
+        "Person 50",
+        "Person 50",
+        "Person 50",
+        "Person 50",
+        "Person 51",
+        "Person 51",
+        "Person 51",
+        "Person 51",
+        "Person 51",
+        "Person 51",
+        "Person 52",
+        "Person 52",
+        "Person 52",
+        "Person 52",
+        "Person 52",
+        "Person 52",
+        "Person 53",
+        "Person 53",
+        "Person 53",
+        "Person 53",
+        "Person 53",
+        "Person 53",
+        "Person 54",
+        "Person 54",
+        "Person 54",
+        "Person 54",
+        "Person 54",
+        "Person 54",
+        "Person 55",
+        "Person 55",
+        "Person 55",
+        "Person 55",
+        "Person 55",
+        "Person 55",
+        "Person 56",
+        "Person 56",
+        "Person 56",
+        "Person 56",
+        "Person 56",
+        "Person 56",
+        "Person 57",
+        "Person 57",
+        "Person 57",
+        "Person 57",
+        "Person 57",
+        "Person 57",
+        "Person 58",
+        "Person 58",
+        "Person 58",
+        "Person 58",
+        "Person 58",
+        "Person 58",
+        "Person 59",
+        "Person 59",
+        "Person 59",
+        "Person 59",
+        "Person 59",
+        "Person 59",
+        "Person 60",
+        "Person 60",
+        "Person 60",
+        "Person 60",
+        "Person 60",
+        "Person 60",
+        "Person 61",
+        "Person 61",
+        "Person 61",
+        "Person 61",
+        "Person 61",
+        "Person 61",
+        "Person 62",
+        "Person 62",
+        "Person 62",
+        "Person 62",
+        "Person 62",
+        "Person 62",
+        "Person 63",
+        "Person 63",
+        "Person 63",
+        "Person 63",
+        "Person 63",
+        "Person 63",
+        "Person 64",
+        "Person 64",
+        "Person 64",
+        "Person 64",
+        "Person 64",
+        "Person 64",
+        "Person 65",
+        "Person 65",
+        "Person 65",
+        "Person 65",
+        "Person 65",
+        "Person 65",
+        "Person 66",
+        "Person 66",
+        "Person 66"
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "ADR-0954: a row that names the one above it makes a tree, each value of split a series",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "staff",
+            "x": "name",
+            "detail": "role",
+            "y": "cost",
+            "key": "id",
+            "under": "boss",
+            "split": "office"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.nodes.as",
+          "is": "tree"
+        },
+        {
+          "at": "definition.nodes.title",
+          "is": "cost"
+        },
+        {
+          "at": "definition.nodes.directed",
+          "is": false
+        },
+        {
+          "at": "definition.nodes.across",
+          "is": null
+        },
+        {
+          "at": "definition.nodes.edges",
+          "is": [
+            {
+              "from": "1",
+              "to": "2"
+            },
+            {
+              "from": "1",
+              "to": "3"
+            },
+            {
+              "from": "2",
+              "to": "4"
+            }
+          ]
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            "s/Tokyo",
+            "s/London"
+          ],
+          "map": "id"
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            [
+              {
+                "name": "Mori",
+                "detail": "Head of trading",
+                "value": 30,
+                "row": "1"
+              },
+              {
+                "name": "Sato",
+                "detail": "Rates",
+                "value": 20,
+                "row": "2"
+              },
+              {
+                "name": "Sato",
+                "detail": "JGB",
+                "value": 10,
+                "row": "4"
+              }
+            ],
+            [
+              {
+                "name": "Clark",
+                "detail": "Credit",
+                "value": null,
+                "row": "3"
+              }
+            ]
+          ],
+          "map": "nodes"
+        },
+        {
+          "at": "remarks",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0954: without a key the column that says who is above names them",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "people",
+            "x": "name",
+            "under": "boss"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.nodes.as",
+          "is": "tree"
+        },
+        {
+          "at": "definition.nodes.title",
+          "is": "Staff"
+        },
+        {
+          "at": "definition.nodes.directed",
+          "is": false
+        },
+        {
+          "at": "definition.nodes.across",
+          "is": null
+        },
+        {
+          "at": "definition.nodes.edges",
+          "is": [
+            {
+              "from": "Mori",
+              "to": "Sato"
+            },
+            {
+              "from": "Mori",
+              "to": "Clark"
+            },
+            {
+              "from": "Sato",
+              "to": "Ito"
+            }
+          ]
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            "s"
+          ],
+          "map": "id"
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            [
+              {
+                "name": "Mori",
+                "value": null
+              },
+              {
+                "name": "Sato",
+                "value": null
+              },
+              {
+                "name": "Clark",
+                "value": null
+              },
+              {
+                "name": "Ito",
+                "value": null
+              }
+            ]
+          ],
+          "map": "nodes"
+        },
+        {
+          "at": "remarks",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0954: and the same rows are a network where that is asked for",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "people",
+            "x": "name",
+            "under": "boss"
+          }
+        ],
+        "nodes": "network",
+        "directed": true
+      },
+      "expect": [
+        {
+          "at": "definition.nodes.as",
+          "is": "network"
+        },
+        {
+          "at": "definition.nodes.title",
+          "is": "Staff"
+        },
+        {
+          "at": "definition.nodes.directed",
+          "is": true
+        },
+        {
+          "at": "definition.nodes.across",
+          "is": null
+        },
+        {
+          "at": "definition.nodes.edges",
+          "is": [
+            {
+              "from": "Mori",
+              "to": "Sato"
+            },
+            {
+              "from": "Mori",
+              "to": "Clark"
+            },
+            {
+              "from": "Sato",
+              "to": "Ito"
+            }
+          ]
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            "s"
+          ],
+          "map": "id"
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            [
+              {
+                "name": "Mori",
+                "value": null
+              },
+              {
+                "name": "Sato",
+                "value": null
+              },
+              {
+                "name": "Clark",
+                "value": null
+              },
+              {
+                "name": "Ito",
+                "value": null
+              }
+            ]
+          ],
+          "map": "nodes"
+        },
+        {
+          "at": "remarks",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0954: a row that is an edge makes a network of the names in it, and rows that join the same two are one edge",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "deals",
+            "from": "seller",
+            "to": "buyer",
+            "text": "product"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.nodes.as",
+          "is": "network"
+        },
+        {
+          "at": "definition.nodes.title",
+          "is": "Staff"
+        },
+        {
+          "at": "definition.nodes.directed",
+          "is": false
+        },
+        {
+          "at": "definition.nodes.across",
+          "is": null
+        },
+        {
+          "at": "definition.nodes.edges",
+          "is": [
+            {
+              "from": "Akari",
+              "to": "Cobalt",
+              "text": "Repo, Swap"
+            },
+            {
+              "from": "Akari",
+              "to": "Delmar",
+              "text": "Repo"
+            },
+            {
+              "from": "Delmar",
+              "to": "Eastgate",
+              "text": "FX"
+            }
+          ]
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            "s"
+          ],
+          "map": "id"
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            [
+              {
+                "name": "Akari",
+                "value": null
+              },
+              {
+                "name": "Cobalt",
+                "value": null
+              },
+              {
+                "name": "Delmar",
+                "value": null
+              },
+              {
+                "name": "Eastgate",
+                "value": null
+              },
+              {
+                "name": "Fenwick",
+                "value": null
+              }
+            ]
+          ],
+          "map": "nodes"
+        },
+        {
+          "at": "remarks",
+          "is": [
+            "Staff: 1 row has one name alone and joins nothing.",
+            "Staff: 5 rows are 3 edges, one for every two names that rows join."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0954: where edges have a direction, one each way is two",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "deals",
+            "from": "seller",
+            "to": "buyer",
+            "text": "product"
+          }
+        ],
+        "directed": true
+      },
+      "expect": [
+        {
+          "at": "definition.nodes.as",
+          "is": "network"
+        },
+        {
+          "at": "definition.nodes.title",
+          "is": "Staff"
+        },
+        {
+          "at": "definition.nodes.directed",
+          "is": true
+        },
+        {
+          "at": "definition.nodes.across",
+          "is": null
+        },
+        {
+          "at": "definition.nodes.edges",
+          "is": [
+            {
+              "from": "Akari",
+              "to": "Cobalt",
+              "text": "Repo"
+            },
+            {
+              "from": "Cobalt",
+              "to": "Akari",
+              "text": "Swap"
+            },
+            {
+              "from": "Akari",
+              "to": "Delmar",
+              "text": "Repo"
+            },
+            {
+              "from": "Delmar",
+              "to": "Eastgate",
+              "text": "FX"
+            }
+          ]
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            "s"
+          ],
+          "map": "id"
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            [
+              {
+                "name": "Akari",
+                "value": null
+              },
+              {
+                "name": "Cobalt",
+                "value": null
+              },
+              {
+                "name": "Delmar",
+                "value": null
+              },
+              {
+                "name": "Eastgate",
+                "value": null
+              },
+              {
+                "name": "Fenwick",
+                "value": null
+              }
+            ]
+          ],
+          "map": "nodes"
+        },
+        {
+          "at": "remarks",
+          "is": [
+            "Staff: 1 row has one name alone and joins nothing.",
+            "Staff: 5 rows are 4 edges, one for every two names that rows join."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ADR-0954: rows that are edges make a tree where that is asked for, across the page",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "owners",
+            "from": "parent",
+            "to": "child",
+            "text": "share"
+          }
+        ],
+        "nodes": "tree",
+        "across": true
+      },
+      "expect": [
+        {
+          "at": "definition.nodes.as",
+          "is": "tree"
+        },
+        {
+          "at": "definition.nodes.title",
+          "is": "Staff"
+        },
+        {
+          "at": "definition.nodes.directed",
+          "is": false
+        },
+        {
+          "at": "definition.nodes.across",
+          "is": true
+        },
+        {
+          "at": "definition.nodes.edges",
+          "is": [
+            {
+              "from": "Kita",
+              "to": "Bank",
+              "text": "100%"
+            },
+            {
+              "from": "Kita",
+              "to": "Leasing",
+              "text": "60%"
+            },
+            {
+              "from": "Leasing",
+              "to": "Card",
+              "text": "51%"
+            }
+          ]
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            "s"
+          ],
+          "map": "id"
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            [
+              {
+                "name": "Kita",
+                "value": null
+              },
+              {
+                "name": "Bank",
+                "value": null
+              },
+              {
+                "name": "Leasing",
+                "value": null
+              },
+              {
+                "name": "Card",
+                "value": null
+              }
+            ]
+          ],
+          "map": "nodes"
+        },
+        {
+          "at": "remarks",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0954: a table of names is joined by the edges of another, and a value is what a dot's area says",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "firms",
+            "x": "firm",
+            "y": "size",
+            "format": "#,##0.0",
+            "edges": {
+              "data": "deals2",
+              "from": "seller",
+              "to": "buyer",
+              "text": "product"
+            }
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.nodes.as",
+          "is": "network"
+        },
+        {
+          "at": "definition.nodes.title",
+          "is": "size"
+        },
+        {
+          "at": "definition.nodes.directed",
+          "is": false
+        },
+        {
+          "at": "definition.nodes.across",
+          "is": null
+        },
+        {
+          "at": "definition.nodes.edges",
+          "is": [
+            {
+              "from": "Akari",
+              "to": "Cobalt",
+              "text": "Repo"
+            },
+            {
+              "from": "Delmar",
+              "to": "Eastgate",
+              "text": "FX"
+            }
+          ]
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            "s"
+          ],
+          "map": "id"
+        },
+        {
+          "at": "definition.series",
+          "is": [
+            [
+              {
+                "name": "Akari",
+                "value": 10
+              },
+              {
+                "name": "Cobalt",
+                "value": 20
+              },
+              {
+                "name": "Delmar",
+                "value": 5
+              },
+              {
+                "name": "Eastgate",
+                "value": 4
+              },
+              {
+                "name": "Fenwick",
+                "value": 1
+              }
+            ]
+          ],
+          "map": "nodes"
+        },
+        {
+          "at": "remarks",
+          "is": []
+        }
+      ]
+    },
+    {
+      "name": "ADR-0954: the AI is told what a tree holds and how much of it is written",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "staff",
+            "x": "name",
+            "detail": "role",
+            "y": "cost",
+            "key": "id",
+            "under": "boss",
+            "split": "office"
+          }
+        ],
+        "title": "Desk"
+      },
+      "expect": [
+        {
+          "at": "answer.text",
+          "is": "Desk. A tree of 4 names in 3 levels. At the top: Mori. The most directly under one name: 2, under Mori. cost: maximum 30, Mori; minimum 10, Sato. Laid out at 800 by 400 pixels, where every name is written in its box. 1 name has no value."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0954: and what a network holds",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "deals",
+            "from": "seller",
+            "to": "buyer",
+            "text": "product"
+          }
+        ],
+        "title": "Dealt with"
+      },
+      "expect": [
+        {
+          "at": "answer.text",
+          "is": "Dealt with. A network of 5 names and 3 edges, in 2 pieces that nothing joins. The most joined: Akari 2, Delmar 2, Cobalt 1. Laid out at 800 by 400 pixels, where every name is written beside its dot. Staff: 1 row has one name alone and joins nothing. Staff: 5 rows are 3 edges, one for every two names that rows join. What 1 edge says has no room: point at it to read it."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0954: and where there is no room for boxes, how many names are left out",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "many",
+            "x": "name",
+            "under": "boss"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "answer.text",
+          "is": "A tree of 400 names in 5 levels. At the top: Person 0. The most directly under one name: 6, under Person 0. Laid out at 800 by 400 pixels, where 37 of 400 names are written beside their dots. 363 names have no room: point at a dot to read it."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0954: a selected name opens its row, by its key",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "staff",
+            "x": "name",
+            "detail": "role",
+            "y": "cost",
+            "key": "id",
+            "under": "boss",
+            "split": "office"
+          }
+        ]
+      },
+      "points": [
+        {
+          "seriesId": "s/London",
+          "position": 0,
+          "row": "3"
+        },
+        {
+          "seriesId": "s/Tokyo",
+          "position": 0,
+          "row": "4"
+        }
+      ],
+      "expect": [
+        {
+          "at": "rows.0",
+          "is": {
+            "data": "staff",
+            "rows": [
+              2
+            ]
+          }
+        },
+        {
+          "at": "rows.1",
+          "is": {
+            "data": "staff",
+            "rows": [
+              3
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0954: where a row is an edge a name opens all it is in",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "deals",
+            "from": "seller",
+            "to": "buyer",
+            "text": "product"
+          }
+        ]
+      },
+      "points": [
+        {
+          "seriesId": "s",
+          "position": 0
+        },
+        {
+          "seriesId": "s",
+          "position": 4
+        }
+      ],
+      "expect": [
+        {
+          "at": "rows.0",
+          "is": {
+            "data": "deals",
+            "rows": [
+              0,
+              1,
+              2,
+              5
+            ]
+          }
+        },
+        {
+          "at": "rows.1",
+          "is": {
+            "data": "deals",
+            "rows": [
+              4
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0954: another kind beside names that edges join",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "people",
+            "x": "name",
+            "under": "boss"
+          },
+          {
+            "id": "t",
+            "name": "Cost",
+            "kind": "amount",
+            "data": "firms",
+            "x": "firm",
+            "y": "size"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[1].kind",
+        "message": "series[1].kind is not \"node\": the chart places the names that edges join, and nothing else is drawn beside them."
+      }
+    },
+    {
+      "name": "ADR-0954: a second table of names",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "people",
+            "x": "name",
+            "under": "boss"
+          },
+          {
+            "id": "t",
+            "name": "More",
+            "kind": "node",
+            "data": "firms",
+            "x": "firm",
+            "under": "firm"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[1]",
+        "message": "series[1] is a second table of names, and a chart of names that edges join reads one: the column in split tells its series apart, each in a colour of its own."
+      }
+    },
+    {
+      "name": "ADR-0954: an axis of dates",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "people",
+            "x": "name",
+            "under": "boss"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.values",
+        "message": "axis.values is \"labels\" where a series is of names that edges join: they are read from its rows, and the chart places them."
+      }
+    },
+    {
+      "name": "ADR-0954: an axis said to run down",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels",
+          "down": true
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "people",
+            "x": "name",
+            "under": "boss"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.down",
+        "message": "axis.down is not said of a chart of names that edges join, which stand along no axis: whether a tree runs across the page is said in across."
+      }
+    },
+    {
+      "name": "ADR-0954: the form of flows",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "people",
+            "x": "name",
+            "under": "boss"
+          }
+        ],
+        "flows": "chord"
+      },
+      "refused": {
+        "path": "flows",
+        "message": "flows says how flows between names are drawn, and no series here is of kind \"flow\"."
+      }
+    },
+    {
+      "name": "ADR-0954: nodes, where no series is of names that edges join",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Size",
+            "kind": "amount",
+            "data": "firms",
+            "x": "firm",
+            "y": "size"
+          }
+        ],
+        "nodes": "tree"
+      },
+      "refused": {
+        "path": "nodes",
+        "message": "nodes says how names that edges join are drawn, and no series here is of kind \"node\"."
+      }
+    },
+    {
+      "name": "ADR-0954: detail on another kind",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Size",
+            "kind": "amount",
+            "data": "firms",
+            "x": "firm",
+            "y": "size",
+            "detail": "firm"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].detail",
+        "message": "series[0].detail belongs to a node, a name that edges join to others; a series of kind \"amount\" is of none."
+      }
+    },
+    {
+      "name": "ADR-0954: another shape",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "people",
+            "x": "name",
+            "under": "boss"
+          }
+        ],
+        "nodes": "ring"
+      },
+      "refused": {
+        "path": "nodes",
+        "message": "nodes \"ring\" is not known: it is one of tree, network."
+      }
+    },
+    {
+      "name": "ADR-0954: a direction said of a tree",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "people",
+            "x": "name",
+            "under": "boss"
+          }
+        ],
+        "directed": true
+      },
+      "refused": {
+        "path": "directed",
+        "message": "directed is said of a network, whose edges may have a direction: those of a tree run from the one above to the one under it."
+      }
+    },
+    {
+      "name": "ADR-0954: across said of a network",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "deals",
+            "from": "seller",
+            "to": "buyer",
+            "text": "product"
+          }
+        ],
+        "across": true
+      },
+      "refused": {
+        "path": "across",
+        "message": "across is said of a tree, which runs down the page or across it, and a network runs neither way."
+      }
+    },
+    {
+      "name": "ADR-0954: nothing that joins them",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "people",
+            "x": "name"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].under",
+        "message": "series[0].under is missing: a node says what joins it to others, the column that names the one above it in under, a table of edges in edges, or, where a row is an edge, its two names in from and to."
+      }
+    },
+    {
+      "name": "ADR-0954: two ways of joining them",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "people",
+            "x": "name",
+            "under": "boss",
+            "from": "name"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].from",
+        "message": "series[0].from is not said beside under: the names are joined by the one above each, in under, by a table of edges, in edges, or by the rows themselves, in from and to."
+      }
+    },
+    {
+      "name": "ADR-0954: a stack",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "people",
+            "x": "name",
+            "under": "boss",
+            "stack": "a"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].stack",
+        "message": "series[0].stack is not a node's, which is a name and what joins it to others: it says x, detail, y, split, key and format, with under or edges, or, where a row is an edge, from, to and text."
+      }
+    },
+    {
+      "name": "ADR-0954: a format without a value",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "people",
+            "x": "name",
+            "under": "boss",
+            "format": "0"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].format",
+        "message": "series[0].format says how the values in y are written, and the series names no y."
+      }
+    },
+    {
+      "name": "ADR-0954: two rows of one name without a key",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "staff",
+            "x": "name",
+            "under": "boss"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].x",
+        "message": "series[0].x: rows 2 and 4 of \"staff\" are both called \"Sato\", so an edge could not say which it joins: name the column that tells them apart in key."
+      }
+    },
+    {
+      "name": "ADR-0954: two rows of one key",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "twins",
+            "x": "name",
+            "key": "id",
+            "under": "boss"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].key",
+        "message": "series[0].key: rows 1 and 2 of \"twins\" both have \"7\", so an edge could not say which it joins."
+      }
+    },
+    {
+      "name": "ADR-0954: a row without a name",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "unnamed",
+            "x": "name",
+            "under": "boss"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].x",
+        "message": "series[0].x: row 2 of \"unnamed\" has no name, and nothing else says what it is."
+      }
+    },
+    {
+      "name": "ADR-0954: one above that is in no row",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "staff",
+            "x": "role",
+            "under": "name"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].under",
+        "message": "series[0].under: row 1 of \"staff\" says \"Mori\", and no row of \"staff\" has that in \"role\"."
+      }
+    },
+    {
+      "name": "ADR-0954: a row under itself",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "own",
+            "x": "name",
+            "under": "boss"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].under",
+        "message": "series[0].under: row 1 of \"own\" is under itself; one at the top has none above it, and its cell is blank."
+      }
+    },
+    {
+      "name": "ADR-0954: rows that run in a loop",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "loop",
+            "x": "name",
+            "under": "boss"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0]",
+        "message": "series[0]: The Edges run in a loop, 'A' → 'B' → 'A', and nobody in it is at the top: a network draws such Edges."
+      }
+    },
+    {
+      "name": "ADR-0954: edges that are no object",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "firms",
+            "x": "firm",
+            "edges": "deals"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].edges",
+        "message": "series[0].edges is a JSON object, such as {\"data\": \"deals\", \"from\": \"seller\", \"to\": \"buyer\"}."
+      }
+    },
+    {
+      "name": "ADR-0954: a text beside edges",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "firms",
+            "x": "firm",
+            "edges": {
+              "data": "deals2",
+              "from": "seller",
+              "to": "buyer"
+            },
+            "text": "firm"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].text",
+        "message": "series[0].text is what the edges of its own rows say; what those in edges say is a column of their table, named in edges.text."
+      }
+    },
+    {
+      "name": "ADR-0954: an edge to a name that is in no row",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "firms",
+            "x": "firm",
+            "edges": {
+              "data": "owners",
+              "from": "parent",
+              "to": "child"
+            }
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].edges.from",
+        "message": "series[0].edges.from: row 1 of \"owners\" says \"Kita\", and no row of \"firms\" has that in \"firm\"."
+      }
+    },
+    {
+      "name": "ADR-0954: an edge with one name, where the names are a table of their own",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "firms",
+            "x": "firm",
+            "edges": {
+              "data": "blank",
+              "from": "a",
+              "to": "b"
+            }
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].edges.to",
+        "message": "series[0].edges.to: row 1 of \"blank\" is blank, and an edge joins two names."
+      }
+    },
+    {
+      "name": "ADR-0954: a quantity, where a row is an edge",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "deals",
+            "from": "seller",
+            "to": "buyer",
+            "text": "product",
+            "y": "product"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].y",
+        "message": "series[0].y is not said beside from and to: a row is then an edge, and the names in it are the nodes; a quantity that runs from one name to another is a series of kind \"flow\"."
+      }
+    },
+    {
+      "name": "ADR-0954: a row that joins a name to itself",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "self",
+            "from": "a",
+            "to": "b"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].to",
+        "message": "series[0].to: row 1 of \"self\" joins \"x\" to itself."
+      }
+    },
+    {
+      "name": "ADR-0954: a row that names nobody",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "none",
+            "from": "a",
+            "to": "b"
+          }
+        ]
+      },
+      "refused": {
+        "path": "series[0].from",
+        "message": "series[0].from: row 2 of \"none\" names nobody, neither here nor in \"b\"."
+      }
+    },
+    {
+      "name": "ADR-0954: a name under two, where a tree is asked for",
+      "spec": {
+        "version": 1,
+        "axis": {
+          "values": "labels"
+        },
+        "series": [
+          {
+            "id": "s",
+            "name": "Staff",
+            "kind": "node",
+            "data": "two",
+            "from": "a",
+            "to": "b"
+          }
+        ],
+        "nodes": "tree"
+      },
+      "refused": {
+        "path": "series[0]",
+        "message": "series[0]: 'p' is under 'm' and under 'n': in a tree one at the most is above each, and a network draws both."
+      }
+    }
+  ]
+}

@@ -18,6 +18,8 @@ import { boxesIn } from './price-boxes';
 import { candlesOf, hasOpen, percentChange, periodStart, wholeBar } from './price-ranges';
 import { middleOfFlow } from './flow-layout';
 import { reachedIn } from './stages';
+import { countOfNodes, middleOfNode } from './node-layout';
+import { allUnder, edgeName, graphOfNodes, hasValues, joinedTo, nodeCalled, treeOf, valueOf, type NodeGraph } from './nodes';
 import { nodeName, untitled, wayOf, type FlowSide } from './flows';
 import { middleOfPart, type PlacedPart } from './part-layout';
 import { partShare, writePath, writeWhole } from './parts';
@@ -401,6 +403,56 @@ export function readingOfStage({ axis, series }: ChartDefinition, scene: ChartSc
         // The second stage's stage before is the first, and is said once.
         columns: Object.freeze([...(own.stage === 0 ? [] : [share(own.stage - 1, own.ofBefore)]), ...(own.stage < 2 ? [] : [share(0, own.ofFirst)])]),
     });
+}
+
+/** How many names a reading says of those an Edge joins a Node to. */
+const mostJoined = 3;
+
+/**
+ * What the tooltip says over a Node, or over an Edge of a network by its place after all of them (ADR-0954): of a Node its name, its second line, its value and what it is
+ * joined to, those of a hidden series among them; of an Edge the two names and what it says.
+ */
+export function readingOfNode({ series, nodes: drawing }: ChartDefinition, scene: ChartScene, index: number): ChartReading {
+    const { nodes: placed } = scene;
+    const count = placed === null ? 0 : countOfNodes(placed);
+    if (placed === null || drawing === undefined || index < 0 || index >= count) {
+        throw new RangeError(`The scene has no Node and no Edge ${String(index)}; it has ${String(count)} of both.`);
+    }
+    const graph = graphOfNodes(series, drawing);
+    const own = placed.nodes[index];
+    if (own === undefined) {
+        const { from, to, text } = elementAt(placed.edges, index - placed.nodes.length);
+        const ends = { from: elementAt(placed.nodes, from).node, to: elementAt(placed.nodes, to).node };
+        return Object.freeze({ ...reading(edgeName(graph, ends, placed.directed), [], 0), columns: Object.freeze(text === null ? [] : [columnOf('Edge', text)]) });
+    }
+    const { series: s, node } = elementAt(graph.nodes, own.node);
+    const value = valueOf(node);
+    const title = value === null ? (hasValues(series) ? 'no value' : null) : placed.title === untitled || placed.title === s.name ? null : placed.title;
+    return Object.freeze({
+        ...reading(nodeCalled(node), [readingLine(s, s.name, lookOf(scene, 0, s.id), value !== null ? writeValue(s, value) : hasValues(series) ? null : '', title, middleOfNode(placed, index).y)], 0),
+        columns: Object.freeze(placed.as === 'tree' ? columnsOfTree(graph, own.node) : columnsOfNetwork(graph, own.node, placed.directed)),
+    });
+}
+
+const columnOf = (name: string, value: string): ReadingColumn => Object.freeze({ name, value, read: false });
+
+function columnsOfTree(graph: NodeGraph, node: number): readonly ReadingColumn[] {
+    const tree = treeOf(graph);
+    const above = elementAt(tree.above, node);
+    const edge = above === null ? null : elementAt(graph.edges, above);
+    const [directly, all] = [elementAt(tree.under, node).length, elementAt(allUnder(tree), node)];
+    return [
+        ...(edge === null ? [] : [columnOf('Under', `${elementAt(graph.nodes, edge.from).node.name}${edge.text === null ? '' : ` (${edge.text})`}`)]),
+        ...(directly === 0 ? [] : [columnOf('Directly under it', grouped(directly))]), ...(all === directly ? [] : [columnOf('Under it in all', grouped(all))]),
+    ];
+}
+
+function columnsOfNetwork(graph: NodeGraph, node: number, directed: boolean): readonly ReadingColumn[] {
+    const named = (what: string, others: readonly number[]): readonly ReadingColumn[] => (others.length === 0 ? []
+        : [columnOf(`${what} (${grouped(others.length)})`, `${others.slice(0, mostJoined).map(i => elementAt(graph.nodes, i).node.name).join(', ')}${others.length > mostJoined ? ` and ${grouped(others.length - mostJoined)} more` : ''}`)]);
+    return directed
+        ? [...named('Goes to', graph.edges.flatMap(e => (e.from === node ? [e.to] : []))), ...named('Comes from', graph.edges.flatMap(e => (e.to === node ? [e.from] : [])))]
+        : named('Joined to', elementAt(joinedTo(graph), node));
 }
 
 /**

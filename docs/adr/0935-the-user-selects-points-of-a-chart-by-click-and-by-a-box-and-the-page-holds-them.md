@@ -88,3 +88,5 @@ range to narrow, and a plain drag narrows what is chosen: it chooses where nothi
 *Note of 2026-12-25, [ADR-0951](./0951-a-flow-runs-from-one-node-to-another-as-wide-as-its-value.md):* a Selected Point of a Flow names its series, its Row Key and, as its position, its place in the series, and a click on a name of a chart of Flows selects every flow that meets it.
 
 *Note of 2026-12-25, [ADR-0952](./0952-a-stage-is-what-got-that-far-a-bar-as-wide-as-its-value-with-its-share-of-the-one-before.md):* a Selected Point of a Stage is an Amount's: its series, its Row Key and the name of its position. A click on the pale shape between two bars selects the later of the two.
+
+*Note of 2026-12-25, [ADR-0954](./0954-a-node-is-a-name-that-edges-join-to-others-and-the-chart-places-it-in-a-tree-or-a-network.md):* a Selected Point of a Node names its series, its Row Key and, as its position, its place in the series, and a click on an Edge of a network selects the two Nodes it joins.

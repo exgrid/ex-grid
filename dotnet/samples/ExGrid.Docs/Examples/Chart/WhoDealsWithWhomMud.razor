@@ -1,0 +1,25 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+@using ExChart.MudBlazor
+
+<MudStack Row="true" Spacing="4" Wrap="Wrap.Wrap" Class="mb-2">
+    <MudSwitch T="bool" Value="_directed" ValueChanged="Show" Color="Color.Primary" Label="An arrow from the seller to the buyer" />
+</MudStack>
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <ExChart Definition="_definition" Title="Who has sold swaps to whom" Width="900" Height="520"
+             Selected="_selected" OnSelectionChanged="s => _selected = s" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+<p class="docs-muted">@SwapMarket.Say(_selected)</p>
+
+@code {
+    private bool _directed;
+    private ChartDefinition _definition = SwapMarket.Chart(directed: false);
+    private ChartSelection _selected = ChartSelection.None;
+
+    private void Show(bool directed)
+    {
+        _directed = directed;
+        _definition = SwapMarket.Chart(directed);
+    }
+}

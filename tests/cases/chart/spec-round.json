@@ -349,7 +349,7 @@
       },
       "refused": {
         "path": "series[0].kind",
-        "message": "series[0].kind \"slice\" is not a Series Kind: it is one of level, rateOverInterval, amountPerPeriod, amount, change, observation, priceRange, distribution, span, profile, part, flow, stage."
+        "message": "series[0].kind \"slice\" is not a Series Kind: it is one of level, rateOverInterval, amountPerPeriod, amount, change, observation, priceRange, distribution, span, profile, part, flow, stage, node."
       }
     },
     {

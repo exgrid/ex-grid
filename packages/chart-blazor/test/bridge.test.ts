@@ -26,7 +26,7 @@ function series(overrides: Partial<WireSeries> = {}): WireSeries {
     return {
         id: 'bonds', name: 'Bonds', kind: 'observation', step: 'following', held: null, axis: 'left', panel: '', stack: null, share: false, mirrored: false, formatCode: null, formatScript: null, keys: null, fromZero: null, interpolated: false,
         segments: [], forecasts: [], pointLabels: null, sampler: null, x: [0, 10, 5], y: [0, 10, 2], names: ['A', 'B', 'C'], rows: ['a', 7, true], parts: null, colourBy: null, sizeBy: null, details: [],
-        edges: [], bars: null, distribution: null, spans: null, ends: null, profiles: null, tree: null, flows: null, target: null, mergeTo: null, inBoxes: null, interval: null, xInterval: null, thinned: [], texts: null,
+        edges: [], bars: null, distribution: null, spans: null, ends: null, profiles: null, tree: null, flows: null, nodes: null, target: null, mergeTo: null, inBoxes: null, interval: null, xInterval: null, thinned: [], texts: null,
         ...overrides,
     };
 }
@@ -43,7 +43,7 @@ function definition(s: WireSeries = series()): WireDefinition {
         round: null,
         heatMap: null,
         profiles: null,
-        parts: null, flows: null, stages: null,
+        parts: null, flows: null, stages: null, nodes: null,
         firstKeys: [],
         notes: [],
         whole: null,
@@ -181,6 +181,18 @@ describe('a definition .NET wrote', () => {
         expect(readDefinition({ ...back, axis: { ...back.axis, values: 'labels', labels: ['A', 'B'] }, flows: { as: 'chord', title: 'Lent' } }).flows).toEqual({ as: 'chord', title: 'Lent' });
         expect(readDefinition(definition()).flows).toBeUndefined();
         expect(readDefinition(definition()).series[0]?.flows).toBeUndefined();
+    });
+
+    it('ADR-0954: Nodes cross as a name, a second line, a value and a Row Key, and with the Edges that join them', () => {
+        const wire = definition(series({ kind: 'node', x: [], y: [], names: null, rows: null, nodes: [['Kita', 'Holding', 1200, 'k'], ['Bank', null, null, 'b']] }));
+        const own = { ...wire, axis: { ...wire.axis, values: 'labels' as const, labels: [] } };
+        const read = readDefinition({ ...own, nodes: { as: 'tree', title: 'Capital', edges: [['k', 'b', '60%']], directed: false, across: true } });
+        expect(read.series[0]?.nodes).toEqual([{ name: 'Kita', detail: 'Holding', value: 1200, row: 'k' }, { name: 'Bank', value: null, row: 'b' }]);
+        expect(read.nodes).toEqual({ as: 'tree', title: 'Capital', edges: [{ from: 'k', to: 'b', text: '60%' }], directed: false, across: true });
+        const net = readDefinition({ ...own, nodes: { as: 'network', title: '', edges: [['k', 'b', null]], directed: true, across: null } });
+        expect(net.nodes).toEqual({ as: 'network', title: '', edges: [{ from: 'k', to: 'b' }], directed: true, across: null });
+        expect(readDefinition(definition()).nodes).toBeUndefined();
+        expect(readDefinition(definition()).series[0]?.nodes).toBeUndefined();
     });
 
     it('ADR-0952: Stages cross as the points they are, with the form they are drawn in and what their values are', () => {

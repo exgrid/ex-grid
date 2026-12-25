@@ -201,6 +201,7 @@ export class ChartDefinition {
     get firstKeys(): readonly AppearanceKeys[];
     get flows(): Required<FlowDrawing> | undefined;
     get heatMap(): HeatMap | undefined;
+    get nodes(): Required<NodeDrawing> | undefined;
     get notes(): readonly string[];
     get panelHeights(): Readonly<Record<string, number>>;
     get parts(): Required<PartDrawing> | undefined;
@@ -228,6 +229,7 @@ export interface ChartDefinitionOptions {
     readonly firstKeys?: readonly AppearanceKeys[];
     readonly flows?: FlowDrawing;
     readonly heatMap?: HeatMap;
+    readonly nodes?: NodeDrawing;
     readonly notes?: readonly string[];
     readonly panelHeights?: Readonly<Record<string, number>>;
     readonly parts?: PartDrawing;
@@ -319,6 +321,14 @@ export interface ChartMetrics {
     readonly panelGap?: number;
     readonly textWidth?: (text: string) => number;
     readonly width: number;
+}
+
+// @public
+export interface ChartNode {
+    readonly detail?: string;
+    readonly name: string;
+    readonly row?: unknown;
+    readonly value?: ChartValue | null;
 }
 
 // @public
@@ -444,6 +454,7 @@ export interface ChartScene {
     readonly heatMap: PlacedHeatMap | null;
     readonly logarithmicX: boolean;
     readonly marks: readonly ChartMark[];
+    readonly nodes: PlacedNodes | null;
     readonly notes: readonly string[];
     readonly panels: readonly PanelScene[];
     readonly parts: PlacedParts | null;
@@ -489,6 +500,7 @@ export interface ChartSeries {
     readonly mergeTo?: CandlePeriod;
     readonly mirrored: boolean;
     readonly name: string;
+    readonly nodes?: readonly ChartNode[];
     readonly panel: string;
     readonly parts?: readonly ChartPart[];
     readonly pointLabels?: Required<PointLabels>;
@@ -531,6 +543,7 @@ export interface ChartSeriesOptions {
     readonly mergeTo?: CandlePeriod;
     readonly mirrored?: boolean;
     readonly name: string;
+    readonly nodes?: readonly ChartNode[];
     readonly panel?: string;
     readonly parts?: readonly ChartPart[];
     readonly pointLabels?: PointLabels;
@@ -1433,6 +1446,40 @@ export interface MeshPoint {
 export type NamedPosition = readonly [position: number, label: string];
 
 // @public
+export interface NodeDrawing {
+    readonly across?: boolean | null;
+    readonly as?: NodeShape;
+    readonly directed?: boolean;
+    readonly edges?: readonly NodeEdge[];
+    readonly title?: string;
+}
+
+// @public
+export interface NodeEdge {
+    readonly from: unknown;
+    readonly text?: string;
+    readonly to: unknown;
+}
+
+// @public
+export interface NodePlace {
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
+export type NodeShape = 'tree' | 'network';
+
+// @public
+export interface NodeText {
+    readonly anchor: 'start' | 'middle' | 'end';
+    readonly says: 'name' | 'detail' | 'value' | 'edge';
+    readonly text: string;
+    readonly x: number;
+    readonly y: number;
+}
+
+// @public
 export interface OrderBook {
     readonly asks: readonly DepthRow[];
     readonly bids: readonly DepthRow[];
@@ -1687,6 +1734,38 @@ export interface PlacedLabel {
     readonly text: string;
     readonly x: number;
     readonly y: number;
+}
+
+// @public
+export interface PlacedNode {
+    readonly box: Box | null;
+    readonly hollow: boolean;
+    readonly middle: NodePlace;
+    readonly node: number;
+    readonly point: number;
+    readonly radius: number | null;
+    readonly seriesId: string;
+    readonly texts: readonly NodeText[];
+}
+
+// @public
+export interface PlacedNodeEdge {
+    readonly arrow: readonly NodePlace[];
+    readonly from: number;
+    readonly line: readonly NodePlace[];
+    readonly text: string | null;
+    readonly to: number;
+}
+
+// @public
+export interface PlacedNodes {
+    readonly across: boolean;
+    readonly as: NodeShape;
+    readonly directed: boolean;
+    readonly edges: readonly PlacedNodeEdge[];
+    readonly nodes: readonly PlacedNode[];
+    readonly texts: readonly NodeText[];
+    readonly title: string;
 }
 
 // @public
@@ -2044,6 +2123,9 @@ export function readingOfFlow(input: ChartDefinition, scene: ChartScene, index: 
 export function readingOfMark(definition: ChartDefinition, scene: ChartScene, mark: number): ChartReading;
 
 // @public
+export function readingOfNode(input: ChartDefinition, scene: ChartScene, index: number): ChartReading;
+
+// @public
 export function readingOfPart(definition: ChartDefinition, scene: ChartScene, index: number): ChartReading;
 
 // @public
@@ -2172,7 +2254,9 @@ export type SeriesKind =
 /** A quantity that adds up and goes from one place to another: a band as wide as its value (ADR-0951). */
 | 'flow'
 /** How much of something got as far as its position, of what was at the one before: a bar as wide as its value, in a funnel or a pyramid (ADR-0952). */
-| 'stage';
+| 'stage'
+/** One thing by its name, which Edges join to others: a box in a tree or a dot in a network, where the chart places it (ADR-0954). */
+| 'node';
 
 // @public
 export interface SeriesLook {
