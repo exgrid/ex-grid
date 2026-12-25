@@ -22,6 +22,7 @@ import * as lookup from './functions/lookup';
 import * as math from './functions/math';
 import * as matrices from './functions/matrices';
 import * as regression from './functions/regression';
+import * as reshaping from './functions/reshaping';
 import * as statistics from './functions/statistics';
 import * as subtotal from './functions/subtotal';
 import * as text from './functions/text';
@@ -609,6 +610,21 @@ function declare(): FunctionDefinition[] {
         new FunctionDefinition('ERF.PRECISE', 1, 1, 'x', 'Returns the error function integrated between 0 and x.', distributions.erf, { threeD: unasked }),
         new FunctionDefinition('ERFC', 1, 1, 'x', 'Returns the complementary error function integrated between x and infinity.', distributions.erfc, { threeD: unasked }),
         new FunctionDefinition('ERFC.PRECISE', 1, 1, 'x', 'Returns the complementary error function integrated between x and infinity. The same as ERFC.', distributions.erfc, { threeD: unasked }),
+        // ADR-0840: arrays taken apart and put together.
+        new FunctionDefinition('VSTACK', 1, open, 'array1, [array2], ...', 'Stacks arrays one under another into one array.', reshaping.vStack, { threeD: across }),
+        new FunctionDefinition('HSTACK', 1, open, 'array1, [array2], ...', 'Puts arrays side by side into one array.', reshaping.hStack, { threeD: across }),
+        new FunctionDefinition('TAKE', 2, 3, 'array, rows, [columns]', 'Returns rows or columns from the start or, for a negative count, the end of an array.', reshaping.take, { threeD: unasked, returnsReference: true }),
+        new FunctionDefinition('DROP', 2, 3, 'array, rows, [columns]', 'Returns an array without rows or columns at its start or, for a negative count, its end.', reshaping.drop, { threeD: unasked, returnsReference: true }),
+        new FunctionDefinition('CHOOSECOLS', 2, open, 'array, col_num1, [col_num2], ...', 'Returns the chosen columns of an array.', reshaping.chooseCols, { threeD: unasked }),
+        new FunctionDefinition('CHOOSEROWS', 2, open, 'array, row_num1, [row_num2], ...', 'Returns the chosen rows of an array.', reshaping.chooseRows, { threeD: unasked }),
+        new FunctionDefinition('EXPAND', 2, 4, 'array, rows, [columns], [pad_with]', 'Makes an array larger, filling the new cells.', reshaping.expand, { threeD: unasked }),
+        new FunctionDefinition('TOCOL', 1, 3, 'array, [ignore], [scan_by_column]', 'Returns the values of an array in one column.', reshaping.toCol, { threeD: unasked }),
+        new FunctionDefinition('TOROW', 1, 3, 'array, [ignore], [scan_by_column]', 'Returns the values of an array in one row.', reshaping.toRow, { threeD: unasked }),
+        new FunctionDefinition('WRAPROWS', 2, 3, 'vector, wrap_count, [pad_with]', 'Cuts a row or a column of values into rows of a given length.', reshaping.wrapRows, { threeD: unasked }),
+        new FunctionDefinition('WRAPCOLS', 2, 3, 'vector, wrap_count, [pad_with]', 'Cuts a row or a column of values into columns of a given length.', reshaping.wrapCols, { threeD: unasked }),
+        new FunctionDefinition('TRIMRANGE', 1, 3, 'range, [trim_rows], [trim_cols]', 'Returns a range without the blank rows and columns at its edges.', reshaping.trimRange, { threeD: unasked, returnsReference: true }),
+        new FunctionDefinition('RANDARRAY', 0, 5, '[rows], [columns], [min], [max], [integer]', 'Returns an array of random numbers.', reshaping.randArray, { threeD: unasked }),
+        new FunctionDefinition('PERCENTOF', 2, 2, 'data_subset, data_all', 'Returns the sum of a subset as a part of the sum of all the data.', reshaping.percentOf, { threeD: unasked }),
     ];
 }
 

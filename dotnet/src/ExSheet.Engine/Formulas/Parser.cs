@@ -83,7 +83,7 @@ internal sealed partial class Parser
     private Token Peek => _tokens[_at];
 
     /// <summary>
-    /// For <c>RAND</c> and <c>RANDBETWEEN</c>: how many calls of either stand before this one in the
+    /// For <c>RAND</c>, <c>RANDBETWEEN</c> and <c>RANDARRAY</c>: how many calls of these stand before this one in the
     /// Formula's text — its place among the Formula's draws (ADR-0180). 0 for any other function.
     /// </summary>
     private int DrawPlace(Token name)
@@ -97,7 +97,8 @@ internal sealed partial class Parser
         return place;
 
         static bool IsDraw(string text) =>
-            text.Equals("RAND", StringComparison.OrdinalIgnoreCase) || text.Equals("RANDBETWEEN", StringComparison.OrdinalIgnoreCase);
+            text.Equals("RAND", StringComparison.OrdinalIgnoreCase) || text.Equals("RANDBETWEEN", StringComparison.OrdinalIgnoreCase)
+            || text.Equals("RANDARRAY", StringComparison.OrdinalIgnoreCase);
     }
 
     private Token Next() => _tokens[_at++];

@@ -682,7 +682,7 @@ export class Workbook {
     // ---- The Workbook Seed and the count of changes (Workbook.Random.cs) ----
 
     /**
-     * The seed every draw of `RAND` and `RANDBETWEEN` on every Sheet is made from, with the Sheet's name, the cell, the
+     * The seed every draw of `RAND`, `RANDBETWEEN` and `RANDARRAY` on every Sheet is made from, with the Sheet's name, the cell, the
      * call's place in its Formula and `changes` (ADR-0180); `undefined` while it is not set, when every Formula that
      * calls either is `#GETTING_DATA`. The engine never chooses a random number of its own. It is not part of a document.
      */

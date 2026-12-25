@@ -69,7 +69,7 @@ export interface CellReader {
     resolveSpan(first: string, last: string): readonly CellReader[] | undefined;
 
     /**
-     * The draw of the `RAND` or `RANDBETWEEN` call at `place` in the Formula of `cell` (ADR-0180), from the
+     * The draw of the `RAND`, `RANDBETWEEN` or `RANDARRAY` call at `place` in the Formula of `cell` (ADR-0180), from the
      * Sheet Seed and the count of changes; `undefined` while the Sheet has no seed.
      */
     draw(cell: CellAddress, place: number): bigint | undefined;

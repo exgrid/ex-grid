@@ -172,7 +172,7 @@ internal sealed class FunctionCall(Evaluator evaluator, IReadOnlyList<Node> argu
     /// <summary>The argument's syntax, when a function must distinguish a literal Reference from a computed one.</summary>
     public Node Argument(int index) => arguments[index];
 
-    /// <summary>For <c>RAND</c> and <c>RANDBETWEEN</c>: which of the Formula's draws this call is, counted in its text (ADR-0180).</summary>
+    /// <summary>For <c>RAND</c>, <c>RANDBETWEEN</c> and <c>RANDARRAY</c>: which of the Formula's draws this call is, counted in its text (ADR-0180).</summary>
     public int Place { get; init; }
 
     /// <summary>

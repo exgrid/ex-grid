@@ -168,6 +168,14 @@
       ]
     },
     {
+      "name": "ADR-0840: VSTACK and HSTACK put together one array from each Sheet of the span, and TAKE refuses one",
+      "sheets": ["Sheet1", "Sheet2", "Sheet3", "Sheet4", "Summary"],
+      "setup": "quarters",
+      "steps": [
+        {"enter": {"A1": "=VSTACK(Sheet1:Sheet3!B2,9)", "C1": "=HSTACK(Sheet1:Sheet3!B2:C2)", "C3": "=ROWS(VSTACK(Sheet1:Sheet3!B2:C3))", "C4": "=TAKE(Sheet1:Sheet3!B2,1)"}, "on": "Summary", "expect": {"values": {"A1": 1, "A2": 2, "A3": 4, "A4": 9, "C1": 1, "E1": 2, "G1": 4, "C3": 6, "C4": {"error": "#VALUE!", "refused": true}}}}
+      ]
+    },
+    {
       "name": "ADR-0331 §7, ticket 12's answer 2: a Sheet inserted between the ends is read, and so is one moved there, with no rewrite",
       "sheets": ["Sheet1", "Sheet2", "Sheet3", "Sheet4", "Summary"],
       "setup": "quarters",

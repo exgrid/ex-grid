@@ -62,6 +62,11 @@ const kinds = {
     shape: (r: Draw) => r.pick([String(r.next() * 5), String(1 + r.int(60)), String(r.next()), String(r.int(2000)), '1', '0']),
     freedom: (r: Draw) => r.pick([String(1 + r.int(9)), String(1 + r.int(400)), String(1 + r.int(50000)), '2.9', '0.5']),
     trials: (r: Draw) => r.pick([String(1 + r.int(12)), String(1 + r.int(900)), '100000']),
+    /** What the functions that reshape arrays take: a range, a vector, an array made or one with gaps in it. */
+    block: (r: Draw) => r.pick(['A1:C3', 'D2:E4', 'A1:B12', 'M1:P4', 'C1:C5', 'A2:E2', 'N2:P3', 'SEQUENCE(3,4)', 'TAKE(A1:E6,-3,2)', 'TRANSPOSE(M2:P3)', 'B3', '7']),
+    vector: (r: Draw) => r.pick(['A1:A7', 'A2:E2', 'M2:M6', 'SEQUENCE(5)', 'B3']),
+    turn: (r: Draw) => String(r.int(9) - 4),
+    length: (r: Draw) => r.pick(['', String(1 + r.int(5)), String(3 + r.int(4)), '3.7']),
     table: (r: Draw) => r.pick(['A1:C12', 'A1:E3', 'C1:D12', 'E1:E12']),
 } as const;
 type Kind = keyof typeof kinds;
@@ -119,6 +124,14 @@ const calls: readonly (readonly [string, ...Kind[]])[] = [
     ...['F.TEST'].map(name => [name, 'xs', 'ties'] as const),
     ...['CHISQ.TEST'].map(name => [name, 'positive', 'ties'] as const),
     ...['T.TEST'].map(name => [name, 'xs', 'ties', 'small', 'small'] as const),
+    ...['VSTACK', 'HSTACK'].flatMap(name => [[name, 'block', 'block'], [name, 'block', 'vector', 'number']] as const),
+    ...['TAKE', 'DROP'].flatMap(name => [[name, 'block', 'turn'], [name, 'block', 'turn', 'turn']] as const),
+    ...['CHOOSECOLS', 'CHOOSEROWS'].flatMap(name => [[name, 'block', 'turn', 'turn'], [name, 'block', 'bins']] as const),
+    ['EXPAND', 'block', 'length', 'length'], ['EXPAND', 'block', 'length', 'length', 'anything'],
+    ...['TOCOL', 'TOROW'].flatMap(name => [[name, 'block'], [name, 'block', 'small'], [name, 'block', 'small', 'flag']] as const),
+    ...['WRAPROWS', 'WRAPCOLS'].flatMap(name => [[name, 'vector', 'turn'], [name, 'vector', 'length', 'anything']] as const),
+    ['TRIMRANGE', 'block'], ['TRIMRANGE', 'block', 'small', 'small'], ['PERCENTOF', 'xs', 'x'], ['PERCENTOF', 'block', 'block'],
+    ['RANDARRAY', 'length', 'length'], ['RANDARRAY', 'length', 'length', 'small', 'number', 'flag'],
     ['FORECAST', 'number', 'x', 'y'], ['FREQUENCY', 'positive', 'bins'], ['STANDARDIZE', 'number', 'number', 'number'], ['PROB', 'ties', 'ties', 'small', 'small'],
 ];
 
@@ -157,8 +170,10 @@ function request(r: Draw): SheetRequest {
     for (let i = 0; i < 40; i++) {
         const [name, ...takes] = r.pick(calls);
         const address = `H${String(1 + (i * 15))}`;
-        entries.push([address, `=${name}(${takes.map(kind => argument(r, kind)).join(',')})`]);
-        read.push(address, `H${String(2 + (i * 15))}`);
+        const call = `${name}(${takes.map(kind => argument(r, kind)).join(',')})`;
+        // Now and then what a whole array holds, or where the Reference answered stands.
+        entries.push([address, `=${r.chance(0.1) ? r.pick([`SUM(${call})`, `COUNTA(${call})`, `ROWS(${call})*100+COLUMNS(${call})`, `ROW(${call})`]) : call}`]);
+        for (const column of ['H', 'I', 'J']) for (const down of [1, 2, 3]) read.push(`${column}${String(down + (i * 15))}`);
     }
     return { culture: r.pick(cultures), entries, read };
 }

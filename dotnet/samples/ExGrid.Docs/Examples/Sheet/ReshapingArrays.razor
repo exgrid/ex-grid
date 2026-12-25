@@ -1,0 +1,8 @@
+@using ExSheet.Components
+@using ExSheet.Engine
+
+<ExSheet @bind-Document="_document" ViewportHeight="500" ViewportWidth="ViewportSize.Stretch" />
+
+@code {
+    private SheetDocument _document = StackingTables.Document();
+}

@@ -24,11 +24,11 @@ export function arrayArgument(call: FunctionCall, index: number, keepingBlanks =
 }
 
 /**
- * The array `UNIQUE`, `SORT`, `SORTBY`, `FILTER` or `TRANSPOSE` made (ADR-0125), a blank it kept from its array
+ * The array `UNIQUE`, `SORT`, `SORTBY`, `FILTER`, `TRANSPOSE` or one that reshapes made (ADR-0125), a blank it kept from its array
  * marked as a kept blank (`Operand.keptBlank`): it spills as 0 (SORT-012, UNIQUE-010, TRANSPOSE-004), `COUNTA`
  * counts it in the array (SORT-021, UNIQUE-017), and taken out by `INDEX` it is blank to `ISBLANK` (SORT-022).
  */
-function made(result: ValueArray): Operand {
+export function made(result: ValueArray): Operand {
     return Operand.ofArray(result).withKeptBlank();
 }
 

@@ -104,7 +104,7 @@ class Parser {
     }
 
     /**
-     * For `RAND` and `RANDBETWEEN`: how many calls of either stand before this one in the Formula's text — its
+     * For `RAND`, `RANDBETWEEN` and `RANDARRAY`: how many calls of these stand before this one in the Formula's text — its
      * place among the Formula's draws (ADR-0180). 0 for any other function.
      */
     #drawPlace(name: Token): number {
@@ -426,7 +426,7 @@ class Parser {
 }
 
 function isDraw(text: string): boolean {
-    return equalsIgnoreCase(text, 'RAND') || equalsIgnoreCase(text, 'RANDBETWEEN');
+    return equalsIgnoreCase(text, 'RAND') || equalsIgnoreCase(text, 'RANDBETWEEN') || equalsIgnoreCase(text, 'RANDARRAY');
 }
 
 /** Whether a node stands for a range on one side of an intersection: a Reference, or a name a `LET` binds. */

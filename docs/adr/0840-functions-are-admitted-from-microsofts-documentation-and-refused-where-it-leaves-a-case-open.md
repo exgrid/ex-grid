@@ -122,6 +122,27 @@ Refused, and asked: a criterion under a label that is not the list's, which is E
 where a record only begins with the text; a number's criterion against a text that reads as it; `DGET` of a blank; the
 statistics of a regression that leaves nothing over, or has no more observations than coefficients.
 
+## The fifth group: arrays taken apart and put together
+
+`VSTACK`, `HSTACK`, `TAKE`, `DROP`, `CHOOSECOLS`, `CHOOSEROWS`, `EXPAND`, `TOCOL`, `TOROW`, `WRAPROWS`, `WRAPCOLS`,
+`TRIMRANGE`, `RANDARRAY` and `PERCENTOF`.
+
+- **`TAKE`, `DROP` and `TRIMRANGE` give a Reference when they are given one**, as `INDEX` and `OFFSET` do, so
+  `=ROW(TAKE(A2:C4,-1))` is 4 and `SUMIF` takes one as its range. Their pages do not say it; Excel's trim references
+  (`A1.:.E10`) are `TRIMRANGE` of the range, and three independent accounts of the functions name all three among
+  those that return cell references. Asked of Excel in `ExcelCases/taking.json`.
+- **A blank cell in an array put together is still blank inside a Formula and shows 0 when it spills**, as
+  `TRANSPOSE`'s is (ADR-0125).
+- **`RANDARRAY` has one draw, as a call of `RAND` has** ([ADR-0180](0180-rand-and-randbetween-draw-from-the-sheet-seed-and-draw-again-at-each-change.md)),
+  and its numbers are the ones SplitMix64 gives when it is started from that draw, row by row. The same Entries, seed
+  and count of changes give the same array.
+- `VSTACK` and `HSTACK` read a 3D Reference, one array from each Sheet of the span, as Microsoft's list of the functions
+  that take one says. The others refuse it.
+
+Refused, and asked: a blank cell as a count of `TAKE` or `DROP`; an argument of `VSTACK` or `HSTACK` that is one Error
+Value or left empty; an `ignore` that is none of `TOCOL`'s four; a text among an array of column numbers; `TRIMRANGE`
+of a range with nothing in it; whole draws between fractional bounds.
+
 ## Considered options
 
 - **Observe each function first, as before.** Kept for what documentation cannot settle (the financial functions'

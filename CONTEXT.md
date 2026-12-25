@@ -1273,7 +1273,7 @@ it is now in a time zone: the Consumer's, or else the browser's. Until one is kn
 _Avoid_: system date, server date, current date
 
 **Sheet Seed**:
-The number `RAND` and `RANDBETWEEN` draw from, held by the Workbook for every one of its Sheets. With
+The number `RAND`, `RANDBETWEEN` and `RANDARRAY` draw from, held by the Workbook for every one of its Sheets. With
 the Sheet's name, the cell, the call and the count of changes since the Workbook was opened, it decides
 each draw, so the same seed and the same changes give the same draws, and a change on any Sheet draws
 again on all of them. It is the Consumer's `Seed` when one is given, or else one ExSheet chooses when it
@@ -1283,8 +1283,8 @@ _Avoid_: random state, RNG state
 
 **Volatile Function**:
 A function whose answer can change while no cell its Formula names changes — `OFFSET`, which reads
-a Reference it computes, `INDIRECT`, which reads one written as text, `NOW`, and `RAND` and
-`RANDBETWEEN`, which draw again at each change. A Formula that calls one is recalculated in every
+a Reference it computes, `INDIRECT`, which reads one written as text, `NOW`, and `RAND`,
+`RANDBETWEEN` and `RANDARRAY`, which draw again at each change. A Formula that calls one is recalculated in every
 recalculation
 ([ADR-0124](./docs/adr/0124-volatile-functions-are-recalculated-after-every-change.md)).
 _Avoid_: dynamic function, live function

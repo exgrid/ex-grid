@@ -111,6 +111,7 @@ function marked **Decide** waits for its ADR, and the P1 functions marked **Read
 | `SUMX2MY2` | Supported | — | A pair with text, a boolean or a blank is passed over; refused with no pair of numbers |
 | `SUMX2PY2` | Supported | — | As `SUMX2MY2` |
 | `SUMXMY2` | Supported | — | As `SUMX2MY2` |
+| `PERCENTOF` | Supported | — | |
 
 ### Logic and errors
 
@@ -332,6 +333,18 @@ A result of more than one cell spills (ADR-0125, which replaced ADR-0047's refus
 | `SEQUENCE` | Supported | — | Spills (ADR-0125) |
 | `TRANSPOSE` | Supported | — | Spills (ADR-0125); a blank spills as 0 (TRANSPOSE-004). A blank it keeps is read inside a Formula as `SORT`'s is, which no run has read for `TRANSPOSE` (TRANSPOSE-005 to 007 ask) |
 | `LET` | Supported | — | Names bound inside one Formula, as Excel's keyboard accepts them; a function's name, declared or not, and an R1C1 shape that is no A1 Reference are names, a value may be left empty, and `TRUE`, `FALSE` and a name that reads as an A1 Reference are refused on entry (ADR-0181, the seventeenth run). Ticket 14 |
+| `VSTACK` | Supported | — | A narrower array is filled with `#N/A`; takes a 3D Reference |
+| `HSTACK` | Supported | — | A shorter array is filled with `#N/A`; takes a 3D Reference |
+| `TAKE` | Supported | — | A Reference when given one |
+| `DROP` | Supported | — | A Reference when given one |
+| `CHOOSECOLS` | Supported | — | |
+| `CHOOSEROWS` | Supported | — | |
+| `EXPAND` | Supported | — | |
+| `TOCOL` | Supported | — | |
+| `TOROW` | Supported | — | |
+| `WRAPROWS` | Supported | — | |
+| `WRAPCOLS` | Supported | — | |
+| `TRIMRANGE` | Supported | — | A Reference when given one; a range with nothing in it is refused |
 
 ### Random
 
@@ -339,6 +352,7 @@ A result of more than one cell spills (ADR-0125, which replaced ADR-0047's refus
 |---|---|---|---|
 | `RAND` | Supported | — | Draws from the Sheet Seed, and draws again at each change, never on the clock (ADR-0180). Ticket 15 |
 | `RANDBETWEEN` | Supported | — | As `RAND`; a fractional bound and a bound past 2^53 are `#VALUE!` (ADR-0180). Ticket 15 |
+| `RANDARRAY` | Supported | — | Volatile. The numbers come from the Consumer's seed, as `RAND`'s do (ADR-0180) |
 
 ### Statistics
 
@@ -550,16 +564,15 @@ function Excel adds is listed here.
 
 - **A**: `ACCRINT`, `ACCRINTM`, `AMORDEGRC`, `AMORLINC`, `AREAS`
 - **B**: `BAHTTEXT`, `BESSELI`, `BESSELJ`, `BESSELK`, `BESSELY`, `BYCOL`, `BYROW`
-- **C**: `CALL`, `CELL`, `CHOOSECOLS`, `CHOOSEROWS`, `COMPLEX`, `CONVERT`, `COPILOT`, `COUPDAYBS`,
-  `COUPDAYS`, `COUPDAYSNC`, `COUPNCD`, `COUPNUM`, `COUPPCD`, `CUBEKPIMEMBER`, `CUBEMEMBER`,
-  `CUBEMEMBERPROPERTY`, `CUBERANKEDMEMBER`, `CUBESET`, `CUBESETCOUNT`, `CUBEVALUE`, `CUMIPMT`,
-  `CUMPRINC`
-- **D**: `DB`, `DDB`, `DETECTLANGUAGE`, `DISC`, `DOLLARDE`, `DOLLARFR`, `DROP`, `DURATION`
-- **E**: `ECMA.CEILING`, `EFFECT`, `EUROCONVERT`, `EXPAND`
+- **C**: `CALL`, `CELL`, `COMPLEX`, `CONVERT`, `COPILOT`, `COUPDAYBS`, `COUPDAYS`, `COUPDAYSNC`,
+  `COUPNCD`, `COUPNUM`, `COUPPCD`, `CUBEKPIMEMBER`, `CUBEMEMBER`, `CUBEMEMBERPROPERTY`,
+  `CUBERANKEDMEMBER`, `CUBESET`, `CUBESETCOUNT`, `CUBEVALUE`, `CUMIPMT`, `CUMPRINC`
+- **D**: `DB`, `DDB`, `DETECTLANGUAGE`, `DISC`, `DOLLARDE`, `DOLLARFR`, `DURATION`
+- **E**: `ECMA.CEILING`, `EFFECT`, `EUROCONVERT`
 - **F**: `FIELDVALUE`, `FILTERXML`, `FINDB`, `FORECAST.ETS`, `FORECAST.ETS.CONFINT`,
   `FORECAST.ETS.SEASONALITY`, `FORECAST.ETS.STAT`, `FVSCHEDULE`
 - **G**: `GETPIVOTDATA`, `GROUPBY`
-- **H**: `HSTACK`, `HYPERLINK`
+- **H**: `HYPERLINK`
 - **I**: `IMABS`, `IMAGE`, `IMAGINARY`, `IMARGUMENT`, `IMCONJUGATE`, `IMCOS`, `IMCOSH`, `IMCOT`,
   `IMCSC`, `IMCSCH`, `IMDIV`, `IMEXP`, `IMLN`, `IMLOG10`, `IMLOG2`, `IMPOWER`, `IMPRODUCT`,
   `IMREAL`, `IMSEC`, `IMSECH`, `IMSIN`, `IMSINH`, `IMSQRT`, `IMSUB`, `IMSUM`, `IMTAN`, `INFO`,
@@ -569,15 +582,13 @@ function Excel adds is listed here.
 - **M**: `MAKEARRAY`, `MAP`, `MDURATION`, `MIDB`, `MIRR`
 - **N**: `NOMINAL`, `NPER`
 - **O**: `ODDFPRICE`, `ODDFYIELD`, `ODDLPRICE`, `ODDLYIELD`
-- **P**: `PDURATION`, `PERCENTOF`, `PHONETIC`, `PIVOTBY`, `PPMT`, `PRICE`, `PRICEDISC`, `PRICEMAT`,
-  `PY`
-- **R**: `RANDARRAY`, `RECEIVED`, `REDUCE`, `REGEXEXTRACT`, `REGEXREPLACE`, `REGEXTEST`,
-  `REGISTER.ID`, `REPLACEB`, `RIGHTB`, `RRI`, `RTD`
+- **P**: `PDURATION`, `PHONETIC`, `PIVOTBY`, `PPMT`, `PRICE`, `PRICEDISC`, `PRICEMAT`, `PY`
+- **R**: `RECEIVED`, `REDUCE`, `REGEXEXTRACT`, `REGEXREPLACE`, `REGEXTEST`, `REGISTER.ID`,
+  `REPLACEB`, `RIGHTB`, `RRI`, `RTD`
 - **S**: `SCAN`, `SEARCHB`, `SHEET`, `SHEETS`, `SLN`, `STOCKHISTORY`, `SYD`
-- **T**: `TAKE`, `TBILLEQ`, `TBILLPRICE`, `TBILLYIELD`, `TEXTAFTER`, `TEXTBEFORE`, `TEXTSPLIT`,
-  `TOCOL`, `TOROW`, `TRANSLATE`, `TRIMRANGE`
-- **V**: `VDB`, `VSTACK`
-- **W**: `WEBSERVICE`, `WRAPCOLS`, `WRAPROWS`
+- **T**: `TBILLEQ`, `TBILLPRICE`, `TBILLYIELD`, `TEXTAFTER`, `TEXTBEFORE`, `TEXTSPLIT`, `TRANSLATE`
+- **V**: `VDB`
+- **W**: `WEBSERVICE`
 - **Y**: `YIELD`, `YIELDDISC`, `YIELDMAT`
 
 ## Order of work
@@ -678,5 +689,6 @@ Formula's, and every Formula's that reads its cell, which no Formula catches (AD
 decided with the user). The engine's
 README lists the admitted domains; broadening one requires evidence, not a relaxed assertion.
 17. **The rest of Excel's functions, from Microsoft's documentation** (2026-12-24, asked for by the user, ADR-0840), in
-    groups: the statistics (ticket 19) first, then `LOOKUP`, the information functions and the calendar ones (ticket 20), then whole numbers, matrices, engineering and text (ticket 21), then the database functions and the regressions (ticket 22), then the probability distributions (ticket 23, ADR-0841). A case the documentation leaves open is refused, and its
+    groups: the statistics (ticket 19) first, then `LOOKUP`, the information functions and the calendar ones (ticket 20), then whole numbers, matrices, engineering and text (ticket 21), then the database functions and the regressions (ticket 22), then the probability distributions (ticket 23, ADR-0841),
+then the functions that reshape arrays (ticket 24, ADR-0840). A case the documentation leaves open is refused, and its
     `uncertain` and `documented` cases go to Excel by `oracle.ps1 -Area` before the next release candidate.

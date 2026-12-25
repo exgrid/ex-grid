@@ -559,6 +559,21 @@ internal static partial class FunctionLibrary
         new("ERF.PRECISE", 1, 1, "x", "Returns the error function integrated between 0 and x.", Erf) { ThreeD = Unasked },
         new("ERFC", 1, 1, "x", "Returns the complementary error function integrated between x and infinity.", Erfc) { ThreeD = Unasked },
         new("ERFC.PRECISE", 1, 1, "x", "Returns the complementary error function integrated between x and infinity. The same as ERFC.", Erfc) { ThreeD = Unasked },
+        // ADR-0840: arrays taken apart and put together.
+        new("VSTACK", 1, Open, "array1, [array2], ...", "Stacks arrays one under another into one array.", VStack) { ThreeD = Across },
+        new("HSTACK", 1, Open, "array1, [array2], ...", "Puts arrays side by side into one array.", HStack) { ThreeD = Across },
+        new("TAKE", 2, 3, "array, rows, [columns]", "Returns rows or columns from the start or, for a negative count, the end of an array.", Take) { ReturnsReference = true, ThreeD = Unasked },
+        new("DROP", 2, 3, "array, rows, [columns]", "Returns an array without rows or columns at its start or, for a negative count, its end.", Drop) { ReturnsReference = true, ThreeD = Unasked },
+        new("CHOOSECOLS", 2, Open, "array, col_num1, [col_num2], ...", "Returns the chosen columns of an array.", ChooseCols) { ThreeD = Unasked },
+        new("CHOOSEROWS", 2, Open, "array, row_num1, [row_num2], ...", "Returns the chosen rows of an array.", ChooseRows) { ThreeD = Unasked },
+        new("EXPAND", 2, 4, "array, rows, [columns], [pad_with]", "Makes an array larger, filling the new cells.", Expand) { ThreeD = Unasked },
+        new("TOCOL", 1, 3, "array, [ignore], [scan_by_column]", "Returns the values of an array in one column.", ToCol) { ThreeD = Unasked },
+        new("TOROW", 1, 3, "array, [ignore], [scan_by_column]", "Returns the values of an array in one row.", ToRow) { ThreeD = Unasked },
+        new("WRAPROWS", 2, 3, "vector, wrap_count, [pad_with]", "Cuts a row or a column of values into rows of a given length.", WrapRows) { ThreeD = Unasked },
+        new("WRAPCOLS", 2, 3, "vector, wrap_count, [pad_with]", "Cuts a row or a column of values into columns of a given length.", WrapCols) { ThreeD = Unasked },
+        new("TRIMRANGE", 1, 3, "range, [trim_rows], [trim_cols]", "Returns a range without the blank rows and columns at its edges.", TrimRange) { ReturnsReference = true, ThreeD = Unasked },
+        new("RANDARRAY", 0, 5, "[rows], [columns], [min], [max], [integer]", "Returns an array of random numbers.", RandArray) { ThreeD = Unasked },
+        new("PERCENTOF", 2, 2, "data_subset, data_all", "Returns the sum of a subset as a part of the sum of all the data.", PercentOf) { ThreeD = Unasked },
     ];
 
     // ---- Aggregates: SUM, AVERAGE, MIN, MAX ----------------------------------------------
