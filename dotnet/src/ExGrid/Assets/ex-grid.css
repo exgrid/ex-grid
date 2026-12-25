@@ -576,6 +576,8 @@
 /* One that stands beside the Focus (ADR-0774) is a piece of the selection layers: its place arrives inline, and it
    takes its press for itself out of a layer that takes none. */
 .ex-cell-button.ex-cell-button-at-focus { right: auto; transform: none; }
+/* A header has no first line to stand by: one that spans tiers centres its caption, and the button beside it (ADR-0911). */
+.ex-header-button { top: 50%; }
 /* It stays beside its text where that stands lower in a taller row (ADR-0873). */
 .ex-placed > .ex-cell-button { top: calc(var(--ex-cell-line, var(--ex-row-height)) / 2 + var(--ex-cell-shift)); }
 .ex-cell-button::after {

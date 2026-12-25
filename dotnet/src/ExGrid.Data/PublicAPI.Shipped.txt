@@ -574,3 +574,50 @@ static ExGrid.Data.HeldCultures.Names.get -> System.Collections.Generic.IReadOnl
 static ExGrid.Data.HeldCultures.Of(System.Globalization.CultureInfo! culture) -> System.Globalization.CultureInfo!
 static ExGrid.Data.HeldCultures.Source.get -> string!
 static ExGrid.Data.HeldCultures.With(System.Globalization.CultureInfo! culture, ExGrid.Data.CultureConventions! conventions) -> System.Globalization.CultureInfo!
+ExGrid.Data.BoardInput.BoardInput(string! name, System.Collections.Generic.IEnumerable<ExGrid.Data.DataShapeColumn>! columns, System.Collections.Generic.IEnumerable<(string! Name, string! Formula)>! computed) -> void
+ExGrid.Data.BoardInput.BoardInput(string! name, System.Collections.Generic.IEnumerable<ExGrid.Data.DataShapeColumn>! columns, System.Collections.Generic.IEnumerable<(string! Name, string! Formula)>! computed, System.Collections.Generic.IEnumerable<string!>! key, System.Collections.Generic.IEnumerable<ExGrid.Data.EnteredColumn!>! entered) -> void
+ExGrid.Data.BoardInput.Computed.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.ComputedColumn!>!
+ExGrid.Data.BoardInput.Entered.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.EnteredColumn!>!
+ExGrid.Data.BoardInput.Key.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExGrid.Data.BoardInput.WithComputed(ExGrid.Data.Snapshot! snapshot) -> ExGrid.Data.ComputedSnapshot!
+ExGrid.Data.BoardInput.WithEntered(ExGrid.Data.Snapshot! snapshot, System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<object?>!>! values) -> ExGrid.Data.Snapshot!
+ExGrid.Data.BoardInput.WriteDeclaration() -> string!
+ExGrid.Data.ComputedBlanks
+ExGrid.Data.ComputedBlanks.Column.get -> string!
+ExGrid.Data.ComputedBlanks.Count.get -> int
+ExGrid.Data.ComputedBlanks.MissingValue.get -> int
+ExGrid.Data.ComputedBlanks.NotFinite.get -> int
+ExGrid.Data.ComputedBlanks.ZeroDivisor.get -> int
+ExGrid.Data.ComputedColumn
+ExGrid.Data.ComputedColumn.DividesBy.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExGrid.Data.ComputedColumn.Formula.get -> string!
+ExGrid.Data.ComputedColumn.IsRatio.get -> bool
+ExGrid.Data.ComputedColumn.Kind.get -> ExGrid.Data.SnapshotKind
+ExGrid.Data.ComputedColumn.Name.get -> string!
+ExGrid.Data.ComputedColumn.NoRatioOfSums.get -> string?
+ExGrid.Data.ComputedColumn.RatioOfSums(ExGrid.Data.Snapshot! snapshot, System.Collections.Generic.IEnumerable<ExGrid.Data.SnapshotRow>! rows) -> object?
+ExGrid.Data.ComputedSnapshot
+ExGrid.Data.ComputedSnapshot.Blanks.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Data.ComputedBlanks!>!
+ExGrid.Data.ComputedSnapshot.Snapshot.get -> ExGrid.Data.Snapshot!
+ExGrid.Data.DataShapeColumn.Computed.get -> ExGrid.Data.ComputedColumn?
+ExGrid.Data.DataShapeColumn.Computed.init -> void
+ExGrid.Data.DataShapeColumn.Entered.get -> ExGrid.Data.EnteredColumn?
+ExGrid.Data.DataShapeColumn.Entered.init -> void
+ExGrid.Data.EnteredColumn
+ExGrid.Data.EnteredColumn.Ask.get -> string?
+ExGrid.Data.EnteredColumn.Choices.get -> System.Collections.Generic.IReadOnlyList<string!>?
+ExGrid.Data.EnteredColumn.EnteredColumn(string! name, ExGrid.Data.SnapshotKind kind, System.Collections.Generic.IEnumerable<string!>? choices = null, string? startsAs = null, string? ask = null, System.Collections.Generic.IEnumerable<string!>? reads = null) -> void
+ExGrid.Data.EnteredColumn.Kind.get -> ExGrid.Data.SnapshotKind
+ExGrid.Data.EnteredColumn.Name.get -> string!
+ExGrid.Data.EnteredColumn.Reads.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExGrid.Data.EnteredColumn.StartsAs.get -> string?
+ExGrid.Data.RowFormula
+ExGrid.Data.RowFormula.Over(System.Func<string!, decimal?>! valueOf) -> decimal?
+ExGrid.Data.RowFormula.Reads.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExGrid.Data.RowFormula.Text.get -> string!
+ExGrid.Data.RowFormulaColumn
+ExGrid.Data.RowFormulaColumn.None = 0 -> ExGrid.Data.RowFormulaColumn
+ExGrid.Data.RowFormulaColumn.Number = 1 -> ExGrid.Data.RowFormulaColumn
+ExGrid.Data.RowFormulaColumn.Other = 2 -> ExGrid.Data.RowFormulaColumn
+static ExGrid.Data.RowFormula.Renamed(string! text, System.Func<string!, string!>! nameOf) -> string!
+static ExGrid.Data.RowFormula.TryRead(string! text, System.Func<string!, ExGrid.Data.RowFormulaColumn>! columnOf, out ExGrid.Data.RowFormula? formula, out string? reason) -> bool

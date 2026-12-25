@@ -37,7 +37,7 @@ const painted = (grid, address) => cell(grid, address).evaluate((element) => {
     signs.remove();
     return {
         narrower: charged - text.width,
-        size: parseFloat(style.fontSize), family: style.fontFamily, height: box.height, text: shown,
+        size: parseFloat(style.fontSize), family: style.fontFamily, spacing: style.letterSpacing, height: box.height, text: shown,
         above: text.top - box.top, below: box.bottom - text.bottom,
         spare: box.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - text.width,
     };
@@ -96,6 +96,8 @@ for (const [chrome, host] of [['builtin', '@behaviour'], ['mud', '@blazor']]) {
         const number = await painted(grid, 'G3');
         expect(number.family).toMatch(/^"?Courier New"?,/);
         expect(number.size).toBeCloseTo(19.5 * PX, 1);
+        // MudBlazor's page spaces its letters, and no width counts that.
+        expect(number.spacing).toBe('normal');
         // Whole, where digits charged by the page's own font would have left it `####` or cut.
         expect(number.text).toBe('12,345,678.25');
         expect(number.spare, 'the room left beside the digits').toBeGreaterThanOrEqual(-0.5);

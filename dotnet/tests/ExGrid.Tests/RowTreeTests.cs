@@ -76,6 +76,7 @@ public class RowTreeTests
         Assert.Equal("IFALC", Ids(source));
         source.OnFilterChanged(Named("Fees"));
         source.OnFilterChanged(null);
+        Assert.Equal("IFALC", Ids(source));
         source.Tree.SetOpen(RowOf(source, "C"), true);
         Assert.Equal("IFALCYD", Ids(source));
     }

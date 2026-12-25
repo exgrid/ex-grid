@@ -40,12 +40,20 @@ const earned = new ChartDefinition({
         .map(([name, values]) => ({ id: name, name, kind: 'amount', formatCode: '0.0', pointLabels: { at: ['all'] }, points: values.map((y, x) => ({ x, y })) })),
 });
 
+const book = new ChartDefinition({
+    axis: { values: 'labels', labels: ['Book'] },
+    round: 'donut',
+    series: ([['Swaps', 40], ['Bonds', 28], ['CDS', 21], ['Loans', 11]] as const).map(([name, y]) => ({ id: name, name, kind: 'amount', stack: 'Exposure', share: true, points: [{ x: 0, y }] })),
+});
+
 /** The page /chart-select, React's alone (ADR-0935): bonds chosen by a click and by a box, their identifiers said under the chart, desks whose
- * selection goes with their names as the afternoon's figures rank them again, and the cells of a heat map, outlined and never paled. */
+ * selection goes with their names as the afternoon's figures rank them again, the cells of a heat map, outlined and never paled, and the slices
+ * of a donut, which a click beside them lets go. */
 export function ChartSelect(): ReactElement {
     const [chosen, setChosen] = useState<readonly SelectedPoint[]>([]);
     const [desks, setDesks] = useState<readonly SelectedPoint[]>([]);
     const [cells, setCells] = useState<readonly SelectedPoint[]>([]);
+    const [slices, setSlices] = useState<readonly SelectedPoint[]>([]);
     const [later, setLater] = useState(false);
     const shown = later ? afternoon : morning;
     return (
@@ -70,6 +78,11 @@ export function ChartSelect(): ReactElement {
                 <h2>P&amp;L by desk and month</h2>
                 <ExChart definition={earned} title="P&L by desk and month" width={720} height={260} selected={cells} onSelectionChanged={setCells} />
                 <p id="chosen-cells">{cells.length === 0 ? 'No month chosen.' : cells.map(p => `${p.seriesId} ${String(months[p.position])}`).join(', ')}</p>
+            </section>
+            <section id="book">
+                <h2>What the book is made of</h2>
+                <ExChart definition={book} title="What the book is made of" width={720} height={280} selected={slices} onSelectionChanged={setSlices} />
+                <p id="chosen-slices">{slices.length === 0 ? 'No slice chosen.' : slices.map(p => p.seriesId).join(', ')}</p>
             </section>
         </>
     );

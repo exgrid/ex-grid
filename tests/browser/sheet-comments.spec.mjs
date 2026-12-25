@@ -78,6 +78,39 @@ test('SH-173: however long the thread and low the Sheet, the reply is typed in v
     await expect(panel(page).getByText('Comment 6,')).toBeInViewport();
 });
 
+test('SH-173: a Comment changed at the edge of a long thread has its field in view, and the page stays where it stands (ADR-0776) @behaviour', async ({ page }) => {
+    // Lower than the page, which could scroll too.
+    await page.setViewportSize({ width: 1280, height: 640 });
+    await page.goto('/workbook?rules=1');
+    const grid = sheet(page);
+    await pressAt(cell(grid, 'E4'));
+    for (let i = 1; i <= 8; i++) {
+        await page.keyboard.press('Control+Shift+F2');
+        await page.keyboard.type(`Comment ${i}, which is long enough to take a second line of the panel it stands in.`);
+        await page.keyboard.press('Control+Enter');
+        await expect(panel(page)).toHaveCount(0);
+    }
+    await page.keyboard.press('Control+Shift+F2');
+    const list = panel(page).getByRole('list', { name: 'Comments' });
+    const third = panel(page).getByRole('listitem').nth(2);
+    await expect(panel(page).getByRole('textbox', { name: 'Reply' })).toBeFocused();
+    // The third Comment's name and Edit alone stand at the list's lower edge, its text past it.
+    await list.evaluate((element, edit) => {
+        element.scrollTop += edit.getBoundingClientRect().bottom + 2 - (element.getBoundingClientRect().top + element.clientTop + element.clientHeight);
+    }, await third.getByRole('button', { name: /^Edit/ }).elementHandle());
+    expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight)).toBe(true);
+    const stood = await page.evaluate(() => [scrollX, scrollY]);
+    const at = await third.getByRole('button', { name: /^Edit/ }).boundingBox();
+    await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+    const field = third.getByRole('textbox');
+    await expect(field).toBeFocused();
+    await expect(field).toBeInViewport({ ratio: 0.98 });
+    // The keyboard stands at the end of the text.
+    await page.keyboard.type(' Changed.');
+    await expect(field).toHaveValue(/^Comment 3,.* stands in\. Changed\.$/);
+    expect(await page.evaluate(() => [scrollX, scrollY])).toEqual(stood);
+});
+
 test('SH-171/DC-74: a Note paints its cell\'s top-right corner red and a thread purple, the number where it was, and the pointer resting on it reads it (ADR-0775, ADR-0776) @behaviour', async ({ page }) => {
     await page.goto('/workbook?rules=1');
     const grid = sheet(page);
@@ -117,4 +150,26 @@ test('SH-171/DC-74: a Note paints its cell\'s top-right corner red and a thread 
     await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
     await expect(grid.locator('.ex-message')).toContainText('Is this net?');
     await expectFocusAt(grid, 'A6');
+});
+
+test('DC-74: a Note\'s mark is painted over its cell\'s own Fill (ADR-0775) @behaviour', async ({ page }) => {
+    await page.goto('/workbook?rules=1');
+    const grid = sheet(page);
+    await pressAt(cell(grid, 'D2'));
+    await page.keyboard.press('Shift+F2');
+    await page.keyboard.type('From the invoice.');
+    await page.keyboard.press('Control+Enter');
+    await expect(panel(page)).toHaveCount(0);
+    // The Fill Colour item's own face: Excel's yellow, over the cell the Focus is on.
+    await pressAt(page.locator('#workbook .ex-sheet-toolbar').getByRole('button', { name: 'Fill Colour', exact: true }));
+    await expect(cell(grid, 'D2')).toHaveCSS('background-color', 'rgb(255, 255, 0)');
+    await pressAt(cell(grid, 'A6'));
+    await page.mouse.move(0, 0);
+    await expect(grid.locator('.ex-message')).toHaveCount(0);
+    await twoFrames(page);
+    const mark = await cell(grid, 'D2').locator('.ex-cell-mark').boundingBox();
+    const region = await painted(page, onDeviceGrid(mark, await page.evaluate(() => devicePixelRatio)));
+    const [inside, outside] = [region.at(mark.x + mark.width * 0.75, mark.y + mark.height * 0.25), region.at(mark.x + mark.width * 0.2, mark.y + mark.height * 0.8)];
+    expect(paints(inside, [0xE0, 0x1E, 0x1E]), `the corner, saw ${inside}`).toBe(true);
+    expect(paints(outside, [0xFF, 0xFF, 0x00]), `the Fill below the slope, saw ${outside}`).toBe(true);
 });

@@ -102,6 +102,12 @@ export const measuredGlyphs: readonly string[] = Object.freeze([...new Set([
     ...glyphsOf(classGlyphs.wide), ...glyphsOf(classGlyphs.narrow), ...glyphsOf(classGlyphs.digit),
 ])].toSorted((a, b) => codePointOf(a) - codePointOf(b)));
 
+/** What a Measured Font is read under (ADR-0630 section 2): browser-reports.ts's readFont sets these on what it lays out, and
+ * they are written on the root of a grid given a font, and on a cell given one of its own (ADR-0875), so that the text judged
+ * by the reading is painted under the same: a page's letter spacing would stand in the cell and in no width. */
+export const measuredTextStyle = 'letter-spacing: normal; word-spacing: normal; font-stretch: normal; font-feature-settings: normal; '
+    + 'font-variation-settings: normal; font-kerning: normal; text-transform: none; text-autospace: no-autospace';
+
 /** The weights a Measured Font reads: the regular ones a cell paints at (400 to 600; 500 lies between) and bold. */
 export const measuredWeights = Object.freeze({ regular: Object.freeze([400, 600] as const), bold: 700 } as const);
 

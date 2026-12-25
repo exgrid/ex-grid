@@ -50,12 +50,13 @@ const rowAt = (element: HTMLElement, row: number): HTMLElement => {
     return found;
 };
 const heights = (element: HTMLElement, count: number): string[] => Array.from({ length: count }, (_, row) => rowAt(element, row).style.height);
-/** The font of its own a cell is painted in, as the rule of its class says it; '' for one in the Sheet's own. */
+/** The font of its own a cell is painted in, as the rule of its class says it before what its text is read under; '' for one
+ * in the Sheet's own. */
 function faceAt(element: HTMLElement, row: number, column: number): string {
     const face = [...rowAt(element, row).querySelector(`[aria-colindex="${String(column + 1)}"]`)?.classList ?? []].find(name => name.startsWith('ex-face-')); // oxlint-disable-line ex-grid/no-stand-in-default -- a cell not painted has no class, and reads as one in the Sheet's own font, which the expectation names
     if (face === undefined) return '';
     const rule = document.adoptedStyleSheets.flatMap(sheet => [...sheet.cssRules].map(each => each.cssText)).find(text => text.startsWith(`.ex-cell.${face} `));
-    return String(/\{ (.*) \}/u.exec(String(rule))?.[1]);
+    return String(/\{ (.*?;) font-stretch: normal; .*\}/u.exec(String(rule))?.[1]);
 }
 const sizeOf = (sheet: SheetHandle, address: string): number | undefined => sheet.workbook.shown.getCellFormat(at(address)).font.size;
 const nameOf = (sheet: SheetHandle, address: string): string | undefined => sheet.workbook.shown.getCellFormat(at(address)).font.name;

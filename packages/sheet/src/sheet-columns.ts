@@ -242,14 +242,15 @@ export class SheetColumns {
     /**
      * The columns a number widens, as Excel's do (ADR-0047, second round; SH-20): for each cell of `cells` that
      * holds an Entry, in a column the user has not sized, the width its text takes at the width the engine fits it
-     * to on entry, in the font `fonts` paint the cell in, where that is wider than the column. Answered in characters, widest per column, by column.
+     * to on entry, in the font `fonts` paint the cell in, where that is wider than the column. A Merged Cell's widens none
+     * (ADR-0877 section 6). Answered in characters, widest per column, by column.
      */
     widenedBy(sheet: Sheet, cells: readonly CellRange[], fonts: SheetFonts): readonly (readonly [number, number])[] {
         const needed = new Map<number, number>();
         for (const range of cells) {
             for (const address of sheet.entryAddressesIn(range)) {
                 const { column } = address;
-                if (sheet.getColumnWidth(column)?.isSetByUser === true) continue;
+                if (sheet.getColumnWidth(column)?.isSetByUser === true || sheet.mergedCells.at(address) !== undefined) continue;
                 const characters = sheet.getWidthOnEntry(address);
                 if (characters === undefined) continue;
                 const shown = sheet.getDisplay(address, characters);
@@ -270,16 +271,18 @@ export class SheetColumns {
 
     /**
      * The columns narrower than what their cells show, each with the width in characters that shows it, by column: those
-     * the user has not sized, at most {@link widestFitted} characters. Text counts as numbers do: it is cut at its
-     * column's edge, whatever stands beside it (ADR-0046).
+     * the user has not sized, at most {@link widestFitted} characters, each cell in the font `fonts` paint it in. Text counts
+     * as numbers do, whatever stands beside it (ADR-0046), but for text that wraps, whose row grows to show it (ADR-0873),
+     * and a Merged Cell's, which its other columns show too (ADR-0877 section 6).
      */
-    fittedTo(sheet: Sheet): readonly (readonly [number, number])[] {
+    fittedTo(sheet: Sheet, fonts: SheetFonts): readonly (readonly [number, number])[] {
         const needed = new Map<number, number>();
         for (const address of sheet.valueAddresses) {
             const { column } = address;
-            if (sheet.getColumnWidth(column)?.isSetByUser === true) continue;
+            if (sheet.getColumnWidth(column)?.isSetByUser === true || sheet.mergedCells.at(address) !== undefined) continue;
+            if (sheet.getValue(address)?.kind === 'text' && sheet.getTextPlacement(address).wrap) continue;
             const shown = sheet.getDisplay(address, widestFitted);
-            const charged = sheet.getFont(address).bold ? this.#metrics.bold : this.#metrics;
+            const charged = fonts.measureOf(sheet.getFont(address), sheet.workbook.normalFont);
             const px = Math.ceil(charged.textWidthPx(shown.text) + 2 * charged.cellHorizontalPaddingPx);
             const widest = needed.get(column);
             if (widest === undefined || px > widest) needed.set(column, px);

@@ -48,6 +48,15 @@
       ]
     },
     {
+      "name": "ADR-0776 (SH-176): an entry over a cell with an Annotation leaves it, and so does its undo",
+      "steps": [
+        {"do": {"annotate": {"at": "A1", "note": {"text": "kept"}}}},
+        {"do": {"enter": {"A1": "7"}}, "expect": {"annotations": [{"at": "A1", "note": {"text": "kept"}}], "values": {"A1": 7}}},
+        {"do": {"enter": {"A1": "=1+1"}}, "expect": {"annotations": [{"at": "A1", "note": {"text": "kept"}}], "values": {"A1": 2}}},
+        {"undo": "last", "expect": {"annotations": [{"at": "A1", "note": {"text": "kept"}}], "values": {"A1": 7}}}
+      ]
+    },
+    {
       "name": "ADR-0776 (SH-176): a sort moves an Annotation with its row, one on a blank cell of the row too, and leaves one beside the range; undo puts them back",
       "steps": [
         {"do": {"enter": {"A1": "Name", "B1": "Units", "A2": "pears", "B2": "3", "A3": "apples", "B3": "1", "A4": "plums", "B4": "2"}}},

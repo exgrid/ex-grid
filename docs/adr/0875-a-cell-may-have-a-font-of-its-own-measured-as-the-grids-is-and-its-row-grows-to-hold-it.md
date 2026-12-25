@@ -53,6 +53,7 @@ Size to fit and an Auto width count a **bold** cell as bold by the same means: b
   Nothing is read for a cell whose text needs no width: one that is empty, or a boolean.
 - **It is read when the first cell that needs it is painted**, or when its row is fitted. This is ADR-0630 section 3's reading of a font, once per document; no cell is measured and no layout of the grid is read. A grid that scrolls onto a title in a font nobody has painted yet pays
   for it in that frame, once *(measured: Consequences)*.
+- **A cell is painted under what its font is read under** (ADR-0630 section 2), as a grid given a font is: a page's letter spacing is off in it, since no width counts it. *(2026-12-25: under MudBlazor a cell with a font of its own kept the page's 0.15px a character, and the last figures of a number stood behind an ellipsis in the column widened for it.)*
 - **A face that loads later** is heard for every font the grid has read, and its cells are judged and its rows fitted again. A face that failed is told through `onFontProblem`, with the Font Key it is of.
 - **A Stale or Error cell keeps its font.** Its state takes its colour and emphasis (ADR-0006); its size and typeface are what its widths were judged by.
 

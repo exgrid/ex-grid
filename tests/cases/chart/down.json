@@ -1036,6 +1036,65 @@
       ]
     },
     {
+      "name": "ADR-0753, CH-19: the tooltip over a name that is cut says it whole",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "title": "Desk",
+          "labels": [
+            "Northern Reserve Bank",
+            "Harbour Pension Fund",
+            "Alder Insurance Group",
+            "Willow Real Estate Investment Trust of the North"
+          ],
+          "down": true
+        },
+        "series": [
+          {
+            "id": "e",
+            "name": "Exposure",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                3
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                1
+              ],
+              [
+                3,
+                1
+              ]
+            ]
+          }
+        ]
+      },
+      "reading": {
+        "metrics": {
+          "width": 800,
+          "height": 400
+        },
+        "view": {},
+        "at": {
+          "position": 3,
+          "panel": 0,
+          "pointerY": 100
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "Willow Real Estate Investment Trust of the North"
+        }
+      ]
+    },
+    {
       "name": "ADR-0753: where the chart is too low for a line of text a name, it says how many are left out",
       "definition": {
         "axis": {

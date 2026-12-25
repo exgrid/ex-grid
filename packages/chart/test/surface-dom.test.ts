@@ -92,6 +92,16 @@ function click(element: Element): void {
 }
 
 describe('createSurface', () => {
+    it('ADR-0017: a turn of the surface selects none of the page\'s text, where WebKit begins a selection from it', () => {
+        const { root } = mount({ definition: vol() });
+        // What the package's stylesheet says of the surface's box, which these tests load none of.
+        const style = document.createElement('div').style;
+        vi.spyOn(style, 'getPropertyValue').mockImplementation(name => (name === '-webkit-user-select' ? 'none' : ''));
+        vi.spyOn(window, 'getComputedStyle').mockReturnValue(style);
+        expect(q(root, '.ex-chart-surface-box').dispatchEvent(new Event('selectstart', { bubbles: true, cancelable: true }))).toBe(false);
+        vi.restoreAllMocks();
+    });
+
     it('ADR-0274, CH-7: writes the DOM contract, and a hole has no point and none of the four faces round it', () => {
         const { root } = mount({ definition: vol(), title: 'EURUSD volatility' });
         expect(root.classList.contains('ex-chart')).toBe(true);

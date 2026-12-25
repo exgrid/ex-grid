@@ -669,8 +669,8 @@ export interface SheetHandle {
     recalculateFunctions(...names: readonly string[]): void;
     /**
      * For ExBoard's sheets, whose author, an AI, could not see that a figure did not fit (ADR-0800): widens each column
-     * the user has not sized to show what its cells hold now, on every Sheet. No column is made narrower, nor wider than
-     * 60 characters. The width is an automatic one, as an entry's is (ADR-0046): it is no step on the undo stack, `onWorkbookChanged` hears nothing, and
+     * the user has not sized to show what its cells hold now, on every Sheet; a Merged Cell and text that wraps widen none.
+     * No column is made narrower, nor wider than 60 characters. The width is an automatic one, as an entry's is (ADR-0046): it is no step on the undo stack, `onWorkbookChanged` hears nothing, and
      * a width the user sets stands. A Protected Sheet's columns are left as they are (ADR-0650).
      */
     fitColumns(): void;
@@ -1936,7 +1936,7 @@ class SheetView {
         this.#alive();
         for (const sheet of this.#workbook.sheets) {
             if (sheet.isProtected) continue;
-            for (const [column, characters] of this.#columns.fittedTo(sheet)) {
+            for (const [column, characters] of this.#columns.fittedTo(sheet, this.#fonts)) {
                 const change = sheet.setAutomaticColumnWidth(CellRange.wholeColumns(column, column), characters);
                 if (sheet === this.#source.sheet) this.#sheetChanged([change], false);
             }

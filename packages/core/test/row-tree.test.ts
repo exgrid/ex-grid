@@ -76,6 +76,7 @@ describe('rows as a tree', () => {
         expect(ids(source)).toBe('IFALC');
         source.setFilter(named('Fees'));
         source.setFilter(undefined);
+        expect(ids(source)).toBe('IFALC');
         source.tree.setOpen(rowOf(source, 'C'), true);
         expect(ids(source)).toBe('IFALCYD');
     });

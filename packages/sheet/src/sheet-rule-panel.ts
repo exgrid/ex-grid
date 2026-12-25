@@ -622,8 +622,8 @@ export class SheetRulesManager {
 
     #focusRule(at: number): void {
         this.#choose(at);
-        this.#list.querySelectorAll<HTMLElement>('.ex-sheet-rules-row').item(at).focus({ preventScroll: true });
-        this.#list.querySelectorAll<HTMLElement>('.ex-sheet-rules-row').item(at).scrollIntoView({ block: 'nearest' });
+        // The browser's own focus scrolls the list to it.
+        this.#list.querySelectorAll<HTMLElement>('.ex-sheet-rules-row').item(at).focus();
     }
 
     #edit(): void {

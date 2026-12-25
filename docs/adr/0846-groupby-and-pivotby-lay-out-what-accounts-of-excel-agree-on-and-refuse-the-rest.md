@@ -5,6 +5,12 @@
 [ADR-0845](0845-a-lambda-is-a-value-a-formula-calls-and-what-microsofts-pages-leave-open-is-refused.md); not yet read by the
 user.)*
 
+*(2026-12-25, decided with the user: both are released before Excel is asked, though their layout is read from accounts of
+Excel and not from Excel. The Docs Site and the Release Notes say that it may differ, and a difference found later is
+corrected in the version after, which can move a cell another Formula reads.
+[ADR-0208](0208-a-question-to-excel-is-asked-when-its-feature-is-built-and-a-check-by-hand-is-repeated-only-when-its-code-changes.md)'s
+note of that day says how the cases are released.)*
+
 ## Context
 
 `GROUPBY` and `PIVOTBY` answer a small report: labels, totals, and sometimes a header. Microsoft's pages give the arguments in

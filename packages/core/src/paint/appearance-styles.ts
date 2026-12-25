@@ -11,7 +11,7 @@
 // pixels (`--ex-dp`), as Excel's are.
 
 import type { BorderStyle, CellAppearance } from '../cells/cell-appearance';
-import { checkedGridFont, type GridFont } from '../columns/measured-font';
+import { checkedGridFont, measuredTextStyle, type GridFont } from '../columns/measured-font';
 import { defined, unreachable } from '../must';
 
 /** What a share of one edge paints in a cell: nothing, the cell's share of a line, or the neighbour's Fill
@@ -149,7 +149,7 @@ const faceId = (face: GridFont): string => [
 const classText = (text: string): string => text.replaceAll(/[^A-Za-z0-9]/gu, character => `_${defined(character.codePointAt(0), 'a character').toString(16)}_`);
 
 function faceDeclarations(face: GridFont): string {
-    return `${face.sizePx === undefined ? '' : `font-size:${String(face.sizePx)}px;`}${face.family === undefined ? '' : `font-family:${face.family};`}`;
+    return `${face.sizePx === undefined ? '' : `font-size:${String(face.sizePx)}px;`}${face.family === undefined ? '' : `font-family:${face.family};`}${measuredTextStyle};`;
 }
 
 const paintsFont = (font: FontKey): boolean => font.rgb >= 0 || font.bold || font.italic || font.underline || font.strikethrough;

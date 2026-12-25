@@ -25,7 +25,7 @@ internal static class DrawnFigures
                 new("Notes", "what the chart did to fit, said in words, with the Consumer's own notes"),
             ]),
         ["chart-dock-anatomy"] = new(
-            "chart-dock-anatomy", 1104, 468,
+            "chart-dock-anatomy", 1196, 507,
             "A grid of a curve history under MudBlazor with a range selected and its context menu open, beside the Chart Dock holding the chart made from that range; each part the list names is ringed and numbered",
             [
                 new("Selection", "the cells to chart, the Date beside the figures"),

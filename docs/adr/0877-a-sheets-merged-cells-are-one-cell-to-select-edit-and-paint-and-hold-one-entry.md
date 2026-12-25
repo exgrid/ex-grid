@@ -93,7 +93,7 @@ Cell a thousand rows tall costs the rows on screen.
 | Sheet Table ([ADR-0833](./0833-a-sheet-table-names-a-range-of-a-sheet-and-its-columns.md)) | None is made over a Merged Cell, and one beside a Merged Cell takes in no row or column that it lies in |
 | A name given in the Name Box ([ADR-0832](./0832-a-defined-name-stands-for-an-absolute-formula-and-is-the-workbooks-or-one-sheets-own.md)) | One Merged Cell selected is named by its first cell |
 | Spill | A Merged Cell in its way makes it `#SPILL!`, and so does an array in one |
-| Size to fit, automatic row height | Its text is not counted, as in Excel. A larger Font on it is: each of its rows is as tall as a line of it |
+| Size to fit, automatic row height, a column widened for a number ([ADR-0047](./0047-the-formula-engine-is-exsheets-own-and-answers-as-excel-or-not-at-all.md)) or fitted on a Board ([ADR-0800](./0800-an-ai-makes-a-sheet-as-a-view-of-a-board.md)) | Its text is not counted, as in Excel, whose AutoFit passes merged cells by: a number typed into one widens no column, and is `####` where the whole has no room for it. *(2026-12-25: the last two did count it, and a total typed into a cell merged over six columns made the first as wide as the total.)* A larger Font on it is counted: each of its rows is as tall as a line of it |
 | An AI's change to the Sheet (ADR-0804) | One it writes under is unmerged, in the same step; the others stay |
 | Find | Finds it at its first cell. One whose first cell is hidden is passed by, as any hidden cell is |
 | `SUM`, the Selection Summary | A covered cell is blank |

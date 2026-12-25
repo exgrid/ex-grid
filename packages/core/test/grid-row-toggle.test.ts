@@ -228,6 +228,20 @@ describe('how deep a row stands', () => {
         expect(placed(root).every(([level, depth]) => level === '1' && depth === '')).toBe(true);
     });
 
+    it('VZ-37 / ADR-0860: the indent is no part of the value: a cell\'s text and a copy have none of it', async () => {
+        const source = grouped();
+        const { root } = gridOf(source, { rowDepth: source.groups.depthOf });
+        await painted();
+        expect([...root.querySelectorAll('.ex-row-toggle-cell')].map(each => each.textContent)).toEqual(['Credit', 'Credit', 'Credit', 'Rates', 'Rates', 'Rates']);
+        root.focus();
+        root.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, cancelable: true }));
+        const copied = new Map<string, string>();
+        const event = new Event('copy', { bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'clipboardData', { value: { setData: (type: string, value: string) => { copied.set(type, value); } } });
+        root.dispatchEvent(event);
+        expect(copied.get('text/plain')?.split('\r\n').filter(line => line !== '').map(line => line.split('\t')[0])).toEqual(['Credit', 'Credit', 'Credit', 'Rates', 'Rates', 'Rates']);
+    });
+
     it('ADR-0860, ADR-0610: a grid whose rows say no depth is a grid, and its rows name no level', async () => {
         const { root } = gridOf(grouped());
         await painted();

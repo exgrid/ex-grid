@@ -20,6 +20,7 @@ import { fileName, fileNotes, mediaType, paintPng, save, type ChartFileFormat, t
 import { chartWord, chartWordIds, type ChartLabel } from './chart-words';
 import { contoursOf, drawContours, type Contours } from './contour-drawing';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
+import { dropSelection, refuseSelection } from './page-text';
 import { clamp, drawSurface, sliceAxisAt, type DrawnSurfacePoint, type SurfaceDrawing } from './surface-drawing';
 import { n } from './svg-markup';
 import { drawTable, setText, tableBlock, type TableCell, type TableContent } from './table-block';
@@ -221,6 +222,8 @@ export class SurfaceElement {
         };
         const box = this.#box;
         listen(box, 'pointerdown', e => { this.#onDown(e); });
+        listen(box, 'mousedown', dropSelection);
+        listen(box, 'selectstart', refuseSelection, false);
         listen(box, 'pointermove', e => { this.#onMove(e); });
         listen(box, 'pointerup', e => { this.#onUp(e); });
         listen(box, 'pointercancel', e => { this.#onCancel(e); });

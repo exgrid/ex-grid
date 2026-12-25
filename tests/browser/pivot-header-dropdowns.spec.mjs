@@ -63,6 +63,16 @@ test('DC-76, PV-112, PV-113 / ADR-0911, ADR-0912: a header\'s dropdown opens at 
     await settled(report(page));
     await expect(dropdown(page, 'Column Labels')).toHaveAttribute('data-ex-filtered', '');
     await expect(gridElement(report(page))).toBeFocused();
+
+    // Over two fields' tiers, with a tier of two values under them, it stands level with its caption, in the header's middle.
+    await pivot(page).getByRole('button', { name: 'Options for Region', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Move to Column Labels' }).click();
+    await settled(report(page));
+    await pivot(page).getByRole('checkbox', { name: 'Quantity', exact: true }).check();
+    await settled(report(page));
+    const [tall, button] = await Promise.all([dropdown(page, 'Column Labels').locator('..').boundingBox(), dropdown(page, 'Column Labels').boundingBox()]);
+    expect(tall.height).toBeGreaterThan(2 * button.height);
+    expect(Math.abs((button.y + button.height / 2) - (tall.y + tall.height / 2))).toBeLessThanOrEqual(1);
 });
 
 test('PV-112 / ADR-0912, ADR-0410: a header\'s dropdown opens MudBlazor\'s menu over the report, and its sort is the report\'s @blazor', async ({ page }) => {

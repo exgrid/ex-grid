@@ -42,6 +42,7 @@ const cellAt = (root: HTMLElement, row: number, column: number): HTMLElement => 
 const heights = (root: HTMLElement): string[] => rowsOf(root).map(row => row.style.height);
 const hashed = (root: HTMLElement, row: number, column: number): boolean => cellAt(root, row, column).querySelector('.ex-hashes') !== null;
 const face = (root: HTMLElement, row: number, column: number): string | undefined => [...cellAt(root, row, column).classList].find(name => name.startsWith('ex-face-'));
+const readUnder = 'font-stretch: normal; font-feature-settings: normal;';
 const big: CellAppearance = { font: { sizePx: 28 } };
 const refused = (look: unknown): (() => unknown) => () => grid(sourceOf([note(0, 'a')]), { A: look as CellAppearance });
 
@@ -64,8 +65,9 @@ describe('A cell in a font of its own (ADR-0875)', () => {
         const [size, family] = [face(root, 0, 0), face(root, 0, 1)];
         expect([face(root, 1, 0), face(root, 1, 1), face(root, 0, 2)]).toEqual([size, family, undefined]);
         const rules = adoptedRules(root);
-        expect(rules).toContain(`.ex-cell.${String(size)} { font-size: 28px; }`);
-        expect(rules).toContain(`.ex-cell.${String(family)} { font-family: "Times New Roman", serif; }`);
+        // Painted under what it is read under (ADR-0630 section 2); sheet-fonts.spec.mjs sees the letter spacing, which happy-dom drops.
+        expect(rules).toContain(`.ex-cell.${String(size)} { font-size: 28px; ${readUnder}`);
+        expect(rules).toContain(`.ex-cell.${String(family)} { font-family: "Times New Roman", serif; ${readUnder}`);
     });
 
     it('ADR-0875 / ADR-0018: two grids that name the same font name one class, whatever each named before it', async () => {
@@ -166,7 +168,7 @@ describe('A cell in a font of its own (ADR-0875)', () => {
         const name = String(face(root, 0, 0));
         expect(pieces[0]?.slice(0, 2).map(piece => [piece?.classList.contains(name), piece?.classList.contains('ex-font-xi'), piece?.style.lineHeight])).toEqual([[true, true, '43px'], [true, true, '43px']]);
         expect(face(root, 0, 1)).toBeUndefined();
-        expect(adoptedRules(root)).toContain(`.ex-overhang.${name} { font-size: 28px; }`);
+        expect(adoptedRules(root)).toContain(`.ex-overhang.${name} { font-size: 28px; ${readUnder}`);
     });
 
     it('ADR-0875 / ADR-0016: Size to fit and an Auto width take the cell\'s own font, and its weight', async () => {

@@ -308,6 +308,23 @@ describe('the Rules Manager (ADR-0770 section 5)', () => {
         expect(edited?.look.equals(new ConditionalLook({ bold: true, italic: true, numberFormat: NumberFormat.parse('0.0') }))).toBe(true);
     });
 
+    it('SH-117: a rule written there goes first in the list, and into the Sheet with OK alone, as one step', async () => {
+        const { element, sheet } = await sheetOf({ document: workbookOf(rules) });
+        select(sheet);
+        choose(element, 'Manage Rules…');
+        button(element, 'New Rule…').click();
+        pick(element, 'Rule type', 'Use a formula to determine which cells to format');
+        type(element, 'Where this formula is true', '=A1>3');
+        button(element, 'OK').click();
+        expect(listed(element)).toEqual(['Formula: =A1>3', 'Cell Value between 1 and late', 'Equal or Below Average', 'Graded Colour Scale']);
+        expect(rulesOf(sheet)).toHaveLength(3);
+        button(element, 'OK').click();
+        expect(rulesOf(sheet)[0]).toBe('A1:A5 Formula: =A1>3');
+        expect(rulesOf(sheet)).toHaveLength(4);
+        expect(sheet.undo()).toBe(true);
+        expect(rulesOf(sheet)).toHaveLength(3);
+    });
+
     it('SH-117: Escape while a rule is written goes back to the list, and Cancel sets nothing', async () => {
         const { element, sheet } = await sheetOf({ document: workbookOf(rules) });
         select(sheet);
