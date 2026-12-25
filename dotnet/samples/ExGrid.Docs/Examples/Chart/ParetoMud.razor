@@ -1,0 +1,42 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+@using ExChart.MudBlazor
+
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <MudToggleGroup T="string" Value="_name" ValueChanged="Show" Size="Size.Small" Style="width: fit-content">
+        @foreach (var (name, _) in Choices)
+        {
+            <MudToggleItem Value="name" Text="@name" />
+        }
+    </MudToggleGroup>
+    <ExChart Definition="_fails" Title="Failed settlements of the quarter by cause" Width="720" Height="360" Chrome="MudChartChrome.Default" OnPointClick="Clicked" />
+    <p role="status">@_clicked</p>
+</MudExGridPaper>
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <ExChart Definition="SettlementFails.Largest" Title="Largest exposures, USD millions" Width="720" Height="340" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+
+@code {
+    private static readonly (string Name, int? Most)[] Choices = [("Every cause", null), ("The five most frequent", 5)];
+
+    private string _name = Choices[0].Name;
+    private Ranking _ranking = SettlementFails.Ranked(null);
+    private ChartDefinition _fails = SettlementFails.Pareto(SettlementFails.Ranked(null));
+    private string _clicked = "Click a bar.";
+
+    private void Show(string name)
+    {
+        _name = name;
+        _ranking = SettlementFails.Ranked(Choices.Single(c => c.Name == name).Most);
+        _fails = SettlementFails.Pareto(_ranking);
+        _clicked = "Click a bar.";
+    }
+
+    // Order says which of the page's own rows stands at the position.
+    private void Clicked(ChartPointClick click)
+    {
+        var (cause, fails) = SettlementFails.Causes[_ranking.Order[(int)click.Position]];
+        _clicked = FormattableString.Invariant($"Clicked: {cause}, {fails} fails");
+    }
+}

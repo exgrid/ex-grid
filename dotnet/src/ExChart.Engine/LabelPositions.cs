@@ -31,6 +31,15 @@ internal sealed class LabelPositions
         return at;
     }
 
+    /// <summary>The positions <paramref name="order"/> names, in that order, each at its place in it (ADR-0904).</summary>
+    public LabelPositions Arranged(IEnumerable<int> order)
+    {
+        var arranged = new LabelPositions();
+        foreach (var at in order)
+            arranged.At(_paths[at]);
+        return arranged;
+    }
+
     /// <summary>Whether <paramref name="path"/> was met.</summary>
     public bool Has(string[] path) => _at.ContainsKey(Key(path));
 

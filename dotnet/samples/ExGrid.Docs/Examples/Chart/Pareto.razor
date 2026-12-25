@@ -1,0 +1,38 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.Engine
+
+<p>
+    @foreach (var (name, most) in Choices)
+    {
+        <button type="button" aria-pressed="@(most == _most ? "true" : "false")" style="@(most == _most ? "font-weight: 600" : null)"
+                @onclick="() => Show(most)">@name</button>
+    }
+</p>
+<ExChart Definition="_fails" Title="Failed settlements of the quarter by cause" Width="720" Height="360" OnPointClick="Clicked" />
+<p role="status">@_clicked</p>
+<ExChart Definition="SettlementFails.Largest" Title="Largest exposures, USD millions" Width="720" Height="340" />
+
+@code {
+    private static readonly (string Name, int? Most)[] Choices = [("Every cause", null), ("The five most frequent", 5)];
+
+    private int? _most;
+    private Ranking _ranking = SettlementFails.Ranked(null);
+    private ChartDefinition _fails = SettlementFails.Pareto(SettlementFails.Ranked(null));
+    private string _clicked = "Click a bar.";
+
+    private void Show(int? most)
+    {
+        _most = most;
+        _ranking = SettlementFails.Ranked(most);
+        _fails = SettlementFails.Pareto(_ranking);
+        _clicked = "Click a bar.";
+    }
+
+    // Order says which of the page's own rows stands at the position.
+    private void Clicked(ChartPointClick click)
+    {
+        var (cause, fails) = SettlementFails.Causes[_ranking.Order[(int)click.Position]];
+        _clicked = FormattableString.Invariant($"Clicked: {cause}, {fails} fails");
+    }
+}

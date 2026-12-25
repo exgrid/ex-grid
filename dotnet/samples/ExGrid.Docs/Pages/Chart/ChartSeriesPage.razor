@@ -181,6 +181,37 @@
         <DocsExample Builtin="typeof(Histogram)" Mud="typeof(HistogramMud)" Files="@(["Examples/Chart/PnlSpread.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="Ranked bars and Pareto charts">
+        <p>
+            Which few causes make up most of the failed settlements, which counterparties most of the exposure. The chart sorts nothing: its names
+            stand where you put them. <code>Ranking.Of(names, values)</code> from <code>ExChart.Engine</code> (<code>rankingOf</code> in
+            TypeScript, ADR-0904) puts them in the order of their values for you. Its <code>Names</code> are the axis' labels, its
+            <code>Points</code> the <a href="exchart/series#amounts-as-bars">Amount</a>'s, and its <code>Order</code> says which of your rows
+            stands at each position, for a click and for a second series beside the first. The largest value stands first, or the smallest with
+            <code>smallestFirst: true</code>: by the value and not its size, so the worst losses are the smallest. Equal values keep the order
+            they came in, and a name with no value stands last.
+        </p>
+        <p>
+            <strong>Its <code>Note</code> says what was left out.</strong> <code>most: 5</code> keeps the first five names, and the note under the
+            chart reads "The 5 largest of 12 names; the other 7 come to 13.8% of the whole." No bar stands for the rest: it would be a figure over
+            names the reader cannot see, and often the longest bar of all.
+        </p>
+        <p>
+            A <strong>Pareto chart</strong> adds a line of how much of the whole the bars come to so far. The ranking has it ready as
+            <code>Cumulative</code>, a Level for the right axis, and a <a href="exchart/series#limits--targets-and-averages">target</a> at 80%
+            shows where the vital few end. The whole is <strong>every value</strong>, those left out included, so with five of twelve causes the
+            line ends where they really end and not at 100%. The sums are exact, and the note says what 100% is. Where a value is missing, or
+            values lie on both sides of zero, there is no whole: the line has no value, and the note says why.
+        </p>
+        <p>
+            <code>Cumulative.Of(points)</code> (<code>cumulativeOf</code>) makes the same line without the ranking, over the months of a year or the
+            <a href="exchart/series#histograms">bins of a histogram</a>. To rank a <code>Stack</code>, rank the names by what each comes to and put
+            every series' own values in that <code>Order</code>, as the exposures below do, on
+            <a href="exchart/series#horizontal-bars">horizontal bars</a>.
+        </p>
+        <DocsExample Builtin="typeof(Pareto)" Mud="typeof(ParetoMud)" Files="@(["Examples/Chart/SettlementFails.cs"])" />
+    </DocsSection>
+
     <DocsSection Title="Horizontal bars">
         <p>
             Where the names are long, or many, run the positions down the chart's side: <code>Down = true</code> on the axis

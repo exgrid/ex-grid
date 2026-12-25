@@ -79,6 +79,17 @@ helper that says the width and the rule it came from
 ([ADR-0903](./docs/adr/0903-a-numbers-axis-may-be-divided-into-bins-and-a-histogram-counts-what-each-holds.md)).
 _Avoid_: bucket (an Amount per period's interval, which may be longer than its neighbour), class, group
 
+**Ranking**:
+Names in the order of a value, the largest or the smallest first, and which of them are kept: made by the Consumer, with a helper that says how
+many are left out and what they come to, and never by the chart. A Pareto chart is one with its Cumulative Share
+([ADR-0904](./docs/adr/0904-names-may-stand-in-the-order-of-a-value-and-a-line-may-say-how-much-of-the-whole-is-reached.md)).
+_Avoid_: sort (of rows, by the Consumer's source), top N as a name for the whole of it
+
+**Cumulative Share**:
+At each position, the part of the whole that it and the ones before it come to. The whole is every value, those a Ranking leaves out included; it
+has none where a value is missing or values lie on both sides of zero.
+_Avoid_: running total (an amount, where this is a share), share alone (a Stack's, of its own position)
+
 **Stack**:
 Amounts, or Levels, of one panel that name the same stack and are drawn on top of one another at each position, the
 Amounts as bars and the Levels as areas, positive values up from zero and negative ones down from it. To name one is

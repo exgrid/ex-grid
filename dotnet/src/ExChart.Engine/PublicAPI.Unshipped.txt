@@ -73,6 +73,9 @@ ExChart.Engine.ChartSeries.Share.get -> bool
 ExChart.Engine.ChartSeries.Share.init -> void
 ExChart.Engine.ChartSeries.Stack.get -> string?
 ExChart.Engine.ChartSeries.Stack.init -> void
+ExChart.Engine.Cumulative
+ExChart.Engine.Cumulative.Note.get -> string!
+ExChart.Engine.Cumulative.Points.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartPoint>!
 ExChart.Engine.DrawnBar
 ExChart.Engine.DrawnBar.Base.get -> double
 ExChart.Engine.DrawnBar.Base.init -> void
@@ -233,6 +236,12 @@ ExChart.Engine.PlacedTotal.X.get -> double
 ExChart.Engine.PlacedTotal.X.init -> void
 ExChart.Engine.PlacedTotal.Y.get -> double
 ExChart.Engine.PlacedTotal.Y.init -> void
+ExChart.Engine.Ranking
+ExChart.Engine.Ranking.Cumulative.get -> ExChart.Engine.Cumulative!
+ExChart.Engine.Ranking.Names.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExChart.Engine.Ranking.Note.get -> string!
+ExChart.Engine.Ranking.Order.get -> System.Collections.Generic.IReadOnlyList<int>!
+ExChart.Engine.Ranking.Points.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartPoint>!
 ExChart.Engine.ReadingLine.Kind.get -> ExChart.Engine.SeriesKind
 ExChart.Engine.ReadingLine.Kind.init -> void
 ExChart.Engine.ReadingLine.Stacked.get -> bool
@@ -298,6 +307,7 @@ static ExChart.Engine.ChangeKeyEntry.operator ==(ExChart.Engine.ChangeKeyEntry? 
 static ExChart.Engine.ChartAxis.PositionOf(System.DateOnly date) -> double
 static ExChart.Engine.ChartAxis.PositionOf(System.DateTime time) -> double
 static ExChart.Engine.ChartReadings.OfSlice(ExChart.Engine.ChartDefinition! definition, ExChart.Engine.ChartScene! scene, int slice) -> ExChart.Engine.ChartReading!
+static ExChart.Engine.Cumulative.Of(System.Collections.Generic.IEnumerable<ExChart.Engine.ChartPoint>! points) -> ExChart.Engine.Cumulative!
 static ExChart.Engine.DrawnBar.operator !=(ExChart.Engine.DrawnBar left, ExChart.Engine.DrawnBar right) -> bool
 static ExChart.Engine.DrawnBar.operator ==(ExChart.Engine.DrawnBar left, ExChart.Engine.DrawnBar right) -> bool
 static ExChart.Engine.EventFrame.operator !=(ExChart.Engine.EventFrame? left, ExChart.Engine.EventFrame? right) -> bool
@@ -316,6 +326,7 @@ static ExChart.Engine.PlacedSlice.operator !=(ExChart.Engine.PlacedSlice left, E
 static ExChart.Engine.PlacedSlice.operator ==(ExChart.Engine.PlacedSlice left, ExChart.Engine.PlacedSlice right) -> bool
 static ExChart.Engine.PlacedTotal.operator !=(ExChart.Engine.PlacedTotal left, ExChart.Engine.PlacedTotal right) -> bool
 static ExChart.Engine.PlacedTotal.operator ==(ExChart.Engine.PlacedTotal left, ExChart.Engine.PlacedTotal right) -> bool
+static ExChart.Engine.Ranking.Of(System.Collections.Generic.IEnumerable<string!>! names, System.Collections.Generic.IEnumerable<ExChart.Engine.ChartValue?>! values, int? most = null, bool smallestFirst = false) -> ExChart.Engine.Ranking!
 static ExChart.Engine.ReadingTotal.operator !=(ExChart.Engine.ReadingTotal? left, ExChart.Engine.ReadingTotal? right) -> bool
 static ExChart.Engine.ReadingTotal.operator ==(ExChart.Engine.ReadingTotal? left, ExChart.Engine.ReadingTotal? right) -> bool
 ~override ExChart.Engine.DrawnBar.Equals(object obj) -> bool

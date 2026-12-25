@@ -38,6 +38,7 @@ public static class LatticeTables
         "deposits" => StackedBalances.Table,
         "regions" => Regions,
         "days" => PnlSpread.Table,
+        "fails" => SettlementFails.Table,
         _ => null,
     };
 
@@ -248,6 +249,20 @@ public static class LatticeTables
               "split": "product", "stack": "Notional", "share": true, "format": "#,##0", "pointLabels": { "at": ["all"] } }
           ],
           "stackLabels": { "at": ["all"] }
+        }
+        """;
+
+    /// <summary>Which causes make up most of the failed settlements: the names in the order of their fails, and the share of them all that is reached.</summary>
+    public const string ParetoSpec = """
+        {
+          "version": 1,
+          "title": "Failed settlements of the quarter by cause",
+          "axis": { "values": "labels", "title": "Cause", "order": { "most": 8 } },
+          "series": [
+            { "id": "fails", "name": "Fails", "kind": "amount", "data": "fails", "x": "cause", "y": "fails",
+              "cumulative": "Cumulative share" }
+          ],
+          "referenceLines": [ { "name": "Vital few", "at": 0.8, "axis": "right" } ]
         }
         """;
 

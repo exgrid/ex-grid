@@ -617,6 +617,15 @@ export function createChart(element: HTMLElement, options: ChartOptions): ChartH
 export function createSurface(element: HTMLElement, options: SurfaceOptions): SurfaceHandle;
 
 // @public
+export interface Cumulative {
+    readonly note: string;
+    readonly points: readonly ChartPoint[];
+}
+
+// @public
+export function cumulativeOf(points: Iterable<ChartPoint>): Cumulative;
+
+// @public
 export type DateLabel = 'auto' | 'year' | 'yearMonth' | 'date' | 'monthYear' | 'tenor';
 
 // @public
@@ -1170,6 +1179,24 @@ export interface PriceBar {
     readonly open: ChartValue | null;
     readonly volume?: ChartValue | null;
     readonly x: number;
+}
+
+// @public
+export interface Ranking {
+    readonly cumulative: Cumulative;
+    readonly names: readonly string[];
+    readonly note: string;
+    readonly order: readonly number[];
+    readonly points: readonly ChartPoint[];
+}
+
+// @public
+export function rankingOf(names: Iterable<string>, values: Iterable<ChartValue | null>, rule?: RankingRule): Ranking;
+
+// @public
+export interface RankingRule {
+    readonly first?: 'largest' | 'smallest';
+    readonly most?: number;
 }
 
 // @public

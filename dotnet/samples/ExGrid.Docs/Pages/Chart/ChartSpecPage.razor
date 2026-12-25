@@ -95,6 +95,14 @@
             the rule. With a <code>split</code> each value of the column is counted in the same bins, as the "A histogram" button shows.
         </p>
         <p>
+            <code>"order"</code> on an axis of labels <a href="exchart/series#ranked-bars-and-pareto-charts">ranks the names</a> by a series' value
+            (ADR-0904): <code>{}</code> for the largest first, <code>"first": "smallest"</code> for the worst, <code>"most": 10</code> for ten of
+            them, and <code>"by"</code> with a series' id where there are several. <code>"cumulative": "Cumulative share"</code> on an
+            <code>"amount"</code> adds the line of how much of the whole is reached, on the other vertical axis: the two together are a Pareto
+            chart, as the "A Pareto chart" button shows, and the line alone reads as well over months or bins. The model sorts nothing and adds
+            nothing up, and the answer tells it how many names were left out, what they come to and what 100% is.
+        </p>
+        <p>
             Without a split, two rows of a line at one position are refused, naming the rows, the position and
             <code>split</code>, since the chart never adds up or picks one of them. A split is not said beside
             <code>edges</code>, or a <code>colour</code> or <code>size</code> read from a column, and a series read through a
