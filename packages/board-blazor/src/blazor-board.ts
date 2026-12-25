@@ -21,6 +21,7 @@ import type { TemporalLike } from '@ex-grid/core';
 import type { BoardInput, Snapshot } from '@ex-grid/data';
 import type { DotNetPivotSource } from '@ex-grid/pivot-blazor';
 import { dotNetBoardSource, type PivotMaking, type WireSource } from './dotnet-board-source';
+import { loadSheet } from './later-sheet';
 import { RazorBoardSlots, type WireRazorSlots } from './razor-board-slots';
 
 export type { DotNetStream } from '@ex-grid/blazor-shared';
@@ -123,6 +124,7 @@ const drawBoard: DrawBoard = (element, options, withViews) => createBoardWith(el
  */
 export async function attach(
     root: HTMLElement, dotnet: DotNetHandle, json: string, streams: readonly DotNetStream[], draw: DrawBoard = drawBoard, makeCollector = browserCollector,
+    bringSheet = loadSheet,
 ): Promise<BlazorBoard> {
     const init = parsed<WireAttach>(json);
     let stopped = false;
@@ -137,7 +139,8 @@ export async function attach(
         void bridge.invokeMethodAsync(method, ...args);
     };
     const held = new HeldSnapshots();
-    held.hold(await HeldSnapshots.read(init.sent, streams));
+    const [arrived] = await Promise.all([HeldSnapshots.read(init.sent, streams), bringsSheet(init.board, init.diff) ? bringSheet() : undefined]);
+    held.hold(arrived);
     let board: BoardReading = readBoard(init.board);
     let numbers = init.data;
     let data = held.data(numbers);
@@ -223,6 +226,7 @@ export async function attach(
             reading.catch(ended); // oxlint-disable-line ex-grid/no-catch -- the failure is answered to .NET where the reading is awaited, in its turn
             const applied = queue.then(async () => {
                 const snapshots = await reading;
+                if (bringsSheet(next.board, next.diff)) await bringSheet();
                 if (stopped) return;
                 held.hold(snapshots);
                 options = next.options;
@@ -260,6 +264,15 @@ export async function attach(
             pivotsMade.clear();
         },
     });
+}
+
+/** Whether a Board's JSON or a Board Diff's, as .NET writes them, holds a sheet, whose script is loaded before either is read
+ * (ADR-0803). A Diff names a sheet by its view's part, over a Board that draws none too. */
+export function bringsSheet(board: string | undefined, diff: string | null | undefined): boolean {
+    if (board !== undefined && parsed<{ readonly views: readonly object[] }>(board).views.some(view => 'sheet' in view)) return true;
+    if (diff === undefined || diff === null) return false;
+    const { views } = parsed<{ readonly views?: Readonly<Record<string, object>> }>(diff);
+    return views !== undefined && Object.values(views).some(view => 'sheet' in view);
 }
 
 // An update ended, whether it failed or not: what it answered was .NET's to hear.

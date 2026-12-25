@@ -55,3 +55,23 @@ test('ADR-0800: in an element as wide as what it holds, a sheet takes its share 
     expect(widths[1]).toBeGreaterThan(400);
     expect(widths[1]).toBeLessThan(700);
 });
+
+test.describe('ADR-0803: the script for sheets', () => {
+    // About what a page loads, so each loads for real.
+    test.use({ freshDocument: true });
+
+    test('ADR-0803: a Board without a sheet loads no script for sheets, and one with a sheet loads it once @blazor', async ({ page }) => {
+        const scripts = [];
+        page.on('request', request => {
+            const { pathname } = new URL(request.url());
+            if (pathname.startsWith('/_content/ExBoard/') && pathname.endsWith('.js')) scripts.push(pathname.slice('/_content/ExBoard/'.length).replace(/\.[a-z0-9]{10}(?=\.js$)/, ''));
+        });
+        await page.goto('/board-computed');
+        await expect(page.locator('[data-ex-view="byDesk"]')).toContainText('Grand Total');
+        expect(scripts).toEqual(['ex-board.min.js']);
+
+        await page.goto('/board-sheet');
+        await expect(cell(page, 8, 2)).toHaveText('1,451,699');
+        expect(scripts.filter(name => name === 'ex-board-sheet.min.js')).toHaveLength(1);
+    });
+});
