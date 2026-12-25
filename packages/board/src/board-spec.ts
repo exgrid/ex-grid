@@ -10,6 +10,7 @@ import { pivotFoldedText, PivotFormatError, PivotVersionError, readPivotLayoutJs
 import { readChartView } from './chart-view';
 import { figureInputs, readFigureSpec, type FigureSpecReading } from './figure-spec';
 import { readGridViewSpec, type GridViewSpecReading } from './grid-view-spec';
+import { readHighlight, withoutHighlight, type GridHighlight } from './grid-highlight';
 import { whereAsFilter } from './grid-where';
 import { members, optionalText } from './json-members';
 import { defined, elementAt } from './must';
@@ -27,6 +28,8 @@ export interface BoardGridView {
     readonly title: string;
     /** The grid's spec. */
     readonly grid: GridViewSpecReading;
+    /** What it highlights by value (ADR-0896), in the order written; empty where nothing is. */
+    readonly highlight: readonly GridHighlight[];
     /** The inputs the view reads: the grid's one. */
     readonly data: readonly string[];
 }
@@ -464,8 +467,9 @@ function readView(view: JsonValue, path: string, shape: Shapes): BoardView {
     const spec = member(view, kind);
     switch (kind) {
         case 'grid': {
-            const grid = readGridViewSpec(whereAsFilter(spec, shape, at), shape, at);
-            return Object.freeze({ kind, id, title, grid, data: Object.freeze([grid.data]) });
+            const grid = readGridViewSpec(withoutHighlight(whereAsFilter(spec, shape, at)), shape, at);
+            const highlight = readHighlight(spec, grid, declared(shape, grid.data), at);
+            return Object.freeze({ kind, id, title, grid, highlight, data: Object.freeze([grid.data]) });
         }
         case 'pivot': return readPivot(id, title, spec, at, shape);
         case 'chart': {

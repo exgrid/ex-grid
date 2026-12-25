@@ -291,6 +291,7 @@ export class BoardGridGroups {
 export interface BoardGridView {
     readonly data: readonly string[];
     readonly grid: GridViewSpecReading;
+    readonly highlight: readonly GridHighlight[];
     readonly id: string;
     readonly kind: 'grid';
     readonly title: string;
@@ -895,6 +896,22 @@ export interface FigureTrendShown {
     readonly points: readonly FigureTrendPoint[];
     readonly scale: string;
 }
+
+// @public
+export type GridHighlight = {
+    readonly look: GridLook;
+    readonly when: readonly FigureCondition[];
+    readonly columns: readonly string[] | undefined;
+} | {
+    readonly paint: GridPaint;
+    readonly columns: readonly string[];
+};
+
+// @public
+export type GridLook = 'bad' | 'warning' | 'good';
+
+// @public
+export type GridPaint = 'bar' | 'highGood' | 'lowGood' | 'strength';
 
 // @public
 export interface GridViewSpecReading {

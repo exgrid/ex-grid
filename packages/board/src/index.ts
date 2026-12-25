@@ -11,6 +11,7 @@ export type {
 } from './board-spec';
 export type { BoardPivotChartSpec } from './pivot-chart-spec';
 export { boardDefaultRowHeight, boardInput, boardVersion, boardView, readBoard } from './board-spec';
+export type { GridHighlight, GridLook, GridPaint } from './grid-highlight';
 export type { GridViewSpecReading, ShapedAggregation, ShapedColumn, ShapedTone } from './grid-view-spec';
 export { readGridViewSpec } from './grid-view-spec';
 export type {

@@ -31,7 +31,7 @@ public class BoardSpecWritingTests
     private static string Said(BoardView view) => view switch
     {
         BoardGridView grid => $"{view.Id}|{view.Title}|grid {grid.Grid.Data} {string.Join(",", grid.Grid.Columns)} {GridViewStateJson.Write(grid.Grid.ViewState)} "
-            + $"by {string.Join(",", grid.Grid.GroupBy)} open {grid.Grid.OpenLevels} total {grid.Grid.GrandTotalRow}",
+            + $"by {string.Join(",", grid.Grid.GroupBy)} open {grid.Grid.OpenLevels} total {grid.Grid.GrandTotalRow} highlighting {string.Join(";", GridHighlighting.Said(grid.Highlight, name => name, null))}",
         BoardPivotView pivot => $"{view.Id}|{view.Title}|pivot {pivot.Input} {PivotLayoutJson.Write(pivot.Layout)}",
         BoardChartView chart => $"{view.Id}|{view.Title}|chart {chart.Spec}",
         BoardPivotChartView chart => $"{chart.Chart} of {string.Join(",", chart.Data)}",
@@ -39,6 +39,21 @@ public class BoardSpecWritingTests
         BoardSheetView sheet => $"{view.Id}|{view.Title}|sheet {string.Join(",", sheet.Data)} {Cases.BoardSpecCaseTests.Sheets(sheet.Sheet).ToJsonString()}",
         _ => throw new InvalidOperationException(view.GetType().Name),
     };
+
+    [Fact] // ADR-0896: what a grid highlights crosses as it was read, a day and a time each as written
+    public void ADR0896_a_grid_is_written_with_what_it_highlights()
+    {
+        var board = BoardSpec.Read("""
+            {"version": 1, "inputs": {"trades": {"columns": [{"name": "desk", "type": "text"}, {"name": "pnl", "type": "decimal"}, {"name": "day", "type": "date"}]}},
+             "views": [{"id": "blotter", "grid": {"data": "trades", "columns": [{"column": "desk"}, {"column": "pnl", "format": "0"}],
+                 "highlight": [{"when": {"pnl": {"to": -100000.50}, "day": {"from": "2026-12-01", "to": "2026-12-31T17:30:00"}}, "look": "bad"},
+                               {"when": {"desk": ["Rates", null]}, "columns": ["desk"], "look": "warning"},
+                               {"columns": ["pnl"], "paint": "highGood"}]}}],
+             "layout": [{"views": ["blotter"]}]}
+            """);
+        Assert.Equal(3, Assert.IsType<BoardGridView>(board.Views[0]).Highlight.Count);
+        AssertWrittenWhole(board);
+    }
 
     [Fact] // ADR-0370 section 1, ADR-0342: a grid's headers, formats, widths, pinning, sorts and filter cross as they were read
     public void ADR0370_a_grid_is_written_with_its_View_State() => AssertWrittenWhole(BoardSpec.Read("""

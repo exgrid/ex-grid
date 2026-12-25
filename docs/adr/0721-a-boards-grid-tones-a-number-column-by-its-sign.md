@@ -11,7 +11,8 @@ built in code already says this with a tone rule
 - **A grid's column takes `"tone"`, `"sign"` or `"negative"`.** `sign` tones a value below zero Negative and one
   above zero Positive; `negative` tones a value below zero alone. Zero, a NaN and a Blank are toned none. These are the
   two rules a P&L screen asks for, gains and losses as a pair or losses alone, and the only ones ADR-0006's vocabulary
-  has members for; a threshold waits, as ADR-0006's third member does, for someone to ask.
+  has members for; a threshold waits, as ADR-0006's third member does, for someone to ask. (Asked for 2026-12-24: it is a
+  look of the grid's `highlight`, [ADR-0896](0896-a-boards-grid-and-sheet-highlight-by-value-in-named-looks.md), and no tone.)
 - **A tone names a meaning, never a colour** (ADR-0006, [ADR-0027](0027-appearance-travels-in-css-geometry-travels-in-csharp.md)). `"tone": "red"` is refused, saying the two words it
   takes. The colours are the theme's, the tone tokens `--ex-tone-negative-color` and `--ex-tone-positive-color`:
   each Wrapper maps them onto its palette, and a host on the Built-in Chrome sets them.

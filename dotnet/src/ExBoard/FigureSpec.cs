@@ -501,11 +501,12 @@ internal static class FigureSpec
     // own has none to lift, `lifts` null.
     private static Where WhereOf(JsonElement spec, string at, string data, DataShape shape, IReadOnlyList<FigureCondition>? lifts, string of = "figure")
     {
-        if (!spec.TryGetProperty("where", out var where))
+        var memberName = of == "look" ? "when" : "where";
+        if (!spec.TryGetProperty(memberName, out var where))
             return Where.Nowhere;
-        var path = $"{at}.where";
+        var path = $"{at}.{memberName}";
         if (where.ValueKind != JsonValueKind.Object)
-            throw new BoardRefusedException(path, $"A {of}'s 'where' is an object of columns, each with the values or the range it keeps.");
+            throw new BoardRefusedException(path, $"A {of}'s '{memberName}' is an object of columns, each with the values or the range it keeps.");
         var kept = new List<FigureCondition>();
         var lifted = new List<string>();
         foreach (var member in where.EnumerateObject())
@@ -543,6 +544,10 @@ internal static class FigureSpec
     /// <summary>What a grid's <c>where</c> keeps (ADR-0807), read as a figure's is; empty where it writes none.</summary>
     internal static IReadOnlyList<FigureCondition> GridWhere(JsonElement spec, string at, string data, DataShape shape) =>
         WhereOf(spec, at, data, shape, null, "grid").Kept;
+
+    /// <summary>What a look's <c>when</c> holds on (ADR-0896), read as a grid's <c>where</c> is; empty where it writes none.</summary>
+    internal static IReadOnlyList<FigureCondition> HighlightWhere(JsonElement spec, string at, string data, DataShape shape) =>
+        WhereOf(spec, at, data, shape, null, "look").Kept;
 
     private static FigureRange RangeOf(JsonElement written, string name, SnapshotKind kind, string path)
     {

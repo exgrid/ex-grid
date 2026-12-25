@@ -86,7 +86,7 @@ type Value = ReturnType<ReturnType<Snapshot['column']>['valueAt']>;
 /** Hands `take` the position of each row of `snapshot` that `narrowing` and `measure`'s own conditions keep, until it
  * answers false. */
 function eachKept(snapshot: Snapshot, measure: FigureMeasure, narrowing: readonly LinkCondition[], take: (row: number) => boolean): boolean {
-    const kept = measure.where.map(condition => ({ column: snapshot.column(condition.column), keeps: keeper(condition) }));
+    const kept = measure.where.map(condition => ({ column: snapshot.column(condition.column), keeps: conditionKeeper(condition) }));
     const visit = (row: number): boolean => !kept.every(({ column, keeps }) => keeps(column.valueAt(row))) || take(row);
     if (narrowing.length > 0) {
         for (const row of narrowedPositions(snapshot, narrowing)) if (!visit(row)) return false;
@@ -247,7 +247,8 @@ export function answered(measure: FigureMeasure, result: AggregateResult, rows: 
     return Object.freeze({ result: counted(measure, result), rows });
 }
 
-function keeper(condition: FigureCondition): (value: Value) => boolean {
+/** Whether a value meets `condition`. */
+export function conditionKeeper(condition: FigureCondition): (value: Value) => boolean {
     if ('values' in condition) {
         const list = new LinkCondition([condition.column], condition.values.map(value => [value]));
         return value => list.matches([value]);

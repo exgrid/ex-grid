@@ -45,11 +45,18 @@ public abstract record BoardView
 /// <summary>A grid view (ADR-0342): its spec read against its input's declaration.</summary>
 public sealed record BoardGridView : BoardView
 {
-    internal BoardGridView(string id, string title, GridViewSpecReading grid)
-        : base(id, title) => Grid = grid;
+    internal BoardGridView(string id, string title, GridViewSpecReading grid, IReadOnlyList<GridHighlight> highlight)
+        : base(id, title)
+    {
+        Grid = grid;
+        Highlight = highlight;
+    }
 
     /// <summary>The grid's spec.</summary>
     public GridViewSpecReading Grid { get; }
+
+    /// <summary>What it highlights by value (ADR-0896), in the order written; empty where nothing is.</summary>
+    public IReadOnlyList<GridHighlight> Highlight { get; }
 
     /// <inheritdoc />
     public override IReadOnlyList<string> Data => [Grid.Data];
@@ -559,7 +566,7 @@ public static partial class BoardSpec
         var spec = view.GetProperty(kinds[0]);
         return kinds[0] switch
         {
-            "grid" => new BoardGridView(id, title, GridViewSpec.Read(GridWhere.AsFilter(spec, shape, at), shape, at)),
+            "grid" => ReadGrid(id, title, spec, at, shape),
             "pivot" => ReadPivot(id, title, spec, at, shape),
             "figure" => new BoardFigureView(id, title, FigureSpec.Read(spec, at, shape)),
             "sheet" => new BoardSheetView(id, title, spec.GetRawText(), SheetViewSpec.Read(spec, at, shape)),
@@ -567,6 +574,12 @@ public static partial class BoardSpec
             _ when PivotChartSpec.NamesPivot(spec) => new BoardPivotChartView(id, title, PivotChartSpec.Read(spec, at), []),
             _ => ReadChart(id, title, spec, at, shape),
         };
+    }
+
+    private static BoardGridView ReadGrid(string id, string title, JsonElement spec, string path, Func<string, DataShape?> shape)
+    {
+        var grid = GridViewSpec.Read(GridHighlighting.Without(GridWhere.AsFilter(spec, shape, path)), shape, path);
+        return new BoardGridView(id, title, grid, GridHighlighting.Read(spec, grid, shape(grid.Data)!, path));
     }
 
     private static BoardPivotView ReadPivot(string id, string title, JsonElement spec, string path, Func<string, DataShape?> shape)
