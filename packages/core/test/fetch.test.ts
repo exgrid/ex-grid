@@ -10,7 +10,9 @@ import type { GridFilter } from '../src/query/filter';
 import type { SortSpec } from '../src/query/sort';
 import type { DistinctValues } from '../src/source/grid-source';
 import { GridSource } from '../src/source/grid-source';
-import type { FetchingGridSource, GridPage, GridQuery } from '../src/source/fetching-source';
+import type { GridStepDirection } from '../src/history/grid-history';
+import type { GridRestored, GridRestoredCells } from '../src/history/restored';
+import type { FetchingGridSource, GridQuery, GridRestoredPage } from '../src/source/fetching-source';
 import { rowRange, type RowRange } from '../src/viewport/row-range';
 import { caseFiles, expectRefusal, expectRefused, type Refusal } from './cases';
 import { filterOf } from './query-values';
@@ -23,6 +25,7 @@ interface WrittenPage {
     readonly rows?: readonly string[];
     readonly total: number;
     readonly orderToken?: string;
+    readonly restored?: GridRestoredCells & { readonly wentFrom?: number };
 }
 
 interface Expected {
@@ -40,6 +43,10 @@ interface Expected {
     readonly reported?: readonly string[];
     readonly vouches?: boolean;
     readonly heard?: number;
+    /** Whether each fetch was asked of a step's own function. */
+    readonly ofStep?: readonly boolean[];
+    readonly restored?: (GridRestoredCells & { readonly direction: GridStepDirection; readonly wentFrom?: number }) | null;
+    readonly restoredKept?: true;
 }
 
 interface Step {
@@ -49,6 +56,8 @@ interface Step {
     readonly requery?: true;
     readonly dispose?: true;
     readonly needRange?: Pair;
+    readonly readAgain?: true;
+    readonly readRestored?: GridStepDirection;
     readonly rows?: Pair;
     readonly as?: string;
     readonly throws?: Refusal;
@@ -85,7 +94,8 @@ interface FetchCase {
 interface Call {
     readonly query: GridQuery;
     readonly signal: AbortSignal;
-    readonly resolve: (page: GridPage<string>) => void;
+    readonly ofStep: boolean;
+    readonly resolve: (page: GridRestoredPage<string>) => void;
     readonly reject: (error: Error) => void;
 }
 
@@ -112,9 +122,10 @@ async function settle(): Promise<void> {
     await new Promise(resolve => { setTimeout(resolve, 0); });
 }
 
-function pageOf(written: WrittenPage): GridPage<string> {
+function pageOf(written: WrittenPage): GridRestoredPage<string> {
     const rows = written.rows ?? Array.from({ length: defined(written.count, 'a page\'s count, or its rows') }, (_, at) => `Row ${written.start + at}`);
-    return { rows, start: written.start, totalCount: written.total, ...(written.orderToken === undefined ? {} : { orderToken: written.orderToken }) };
+    return { rows, start: written.start, totalCount: written.total, ...(written.orderToken === undefined ? {} : { orderToken: written.orderToken }),
+        restored: written.restored as GridRestoredCells, wentFrom: written.restored?.wentFrom };
 }
 
 function rangeOf(pair: Pair): RowRange {
@@ -141,10 +152,10 @@ for (const file of caseFiles<FetchCase>('source', 'fetch')) {
                 const handed: (readonly string[])[] = [];
                 const reported: string[] = [];
                 const { distinct } = c;
+                const asked = (ofStep: boolean) => async (query: GridQuery, signal: AbortSignal) =>
+                    new Promise<GridRestoredPage<string>>((resolve, reject) => { calls.push({ query, signal, ofStep, resolve, reject }); });
                 const source: FetchingGridSource<string> = GridSource.fetch<string>(
-                    (query, signal) => new Promise<GridPage<string>>((resolve, reject) => {
-                        calls.push({ query, signal, resolve, reject });
-                    }),
+                    asked(false),
                     {
                         readAheadRows: c.readAhead,
                         ...(distinct === undefined ? {} : {
@@ -157,6 +168,7 @@ for (const file of caseFiles<FetchCase>('source', 'fetch')) {
                         ...(c.hears ? { onFetchFailed: ({ error }: { readonly error: unknown }) => { reported.push(messageOf(error)); } } : {}),
                     });
                 let heard = 0;
+                let lastRestored: GridRestored<string> | undefined;
                 source.subscribe(() => { heard += 1; });
                 const promises = new Map<string, Tracked<void>>();
                 const copies = new Map<string, Tracked<readonly string[]>>();
@@ -179,6 +191,10 @@ for (const file of caseFiles<FetchCase>('source', 'fetch')) {
                             continue;
                         }
                         promises.set(defined(step.as, 'the name of a range asked for'), track(source.needRange(rangeOf(step.needRange))));
+                    } else if (step.readAgain !== undefined) {
+                        promises.set(defined(step.as, 'the name of a read after a write'), track(source.readAgain()));
+                    } else if (step.readRestored !== undefined) {
+                        promises.set(defined(step.as, 'the name of a read after a step'), track(source.readRestored(step.readRestored, asked(true))));
                     } else if (step.rows !== undefined) {
                         copies.set(defined(step.as, 'the name of rows read'), track(source.rows(rangeOf(step.rows), new AbortController().signal)));
                     } else if (step.answer !== undefined) {
@@ -217,6 +233,9 @@ for (const file of caseFiles<FetchCase>('source', 'fetch')) {
                         expect(handed.at(-1), 'the filter handed').toEqual(step.handed);
                     } else if (step.expect !== undefined) {
                         expectState(source, step.expect, calls, heard, reported);
+                        const { restored } = source.snapshot();
+                        if (step.expect.restoredKept === true) expect(restored, 'restored kept').toBe(defined(lastRestored, 'what was restored'));
+                        lastRestored = restored;
                         heard = 0;
                         reported.length = 0;
                     } else {
@@ -253,4 +272,10 @@ function expectState(source: FetchingGridSource<string>, expected: Expected, cal
     }
     if (expected.vouches !== undefined) expect(source.vouchesDistinctRows, 'vouches').toBe(expected.vouches);
     if (expected.heard !== undefined) expect(heard, 'heard').toBe(expected.heard);
+    if (expected.ofStep !== undefined) expect(calls.map(({ ofStep }) => ofStep), 'ofStep').toEqual(expected.ofStep);
+    if (expected.restored === null) expect(state.restored, 'restored').toBeUndefined();
+    else if (expected.restored !== undefined) {
+        const { direction, runs, hidden, wentFrom } = expected.restored;
+        expect(state.restored, 'restored').toEqual({ direction, rows: [], cells: { runs, hidden }, ...(wentFrom === undefined ? {} : { wentFrom }) });
+    }
 }

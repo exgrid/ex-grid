@@ -62,6 +62,8 @@ public static class DemoPageList
             "Columns that say how their cells are written: a list to choose from, a list each row decides, a number with bounds and a step, and a checkbox (ADR-0850)."),
         new("undo", "Undo", "Interaction",
             "An undo stack over live lines: Ctrl+Z takes one edit back, selects its cell and brings it into view; a cell written in since is named and left, and a step a server holds is waited for (ADR-0790)."),
+        new("undo-server", "Undo over a server", "Interaction",
+            "A quantity typed in moves its line to where it belongs in a server's order, and Ctrl+Z and Ctrl+Y bring the grid to where the server says the line went, thousands of rows away (ADR-0790)."),
         new("group-toggle", "Header Groups that open and close", "Interaction",
             "A Header Group's toggle and Alt+Shift+Up/Down ask the page to show or hide its columns, and a closed group's Hidden Mark says what they hold (ADR-0400)."),
         new("filter-panel", "Filter panel", "Interaction",

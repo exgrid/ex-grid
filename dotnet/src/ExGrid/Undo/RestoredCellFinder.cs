@@ -1,14 +1,14 @@
-using ExGrid.Selection;
-
 namespace ExGrid.Undo;
 
 /// <summary>A column as the cells a step put back are found by.</summary>
+/// <param name="Name">The column's name.</param>
 /// <param name="Value">The column's value, or null for one that has none.</param>
 /// <param name="Editable">Whether the column declares that it is edited, by some rows or by all.</param>
 /// <typeparam name="TRow">The row type.</typeparam>
-internal readonly record struct RestorableColumn<TRow>(Func<TRow, object?>? Value, bool Editable);
+internal readonly record struct RestorableColumn<TRow>(string Name, Func<TRow, object?>? Value, bool Editable);
 
-/// <summary>Where what a step put back stands (ADR-0790 section 3), as the Script Core's <c>restoredCells</c> finds it.</summary>
+/// <summary>Where what a step put back stands (ADR-0790 section 3), as the Script Core's <c>restoredCells</c> finds it, by
+/// position and column name.</summary>
 internal static class RestoredCellFinder
 {
     private sealed class Growing(int top, int left, int count)
@@ -65,8 +65,15 @@ internal static class RestoredCellFinder
             }
             above = now;
         }
+        // The names of each run of columns once, however many rows have it.
+        var names = new Dictionary<(int Left, int Count), string[]>();
         return new GridRestoredCells(
-            [.. ranges.Select(range => new SelectionRange(range.Top, range.Left, range.Bottom - range.Top + 1, range.Count))],
+            [.. ranges.Select(range =>
+            {
+                if (!names.TryGetValue((range.Left, range.Count), out var named))
+                    names[(range.Left, range.Count)] = named = [.. columns.Skip(range.Left).Take(range.Count).Select(column => column.Name)];
+                return new GridRestoredRun(range.Top, range.Bottom - range.Top + 1, named);
+            })],
             hidden || found < standing.Count);
     }
 

@@ -7,7 +7,7 @@
 
 import {
     engineFilterOf, readGridQueryJson, RowMarkCounts, type DistinctValues, type GridFilter, type GridFindAllPage, type GridFindAllRequest, type GridFindRequest, type GridFindResult, type GridSource,
-    type GridSourceState, type GridStepDirection, type GridSummaryRequest, type GridSummaryResult, type QueryColumn, type RowKey, type RowKeyOf, type RowRange, type SelectionRange, type SortSpec,
+    type GridSourceState, type GridRestoredRun, type GridStepDirection, type GridSummaryRequest, type GridSummaryResult, type QueryColumn, type RowKey, type RowKeyOf, type RowRange, type SortSpec,
 } from '@ex-grid/core';
 import { LostCall } from './input-numbers';
 import { filterText, sortsText } from './wire-query';
@@ -55,7 +55,7 @@ export interface WireState {
     };
     /** The cells the last undo or redo put back, where .NET's source says so (`IRestoringSource`, ADR-0790): sent once
      * for each step, with the Window the cells stand in. */
-    readonly restored?: { readonly direction: GridStepDirection; readonly ranges: readonly SelectionRange[]; readonly hidden: boolean; readonly wentFrom?: number };
+    readonly restored?: { readonly direction: GridStepDirection; readonly runs: readonly GridRestoredRun[]; readonly hidden: boolean; readonly wentFrom?: number };
 }
 
 /** Row Marks' counts, as .NET's `RowMarkCounts` holds them. */
@@ -162,7 +162,7 @@ export class DotNetSource implements GridSource<BlazorRow> {
         // A new object for each step .NET says, and the same one in every state until the next (ADR-0790).
         const restored = state.restored === undefined ? this.#sent.restored : Object.freeze({
             direction: state.restored.direction, rows: Object.freeze([]),
-            cells: Object.freeze({ ranges: Object.freeze(state.restored.ranges), hidden: state.restored.hidden }),
+            cells: Object.freeze({ runs: Object.freeze(state.restored.runs), hidden: state.restored.hidden }),
             ...(state.restored.wentFrom === undefined ? {} : { wentFrom: state.restored.wentFrom }),
         });
         const filter = engineFilterOf(query.filter, name => this.#columns.columns.find(column => column.name === name));

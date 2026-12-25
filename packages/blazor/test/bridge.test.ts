@@ -1097,7 +1097,7 @@ const said = (root: HTMLElement): string | null | undefined => root.querySelecto
 
 describe('undo and redo through .NET\'s history (ADR-0790)', () => {
     const history = { rowHeight: 24, history: true, hears: ['refused', 'edit'] } as const;
-    const putBack = { direction: 'undo', ranges: [{ topRow: 1, leftColumn: 0, rowCount: 1, columnCount: 2 }], hidden: false } as const;
+    const putBack = { direction: 'undo', runs: [{ start: 1, count: 1, columns: ['Book', 'Notional'] }], hidden: false } as const;
 
     it('ADR-0790: each press is asked of .NET, numbered, and what .NET sent before its answer is what the grid shows and says', async () => {
         const dotnet = new FakeDotNet();
@@ -1132,7 +1132,7 @@ describe('undo and redo through .NET\'s history (ADR-0790)', () => {
         press(root, 120, 5);
         await turns();
         expect(focusHeard(dotnet)).toEqual({ row: 0, column: 1 });
-        grid.state(JSON.stringify({ ...state(2, [rates, credit]), restored: { direction: 'undo', ranges: [], hidden: false, wentFrom: 1 } }));
+        grid.state(JSON.stringify({ ...state(2, [rates, credit]), restored: { direction: 'undo', runs: [], hidden: false, wentFrom: 1 } }));
         await turns();
         expect(focusHeard(dotnet)).toEqual({ row: 1, column: 1 });
     });

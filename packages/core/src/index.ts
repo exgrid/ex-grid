@@ -118,7 +118,7 @@ export { searchWords, type GridFilter, type GridSearch } from './query/filter';
 export type { SortSpec } from './query/sort';
 export type { GridRowPlace, InMemorySourceOptions } from './source/in-memory-source';
 export { InMemoryGridSource } from './source/in-memory-source';
-export type { FetchingSourceOptions, GridPage, GridQuery } from './source/fetching-source';
+export type { FetchingSourceOptions, GridPage, GridQuery, GridRestoredPage } from './source/fetching-source';
 export { FetchingGridSource } from './source/fetching-source';
 export { defaultSummaryFigures, summaryFigureOrder, type AggregateResult, type SummaryFigure } from './summary/summary-accumulator';
 export type { CellChangedAt } from './source/cell-change-times';
@@ -128,7 +128,7 @@ export type { GridChangeBatch, GridChangeBy, GridChangeOptions } from './source/
 export { historyLabelIds, type StepLabelIds } from './chrome/history-words';
 export type { GridHistory, GridStepDirection, GridStepOutcome, GridStepRefusal } from './history/grid-history';
 export { GridUndoStack, type GridUndoStackOptions, type GridUndoStep } from './history/undo-stack';
-export type { GridRestored, GridRestoredCells, GridRestoredRow } from './history/restored';
+export type { GridRestored, GridRestoredCells, GridRestoredRow, GridRestoredRun } from './history/restored';
 export { systemClock, type GridClock } from './source/grid-clock';
 export { defaultChangeHighlightMs } from './cells/change-highlight';
 export type { GridFindPattern } from './finding/find';

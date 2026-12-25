@@ -1,5 +1,5 @@
 {
-  "about": "GridSource.fetch (ADR-0025): the cold start, read-ahead, coalescing, discarding a superseded answer, a restart on a new Query, an answer that does not reach the rows the grid needs, and failures. Transcribed from dotnet/tests/ExGrid.Tests/GridSourceFetchTests.cs.",
+  "about": "GridSource.fetch (ADR-0025): the cold start, read-ahead, coalescing, discarding a superseded answer, a restart on a new Query, an answer that does not reach the rows the grid needs, and failures. Transcribed from dotnet/tests/ExGrid.Tests/GridSourceFetchTests.cs. And the reads after the user's own writes, an undo and a redo among them (ADR-0790 section 8).",
   "kind": "fetch",
   "columns": ["Book", "Desk"],
   "cases": [
@@ -420,6 +420,204 @@
       "steps": [
         {"bind": true},
         {"distinctValues": "Book", "tooMany": true}
+      ]
+    },
+    {
+      "name": "ADR-0790: the user's own write is read again at once, over the range the Window was asked as, and the promise is kept once the answer is on the grid",
+      "readAhead": 0,
+      "hears": false,
+      "steps": [
+        {"readAgain": true, "as": "early"},
+        {"settled": "early"},
+        {"expect": {"calls": [], "heard": 0}},
+        {"bind": true},
+        {"answer": 0, "page": {"start": 0, "count": 100, "total": 5000, "orderToken": "a"}},
+        {"needRange": [500, 20], "as": "scrolled"},
+        {"answer": 1, "page": {"start": 500, "count": 20, "total": 5000, "orderToken": "a"}},
+        {"expect": {"heard": 4}},
+        {"readAgain": true, "as": "wrote"},
+        {"pending": "wrote"},
+        {"expect": {"calls": [[0, 100], [500, 20], [500, 20]], "ofStep": [false, false, false], "loading": false, "heard": 0}},
+        {"answer": 2, "page": {"start": 500, "count": 20, "total": 5000, "orderToken": "a"}},
+        {"settled": "wrote"},
+        {"expect": {"version": 0, "windowStart": 500, "heard": 1, "restored": null}}
+      ]
+    },
+    {
+      "name": "ADR-0790: a question asked before the write is asked again after it, for the rows the grid still needs",
+      "readAhead": 0,
+      "hears": false,
+      "steps": [
+        {"bind": true},
+        {"answer": 0, "page": {"start": 0, "count": 100, "total": 5000, "orderToken": "a"}},
+        {"needRange": [500, 20], "as": "scrolled"},
+        {"readAgain": true, "as": "wrote"},
+        {"expect": {"calls": [[0, 100], [500, 20], [500, 20]], "cancelled": [false, true, false], "loading": true}},
+        {"answer": 1, "page": {"start": 500, "count": 20, "total": 5000, "orderToken": "a"}},
+        {"pending": "wrote"},
+        {"expect": {"windowStart": 0}},
+        {"answer": 2, "page": {"start": 500, "count": 20, "total": 5000, "orderToken": "b"}},
+        {"settled": "wrote"},
+        {"expect": {"windowStart": 500, "version": 1, "loading": false}}
+      ]
+    },
+    {
+      "name": "ADR-0790: a scroll supersedes the read after a write, was asked after it too, and its answer keeps the promise",
+      "readAhead": 0,
+      "hears": false,
+      "steps": [
+        {"bind": true},
+        {"answer": 0, "page": {"start": 0, "count": 100, "total": 5000, "orderToken": "a"}},
+        {"readAgain": true, "as": "wrote"},
+        {"needRange": [500, 20], "as": "scrolled"},
+        {"expect": {"calls": [[0, 100], [0, 100], [500, 20]], "cancelled": [false, true, false]}},
+        {"answer": 1, "page": {"start": 0, "count": 100, "total": 5000, "orderToken": "a"}},
+        {"pending": "wrote"},
+        {"answer": 2, "page": {"start": 500, "count": 20, "total": 5000, "orderToken": "a"}},
+        {"settled": "wrote"},
+        {"settled": "scrolled"},
+        {"expect": {"windowStart": 500}}
+      ]
+    },
+    {
+      "name": "ADR-0790: a read that fails after a write is a failed fetch, and the write has not failed",
+      "readAhead": 0,
+      "hears": true,
+      "steps": [
+        {"bind": true},
+        {"answer": 0, "page": {"start": 0, "count": 100, "total": 5000, "orderToken": "a"}},
+        {"readAgain": true, "as": "wrote"},
+        {"fail": 1, "error": "no line"},
+        {"settled": "wrote"},
+        {"expect": {"lastError": "no line", "reported": ["no line"], "windowCount": 100}}
+      ]
+    },
+    {
+      "name": "ADR-0790: a step the server took is read by its own fetch, and the state says where the cells it put back stand until the next step",
+      "readAhead": 0,
+      "hears": false,
+      "steps": [
+        {"bind": true},
+        {"answer": 0, "page": {"start": 0, "count": 100, "total": 5000, "orderToken": "a"}},
+        {"expect": {"restored": null}},
+        {"readRestored": "undo", "as": "undone"},
+        {"expect": {"calls": [[0, 100], [0, 100]], "ofStep": [false, true], "loading": false}},
+        {"answer": 1, "page": {"start": 0, "count": 100, "total": 5000, "orderToken": "a", "restored": {"runs": [{"start": 3000, "count": 2, "columns": ["Desk"]}], "hidden": false}}},
+        {"settled": "undone"},
+        {"expect": {"restored": {"direction": "undo", "runs": [{"start": 3000, "count": 2, "columns": ["Desk"]}], "hidden": false}, "version": 0, "heard": 1}},
+        {"needRange": [2990, 20], "as": "shown"},
+        {"expect": {"ofStep": [false, true, false]}},
+        {"answer": 2, "page": {"start": 2990, "count": 20, "total": 5000, "orderToken": "a"}},
+        {"expect": {"restoredKept": true, "windowStart": 2990}},
+        {"setSorts": [{"column": "Desk", "direction": "ascending"}]},
+        {"expect": {"restoredKept": true, "ofStep": [false, true, false, false]}}
+      ]
+    },
+    {
+      "name": "ADR-0790, ADR-0011: without an order token the step moves the Row Sequence Version, and the cells stand under the new one",
+      "readAhead": 0,
+      "hears": false,
+      "steps": [
+        {"bind": true},
+        {"answer": 0, "page": {"start": 0, "count": 100, "total": 5000}},
+        {"readRestored": "redo", "as": "redone"},
+        {"answer": 1, "page": {"start": 0, "count": 100, "total": 5000, "restored": {"runs": [{"start": 3000, "count": 2, "columns": ["Desk"]}], "hidden": false}}},
+        {"expect": {"restored": {"direction": "redo", "runs": [{"start": 3000, "count": 2, "columns": ["Desk"]}], "hidden": false}, "version": 1, "heard": 3}}
+      ]
+    },
+    {
+      "name": "ADR-0790: a Sort taken while a step is read is answered by the step's own fetch, under the new Sort",
+      "readAhead": 0,
+      "hears": false,
+      "steps": [
+        {"bind": true},
+        {"answer": 0, "page": {"start": 0, "count": 100, "total": 5000, "orderToken": "a"}},
+        {"readRestored": "undo", "as": "undone"},
+        {"setSorts": [{"column": "Desk", "direction": "ascending"}]},
+        {"expect": {"ofStep": [false, true, true], "cancelled": [false, true, false], "version": 1}},
+        {"asked": 2, "range": [0, 100], "sorts": [{"column": "Desk", "direction": "ascending"}], "filtered": []},
+        {"answer": 1, "page": {"start": 0, "count": 100, "total": 5000, "orderToken": "a", "restored": {"runs": [{"start": 1, "count": 1}], "hidden": false}}},
+        {"pending": "undone"},
+        {"expect": {"restored": null, "windowCount": 0}},
+        {"answer": 2, "page": {"start": 0, "count": 100, "total": 5000, "orderToken": "b", "restored": {"runs": [{"start": 3000, "count": 2, "columns": ["Desk"]}], "hidden": false}}},
+        {"settled": "undone"},
+        {"expect": {"restored": {"direction": "undo", "runs": [{"start": 3000, "count": 2, "columns": ["Desk"]}], "hidden": false}, "version": 1}}
+      ]
+    },
+    {
+      "name": "ADR-0790: a step whose cells could not be read is not shown later, and the next question is the source's own",
+      "readAhead": 0,
+      "hears": true,
+      "steps": [
+        {"bind": true},
+        {"answer": 0, "page": {"start": 0, "count": 100, "total": 5000, "orderToken": "a"}},
+        {"readRestored": "undo", "as": "undone"},
+        {"fail": 1, "error": "no line"},
+        {"settled": "undone"},
+        {"expect": {"restored": null, "reported": ["no line"]}},
+        {"needRange": [500, 20], "as": "scrolled"},
+        {"expect": {"ofStep": [false, true, false]}}
+      ]
+    },
+    {
+      "name": "ADR-0790, ADR-0858: a step that only took rows out says where the first of them stood, within the result left",
+      "readAhead": 0,
+      "hears": true,
+      "steps": [
+        {"bind": true},
+        {"answer": 0, "page": {"start": 0, "count": 3, "total": 3, "orderToken": "a"}},
+        {"readRestored": "undo", "as": "undone"},
+        {"answer": 1, "page": {"start": 0, "count": 2, "total": 2, "orderToken": "b", "restored": {"runs": [], "hidden": false, "wentFrom": 2}}},
+        {"settled": "undone"},
+        {"expect": {"restored": {"direction": "undo", "runs": [], "hidden": false, "wentFrom": 2}, "version": 1}},
+        {"readRestored": "undo", "as": "past"},
+        {"answer": 2, "page": {"start": 0, "count": 1, "total": 1, "orderToken": "c", "restored": {"runs": [], "hidden": false, "wentFrom": 2}}},
+        {"settled": "past"},
+        {"expect": {"restoredKept": true, "version": 1, "lastError": "stood at 2, in a result of 1 rows"}}
+      ]
+    },
+    {
+      "name": "ADR-0790: an answer that places what a step put back outside the result is refused by name",
+      "readAhead": 0,
+      "hears": true,
+      "steps": [
+        {"bind": true},
+        {"answer": 0, "page": {"start": 0, "count": 100, "total": 5000, "orderToken": "a"}},
+        {"readRestored": "undo", "as": "undone"},
+        {"answer": 1, "page": {"start": 0, "count": 100, "total": 5000, "orderToken": "b", "restored": {"runs": [{"start": 4999, "count": 2}], "hidden": false}}},
+        {"settled": "undone"},
+        {"expect": {"restored": null, "version": 0, "lastError": "2 rows at 4999", "reported": ["2 rows at 4999"]}}
+      ]
+    },
+    {
+      "name": "ADR-0790: a step read while an earlier one still is takes its place, and both promises are kept by its answer",
+      "readAhead": 0,
+      "hears": false,
+      "steps": [
+        {"bind": true},
+        {"answer": 0, "page": {"start": 0, "count": 100, "total": 5000, "orderToken": "a"}},
+        {"readRestored": "undo", "as": "first"},
+        {"readRestored": "redo", "as": "second"},
+        {"expect": {"calls": [[0, 100], [0, 100], [0, 100]], "cancelled": [false, true, false]}},
+        {"answer": 2, "page": {"start": 0, "count": 100, "total": 5000, "orderToken": "a", "restored": {"runs": [{"start": 3000, "count": 2, "columns": ["Desk"]}], "hidden": false}}},
+        {"settled": "first"},
+        {"settled": "second"},
+        {"expect": {"restored": {"direction": "redo", "runs": [{"start": 3000, "count": 2, "columns": ["Desk"]}], "hidden": false}}}
+      ]
+    },
+    {
+      "name": "ADR-0790: a source disposed keeps the promises it will not answer, so no step of a history waits for it",
+      "readAhead": 0,
+      "hears": false,
+      "steps": [
+        {"bind": true},
+        {"answer": 0, "page": {"start": 0, "count": 100, "total": 5000, "orderToken": "a"}},
+        {"readRestored": "undo", "as": "undone"},
+        {"dispose": true},
+        {"settled": "undone"},
+        {"readAgain": true, "as": "after"},
+        {"settled": "after"},
+        {"expect": {"calls": [[0, 100], [0, 100]], "restored": null}}
       ]
     }
   ]

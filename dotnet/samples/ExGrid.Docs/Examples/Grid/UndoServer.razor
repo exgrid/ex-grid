@@ -1,0 +1,21 @@
+@implements IDisposable
+@* 100,000 orders on a server, and an undo for each write it took. The grid holds the rows around the ones on screen. *@
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; font-size: 14px">
+    <button type="button" disabled="@(!_desk.History.CanUndo)" @onclick="_desk.History.UndoAsync">Undo</button>
+    <button type="button" disabled="@(!_desk.History.CanRedo)" @onclick="_desk.History.RedoAsync">Redo</button>
+    <button type="button" @onclick="_desk.HalveAsync">Halve every quantity</button>
+    <button type="button" disabled="@(_desk.TypedIn is null)" @onclick="_desk.WriteElsewhere">Somebody else edits that order</button>
+    <span>@_desk.Refused</span>
+</div>
+
+<ExGrid TRow="BlotterOrder" Source="_desk.Source" Columns="BlotterOrder.Columns" History="_desk.History" OnEdit="_desk.OnEditAsync"
+        CellChangedAt="_desk.Source.CellChangedAt" ViewportHeight="300" ViewportWidth="ViewportSize.Stretch" />
+
+@code {
+    private readonly ServerOrderDesk _desk = new();
+
+    // The keys reach the stack through the grid, so this page hears from it what the buttons can do, and a step refused.
+    protected override void OnInitialized() => _desk.History.Changed += StateHasChanged;
+
+    public void Dispose() => _desk.Dispose();
+}

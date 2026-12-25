@@ -94,6 +94,9 @@ Given a key, `GridSource.From` takes live data. Without a key, it is the source 
 - **The source reads the Window again.** It pairs the new rows with the painted ones by Row Key, and
   marks the cells whose painted text changed. `GridSource.Fetch` therefore needs a Row Key for live
   data. The Row Mark adapter's key is one.
+- *(Added 2026-12-24.)* **The user's own write is not gathered here either.** Once the server has it, `readAgain` reads the
+  Window again at once, and the rows it names wear no Change Highlight
+  ([ADR-0790](./0790-undo-is-any-history-the-consumer-hands-the-grid-and-the-grid-shows-what-a-step-put-back.md) section 8).
 - **Only the server knows whether the order of the whole result moved.**
   - An answer (`GridPage`) may carry the server's order token. The Row Sequence Version moves when
     the token differs.

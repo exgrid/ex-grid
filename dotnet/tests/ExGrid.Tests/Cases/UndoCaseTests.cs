@@ -38,7 +38,7 @@ public class UndoCaseTests
                 column.GetProperty("name").GetString()!, QueryCaseTests.Member<ColumnType>(column.GetProperty("type")), row => row.Values[index]))
             .ToArray();
         var restorable = declared
-            .Select((column, index) => new RestorableColumn<Row>(row => row.Values[index], column.TryGetProperty("editable", out _)))
+            .Select((column, index) => new RestorableColumn<Row>(column.GetProperty("name").GetString()!, row => row.Values[index], column.TryGetProperty("editable", out _)))
             .ToArray();
         var rows = entry.GetProperty("rows").EnumerateArray().Select(RowOf).ToArray();
         var clock = new FakeTimeProvider();
@@ -143,7 +143,10 @@ public class UndoCaseTests
                     var (shown, cells) = (source.Restored!, restored.GetProperty("cells"));
                     Assert.Equal(restored.GetProperty("direction").GetString(), Name(shown.Direction));
                     var found = RestoredCellFinder.Find(shown.Rows, restorable, source.Window, source.WindowStart);
-                    Assert.Equal(cells.EnumerateArray().Select(c => new SelectionRange(c[0].GetInt32(), c[1].GetInt32(), c[2].GetInt32(), c[3].GetInt32())), found.Ranges);
+                    Assert.Equal(
+                        cells.EnumerateArray().Select(c => (Start: c[0].GetInt32(), Count: c[2].GetInt32(),
+                            Columns: string.Join(",", columns.Skip(c[1].GetInt32()).Take(c[3].GetInt32()).Select(column => column.Name)))),
+                        found.Runs.Select(run => (run.Start, run.Count, string.Join(",", run.Columns!))));
                     Assert.Equal(restored.GetProperty("hidden").GetBoolean(), found.Hidden);
                     Assert.Equal(restored.TryGetProperty("wentFrom", out var from) ? from.GetInt32() : null, shown.WentFrom);
                 }

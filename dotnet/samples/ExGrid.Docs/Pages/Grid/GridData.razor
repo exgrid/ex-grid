@@ -56,6 +56,12 @@
             Under React the server's reference is <code>applyQuery(rows, columns, filter, sorts)</code>, and
             <code>GridSource.fetch(fetch, { distinctValues, find, summarize })</code> takes the same answers.
         </p>
+        <p>
+            <strong>When you have written to the server</strong>, call <code>ReadAgainAsync</code> (<code>readAgain</code> under
+            React) and wait for it: it ends once rows read after your write have arrived. For a change somebody else made,
+            <code>NotifyChanged</code> is right, which gathers what comes in a burst and marks what changed. To undo a write
+            and show where it went, see <a href="exgrid/editing#undo-and-redo">Undo and redo</a>.
+        </p>
         <DocsExample Title="100,000 trades from a slow server" Builtin="typeof(FetchGrid)" Mud="typeof(FetchGridMud)"
                      Files="@(["Examples/Grid/TradeServer.cs", "Examples/Data/Trade.cs"])">
             The simulated server answers after 250&nbsp;ms. Drag the scrollbar a long way: only the range you land on

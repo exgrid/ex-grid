@@ -32,7 +32,7 @@ import { gridCommandIds, gridLabelIds, reloadNoticeLabelIds } from '../chrome/co
 import { filledWords } from '../chrome/filled-words';
 import { historyLabelIds } from '../chrome/history-words';
 import type { GridHistory, GridStepDirection, GridStepOutcome } from '../history/grid-history';
-import { restoredCells, type GridRestored } from '../history/restored';
+import { placedCells, restoredCells, type GridRestored } from '../history/restored';
 import { letterOf, menuLetter, resolveColumnMenuKey, resolveMenuKey } from '../chrome/menu-keys';
 import { canApply } from '../chrome/filter-panel-choices';
 import { FilterPanelModel } from '../chrome/filter-panel-model';
@@ -2564,6 +2564,8 @@ export class GridView<Row> {
     // the state already held as the source was taken is an earlier step's, and is not shown.
     #restoredSeen: GridRestored<Row> | undefined;
     #restoredOwed: GridRestored<Row> | undefined;
+    /** What a step taken by a key waits with, until the row it brought the Focus to is in the Window (ADR-0790). */
+    #focusRowAwaited: (() => void) | undefined;
     // A fill key's rows asked of the source, while they are: a newer fill, or the grid destroyed, stops it.
     #fill: AbortController | undefined;
     // The Copied Range (ADR-0170): the copy outlined, and the ledger every grid of the document counts the
@@ -2672,7 +2674,7 @@ export class GridView<Row> {
     #measuredVisible: RowRange | undefined;
     #placeholderMode = false;
     #cancelSettle: (() => void) | undefined;
-    #lastRaised: { readonly range: RowRange; readonly windowStart: number; readonly windowCount: number } | undefined;
+    #lastRaised: { readonly range: RowRange; readonly windowStart: number; readonly windowCount: number; answered: boolean } | undefined;
 
     // What is painted.
     #painted = new Map<unknown, PaintedRow<Row>>();
@@ -3551,6 +3553,7 @@ export class GridView<Row> {
         // A commit pending as the grid goes is cancelled: nothing is to be written, and its held inputs go with it.
         this.#pending?.controller.abort();
         this.#pending = undefined;
+        this.#lookForFocusRow();
         this.#heldRowCommands.clear();
         this.#heldText.retire();
         // Work of the Consumer's is cancelled, and work still waiting never runs (ADR-0240 section 12).
@@ -4572,6 +4575,7 @@ export class GridView<Row> {
         this.#focusEditor();
         this.#gateReferenceTexts();
         this.#raiseRangeIfUncovered();
+        this.#lookForFocusRow();
         this.#raiseSelection();
         this.#referenceOutlines.tellKeys(this.#colouring(), this.#referenceOptions.onReferenceKeyColoursChanged);
         if (this.#pointStateOwed) {
@@ -4890,10 +4894,14 @@ export class GridView<Row> {
             && last.windowStart === windowStart && last.windowCount === window.length) {
             return;
         }
-        this.#lastRaised = { range, windowStart, windowCount: window.length };
+        const raised = { range, windowStart, windowCount: window.length, answered: false };
+        this.#lastRaised = raised;
         // A source whose fetch fails says so through its own rejection, which reaches the page unheard as
-        // any unhandled error does: nothing here makes it go away (ADR-0025).
-        void this.#source.needRange(rowRange(range.start, range.count));
+        // any unhandled error does: nothing here makes it go away (ADR-0025), a `finally` included.
+        void Promise.resolve(this.#source.needRange(rowRange(range.start, range.count))).finally(() => {
+            raised.answered = true;
+            this.#lookForFocusRow();
+        });
     }
 
     // The rows on screen and the Range Request Margin either side, clamped into the total (ADR-0183): what the Window
@@ -5183,8 +5191,47 @@ export class GridView<Row> {
         }
         const seen = this.#restoredSeen;
         const answer = direction === 'undo' ? history.undo() : history.redo();
-        if (isThenable(answer)) void this.#placeWork(async () => { this.#stepped(direction, await answer, seen); }, undefined, undefined);
-        else this.#stepped(direction, answer, seen);
+        if (isThenable(answer)) {
+            void this.#placeWork(async () => {
+                this.#stepped(direction, await answer, seen);
+                await this.#stepShown(seen);
+            }, undefined, undefined);
+            return;
+        }
+        this.#stepped(direction, answer, seen);
+        const shown = this.#stepShown(seen);
+        if (shown !== undefined) void this.#placeWork(() => shown, undefined, undefined);
+    }
+
+    // A step may bring the Focus to a row the Window does not hold yet, and what is typed next is typed into it: an edit
+    // cannot start before the row is there (ADR-0012), so the step is out until it is, or until nothing brings it any more.
+    #stepShown(seen: GridRestored<Row> | undefined): Promise<void> | undefined {
+        const { window, totalCount } = this.#state;
+        if (this.#destroyed || this.#restoredSeen === seen || window.length === totalCount) return undefined;
+        return new Promise(resolve => {
+            this.#focusRowAwaited = resolve;
+            this.#invalidate();
+        });
+    }
+
+    // Looked at once each pass has asked for the rows it shows, and once what it asked is answered.
+    #lookForFocusRow(): void {
+        const awaited = this.#focusRowAwaited;
+        if (awaited === undefined || this.#focusRowComing()) return;
+        this.#focusRowAwaited = undefined;
+        awaited();
+    }
+
+    // Whether the Focus's row is still to come: a pass or a fling's settle has yet to ask for it, or it was asked for and
+    // the source has neither answered nor said that it is done loading.
+    #focusRowComing(): boolean {
+        const { focus } = this.#held.selection;
+        const { window, windowStart, loading } = this.#state;
+        if (this.#destroyed || focus === undefined || (focus.row >= windowStart && focus.row < windowStart + window.length)) return false;
+        if (this.#passOwed || this.#placeholderMode) return true;
+        const raised = this.#lastRaised;
+        return raised !== undefined && focus.row >= raised.range.start && focus.row < raised.range.start + raised.range.count
+            && (!raised.answered || loading);
     }
 
     // What became of a step. One that the source has said more of, by the cells it put back, is said by those.
@@ -5217,7 +5264,7 @@ export class GridView<Row> {
         const { window, windowStart } = this.#state;
         const { ranges, hidden } = restored.cells === undefined
             ? restoredCells(restored.rows, this.#columns.map(({ column, editable }) => ({ value: column.value, editable })), this.#rowsHeld(window), windowStart)
-            : restored.cells;
+            : placedCells(restored.cells, this.#columns.map(({ column }) => column.name));
         const first = ranges[0];
         if (first !== undefined && this.#edit === undefined) {
             const target = cellPosition(first.topRow, first.leftColumn);

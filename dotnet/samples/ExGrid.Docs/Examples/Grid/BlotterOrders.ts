@@ -20,10 +20,10 @@ const wholeNumber = (_: BlotterOrder, text: string): EditVerdict =>
 // The value is worked out in the column, never kept in the row: kept there, it would move with every price, and an undo
 // would find a figure the user never wrote standing in its way.
 export const orderColumns: readonly GridColumn<BlotterOrder>[] = [
-    { name: 'Id', type: 'number', value: o => o.id, width: 70, align: 'left' },
+    { name: 'Id', type: 'number', value: o => o.id, width: 84, align: 'left' },
     { name: 'Instrument', type: 'text', value: o => o.instrument, width: 120 },
     { name: 'Trader', type: 'text', value: o => o.trader, width: 120, editable: true },
-    { name: 'Quantity', type: 'number', value: o => o.quantity, width: 110, editable: true, validate: wholeNumber, format: v => whole.format(v as number) },
+    { name: 'Quantity', type: 'number', value: o => o.quantity, width: 130, editable: true, validate: wholeNumber, format: v => whole.format(v as number) },
     { name: 'Price', type: 'number', value: o => o.price, width: 100, format: v => money.format(v as number) },
     { name: 'Value', type: 'number', value: o => o.quantity * o.price, width: 140, format: v => whole.format(v as number) },
 ];
