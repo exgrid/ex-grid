@@ -530,6 +530,10 @@ ExGrid.Components.GridRefusal<TRow>.History.Row.get -> TRow?
 ExGrid.Components.GridRefusal<TRow>.History.Row.init -> void
 ExGrid.Components.HistoryRefusalReason
 ExGrid.Components.HistoryRefusalReason.StepRefused = 0 -> ExGrid.Components.HistoryRefusalReason
+ExGrid.FetchingGridSource<TRow>.ReadAgainAsync() -> System.Threading.Tasks.Task!
+ExGrid.FetchingGridSource<TRow>.ReadAgainAsync(System.Collections.Generic.IEnumerable<object!>! writtenKeys) -> System.Threading.Tasks.Task!
+ExGrid.FetchingGridSource<TRow>.ReadRestoredAsync(ExGrid.Undo.GridStepDirection direction, System.Func<ExGrid.GridQuery!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<ExGrid.Undo.GridRestoredPage<TRow>!>>! fetch) -> System.Threading.Tasks.Task!
+ExGrid.FetchingGridSource<TRow>.Restored.get -> ExGrid.Undo.GridRestored<TRow>?
 ExGrid.GridChangeBy
 ExGrid.GridChangeBy.Redo = 2 -> ExGrid.GridChangeBy
 ExGrid.GridChangeBy.Undo = 1 -> ExGrid.GridChangeBy
@@ -682,14 +686,15 @@ ExGrid.Undo.GridRestored<TRow>.Rows.get -> System.Collections.Generic.IReadOnlyL
 ExGrid.Undo.GridRestored<TRow>.WentFrom.get -> int?
 ExGrid.Undo.GridRestored<TRow>.WentFrom.init -> void
 ExGrid.Undo.GridRestoredCells
-ExGrid.Undo.GridRestoredCells.<Clone>$() -> ExGrid.Undo.GridRestoredCells!
-ExGrid.Undo.GridRestoredCells.Deconstruct(out System.Collections.Generic.IReadOnlyList<ExGrid.Selection.SelectionRange>! Ranges, out bool Hidden) -> void
-ExGrid.Undo.GridRestoredCells.Equals(ExGrid.Undo.GridRestoredCells? other) -> bool
-ExGrid.Undo.GridRestoredCells.GridRestoredCells(System.Collections.Generic.IReadOnlyList<ExGrid.Selection.SelectionRange>! Ranges, bool Hidden) -> void
+ExGrid.Undo.GridRestoredCells.GridRestoredCells(System.Collections.Generic.IReadOnlyList<ExGrid.Undo.GridRestoredRun!>! runs, bool hidden) -> void
 ExGrid.Undo.GridRestoredCells.Hidden.get -> bool
-ExGrid.Undo.GridRestoredCells.Hidden.init -> void
-ExGrid.Undo.GridRestoredCells.Ranges.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Selection.SelectionRange>!
-ExGrid.Undo.GridRestoredCells.Ranges.init -> void
+ExGrid.Undo.GridRestoredCells.Runs.get -> System.Collections.Generic.IReadOnlyList<ExGrid.Undo.GridRestoredRun!>!
+ExGrid.Undo.GridRestoredPage<TRow>
+ExGrid.Undo.GridRestoredPage<TRow>.GridRestoredPage(ExGrid.GridPage<TRow>! page, ExGrid.Undo.GridRestoredCells! restored) -> void
+ExGrid.Undo.GridRestoredPage<TRow>.Page.get -> ExGrid.GridPage<TRow>!
+ExGrid.Undo.GridRestoredPage<TRow>.Restored.get -> ExGrid.Undo.GridRestoredCells!
+ExGrid.Undo.GridRestoredPage<TRow>.WentFrom.get -> int?
+ExGrid.Undo.GridRestoredPage<TRow>.WentFrom.init -> void
 ExGrid.Undo.GridRestoredRow<TRow>
 ExGrid.Undo.GridRestoredRow<TRow>.After.get -> TRow?
 ExGrid.Undo.GridRestoredRow<TRow>.After.init -> void
@@ -699,6 +704,11 @@ ExGrid.Undo.GridRestoredRow<TRow>.Deconstruct(out TRow? Before, out TRow? After)
 ExGrid.Undo.GridRestoredRow<TRow>.Equals(ExGrid.Undo.GridRestoredRow<TRow> other) -> bool
 ExGrid.Undo.GridRestoredRow<TRow>.GridRestoredRow() -> void
 ExGrid.Undo.GridRestoredRow<TRow>.GridRestoredRow(TRow? Before, TRow? After) -> void
+ExGrid.Undo.GridRestoredRun
+ExGrid.Undo.GridRestoredRun.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>?
+ExGrid.Undo.GridRestoredRun.Count.get -> int
+ExGrid.Undo.GridRestoredRun.GridRestoredRun(int start, int count, System.Collections.Generic.IReadOnlyList<string!>? columns = null) -> void
+ExGrid.Undo.GridRestoredRun.Start.get -> int
 ExGrid.Undo.GridStepDirection
 ExGrid.Undo.GridStepDirection.Redo = 1 -> ExGrid.Undo.GridStepDirection
 ExGrid.Undo.GridStepDirection.Undo = 0 -> ExGrid.Undo.GridStepDirection
@@ -737,9 +747,6 @@ ExGrid.Undo.IRestoringSource<TRow>.Restored.get -> ExGrid.Undo.GridRestored<TRow
 override ExGrid.Components.GridRefusal<TRow>.History.Equals(object? obj) -> bool
 override ExGrid.Components.GridRefusal<TRow>.History.GetHashCode() -> int
 override ExGrid.Components.GridRefusal<TRow>.History.ToString() -> string!
-override ExGrid.Undo.GridRestoredCells.Equals(object? obj) -> bool
-override ExGrid.Undo.GridRestoredCells.GetHashCode() -> int
-override ExGrid.Undo.GridRestoredCells.ToString() -> string!
 override ExGrid.Undo.GridRestoredRow<TRow>.GetHashCode() -> int
 override ExGrid.Undo.GridStepOutcome.Equals(object? obj) -> bool
 override ExGrid.Undo.GridStepOutcome.GetHashCode() -> int
@@ -853,8 +860,6 @@ virtual ExGrid.FilterCondition.PrintMembers(System.Text.StringBuilder! builder) 
 ~override ExGrid.GridGroupSpan<TRow>.ToString() -> string
 ~static ExGrid.Components.GridRefusal<TRow>.Rows.operator !=(ExGrid.Components.GridRefusal<TRow>.Rows? left, ExGrid.Components.GridRefusal<TRow>.Rows? right) -> bool
 ~static ExGrid.Components.GridRefusal<TRow>.Rows.operator ==(ExGrid.Components.GridRefusal<TRow>.Rows? left, ExGrid.Components.GridRefusal<TRow>.Rows? right) -> bool
-static ExGrid.Undo.GridRestoredCells.operator !=(ExGrid.Undo.GridRestoredCells? left, ExGrid.Undo.GridRestoredCells? right) -> bool
-static ExGrid.Undo.GridRestoredCells.operator ==(ExGrid.Undo.GridRestoredCells? left, ExGrid.Undo.GridRestoredCells? right) -> bool
 static ExGrid.Undo.GridRestoredRow<TRow>.operator !=(ExGrid.Undo.GridRestoredRow<TRow> left, ExGrid.Undo.GridRestoredRow<TRow> right) -> bool
 static ExGrid.Undo.GridRestoredRow<TRow>.operator ==(ExGrid.Undo.GridRestoredRow<TRow> left, ExGrid.Undo.GridRestoredRow<TRow> right) -> bool
 static ExGrid.Undo.GridStepOutcome.Done.get -> ExGrid.Undo.GridStepOutcome!

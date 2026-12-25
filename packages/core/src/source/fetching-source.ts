@@ -23,6 +23,8 @@ import type { GridFilter } from '../query/filter';
 import { checkedSorts, sortsEqual, type SortSpec } from '../query/sort';
 import { defined } from '../must';
 import { rowRange, type RowRange } from '../viewport/row-range';
+import type { GridStepDirection } from '../history/grid-history';
+import { checkedRestoredCells, type GridRestored, type GridRestoredCells } from '../history/restored';
 import type { GridFindRequest, GridFindResult } from '../finding/find';
 import type { GridFindAllPage, GridFindAllRequest } from '../finding/find-all';
 import type { GridSummaryRequest, GridSummaryResult } from '../summary/grid-summary';
@@ -74,6 +76,17 @@ export interface GridPage<Row> {
     readonly orderToken?: string | undefined;
 }
 
+/** One answer to a Query asked after an undo or a redo the server took (`readRestored`, ADR-0790): the page, and where
+ * what the step put back stands in the same result. The two are read together, so they agree whatever else the server's
+ * data does meanwhile. */
+export interface GridRestoredPage<Row> extends GridPage<Row> {
+    /** Where the cells the step put back stand under this Query, by position and column name. */
+    readonly restored: GridRestoredCells;
+    /** Where the step only took rows out, `restored` holding no run, the position the first of them stood at: the grid goes
+     * to the row that stands there now, as after a deletion. */
+    readonly wentFrom?: number | undefined;
+}
+
 /** A failed fetch, as `onFetchFailed` hears it. */
 export interface FetchFailedEvent {
     /** What the fetch failed with. */
@@ -120,6 +133,12 @@ export interface FetchingSourceState<Row> extends GridSourceState<Row> {
     /** The last failure, kept so a Consumer can show it without hearing it; `undefined` once an answer
      * lands. */
     readonly lastError: unknown;
+}
+
+/** A step the server took, until an answer that says what it put back lands (ADR-0790). */
+interface Restoring<Row> {
+    readonly direction: GridStepDirection;
+    readonly fetch: (query: GridQuery, signal: AbortSignal) => Promise<GridRestoredPage<Row>>;
 }
 
 /** What a source keeps for live data under a Row Key (ADR-0141). */
@@ -187,6 +206,14 @@ export class FetchingGridSource<Row> implements GridSource<Row> {
     // The keys named as added, each with the last notice that named it, not yet let go: a carrying answer that
     // lands applies them all, and lets go of the ones its question was asked after.
     #named: Map<RowKey, number> | undefined;
+
+    // ---- The user's own writes (ADR-0790 section 8). -------------------------------------------------------
+    // The step whose cells the next answer to land says: every question asked meanwhile is asked of its `fetch`.
+    #restoring: Restoring<Row> | undefined;
+    // The rows the user wrote, by Row Key, until an answer that carries the write lands: not marked as changed.
+    readonly #written = new Set<RowKey>();
+    // Who waits for an answer asked from now on to land, or to fail.
+    #reading: (() => void)[] = [];
 
     // ---- Pinned Rows (ADR-0600). ---------------------------------------------------------------------------
     // The counts the grid asked for, and the epoch the Pinned Rows held were read in: a restart, an answer that
@@ -357,6 +384,64 @@ export class FetchingGridSource<Row> implements GridSource<Row> {
         }
         this.#changeWaiting = true;
         this.#askIfDue();
+    }
+
+    /**
+     * The server has taken a write of the user's own, an edit or a paste (ADR-0790): the source reads its Window again
+     * now, without gathering, and the promise is kept once the answer is on the grid. Hand it to the grid as the answer of
+     * `onEdit`, and the typed value stands until the new row is there, never the old one in between.
+     *
+     * `writtenKeys` names the rows the user wrote, by Row Key: their cells are not marked by `cellChangedAt`, which is
+     * for changes somebody else made. Refused without a Row Key, and for a key that is none.
+     *
+     * A read that fails is a failed fetch, as any is (`onFetchFailed`, `lastError`), and the promise is kept all the
+     * same: the server has the write, so an edit that waits for this has not failed. A question that supersedes the read,
+     * a scroll's or a Sort's, is asked after the write as well, and its answer keeps the promise.
+     */
+    readAgain(writtenKeys?: readonly RowKey[]): Promise<void> {
+        const given: unknown = writtenKeys;
+        if (given !== undefined && !Array.isArray(given)) throw new TypeError('readAgain takes the written keys as an array, or nothing.');
+        if (writtenKeys !== undefined) {
+            this.#requireLive('readAgain with the keys the user wrote');
+            for (const key of Array.from(writtenKeys, (each, at) => checkedKey(each, `Written key ${at}`))) this.#written.add(key);
+        }
+        return this.#readNow();
+    }
+
+    /**
+     * The server has taken an undo or a redo (ADR-0790 section 8): the source reads its Window again now through `fetch`,
+     * which answers as the source's own does and says beside the page where the cells the step put back stand. The grid
+     * then selects them, brings the first into view, however far away it is, and says how many there are.
+     *
+     * Only the server can say that: the row may be a hundred thousand rows away, or have moved under the Sort with the
+     * value it got back. It is asked with the page, in one question, so the two cannot disagree; and where another
+     * question supersedes it before it is answered, a scroll's or a Sort's, that one is asked of `fetch` as well. So
+     * `fetch` only reads: it may be called more than once, and the write is made before.
+     *
+     * Call it last in the `undo` and the `redo` of a step handed to `GridUndoStack.record`, and wait for it: the grid
+     * holds the keys pressed meanwhile until the row it went to has been read too. The promise is kept as `readAgain`'s is, a read that
+     * fails included, and the grid then says that the step was taken without showing where. The rows the cells stand in
+     * are not marked by `cellChangedAt`.
+     */
+    readRestored(direction: GridStepDirection, fetch: (query: GridQuery, signal: AbortSignal) => Promise<GridRestoredPage<Row>>): Promise<void> {
+        const way: unknown = direction;
+        if (way !== 'undo' && way !== 'redo') throw new RangeError(`A step is an undo or a redo, not ${String(way)} (ADR-0790).`);
+        if (typeof fetch !== 'function') throw new TypeError('readRestored takes a function that answers a Query with a page and what the step put back.');
+        // Nothing is shown yet, and so there is nothing to show the step in.
+        if (this.#started && !this.#disposed) this.#restoring = Object.freeze({ direction, fetch });
+        return this.#readNow();
+    }
+
+    // Reads the Window again for the user's own write: kept once a question asked from now on has landed or failed.
+    #readNow(): Promise<void> {
+        if (!this.#started || this.#disposed) return Promise.resolve();
+        const read = new Promise<void>(resolve => { this.#reading.push(resolve); });
+        // The question carries the change, whatever the gatherer waits for. One already out was asked before the write, so
+        // it is asked again: the rows a scroll waits for are still the ones the grid needs.
+        this.#changeWaiting = true;
+        if (this.#inFlight === undefined) this.#askForChange();
+        else this.#startDetached(this.#inFlight, defined(this.#inFlightNeeded, 'the rows the question in flight needs'), false, true);
+        return read;
     }
 
     #requireLive(member: string): LiveState<Row> {
@@ -540,6 +625,10 @@ export class FetchingGridSource<Row> implements GridSource<Row> {
         this.#controller?.abort();
         this.#lifetime.abort();
         this.#live?.gatherer.disarm();
+        // No answer reaches anyone now, so nothing is waited for: a step of the history would otherwise never end.
+        this.#restoring = undefined;
+        for (const read of this.#reading) read();
+        this.#reading = [];
     }
 
     /** One fetch under the Query in force, kept nowhere: for a copy beyond the Window, and for the marks. */
@@ -694,16 +783,20 @@ export class FetchingGridSource<Row> implements GridSource<Row> {
     async #run(wanted: RowRange, generation: number, controller: AbortController, carries: boolean): Promise<void> {
         try {
             const query: GridQuery = Object.freeze({ range: wanted, ...this.#inForce() });
-            const page = await this.#fetch(query, controller.signal);
+            const restoring = this.#restoring;
+            const page = await (restoring?.fetch ?? this.#fetch)(query, controller.signal);
             // Late and superseded: a newer question was asked, and this answers the old one. Taken, it would
             // put rows on screen that nothing asked for (ADR-0001).
             if (generation !== this.#generation || this.#disposed) return;
-            this.#apply(wanted, defined(this.#inFlightNeeded, 'the rows the question in flight needs'), checkedPage(page), carries);
+            this.#apply(wanted, defined(this.#inFlightNeeded, 'the rows the question in flight needs'), checkedPage(page), carries,
+                restoring === undefined ? undefined : restoredBy(restoring, page as GridRestoredPage<Row>)); // oxlint-disable-line typescript/no-unsafe-type-assertion -- the answer of a step's own fetch, checked in restoredBy
             this.#askIfDue();
         } catch (error) { // oxlint-disable-line ex-grid/no-catch -- ADR-0025: a superseded failure is nobody's, and a heard one is reported and held in lastError
             if (generation !== this.#generation || this.#disposed) return;
             this.#inFlight = undefined;
             this.#inFlightNeeded = undefined;
+            // A step whose cells could not be read is not shown later, when the user is doing something else.
+            this.#restoring = undefined;
             this.#state = Object.freeze({ ...this.#state, loading: false, lastError: error });
             // A change of data that could not be shown reached the screen as far as gathering is concerned
             // (ADR-0067): the next read waits the interval from here. Nothing retries it on its own (ADR-0025),
@@ -713,7 +806,7 @@ export class FetchingGridSource<Row> implements GridSource<Row> {
                 this.#changeUnshown = true;
                 this.#live?.gatherer.shown();
             }
-            this.#notify();
+            this.#notifyRead();
             this.#askIfDue();
             if (this.#onFetchFailed !== undefined) {
                 this.#onFetchFailed(Object.freeze({ error }));
@@ -726,8 +819,8 @@ export class FetchingGridSource<Row> implements GridSource<Row> {
     }
 
     /** Takes an answer to a question for `wanted` that reaches `asked`, the rows the grid needs; `carries` when
-     * the question was asked after the data moved on. */
-    #apply(wanted: RowRange, asked: RowRange, page: GridPage<Row>, carries: boolean): void {
+     * the question was asked after the data moved on; `restored` is what a step put back, where it says so. */
+    #apply(wanted: RowRange, asked: RowRange, page: GridPage<Row>, carries: boolean, restored: GridRestored<Row> | undefined): void {
         // A server free to clamp is not free to answer somewhere else: a page that does not reach the row
         // asked for leaves the Viewport on Placeholders, and the grid asks again for the same range and gets
         // the same answer. Refused by name rather than spun on. Answering short because the result shrank
@@ -745,8 +838,12 @@ export class FetchingGridSource<Row> implements GridSource<Row> {
         // A server that sends no token is taken to have moved the order with every change: comparing the Window
         // alone would miss a row cancelled after it.
         if (this.#answered && carries && page.orderToken === undefined) moved = true;
-        if (keys !== undefined) this.#recordChanges(page, keys, carries);
-        if (carries) this.#letGoOfNotices();
+        if (keys !== undefined) this.#recordChanges(page, keys, carries, restored?.cells);
+        if (carries) {
+            this.#letGoOfNotices();
+            this.#written.clear();
+        }
+        if (restored !== undefined) this.#restoring = undefined;
         this.#orderToken = page.orderToken;
         this.#answered = true;
         // Kept before the listeners hear, so one that restarts the source, or passes on a notice, meets this
@@ -767,9 +864,10 @@ export class FetchingGridSource<Row> implements GridSource<Row> {
             // A page answers the fetch, not a count: a failure the marks reported stands until a count lands.
             lastError: this.#marksFailure,
             rowSequenceVersion: moved ? this.#state.rowSequenceVersion + 1 : this.#state.rowSequenceVersion,
+            ...(restored === undefined ? {} : { restored }),
         });
         this.#fetchPinned();
-        this.#notify();
+        this.#notifyRead();
         // A result that grew or shrank changed what the counts are made of.
         if (totalMoved) this.#recount();
     }
@@ -832,8 +930,9 @@ export class FetchingGridSource<Row> implements GridSource<Row> {
 
     /** The Change Highlight of one answer (ADR-0141, ADR-0067): its rows paired by key with the Window it
      * replaces, and the cells whose displayed text differs marked; on an answer that carries a change of data,
-     * a row not painted before marked whole where it cannot have slid into view (see `cellChangedAt`). */
-    #recordChanges(page: GridPage<Row>, keys: readonly RowKey[], carries: boolean): void {
+     * a row not painted before marked whole where it cannot have slid into view (see `cellChangedAt`). The rows the
+     * user wrote, and the ones a step put `restored` cells back in, are nobody else's change, and are not marked. */
+    #recordChanges(page: GridPage<Row>, keys: readonly RowKey[], carries: boolean, restored: GridRestoredCells | undefined): void {
         const live = this.#live;
         const rowKey = this.#rowKey;
         const { window, windowStart, totalCount } = this.#state;
@@ -845,6 +944,10 @@ export class FetchingGridSource<Row> implements GridSource<Row> {
         }
         const pairs: ChangedPair<Row>[] = [];
         const appeared: RowKey[] = [];
+        const own = new Set(carries ? this.#written : undefined);
+        for (const { start, count } of restored?.runs ?? []) { // oxlint-disable-line ex-grid/no-stand-in-default -- an answer that puts nothing back has no runs
+            for (const key of keys.slice(Math.max(start - page.start, 0), Math.max(start + count - page.start, 0))) own.add(key);
+        }
         // Whether the Window painted before reached an end of the result: nothing could slide in past that end,
         // so a row there was not painted because it was not there.
         const reachedTop = windowStart === 0 && page.start === 0;
@@ -868,7 +971,7 @@ export class FetchingGridSource<Row> implements GridSource<Row> {
                 // as GridSource.from compares a key removed and added again within one gathering.
                 const old = defined(painted.get(key), 'the row painted before under its key');
                 const row = defined(page.rows[i], 'the answer\'s row at its key');
-                if (old !== row) pairs.push(Object.freeze({ key, old, new: row }));
+                if (old !== row && !own.has(key)) pairs.push(Object.freeze({ key, old, new: row }));
             }
             if (run >= 0) {
                 // A run of rows not painted before, from `run` to i - 1, and whether rows painted before stand on
@@ -883,7 +986,7 @@ export class FetchingGridSource<Row> implements GridSource<Row> {
                 run = -1;
             }
         }
-        live.times.record(this.#columns, pairs, appeared, []);
+        live.times.record(this.#columns, pairs, appeared.filter(key => !own.has(key)), []);
     }
 
     /** A carrying answer landed: the notices its question was asked after are shown, and the names they gave
@@ -896,6 +999,18 @@ export class FetchingGridSource<Row> implements GridSource<Row> {
             if (heard <= this.#noticesShown) named.delete(key);
         }
         if (named.size === 0) this.#named = undefined;
+    }
+
+    // An answer landed, or its question failed: the grid hears of it, and then those who waited for it do. One who asks to
+    // be told meanwhile waits for the question it set going.
+    #notifyRead(): void {
+        const reading = this.#reading;
+        this.#reading = [];
+        try {
+            this.#notify();
+        } finally {
+            for (const read of reading) read();
+        }
     }
 
     #notify(): void {
@@ -926,6 +1041,16 @@ function checkedPage<Row>(page: GridPage<Row>): GridPage<Row> {
     const token: unknown = orderToken;
     if (token !== undefined && typeof token !== 'string') throw new TypeError('A page\'s order token is a string.');
     return page;
+}
+
+/** What a step put back, as its own fetch said it beside the page. */
+function restoredBy<Row>({ direction }: Restoring<Row>, { restored, totalCount, wentFrom }: GridRestoredPage<Row>): GridRestored<Row> {
+    const cells = checkedRestoredCells(restored, totalCount);
+    if (wentFrom === undefined) return Object.freeze({ direction, rows: Object.freeze([]), cells });
+    if (!Number.isSafeInteger(wentFrom) || wentFrom < 0 || wentFrom > totalCount) {
+        throw new RangeError(`The rows a step took out stood at ${String(wentFrom)}, in a result of ${totalCount} rows without them (ADR-0790).`);
+    }
+    return Object.freeze({ direction, rows: Object.freeze([]), cells, wentFrom });
 }
 
 /** Whether an answer reaches the first row asked for, or has none because the result ended before it. */

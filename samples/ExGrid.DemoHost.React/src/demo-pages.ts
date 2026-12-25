@@ -59,6 +59,10 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         description: 'An undo stack over live lines: Ctrl+Z takes one edit back, selects its cell and brings it into view; a cell written in since is named and left, and a step a server holds is waited for (ADR-0790).',
     },
     {
+        route: 'undo-server', title: 'Undo over a server', group: 'Interaction',
+        description: 'A quantity typed in moves its line to where it belongs in a server\'s order, and Ctrl+Z and Ctrl+Y bring the grid to where the server says the line went, thousands of rows away (ADR-0790).',
+    },
+    {
         route: 'group-toggle', title: 'Header Groups that open and close', group: 'Interaction',
         description: 'A Header Group\'s toggle and Alt+Shift+Up/Down ask the page to show or hide its columns, and a closed group\'s Hidden Mark says what they hold (ADR-0400).',
     },

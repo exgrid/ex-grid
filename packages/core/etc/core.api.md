@@ -653,6 +653,8 @@ export class FetchingGridSource<Row> implements GridSource<Row> {
     get marks(): FetchingRowMarks<Row> | undefined;
     needRange(range: RowRange): Promise<void>;
     notifyChanged(addedKeys?: readonly RowKey[]): void;
+    readAgain(writtenKeys?: readonly RowKey[]): Promise<void>;
+    readRestored(direction: GridStepDirection, fetch: (query: GridQuery, signal: AbortSignal) => Promise<GridRestoredPage<Row>>): Promise<void>;
     requery(): void;
     get rowKey(): RowKeyOf<Row> | undefined;
     rows(range: RowRange, signal: AbortSignal): Promise<readonly Row[]>;
@@ -2166,13 +2168,26 @@ export interface GridRestored<Row> {
 // @public
 export interface GridRestoredCells {
     readonly hidden: boolean;
-    readonly ranges: readonly SelectionRange[];
+    readonly runs: readonly GridRestoredRun[];
+}
+
+// @public
+export interface GridRestoredPage<Row> extends GridPage<Row> {
+    readonly restored: GridRestoredCells;
+    readonly wentFrom?: number | undefined;
 }
 
 // @public
 export interface GridRestoredRow<Row> {
     readonly after?: Row;
     readonly before?: Row;
+}
+
+// @public
+export interface GridRestoredRun {
+    readonly columns?: readonly string[];
+    readonly count: number;
+    readonly start: number;
 }
 
 // @public

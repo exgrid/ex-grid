@@ -552,6 +552,44 @@ const source = GridSource.from(rows, { rowKey: row =&gt; row.id, history });
             <strong>Halve every quantity</strong>, then press <kbd>Ctrl</kbd>+<kbd>Z</kbd> in the grid twice: the first takes back
             the button's change, the second your typing.
         </DocsExample>
+        <h3>When a server holds your data</h3>
+        <p>
+            The grid then holds the rows around the ones on screen, and an undo can concern any other.
+            <strong>Let the server take it.</strong> Record a step whose undo and redo ask the server, and keep in the step
+            only what names the write: the server's own number for it, or the row's key, the column and both values. A step
+            is then as small for a million rows as for one.
+        </p>
+        <ul>
+            <li>
+                <strong>The server compares, and may refuse.</strong> It alone knows whether somebody has written in the cell
+                since. Answer the refusal with a message, and the grid says it.
+            </li>
+            <li>
+                <strong>After a write, read the rows again</strong> with the fetching source's <code>ReadAgainAsync</code>
+                (<code>readAgain</code>), and end your <code>OnEdit</code> when it ends. The typed text stands in its cell until
+                the row that holds it has arrived. Name the row's key, and the user's own write is not marked as somebody
+                else's change.
+            </li>
+            <li>
+                <strong>After an undo, ask where it went</strong> with <code>ReadRestoredAsync</code>
+                (<code>readRestored</code>). Your function answers the page asked for, and with it the row numbers and
+                columns of the cells the server put back, under the Sort and the Filter of the question. The grid selects them and
+                scrolls to the first, however far away it stands. Cells that the Filter hides are said to be hidden.
+                When the undo took an added row out again, answer <code>WentFrom</code> (<code>wentFrom</code>), the row number it
+                had, and the grid goes to the row that is there now.
+            </li>
+            <li>
+                <strong>Answer an <code>OrderToken</code></strong> with each page, and change it only when the order of the rows
+                changes. The user's Selection then survives a write that moves nothing.
+            </li>
+        </ul>
+        <DocsExample Title="Undo over 100,000 orders on a server" Builtin="typeof(UndoServer)" Mud="typeof(UndoServerMud)"
+                     Files="@(["Examples/Grid/ServerOrderDesk.cs", "Examples/Grid/OrderServer.cs", "Examples/Grid/BlotterOrder.cs"])">
+            The server is simulated, and each question to it takes a fifth of a second. Type into a Quantity, scroll far away or
+            sort by Quantity, and press <kbd>Ctrl</kbd>+<kbd>Z</kbd>: the grid goes to where the order stands now.
+            <strong>Halve every quantity</strong> is one step too, of 100,000 cells. To see a refusal, type into a Quantity, press
+            <strong>Somebody else edits that order</strong>, and undo.
+        </DocsExample>
         <h3>Your own keys</h3>
         <p>
             <code>OnUndo</code> and <code>OnRedo</code> (<code>onUndo</code>, <code>onRedo</code>) are still there: the grid
@@ -784,5 +822,8 @@ const source = GridSource.from(rows, { rowKey: row =&gt; row.id, history });
         <ApiTable Type="typeof(ExGrid.Undo.IGridHistory)" />
         <ApiTable Type="typeof(ExGrid.Undo.GridStepOutcome)" />
         <ApiTable Type="typeof(ExGrid.Undo.GridRestored<>)" />
+        <ApiTable Type="typeof(ExGrid.Undo.GridRestoredPage<>)" />
+        <ApiTable Type="typeof(ExGrid.Undo.GridRestoredCells)" />
+        <ApiTable Type="typeof(ExGrid.Undo.GridRestoredRun)" />
     </DocsSection>
 </DocsPage>

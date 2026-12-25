@@ -17,10 +17,10 @@ public sealed record BlotterOrder(int Id, string Instrument, string Trader, int 
     /// <summary>The columns of both Examples: Trader and Quantity take typing.</summary>
     public static readonly GridColumn<BlotterOrder>[] Columns =
     [
-        new("Id", ColumnType.Number, o => o.Id, width: Fixed(70), align: CellAlign.Left),
+        new("Id", ColumnType.Number, o => o.Id, width: Fixed(84), align: CellAlign.Left),
         new("Instrument", ColumnType.Text, o => o.Instrument, width: Fixed(120)),
         new("Trader", ColumnType.Text, o => o.Trader, width: Fixed(120), editable: true),
-        new("Quantity", ColumnType.Number, o => o.Quantity, width: Fixed(110), editable: true,
+        new("Quantity", ColumnType.Number, o => o.Quantity, width: Fixed(130), editable: true,
             validate: (_, text) => Whole(text) is null ? EditVerdict.Reject($"'{text}' is not a whole number") : EditVerdict.Accept,
             format: v => ((int)v).ToString("N0", Invariant)),
         new("Price", ColumnType.Number, o => o.Price, width: Fixed(100), format: v => ((decimal)v).ToString("N2", Invariant)),

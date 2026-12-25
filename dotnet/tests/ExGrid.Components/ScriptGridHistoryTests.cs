@@ -105,12 +105,32 @@ public class ScriptGridHistoryTests : BunitContext
         await Sent(cut);
 
         var said = Assert.Single(States, state => state.TryGetProperty("restored", out _)).GetProperty("restored");
-        Assert.Equal("""{"direction":"undo","ranges":[{"topRow":1,"leftColumn":1,"rowCount":2,"columnCount":1}],"hidden":false}""", said.GetRawText());
+        Assert.Equal("""{"direction":"undo","runs":[{"start":1,"count":2,"columns":["Book"]}],"hidden":false}""", said.GetRawText());
         await cut.InvokeAsync(() => _source.Apply(new GridChangeBatch<Line>(changed: [_source.Window[0] with { Amount = 5 }])));
         await cut.InvokeAsync(_source.PublishGathered);
         await Sent(cut);
         Assert.Equal(5m, States[^1].GetProperty("window")[0].GetProperty("c")[2].GetDecimal());
         Assert.Single(States, state => state.TryGetProperty("restored", out _));
+    }
+
+    [Fact] // ADR-0790 section 8: what a server says it put back crosses as it was said, rows .NET does not hold included
+    public async Task ADR0790_the_cells_a_server_put_back_cross_as_it_placed_them()
+    {
+        GridPage<Line> Page(GridQuery query) => new([.. Lines.Take(query.Range.Count)], 0, 90_000) { OrderToken = "a" };
+        using var source = GridSource.Fetch<Line>((query, _) => new(Page(query)), rowKey: row => row.Id);
+        var cut = Render<global::ExGrid.Components.ExGrid<Line>>(ps => ps.Add(g => g.Source, source).Add(g => g.Columns, Columns).Add(g => g.History, _history));
+        _history.Record(() => Undo(), () => Task.FromResult(GridStepOutcome.Done));
+        async Task<GridStepOutcome> Undo()
+        {
+            await source.ReadRestoredAsync(GridStepDirection.Undo, (query, _) => new(new GridRestoredPage<Line>(Page(query),
+                new GridRestoredCells([new GridRestoredRun(80_000, 2, ["Amount", "Book"]), new GridRestoredRun(7, 1)], hidden: true))));
+            return GridStepOutcome.Done;
+        }
+
+        Assert.Equal("""{"kind":"done"}""", await Step(cut));
+
+        var said = Assert.Single(States, state => state.TryGetProperty("restored", out _)).GetProperty("restored");
+        Assert.Equal("""{"direction":"undo","runs":[{"start":80000,"count":2,"columns":["Amount","Book"]},{"start":7,"count":1}],"hidden":true}""", said.GetRawText());
     }
 
     [Fact] // ADR-0790 section 3: what was put back before the source was given to the grid is an earlier step's, and is not said
@@ -199,7 +219,7 @@ public class ScriptGridHistoryTests : BunitContext
         await Sent(cut);
         Assert.Equal(Lines, _source.Window);
         Assert.False(_history.CanUndo);
-        Assert.Equal("""{"direction":"undo","ranges":[],"hidden":false,"wentFrom":1}""", States[^1].GetProperty("restored").GetRawText());
+        Assert.Equal("""{"direction":"undo","runs":[],"hidden":false,"wentFrom":1}""", States[^1].GetProperty("restored").GetRawText());
 
         await cut.InvokeAsync(() => Bridge().Heard("deleteRows", Payload(
             $$"""{"ranges":[{"start":0,"count":2}],"rowSequenceVersion":{{_source.RowSequenceVersion}}}""")));
@@ -207,7 +227,7 @@ public class ScriptGridHistoryTests : BunitContext
         Assert.Equal("""{"kind":"done"}""", await Step(cut));
         await Sent(cut);
         Assert.Equal(Lines, _source.Window);
-        Assert.Equal("""{"direction":"undo","ranges":[{"topRow":0,"leftColumn":0,"rowCount":2,"columnCount":3}],"hidden":false}""", States[^1].GetProperty("restored").GetRawText());
+        Assert.Equal("""{"direction":"undo","runs":[{"start":0,"count":2,"columns":["Id","Book","Amount"]}],"hidden":false}""", States[^1].GetProperty("restored").GetRawText());
     }
 
     /// <summary>A Consumer's own history, over a store: what the grid needs of it is this much.</summary>

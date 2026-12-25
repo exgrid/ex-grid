@@ -1785,26 +1785,31 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
     // What the source last said a step put back, as the browser was last told it (ADR-0790 section 3).
     private GridRestored<TRow>? _restoredSent;
 
-    // The cells the last undo or redo put back, once for each: found here, where every row of the Window is, and said with
-    // the Window they stand in. The columns are the grid's, by their place in it.
+    // The cells the last undo or redo put back, once for each: found here, where every row of the Window is, unless the source
+    // knows them itself, and said with the Window they stand in. The columns are said by name.
     private void WriteRestored(Utf8JsonWriter json, IGridSource<TRow> source, IReadOnlyList<TRow> window)
     {
         if ((source as IRestoringSource<TRow>)?.Restored is not { } restored || ReferenceEquals(restored, _restoredSent))
             return;
         _restoredSent = restored;
         var cells = restored.Cells ?? RestoredCellFinder.Find(restored.Rows,
-            [.. TakenColumns.Select(column => new RestorableColumn<TRow>(column.Info.IsQueryable ? column.Info.Value : null, column.Editable))],
+            [.. TakenColumns.Select(column => new RestorableColumn<TRow>(column.Name, column.Info.IsQueryable ? column.Info.Value : null, column.Editable))],
             source is InMemoryGridSource<TRow> { Tree: not null } held ? [.. window.Select(held.OwnOf)] : window, source.WindowStart);
         json.WriteStartObject("restored");
         json.WriteString("direction", ScriptJson.Camel(restored.Direction));
-        json.WriteStartArray("ranges");
-        foreach (var range in cells.Ranges)
+        json.WriteStartArray("runs");
+        foreach (var run in cells.Runs)
         {
             json.WriteStartObject();
-            json.WriteNumber("topRow", range.TopRow);
-            json.WriteNumber("leftColumn", range.LeftColumn);
-            json.WriteNumber("rowCount", range.RowCount);
-            json.WriteNumber("columnCount", range.ColumnCount);
+            json.WriteNumber("start", run.Start);
+            json.WriteNumber("count", run.Count);
+            if (run.Columns is { } names)
+            {
+                json.WriteStartArray("columns");
+                foreach (var name in names)
+                    json.WriteStringValue(name);
+                json.WriteEndArray();
+            }
             json.WriteEndObject();
         }
         json.WriteEndArray();

@@ -64,6 +64,7 @@ import { Sizing } from './pages/sizing';
 import { Stretch } from './pages/stretch';
 import { Stripes } from './pages/stripes';
 import { Undo } from './pages/undo';
+import { UndoServer } from './pages/undo-server';
 import { Tones } from './pages/tones';
 import { Marks } from './pages/marks';
 import { Virtual } from './pages/virtual';
@@ -85,7 +86,7 @@ declare global {
 
 window.exDemo = Object.freeze({ navigateTo });
 
-const pages = { '': Home, virtual: Virtual, wide: Wide, fetch: Fetch, 'grid-live-local': GridLiveLocal, features: Features, 'editable-rows': EditableRows, 'column-editors': ColumnEditors, search: Search, undo: Undo, 'pinned-rows': PinnedRows, 'computed-columns': ComputedColumnsPage, 'row-groups': RowGroupsPage, 'group-toggle': GroupToggle, 'filter-panel': FilterPanel, cells: Cells, chart: Chart, 'chart-amounts': ChartAmounts, 'chart-lying': ChartLying, 'chart-walk': ChartWalk, 'chart-groups': ChartGroups, 'chart-bridge': ChartBridge, 'chart-candles': ChartCandles, scatter: Scatter, 'chart-spec': ChartSpecPage, surface: Surface,
+const pages = { '': Home, virtual: Virtual, wide: Wide, fetch: Fetch, 'grid-live-local': GridLiveLocal, features: Features, 'editable-rows': EditableRows, 'column-editors': ColumnEditors, search: Search, undo: Undo, 'undo-server': UndoServer, 'pinned-rows': PinnedRows, 'computed-columns': ComputedColumnsPage, 'row-groups': RowGroupsPage, 'group-toggle': GroupToggle, 'filter-panel': FilterPanel, cells: Cells, chart: Chart, 'chart-amounts': ChartAmounts, 'chart-lying': ChartLying, 'chart-walk': ChartWalk, 'chart-groups': ChartGroups, 'chart-bridge': ChartBridge, 'chart-candles': ChartCandles, scatter: Scatter, 'chart-spec': ChartSpecPage, surface: Surface,
     'chart-showcase/exposure': ExposureShowcase, 'chart-showcase/cds-spread': CdsSpreadShowcase,
     'chart-showcase/fx-volatility': FxVolatilityShowcase, 'chart-showcase/equity-index': EquityIndexShowcase,
     'chart-showcase/binomial-lattice': BinomialLatticeShowcase, 'chart-showcase/curves': CurvesShowcase,

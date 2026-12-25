@@ -1,4 +1,5 @@
 using System.Globalization;
+using ExGrid.Undo;
 using Microsoft.Extensions.Time.Testing;
 using Xunit;
 
@@ -626,5 +627,68 @@ public class LiveFetchTests
         Assert.Contains("null", refusal.Message);
         Assert.Equal(asked, server.Asked.Count);
         Assert.Throws<ArgumentNullException>(() => source.NotifyChanged(null!));
+    }
+
+    [Fact] // ADR-0790: the rows the user wrote are not marked when they are read again, and somebody else's are
+    public async Task The_rows_the_user_wrote_are_not_marked()
+    {
+        var clock = new FakeTimeProvider();
+        var server = new Server(300);
+        var source = Live(server, clock);
+        var changedAt = source.CellChangedAt!;
+        clock.Advance(TimeSpan.FromSeconds(5));
+        server.Change(3, d => d with { Amount = 77 });
+        server.Change(4, d => d with { Amount = 78 });
+
+        await source.ReadAgainAsync(["T0003"]);
+
+        Assert.Equal(77m, source.Window[3].Amount);
+        Assert.Null(changedAt(source.Window[3], AmountColumn));
+        Assert.Equal(clock.GetUtcNow(), changedAt(source.Window[4], AmountColumn));
+
+        // Named for that read alone.
+        server.Change(3, d => d with { Amount = 79 });
+        source.NotifyChanged();
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.NotNull(changedAt(source.Window[3], AmountColumn));
+    }
+
+    [Fact] // ADR-0790: the rows a step put cells back in are not marked, one that came back among them, and somebody else's are
+    public async Task The_rows_a_step_put_back_are_not_marked()
+    {
+        var clock = new FakeTimeProvider();
+        var server = new Server(300);
+        var source = Live(server, clock);
+        var changedAt = source.CellChangedAt!;
+        clock.Advance(TimeSpan.FromSeconds(5));
+        server.Change(3, d => d with { Amount = 77 });
+        server.Rows.Insert(5, new Deal("New", "FX", 5));
+        server.Token = "order-New";
+        server.Change(8, d => d with { Amount = 78 });
+
+        await source.ReadRestoredAsync(GridStepDirection.Undo, (query, _) => ValueTask.FromResult(
+            new GridRestoredPage<Deal>(server.Answer(query), new([new(3, 1, ["Amount"]), new(5, 1)], hidden: false))));
+
+        Assert.Equal("New", source.Window[5].Id);
+        foreach (var at in new[] { 3, 5, 6 })
+            Assert.All(new[] { IdColumn, BookColumn, AmountColumn }, column => Assert.Null(changedAt(source.Window[at], column)));
+        Assert.Equal(clock.GetUtcNow(), changedAt(source.Window[8], AmountColumn));
+    }
+
+    [Fact] // ADR-0790: what is no key, no step and no place in the result is refused by name
+    public async Task What_names_nothing_is_refused()
+    {
+        var server = new Server(10);
+        var source = Live(server, new FakeTimeProvider());
+
+        Assert.Contains("Written key 1", (await Assert.ThrowsAsync<ArgumentException>(() => source.ReadAgainAsync(["T0003", null!]))).Message);
+        Assert.Contains("Row Key", (await Assert.ThrowsAsync<InvalidOperationException>(() => GridSource.Fetch<Deal>(server.Fetch).ReadAgainAsync(["T0003"]))).Message);
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => source.ReadRestoredAsync((GridStepDirection)7,
+            (query, _) => ValueTask.FromResult(new GridRestoredPage<Deal>(server.Answer(query), new([], hidden: false)))));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new GridRestoredRun(-1, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new GridRestoredRun(0, 0));
+        Assert.Throws<ArgumentException>(() => new GridRestoredRun(0, 1, []));
+        Assert.Throws<ArgumentException>(() => new GridRestoredRun(0, 1, [""]));
+        Assert.Single(server.Asked);
     }
 }

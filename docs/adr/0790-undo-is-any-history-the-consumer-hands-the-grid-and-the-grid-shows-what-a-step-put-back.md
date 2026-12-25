@@ -3,8 +3,8 @@
 *Asked for by the user on 2026-12-24 in the project thread "Add undo to ExGrid", as the fifth of the five gaps the
 comparison with other grids left. The user set the criterion the same day: it has to suit an application that keeps its
 state in a state management library, and it has to be worth having in a component used alone. Section 1's form is the one
-recommended to the user against two others; sections 2 to 9 are the design it was built to, shown to the user with its
-pull request.*
+recommended to the user of three, and not one the user chose: section 1 says how it was settled. Sections 2 to 9 are the
+design it was built to, shown to the user with its two pull requests, section 8 with the second.*
 
 This is the undo stack [ADR-0007](./0007-edits-are-an-overlay-owned-by-the-consumer.md) promised ("the undo stack
 implementation is nevertheless bundled with the library") and held back until something asked for it. The user's request is
@@ -36,7 +36,12 @@ stack. It needs the third item, and a grid that takes its history as it is.
 
 ## Decision
 
-### 1. The grid takes any history, and the library bundles one *(put to the user, 2026-12-24)*
+### 1. The grid takes any history, and the library bundles one
+
+*(How it was settled: the three forms below were put to the user on 2026-12-24, with A recommended, and work went on with A
+meanwhile. The question was not answered. The same day the project's coordinating Claude session withdrew it and kept A,
+because it can still be changed before the merge, and undertook to tell the user of it before then. So A is the
+recommendation as built, not a choice the user made.)*
 
 - **A, recommended and built: the Consumer hands the grid a history.** `history` is an option of the grid whose value
   answers `canUndo`, `canRedo`, `undo()` and `redo()`. The bundled `GridUndoStack` is one. A store's history is another, in
@@ -61,8 +66,8 @@ have two owners.
   is one step until it settles. An Action's and a Cell Button's are not waited for in TypeScript, so there the step is
   what they write before they return; in Blazor every handler is awaited.
 - **An answer that comes later is waited for.** `undo()` may answer a promise, and the inputs made meanwhile are held behind
-  it (ADR-0240), so a character typed after Ctrl+Z lands where it would had the answer come at once. Live data is not
-  held: it goes on arriving while a step is out.
+  it (ADR-0240), so a character typed after Ctrl+Z lands where it would had the answer come at once, the row it goes to
+  included where that has still to be read (section 8). Live data is not held: it goes on arriving while a step is out.
 - **A step that was refused is said**, naming the cell that stopped it by its column's header and its row's number, or in
   the Consumer's own sentence where the history gave a `message`. It is raised as `onRefused` too, of kind `history`, as
   every refusal of the grid's is.
@@ -89,8 +94,9 @@ for each step, and stays in the state until the next. A grid that reads one it h
 
 It is part of the source's state, not a call on the grid, because the positions mean something only under the Row Sequence
 Version they are read with (ADR-0011), and the two then arrive together on every platform. A source that knows the cells
-itself says `cells` in place of leaving them to the grid. Blazor does: only .NET holds the rows, so it works the cells out,
-sends them once with the Window they stand in, and composes the words of a refusal.
+itself says `cells` in place of leaving them to the grid, by position in the result and column name. A source over a server
+does (section 8), and so does Blazor: only .NET holds the rows, so it works the cells out, sends them once with the Window they
+stand in, and composes the words of a refusal.
 
 Rejected: **the grid finding the difference between two Windows itself.** It cannot tell an undo from a live change
 arriving between the two, so what it selected would depend on timing.
@@ -181,19 +187,46 @@ undone to what was saved is not. What a store hands over with a `by` (section 4)
 
 ### 8. Data a server holds
 
-*(The user asked on 2026-12-24 what is best for a large data set that a server holds. This is the answer given, and why a
-step may answer later.)*
+*(The user asked on 2026-12-24 what is best for a large data set that a server holds. The first pull request answered it for
+the step, and left the showing unbuilt; the second, the same day, built the reading and the showing as this section now
+says.)*
 
-- **The step is the opposite operation, sent to the server**, recorded with `record`: the row's key, the column, the value
-  written and the one before, or the server's own id for the operation. It never holds the rows, so its size does not
+- **The step is the opposite operation, sent to the server**, recorded with `record`: the server's own id for the operation,
+  or the row's key, the column, the value written and the one before. It never holds the rows, so its size does not
   depend on the data's.
 - **The server decides.** It compares the value it holds with the one the step wrote, as section 6 does, and answers a
   refusal where somebody else has changed it since. The grid says the refusal's `message`.
-- **What is shown is read again**, since the server's answer is the only true one.
-- **Not built with the rest: a fetching source that says `restored`.** `GridSource.fetch` records nothing and says nothing
-  of a step yet, so after one the grid shows the new values and moves nothing. Which cells a step put back, and where they
-  now stand under the Sort and the Filter in force, only the server can say. The pull request after the first adds that.
-  Any source of the Consumer's own may carry `restored`, with its `cells`, today.
+- **The write is the Consumer's and made once; the read is the source's and may be asked again.** `GridSource.fetch` still
+  writes nothing. It has two reads, neither gathered as `notifyChanged` is, since a user's own write must not wait for a
+  feed's interval (ADR-0141):
+  - **`readAgain(writtenKeys?)`** after a write. Its promise is kept once an answer asked for after the write is taken, by
+    whichever question brings it, a scroll's or a Sort's included. Answered as `onEdit`'s own promise, it keeps the typed
+    value in its cell until the new row is there. The rows it names wear no Change Highlight: the user wrote them.
+  - **`readRestored(direction, fetch)`** after a step. The `fetch` answers what the source's own does, and beside the page
+    `restored`: the **runs** of rows the step put cells back in, by position in the result, each with its columns by name, and
+    whether some of it is not in the result now. The state then says it (section 3), and the grid selects the cells and goes
+    to the first, whatever the distance. A step that only took rows out, the undo of an insertion, answers no run and
+    `wentFrom`, the position the first of them stood at.
+- **The page and the positions are one answer.** Only the server knows where a row stands under the Sort and the Filter, and
+  it knows it for one moment. Read by two questions, the page of one moment would be shown with the positions of another.
+  So a question that supersedes the read, a Sort made meanwhile, is asked of the step's `fetch` too, and answers under
+  the new Sort.
+- **Columns are named, not numbered**, because the server does not know which columns a grid shows, nor in which order, and two
+  grids over one source may show different ones. A name the grid does not show is said as hidden.
+- **What is typed after a step is typed into the row the step went to**, though that row has still to be read: the step holds
+  the inputs made after it (section 2) until the row is in the Window, or until the read of it has failed. ADR-0012 starts no
+  edit on a row that is not there, so without this a number typed right after Ctrl+Z was lost or not according to the server's
+  speed. Found by the browser test, at machine speed.
+- **A read that fails is a failed fetch** (`onFetchFailed`, `lastError`; ADR-0025), and keeps both promises all the same. The
+  server has the write, so an edit that waits has not failed; and a step was taken, so the grid says so and moves nothing.
+  It is not shown later, when the user is doing something else.
+- **An `orderToken` is worth answering.** Without one, each read is taken for a new order (ADR-0141), and the Selection goes
+  with each write.
+
+Rejected: **`GridSource.fetch` recording the user's edits**, as `GridSource.from` does. It does not write, so what it would
+record is not known to have been done. **The positions as an argument of `readRestored`**, handed over by the write's own
+answer: they are of the moment of the write, and the page is of a later one. **The grid searching for the row**: it holds one
+Window, and the row is mostly not in it.
 
 ### 9. Not decided here
 

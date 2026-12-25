@@ -5,12 +5,9 @@ import { test, expect, circuitQuiet, scrollRowToTop, settled } from './fixtures.
 // lands where the undo left the Focus, however late its answer, rows added and deleted among it. What a step writes and refuses
 // is layer 1's (tests/cases/source/undo.json, undo-rows.json), the Selection and the words layer 2's (packages/core/test/grid-history.test.ts,
 // ScriptGridHistoryTests).
-
-test.beforeEach(async ({ page }) => {
-    await page.goto('/undo');
-    await expect(cell(page, 0, QUANTITY)).toBeVisible();
-    await answered(page);
-});
+//
+// /undo-server holds one Window of 20,000 lines a server keeps in the order of their quantities, so a line written in moves.
+// Which page the source asks, and when, is layer 1's (tests/cases/source/fetch.json).
 
 const QUANTITY = 2;
 const PRICE = 3;
@@ -21,6 +18,12 @@ const cell = (page, row, column) => grid(page).locator(`[id$='r${row}c${column}'
 async function answered(page) {
     await settled(grid(page));
     await circuitQuiet();
+}
+
+async function open(page) {
+    await page.goto('/undo');
+    await expect(cell(page, 0, QUANTITY)).toBeVisible();
+    await answered(page);
 }
 
 /** Types into the third line's Quantity, scrolls it far away, and has a feed move every price. */
@@ -38,6 +41,13 @@ async function writeAndLeave(page) {
     await grid(page).evaluate((root) => { root.focus({ preventScroll: true }); });
 }
 
+/** Whether a cell stands whole between the header and the grid's lower edge, as painted. */
+const standsClear = (page, row, column) => grid(page).evaluate((root, id) => {
+    const stood = root.querySelector(`[id$='${id}']`).getBoundingClientRect();
+    const header = root.querySelector('.ex-header').getBoundingClientRect();
+    return { underHeader: stood.top >= header.bottom - 0.5, inside: stood.bottom <= root.getBoundingClientRect().bottom };
+}, `r${row}c${column}`);
+
 /** Undoes it, and reads the cell put back as painted: its text, the price beside it, and that it stands whole under the header. */
 async function undoShowsTheCell(page) {
     await page.keyboard.press('Control+z');
@@ -45,13 +55,7 @@ async function undoShowsTheCell(page) {
     await answered(page);
     await expect(cell(page, 2, PRICE)).toHaveText('13');
     await expect(grid(page).locator('.ex-announce')).toHaveText('Undone. Cells: 1');
-    const stands = await grid(page).evaluate((root) => {
-        const focus = root.querySelector("[id$='r2c2']").getBoundingClientRect();
-        const header = root.querySelector('.ex-header').getBoundingClientRect();
-        const box = root.getBoundingClientRect();
-        return { underHeader: focus.top >= header.bottom - 0.5, inside: focus.bottom <= box.bottom };
-    });
-    expect(stands).toEqual({ underHeader: true, inside: true });
+    expect(await standsClear(page, 2, QUANTITY)).toEqual({ underHeader: true, inside: true });
 }
 
 /** Does it again and types at once: the number goes into the cell the redo came back to, the third line's. */
@@ -65,18 +69,21 @@ async function redoThenType(page) {
 }
 
 test('KB-51, KB-52, ED-45 / ADR-0790: an undo brings the cell it put back into view under live prices, and typing after a redo lands there @behaviour', async ({ page }) => {
+    await open(page);
     await writeAndLeave(page);
     await undoShowsTheCell(page);
     await redoThenType(page);
 });
 
 test('KB-51, KB-52, ED-45 / ADR-0790: .NET\'s undo brings the cell it put back into view under live prices, and typing after a redo lands there @blazor', async ({ page }) => {
+    await open(page);
     await writeAndLeave(page);
     await undoShowsTheCell(page);
     await redoThenType(page);
 });
 
 test('KB-51 / ADR-0790, ADR-0240: what is typed while a server still holds the undo waits, and lands in the cell the next undo left @behaviour', async ({ page }) => {
+    await open(page);
     await cell(page, 2, QUANTITY).click({ force: true });
     await page.keyboard.type('7777');
     await page.keyboard.press('Enter');
@@ -116,9 +123,7 @@ async function deletedRowsComeBack(page) {
     await answered(page);
     expect(await ids(page, 2, 3)).toEqual(['3', '4', '5']);
     await expect(grid(page).locator('.ex-announce')).toHaveText('Undone. Cells: 10');
-    const clear = await grid(page).evaluate((root) => root.querySelector("[id$='r2c0']").getBoundingClientRect().top
-        >= root.querySelector('.ex-header').getBoundingClientRect().bottom - 0.5);
-    expect(clear, 'the first row put back stands clear of the header').toBe(true);
+    expect(await standsClear(page, 2, 0)).toEqual({ underHeader: true, inside: true });
 }
 
 /** Adds a row, types into it, takes both back and types again, at machine speed: the last number goes into the row that
@@ -139,11 +144,53 @@ async function addedRowGoesAndTypingLands(page) {
 }
 
 test('ED-48 / ADR-0790, ADR-0858: deleted rows come back into view, and typing after an added row is undone lands where it stood @behaviour', async ({ page }) => {
+    await open(page);
     await deletedRowsComeBack(page);
     await addedRowGoesAndTypingLands(page);
 });
 
 test('ED-48 / ADR-0790, ADR-0858: .NET\'s deleted rows come back into view, and typing after an added row is undone lands where it stood @blazor', async ({ page }) => {
+    await open(page);
     await deletedRowsComeBack(page);
     await addedRowGoesAndTypingLands(page);
+});
+
+/** Writes in the third line of the server's, which moves it 15,000 rows down, and takes that back and does it again. */
+async function stepsOverAServer(page) {
+    const SERVER_QUANTITY = 1;
+    await page.goto('/undo-server');
+    await expect(cell(page, 2, SERVER_QUANTITY)).toHaveText('30');
+    await answered(page);
+    await cell(page, 2, SERVER_QUANTITY).click({ force: true });
+    await page.keyboard.type('150005');
+    await page.keyboard.press('Enter');
+    await expect(cell(page, 2, SERVER_QUANTITY)).toHaveText('40');
+    await answered(page);
+
+    await page.keyboard.press('Control+z');
+    await expect(cell(page, 2, SERVER_QUANTITY)).toHaveText('30');
+    await answered(page);
+
+    // No row there has been read: the server says where the line went, and the grid goes and reads it.
+    await page.keyboard.press('Control+y');
+    await expect(cell(page, 14_999, SERVER_QUANTITY)).toHaveText('150005');
+    await answered(page);
+    await expect(grid(page).locator('.ex-announce')).toHaveText('Redone. Cells: 1');
+    expect(await standsClear(page, 14_999, SERVER_QUANTITY)).toEqual({ underHeader: true, inside: true });
+
+    // The same two steps and a number at machine speed: it is typed into the line the redo went to, once it is there.
+    await page.keyboard.press('Control+z');
+    await page.keyboard.press('Control+y');
+    await page.keyboard.type('45');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#written')).toHaveText('Written: line 3 from 150005 to 45');
+    await answered(page);
+}
+
+test('KB-52, KB-53 / ADR-0790: a step a server took brings the grid to where the server says the line went, and typing after it lands there @behaviour', async ({ page }) => {
+    await stepsOverAServer(page);
+});
+
+test('KB-52, KB-53 / ADR-0790: .NET\'s step over a server brings the grid to where the server says the line went, and typing after it lands there @blazor', async ({ page }) => {
+    await stepsOverAServer(page);
 });

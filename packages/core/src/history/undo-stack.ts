@@ -106,7 +106,7 @@ export class GridUndoStack implements GridHistory {
 
     /** Records a step of the Consumer's own, already done. Inside `asOneStep` it joins the step being made. What a step
      * writes as it is undone or redone is not recorded; one that waits for a server hands what comes back to the
-     * source as `by: 'undo'`, which is never recorded. */
+     * source as `by: 'undo'`, which is never recorded, or has a source that fetches read it (`readRestored`). */
     record(step: GridUndoStep): void {
         this.recordPart({ take: direction => whenSettled(direction === 'undo' ? step.undo() : step.redo(), refusalIn) });
     }

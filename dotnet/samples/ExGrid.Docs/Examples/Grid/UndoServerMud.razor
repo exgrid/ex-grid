@@ -1,0 +1,25 @@
+@implements IDisposable
+@* 100,000 orders on a server, and an undo for each write it took. The grid holds the rows around the ones on screen. *@
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ToolBarContent>
+        <MudIconButton Icon="@Icons.Material.Filled.Undo" Size="Size.Small" Disabled="@(!_desk.History.CanUndo)" OnClick="_desk.History.UndoAsync" aria-label="Undo" />
+        <MudIconButton Icon="@Icons.Material.Filled.Redo" Size="Size.Small" Disabled="@(!_desk.History.CanRedo)" OnClick="_desk.History.RedoAsync" aria-label="Redo" />
+        <MudButton Size="Size.Small" OnClick="_desk.HalveAsync">Halve every quantity</MudButton>
+        <MudButton Size="Size.Small" Disabled="@(_desk.TypedIn is null)" OnClick="_desk.WriteElsewhere">Somebody else edits that order</MudButton>
+        <MudText Typo="Typo.body2">@_desk.Refused</MudText>
+    </ToolBarContent>
+    <ChildContent>
+        <ExGrid TRow="BlotterOrder" Source="_desk.Source" Columns="BlotterOrder.Columns" History="_desk.History" OnEdit="_desk.OnEditAsync"
+                CellChangedAt="_desk.Source.CellChangedAt" Chrome="_chrome" ViewportHeight="300" ViewportWidth="ViewportSize.Stretch" />
+    </ChildContent>
+</MudExGridPaper>
+
+@code {
+    private static readonly MudGridChrome _chrome = new();
+    private readonly ServerOrderDesk _desk = new();
+
+    // The keys reach the stack through the grid, so this page hears from it what the buttons can do, and a step refused.
+    protected override void OnInitialized() => _desk.History.Changed += StateHasChanged;
+
+    public void Dispose() => _desk.Dispose();
+}

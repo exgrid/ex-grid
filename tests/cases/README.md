@@ -288,7 +288,9 @@ so far, from 0. Each step is read once the promises it set going have run.
 | `{"dispose": true}` | Disposes the source |
 | `{"needRange": [start, count], "as": name}` | Says the grid needs those rows, and names the promise it is answered with; `"throws"` in place of `as` for a range refused as it is asked |
 | `{"rows": [start, count], "as": name}` | Reads rows for a copy (ADR-0005), and names the promise |
-| `{"answer": i, "page": {"start", "count", "total", "orderToken"}}` | Answers fetch `i` with a page of `count` rows from `start`, or the `rows` it lists, of a result `total` rows long, with the server's order token if any |
+| `{"readAgain": true, "as": name}` | Says the server took a write of the user's (ADR-0790), and names the promise |
+| `{"readRestored": direction, "as": name}` | Says the server took an undo or a redo, with a fetch of the step's own, and names the promise |
+| `{"answer": i, "page": {"start", "count", "total", "orderToken"}}` | Answers fetch `i` with a page of `count` rows from `start`, or the `rows` it lists, of a result `total` rows long, with the server's order token if any, and in answer to a step's own fetch `restored`: its `runs`, whether some of it is `hidden`, and `wentFrom` where the step only took rows out |
 | `{"fail": i, "error": text}` | Fails fetch `i` with that message |
 | `{"settled": name}` | The named promise has settled, and was fulfilled; with `throws` and `saying` it was refused as a `query` case says, and with `"rejects": text` it rejected with the failure of that message |
 | `{"pending": name}` | The named promise has not settled |
@@ -296,7 +298,7 @@ so far, from 0. Each step is read once the promises it set going have run.
 | `{"read": name, "is": [rows]}` | The rows the named read answered with |
 | `{"asked": i, "range": [start, count], "sorts": [...], "filtered": [columns]}` | What fetch `i` asked: its range, its Sort, and the columns its Filter names |
 | `{"distinctValues": column, "is": [values], "handed": [columns]}` | A column's value list, and the columns the Filter handed to the Consumer's value list names; `"tooMany": true` in place of `is` |
-| `{"expect": {…}}` | Reads the source: `calls`, the range of every fetch asked so far; `cancelled`, whether each was called off; `windowStart`, `windowCount`, `first` (the Window's first row), `totalCount`, `loading`, `version`, `sorts`, `filter`; `lastError`, `null` or a text its message holds; `reported`, texts the messages of the failures heard since the last `expect` hold, in order; `vouches`; and `heard`, the changes heard since the last `expect` |
+| `{"expect": {…}}` | Reads the source: `calls`, the range of every fetch asked so far; `cancelled`, whether each was called off; `ofStep`, whether each was asked of a step's own fetch; `restored`, what the state says a step put back, or `null`; `restoredKept: true`, the same object as at the last `expect`; `windowStart`, `windowCount`, `first` (the Window's first row), `totalCount`, `loading`, `version`, `sorts`, `filter`; `lastError`, `null` or a text its message holds; `reported`, texts the messages of the failures heard since the last `expect` hold, in order; `vouches`; and `heard`, the changes heard since the last `expect` |
 
 ## `displayText`
 
