@@ -57,6 +57,12 @@ and Monday's volume would be spread over the three days since Friday's close.
   disagree.
 - Merged candles sum their volume. The tooltip carries it.
 
+## A row that is a run of boxes, 2026-12-25
+
+A row may instead be a run of bricks, or a column of X or O, that a price moved through in whole boxes
+([ADR-0943](0943-averaged-candles-bricks-and-columns-are-made-by-a-helper-and-stand-in-whole-boxes.md)). It is still a Price
+Range, hollow where it rises and filled where it falls, and has neither wicks nor a volume.
+
 ## Rejected
 
 - **Error bars as a Series Kind of their own**: see [ADR-0303](0303-an-interval-belongs-to-a-series-and-says-what-it-means.md).

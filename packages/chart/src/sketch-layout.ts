@@ -6,8 +6,9 @@ import type { ChartDefinition } from './definition';
 import { upToPlaces } from './invariant-text';
 import { resolveMetrics, type Box, type ChartMetrics, type ChartView } from './metrics';
 import type { AxisSide, ChartAxis, ReferenceTone } from './model';
-import { elementAt } from './must';
+import { defined, elementAt } from './must';
 import { greatest, lowerBound } from './numbers';
+import { placesTaken, Slots } from './price-boxes';
 import { linesAt } from './reading';
 import type { ReferenceStroke } from './reference-lines';
 import { axisOf, pixelAt, positionAt, valueAt, yOf, type ChartScene, type PanelScene, type VerticalAxis } from './scene';
@@ -41,6 +42,8 @@ export interface SketchSpace {
     readonly axis: ChartAxis;
     /** The positions an end may stand at, in their order; `null` on an axis of numbers, where it may stand anywhere. */
     readonly stands: readonly number[] | null;
+    /** The places they take where they are evenly spaced, a run of bricks one for each (ADR-0943); `null` on any other axis. */
+    readonly slots: Slots | null;
 }
 
 /** A place on a scene in its own terms: along the positions, and along the values. */
@@ -106,7 +109,8 @@ export function sketchSpace(definition: ChartDefinition, scene: ChartScene, metr
     const stands = axis.values === 'labels' ? axis.labels.map((_, i) => i)
         : axis.effectiveScale === 'categories' ? axis.named.map(n => n[0]).toSorted(ascending)
             : axis.values === 'dates' ? [...new Set(definition.series.flatMap(s => s.points.map(p => p.x)))].toSorted(ascending) : null;
-    return { definition, scene, metrics, axis, stands };
+    const slots = stands === null || axis.effectiveScale !== 'categories' ? null : new Slots(stands, axis.packed ? placesTaken(definition.series) : () => 1);
+    return { definition, scene, metrics, axis, stands, slots };
 }
 
 const ascending = (a: number, b: number): number => a - b;
@@ -127,17 +131,29 @@ function positionOf({ axis }: SketchSpace, { at, name }: SketchEnd): number | un
 
 // Where a position stands along a scene, or `undefined` where nothing says: past the ends of an axis that spaces its positions evenly, and at or below zero on a logarithmic one.
 function acrossOf(space: SketchSpace, at: number): number | undefined {
-    const { axis, scene, stands } = space;
-    if (axis.effectiveScale !== 'categories' || stands === null) {
+    const { scene, stands, slots } = space;
+    if (slots === null || stands === null) {
         return scene.logarithmicX && at <= 0 ? undefined : pixelAt(scene, at);
     }
     const i = placeAmong(stands, at);
     if (i === undefined) {
         return undefined;
     }
-    const { start, slot, first } = slotsOf(space, stands);
-    return start + (i - first + 0.5) * slot;
+    const middle = (of: number): number => {
+        const [from, to] = roomAt(slots, stands, of);
+        return (from + to) / 2;
+    };
+    // Between two positions, as far along as it lies between them.
+    const before = Math.floor(i);
+    const along = before === i ? middle(i) : middle(before) + (middle(before + 1) - middle(before)) * (i - before);
+    const { plot } = elementAt(scene.panels, 0);
+    const [start, length] = scene.down ? [plot.y, plot.height] : [plot.x, plot.width];
+    const [first, last] = [lowerBound(stands, scene.xFrom), stands.findLastIndex(p => p <= scene.xTo)];
+    const [from, to] = first > last ? [0, 1] : [roomAt(slots, stands, first)[0], roomAt(slots, stands, last)[1]];
+    return start + (along - from) / (to - from) * length;
 }
+
+const roomAt = (slots: Slots, stands: readonly number[], i: number): readonly [from: number, to: number] => defined(slots.roomOf(elementAt(stands, i)), 'the place of a position');
 
 // The place of a position in a list of them; between two, as far along as it lies between them.
 function placeAmong(stands: readonly number[], at: number): number | undefined {
@@ -147,15 +163,6 @@ function placeAmong(stands: readonly number[], at: number): number | undefined {
     }
     const [before, after] = [stands[next - 1], stands[next]];
     return before === undefined || after === undefined ? undefined : next - 1 + (at - before) / (after - before);
-}
-
-// An axis that spaces its positions evenly: where it starts, how wide a position is, and which is the first shown.
-function slotsOf({ scene }: SketchSpace, stands: readonly number[]): { readonly start: number; readonly slot: number; readonly first: number } {
-    const { plot } = elementAt(scene.panels, 0);
-    const [start, length] = scene.down ? [plot.y, plot.height] : [plot.x, plot.width];
-    const first = lowerBound(stands, scene.xFrom);
-    const last = stands.findLastIndex(p => p <= scene.xTo);
-    return { start, slot: length / Math.max(1, last - first + 1), first };
 }
 
 const axisFor = ({ left, right }: PanelScene, side: AxisSide): VerticalAxis | null => (side === 'right' ? right : left);

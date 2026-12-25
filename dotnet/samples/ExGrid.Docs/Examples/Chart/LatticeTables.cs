@@ -507,6 +507,20 @@ public static class LatticeTables
         }
         """;
 
+    /// <summary>The same prices as bricks: the spec names the form and its box, and the reader makes every brick.</summary>
+    public const string BricksSpec = """
+        {
+          "version": 1,
+          "title": "The index in bricks of 500",
+          "axis": { "values": "dates" },
+          "series": [
+            { "id": "index", "name": "Index", "kind": "priceRange", "data": "index", "x": "date",
+              "open": "open", "high": "high", "low": "low", "close": "close", "format": "#,##0",
+              "form": { "kind": "renko", "box": 500 } }
+          ]
+        }
+        """;
+
     /// <summary>A spec that writes its numbers in, as a model sometimes tries: refused, with the path and the reason.</summary>
     public const string NumbersSpec = """
         {

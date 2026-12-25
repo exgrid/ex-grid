@@ -3060,7 +3060,7 @@ export class ChartElement {
             throw new RangeError(`The axis switch switches to 'proportional' or 'categories', not '${scale}' (ADR-0251).`);
         }
         if (!this.#scaleSwitchable) {
-            throw new Error('This chart\'s axis cannot be switched: it holds categories, or a series is sampled (ADR-0251).');
+            throw new Error('This chart\'s axis cannot be switched: it holds categories or prices in boxes, or a series is sampled (ADR-0251).');
         }
         if (scale === this.#shownScale) {
             return;
@@ -3079,7 +3079,8 @@ export class ChartElement {
 
     get #scaleSwitchable(): boolean {
         const d = this.#options.definition;
-        return d.axis.values !== 'labels' && d.series.every(s => s.sampler === undefined);
+        // Boxes are no stretches of time, so there is no other scale for them to stand on (ADR-0943).
+        return d.axis.values !== 'labels' && d.series.every(s => s.sampler === undefined && s.inBoxes === undefined);
     }
 
     // ---- The DOM's events ----

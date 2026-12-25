@@ -9,9 +9,10 @@ import { eventRefusal } from './event-marks';
 import { forecastRefusal } from './forecast';
 import { roundTrip } from './invariant-text';
 import type {
-    AppearanceKeys, AxisClock, ChartAxis, ChartAxisOptions, ChartPoint, ChartSeries, ChartSeriesOptions, ChartSpan, ChartUpdate, ChartValue, Distribution, EventMark, HeatMap, PointLabels, ReferenceLine, RoundShape, SeriesInterval, SeriesTarget,
+    AppearanceKeys, AxisClock, ChartAxis, ChartAxisOptions, ChartPoint, ChartSeries, ChartSeriesOptions, ChartSpan, ChartUpdate, ChartValue, Distribution, EventMark, HeatMap, PointLabels, PriceBoxes, ReferenceLine, RoundShape, SeriesInterval, SeriesTarget,
 } from './model';
 import { elementAt, unreachable } from './must';
+import { boxesRefusal } from './price-boxes';
 import { pointLabelsRefusal, stackLabelsRefusal } from './point-labels';
 import { pointScaleRefusal } from './point-scales';
 import { isPeriodChoice, periodsAreWritten } from './periods';
@@ -24,7 +25,7 @@ import { spanRefusal } from './spans';
 import { targetRefusal } from './targets';
 import { stackedLevelRefusal } from './stacked-areas';
 import { ownUpdate, updatedSeries } from './updates';
-import { ChartRefusedError, isDatePosition, readCode, toNumber, writeCodePosition, writePosition, writeValue } from './values';
+import { ChartRefusedError, isDatePosition, readCode, toNumber, writeCodePosition, writeObject, writePosition, writeValue } from './values';
 import { changeRefusal } from './walks';
 
 const kinds = new Set(['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount', 'change', 'distribution', 'span']);
@@ -120,6 +121,14 @@ function checkedValue(value: unknown, what: () => string): ChartValue | null {
     return value;
 }
 
+function checkedBoxes({ size, as }: PriceBoxes, where: string): PriceBoxes {
+    const checked = checkedValue(size, () => `${where}'s box`);
+    if (checked === null || !(['bricks', 'columns'] as readonly unknown[]).includes(as)) {
+        throw new TypeError(`${where} is drawn in boxes of a size, as 'bricks' or as 'columns', and says ${writeObject({ size, as })}.`);
+    }
+    return Object.freeze({ size: checked, as });
+}
+
 /** One series with its defaults applied, its values checked. */
 export function chartSeries(options: ChartSeriesOptions): ChartSeries {
     const {
@@ -185,6 +194,7 @@ export function chartSeries(options: ChartSeriesOptions): ChartSeries {
         edges: Object.freeze(edges.map(e => Object.freeze({ ...e }))),
         bars: Object.freeze(bars),
         ...(options.mergeTo === undefined ? {} : { mergeTo: options.mergeTo }),
+        ...(options.inBoxes === undefined ? {} : { inBoxes: checkedBoxes(options.inBoxes, where) }),
         ...(distribution === undefined ? {} : { distribution }),
         ...(spans === undefined ? {} : { spans }),
         ...(options.ends === undefined ? {} : { ends: Object.freeze({ ...options.ends }) }),
@@ -366,6 +376,10 @@ export class ChartDefinition {
         this.#notes = Object.freeze([...notes]);
         validate(this.#axis, this.#series);
         validatePacked(this.#axis, this.#series);
+        const inBoxes = boxesRefusal(this.#axis, this.#series);
+        if (inBoxes !== undefined) {
+            throw new ChartRefusedError(inBoxes);
+        }
         checkStacks(this.#series);
         this.#referenceLines = Object.freeze(referenceLines.map(l => checkedReferenceLine(l, this.#series)));
         this.#eventMarks = Object.freeze(eventMarks.map(m => checkedEventMark(m, this.#axis, this.#series)));
@@ -569,7 +583,8 @@ function validatePacked(axis: ChartAxis, series: readonly ChartSeries[]): void {
         throw new ChartRefusedError('Only a Dates axis packs its sessions.');
     }
     const candles = new Set(packedSessions(series));
-    if (candles.size === 0) {
+    // Prices that have not moved a box yet draw none, and are no mistake (ADR-0943).
+    if (candles.size === 0 && series.every(s => s.inBoxes === undefined)) {
         throw new ChartRefusedError('A packed axis takes its sessions from a Price Range, and the chart has none.');
     }
     for (const s of series.filter(o => o.kind !== 'priceRange')) {

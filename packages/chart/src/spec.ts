@@ -16,6 +16,7 @@ import type { ChartSource, ChartSourceAnswer, ChartSourceQuery } from './chart-s
 import { clockOf, dateOf, finerThanMillisecond, isoDate, momentText, positionOfTicks, readMoment } from './day-numbers';
 import { ChartDefinition, chartSeries, checkAxisCode, checkSeriesCode, checkedEventMark, checkedReferenceLine, clockOfSeries, crosshairRefusal, meanLine, medianLine, navigatorRefusal } from './definition';
 import { distributionOf, listed, type DistributionRule } from './distributions';
+import { priceFormKinds, priceFormOrRefusal, type PriceForm, type PriceFormKind, type PriceFormRule } from './price-forms';
 import { indicatorOf, indicatorRecipes, indicatorRefusal, numbersOf, type IndicatorKind, type IndicatorRule } from './indicators';
 import { grouped, roundTrip } from './invariant-text';
 import type {
@@ -269,9 +270,10 @@ const binKeys = ['width', 'count'];
 const orderKeys = ['by', 'first', 'most'];
 const seriesKeys = [
     'id', 'name', 'kind', 'data', 'x', 'y', 'open', 'high', 'low', 'close', 'volume', 'mergeTo', 'label', 'panel', 'stack', 'share', 'total', 'sum', 'axis', 'fromZero', 'step', 'colour',
-    'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval', 'format', 'split', 'line', 'marker', 'colourAs', 'forecast', 'pointLabels', 'cumulative', 'indicators', 'noRow', 'whiskers',
+    'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval', 'format', 'split', 'line', 'marker', 'colourAs', 'forecast', 'pointLabels', 'cumulative', 'indicators', 'form', 'noRow', 'whiskers',
     'from', 'to', 'ends', 'target',
 ];
+const formKeys = ['kind', 'box', 'reversal', 'read'];
 const indicatorKeys = ['kind', 'periods', 'width', 'fast', 'slow', 'signal', 'smoothed', 'restarts'];
 const targetKeys = ['name', 'column', 'data', 'x', 'values'];
 const targetValueKeys = ['at', 'value'];
@@ -300,6 +302,8 @@ const axisValueChoices: ReadonlyMap<string, AxisValues> = new Map([['dates', 'da
 // What a series may say having no row means (ADR-0905); a value that is missing has a row, and stays missing.
 const noRowChoices: ReadonlyMap<string, 'zero'> = new Map([['zero', 'zero']]);
 const indicatorKinds: ReadonlyMap<string, IndicatorKind> = new Map([...indicatorRecipes.keys()].map(k => [k, k] as const));
+const formKinds: ReadonlyMap<string, PriceFormKind> = new Map(priceFormKinds.map(k => [k, k] as const));
+const figureReadings: ReadonlyMap<string, 'highLow' | 'close'> = new Map([['highLow', 'highLow'], ['close', 'close']]);
 const restartChoices: ReadonlyMap<string, 'daily' | 'never'> = new Map([['daily', 'daily'], ['never', 'never']]);
 const firstChoices: ReadonlyMap<string, 'largest' | 'smallest'> = new Map([['largest', 'largest'], ['smallest', 'smallest']]);
 const roundChoices: ReadonlyMap<string, RoundShape> = new Map([['pie', 'pie'], ['donut', 'donut']]);
@@ -563,6 +567,8 @@ interface SeriesRead {
     readonly cumulative: string | undefined;
     // What it asks to have computed along it (ADR-0940).
     readonly indicators: readonly IndicatorAsked[];
+    // The form its price is drawn in where it is not its own rows' (ADR-0943).
+    readonly form: FormAsked | undefined;
     // What the series says having no row means (ADR-0905).
     readonly noRow: 'zero' | undefined;
     // What it is read against where that is not in its own rows (ADR-0909): the values of another table or of the spec, by position, found a place once every series' rows are read.
@@ -577,6 +583,12 @@ interface SeriesRead {
 interface IndicatorAsked {
     readonly path: string;
     readonly rule: IndicatorRule;
+}
+
+// Another form a series asks for of its price, and where the spec does.
+interface FormAsked {
+    readonly path: string;
+    readonly rule: PriceFormRule;
 }
 
 // The table a series was read from, and the columns that say which of its points a row was read into; `x` is absent where its rows are the slices of one
@@ -735,7 +747,8 @@ class Reader {
             ...(scale === undefined ? {} : { scale }),
             labels: this.#labels.labels,
             ...(this.#groupColumns.length === 0 ? {} : { groups: this.#labels.groups }),
-            packed: packed === undefined ? false : packed,
+            // Bricks and columns are no stretches of time, and stand on no other axis (ADR-0943).
+            packed: packed === undefined ? read.some(s => s.form !== undefined && s.form.rule.kind !== 'heikinAshi') : packed,
             down: down === undefined ? false : down,
             ...(bins === undefined ? {} : { binWidth: bins.width }),
             ...(opensInto.length === 0 ? {} : { opens: this.#labels.labels.map((_, i) => i) }),
@@ -1407,6 +1420,7 @@ class Reader {
             const names = new Map<string, string>();
             return {
                 of: p,
+                form: formOf(p),
                 indicators: p.path.endsWith('.cumulative') ? [] : p.own.indicators.map(({ path, rule }) => {
                     const refusal = indicatorRefusal(chartSeries(p.series), rule);
                     if (refusal !== undefined) {
@@ -1424,13 +1438,21 @@ class Reader {
         });
         // Where two series ask for one of the same name, each says whose it is.
         const all = made.flatMap(({ of, indicators }) => indicators.map(i => ({ of: of.series, ...i })));
+        for (const { of, form, indicators } of made) {
+            if (form !== undefined) {
+                this.#remarks.add(form.note);
+                if (indicators.length > 0) {
+                    this.#remarks.add(`What is computed along ${of.series.name} is of its own prices, not of the averaged candles.`);
+                }
+            }
+        }
         const shared = (name: string): boolean => all.filter(i => i.name === name).length > 1;
         for (const { of, name, note } of all) {
             this.#remarks.add(all.some(i => i.name === name && i.note !== note) ? `${of.name} · ${note}` : note);
         }
         const lines = new Map(all.flatMap(i => i.referenceLines).map(line => [`${line.panel === undefined ? '' : line.panel}/${line.name}`, line]));
         return {
-            placed: made.flatMap(({ of, indicators }) => [of, ...indicators.flatMap(({ path, name, series }) => series.map((s): PlacedSeries => ({
+            placed: made.flatMap(({ of, form, indicators }) => [form === undefined ? of : { ...of, series: { ...form.series, id: of.series.id } }, ...indicators.flatMap(({ path, name, series }) => series.map((s): PlacedSeries => ({
                 ...of, path, sum: undefined, counted: undefined, series: shared(name) ? { ...s, name: `${of.series.name} · ${s.name}` } : s,
             })))]),
             lines: [...lines.values()],
@@ -1831,6 +1853,7 @@ class Reader {
             checkCumulative(cumulative, `${path}.cumulative`, kind, kindText, share === true);
         }
         const indicators = indicatorsAsked(s, path);
+        const form = formAsked(s, path, kind, kindText, values);
         const noRow = jsonMember(s, 'noRow') === undefined ? undefined : choice(s, 'noRow', path, noRowChoices, 'what having no row means');
         if (noRow !== undefined) {
             checkNoRow(`${path}.noRow`, kind, kindText, stack !== undefined || split !== undefined, interval !== undefined);
@@ -1855,6 +1878,11 @@ class Reader {
             throw refuse(`${path}.line`, `${path}.line is a line's pattern, and ${kind === 'observation' ? 'an observation without edges' : `a ${kindText}`} draws none.`);
         }
         const marker = jsonMember(s, 'marker') === undefined ? undefined : choice(s, 'marker', path, markerChoices, 'its markers\' shape');
+        for (const look of form === undefined ? [] : ['line', 'marker', 'step']) {
+            if (jsonMember(s, look) !== undefined) {
+                throw refuse(`${path}.${look}`, `${path}.${look} is how a line is drawn, and a price in another form draws none.`);
+            }
+        }
         if (marker !== undefined && drawnAsBars) {
             throw refuse(`${path}.marker`, `${path}.marker is a point's shape, and kind "${kindText}" is drawn as bars.`);
         }
@@ -1905,7 +1933,7 @@ class Reader {
             ...(expected === undefined ? {} : { forecasts: forecastParts(positions, positions.keys(), expected) }),
             ...(pointLabels === undefined ? {} : { pointLabels }),
         };
-        return { ...this.#along(series, split, positions), line, marker, colourAs, sum, positions, expected, counted, spread, cumulative, indicators, noRow, against: targeted?.against, handle,
+        return { ...this.#along(series, split, positions), line, marker, colourAs, sum, positions, expected, counted, spread, cumulative, indicators, form, noRow, against: targeted?.against, handle,
             origin: { table, x, split: splitColumn, key, stack, endOf, summed: drilled?.summed } };
     }
 
@@ -2480,6 +2508,57 @@ function indicatorsAsked(s: JsonObject, path: string): readonly IndicatorAsked[]
     });
 }
 
+// The form a series asks for its price in, with the numbers its kind reads (ADR-0943).
+function formAsked(s: JsonObject, path: string, kind: SeriesKind, kindText: string, values: AxisValues): FormAsked | undefined {
+    const e = jsonMember(s, 'form');
+    if (e === undefined) {
+        return undefined;
+    }
+    const at = `${path}.form`;
+    if (!isJsonObject(e)) {
+        throw refuse(at, `${at} is a JSON object: the form the price is drawn in, such as {"kind": "renko", "box": 500}.`);
+    }
+    known(e, at, formKeys);
+    const form = choice(e, 'kind', at, formKinds, 'the form the price is drawn in');
+    if (kind !== 'priceRange' && kind !== 'level') {
+        throw refuse(at, `${at} is another form of a price, which a priceRange or a level holds, and kind "${kindText}" is none.`);
+    }
+    if (values !== 'dates') {
+        throw refuse(at, `${at} is of a price over time, and axis.values is "${values}": it stands on dates.`);
+    }
+    const reads = form === 'heikinAshi' ? [] : form === 'renko' ? ['box'] : ['box', 'reversal', 'read'];
+    const said = jsonMemberNames(e).filter(key => key !== 'kind').map((key): readonly [string, number | string] => {
+        if (!reads.includes(key)) {
+            throw refuse(`${at}.${key}`, `${at}.${key} is not read by kind "${form}", which takes ${reads.length === 0 ? 'its kind alone' : reads.join(', ')}.`);
+        }
+        if (key === 'read') {
+            return [key, choice(e, key, at, figureReadings, 'what the columns are read from')];
+        }
+        const value = jsonMember(e, key);
+        if (!(value instanceof JsonNumber) || !Number.isFinite(value.double)) {
+            throw refuse(`${at}.${key}`, `${at}.${key} is a number, such as ${key === 'box' ? '500' : '3'}.`);
+        }
+        return [key, value.double];
+    });
+    if (form !== 'heikinAshi' && jsonMember(s, 'indicators') !== undefined) {
+        throw refuse(`${path}.indicators`, `${path}.indicators have a value for each row, and ${form === 'renko' ? 'bricks' : 'columns of X and O'} have no place for each: draw them beside the price's own rows, in a chart without form.`);
+    }
+    const rule: object = { kind: form, ...Object.fromEntries(said) };
+    return { path: at, rule: rule as PriceFormRule }; // oxlint-disable-line typescript/no-unsafe-type-assertion -- its keys are the kind's own, and priceFormOrRefusal checks what they hold
+}
+
+// The form a series asks for, made of its rows; a line of the shares it reaches has none.
+function formOf({ path, own: { form }, series }: PlacedSeries): PriceForm | undefined {
+    if (form === undefined || path.endsWith('.cumulative')) {
+        return undefined;
+    }
+    const made = priceFormOrRefusal(chartSeries(series), form.rule);
+    if (typeof made === 'string') {
+        throw refuse(form.path, `${form.path}: ${made}`);
+    }
+    return made;
+}
+
 // What a chart drawn round cannot be read with, refused by the path that says it (ADR-0902), before its rows are read.
 function checkRound(round: RoundShape, root: JsonObject, axis: JsonObject, values: AxisValues, series: readonly JsonValue[]): void {
     const a = `a ${round}`;
@@ -2530,6 +2609,7 @@ const heatRefuses: readonly (readonly [key: string, why: string])[] = [
     ['stack', 'colours do not add up to one'],
     ['cumulative', 'its line would need a height'],
     ['indicators', 'their lines would need a height'],
+    ['form', 'a cell draws no candle and no brick'],
     ['interval', 'a colour shows one value and no bounds around it'],
     ['target', 'a colour has no height to read one against'],
     ['forecast', 'a colour does not tell an expected value from an actual one'],
@@ -3356,8 +3436,8 @@ function known(o: JsonObject, path: string, keys: readonly string[]): void {
             const at = path === '' ? name : `${path}.${name}`;
             const value = jsonMember(o, name);
             // A Reference Line's and an Event Mark's own places take what the spec writes (ADR-0814, ADR-0815), the bins their width (ADR-0903), a target its values (ADR-0909), an indicator
-            // what it is computed over (ADR-0940) and an order how many names it keeps (ADR-0904), so there the sentence would send an AI the wrong way.
-            const numbers = !path.startsWith('referenceLines[') && !path.startsWith('eventMarks[') && path !== 'axis.bins' && path !== 'axis.order' && !path.includes('.target') && !path.includes('.indicators[') && (value instanceof JsonNumber || isJsonArray(value)) ? ' a spec holds no values of the data, only the columns they are read from;' : '';
+            // what it is computed over (ADR-0940), a form its box (ADR-0943) and an order how many names it keeps (ADR-0904), so there the sentence would send an AI the wrong way.
+            const numbers = !path.startsWith('referenceLines[') && !path.startsWith('eventMarks[') && path !== 'axis.bins' && path !== 'axis.order' && !path.includes('.target') && !path.includes('.indicators[') && !path.endsWith('.form') && (value instanceof JsonNumber || isJsonArray(value)) ? ' a spec holds no values of the data, only the columns they are read from;' : '';
             throw refuse(at, `${at} is not part of a Chart Spec:${numbers} ${path === '' ? 'a spec' : path} takes ${keys.join(', ')}.`);
         }
     }

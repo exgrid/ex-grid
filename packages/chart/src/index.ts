@@ -16,7 +16,7 @@
 export type {
     AppearanceKeys, AxisClock, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxis, ChartAxisOptions, ChartEdge, ChartPeriod, ChartPeriodChoice, ChartPeriodUnit, ChartPoint, ChartSeries,
     ChartSeriesOptions, ChartSpan, ChartUpdate, ChartValue, Distribution, DistributionBox, EventMark, ForecastPart, HeatMap, IntervalBound, IntervalStyle, LabelAt, LabelText, MarkerShape, NamedPosition, PixelSummary,
-    PointColour, PointDetail, PointLabels, PointSize, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, SeriesLook, SeriesSampler, SeriesTarget, SpanEnds, StepSide, TargetValue, WalkPart,
+    PointColour, PointDetail, PointLabels, PointSize, PriceBar, PriceBoxes, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, SeriesLook, SeriesSampler, SeriesTarget, SpanEnds, StepSide, TargetValue, WalkPart,
 } from './model';
 export type { BarRole } from './bars';
 export { ChartDefinition, meanLine, medianLine } from './definition';
@@ -35,7 +35,7 @@ export type { ColourKey, KeyTick, SizeEntry, SizeKey } from './point-scales';
 export { buildScene, legendMembers, positionAt, valueAt, yOf } from './scene';
 export type {
     ChangeKeyEntry, ChangeWords, ChartEdgeMark, ChartMark, ChartScene, HorizontalTick, LegendAlign, LegendEntry, LegendPlacement, LegendPosition, PanelScene,
-    PlacedBar, PlacedBox, PlacedCandle, PlacedJoin, PlacedSpan, PlacedTarget, PlacedTotal, PlacedVolume, PointerPosition, SceneOptions, SeriesPiece, VerticalAxis, VerticalTick,
+    PlacedBar, PlacedBox, PlacedBrick, PlacedCandle, PlacedJoin, PlacedSpan, PlacedTarget, PlacedTotal, PlacedVolume, PointerPosition, SceneOptions, SeriesPiece, VerticalAxis, VerticalTick,
 } from './scene';
 export type { PlacedGroup } from './axis-groups';
 export { readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfMark, readingOfSlice } from './reading';
@@ -66,6 +66,8 @@ export { distributionOf } from './distributions';
 export type { DistributionGroup, DistributionRule } from './distributions';
 export { indicatorOf } from './indicators';
 export type { Indicator, IndicatorKind, IndicatorRule } from './indicators';
+export { priceFormOf } from './price-forms';
+export type { PriceForm, PriceFormKind, PriceFormRule } from './price-forms';
 export { cumulativeOf, rankingOf } from './ranking';
 export type { Cumulative, Ranking, RankingRule } from './ranking';
 export { FittedCurve, fitLeastSquares, fitPolynomial, fitTheilSen, theilSenLimit } from './fitting';

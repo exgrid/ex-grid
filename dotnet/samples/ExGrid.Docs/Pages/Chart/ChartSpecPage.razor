@@ -76,6 +76,20 @@
         </p>
     </DocsSection>
 
+    <DocsSection Title="Other forms of a price">
+        <p>
+            Asked for a Renko chart, a model names it and works out no brick (ADR-0943): <code>"form": {"kind": "renko", "box": 500}</code> on a
+            <code>priceRange</code>, or on a <code>level</code> of closes, as the "Prices as bricks" button below shows. The other two are <code>heikinAshi</code> and
+            <code>pointAndFigure</code>, which takes a <code>reversal</code> and what it <code>read</code>s.
+            <a href="exchart/candles#heikin-ashi--renko-and-point-and-figure">The candles page</a> says what each draws.
+        </p>
+        <p>
+            Without a <code>box</code> one is chosen from the data, and <strong>the answer says which</strong>, so the model can tell its reader. Bricks and columns pack
+            the axis by themselves. Indicators beside them are refused, since a brick has no place for a value a day; beside averaged candles they are computed of
+            the prices themselves, and the notes say that too.
+        </p>
+    </DocsSection>
+
     <DocsSection Title="A line a desk from one long table">
         <p>
             A query answers a long table: a row a month and desk, not a column a desk. <code>split</code> names the column

@@ -21,6 +21,7 @@ public sealed record ChartDefinition
         Notes = notes ?? [];
         Validate();
         ValidatePacked();
+        if (Boxes.Refusal(Axis, Series) is { } inBoxes) throw new ChartRefusedException(inBoxes);
         Bars.CheckStacks(Series);
         CheckDrawnAs();
     }
@@ -218,7 +219,8 @@ public sealed record ChartDefinition
         if (Axis.Values != AxisValues.Dates)
             throw new ChartRefusedException("Only a Dates axis packs its sessions.");
         var candles = ChartScene.PackedSessions(this).ToHashSet();
-        if (candles.Count == 0)
+        // Prices that have not moved a box yet draw none, and are no mistake (ADR-0943).
+        if (candles.Count == 0 && Series.All(s => s.InBoxes is null))
             throw new ChartRefusedException("A packed axis takes its sessions from a Price Range, and the chart has none.");
         foreach (var s in Series.Where(s => s.Kind != SeriesKind.PriceRange))
         {

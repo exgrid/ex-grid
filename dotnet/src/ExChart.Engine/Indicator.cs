@@ -156,6 +156,20 @@ public sealed class Indicator
 
     private static string Grouped(int n) => n.ToString("N0", CultureInfo.InvariantCulture);
 
+    /// <summary>The code a price computed from a series is written with where the series says none: as many decimals as its values show, and two at least.</summary>
+    internal static string PlacesCode(ChartSeries of)
+    {
+        var places = 2;
+        foreach (var value in of.Kind == SeriesKind.PriceRange ? of.Bars.SelectMany(b => new[] { b.High, b.Low, b.Close }) : of.Points.Select(p => p.Y))
+        {
+            if (value is not { } held) continue;
+            var text = held.ToInvariantString();
+            var point = text.IndexOf('.', StringComparison.Ordinal);
+            places = Math.Max(places, text.Contains('E', StringComparison.Ordinal) ? 8 : point < 0 ? 0 : Math.Min(8, text.Length - 1 - point));
+        }
+        return $"#,##0.{new string('0', places)}";
+    }
+
     // One row of what an indicator is computed over; a figure that is missing leaves the row with none of them.
     private readonly record struct Row(double X, double? Close, double? High = null, double? Low = null, double? Volume = null);
 
@@ -444,20 +458,6 @@ public sealed class Indicator
                 return [.. PriceRanges.Candles(of, double.NegativeInfinity, double.PositiveInfinity, period).Select(c => new Row(c.To, c.Close, c.High, c.Low, c.Volume))];
             var hasOpen = PriceRanges.HasOpen(of);
             return [.. of.Bars.Select(b => PriceRanges.Whole(b, hasOpen) ? new Row(b.X, b.Close?.ToDouble(), b.High?.ToDouble(), b.Low?.ToDouble(), b.Volume?.ToDouble()) : new Row(b.X, null))];
-        }
-
-        // The code a price of the indicator is written with where its series says none: as many decimals as the series' values show, and two at least.
-        private static string PlacesCode(ChartSeries of)
-        {
-            var places = 2;
-            foreach (var value in of.Kind == SeriesKind.PriceRange ? of.Bars.SelectMany(b => new[] { b.High, b.Low, b.Close }) : of.Points.Select(p => p.Y))
-            {
-                if (value is not { } held) continue;
-                var text = held.ToInvariantString();
-                var point = text.IndexOf('.', StringComparison.Ordinal);
-                places = Math.Max(places, text.Contains('E', StringComparison.Ordinal) ? 8 : point < 0 ? 0 : Math.Min(8, text.Length - 1 - point));
-            }
-            return $"#,##0.{new string('0', places)}";
         }
     }
 }

@@ -245,6 +245,10 @@
 /* Candles and volume (ADR-0300): rising hollow, falling filled, unchanged one line. */
 .ex-chart-rising { fill: var(--_ex-chart-background); stroke: var(--_ex-chart-rise); stroke-width: 1; }
 .ex-chart-falling { fill: var(--_ex-chart-fall); stroke: var(--_ex-chart-fall); stroke-width: 1; }
+/* The X of a rise and the O of a fall (ADR-0943). */
+.ex-chart-columns { fill: none; stroke-width: 1.5; }
+.ex-chart-columns-rise { stroke: var(--_ex-chart-rise); }
+.ex-chart-columns-fall { stroke: var(--_ex-chart-fall); }
 .ex-chart-unchanged,
 .ex-chart-hlc { fill: none; stroke: currentColor; stroke-width: 1; }
 

@@ -19,7 +19,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
 {
     private static readonly string[] Operations =
         ["scene", "drawing", "thin", "through", "tenor", "nice", "steps", "decades", "logSteps", "fit", "horizontal", "candles", "legendMembers", "format", "appearance", "mesh", "slice", "slicePath",
-         "reading", "summary", "figures", "csv", "surfaceSummary", "curve", "interpolate", "sourceThin", "bins", "ranking", "cumulative", "distribution", "periodStart", "indicator"];
+         "reading", "summary", "figures", "csv", "surfaceSummary", "curve", "interpolate", "sourceThin", "bins", "ranking", "cumulative", "distribution", "periodStart", "indicator", "priceForm"];
 
     // What a scene is laid out with, which the tooltip and the summary read their scene by.
     private static readonly string[] SceneKeys = ["metrics", "view", "style", "independentScales", "legend"];
@@ -224,6 +224,20 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                 // An indicator a Consumer asks for of one of its series (ADR-0940).
                 Allow(args, "indicator", "of", "kind", "periods", "width", "fast", "slow", "signal", "smoothed", "restarts");
                 return IndicatorOf(Series(args.GetProperty("of")), args);
+            }
+            case "priceForm":
+            {
+                // Another form a Consumer asks for of one of its prices (ADR-0943).
+                Allow(args, "priceForm", "of", "kind", "box", "reversal", "read");
+                var of = Series(args.GetProperty("of"));
+                var box = args.TryGetProperty("box", out var size) ? Value(size) : null;
+                return args.GetProperty("kind").GetString() switch
+                {
+                    "heikinAshi" => PriceForm.HeikinAshi(of),
+                    "renko" => PriceForm.Renko(of, box),
+                    "pointAndFigure" => PriceForm.PointAndFigure(of, box, args.TryGetProperty("reversal", out var turn) ? turn.GetInt32() : 3, args.TryGetProperty("read", out var read) ? Enum<FigureReading>(read) : null),
+                    var kind => throw new InvalidOperationException($"'{kind}' is no form of a price."),
+                };
             }
             case "cumulative":
             {
@@ -668,7 +682,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             return Fitted(fitted).Series(e.GetProperty("id").GetString()!, e.GetProperty("name").GetString()!);
         }
         Allow(e, "a series", "id", "name", "kind", "step", "axis", "panel", "keys", "fromZero", "interpolated", "segments", "forecasts", "pointLabels", "points", "colourBy", "sizeBy",
-            "details", "edges", "bars", "distribution", "spans", "ends", "target", "mergeTo", "interval", "xInterval", "thinned", "sampler", "format", "formatCode", "stack", "share");
+            "details", "edges", "bars", "distribution", "spans", "ends", "target", "mergeTo", "inBoxes", "interval", "xInterval", "thinned", "sampler", "format", "formatCode", "stack", "share");
         var id = e.GetProperty("id").GetString()!;
         // A series that leaves out its kind declares none, which the definition refuses (ADR-0253).
         var s = new ChartSeries { Id = id, Name = e.GetProperty("name").GetString()!, Kind = e.TryGetProperty("kind", out var kind) ? Enum<SeriesKind>(kind) : SeriesKind.Undeclared };
@@ -740,6 +754,11 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             s = s with { Target = new SeriesTarget(target.GetProperty("name").GetString()!, target.GetProperty("values").EnumerateArray().Select(t => new TargetValue(Position(t[0]), Value(t[1]))).ToArray()) };
         }
         if (e.TryGetProperty("mergeTo", out var merge)) s = s with { MergeTo = Enum<CandlePeriod>(merge) };
+        if (e.TryGetProperty("inBoxes", out var inBoxes))
+        {
+            Allow(inBoxes, "inBoxes", "size", "as");
+            s = s with { InBoxes = new(ChartValue.Of(Number(inBoxes.GetProperty("size"))), Enum<BoxShape>(inBoxes.GetProperty("as"))) };
+        }
         if (e.TryGetProperty("interval", out var interval)) s = s with { Interval = Interval(interval) };
         if (e.TryGetProperty("xInterval", out var xInterval)) s = s with { XInterval = Interval(xInterval) };
         if (e.TryGetProperty("thinned", out var thinned)) s = s with { Thinned = Summaries(thinned) };

@@ -431,6 +431,7 @@ export interface ChartSeries {
     readonly formatCode?: string;
     readonly fromZero?: boolean;
     readonly id: string;
+    readonly inBoxes?: PriceBoxes;
     readonly interpolated: boolean;
     readonly interval?: SeriesInterval;
     readonly keys?: AppearanceKeys;
@@ -467,6 +468,7 @@ export interface ChartSeriesOptions {
     readonly formatCode?: string;
     readonly fromZero?: boolean;
     readonly id: string;
+    readonly inBoxes?: PriceBoxes;
     readonly interpolated?: boolean;
     readonly interval?: SeriesInterval;
     readonly keys?: AppearanceKeys;
@@ -1362,6 +1364,17 @@ export interface PlacedBox {
 }
 
 // @public
+export interface PlacedBrick {
+    readonly footY: number;
+    readonly halfWidth: number;
+    readonly position: number;
+    readonly rising: boolean;
+    readonly shape: 'bar' | 'x' | 'o';
+    readonly topY: number;
+    readonly x: number;
+}
+
+// @public
 export interface PlacedCandle {
     readonly closeY: number;
     readonly from: number;
@@ -1540,6 +1553,47 @@ export interface PriceBar {
     readonly volume?: ChartValue | null;
     readonly x: number;
 }
+
+// @public
+export interface PriceBoxes {
+    readonly as: 'bricks' | 'columns';
+    readonly size: ChartValue;
+}
+
+// @public
+export interface PriceForm {
+    readonly name: string;
+    readonly note: string;
+    readonly series: ChartSeriesOptions;
+}
+
+// @public
+export type PriceFormKind = PriceFormRule['kind'];
+
+// @public
+export function priceFormOf(of: ChartSeriesOptions | ChartSeries, rule: PriceFormRule): PriceForm;
+
+// @public
+export type PriceFormRule =
+/** Candles averaged with the ones before them. */
+    {
+    readonly kind: 'heikinAshi';
+}
+/** A brick for each whole `box` the closes move; a round number chosen from the data where `box` is left out. */
+| {
+    readonly kind: 'renko';
+    readonly box?: ChartValue;
+}
+/**
+* A column of X for a rise and one of O for a fall, a mark for each whole `box`, and a new column where the price turns by `reversal` of them, 3 by
+* default. It reads the highs and the lows of a Price Range, or the closes.
+*/
+| {
+    readonly kind: 'pointAndFigure';
+    readonly box?: ChartValue;
+    readonly reversal?: number;
+    readonly read?: 'highLow' | 'close';
+};
 
 // @public
 export interface Ranking {
@@ -1744,6 +1798,7 @@ export interface SeriesPiece {
     readonly bands: readonly (readonly DrawnWhisker[])[];
     readonly bars: readonly PlacedBar[];
     readonly boxes: readonly PlacedBox[];
+    readonly bricks: readonly PlacedBrick[];
     readonly candles: readonly PlacedCandle[];
     readonly colourDiverging: boolean;
     readonly edges: readonly DrawnEdge[];

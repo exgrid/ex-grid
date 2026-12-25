@@ -648,6 +648,18 @@ public class ScriptChartTests : BunitContext
         Assert.Equal(JsonValueKind.Null, Sent(bar).GetProperty("target").ValueKind);
     }
 
+    [Fact] // ADR-0943: a Price Range in boxes crosses as its runs and the size of a box
+    public void Prices_in_boxes_reach_the_browser_half_as_runs_of_them()
+    {
+        JsonElement Sent(ChartSeries s) => Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Dates() with { Packed = true }, [s])).Json).GetProperty("series")[0];
+        var day = ChartAxis.PositionOf(new DateOnly(2026, 10, 1));
+        var prices = ChartSeries.Candles("i", "Index", [new PriceBar(day, 1m, 1.3m, 0.9m, 1.2m), new PriceBar(day + 1, 1.2m, 1.5m, 1.1m, 1.5m)]);
+        var bricks = Sent(PriceForm.Renko(prices, 0.1m).Series);
+        Assert.Equal("""{"size":0.1,"as":"bricks"}""", bricks.GetProperty("inBoxes").GetRawText());
+        Assert.Equal($"[[{day + 1},1.2,1.5,1.2,1.5,null]]", bricks.GetProperty("bars").GetRawText());
+        Assert.Equal(JsonValueKind.Null, Sent(prices).GetProperty("inBoxes").ValueKind);
+    }
+
     [Fact] // ADR-0908: Spans cross as their two values and their ends' names, and with them how a .NET format writes each and how far it is between them
     public void Spans_reach_the_browser_half_as_their_two_values()
     {

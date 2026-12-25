@@ -13,7 +13,7 @@ import type { ColourKey, SizeKey } from '../point-scales';
 import type { PlacedGroup } from '../axis-groups';
 import { isInkTurned, type HeatKey, type PlacedHeatMap } from '../heat-map';
 import { onCircle, type PlacedCircle, type PlacedSlice } from '../round';
-import { beyondRadius, endRadius, type ChangeKeyEntry, type ChartScene, type HorizontalTick, type LegendEntry, type PanelScene, type PlacedTotal, type SeriesPiece, type VerticalAxis } from '../scene';
+import { beyondRadius, endRadius, type ChangeKeyEntry, type ChartScene, type HorizontalTick, type LegendEntry, type PanelScene, type PlacedBrick, type PlacedTotal, type SeriesPiece, type VerticalAxis } from '../scene';
 import type { DrawnWhisker } from '../series-drawing';
 import type { SeriesKind, ReferenceTone, SeriesLook } from '../model';
 import { elementAt } from '../must';
@@ -239,7 +239,9 @@ export function seriesMarkup(piece: SeriesPiece, plot: Box, lineHeight: number, 
     for (const [band, outlines] of [...banded].toSorted(([a], [b]) => a - b)) {
         out += element('path', [['class', `ex-chart-markers ex-chart-${piece.colourDiverging ? 'diverge' : 'heat'}-${String(band)}`], ['d', outlines.join('')]]);
     }
-    if (piece.candles.length > 0 || piece.volumes.length > 0) {
+    if (piece.bricks.length > 0) {
+        out += bricks(piece);
+    } else if (piece.candles.length > 0 || piece.volumes.length > 0) {
         out += candles(piece);
     }
     if (piece.whiskers.length > 0 || piece.bands.length > 0) {
@@ -344,6 +346,29 @@ function candles(piece: SeriesPiece): string {
     return path('ex-chart-candles ex-chart-rising', rising) + path('ex-chart-candles ex-chart-falling', falling)
         + path('ex-chart-candles ex-chart-unchanged', unchanged) + path('ex-chart-candles ex-chart-hlc', hlc);
 }
+
+// Prices in boxes (ADR-0943): a brick or a bar told by hollow and filled as a candle's body is, an X and an O across their box, clear of the next.
+function bricks(piece: SeriesPiece): string {
+    let [rising, falling, crosses, rings] = ['', '', '', ''];
+    for (const { shape, x, halfWidth, topY, footY, rising: up } of piece.bricks) {
+        if (shape === 'bar') {
+            const d = rect(x - halfWidth, topY, x + halfWidth, footY);
+            [rising, falling] = up ? [rising + d, falling] : [rising, falling + d];
+            continue;
+        }
+        const [wide, high, middle] = [halfWidth * markShare, (footY - topY) / 2 * markShare, (topY + footY) / 2];
+        if (shape === 'x') {
+            crosses += `M${n(x - wide)},${n(middle - high)}L${n(x + wide)},${n(middle + high)}M${n(x - wide)},${n(middle + high)}L${n(x + wide)},${n(middle - high)}`;
+        } else {
+            rings += `M${n(x - wide)},${n(middle)}a${n(wide)},${n(high)} 0 1 0 ${n(2 * wide)},0a${n(wide)},${n(high)} 0 1 0 ${n(-2 * wide)},0Z`;
+        }
+    }
+    return path('ex-chart-candles ex-chart-rising', rising) + path('ex-chart-candles ex-chart-falling', falling)
+        + path('ex-chart-columns ex-chart-columns-rise', crosses) + path('ex-chart-columns ex-chart-columns-fall', rings);
+}
+
+// How much of its box an X or an O reaches across, the rest parting it from the next.
+const markShare = 0.8;
 
 // An Interval: whiskers with a cap at each bound, or a band between the bounds over each run of
 // neighbours; a run of one is drawn as a whisker, never dropped (ADR-0303).
@@ -814,7 +839,7 @@ const dotsMarkup = ({ markers, colourDiverging }: SeriesPiece): string => {
 
 /**
  * What a Navigator draws of a chart laid out whole (ADR-0934), where it lies in the first panel: its areas, bars, boxes, candles, cells and lines, and a dot
- * for each mark. What is read and not seen at a glance is left out.
+ * for each mark. What is read and not seen at a glance is left out, and a column of X or O, which nobody could tell there, is the bar it is in a low plot (ADR-0943).
  */
 export function navigatorMarkup(scene: ChartScene, lineHeight: number): string {
     if (scene.heatMap !== null) {
@@ -822,12 +847,26 @@ export function navigatorMarkup(scene: ChartScene, lineHeight: number): string {
     }
     const { plot, series } = elementAt(scene.panels, 0);
     const drawn = (piece: SeriesPiece): string => seriesMarkup({
-        ...piece, markers: [], extrapolated: [], boxes: piece.boxes.map(b => ({ ...b, meanY: null, beyondY: [] })),
+        ...piece, markers: [], extrapolated: [], bricks: columnsAsBars(piece.bricks), boxes: piece.boxes.map(b => ({ ...b, meanY: null, beyondY: [] })),
         spans: piece.spans.map(s => (s.paired ? { ...s, fromY: null, toY: null } : s)),
     }, plot, lineHeight, scene.down) + (piece.markers.length === 0 ? '' : element('g', [['class', lookClasses(piece.look)]], dotsMarkup(piece)));
     const [beside, lines] = [series.filter(standsBeside), series.filter(p => !standsBeside(p))];
     return series.filter(p => p.areas.length > 0).map(p => areasMarkup(p, scene.down)).join('') + beside.map(p => joinsMarkup(p, scene.down) + drawn(p)).join('')
         + [...lines.filter(p => p.stacked), ...lines.filter(p => !p.stacked)].map(drawn).join('');
+}
+
+// Each column's marks, which follow one another, as one bar over them all; a brick is a bar already.
+function columnsAsBars(placed: readonly PlacedBrick[]): readonly PlacedBrick[] {
+    const bars: PlacedBrick[] = [];
+    for (const b of placed) {
+        const last = bars.at(-1);
+        if (b.shape === 'bar' || last?.position !== b.position) {
+            bars.push({ ...b, shape: 'bar' });
+        } else {
+            bars[bars.length - 1] = { ...last, topY: Math.min(last.topY, b.topY), footY: Math.max(last.footY, b.footY) };
+        }
+    }
+    return bars;
 }
 
 /** A dot on the guide, where a series' value stands at the pointer's position. */

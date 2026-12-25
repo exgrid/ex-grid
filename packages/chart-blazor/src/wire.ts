@@ -15,7 +15,7 @@
 import { ChartDefinition, FittedCurve, interpolateLinear, interpolateNaturalCubicSpline, SurfaceAxis, SurfaceDefinition } from '@ex-grid/chart';
 import type {
     AppearanceKeys, AxisScale, AxisValues, CandlePeriod, ChartEdge, ChartPeriodChoice, ChartPoint, ChartSeriesOptions, ChartUpdate, ChartValue, Distribution, EventMark, ForecastPart, IntervalBound,
-    HeatMap, IntervalStyle, NamedPosition, PixelSummary, PointColour, PointDetail, PointLabels, PointSize, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, StepSide, AxisSide, WalkPart,
+    HeatMap, IntervalStyle, NamedPosition, PixelSummary, PointColour, PointDetail, PointLabels, PointSize, PriceBar, PriceBoxes, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, StepSide, AxisSide, WalkPart,
     SelectedPoint, SeriesSampler, SurfaceNode, SurfaceTriangle, SurfaceValue, FitSpace,
 } from '@ex-grid/chart';
 import { keyOf, noScripts, samplerBy, writerBy as scriptWriterBy, type ScriptCalls, type WireScript } from './scripts';
@@ -146,6 +146,8 @@ export interface WireSeries extends WirePoints {
     /** What an Amount's bars are read against, `null` where nothing (ADR-0909). */
     readonly target: { readonly name: string; readonly values: readonly (readonly [x: WireNumber, value: WireValue])[] } | null;
     readonly mergeTo: CandlePeriod | null;
+    /** The boxes a Price Range is drawn in, `null` where it draws candles (ADR-0943). */
+    readonly inBoxes: { readonly size: WireNumber; readonly as: PriceBoxes['as'] } | null;
     readonly interval: WireInterval | null;
     readonly xInterval: WireInterval | null;
     /** Each thinned pixel, `[from, to, min, max, count]`. */
@@ -474,6 +476,7 @@ function series(s: WireSeries, calls: ScriptCalls, texts: HeldTexts): ChartSerie
         details: s.details.map((d): PointDetail => ({ title: d.title, values: d.values })),
         edges: s.edges.map(([from, to]): ChartEdge => ({ from, to })),
         ...(s.mergeTo === null ? {} : { mergeTo: s.mergeTo }),
+        ...(s.inBoxes === null ? {} : { inBoxes: { size: wireNumber(s.inBoxes.size), as: s.inBoxes.as } }),
         ...(s.target === null ? {} : { target: { name: s.target.name, values: s.target.values.map(([x, value]) => ({ x: wireNumber(x), value: wireValue(value) })) } }),
         ...(yInterval === undefined ? {} : { interval: yInterval }),
         ...(xInterval === undefined ? {} : { xInterval }),

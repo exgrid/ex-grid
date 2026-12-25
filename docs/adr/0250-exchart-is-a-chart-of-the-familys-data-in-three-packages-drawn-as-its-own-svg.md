@@ -34,7 +34,8 @@ its own, so the Engine still knows no grid and pulls in nothing outside the fami
   draws what it is given and the convention the Consumer declares for it.
   *(2026-12-25: what is generic and has a published method may be had from a helper that names it, and the Consumer still hands the result in:
   fits ([ADR-0291](0291-a-fitted-line-is-the-consumers-and-says-its-method-and-coefficients.md)), bins, rankings, and a market's indicators
-  ([ADR-0940](0940-an-indicator-is-computed-by-a-helper-the-consumer-asks-for-and-names-its-method.md)). The chart computes none of them.)*
+  ([ADR-0940](0940-an-indicator-is-computed-by-a-helper-the-consumer-asks-for-and-names-its-method.md)) and other forms
+  ([ADR-0943](0943-averaged-candles-bricks-and-columns-are-made-by-a-helper-and-stand-in-whole-boxes.md)). The chart computes none of them.)*
 
 ## Drawn as its own SVG
 

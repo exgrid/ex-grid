@@ -8,6 +8,7 @@ import { edgesOf } from './bin-edges';
 import { barsOf, isBars, narrowestGap, placesOf, stackedAt, standsBeside, stackOf, stacksOf, type BarRole, type DrawnBar, type Stack } from './bars';
 import type { ChartDefinition } from './definition';
 import { packedSessions, volumePanelOf } from './definition';
+import { boxesIn, placesTaken, Slots } from './price-boxes';
 import { edgePixels, type DrawnEdge } from './edges';
 import {
     eventNotes, frameGap, heightAt, layEvents, placeStrip, ringRadius, stripHeight, toneOf, type EventFrame, type EventRing, type EventStem, type EventStrip, type LaidEventMark, type ShownEvent,
@@ -16,7 +17,7 @@ import { forecastAt, forecastLineStyle, forecastNotes, forecastReaches, narrowes
 import { grouped } from './invariant-text';
 import { resolveMetrics, type Box, type ChartMetrics, type ChartMetricsResolved, type ChartView } from './metrics';
 import type {
-    AppearanceKeys, AxisScale, AxisSide, CandlePeriod, ChartAxis, ChartSeries, EventMark, HeatMap, PixelSummary, ReferenceLine, RoundShape, SeriesInterval, SeriesKind, SeriesLook,
+    AppearanceKeys, AxisScale, AxisSide, CandlePeriod, ChartAxis, ChartSeries, EventMark, HeatMap, PixelSummary, PriceBoxes, ReferenceLine, RoundShape, SeriesInterval, SeriesKind, SeriesLook,
 } from './model';
 import { defined, elementAt, unreachable } from './must';
 import { greatest, least, lowerBound, roundToDigits } from './numbers';
@@ -155,6 +156,24 @@ export interface PlacedCandle {
     readonly from: number;
     /** The last. */
     readonly to: number;
+}
+
+/** What a Price Range drawn in boxes draws of a run, in pixels (ADR-0943): a brick, an X or an O, or a bar for a whole column where those would be too small. */
+export interface PlacedBrick {
+    /** Its shape: a `bar`, hollow where it rises and filled where it falls, an `x` or an `o`. */
+    readonly shape: 'bar' | 'x' | 'o';
+    /** Its centre across. */
+    readonly x: number;
+    /** Half its width. */
+    readonly halfWidth: number;
+    /** Its top's height. */
+    readonly topY: number;
+    /** Its foot's. */
+    readonly footY: number;
+    /** Whether its run rises. */
+    readonly rising: boolean;
+    /** The position of its run. */
+    readonly position: number;
 }
 
 /** A volume bar in pixels (ADR-0300). */
@@ -347,6 +366,8 @@ export interface SeriesPiece {
     readonly thinned: readonly PixelSummary[];
     /** A Price Range's candles in pixels (ADR-0300). */
     readonly candles: readonly PlacedCandle[];
+    /** What is drawn in place of its candles where it is drawn in boxes, each candle being a run of them (ADR-0943). */
+    readonly bricks: readonly PlacedBrick[];
     /** The period its candles stand for: a row each, or the market period they were merged into (ADR-0302). */
     readonly period: CandlePeriod;
     /** A volume panel's bars in pixels (ADR-0300). */
@@ -681,7 +702,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
             : []));
     const bandOf = (count: number): number => (count === 0 ? 0 : count * lh + pad / 2);
 
-    const slots = categorySlots(axis, from, to);
+    const slots = categorySlots(definition, axis, from, to);
     const points = new Set(visible.flatMap(s => s.points.map(p => p.x)));
     // Where the positions run down, the plots stand side by side and share their height (ADR-0753).
     const lain = !axis.down ? undefined : layDown(framed, slots, points, style, m, specs.length, beside, width => {
@@ -696,12 +717,12 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
     const rises = axis.down && axis.values === 'numbers';
 
     // The map of the positions' axis: proportional, or categories evenly spaced, centred in their slots.
-    const room = barRoom(visible, categories ? slots.size : undefined, logX, axis.binWidth, from, to, plotWidth, lh, m.devicePixelRatio);
+    const room = barRoom(visible, categories ? slots.places : undefined, logX, axis.binWidth, from, to, plotWidth, lh, m.devicePixelRatio);
     const inset = Math.max(room === undefined ? 0 : room.inset, categories ? 0 : candleInset(visible, from, to, plotWidth));
     const forward = positionMap(axis, slots, from, to, plotLeft, plotWidth, inset);
     const map: Map1 = rises ? x => 2 * plotLeft + plotWidth - forward(x) : forward;
 
-    const positions = positionsOf(visible, from, to, plotWidth, map, categories ? [...slots.keys()] : undefined, axis.binWidth === undefined ? undefined : definition.series);
+    const positions = positionsOf(visible, from, to, plotWidth, map, categories ? slots.positions : undefined, axis.binWidth === undefined ? undefined : definition.series);
     if (visible.length > 0 && positions.length === 0) {
         notes.push(`No series has a point between ${writePoint(axis, from)} and ${writePoint(axis, to)}.`);
     }
@@ -755,7 +776,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
     // Candles merged into the market's own periods where the plot is too narrow for each (ADR-0302).
     const merged = new Map<string, Merge>();
     for (const s of visible.filter(v => v.kind === 'priceRange')) {
-        const { candles, period, unfit } = mergeCandles(s, from, to, devicePixels);
+        const { candles, period, unfit } = s.inBoxes === undefined ? mergeCandles(s, from, to, devicePixels) : runsIn(s, s.inBoxes, slots, devicePixels);
         merged.set(s.id, { candles, period });
         if (unfit !== undefined) {
             notes.push(unfit);
@@ -776,7 +797,13 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         }
     }
     const rowWidth = rowWidthOf(visible, map, from, to, plotWidth);
-    if (axis.packed) {
+    // A run of boxes is as wide as its places, and a candle 70% of its row (ADR-0943).
+    const acrossOf = (s: ChartSeries): Across => (s.inBoxes === undefined ? c => extent(c, map, rowWidth) : ({ from: x }) => [map(x), slots.widthOf(x) * plotWidth / Math.max(1, slots.places) / 2]);
+    const inBoxes = definition.series.find(s => s.inBoxes !== undefined)?.inBoxes;
+    if (axis.packed && inBoxes !== undefined) {
+        notes.push(inBoxes.as === 'bricks' ? `Each place along the axis is a brick, and a ${axis.clock === 'day' ? 'day' : 'time'} that made none has no place.`
+            : `Each place along the axis is a column, dated by when it began: the spacing is turns, not calendar time.`);
+    } else if (axis.packed) {
         notes.push(`Dates are packed: the ${axis.clock === 'day' ? 'days' : 'hours and days'} nobody traded are left out, so the spacing is sessions, not calendar time.`);
     }
     const allNames = xTicks.ticks.length + xGroups.length;
@@ -797,7 +824,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
     const onPositions = visible.length === 0 ? [] : definition.referenceLines.filter(l => l.axis === 'positions').flatMap((line): PositionLine[] => {
         const says = sayPosition(line, definition.axis);
         stated.push(line);
-        const reach = positionReach(line, axis, from, to, map, categories ? [...slots.keys()].toSorted(byNumber) : undefined, plotWidth);
+        const reach = positionReach(line, axis, from, to, map, categories ? slots : undefined, plotWidth);
         if (reach === undefined) {
             outside.push(says);
             return [];
@@ -872,7 +899,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         };
         if (volumeOf !== null) {
             const across = onPositions.filter(u => u.line.panel === undefined).map(u => positionPiece(u, plot, false, axis.down));
-            panels.push(volumePanel(name, volumeOf, lookOf(volumeOf), mergedOf(volumeOf).candles, map, rowWidth, plot, lh, across, happenedIn(null, null, []).eventStems));
+            panels.push(volumePanel(name, volumeOf, lookOf(volumeOf), mergedOf(volumeOf).candles, acrossOf(volumeOf), plot, lh, across, happenedIn(null, null, []).eventStems));
             continue;
         }
         const members = visible.filter(s => s.panel === name);
@@ -937,7 +964,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
             : isStackedLevel(s) && s.stack !== undefined ? areaPiece(s, lookOf(s), marked(s, visible), defined(standing.get(s.stack), `the stack '${s.stack}'`),
                 axisFor(s, left, right), map, plot, from, to, m.devicePixelRatio, devicePixels, forecastStyleOf(s))
             : piece(s, lookOf(s), marked(s, visible), drawingOf(s),
-            axisFor(s, left, right), map, plot, from, to, m.devicePixelRatio, devicePixels, rowWidth,
+            axisFor(s, left, right), map, plot, from, to, m.devicePixelRatio, devicePixels, acrossOf(s),
             maxRadius(lh), s.kind === 'priceRange' ? mergedOf(s).period : 'row', forecastStyleOf(s))));
         const { eventStems, eventRings, eventFrames } = happenedIn(left, right, pieces);
         // A label stands clear of the ring around its own point (ADR-0815).
@@ -967,7 +994,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
                     const b = placedBars.find(bar => bar.from <= label.from && label.from <= bar.to);
                     return b === undefined ? [] : [toPlace(label, b.x, height, lh / 5 + aroundBar(b.x, height), lh / 5, boxed(b.x, b.halfWidth, b.baseY, b.rows === 1 ? b.endY : height))];
                 }
-                const [x, across] = s.kind === 'priceRange' ? extent(label, map, rowWidth)
+                const [x, across] = s.kind === 'priceRange' ? acrossOf(s)(label)
                     : [(map(label.from) + map(label.to)) / 2, (map(label.to) - map(label.from)) / 2 + labelReach(s, lh)];
                 const ring = ringed(x, height);
                 return [toPlace(label, x, height, Math.max(labelReach(s, lh), ring), Math.max(across, ring), null)];
@@ -1108,6 +1135,9 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
     for (const s of visible) {
         notes.push(...pointScaleNotes(s));
     }
+    if (inBoxes?.as === 'columns' && panels.some(p => p.series.some(s => s.bricks.some(b => b.shape === 'bar')))) {
+        notes.push('An X or an O would be smaller than five pixels, so a column stands as a bar: hollow for X, filled for O.');
+    }
     notes.push(...referenceNotes(outside, unnamed, stated), ...eventNotes(definition.eventMarks, definition.axis, beyond, afloat, events.unnamed), ...labelNotes(labelCounts, visible.filter(s => s.kind === 'amountPerPeriod')));
     const plots = panels.filter(p => p.volumeOf === null);
     const firstPlot = plots[0];
@@ -1140,7 +1170,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         logarithmicX: logX,
         colourKeys: Object.freeze(colourKeys),
         sizeKeys: Object.freeze(sizeKeys),
-        xTitle: titleOf(axis, [...merged].map(([id, mg]) => [mg.period, defined(visible.find(s => s.id === id), id).mergeTo !== undefined] as const)),
+        xTitle: titleOf(axis, inBoxes, [...merged].map(([id, mg]) => [mg.period, defined(visible.find(s => s.id === id), id).mergeTo !== undefined] as const)),
         xAngle: xTicks.angle, xGroups,
         xInset: inset,
     });
@@ -1175,7 +1205,7 @@ function roundScene(definition: ChartDefinition, shape: RoundShape, m: ChartMetr
         notes.push(`A ${shape} has no axis to be logarithmic.`);
     }
 
-    const shown = [...categorySlots(axis, from, to).keys()];
+    const shown = categorySlots(definition, axis, from, to).positions;
     const [stack] = stacksOf(visible, definition.series);
     const [all] = stacksOf(definition.series, definition.series);
     const bars = barsOf(visible.filter(s => s.kind === 'amount'), stack === undefined ? [] : [stack]);
@@ -1263,13 +1293,13 @@ function heatScene(definition: ChartDefinition, heat: HeatMap, m: ChartMetricsRe
     }
 
     const categories = axis.effectiveScale === 'categories';
-    const slots = categorySlots(axis, from, to);
+    const slots = categorySlots(definition, axis, from, to);
     const step = heatStep(definition.series);
     // Half a step is kept at each end, where the first and the last column reach past their positions; a bin's edges are the range's own.
     const inset = categories || axis.binWidth !== undefined || step === undefined || to === from ? 0 : plotWidth * step / 2 / (to - from + step);
     const map = positionMap(axis, slots, from, to, plotLeft, plotWidth, inset);
     const points = new Set(visible.flatMap(s => s.points.map(p => p.x)));
-    const shown = categories ? [...slots.keys()] : [...points].filter(x => x >= from && x <= to).toSorted(byNumber);
+    const shown = categories ? slots.positions : [...points].filter(x => x >= from && x <= to).toSorted(byNumber);
     if (visible.length > 0 && shown.length === 0) {
         notes.push(`No series has a point between ${writePoint(axis, from)} and ${writePoint(axis, to)}.`);
     }
@@ -1347,7 +1377,7 @@ function heatScene(definition: ChartDefinition, heat: HeatMap, m: ChartMetricsRe
         xTicks: Object.freeze(under.ticks.ticks.map(t => Object.freeze([t.position, map(sessionAt(t.position)), t.label] as const)).filter(t => Number.isFinite(t[1]))),
         xFrom: from, xTo: to, notes: Object.freeze(notes), positions: Object.freeze(columns.map(c => Object.freeze([c.from, c.x + c.width / 2] as const))),
         scatter: false, marks: Object.freeze([]), edgeMarks: Object.freeze([]), eventStrip: null, logarithmicX: false, colourKeys: Object.freeze([]), sizeKeys: Object.freeze([]),
-        xTitle: titleOf(axis, []), xAngle: under.ticks.angle, xGroups: under.groups, xInset: inset,
+        xTitle: titleOf(axis, undefined, []), xAngle: under.ticks.angle, xGroups: under.groups, xInset: inset,
     });
 }
 
@@ -1495,8 +1525,8 @@ function rescaled(axis: ChartAxis, scale: AxisScale, named: ChartAxis['named'] =
  */
 export function axisOf(d: ChartDefinition, view: ChartView): ChartAxis {
     let axis = d.axis;
-    // A packed axis is the candles' positions as categories (ADR-0301).
-    if (axis.packed && view.scale !== 'proportional') {
+    // A packed axis is the candles' positions as categories (ADR-0301); boxes stand on no other (ADR-0943).
+    if (axis.packed && (view.scale !== 'proportional' || d.series.some(s => s.inBoxes !== undefined))) {
         return rescaled(axis, 'categories', Object.freeze(packedSessions(d.series).toSorted(byNumber)
             .map(x => Object.freeze([x, writePosition(d.axis, x)] as const))));
     }
@@ -1659,17 +1689,10 @@ function usualRoom(m: ChartMetricsResolved): AxisRoom {
     return { left: width, right: width, end: 0 };
 }
 
-// The categories in range, each with its slot: evenly spaced, in order.
-function categorySlots(axis: ChartAxis, from: number, to: number): Map<number, number> {
+// The categories in range, each with its place: evenly spaced, in order, a run of bricks taking one for each (ADR-0943).
+function categorySlots(definition: ChartDefinition, axis: ChartAxis, from: number, to: number): Slots {
     const positions = axis.values === 'labels' ? axis.labels.map((_, i) => i) : axis.named.map(n => n[0]);
-    const slots = new Map<number, number>();
-    for (const x of positions.filter(p => p >= from && p <= to).toSorted(byNumber)) {
-        if (slots.has(x)) {
-            throw new Error(`Internal: the position ${String(x)} is named twice.`);
-        }
-        slots.set(x, slots.size);
-    }
-    return slots;
+    return new Slots(positions.filter(p => p >= from && p <= to).toSorted(byNumber), axis.packed ? placesTaken(definition.series) : () => 1);
 }
 
 function domain(axis: ChartAxis, visible: readonly ChartSeries[], view: ChartView): readonly [from: number, to: number] {
@@ -1759,13 +1782,13 @@ interface VerticalAxes {
 
 // The map of the positions' axis, from `start` and `length` pixels long: proportional or logarithmic, or categories evenly
 // spaced and centred in their slots.
-function positionMap(axis: ChartAxis, slots: ReadonlyMap<number, number>, from: number, to: number, start: number, length: number, inset: number): Map1 {
+function positionMap(axis: ChartAxis, slots: Slots, from: number, to: number, start: number, length: number, inset: number): Map1 {
     const span = length - 2 * inset;
     switch (axis.effectiveScale) {
         case 'categories':
             return x => {
-                const i = slots.get(x);
-                return i === undefined ? NaN : start + (i + 0.5) * length / Math.max(1, slots.size);
+                const room = slots.roomOf(x);
+                return room === undefined ? NaN : start + (room[0] + room[1]) / 2 * length / Math.max(1, slots.places);
             };
         case 'logarithmic':
             return x => start + inset + (to === from ? 0.5 : Math.log(x / from) / Math.log(to / from)) * span;
@@ -1794,18 +1817,18 @@ interface LaidDown {
     readonly groups: readonly { readonly away: number; readonly widest: number }[];
 }
 
-function layDown(framed: Frame, slots: ReadonlyMap<number, number>, points: ReadonlySet<number>, style: AxisStyle, m: ChartMetricsResolved, plots: number, usual: AxisRoom,
+function layDown(framed: Frame, slots: Slots, points: ReadonlySet<number>, style: AxisStyle, m: ChartMetricsResolved, plots: number, usual: AxisRoom,
     legendBands: (plotWidth: number) => { readonly above: number; readonly below: number }): LaidDown {
     const { axis, visible, from, to, column } = framed;
     const lh = m.lineHeight;
     const pad = m.padding;
     const label = Math.max(usual.left, usual.right);
-    const groups = groupsOf(axis, axis.values === 'labels' ? [...slots.keys()] : []);
+    const groups = groupsOf(axis, axis.values === 'labels' ? slots.positions : []);
     const levels = levelsOf(groups);
     const room = m.width * (levels === 0 ? widestNames : widestGrouped) - levels * besideGroup * lh;
     // As many ticks as the chart's whole height would take: the plot is lower, and takes no wider ones.
     const tall = positionMap(axis, slots, from, to, 0, m.height, 0);
-    const written = axis.values === 'labels' ? [...slots.keys()].map(i => elementAt(axis.labels, i))
+    const written = axis.values === 'labels' ? slots.positions.map(i => elementAt(axis.labels, i))
         : besideTicks(axis, style, from, to, points, slots, tall, m.textWidth, lh, room).ticks.flatMap(t => (t.label === null ? [] : [t.label]));
     // The names and each level's, the innermost first, each as wide as its widest and no more than its share.
     const wide = [greatest([0, ...written.map(m.textWidth)]),
@@ -1830,20 +1853,20 @@ function layDown(framed: Frame, slots: ReadonlyMap<number, number>, points: Read
 }
 
 // The dates an axis spaces evenly, in order; `undefined` for any other axis.
-function sessionsOf(axis: ChartAxis, slots: ReadonlyMap<number, number>, from: number): Sessions | undefined {
+function sessionsOf(axis: ChartAxis, slots: Slots, from: number): Sessions | undefined {
     if (axis.values !== 'dates' || axis.effectiveScale !== 'categories') {
         return undefined;
     }
     const earlier = axis.named.flatMap(([x]) => (x < from ? [x] : []));
-    return { shown: [...slots.keys()].toSorted(byNumber), before: earlier.length === 0 ? undefined : earlier.reduce((a, b) => Math.max(a, b)) };
+    return { shown: slots.positions, before: earlier.length === 0 ? undefined : earlier.reduce((a, b) => Math.max(a, b)) };
 }
 
 // The ticks of a down axis (ADR-0753): a line of text each, one below the other. Every category is named, and any other
 // axis is ticked as it is across, with a line's height for its labels' width.
-function besideTicks(axis: ChartAxis, style: AxisStyle, from: number, to: number, points: ReadonlySet<number>, slots: ReadonlyMap<number, number>, map: Map1,
+function besideTicks(axis: ChartAxis, style: AxisStyle, from: number, to: number, points: ReadonlySet<number>, slots: Slots, map: Map1,
     textWidth: (text: string) => number, lineHeight: number, widest: number): AxisTicks {
     const line = (): number => lineHeight;
-    const ticks = axis.values === 'labels' ? fitLabels([...slots.keys()].map(i => [i, elementAt(axis.labels, i)] as const), 0, map, line, lineHeight, 0)
+    const ticks = axis.values === 'labels' ? fitLabels(slots.positions.map(i => [i, elementAt(axis.labels, i)] as const), 0, map, line, lineHeight, 0)
         : horizontalTicks(axis, { ...style, angle: 0 }, from, to, points, map, sessionsOf(axis, slots, from), line, lineHeight);
     // No line under them says a time's day here, so each says its own (ADR-0816).
     const said = (position: number, label: string): string => (ticks.ofDays ? momentText(position, axis.clock) : label);
@@ -1863,32 +1886,32 @@ interface PositionTicks {
 const groupsBand = (ticks: AxisTicks, levels: number, lineHeight: number): number => ticks.depth + lineHeight / 2 + (ticks.ofDays ? 1 : levels) * groupLevel * lineHeight;
 
 // Those under the plot, which `along` starts and is as long as.
-function ticksUnder(axis: ChartAxis, style: AxisStyle, from: number, to: number, points: ReadonlySet<number>, slots: ReadonlyMap<number, number>, map: Map1, tickMap: Map1,
+function ticksUnder(axis: ChartAxis, style: AxisStyle, from: number, to: number, points: ReadonlySet<number>, slots: Slots, map: Map1, tickMap: Map1,
     sessions: Sessions | undefined, along: { readonly start: number; readonly length: number }, m: ChartMetricsResolved): PositionTicks {
     const lh = m.lineHeight;
     const { angle: asked = 0 } = style;
     const named = axis.values === 'labels';
-    const groups = groupsOf(axis, named ? [...slots.keys()] : []);
+    const groups = groupsOf(axis, named ? slots.positions : []);
     const levels = levelsOf(groups);
-    const ticks = named ? nameTicks([...slots.keys()].map(i => [i, elementAt(axis.labels, i)] as const), asked, map, m.textWidth, lh, { width: m.width, depth: m.height / 3 })
+    const ticks = named ? nameTicks(slots.positions.map(i => [i, elementAt(axis.labels, i)] as const), asked, map, m.textWidth, lh, { width: m.width, depth: m.height / 3 })
         : horizontalTicks(axis, style, from, to, points, tickMap, sessions, m.textWidth, lh);
     return {
         ticks, band: groupsBand(ticks, levels, lh),
         groups: ticks.ofDays ? placeDays(from, to, map, axis.effectiveScale === 'categories' ? sessions?.shown : undefined, along, m.textWidth, ticks.depth + lh / 2, groupGap)
-            : placeGroups(groups, along.start, along.length / Math.max(1, slots.size), m.textWidth,
+            : placeGroups(groups, along.start, along.length / Math.max(1, slots.places), m.textWidth,
                 (level, length) => ({ away: ticks.depth + lh / 2 + (levels - 1 - level) * groupLevel * lh, widest: Math.max(0, length - groupGap) })),
     };
 }
 
 // Those beside the plots of a down axis (ADR-0753).
-function ticksBeside(axis: ChartAxis, style: AxisStyle, from: number, to: number, points: ReadonlySet<number>, slots: ReadonlyMap<number, number>, map: Map1,
+function ticksBeside(axis: ChartAxis, style: AxisStyle, from: number, to: number, points: ReadonlySet<number>, slots: Slots, map: Map1,
     along: { readonly start: number; readonly length: number }, lain: LaidDown, m: ChartMetricsResolved): PositionTicks {
     const lh = m.lineHeight;
-    const groups = groupsOf(axis, axis.values === 'labels' ? [...slots.keys()] : []);
+    const groups = groupsOf(axis, axis.values === 'labels' ? slots.positions : []);
     const ticks = besideTicks(axis, style, from, to, points, slots, map, m.textWidth, lh, lain.names);
     return {
         ticks, band: groupsBand(ticks, levelsOf(groups), lh),
-        groups: placeGroups(groups, along.start, along.length / Math.max(1, slots.size), m.textWidth,
+        groups: placeGroups(groups, along.start, along.length / Math.max(1, slots.places), m.textWidth,
             (level, length) => ({ away: elementAt(lain.groups, level).away, widest: length < lh ? undefined : elementAt(lain.groups, level).widest })),
     };
 }
@@ -1959,7 +1982,7 @@ function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSerie
             return [
                 ...d.lines.flat().filter(p => inRange(p.x)).map(p => p.y),
                 ...d.markers.filter(mk => inRange(mk.x)).flatMap(mk => (mk.yBounds === undefined ? [mk.y] : [mk.y, mk.yBounds[0], mk.yBounds[1]])),
-                ...d.candles.flatMap(c => [c.low, c.high]),
+                ...d.candles.flatMap(c => reachIn(s.inBoxes, c, logarithmic)),
                 // A walk that may leave zero is not held to it by its totals (ADR-0751).
                 ...d.boxes.filter(b => inRange(b.x)).flatMap(reachOf),
                 ...d.spans.filter(b => inRange(b.x)).flatMap(heldEnds),
@@ -2144,18 +2167,18 @@ interface PositionLine {
 
 // Where a line stands along the positions' axis, or `undefined` where the range shows none of it: a position is a category's slot, the whole
 // of it for a band, on an axis of categories.
-function positionReach(line: ReferenceLine, axis: ChartAxis, first: number, last: number, map: Map1, categories: readonly number[] | undefined, plotWidth: number):
+function positionReach(line: ReferenceLine, axis: ChartAxis, first: number, last: number, map: Map1, slots: Slots | undefined, plotWidth: number):
     Pick<PositionLine, 'band' | 'xs'> | undefined {
     const ends = endsOf(line);
     const [from, to] = [ends.from, ends.to].map(at => (at === undefined ? undefined : standsAt(axis, at)));
-    if (categories !== undefined) {
-        const own = categories.filter(x => (from === undefined || x >= from) && (to === undefined || x <= to));
+    if (slots !== undefined) {
+        const own = slots.positions.filter(x => (from === undefined || x >= from) && (to === undefined || x <= to));
         const [a, b] = [own[0], own[own.length - 1]];
         if (a === undefined || b === undefined) {
             return undefined;
         }
-        const half = plotWidth / categories.length / 2;
-        const band = [map(a) - half, map(b) + half] as const;
+        const half = (x: number): number => slots.widthOf(x) * plotWidth / slots.places / 2;
+        const band = [map(a) - half(a), map(b) + half(b)] as const;
         return line.at !== undefined ? { band: null, xs: [map(a)] } : { band, xs: shownEnds(from, to, first, last, band) };
     }
     if ((from !== undefined && from > last) || (to !== undefined && to < first)) {
@@ -2363,6 +2386,7 @@ interface PieceParts {
     readonly extrapolated?: readonly (readonly [number, number])[];
     readonly thinned?: readonly PixelSummary[];
     readonly candles?: readonly PlacedCandle[];
+    readonly bricks?: readonly PlacedBrick[];
     readonly period?: CandlePeriod;
     readonly volumes?: readonly PlacedVolume[];
     readonly whiskers?: readonly DrawnWhisker[];
@@ -2380,27 +2404,28 @@ interface PieceParts {
 
 function pieceOf(s: ChartSeries, look: SeriesLook, name: string, interpolated: boolean, parts: PieceParts): SeriesPiece {
     const {
-        lines = [], forecastLines = [], forecastLineStyle: forecastStyle = 0, markers = [], extrapolated = [], thinned = [], candles = [], period = 'row', volumes = [], whiskers = [], bands = [],
+        lines = [], forecastLines = [], forecastLineStyle: forecastStyle = 0, markers = [], extrapolated = [], thinned = [], candles = [], bricks = [], period = 'row', volumes = [], whiskers = [], bands = [],
         intervalMeaning = null, colourDiverging = false, edges = [], bars = [], targets = [], boxes = [], spans = [], joins = [], areas = [],
     } = parts;
     return Object.freeze({
         id: s.id, name, keys: s.effectiveKeys, look, kind: s.kind, interpolated,
         lines: Object.freeze(lines), forecastLines: Object.freeze(forecastLines), forecastLineStyle: forecastStyle,
         markers: Object.freeze(markers), extrapolated: Object.freeze(extrapolated), thinned: Object.freeze(thinned),
-        candles: Object.freeze(candles), period, volumes: Object.freeze(volumes), whiskers: Object.freeze(whiskers), bands: Object.freeze(bands),
+        candles: Object.freeze(candles), bricks: Object.freeze(bricks), period, volumes: Object.freeze(volumes), whiskers: Object.freeze(whiskers), bands: Object.freeze(bands),
         intervalMeaning, colourDiverging, edges: Object.freeze(edges), bars: Object.freeze(bars), targets: Object.freeze(targets), boxes: Object.freeze(boxes), spans: Object.freeze(spans), joins: Object.freeze(joins),
         stacked: isStackedLevel(s), areas: Object.freeze(areas),
     });
 }
 
 function piece(s: ChartSeries, look: SeriesLook, isMarked: boolean, drawing: SeriesDrawing, axis: VerticalAxis, map: Map1, plot: Box, from: number, to: number,
-    dpr: number, devicePixels: number, rowWidth: number, radius: number, period: CandlePeriod, forecastStyle: number): SeriesPiece {
+    dpr: number, devicePixels: number, across: Across, radius: number, period: CandlePeriod, forecastStyle: number): SeriesPiece {
     const y = (v: number): number => yOf(axis, v, plot);
     if (s.kind === 'priceRange') {
         return pieceOf(s, look, s.name, s.interpolated, {
             period,
+            bricks: s.inBoxes === undefined ? [] : bricksOf(s.inBoxes, drawing.candles, axis, plot, across, dpr),
             candles: drawing.candles.map(c => {
-                const [x, half] = extent(c, map, rowWidth);
+                const [x, half] = across(c);
                 return Object.freeze({
                     x, halfWidth: half, openY: c.open === null ? null : y(c.open), highY: y(c.high), lowY: y(c.low), closeY: y(c.close),
                     rising: c.rising, unchanged: c.unchanged, rows: c.rows, from: c.from, to: c.to,
@@ -3030,6 +3055,56 @@ function extent(c: Pick<DrawnCandle, 'from' | 'to'>, map: Map1, rowWidth: number
     return [(a + b) / 2, Math.max(0.5, bodyShare / 2 * (b - a))];
 }
 
+// Where a candle, or a run of boxes, stands along the positions: its middle, and half of its width.
+type Across = (c: Pick<DrawnCandle, 'from' | 'to'>) => readonly [x: number, half: number];
+
+// From where to where a candle reaches up the axis. An X and an O are centred on their price, and reach half a box past it (ADR-0943).
+function reachIn(boxes: PriceBoxes | undefined, { low, high }: DrawnCandle, logarithmic: boolean): readonly [low: number, high: number] {
+    if (boxes?.as !== 'columns') {
+        return [low, high];
+    }
+    const half = toNumber(boxes.size) / 2;
+    return [logarithmic && low <= half ? low : low - half, high + half];
+}
+
+// The runs of boxes in range, or none where a brick or a column would have less than three device pixels (ADR-0943).
+function runsIn(s: ChartSeries, { as }: PriceBoxes, slots: Slots, devicePixels: number): ReturnType<typeof mergeCandles> {
+    const runs = s.bars.filter(b => slots.roomOf(b.x) !== undefined);
+    return slots.places * 3 <= devicePixels
+        ? { candles: runs.length === 0 ? [] : candlesOf(s, elementAt(runs, 0).x, elementAt(runs, runs.length - 1).x, 'row'), period: 'row', unfit: undefined }
+        : { candles: [], period: 'row', unfit: `${s.name}: ${grouped(slots.places)} ${as} do not fit; narrow the range, widen the chart or take a larger box.` };
+}
+
+// What each run draws: its bricks one past the other, its column's marks, or the column as one bar where a mark has less than five device pixels either way.
+function bricksOf({ size, as }: PriceBoxes, runs: readonly DrawnCandle[], axis: VerticalAxis, plot: Box, across: Across, dpr: number): PlacedBrick[] {
+    const y = (v: number): number => yOf(axis, Math.min(Math.max(v, axis.min), axis.max), plot);
+    const box = toNumber(size);
+    const brick = (shape: PlacedBrick['shape'], x: number, halfWidth: number, a: number, b: number, run: DrawnCandle): PlacedBrick =>
+        Object.freeze({ shape, x, halfWidth, topY: Math.min(a, b), footY: Math.max(a, b), rising: run.rising, position: run.from });
+    if (as === 'bricks') {
+        return runs.flatMap(run => {
+            const [x, half] = across(run);
+            const { open, close } = run;
+            const [from, count] = [open ?? close, boxesIn(size, open ?? close, close)];
+            const at = (i: number): number => y(from + (close - from) * i / count);
+            return Array.from({ length: count }, (_, i) => brick('bar', x + half * ((2 * i + 1) / count - 1), half / count, at(i), at(i + 1), run));
+        });
+    }
+    return runs.flatMap(run => {
+        const [x, half] = across(run);
+        const { open, close, rising } = run;
+        const count = boxesIn(size, open ?? close, close) + 1;
+        const [low, high] = [run.low - box / 2, run.high + box / 2];
+        const at = (i: number): number => y(low + (high - low) * i / count);
+        const height = Math.abs(at(count) - at(0)) / count;
+        return 2 * half * dpr < leastMark || height * dpr < leastMark ? [brick('bar', x, half * bodyShare, at(0), at(count), run)]
+            : Array.from({ length: count }, (_, i) => brick(rising ? 'x' : 'o', x, Math.min(half, height), at(i), at(i + 1), run));
+    });
+}
+
+// The fewest device pixels an X or an O is told by, either way. One is at most twice as wide as it is high, past which rows of them read as stripes.
+const leastMark = 5;
+
 // The width of one row in pixels: the narrowest gap between neighbouring candles.
 function rowWidthOf(visible: readonly ChartSeries[], map: Map1, from: number, to: number, plotWidth: number): number {
     const xs = [...new Set(visible.filter(s => s.kind === 'priceRange').flatMap(s => s.bars.map(b => b.x)).filter(x => x >= from && x <= to))].toSorted(byNumber);
@@ -3065,7 +3140,7 @@ function mergeCandles(s: ChartSeries, from: number, to: number, devicePixels: nu
         : none('year', `${grouped(countCandles(s, from, to, 'year', Infinity))} yearly candles do not fit; narrow the range or widen the chart.`);
 }
 
-function volumePanel(name: string, s: ChartSeries, look: SeriesLook, candles: readonly DrawnCandle[], map: Map1, rowWidth: number, plot: Box, lineHeight: number,
+function volumePanel(name: string, s: ChartSeries, look: SeriesLook, candles: readonly DrawnCandle[], acrossOf: Across, plot: Box, lineHeight: number,
     across: readonly ReferencePiece[], eventStems: readonly EventStem[]): PanelScene {
     // A candle with no volume raises no bar, so it does not raise the axis either.
     const max = candles.length === 0 ? 1 : candles.reduce((most, c) => (c.volume === null ? most : Math.max(most, c.volume)), 0);
@@ -3078,7 +3153,7 @@ function volumePanel(name: string, s: ChartSeries, look: SeriesLook, candles: re
         if (c.volume === null) {
             return [];
         }
-        const [x, half] = extent(c, map, rowWidth);
+        const [x, half] = acrossOf(c);
         return [Object.freeze({
             x, halfWidth: half, topY: yOf(axis, c.volume, plot), baseY: yOf(axis, 0, plot), rising: c.rising, unchanged: c.unchanged, rows: c.rows, from: c.from, to: c.to,
         })];
@@ -3090,9 +3165,11 @@ function volumePanel(name: string, s: ChartSeries, look: SeriesLook, candles: re
     });
 }
 
-function titleOf(axis: ChartAxis, periods: readonly (readonly [period: CandlePeriod, fixed: boolean])[]): string {
-    let title = axis.title.length > 0 ? axis.title : axis.packed ? (axis.clock === 'day' ? 'Trading days' : 'Trading hours') : periods.some(p => p[0] !== 'row') ? (axis.clock === 'day' ? 'Date' : 'Time') : '';
-    if (axis.packed) {
+function titleOf(axis: ChartAxis, boxes: PriceBoxes | undefined, periods: readonly (readonly [period: CandlePeriod, fixed: boolean])[]): string {
+    let title = axis.title.length > 0 ? axis.title : boxes !== undefined ? (axis.clock === 'day' ? 'Date' : 'Time') : axis.packed ? (axis.clock === 'day' ? 'Trading days' : 'Trading hours') : periods.some(p => p[0] !== 'row') ? (axis.clock === 'day' ? 'Date' : 'Time') : '';
+    if (boxes !== undefined) {
+        title += boxes.as === 'bricks' ? ' (one place a brick)' : ' (one place a column)';
+    } else if (axis.packed) {
         title += axis.clock === 'day' ? ' (closed days packed)' : ' (closed hours packed)';
     }
     const distinct = [...new Map(periods.flatMap(([period, fixed]) => (period === 'row' ? [] : [[`${period}|${String(fixed)}`, [period, fixed]] as const]))).values()];

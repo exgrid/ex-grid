@@ -87,7 +87,7 @@ internal static class TickWriting
 
     // The decimals that write `value`, and every multiple of it, exactly to twelve significant digits: 3 for 0.005, 6
     // for 0.000025, and -2 for 500, whose last two digits before the point are zeros.
-    private static int PlacesOf(double value)
+    internal static int PlacesOf(double value)
     {
         if (value == 0) return 0;
         var written = Math.Abs(value).ToString("E11", CultureInfo.InvariantCulture);
