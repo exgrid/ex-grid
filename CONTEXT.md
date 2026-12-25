@@ -518,6 +518,15 @@ A run of days named by where today stands in it, "this month" or "the last 30 da
 keeps them today's.
 _Avoid_: relative date, dynamic filter, date range
 
+**Group of Conditions**:
+Conditions on any columns joined by And or by Or, which may hold groups of its own: the part of the Filter that says "A, and either B or C"
+([ADR-0855](./docs/adr/0855-conditions-across-columns-are-one-tree-in-the-filter.md)).
+_Avoid_: advanced filter, expression, query, row group (that gathers rows)
+
+**Filter Builder**:
+The band above the header that says the Group of Conditions in force, and the panel its button opens to put one together.
+_Avoid_: query builder, advanced filter panel
+
 **Opaque Filter**:
 A condition only the Consumer understands. The grid renders no UI for it and passes it straight
 through.

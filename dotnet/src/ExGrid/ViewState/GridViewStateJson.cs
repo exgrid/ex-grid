@@ -18,7 +18,9 @@ namespace ExGrid;
 /// intent, never the width an Auto column was painted at (ADR-0016) — or a number of pixels; then the
 /// <c>"sorts"</c>, each <c>{"column", "direction"}</c>, and the <c>"filter"</c>, left out when there
 /// is none, whose <c>"columns"</c> hold each column's <c>{"combinator", "clauses"}</c> and whose
-/// <c>"search"</c>, a member of version 2, holds <c>{"text", "columns"}</c> (ADR-0852). A Query holds
+/// <c>"search"</c>, a member of version 2, holds <c>{"text", "columns"}</c> (ADR-0852), and whose <c>"where"</c>,
+/// of version 2 too, a group of conditions across columns: <c>{"combinator", "conditions"}</c>, each condition such a group or
+/// <c>{"column", "spec"}</c>, its spec as a column's (ADR-0855). A Query holds
 /// its <c>"range"</c> (<c>{"start", "count"}</c>), its sorts and its filter. Enum members are written
 /// by their names. Each operand carries its type: <c>{"type", "value"}</c>, where the tag is one of
 /// <c>String</c>, <c>Boolean</c>, <c>Decimal</c>, <c>Double</c>, <c>Single</c>, <c>Int64</c>,
@@ -66,10 +68,10 @@ namespace ExGrid;
 public static class GridViewStateJson
 {
     /// <summary>The version a View State or a Query is written as (ADR-0207); one whose filter holds a
-    /// <see cref="GridSearch"/> is version 2 (ADR-0852). Both are read.</summary>
+    /// <see cref="GridSearch"/> (ADR-0852), a period (ADR-0854) or conditions across columns (ADR-0855) is version 2. Both are read.</summary>
     public const int Version = 1;
 
-    // A document whose filter holds a Search, which a release that knows only version 1 refuses by its version
+    // A document whose filter holds a Search, a period or conditions across columns, which a release that knows only version 1 refuses by its version
     // rather than read without it.
     private const int LaterVersion = 2;
     private static readonly string VersionsRead = $"this reader reads versions {Version} and {LaterVersion}";
@@ -139,7 +141,7 @@ public static class GridViewStateJson
         return JsonSerializer.Serialize(document, Context.QueryDocument);
     }
 
-    private static int VersionOf(GridFilter? filter) => filter is null || (filter.Search is null && (filter.Columns is null || filter.Columns.Values.All(spec => spec?.Period is null)))
+    private static int VersionOf(GridFilter? filter) => filter is null || (filter.Search is null && filter.Where is null && (filter.Columns is null || filter.Columns.Values.All(spec => spec?.Period is null)))
         ? Version : LaterVersion;
 
     private static JsonElement WidthElement(ColumnWidth width)
@@ -181,32 +183,77 @@ public static class GridViewStateJson
         {
             if (string.IsNullOrEmpty(column))
                 throw new ArgumentException("The filter names no column.", parameter);
-            var on = $"the filter on '{column}'";
-            if (spec is null)
-                throw new ArgumentException($"{Capital(on)} is null.", parameter);
-            if (spec.Clauses is null)
-                throw new ArgumentException($"{Capital(on)} has no list of clauses; its clauses are a list, empty for none.", parameter);
-            columns[column] = new FilterSpecDocument
-            {
-                Combinator = Name(spec.Combinator, on, parameter),
-                Clauses = [.. spec.Clauses.Select((clause, i) =>
-                {
-                    var where = $"{on}, clause {i + 1}";
-                    if (clause is null)
-                        throw new ArgumentException($"{Capital(where)} is null.", parameter);
-                    return new ClauseDocument
-                    {
-                        Operator = Name(clause.Operator, where, parameter),
-                        Value = clause.Value is null ? null : WriteOperand(clause.Value, where),
-                        Values = clause.Values is null
-                            ? null
-                            : [.. clause.Values.Select((value, j) => value is null ? null : WriteOperand(value, $"{where}, value {j + 1}"))],
-                    };
-                })],
-                Period = spec.Period is { } period ? Name(period, on, parameter) : null,
-            };
+            columns[column] = WriteSpec(spec, $"the filter on '{column}'", parameter);
         }
-        return new FilterDocument { Columns = columns, Search = WriteSearch(filter.Search, parameter) };
+        return new FilterDocument
+        {
+            Columns = columns,
+            Search = WriteSearch(filter.Search, parameter),
+            Where = filter.Where is { } where ? WriteGroup(where, "", 1, parameter) : null,
+        };
+    }
+
+    // `place` says where the group stands: empty for the Filter's own, "2" for the group that is its second condition.
+    private static GroupDocument WriteGroup(FilterGroup group, string place, int depth, string parameter)
+    {
+        var at = GroupAt(place);
+        if (depth > FilterGroup.MaxDepth)
+            throw new ArgumentException($"{Capital(at)} stands more than {FilterGroup.MaxDepth} deep (ADR-0855).", parameter);
+        var combinator = Name(group.Combinator, at, parameter);
+        if (group.Conditions is not { Count: > 0 })
+            throw new ArgumentException($"{Capital(at)} holds no condition; leave it out instead (ADR-0855).", parameter);
+        return new GroupDocument
+        {
+            Combinator = combinator,
+            Conditions = [.. group.Conditions.Select((condition, i) => WriteCondition(condition, PlaceIn(place, i), depth, parameter))],
+        };
+    }
+
+    private static ConditionDocument WriteCondition(FilterCondition? condition, string place, int depth, string parameter)
+    {
+        if (condition is FilterGroup inner)
+        {
+            var group = WriteGroup(inner, place, depth + 1, parameter);
+            return new ConditionDocument { Combinator = group.Combinator, Conditions = group.Conditions };
+        }
+        if (condition is not ColumnCondition one)
+            throw new ArgumentException($"Condition {place} is null.", parameter);
+        if (string.IsNullOrEmpty(one.Column))
+            throw new ArgumentException($"Condition {place} names no column.", parameter);
+        return new ConditionDocument { Column = one.Column, Spec = WriteSpec(one.Spec, ConditionAt(place, one.Column), parameter) };
+    }
+
+    private static string PlaceIn(string place, int index) => FormattableString.Invariant($"{place}{(place.Length == 0 ? "" : ".")}{index + 1}");
+
+    private static string GroupAt(string place) => place.Length == 0 ? "the filter's group of conditions" : $"the group of conditions {place}";
+
+    private static string ConditionAt(string place, string column) => $"condition {place} on '{column}'";
+
+    private static FilterSpecDocument WriteSpec(FilterSpec? spec, string on, string parameter)
+    {
+        if (spec is null)
+            throw new ArgumentException($"{Capital(on)} is null.", parameter);
+        if (spec.Clauses is null)
+            throw new ArgumentException($"{Capital(on)} has no list of clauses; its clauses are a list, empty for none.", parameter);
+        return new FilterSpecDocument
+        {
+            Combinator = Name(spec.Combinator, on, parameter),
+            Clauses = [.. spec.Clauses.Select((clause, i) =>
+            {
+                var where = $"{on}, clause {i + 1}";
+                if (clause is null)
+                    throw new ArgumentException($"{Capital(where)} is null.", parameter);
+                return new ClauseDocument
+                {
+                    Operator = Name(clause.Operator, where, parameter),
+                    Value = clause.Value is null ? null : WriteOperand(clause.Value, where),
+                    Values = clause.Values is null
+                        ? null
+                        : [.. clause.Values.Select((value, j) => value is null ? null : WriteOperand(value, $"{where}, value {j + 1}"))],
+                };
+            })],
+            Period = spec.Period is { } period ? Name(period, on, parameter) : null,
+        };
     }
 
     private static SearchDocument? WriteSearch(GridSearch? search, string parameter)
@@ -348,42 +395,71 @@ public static class GridViewStateJson
             var column = declared[name];
             if (!column.IsQueryable)
                 throw Refused($"The filter is on column '{name}', which carries no value to filter by (ADR-0020).");
-            var offered = FilterOperators.AllowedFor(column.Type);
-            for (var j = 0; j < spec.Clauses.Count; j++)
+            CheckSpecMeans(spec, column, name, $"The filter on '{name}'");
+        }
+        if (filter.Where is { } where)
+            CheckGroupMeans(where, declared, "");
+    }
+
+    private static void CheckGroupMeans<TRow>(FilterGroup group, Dictionary<string, GridColumn<TRow>> declared, string place)
+    {
+        for (var i = 0; i < group.Conditions.Count; i++)
+        {
+            var inner = PlaceIn(place, i);
+            switch (group.Conditions[i])
             {
-                var clause = spec.Clauses[j];
-                var at = $"The filter on '{name}', clause {j + 1}";
-                var op = OperatorName(clause.Operator);
-                if (!offered.Contains(clause.Operator))
+                case FilterGroup nested:
+                    CheckGroupMeans(nested, declared, inner);
+                    break;
+                case ColumnCondition one:
+                    var column = declared[one.Column];
+                    if (!column.IsQueryable)
+                        throw Refused($"Condition {inner} is on column '{one.Column}', which carries no value to filter by (ADR-0020).");
+                    CheckSpecMeans(one.Spec, column, one.Column, Capital(ConditionAt(inner, one.Column)));
+                    break;
+                default:
+                    throw new InvalidOperationException("Internal: the reader read a condition of no kind.");
+            }
+        }
+    }
+
+    private static void CheckSpecMeans<TRow>(FilterSpec spec, GridColumn<TRow> column, string name, string on)
+    {
+        var offered = FilterOperators.AllowedFor(column.Type);
+        for (var j = 0; j < spec.Clauses.Count; j++)
+        {
+            var clause = spec.Clauses[j];
+            var at = $"{on}, clause {j + 1}";
+            var op = OperatorName(clause.Operator);
+            if (!offered.Contains(clause.Operator))
+            {
+                throw Refused($"{at}: {op} is not an operator of a {TypeWord(column.Type)} column; it offers "
+                    + $"{Listed([.. offered.Select(OperatorName)])} (ADR-0023).");
+            }
+            var hasValue = clause.Value is not null;
+            var hasValues = clause.Values is not null;
+            if (clause.Operator == FilterOperator.In)
+            {
+                if (!hasValues || hasValue)
+                    throw Refused($"{at}: In takes its operands in 'values', and no 'value'.");
+            }
+            else if (clause.Operator is FilterOperator.IsBlank or FilterOperator.IsNotBlank)
+            {
+                if (hasValue || hasValues)
+                    throw Refused($"{at}: {op} takes no operand.");
+            }
+            else if (!hasValue || hasValues)
+            {
+                throw Refused($"{at}: {op} takes its operand in 'value', and no 'values'.");
+            }
+            if (clause.Value is { } value)
+                CheckOperandType(value, column, name, at);
+            if (clause.Values is { } values)
+            {
+                for (var k = 0; k < values.Count; k++)
                 {
-                    throw Refused($"{at}: {op} is not an operator of a {TypeWord(column.Type)} column; it offers "
-                        + $"{Listed([.. offered.Select(OperatorName)])} (ADR-0023).");
-                }
-                var hasValue = clause.Value is not null;
-                var hasValues = clause.Values is not null;
-                if (clause.Operator == FilterOperator.In)
-                {
-                    if (!hasValues || hasValue)
-                        throw Refused($"{at}: In takes its operands in 'values', and no 'value'.");
-                }
-                else if (clause.Operator is FilterOperator.IsBlank or FilterOperator.IsNotBlank)
-                {
-                    if (hasValue || hasValues)
-                        throw Refused($"{at}: {op} takes no operand.");
-                }
-                else if (!hasValue || hasValues)
-                {
-                    throw Refused($"{at}: {op} takes its operand in 'value', and no 'values'.");
-                }
-                if (clause.Value is { } value)
-                    CheckOperandType(value, column, name, at);
-                if (clause.Values is { } values)
-                {
-                    for (var k = 0; k < values.Count; k++)
-                    {
-                        if (values[k] is { } one)
-                            CheckOperandType(one, column, name, $"{at}, value {k + 1}");
-                    }
+                    if (values[k] is { } one)
+                        CheckOperandType(one, column, name, $"{at}, value {k + 1}");
                 }
             }
         }
@@ -486,6 +562,9 @@ public static class GridViewStateJson
         if (number == Version && root.TryGetProperty("filter", out var filter) && filter.ValueKind == JsonValueKind.Object
             && filter.TryGetProperty("search", out _))
             throw Misshapen(what, "$.filter", $"it has no member 'search' in version {Version}");
+        if (number == Version && root.TryGetProperty("filter", out var grouped) && grouped.ValueKind == JsonValueKind.Object
+            && grouped.TryGetProperty("where", out _))
+            throw Misshapen(what, "$.filter", $"it has no member 'where' in version {Version}");
         if (number == Version && root.TryGetProperty("filter", out var narrowed) && narrowed.ValueKind == JsonValueKind.Object
             && narrowed.TryGetProperty("columns", out var filtered) && filtered.ValueKind == JsonValueKind.Object)
         {
@@ -667,23 +746,54 @@ public static class GridViewStateJson
         {
             Known(column, known, "The filter");
             var where = $"the filter on '{column}'";
-            if (spec is null)
-                throw Refused($"{Capital(where)} is null.");
-            var clauses = new FilterClause[spec.Clauses.Count];
-            for (var i = 0; i < clauses.Length; i++)
-            {
-                var at = $"{where}, clause {i + 1}";
-                var clause = spec.Clauses[i] ?? throw Refused($"{Capital(at)} is null.");
-                clauses[i] = new FilterClause(
-                    ParseOperator(clause.Operator, at),
-                    clause.Value is null ? null : ReadOperand(clause.Value, at),
-                    clause.Values is null
-                        ? null
-                        : [.. clause.Values.Select((value, j) => value is null ? null : ReadOperand(value, $"{at}, value {j + 1}"))]);
-            }
-            columns.Add(column, new FilterSpec(clauses, ParseCombinator(spec.Combinator, where)) { Period = spec.Period is null ? null : ParsePeriod(spec.Period, where) });
+            columns.Add(column, ReadSpec(spec ?? throw Refused($"{Capital(where)} is null."), where));
         }
-        return new GridFilter(columns) { Search = ReadSearch(filter.Search, known) };
+        return new GridFilter(columns)
+        {
+            Search = ReadSearch(filter.Search, known),
+            Where = filter.Where is { } group ? ReadGroup(group.Combinator, group.Conditions, known, "", 1) : null,
+        };
+    }
+
+    private static FilterGroup ReadGroup(string combinator, List<ConditionDocument?> conditions, HashSet<string>? known, string place, int depth)
+    {
+        var at = GroupAt(place);
+        if (depth > FilterGroup.MaxDepth)
+            throw Refused($"{Capital(at)} stands more than {FilterGroup.MaxDepth} deep (ADR-0855).");
+        var joined = ParseCombinator(combinator, at);
+        if (conditions.Count == 0)
+            throw Refused($"{Capital(at)} holds no condition (ADR-0855).");
+        var read = new FilterCondition[conditions.Count];
+        for (var i = 0; i < read.Length; i++)
+        {
+            var inner = PlaceIn(place, i);
+            read[i] = conditions[i] switch
+            {
+                null => throw Refused($"Condition {inner} is null."),
+                { Combinator: { } nested, Conditions: { } held, Column: null, Spec: null } => ReadGroup(nested, held, known, inner, depth + 1),
+                { Combinator: null, Conditions: null, Column: { } column, Spec: { } spec }
+                    => new ColumnCondition(Known(column, known, $"Condition {inner}"), ReadSpec(spec, ConditionAt(inner, column))),
+                _ => throw Refused($"Condition {inner} is either on a column, with 'column' and 'spec', or a group, with 'combinator' and 'conditions' (ADR-0855)."),
+            };
+        }
+        return new FilterGroup(joined, read);
+    }
+
+    private static FilterSpec ReadSpec(FilterSpecDocument spec, string where)
+    {
+        var clauses = new FilterClause[spec.Clauses.Count];
+        for (var i = 0; i < clauses.Length; i++)
+        {
+            var at = $"{where}, clause {i + 1}";
+            var clause = spec.Clauses[i] ?? throw Refused($"{Capital(at)} is null.");
+            clauses[i] = new FilterClause(
+                ParseOperator(clause.Operator, at),
+                clause.Value is null ? null : ReadOperand(clause.Value, at),
+                clause.Values is null
+                    ? null
+                    : [.. clause.Values.Select((value, j) => value is null ? null : ReadOperand(value, $"{at}, value {j + 1}"))]);
+        }
+        return new FilterSpec(clauses, ParseCombinator(spec.Combinator, where)) { Period = spec.Period is null ? null : ParsePeriod(spec.Period, where) };
     }
 
     private static GridSearch? ReadSearch(SearchDocument? search, HashSet<string>? known)

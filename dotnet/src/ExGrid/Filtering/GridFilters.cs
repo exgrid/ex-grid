@@ -23,17 +23,28 @@ internal static class GridFilters
 
         var columns = new Dictionary<string, FilterSpec>(filter.Columns.Count, StringComparer.Ordinal);
         foreach (var (name, spec) in filter.Columns)
-        {
-            var clauses = new FilterClause[spec.Clauses.Count];
-            for (var i = 0; i < clauses.Length; i++)
-            {
-                var clause = spec.Clauses[i];
-                clauses[i] = clause.Values is null ? clause : clause with { Values = clause.Values.ToArray() };
-            }
-            columns[name] = new FilterSpec(clauses, spec.Combinator) { Period = spec.Period };
-        }
+            columns[name] = Copy(spec);
 
-        return filter with { Columns = columns, Search = filter.Search is { } search ? search with { Columns = [.. search.Columns] } : null };
+        return filter with
+        {
+            Columns = columns,
+            Search = filter.Search is { } search ? search with { Columns = [.. search.Columns] } : null,
+            Where = filter.Where is { Conditions: not null } where ? where.Copied(Copy) : filter.Where,
+        };
+    }
+
+    private static FilterSpec Copy(FilterSpec spec)
+    {
+        // Clauses that are missing are kept so, for the engine to refuse.
+        if (spec.Clauses is null)
+            return spec;
+        var clauses = new FilterClause[spec.Clauses.Count];
+        for (var i = 0; i < clauses.Length; i++)
+        {
+            var clause = spec.Clauses[i];
+            clauses[i] = clause.Values is null ? clause : clause with { Values = clause.Values.ToArray() };
+        }
+        return new FilterSpec(clauses, spec.Combinator) { Period = spec.Period };
     }
 
     /// <summary>The Filter with one column's own spec removed — Excel's rule for the
@@ -47,7 +58,7 @@ internal static class GridFilters
 
         var remaining = filter.Columns.Where(pair => pair.Key != column)
             .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
-        return remaining.Count > 0 || filter.Opaque is not null || filter.Search is not null
+        return remaining.Count > 0 || filter.Opaque is not null || filter.Search is not null || filter.Where is not null
             ? filter with { Columns = remaining }
             : null;
     }
@@ -58,29 +69,35 @@ internal static class GridFilters
             return true;
         if (a is null || b is null)
             return false;
-        if (!Equals(a.Opaque, b.Opaque) || !Equals(a.Search, b.Search) || a.Columns.Count != b.Columns.Count)
+        if (!Equals(a.Opaque, b.Opaque) || !Equals(a.Search, b.Search) || !FilterGroup.Same(a.Where, b.Where, Equal) || a.Columns.Count != b.Columns.Count)
             return false;
         foreach (var (name, spec) in a.Columns)
         {
-            if (!b.Columns.TryGetValue(name, out var other))
+            if (!b.Columns.TryGetValue(name, out var other) || !Equal(spec, other))
                 return false;
-            // Clauses written as null, as a Query that came through JSON writes them, are never the
-            // Filter in force: a change, which the engine then refuses and says why.
-            if (spec.Clauses is null || other.Clauses is null)
+        }
+
+        return true;
+    }
+
+    private static bool Equal(FilterSpec spec, FilterSpec other)
+    {
+        // Clauses written as null, as a Query that came through JSON writes them, are never the
+        // Filter in force: a change, which the engine then refuses and says why.
+        if (spec.Clauses is null || other.Clauses is null)
+            return false;
+        if (spec.Combinator != other.Combinator || spec.Period != other.Period || spec.Clauses.Count != other.Clauses.Count)
+            return false;
+        for (var i = 0; i < spec.Clauses.Count; i++)
+        {
+            var x = spec.Clauses[i];
+            var y = other.Clauses[i];
+            if (x.Operator != y.Operator || !Equals(x.Value, y.Value))
                 return false;
-            if (spec.Combinator != other.Combinator || spec.Period != other.Period || spec.Clauses.Count != other.Clauses.Count)
+            if ((x.Values is null) != (y.Values is null))
                 return false;
-            for (var i = 0; i < spec.Clauses.Count; i++)
-            {
-                var x = spec.Clauses[i];
-                var y = other.Clauses[i];
-                if (x.Operator != y.Operator || !Equals(x.Value, y.Value))
-                    return false;
-                if ((x.Values is null) != (y.Values is null))
-                    return false;
-                if (x.Values is not null && !x.Values.SequenceEqual(y.Values!))
-                    return false;
-            }
+            if (x.Values is not null && !x.Values.SequenceEqual(y.Values!))
+                return false;
         }
 
         return true;

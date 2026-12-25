@@ -1,0 +1,527 @@
+{
+  "about": "Conditions across columns (ADR-0855), as a View State's JSON carries them: in version 2, a group whose conditions are each on a column or a group.",
+  "kind": "viewStateJson",
+  "columns": [
+    "Desk",
+    "Amount"
+  ],
+  "cases": [
+    {
+      "name": "ADR-0855: conditions across columns are written as version 2, a group within a group",
+      "write": {
+        "columns": [],
+        "sorts": [],
+        "filter": {
+          "columns": {},
+          "where": {
+            "combinator": "And",
+            "conditions": [
+              {
+                "column": "Desk",
+                "spec": {
+                  "combinator": "And",
+                  "clauses": [
+                    {
+                      "operator": "Equals",
+                      "value": {
+                        "type": "String",
+                        "value": "FX"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "combinator": "Or",
+                "conditions": [
+                  {
+                    "column": "Amount",
+                    "spec": {
+                      "combinator": "And",
+                      "clauses": [
+                        {
+                          "operator": "GreaterThan",
+                          "value": {
+                            "type": "Decimal",
+                            "value": "500"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "column": "Desk",
+                    "spec": {
+                      "combinator": "And",
+                      "clauses": [
+                        {
+                          "operator": "Equals",
+                          "value": {
+                            "type": "String",
+                            "value": "FX"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "writes": "{\"version\":2,\"columns\":[],\"sorts\":[],\"filter\":{\"columns\":{},\"where\":{\"combinator\":\"And\",\"conditions\":[{\"column\":\"Desk\",\"spec\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"Equals\",\"value\":{\"type\":\"String\",\"value\":\"FX\"}}]}},{\"combinator\":\"Or\",\"conditions\":[{\"column\":\"Amount\",\"spec\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"GreaterThan\",\"value\":{\"type\":\"Decimal\",\"value\":\"500\"}}]}},{\"column\":\"Desk\",\"spec\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"Equals\",\"value\":{\"type\":\"String\",\"value\":\"FX\"}}]}}]}]}}}"
+    },
+    {
+      "name": "ADR-0855: conditions across columns are read back as they were written",
+      "read": "{\"version\":2,\"columns\":[],\"sorts\":[],\"filter\":{\"columns\":{},\"where\":{\"combinator\":\"And\",\"conditions\":[{\"column\":\"Desk\",\"spec\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"Equals\",\"value\":{\"type\":\"String\",\"value\":\"FX\"}}]}},{\"combinator\":\"Or\",\"conditions\":[{\"column\":\"Amount\",\"spec\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"GreaterThan\",\"value\":{\"type\":\"Decimal\",\"value\":\"500\"}}]}},{\"column\":\"Desk\",\"spec\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"Equals\",\"value\":{\"type\":\"String\",\"value\":\"FX\"}}]}}]}]}}}",
+      "writes": "{\"version\":2,\"columns\":[],\"sorts\":[],\"filter\":{\"columns\":{},\"where\":{\"combinator\":\"And\",\"conditions\":[{\"column\":\"Desk\",\"spec\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"Equals\",\"value\":{\"type\":\"String\",\"value\":\"FX\"}}]}},{\"combinator\":\"Or\",\"conditions\":[{\"column\":\"Amount\",\"spec\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"GreaterThan\",\"value\":{\"type\":\"Decimal\",\"value\":\"500\"}}]}},{\"column\":\"Desk\",\"spec\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"Equals\",\"value\":{\"type\":\"String\",\"value\":\"FX\"}}]}}]}]}}}"
+    },
+    {
+      "name": "ADR-0855: conditions across columns in a document of version 1 are refused",
+      "read": "{\"version\":1,\"columns\":[],\"sorts\":[],\"filter\":{\"columns\":{},\"where\":{\"combinator\":\"And\",\"conditions\":[{\"column\":\"Desk\",\"spec\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"Equals\",\"value\":{\"type\":\"String\",\"value\":\"FX\"}}]}},{\"combinator\":\"Or\",\"conditions\":[{\"column\":\"Amount\",\"spec\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"GreaterThan\",\"value\":{\"type\":\"Decimal\",\"value\":\"500\"}}]}},{\"column\":\"Desk\",\"spec\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"Equals\",\"value\":{\"type\":\"String\",\"value\":\"FX\"}}]}}]}]}}}",
+      "refused": {
+        "path": "$.filter",
+        "saying": "it has no member 'where' in version 1"
+      }
+    },
+    {
+      "name": "ADR-0855: a condition that is neither on a column nor a group is refused, by its place",
+      "read": "{\"version\":2,\"columns\":[],\"sorts\":[],\"filter\":{\"columns\":{},\"where\":{\"combinator\":\"And\",\"conditions\":[{\"column\":\"Desk\",\"spec\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"Equals\",\"value\":{\"type\":\"String\",\"value\":\"FX\"}}]}},{\"combinator\":\"Or\",\"conditions\":[{\"column\":\"Amount\",\"spec\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"GreaterThan\",\"value\":{\"type\":\"Decimal\",\"value\":\"500\"}}]}},{\"column\":\"Desk\"}]}]}}}",
+      "refused": {
+        "path": null,
+        "saying": "Condition 2.2 is either on a column"
+      }
+    },
+    {
+      "name": "ADR-0855: a condition that is both on a column and a group is refused",
+      "read": "{\"version\":2,\"columns\":[],\"sorts\":[],\"filter\":{\"columns\":{},\"where\":{\"combinator\":\"And\",\"conditions\":[{\"column\":\"Desk\",\"spec\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"Equals\",\"value\":{\"type\":\"String\",\"value\":\"FX\"}}]},\"combinator\":\"Or\",\"conditions\":[{\"column\":\"Amount\",\"spec\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"GreaterThan\",\"value\":{\"type\":\"Decimal\",\"value\":\"500\"}}]}}]}]}}}",
+      "refused": {
+        "path": null,
+        "saying": "Condition 1 is either on a column"
+      }
+    },
+    {
+      "name": "ADR-0855: a group of no condition is refused",
+      "read": "{\"version\":2,\"columns\":[],\"sorts\":[],\"filter\":{\"columns\":{},\"where\":{\"combinator\":\"And\",\"conditions\":[{\"column\":\"Desk\",\"spec\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"Equals\",\"value\":{\"type\":\"String\",\"value\":\"FX\"}}]}},{\"combinator\":\"Or\",\"conditions\":[]}]}}}",
+      "refused": {
+        "path": null,
+        "saying": "The group of conditions 2 holds no condition"
+      }
+    },
+    {
+      "name": "ADR-0855: a condition on a column the grid does not have is refused",
+      "read": "{\"version\":2,\"columns\":[],\"sorts\":[],\"filter\":{\"columns\":{},\"where\":{\"combinator\":\"And\",\"conditions\":[{\"column\":\"Region\",\"spec\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"Equals\",\"value\":{\"type\":\"String\",\"value\":\"FX\"}}]}}]}}}",
+      "refused": {
+        "path": null,
+        "saying": "Condition 1 names column 'Region', which the grid does not have"
+      }
+    },
+    {
+      "name": "ADR-0855: groups more than eight deep are refused",
+      "read": "{\"version\":2,\"columns\":[],\"sorts\":[],\"filter\":{\"columns\":{},\"where\":{\"combinator\":\"And\",\"conditions\":[{\"combinator\":\"And\",\"conditions\":[{\"combinator\":\"And\",\"conditions\":[{\"combinator\":\"And\",\"conditions\":[{\"combinator\":\"And\",\"conditions\":[{\"combinator\":\"And\",\"conditions\":[{\"combinator\":\"And\",\"conditions\":[{\"combinator\":\"And\",\"conditions\":[{\"combinator\":\"And\",\"conditions\":[{\"column\":\"Desk\",\"spec\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"Equals\",\"value\":{\"type\":\"String\",\"value\":\"FX\"}}]}}]}]}]}]}]}]}]}]}]}}}",
+      "refused": {
+        "path": null,
+        "saying": "more than 8 deep"
+      }
+    },
+    {
+      "name": "ADR-0855: a member a condition does not have is refused where it stands",
+      "read": "{\"version\":2,\"columns\":[],\"sorts\":[],\"filter\":{\"columns\":{},\"where\":{\"combinator\":\"And\",\"conditions\":[{\"column\":\"Desk\",\"spec\":{\"combinator\":\"And\",\"clauses\":[{\"operator\":\"Equals\",\"value\":{\"type\":\"String\",\"value\":\"FX\"}}]},\"not\":true}]}}}",
+      "refused": {
+        "path": "$.filter.where.conditions[0]",
+        "saying": "it has no member 'not' in version 2"
+      }
+    },
+    {
+      "name": "ADR-0855: the same conditions in the same order are the same view",
+      "equal": [
+        {
+          "columns": [],
+          "sorts": [],
+          "filter": {
+            "columns": {},
+            "where": {
+              "combinator": "And",
+              "conditions": [
+                {
+                  "column": "Desk",
+                  "spec": {
+                    "combinator": "And",
+                    "clauses": [
+                      {
+                        "operator": "Equals",
+                        "value": {
+                          "type": "String",
+                          "value": "FX"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "combinator": "Or",
+                  "conditions": [
+                    {
+                      "column": "Amount",
+                      "spec": {
+                        "combinator": "And",
+                        "clauses": [
+                          {
+                            "operator": "GreaterThan",
+                            "value": {
+                              "type": "Decimal",
+                              "value": "500"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "column": "Desk",
+                      "spec": {
+                        "combinator": "And",
+                        "clauses": [
+                          {
+                            "operator": "Equals",
+                            "value": {
+                              "type": "String",
+                              "value": "FX"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "columns": [],
+          "sorts": [],
+          "filter": {
+            "columns": {},
+            "where": {
+              "combinator": "And",
+              "conditions": [
+                {
+                  "column": "Desk",
+                  "spec": {
+                    "combinator": "And",
+                    "clauses": [
+                      {
+                        "operator": "Equals",
+                        "value": {
+                          "type": "String",
+                          "value": "FX"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "combinator": "Or",
+                  "conditions": [
+                    {
+                      "column": "Amount",
+                      "spec": {
+                        "combinator": "And",
+                        "clauses": [
+                          {
+                            "operator": "GreaterThan",
+                            "value": {
+                              "type": "Decimal",
+                              "value": "500"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "column": "Desk",
+                      "spec": {
+                        "combinator": "And",
+                        "clauses": [
+                          {
+                            "operator": "Equals",
+                            "value": {
+                              "type": "String",
+                              "value": "FX"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "is": true
+    },
+    {
+      "name": "ADR-0855: a group joined by Or is not one joined by And",
+      "equal": [
+        {
+          "columns": [],
+          "sorts": [],
+          "filter": {
+            "columns": {},
+            "where": {
+              "combinator": "And",
+              "conditions": [
+                {
+                  "column": "Desk",
+                  "spec": {
+                    "combinator": "And",
+                    "clauses": [
+                      {
+                        "operator": "Equals",
+                        "value": {
+                          "type": "String",
+                          "value": "FX"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "combinator": "Or",
+                  "conditions": [
+                    {
+                      "column": "Amount",
+                      "spec": {
+                        "combinator": "And",
+                        "clauses": [
+                          {
+                            "operator": "GreaterThan",
+                            "value": {
+                              "type": "Decimal",
+                              "value": "500"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "column": "Desk",
+                      "spec": {
+                        "combinator": "And",
+                        "clauses": [
+                          {
+                            "operator": "Equals",
+                            "value": {
+                              "type": "String",
+                              "value": "FX"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "columns": [],
+          "sorts": [],
+          "filter": {
+            "columns": {},
+            "where": {
+              "combinator": "Or",
+              "conditions": [
+                {
+                  "column": "Desk",
+                  "spec": {
+                    "combinator": "And",
+                    "clauses": [
+                      {
+                        "operator": "Equals",
+                        "value": {
+                          "type": "String",
+                          "value": "FX"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "combinator": "Or",
+                  "conditions": [
+                    {
+                      "column": "Amount",
+                      "spec": {
+                        "combinator": "And",
+                        "clauses": [
+                          {
+                            "operator": "GreaterThan",
+                            "value": {
+                              "type": "Decimal",
+                              "value": "500"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "column": "Desk",
+                      "spec": {
+                        "combinator": "And",
+                        "clauses": [
+                          {
+                            "operator": "Equals",
+                            "value": {
+                              "type": "String",
+                              "value": "FX"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "is": false
+    },
+    {
+      "name": "ADR-0855: conditions in another order are another view",
+      "equal": [
+        {
+          "columns": [],
+          "sorts": [],
+          "filter": {
+            "columns": {},
+            "where": {
+              "combinator": "And",
+              "conditions": [
+                {
+                  "column": "Desk",
+                  "spec": {
+                    "combinator": "And",
+                    "clauses": [
+                      {
+                        "operator": "Equals",
+                        "value": {
+                          "type": "String",
+                          "value": "FX"
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "combinator": "Or",
+                  "conditions": [
+                    {
+                      "column": "Amount",
+                      "spec": {
+                        "combinator": "And",
+                        "clauses": [
+                          {
+                            "operator": "GreaterThan",
+                            "value": {
+                              "type": "Decimal",
+                              "value": "500"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "column": "Desk",
+                      "spec": {
+                        "combinator": "And",
+                        "clauses": [
+                          {
+                            "operator": "Equals",
+                            "value": {
+                              "type": "String",
+                              "value": "FX"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "columns": [],
+          "sorts": [],
+          "filter": {
+            "columns": {},
+            "where": {
+              "combinator": "And",
+              "conditions": [
+                {
+                  "combinator": "Or",
+                  "conditions": [
+                    {
+                      "column": "Amount",
+                      "spec": {
+                        "combinator": "And",
+                        "clauses": [
+                          {
+                            "operator": "GreaterThan",
+                            "value": {
+                              "type": "Decimal",
+                              "value": "500"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "column": "Desk",
+                      "spec": {
+                        "combinator": "And",
+                        "clauses": [
+                          {
+                            "operator": "Equals",
+                            "value": {
+                              "type": "String",
+                              "value": "FX"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "column": "Desk",
+                  "spec": {
+                    "combinator": "And",
+                    "clauses": [
+                      {
+                        "operator": "Equals",
+                        "value": {
+                          "type": "String",
+                          "value": "FX"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "is": false
+    }
+  ]
+}

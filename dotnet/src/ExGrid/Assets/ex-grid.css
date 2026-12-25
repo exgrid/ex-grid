@@ -895,7 +895,7 @@
 }
 .ex-search-field::placeholder { color: inherit; opacity: 0.65; }
 .ex-search-box:focus-within { outline: var(--ex-editor-outline, 2px solid Highlight); outline-offset: -2px; }
-.ex-search-clear {
+.ex-cross {
     flex: 0 0 auto;
     align-self: stretch;
     position: relative;
@@ -908,9 +908,9 @@
     opacity: 0.7;
     cursor: pointer;
 }
-.ex-search-clear[hidden] { display: none; }
-.ex-search-clear:hover { opacity: 1; }
-.ex-search-clear::before, .ex-search-clear::after {
+.ex-cross[hidden] { display: none; }
+.ex-cross:hover { opacity: 1; }
+.ex-cross::before, .ex-cross::after {
     content: '';
     position: absolute;
     left: 50%;
@@ -919,7 +919,65 @@
     border-top: 0.12em solid;
     transform: translate(-50%, -50%) rotate(45deg);
 }
-.ex-search-clear::after { transform: translate(-50%, -50%) rotate(-45deg); }
+.ex-cross::after { transform: translate(-50%, -50%) rotate(-45deg); }
+/* The Filter Builder (ADR-0855). Its band looks as the Search Box's does, beside it or alone: the button, the conditions in
+   one line, and the cross that takes them away. */
+.ex-builder-band {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    box-sizing: border-box;
+    padding: 0 var(--ex-cell-padding-x, 8px);
+    background: var(--ex-search-box-background, var(--ex-header-background, Canvas));
+    background-image: linear-gradient(to top, var(--ex-header-rule-color, rgba(128, 128, 128, 0.45)) 0 var(--ex-rule-width, 1px), transparent var(--ex-rule-width, 1px));
+}
+.ex-search-box + .ex-builder-band { box-shadow: inset var(--ex-rule-width, 1px) 0 var(--ex-header-rule-color, rgba(128, 128, 128, 0.45)); }
+.ex-builder-open {
+    flex: 0 0 auto;
+    align-self: stretch;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    font: inherit;
+    line-height: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+.ex-builder-open:hover:not(:disabled) { text-decoration: underline; }
+.ex-builder-open:disabled { opacity: 0.5; cursor: default; }
+.ex-builder-open:focus-visible { outline: var(--ex-editor-outline, 2px solid Highlight); outline-offset: -2px; }
+.ex-builder-line { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+/* Its panel: a line for each condition, and a group's lines under its own first one, set in behind a rule. */
+.ex-builder { display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 4px; }
+.ex-builder-tree { overflow: auto; min-height: 48px; }
+.ex-builder-group { display: flex; flex-direction: column; gap: 6px; }
+.ex-builder-group .ex-builder-group { padding-left: 10px; border-left: 2px solid var(--ex-header-rule-color, rgba(128, 128, 128, 0.45)); }
+.ex-builder-head, .ex-builder-condition { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* The fields' and the buttons' edges are said here, because a page's reset (MudBlazor's is one) takes the browser's away and
+   leaves a field nobody can see. */
+.ex-builder select, .ex-builder input, .ex-builder button:not(.ex-cross) {
+    font: inherit;
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    padding: 2px 6px;
+    color: inherit;
+    background: var(--ex-filter-field-background, transparent);
+    border: 1px solid var(--ex-filter-field-border-color, var(--ex-header-rule-color, rgba(128, 128, 128, 0.45)));
+    border-radius: var(--ex-filter-field-radius, 3px);
+}
+.ex-builder select { padding: 2px; }
+.ex-builder option, .ex-builder optgroup { color: CanvasText; background: Canvas; }
+.ex-builder :is(select, input, button):focus-visible { outline: var(--ex-editor-outline, 2px solid Highlight); outline-offset: -1px; }
+.ex-builder [aria-invalid] { border-color: var(--ex-state-error-color, #b3261e); }
+.ex-builder .ex-builder-combinator { font-weight: 600; }
+.ex-builder .ex-builder-value { flex: 1 1 8em; }
+.ex-builder-kept { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ex-builder .ex-cross { margin-left: auto; padding: 0; height: 1.6em; align-self: auto; }
+.ex-builder-message { flex: 1 0 100%; contain: inline-size; margin: 0; color: var(--ex-state-error-color, #b3261e); }
 /* The Filter Row (ADR-0853): under the header and held there with it, one field over each column. Its place and its height
    arrive inline; its cells are the header's cells' widths, and a Pinned Column's is held as its header is. */
 .ex-filter-row {

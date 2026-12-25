@@ -1,0 +1,879 @@
+{
+  "about": "Conditions across columns (ADR-0855): groups joined by And or Or, and groups within them.",
+  "kind": "query",
+  "columns": [
+    {
+      "name": "Desk",
+      "type": "text"
+    },
+    {
+      "name": "Side",
+      "type": "text"
+    },
+    {
+      "name": "Amount",
+      "type": "number"
+    },
+    {
+      "name": "Trader",
+      "type": "text"
+    }
+  ],
+  "cases": [
+    {
+      "name": "ADR-0855: conditions on two columns joined by Or keep a row either holds for",
+      "rows": [
+        [
+          "Rates",
+          "Buy",
+          100,
+          "Ito"
+        ],
+        [
+          "Rates",
+          "Sell",
+          900,
+          "Ito"
+        ],
+        [
+          "Credit",
+          "Buy",
+          900,
+          "Sato"
+        ],
+        [
+          "FX",
+          "Buy",
+          50,
+          null
+        ],
+        [
+          "Credit",
+          "Sell",
+          10,
+          "Ito"
+        ]
+      ],
+      "filter": {
+        "columns": {},
+        "where": {
+          "combinator": "or",
+          "conditions": [
+            {
+              "column": "Desk",
+              "spec": {
+                "clauses": [
+                  {
+                    "operator": "equals",
+                    "value": "FX"
+                  }
+                ]
+              }
+            },
+            {
+              "column": "Amount",
+              "spec": {
+                "clauses": [
+                  {
+                    "operator": "greaterThan",
+                    "value": 500
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "keeps": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "ADR-0855: A, and either B or C, is a group within a group",
+      "rows": [
+        [
+          "Rates",
+          "Buy",
+          100,
+          "Ito"
+        ],
+        [
+          "Rates",
+          "Sell",
+          900,
+          "Ito"
+        ],
+        [
+          "Credit",
+          "Buy",
+          900,
+          "Sato"
+        ],
+        [
+          "FX",
+          "Buy",
+          50,
+          null
+        ],
+        [
+          "Credit",
+          "Sell",
+          10,
+          "Ito"
+        ]
+      ],
+      "filter": {
+        "columns": {},
+        "where": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "column": "Side",
+              "spec": {
+                "clauses": [
+                  {
+                    "operator": "equals",
+                    "value": "Buy"
+                  }
+                ]
+              }
+            },
+            {
+              "combinator": "or",
+              "conditions": [
+                {
+                  "column": "Desk",
+                  "spec": {
+                    "clauses": [
+                      {
+                        "operator": "equals",
+                        "value": "Rates"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "column": "Amount",
+                  "spec": {
+                    "clauses": [
+                      {
+                        "operator": "greaterThan",
+                        "value": 500
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "keeps": [
+        0,
+        2
+      ]
+    },
+    {
+      "name": "ADR-0855: a condition's own clauses join by its own combinator",
+      "rows": [
+        [
+          "Rates",
+          "Buy",
+          100,
+          "Ito"
+        ],
+        [
+          "Rates",
+          "Sell",
+          900,
+          "Ito"
+        ],
+        [
+          "Credit",
+          "Buy",
+          900,
+          "Sato"
+        ],
+        [
+          "FX",
+          "Buy",
+          50,
+          null
+        ],
+        [
+          "Credit",
+          "Sell",
+          10,
+          "Ito"
+        ]
+      ],
+      "filter": {
+        "columns": {},
+        "where": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "column": "Desk",
+              "spec": {
+                "combinator": "or",
+                "clauses": [
+                  {
+                    "operator": "equals",
+                    "value": "FX"
+                  },
+                  {
+                    "operator": "startsWith",
+                    "value": "cr"
+                  }
+                ]
+              }
+            },
+            {
+              "column": "Side",
+              "spec": {
+                "clauses": [
+                  {
+                    "operator": "equals",
+                    "value": "Buy"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "keeps": [
+        2,
+        3
+      ]
+    },
+    {
+      "name": "ADR-0855: one column may stand in a group more than once",
+      "rows": [
+        [
+          "Rates",
+          "Buy",
+          100,
+          "Ito"
+        ],
+        [
+          "Rates",
+          "Sell",
+          900,
+          "Ito"
+        ],
+        [
+          "Credit",
+          "Buy",
+          900,
+          "Sato"
+        ],
+        [
+          "FX",
+          "Buy",
+          50,
+          null
+        ],
+        [
+          "Credit",
+          "Sell",
+          10,
+          "Ito"
+        ]
+      ],
+      "filter": {
+        "columns": {},
+        "where": {
+          "combinator": "or",
+          "conditions": [
+            {
+              "column": "Amount",
+              "spec": {
+                "clauses": [
+                  {
+                    "operator": "lessThan",
+                    "value": 50
+                  }
+                ]
+              }
+            },
+            {
+              "column": "Amount",
+              "spec": {
+                "clauses": [
+                  {
+                    "operator": "greaterThan",
+                    "value": 500
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "keeps": [
+        1,
+        2,
+        4
+      ]
+    },
+    {
+      "name": "ADR-0855: the conditions join the columns' own and the Search by And",
+      "rows": [
+        [
+          "Rates",
+          "Buy",
+          100,
+          "Ito"
+        ],
+        [
+          "Rates",
+          "Sell",
+          900,
+          "Ito"
+        ],
+        [
+          "Credit",
+          "Buy",
+          900,
+          "Sato"
+        ],
+        [
+          "FX",
+          "Buy",
+          50,
+          null
+        ],
+        [
+          "Credit",
+          "Sell",
+          10,
+          "Ito"
+        ]
+      ],
+      "filter": {
+        "columns": {
+          "Side": {
+            "clauses": [
+              {
+                "operator": "equals",
+                "value": "Sell"
+              }
+            ]
+          }
+        },
+        "where": {
+          "combinator": "or",
+          "conditions": [
+            {
+              "column": "Desk",
+              "spec": {
+                "clauses": [
+                  {
+                    "operator": "equals",
+                    "value": "Rates"
+                  }
+                ]
+              }
+            },
+            {
+              "column": "Desk",
+              "spec": {
+                "clauses": [
+                  {
+                    "operator": "equals",
+                    "value": "Credit"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "search": {
+          "text": "ito",
+          "columns": [
+            "Trader"
+          ]
+        }
+      },
+      "keeps": [
+        1,
+        4
+      ]
+    },
+    {
+      "name": "ADR-0855: a Blank matches in a group as it does in a column's own condition",
+      "rows": [
+        [
+          "Rates",
+          "Buy",
+          100,
+          "Ito"
+        ],
+        [
+          "Rates",
+          "Sell",
+          900,
+          "Ito"
+        ],
+        [
+          "Credit",
+          "Buy",
+          900,
+          "Sato"
+        ],
+        [
+          "FX",
+          "Buy",
+          50,
+          null
+        ],
+        [
+          "Credit",
+          "Sell",
+          10,
+          "Ito"
+        ]
+      ],
+      "filter": {
+        "columns": {},
+        "where": {
+          "combinator": "or",
+          "conditions": [
+            {
+              "column": "Trader",
+              "spec": {
+                "clauses": [
+                  {
+                    "operator": "isBlank"
+                  }
+                ]
+              }
+            },
+            {
+              "column": "Trader",
+              "spec": {
+                "clauses": [
+                  {
+                    "operator": "notEquals",
+                    "value": "Ito"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "keeps": [
+        2,
+        3
+      ]
+    },
+    {
+      "name": "ADR-0855: a group holding no condition is refused",
+      "rows": [
+        [
+          "Rates",
+          "Buy",
+          100,
+          "Ito"
+        ],
+        [
+          "Rates",
+          "Sell",
+          900,
+          "Ito"
+        ],
+        [
+          "Credit",
+          "Buy",
+          900,
+          "Sato"
+        ],
+        [
+          "FX",
+          "Buy",
+          50,
+          null
+        ],
+        [
+          "Credit",
+          "Sell",
+          10,
+          "Ito"
+        ]
+      ],
+      "filter": {
+        "columns": {},
+        "where": {
+          "combinator": "and",
+          "conditions": []
+        }
+      },
+      "throws": "invalidOperation",
+      "saying": "holds no condition"
+    },
+    {
+      "name": "ADR-0855: a group within a group holding no condition is refused",
+      "rows": [
+        [
+          "Rates",
+          "Buy",
+          100,
+          "Ito"
+        ],
+        [
+          "Rates",
+          "Sell",
+          900,
+          "Ito"
+        ],
+        [
+          "Credit",
+          "Buy",
+          900,
+          "Sato"
+        ],
+        [
+          "FX",
+          "Buy",
+          50,
+          null
+        ],
+        [
+          "Credit",
+          "Sell",
+          10,
+          "Ito"
+        ]
+      ],
+      "filter": {
+        "columns": {},
+        "where": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "column": "Desk",
+              "spec": {
+                "clauses": [
+                  {
+                    "operator": "equals",
+                    "value": "FX"
+                  }
+                ]
+              }
+            },
+            {
+              "combinator": "or",
+              "conditions": []
+            }
+          ]
+        }
+      },
+      "throws": "invalidOperation",
+      "saying": "holds no condition"
+    },
+    {
+      "name": "ADR-0855: a condition on a column the source does not have is refused by name",
+      "rows": [
+        [
+          "Rates",
+          "Buy",
+          100,
+          "Ito"
+        ],
+        [
+          "Rates",
+          "Sell",
+          900,
+          "Ito"
+        ],
+        [
+          "Credit",
+          "Buy",
+          900,
+          "Sato"
+        ],
+        [
+          "FX",
+          "Buy",
+          50,
+          null
+        ],
+        [
+          "Credit",
+          "Sell",
+          10,
+          "Ito"
+        ]
+      ],
+      "filter": {
+        "columns": {},
+        "where": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "column": "Region",
+              "spec": {
+                "clauses": [
+                  {
+                    "operator": "equals",
+                    "value": "EU"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "throws": "invalidOperation",
+      "saying": "'Region'"
+    },
+    {
+      "name": "ADR-0855: an operator the column does not offer is refused in a group",
+      "rows": [
+        [
+          "Rates",
+          "Buy",
+          100,
+          "Ito"
+        ],
+        [
+          "Rates",
+          "Sell",
+          900,
+          "Ito"
+        ],
+        [
+          "Credit",
+          "Buy",
+          900,
+          "Sato"
+        ],
+        [
+          "FX",
+          "Buy",
+          50,
+          null
+        ],
+        [
+          "Credit",
+          "Sell",
+          10,
+          "Ito"
+        ]
+      ],
+      "filter": {
+        "columns": {},
+        "where": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "column": "Amount",
+              "spec": {
+                "clauses": [
+                  {
+                    "operator": "contains",
+                    "value": "1"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "throws": "invalidOperation",
+      "saying": "is not allowed on column 'Amount'"
+    },
+    {
+      "name": "ADR-0855: groups stand eight deep",
+      "rows": [
+        [
+          "Rates",
+          "Buy",
+          100,
+          "Ito"
+        ],
+        [
+          "Rates",
+          "Sell",
+          900,
+          "Ito"
+        ],
+        [
+          "Credit",
+          "Buy",
+          900,
+          "Sato"
+        ],
+        [
+          "FX",
+          "Buy",
+          50,
+          null
+        ],
+        [
+          "Credit",
+          "Sell",
+          10,
+          "Ito"
+        ]
+      ],
+      "filter": {
+        "columns": {},
+        "where": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "combinator": "and",
+              "conditions": [
+                {
+                  "combinator": "and",
+                  "conditions": [
+                    {
+                      "combinator": "and",
+                      "conditions": [
+                        {
+                          "combinator": "and",
+                          "conditions": [
+                            {
+                              "combinator": "and",
+                              "conditions": [
+                                {
+                                  "combinator": "and",
+                                  "conditions": [
+                                    {
+                                      "combinator": "and",
+                                      "conditions": [
+                                        {
+                                          "column": "Desk",
+                                          "spec": {
+                                            "clauses": [
+                                              {
+                                                "operator": "equals",
+                                                "value": "FX"
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "keeps": [
+        3
+      ]
+    },
+    {
+      "name": "ADR-0855: groups more than eight deep are refused",
+      "rows": [
+        [
+          "Rates",
+          "Buy",
+          100,
+          "Ito"
+        ],
+        [
+          "Rates",
+          "Sell",
+          900,
+          "Ito"
+        ],
+        [
+          "Credit",
+          "Buy",
+          900,
+          "Sato"
+        ],
+        [
+          "FX",
+          "Buy",
+          50,
+          null
+        ],
+        [
+          "Credit",
+          "Sell",
+          10,
+          "Ito"
+        ]
+      ],
+      "filter": {
+        "columns": {},
+        "where": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "combinator": "and",
+              "conditions": [
+                {
+                  "combinator": "and",
+                  "conditions": [
+                    {
+                      "combinator": "and",
+                      "conditions": [
+                        {
+                          "combinator": "and",
+                          "conditions": [
+                            {
+                              "combinator": "and",
+                              "conditions": [
+                                {
+                                  "combinator": "and",
+                                  "conditions": [
+                                    {
+                                      "combinator": "and",
+                                      "conditions": [
+                                        {
+                                          "combinator": "and",
+                                          "conditions": [
+                                            {
+                                              "column": "Desk",
+                                              "spec": {
+                                                "clauses": [
+                                                  {
+                                                    "operator": "equals",
+                                                    "value": "FX"
+                                                  }
+                                                ]
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "throws": "invalidOperation",
+      "saying": "more than 8 deep"
+    }
+  ]
+}

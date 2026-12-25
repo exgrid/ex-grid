@@ -62,6 +62,23 @@ internal sealed class FilterDocument
 {
     public required Dictionary<string, FilterSpecDocument> Columns { get; init; }
     public SearchDocument? Search { get; init; }
+    public GroupDocument? Where { get; init; }
+}
+
+/// <summary>A group of conditions across columns (ADR-0855).</summary>
+internal sealed class GroupDocument
+{
+    public required string Combinator { get; init; }
+    public required List<ConditionDocument?> Conditions { get; init; }
+}
+
+/// <summary>A condition of a group: a group's two members, or a column's two, which the reader holds together.</summary>
+internal sealed class ConditionDocument
+{
+    public string? Combinator { get; init; }
+    public List<ConditionDocument?>? Conditions { get; init; }
+    public string? Column { get; init; }
+    public FilterSpecDocument? Spec { get; init; }
 }
 
 /// <summary>What the rows are searched for, of version 2 (ADR-0852).</summary>

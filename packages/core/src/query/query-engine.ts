@@ -1,7 +1,8 @@
 import { defined, elementAt, unreachable } from '../must';
 import type { ColumnType, DateType, QueryColumn } from './columns';
 import { dateKey, type DateKey } from './dates';
-import { filterOperatorsFor, searchWords, type FilterClause, type FilterCombinator, type FilterOperator, type GridFilter, type GridSearch } from './filter';
+import { filterGroupDepth, type ColumnCondition, type FilterGroup } from './filter-group';
+import { filterOperatorsFor, searchWords, type FilterClause, type FilterCombinator, type FilterOperator, type FilterSpec, type GridFilter, type GridSearch } from './filter';
 import { textFor } from '../cells/display-text';
 import { compareNumbers, numberIdentity, numberKey, numberRefusal, type NumberKey } from './numbers';
 import type { SortDirection, SortSpec } from './sort';
@@ -48,6 +49,13 @@ interface PreparedSearch<Row> {
 interface PreparedFilter<Row> {
     readonly columns: readonly PreparedColumn<Row>[];
     readonly search: PreparedSearch<Row> | undefined;
+    readonly where: PreparedGroup<Row> | undefined;
+}
+
+/** A group of conditions checked once (ADR-0855). */
+interface PreparedGroup<Row> {
+    readonly combinator: FilterCombinator;
+    readonly conditions: readonly (PreparedColumn<Row> | PreparedGroup<Row>)[];
 }
 
 interface Level<Row> {
@@ -170,7 +178,36 @@ function resolve<Row>(columns: ReadonlyMap<string, QueryColumn<Row>>, name: stri
 // ---- Filter -------------------------------------------------------------------------------------
 
 function prepare<Row>(columns: ReadonlyMap<string, QueryColumn<Row>>, filter: GridFilter): PreparedFilter<Row> {
-    return { columns: prepareColumns(columns, filter), search: isBlank(filter.search) ? undefined : prepareSearch(columns, filter.search) };
+    return {
+        columns: prepareColumns(columns, filter), search: isBlank(filter.search) ? undefined : prepareSearch(columns, filter.search),
+        where: isBlank(filter.where) ? undefined : prepareGroup(columns, filter.where, 1),
+    };
+}
+
+// Checked as a Query that came through JSON may hold it, whatever its type says.
+function prepareGroup<Row>(columns: ReadonlyMap<string, QueryColumn<Row>>, group: FilterGroup, depth: number): PreparedGroup<Row> {
+    if (depth > filterGroupDepth) throw new Error(`The Filter's groups stand more than ${filterGroupDepth} deep (ADR-0855).`);
+    const { combinator, conditions }: { readonly combinator: FilterCombinator; readonly conditions: unknown } = group;
+    if (!combinators.includes(combinator)) throw new Error(`A group of conditions has an unknown combinator (${JSON.stringify(combinator)}).`);
+    if (!Array.isArray(conditions) || conditions.length === 0) {
+        throw new Error('A group of conditions holds no condition. Leave the group out of the Filter instead (ADR-0855).');
+    }
+    return {
+        combinator,
+        conditions: conditions.map((condition: unknown) => {
+            if (isGroup(condition)) return prepareGroup(columns, condition, depth + 1);
+            if (!isOnColumn(condition)) throw new Error('A condition is on a column, with its spec, or is a group of conditions (ADR-0855).');
+            return prepareColumn(columns, condition.column, condition.spec);
+        }),
+    };
+}
+
+function isGroup(condition: unknown): condition is FilterGroup {
+    return typeof condition === 'object' && condition !== null && !isBlank(Reflect.get(condition, 'conditions'));
+}
+
+function isOnColumn(condition: unknown): condition is ColumnCondition {
+    return typeof condition === 'object' && condition !== null && typeof Reflect.get(condition, 'column') === 'string' && !isBlank(Reflect.get(condition, 'spec'));
 }
 
 function prepareSearch<Row>(columns: ReadonlyMap<string, QueryColumn<Row>>, search: GridSearch): PreparedSearch<Row> {
@@ -198,20 +235,22 @@ function found<Row>(row: Row, { words, columns }: PreparedSearch<Row>): boolean 
 
 function prepareColumns<Row>(columns: ReadonlyMap<string, QueryColumn<Row>>, filter: GridFilter): PreparedColumn<Row>[] {
     // Columns combine with And (ADR-0009). The Opaque Filter is ignored (ADR-0023).
-    return Object.entries(filter.columns).map(([name, spec]) => {
-        const column = resolve(columns, name);
-        // A Query that came through JSON writes an absent member as null.
-        const { clauses: written } = spec;
-        if (isBlank(written) || written.length === 0) {
-            throw new Error(`The filter on column '${name}' has no clauses. Remove the column from the Filter instead.`);
-        }
-        const combinator = isBlank(spec.combinator) ? 'and' : spec.combinator;
-        if (!combinators.includes(combinator)) {
-            throw new Error(`The filter on column '${name}' has an unknown combinator (${JSON.stringify(combinator)}).`);
-        }
-        const clauses = written.map(clause => prepareClause(column, clause));
-        return { column, combinator, clauses };
-    });
+    return Object.entries(filter.columns).map(([name, spec]) => prepareColumn(columns, name, spec));
+}
+
+function prepareColumn<Row>(columns: ReadonlyMap<string, QueryColumn<Row>>, name: string, spec: FilterSpec): PreparedColumn<Row> {
+    const column = resolve(columns, name);
+    // A Query that came through JSON writes an absent member as null.
+    const { clauses: written } = spec;
+    if (isBlank(written) || written.length === 0) {
+        throw new Error(`The filter on column '${name}' has no clauses. Remove the column from the Filter instead.`);
+    }
+    const combinator = isBlank(spec.combinator) ? 'and' : spec.combinator;
+    if (!combinators.includes(combinator)) {
+        throw new Error(`The filter on column '${name}' has an unknown combinator (${JSON.stringify(combinator)}).`);
+    }
+    const clauses = written.map(clause => prepareClause(column, clause));
+    return { column, combinator, clauses };
 }
 
 function prepareClause<Row>(column: QueryColumn<Row>, clause: FilterClause): PreparedClause {
@@ -251,14 +290,22 @@ export function isBlank(value: unknown): value is null | undefined {
 }
 
 function matches<Row>(row: Row, prepared: PreparedFilter<Row>): boolean {
-    return prepared.columns.every(({ column, combinator, clauses }) => {
-        // Held to the declared type as it is read, not inside whichever operator compares, so the same data
-        // is accepted or refused whatever the operator (ADR-0023).
-        const cell = keyOf(column, column.value(row), 'cell');
-        return combinator === 'and'
-            ? clauses.every(clause => matchesClause(column.type, cell, clause))
-            : clauses.some(clause => matchesClause(column.type, cell, clause));
-    }) && (prepared.search === undefined || found(row, prepared.search));
+    return prepared.columns.every(column => holds(row, column)) && (prepared.where === undefined || groupHolds(row, prepared.where))
+        && (prepared.search === undefined || found(row, prepared.search));
+}
+
+function groupHolds<Row>(row: Row, { combinator, conditions }: PreparedGroup<Row>): boolean {
+    const one = (condition: PreparedColumn<Row> | PreparedGroup<Row>): boolean => ('conditions' in condition ? groupHolds(row, condition) : holds(row, condition));
+    return combinator === 'and' ? conditions.every(one) : conditions.some(one);
+}
+
+function holds<Row>(row: Row, { column, combinator, clauses }: PreparedColumn<Row>): boolean {
+    // Held to the declared type as it is read, not inside whichever operator compares, so the same data
+    // is accepted or refused whatever the operator (ADR-0023).
+    const cell = keyOf(column, column.value(row), 'cell');
+    return combinator === 'and'
+        ? clauses.every(clause => matchesClause(column.type, cell, clause))
+        : clauses.some(clause => matchesClause(column.type, cell, clause));
 }
 
 function matchesClause(type: ColumnType, cell: Key, clause: PreparedClause): boolean {

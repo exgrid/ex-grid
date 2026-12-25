@@ -2,6 +2,7 @@
 // takes them.
 import { Temporal } from 'temporal-polyfill';
 import type { GridFilter } from '../src/query/filter';
+import { mapFilterSpecs } from '../src/query/filter-group';
 
 /** A value as a case writes it: JSON's own, `{"bigint": text}` a bigint, `{"double": text}` a number JSON
  * cannot hold, `{"dateTime": text}`, `{"dateOnly": text}` and `{"dateTimeOffset": text}` the Temporal value
@@ -37,15 +38,14 @@ function isWritten<T>(list: readonly T[] | null | undefined): list is readonly T
 
 /** The Filter as the Script Core takes it, its operands read as values. */
 export function filterOf(filter: GridFilter): GridFilter {
-    const columns = Object.fromEntries(Object.entries(filter.columns).map(([name, spec]) => [name, {
+    return mapFilterSpecs(filter, (_, spec) => ({
         ...spec,
         clauses: isWritten(spec.clauses) ? spec.clauses.map(clause => ({
             ...clause,
             ...('value' in clause ? { value: value(clause.value) } : {}),
             ...(isWritten(clause.values) ? { values: clause.values.map(value) } : {}),
         })) : spec.clauses,
-    }]));
-    return { ...filter, columns };
+    }));
 }
 
 /** A format as a case names it (tests/cases/README.md): `whole` shows a number rounded to a whole one, as

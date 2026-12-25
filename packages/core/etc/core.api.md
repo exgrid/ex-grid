@@ -269,6 +269,12 @@ export interface ChoiceEditor<Row> {
 }
 
 // @public
+export interface ColumnCondition {
+    readonly column: string;
+    readonly spec: FilterSpec;
+}
+
+// @public
 export type ColumnEditor<Row> = ChoiceEditor<Row> | NumberEditor | DateEditor | CheckboxEditor;
 
 // @public
@@ -664,6 +670,26 @@ export interface FetchingSourceState<Row> extends GridSourceState<Row> {
 }
 
 // @public
+export const filterBuilderLabelIds: Readonly<{
+    readonly open: 'filter-builder-open';
+    readonly title: 'filter-builder-title';
+    readonly clear: 'filter-builder-clear';
+    readonly all: 'filter-builder-all';
+    readonly any: 'filter-builder-any';
+    readonly combinator: 'filter-builder-combinator';
+    readonly addCondition: 'filter-builder-add-condition';
+    readonly addGroup: 'filter-builder-add-group';
+    readonly removeCondition: 'filter-builder-remove-condition';
+    readonly removeGroup: 'filter-builder-remove-group';
+    readonly column: 'filter-builder-column';
+    readonly operator: 'filter-builder-operator';
+    readonly value: 'filter-builder-value';
+    readonly valueMissing: 'filter-builder-value-missing';
+    readonly and: 'filter-builder-and';
+    readonly or: 'filter-builder-or';
+}>;
+
+// @public
 export interface FilterClause {
     readonly operator: FilterOperator;
     readonly value?: unknown;
@@ -674,7 +700,19 @@ export interface FilterClause {
 export type FilterCombinator = 'and' | 'or';
 
 // @public
+export type FilterCondition = ColumnCondition | FilterGroup;
+
+// @public
 export type FilteredColumn = Pick<QueryColumn<never>, 'type' | 'dateType'>;
+
+// @public
+export interface FilterGroup {
+    readonly combinator: FilterCombinator;
+    readonly conditions: readonly FilterCondition[];
+}
+
+// @public
+export const filterGroupDepth = 8;
 
 // @public
 export type FilterOperator = 'equals' | 'notEquals' | 'greaterThan' | 'greaterThanOrEqual' | 'lessThan' | 'lessThanOrEqual' | 'contains' | 'doesNotContain' | 'startsWith' | 'endsWith' | 'in' | 'isBlank' | 'isNotBlank';
@@ -1275,6 +1313,7 @@ export interface GridFilter {
     readonly columns: Readonly<Record<string, FilterSpec>>;
     readonly opaque?: unknown;
     readonly search?: GridSearch;
+    readonly where?: FilterGroup;
 }
 
 // @public
@@ -1609,9 +1648,10 @@ export function gridNumberOf(value: SnapshotDecimal): number;
 
 // Warning: (ae-forgotten-export) The symbol "SearchBoxOptions" needs to be exported by the entry point index.d.ts
 // Warning: (ae-forgotten-export) The symbol "FilterRowOptions" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "FilterBuilderOptions" needs to be exported by the entry point index.d.ts
 //
 // @public
-export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptions<Row>, GroupPanelOptions, SearchBoxOptions, FilterRowOptions {
+export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptions<Row>, GroupPanelOptions, SearchBoxOptions, FilterRowOptions, FilterBuilderOptions {
     readonly ariaLabel?: string;
     readonly cellMessage?: (row: Row, column: GridColumn<Row>) => string | undefined | PromiseLike<string | undefined>;
     readonly cellMetrics?: CellTextMetrics;
@@ -2353,6 +2393,9 @@ export function instantOf(ticks: bigint, offsetMinutes: number): object;
 export const invariantMarker = "data-ex-grid=\"invariant\"";
 
 // @public
+export function isFilterGroup(condition: FilterCondition): condition is FilterGroup;
+
+// @public
 export interface IsoDay {
     readonly day: number;
     readonly month: number;
@@ -2364,6 +2407,9 @@ export const japaneseGridWords: (id: string) => string | undefined;
 
 // @public
 export function joinInputRoot(inputRoot: HTMLElement, surface: HTMLElement): () => void;
+
+// @public
+export function mapFilterSpecs(filter: GridFilter, map: (column: string, spec: FilterSpec) => FilterSpec): GridFilter;
 
 // @public
 export const markAttribute = "data-ex-mark";

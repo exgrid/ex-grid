@@ -235,6 +235,14 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
     [Parameter] public bool ShowFilterRow { get; set; }
 
     /// <summary>
+    /// Shows the Filter Builder (ADR-0855): a band above the header that says the conditions across columns, and whose
+    /// button opens a panel to put them together with And, Or and groups. The source is handed them as its
+    /// <see cref="GridFilter"/>'s <see cref="GridFilter.Where"/>. Its height is the header row's and comes off
+    /// <see cref="ViewportHeight"/>; beside the Search Box the two share one band. Off unless given.
+    /// </summary>
+    [Parameter] public bool ShowFilterBuilder { get; set; }
+
+    /// <summary>
     /// Hears Enter in the Name Box (ADR-0051): the text the user typed there. The Consumer resolves it to a position,
     /// the grid reads no address, and places the Selection and the Focus with <see cref="PlaceSelectionAsync(SelectionRange, CellPosition, int)"/>
     /// (ADR-0050, item 4). The keyboard is the grid's again as Enter is typed.
@@ -1307,6 +1315,7 @@ public sealed partial class ExGrid<TRow> : ComponentBase, IAsyncDisposable
         }
         json.WriteBoolean("showSearchBox", ShowSearchBox);
         json.WriteBoolean("showFilterRow", ShowFilterRow);
+        json.WriteBoolean("showFilterBuilder", ShowFilterBuilder);
         json.WriteBoolean("findsHeaders", FindsHeaders);
         WriteSurfaceOptions(json);
         if (CopyCellCap is { } copyCap)

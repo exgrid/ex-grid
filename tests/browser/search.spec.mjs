@@ -114,3 +114,39 @@ test('@blazor FL-34 / ADR-0854: a period chosen in MudBlazor\'s panel filters .N
     await menu.click();
     await expect(period).toHaveValue('nextYear');
 });
+
+async function buildByKeyboard(page) {
+    await page.goto('/search?conditions=1');
+    await expect(rows(page).first()).toBeVisible();
+    // The button is the box's next tab stop, and the panel is filled at machine speed without the mouse: FX, or over 1,199,000.
+    await box(page).click();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    const condition = page.locator('.ex-builder-condition');
+    await expect(condition).toHaveCount(1);
+    await page.locator('.ex-builder-combinator').selectOption('or');
+    await condition.nth(0).locator('.ex-builder-column').selectOption('Book');
+    await condition.nth(0).locator('.ex-builder-value').fill('FX');
+    await page.getByRole('button', { name: 'Add condition' }).press('Enter');
+    await condition.nth(1).locator('.ex-builder-column').selectOption('Notional');
+    await condition.nth(1).locator('.ex-builder-operator').selectOption('greaterThan');
+    await condition.nth(1).locator('.ex-builder-value').fill('1,199,000');
+    await page.keyboard.press('Enter');
+    await settled(grid(page));
+    await expect(page.locator('.ex-builder')).toHaveCount(0);
+    await expect(page.locator('.ex-builder-line')).toHaveText('Book FX or Notional >1199000');
+    // Every fourth of 1,200 trades is FX, and the last, an Equities one, is the only one over the figure.
+    await expect(page.locator('.ex-table')).toHaveAttribute('aria-rowcount', '303');
+    expect(await page.evaluate(() => document.activeElement.closest('.ex-scroller') !== null), 'the keyboard is the grid\'s again').toBe(true);
+}
+
+test('@behaviour FL-39 / ADR-0855: conditions on two columns are joined by Or, by keyboard', async ({ page }) => {
+    await buildByKeyboard(page);
+    const [search, band, header] = [await page.locator('.ex-search-box').boundingBox(), await page.locator('.ex-builder-band').boundingBox(), await page.locator('.ex-header').boundingBox()];
+    expect([band.y - search.y, band.x - (search.x + search.width)], 'FL-38: the two share one band, side by side').toEqual([0, 0]);
+    expect(Math.abs(header.y - (band.y + band.height)), 'and the header starts where it ends').toBeLessThan(1);
+});
+
+test('@blazor FL-39 / ADR-0855: the Filter Builder asks .NET\'s source the same', async ({ page }) => {
+    await buildByKeyboard(page);
+});

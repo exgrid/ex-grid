@@ -34,6 +34,8 @@ export interface SearchBoxPaint {
     readonly heightPx: number;
     /** The band's width in pixels, or `undefined` to stretch with the root. */
     readonly widthPx: number | undefined;
+    /** Whether the band's right half is another's, the Filter Builder's (ADR-0855). */
+    readonly shared: boolean;
     /** The text of the Search in force; empty for none. */
     readonly text: string;
     /** Whether any column can be searched. */
@@ -65,7 +67,7 @@ export class SearchBox {
         this.field = doc.createElement('input');
         for (const [name, value] of Object.entries({ type: 'text', class: 'ex-search-field', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'search' })) this.field.setAttribute(name, value);
         this.#clear = doc.createElement('button');
-        for (const [name, value] of Object.entries({ type: 'button', class: 'ex-search-clear', tabindex: '-1', 'data-ex-claims': 'click' })) this.#clear.setAttribute(name, value);
+        for (const [name, value] of Object.entries({ type: 'button', class: 'ex-cross ex-search-clear', tabindex: '-1', 'data-ex-claims': 'click' })) this.#clear.setAttribute(name, value);
         const glass = doc.createElement('span');
         glass.className = 'ex-search-glass';
         glass.setAttribute('aria-hidden', 'true');
@@ -109,7 +111,8 @@ export class SearchBox {
     }
 
     paint(paint: SearchBoxPaint): void {
-        writeStyle(this.band, `top: ${paint.topPx}px; height: ${paint.heightPx}px; ${paint.widthPx === undefined ? 'right: 0' : `width: ${paint.widthPx}px`}`);
+        const across = paint.widthPx === undefined ? paint.shared ? 'width: 50%' : 'right: 0' : `width: ${paint.shared ? paint.widthPx / 2 : paint.widthPx}px`;
+        writeStyle(this.band, `top: ${paint.topPx}px; height: ${paint.heightPx}px; ${across}`);
         if (this.field.getAttribute('aria-label') !== paint.label) {
             this.field.setAttribute('aria-label', paint.label);
             this.field.placeholder = paint.label;

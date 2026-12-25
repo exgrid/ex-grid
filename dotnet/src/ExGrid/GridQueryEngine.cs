@@ -190,15 +190,37 @@ public static class GridQueryEngine
     private sealed record PreparedColumn<TRow>(
         ColumnInfo<TRow> Column,
         FilterCombinator Combinator,
-        IReadOnlyList<PreparedClause> Clauses);
+        IReadOnlyList<PreparedClause> Clauses) : PreparedCondition<TRow>;
+
+    private abstract record PreparedCondition<TRow>;
 
     /// <summary>A Search checked once: its words, and the columns whose shown text is looked in.</summary>
     private sealed record PreparedSearch<TRow>(string[] Words, ColumnInfo<TRow>[] Columns);
 
-    private sealed record PreparedFilter<TRow>(List<PreparedColumn<TRow>> Columns, PreparedSearch<TRow>? Search);
+    private sealed record PreparedFilter<TRow>(List<PreparedColumn<TRow>> Columns, PreparedSearch<TRow>? Search, PreparedGroup<TRow>? Where);
+
+    /// <summary>A group of conditions checked once (ADR-0855).</summary>
+    private sealed record PreparedGroup<TRow>(FilterCombinator Combinator, PreparedCondition<TRow>[] Conditions) : PreparedCondition<TRow>;
 
     private static PreparedFilter<TRow> Prepare<TRow>(Dictionary<string, ColumnInfo<TRow>> columns, GridFilter filter)
-        => new(PrepareColumns(columns, filter), filter.Search is { } search ? PrepareSearch(columns, search) : null);
+        => new(PrepareColumns(columns, filter), filter.Search is { } search ? PrepareSearch(columns, search) : null,
+            filter.Where is { } where ? PrepareGroup(columns, where, 1) : null);
+
+    private static PreparedGroup<TRow> PrepareGroup<TRow>(Dictionary<string, ColumnInfo<TRow>> columns, FilterGroup group, int depth)
+    {
+        if (depth > FilterGroup.MaxDepth)
+            throw new InvalidOperationException($"The Filter's groups stand more than {FilterGroup.MaxDepth} deep (ADR-0855).");
+        if (group.Combinator is not (FilterCombinator.And or FilterCombinator.Or))
+            throw new InvalidOperationException($"A group of conditions has an unknown combinator ({(int)group.Combinator}).");
+        if (group.Conditions is not { Count: > 0 })
+            throw new InvalidOperationException("A group of conditions holds no condition. Leave the group out of the Filter instead (ADR-0855).");
+        return new(group.Combinator, [.. group.Conditions.Select<FilterCondition, PreparedCondition<TRow>>(condition => condition switch
+        {
+            FilterGroup inner => PrepareGroup(columns, inner, depth + 1),
+            ColumnCondition { Column: not null, Spec: not null } one => PrepareColumn(columns, one.Column, one.Spec),
+            _ => throw new InvalidOperationException("A condition is on a column, with its spec, or is a group of conditions (ADR-0855)."),
+        })]);
+    }
 
     private static PreparedSearch<TRow> PrepareSearch<TRow>(Dictionary<string, ColumnInfo<TRow>> columns, GridSearch search)
     {
@@ -218,36 +240,38 @@ public static class GridQueryEngine
         // Columns combine with And (ADR-0009). The Opaque Filter is ignored (ADR-0023).
         var prepared = new List<PreparedColumn<TRow>>(filter.Columns.Count);
         foreach (var (name, spec) in filter.Columns)
+            prepared.Add(PrepareColumn(columns, name, spec));
+        return prepared;
+    }
+
+    private static PreparedColumn<TRow> PrepareColumn<TRow>(Dictionary<string, ColumnInfo<TRow>> columns, string name, FilterSpec spec)
+    {
+        var column = Resolve(columns, name);
+        if (spec.Clauses is not { Count: > 0 })
+            throw new InvalidOperationException(
+                $"The filter on column '{column.Name}' has no clauses. Remove the column from the Filter instead.");
+        if (spec.Combinator is not (FilterCombinator.And or FilterCombinator.Or))
+            throw new InvalidOperationException(
+                $"The filter on column '{column.Name}' has an unknown combinator ({(int)spec.Combinator}).");
+
+        var clauses = new List<PreparedClause>(spec.Clauses.Count);
+        foreach (var clause in spec.Clauses)
         {
-            var column = Resolve(columns, name);
-            if (spec.Clauses is not { Count: > 0 })
+            if (!FilterOperators.AllowedFor(column.Type).Contains(clause.Operator))
                 throw new InvalidOperationException(
-                    $"The filter on column '{column.Name}' has no clauses. Remove the column from the Filter instead.");
-            if (spec.Combinator is not (FilterCombinator.And or FilterCombinator.Or))
-                throw new InvalidOperationException(
-                    $"The filter on column '{column.Name}' has an unknown combinator ({(int)spec.Combinator}).");
+                    $"Operator {clause.Operator} is not allowed on column '{column.Name}' ({column.Type}).");
+            ValidateOperands(column, clause);
 
-            var clauses = new List<PreparedClause>(spec.Clauses.Count);
-            foreach (var clause in spec.Clauses)
+            clauses.Add(clause.Operator switch
             {
-                if (!FilterOperators.AllowedFor(column.Type).Contains(clause.Operator))
-                    throw new InvalidOperationException(
-                        $"Operator {clause.Operator} is not allowed on column '{column.Name}' ({column.Type}).");
-                ValidateOperands(column, clause);
-
-                clauses.Add(clause.Operator switch
-                {
-                    FilterOperator.IsBlank or FilterOperator.IsNotBlank
-                        => new PreparedClause(clause.Operator, null, null),
-                    FilterOperator.In => PrepareIn(column, clause),
-                    _ => new PreparedClause(clause.Operator, NormalizeOperand(column, clause.Value!), null),
-                });
-            }
-
-            prepared.Add(new PreparedColumn<TRow>(column, spec.Combinator, clauses));
+                FilterOperator.IsBlank or FilterOperator.IsNotBlank
+                    => new PreparedClause(clause.Operator, null, null),
+                FilterOperator.In => PrepareIn(column, clause),
+                _ => new PreparedClause(clause.Operator, NormalizeOperand(column, clause.Value!), null),
+            });
         }
 
-        return prepared;
+        return new PreparedColumn<TRow>(column, spec.Combinator, clauses);
     }
 
     private static PreparedClause PrepareIn<TRow>(ColumnInfo<TRow> column, FilterClause clause)
@@ -274,23 +298,40 @@ public static class GridQueryEngine
 
     private static bool Matches<TRow>(TRow row, PreparedFilter<TRow> prepared)
     {
-        foreach (var (column, combinator, clauses) in prepared.Columns)
+        foreach (var column in prepared.Columns)
         {
-            // Held to the declared type eagerly at extraction, not lazily inside whichever
-            // operator happens to compare — the same data must be accepted or refused
-            // regardless of operator (ADR-0023).
-            var cell = NormalizeCell(column, column.Value(row));
-            var matches = combinator switch
-            {
-                FilterCombinator.And => clauses.All(clause => MatchesClause(column, cell, clause)),
-                FilterCombinator.Or => clauses.Any(clause => MatchesClause(column, cell, clause)),
-                _ => throw new ArgumentOutOfRangeException(nameof(prepared), combinator, null),
-            };
-            if (!matches)
+            if (!Holds(row, column))
                 return false;
         }
 
-        return prepared.Search is not { } search || Found(row, search);
+        return (prepared.Where is not { } where || Holds(row, where)) && (prepared.Search is not { } search || Found(row, search));
+    }
+
+    private static bool Holds<TRow>(TRow row, PreparedGroup<TRow> group)
+        => group.Combinator == FilterCombinator.And
+            ? group.Conditions.All(condition => Holds(row, condition))
+            : group.Conditions.Any(condition => Holds(row, condition));
+
+    private static bool Holds<TRow>(TRow row, PreparedCondition<TRow> condition) => condition switch
+    {
+        PreparedGroup<TRow> group => Holds(row, group),
+        PreparedColumn<TRow> column => Holds(row, column),
+        _ => throw new InvalidOperationException("Internal: a condition of no kind was prepared."),
+    };
+
+    private static bool Holds<TRow>(TRow row, PreparedColumn<TRow> prepared)
+    {
+        var (column, combinator, clauses) = prepared;
+        // Held to the declared type eagerly at extraction, not lazily inside whichever
+        // operator happens to compare — the same data must be accepted or refused
+        // regardless of operator (ADR-0023).
+        var cell = NormalizeCell(column, column.Value(row));
+        return combinator switch
+        {
+            FilterCombinator.And => clauses.All(clause => MatchesClause(column, cell, clause)),
+            FilterCombinator.Or => clauses.Any(clause => MatchesClause(column, cell, clause)),
+            _ => throw new ArgumentOutOfRangeException(nameof(prepared), combinator, null),
+        };
     }
 
     // Each word stands in the shown text of some column (ADR-0852).
