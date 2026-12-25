@@ -6,7 +6,7 @@ import { Temporal } from 'temporal-polyfill';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CellTextMetrics, GridPresentationDefaults, gridHeaderRequiredPx, systemClock } from '@ex-grid/core';
 import type {
-    CellPosition, CopyPlan, GridCommand, GridFindRequest, GridFindResult, GridHandle, GridOptions, GridSelection, GridSummaryResult, SelectionRange, SummaryFigure,
+    CellPosition, CopyPlan, GridCommand, GridHeaderButton, GridHeaderPlace, GridFindRequest, GridFindResult, GridHandle, GridOptions, GridSelection, GridSummaryResult, SelectionRange, SummaryFigure,
 } from '@ex-grid/core';
 import {
     FetchingPivotSource, PivotDetailPage, PivotItemPage, PivotRowKey, PivotSourceFeatures, RecordPivotSource, createPivotLayout, japanesePivotWords, pivotRecordField, setGrouping, setLabelFilter, setValueFilter,
@@ -14,6 +14,7 @@ import {
     type PivotReportSource, type PivotSlicing,
     type PivotServerNotice, type PivotSource,
 } from '@ex-grid/pivot-engine';
+import { columnLabelsGroup } from '../src/header-dropdowns';
 import { findAllInReport, findInReport } from '../src/report-find';
 import { browserPivotLocale } from '../src/browser-locale';
 import { defined, elementAt } from '../src/must';
@@ -160,7 +161,11 @@ class GridStandIn {
             showViewWith: () => { throw new Error('The pivot shows no view.'); },
             showNewView: () => { throw new Error('The pivot shows no new view.'); },
             readEditText: () => { throw new Error('The pivot reads no edit text.'); },
-            focus: () => { throw new Error('The pivot focuses no grid.'); },
+            focus: () => {
+                // The report's grid alone, once what a header's dropdown opened has closed (ADR-0912).
+                if (element !== this.element) throw new Error('The pivot focuses no details grid.');
+                element.focus();
+            },
             keyName: () => { throw new Error('The pivot names no key.'); },
             openPopover: () => { throw new Error('The pivot opens no popover.'); },
             closePopover: () => { throw new Error('The pivot closes no popover.'); },
@@ -337,11 +342,11 @@ function tick(root: HTMLElement, name: string): void {
     box.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-/** The report's column headers: each Header Group's label with its toggle's state, over the leaf headers it stands on. */
+/** The report's column headers, the column fields' caption over the label columns aside (ADR-0912): each Header Group's label with its toggle's state, over the leaf headers it stands on. */
 function columnHeads(grid: GridStandIn): { readonly groups: readonly string[]; readonly leaves: readonly string[] } {
     const { headerGroups, columns, pinnedColumnCount } = grid.current;
     return {
-        groups: defined(headerGroups, 'the Header Groups').map(({ label, columns: members, expanded }) =>
+        groups: defined(headerGroups, 'the Header Groups').filter(({ id, label }) => id !== columnLabelsGroup && label !== '').map(({ label, columns: members, expanded }) =>
             `${expanded === undefined ? '' : expanded ? '\u2212' : '+'}${label}/${members.length}`),
         leaves: columns.slice(pinnedColumnCount).map(column => defined(column.header, 'a leaf header')),
     };
@@ -390,14 +395,16 @@ describe('ExPivot\'s report', () => {
         expect(grid.inputRoot).toBe(root);
     });
 
-    it('ADR-0059: the column Items stand as Header Groups over the value columns, never over the labels', async () => {
+    it('ADR-0059: the column Items stand as Header Groups over the value columns, and over the labels only the column fields\' caption', async () => {
         const { grid } = mount({ source: local(), layout: createPivotLayout({ rows: ['Region'], columns: ['Desk'], values: ['Amount', { field: 'Amount', aggregation: 'count' }] }) });
         await settled();
         const groups = grid.current.headerGroups;
         if (groups === undefined) throw new Error('The grid was handed Header Groups.');
-        expect(groups.map(group => group.label)).toEqual(['Credit', 'FX', 'Rates', 'Grand Total']);
+        const [captions, ...items] = groups;
+        expect(captions).toMatchObject({ id: columnLabelsGroup, label: 'Column Labels', columns: ['row-labels'], tier: 1, tierSpan: 1 });
+        expect(items.map(group => group.label)).toEqual(['Credit', 'FX', 'Rates', 'Grand Total']);
         const labels = new Set(grid.current.columns.slice(0, grid.current.pinnedColumnCount).map(column => column.name));
-        for (const group of groups) for (const column of group.columns) expect(labels.has(column)).toBe(false);
+        for (const group of items) for (const column of group.columns) expect(labels.has(column)).toBe(false);
     });
 
     it('ADR-0781: an outer column Item collapses from its Header Group\'s toggle to one column under it, headed by the group alone, and expands again', async () => {
@@ -440,7 +447,7 @@ describe('ExPivot\'s report', () => {
             leaves: [...block, ...block, 'Total Sum of Amount', 'Total Count of Amount'],
         });
         const ids = (): readonly string[] => defined(grid.current.headerGroups, 'the Header Groups').flatMap(group => (group.id === undefined ? [] : [group.id]));
-        expect(new Set(ids()).size).toBe(4);
+        expect(new Set(ids().filter(id => id !== columnLabelsGroup)).size).toBe(4);
         const names = grid.current.columns.map(column => column.name);
         expect(new Set(names).size).toBe(names.length);
 
@@ -450,7 +457,7 @@ describe('ExPivot\'s report', () => {
             groups: ['\u2212US/2', 'Sum of Amount/4', '\u2212US/2', 'Count of Amount/4', '+EU/1', '+EU/1'],
             leaves: ['', 'FX', 'Rates', 'US Total', '', 'FX', 'Rates', 'US Total', 'Total Sum of Amount', 'Total Count of Amount'],
         });
-        expect(new Set(ids()).size).toBe(4);
+        expect(new Set(ids().filter(id => id !== columnLabelsGroup)).size).toBe(4);
     });
 
     it('ADR-0782: an Item above Σ Values collapses to a column for each Value Field, and its field\'s toggle is found under the tier Σ Values takes', async () => {
@@ -476,7 +483,7 @@ describe('ExPivot\'s report', () => {
             pivotRecordField<typeof long>({ name: 'Desk', type: 'text', value: trade => trade.desk }),
             pivotRecordField<typeof long>({ name: 'Amount', type: 'number', value: trade => trade.amount }),
         ]);
-        const { grid } = mount({ source, layout: createPivotLayout({ columns: ['Region', 'Desk'], values: ['Amount'] }) });
+        const { grid } = mount({ source, layout: createPivotLayout({ columns: ['Region', 'Desk'], values: ['Amount'] }), showHeaderDropdowns: false });
         await settled();
         expect(grid.current.columns.map(column => column.width)).toEqual([undefined, undefined, undefined, undefined]);
         toggleColumnItem(grid, long.region);
@@ -2361,6 +2368,155 @@ describe('ExPivot\'s panels (ADR-0061)', () => {
         expect(baseLists(root)[1]).toEqual(['Base item', 'previous', ['(previous)', '(next)']]);
         expect(note()).toBe('The source refused to answer: Amount is not listed here.');
         press(root, 'ex-pivot-cancel');
+    });
+});
+
+/** Presses the dropdown the report's grid was told to draw at `place`, as the grid does (ADR-0911). */
+function pressHeader(grid: GridStandIn, place: GridHeaderPlace): void {
+    if (headerButton(grid, place) === undefined) throw new Error('The header carries no dropdown.');
+    defined(grid.current.onHeaderButtonPress, 'what hears the dropdowns')({ place, box: { leftPx: 0, rightPx: 120, topPx: 24, bottomPx: 48 } });
+}
+
+function headerButton(grid: GridStandIn, place: GridHeaderPlace): GridHeaderButton | undefined {
+    return defined(grid.current.headerButton, 'the dropdowns')(place);
+}
+
+function openPopup(root: HTMLElement): HTMLElement {
+    const frame = root.querySelector<HTMLElement>('.ex-pivot-popup');
+    if (frame === null) throw new Error('Nothing is open.');
+    return frame;
+}
+
+const commandsShown = (root: HTMLElement): readonly (string | null | undefined)[] =>
+    [...root.querySelectorAll('.ex-pivot-popup .ex-pivot-menu-item')].map(item => item.lastChild?.textContent);
+/** The blank Header Group beside the caption, over the columns from `from` on. */
+const spacer = (grid: GridStandIn, from: number) => ({ label: '', columns: grid.current.columns.slice(from).map(column => column.name), tier: 1, tierSpan: 1 });
+const rowLabels = { column: 'row-labels' };
+const columnLabels = { group: columnLabelsGroup };
+const sortsAndFilters = ['Sort A to Z', 'Sort Z to A', 'Clear Filter', 'Label Filters…', 'Value Filters…', 'Top 10…', 'Filter…'];
+
+describe('The dropdowns on the report\'s headers (ADR-0912)', () => {
+    it('PV-112 ADR-0912: Row Labels opens the sort and filter commands under the header, with the Field List hidden, and the keyboard goes back to the grid', async () => {
+        const { root, view, grid } = mount({ source: local(), layout: createPivotLayout({ rows: ['Desk'], values: ['Amount'] }), showFieldList: false });
+        await settled();
+        expect(headerButton(grid, rowLabels)).toEqual({ label: 'Options for Row Labels', expanded: false, filtered: false });
+        pressHeader(grid, rowLabels);
+        expect(commandsShown(root)).toEqual(sortsAndFilters);
+        const frame = openPopup(root);
+        expect(frame.closest<HTMLElement>('.ex-pivot-header-anchor')?.getAttribute('style')).toBe('left: 0px; top: 48px;');
+        expect(headerButton(grid, rowLabels)?.expanded).toBe(true);
+        command(root, 'Sort Z to A').click();
+        await settled();
+        expect(root.querySelector('.ex-pivot-popup')).toBeNull();
+        expect(document.activeElement).toBe(grid.element);
+        expect((await grid.texts()).map(row => row[0])).toEqual(['Rates', 'FX', 'Credit', 'Grand Total']);
+        expect(headerButton(grid, rowLabels)).toMatchObject({ sorted: 'descending', filtered: false, expanded: false });
+
+        pressHeader(grid, rowLabels);
+        command(root, 'Label Filters…').click();
+        expect(panel(root).classList.contains('ex-pivot-popup-overlay')).toBe(true);
+        typeInto(panelText(root), 'FX');
+        press(root, 'ex-pivot-ok');
+        await settled();
+        expect(view.shownLayout.rows[0]?.labelFilter).toEqual({ comparison: 'equals', value: 'FX' });
+        expect(headerButton(grid, rowLabels)).toMatchObject({ sorted: 'descending', filtered: true });
+        expect(document.activeElement).toBe(grid.element);
+    });
+
+    it('PV-112 ADR-0912: a dropdown of several fields says which one its commands are for, and another is chosen in place', async () => {
+        const { root, view, grid } = mount({ source: local(), layout: createPivotLayout({ rows: ['Region', 'Desk'], values: ['Amount'] }) });
+        await settled();
+        pressHeader(grid, rowLabels);
+        expect(commandsShown(root)).toEqual(['Region', 'Desk', ...sortsAndFilters]);
+        expect(root.querySelector('.ex-pivot-popup .ex-pivot-menu-heading')?.textContent).toBe('Select field');
+        const headings = (): readonly (string | null)[] => [...root.querySelectorAll('.ex-pivot-popup .ex-pivot-menu-heading')].map(heading => heading.textContent);
+        expect(headings()).toEqual(['Select field', 'Region']);
+        const frame = root.querySelector('.ex-pivot-popup');
+        command(root, 'Desk').click();
+        expect(root.querySelector('.ex-pivot-popup')).toBe(frame);
+        expect([command(root, 'Region').getAttribute('aria-checked'), command(root, 'Desk').getAttribute('aria-checked')]).toEqual(['false', 'true']);
+        expect(headings()).toEqual(['Select field', 'Desk']);
+        command(root, 'Sort Z to A').click();
+        await settled();
+        expect(view.shownLayout.rows.map(({ sort }) => sort.direction)).toEqual(['ascending', 'descending']);
+    });
+
+    it('PV-113 ADR-0912: Column Labels stands over the label columns for the column fields, and the other forms carry one dropdown a field', async () => {
+        const layout = createPivotLayout({ rows: ['Region'], columns: ['Desk'], values: ['Amount'] });
+        const { root, view, grid } = mount({ source: local(), layout });
+        await settled();
+        expect(grid.current.headerGroups).toEqual([{ id: columnLabelsGroup, label: 'Column Labels', columns: ['row-labels'], tier: 1, tierSpan: 1 }, spacer(grid, 1)]);
+        pressHeader(grid, columnLabels);
+        command(root, 'Sort Z to A').click();
+        await settled();
+        expect(grid.headers).toEqual(['Row Labels', 'Rates', 'FX', 'Credit', 'Grand Total']);
+
+        view.update({ source: local(), layout: createPivotLayout({ rows: ['Region', 'Desk'], values: ['Amount'], form: 'tabular' }) });
+        await settled();
+        expect(headerButton(grid, { column: 'row:Region' })?.label).toBe('Options for Region');
+        pressHeader(grid, { column: 'row:Desk' });
+        expect(commandsShown(root)).toEqual(sortsAndFilters);
+        command(root, 'Sort Z to A').click();
+        await settled();
+        expect(view.shownLayout.rows.map(({ sort }) => sort.direction)).toEqual(['ascending', 'descending']);
+    });
+
+    it('ADR-0912: the column fields\' caption is their own in the tabular form, and with no label column stands over the first value column', async () => {
+        const { view, grid } = mount({ source: local(), layout: createPivotLayout({ rows: ['Region'], columns: ['Desk'], values: ['Amount'], form: 'tabular' }) });
+        await settled();
+        expect(grid.current.headerGroups?.map(group => group.label)).toEqual(['Desk', '']);
+        view.update({ source: local(), layout: createPivotLayout({ columns: ['Desk'], values: ['Amount'] }) });
+        await settled();
+        const [first] = grid.current.columns;
+        expect(grid.current.headerGroups).toEqual([{ id: columnLabelsGroup, label: 'Column Labels', columns: [first?.name], tier: 1, tierSpan: 1 }, spacer(grid, 1)]);
+        expect(headerButton(grid, columnLabels)?.label).toBe('Options for Column Labels');
+    });
+
+    it('PV-114 ADR-0912: with showHeaderDropdowns off the report has no dropdown and no caption tier', async () => {
+        const options = { source: local(), layout: createPivotLayout({ rows: ['Region'], columns: ['Desk'], values: ['Amount'] }) };
+        const { root, view, grid } = mount(options);
+        await settled();
+        pressHeader(grid, rowLabels);
+        view.update({ ...options, showHeaderDropdowns: false });
+        await settled();
+        expect(root.querySelector('.ex-pivot-popup')).toBeNull();
+        expect([grid.current.headerGroups, grid.current.headerButton, grid.current.onHeaderButtonPress]).toEqual([[], undefined, undefined]);
+        expect(() => { view.update({ ...options, showHeaderDropdowns: 'no' as never }); }).toThrow('showHeaderDropdowns is true or false.');
+    });
+
+    it('PV-114 ADR-0912, spine rule 6: with Defer Layout Update ticked a header\'s change reaches the report at once and the pending layout with it, and nothing else of the pending layout moves', async () => {
+        const { root, view, grid } = mount({ source: local(), layout: createPivotLayout({ rows: ['Desk'], values: ['Amount'] }) });
+        await settled();
+        setDeferred(root, true);
+        tick(root, 'Region');
+        pressHeader(grid, rowLabels);
+        command(root, 'Sort Z to A').click();
+        await settled();
+        expect(view.shownLayout.rows.map(({ field: name, sort }) => [name, sort.direction])).toEqual([['Desk', 'descending']]);
+        setDeferred(root, false);
+        await settled();
+        expect(view.shownLayout.rows.map(({ field: name, sort }) => [name, sort.direction])).toEqual([['Desk', 'descending'], ['Region', 'ascending']]);
+    });
+
+    it('ADR-0912: a menu closes on Escape, on a press on the report behind it and when the report leaves its layout, and the Field List\'s menu takes its place', async () => {
+        const { root, view, grid } = mount({ source: local(), layout: createPivotLayout({ rows: ['Desk'], values: ['Amount'] }) });
+        await settled();
+        const shown = (): boolean => root.querySelector('.ex-pivot-popup') !== null;
+        pressHeader(grid, rowLabels);
+        openPopup(root).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        expect([shown(), document.activeElement === grid.element]).toEqual([false, true]);
+        pressHeader(grid, rowLabels);
+        root.querySelector<HTMLElement>('.ex-pivot-backdrop')?.click();
+        expect(shown()).toBe(false);
+        pressHeader(grid, rowLabels);
+        view.update({ source: local(), layout: byRegion });
+        await settled();
+        expect(shown()).toBe(false);
+        pressHeader(grid, rowLabels);
+        entryButton(root, 'rows', 0).click();
+        expect(root.querySelectorAll('.ex-pivot-popup')).toHaveLength(1);
+        expect(root.querySelector('.ex-pivot-field-list .ex-pivot-popup')).not.toBeNull();
+        expect(headerButton(grid, rowLabels)?.expanded).toBe(false);
     });
 });
 

@@ -1335,13 +1335,18 @@
 .ex-header-cell:has(> :is(.ex-menu-button, .ex-header-state)) {
     padding-right: calc(var(--ex-cell-padding-x, 8px) + var(--ex-menu-button-width, 16px) + var(--ex-menu-button-inset, 6px));
 }
+/* A Header Button (ADR-0911): a Consumer's drop-down at a header's right, with the Cell Button's look (ADR-0734), in the
+   same band the ▾ stands in. A Header Group keeps its caption out from under it on that side alone. */
+.ex-header-cell:has(> .ex-header-button), .ex-header-group:has(> .ex-header-button) {
+    padding-right: calc(var(--ex-cell-padding-x, 8px) + var(--ex-menu-button-width, 16px) + var(--ex-menu-button-inset, 6px));
+}
 /* The compact header (ADR-0500), which the core marks on the band: the ▾ and the marks of the
    column's Sort and filter share one Header Box, the button's own box, which stands inside the
    cell's right padding. The label's room ends where the box begins, at every moment alike, so
    nothing the column comes to hold, and no pointer, moves or cuts a label that fitted: the band
    below is the one the Auto header estimate adds past the cell's padding (headerBoxRoomPx). A
    standard header's band wears no mark, and none of these rules reaches it. */
-.ex-header[data-ex-header-display="compact"] .ex-header-cell:has(> :is(.ex-menu-button, .ex-header-state)) {
+.ex-header[data-ex-header-display="compact"] .ex-header-cell:has(> :is(.ex-menu-button, .ex-header-state, .ex-header-button)) {
     padding-right: max(var(--ex-cell-padding-x, 8px), calc(var(--ex-menu-button-width, 16px) + var(--ex-menu-button-inset, 6px)));
 }
 /* The sort mark moves into the box, so the cell paints none after its label. */

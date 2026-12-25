@@ -1109,7 +1109,8 @@ for (const chrome of ['builtin', 'mud']) {
             await expect.poll(() => entriesOf(page, 'Columns')).toEqual(['Month']);
             // The trades run from 2 January to late September: nine Items, by the calendar, which
             // no order of their labels gives.
-            const headers = report(page).getByRole('columnheader');
+            // The leaf headers: Column Labels stands in a tier over them (ADR-0912).
+            const headers = report(page).locator('.ex-header-cell');
             await expect(headers).toHaveText(['Row Labels', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Grand Total']);
 
             await page.locator('#pivot-words').click();

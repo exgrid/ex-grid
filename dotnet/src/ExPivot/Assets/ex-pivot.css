@@ -373,6 +373,9 @@
     overflow: auto;
 }
 .ex-pivot-popup-overlay.ex-pivot-popup-end { left: auto; right: 0; }
+/* Where a header's menu hangs from (ADR-0912): at the header's foot, wide enough for the menu and of no height, so it
+   takes nothing of the report. */
+.ex-pivot-header-anchor { position: absolute; width: 360px; height: 0; }
 .ex-pivot-backdrop { position: fixed; inset: 0; z-index: 20; background: transparent; }
 .ex-pivot-menu { display: flex; flex-direction: column; }
 .ex-pivot-menu-group { display: flex; flex-direction: column; }
@@ -520,7 +523,7 @@
 /* An outer column Item's toggle (ADR-0781): the grid's own button on the Item's Header Group (ADR-0400), drawn as the
    row's button above is, a boxed + or −, in place of the chevron ExGrid or a Wrapper paints there as a mask. Its label
    stands beside it, as Excel's does and as a row's: centred over many columns, the two would stand far apart. */
-.ex-pivot .ex-pivot-sheet .ex-header-group:has(> .ex-header-group-toggle) { text-align: left; }
+.ex-pivot .ex-pivot-sheet .ex-header-group:has(> :is(.ex-header-group-toggle, .ex-header-button)) { text-align: left; }
 .ex-pivot .ex-pivot-sheet .ex-header-group-toggle::before {
     content: "+";
     box-sizing: border-box;

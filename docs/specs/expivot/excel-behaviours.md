@@ -272,4 +272,10 @@ cell.
 83. **Collapsed Items, hidden Items and a report filter's one Item** stand as written, and an Item added to `Data` appears after Refresh.
 84. **A date part's labels** keep the calendar's order after Refresh.
 
+## Added by ADR-0912 (the dropdowns on a report's headers)
+
+85. **Row Labels ▾ with two row fields**: which field "Select field" stands on at first, and whether choosing one keeps the menu open. The
+    picture on the button for A to Z chosen by hand, which ExPivot draws as no order. With Defer Layout Update ticked, whether the
+    dropdowns can be opened at all.
+
 ## Comments

@@ -13,6 +13,7 @@ export type { GridPopoverContext, GridPopoverPlace } from './dom/consumer-popove
 export type { FontProblem, GridDeclaredKeyPress, GridHeaderGroup, GridOptions, GridTurn, GridViewRead, ViewPlace, ViewportSize } from './dom/grid-view';
 export { gridInputRoot, joinInputRoot } from './dom/grid-view';
 export type { HeaderGroupToggle, HiddenMark } from './columns/header-groups';
+export type { GridHeaderBox, GridHeaderButton, GridHeaderButtonPress, GridHeaderPlace } from './dom/header-button';
 export { cellTextMeasure, type CellPaintOptions, type GridCellButton } from './dom/cell-paint';
 export { formulaBarHeight, type FormulaBarOptions } from './dom/formula-bar';
 export type { GroupPanelOptions } from './dom/group-panel';

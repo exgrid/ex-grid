@@ -1376,6 +1376,28 @@ export interface GridHandle<Row> {
 }
 
 // @public
+export interface GridHeaderBox {
+    readonly bottomPx: number;
+    readonly leftPx: number;
+    readonly rightPx: number;
+    readonly topPx: number;
+}
+
+// @public
+export interface GridHeaderButton {
+    readonly expanded?: boolean;
+    readonly filtered?: boolean;
+    readonly label: string;
+    readonly sorted?: 'ascending' | 'descending';
+}
+
+// @public
+export interface GridHeaderButtonPress {
+    readonly box: GridHeaderBox;
+    readonly place: GridHeaderPlace;
+}
+
+// @public
 export type GridHeaderDisplay = 'standard' | 'compact';
 
 // @public
@@ -1388,6 +1410,15 @@ export interface GridHeaderGroup {
     readonly tier?: number;
     readonly tierSpan?: number;
 }
+
+// @public
+export type GridHeaderPlace = {
+    readonly column: string;
+    readonly group?: undefined;
+} | {
+    readonly group: string;
+    readonly column?: undefined;
+};
 
 // @public
 export function gridHeaderRequiredPx(label: string, options: GridTextOptions & {
@@ -1534,6 +1565,7 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly findMatch?: (row: Row, column: GridColumn<Row>, pattern: GridFindPattern) => boolean;
     readonly findsHeaders?: boolean;
     readonly font?: GridFont;
+    readonly headerButton?: (place: GridHeaderPlace) => GridHeaderButton | undefined;
     readonly headerClickSelects?: boolean;
     readonly headerDisplay?: GridHeaderDisplay;
     readonly headerGroups?: readonly GridHeaderGroup[];
@@ -1562,6 +1594,7 @@ export interface GridOptions<Row> extends CellPaintOptions<Row>, FormulaBarOptio
     readonly onEditNotOpened?: (cell: CellPosition) => void;
     readonly onFill?: (intent: GridFillIntent) => void | PromiseLike<void>;
     readonly onFontProblem?: (problem: FontProblem) => void;
+    readonly onHeaderButtonPress?: (press: GridHeaderButtonPress) => void;
     readonly onHeaderGroupToggled?: (toggle: HeaderGroupToggle) => void;
     readonly onLeave?: () => void;
     readonly onOverwriteNotice?: (notice: GridOverwriteNotice) => void;
