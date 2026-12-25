@@ -1092,7 +1092,7 @@ class SheetView {
             this.#marks = new SheetMarks(this.#words);
             // A cell's icon and its mark are told in the Sheet's words, so every painted row is read again where one may stand.
             const { conditionalFormats, annotations } = this.#source.sheet;
-            if (annotations.length > 0 || conditionalFormats.some(({ condition }) => condition.kind === 'iconSet')) this.#appearance = appearanceLookup(++this.#reading, this.#icons, this.#marks);
+            if (annotations.length > 0 || conditionalFormats.some(({ condition }) => condition.kind === 'iconSet')) this.#appearance = this.#appearanceFor(++this.#reading);
         }
         if (wordsMoved || next.commandLabel !== this.#options.commandLabel) {
             this.#commandLabel = SheetView.#commandLabelOf(this.#words, next.commandLabel);
