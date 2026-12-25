@@ -708,7 +708,7 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 totalLines.AddRange(TotalLinesOf(stack, standing[stack.Name], stack.Members[0].Axis == AxisSide.Right ? right! : left!, map, plot, from, to, metrics.DevicePixelRatio));
             }
             var pieces = members.Select(s => s.Kind == SeriesKind.Distribution && laid is not null
-                ? BoxPiece(s, looks[s.Id], drawings[s.Id], s.Axis == AxisSide.Right ? right! : left!, map, plot, from, to, laid)
+                ? BoxPiece(s, looks[s.Id], drawings[s.Id], s.Axis == AxisSide.Right ? right! : left!, map, plot, from, to, laid, lh, Shapes.DensestShared(members, s.Axis))
                 : s.Kind == SeriesKind.Span && laid is not null
                 ? SpanPiece(s, looks[s.Id], drawings[s.Id], s.Axis == AxisSide.Right ? right! : left!, map, plot, from, to, laid)
                 : Bars.Drawn(s) && laid is not null
@@ -718,6 +718,9 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                     map, plot, from, to, metrics.DevicePixelRatio, devicePixels, Forecasts.LineStyle(s, definition.Series, looks))
                 : Piece(s, looks[s.Id], Marked(s, visible), drawings[s.Id], s.Axis == AxisSide.Right ? right! : left!, map, plot, from, to, metrics.DevicePixelRatio, devicePixels, AcrossOf(s), PointScales.MaxRadius(lh))
                 with { Period = merged.TryGetValue(s.Id, out var m) ? m.Period : CandlePeriod.Row, ForecastLineStyle = Forecasts.LineStyle(s, definition.Series, looks) }).ToEquatableList();
+            foreach (var p in pieces)
+                if (p.Boxes.Count(b => b.Crowded) is > 0 and var crowded)
+                    notes.Add($"{where}{p.Name}: the dots of {(crowded == 1 ? "1 box" : $"{Grouped(crowded)} boxes")} lie over one another, for want of room.");
             var (eventStems, eventRings, eventFrames) = HappenedIn(left, right, pieces);
             // A label stands clear of the ring around its own point (ADR-0815).
             double Ringed(double x, double y) => eventRings.Any(r => Math.Abs(r.X - x) < 0.5 && Math.Abs(r.Y - y) < 0.5) ? EventMarks.RingRadius(lh) : 0;
@@ -1099,6 +1102,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
                 return $"{upright} stays proportional: '{s.Name}' stands in the stack '{s.Stack}', which is drawn from zero.";
             if (s.Kind == SeriesKind.Change)
                 return $"{upright} stays proportional: '{s.Name}' is a Change, whose bars' lengths add up.";
+            if (s.Distribution?.Boxes.Any(b => b.Outline.Count > 0) == true)
+                return $"{upright} stays proportional: '{s.Name}' has outlines, whose widths are densities a unit of the axis, and a logarithmic axis has no one unit.";
             if (Distributions.Of(s).Find(b => !(b.Reach.Low > 0)) is { } reaching)
                 return $"{upright} stays proportional: '{s.Name}' reaches {s.Write(reaching.Reach.Low)} at {axis.Write(reaching.X)}, which a logarithmic axis cannot place.";
             if (Spans.Of(s).Find(b => !(b.Reach.Low > 0)) is { } spanning)
@@ -2145,7 +2150,9 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         var amounts = visible.Where(Bars.Beside).ToList();
         if (amounts.Count == 0) return null;
         var groups = amounts.GroupBy(s => s.Panel).Max(panel => Bars.PlacesOf(panel).Count);
-        BarRoom Of(double slot, double inset) => new(Math.Min(slot / (groups + 1), WidestBar * lineHeight), slot * dpr >= groups + 1, inset);
+        // Outlines and dots are read across as well as up, and take more of a place than a bar (ADR-0947).
+        var (widest, beside) = amounts.Exists(Shapes.Shaped) ? (Shapes.Widest, Shapes.BesideGroups) : (WidestBar, 1);
+        BarRoom Of(double slot, double inset) => new(Math.Min(slot / (groups + beside), widest * lineHeight), slot * dpr >= groups + 1, inset);
         if (categories is { } count) return Of(plotWidth / Math.Max(1, count), 0);
         if (to == from) return Of(plotWidth, 0);
         if (binWidth is { } width)
@@ -2197,7 +2204,8 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     private static double BoxHalfWidth(BarLayout laid) => (laid.Width - Math.Min(WidestApart, laid.Width / 5)) / 2;
 
     // A Distribution's boxes in their places (ADR-0907); none where they would be too narrow to read, since no two can be made one.
-    private static SeriesPiece BoxPiece(ChartSeries s, SeriesLook look, SeriesDrawing drawing, VerticalAxis axis, Func<double, double> map, Box plot, double from, double to, BarLayout laid)
+    private static SeriesPiece BoxPiece(ChartSeries s, SeriesLook look, SeriesDrawing drawing, VerticalAxis axis, Func<double, double> map, Box plot, double from, double to, BarLayout laid,
+        double lineHeight, double shared)
     {
         var piece = new SeriesPiece(s.Id, s.Name, s.EffectiveKeys, look, s.Kind, false, EquatableList<EquatableList<DrawnPoint>>.Empty,
             EquatableList<DrawnMarker>.Empty, EquatableList<(double, double)>.Empty, EquatableList<PixelSummary>.Empty);
@@ -2205,18 +2213,30 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
         double Y(double v) => YOf(axis, Math.Min(Math.Max(v, axis.Min), axis.Max), plot);
         // Whether the axis shows any of what lies from one value up to another.
         bool Seen(double lower, double upper) => lower <= axis.Max && upper >= axis.Min;
+        var halfWidth = BoxHalfWidth(laid);
+        var lanes = Shapes.LanesAbout(s, halfWidth, lineHeight);
         PlacedBox Placed(DrawnBox b)
         {
+            var x = map(b.X) + laid.Offsets[s.Id];
+            var densest = s.Distribution?.Widths == OutlineWidths.Shared ? shared : b.Outline.Select(o => o.Density).DefaultIfEmpty(0).Max();
+            var swarm = lanes.Dots is null ? (Dots: EquatableList<PlacedDot>.Empty, Crowded: false)
+                : Shapes.Swarm(b.Values.Where(v => OnAxis(axis, v)).Select(v => (Y(v), v < b.Low || v > b.High)).ToList(), x, lanes.Dots, lineHeight, laid.Dpr);
             (double Box, double End)[] whiskers = [(b.LowerQuartile, b.Low), (b.UpperQuartile, b.High)];
             // Those on one device pixel are one circle.
             var pixels = new HashSet<double>();
-            return new PlacedBox(map(b.X) + laid.Offsets[s.Id], BoxHalfWidth(laid), b.X, b.Point,
+            return new PlacedBox(x, halfWidth, b.X, b.Point,
                 Seen(b.LowerQuartile, b.UpperQuartile) ? (Y(b.LowerQuartile), Y(b.UpperQuartile)) : null,
                 OnAxis(axis, b.Median) ? Y(b.Median) : null,
                 whiskers.Where(w => w.Box != w.End && Seen(Math.Min(w.Box, w.End), Math.Max(w.Box, w.End))).Select(w => (Y(w.Box), Y(w.End))).ToEquatableList(),
                 whiskers.Where(w => OnAxis(axis, w.End)).Select(w => Y(w.End)).ToEquatableList(),
                 b.Mean is { } mean && OnAxis(axis, mean) ? Y(mean) : null,
-                b.Beyond.Where(v => OnAxis(axis, v)).Select(Y).Where(height => pixels.Add(Math.Floor(height * laid.Dpr))).ToEquatableList());
+                b.Beyond.Where(v => OnAxis(axis, v)).Select(Y).Where(height => pixels.Add(Math.Floor(height * laid.Dpr))).ToEquatableList())
+            {
+                BodyHalfWidth = lanes.Body,
+                Outline = lanes.Outline is null ? EquatableList<DrawnPoint>.Empty : Shapes.About(b.Outline, axis.Min, axis.Max, x, lanes.Outline, densest, Y),
+                Dots = swarm.Dots,
+                Crowded = swarm.Crowded,
+            };
         }
         return piece with
         {
@@ -2272,7 +2292,11 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     // What a panel's Distributions and Spans say of themselves, or where those are too narrow to be drawn that they are (ADR-0907, ADR-0908).
     private static IEnumerable<string> BoxNotes(List<ChartSeries> members, BarLayout laid, double from, double to)
     {
-        if (PlaceFits(laid)) return Distributions.Notes(members, from, to).Concat(Spans.Notes(members, from, to));
+        var roomy = BoxHalfWidth(laid) >= Shapes.Narrowest;
+        if (PlaceFits(laid))
+            return Distributions.Notes(members, from, to, roomy)
+                .Concat(members.Where(s => !roomy && Shapes.Shaped(s)).Select(s => $"{s.Name}: the boxes have no room about them, and are drawn alone."))
+                .Concat(Spans.Notes(members, from, to));
         (int Count, string One, string Many)[] held =
             [(members.Sum(s => Distributions.Of(s).Count(b => b.X >= from && b.X <= to)), "box", "boxes"), (members.Sum(s => Spans.Of(s).Count(b => b.X >= from && b.X <= to)), "span", "spans")];
         return held.Where(h => h.Count > 0).Select(h =>

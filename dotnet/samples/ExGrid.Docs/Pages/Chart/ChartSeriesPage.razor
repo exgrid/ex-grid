@@ -332,6 +332,43 @@
         <DocsExample Builtin="typeof(BoxPlots)" Mud="typeof(BoxPlotsMud)" Files="@(["Examples/Chart/DeskSpread.cs"])" />
     </DocsSection>
 
+    <DocsSection Title="Violins and every value">
+        <p>
+            A box says where the middle half of the values lies, and nothing of how they lie in it. The first two desks below have nearly one box; the one has
+            ordinary days in the middle of it, and the other hardly a day there. Two things may stand about a
+            <a href="exchart/series#box-plots">Distribution's</a> boxes (ADR-0947), and both are asked for:
+            <code>Distribution.Of(groups, new DistributionRule { Outline = new OutlineRule(), Dots = true })</code>
+            (<code>distributionOf(groups, { outline: true, dots: true })</code> in TypeScript).
+        </p>
+        <ul>
+            <li>
+                <strong>The outline</strong>, a violin's, is wider where the values lie closer together. It ends at the lowest and at the highest value, since past them there is
+                none, and a position of fewer than ten values has none: there the shape would be the method's more than the data's.
+            </li>
+            <li>
+                <strong>The dots</strong> are the values, each at its own height, and aside from the middle only where it would touch another. Nothing is scattered at random, so the
+                same values are the same picture on every paint. One beyond the whiskers is open. Where there are more than fit beside one another they stand closer, all alike,
+                and the Notes say so. No value is left out.
+            </li>
+        </ul>
+        <p>
+            Alone, the outline goes to both sides of a narrow box, and the dots lie over a box of the usual width. Together they share the place, as in the first chart: the
+            outline above the box and the dots below it, or to its left and its right where the boxes stand.
+        </p>
+        <p>
+            <strong>An outline is an estimate, and the Notes say how it was made.</strong> How smooth it is lies with the bandwidth, how far a value counts to either side of
+            itself: a wide one hides a second peak, and a narrow one makes a peak of three values. By default each box has Silverman's rule of thumb, as R and Plotly
+            have it; <code>new OutlineRule { Bandwidth = 0.5 }</code> gives all of them one, in the values' own units. A database's own outlines are handed in as
+            <code>Outline</code> on each box, with <code>Density</code> to say how they came about; without it they are refused.
+        </p>
+        <p>
+            Each outline is as wide at its densest as there is room, so widths compare within one and not between two. With <code>Widths = OutlineWidths.Shared</code>, as
+            in the second chart, one width is one density in all of them, and a widely spread one is narrow. A logarithmic value axis, on which a density has no one unit, stays
+            proportional and says why; it takes dots. Boxes with less than twelve pixels are drawn alone, and the Notes say so.
+        </p>
+        <DocsExample Builtin="typeof(BoxShapes)" Mud="typeof(BoxShapesMud)" Files="@(["Examples/Chart/DeskShapes.cs"])" CodeOpen="true" />
+    </DocsSection>
+
     <DocsSection Title="Ranges and dumbbells">
         <p>
             How far each desk's risk moved in a year, and from where to where a price ran on each day: two values at a position. A series declared

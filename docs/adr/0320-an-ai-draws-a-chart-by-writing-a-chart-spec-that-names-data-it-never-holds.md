@@ -88,6 +88,8 @@ In the same way it may ask for its prices as averaged candles, bricks or columns
 *(2026-12-25: a spec may ask that a vertical axis leave out the stretch nothing stands in, `"axisBreaks": [{ "axis": "left" }]`, and need not know where that is; the answer
 says what was left out ([ADR-0945](0945-a-vertical-axis-may-leave-a-stretch-out-and-the-chart-says-which.md)).)*
 *(2026-12-25: a spec's axis of dates takes `"grouped": true`, which says each month over its year and each day over its month ([ADR-0946](0946-a-dates-axis-may-say-each-year-once-under-its-months-and-a-bars-tick-is-its-own.md)).)*
+*(2026-12-25: a series of `"kind": "distribution"` takes `"outline"` and `"dots"`, computed from its rows and drawn from them, and the answer says how the outline was estimated
+([ADR-0947](0947-a-distribution-may-show-how-its-values-lie-as-an-outline-or-one-by-one.md)).)*
 
 ## Consequences
 

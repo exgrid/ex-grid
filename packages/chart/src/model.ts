@@ -208,6 +208,18 @@ export interface DistributionBox {
     readonly beyond?: readonly ChartValue[];
     /** How many values the box stands for, if it says. */
     readonly count?: number | null;
+    /** How densely the values lie from one height to the next, drawn as a shape about the box (ADR-0947); its places rise. None where it is absent or empty. */
+    readonly outline?: readonly OutlinePlace[];
+    /** Every value, each drawn as a dot at its own height (ADR-0947), those beyond the whiskers too; in any order. None is drawn where it is absent or empty. */
+    readonly values?: readonly ChartValue[];
+}
+
+/** One place of a box's outline (ADR-0947). */
+export interface OutlinePlace {
+    /** The height, in the values' own units. */
+    readonly value: ChartValue;
+    /** How densely the values lie there: zero or above, in any unit that is one for the whole outline, and for all of them where they share their widths. */
+    readonly density: number;
 }
 
 /** The two values of a Span at one position (ADR-0908). */
@@ -244,6 +256,9 @@ export interface SeriesTarget {
     readonly values: readonly TargetValue[];
 }
 
+/** Whether each outline of a Distribution has a scale of widths of its own, or those of a vertical axis share one (ADR-0947). */
+export type OutlineWidths = 'each' | 'shared';
+
 /** What a Distribution is drawn from (ADR-0907): its boxes, and what they say. `distributionOf` makes it of the values. */
 export interface Distribution {
     /** What the whiskers reach — "the lowest and the highest value", "percentiles 5 and 95"; required, and said in the Notes. */
@@ -252,6 +267,13 @@ export interface Distribution {
     readonly quartiles?: string;
     /** How many values had none, which the Notes say; none by default. */
     readonly missing?: number;
+    /** How the outlines were estimated — "a Gaussian kernel of bandwidth 5"; required where a box has one, and said in the Notes (ADR-0947). */
+    readonly density?: string;
+    /**
+     * What the outlines' widths compare (ADR-0947). `each`, the default, draws every outline as wide at its densest as there is room, so that widths compare within one;
+     * `shared` gives those of a vertical axis one scale, so that a width is one density in all of them, and a narrow one may be a thread.
+     */
+    readonly widths?: OutlineWidths;
     /** The boxes, one a position, in any order. */
     readonly boxes: readonly DistributionBox[];
 }

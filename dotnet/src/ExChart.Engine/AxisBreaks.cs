@@ -232,7 +232,7 @@ internal static class AxisBreaks
     public static IEnumerable<double> InsideOf(SeriesDrawing drawing, double from, double to) =>
         drawing.Candles.SelectMany(c => c.Open is { } open ? new[] { open, c.Close } : [c.Close])
             .Concat(drawing.Boxes.Where(b => b.X >= from && b.X <= to).SelectMany(b => new[] { b.Low, b.LowerQuartile, b.Median, b.UpperQuartile, b.High }
-                .Concat(b.Mean is { } mean ? new[] { mean } : []).Concat(b.Beyond)));
+                .Concat(b.Mean is { } mean ? new[] { mean } : []).Concat(b.Beyond).Concat(b.Values).Concat(b.Outline.Where(o => o.Density > 0).Select(o => o.Value))));
 
     // What a panel's Notes say of the breaks on its axis, named `name`, and of those it does not draw.
     public static IEnumerable<string> Notes(IEnumerable<VerticalAxis> axes, List<Unbroken> unbroken, string name, bool down)

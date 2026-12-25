@@ -15,7 +15,7 @@
 import { ChartDefinition, FittedCurve, interpolateLinear, interpolateNaturalCubicSpline, SurfaceAxis, SurfaceDefinition } from '@ex-grid/chart';
 import type {
     AppearanceKeys, AxisBreak, AxisScale, AxisValues, CandlePeriod, ChartEdge, ChartPeriodChoice, ChartPoint, ChartSeriesOptions, ChartUpdate, ChartValue, Distribution, EventMark, ForecastPart, IntervalBound,
-    HeatMap, IntervalStyle, NamedPosition, PixelSummary, PointColour, PointDetail, PointLabels, PointSize, PriceBar, PriceBoxes, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, StepSide, AxisSide, WalkPart,
+    HeatMap, IntervalStyle, NamedPosition, OutlineWidths, PixelSummary, PointColour, PointDetail, PointLabels, PointSize, PriceBar, PriceBoxes, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, StepSide, AxisSide, WalkPart,
     SelectedPoint, SeriesSampler, SurfaceNode, SurfaceTriangle, SurfaceValue, FitSpace,
 } from '@ex-grid/chart';
 import { keyOf, noScripts, samplerBy, writerBy as scriptWriterBy, type ScriptCalls, type WireScript } from './scripts';
@@ -139,8 +139,11 @@ export interface WireSeries extends WirePoints {
         readonly whiskers: string;
         readonly quartiles: string;
         readonly missing: number;
+        /** How its outlines were estimated, empty where it has none (ADR-0947). */
+        readonly density: string;
+        readonly widths: OutlineWidths;
         readonly boxes: readonly (readonly [x: WireNumber, low: WireValue, lowerQuartile: WireValue, median: WireValue, upperQuartile: WireValue, high: WireValue, mean: WireValue,
-            count: number | null, beyond: readonly WireValue[]])[];
+            count: number | null, beyond: readonly WireValue[], outline: readonly (readonly [value: WireValue, density: number])[], values: readonly WireValue[]])[];
     } | null;
     /** A Span series' two values at each position, `null` for any other series (ADR-0908). */
     readonly spans: readonly (readonly [x: WireNumber, from: WireValue, to: WireValue])[] | null;
@@ -602,11 +605,16 @@ const readUpdate = (wire: WireUpdate): ChartUpdate => ({
     ...(wire.notes === null ? {} : { notes: wire.notes }),
 });
 
-const distribution = ({ boxes, ...says }: NonNullable<WireSeries['distribution']>): Distribution => ({
+const heldValues = (values: readonly WireValue[]): ChartValue[] => values.flatMap(v => { const value = wireValue(v); return value === null ? [] : [value]; });
+
+const distribution = ({ boxes, density, ...says }: NonNullable<WireSeries['distribution']>): Distribution => ({
     ...says,
-    boxes: boxes.map(([x, low, lowerQuartile, median, upperQuartile, high, mean, count, beyond]) => ({
+    ...(density === '' ? {} : { density }),
+    boxes: boxes.map(([x, low, lowerQuartile, median, upperQuartile, high, mean, count, beyond, outline, values]) => ({
         x: wireNumber(x), low: wireValue(low), lowerQuartile: wireValue(lowerQuartile), median: wireValue(median), upperQuartile: wireValue(upperQuartile), high: wireValue(high),
-        mean: wireValue(mean), count, beyond: beyond.flatMap(v => { const value = wireValue(v); return value === null ? [] : [value]; }),
+        mean: wireValue(mean), count, beyond: heldValues(beyond),
+        ...(outline.length === 0 ? {} : { outline: outline.flatMap(([v, dense]) => heldValues([v]).map(value => ({ value, density: dense }))) }),
+        ...(values.length === 0 ? {} : { values: heldValues(values) }),
     })),
 });
 

@@ -1082,7 +1082,7 @@
       },
       "refused": {
         "path": "series[0].color",
-        "message": "series[0].color is not part of a Chart Spec: series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, mergeTo, label, panel, stack, share, total, sum, axis, fromZero, step, held, colour, size, key, edges, tooltip, interval, xInterval, format, split, line, marker, colourAs, forecast, pointLabels, cumulative, indicators, form, depth, noRow, whiskers, from, to, ends, target."
+        "message": "series[0].color is not part of a Chart Spec: series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, mergeTo, label, panel, stack, share, total, sum, axis, fromZero, step, held, colour, size, key, edges, tooltip, interval, xInterval, format, split, line, marker, colourAs, forecast, pointLabels, cumulative, indicators, form, depth, noRow, whiskers, outline, dots, from, to, ends, target."
       }
     },
     {
@@ -1114,7 +1114,7 @@
       },
       "refused": {
         "path": "series[0].values",
-        "message": "series[0].values is not part of a Chart Spec: a spec holds no values of the data, only the columns they are read from; series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, mergeTo, label, panel, stack, share, total, sum, axis, fromZero, step, held, colour, size, key, edges, tooltip, interval, xInterval, format, split, line, marker, colourAs, forecast, pointLabels, cumulative, indicators, form, depth, noRow, whiskers, from, to, ends, target."
+        "message": "series[0].values is not part of a Chart Spec: a spec holds no values of the data, only the columns they are read from; series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, mergeTo, label, panel, stack, share, total, sum, axis, fromZero, step, held, colour, size, key, edges, tooltip, interval, xInterval, format, split, line, marker, colourAs, forecast, pointLabels, cumulative, indicators, form, depth, noRow, whiskers, outline, dots, from, to, ends, target."
       }
     },
     {
@@ -1148,7 +1148,7 @@
       },
       "refused": {
         "path": "series[0].values",
-        "message": "series[0].values is not part of a Chart Spec: a spec holds no values of the data, only the columns they are read from; series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, mergeTo, label, panel, stack, share, total, sum, axis, fromZero, step, held, colour, size, key, edges, tooltip, interval, xInterval, format, split, line, marker, colourAs, forecast, pointLabels, cumulative, indicators, form, depth, noRow, whiskers, from, to, ends, target."
+        "message": "series[0].values is not part of a Chart Spec: a spec holds no values of the data, only the columns they are read from; series[0] takes id, name, kind, data, x, y, open, high, low, close, volume, mergeTo, label, panel, stack, share, total, sum, axis, fromZero, step, held, colour, size, key, edges, tooltip, interval, xInterval, format, split, line, marker, colourAs, forecast, pointLabels, cumulative, indicators, form, depth, noRow, whiskers, outline, dots, from, to, ends, target."
       }
     },
     {

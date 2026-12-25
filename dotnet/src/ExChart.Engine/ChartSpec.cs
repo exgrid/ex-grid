@@ -203,7 +203,7 @@ public static class ChartSpec
     internal static readonly string[] OrderKeys = ["by", "first", "most"];
     internal static readonly string[] SeriesKeys =
         ["id", "name", "kind", "data", "x", "y", "open", "high", "low", "close", "volume", "mergeTo", "label", "panel", "stack", "share", "total", "sum", "axis", "fromZero", "step", "held", "colour", "size", "key", "edges", "tooltip", "interval", "xInterval", "format",
-         "split", "line", "marker", "colourAs", "forecast", "pointLabels", "cumulative", "indicators", "form", "depth", "noRow", "whiskers", "from", "to", "ends", "target"];
+         "split", "line", "marker", "colourAs", "forecast", "pointLabels", "cumulative", "indicators", "form", "depth", "noRow", "whiskers", "outline", "dots", "from", "to", "ends", "target"];
     internal static readonly string[] FormKeys = ["kind", "box", "reversal", "read"];
     internal static readonly string[] DepthKeys = ["of", "within", "where"];
     internal static readonly string[] IndicatorKeys = ["kind", "periods", "width", "fast", "slow", "signal", "smoothed", "restarts"];
@@ -600,6 +600,18 @@ public static class ChartSpec
                   "anyOf": [{ "enum": ["extremes"] }, { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }],
                   "description": "What the whiskers of a distribution's boxes reach: \"extremes\" for the lowest and the highest value, or two percentiles, such as [5, 95]. Left out, the last value within 1.5 times the box's length, and each value past it is a circle."
                 },
+                "outline": {
+                  "anyOf": [{ "type": "boolean" }, {
+                    "type": "object",
+                    "properties": {
+                      "bandwidth": { "type": "number", "exclusiveMinimum": 0, "description": "How far a value counts to either side of itself, in the values' units; left out, each box has its own, by Silverman's rule." },
+                      "widths": { "enum": ["each", "shared"], "description": "each, the default: every outline as wide as there is room. shared: one width is one density in all of them." }
+                    },
+                    "additionalProperties": false
+                  }],
+                  "description": "true draws a distribution as violins: about each box of ten values or more the outline of how densely its values lie, which shows two peaks where a box shows none."
+                },
+                "dots": { "type": "boolean", "description": "true draws every value of a distribution as a dot beside those as high: for up to some hundreds of rows a position. With outline too, the outline stands on one side of the box and the dots on the other." },
                 "from": { "type": "string", "description": "A span's column of where it begins: the lower value, or the first of two that ends names." },
                 "to": { "type": "string", "description": "A span's column of where it ends." },
                 "ends": {
@@ -2649,8 +2661,10 @@ public static class ChartSpec
             foreach (var (other, why) in kind == SeriesKind.Distribution ? BoxRefuses : [])
                 if (s.TryGetProperty(other, out _))
                     throw Refuse($"{path}.{other}", $"{path}.{other} {why}.");
-            if (kind != SeriesKind.Distribution && s.TryGetProperty("whiskers", out _))
-                throw Refuse($"{path}.whiskers", $"{path}.whiskers belongs to a distribution, whose boxes have them; a series of kind \"{kindText}\" has none.");
+            if (kind != SeriesKind.Distribution)
+                foreach (var (boxed, whose) in BoxesOwn)
+                    if (s.TryGetProperty(boxed, out _))
+                        throw Refuse($"{path}.{boxed}", $"{path}.{boxed} belongs to a distribution, {whose}; a series of kind \"{kindText}\" has none.");
             foreach (var (other, why) in kind == SeriesKind.Span ? SpanRefuses : [])
                 if (s.TryGetProperty(other, out _))
                     throw Refuse($"{path}.{other}", $"{path}.{other} {why}.");
@@ -2709,7 +2723,7 @@ public static class ChartSpec
                 var y = counted is null ? Column(s, "y", path, handle, table, required: true)! : "";
                 (var total, sum) = WalkOf(s, path, kindText, values, handle, table);
                 if (kind == SeriesKind.Distribution)
-                    spread = new Spread(Values(table, y, $"{path}.y", handle), WhiskersOf(s, path));
+                    spread = new Spread(Values(table, y, $"{path}.y", handle), BoxesOf(s, path));
                 for (var r = 0; depth is not null && r < rows; r++)
                     if (Meant(r) && ValueOf(table.Value(x!, r), $"{path}.x", handle, r) is { } price)
                         orders.Add(new DepthRow(price, ValueOf(table.Value(y, r), $"{path}.y", handle, r)));
@@ -3056,13 +3070,47 @@ public static class ChartSpec
             ("pointLabels", "writes one value beside a point, and a span has two"),
         ];
 
-        // What the whiskers of a distribution's boxes reach, as the spec asks for them (ADR-0907).
-        private static Func<IEnumerable<DistributionGroup>, Distribution> WhiskersOf(JsonElement s, string path)
+        // What only a distribution says, and whose it is.
+        private static readonly (string Own, string Whose)[] BoxesOwn =
+            [("whiskers", "whose boxes have them"), ("outline", "whose boxes may have one about them"), ("dots", "whose boxes may show their values so")];
+
+        // What is drawn about a distribution's boxes, as the spec asks for it (ADR-0947): the outline of how densely the values lie, and the values.
+        private static Func<IEnumerable<DistributionGroup>, Distribution> BoxesOf(JsonElement s, string path)
         {
-            if (!s.TryGetProperty("whiskers", out var said)) return groups => Distribution.Of(groups);
-            if (said.ValueKind == JsonValueKind.String && said.GetString() == "extremes") return groups => Distribution.Of(groups, WhiskerRule.Extremes);
+            var rule = WhiskersOf(s, path) with { Dots = Bool(s, "dots", path) ?? false };
+            var at = $"{path}.outline";
+            if (s.TryGetProperty("outline", out var said) && said.ValueKind is not (JsonValueKind.Null or JsonValueKind.False))
+            {
+                if (said.ValueKind is not (JsonValueKind.True or JsonValueKind.Object))
+                    throw Refuse(at, $"{at} is true, or a JSON object that says how it is estimated, such as {{\"bandwidth\": 500}}.");
+                var outline = new OutlineRule();
+                if (said.ValueKind == JsonValueKind.Object)
+                {
+                    Known(said, at, ["bandwidth", "widths"]);
+                    if (said.TryGetProperty("bandwidth", out var asked))
+                        outline = outline with
+                        {
+                            Bandwidth = asked.ValueKind == JsonValueKind.Number && asked.GetDouble() is > 0 and < double.PositiveInfinity and var bandwidth ? bandwidth
+                                : throw Refuse($"{at}.bandwidth", $"{at}.bandwidth is a number above zero, in the values' units: how far a value counts to either side of itself. Left out, each box has its own, by Silverman's rule."),
+                        };
+                    if (said.TryGetProperty("widths", out _))
+                        outline = outline with
+                        {
+                            Widths = Choice(said, "widths", at, new Dictionary<string, OutlineWidths> { ["each"] = OutlineWidths.Each, ["shared"] = OutlineWidths.Shared }, "what the outlines' widths compare"),
+                        };
+                }
+                rule = rule with { Outline = outline };
+            }
+            return groups => Distribution.Of(groups, rule);
+        }
+
+        // What the whiskers of a distribution's boxes reach, as the spec asks for them (ADR-0907).
+        private static DistributionRule WhiskersOf(JsonElement s, string path)
+        {
+            if (!s.TryGetProperty("whiskers", out var said)) return new DistributionRule();
+            if (said.ValueKind == JsonValueKind.String && said.GetString() == "extremes") return new DistributionRule { Whiskers = WhiskerRule.Extremes };
             var ends = said.ValueKind == JsonValueKind.Array ? said.EnumerateArray().Select(v => v.ValueKind == JsonValueKind.Number ? v.GetDouble() : double.NaN).ToArray() : [];
-            if (ends is [>= 0 and <= 25 and var lower, >= 75 and <= 100 and var upper]) return groups => Distribution.Of(groups, lower, upper);
+            if (ends is [>= 0 and <= 25 and var lower, >= 75 and <= 100 and var upper]) return new DistributionRule { Percentiles = (lower, upper) };
             throw Refuse($"{path}.whiskers", $"{path}.whiskers is \"extremes\", or two percentiles, the one from 0 to 25 and the other from 75 to 100, such as [5, 95]; left out, they reach the last value within 1.5 times the box's length.");
         }
 
@@ -3267,9 +3315,9 @@ public static class ChartSpec
                 {
                     var at = path.Length == 0 ? p.Name : $"{path}.{p.Name}";
                     // A Reference Line's, an axis break's (ADR-0945) and an Event Mark's own places take what the spec writes (ADR-0814, ADR-0815), the bins their width
-                    // (ADR-0903), a target its values (ADR-0909), an indicator what it is computed over (ADR-0940), a form its box (ADR-0943) and an order how many names it keeps (ADR-0904), so there the
+                    // (ADR-0903), a target its values (ADR-0909), an indicator what it is computed over (ADR-0940), a form its box (ADR-0943), an outline its bandwidth (ADR-0947) and an order how many names it keeps (ADR-0904), so there the
                     // sentence would send an AI the wrong way.
-                    var numbers = !path.StartsWith("referenceLines[", StringComparison.Ordinal) && !path.StartsWith("axisBreaks[", StringComparison.Ordinal) && !path.StartsWith("eventMarks[", StringComparison.Ordinal) && path is not ("axis.bins" or "axis.order") && !path.Contains(".target", StringComparison.Ordinal) && !path.Contains(".indicators[", StringComparison.Ordinal) && !path.EndsWith(".form", StringComparison.Ordinal) && p.Value.ValueKind is JsonValueKind.Number or JsonValueKind.Array
+                    var numbers = !path.StartsWith("referenceLines[", StringComparison.Ordinal) && !path.StartsWith("axisBreaks[", StringComparison.Ordinal) && !path.StartsWith("eventMarks[", StringComparison.Ordinal) && path is not ("axis.bins" or "axis.order") && !path.Contains(".target", StringComparison.Ordinal) && !path.Contains(".indicators[", StringComparison.Ordinal) && !path.EndsWith(".form", StringComparison.Ordinal) && !path.EndsWith(".outline", StringComparison.Ordinal) && p.Value.ValueKind is JsonValueKind.Number or JsonValueKind.Array
                         ? " a spec holds no values of the data, only the columns they are read from;" : "";
                     throw Refuse(at, $"{at} is not part of a Chart Spec:{numbers} {(path.Length == 0 ? "a spec" : path)} takes {string.Join(", ", keys)}.");
                 }

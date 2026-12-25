@@ -42,6 +42,8 @@ unjoined marker on two value axes — was added for scatter (ADR-0290).
   has no point says "—".
 - **Nothing is drawn beyond the data.** No spline, no extrapolation. ExChart holds no interpolation
   logic; a curve between quotes is the Consumer's, and is said as such (ADR-0257).
+  *(2026-12-25: a Distribution's outline is an estimate, made by a helper the Consumer calls. It names its method in the Notes and ends at the lowest and the highest value
+  ([ADR-0947](0947-a-distribution-may-show-how-its-values-lie-as-an-outline-or-one-by-one.md)).)*
 
 ## An amount per period is drawn per year
 

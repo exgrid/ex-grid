@@ -47,6 +47,8 @@ The Amounts of one panel stand side by side at each position, in the definition'
 read on, so no bar ever covers another. The space between two groups is one bar's width, and a bar is at most four
 lines of text wide. Where the axis across is not categories, a position's room is the smallest gap between two
 positions, and the axis is inset by half of it at each end, so the first and the last bar stand inside the plot.
+*(2026-12-25: a panel with a Distribution whose boxes have an outline or dots gives each mark up to twelve lines and leaves a quarter of a mark's width between two groups
+([ADR-0947](0947-a-distribution-may-show-how-its-values-lie-as-an-outline-or-one-by-one.md)).)*
 
 Hiding a series gives its place to the panel's other Amounts, which widen. This is the one case where hiding a series
 redraws another (CH-2), and leaving a hole where the hidden series was would read as a missing value.

@@ -14,6 +14,7 @@ import { stylesheetStamp } from '../src/dom/shipped-stylesheet';
 import { wrappedText } from '../src/wrapped-text';
 import { datePosition } from '../src/date-position';
 import { dayNumber } from '../src/day-numbers';
+import { distributionOf, type DistributionRule } from '../src/distributions';
 import type { ChartPoint } from '../src/model';
 import type { SelectedPoint } from '../src/selected-points';
 
@@ -187,6 +188,17 @@ function spread(count: number): ChartDefinition {
                 boxes: Array.from({ length: count }, (_, x) =>
                     ({ x, low: x + 1, lowerQuartile: x + 2, median: x + 3, upperQuartile: x + 4, high: x + 5, count: 40, ...(x === 1 ? { beyond: [-3, 12] } : { mean: x + 3.2 }) })),
             },
+        }],
+    });
+}
+
+// The boxes of `each` values at three positions, the last of them far above the rest, with an outline, dots or both (ADR-0947).
+function shaped(rule: DistributionRule, each = 40, navigator = false): ChartDefinition {
+    return new ChartDefinition({
+        axis: { values: 'numbers', navigator },
+        series: [{
+            id: 'p', name: 'P&L', kind: 'distribution', distribution: distributionOf(Array.from({ length: 3 }, (_, x) =>
+                ({ x, values: Array.from({ length: each }, (__, i) => (i === each - 1 ? 90 : 10 * x + (i * 7) % 20)) })), rule),
         }],
     });
 }
@@ -1228,6 +1240,27 @@ describe('createChart', () => {
         expect(q(root, '.ex-chart-tooltip').textContent).toBe('1P&L4median, box 3 – 5, whiskers 2 – 6, 2 beyond (-3 – 12), of 40 values');
         ['pointerdown', 'pointerup'].forEach(type => { pointer(type, at(root, 0.5)); });
         expect(clicks).toEqual(['p 1']);
+    });
+
+    it('ADR-0947, CH-94, CH-95: outlines are one path and dots another however many the values, behind the boxes, and a value beyond the whiskers is open', () => {
+        const classes = (of: ChartDefinition): (string | null)[] => boxPaths(mount({ definition: of }).root, '.ex-chart-svg .ex-chart-series').map(([name]) => name);
+        const box = ['ex-chart-box-medians', 'ex-chart-box-means', 'ex-chart-box-beyond'];
+        // An outline alone leaves the box as it was; dots alone, or both, are looked at through it.
+        expect(classes(shaped({ outline: true }))).toEqual(['ex-chart-box-outlines', 'ex-chart-whiskers', 'ex-chart-boxes', ...box]);
+        expect(classes(shaped({ dots: true }))).toEqual(['ex-chart-box-dots', 'ex-chart-whiskers', 'ex-chart-boxes ex-chart-boxes-open', ...box]);
+        expect(classes(shaped({ outline: true, dots: true }, 400))).toEqual(['ex-chart-box-outlines', 'ex-chart-box-dots', 'ex-chart-whiskers', 'ex-chart-boxes', ...box]);
+        // Three outlines, 39 dots a box and the open one that lies beyond.
+        const drawn = boxPaths(mount({ definition: shaped({ outline: true, dots: true }) }).root, '.ex-chart-svg .ex-chart-series');
+        expect(drawn.filter(([name]) => name !== null && /outlines|dots|beyond/u.test(name))).toEqual([['ex-chart-box-outlines', 3], ['ex-chart-box-dots', 117], ['ex-chart-box-beyond', 3]]);
+    });
+
+    it('ADR-0947, CH-94: the tooltip and the table say the box\'s figures, and an outline\'s places are in neither', () => {
+        const { root } = mount({ definition: shaped({ outline: true, dots: true }) });
+        pointer('pointermove', at(root, 0.5));
+        expect(q(root, '.ex-chart-tooltip').textContent).toMatch(/^1P&L\d+(\.\d+)?median, box .*, whiskers .*, 1 beyond \(90\), of 40 values$/u);
+        [...root.querySelectorAll('button')].find(b => b.textContent === 'View as table')?.click();
+        expect([...root.querySelectorAll('th')].filter(th => /outline|density|dot/iu.test(th.textContent))).toEqual([]);
+        expect(root.querySelectorAll('tbody tr')).toHaveLength(3);
     });
 
     it('ADR-0906, CH-55: a heat map is a path for each band, however many cells hold it, a line through each cell with no value, and names beside its rows', () => {

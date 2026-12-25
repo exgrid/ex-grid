@@ -201,6 +201,8 @@ ExChart.Engine.Distribution.<Clone>$() -> ExChart.Engine.Distribution!
 ExChart.Engine.Distribution.Boxes.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.DistributionBox!>!
 ExChart.Engine.Distribution.Boxes.init -> void
 ExChart.Engine.Distribution.Deconstruct(out string! Whiskers, out System.Collections.Generic.IReadOnlyList<ExChart.Engine.DistributionBox!>! Boxes) -> void
+ExChart.Engine.Distribution.Density.get -> string!
+ExChart.Engine.Distribution.Density.init -> void
 ExChart.Engine.Distribution.Distribution(string! Whiskers, System.Collections.Generic.IReadOnlyList<ExChart.Engine.DistributionBox!>! Boxes) -> void
 ExChart.Engine.Distribution.Equals(ExChart.Engine.Distribution? other) -> bool
 ExChart.Engine.Distribution.Missing.get -> int
@@ -209,6 +211,8 @@ ExChart.Engine.Distribution.Quartiles.get -> string!
 ExChart.Engine.Distribution.Quartiles.init -> void
 ExChart.Engine.Distribution.Whiskers.get -> string!
 ExChart.Engine.Distribution.Whiskers.init -> void
+ExChart.Engine.Distribution.Widths.get -> ExChart.Engine.OutlineWidths
+ExChart.Engine.Distribution.Widths.init -> void
 ExChart.Engine.DistributionBox
 ExChart.Engine.DistributionBox.<Clone>$() -> ExChart.Engine.DistributionBox!
 ExChart.Engine.DistributionBox.Beyond.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartValue>!
@@ -228,8 +232,12 @@ ExChart.Engine.DistributionBox.Mean.get -> ExChart.Engine.ChartValue?
 ExChart.Engine.DistributionBox.Mean.init -> void
 ExChart.Engine.DistributionBox.Median.get -> ExChart.Engine.ChartValue?
 ExChart.Engine.DistributionBox.Median.init -> void
+ExChart.Engine.DistributionBox.Outline.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.OutlinePlace!>!
+ExChart.Engine.DistributionBox.Outline.init -> void
 ExChart.Engine.DistributionBox.UpperQuartile.get -> ExChart.Engine.ChartValue?
 ExChart.Engine.DistributionBox.UpperQuartile.init -> void
+ExChart.Engine.DistributionBox.Values.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartValue>!
+ExChart.Engine.DistributionBox.Values.init -> void
 ExChart.Engine.DistributionBox.X.get -> double
 ExChart.Engine.DistributionBox.X.init -> void
 ExChart.Engine.DistributionGroup
@@ -241,6 +249,18 @@ ExChart.Engine.DistributionGroup.Values.get -> System.Collections.Generic.IEnume
 ExChart.Engine.DistributionGroup.Values.init -> void
 ExChart.Engine.DistributionGroup.X.get -> double
 ExChart.Engine.DistributionGroup.X.init -> void
+ExChart.Engine.DistributionRule
+ExChart.Engine.DistributionRule.<Clone>$() -> ExChart.Engine.DistributionRule!
+ExChart.Engine.DistributionRule.DistributionRule() -> void
+ExChart.Engine.DistributionRule.Dots.get -> bool
+ExChart.Engine.DistributionRule.Dots.init -> void
+ExChart.Engine.DistributionRule.Equals(ExChart.Engine.DistributionRule? other) -> bool
+ExChart.Engine.DistributionRule.Outline.get -> ExChart.Engine.OutlineRule?
+ExChart.Engine.DistributionRule.Outline.init -> void
+ExChart.Engine.DistributionRule.Percentiles.get -> (double Lower, double Upper)?
+ExChart.Engine.DistributionRule.Percentiles.init -> void
+ExChart.Engine.DistributionRule.Whiskers.get -> ExChart.Engine.WhiskerRule
+ExChart.Engine.DistributionRule.Whiskers.init -> void
 ExChart.Engine.DrawnBar
 ExChart.Engine.DrawnBar.Base.get -> double
 ExChart.Engine.DrawnBar.Base.init -> void
@@ -273,12 +293,25 @@ ExChart.Engine.DrawnBox.Mean.get -> double?
 ExChart.Engine.DrawnBox.Mean.init -> void
 ExChart.Engine.DrawnBox.Median.get -> double
 ExChart.Engine.DrawnBox.Median.init -> void
+ExChart.Engine.DrawnBox.Outline.get -> ExChart.Engine.EquatableList<ExChart.Engine.DrawnOutlinePlace>!
+ExChart.Engine.DrawnBox.Outline.init -> void
 ExChart.Engine.DrawnBox.Point.get -> int
 ExChart.Engine.DrawnBox.Point.init -> void
 ExChart.Engine.DrawnBox.UpperQuartile.get -> double
 ExChart.Engine.DrawnBox.UpperQuartile.init -> void
+ExChart.Engine.DrawnBox.Values.get -> ExChart.Engine.EquatableList<double>!
+ExChart.Engine.DrawnBox.Values.init -> void
 ExChart.Engine.DrawnBox.X.get -> double
 ExChart.Engine.DrawnBox.X.init -> void
+ExChart.Engine.DrawnOutlinePlace
+ExChart.Engine.DrawnOutlinePlace.Deconstruct(out double Value, out double Density) -> void
+ExChart.Engine.DrawnOutlinePlace.Density.get -> double
+ExChart.Engine.DrawnOutlinePlace.Density.init -> void
+ExChart.Engine.DrawnOutlinePlace.DrawnOutlinePlace() -> void
+ExChart.Engine.DrawnOutlinePlace.DrawnOutlinePlace(double Value, double Density) -> void
+ExChart.Engine.DrawnOutlinePlace.Equals(ExChart.Engine.DrawnOutlinePlace other) -> bool
+ExChart.Engine.DrawnOutlinePlace.Value.get -> double
+ExChart.Engine.DrawnOutlinePlace.Value.init -> void
 ExChart.Engine.DrawnSpan
 ExChart.Engine.DrawnSpan.<Clone>$() -> ExChart.Engine.DrawnSpan!
 ExChart.Engine.DrawnSpan.Deconstruct(out double X, out double? From, out double? To, out int Point) -> void
@@ -399,6 +432,26 @@ ExChart.Engine.MarketDepth
 ExChart.Engine.MarketDepth.Note.get -> string!
 ExChart.Engine.MarketDepth.ReferenceLines.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ReferenceLine!>!
 ExChart.Engine.MarketDepth.Series.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartSeries!>!
+ExChart.Engine.OutlinePlace
+ExChart.Engine.OutlinePlace.<Clone>$() -> ExChart.Engine.OutlinePlace!
+ExChart.Engine.OutlinePlace.Deconstruct(out ExChart.Engine.ChartValue Value, out double Density) -> void
+ExChart.Engine.OutlinePlace.Density.get -> double
+ExChart.Engine.OutlinePlace.Density.init -> void
+ExChart.Engine.OutlinePlace.Equals(ExChart.Engine.OutlinePlace? other) -> bool
+ExChart.Engine.OutlinePlace.OutlinePlace(ExChart.Engine.ChartValue Value, double Density) -> void
+ExChart.Engine.OutlinePlace.Value.get -> ExChart.Engine.ChartValue
+ExChart.Engine.OutlinePlace.Value.init -> void
+ExChart.Engine.OutlineRule
+ExChart.Engine.OutlineRule.<Clone>$() -> ExChart.Engine.OutlineRule!
+ExChart.Engine.OutlineRule.Bandwidth.get -> double?
+ExChart.Engine.OutlineRule.Bandwidth.init -> void
+ExChart.Engine.OutlineRule.Equals(ExChart.Engine.OutlineRule? other) -> bool
+ExChart.Engine.OutlineRule.OutlineRule() -> void
+ExChart.Engine.OutlineRule.Widths.get -> ExChart.Engine.OutlineWidths
+ExChart.Engine.OutlineRule.Widths.init -> void
+ExChart.Engine.OutlineWidths
+ExChart.Engine.OutlineWidths.Each = 0 -> ExChart.Engine.OutlineWidths
+ExChart.Engine.OutlineWidths.Shared = 1 -> ExChart.Engine.OutlineWidths
 ExChart.Engine.PanelScene.ChangeKey.get -> ExChart.Engine.EquatableList<ExChart.Engine.ChangeKeyEntry!>!
 ExChart.Engine.PanelScene.ChangeKey.init -> void
 ExChart.Engine.PanelScene.EventFrames.get -> ExChart.Engine.EquatableList<ExChart.Engine.EventFrame!>!
@@ -449,9 +502,15 @@ ExChart.Engine.PlacedBox.BeyondY.get -> ExChart.Engine.EquatableList<double>!
 ExChart.Engine.PlacedBox.BeyondY.init -> void
 ExChart.Engine.PlacedBox.Body.get -> (double Lower, double Upper)?
 ExChart.Engine.PlacedBox.Body.init -> void
+ExChart.Engine.PlacedBox.BodyHalfWidth.get -> double
+ExChart.Engine.PlacedBox.BodyHalfWidth.init -> void
 ExChart.Engine.PlacedBox.Caps.get -> ExChart.Engine.EquatableList<double>!
 ExChart.Engine.PlacedBox.Caps.init -> void
+ExChart.Engine.PlacedBox.Crowded.get -> bool
+ExChart.Engine.PlacedBox.Crowded.init -> void
 ExChart.Engine.PlacedBox.Deconstruct(out double X, out double HalfWidth, out double Position, out int Point, out (double Lower, double Upper)? Body, out double? MedianY, out ExChart.Engine.EquatableList<(double From, double To)>! Whiskers, out ExChart.Engine.EquatableList<double>! Caps, out double? MeanY, out ExChart.Engine.EquatableList<double>! BeyondY) -> void
+ExChart.Engine.PlacedBox.Dots.get -> ExChart.Engine.EquatableList<ExChart.Engine.PlacedDot>!
+ExChart.Engine.PlacedBox.Dots.init -> void
 ExChart.Engine.PlacedBox.Equals(ExChart.Engine.PlacedBox? other) -> bool
 ExChart.Engine.PlacedBox.HalfWidth.get -> double
 ExChart.Engine.PlacedBox.HalfWidth.init -> void
@@ -459,6 +518,8 @@ ExChart.Engine.PlacedBox.MeanY.get -> double?
 ExChart.Engine.PlacedBox.MeanY.init -> void
 ExChart.Engine.PlacedBox.MedianY.get -> double?
 ExChart.Engine.PlacedBox.MedianY.init -> void
+ExChart.Engine.PlacedBox.Outline.get -> ExChart.Engine.EquatableList<ExChart.Engine.DrawnPoint>!
+ExChart.Engine.PlacedBox.Outline.init -> void
 ExChart.Engine.PlacedBox.PlacedBox(double X, double HalfWidth, double Position, int Point, (double Lower, double Upper)? Body, double? MedianY, ExChart.Engine.EquatableList<(double From, double To)>! Whiskers, ExChart.Engine.EquatableList<double>! Caps, double? MeanY, ExChart.Engine.EquatableList<double>! BeyondY) -> void
 ExChart.Engine.PlacedBox.Point.get -> int
 ExChart.Engine.PlacedBox.Point.init -> void
@@ -510,6 +571,17 @@ ExChart.Engine.PlacedCircle.X.get -> double
 ExChart.Engine.PlacedCircle.X.init -> void
 ExChart.Engine.PlacedCircle.Y.get -> double
 ExChart.Engine.PlacedCircle.Y.init -> void
+ExChart.Engine.PlacedDot
+ExChart.Engine.PlacedDot.Beyond.get -> bool
+ExChart.Engine.PlacedDot.Beyond.init -> void
+ExChart.Engine.PlacedDot.Deconstruct(out double X, out double Y, out bool Beyond) -> void
+ExChart.Engine.PlacedDot.Equals(ExChart.Engine.PlacedDot other) -> bool
+ExChart.Engine.PlacedDot.PlacedDot() -> void
+ExChart.Engine.PlacedDot.PlacedDot(double X, double Y, bool Beyond) -> void
+ExChart.Engine.PlacedDot.X.get -> double
+ExChart.Engine.PlacedDot.X.init -> void
+ExChart.Engine.PlacedDot.Y.get -> double
+ExChart.Engine.PlacedDot.Y.init -> void
 ExChart.Engine.PlacedGroup
 ExChart.Engine.PlacedGroup.<Clone>$() -> ExChart.Engine.PlacedGroup!
 ExChart.Engine.PlacedGroup.Away.get -> double
@@ -770,10 +842,14 @@ override ExChart.Engine.DistributionBox.ToString() -> string!
 override ExChart.Engine.DistributionGroup.Equals(object? obj) -> bool
 override ExChart.Engine.DistributionGroup.GetHashCode() -> int
 override ExChart.Engine.DistributionGroup.ToString() -> string!
+override ExChart.Engine.DistributionRule.Equals(object? obj) -> bool
+override ExChart.Engine.DistributionRule.GetHashCode() -> int
+override ExChart.Engine.DistributionRule.ToString() -> string!
 override ExChart.Engine.DrawnBar.GetHashCode() -> int
 override ExChart.Engine.DrawnBox.Equals(object? obj) -> bool
 override ExChart.Engine.DrawnBox.GetHashCode() -> int
 override ExChart.Engine.DrawnBox.ToString() -> string!
+override ExChart.Engine.DrawnOutlinePlace.GetHashCode() -> int
 override ExChart.Engine.DrawnSpan.Equals(object? obj) -> bool
 override ExChart.Engine.DrawnSpan.GetHashCode() -> int
 override ExChart.Engine.DrawnSpan.ToString() -> string!
@@ -790,6 +866,12 @@ override ExChart.Engine.HeatMap.GetHashCode() -> int
 override ExChart.Engine.HeatMap.ToString() -> string!
 override ExChart.Engine.HeatRow.GetHashCode() -> int
 override ExChart.Engine.LeftOut.GetHashCode() -> int
+override ExChart.Engine.OutlinePlace.Equals(object? obj) -> bool
+override ExChart.Engine.OutlinePlace.GetHashCode() -> int
+override ExChart.Engine.OutlinePlace.ToString() -> string!
+override ExChart.Engine.OutlineRule.Equals(object? obj) -> bool
+override ExChart.Engine.OutlineRule.GetHashCode() -> int
+override ExChart.Engine.OutlineRule.ToString() -> string!
 override ExChart.Engine.PlacedArea.Equals(object? obj) -> bool
 override ExChart.Engine.PlacedArea.GetHashCode() -> int
 override ExChart.Engine.PlacedArea.ToString() -> string!
@@ -801,6 +883,7 @@ override ExChart.Engine.PlacedBrick.GetHashCode() -> int
 override ExChart.Engine.PlacedCircle.Equals(object? obj) -> bool
 override ExChart.Engine.PlacedCircle.GetHashCode() -> int
 override ExChart.Engine.PlacedCircle.ToString() -> string!
+override ExChart.Engine.PlacedDot.GetHashCode() -> int
 override ExChart.Engine.PlacedGroup.Equals(object? obj) -> bool
 override ExChart.Engine.PlacedGroup.GetHashCode() -> int
 override ExChart.Engine.PlacedGroup.ToString() -> string!
@@ -871,6 +954,7 @@ static ExChart.Engine.ChartUpdate.operator ==(ExChart.Engine.ChartUpdate? left, 
 static ExChart.Engine.Cumulative.Of(System.Collections.Generic.IEnumerable<ExChart.Engine.ChartPoint>! points) -> ExChart.Engine.Cumulative!
 static ExChart.Engine.DepthRow.operator !=(ExChart.Engine.DepthRow left, ExChart.Engine.DepthRow right) -> bool
 static ExChart.Engine.DepthRow.operator ==(ExChart.Engine.DepthRow left, ExChart.Engine.DepthRow right) -> bool
+static ExChart.Engine.Distribution.Of(System.Collections.Generic.IEnumerable<ExChart.Engine.DistributionGroup!>! groups, ExChart.Engine.DistributionRule! rule) -> ExChart.Engine.Distribution!
 static ExChart.Engine.Distribution.Of(System.Collections.Generic.IEnumerable<ExChart.Engine.DistributionGroup!>! groups, ExChart.Engine.WhiskerRule whiskers = ExChart.Engine.WhiskerRule.Fences) -> ExChart.Engine.Distribution!
 static ExChart.Engine.Distribution.Of(System.Collections.Generic.IEnumerable<ExChart.Engine.DistributionGroup!>! groups, double lowerPercentile, double upperPercentile) -> ExChart.Engine.Distribution!
 static ExChart.Engine.Distribution.operator !=(ExChart.Engine.Distribution? left, ExChart.Engine.Distribution? right) -> bool
@@ -879,10 +963,14 @@ static ExChart.Engine.DistributionBox.operator !=(ExChart.Engine.DistributionBox
 static ExChart.Engine.DistributionBox.operator ==(ExChart.Engine.DistributionBox? left, ExChart.Engine.DistributionBox? right) -> bool
 static ExChart.Engine.DistributionGroup.operator !=(ExChart.Engine.DistributionGroup? left, ExChart.Engine.DistributionGroup? right) -> bool
 static ExChart.Engine.DistributionGroup.operator ==(ExChart.Engine.DistributionGroup? left, ExChart.Engine.DistributionGroup? right) -> bool
+static ExChart.Engine.DistributionRule.operator !=(ExChart.Engine.DistributionRule? left, ExChart.Engine.DistributionRule? right) -> bool
+static ExChart.Engine.DistributionRule.operator ==(ExChart.Engine.DistributionRule? left, ExChart.Engine.DistributionRule? right) -> bool
 static ExChart.Engine.DrawnBar.operator !=(ExChart.Engine.DrawnBar left, ExChart.Engine.DrawnBar right) -> bool
 static ExChart.Engine.DrawnBar.operator ==(ExChart.Engine.DrawnBar left, ExChart.Engine.DrawnBar right) -> bool
 static ExChart.Engine.DrawnBox.operator !=(ExChart.Engine.DrawnBox? left, ExChart.Engine.DrawnBox? right) -> bool
 static ExChart.Engine.DrawnBox.operator ==(ExChart.Engine.DrawnBox? left, ExChart.Engine.DrawnBox? right) -> bool
+static ExChart.Engine.DrawnOutlinePlace.operator !=(ExChart.Engine.DrawnOutlinePlace left, ExChart.Engine.DrawnOutlinePlace right) -> bool
+static ExChart.Engine.DrawnOutlinePlace.operator ==(ExChart.Engine.DrawnOutlinePlace left, ExChart.Engine.DrawnOutlinePlace right) -> bool
 static ExChart.Engine.DrawnSpan.operator !=(ExChart.Engine.DrawnSpan? left, ExChart.Engine.DrawnSpan? right) -> bool
 static ExChart.Engine.DrawnSpan.operator ==(ExChart.Engine.DrawnSpan? left, ExChart.Engine.DrawnSpan? right) -> bool
 static ExChart.Engine.EventFrame.operator !=(ExChart.Engine.EventFrame? left, ExChart.Engine.EventFrame? right) -> bool
@@ -914,6 +1002,10 @@ static ExChart.Engine.Indicator.WeightedAverage(ExChart.Engine.ChartSeries! of, 
 static ExChart.Engine.LeftOut.operator !=(ExChart.Engine.LeftOut left, ExChart.Engine.LeftOut right) -> bool
 static ExChart.Engine.LeftOut.operator ==(ExChart.Engine.LeftOut left, ExChart.Engine.LeftOut right) -> bool
 static ExChart.Engine.MarketDepth.Of(string! id, string! name, System.Collections.Generic.IReadOnlyList<ExChart.Engine.DepthRow>! bids, System.Collections.Generic.IReadOnlyList<ExChart.Engine.DepthRow>! asks, double? within = null, string? formatCode = null) -> ExChart.Engine.MarketDepth!
+static ExChart.Engine.OutlinePlace.operator !=(ExChart.Engine.OutlinePlace? left, ExChart.Engine.OutlinePlace? right) -> bool
+static ExChart.Engine.OutlinePlace.operator ==(ExChart.Engine.OutlinePlace? left, ExChart.Engine.OutlinePlace? right) -> bool
+static ExChart.Engine.OutlineRule.operator !=(ExChart.Engine.OutlineRule? left, ExChart.Engine.OutlineRule? right) -> bool
+static ExChart.Engine.OutlineRule.operator ==(ExChart.Engine.OutlineRule? left, ExChart.Engine.OutlineRule? right) -> bool
 static ExChart.Engine.PlacedArea.operator !=(ExChart.Engine.PlacedArea? left, ExChart.Engine.PlacedArea? right) -> bool
 static ExChart.Engine.PlacedArea.operator ==(ExChart.Engine.PlacedArea? left, ExChart.Engine.PlacedArea? right) -> bool
 static ExChart.Engine.PlacedBar.operator !=(ExChart.Engine.PlacedBar left, ExChart.Engine.PlacedBar right) -> bool
@@ -924,6 +1016,8 @@ static ExChart.Engine.PlacedBrick.operator !=(ExChart.Engine.PlacedBrick left, E
 static ExChart.Engine.PlacedBrick.operator ==(ExChart.Engine.PlacedBrick left, ExChart.Engine.PlacedBrick right) -> bool
 static ExChart.Engine.PlacedCircle.operator !=(ExChart.Engine.PlacedCircle? left, ExChart.Engine.PlacedCircle? right) -> bool
 static ExChart.Engine.PlacedCircle.operator ==(ExChart.Engine.PlacedCircle? left, ExChart.Engine.PlacedCircle? right) -> bool
+static ExChart.Engine.PlacedDot.operator !=(ExChart.Engine.PlacedDot left, ExChart.Engine.PlacedDot right) -> bool
+static ExChart.Engine.PlacedDot.operator ==(ExChart.Engine.PlacedDot left, ExChart.Engine.PlacedDot right) -> bool
 static ExChart.Engine.PlacedGroup.operator !=(ExChart.Engine.PlacedGroup? left, ExChart.Engine.PlacedGroup? right) -> bool
 static ExChart.Engine.PlacedGroup.operator ==(ExChart.Engine.PlacedGroup? left, ExChart.Engine.PlacedGroup? right) -> bool
 static ExChart.Engine.PlacedHeatMap.operator !=(ExChart.Engine.PlacedHeatMap? left, ExChart.Engine.PlacedHeatMap? right) -> bool
@@ -958,6 +1052,8 @@ static ExChart.Engine.TargetValue.operator ==(ExChart.Engine.TargetValue? left, 
 ~override ExChart.Engine.DepthRow.ToString() -> string
 ~override ExChart.Engine.DrawnBar.Equals(object obj) -> bool
 ~override ExChart.Engine.DrawnBar.ToString() -> string
+~override ExChart.Engine.DrawnOutlinePlace.Equals(object obj) -> bool
+~override ExChart.Engine.DrawnOutlinePlace.ToString() -> string
 ~override ExChart.Engine.HeatCell.Equals(object obj) -> bool
 ~override ExChart.Engine.HeatCell.ToString() -> string
 ~override ExChart.Engine.HeatColumn.Equals(object obj) -> bool
@@ -970,6 +1066,8 @@ static ExChart.Engine.TargetValue.operator ==(ExChart.Engine.TargetValue? left, 
 ~override ExChart.Engine.PlacedBar.ToString() -> string
 ~override ExChart.Engine.PlacedBrick.Equals(object obj) -> bool
 ~override ExChart.Engine.PlacedBrick.ToString() -> string
+~override ExChart.Engine.PlacedDot.Equals(object obj) -> bool
+~override ExChart.Engine.PlacedDot.ToString() -> string
 ~override ExChart.Engine.PlacedJoin.Equals(object obj) -> bool
 ~override ExChart.Engine.PlacedJoin.ToString() -> string
 ~override ExChart.Engine.PlacedSlice.Equals(object obj) -> bool

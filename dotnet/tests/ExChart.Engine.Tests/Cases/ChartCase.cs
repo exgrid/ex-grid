@@ -951,33 +951,55 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
                 p.GetProperty("count").GetInt32());
         }).ToList();
 
+    private static OutlineRule OutlineRuleOf(JsonElement e)
+    {
+        if (e.ValueKind == JsonValueKind.True) return new OutlineRule();
+        Allow(e, "an outline", "bandwidth", "widths");
+        return new OutlineRule
+        {
+            Bandwidth = e.TryGetProperty("bandwidth", out var bandwidth) ? Number(bandwidth) : null, Widths = e.TryGetProperty("widths", out var widths) ? Enum<OutlineWidths>(widths) : OutlineWidths.Each,
+        };
+    }
+
     // A Distribution's boxes as they are, each `[x, low, lower quartile, median, upper quartile, high, what else it says]`, or of the values `of` holds at
     // each position, made by the helper a Consumer calls (ADR-0907).
     private static Distribution Boxes(JsonElement e)
     {
         if (e.TryGetProperty("of", out var of))
         {
-            Allow(e, "the values of a distribution", "of", "whiskers", "percentiles");
+            Allow(e, "the values of a distribution", "of", "whiskers", "percentiles", "outline", "dots");
             var groups = of.EnumerateArray().Select(g => new DistributionGroup(Position(g[0]), g[1].EnumerateArray().Select(Value)));
+            if (e.TryGetProperty("outline", out _) || e.TryGetProperty("dots", out _))
+                return Distribution.Of(groups, new DistributionRule
+                {
+                    Whiskers = e.TryGetProperty("whiskers", out var reach) ? Enum<WhiskerRule>(reach) : WhiskerRule.Fences,
+                    Percentiles = e.TryGetProperty("percentiles", out var both) ? (Number(both[0]), Number(both[1])) : null,
+                    Outline = e.TryGetProperty("outline", out var outline) ? OutlineRuleOf(outline) : null,
+                    Dots = e.TryGetProperty("dots", out var dots) && dots.GetBoolean(),
+                });
             return e.TryGetProperty("percentiles", out var ends) ? Distribution.Of(groups, Number(ends[0]), Number(ends[1]))
                 : Distribution.Of(groups, e.TryGetProperty("whiskers", out var rule) ? Enum<WhiskerRule>(rule) : WhiskerRule.Fences);
         }
-        Allow(e, "a distribution", "whiskers", "quartiles", "missing", "boxes");
+        Allow(e, "a distribution", "whiskers", "quartiles", "missing", "density", "widths", "boxes");
         return new Distribution(e.GetProperty("whiskers").GetString()!, e.GetProperty("boxes").EnumerateArray().Select(b =>
         {
             var says = b.GetArrayLength() > 6 ? b[6] : default;
-            if (says.ValueKind == JsonValueKind.Object) Allow(says, "what a box says", "mean", "beyond", "count");
+            if (says.ValueKind == JsonValueKind.Object) Allow(says, "what a box says", "mean", "beyond", "count", "outline", "values");
             JsonElement? Says(string key) => says.ValueKind == JsonValueKind.Object && says.TryGetProperty(key, out var held) ? held : null;
             return new DistributionBox(Position(b[0]), Value(b[1]), Value(b[2]), Value(b[3]), Value(b[4]), Value(b[5]))
             {
                 Mean = Says("mean") is { } mean ? Value(mean) : null,
                 Beyond = Says("beyond") is { } beyond ? beyond.EnumerateArray().Select(v => Value(v)!.Value).ToList() : [],
                 Count = Says("count") is { } count ? count.GetInt32() : null,
+                Outline = Says("outline") is { } places ? places.EnumerateArray().Select(o => new OutlinePlace(Value(o[0])!.Value, Number(o[1]))).ToList() : [],
+                Values = Says("values") is { } values ? values.EnumerateArray().Select(v => Value(v)!.Value).ToList() : [],
             };
         }).ToList())
         {
             Quartiles = Text(e, "quartiles") ?? "",
             Missing = e.TryGetProperty("missing", out var missing) ? missing.GetInt32() : 0,
+            Density = Text(e, "density") ?? "",
+            Widths = e.TryGetProperty("widths", out var widths) ? Enum<OutlineWidths>(widths) : OutlineWidths.Each,
         };
     }
 

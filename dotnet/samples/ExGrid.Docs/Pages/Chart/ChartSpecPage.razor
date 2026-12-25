@@ -26,7 +26,7 @@
             Below, a lattice priced by the page's own capability is drawn from the spec beside it. Edit the spec and
             leave the field to see the answer change, or load the spec with numbers in it to see a refusal.
         </p>
-        <DocsExample Builtin="typeof(ChartSpecLattice)" Mud="typeof(ChartSpecLatticeMud)" Files="@(["Examples/Chart/LatticeTables.cs", "Examples/Chart/VolSurface.cs", "Examples/Chart/LimitUse.cs", "Examples/Chart/DeskPnl.cs", "Examples/Chart/Outlook.cs", "Examples/Chart/DeskHeat.cs", "Examples/Chart/DeskSpread.cs", "Examples/Chart/DeskRisk.cs", "Examples/Chart/DeskTargets.cs", "Examples/Chart/RegionalPnl.cs"])" CodeOpen="true" />
+        <DocsExample Builtin="typeof(ChartSpecLattice)" Mud="typeof(ChartSpecLatticeMud)" Files="@(["Examples/Chart/LatticeTables.cs", "Examples/Chart/VolSurface.cs", "Examples/Chart/LimitUse.cs", "Examples/Chart/DeskPnl.cs", "Examples/Chart/Outlook.cs", "Examples/Chart/DeskHeat.cs", "Examples/Chart/DeskSpread.cs", "Examples/Chart/DeskShapes.cs", "Examples/Chart/DeskRisk.cs", "Examples/Chart/DeskTargets.cs", "Examples/Chart/RegionalPnl.cs"])" CodeOpen="true" />
     </DocsSection>
 
     <DocsSection Title="Percentages and dates">
@@ -181,6 +181,11 @@
             side by side, as the "A box plot" button shows. <code>"whiskers"</code> is <code>"extremes"</code> or two percentiles, as
             <code>[5, 95]</code>; left out, they reach the last value within one and a half times the box. The answer says which, with the highest and the lowest
             median. A Chart Source, which leaves rows out, does not take one: its boxes would be made from the rows that were left.
+        </p>
+        <p>
+            <code>"outline": true</code> makes a <a href="exchart/series#violins-and-every-value">violin</a> of each box, and <code>"dots": true</code> draws every row as a dot
+            (ADR-0947); the "A violin plot" button shows both. The outline is computed from the rows and the answer says how:
+            <code>"outline": { "bandwidth": 5, "widths": "shared" }</code> asks for another bandwidth, in the values' own units, and for one scale of widths.
         </p>
         <p>
             A series of <code>"kind": "span"</code> (ADR-0908) draws the two values a position lies between, as

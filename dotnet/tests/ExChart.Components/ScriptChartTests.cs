@@ -702,12 +702,22 @@ public class ScriptChartTests : BunitContext
         var sent = Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Categories(["Rates", "FX"]),
             [ChartSeries.Boxes("p", "P&L", pnl) with { Format = v => $"{v} m" }])).Json).GetProperty("series")[0];
         Assert.Equal("distribution", sent.GetProperty("kind").GetString());
-        Assert.Equal("""{"whiskers":"the last value within 1.5 times the box's length","quartiles":"QUARTILE.INC","missing":2,"boxes":[[0,1,2,3,4,4,10,5,[40]],[1,null,null,null,null,null,null,null,[]]]}""",
+        Assert.Equal("""{"whiskers":"the last value within 1.5 times the box's length","quartiles":"QUARTILE.INC","missing":2,"density":"","widths":"each","boxes":[[0,1,2,3,4,4,10,5,[40],[],[]],[1,null,null,null,null,null,null,null,[],[],[]]]}""",
             sent.GetProperty("distribution").GetRawText().Replace("\\u0027", "'", StringComparison.Ordinal));
         Assert.Equal(0, sent.GetProperty("x").GetArrayLength());
         Assert.Contains(sent.GetProperty("texts").EnumerateArray(), t => t[1].GetString() == "40 m");
         var bar = Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Numbers(), [ChartSeries.Of("a", "A", SeriesKind.Amount, [P(0, 1)])])).Json).GetProperty("series")[0];
         Assert.Equal(JsonValueKind.Null, bar.GetProperty("distribution").ValueKind);
+    }
+
+    [Fact] // ADR-0947: a box's outline and its values cross with it, and how the outline was estimated
+    public void An_outline_and_the_values_of_a_box_reach_the_browser_half()
+    {
+        var pnl = new Distribution("the lowest and the highest value",
+            [new(0, 1, 2, 3, 4, 5) { Outline = [new(1, 0.1), new(5, 0.2)], Values = [3, 1m, 5] }]) { Density = "a Gaussian kernel of bandwidth 1", Widths = OutlineWidths.Shared };
+        var sent = Parsed(ChartWire.Definition(new ChartDefinition(ChartAxis.Categories(["Rates"]), [ChartSeries.Boxes("p", "P&L", pnl)])).Json).GetProperty("series")[0].GetProperty("distribution");
+        Assert.Equal("""{"whiskers":"the lowest and the highest value","quartiles":"","missing":0,"density":"a Gaussian kernel of bandwidth 1","widths":"shared","boxes":[[0,1,2,3,4,5,null,null,[],[[1,0.1],[5,0.2]],[3,1,5]]]}""",
+            sent.GetRawText());
     }
 
     [Fact] // ADR-0815: an Event Mark crosses member for member, each it does not give as null

@@ -1,0 +1,13 @@
+@using ExChart
+@using ExChart.Components
+@using ExChart.MudBlazor
+
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <ExChart Definition="DeskShapes.HalfYear" Title="Daily P&L by desk, July to December 2026, USD thousands" Width="720" Height="420" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <ExChart Definition="DeskShapes.Slippage" Title="What a fill cost against the mid, basis points" Width="720" Height="320" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
+<MudExGridPaper Class="docs-stretch-paper mb-3" Elevation="0" Outlined="true">
+    <ExChart Definition="DeskShapes.ByTicket" Title="P&L of each ticket, November, USD thousands" Width="720" Height="320" Chrome="MudChartChrome.Default" />
+</MudExGridPaper>
