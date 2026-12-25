@@ -19,7 +19,7 @@ import { forecastAt, forecastLineStyle, forecastNotes, forecastReaches, narrowes
 import { grouped } from './invariant-text';
 import { resolveMetrics, type Box, type ChartMetrics, type ChartMetricsResolved, type ChartView } from './metrics';
 import type {
-    AppearanceKeys, AxisBreak, AxisScale, AxisSide, CandlePeriod, ChartAxis, ChartSeries, EventMark, HeatMap, PixelSummary, PriceBoxes, ReferenceLine, RoundShape, SeriesInterval, SeriesKind, SeriesLook,
+    AppearanceKeys, AxisBreak, AxisScale, AxisSide, CandlePeriod, ChartAxis, ChartSeries, EventMark, HeatMap, PixelSummary, PriceBoxes, ProfileDrawing, ReferenceLine, RoundShape, SeriesInterval, SeriesKind, SeriesLook,
 } from './model';
 import { defined, elementAt, unreachable } from './must';
 import { greatest, least, lowerBound, roundToDigits } from './numbers';
@@ -37,6 +37,7 @@ import {
 import {
     heatCells, heatColumns, heatKey, heatRows, heatScale, heatStep, isParted, type HeatCell, type HeatKey, type HeatRow, type PlacedHeatMap,
 } from './heat-map';
+import { bandsOf, dotAt, layProfiles, plotDotRadius, wholeColour, profileNotes, profilesOf, startOfLine, type PlacedProfiles } from './profiles';
 import { placeCircles, slicesAt, type AskedCircle, type PlacedCircle } from './round';
 import { withoutShares, type Shares } from './shares';
 import { drawSeries, marker, seriesDrawing, type Bounds, type DrawnMarker, type DrawnPoint, type DrawnWhisker, type SeriesDrawing } from './series-drawing';
@@ -88,6 +89,8 @@ export interface LegendEntry {
     readonly stacked: boolean;
     /** Whether it is of Spans whose ends have names, whose swatch is an open and a filled circle (ADR-0908). */
     readonly paired: boolean;
+    /** Whether its lines take their colour from a column and none is drawn in its own (ADR-0949), whose swatch has none either: it would be read as a value of the key. */
+    readonly byColour: boolean;
     /** Whether it is hidden, which fades the entry. */
     readonly hidden: boolean;
     /** Where the entry sits, swatch first. */
@@ -484,6 +487,8 @@ export interface ChartScene {
     readonly circles: readonly PlacedCircle[];
     /** Its series as rows of colours, or `null` for a chart read by height (ADR-0906). */
     readonly heatMap: PlacedHeatMap | null;
+    /** Its rows on a scale for each column, or `null` for a chart with an axis of positions (ADR-0949): its panels are then the plots of every two columns, or one over all the scales. */
+    readonly profiles: PlacedProfiles | null;
     /** The horizontal axis' ticks, each with its pixel position. */
     readonly xTicks: readonly HorizontalTick[];
     /** The first position shown. */
@@ -494,9 +499,9 @@ export interface ChartScene {
     readonly notes: readonly string[];
     /** The positions the pointer can be over, each with its pixel position, left to right (ADR-0255). */
     readonly positions: readonly PointerPosition[];
-    /** Whether a visible series is an Observation: the pointer then finds the nearest mark (ADR-0290). */
+    /** Whether a visible series is an Observation or a Profile: the pointer then finds the nearest mark (ADR-0290, ADR-0949). */
     readonly scatter: boolean;
-    /** The Observation series' marks, in drawing order (ADR-0290). */
+    /** The Observation series' marks, in drawing order (ADR-0290), or the Profile series', one a line and one a dot of a matrix (ADR-0949). */
     readonly marks: readonly ChartMark[];
     /** The edges drawn, which the pointer finds the nearest of where no mark is within reach (ADR-0321). */
     readonly edgeMarks: readonly ChartEdgeMark[];
@@ -683,6 +688,9 @@ export function buildScene(definition: ChartDefinition, metrics: ChartMetrics, o
     }
     if (definition.heatMap !== undefined) {
         return heatScene(definition, definition.heatMap, m, options);
+    }
+    if (definition.profiles !== undefined) {
+        return profileScene(definition, definition.profiles, m, options);
     }
     const usual = usualRoom(m);
     const { scene, end } = layOut(definition, m, options, usual);
@@ -1177,7 +1185,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
             if (item.role === undefined) {
                 const { series: s } = item;
                 const allHidden = definition.series.filter(o => keyOf(o) === keyOf(s)).every(o => !visibleIds.has(o.id));
-                entries.push(Object.freeze({ id: keyOf(s), name: item.name, look: lookOf(s), kind: s.kind, stacked: isStackedLevel(s), paired: s.ends !== undefined, hidden: allHidden, box }));
+                entries.push(Object.freeze({ id: keyOf(s), name: item.name, look: lookOf(s), kind: s.kind, stacked: isStackedLevel(s), paired: s.ends !== undefined, byColour: false, hidden: allHidden, box }));
             } else {
                 changeKey.push(Object.freeze({ role: item.role, name: item.name, look: item.series === undefined ? null : lookOf(item.series), box }));
             }
@@ -1219,6 +1227,7 @@ function layOut(definition: ChartDefinition, m: ChartMetricsResolved, options: S
         round: null,
         circles: Object.freeze([]),
         heatMap: null,
+        profiles: null,
         xTicks: Object.freeze(xTicks.ticks
             .map(t => Object.freeze([t.position, tickMap(t.position), t.label] as const))
             .filter(t => Number.isFinite(t[1]))),
@@ -1312,12 +1321,9 @@ function roundScene(definition: ChartDefinition, shape: RoundShape, m: ChartMetr
         notes.push(repeating);
     }
     // A slice is filled as a bar is, whichever kind its series is of, and so is its key.
-    const legend = placeLegend(items, rows, position, align, m, plot, position === 'top' ? pad : plot.y + plot.height + pad / 2, width).flatMap(({ item, box }) => (item.role === undefined
-        ? [Object.freeze({ id: defined(keys.get(item.series.id), item.series.id), name: item.name, look: lookOf(item.series), kind: 'amount', stacked: false, paired: false,
-            hidden: definition.series.filter(o => keys.get(o.id) === keys.get(item.series.id)).every(o => !ids.has(o.id)), box } as const)]
-        : []));
+    const legend = placeLegend(items, rows, position, align, m, plot, position === 'top' ? pad : plot.y + plot.height + pad / 2, width).flatMap(entryAs('amount', definition, keys, lookOf, ids));
     return Object.freeze({
-        down: false, rises: false, round: shape, circles, heatMap: null,
+        down: false, rises: false, round: shape, circles, heatMap: null, profiles: null,
         panels: Object.freeze(panel === undefined ? [] : [Object.freeze({
             name: panel, plot, left: null, right: null, zeroY: null, legend: Object.freeze(legend), labels, volumeOf: null,
             series: Object.freeze(visible.map(s => pieceOf(s, lookOf(s), s.name, false, { forecastLineStyle: styleOf(s) }))),
@@ -1328,6 +1334,82 @@ function roundScene(definition: ChartDefinition, shape: RoundShape, m: ChartMetr
         xTitle: axis.title, xAngle: 0, xGroups: Object.freeze([]), xInset: 0,
     });
 }
+
+// A legend's entry with the key of `kind`, of a chart with no Change, whose words would be entries of their own.
+const entryAs = (kind: SeriesKind, { series }: ChartDefinition, keys: ReadonlyMap<string, string>, lookOf: (s: ChartSeries) => SeriesLook, visible: ReadonlySet<string>) =>
+    ({ item, box }: PlacedItem): readonly LegendEntry[] => {
+        if (item.role !== undefined) {
+            return [];
+        }
+        const key = defined(keys.get(item.series.id), item.series.id);
+        return [Object.freeze({ id: key, name: item.name, look: lookOf(item.series), kind, stacked: false, paired: false, byColour: kind === 'profile' && item.series.colourBy !== undefined, hidden: series.filter(o => keys.get(o.id) === key).every(o => !visible.has(o.id)), box })];
+    };
+
+// Rows read on several columns (ADR-0949): the legend, and in what is left of the chart a scale for each column or a plot for every two.
+function profileScene(definition: ChartDefinition, drawing: Required<ProfileDrawing>, m: ChartMetricsResolved, options: SceneOptions): ChartScene {
+    const { view = {}, legend: { position = 'top', align = 'start' } = {} } = options;
+    const { hidden: hiddenKeys = [] } = view;
+    const hidden = new Set<string>(hiddenKeys);
+    const { looks, coloursRepeat } = appearanceOf(definition, m.colourSlots);
+    const lookOf = (s: ChartSeries): SeriesLook => defined(looks.get(s.id), `the look of '${s.id}'`);
+    // The columns are read together, so no range of them is shown, whatever the view asks.
+    const { axis, visible, from, to, plotLeft, plotWidth: within } = frame(definition, m, { hidden: hiddenKeys }, hidden, position, englishChangeWords, { left: 0, right: 0, end: 0 });
+    // A key for each column a colour is read from, over the rows of every series, where a scatter has one for each series.
+    const keyed = visible.map((s): ChartSeries => { const colourBy = wholeColour(s, definition.series); return colourBy === undefined ? s : { ...s, colourBy }; })
+        .filter((s, i, all) => all.findIndex(o => o.colourBy?.title === s.colourBy?.title && o.colourBy?.centre === s.colourBy?.centre) === i);
+    const plotWidth = Math.max(1, within + keyColumnWidth(visible, m) - keyColumnWidth(keyed, m));
+    const { lineHeight: lh, padding: pad, devicePixelRatio: dpr } = m;
+    const keys = legendKeysOf(definition.series);
+    const { panel } = elementAt(definition.series, 0);
+    const items = legendItems(definition.series, keys, panel, englishChangeWords);
+    const width = (item: LegendItem): number => legendItemWidth(item, m);
+    const rows = position === 'top' || position === 'bottom' ? legendRows(items, width, plotWidth) : [];
+    const band = rows.length === 0 ? 0 : rows.length * lh + pad / 2;
+    const box: Box = Object.freeze({ x: plotLeft, y: pad + (position === 'top' ? band : 0), width: plotWidth, height: Math.max(1, m.height - 2 * pad - band) });
+    const { profiles, plots, notes: unfit } = layProfiles({ axis: definition.axis, drawing, all: definition.series, visible, box, metrics: m });
+    const matrix = drawing.as === 'matrix';
+    const isDrawn = profiles.placed.length > 0;
+
+    const bands = visible.map(s => bandsOf(profiles, s));
+    const pieces = plots.map((plot, i) => visible.map(s => pieceOf(s, lookOf(s), s.name, false, {
+        colourDiverging: s.colourBy?.centre !== undefined,
+        markers: !matrix || !isDrawn ? [] : mergedMarks(profilesOf(s).flatMap((row, point) => {
+            const at = dotAt(profiles, i, plot, row);
+            const colour = elementAt(bands, visible.indexOf(s))(point);
+            return at === null ? [] : [marker(at.x, at.y, colour !== null, { point, radius: plotDotRadius(plot, lh), ...(colour === undefined || colour === null ? {} : { band: colour }) })];
+        }), dpr),
+    })));
+    const marks = matrix
+        ? pieces.flatMap((own, i) => own.flatMap(p => p.markers.map((mk): ChartMark => Object.freeze({ seriesId: p.id, panel: i, x: mk.x, y: mk.y, point: mk.point, count: mk.count }))))
+        : profiles.lines.map((line): ChartMark => Object.freeze({ seriesId: line.seriesId, panel: 0, ...startOfLine(profiles, line), point: line.point, count: line.count }));
+
+    const notes: string[] = [...definition.notes, ...unmatched(definition, hidden), ...unfit, ...(isDrawn ? profileNotes(profiles, drawing, visible) : [])];
+    if (view.scale === 'logarithmic' || view.yScale === 'logarithmic') {
+        notes.push('Each column stays on a proportional scale of its own.');
+    }
+    if (coloursRepeat) {
+        notes.push(repeating);
+    }
+    const legend = placeLegend(items, rows, position, align, m, box, position === 'top' ? pad : box.y + box.height + pad / 2, width)
+        .flatMap(entryAs(matrix ? 'observation' : 'profile', definition, keys, lookOf, new Set(visible.map(s => s.id))));
+    const [colourKeys, sizeKeys] = pointKeys(keyed, plotLeft + plotWidth + keyGap(m), box.y, box.height, m);
+    const none = Object.freeze([]);
+    return Object.freeze({
+        down: false, rises: false, round: null, circles: none, heatMap: null, profiles,
+        panels: Object.freeze(plots.map((plot, i) => Object.freeze({
+            // A plot of a matrix is known by its two columns, which are the axis' own names and none twice.
+            name: isDrawn && matrix ? pairName(profiles, i) : panel, plot, left: null, right: null, zeroY: null, legend: i === 0 ? Object.freeze(legend) : none, labels: none, volumeOf: null,
+            series: Object.freeze(elementAt(pieces, i)), changeKey: none, totals: none, totalLines: none, referenceLines: none, eventStems: none, eventRings: none, eventFrames: none,
+        }))),
+        xTicks: none, xFrom: from, xTo: to, notes: Object.freeze(notes), positions: none, scatter: true, marks: Object.freeze(marks), edgeMarks: none, eventStrip: null, logarithmicX: false,
+        colourKeys: Object.freeze(colourKeys), sizeKeys: Object.freeze(sizeKeys), xTitle: axis.title, xAngle: 0, xGroups: none, xInset: 0,
+    });
+}
+
+const pairName = ({ pairs, scales }: PlacedProfiles, panel: number): string => {
+    const [across, up] = elementAt(pairs, panel);
+    return `${elementAt(scales, up).name} by ${elementAt(scales, across).name}`;
+};
 
 // A chart whose series are rows of colours (ADR-0906): their names at its left, the colour bar at its right, and the positions' axis under them.
 function heatScene(definition: ChartDefinition, heat: HeatMap, m: ChartMetricsResolved, options: SceneOptions): ChartScene {
@@ -1430,7 +1512,7 @@ function heatScene(definition: ChartDefinition, heat: HeatMap, m: ChartMetricsRe
     const over = title !== null && m.textWidth(title) > keyWidth;
     const key = keyed(Object.freeze({ x: keyX, y: top, width: barWidth, height: Math.min(10 * lh, plot.height) }), { title, titleX: over ? right : keyX, titleAnchor: over ? 'end' : 'start' });
     return Object.freeze({
-        down: false, rises: false, round: null, circles: Object.freeze([]),
+        down: false, rises: false, round: null, circles: Object.freeze([]), profiles: null,
         heatMap: Object.freeze({ rows: Object.freeze(rows), columns, cells: Object.freeze(cells), diverging: heat.centre !== undefined, parted, key }),
         panels: Object.freeze(definition.series.slice(0, 1).map(({ panel }) => Object.freeze({
             name: panel, plot, left: null, right: null, zeroY: null, legend: Object.freeze([]), labels: Object.freeze([]), volumeOf: null,

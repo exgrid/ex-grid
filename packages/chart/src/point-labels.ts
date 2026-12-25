@@ -32,6 +32,9 @@ export function pointLabelsRefusal(s: ChartSeries): string | undefined {
     if (s.kind === 'span') {
         return `'${s.name}' asks for Point Labels, but each of its spans has two values: the tooltip says both.`;
     }
+    if (s.kind === 'profile') {
+        return `'${s.name}' asks for Point Labels, but each of its rows has a value on every column: the tooltip says each.`;
+    }
     if (s.sampler !== undefined) {
         return `'${s.name}' asks for Point Labels, but it is a function, which has no points of its own to label.`;
     }
@@ -56,8 +59,14 @@ export function stackLabelsRefusal(labels: PointLabels, series: readonly ChartSe
         : 'The chart asks its Stacks for their totals, and none of its series is in a Stack: name one on the Amounts that add up.';
 }
 
+/** What a row of a Profile series is called: its name, its Row Key, or its place among the rows, from 1 (ADR-0949). */
+export const profileName = (s: ChartSeries, { name, row, x }: ChartPoint): string => (name !== undefined ? name : row === undefined ? `Row ${String(x + 1)} of ${s.name}` : writeObject(row));
+
 /** What the tooltip's heading and a label call a point: its name, a node's key, or its position as the axis writes it (ADR-0290, ADR-0321). */
 export function pointName(s: ChartSeries, axis: ChartAxis, p: ChartPoint): string {
+    if (s.kind === 'profile') {
+        return profileName(s, p);
+    }
     return p.name !== undefined ? p.name : s.edges.length > 0 ? writeObject(p.row) : writePosition(axis, p.x);
 }
 

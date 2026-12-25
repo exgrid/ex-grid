@@ -20,6 +20,7 @@ public sealed record ChartDefinition
         Series = series;
         Notes = notes ?? [];
         Validate();
+        Profiles = null;
         ValidatePacked();
         if (Boxes.Refusal(Axis, Series) is { } inBoxes) throw new ChartRefusedException(inBoxes);
         Bars.CheckStacks(Series);
@@ -43,10 +44,11 @@ public sealed record ChartDefinition
         init
         {
             ArgumentNullException.ThrowIfNull(value);
+            field = value;
+            CheckProfiles(Profiles);
             foreach (var line in value)
                 if (Engine.ReferenceLines.Refusal(line, Series) is { } refusal)
                     throw new ChartRefusedException(refusal);
-            field = value;
             CheckDrawnAs();
         }
     } = [];
@@ -72,10 +74,11 @@ public sealed record ChartDefinition
         init
         {
             ArgumentNullException.ThrowIfNull(value);
+            field = value;
+            CheckProfiles(Profiles);
             foreach (var mark in value)
                 if (Engine.EventMarks.Refusal(mark, Axis, Series) is { } refusal)
                     throw new ChartRefusedException(refusal);
-            field = value;
             CheckDrawnAs();
         }
     } = [];
@@ -143,6 +146,21 @@ public sealed record ChartDefinition
     }
 
     /// <summary>
+    /// How its Profiles are drawn, with what is said of each column (ADR-0949): as lines, and nothing said, where null is handed in; null for a chart that
+    /// has none.
+    /// </summary>
+    /// <exception cref="ChartRefusedException">The chart has no Profiles, or its rows are not what is said of their columns.</exception>
+    public ProfileDrawing? Profiles
+    {
+        get;
+        init
+        {
+            CheckProfiles(value);
+            field = Engine.Profiles.Whole(value, Axis, Series);
+        }
+    }
+
+    /// <summary>
     /// Appearance Keys that take their looks before those of its own series, in this order (ADR-0936): those of the whole this chart
     /// draws a part of, so that what is left of it looks as it did there. None by default.
     /// </summary>
@@ -190,7 +208,7 @@ public sealed record ChartDefinition
         var own = update.Own();
         var next = new ChartDefinition(Axis, Updates.Of(Series, Axis, own), own.Notes ?? Notes)
         {
-            ReferenceLines = own.ReferenceLines ?? ReferenceLines, AxisBreaks = AxisBreaks, EventMarks = own.EventMarks ?? EventMarks, StackLabels = StackLabels, PanelHeights = PanelHeights, Round = Round, HeatMap = HeatMap, FirstKeys = FirstKeys,
+            ReferenceLines = own.ReferenceLines ?? ReferenceLines, AxisBreaks = AxisBreaks, EventMarks = own.EventMarks ?? EventMarks, StackLabels = StackLabels, PanelHeights = PanelHeights, Round = Round, HeatMap = HeatMap, Profiles = Profiles, FirstKeys = FirstKeys,
         };
         Descent.Record(next, this, own);
         return next;
@@ -206,9 +224,16 @@ public sealed record ChartDefinition
         return Descent.Between(before, this);
     }
 
-    // Held whichever of the five is said last (ADR-0902, ADR-0906, ADR-0945).
+    private void CheckProfiles(ProfileDrawing? drawing)
+    {
+        if (Engine.Profiles.Refusal(drawing, Axis, Series, new(ReferenceLines, EventMarks, AxisBreaks, Round, HeatMap)) is { } refusal)
+            throw new ChartRefusedException(refusal);
+    }
+
+    // Held whichever of them is said last (ADR-0902, ADR-0906, ADR-0945, ADR-0949).
     private void CheckDrawnAs()
     {
+        CheckProfiles(Profiles);
         if (ChartAxis.NavigatorRefusal(Axis.Navigator, Axis.Down, Round) is { } unnarrowed)
             throw new ChartRefusedException(unnarrowed);
         if (ChartAxis.CrosshairRefusal(Axis.Crosshair, Round, HeatMap) is { } unread)
@@ -302,7 +327,7 @@ public sealed record ChartDefinition
                 throw new ChartRefusedException(unfit);
             // An Observation's points are neither ordered nor unique in x (ADR-0290), and nothing joins an Amount's (ADR-0750);
             // a Change's walk takes them in the axis' order (ADR-0751).
-            for (var i = 1; i < s.Points.Count && s.Kind != SeriesKind.Observation && !Bars.Beside(s); i++)
+            for (var i = 1; i < s.Points.Count && s.Kind is not (SeriesKind.Observation or SeriesKind.Profile) && !Bars.Beside(s); i++)
                 if (!(s.Points[i - 1].X < s.Points[i].X))
                     throw new ChartRefusedException($"'{s.Name}' has its points out of order at position {s.Points[i].X}; a line joins only neighbours, so the order must be the data's.");
             if (s.Kind == SeriesKind.PriceRange)
@@ -360,6 +385,7 @@ public sealed record ChartDefinition
         { Kind: SeriesKind.AmountPerPeriod } => "is an Amount per period, whose steps run across",
         { Kind: SeriesKind.PriceRange } => "is a Price Range, whose candles run across",
         { Kind: SeriesKind.Observation } => "is an Observation, which is turned by swapping its two columns",
+        { Kind: SeriesKind.Profile } => "is a Profile, whose scales stand side by side",
         _ => null,
     };
 

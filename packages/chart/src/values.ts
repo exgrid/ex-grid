@@ -29,8 +29,11 @@ export function writeValue(series: ChartSeries, value: ChartValue): string {
     if (series.format !== undefined) {
         return series.format(value);
     }
-    return series.formatCode === undefined ? invariantText(value) : codeOf(series.formatCode).format(value, 'invariant');
+    return series.formatCode === undefined ? invariantText(value) : writeCodeValue(series.formatCode, value);
 }
+
+/** A value written through a format code the definition checked. */
+export const writeCodeValue = (code: string, value: ChartValue): string => codeOf(code).format(value, 'invariant');
 
 /**
  * An axis' or a series' Excel format code, read by the family's reader both cores write a code with (ADR-0420,
@@ -215,6 +218,8 @@ export function kindName(kind: SeriesKind): string {
             return 'Distribution';
         case 'span':
             return 'Span';
+        case 'profile':
+            return 'Profile';
         default:
             return unreachable(kind);
     }

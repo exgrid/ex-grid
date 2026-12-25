@@ -4,16 +4,18 @@
 // port of the C# engine's `ChartCsv`, held to it by the shared cases under tests/cases/chart/.
 import { edgesOf } from './bin-edges';
 import { clockOf, finerClock, momentText, wholeDay } from './day-numbers';
-import type { ChartDefinition } from './definition';
+import { ChartDefinition } from './definition';
 import { isWhole } from './distributions';
 import { writeEvent } from './event-marks';
 import { forecastAt, standForecastAt } from './forecast';
 import { roundTrip } from './invariant-text';
 import type { ChartMetrics, ChartView } from './metrics';
-import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, DistributionBox, EventMark, PriceBar, SeriesInterval } from './model';
+import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, DistributionBox, EventMark, PriceBar, ProfileColumn, SeriesInterval } from './model';
 import { defined, elementAt, unreachable } from './must';
 import { firstBy } from './numbers';
+import { profileName } from './point-labels';
 import { hasOpen } from './price-ranges';
+import { profilesOf } from './profiles';
 import { frameOf, quotesOf } from './scene';
 import { sample, segmentAt } from './series-drawing';
 import { invariantText, labelName, standsAt, toNumber, writeObject } from './values';
@@ -50,6 +52,9 @@ export function chartCsvLong(definition: ChartDefinition, metrics: ChartMetrics,
     const row = rowOf(options);
     const axis = definition.axis;
     const named = definition.series.some(s => s.kind === 'observation');
+    if (definition.profiles !== undefined) {
+        return bom + longRows(definition, metrics, view).map(row).join('');
+    }
     let csv = bom + row(named ? ['Series', 'Point', axisTitle(axis), 'Value', 'Kind', 'Method'] : ['Series', axisTitle(axis), 'Value', 'Kind', 'Method']);
     for (const [s, points] of shown(definition, metrics, view)) {
         // An Observation's bounds follow each of its points, one a row (ADR-0304).
@@ -111,6 +116,9 @@ export function chartCsvWide(definition: ChartDefinition, metrics: ChartMetrics,
 /** The wide form's header and rows, unquoted: what "View as table" shows (ADR-0275), the same content as {@link chartCsvWide}. */
 export function chartTable(definition: ChartDefinition, metrics: ChartMetrics, view: ChartView = {}): ChartTable {
     const axis = definition.axis;
+    if (definition.profiles !== undefined) {
+        return rowsTable(definition, metrics, view);
+    }
     const all = shown(definition, metrics, view);
     const events = shownEvents(definition, metrics, view);
     // A scatter's points share positions across, so its table is a row per point, never a column per series
@@ -164,6 +172,31 @@ export function chartTable(definition: ChartDefinition, metrics: ChartMetrics, v
     // oxlint-disable-next-line ex-grid/no-stand-in-default -- ticket 07: the wide form leaves a position a series has no point at empty
     const rows = xs.map(x => [held.has(x) ? position(axis, x) : place(axis, x), ...columns.map(([, values]) => values.get(x) ?? '')]);
     return frozenTable([axisTitle(axis), ...columns.map(([header]) => header)], rows);
+}
+
+// What colours the rows, each a column of the files, which carry every value (ADR-0320).
+const coloursOf = (series: readonly ChartSeries[]): string[] => distinct(series.flatMap(s => (s.colourBy === undefined ? [] : [s.colourBy.title])));
+
+const colourOf = ({ colourBy }: ChartSeries, title: string, i: number): ChartValue | null | undefined => (colourBy?.title === title ? elementAt(colourBy.values, i) : undefined);
+
+// A column's value as the files write it: a name of a column of names, or every digit.
+const heldIn = ({ names }: ProfileColumn, v: ChartValue | null): string => (v === null || names === undefined ? text(v) : elementAt(names, toNumber(v)));
+
+// A row a row, with a value on each column (ADR-0949).
+function rowsTable({ axis, series, profiles }: ChartDefinition, metrics: ChartMetrics, view: ChartView): ChartTable {
+    const { visible } = frameOf(new ChartDefinition({ axis, series }), metrics, view);
+    const { columns } = defined(profiles, 'how the Profiles are drawn');
+    const colours = coloursOf(visible);
+    return frozenTable(['Series', 'Row', ...axis.labels.map((_, i) => labelName(axis, i)), ...colours], visible.flatMap(s => profilesOf(s).map(({ values }, i) =>
+        [s.name, profileName(s, elementAt(s.points, i)), ...values.map((v, c) => heldIn(elementAt(columns, c), v)), ...colours.map(title => text(colourOf(s, title, i)))])));
+}
+
+// The same a value a row: a missing one is an empty Value.
+function longRows(definition: ChartDefinition, metrics: ChartMetrics, view: ChartView): string[][] {
+    const { header, rows } = rowsTable(definition, metrics, view);
+    const { length } = definition.axis.labels;
+    return [['Series', 'Row', axisTitle(definition.axis), 'Value', 'Kind'], ...rows.flatMap(([series = '', name = '', ...held]) =>
+        held.flatMap((value, i) => (i >= length && value === '' ? [] : [[series, name, elementAt(header, i + 2), value, i < length ? 'profile' : 'colour']])))];
 }
 
 /** The horizontal axis' title in the files and the summary: its own, or what its positions are. */

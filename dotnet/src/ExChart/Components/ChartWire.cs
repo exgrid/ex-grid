@@ -178,6 +178,7 @@ internal static class ChartWire
         else
             w.WriteNull("round");
         WriteHeatMap(w, definition.HeatMap);
+        WriteProfiles(w, definition.Profiles);
         w.WriteStartArray("firstKeys");
         foreach (var keys in definition.FirstKeys)
             WriteKeys(w, keys);
@@ -400,6 +401,32 @@ internal static class ChartWire
         w.WriteEndObject();
     }
 
+    // How the chart's Profiles are drawn, and what is said of their columns (ADR-0949).
+    private static void WriteProfiles(Utf8JsonWriter w, ProfileDrawing? drawing)
+    {
+        if (drawing is null)
+        {
+            w.WriteNull("profiles");
+            return;
+        }
+        w.WriteStartObject("profiles");
+        w.WriteString("as", Camel(drawing.As));
+        w.WriteStartArray("columns");
+        foreach (var column in drawing.Columns)
+        {
+            w.WriteStartObject();
+            WriteOptional(w, "formatCode", column.FormatCode);
+            if (column.Names is { } names)
+                WriteStrings(w, "names", names);
+            else
+                w.WriteNull("names");
+            w.WriteBoolean("reversed", column.Reversed);
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        w.WriteEndObject();
+    }
+
     private static void WriteEventMarks(Utf8JsonWriter w, IReadOnlyList<EventMark> marks)
     {
         w.WriteStartArray("eventMarks");
@@ -502,9 +529,9 @@ internal static class ChartWire
         WriteSampler(w, s);
 
         // A Price Range's points are its closes, a Distribution's its medians and a Span series' where each ends, which the browser makes from its rows, its boxes or its
-        // Spans, as C# does.
+        // Spans, as C# does; and a Profile's say where it stands among its series' rows.
         var bars = s.Kind == SeriesKind.PriceRange;
-        var made = bars || s.Distribution is not null || s.Spans is not null;
+        var made = bars || s.Distribution is not null || s.Spans is not null || s.Profiles is not null;
         WritePoints(w, made ? [] : s.Points);
 
         if (s.ColourBy is { } colour)
@@ -564,6 +591,7 @@ internal static class ChartWire
         }
         WriteDistribution(w, s.Distribution);
         WriteSpans(w, s);
+        WriteRows(w, s.Profiles);
         if (s.MergeTo is { } mergeTo)
             w.WriteString("mergeTo", Camel(mergeTo));
         else
@@ -831,6 +859,32 @@ internal static class ChartWire
         }
         else
             w.WriteNull("ends");
+    }
+
+    // The rows of a Profile series (ADR-0949), each as its values, its name and its Row Key.
+    private static void WriteRows(Utf8JsonWriter w, IReadOnlyList<ChartProfile>? profiles)
+    {
+        if (profiles is null)
+        {
+            w.WriteNull("profiles");
+            return;
+        }
+        w.WriteStartArray("profiles");
+        foreach (var (values, name, row) in profiles)
+        {
+            w.WriteStartArray();
+            w.WriteStartArray();
+            foreach (var v in values)
+                WriteValue(w, v);
+            w.WriteEndArray();
+            WriteOptionalValue(w, name);
+            if (row is null)
+                w.WriteNullValue();
+            else
+                RowKeys.WriteWire(w, row);
+            w.WriteEndArray();
+        }
+        w.WriteEndArray();
     }
 
     // A Distribution's boxes and what they say (ADR-0907), each box as its position, its five figures, its mean, its count, the values beyond its whiskers, its outline and its values.

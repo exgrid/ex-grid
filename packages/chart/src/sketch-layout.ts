@@ -101,7 +101,7 @@ export interface PlacedSketches {
 }
 
 /** Whether a scene has plots to draw on: circles and a heat map have none. */
-export const takesSketches = ({ round, heatMap }: ChartScene): boolean => round === null && heatMap === null;
+export const takesSketches = ({ round, heatMap, profiles }: ChartScene): boolean => round === null && heatMap === null && profiles === null;
 
 /** The space of a chart as it is laid out under `view`. */
 export function sketchSpace(definition: ChartDefinition, scene: ChartScene, metrics: ChartMetrics, view: ChartView): SketchSpace {

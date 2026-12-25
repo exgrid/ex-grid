@@ -1,0 +1,364 @@
+{
+ "about": "A Chart Spec of rows read on several columns (ADR-0949): the columns, their names, their scales and their order, a split, a colour, the matrix, the rows a selected one was read from, and what is refused, each in the data's words.",
+ "kind": "chart",
+ "tables": {
+  "trades": {
+   "id": ["t1", "t2", "t3", "t4", "t5"],
+   "desk": ["Rates", "FX", "Rates", "FX", null],
+   "trade": ["10Y pay", "EURUSD call", "5Y receive", "USDJPY put", "2Y pay"],
+   "delta": [120, -40, null, -85, 10],
+   "vega": [12.5, 40, 3, 55, 1],
+   "rating": ["A", "AA", null, "BBB", "A"],
+   "cleared": [true, false, true, true, false],
+   "pnl": [5, -12, 3, -20, 1],
+   "traded": [{"date": "2026-06-01"}, {"date": "2026-06-02"}, {"date": "2026-06-03"}, {"date": "2026-06-04"}, {"date": "2026-06-05"}]
+  }
+ },
+ "cases": [
+  {
+   "name": "ADR-0949: a profile names the columns each of its rows is read on, and their names are the axis'",
+   "spec": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta", "vega"]}]},
+   "expect": [
+    {"at": "definition.axis.labels", "is": ["delta", "vega"]},
+    {"at": "definition.profiles.as", "is": "lines"},
+    {"at": "definition.series.0.kind", "is": "profile"},
+    {"at": "definition.series.0.profiles", "is": [{"values": [120, 12.5]}, {"values": [-40, 40]}, {"values": [null, 3]}, {"values": [-85, 55]}, {"values": [10, 1]}]}
+   ]
+  },
+  {
+   "name": "ADR-0949: a column says its title, how its values are written and which way its scale runs",
+   "spec": {
+    "version": 1,
+    "axis": {"values": "labels"},
+    "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": [{"column": "delta", "title": "Delta (USD k)", "format": "#,##0"}, {"column": "vega", "reversed": true}]}]
+   },
+   "expect": [{"at": "definition.axis.labels", "is": ["Delta (USD k)", "vega"]}, {"at": "definition.profiles.columns.0.formatCode", "is": "#,##0"}, {"at": "definition.profiles.columns.1.reversed", "is": true}]
+  },
+  {
+   "name": "ADR-0949: a column of text is one of names, in the order the rows first hold them, and a missing one is none of them",
+   "spec": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta", "rating"]}]},
+   "expect": [
+    {"at": "definition.profiles.columns.1.names", "is": ["A", "AA", "BBB"]},
+    {"at": "definition.series.0.profiles", "is": [{"values": [120, 0]}, {"values": [-40, 1]}, {"values": [null, null]}, {"values": [-85, 2]}, {"values": [10, 0]}]}
+   ]
+  },
+  {
+   "name": "ADR-0949: in the order the spec gives them where it does, and what it leaves out after them, which the notes say",
+   "spec": {
+    "version": 1,
+    "axis": {"values": "labels"},
+    "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta", {"column": "rating", "names": ["AA", "A"], "reversed": true}]}]
+   },
+   "expect": [
+    {"at": "definition.profiles.columns.1.names", "is": ["AA", "A", "BBB"]},
+    {"at": "definition.profiles.columns.1.reversed", "is": true},
+    {"at": "definition.series.0.profiles.0.values", "is": [120, 1]},
+    {"at": "definition.series.0.profiles.3.values", "is": [-85, 2]},
+    {"at": "remarks", "is": ["\"rating\" holds \"BBB\" too, which its names leave out: it stands after them."]}
+   ]
+  },
+  {
+   "name": "ADR-0949: a name no row holds keeps its place, and the notes say so",
+   "spec": {
+    "version": 1,
+    "axis": {"values": "labels"},
+    "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta", {"column": "rating", "names": ["AAA", "AA", "A", "BBB"]}]}]
+   },
+   "expect": [
+    {"at": "definition.profiles.columns.1.names", "is": ["AAA", "AA", "A", "BBB"]},
+    {"at": "definition.series.0.profiles.1.values", "is": [-40, 1]},
+    {"at": "remarks", "is": ["No row's \"rating\" is \"AAA\": it holds \"A\", \"AA\", \"BBB\"."]}
+   ]
+  },
+  {
+   "name": "ADR-0949: a column of true and false is one of names, and one of numbers is where its names are written",
+   "spec": {
+    "version": 1,
+    "axis": {"values": "labels"},
+    "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["cleared", {"column": "pnl", "names": ["-20", "-12", "1", "3", "5"]}]}]
+   },
+   "expect": [
+    {"at": "definition.profiles.columns.0.names", "is": ["True", "False"]},
+    {"at": "definition.profiles.columns.1.names", "is": ["-20", "-12", "1", "3", "5"]},
+    {"at": "definition.series.0.profiles.0.values", "is": [0, 4]},
+    {"at": "definition.series.0.profiles.1.values", "is": [1, 1]}
+   ]
+  },
+  {
+   "name": "ADR-0949: a row has a name and a key, and its colour is one more column's",
+   "spec": {
+    "version": 1,
+    "axis": {"values": "labels"},
+    "series": [
+     {
+      "id": "t",
+      "name": "Trades",
+      "kind": "profile",
+      "data": "trades",
+      "columns": ["delta", "vega"],
+      "label": "trade",
+      "key": "id",
+      "colour": {"column": "pnl", "scale": "diverging", "centre": 0, "title": "P&L"}
+     }
+    ]
+   },
+   "expect": [
+    {"at": "definition.series.0.profiles.1", "is": {"values": [-40, 40], "name": "EURUSD call", "row": "t2"}},
+    {"at": "definition.series.0.colourBy", "is": {"title": "P&L", "values": [5, -12, 3, -20, 1], "centre": 0}}
+   ]
+  },
+  {
+   "name": "ADR-0949: a split draws a series a value, each with a colour and a marker of its own, over the same scales",
+   "spec": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta", "vega"], "split": "desk", "key": "id"}]},
+   "expect": [
+    {"at": "definition.series.1.id", "is": "t/FX"},
+    {"at": "definition.series.1.name", "is": "FX"},
+    {"at": "definition.series.1.keys", "is": {"colour": "FX", "marker": "FX"}},
+    {"at": "definition.series.1.profiles", "is": [{"values": [-40, 40], "row": "t2"}, {"values": [-85, 55], "row": "t4"}]},
+    {"at": "definition.series.2.name", "is": "(blank)"}
+   ]
+  },
+  {
+   "name": "ADR-0949: matrix draws the same rows against every two columns",
+   "spec": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta", "vega"]}], "matrix": true},
+   "expect": [{"at": "definition.profiles.as", "is": "matrix"}]
+  },
+  {
+   "name": "ADR-0949: the rows of a selected one are its own, by its key or by its place among its series'",
+   "spec": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta", "vega"], "split": "desk", "key": "id"}]},
+   "points": [
+    {"seriesId": "t/FX", "position": 1, "row": "t4"},
+    {"seriesId": "t/FX", "position": 1},
+    {"seriesId": "t/(blank)", "position": 0},
+    {"seriesId": "t/FX", "position": 7},
+    {"seriesId": "t", "position": 0}
+   ],
+   "expect": [
+    {"at": "rows.0", "is": {"data": "trades", "rows": [3]}},
+    {"at": "rows.1", "is": {"data": "trades", "rows": [3]}},
+    {"at": "rows.2", "is": {"data": "trades", "rows": [4]}},
+    {"at": "rows.3", "is": {"data": "trades", "rows": []}},
+    {"at": "rows.4", "is": {"refused": true}}
+   ]
+  },
+  {
+   "name": "ADR-0949: and how many of its lines or dots stand for several rows",
+   "spec": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta", "vega"]}], "title": "The book", "matrix": true},
+   "tables": {"trades": {"delta": [1, 1, 2], "vega": [3, 3, 4]}},
+   "expect": [
+    {
+     "at": "answer.text",
+     "is": "The book. Each row is a dot in a plot of every two of 2 columns. delta 1 to 2. vega 3 to 4. Trades, 3 rows. Laid out at 800 by 400 pixels, where 2 dots each stand for several rows. No value is missing."
+    }
+   ]
+  },
+  {
+   "name": "ADR-0949: two tables stand on the same scales, and a name either holds is a place on them",
+   "spec": {
+    "version": 1,
+    "axis": {"values": "labels"},
+    "series": [
+     {"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta", "rating"]},
+     {"id": "o", "name": "Old book", "kind": "profile", "data": "old", "columns": [{"column": "d", "title": "delta"}, {"column": "grade", "title": "rating"}], "line": "dashed", "colourAs": "t"}
+    ]
+   },
+   "tables": {"old": {"d": [7], "grade": ["CCC"]}},
+   "expect": [
+    {"at": "definition.profiles.columns.1.names", "is": ["A", "AA", "BBB", "CCC"]},
+    {"at": "definition.series.1.profiles", "is": [{"values": [7, 3]}]},
+    {"at": "definition.series.1.keys", "is": {"colour": "t", "lineStyle": "dashed"}}
+   ]
+  },
+  {
+   "name": "ADR-0949: a table with no rows is a chart of its columns",
+   "spec": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": [{"column": "rating", "format": "0.0"}, "delta"]}]},
+   "tables": {"trades": {"delta": [], "rating": []}},
+   "expect": [{"at": "definition.axis.labels", "is": ["rating", "delta"]}, {"at": "definition.series.0.profiles", "is": []}]
+  },
+  {
+   "name": "ADR-0949: the AI is told each column's range and how many rows there are",
+   "spec": {
+    "version": 1,
+    "axis": {"values": "labels"},
+    "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta", "rating"], "split": "desk", "label": "trade"}],
+    "title": "The book"
+   },
+   "expect": [
+    {
+     "at": "answer.text",
+     "is": "The book. Each row is a line across 2 scales. delta -85 to 120, 1 without a value. rating A to BBB, 1 without a value. Rates, 2 rows. FX, 2 rows. (blank), 1 row. Laid out at 800 by 400 pixels, where no two rows are one line. 1 row has no value for delta: its line is broken there. 1 row has no value for rating: its line is broken there."
+    }
+   ]
+  },
+  {
+   "name": "ADR-0949: a profile names its columns",
+   "spec": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades"}]},
+   "refused": {"path": "series[0].columns", "message": "series[0].columns lists the columns each row is read on, two or more, such as [\"delta\", {\"column\": \"vega\", \"format\": \"#,##0\"}]."}
+  },
+  {
+   "name": "ADR-0949: two or more",
+   "spec": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta"]}]},
+   "refused": {"path": "series[0].columns", "message": "series[0].columns lists the columns each row is read on, two or more, such as [\"delta\", {\"column\": \"vega\", \"format\": \"#,##0\"}]."}
+  },
+  {
+   "name": "ADR-0949: each of its table's",
+   "spec": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta", "gamma"]}]},
+   "refused": {"path": "series[0].columns[1]", "message": "series[0].columns[1]: \"trades\" has no column \"gamma\"; its columns are id, desk, trade, delta, vega, rating, cleared, pnl, traded."}
+  },
+  {
+   "name": "ADR-0949: said as an object too",
+   "spec": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta", {"column": "gamma"}]}]},
+   "refused": {"path": "series[0].columns[1].column", "message": "series[0].columns[1].column: \"trades\" has no column \"gamma\"; its columns are id, desk, trade, delta, vega, rating, cleared, pnl, traded."}
+  },
+  {
+   "name": "ADR-0949: as a name or an object",
+   "spec": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta", 3]}]},
+   "refused": {"path": "series[0].columns[1]", "message": "series[0].columns[1] is a column's name, or an object with its column, title, format, reversed and names."}
+  },
+  {
+   "name": "ADR-0949: a column says what a scale has",
+   "spec": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta", {"column": "vega", "axis": "right"}]}]},
+   "refused": {"path": "series[0].columns[1].axis", "message": "series[0].columns[1].axis is not part of a Chart Spec: series[0].columns[1] takes column, title, format, reversed, names."}
+  },
+  {
+   "name": "ADR-0949: no two scales of one name",
+   "spec": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta", {"column": "vega", "title": "delta"}]}]},
+   "refused": {"path": "series[0].columns[1]", "message": "series[0].columns[1] is called \"delta\", as series[0].columns[0] is, and nothing else tells their scales apart: give it a title of its own."}
+  },
+  {
+   "name": "ADR-0949: nor of none",
+   "spec": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta", {"column": "vega", "title": " "}]}]},
+   "refused": {"path": "series[0].columns[1].title", "message": "series[0].columns[1].title is empty: it is what stands over the column's scale."}
+  },
+  {
+   "name": "ADR-0949: names are written as they are",
+   "spec": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta", {"column": "rating", "format": "0.0"}]}]},
+   "refused": {"path": "series[0].columns[1].format", "message": "series[0].columns[1].format writes numbers, and \"rating\" holds names, which are written as they are."}
+  },
+  {
+   "name": "ADR-0949: a format code that writes dates",
+   "spec": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": [{"column": "delta", "format": "yyyy-mm-dd"}, "vega"]}]},
+   "refused": {"path": "series[0].columns[0].format", "message": "series[0].columns[0].format: The format code \"yyyy-mm-dd\" of 'delta' writes dates, and its values are numbers."}
+  },
+  {
+   "name": "ADR-0949: names are a list of them",
+   "spec": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta", {"column": "rating", "names": ["A", 3]}]}]},
+   "refused": {"path": "series[0].columns[1].names", "message": "series[0].columns[1].names lists the names the column holds in the order its scale runs, such as [\"AAA\", \"AA\", \"A\"]."}
+  },
+  {
+   "name": "ADR-0949: each once",
+   "spec": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta", {"column": "rating", "names": ["A", "AA", "A"]}]}]},
+   "refused": {"path": "series[0].columns[1].names", "message": "series[0].columns[1].names lists \"A\" twice, and a name has one place on a scale."}
+  },
+  {
+   "name": "ADR-0949: reversed is true or false",
+   "spec": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta", {"column": "vega", "reversed": "yes"}]}]},
+   "refused": {"path": "series[0].columns[1].reversed", "message": "series[0].columns[1].reversed is true or false."}
+  },
+  {
+   "name": "ADR-0949: a date is no quantity of a scale",
+   "spec": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta", "traded"]}]},
+   "refused": {"path": "series[0].columns[1]", "message": "series[0].columns[1]: row 1 of \"trades\" holds \"06/01/2026\", which is not a number."}
+  },
+  {
+   "name": "ADR-0949: a profile stands at no position",
+   "spec": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta", "vega"], "x": "desk"}]},
+   "refused": {"path": "series[0].x", "message": "series[0].x is not a profile's: its rows are read on the columns named in columns, and stand at no position."}
+  },
+  {
+   "name": "ADR-0949: what is another kind's",
+   "spec": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta", "vega"], "size": {"column": "pnl"}}]},
+   "refused": {"path": "series[0].size", "message": "series[0].size is not a profile's, whose rows say their value on each of its columns: it says columns, split, label, key, colour, line, marker and colourAs."}
+  },
+  {
+   "name": "ADR-0949: a split's values have their own colours",
+   "spec": {
+    "version": 1,
+    "axis": {"values": "labels"},
+    "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta", "vega"], "split": "desk", "colour": {"column": "pnl", "scale": "sequential"}}]
+   },
+   "refused": {"path": "series[0].colour", "message": "series[0].colour is not said beside split: each value of the split has a colour of its own."}
+  },
+  {
+   "name": "ADR-0949: another kind beside a profile",
+   "spec": {
+    "version": 1,
+    "axis": {"values": "labels"},
+    "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta", "vega"]}, {"id": "l", "name": "Limit", "kind": "level", "data": "trades", "x": "desk", "y": "pnl"}]
+   },
+   "refused": {"path": "series[1].kind", "message": "series[1].kind is not \"profile\": the rows of a profile stand on a scale for each column, and nothing else is drawn beside them."}
+  },
+  {
+   "name": "ADR-0949: its axis is one of names",
+   "spec": {"version": 1, "axis": {"values": "numbers"}, "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta", "vega"]}]},
+   "refused": {"path": "axis.values", "message": "axis.values is \"labels\" where a series is a profile: what stands along its axis is the names of its columns."}
+  },
+  {
+   "name": "ADR-0949: which are no positions",
+   "spec": {"version": 1, "axis": {"values": "labels", "down": true}, "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta", "vega"]}]},
+   "refused": {"path": "axis.down", "message": "axis.down is not said of a chart of profiles, whose axis is the names of its columns: what is said of a column stands in series[0].columns."}
+  },
+  {
+   "name": "ADR-0949: a line at a value stands on one scale",
+   "spec": {
+    "version": 1,
+    "axis": {"values": "labels"},
+    "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta", "vega"]}],
+    "referenceLines": [{"name": "Limit", "at": 100}]
+   },
+   "refused": {"path": "referenceLines", "message": "referenceLines is not said of a chart of profiles: each of its columns has a scale of its own, and none has positions along it."}
+  },
+  {
+   "name": "ADR-0949: a second series names the same columns",
+   "spec": {
+    "version": 1,
+    "axis": {"values": "labels"},
+    "series": [
+     {"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["vega", "rating"]},
+     {"id": "o", "name": "Old book", "kind": "profile", "data": "old", "columns": [{"column": "d", "title": "delta"}, {"column": "grade", "title": "rating"}], "line": "dashed", "colourAs": "t"}
+    ]
+   },
+   "tables": {"old": {"d": [7], "grade": ["CCC"]}},
+   "refused": {
+    "path": "series[1].columns",
+    "message": "series[1].columns are called \"delta\", \"rating\", and series[0].columns \"vega\", \"rating\": the series of a chart stand on the same scales, in the same order."
+   }
+  },
+  {
+   "name": "ADR-0949: and says nothing else of their scales",
+   "spec": {
+    "version": 1,
+    "axis": {"values": "labels"},
+    "series": [
+     {"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta", "rating"]},
+     {
+      "id": "o",
+      "name": "Old book",
+      "kind": "profile",
+      "data": "old",
+      "columns": [{"column": "d", "title": "delta", "format": "0"}, {"column": "grade", "title": "rating"}],
+      "line": "dashed",
+      "colourAs": "t"
+     }
+    ]
+   },
+   "tables": {"old": {"d": [7], "grade": ["CCC"]}},
+   "refused": {"path": "series[1].columns[0].format", "message": "series[1].columns[0].format is not what series[0].columns[0] says: the series stand on one scale, so it is said once, of the first."}
+  },
+  {
+   "name": "ADR-0949: matrix is true or false",
+   "spec": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "t", "name": "Trades", "kind": "profile", "data": "trades", "columns": ["delta", "vega"]}], "matrix": "yes"},
+   "refused": {"path": "matrix", "message": "matrix is true or false."}
+  },
+  {
+   "name": "ADR-0949: and a profile's",
+   "spec": {"version": 1, "axis": {"values": "labels"}, "matrix": true, "series": [{"id": "l", "name": "Limit", "kind": "level", "data": "trades", "x": "desk", "y": "pnl"}]},
+   "refused": {"path": "matrix", "message": "matrix draws the rows of a profile against every two of its columns, and no series here is one."}
+  },
+  {
+   "name": "ADR-0949: columns are a profile's",
+   "spec": {"version": 1, "axis": {"values": "labels"}, "series": [{"id": "l", "name": "Limit", "kind": "level", "data": "trades", "x": "desk", "y": "pnl", "columns": ["delta", "vega"]}]},
+   "refused": {"path": "series[0].columns", "message": "series[0].columns belongs to a profile, whose rows are read on several columns; a series of kind \"level\" is not."}
+  }
+ ]
+}

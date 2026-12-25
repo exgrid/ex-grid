@@ -22,19 +22,20 @@ import { ChartDefinition } from '../definition';
 import { resolveMetrics, type Box, type ChartMetrics, type ChartView } from '../metrics';
 import type { AxisScale, AxisSide, AxisValues, ChartAxis, ChartPeriod, ChartPeriodChoice, ChartPeriodUnit, ChartSeries } from '../model';
 import { defined, elementAt } from '../must';
-import { roundHalfToEven, roundToDigits } from '../numbers';
+import { firstBy, roundHalfToEven, roundToDigits } from '../numbers';
 import { chartCsvWide, chartTable, type ChartTable } from '../csv';
 import { eventMarkAt, type EventStrip } from '../event-marks';
 import { join, linesAt, linesTaken, readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfMark, readingOfSlice, type ChartReading } from '../reading';
 import { cellAt, type PlacedHeatMap } from '../heat-map';
 import { extentOf, isBeforePeriod, isPeriod, periodsAreWritten, periodStart, readPeriod } from '../periods';
 import { firstPlace, heightAt, namePlace, placeAt, placeNamed, placesBeside, readingText, stepFrom, stripPanel, type NamedPlace, type ReadPlace, type ReadStep } from '../places';
+import { lineAt, type PlacedProfiles } from '../profiles';
 import { pointedAt, pointedSlices, sliceAt } from '../round';
 import {
-    carriedPoints, chosenIn, hasPoints, noPoints, pointsAt, pointsInBox, pointsOfCell, pointsOfMark, samePoints, selectedOf, withPoints, withoutPoints,
+    amongPoints, carriedPoints, carriedRows, chosenIn, hasPoints, noPoints, pointsAt, pointsInBox, pointsOfCell, pointsOfMark, samePoints, selectedOf, withPoints, withoutPoints,
     type ChosenPoints, type SelectedPoint,
 } from '../selected-points';
-import { buildScene, isInArea, legendKeyOf, legendMembers, positionAt, standingIn, valuesBetween, type ChangeWords, type ChartScene, type LegendPlacement } from '../scene';
+import { buildScene, isInArea, legendKeyOf, legendMembers, positionAt, standingIn, valuesBetween, type ChangeWords, type ChartScene, type LegendPlacement, type PanelScene } from '../scene';
 import { seriesUnder } from '../series-under';
 import { sketchSpace, type ScenePlace, type SketchSpace } from '../sketch-layout';
 import { checkSketches, type Sketch } from '../sketches';
@@ -57,7 +58,8 @@ import { pixelOn, placeLayer, svgNodes, svgNs } from './layers';
 import { dropSelection, refuseSelection } from './page-text';
 import { readEnd, writeEnd } from './range-text';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
-import { selectionMarkup } from './selection-drawing';
+import { rowGuideMarkup } from './profile-drawing';
+import { rowsChosenMarkup, selectionMarkup } from './selection-drawing';
 import { SketchPad } from './sketch-pad';
 import { updateMarkup } from './update-drawing';
 import { n } from './svg-markup';
@@ -429,6 +431,8 @@ export class ChartElement {
     #pressOff: Press | null = null;
     #adds = false;
     #selecting = false;
+    // Whether the box being drawn leaves, of the rows chosen, those in it (ADR-0949).
+    #narrowsRows = false;
     // Going into a position (ADR-0937): whether the press chooses and so opens nothing, whether it is a tap on what was not read before, which reads it and no
     // more, and whether the last click opened, so that the rest of a double click does nothing. And whether the keyboard pressed a name of the Trail.
     #chooses = false;
@@ -631,6 +635,15 @@ export class ChartElement {
         }
     }
 
+    // What stays selected when one definition gives way to another: positions by their names, and rows on columns as rows (ADR-0949).
+    static #carried(before: ChartDefinition, after: ChartDefinition, selected: readonly SelectedPoint[]): readonly SelectedPoint[] {
+        if (before.profiles === undefined && after.profiles === undefined) {
+            return carriedPoints(before.axis, after.axis, selected);
+        }
+        const kept = carriedRows(before, after, selected);
+        return kept.length === selected.length ? selected : kept;
+    }
+
     /** Takes the options again, whole: what did not change costs nothing. */
     update(options: ChartOptions): void {
         this.#alive();
@@ -645,7 +658,7 @@ export class ChartElement {
         const handed = this.#take(this.#options);
         this.#standAfter(left);
         // Names move as their values do, and a selection goes with its names (ADR-0935); one handed with the definition is in its terms already.
-        const carried = handed ? this.#selected : carriedPoints(definition.axis, this.#options.definition.axis, this.#selected);
+        const carried = handed ? this.#selected : ChartElement.#carried(definition, this.#options.definition, this.#selected);
         const moved = carried !== this.#selected;
         this.#selected = carried;
         this.#rebuild(press);
@@ -945,7 +958,7 @@ export class ChartElement {
 
         const scene = this.#scene;
         if (definitionChanged || !alike(previous.positions, scene.positions) || !alike(previous.marks, scene.marks)
-            || !alike(previous.edgeMarks, scene.edgeMarks) || !alike(previous.circles, scene.circles) || !alike(previous.heatMap, scene.heatMap) || !alike(previous.eventStrip, scene.eventStrip) || !alike(previous.panels.map(p => p.plot), scene.panels.map(p => p.plot))) {
+            || !alike(previous.edgeMarks, scene.edgeMarks) || !alike(previous.circles, scene.circles) || !alike(previous.heatMap, scene.heatMap) || !alike(previous.profiles, scene.profiles) || !alike(previous.eventStrip, scene.eventStrip) || !alike(previous.panels.map(p => p.plot), scene.panels.map(p => p.plot))) {
             this.#version += 1;
             this.#clearPointer();
             press?.();
@@ -1039,7 +1052,7 @@ export class ChartElement {
         const reading = this.#withWas(this.#readingOf(index, panel, y), index, panel);
         this.#reading = reading;
         // A bar's end is on the bar, not on the guide through the middle of its group (ADR-0750).
-        this.#dots = mark !== null ? reading.lines.map(l => ({ y: mark.y, look: l.look, id: l.id }))
+        this.#dots = scene.profiles !== null ? [] : mark !== null ? reading.lines.map(l => ({ y: mark.y, look: l.look, id: l.id }))
             : inStrip || scene.round !== null || scene.heatMap !== null ? []
                 : reading.lines.flatMap(l => (l.y === null || standsBeside(l) ? [] : [{ y: l.y, look: l.look, id: l.id }]));
     }
@@ -1302,11 +1315,20 @@ export class ChartElement {
         const { left, right, top, foot } = this.#boxOf(box, to);
         const points = pointsInBox(this.#options.definition, scene, panel, scene.down ? { from: top, to: foot, top: left, foot: right } : { from: left, to: right, top, foot });
         this.#paintPointer();
+        if (this.#narrowsRows && this.#chosen.size > 0) {
+            // Of the rows chosen, those in the box; one that holds none of them would leave nothing chosen, which shows every row again (ADR-0949).
+            const among = amongPoints(this.#chosen, points);
+            if (among.size > 0) {
+                this.#select(among);
+            }
+            return;
+        }
         this.#select(this.#adds ? withPoints(this.#chosen, points) : points);
     }
 
     // What a box from its press to `to` holds of its panel, as it is drawn: never past the plot, and out to the plot's edge from close by. The greatest and
-    // the least values of a scatter stand on that edge, and a press cannot begin outside it.
+    // the least values of a scatter stand on that edge, and a press cannot begin outside it. Over lines from scale to scale it reaches half a line to either
+    // side, so that one drawn straight down a scale is about that scale (ADR-0949).
     #boxOf({ x, y, panel }: BoxPress, to: { readonly x: number; readonly y: number }): { readonly left: number; readonly right: number; readonly top: number; readonly foot: number } {
         const { plot } = elementAt(this.#scene.panels, panel);
         const reach = this.#lineHeight / 2;
@@ -1314,7 +1336,8 @@ export class ChartElement {
             const [least, most] = [Math.min(a, b), Math.max(a, b)];
             return [least < start + reach ? start : least, most > end - reach ? end : most];
         };
-        const [left, right] = held(x, to.x, plot.x, plot.x + plot.width);
+        const beside = this.#scene.profiles?.as === 'lines' ? reach : 0;
+        const [left, right] = held(Math.min(x, to.x) - beside, Math.max(x, to.x) + beside, plot.x, plot.x + plot.width);
         const [top, foot] = held(y, to.y, plot.y, plot.y + plot.height);
         return { left, right, top, foot };
     }
@@ -1327,7 +1350,10 @@ export class ChartElement {
             return kept.parts;
         }
         const { devicePixelRatio } = resolveMetrics(this.#metrics);
-        const parts = new Map(points.size === 0 ? [] : this.#scene.panels.map((p, i) => [p.name, {
+        const { profiles, panels: [first] } = this.#scene;
+        const parts = new Map(points.size === 0 ? [] : profiles !== null && first !== undefined ? [[first.name, {
+            key: `selected:${first.name}`, markup: rowsChosenMarkup(this.#options.definition, this.#scene, profiles, points, this.#lineHeight, devicePixelRatio),
+        }] as const] : this.#scene.panels.map((p, i) => [p.name, {
             key: `selected:${p.name}`, markup: selectionMarkup(this.#options.definition, this.#scene, i, points, this.#lineHeight, devicePixelRatio),
         }] as const));
         this.#chosenDrawn = { built: this.#built, points, parts };
@@ -1838,6 +1864,9 @@ export class ChartElement {
     #nearestMark(point: Pointer): number {
         const scene = this.#scene;
         const reach = roundToDigits(this.#lineHeight * 0.6, 2);
+        if (scene.profiles?.as === 'lines') {
+            return lineAt(scene.profiles, point.x, point.y, reach);
+        }
         let best = -1;
         let bestDistance = reach * reach;
         scene.marks.forEach((m, i) => {
@@ -2044,8 +2073,11 @@ export class ChartElement {
         this.#adds = this.#selecting || event.ctrlKey || event.metaKey;
         this.#chooses = this.#selectable && (this.#adds || event.shiftKey);
         this.#onlyReads = read !== undefined && (read === null || read !== this.#openingAt(at.panel, index));
+        // The columns of a chart of Profiles are no range to narrow, so there a plain drag draws a box as well, and narrows the rows chosen (ADR-0949).
+        const drawsRows = scene.profiles !== null && event.pointerType !== 'touch';
+        this.#narrowsRows = scene.profiles !== null && !event.shiftKey && !event.ctrlKey && !event.metaKey;
         // With Shift held, or while Select points is on, a drag draws a box and narrows nothing (ADR-0935). There is none over circles.
-        if (this.#selectable && scene.round === null && (this.#selecting || event.shiftKey) && at.panel >= 0 && at.panel < scene.panels.length) {
+        if (this.#selectable && scene.round === null && (this.#selecting || event.shiftKey || drawsRows) && at.panel >= 0 && at.panel < scene.panels.length) {
             this.#box = { version: this.#version, index, down: at, x: this.#snap(at.x), y: this.#snap(at.y), panel: at.panel, at: null };
             return;
         }
@@ -2336,6 +2368,10 @@ export class ChartElement {
             }
             return;
         }
+        if (scene.profiles !== null) {
+            this.#paintPointer();
+            return;
+        }
         const panel = elementAt(scene.panels, press.panel);
         const x0 = positionAt(scene, Math.min(press.x, x));
         const x1 = positionAt(scene, Math.max(press.x, x));
@@ -2375,7 +2411,7 @@ export class ChartElement {
     // The range shown as the others take it; `undefined` for a chart of circles, whose range narrows none.
     get #sharedRange(): SharedRange | null | undefined {
         const range = this.#range;
-        return this.#scene.round !== null ? undefined : range === null ? null : {
+        return this.#scene.round !== null || this.#scene.profiles !== null ? undefined : range === null ? null : {
             axis: this.#options.definition.axis, ...(range.from === undefined ? {} : { from: range.from }), ...(range.to === undefined ? {} : { to: range.to }),
             ...(range.period === undefined ? {} : { period: range.period }),
         };
@@ -2631,7 +2667,7 @@ export class ChartElement {
     // Whether what is shown of the positions' axis is less than there is of it.
     get #isNarrowedAlong(): boolean {
         const range = this.#range;
-        return range !== null && (range.from !== undefined || range.to !== undefined) && this.#scene.round === null && this.#scene.panels.length > 0;
+        return range !== null && (range.from !== undefined || range.to !== undefined) && this.#scene.round === null && this.#scene.profiles === null && this.#scene.panels.length > 0;
     }
 
     #onWheel(event: WheelEvent): void {
@@ -3267,8 +3303,11 @@ export class ChartElement {
     #toolbarCommands(): readonly Command[] {
         return [
             ...this.#periodCommands(),
-            { id: chartWordIds.filters, label: this.#word(chartWordIds.filters), enabled: true, expanded: this.#filtersOpen, run: () => { this.#toggleFilters(); } },
-            { id: chartWordIds.resetRange, label: this.#word(chartWordIds.resetRange), enabled: this.#range !== null, run: () => { this.#resetRange(); } },
+            // The columns of a chart of Profiles are read all together: there is no range of them (ADR-0949).
+            ...(this.#scene.profiles !== null ? [] : [
+                { id: chartWordIds.filters, label: this.#word(chartWordIds.filters), enabled: true, expanded: this.#filtersOpen, run: () => { this.#toggleFilters(); } },
+                { id: chartWordIds.resetRange, label: this.#word(chartWordIds.resetRange), enabled: this.#range !== null, run: () => { this.#resetRange(); } },
+            ]),
             ...this.#selectionCommands(chartWordIds.select),
             ...this.#pad.commands(),
             { id: chartWordIds.table, label: this.#word(chartWordIds.table), enabled: true, expanded: this.#tableOpen, run: () => { this.#toggleTable(); } },
@@ -3292,7 +3331,7 @@ export class ChartElement {
     #menuCommands(): readonly Command[] {
         return [
             ...this.#pad.menu(),
-            { id: chartWordIds.resetRange, label: this.#word(chartWordIds.resetRange), enabled: this.#range !== null, run: () => { this.#resetRange(); } },
+            ...(this.#scene.profiles !== null ? [] : [{ id: chartWordIds.resetRange, label: this.#word(chartWordIds.resetRange), enabled: this.#range !== null, run: () => { this.#resetRange(); } }]),
             ...this.#selectionCommands(this.#selecting ? chartWordIds.stopSelecting : chartWordIds.select),
             { id: chartWordIds.table, label: this.#word(this.#tableOpen ? chartWordIds.hideTable : chartWordIds.table), enabled: true, run: () => { this.#toggleTable(); } },
             { id: chartWordIds.downloadCsv, label: this.#word(chartWordIds.menuDownloadCsv), enabled: !this.#thinnedAtSource, run: () => { void this.download('csv'); } },
@@ -3500,7 +3539,7 @@ export class ChartElement {
     }
 
     #paintFilters(): void {
-        if (!this.#filtersOpen) {
+        if (!this.#filtersOpen || this.#scene.profiles !== null) {
             this.#filters?.remove();
             this.#filters = null;
             return;
@@ -3604,6 +3643,8 @@ export class ChartElement {
         const chosen = new Map(this.#chosenParts());
         const updated = new Map(this.#updatedParts());
         svg.classList.toggle('ex-chart-has-selection', this.#chosen.size > 0);
+        // A row's colour gives way to grey where it is not chosen, a paler colour being another value (ADR-0949).
+        svg.classList.toggle('ex-chart-of-rows', scene.profiles !== null);
         const over = drawn.parts.flatMap(part => {
             const [kind = '', ...names] = part.key.split(':');
             const name = names.join(':');
@@ -3642,7 +3683,10 @@ export class ChartElement {
         this.#paintFollowed();
 
         // A hit layer over each plot, and one over the strip, carrying its offsets, which the pointer's offsets are added to.
-        const layers = [...scene.panels.map((p, i) => [i, p.plot] as const), ...(scene.eventStrip === null ? [] : [[stripPanel, scene.eventStrip.box] as const])];
+        // Where rows are lines across scales, a drag begins beside the first scale as it does beside another, so their layer covers every scale's text too.
+        const beyond = this.#lineHeight / 2;
+        const pressed = ({ plot }: PanelScene): Box => (scene.profiles?.as === 'lines' ? { x: 0, y: plot.y - beyond, width: this.#width, height: plot.height + (2 * beyond) } : plot);
+        const layers = [...scene.panels.map((p, i) => [i, pressed(p)] as const), ...(scene.eventStrip === null ? [] : [[stripPanel, scene.eventStrip.box] as const])];
         const round = this.#scene.round !== null;
         const plots = [String(round), ...layers.map(([i, box]) => `${String(i)},${n(box.x)},${n(box.y)},${n(box.width)},${n(box.height)}`)].join(';');
         if (plots !== this.#hitPlots) {
@@ -3845,9 +3889,14 @@ export class ChartElement {
 
     #guidePart(): DrawingPart {
         const i = this.#pointerIndex;
-        const { round, circles, heatMap } = this.#scene;
+        const { round, circles, heatMap, profiles } = this.#scene;
         if (heatMap !== null) {
             return { key: 'guide', markup: i === null ? '' : cellGuideMarkup(heatMap, i) };
+        }
+        if (profiles !== null) {
+            const mark = i === null ? undefined : elementAt(this.#scene.marks, i);
+            const s = mark === undefined ? undefined : defined(this.#options.definition.series.find(own => own.id === mark.seriesId), `the series ${mark.seriesId}`);
+            return { key: 'guide', markup: mark === undefined || s === undefined ? '' : rowGuideMarkup(this.#scene, profiles, s, mark.point, this.#lineHeight) };
         }
         if (round !== null) {
             const at = i === null ? undefined : pointedSlices(circles)[i];
@@ -3908,7 +3957,7 @@ export class ChartElement {
         if (scene.scatter) {
             const q = this.#pressAt;
             const d = this.#dragAt;
-            const span = q !== null && q.version === this.#version && d !== null ? [q.x, d.x] as const : null;
+            const span = scene.profiles === null && q !== null && q.version === this.#version && d !== null ? [q.x, d.x] as const : null;
             const top = q !== null && d !== null ? Math.min(q.y, d.y) : this.#plotsStart;
             const bottom = q !== null && d !== null ? Math.max(q.y, d.y) : this.#plotsEnd;
             return { key: 'band', markup: bandMarkup(span, top, bottom, false) };
@@ -3959,7 +4008,10 @@ export class ChartElement {
             return { width: this.#width, left: flip ? x - half : x + half, top: above ? y - half : y + half, flip, above };
         }
         const flip = x !== null && x > this.#width / 2;
-        const { heatMap } = this.#scene;
+        const { heatMap, profiles } = this.#scene;
+        if (profiles !== null && this.#pointerIndex !== null) {
+            return this.#tooltipOfRow(profiles, this.#pointerIndex);
+        }
         if (heatMap !== null && x !== null && this.#pointerIndex !== null) {
             // Under its cell, or over it in the lower half, so that its row stays in view (ADR-0906).
             const { y, height } = elementAt(heatMap.rows, Math.floor(this.#pointerIndex / heatMap.columns.length));
@@ -3973,6 +4025,18 @@ export class ChartElement {
             flip,
             above: false,
         };
+    }
+
+    // Beside the row where it is read (ADR-0949): at its dot, or on the scale nearest the pointer that it has a value on; up or down to where there is more room.
+    #tooltipOfRow(profiles: PlacedProfiles, index: number): TooltipPlace {
+        const half = this.#lineHeight / 2;
+        const mark = this.#markAt(index);
+        const over = this.#heldBy === 'pointer' ? this.#over : this.#heldBy === 'tap' ? this.#pressedTo : null;
+        const stands = profiles.as === 'matrix' || over === null ? []
+            : elementAt(profiles.lines, index).heights.flatMap((y, i) => (y === null ? [] : [{ x: elementAt(profiles.placed, i).at, y }]));
+        const { x, y } = stands.length === 0 || over === null ? mark : firstBy(stands, at => Math.abs(at.x - over.x), (a, b) => a < b);
+        const [flip, above] = [x > this.#width / 2, y > this.#height / 2];
+        return { width: this.#width, left: flip ? x - half : x + half, top: above ? y - half : y + half, flip, above };
     }
 
     // Where the bars lie, the tooltip opens under its position's bars, or over them where the lines it holds would pass

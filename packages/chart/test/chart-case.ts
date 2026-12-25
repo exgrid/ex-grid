@@ -10,7 +10,7 @@ import { grouped, roundTrip, threeSignificant, twoPlaces, upToPlaces } from '../
 import type { ChartMetrics, ChartView } from '../src/metrics';
 import type {
     AppearanceKeys, AxisBreak, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartUpdate, ChartValue, Distribution, IntervalBound, PixelSummary, PointDetail, PriceBar,
-    AxisScale, EventMark, ForecastPart, HeatMap, PointLabels, ReferenceLine, Segment, SeriesInterval, SeriesKind, SeriesSampler,
+    AxisScale, EventMark, ForecastPart, HeatMap, PointLabels, ProfileColumn, ProfileDrawing, ReferenceLine, Segment, SeriesInterval, SeriesKind, SeriesSampler,
 } from '../src/model';
 import { chartCsvLong, chartCsvWide, chartTable } from '../src/csv';
 import { binsOf } from '../src/bins';
@@ -572,7 +572,7 @@ export class ChartCase {
     }
 
     #definition(given: Json | undefined): ChartDefinition {
-        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'panelHeights', 'round', 'heatMap', 'firstKeys', 'whole', 'updates']);
+        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'panelHeights', 'round', 'heatMap', 'profiles', 'firstKeys', 'whole', 'updates']);
         const series = list(d['series'], 'series').map(s => this.#series(s));
         const definition = new ChartDefinition({
             axis: axis(d['axis']),
@@ -584,6 +584,7 @@ export class ChartCase {
             ...optionalPart('panelHeights', optional(d, 'panelHeights', h => Object.fromEntries(Object.entries(isObject(h) ? h : {}).map(([name, height]) => [name, number(height)])))),
             ...optionalPart('round', optional(d, 'round', v => oneOf(v, ['pie', 'donut'], 'RoundShape'))),
             ...optionalPart('heatMap', optional(d, 'heatMap', heatMapOf)),
+            ...optionalPart('profiles', optional(d, 'profiles', profilesDrawn)),
             ...optionalPart('firstKeys', optional(d, 'firstKeys', v => list(v, 'firstKeys').map(appearanceKeys))),
             ...optionalPart('whole', optional(d, 'whole', v => this.#definition(v))),
             ...optionalPart('notes', optional(d, 'notes', v => list(v, 'notes').map(n => string(n, 'a note')))),
@@ -693,10 +694,10 @@ export class ChartCase {
         }
         const e = allow(given, 'a series', [
             'id', 'name', 'kind', 'step', 'held', 'axis', 'panel', 'keys', 'fromZero', 'interpolated', 'segments', 'forecasts', 'pointLabels', 'points', 'colourBy', 'sizeBy',
-            'details', 'edges', 'bars', 'distribution', 'spans', 'ends', 'target', 'mergeTo', 'inBoxes', 'interval', 'xInterval', 'thinned', 'sampler', 'format', 'formatCode', 'stack', 'share',
+            'details', 'edges', 'bars', 'distribution', 'spans', 'ends', 'target', 'mergeTo', 'inBoxes', 'interval', 'xInterval', 'thinned', 'sampler', 'format', 'formatCode', 'stack', 'share', 'profiles',
         ]);
         const id = string(e['id'], 'a series\' id');
-        const kind = optional(e, 'kind', v => oneOf(v, ['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount', 'change', 'distribution', 'span'], 'SeriesKind'));
+        const kind = optional(e, 'kind', v => oneOf(v, ['level', 'rateOverInterval', 'amountPerPeriod', 'observation', 'priceRange', 'amount', 'change', 'distribution', 'span', 'profile'], 'SeriesKind'));
         return {
             id,
             name: string(e['name'], 'a series\' name'),
@@ -733,6 +734,11 @@ export class ChartCase {
             ...optionalPart('spans', optional(e, 'spans', v => list(v, 'spans').map(b => {
                 const [x, from, to] = list(b, 'a span');
                 return { x: position(x), from: chartValue(from), to: chartValue(to) };
+            }))),
+            ...optionalPart('profiles', optional(e, 'profiles', v => list(v, 'profiles').map(p => {
+                // A row by its name, its values and its Row Key, a name or a key left out being `null`.
+                const [name, values, row] = list(p, 'a row');
+                return { values: list(values, 'values').map(chartValue), ...(name === null ? {} : { name: string(name, 'a name') }), ...(row === undefined ? {} : { row: rowKey(row) }) };
             }))),
             ...optionalPart('ends', optional(e, 'ends', v => {
                 const named = list(v, 'ends').map(end => string(end, 'an end'));
@@ -1238,6 +1244,22 @@ function eventMarkOf(given: Json): EventMark {
 function heatMapOf(given: Json): HeatMap {
     const g = allow(given, 'a heat map', ['centre', 'title']);
     return { ...optionalPart('centre', optional(g, 'centre', number)), ...optionalPart('title', optional(g, 'title', v => string(v, 'a title'))) };
+}
+
+// How rows on several columns are drawn (ADR-0949).
+function profilesDrawn(given: Json): ProfileDrawing {
+    const g = allow(given, 'profiles', ['as', 'columns']);
+    return {
+        ...optionalPart('as', optional(g, 'as', v => oneOf(v, ['lines', 'matrix'], 'ProfileShape'))),
+        ...optionalPart('columns', optional(g, 'columns', v => list(v, 'columns').map((c): ProfileColumn => {
+            const column = allow(c, 'a column', ['formatCode', 'names', 'reversed']);
+            return {
+                ...optionalPart('formatCode', optional(column, 'formatCode', code => string(code, 'formatCode'))),
+                ...optionalPart('names', optional(column, 'names', names => list(names, 'names').map(n => string(n, 'a name')))),
+                ...optionalPart('reversed', optional(column, 'reversed', r => boolean(r, 'reversed'))),
+            };
+        }))),
+    };
 }
 
 function pointLabelsOf(given: Json): PointLabels {

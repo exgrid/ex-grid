@@ -14,6 +14,7 @@ import type { ChartAxis, ChartPoint, ChartSeries, ChartValue, ForecastPart, Roun
 import { defined, elementAt } from './must';
 import { firstBy, greatest, least } from './numbers';
 import { valueRange } from './point-scales';
+import { columnsSaid, profilesOf, type PlacedProfiles } from './profiles';
 import type { ChartScene } from './scene';
 import { writeShare } from './shares';
 import { differenceOf, spansOf } from './spans';
@@ -32,6 +33,10 @@ export function chartSummary(definition: ChartDefinition, scene: ChartScene, tit
     const parts: string[] = [];
     if (title !== undefined && title.trim() !== '') {
         parts.push(`${title.trim().replace(/\.+$/, '')}.`);
+    }
+    if (scene.profiles !== null) {
+        parts.push(...rowsSaid(definition, scene, scene.profiles), ...(description === undefined || description.trim() === '' ? [] : [description.trim()]));
+        return parts.join(' ');
     }
     parts.push(scene.round !== null && definition.series.length > 0 ? circles(definition, scene, scene.round) : `${axisTitle(axis)}, ${shownRange(axis, scene)}.`);
     // What stands on the axis of the positions, once however many panels it runs through (ADR-0814).
@@ -71,6 +76,18 @@ export function chartSummary(definition: ChartDefinition, scene: ChartScene, tit
         parts.push(description.trim());
     }
     return parts.join(' ');
+}
+
+// What a chart of Profiles shows (ADR-0949): its form, what each column holds of the rows drawn, and how many rows each series has.
+function rowsSaid({ series: all, profiles }: ChartDefinition, { panels }: ChartScene, placed: PlacedProfiles): string[] {
+    const ids = new Set(panels.flatMap(p => p.series.map(piece => piece.id)));
+    const shown = all.filter(s => ids.has(s.id));
+    const { length } = placed.scales;
+    return [
+        placed.as === 'lines' ? `Each row is a line across ${String(length)} scales.` : `Each row is a dot in a plot of every two of ${String(length)} columns.`,
+        ...(shown.length === 0 ? ['No row is shown.'] : columnsSaid(placed, defined(profiles, 'how the Profiles are drawn'), shown)),
+        ...shown.map(s => { const rows = profilesOf(s).length; return `${s.name}, ${rows === 1 ? '1 row' : `${String(rows)} rows`}.`; }),
+    ];
 }
 
 // What a heat map shows (ADR-0906): its rows, what its colours run over, and the highest and the lowest of the cells in view, with the count of those that have no value.
@@ -354,13 +371,16 @@ function totals(members: readonly ChartSeries[], visible: ReadonlySet<string>, a
  * The key figures of each visible series in words, for an AI that drew the chart (ADR-0761), in the scene's order: of
  * a series read along the axis, how many values the view shows, unless it is sampled, and the first, the last, the
  * least and the greatest, each with its position and written as the series writes it, and what it comes to against its
- * target (ADR-0909); of an Observation, a Change, a Distribution, a Span, a share of a whole, a heat map and a
+ * target (ADR-0909); of an Observation, a Change, a Distribution, a Span, a share of a whole, a heat map, Profiles and a
  * volume panel, what {@link chartSummary} says of it, and after a panel's series what its Stacks add up to, in its words. The counterpart of C#'s `ChartSummary.Figures`.
  */
 export function chartFigures(definition: ChartDefinition, scene: ChartScene): readonly string[] {
     const { axis } = definition;
     if (scene.heatMap !== null) {
         return Object.freeze(heat(definition, scene, scene.heatMap));
+    }
+    if (scene.profiles !== null) {
+        return Object.freeze(rowsSaid(definition, scene, scene.profiles));
     }
     const byId = new Map(definition.series.map(s => [s.id, s] as const));
     return Object.freeze(scene.panels.flatMap(panel => {

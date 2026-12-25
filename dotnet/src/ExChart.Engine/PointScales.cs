@@ -195,7 +195,9 @@ internal static class PointScales
     public static string? Refusal(ChartSeries s)
     {
         if (!Keyed(s)) return null;
-        if (s.Kind != SeriesKind.Observation)
+        if (s is { Kind: SeriesKind.Profile, SizeBy: not null })
+            return $"'{s.Name}' takes a size from a column, and a row of a Profile series is a line or many dots, which have none.";
+        if (s.Kind is not (SeriesKind.Observation or SeriesKind.Profile))
             return $"'{s.Name}' takes a colour or a size from a column, which belongs to marks drawn one a row: an observation.";
         if (s.ColourBy is { } c)
         {

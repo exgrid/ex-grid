@@ -58,10 +58,11 @@ _Avoid_: chart panel (a chart's panels are parts of one chart), chart window, fl
 
 **Series Kind**:
 What a series' numbers are — a **Level** at an instant, a **Rate over an interval**, an **Amount
-per period**, an **Amount**, a **Change**, a **Price Range**, a **Distribution**, a **Span**, or an **Observation** (one thing measured on
-two quantities, a scatter's point) — declared by the Consumer for every series, and what decides how it is
+per period**, an **Amount**, a **Change**, a **Price Range**, a **Distribution**, a **Span**, an **Observation** (one thing measured on
+two quantities, a scatter's point), or a **Profile** (one thing measured on several) — declared by the Consumer for every series, and what decides how it is
 drawn: a line only for a Level, a step for a Rate or an Amount per period, a bar from zero for an Amount and
-one from where the last ended for a Change, a candle for a Price Range, a box for a Distribution, a range or a pair for a Span, an unjoined marker for an Observation
+one from where the last ended for a Change, a candle for a Price Range, a box for a Distribution, a range or a pair for a Span, an unjoined marker for an Observation, a line
+across the scales of its quantities or a dot in a plot of every two for a Profile
 ([ADR-0253](./docs/adr/0253-every-series-declares-its-series-kind-and-its-drawing-follows.md),
 [ADR-0290](./docs/adr/0290-a-scatter-is-a-series-of-observations-each-a-row.md)).
 _Avoid_: chart type (a series kind is the data's, not the drawing's), series type
@@ -177,6 +178,13 @@ A Series Kind that holds two values at one position and draws what lies between 
 the higher; where its two ends have names, one quantity at two moments or as planned and as it came, it is a **pair**, and either may be the larger
 ([ADR-0908](./docs/adr/0908-a-span-lies-between-two-values-and-is-two-marks-where-its-ends-have-names.md)).
 _Avoid_: range bar or dumbbell in the API (a kind is the data's, not the drawing's), Interval (that is drawn about a value and says how sure it is), floating bar
+
+**Profile**:
+A Series Kind whose row is one thing measured on several quantities, a trade's delta, vega, days to expiry and rating, each read on a scale of
+its own. The chart's axis names the quantities, its **columns**; the row is a line across their scales, or a dot in a plot of every two of them, a
+**matrix**. It stands at no position: what a selection names is the row
+([ADR-0949](./docs/adr/0949-a-row-read-on-several-columns-is-a-line-across-their-scales-or-a-dot-in-every-pair-of-them.md)).
+_Avoid_: parallel coordinates, scatter matrix, splom in the API (a kind is the data's, not the drawing's), dimension (a column, as in a grid), exposure profile (a curve over time, whose Series Kind is a Level)
 
 **Held Level**:
 A Level whose value stays as it is from one point to the next, until the next one or since the one before, and changes at once: a policy rate, a

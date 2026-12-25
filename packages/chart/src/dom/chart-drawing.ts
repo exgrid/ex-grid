@@ -12,11 +12,13 @@ import type { ChartReading, ReadingCell } from '../reading';
 import type { ColourKey, SizeKey } from '../point-scales';
 import type { PlacedGroup } from '../axis-groups';
 import { isInkTurned, type HeatKey, type PlacedHeatMap } from '../heat-map';
+import type { PlacedProfiles } from '../profiles';
 import { onCircle, type PlacedCircle, type PlacedSlice } from '../round';
 import { beyondRadius, dotRadius, endRadius, yOf, type ChangeKeyEntry, type ChartScene, type HorizontalTick, type LegendEntry, type PanelScene, type PlacedBrick, type PlacedTotal, type SeriesPiece, type VerticalAxis } from '../scene';
 import type { DrawnWhisker } from '../series-drawing';
 import type { SeriesKind, ReferenceTone, SeriesLook } from '../model';
 import { elementAt } from '../must';
+import { linesMarkup, scaleLabelsMarkup, scalesMarkup } from './profile-drawing';
 import { element, escapeText, lookClasses, markerPath, n } from './svg-markup';
 
 /** One part of the drawing: the key it is kept by between drawings, and its markup. */
@@ -491,7 +493,9 @@ function swatchMarkup({ kind, look, stacked, paired }: { readonly kind: SeriesKi
             rect(x + i * third + third * 0.1, mid + from * lineHeight, x + (i + 1) * third - third * 0.1, mid + to * lineHeight);
         return path('ex-chart-bars', bar(0, 0, 0.35)) + path(riseClass, bar(1, -0.35, 0)) + path(fallClass, bar(2, -0.35, 0.1));
     }
-    return element('line', [['class', 'ex-chart-path'], ['x1', n(x)], ['x2', n(x + width)], ['y1', n(mid)], ['y2', n(mid)]])
+    const line = element('line', [['class', 'ex-chart-path'], ['x1', n(x)], ['x2', n(x + width)], ['y1', n(mid)], ['y2', n(mid)]]);
+    // A row's line has a value on each scale and no marker (ADR-0949).
+    return kind === 'profile' ? line : line
         + element('path', [['class', 'ex-chart-markers'], ['d', markerPath(look.shape, x + width / 2, mid, lineHeight / 5)]]);
 }
 
@@ -620,7 +624,7 @@ export function legendMarkup(entries: readonly LegendEntry[], changeKey: readonl
             + swatchMarkup(e, box.x, mid, lh)
             + element('text', [['class', 'ex-chart-legend-name'], ['x', n(box.x + swatch + lh / 4)], ['y', n(mid)], ['dy', '0.35em']], escapeText(e.name));
         return element('g', [
-            ['class', `ex-chart-legend-entry ${lookClasses(e.look)}${e.hidden ? ' ex-chart-hidden' : ''}`], ['role', 'button'], ['tabindex', '0'],
+            ['class', `ex-chart-legend-entry ${lookClasses(e.look)}${e.hidden ? ' ex-chart-hidden' : ''}${e.byColour ? ' ex-chart-by-colour' : ''}`], ['role', 'button'], ['tabindex', '0'],
             ['aria-pressed', e.hidden ? 'false' : 'true'], ['data-series', e.id],
         ], content);
     });
@@ -630,12 +634,13 @@ export function legendMarkup(entries: readonly LegendEntry[], changeKey: readonl
 const keyTitle = (title: string, x: number, y: number, anchor: 'start' | 'end'): string =>
     element('text', [['class', 'ex-chart-key-title'], ['x', n(x)], ['y', n(y)], ...(anchor === 'start' ? [] : [['text-anchor', anchor] as const])], escapeText(title));
 
-/** The key of colours read from a column, beside the plot (ADR-0320): a colour bar of the bands with its ticks. */
-export function colourKeyMarkup(key: ColourKey, lineHeight: number): string {
+/** The key of colours read from a column, beside the plot (ADR-0320): a colour bar of the bands with its ticks, `inked` as lines are that thin (ADR-0949). */
+export function colourKeyMarkup(key: ColourKey, lineHeight: number, inked = false): string {
     const lh = lineHeight;
     const box = key.box;
     return element('g', [['class', 'ex-chart-key ex-chart-colour-key'], ['data-series', key.seriesId]],
-        keyTitle(key.title, box.x, box.y - lh / 2, 'start') + colourBarMarkup(key, key.diverging ? 'diverge' : 'heat', lh));
+        keyTitle(key.title, box.x, box.y - lh / 2, 'start') + colourBarMarkup(key, key.diverging ? 'diverge' : 'heat', lh)
+        + (inked ? element('rect', [['class', 'ex-chart-key-ink'], ['x', n(box.x)], ['y', n(box.y)], ['width', n(box.width)], ['height', n(box.height)]]) : ''));
 }
 
 // A colour bar: its bands, low at the foot, in the colours of `scale`, and its ticks beside it.
@@ -721,10 +726,13 @@ const heatKeyMarkup = (key: HeatKey, diverging: boolean, lineHeight: number): st
     (key.title === null ? '' : keyTitle(key.title, key.titleX, key.box.y - lineHeight * 0.75, key.titleAnchor)) + colourBarMarkup(key, diverging ? 'diverge' : 'ramp', lineHeight));
 
 // A cell's colour beside its value in the tooltip, or the line through one that has none.
-function cellSwatchMarkup({ band, diverging }: ReadingCell, lineHeight: number): string {
+// The swatch of what is coloured by its value: a heat map's cell in the bands of the `ramp`, and a row's line or dot in those of the `heat` that points take
+// from a column, a line's `inked` as the line and its key are (ADR-0949).
+function cellSwatchMarkup({ band, diverging }: ReadingCell, kind: SeriesKind, lineHeight: number): string {
+    const sequential = kind === 'profile' || kind === 'observation' ? 'heat' : 'ramp';
     const [x0, y0, x1, y1] = [lineHeight / 4, lineHeight * 0.2, lineHeight * 1.25, lineHeight * 0.8];
     const box = rect(x0, y0, x1, y1);
-    return (band === null ? path('ex-chart-cell-missing', `M${n(x0)},${n(y1)}L${n(x1)},${n(y0)}`) : path(`ex-chart-cell ex-chart-${diverging ? 'diverge' : 'ramp'}-${String(band)}`, box))
+    return (band === null ? path('ex-chart-cell-missing', `M${n(x0)},${n(y1)}L${n(x1)},${n(y0)}`) : path(`ex-chart-cell ex-chart-${diverging ? 'diverge' : sequential}-${String(band)}`, box) + (kind === 'profile' ? path('ex-chart-key-ink', box) : ''))
         + path('ex-chart-key-frame', box);
 }
 
@@ -804,7 +812,10 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
             { key: `legend:${panel.name}`, markup: legendMarkup(panel.legend, panel.changeKey, lineHeight) },
         ]);
     }
-    const { heatMap } = scene;
+    const { heatMap, profiles } = scene;
+    if (profiles !== null) {
+        return rowParts(scene, profiles, lineHeight);
+    }
     if (heatMap !== null) {
         return scene.panels.flatMap(panel => [
             { key: `axes:${panel.name}`, markup: heatAxesMarkup(heatMap, panel, scene.xTicks, scene.xGroups, lineHeight, scene.xAngle) },
@@ -871,6 +882,22 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
         parts.push({ key: `size:${key.seriesId}`, markup: sizeKeyMarkup(key, lineHeight) });
     }
     return parts;
+}
+
+// A chart whose rows are read on several columns (ADR-0949): what they stand on, each series once whatever plots it is in, and what is written over them.
+function rowParts(scene: ChartScene, profiles: PlacedProfiles, lineHeight: number): DrawingPart[] {
+    const { name, plot, series, legend } = elementAt(scene.panels, 0);
+    const isOfLines = profiles.as === 'lines';
+    return [
+        { key: `scales:${name}`, markup: scalesMarkup(profiles, lineHeight) },
+        ...series.map(piece => ({
+            key: `series:${piece.id}`, markup: isOfLines ? linesMarkup(profiles, piece, profiles.lines.filter(l => l.seriesId === piece.id))
+                : seriesMarkup({ ...piece, markers: scene.panels.flatMap(p => p.series.filter(s => s.id === piece.id).flatMap(s => s.markers)) }, plot, lineHeight, false),
+        })),
+        ...(isOfLines ? [{ key: `labels:${name}`, markup: scaleLabelsMarkup(profiles, lineHeight) }] : []),
+        { key: `legend:${name}`, markup: legendMarkup(legend, [], lineHeight) },
+        ...scene.colourKeys.map(key => ({ key: `colour:${key.seriesId}`, markup: colourKeyMarkup(key, lineHeight, isOfLines) })),
+    ];
 }
 
 // The room a mark takes in a Navigator: a dot, whatever it stands for there.
@@ -1001,7 +1028,7 @@ export function tooltipMarkup(reading: ChartReading | null, current: string | nu
     let out = element('div', [['class', 'ex-chart-tooltip-position']], escapeText(reading.position));
     for (const line of reading.lines) {
         const swatch = element('svg', [['class', 'ex-chart-swatch'], ['width', n(lh * 1.5)], ['height', n(lh)], ['aria-hidden', 'true']],
-            line.cell === null ? swatchMarkup(line, 0, lh / 2, lh) : cellSwatchMarkup(line.cell, lh));
+            line.cell === null ? swatchMarkup(line, 0, lh / 2, lh) : cellSwatchMarkup(line.cell, line.kind, lh));
         const note = line.note === null ? '' : element('span', [['class', 'ex-chart-tooltip-note']], escapeText(line.note));
         out += element('div', [['class', `ex-chart-tooltip-line ${lookClasses(line.look)}${line.id === current && reading.lines.length > 1 ? ' ex-chart-tooltip-current' : ''}`], ['data-series', line.id]],
             swatch
@@ -1009,6 +1036,12 @@ export function tooltipMarkup(reading: ChartReading | null, current: string | nu
             // oxlint-disable-next-line ex-grid/no-stand-in-default -- ADR-0270: a series with no value at the position shows a dash, its note saying why
             + element('span', [['class', 'ex-chart-tooltip-value']], escapeText(line.value ?? '–'))
             + note);
+    }
+    for (const column of reading.columns) {
+        out += element('div', [['class', `ex-chart-tooltip-line ex-chart-tooltip-column${column.read ? ' ex-chart-tooltip-current' : ''}`]],
+            element('span', [['class', 'ex-chart-tooltip-name']], escapeText(column.name))
+            // oxlint-disable-next-line ex-grid/no-stand-in-default -- ADR-0949: a row without a value on a column shows a dash there, as a series without one does (ADR-0270)
+            + element('span', [['class', 'ex-chart-tooltip-value']], escapeText(column.value ?? '–')));
     }
     if (reading.more > 0) {
         out += element('div', [['class', 'ex-chart-tooltip-more']], escapeText(more(reading.more)));

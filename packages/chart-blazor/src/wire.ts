@@ -15,7 +15,7 @@
 import { ChartDefinition, FittedCurve, interpolateLinear, interpolateNaturalCubicSpline, SurfaceAxis, SurfaceDefinition } from '@ex-grid/chart';
 import type {
     AppearanceKeys, AxisBreak, AxisScale, AxisValues, CandlePeriod, ChartEdge, ChartPeriodChoice, ChartPoint, ChartSeriesOptions, ChartUpdate, ChartValue, Distribution, EventMark, ForecastPart, IntervalBound,
-    HeatMap, IntervalStyle, NamedPosition, OutlineWidths, PixelSummary, PointColour, PointDetail, PointLabels, PointSize, PriceBar, PriceBoxes, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, StepSide, AxisSide, WalkPart,
+    HeatMap, IntervalStyle, NamedPosition, OutlineWidths, PixelSummary, PointColour, PointDetail, PointLabels, PointSize, PriceBar, PriceBoxes, ProfileDrawing, ProfileShape, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, StepSide, AxisSide, WalkPart,
     SelectedPoint, SeriesSampler, SurfaceNode, SurfaceTriangle, SurfaceValue, FitSpace,
 } from '@ex-grid/chart';
 import { keyOf, noScripts, samplerBy, writerBy as scriptWriterBy, type ScriptCalls, type WireScript } from './scripts';
@@ -149,6 +149,8 @@ export interface WireSeries extends WirePoints {
     readonly spans: readonly (readonly [x: WireNumber, from: WireValue, to: WireValue])[] | null;
     /** What the two ends of its Spans are called, `null` where they have no names. */
     readonly ends: readonly [from: string, to: string] | null;
+    /** A Profile series' rows, each its values, its name and its Row Key; `null` for any other series (ADR-0949). */
+    readonly profiles: readonly (readonly [values: readonly WireValue[], name: string | null, row: WireRow | null])[] | null;
     /** What an Amount's bars are read against, `null` where nothing (ADR-0909). */
     readonly target: { readonly name: string; readonly values: readonly (readonly [x: WireNumber, value: WireValue])[] } | null;
     readonly mergeTo: CandlePeriod | null;
@@ -222,6 +224,8 @@ export interface WireDefinition {
     readonly round: RoundShape | null;
     readonly firstKeys: readonly NonNullable<WireSeries['keys']>[];
     readonly heatMap: { readonly centre: number | null; readonly title: string | null } | null;
+    /** How its Profiles are drawn, `null` where it has none (ADR-0949). */
+    readonly profiles: { readonly as: ProfileShape; readonly columns: readonly { readonly formatCode: string | null; readonly names: readonly string[] | null; readonly reversed: boolean }[] } | null;
     readonly notes: readonly string[];
     /** The chart of everything there is, where this one holds a part of it (ADR-0934). */
     readonly whole: WireDefinition | null;
@@ -485,6 +489,7 @@ function series(s: WireSeries, calls: ScriptCalls, texts: HeldTexts): ChartSerie
         ...(s.ends === null ? {} : { ends: { from: s.ends[0], to: s.ends[1] } }),
         ...(s.distribution !== null ? { distribution: distribution(s.distribution) }
             : s.spans !== null ? { spans: s.spans.map(([x, from, to]) => ({ x: wireNumber(x), from: wireValue(from), to: wireValue(to) })) }
+            : s.profiles !== null ? { profiles: s.profiles.map(([values, name, row]) => ({ values: values.map(wireValue), ...(name === null ? {} : { name }), ...(row === null ? {} : { row }) })) }
             : s.bars === null
             ? { points: points(s, s.name) }
             : {
@@ -583,6 +588,7 @@ export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScri
         panelHeights: wire.panelHeights,
         ...(wire.round === null ? {} : { round: wire.round }),
         ...(wire.heatMap === null ? {} : { heatMap: heatMap(wire.heatMap) }),
+        ...(wire.profiles === null ? {} : { profiles: profileDrawing(wire.profiles) }),
         firstKeys: wire.firstKeys.map(keys),
         notes: wire.notes,
         ...(wire.whole === null ? {} : { whole: readDefinition(wire.whole, calls) }),
@@ -619,6 +625,11 @@ const distribution = ({ boxes, density, ...says }: NonNullable<WireSeries['distr
         ...(outline.length === 0 ? {} : { outline: outline.flatMap(([v, dense]) => heldValues([v]).map(value => ({ value, density: dense }))) }),
         ...(values.length === 0 ? {} : { values: heldValues(values) }),
     })),
+});
+
+const profileDrawing = ({ as, columns }: NonNullable<WireDefinition['profiles']>): ProfileDrawing => ({
+    as,
+    columns: columns.map(({ formatCode, names, reversed }) => ({ ...(formatCode === null ? {} : { formatCode }), ...(names === null ? {} : { names }), ...(reversed ? { reversed } : {}) })),
 });
 
 const heatMap = ({ centre, title }: NonNullable<WireDefinition['heatMap']>): HeatMap => ({

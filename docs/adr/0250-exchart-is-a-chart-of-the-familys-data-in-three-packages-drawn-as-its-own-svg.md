@@ -80,3 +80,6 @@ what was found; no file of it is moved into `src/`. It has no tests, renders its
   [ADR-0753](./0753-a-charts-positions-run-down-its-side-and-its-bars-lie-across.md), and the waterfall is
   [ADR-0751](./0751-a-change-is-a-step-of-a-walk-from-one-total-to-the-next.md). ExPivot's pivot chart is
   [ADR-0752](./0752-a-pivot-chart-is-the-chart-of-a-pivot-report-made-from-the-report-itself.md).)*
+
+*Note of 2026-12-25, [ADR-0949](./0949-a-row-read-on-several-columns-is-a-line-across-their-scales-or-a-dot-in-every-pair-of-them.md):* rows read on several columns, as lines across their scales or as a matrix of scatters, joined the first version's kinds. No correlation is worked out: that is a figure by a method, which a
+Consumer computes and may draw as a Heat Map.

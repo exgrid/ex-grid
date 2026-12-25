@@ -20,8 +20,8 @@ import { priceFormKinds, priceFormOrRefusal, type PriceForm, type PriceFormKind,
 import { indicatorOf, indicatorRecipes, indicatorRefusal, numbersOf, type IndicatorKind, type IndicatorRule } from './indicators';
 import { grouped, roundTrip } from './invariant-text';
 import type {
-    AxisBreak, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxisOptions, ChartEdge, ChartPeriod, ChartPeriodChoice, ChartPoint, ChartSeriesOptions, ChartSpan, ChartValue, EventMark, ForecastPart, HeatMap, IntervalBound,
-    IntervalStyle, LabelAt, LabelText, OutlineWidths, PointColour, PointDetail, PointLabels, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, SeriesInterval, SeriesKind,
+    AxisBreak, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxisOptions, ChartEdge, ChartPeriod, ChartPeriodChoice, ChartPoint, ChartProfile, ChartSeriesOptions, ChartSpan, ChartValue, EventMark, ForecastPart, HeatMap, IntervalBound,
+    IntervalStyle, LabelAt, LabelText, OutlineWidths, PointColour, PointDetail, PointLabels, PriceBar, ProfileColumn, ProfileDrawing, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, SeriesInterval, SeriesKind,
     SeriesTarget, SpanEnds, StepSide,
 } from './model';
 import { LabelPositions, gathered } from './label-positions';
@@ -29,6 +29,7 @@ import { depthNote, drawnAs, middleOf, sideDepthOf, type DepthRow, type DepthSid
 import { elementAt, itemAt } from './must';
 import { isPeriod, isPeriodChoice, periodIn, periodsAreWritten } from './periods';
 import { candlePeriods } from './price-ranges';
+import { columnCodeRefusal } from './profiles';
 import { figure, rankOrder, rankingNote, reachedAlong, reachedNote } from './ranking';
 import type { SelectedPoint } from './selected-points';
 import { SurfaceDefinition, checkZCode, surfaceWriter, type SurfaceAxisOptions, type SurfaceNode, type SurfaceTriangle } from './surface';
@@ -264,7 +265,7 @@ export interface ChartPointRows {
 /** The version of the Chart Spec this reader reads. */
 export const chartSpecVersion = 1;
 
-const rootKeys = ['version', 'title', 'axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'surface', 'notes'];
+const rootKeys = ['version', 'title', 'axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'matrix', 'surface', 'notes'];
 const heatMapKeys = ['centre', 'title'];
 const surfaceKeys = [
     'data', 'x', 'y', 'z', 'xTitle', 'yTitle', 'zTitle', 'xScale', 'yScale', 'zScale', 'centre', 'flat', 'contours', 'method', 'interpolated', 'key', 'triangles',
@@ -277,8 +278,13 @@ const orderKeys = ['by', 'first', 'most'];
 const seriesKeys = [
     'id', 'name', 'kind', 'data', 'x', 'y', 'open', 'high', 'low', 'close', 'volume', 'mergeTo', 'label', 'panel', 'stack', 'share', 'total', 'sum', 'axis', 'fromZero', 'step', 'held', 'colour',
     'size', 'key', 'edges', 'tooltip', 'interval', 'xInterval', 'format', 'split', 'line', 'marker', 'colourAs', 'forecast', 'pointLabels', 'cumulative', 'indicators', 'form', 'depth', 'noRow', 'whiskers', 'outline', 'dots',
-    'from', 'to', 'ends', 'target',
+    'from', 'to', 'ends', 'target', 'columns',
 ];
+// What is said of a chart of Profiles, of its axis and of its series, which stand on scales of their own and at no positions (ADR-0949).
+const profileRootKeys = ['version', 'title', 'axis', 'series', 'matrix', 'notes'];
+const profileAxisKeys = ['values', 'title'];
+const profileSeriesKeys = ['id', 'name', 'kind', 'data', 'columns', 'split', 'label', 'key', 'colour', 'line', 'marker', 'colourAs'];
+const profileColumnKeys = ['column', 'title', 'format', 'reversed', 'names'];
 const formKeys = ['kind', 'box', 'reversal', 'read'];
 const depthKeys = ['of', 'within', 'where'];
 const indicatorKeys = ['kind', 'periods', 'width', 'fast', 'slow', 'signal', 'smoothed', 'restarts'];
@@ -304,7 +310,7 @@ const priceColumns = ['open', 'high', 'low', 'close', 'volume'] as const;
 // The choices a key takes, in the order a refusal lists them.
 const kinds: ReadonlyMap<string, SeriesKind> = new Map([
     ['level', 'level'], ['rateOverInterval', 'rateOverInterval'], ['amountPerPeriod', 'amountPerPeriod'], ['amount', 'amount'], ['change', 'change'],
-    ['observation', 'observation'], ['priceRange', 'priceRange'], ['distribution', 'distribution'], ['span', 'span'],
+    ['observation', 'observation'], ['priceRange', 'priceRange'], ['distribution', 'distribution'], ['span', 'span'], ['profile', 'profile'],
 ]);
 const axisValueChoices: ReadonlyMap<string, AxisValues> = new Map([['dates', 'dates'], ['numbers', 'numbers'], ['labels', 'labels']]);
 // What a series may say having no row means (ADR-0905); a value that is missing has a row, and stays missing.
@@ -487,7 +493,7 @@ function askedOf(root: JsonValue): { readonly values: AxisValues; readonly serie
         if (!isJsonObject(s)) throw refuse(path, `${path} is not an object: each series names its id, name, kind, data, x and y.`);
         for (const name of jsonMemberNames(s)) {
             // What a distribution's whiskers reach, and what a span lies between, are refused with their kinds, below, or by the reader where they are said of another.
-            if (!sourcedSeriesKeys.includes(name) && seriesKeys.includes(name) && !['whiskers', 'outline', 'dots', 'from', 'to', 'ends'].includes(name)) {
+            if (!sourcedSeriesKeys.includes(name) && seriesKeys.includes(name) && !['whiskers', 'outline', 'dots', 'from', 'to', 'ends', 'columns'].includes(name)) {
                 throw refuse(`${path}.${name}`, name === 'stack'
                     ? `${path}.stack adds up the values its series hold at one position, and a Chart Source keeps other rows of each in a pixel.`
                     : name === 'noRow' ? `${path}.noRow says what a row that is not there means, and a Chart Source leaves out rows that are.`
@@ -629,6 +635,35 @@ interface SeriesOrigin {
     readonly summed: { readonly table: ChartData; readonly rows: readonly (readonly number[])[] } | undefined;
 }
 
+// A column a series of Profiles is read on (ADR-0949): where the spec names it, and what it says of its scale.
+interface ProfileColumnAsked {
+    readonly at: string;
+    // Where the column itself is named, which a value that cannot be read is refused at.
+    readonly path: string;
+    readonly column: string;
+    readonly title: string;
+    readonly format: string | undefined;
+    readonly reversed: boolean | undefined;
+    readonly names: readonly string[] | undefined;
+}
+
+// A series of Profiles as the spec says it.
+interface ProfileAsked {
+    readonly path: string;
+    readonly id: string;
+    readonly name: string;
+    readonly handle: string;
+    readonly table: ChartData;
+    readonly columns: readonly ProfileColumnAsked[];
+    readonly label: string | undefined;
+    readonly key: string | undefined;
+    readonly split: string | undefined;
+    readonly line: string | undefined;
+    readonly marker: string | undefined;
+    readonly colourBy: PointColour | undefined;
+    readonly colourAs: string | undefined;
+}
+
 // The columns a labels axis' positions open into, in order, and the names opened so far (ADR-0937).
 interface Drill {
     readonly columns: readonly string[];
@@ -709,7 +744,7 @@ class Reader {
         const title = optionalString(root, 'title', '');
         const surfaceElement = jsonMember(root, 'surface');
         if (surfaceElement !== undefined) {
-            for (const other of ['axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap']) {
+            for (const other of ['axis', 'series', 'referenceLines', 'axisBreaks', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'matrix']) {
                 if (jsonMember(root, other) !== undefined) {
                     throw refuse(other, `${other} belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z.`);
                 }
@@ -730,6 +765,12 @@ class Reader {
         const seriesArray = jsonMember(root, 'series');
         if (!isJsonArray(seriesArray) || seriesArray.length === 0) {
             throw refuse('series', 'series is missing: a Chart Spec lists at least one series.');
+        }
+        if (seriesArray.some(saysProfile)) {
+            return this.#profileChart(root, axisElement, values, seriesArray, title === undefined ? '' : title);
+        }
+        if (jsonMember(root, 'matrix') !== undefined) {
+            throw refuse('matrix', 'matrix draws the rows of a profile against every two of its columns, and no series here is one.');
         }
         const round = jsonMember(root, 'round') === undefined ? undefined : choice(root, 'round', '', roundChoices, 'the shape a stack of shares is drawn in');
         if (round !== undefined) {
@@ -846,6 +887,146 @@ class Reader {
             rowsOpened: [...this.#rowsOpened.values()],
             ...(shows === undefined ? {} : { shows }),
         });
+    }
+
+    // A chart of rows read on several columns (ADR-0949): what stands along its axis is the columns' names, and nothing else is said of it.
+    #profileChart(root: JsonObject, axisElement: JsonObject, values: AxisValues, list: readonly JsonValue[], title: string): ChartSpecReading {
+        for (const [i, s] of list.entries()) {
+            if (!saysProfile(s)) {
+                throw refuse(`series[${String(i)}].kind`, `series[${String(i)}].kind is not "profile": the rows of a profile stand on a scale for each column, and nothing else is drawn beside them.`);
+            }
+        }
+        if (values !== 'labels') {
+            throw refuse('axis.values', 'axis.values is "labels" where a series is a profile: what stands along its axis is the names of its columns.');
+        }
+        for (const key of rootKeys.filter(k => !profileRootKeys.includes(k) && jsonMember(root, k) !== undefined)) {
+            throw refuse(key, `${key} is not said of a chart of profiles: each of its columns has a scale of its own, and none has positions along it.`);
+        }
+        for (const key of axisKeys.filter(k => !profileAxisKeys.includes(k) && jsonMember(axisElement, k) !== undefined)) {
+            throw refuse(`axis.${key}`, `axis.${key} is not said of a chart of profiles, whose axis is the names of its columns: what is said of a column stands in series[0].columns.`);
+        }
+        if (this.#opened.length > 0) {
+            throw notOpened(this.#opened, 0);
+        }
+        const asked = list.filter(isJsonObject).map((s, i) => this.#profileAsked(s, `series[${String(i)}]`));
+        const columns = this.#profileColumns(asked);
+        const axisTitle = optionalString(axisElement, 'title', 'axis');
+        const axis: ChartAxisOptions = { values, title: axisTitle === undefined ? '' : axisTitle, labels: elementAt(asked, 0).columns.map(c => c.title) };
+        const profiles: ProfileDrawing = { as: optionalBool(root, 'matrix', '') === true ? 'matrix' : 'lines', columns };
+        const placed = placedSeries(asked.map(own => profileRead(own, columns)));
+        const first = new Map<string, string>();
+        for (const { series: own, path } of placed) {
+            const duplicate = first.get(own.id);
+            if (duplicate !== undefined) {
+                throw refuse(`${path}.id`, `${path}.id "${own.id}" is ${duplicate}'s too: each series needs an identity of its own.`);
+            }
+            first.set(own.id, path);
+            defined(path, () => new ChartDefinition({ axis, series: [own], profiles }));
+        }
+        const notes = notesOf(root);
+        const remarks = [...this.#remarks];
+        return new ChartSpecReading({
+            title,
+            definition: defined('', () => new ChartDefinition({ axis, series: placed.map(p => p.series), notes: [...notes, ...remarks], profiles })),
+            remarks,
+            rowsAt: this.#rowsUnder(placed, undefined, values),
+        });
+    }
+
+    // A series of Profiles as the spec says it, before its columns are read.
+    #profileAsked(s: JsonObject, path: string): ProfileAsked {
+        known(s, path, seriesKeys);
+        for (const key of seriesKeys.filter(k => !profileSeriesKeys.includes(k) && jsonMember(s, k) !== undefined)) {
+            throw refuse(`${path}.${key}`, key === 'x' || key === 'y'
+                ? `${path}.${key} is not a profile's: its rows are read on the columns named in columns, and stand at no position.`
+                : `${path}.${key} is not a profile's, whose rows say their value on each of its columns: it says ${profileSeriesKeys.slice(4, -1).join(', ')} and ${elementAt(profileSeriesKeys, profileSeriesKeys.length - 1)}.`);
+        }
+        const id = requiredString(s, 'id', path, 'a series\' identity, unique in the chart');
+        const name = requiredString(s, 'name', path, 'its name in the legend and the tooltip');
+        const handle = requiredString(s, 'data', path, 'the Data Handle of the table its values are read from');
+        const table = this.#table(handle, `${path}.data`);
+        const list = jsonMember(s, 'columns');
+        if (!isJsonArray(list) || list.length < 2) {
+            throw refuse(`${path}.columns`, `${path}.columns lists the columns each row is read on, two or more, such as ["delta", {"column": "vega", "format": "#,##0"}].`);
+        }
+        const columns = list.map((c, i) => profileColumn(c, `${path}.columns[${String(i)}]`, handle, table));
+        for (const [i, { at, title }] of columns.entries()) {
+            const before = columns.findIndex(c => c.title === title);
+            if (before < i) {
+                throw refuse(at, `${at} is called "${title}", as ${path}.columns[${String(before)}] is, and nothing else tells their scales apart: give it a title of its own.`);
+            }
+        }
+        const label = optionalColumn(s, 'label', path, handle, table);
+        const key = optionalColumn(s, 'key', path, handle, table);
+        const split = optionalColumn(s, 'split', path, handle, table);
+        const colour = jsonMember(s, 'colour');
+        if (split !== undefined && colour !== undefined) {
+            throw refuse(`${path}.colour`, `${path}.colour is not said beside split: each value of the split has a colour of its own.`);
+        }
+        const line = jsonMember(s, 'line') === undefined ? undefined : choice(s, 'line', path, lineChoices, 'its line\'s pattern');
+        const marker = jsonMember(s, 'marker') === undefined ? undefined : choice(s, 'marker', path, markerChoices, 'its markers\' shape');
+        return {
+            path, id, name, handle, table, columns, label, key, split, line, marker,
+            colourBy: colour === undefined ? undefined : colourOf(colour, `${path}.colour`, handle, table),
+            colourAs: optionalString(s, 'colourAs', path),
+        };
+    }
+
+    // The scales every series of a chart of Profiles stands on: a column of text is one of names, those the spec lists and then the others in the order
+    // the rows first hold them.
+    #profileColumns(asked: readonly ProfileAsked[]): readonly ProfileColumn[] {
+        const first = elementAt(asked, 0);
+        for (const { path, columns } of asked.slice(1)) {
+            const titles = columns.map(c => `"${c.title}"`).join(', ');
+            const wanted = first.columns.map(c => `"${c.title}"`).join(', ');
+            if (titles !== wanted) {
+                throw refuse(`${path}.columns`, `${path}.columns are called ${titles}, and series[0].columns ${wanted}: the series of a chart stand on the same scales, in the same order.`);
+            }
+            for (const [i, column] of columns.entries()) {
+                const own = elementAt(first.columns, i);
+                for (const key of (['format', 'reversed', 'names'] as const)) {
+                    if (column[key] !== undefined && JSON.stringify(column[key]) !== JSON.stringify(own[key])) {
+                        throw refuse(`${column.at}.${key}`, `${column.at}.${key} is not what series[0].columns[${String(i)}] says: the series stand on one scale, so it is said once, of the first.`);
+                    }
+                }
+            }
+        }
+        return first.columns.map(({ at, title, column, format, reversed, names }, i): ProfileColumn => {
+            const held = asked.flatMap(({ handle, table, columns }) => {
+                const own = elementAt(columns, i);
+                return Array.from({ length: table.rowCount }, (_, row) => ({ value: cell(table, own.column, row, handle), at: own.path, handle, row })).filter(({ value }) => value !== null);
+            });
+            const [some] = held;
+            const direction = reversed === undefined ? {} : { reversed };
+            if (names === undefined && typeof some?.value !== 'string' && typeof some?.value !== 'boolean') {
+                if (format !== undefined) {
+                    const problem = columnCodeRefusal(title, format);
+                    if (problem !== undefined) {
+                        throw refuse(`${at}.format`, `${at}.format: ${problem}`);
+                    }
+                }
+                return { ...(format === undefined ? {} : { formatCode: format }), ...direction };
+            }
+            if (format !== undefined) {
+                throw refuse(`${at}.format`, `${at}.format writes numbers, and "${column}" holds names, which are written as they are.`);
+            }
+            const said = new Set(held.map(({ value, at: path, handle, row }) => profileName(value, path, handle, row)));
+            if (names !== undefined) {
+                this.#remarkUnheld(column, names, said);
+                this.#remarkUnlisted(column, names, said);
+            }
+            return { names: [...new Set([...(names === undefined ? [] : names), ...said])], ...direction };
+        });
+    }
+
+    // The names a column of Profiles holds and the spec's order leaves out: they stand after it, where nobody said they do.
+    #remarkUnlisted(column: string, order: readonly string[], held: ReadonlySet<string>): void {
+        const others = [...held].filter(h => !order.includes(h));
+        if (others.length === 0) {
+            return;
+        }
+        const shown = others.slice(0, mostHeld).map(h => `"${h}"`).join(', ');
+        this.#remarks.add(`"${column}" holds ${shown}${others.length > mostHeld ? ` and ${String(others.length - mostHeld)} more` : ''} too, which its names leave out: ${others.length === 1 ? 'it stands' : 'they stand'} after them.`);
     }
 
     // The lines the chart's values are read against (ADR-0814). One whose value the data does not hold is a remark and no
@@ -1562,7 +1743,8 @@ class Reader {
                 stood = { all: [], at: new Map(), keyed: new Map() };
                 sought.set(seriesId, stood);
                 for (let row = 0; row < table.rowCount; row++) {
-                    const at = this.#placeOf(of, row, bins, values);
+                    // A Profile stands at its place among its series' rows (ADR-0949).
+                    const at = of.series.kind === 'profile' ? isOfSplit(of, row) ? stood.all.length : undefined : this.#placeOf(of, row, bins, values);
                     if (at !== undefined) {
                         stood.all.push(row);
                         addTo(stood.at, at, row);
@@ -1582,12 +1764,12 @@ class Reader {
     }
 
     // Where along the axis a row of the series stands, or `undefined` for one none of its points was read from.
-    #placeOf({ own, value }: PlacedSeries, row: number, bins: Bins | undefined, values: AxisValues): number | undefined {
-        const { handle, counted, depth, origin: { table, x, split, stack, endOf } } = own;
+    #placeOf(of: PlacedSeries, row: number, bins: Bins | undefined, values: AxisValues): number | undefined {
+        const { handle, counted, depth, origin: { table, x, stack, endOf } } = of.own;
         if ((endOf !== undefined && elementAt(endOf, row) === null) || (depth !== undefined && !elementAt(depth.meant, row))) {
             return undefined;
         }
-        if (value !== undefined && split !== undefined && splitText(cell(table, split, row, handle), '', handle, row) !== value) {
+        if (!isOfSplit(of, row)) {
             return undefined;
         }
         if (x === undefined) {
@@ -1736,6 +1918,9 @@ class Reader {
                     throw refuse(`${path}.${key}`, `${path}.${key} belongs to a span, which lies between two values; a series of kind "${kindText}" does not.`);
                 }
             }
+        }
+        if (jsonMember(s, 'columns') !== undefined) {
+            throw refuse(`${path}.columns`, `${path}.columns belongs to a profile, whose rows are read on several columns; a series of kind "${kindText}" is not.`);
         }
         const asked = this.#depth(s, path, kind, kindText, values, handle, table);
         const twoEnds = kind === 'span' ? this.#ends(s, path, name, handle, table) : undefined;
@@ -3072,6 +3257,86 @@ function splitValues(table: ChartData, column: string, path: string, handle: str
     return [...values].map(([value, rows]) => ({ value, rows }));
 }
 
+// Whether a series of a spec says it is one of Profiles (ADR-0949).
+const saysProfile = (s: JsonValue): boolean => isJsonObject(s) && jsonMember(s, 'kind') === 'profile';
+
+// Whether a row of a series' table is of the split's value it is drawn as.
+const isOfSplit = ({ own: { handle, origin: { table, split } }, value }: PlacedSeries, row: number): boolean =>
+    value === undefined || split === undefined || splitText(cell(table, split, row, handle), '', handle, row) === value;
+
+// A column of a series of Profiles, named alone or with what is said of its scale.
+function profileColumn(c: JsonValue, at: string, handle: string, table: ChartData): ProfileColumnAsked {
+    if (typeof c === 'string') {
+        if (!table.columns.includes(c)) {
+            throw refuse(at, `${at}: "${handle}" has no column "${c}"; its columns are ${table.columns.join(', ')}.`);
+        }
+        return { at, path: at, column: c, title: c, format: undefined, reversed: undefined, names: undefined };
+    }
+    if (!isJsonObject(c)) {
+        throw refuse(at, `${at} is a column's name, or an object with its column, title, format, reversed and names.`);
+    }
+    known(c, at, profileColumnKeys);
+    const column = requiredColumn(c, 'column', at, handle, table);
+    const title = optionalString(c, 'title', at);
+    if (title !== undefined && title.trim() === '') {
+        throw refuse(`${at}.title`, `${at}.title is empty: it is what stands over the column's scale.`);
+    }
+    return {
+        at, path: `${at}.column`, column, title: title === undefined ? column : title,
+        format: optionalString(c, 'format', at), reversed: optionalBool(c, 'reversed', at), names: columnNames(jsonMember(c, 'names'), `${at}.names`),
+    };
+}
+
+// The names a column of a series of Profiles holds, in the order its scale runs.
+function columnNames(list: JsonValue | undefined, at: string): readonly string[] | undefined {
+    if (list === undefined) {
+        return undefined;
+    }
+    const names = isJsonArray(list) ? list.filter(n => typeof n === 'string') : [];
+    if (!isJsonArray(list) || names.length === 0 || names.length < list.length) {
+        throw refuse(at, `${at} lists the names the column holds in the order its scale runs, such as ["AAA", "AA", "A"].`);
+    }
+    const twice = names.find((n, i) => names.indexOf(n) < i);
+    if (twice !== undefined) {
+        throw refuse(at, `${at} lists "${twice}" twice, and a name has one place on a scale.`);
+    }
+    return names;
+}
+
+// The rows of a series of Profiles, read on the chart's scales.
+function profileRead(asked: ProfileAsked, scales: readonly ProfileColumn[]): SeriesRead {
+    const { path, id, name, handle, table, columns, label, key, split, line, marker, colourBy, colourAs } = asked;
+    const read = columns.map((c, i) => ({ ...c, places: placesOf(elementAt(scales, i)) }));
+    const profiles = Array.from({ length: table.rowCount }, (_, r): ChartProfile => ({
+        values: read.map(({ path: at, column, places }) => {
+            const value = cell(table, column, r, handle);
+            return places === undefined ? valueOf(value, at, handle, r) : value === null ? null : placeAmong(places, profileName(value, at, handle, r));
+        }),
+        ...(label === undefined ? {} : { name: cellText(cell(table, label, r, handle)) }),
+        ...(key === undefined ? {} : { row: keyOf(cell(table, key, r, handle), `${path}.key`, handle, r) }),
+    }));
+    return {
+        series: { id, name, kind: 'profile', profiles, ...(colourBy === undefined ? {} : { colourBy }) },
+        split: split === undefined ? undefined : splitValues(table, split, `${path}.split`, handle, () => true),
+        line, marker, colourAs, handle, positions: [...profiles.keys()],
+        sum: undefined, expected: undefined, counted: undefined, spread: undefined, cumulative: undefined, indicators: [], form: undefined, depth: undefined, noRow: undefined, against: undefined,
+        origin: { table, x: undefined, split, key, stack: undefined, endOf: undefined, summed: undefined },
+    };
+}
+
+// Where each name of a column of names stands on its scale; `undefined` for a column of numbers.
+const placesOf = ({ names }: ProfileColumn): ReadonlyMap<string, number> | undefined => (names === undefined ? undefined : new Map(names.map((n, i) => [n, i])));
+
+function placeAmong(places: ReadonlyMap<string, number>, name: string): number {
+    const place = places.get(name);
+    if (place === undefined) {
+        throw new Error(`Internal: '${name}' has no place on the scale of its column.`);
+    }
+    return place;
+}
+
+const profileName = (value: unknown, path: string, handle: string, row: number): string => orBlank(rowName(value, path, handle, row, 'the names of a column'));
+
 // A split's value as its series is named by it: a date as its day, a decimal without the zeros that write the same
 // number another way, and a missing or empty one `(blank)`, as ExPivot names it.
 const splitText = (value: unknown, path: string, handle: string, row: number): string => orBlank(rowName(value, path, handle, row, 'a split\'s values'));
@@ -3205,7 +3470,7 @@ function placedSeries(read: readonly SeriesRead[]): readonly PlacedSeries[] {
             return [{ path, sum, counted, own, value: undefined, series }];
         }
         return split.map(({ value, rows }) => {
-            const shape = marker === undefined && series.kind === 'observation' ? value : marker;
+            const shape = marker === undefined && (series.kind === 'observation' || series.kind === 'profile') ? value : marker;
             const fullName = `${series.name} · ${value}`;
             // A bar has no pattern to tell a second split's from the first's by, so its values have colours of their own.
             const colour = drawnAsBars && nth > 0 ? fullName : value;
@@ -3252,6 +3517,7 @@ function rowsOf(s: ChartSeriesOptions, rows: readonly number[]): ChartSeriesOpti
         ...(s.points === undefined ? {} : { points: pick(s.points) }),
         ...(s.bars === undefined ? {} : { bars: pick(s.bars) }),
         ...(s.spans === undefined ? {} : { spans: pick(s.spans) }),
+        ...(s.profiles === undefined ? {} : { profiles: pick(s.profiles) }),
         ...(s.target === undefined ? {} : { target: { ...s.target, values: pick(s.target.values) } }),
         ...(s.interval === undefined ? {} : { interval: bounds(s.interval) }),
         ...(s.xInterval === undefined ? {} : { xInterval: bounds(s.xInterval) }),
@@ -3733,7 +3999,8 @@ function optionalBool(o: JsonObject, key: string, path: string): boolean | undef
         return undefined;
     }
     if (typeof e !== 'boolean') {
-        throw refuse(`${path}.${key}`, `${path}.${key} is true or false.`);
+        const at = path === '' ? key : `${path}.${key}`;
+        throw refuse(at, `${at} is true or false.`);
     }
     return e;
 }

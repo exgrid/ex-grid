@@ -100,3 +100,6 @@ says what was left out ([ADR-0945](0945-a-vertical-axis-may-leave-a-stretch-out-
 - How the chart reads the Snapshot, on which host, and what it does when the Snapshot moves on is
   [ADR-0322](0322-a-chart-reads-its-data-through-a-chart-source-that-thins-where-the-data-lives.md).
 - The grilling's record is `exchart/grilling-ai-spec.md` in the project's shared files.
+
+*Note of 2026-12-25, [ADR-0949](./0949-a-row-read-on-several-columns-is-a-line-across-their-scales-or-a-dot-in-every-pair-of-them.md):* a series of the kind `profile` names `columns`, two or more of its table's, in place of `x` and `y`, and `"matrix": true` at the top of the spec draws every two of them against
+one another.
