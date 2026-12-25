@@ -119,6 +119,7 @@ import {
 } from './column-gestures';
 import { type EditorField, fieldLines, fieldText, handOver, hasLines, oneLine, writeField } from './editor-lines';
 import { declaredWidthPxOf, isFirstOf, mergedClasses, mergedRowOf, type MergedPiece } from './merged-paint';
+import { noRepeats, RepeatedValues, type RepeatedCell, type RepeatedRow } from './repeated-values';
 import { ColumnPlaces, overhangsOf, type OverhangPiece } from './overhang';
 import { CellWidths, type TextWidths } from './cell-widths';
 import { edgePx, LineMetrics, RowFitting, textShiftPx } from './row-fitting';
@@ -1421,6 +1422,8 @@ interface PaintedRow<Row> {
     readonly overhung: readonly OverhungCell[];
     /** What the pieces of the merges across it were placed by (ADR-0877). */
     readonly merged: string;
+    /** What its cells of Value Runs were painted by, or empty for none (ADR-0878). */
+    readonly repeats: string;
 }
 
 /** A painted cell that another cell's text runs over (ADR-0874). */
@@ -1837,6 +1840,8 @@ interface RowPaint<Row> {
     readonly overhung: OverhungCell[];
     /** The pieces of the merges that cross it, by the column of each painted cell (ADR-0877). */
     readonly merged: ReadonlyMap<number, MergedPiece>;
+    /** Its cells of Value Runs of two rows or more, by column (ADR-0878). */
+    readonly repeated: ReadonlyMap<number, RepeatedCell>;
 }
 
 /** A reveal's repaint under way (ADR-0012, 2026-10-08): where the reveal left the scroller, and what stops
@@ -2989,6 +2994,8 @@ export class GridView<Row> {
     #mergeNaming: HTMLElement | undefined;
     // The merges found to lie inside the rows and columns there were (ADR-0877).
     #mergedChecked: { readonly mergedCells: MergedRanges; readonly rows: number; readonly columns: number } | undefined;
+    // Which rows are painted joined in the columns that show repeated values once (ADR-0878), for the columns they were read of.
+    #repeats: RepeatedValues<Row> | undefined;
     // The cells merged when the Selection was last fitted to them.
     #mergedReconciled: MergedRanges | undefined;
     // The font they are measured in, where the grid was given none.
@@ -17361,13 +17368,16 @@ export class GridView<Row> {
                 nextStates.set(index, marker);
                 into.push(marker);
             };
+            const repeats = this.#repeatsNow();
+            repeats?.begin(this.#rowKind);
+            const inSight = repeats === undefined ? 0 : this.#firstRowInSight();
             const rowIn = (at: number): Row | undefined => {
                 const slice = at - windowStart;
                 return slice < 0 || slice >= window.length ? undefined : itemAt(window, slice);
             };
             // A row at its place: among the scrolling rows, or in a band, which a fling passes by (ADR-0600, ADR-0004):
             // a Pinned Row painted before keeps its paint through one, and one not yet painted waits as the rows do.
-            const paintAt = (index: number, into: HTMLElement[], held: boolean): void => {
+            const paintAt = (index: number, into: HTMLElement[], held: boolean, top: number): void => {
                 const handed = this.#rowAt(index);
                 const heightPx = placement.throughPx(index, index);
                 if (handed === undefined) {
@@ -17398,6 +17408,7 @@ export class GridView<Row> {
                 const current = foundSpan === undefined || index < foundSpan.topRow || index > bottomRow(foundSpan) ? -1 : foundSpan.leftColumn;
                 const appearance = lookup === undefined ? undefined : this.#appearances.at(index, row, rowIn(index - 1), rowIn(index + 1));
                 const merged = mergedRowOf(this.#state.mergedCells, index, scrollable, this.#styles.geometry, placement);
+                const repeated = this.#repeatsAt(repeats, row, index, top);
                 // Only the row of an Interactive cell is told its chosen action, so that no other row paints
                 // again for the choice (ADR-0037, ADR-0003).
                 const chosenHere = choice !== undefined && choice.cell.row === index ? { column: choice.cell.column, action: choice.action } : undefined;
@@ -17419,7 +17430,7 @@ export class GridView<Row> {
                     && was.rowKind === this.#rowKind && was.stripe === stripe && was.heading === heading && was.headingGap === headingGap && was.headingStyle === headingStyle && was.headingGrip === headingGrip
                     && was.columns === this.#columns && was.placeholder === this.#placeholderMode && sameRange(was.scrollable, scrollable)
                     && paint.paintsRowsAs(was.paint) && was.appearance === appearance && was.chosen === chosen && was.marked === marked && was.open === open
-                    && was.toggleColumn === toggle?.column && was.toggleName === toggleName && was.depth === depth && was.merged === merged.key
+                    && was.toggleColumn === toggle?.column && was.toggleName === toggleName && was.depth === depth && was.merged === merged.key && was.repeats === repeated.key
                     && was.fitting === this.#rowFitting && was.widths === this.#cellWidths && (was.laidOutAtPx === undefined || was.laidOutAtPx === heightPx)
                     && (was.highlightEnd === undefined || (now !== undefined && now < was.highlightEnd))) {
                     // A row whose height alone changed is made taller or shorter as it stands: no cell of it paints again
@@ -17446,7 +17457,7 @@ export class GridView<Row> {
                 }
                 const kind = this.#rowKind === undefined ? 'detail' : this.#rowKind(row);
                 const rowPaint: RowPaint<Row> = { key, chosen: chosenHere, marked, open, toggleName, depth, used, slots: [], appearance, kind, heading, headingGap, now, highlightEnd: undefined, heightPx, followsHeight: false,
-                    pieces: this.#overhangs(row, index, scrollable), overhung: [], merged: merged.pieces };
+                    pieces: this.#overhangs(row, index, scrollable), overhung: [], merged: merged.pieces, repeated: repeated.cells };
                 const { element, matched } = this.#rowElement(row, index, scrollable, marks, current, rowPaint, stripe);
                 this.#sizeRow(element, heightPx);
                 ended(rowPaint.highlightEnd);
@@ -17456,7 +17467,7 @@ export class GridView<Row> {
                     element, row, index, styles: this.#styles, columns: this.#columns, placeholder: this.#placeholderMode, scrollable,
                     marks, current, matched, paint, appearance, chosen, slots: rowPaint.slots, marked, open, depth, toggleColumn: toggle?.column, toggleName, rowKind: this.#rowKind, stripe,
                     heading, headingGap, headingStyle, headingGrip, fitting: this.#rowFitting, widths: this.#cellWidths, laidOutAtPx: rowPaint.followsHeight ? heightPx : undefined,
-                    highlightEnd: rowPaint.highlightEnd, overhung: rowPaint.overhung, merged: merged.key,
+                    highlightEnd: rowPaint.highlightEnd, overhung: rowPaint.overhung, merged: merged.key, repeats: repeated.key,
                 });
                 into.push(element);
                 headingState(index, into);
@@ -17475,11 +17486,11 @@ export class GridView<Row> {
             };
             if (topRows !== undefined) {
                 for (let index = topRows.start; index < topRows.start + topRows.count; index++) {
-                    paintAt(index, topHeld, true);
+                    paintAt(index, topHeld, true, topRows.start);
                     panelAt(index, topHeld, true);
                 }
             }
-            for (const held of heldBands) paintAt(held.row, held.rows, true);
+            for (const held of heldBands) paintAt(held.row, held.rows, true, held.row);
             if (visible !== undefined) {
                 for (let index = visible.start; index < sliceEnd; index++) {
                     // A group row held that has not left the slice yet leaves its room there, so the rows after it stand
@@ -17491,13 +17502,13 @@ export class GridView<Row> {
                         continue;
                     }
                     if (index < (topRows?.count ?? 0) || (bottomRows !== undefined && index >= bottomRows.start)) continue; // oxlint-disable-line ex-grid/no-stand-in-default -- no top band holds no row
-                    paintAt(index, rows, false);
+                    paintAt(index, rows, false, inSight);
                     panelAt(index, rows, false);
                 }
             }
             if (bottomRows !== undefined) {
                 for (let index = bottomRows.start; index < bottomRows.start + bottomRows.count; index++) {
-                    paintAt(index, bottomHeld, true);
+                    paintAt(index, bottomHeld, true, bottomRows.start);
                     panelAt(index, bottomHeld, true);
                 }
             }
@@ -18389,6 +18400,47 @@ export class GridView<Row> {
         return matched;
     }
 
+    // The columns that show repeated values once (ADR-0878), or none.
+    #repeatsNow(): RepeatedValues<Row> | undefined {
+        if (this.#repeats?.isOf(this.#columns) !== true) this.#repeats = RepeatedValues.of(this.#columns);
+        return this.#repeats;
+    }
+
+    // What a painted row wears of its Value Runs, `top` being the first row in sight where it stands: the band's, or the rows'.
+    #repeatsAt(repeats: RepeatedValues<Row> | undefined, row: Row, index: number, top: number): RepeatedRow {
+        if (repeats === undefined) return noRepeats;
+        // In a tree only from a row at the same depth: a parent's value may be a figure of its children, and would join theirs.
+        const depth = depthOf(this.#rowToggle, row);
+        const beside = (at: number, crossed: number): Row | undefined => {
+            const other = this.#runsAcross(crossed) ? this.#rowAt(at)?.row : undefined;
+            return other === undefined || depthOf(this.#rowToggle, other) !== depth ? undefined : other;
+        };
+        return repeats.of({ index, row, above: beside(index - 1, index - 1), below: beside(index + 1, index) }, top);
+    }
+
+    // Whether a Value Run may go on from the row at a position to the one after it (ADR-0878): not across an open Row Panel, an
+    // edge of the Pinned Rows or a page's.
+    #runsAcross(index: number): boolean {
+        const geometry = defined(this.#geometry, 'the geometry rows are painted by');
+        const page = this.#pageRows();
+        const next = index + 1;
+        return index >= 0 && this.#rowPanelHeightsNow()?.heightOf(index) === undefined && next !== geometry.leadingPinnedCount
+            && (geometry.trailingPinnedCount === 0 || next !== geometry.firstTrailingRow) && next !== page?.start
+            && (page === undefined || next !== page.start + page.count);
+    }
+
+    // The first scrolling row whose first line stands whole below the header, the Pinned Rows and the group rows held there: a row
+    // with no more hidden than a quarter of a row of the grid's height, less than stands above a line of text in one (ADR-0878).
+    #firstRowInSight(): number {
+        const geometry = this.#geometry;
+        const visible = this.#visible;
+        if (geometry === undefined || visible === undefined) return 0;
+        const whollyPastPx = geometry.leadingBandPx + geometry.heldGroupRowsPx(this.#heldRows) - (this.#metrics.rowHeightPx / 4);
+        let row = visible.start;
+        while (row < visible.start + visible.count - 1 && geometry.scrolledTopPxOf(row, this.#scrollTopPx) < whollyPastPx) row += 1;
+        return row;
+    }
+
     // The pieces of the texts that run over the row's cells (ADR-0874). A cell that wraps, that holds a toggle, a Cell
     // Button, a Cell Icon or a checkbox beside its text or for it, or that is in a Cell State, keeps its text to itself, and so does a Merged Cell (ADR-0877).
     #overhangs(row: Row, index: number, scrollable: ColumnRange | undefined): ReadonlyMap<number, OverhangPiece> {
@@ -18536,6 +18588,10 @@ export class GridView<Row> {
         cell.setAttribute('aria-colindex', String(c + 1));
         // A wrapped cell paints the lines its row has room for, broken by the arithmetic its row was fitted by (ADR-0872).
         const heightPx = merged === undefined ? paint.heightPx : merged.heightPx;
+        // One of a Value Run whose value stands in another says it only where it has something of its own to say (ADR-0878).
+        const repeated = merged === undefined ? paint.repeated.get(c) : undefined;
+        const hides = repeated?.shows === false && state === 'normal' && mark === 'none' && !changed && drawing === undefined && !(toggles && paint.open !== undefined);
+        if (repeated !== undefined) cell.classList.add('ex-repeated', ...(repeated.runsOn ? ['ex-repeated-on'] : []));
         const wrapped = piece === undefined ? this.#rowFitting?.linesOf(row, column.name, heightPx, merged?.declaredWidthPx) : undefined;
         // Lines, and text placed anywhere but at the top, follow the row's height, so a row holding either paints again
         // when that alone changes. One lower than the others may hold lines it shows one of.
@@ -18543,7 +18599,7 @@ export class GridView<Row> {
         if (wrapped !== undefined || layout.vertical !== 'top' || piece !== undefined || linePx > this.#metrics.rowHeightPx || (this.#rowFitting !== undefined && paint.heightPx < this.#metrics.rowHeightPx)) paint.followsHeight = true;
         const shown = wrapped === undefined ? decision.displayText : wrapped.lines.join('\n');
         // The accessible name is the value wherever what is painted is not (ADR-0016, ADR-0033).
-        if (decision.isHashed || shown !== text || filled !== undefined) cell.setAttribute('aria-label', text);
+        if (decision.isHashed || shown !== text || filled !== undefined || hides) cell.setAttribute('aria-label', text);
         if (merged !== undefined) {
             this.#paintMerged(cell, merged, index, c, {
                 shown, text, filled, isHashed: decision.isHashed, linePx, wrapped, indentPx, contentPx: widths.metrics.contentWidthPx(widthPx), metrics: widths.metrics, alignsRight: align === 'right' || (align === 'auto' && numeric),
@@ -18575,14 +18631,14 @@ export class GridView<Row> {
         if (piece !== undefined) {
             cell.append(this.#overhangElement(piece, ownPiece !== undefined, row, paint.heightPx));
             if (ownPiece === undefined) paint.overhung.push({ element: cell, of: piece.of });
-        } else if (merged === undefined && decision.isHashed) {
+        } else if (merged === undefined && !hides && decision.isHashed) {
             const hashes = this.#root.ownerDocument.createElement('span');
             hashes.className = 'ex-hashes';
             hashes.textContent = decision.displayText;
             cell.append(hashes);
-        } else if (filled !== undefined && piece === undefined && merged === undefined) {
+        } else if (filled !== undefined && merged === undefined && !hides) {
             cell.append(this.#filledText(filled, widths.metrics.contentWidthPx(widthPx), widths.metrics));
-        } else if (piece === undefined && merged === undefined) {
+        } else if (merged === undefined && !hides) {
             cell.textContent = shown;
         }
         const { editor } = itemAt(this.#columns, c);

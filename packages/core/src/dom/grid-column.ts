@@ -158,6 +158,15 @@ export interface GridColumn<Row> extends QueryColumn<Row> {
      * declares its width: an Auto one is taken from the text, which leaves nothing to wrap at.
      */
     readonly wrap?: boolean | GridColumnWrap;
+    /**
+     * Whether rows one after another that hold the same value in the column each show it (`'everyRow'`, unless given), or are
+     * painted as one, with the value in the first of them in sight and no rule between them (`'once'`, ADR-0878). Of the look
+     * alone: every row still holds its value, and is selected, copied, edited, sorted and filtered by itself. The same value is
+     * asked for, and not the same text; a blank joins nothing; and a run ends where one to its left does, of the columns that
+     * show repeats once, and in a tree is of rows at one depth. A cell that a Find marks, that has a Cell State, a bar, an icon or
+     * a mark, or whose Change Highlight is lit shows its value.
+     */
+    readonly repeatedValues?: 'everyRow' | 'once';
     /** Whether typing and a paste may write this column's cells (ADR-0007, ADR-0035). Off unless given: this
      * is a display-first grid, and a cell written where nobody hears the intent would be written into
      * nothing, so a grid with no `onEdit` opens no Cell Editor, and one with no `onPaste` takes a paste on no
@@ -232,6 +241,8 @@ export interface ResolvedColumn<Row> {
     readonly numeric: boolean;
     /** How its text wraps, or `undefined` for one line (ADR-0872). */
     readonly wrap: GridColumnWrap | undefined;
+    /** Whether a run of rows with the same value shows it once (ADR-0878). */
+    readonly repeatsOnce: boolean;
     /** Whether a write may land in the column (ADR-0035): in every cell of it, or, where {@link editableOf} asks
      * the row, in the cells whose row answers yes. */
     readonly editable: boolean;
@@ -325,7 +336,7 @@ export function resolveColumns<Row>(columns: readonly GridColumn<Row>[]): readon
         if (actionAvailable !== undefined && actions === undefined) {
             throw new TypeError(`Column '${name}' declares actionAvailable and no actions: only an Action Column has actions for a row to withhold (ADR-0020).`);
         }
-        const { headingGap, groupable, computed, wrap }: { readonly headingGap?: unknown; readonly groupable?: unknown; readonly computed?: unknown; readonly wrap?: unknown } = column;
+        const { headingGap, groupable, computed, wrap, repeatedValues }: { readonly headingGap?: unknown; readonly groupable?: unknown; readonly computed?: unknown; readonly wrap?: unknown; readonly repeatedValues?: unknown } = column;
         if (groupable !== undefined && typeof groupable !== 'boolean') {
             throw new TypeError(`Column '${name}': groupable is true or false (ADR-0862).`);
         }
@@ -333,6 +344,13 @@ export function resolveColumns<Row>(columns: readonly GridColumn<Row>[]): readon
             || !('name' in computed) || computed.name !== name || !('header' in computed) || typeof computed.header !== 'string'
             || !('formula' in computed) || typeof computed.formula !== 'string')) {
             throw new TypeError(`Column '${name}': computed is the definition the Number column of its name was made from, by withComputedColumns (ADR-0894).`);
+        }
+        if (repeatedValues !== undefined && repeatedValues !== 'everyRow' && repeatedValues !== 'once') {
+            throw new TypeError(`Column '${name}': repeatedValues is 'everyRow' or 'once' (ADR-0878).`);
+        }
+        const paintsInstead = actions !== undefined ? 'actions' : template !== undefined ? 'a template' : mark === true || column.editor?.kind === 'checkbox' ? 'checkboxes' : undefined;
+        if (repeatedValues === 'once' && paintsInstead !== undefined) {
+            throw new TypeError(`Column '${name}' shows repeated values once and paints ${paintsInstead}: only a column that paints its values has any to repeat (ADR-0878).`);
         }
         if (headingGap !== undefined && headingGap !== 'before' && headingGap !== 'after' && headingGap !== 'both') {
             throw new TypeError(`Column '${name}': headingGap is 'before', 'after' or 'both' (ADR-0731).`);
@@ -372,6 +390,7 @@ export function resolveColumns<Row>(columns: readonly GridColumn<Row>[]): readon
             header: header ?? name,
             spec,
             wrap: wraps,
+            repeatsOnce: repeatedValues === 'once',
             numeric: hashesWhenOverflowing(type),
             editable: edits,
             editableOf: rowAnswerOf(name, column.editable),

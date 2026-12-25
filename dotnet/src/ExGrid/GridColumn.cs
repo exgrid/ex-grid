@@ -300,7 +300,7 @@ public sealed record GridColumn<TRow>
     /// (<see cref="Cells.GridEditIntent{TRow}.Read"/>).
     /// </summary>
     /// <exception cref="ArgumentException">Set on a column that is not <see cref="Editable"/>, or of a type the editor does
-    /// not write.</exception>
+    /// not write; or a checkbox on one that shows <see cref="RepeatedValues"/> once.</exception>
     public ColumnEditor<TRow>? Editor
     {
         get;
@@ -312,6 +312,8 @@ public sealed record GridColumn<TRow>
                 throw new ArgumentException($"Column '{Name}' is a {Type} column, which a {value.Kind} editor does not write (ADR-0850).", nameof(Editor));
             if (value is { Kind: ColumnEditorKind.Date } && DateType == DateType.DateTimeOffset)
                 throw new ArgumentException($"Column '{Name}' holds instants, whose day depends on the zone it is read in: a Date editor writes days, or dates and times (ADR-0851).", nameof(Editor));
+            if (value is { Kind: ColumnEditorKind.Checkbox } && RepeatedValues == RepeatedValues.Once)
+                throw new ArgumentException($"Column '{Name}' shows repeated values once and paints checkboxes: only a column that paints its values has any to repeat (ADR-0878).", nameof(Editor));
             field = value;
         }
     }
@@ -362,6 +364,30 @@ public sealed record GridColumn<TRow>
                 throw new ArgumentException($"Column '{Name}' holds {(Type == ColumnType.Number ? "numbers" : "dates")} and wraps: a {(Type == ColumnType.Number ? "number" : "date")} over two lines reads as two, so it is shown whole or as #### (ADR-0016, ADR-0872).", nameof(Wrap));
             if (value is not null && Width.Width.IsAuto)
                 throw new ArgumentException($"Column '{Name}' wraps and declares no width: an Auto width is taken from the text, which leaves nothing to wrap at. Give it a width in pixels (ADR-0872).", nameof(Wrap));
+            field = value;
+        }
+    }
+
+    /// <summary>
+    /// Whether rows one after another that hold the same value in the column each show it, as they do unless this is set, or
+    /// are painted as one, with the value in the first of them in sight and no rule between them (ADR-0878). Of the look
+    /// alone: every row still holds its value, and is selected, copied, edited, sorted and filtered by itself. The same value
+    /// is asked for, and not the same text; a blank joins nothing; and a run ends where one to its left does, of the columns
+    /// that show repeats once. A cell that a Find marks, that has a Cell State, a bar, an icon or a mark, or whose Change Highlight is lit shows its
+    /// value; and in a tree a run is of rows at one depth.
+    /// </summary>
+    /// <exception cref="ArgumentException">Set to <see cref="Columns.RepeatedValues.Once"/> on a column that paints actions, a
+    /// template or checkboxes, which paints no value to repeat.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Not a value of the enumeration.</exception>
+    public RepeatedValues RepeatedValues
+    {
+        get;
+        init
+        {
+            if (!Enum.IsDefined(value))
+                throw new ArgumentOutOfRangeException(nameof(RepeatedValues), value, $"Column '{Name}': there is no such way to show repeated values (ADR-0878).");
+            if (value == RepeatedValues.Once && (!PaintsValue || Editor is { Kind: ColumnEditorKind.Checkbox }))
+                throw new ArgumentException($"Column '{Name}' shows repeated values once and paints {(Actions.Count > 0 ? "actions" : Template is not null ? "a template" : "checkboxes")}: only a column that paints its values has any to repeat (ADR-0878).", nameof(RepeatedValues));
             field = value;
         }
     }

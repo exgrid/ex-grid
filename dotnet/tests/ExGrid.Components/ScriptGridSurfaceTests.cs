@@ -185,6 +185,17 @@ public class ScriptGridSurfaceTests : BunitContext
         Assert.All(Window().EnumerateArray(), row => Assert.False(row.TryGetProperty("w", out _)));
     }
 
+    [Fact] // ADR-0878: the look is the browser's, so a column says that it shows repeats once, and every row crosses with its value
+    public void ADR0878_a_column_that_shows_repeated_values_once_says_so()
+    {
+        Grid(columns: [.. TestRows.Columns(), new("State", ColumnType.Boolean, r => r.Active) { RepeatedValues = RepeatedValues.Once }]);
+
+        var declared = Attached().GetProperty("options").GetProperty("columns");
+        Assert.True(declared[4].GetProperty("repeatsOnce").GetBoolean());
+        Assert.False(declared[0].TryGetProperty("repeatsOnce", out _));
+        Assert.All(Window().EnumerateArray(), row => Assert.NotEqual(JsonValueKind.Null, row.GetProperty("c")[4].ValueKind));
+    }
+
     [Fact] // ADR-0020's note of 2026-12-10 / KB-49: a press that arrives for an action the column now withholds is refused, and one it carries is heard
     public async Task ADR0020_a_press_arriving_for_an_action_the_row_withholds_now_is_refused_and_not_heard()
     {

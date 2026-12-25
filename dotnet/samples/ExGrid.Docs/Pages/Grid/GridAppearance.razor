@@ -136,6 +136,38 @@
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="Repeated values shown once">
+        <p>
+            In a list by desk and trader the same names stand in row after row. Set
+            <code>RepeatedValues = RepeatedValues.Once</code> on a column (<code>repeatedValues: 'once'</code> in script) and the rows one after
+            another that hold the same value are painted as one, with the value at the top and no line between them. The value stays in sight:
+            once the first of the rows has scrolled away, the next one shows it.
+        </p>
+        <p>
+            <strong>Only the look is joined.</strong> Every row still holds its value, and is selected, copied, edited, sorted and filtered by itself:
+            press the empty cell three rows down, copy it, and you have the desk's name. A screen reader hears the value in every row. A cell a
+            Find marks, one with a Cell State, a bar, an icon or a mark, and one whose Change Highlight is lit show their value too, so that a mark is never on a cell that looks empty.
+        </p>
+        <p>
+            The values are compared, not their texts: two prices that both read <code>1.23</code> and differ in the third decimal stay two. A blank
+            joins nothing. Where several columns are declared so, a name that goes on across two desks is shown again under the second one. A
+            group or total row, an open Row Panel, the Pinned Rows and a page's edge end a run too, and in a tree only rows at one depth are joined. The order is yours or your user's to choose: sort by
+            another column, and the names come back wherever their rows no longer stand together.
+        </p>
+        <p>
+            The built-in look draws no line between rows until you give <code>--ex-row-rule-color</code> a colour, as the Example does; the Wrappers have
+            theirs. A Row Stripe is left out of the joined cells. A column that paints a template, actions or checkboxes has no value of the grid's
+            to repeat, and is refused by name. To open and close the rows of a desk, or to total them, use
+            <a href="exgrid/data#row-groups-and-subtotals">Row groups</a>; for one cell that covers others and takes one value, as Excel's Merge Cells makes, use ExSheet's
+            <a href="exsheet/formatting#merged-cells">Merged Cells</a>.
+        </p>
+        <DocsExample Title="Positions by desk and trader" Builtin="typeof(PositionsByDesk)" Mud="typeof(PositionsByDeskMud)"
+                     Files="@(["Examples/Grid/Position.cs"])">
+            Scroll, and Desk and Trader keep their names under the header. Press an empty cell of Trader and copy it. Then sort by P&amp;L from its
+            column's menu.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="Font size and family">
         <p>
             The Density's type size is 14&nbsp;px, 12&nbsp;px under <code>Excel</code>, in the stylesheet's family or a

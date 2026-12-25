@@ -570,12 +570,17 @@ ExGrid.Columns.GridColumnWrap.<Clone>$() -> ExGrid.Columns.GridColumnWrap!
 ExGrid.Columns.GridColumnWrap.Equals(ExGrid.Columns.GridColumnWrap? other) -> bool
 ExGrid.Columns.GridColumnWrap.GridColumnWrap(int? maxLines = null) -> void
 ExGrid.Columns.GridColumnWrap.MaxLines.get -> int?
+ExGrid.Columns.RepeatedValues
+ExGrid.Columns.RepeatedValues.EveryRow = 0 -> ExGrid.Columns.RepeatedValues
+ExGrid.Columns.RepeatedValues.Once = 1 -> ExGrid.Columns.RepeatedValues
 ExGrid.Components.ExGrid<TRow>.OnRowHeightChanged.get -> Microsoft.AspNetCore.Components.EventCallback<ExGrid.RowHeightChange!>
 ExGrid.Components.ExGrid<TRow>.OnRowHeightChanged.set -> void
 ExGrid.Components.ExGrid<TRow>.RowPanel.get -> Microsoft.AspNetCore.Components.RenderFragment<TRow!>?
 ExGrid.Components.ExGrid<TRow>.RowPanel.set -> void
 ExGrid.FetchingGridSource<TRow>.RowHeights.get -> ExGrid.RowHeights?
 ExGrid.FetchingGridSource<TRow>.RowPanelHeights.get -> ExGrid.RowHeights?
+ExGrid.GridColumn<TRow>.RepeatedValues.get -> ExGrid.Columns.RepeatedValues
+ExGrid.GridColumn<TRow>.RepeatedValues.init -> void
 ExGrid.GridColumn<TRow>.Wrap.get -> ExGrid.Columns.GridColumnWrap?
 ExGrid.GridColumn<TRow>.Wrap.init -> void
 ExGrid.GridPage<TRow>.RowHeights.get -> ExGrid.RowHeights?

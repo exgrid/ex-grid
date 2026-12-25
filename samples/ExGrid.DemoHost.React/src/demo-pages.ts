@@ -43,6 +43,10 @@ export const demoPages: readonly DemoPage[] = Object.freeze([
         description: 'Two thousand reviews whose notes wrap in their column, English and Japanese, each row as tall as its text takes; the grid breaks the lines itself and the source answers the heights (ADR-0872).',
     },
     {
+        route: 'repeated-values', title: 'Repeated values', group: 'Rows and data',
+        description: 'Twelve hundred positions by desk and book, each name shown once for the rows that hold it and in sight wherever they are scrolled; every row keeps its own value (ADR-0878).',
+    },
+    {
         route: 'row-groups', title: 'Row groups', group: 'Rows and data',
         description: 'Rows the source gathers by desk and book, with a subtotal after each desk. The grid draws a row\'s toggle and says what was asked; the page\'s source opens and closes (ADR-0710).',
     },

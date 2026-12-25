@@ -1583,6 +1583,12 @@ and no state.
 _Avoid_: banded rows (a band here is an overlay rectangle — the Focus band, the hover band),
 zebra, striped (MudBlazor's word, which its Wrapper maps onto this)
 
+**Value Run**:
+Rows one after another on screen that hold the same value in a column that shows repeated values once. The value stands in the
+first of them in sight, and no rule is drawn between them. Appearance only: every row still holds its value, and is selected,
+copied and edited by itself ([ADR-0878](./docs/adr/0878-repeated-values-in-a-column-are-shown-once-and-every-row-still-holds-its-own.md)).
+_Avoid_: merged cell (a Sheet's, which is one cell), span, group (a group has a row of its own)
+
 **Action Column**:
 A column whose cells carry **declared actions**. The Consumer supplies the icon or label, but the
 meaning — "pressing this fires something" — belongs to the core. **Painted as plain markup and

@@ -128,6 +128,8 @@ export interface WireColumn {
     readonly computed?: ComputedColumnDefinition;
     /** How the column's text wraps, absent where it stands on one line (ADR-0872). */
     readonly wrap?: GridColumnWrap;
+    /** Whether rows one after another that hold the same value in the column show it once (ADR-0878). */
+    readonly repeatsOnce?: true;
 }
 
 /** .NET's verdict on a commit into `column` of `row`, asked across the wire: `signal` aborts as the user cancels the
@@ -401,6 +403,7 @@ function columnOf(
         ...(wire.groupable === false ? { groupable: false } : {}),
         ...(wire.type === 'date' ? { dateType: wire.dateType } : {}),
         ...(wire.wrap === undefined ? {} : { wrap: wire.wrap }),
+        ...(wire.repeatsOnce === true ? { repeatedValues: 'once' as const } : {}),
         value: (row: BlazorRow) => cellOf(row, index),
         ...(texts === undefined ? {} : { format: (value: unknown) => texts.textOf(value) }),
         // A tone .NET read of the value, as a text it formatted: the core asks it of a value a painted row holds.

@@ -93,6 +93,8 @@ internal static class ScriptColumns
                     json.WriteNumber("maxLines", maxLines);
                 json.WriteEndObject();
             }
+            if (column.RepeatedValues == RepeatedValues.Once)
+                json.WriteBoolean("repeatsOnce", true);
             if (column.Actions.Count > 0)
             {
                 json.WriteStartArray("actions");
