@@ -2,7 +2,7 @@
 // every name node of the tree the parser has already built, less those a `LET` binds and those a `LAMBDA` takes as
 // parameters (ADR-0330 §4), and less a function named where a `LAMBDA` is asked for (`BYROW(A1:C2,SUM)`; ADR-0845).
 import { equalsIgnoreCase } from '../dotnet';
-import { lambdaPlace, namedFunction } from './lambda';
+import { mayNameFunction, namedFunction } from './lambda';
 import { firstWide } from './lexer';
 import type { Node } from './nodes';
 
@@ -35,14 +35,12 @@ function walk(node: Node, found: string[]): void {
         case 'invoke':
             for (const part of [node.callee, ...node.arguments]) walk(part, found);
             return;
-        case 'function': {
-            const place = lambdaPlace(node);
+        case 'function':
             node.arguments.forEach((argument, i) => {
                 // A function named where a LAMBDA is asked for is Excel's, and no name a workbook defines (ADR-0845).
-                if (i !== place || argument.kind !== 'name' || argument.binding !== undefined || namedFunction(argument.name) === undefined) walk(argument, found);
+                if (!mayNameFunction(node, i) || argument.kind !== 'name' || argument.binding !== undefined || namedFunction(argument.name) === undefined) walk(argument, found);
             });
             return;
-        }
         case 'intersection':
             walk(node.left, found);
             walk(node.right, found);

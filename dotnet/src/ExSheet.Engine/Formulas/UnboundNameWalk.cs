@@ -33,11 +33,10 @@ internal static class UnboundNameWalk
                 foreach (var part in invoke.Parts) Walk(part, found);
                 break;
             case FunctionNode call:
-                var place = Lambda.Place(call);
                 for (var i = 0; i < call.Arguments.Count; i++)
                 {
                     // A function named where a LAMBDA is asked for is Excel's, and no name a workbook defines (ADR-0845).
-                    if (i != place || call.Arguments[i] is not NameNode { Binding: null } function || Lambda.NamedFunction(function.Name) is null) Walk(call.Arguments[i], found);
+                    if (!Lambda.MayNameFunction(call, i) || call.Arguments[i] is not NameNode { Binding: null } function || Lambda.NamedFunction(function.Name) is null) Walk(call.Arguments[i], found);
                 }
                 break;
             case IntersectionNode intersection:

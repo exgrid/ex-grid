@@ -17,6 +17,7 @@ import * as dates from './functions/dates';
 import * as depreciation from './functions/depreciation';
 import * as distributions from './functions/distributions';
 import * as financial from './functions/financial';
+import * as grouping from './functions/grouping';
 import * as information from './functions/information';
 import * as lambdas from './functions/lambdas';
 import * as loans from './functions/loans';
@@ -699,6 +700,9 @@ function declare(): FunctionDefinition[] {
         new FunctionDefinition('BYCOL', 2, 2, 'array, lambda', 'Returns what a LAMBDA answers for each column.', lambdas.byCol, { threeD: unasked }),
         new FunctionDefinition('MAKEARRAY', 3, 3, 'rows, cols, lambda', 'Returns an array of the size asked, each value a LAMBDA\'s.', lambdas.makeArray, { threeD: unasked }),
         new FunctionDefinition('ISOMITTED', 1, 1, 'argument', 'Checks whether a LAMBDA\'s parameter was left out.', lambdas.isOmitted, { threeD: unasked }),
+        // ADR-0846: a table grouped and totalled in one Formula.
+        new FunctionDefinition('GROUPBY', 3, 8, 'row_fields, values, function, [field_headers], [total_depth], [sort_order], [filter_array], [field_relationship]', 'Groups rows by their fields and totals the values of each group.', grouping.groupBy, { threeD: unasked }),
+        new FunctionDefinition('PIVOTBY', 4, 11, 'row_fields, col_fields, values, function, [field_headers], [row_total_depth], [row_sort_order], [col_total_depth], [col_sort_order], [filter_array], [relative_to]', 'Groups by rows and by columns and totals the values where they cross.', grouping.pivotBy, { threeD: unasked }),
     ];
 }
 

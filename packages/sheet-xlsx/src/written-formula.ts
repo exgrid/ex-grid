@@ -373,7 +373,8 @@ interface Binding { readonly name: string; readonly first: number; readonly last
 
 /** Where a `LAMBDA` is asked for, by function, from 0; -1 is the last argument (ADR-0845). */
 const lambdaPlaces: ReadonlyMap<string, number> = new Map([
-    [foldCase('BYROW'), 1], [foldCase('BYCOL'), 1], [foldCase('REDUCE'), 2], [foldCase('SCAN'), 2], [foldCase('MAKEARRAY'), 2], [foldCase('MAP'), -1],
+    [foldCase('BYROW'), 1], [foldCase('BYCOL'), 1], [foldCase('REDUCE'), 2], [foldCase('SCAN'), 2], [foldCase('MAKEARRAY'), 2], [foldCase('GROUPBY'), 2],
+    [foldCase('PIVOTBY'), 3], [foldCase('MAP'), -1],
 ]);
 
 /** The functions the engine takes by name there, as Excel does. */
@@ -465,10 +466,13 @@ function binds(frame: Frame, tokens: readonly Token[], close: number, bindings: 
         const token = elementAt(tokens, at);
         return (token.kind === 'name' && !token.called) || token.kind === 'optionalName' ? [at, token] : undefined;
     };
+    // HSTACK gives GROUPBY several (ADR-0846).
     const place = lambdaPlaces.get(foldCase(fn.text));
-    const asked = place === undefined ? undefined : args.at(place);
-    const standing = asked === undefined ? undefined : loneName(asked);
-    if (standing !== undefined && namedFunctions.has(foldCase(standing[1].text))) standing[1].function = true;
+    const asked = equalsIgnoreCase(fn.text, 'HSTACK') ? args : place === undefined ? [] : args.slice(place).slice(0, 1);
+    for (const argument of asked) {
+        const standing = loneName(argument);
+        if (standing !== undefined && namedFunctions.has(foldCase(standing[1].text))) standing[1].function = true;
+    }
     if (equalsIgnoreCase(fn.text, 'LET')) {
         for (let k = 0; k + 1 < args.length; k += 2) {
             const named = loneName(elementAt(args, k));

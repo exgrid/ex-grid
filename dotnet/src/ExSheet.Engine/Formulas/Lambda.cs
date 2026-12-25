@@ -26,12 +26,14 @@ internal sealed record Lambda(LambdaNode Node, IReadOnlyDictionary<LetBinding, B
     public static FunctionDefinition? NamedFunction(string name) =>
         FunctionLibrary.Find(name) is { } definition && Named.Contains(definition.Name) ? definition : null;
 
-    /// <summary>Which argument of a call asks for a <c>LAMBDA</c>, from 0, or <see langword="null"/> for a function that asks for none.</summary>
-    public static int? Place(FunctionNode call) => call.Function?.Name switch
+    /// <summary>Whether argument <paramref name="index"/> of a call, from 0, may name a function: where a <c>LAMBDA</c> is asked for, and in the <c>HSTACK</c> that gives <c>GROUPBY</c> several (ADR-0846).</summary>
+    public static bool MayNameFunction(FunctionNode call, int index) => call.Function?.Name switch
     {
-        "BYROW" or "BYCOL" => 1,
-        "REDUCE" or "SCAN" or "MAKEARRAY" => 2,
-        "MAP" => call.Arguments.Count - 1,
-        _ => null,
+        "BYROW" or "BYCOL" => index == 1,
+        "REDUCE" or "SCAN" or "MAKEARRAY" or "GROUPBY" => index == 2,
+        "PIVOTBY" => index == 3,
+        "MAP" => index == call.Arguments.Count - 1,
+        "HSTACK" => true,
+        _ => false,
     };
 }

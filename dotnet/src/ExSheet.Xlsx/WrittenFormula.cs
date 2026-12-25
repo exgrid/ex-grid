@@ -485,7 +485,8 @@ internal static partial class WrittenFormula
     /// <summary>Where a <c>LAMBDA</c> is asked for, by function, from 0; -1 is the last argument (ADR-0845).</summary>
     private static readonly Dictionary<string, int> LambdaPlaces = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["BYROW"] = 1, ["BYCOL"] = 1, ["REDUCE"] = 2, ["SCAN"] = 2, ["MAKEARRAY"] = 2, ["MAP"] = -1,
+        ["BYROW"] = 1, ["BYCOL"] = 1, ["REDUCE"] = 2, ["SCAN"] = 2, ["MAKEARRAY"] = 2, ["GROUPBY"] = 2, ["PIVOTBY"] = 3,
+        ["MAP"] = -1,
     };
 
     /// <summary>The functions the engine takes by name there, as Excel does.</summary>
@@ -500,10 +501,13 @@ internal static partial class WrittenFormula
     {
         if (frame.Function is not { } function) return;
         var arguments = frame.Arguments;
-        if (LambdaPlaces.TryGetValue(function.Text, out var place) && (place < 0 ? arguments[^1] : arguments.ElementAtOrDefault(place)) is [var asked]
-            && tokens[asked] is { Kind: Kind.Name, Called: false } named && NamedFunctions.Contains(named.Text))
+        // HSTACK gives GROUPBY several (ADR-0846).
+        var asked = function.Text.Equals("HSTACK", StringComparison.OrdinalIgnoreCase) ? arguments
+            : LambdaPlaces.TryGetValue(function.Text, out var place) ? arguments.Skip(place < 0 ? arguments.Count - 1 : place).Take(1)
+            : [];
+        foreach (var argument in asked)
         {
-            named.Function = true;
+            if (argument is [var at] && tokens[at] is { Kind: Kind.Name, Called: false } named && NamedFunctions.Contains(named.Text)) named.Function = true;
         }
         if (function.Text.Equals("LET", StringComparison.OrdinalIgnoreCase))
         {

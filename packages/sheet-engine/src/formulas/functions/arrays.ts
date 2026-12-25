@@ -126,7 +126,7 @@ export function unique(call: FunctionCall): Operand {
     return made(result);
 }
 
-function sameItem(x: Value | undefined, y: Value | undefined): boolean {
+export function sameItem(x: Value | undefined, y: Value | undefined): boolean {
     if (x === undefined || y === undefined) return x === y;
     return x.kind === y.kind && (x.isError ? x.error === y.error : compareValues(x, y) === 0);
 }
@@ -195,7 +195,7 @@ export function sortBy(call: FunctionCall): Operand {
     return made(reorder(array, order, byColumn === true));
 }
 
-interface SortKey {
+export interface SortKey {
     readonly keys: readonly (Value | undefined)[];
     readonly descending: boolean;
 }
@@ -207,7 +207,7 @@ interface SortKey {
  * different Error Values are ordered where the readings their one observation leaves agree (`errorKeysSettled`);
  * `undefined` where they part.
  */
-function orderLines(keys: readonly SortKey[], lines: number): number[] | undefined {
+export function orderLines(keys: readonly SortKey[], lines: number): number[] | undefined {
     for (const { keys: values, descending } of keys) {
         if (!errorKeysSettled(values, descending)) return undefined;
     }

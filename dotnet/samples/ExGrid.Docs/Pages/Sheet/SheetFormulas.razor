@@ -257,6 +257,16 @@
                 1,048,576 calls in one Formula.
             </li>
             <li>
+                <b><code>GROUPBY</code> and <code>PIVOTBY</code></b> group a table in one Formula. The first row counts as
+                a header where its value is text and the next is a number; <code>field_headers</code> says it outright.
+                <code>GROUPBY</code> takes several functions side by side, <code>HSTACK(SUM,COUNT)</code>, over one column
+                of values. Refused with <code>#VALUE!</code>, because Microsoft's pages do not say what Excel answers or
+                do not agree with what Excel is reported to do: two row fields with no <code>total_depth</code> (give 1
+                for the grand total alone, 2 for each group's too); <code>field_headers</code> 2; ordering two fields by
+                their totals; labels that are blank, are errors or differ only in capitals; and in <code>PIVOTBY</code>,
+                headers shown, more than one column field or column of values, and <code>relative_to</code> 3 and 4.
+            </li>
+            <li>
                 <b><code>RAND</code> and <code>RANDBETWEEN</code></b> draw from the Sheet Seed. Each draw is made from
                 the seed, the Sheet's name and the cell, which call in its Formula it is and how many changes the
                 Workbook has had since it was opened, so every edit, insertion and deletion on any Sheet, every Sheet
