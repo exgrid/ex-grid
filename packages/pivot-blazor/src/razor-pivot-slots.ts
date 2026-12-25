@@ -428,6 +428,11 @@ const fieldListKind: RazorSlotKind<PivotFieldListSlotContext, PivotFieldListView
                     name: field.name, key: field.key, caption: field.caption, placed: field.placed, filtered: field.filtered,
                     count: field.count === undefined ? null : field.count, countLabel: field.countLabel === undefined ? null : field.countLabel, dragging: field.dragging,
                 })),
+                // A row names its field by its name, so a field is written once.
+                rows: view.rows.map(({ level, field, folder }) => ({
+                    level: level === undefined ? null : level, field: field === undefined ? null : field.name,
+                    folder: folder === undefined ? null : { key: folder.key, name: folder.name, open: folder.open, toggles: folder.toggles, inUse: folder.inUse, used: folder.used, usedLabel: folder.usedLabel },
+                })),
                 dragCaption: view.dragCaption,
                 areas: view.areas.map(area => ({
                     area: area.area, title: area.title, dropTarget: area.dropTarget, overCap: area.overCap === undefined ? null : area.overCap,
@@ -742,6 +747,8 @@ function wireFieldList(contents: HTMLElement, list: PivotFieldListSlotContext, d
             presses[key] = () => { if (asDrawn()) list.openMenu(entryAt(key).entry.entry); };
         }
     }
+    // A folder is named by its path, and one gone since takes no press (ADR-0910).
+    for (const { folder } of drawn().rows) if (folder !== undefined) presses[folder.key] = () => { list.toggleFolder(folder.key); };
     // An entry is named by its place: a press taken later is taken only while the Areas show what they showed as it was
     // made.
     const unstanding = wireStanding(contents, later, presses, key => list.control(key), key => list.anchor(key), () => entriesOf(drawn()));

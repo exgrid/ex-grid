@@ -26,6 +26,7 @@ import { PartElements } from '../src/parts';
 import { stylesheetStamp } from '../src/shipped-stylesheet';
 import { PivotView, type PivotFailedEvent, type PivotSelectionChangedEvent, type PivotViewOptions } from '../src/pivot-view';
 import type { PivotOfferedAggregation } from '../src/custom-aggregations';
+import type { PivotFieldFolder } from '../src/field-folders';
 import type { PivotSavedReport } from '../src/saved-reports';
 import { timelinePeriods } from '../src/timeline';
 
@@ -1333,6 +1334,119 @@ describe('ExPivot\'s selection (ADR-0340)', () => {
         const [event] = await selected(byRegion, [{ topRow: 0, leftColumn: 0, rowCount: 50, columnCount: 1 }]);
         expect(event?.selection.ranges).toHaveLength(1);
         expect(event?.items).toBeUndefined();
+    });
+});
+
+// Region in a folder inside another, which holds Desk; Amount in none.
+const inFolders: readonly PivotFieldFolder[] = [
+    { name: 'Trade', fields: ['Desk', 'Gone'], folders: [{ name: 'Where', fields: ['Region'] }] },
+    { name: 'Nothing here', fields: ['Gone too'] },
+];
+
+/** The rows the Field List shows: each with its level, a folder by its name, how it stands and its count. */
+function rowsShown(root: HTMLElement): readonly string[] {
+    return [...root.querySelectorAll<HTMLElement>('.ex-pivot-fields > li')].map(item => {
+        const level = item.getAttribute('aria-level');
+        const button = item.querySelector('.ex-pivot-folder-button');
+        const said = button === null
+            ? item.getAttribute('data-ex-field')
+            : `${button.getAttribute('aria-expanded') === 'true' ? '-' : '+'} ${[...button.children].slice(1).map(part => part.textContent).join(' ')}`;
+        return `${level === null ? '' : `${level} `}${String(said)}`;
+    });
+}
+
+function folder(root: HTMLElement, name: string): HTMLButtonElement {
+    const found = [...root.querySelectorAll<HTMLButtonElement>('.ex-pivot-folder-button')].find(button => button.querySelector('.ex-pivot-folder-caption')?.textContent === name);
+    if (found === undefined) throw new Error(`The Field List shows no folder '${name}'.`);
+    return found;
+}
+
+const foldered = (fieldFolders: unknown) => (): void => { mount({ source: local(), fieldFolders: fieldFolders as readonly PivotFieldFolder[] }); };
+
+describe('the Field List\'s folders (ADR-0910)', () => {
+    it('PV-109: folders stand closed over their fields, each with how many of them the report has, and a press opens one in place', async () => {
+        const { root } = mount({ source: local(), layout: byRegion, fieldFolders: inFolders });
+        await settled();
+        expect(rowsShown(root)).toEqual(['1 + Trade 1/2', '1 Amount']);
+        const trade = folder(root, 'Trade');
+        expect(trade.parentElement?.classList.contains('ex-pivot-folder-used')).toBe(true);
+        expect(trade.lastElementChild?.getAttribute('aria-label')).toBe('1 of 2 fields in the report');
+        trade.focus();
+        trade.click();
+        expect(rowsShown(root)).toEqual(['1 - Trade 1/2', '2 + Where 1/1', '2 Desk', '1 Amount']);
+        // The button pressed is the one that stands, with the keyboard.
+        expect(document.activeElement).toBe(trade);
+        folder(root, 'Where').click();
+        expect(rowsShown(root)).toEqual(['1 - Trade 1/2', '2 - Where 1/1', '3 Region', '2 Desk', '1 Amount']);
+        tick(root, 'Region');
+        await settled();
+        expect(rowsShown(root)).toEqual(['1 - Trade 0/2', '2 - Where 0/1', '3 Region', '2 Desk', '1 Amount']);
+        expect(folder(root, 'Trade').parentElement?.classList.contains('ex-pivot-folder-used')).toBe(false);
+        trade.click();
+        expect(rowsShown(root)).toEqual(['1 + Trade 0/2', '1 Amount']);
+    });
+
+    it('PV-109: what the user opened or closed outlives the list handed in again, no folders leave the list flat, and no layout knows of one', async () => {
+        const changed: PivotLayout[] = [];
+        const { root, update } = mountUpdated({ source: local(), layout: byRegion, fieldFolders: [{ name: 'Trade', open: true, fields: ['Desk', 'Region'] }], onLayoutChanged: event => changed.push(event.layout) });
+        await settled();
+        expect(rowsShown(root)).toEqual(['1 - Trade 1/2', '2 Desk', '2 Region', '1 Amount']);
+        folder(root, 'Trade').click();
+        update({ fieldFolders: [{ name: 'Trade', open: true, fields: ['Region', 'Desk'] }] });
+        expect(rowsShown(root)).toEqual(['1 + Trade 1/2', '1 Amount']);
+        folder(root, 'Trade').click();
+        expect(rowsShown(root)).toEqual(['1 - Trade 1/2', '2 Region', '2 Desk', '1 Amount']);
+        update({ fieldFolders: [] });
+        expect(rowsShown(root)).toEqual(['Region', 'Desk', 'Amount']);
+        await settled();
+        expect(changed).toEqual([]);
+    });
+
+    it('PV-109: a field Group… made stands beside the field it groups, in its folder', async () => {
+        const grouped: PivotLayout = createPivotLayout({
+            rows: ['Years (Joined)', 'Joined'],
+            groups: [{ kind: 'date', name: 'Years (Joined)', field: 'Joined', unit: 'year' }, { kind: 'date', name: 'Joined', field: 'Joined', unit: 'month' }],
+        });
+        const { root } = mount({ source: peopleSource(), layout: grouped, fieldFolders: [{ name: 'When', open: true, fields: ['Joined'] }] });
+        await settled();
+        const shown = rowsShown(root);
+        expect(shown[0]).toBe('1 - When 2/2');
+        expect(shown.slice(1, 3).toSorted()).toEqual(['2 Joined', '2 Years (Joined)']);
+    });
+
+    it('PV-110: a search opens every folder that holds what it leaves, keeps all of a folder whose name it leaves, and puts them back as they stood', async () => {
+        const { root } = mount({ source: local(), layout: byRegion, fieldFolders: inFolders });
+        await settled();
+        const typed = onPage(root.querySelector<HTMLInputElement>('.ex-pivot-search'), 'the search');
+        typeInto(typed, 'reg');
+        expect(rowsShown(root)).toEqual(['1 - Trade 1/2', '2 - Where 1/1', '3 Region']);
+        // A folder the search holds open does not close under a press, and says so.
+        const trade = folder(root, 'Trade');
+        expect(trade.getAttribute('aria-disabled')).toBe('true');
+        trade.click();
+        expect(rowsShown(root)).toEqual(['1 - Trade 1/2', '2 - Where 1/1', '3 Region']);
+        typeInto(typed, 'trade');
+        expect(rowsShown(root)).toEqual(['1 - Trade 1/2', '2 - Where 1/1', '3 Region', '2 Desk']);
+        typeInto(typed, 'amo');
+        expect(rowsShown(root)).toEqual(['1 Amount']);
+        typeInto(typed, '');
+        expect(rowsShown(root)).toEqual(['1 + Trade 1/2', '1 Amount']);
+        expect(folder(root, 'Trade').hasAttribute('aria-disabled')).toBe(false);
+    });
+
+    it('PV-111: folders handed by a script are checked where they arrive, and a list refused leaves the pivot as it was', () => {
+        expect(foldered('Trade')).toThrow('fieldFolders is a list of folders');
+        expect(foldered([{ fields: ['Desk'] }])).toThrow('has a name');
+        expect(foldered([{ name: 'A' }, { name: 'A' }])).toThrow("beside each other are named 'A'");
+        expect(foldered([{ name: 'A', fields: ['Desk'] }, { name: 'B', folders: [{ name: 'A', fields: ['Desk'] }] }])).toThrow("The field 'Desk' stands in two places");
+        expect(foldered([{ name: 'A', fields: 'Desk' }])).toThrow('names its fields in a list');
+        expect(foldered([{ name: 'A', open: 'yes' }])).toThrow('open is a boolean');
+        const nested = (depth: number): PivotFieldFolder => depth === 1 ? { name: 'In', fields: ['Desk'] } : { name: 'In', folders: [nested(depth - 1)] };
+        expect(foldered([nested(5)])).not.toThrow();
+        expect(foldered([nested(6)])).toThrow('at most 5 deep');
+        const { root, update } = mountUpdated({ source: local(), fieldFolders: inFolders });
+        expect(() => { update({ fieldFolders: [{ name: '' }] }); }).toThrow('has a name');
+        expect(rowsShown(root)).toEqual(['1 + Trade 0/2', '1 Amount']);
     });
 });
 

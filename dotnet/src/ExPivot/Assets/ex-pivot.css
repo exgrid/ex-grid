@@ -271,6 +271,20 @@
 .ex-pivot-field { display: flex; align-items: center; gap: 4px; padding: 1px 2px; cursor: grab; }
 .ex-pivot-field-label { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; cursor: inherit; }
 .ex-pivot-field-caption { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The Field List's folders (ADR-0910): a name that opens and closes, and each level a step in. The step is by aria-level,
+   so no style is written inline. */
+.ex-pivot-folder-button { display: flex; align-items: center; gap: 4px; width: 100%; padding: 2px; justify-content: flex-start; text-align: start; cursor: pointer; font: inherit; color: inherit; background: transparent; border: 0; }
+.ex-pivot-folder-button:not([aria-disabled="true"]):hover { background: var(--ex-pivot-hover-background, ButtonFace); }
+.ex-pivot-folder-button[aria-disabled="true"] { cursor: default; }
+.ex-pivot-folder-arrow { flex: none; width: 1em; text-align: center; }
+.ex-pivot-folder-button[aria-expanded="true"] > .ex-pivot-folder-arrow { transform: rotate(90deg); }
+.ex-pivot-folder-caption { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ex-pivot-fields > [aria-level="2"] { padding-left: 16px; }
+.ex-pivot-fields > [aria-level="3"] { padding-left: 32px; }
+.ex-pivot-fields > [aria-level="4"] { padding-left: 48px; }
+.ex-pivot-fields > [aria-level="5"] { padding-left: 64px; }
+.ex-pivot-fields > [aria-level="6"] { padding-left: 80px; }
+.ex-pivot-folder-used .ex-pivot-folder-caption { font-weight: 600; }
 .ex-pivot-dragging { opacity: 0.5; }
 /* A field's count of Items, beside its name, where a server's source counted them (ADR-0370 section 3). */
 .ex-pivot-field-count { flex: none; color: var(--ex-pivot-muted-color, GrayText); font-size: 0.85em; font-variant-numeric: tabular-nums; }

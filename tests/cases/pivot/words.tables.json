@@ -363,6 +363,11 @@
             "japanese": "{0} 個のアイテム",
             "unitedKingdom": null
           },
+          "field-folder-use": {
+            "english": "{0} of {1} fields in the report",
+            "japanese": "{1} 個中 {0} 個のフィールドがレポートにあります",
+            "unitedKingdom": null
+          },
           "drop-over-cap": {
             "english": "More than {0} combinations, the most server data allows",
             "japanese": "組み合わせがサーバーのデータで扱える上限の {0} を超えます",

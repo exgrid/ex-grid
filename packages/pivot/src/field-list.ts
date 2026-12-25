@@ -14,6 +14,7 @@ import {
     tickField, untickField, type PivotArea, type PivotEntry, type PivotField, type PivotFieldPlacement, type PivotItemCounts, type PivotLayout,
 } from '@ex-grid/pivot-engine';
 import { element } from './dom';
+import { folderNamed, type FieldFolders, type FieldListFolderRow, type FieldListRow } from './field-folders';
 import { pivotGripClass } from './touch-field-drag';
 import { defined, elementAt } from './must';
 import type { PivotScreenWords } from './words';
@@ -47,6 +48,8 @@ export interface FieldListModel {
     readonly layout: PivotLayout;
     /** The fields the source offers, in the groups `layout` has them in (ADR-0783). */
     readonly fields: readonly PivotField[];
+    /** The folders the fields stand in (ADR-0910), with those the user opened. */
+    readonly folders: FieldFolders;
     /** Each Value Field's caption under `layout`. */
     readonly valueCaptions: readonly string[];
     /** Each field's count of Items, where the source counted them. */
@@ -196,6 +199,25 @@ export function lowered(text: string, locale: string): string {
     return locale === 'invariant' ? text.toLowerCase() : text.toLocaleLowerCase(machineLocale(locale));
 }
 
+/** The rows of the list under the search as typed. */
+export function fieldListRows({ folders, fields, layout, locale }: Pick<FieldListModel, 'folders' | 'fields' | 'layout' | 'locale'>, typed: string): readonly FieldListRow[] {
+    const search = lowered(typed, locale);
+    return folders.rows({ fields, layout, matches: search === '' ? undefined : caption => lowered(caption, locale).includes(search) });
+}
+
+/** A folder's count as written, the fields in the report of those it holds, and as said. */
+export function folderUse({ placed, fields }: FieldListFolderRow, locale: string, words: PivotScreenWords): { readonly used: string; readonly usedLabel: string } {
+    const [some, of] = [formatPivotCount(placed, locale), formatPivotCount(fields, locale)];
+    return { used: `${some}/${of}`, usedLabel: words.fill('field-folder-use', some, of) };
+}
+
+/** A folder's item in the list, and the parts of it a redraw changes. */
+interface FolderItem {
+    readonly item: HTMLElement;
+    readonly button: HTMLButtonElement;
+    readonly use: HTMLElement;
+}
+
 interface AreaElements {
     readonly area: HTMLElement;
     readonly entries: HTMLElement;
@@ -237,6 +259,7 @@ export class FieldListView {
     // The elements the drag paints, by what they stand for, so a drag repaints classes and never rebuilds the
     // element the browser is dragging.
     #fieldItems = new Map<string, FieldItem>();
+    readonly #folderItems = new Map<string, FolderItem>();
     #fieldsDrawnFrom: readonly PivotField[] | undefined;
     #areasDrawnFrom: { readonly layout: PivotLayout; readonly words: PivotScreenWords; readonly captions: string; readonly fields: readonly PivotField[] } | undefined;
     #entryItems: { readonly entry: PivotEntry; readonly element: HTMLElement; readonly button: HTMLButtonElement; readonly index: number }[] = [];
@@ -388,14 +411,14 @@ export class FieldListView {
 
     #drawFields(): void {
         const model = this.#current;
-        const search = lowered(this.#searchText, model.locale);
         if (this.#fieldsDrawnFrom !== model.fields) {
             this.#fieldItems = new Map();
             this.#fieldsDrawnFrom = model.fields;
         }
-        const items = model.fields
-            .filter(field => search === '' || lowered(field.caption, model.locale).includes(search))
-            .map(field => {
+        const items = fieldListRows(model, this.#searchText)
+            .map(row => {
+                if (row.kind === 'folder') return this.#drawnFolder(row);
+                const { field, level } = row;
                 // Each field keeps its elements while the source's fields are the same, and a redraw changes what
                 // they say in place: the item the browser is dragging stays in the page, and the tick box the
                 // user just pressed keeps the keyboard.
@@ -405,6 +428,8 @@ export class FieldListView {
                     this.#fieldItems.set(field.name, drawn);
                 }
                 const { item, box, count, filtered } = drawn;
+                if (level === undefined) item.removeAttribute('aria-level');
+                else item.setAttribute('aria-level', String(level));
                 box.checked = placesField(model.layout, field.name);
                 const counted = field.group === undefined ? model.counts?.countOf(field.name) : undefined; // no count was made of its groups (ADR-0783)
                 if (counted === undefined) {
@@ -428,9 +453,64 @@ export class FieldListView {
                 }
                 return item;
             });
-        if (items.length !== this.#list.children.length || items.some((item, i) => this.#list.children[i] !== item)) {
-            this.#list.replaceChildren(...items);
+        // What stays is never taken out and put back: the folder just pressed keeps the keyboard, and the item the browser is
+        // dragging stays in the page.
+        const kept = new Set<Element>(items);
+        const gone = [...this.#list.children].filter(old => !kept.has(old));
+        for (const old of gone) old.remove();
+        let at = this.#list.firstElementChild;
+        for (const item of items) {
+            if (at === item) at = at.nextElementSibling;
+            else this.#list.insertBefore(item, at);
         }
+    }
+
+    // A folder's item, kept while the pane stands and written over in place.
+    #drawnFolder(row: FieldListFolderRow): HTMLElement {
+        const { words, locale } = this.#current;
+        let drawn = this.#folderItems.get(row.key);
+        if (drawn === undefined) {
+            drawn = this.#folderItem(row);
+            this.#folderItems.set(row.key, drawn);
+        }
+        const { item, button, use } = drawn;
+        button.setAttribute('aria-expanded', row.open ? 'true' : 'false');
+        // A search opens what it leaves: there is nothing to close until it is cleared.
+        if (this.#searchText === '') button.removeAttribute('aria-disabled');
+        else button.setAttribute('aria-disabled', 'true');
+        item.classList.toggle('ex-pivot-folder-used', row.placed > 0);
+        const { used, usedLabel } = folderUse(row, locale, words);
+        use.textContent = used;
+        use.title = usedLabel;
+        use.setAttribute('aria-label', usedLabel);
+        return item;
+    }
+
+    #folderItem({ key, name, level }: FieldListFolderRow): FolderItem {
+        const document = this.#root.ownerDocument;
+        const item = element(document, 'li', 'ex-pivot-folder');
+        item.setAttribute('aria-level', String(level));
+        const button = element(document, 'button', 'ex-pivot-folder-button');
+        button.type = 'button';
+        button.setAttribute('data-ex-claims', 'click');
+        button.addEventListener('click', () => {
+            if (this.#searchText !== '') return;
+            const row = folderNamed(fieldListRows(this.#current, ''), key);
+            if (row === undefined) return;
+            this.#current.folders.toggle(row);
+            this.#drawFields();
+        });
+        const arrow = element(document, 'span', 'ex-pivot-folder-arrow');
+        arrow.setAttribute('aria-hidden', 'true');
+        arrow.textContent = '▸';
+        const caption = element(document, 'span', 'ex-pivot-folder-caption');
+        caption.textContent = name;
+        caption.title = name;
+        const use = element(document, 'span', 'ex-pivot-field-count');
+        use.setAttribute('role', 'img');
+        button.append(arrow, caption, use);
+        item.append(button);
+        return { item, button, use };
     }
 
     #fieldItem(field: PivotField): FieldItem {

@@ -8,7 +8,7 @@
 
 import { createElement, useContext, useId, type DragEvent, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 import {
-    Alert, Button, Checkbox, CircularProgress, FormControlLabel, IconButton, ListItemButton, Paper, Radio, RadioGroup, Tab, Tabs, TextField, Typography,
+    Alert, Button, ButtonBase, Checkbox, CircularProgress, FormControlLabel, IconButton, ListItemButton, Paper, Radio, RadioGroup, Tab, Tabs, TextField, Typography,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { MuiSizeContext, refuseThemeWithoutVariables, type MuiExGridSize } from '@ex-grid/mui';
@@ -374,8 +374,18 @@ function MuiFieldList({ context }: { readonly context: PivotFieldListSlotContext
     const view = usePivotPart(context);
     const { size } = useMuiSize();
     const variant = textVariant(size);
-    const fields = view.fields.map(field => createElement('div', {
-        key: field.name, role: 'listitem', draggable: true,
+    const rows = view.rows.map(({ level, field, folder }) => folder !== undefined ? createElement('div', {
+        key: folder.key, role: 'listitem', 'aria-level': level, className: 'mui-ex-pivot-folder',
+    }, createElement(ButtonBase, {
+        type: 'button', className: 'mui-ex-pivot-folder-button', 'aria-expanded': folder.open, 'aria-disabled': folder.toggles ? undefined : true,
+        onClick: () => { context.toggleFolder(folder.key); }, ...claimsClick,
+    },
+    createElement('span', { 'aria-hidden': true, className: 'mui-ex-pivot-folder-arrow' }, '▸'),
+    createElement(Typography<'span'>, {
+        component: 'span', variant, title: folder.name, className: folder.inUse ? 'mui-ex-pivot-strong mui-ex-pivot-folder-name' : 'mui-ex-pivot-folder-name',
+    }, folder.name),
+    createElement(Typography<'span'>, { component: 'span', variant, color: 'textSecondary', role: 'img', title: folder.usedLabel, 'aria-label': folder.usedLabel }, folder.used))) : createElement('div', {
+        key: field.key, role: 'listitem', 'aria-level': level, draggable: true,
         className: field.dragging ? 'mui-ex-pivot-field mui-ex-pivot-dragging' : 'mui-ex-pivot-field',
         onDragStart: (event: DragEvent<HTMLElement>) => { context.startDrag(event.nativeEvent, { field: field.name }); },
         onDragEnd: context.endDrag,
@@ -426,7 +436,7 @@ function MuiFieldList({ context }: { readonly context: PivotFieldListSlotContext
                 className: view.dropRemoves ? 'mui-ex-pivot-fields mui-ex-pivot-drop-remove' : 'mui-ex-pivot-fields',
                 onDragOver: (event: DragEvent<HTMLElement>) => { context.dragOver(event.nativeEvent); },
                 onDrop: (event: DragEvent<HTMLElement>) => { context.dropOnList(event.nativeEvent); },
-            }, ...fields),
+            }, ...rows),
             createElement(Typography<'div'>, { component: 'div', variant, color: 'textSecondary' }, view.dragCaption),
             createElement('div', { className: 'mui-ex-pivot-areas' }, ...areas)),
         createElement('div', { className: 'mui-ex-pivot-defer' },

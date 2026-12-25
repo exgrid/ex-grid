@@ -605,6 +605,24 @@ public sealed record PivotItemFilterView(
 /// <param name="Dragging">Whether it is the one being dragged.</param>
 public sealed record PivotFieldListFieldView(string Name, string Key, string Caption, bool Placed, bool Filtered, string? Count, string? CountLabel, bool Dragging);
 
+/// <summary>A folder in the Field List (ADR-0910).</summary>
+/// <param name="Key">The name its button is marked with (<see cref="PivotScriptSlotAttributes.Press"/>).</param>
+/// <param name="Name">What it is called.</param>
+/// <param name="Open">Whether what it holds is listed under it.</param>
+/// <param name="Toggles">Whether a press opens or closes it: not while a search stands, which opens every folder it
+/// leaves. Mark the button <c>aria-disabled</c> then, never disabled.</param>
+/// <param name="InUse">Whether the report has any field of it, or of its folders.</param>
+/// <param name="Used">How many of its fields the report has: "2/14".</param>
+/// <param name="UsedLabel">The same as said: "2 of 14 fields in the report".</param>
+public sealed record PivotFieldListFolderView(string Key, string Name, bool Open, bool Toggles, bool InUse, string Used, string UsedLabel);
+
+/// <summary>A row of the Field List's list (ADR-0910): a folder or a field, the other null.</summary>
+/// <param name="Level">Its level, from 1, for <c>aria-level</c> and the indent; null where the list has no
+/// folders.</param>
+/// <param name="Folder">The folder it is.</param>
+/// <param name="Field">The field it is, one of <see cref="PivotFieldListView.Fields"/>.</param>
+public sealed record PivotFieldListRowView(int? Level, PivotFieldListFolderView? Folder, PivotFieldListFieldView? Field);
+
 /// <summary>A placed entry of an Area (ADR-0061).</summary>
 /// <param name="Key">The name its element (<see cref="PivotScriptSlotAttributes.Entry"/>), its button
 /// (<see cref="PivotScriptSlotAttributes.Press"/>, <see cref="PivotScriptSlotAttributes.Control"/>) and the anchor
@@ -635,7 +653,8 @@ public sealed record PivotFieldListAreaView(PivotArea Area, string Name, string 
 /// the search, marked <see cref="PivotScriptSlotAttributes.Text"/> and <see cref="PivotScriptSlotAttributes.Control"/>
 /// <c>search</c>, drawn with the text it opens with and no value bound after; the list of fields, marked
 /// <see cref="PivotScriptSlotAttributes.Fields"/>, one draggable element per field marked
-/// <see cref="PivotScriptSlotAttributes.Field"/> holding its checkbox; the four Areas' boxes and their entries, each
+/// <see cref="PivotScriptSlotAttributes.Field"/> holding its checkbox, and a button per folder pressed by its key
+/// (<see cref="Rows"/>, ADR-0910); the four Areas' boxes and their entries, each
 /// entry's button pressed and handed in by its key and an empty anchor under it, where its menu and panels open;
 /// and Defer Layout Update (<see cref="PivotScriptSlotAttributes.Defer"/>) with Update
 /// (<see cref="PivotScriptSlotAttributes.Press"/> <c>update</c>). Every drag and drop is the browser's, read by the
@@ -646,7 +665,8 @@ public sealed record PivotFieldListAreaView(PivotArea Area, string Name, string 
 /// <param name="ChooseCaption">The caption above the fields.</param>
 /// <param name="SearchLabel">The search's accessible name and placeholder.</param>
 /// <param name="Search">The search its field opens with; the script writes the pane's after.</param>
-/// <param name="Fields">The declared fields the search leaves, in declaration order.</param>
+/// <param name="Fields">The declared fields the search leaves, in declaration order, whatever folder they stand
+/// in.</param>
 /// <param name="DragCaption">The caption above the Areas.</param>
 /// <param name="Areas">The four Areas, in Excel's order.</param>
 /// <param name="DropRemoves">Whether a drop on the list of fields takes what is dragged out of the layout.</param>
@@ -667,7 +687,12 @@ public sealed record PivotFieldListView(
     string DeferLabel,
     bool Deferred,
     string UpdateLabel,
-    bool CanUpdate);
+    bool CanUpdate)
+{
+    /// <summary>The rows to draw: the folders and, of the open ones and outside every folder, the fields (ADR-0910). Where the
+    /// list has no folders, a row for each of <see cref="Fields"/>.</summary>
+    public IReadOnlyList<PivotFieldListRowView> Rows { get; init; } = [.. Fields.Select(field => new PivotFieldListRowView(null, null, field))];
+}
 
 /// <summary>A sheet tab at the report's foot (ADR-0059): the report's own, first, or a Show Details sheet's.</summary>
 /// <param name="Key">The name the tab is marked and handed in by (<see cref="PivotScriptSlotAttributes.Tab"/>,

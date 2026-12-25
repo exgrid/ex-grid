@@ -450,9 +450,11 @@ describe('ExPivot\'s Razor slots', () => {
     it('ADR-0410 section 2, ADR-0061: the Field List\'s search, ticks, presses and drags reach the pane in the browser, against the entries drawn', () => {
         const heard: string[] = [];
         const listeners = new Set<() => void>();
+        const regionField = { name: 'Region', key: 'field:Region', caption: 'Region', placed: true, filtered: false, dragging: false };
         let view: PivotFieldListView = {
             title: 'PivotTable Fields', hideLabel: 'Hide', chooseCaption: 'Choose', searchLabel: 'Search', search: '',
-            fields: [{ name: 'Region', key: 'field:Region', caption: 'Region', placed: true, filtered: false, dragging: false }],
+            fields: [regionField],
+            rows: [{ level: 1, folder: { key: 'folder:["Where"]', name: 'Where', open: true, toggles: true, inUse: true, used: '1/1', usedLabel: '1 of 1 fields in the report' } }, { level: 2, field: regionField }],
             dragCaption: 'Drag',
             areas: [
                 { area: 'rows', title: 'Rows', entries: [entryOf('rows', 0, 'Region'), entryOf('rows', 1, 'Desk', true)], end: 2, dropTarget: false },
@@ -464,7 +466,7 @@ describe('ExPivot\'s Razor slots', () => {
         const list: PivotFieldListSlotContext = {
             view: () => view, subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; }, label: id => id,
             setSearch: text => { heard.push(`search ${text}`); view = { ...view, search: text }; },
-            toggle: field => { heard.push(`toggle ${field}`); }, openMenu: entry => { heard.push(`menu ${entry.area} ${String(entry.index)}`); },
+            toggle: field => { heard.push(`toggle ${field}`); }, toggleFolder: key => { heard.push(`toggle ${key}`); }, openMenu: entry => { heard.push(`menu ${entry.area} ${String(entry.index)}`); },
             close: () => { heard.push('close'); }, update: () => { heard.push('update'); },
             startDrag: (_event, subject) => { heard.push(`start ${JSON.stringify(subject)}`); }, dragOver: () => { heard.push('over'); },
             dragEnter: (area, index) => { heard.push(`enter ${area} ${String(index)}`); }, drop: (_event, area, index) => { heard.push(`drop ${area} ${String(index)}`); },
@@ -476,7 +478,7 @@ describe('ExPivot\'s Razor slots', () => {
         mountOf(slots, 'fieldList')(slotted(), list);
         const contents = rendered(
             '<button data-ex-pivot-press="close">Hide</button><div data-ex-pivot-text="search" data-ex-pivot-control="search"><input></div>'
-            + '<div data-ex-pivot-fields=""><div data-ex-pivot-field="Region" draggable="true"><input type="checkbox" checked data-ex-pivot-control="field:Region"></div></div>'
+            + '<div data-ex-pivot-fields=""><button data-ex-pivot-press=\'folder:["Where"]\' class="folder">Where</button><div data-ex-pivot-field="Region" draggable="true"><input type="checkbox" checked data-ex-pivot-control="field:Region"></div></div>'
             + '<div data-ex-pivot-area="rows">'
             + '<div data-ex-pivot-entry="entry:rows:0" draggable="true"><button data-ex-pivot-press="entry:rows:0" data-ex-pivot-control="entry:rows:0">Region</button><span data-ex-pivot-anchor="entry:rows:0"></span></div>'
             + '<div data-ex-pivot-entry="entry:rows:1" draggable="true"><button data-ex-pivot-press="entry:rows:1" data-ex-pivot-control="entry:rows:1">Desk</button><span data-ex-pivot-anchor="entry:rows:1"><input type="checkbox" class="placed"></span></div>'
@@ -507,6 +509,7 @@ describe('ExPivot\'s Razor slots', () => {
         at('[data-ex-pivot-defer] input').click();
         at('[data-ex-pivot-press="entry:rows:0"]').click();
         at('[data-ex-pivot-press="close"]').click();
+        at('.folder').click();
         // A tick in what the pivot placed in an entry's anchor is that part's, not the pane's.
         at('.placed').click();
         at('[data-ex-pivot-entry="entry:values:0"]').dispatchEvent(new DragEvent('dragstart', { bubbles: true }));
@@ -515,7 +518,7 @@ describe('ExPivot\'s Razor slots', () => {
         at('[data-ex-pivot-area="rows"]').dispatchEvent(new DragEvent('drop', { bubbles: true }));
         at('[data-ex-pivot-fields]').dispatchEvent(new DragEvent('drop', { bubbles: true }));
         expect(heard).toEqual([
-            'search Re', 'toggle Region', 'defer true', 'menu rows 0', 'close',
+            'search Re', 'toggle Region', 'defer true', 'menu rows 0', 'close', 'toggle folder:["Where"]',
             'start {"entry":{"area":"values","index":0}}', 'enter rows 0', 'over', 'drop rows 2', 'drop on list',
         ]);
 
@@ -559,13 +562,13 @@ describe('ExPivot\'s Razor slots', () => {
         const listeners = new Set<() => void>();
         let view: PivotFieldListView = {
             title: 'PivotTable Fields', hideLabel: 'Hide', chooseCaption: 'Choose', searchLabel: 'Search', search: '',
-            fields: [], dragCaption: 'Drag',
+            fields: [], rows: [], dragCaption: 'Drag',
             areas: [{ area: 'values', title: 'Values', entries: [], end: 0, dropTarget: false }],
             dropRemoves: false, defer: { label: 'Defer', ticked: false }, update: { label: 'Update', enabled: false },
         };
         const list: PivotFieldListSlotContext = {
             view: () => view, subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; }, label: id => id,
-            setSearch: () => undefined, toggle: () => undefined, openMenu: entry => { heard.push(`menu ${entry.area} ${String(entry.index)}`); },
+            setSearch: () => undefined, toggle: () => undefined, toggleFolder: () => undefined, openMenu: entry => { heard.push(`menu ${entry.area} ${String(entry.index)}`); },
             close: () => undefined, update: () => undefined, startDrag: () => undefined, dragOver: () => undefined, dragEnter: () => undefined,
             drop: () => undefined, dropOnList: () => undefined, endDrag: () => undefined, setDeferred: () => undefined,
             control: () => () => undefined, anchor: key => element => { if (element !== null) heard.push(`anchor ${key}`); }, area: () => () => undefined,
@@ -596,13 +599,13 @@ describe('ExPivot\'s Razor slots', () => {
         const listeners = new Set<() => void>();
         let view: PivotFieldListView = {
             title: 'PivotTable Fields', hideLabel: 'Hide', chooseCaption: 'Choose', searchLabel: 'Search', search: '',
-            fields: [], dragCaption: 'Drag',
+            fields: [], rows: [], dragCaption: 'Drag',
             areas: [{ area: 'values', title: 'Values', entries: [], end: 0, dropTarget: false }],
             dropRemoves: false, defer: { label: 'Defer', ticked: false }, update: { label: 'Update', enabled: false },
         };
         const list: PivotFieldListSlotContext = {
             view: () => view, subscribe: listener => { listeners.add(listener); return () => { listeners.delete(listener); }; }, label: id => id,
-            setSearch: () => undefined, toggle: () => undefined, openMenu: entry => { heard.push(`menu ${entry.area} ${String(entry.index)}`); },
+            setSearch: () => undefined, toggle: () => undefined, toggleFolder: () => undefined, openMenu: entry => { heard.push(`menu ${entry.area} ${String(entry.index)}`); },
             close: () => undefined, update: () => undefined, startDrag: () => undefined, dragOver: () => undefined, dragEnter: () => undefined,
             drop: () => undefined, dropOnList: () => undefined, endDrag: () => undefined, setDeferred: () => undefined,
             control: () => () => undefined, anchor: key => element => { if (element !== null) heard.push(`anchor ${key}`); }, area: () => () => undefined,

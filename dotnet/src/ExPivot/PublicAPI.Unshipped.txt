@@ -49,6 +49,38 @@ ExPivot.Chrome.PivotEmptyCellsView.TextLabel.get -> string!
 ExPivot.Chrome.PivotEmptyCellsView.TextLabel.init -> void
 ExPivot.Chrome.PivotEmptyCellsView.Title.get -> string!
 ExPivot.Chrome.PivotEmptyCellsView.Title.init -> void
+ExPivot.Chrome.PivotFieldListFolderView
+ExPivot.Chrome.PivotFieldListFolderView.<Clone>$() -> ExPivot.Chrome.PivotFieldListFolderView!
+ExPivot.Chrome.PivotFieldListFolderView.Deconstruct(out string! Key, out string! Name, out bool Open, out bool Toggles, out bool InUse, out string! Used, out string! UsedLabel) -> void
+ExPivot.Chrome.PivotFieldListFolderView.Equals(ExPivot.Chrome.PivotFieldListFolderView? other) -> bool
+ExPivot.Chrome.PivotFieldListFolderView.InUse.get -> bool
+ExPivot.Chrome.PivotFieldListFolderView.InUse.init -> void
+ExPivot.Chrome.PivotFieldListFolderView.Key.get -> string!
+ExPivot.Chrome.PivotFieldListFolderView.Key.init -> void
+ExPivot.Chrome.PivotFieldListFolderView.Name.get -> string!
+ExPivot.Chrome.PivotFieldListFolderView.Name.init -> void
+ExPivot.Chrome.PivotFieldListFolderView.Open.get -> bool
+ExPivot.Chrome.PivotFieldListFolderView.Open.init -> void
+ExPivot.Chrome.PivotFieldListFolderView.PivotFieldListFolderView(string! Key, string! Name, bool Open, bool Toggles, bool InUse, string! Used, string! UsedLabel) -> void
+ExPivot.Chrome.PivotFieldListFolderView.Toggles.get -> bool
+ExPivot.Chrome.PivotFieldListFolderView.Toggles.init -> void
+ExPivot.Chrome.PivotFieldListFolderView.Used.get -> string!
+ExPivot.Chrome.PivotFieldListFolderView.Used.init -> void
+ExPivot.Chrome.PivotFieldListFolderView.UsedLabel.get -> string!
+ExPivot.Chrome.PivotFieldListFolderView.UsedLabel.init -> void
+ExPivot.Chrome.PivotFieldListRowView
+ExPivot.Chrome.PivotFieldListRowView.<Clone>$() -> ExPivot.Chrome.PivotFieldListRowView!
+ExPivot.Chrome.PivotFieldListRowView.Deconstruct(out int? Level, out ExPivot.Chrome.PivotFieldListFolderView? Folder, out ExPivot.Chrome.PivotFieldListFieldView? Field) -> void
+ExPivot.Chrome.PivotFieldListRowView.Equals(ExPivot.Chrome.PivotFieldListRowView? other) -> bool
+ExPivot.Chrome.PivotFieldListRowView.Field.get -> ExPivot.Chrome.PivotFieldListFieldView?
+ExPivot.Chrome.PivotFieldListRowView.Field.init -> void
+ExPivot.Chrome.PivotFieldListRowView.Folder.get -> ExPivot.Chrome.PivotFieldListFolderView?
+ExPivot.Chrome.PivotFieldListRowView.Folder.init -> void
+ExPivot.Chrome.PivotFieldListRowView.Level.get -> int?
+ExPivot.Chrome.PivotFieldListRowView.Level.init -> void
+ExPivot.Chrome.PivotFieldListRowView.PivotFieldListRowView(int? Level, ExPivot.Chrome.PivotFieldListFolderView? Folder, ExPivot.Chrome.PivotFieldListFieldView? Field) -> void
+ExPivot.Chrome.PivotFieldListView.Rows.get -> System.Collections.Generic.IReadOnlyList<ExPivot.Chrome.PivotFieldListRowView!>!
+ExPivot.Chrome.PivotFieldListView.Rows.init -> void
 ExPivot.Chrome.PivotGroupUnitView
 ExPivot.Chrome.PivotGroupUnitView.<Clone>$() -> ExPivot.Chrome.PivotGroupUnitView!
 ExPivot.Chrome.PivotGroupUnitView.Chosen.get -> bool
@@ -139,6 +171,8 @@ ExPivot.Chrome.PivotValueFieldSettingsView.BaseItem.get -> ExPivot.Chrome.PivotB
 ExPivot.Chrome.PivotValueFieldSettingsView.BaseItem.init -> void
 ExPivot.Components.ExPivot.CustomAggregations.get -> System.Collections.Generic.IReadOnlyList<ExPivot.PivotOfferedAggregation!>?
 ExPivot.Components.ExPivot.CustomAggregations.set -> void
+ExPivot.Components.ExPivot.FieldFolders.get -> System.Collections.Generic.IReadOnlyList<ExPivot.PivotFieldFolder!>?
+ExPivot.Components.ExPivot.FieldFolders.set -> void
 ExPivot.Components.ExPivot.FieldListPlace.get -> ExPivot.Components.PivotFieldListPlace?
 ExPivot.Components.ExPivot.FieldListPlace.set -> void
 ExPivot.Components.ExPivot.OnDeleteReport.get -> Microsoft.AspNetCore.Components.EventCallback<string!>
@@ -168,6 +202,19 @@ ExPivot.Components.PivotPictureOptions.Scale.get -> double?
 ExPivot.Components.PivotPictureOptions.Scale.init -> void
 ExPivot.Components.PivotPictureOptions.Title.get -> string?
 ExPivot.Components.PivotPictureOptions.Title.init -> void
+ExPivot.PivotFieldFolder
+ExPivot.PivotFieldFolder.<Clone>$() -> ExPivot.PivotFieldFolder!
+ExPivot.PivotFieldFolder.Deconstruct(out string! Name, out System.Collections.Generic.IReadOnlyList<string!>! Fields) -> void
+ExPivot.PivotFieldFolder.Equals(ExPivot.PivotFieldFolder? other) -> bool
+ExPivot.PivotFieldFolder.Fields.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExPivot.PivotFieldFolder.Fields.init -> void
+ExPivot.PivotFieldFolder.Folders.get -> System.Collections.Generic.IReadOnlyList<ExPivot.PivotFieldFolder!>!
+ExPivot.PivotFieldFolder.Folders.init -> void
+ExPivot.PivotFieldFolder.Name.get -> string!
+ExPivot.PivotFieldFolder.Name.init -> void
+ExPivot.PivotFieldFolder.Open.get -> bool
+ExPivot.PivotFieldFolder.Open.init -> void
+ExPivot.PivotFieldFolder.PivotFieldFolder(string! Name, params System.Collections.Generic.IReadOnlyList<string!>! Fields) -> void
 ExPivot.PivotOfferedAggregation
 ExPivot.PivotOfferedAggregation.<Clone>$() -> ExPivot.PivotOfferedAggregation!
 ExPivot.PivotOfferedAggregation.Deconstruct(out string! Name, out ExPivot.Engine.PivotExpression! Expression) -> void
@@ -196,6 +243,12 @@ override ExPivot.Chrome.PivotBaseChoiceView.ToString() -> string!
 override ExPivot.Chrome.PivotEmptyCellsView.Equals(object? obj) -> bool
 override ExPivot.Chrome.PivotEmptyCellsView.GetHashCode() -> int
 override ExPivot.Chrome.PivotEmptyCellsView.ToString() -> string!
+override ExPivot.Chrome.PivotFieldListFolderView.Equals(object? obj) -> bool
+override ExPivot.Chrome.PivotFieldListFolderView.GetHashCode() -> int
+override ExPivot.Chrome.PivotFieldListFolderView.ToString() -> string!
+override ExPivot.Chrome.PivotFieldListRowView.Equals(object? obj) -> bool
+override ExPivot.Chrome.PivotFieldListRowView.GetHashCode() -> int
+override ExPivot.Chrome.PivotFieldListRowView.ToString() -> string!
 override ExPivot.Chrome.PivotGroupUnitView.Equals(object? obj) -> bool
 override ExPivot.Chrome.PivotGroupUnitView.GetHashCode() -> int
 override ExPivot.Chrome.PivotGroupUnitView.ToString() -> string!
@@ -208,6 +261,9 @@ override ExPivot.Chrome.PivotSaveReportView.ToString() -> string!
 override ExPivot.Components.PivotPictureOptions.Equals(object? obj) -> bool
 override ExPivot.Components.PivotPictureOptions.GetHashCode() -> int
 override ExPivot.Components.PivotPictureOptions.ToString() -> string!
+override ExPivot.PivotFieldFolder.Equals(object? obj) -> bool
+override ExPivot.PivotFieldFolder.GetHashCode() -> int
+override ExPivot.PivotFieldFolder.ToString() -> string!
 override ExPivot.PivotOfferedAggregation.Equals(object? obj) -> bool
 override ExPivot.PivotOfferedAggregation.GetHashCode() -> int
 override ExPivot.PivotOfferedAggregation.ToString() -> string!
@@ -218,6 +274,10 @@ static ExPivot.Chrome.PivotBaseChoiceView.operator !=(ExPivot.Chrome.PivotBaseCh
 static ExPivot.Chrome.PivotBaseChoiceView.operator ==(ExPivot.Chrome.PivotBaseChoiceView? left, ExPivot.Chrome.PivotBaseChoiceView? right) -> bool
 static ExPivot.Chrome.PivotEmptyCellsView.operator !=(ExPivot.Chrome.PivotEmptyCellsView? left, ExPivot.Chrome.PivotEmptyCellsView? right) -> bool
 static ExPivot.Chrome.PivotEmptyCellsView.operator ==(ExPivot.Chrome.PivotEmptyCellsView? left, ExPivot.Chrome.PivotEmptyCellsView? right) -> bool
+static ExPivot.Chrome.PivotFieldListFolderView.operator !=(ExPivot.Chrome.PivotFieldListFolderView? left, ExPivot.Chrome.PivotFieldListFolderView? right) -> bool
+static ExPivot.Chrome.PivotFieldListFolderView.operator ==(ExPivot.Chrome.PivotFieldListFolderView? left, ExPivot.Chrome.PivotFieldListFolderView? right) -> bool
+static ExPivot.Chrome.PivotFieldListRowView.operator !=(ExPivot.Chrome.PivotFieldListRowView? left, ExPivot.Chrome.PivotFieldListRowView? right) -> bool
+static ExPivot.Chrome.PivotFieldListRowView.operator ==(ExPivot.Chrome.PivotFieldListRowView? left, ExPivot.Chrome.PivotFieldListRowView? right) -> bool
 static ExPivot.Chrome.PivotGroupUnitView.operator !=(ExPivot.Chrome.PivotGroupUnitView? left, ExPivot.Chrome.PivotGroupUnitView? right) -> bool
 static ExPivot.Chrome.PivotGroupUnitView.operator ==(ExPivot.Chrome.PivotGroupUnitView? left, ExPivot.Chrome.PivotGroupUnitView? right) -> bool
 static ExPivot.Chrome.PivotGroupView.operator !=(ExPivot.Chrome.PivotGroupView? left, ExPivot.Chrome.PivotGroupView? right) -> bool
@@ -226,6 +286,8 @@ static ExPivot.Chrome.PivotSaveReportView.operator !=(ExPivot.Chrome.PivotSaveRe
 static ExPivot.Chrome.PivotSaveReportView.operator ==(ExPivot.Chrome.PivotSaveReportView? left, ExPivot.Chrome.PivotSaveReportView? right) -> bool
 static ExPivot.Components.PivotPictureOptions.operator !=(ExPivot.Components.PivotPictureOptions? left, ExPivot.Components.PivotPictureOptions? right) -> bool
 static ExPivot.Components.PivotPictureOptions.operator ==(ExPivot.Components.PivotPictureOptions? left, ExPivot.Components.PivotPictureOptions? right) -> bool
+static ExPivot.PivotFieldFolder.operator !=(ExPivot.PivotFieldFolder? left, ExPivot.PivotFieldFolder? right) -> bool
+static ExPivot.PivotFieldFolder.operator ==(ExPivot.PivotFieldFolder? left, ExPivot.PivotFieldFolder? right) -> bool
 static ExPivot.PivotOfferedAggregation.operator !=(ExPivot.PivotOfferedAggregation? left, ExPivot.PivotOfferedAggregation? right) -> bool
 static ExPivot.PivotOfferedAggregation.operator ==(ExPivot.PivotOfferedAggregation? left, ExPivot.PivotOfferedAggregation? right) -> bool
 static ExPivot.PivotSavedReport.operator !=(ExPivot.PivotSavedReport? left, ExPivot.PivotSavedReport? right) -> bool

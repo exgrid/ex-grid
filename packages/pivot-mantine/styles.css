@@ -141,6 +141,19 @@
 }
 .mantine-ex-pivot-field { display: flex; align-items: center; gap: 4px; cursor: grab; }
 .mantine-ex-pivot-field .mantine-ex-pivot-field-check { flex: 1 1 auto; min-width: 0; }
+/* The Field List's folders (ADR-0910): a name that opens and closes, and each level a step in. The step is by aria-level,
+   so no style is written inline. */
+.mantine-ex-pivot-folder-button { display: flex; align-items: center; gap: 4px; width: 100%; padding: 2px; justify-content: flex-start; text-align: start; cursor: pointer; font: inherit; color: inherit; background: transparent; border: 0; }
+.mantine-ex-pivot-folder-button:not([aria-disabled="true"]):hover { background: var(--mantine-color-default-hover); }
+.mantine-ex-pivot-folder-button[aria-disabled="true"] { cursor: default; }
+.mantine-ex-pivot-folder-arrow { flex: none; width: 1em; text-align: center; }
+.mantine-ex-pivot-folder-button[aria-expanded="true"] > .mantine-ex-pivot-folder-arrow { transform: rotate(90deg); }
+.mantine-ex-pivot-folder-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mantine-ex-pivot-fields > [aria-level="2"] { padding-left: 16px; }
+.mantine-ex-pivot-fields > [aria-level="3"] { padding-left: 32px; }
+.mantine-ex-pivot-fields > [aria-level="4"] { padding-left: 48px; }
+.mantine-ex-pivot-fields > [aria-level="5"] { padding-left: 64px; }
+.mantine-ex-pivot-fields > [aria-level="6"] { padding-left: 80px; }
 .mantine-ex-pivot-fields.mantine-ex-pivot-drop-remove { outline: 2px dashed var(--mantine-primary-color-filled); outline-offset: -2px; }
 .mantine-ex-pivot-dragging { opacity: 0.5; }
 
