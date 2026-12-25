@@ -287,7 +287,7 @@ internal static class FigureSpec
     }));
 
     /// <summary>What a trend is drawn along, in words: <c>day by month</c>, or <c>lots</c>.</summary>
-    public static string TrendAxis(FigureTrend trend) => trend.Every is { } every ? $"{trend.By} by {Written(every)}" : trend.By;
+    public static string TrendAxis(string by, TrendPeriod? every) => every is { } period ? $"{by} by {Written(period)}" : by;
 
     /// <summary>A period as a Board writes it.</summary>
     public static string Written(TrendPeriod every) => JsonNamingPolicy.CamelCase.ConvertName(every.ToString());
@@ -482,19 +482,21 @@ internal static class FigureSpec
         var kind = kinds[0];
         if (kinds.Any(one => one != kind))
             throw new BoardRefusedException($"{path}.by", $"The trend is drawn along column '{by}', which the figure's inputs declare as {string.Join(" and ", kinds.Select(BoardInput.NameOf))}.");
+        return new FigureTrend(measure, per, by, kind, EveryOf(trend, path, by, kind));
+    }
+
+    /// <summary>What <paramref name="trend"/>, standing at <paramref name="path"/>, takes the column <paramref name="by"/> it runs along by: a
+    /// date's period, the day unless written, and null for a number or a text.</summary>
+    public static TrendPeriod? EveryOf(JsonElement trend, string path, string by, SnapshotKind kind)
+    {
         if (kind == SnapshotKind.Boolean)
             throw new BoardRefusedException($"{path}.by", $"Column '{by}' is boolean, and a trend is drawn along a date, a number or text.");
-        TrendPeriod? every = kind == SnapshotKind.Date ? TrendPeriod.Day : null;
-        if (trend.TryGetProperty("every", out var written))
-        {
-            var at0 = Array.FindIndex(Periods, one => written.ValueKind == JsonValueKind.String && Written(one) == written.GetString());
-            if (at0 < 0)
-                throw new BoardRefusedException($"{path}.every", $"A trend's 'every' is one of {string.Join(", ", Periods.Select(Written))}.");
-            if (kind != SnapshotKind.Date)
-                throw new BoardRefusedException($"{path}.every", $"Column '{by}' is {BoardInput.NameOf(kind)}, and 'every' groups dates.");
-            every = Periods[at0];
-        }
-        return new FigureTrend(measure, per, by, kind, every);
+        if (!trend.TryGetProperty("every", out var written))
+            return kind == SnapshotKind.Date ? TrendPeriod.Day : null;
+        var at = Array.FindIndex(Periods, one => written.ValueKind == JsonValueKind.String && Written(one) == written.GetString());
+        if (at < 0)
+            throw new BoardRefusedException($"{path}.every", $"A trend's 'every' is one of {string.Join(", ", Periods.Select(Written))}.");
+        return kind == SnapshotKind.Date ? Periods[at] : throw new BoardRefusedException($"{path}.every", $"Column '{by}' is {BoardInput.NameOf(kind)}, and 'every' groups dates.");
     }
 
     // The conditions `where` writes, and the columns whose condition among `lifts` it lifts, written null; the figure's

@@ -198,7 +198,7 @@ function valueText(value: BoardValue, kind: SnapshotKind): string {
 }
 
 /** What a trend is drawn along, in words: `day by month`, or `lots`. */
-export function trendAxis({ by, every }: FigureTrend): string {
+export function trendAxis({ by, every }: Pick<FigureTrend, 'by' | 'every'>): string {
     return every === undefined ? by : `${by} by ${every}`;
 }
 
@@ -363,12 +363,18 @@ function trendOf(spec: JsonObject, at: string, figure: FigurePart, divisor: Diff
     });
     const kind = elementAt(kinds, 0);
     if (kinds.some(one => one !== kind)) throw new BoardRefusedError(`${path}.by`, `The trend is drawn along column '${by}', which the figure's inputs declare as ${kinds.join(' and ')}.`);
+    return Object.freeze({ ...measure, per, by, kind, every: everyOf(trend, path, by, kind) });
+}
+
+/** What `trend`, standing at `path`, takes the column `by` it runs along by: a date's period, the day unless written, and
+ * undefined for a number or a text. */
+export function everyOf(trend: JsonObject, path: string, by: string, kind: SnapshotKind): TrendPeriod | undefined {
     if (kind === 'boolean') throw new BoardRefusedError(`${path}.by`, `Column '${by}' is boolean, and a trend is drawn along a date, a number or text.`);
     const written = jsonMember(trend, 'every');
     const every = periods.find(one => one === written);
     if (written !== undefined && every === undefined) throw new BoardRefusedError(`${path}.every`, `A trend's 'every' is one of ${periods.join(', ')}.`);
     if (every !== undefined && kind !== 'date') throw new BoardRefusedError(`${path}.every`, `Column '${by}' is ${kind}, and 'every' groups dates.`);
-    return Object.freeze({ ...measure, per, by, kind, every: every === undefined && kind === 'date' ? 'day' : every });
+    return every === undefined && kind === 'date' ? 'day' : every;
 }
 
 const nowhere: Where = Object.freeze({ kept: Object.freeze([]), lifted: Object.freeze([]) });

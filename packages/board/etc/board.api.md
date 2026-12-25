@@ -312,6 +312,7 @@ export interface BoardGridView {
     readonly id: string;
     readonly kind: 'grid';
     readonly title: string;
+    readonly trends: readonly GridTrend[];
 }
 
 // @public
@@ -967,6 +968,22 @@ export type GridLook = 'bad' | 'warning' | 'good';
 
 // @public
 export type GridPaint = 'bar' | 'highGood' | 'lowGood' | 'strength';
+
+// @public
+export type GridTrend = {
+    readonly column: string;
+    readonly as: GridTrendDrawing;
+    readonly by: string;
+    readonly kind: SnapshotKind;
+    readonly every: TrendPeriod | undefined;
+} | {
+    readonly column: string;
+    readonly as: GridTrendDrawing;
+    readonly of: readonly string[];
+};
+
+// @public
+export type GridTrendDrawing = 'line' | 'columns' | 'winLoss';
 
 // @public
 export interface GridViewSpecReading {

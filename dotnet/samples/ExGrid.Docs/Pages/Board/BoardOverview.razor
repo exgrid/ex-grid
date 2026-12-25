@@ -639,6 +639,33 @@
         </DocsExample>
     </DocsSection>
 
+    <DocsSection Title="A small line beside each number">
+        <p>
+            <strong>"Each desk's P&amp;L this year, and how it got there"</strong> is a <code>trend</code> on the column:
+            <code>{"by": "day", "every": "month"}</code> draws, beside each group's figure and the grand total, the same figure
+            month by month, so a sum's points add up to the number they stand beside. The column has an
+            <code>aggregation</code>, and a row of the data draws none, being of one day.
+        </p>
+        <p>
+            A table with a column a month takes <code>of</code> in its place, <code>{"of": ["jan", "feb", "mar"]}</code>: the
+            row's own numbers from left to right, shown in the grid or not. <code>as</code> draws <code>"line"</code> unless
+            written, <code>"columns"</code>, a column a number from zero, or <code>"winLoss"</code>, up or down by sign alone.
+        </p>
+        <p>
+            <strong>Each row is on a scale of its own</strong>, so a small desk shows its shape too, and the heights of two rows
+            do not compare. The answer tells the AI so, with how many places each trend is drawn at. Every row's points stand at
+            the same places, those the input has rows at, also while a filter leaves some out: a missing one is a gap, never a
+            zero. A cell shows at most 60 columns, or a line of 2,000 places; a <code>trend</code> with more is refused with
+            what to ask instead. A screen reader is told the first and the last number, the lowest and the highest.
+        </p>
+        <DocsExample Title="Desks by month, and clients with a column a month" Builtin="typeof(TrendBoardBuiltin)" Mud="typeof(TrendBoardMud)"
+                     Files="@(["Examples/Board/TrendBoard.cs"])">
+            In the call, change <code>"month"</code> to <code>"quarter"</code>, or <code>"columns"</code> to
+            <code>"winLoss"</code>, and leave the field. Open <em>Rates</em>: a trade is of one day, and its own row draws no
+            line.
+        </DocsExample>
+    </DocsSection>
+
     <DocsSection Title="A sheet that highlights by value">
         <p>
             A sheet takes <code>highlight</code> too, with the same looks and paints. An entry names a <code>range</code>, and its

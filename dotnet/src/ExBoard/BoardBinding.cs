@@ -1107,7 +1107,7 @@ public sealed class BoundBoard
             views.Add(board.Views[i] switch
             {
                 BoardGridView grid when held.TryGetValue(grid.Grid.Data, out var source) => FetchedGrid(grid, source, culture, $"{path}.grid"),
-                BoardGridView grid => new BoundGridView(grid, GridOf(bound[grid.Grid.Data], grid.Grid, culture)),
+                BoardGridView grid => HeldGrid(grid, bound[grid.Grid.Data], culture, $"{path}.grid"),
                 BoardPivotView pivot when held.TryGetValue(pivot.Input, out var source) => source.Pivot is { } over
                     ? new BoundPivotView(pivot, PivotReportSource.From(over([])), inputs[pivot.Input].Shape)
                     : throw new BoardRefusedException($"{path}.pivot", $"Input '{pivot.Input}' is held on a server, and its source makes no Pivot Source for a pivot (BoardSource.Pivot)."),
@@ -1242,6 +1242,12 @@ public sealed class BoundBoard
         }
         made = new BoundGridView(view, grid);
         return made;
+    }
+
+    private static BoundGridView HeldGrid(BoardGridView view, Snapshot snapshot, CultureInfo? culture, string path)
+    {
+        GridTrends.CheckPlaces(view.Trends, view.Grid, snapshot, path);
+        return new BoundGridView(view, GridOf(snapshot, view.Grid, culture));
     }
 
     private static ShapedGrid GridOf(Snapshot snapshot, GridViewSpecReading spec, CultureInfo? culture)

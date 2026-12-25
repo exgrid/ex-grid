@@ -3,7 +3,7 @@
 // Nothing of a Board that does not bind is drawn: a part drawn beside a refusal would look like the whole.
 
 import { ChartSync, createChart, type ChartChrome, type ChartHandle, type ChartOptions, type SelectedPoint } from '@ex-grid/chart';
-import { createGrid, EditorCompletion, type GridChrome, type GridHandle, type GridOptions, type PasteRefusalReason, type SelectionRange, type TemporalLike } from '@ex-grid/core';
+import { createGrid, EditorCompletion, type CellAppearance, type GridChrome, type GridColumn, type GridHandle, type GridOptions, type PasteRefusalReason, type SelectionRange, type TemporalLike } from '@ex-grid/core';
 import { BoardRefusedError, type Snapshot } from '@ex-grid/data';
 import { followPivotChart, type PivotChart, type PivotChartFollowing } from '@ex-grid/pivot-chart';
 import { LocalPivotReportSource } from '@ex-grid/pivot-engine';
@@ -14,7 +14,7 @@ import type { BoardDiff } from './board-diff';
 import type { BoardOutput } from './board-output';
 import type { BoardSource } from './board-source';
 import { boardGap, shareOf } from './board-sight';
-import type { BoardCell, BoardReading, BoardRow } from './board-spec';
+import { declaredInput, type BoardCell, type BoardGridView, type BoardReading, type BoardRow } from './board-spec';
 import { bindBoard, bindBoardThrough, type BoundBoard, type BoundChartView, type BoundFigureView, type BoundGridView, type BoundPivotChartView, type BoundPivotView } from './bound-board';
 import type { BoundSheetView } from './bound-sheet';
 import { askColumn, type BoardAi } from './board-ask';
@@ -24,6 +24,7 @@ import { sameWorkbook } from './sheet-workbook';
 import { emsOf, type FigureTrendPoint } from './figure';
 import { figureName, keptText } from './figure-spec';
 import { highlightAppearance } from './grid-highlight';
+import { trendSparklines } from './grid-trend';
 import { defined, elementAt, messageOf, unreachable } from './must';
 import { shapedRowKind, type ShapedRow } from './shaped-grid';
 import { count, grouped } from './words';
@@ -533,7 +534,7 @@ export class BoardDrawing {
                 },
             }),
         };
-        const cellAppearance = view.view.highlight.length === 0 ? undefined : highlightAppearance(view.view.highlight);
+        const cellAppearance = gridAppearance(view.view, bound.board, this.#locale());
         const entry = view.isEntered ? this.#entering(bound, view) : undefined;
         const options = (): GridOptions<ShapedRow> => ({
             columns: view.columns,
@@ -1122,6 +1123,17 @@ export class BoardDrawing {
         const { locale = 'invariant' } = this.#options;
         return locale;
     }
+}
+
+// What a grid's cells are painted with: what it highlights (ADR-0896), and the small chart beside a number (ADR-0958).
+function gridAppearance({ grid, highlight, trends }: BoardGridView, board: BoardReading, locale: string): ((row: ShapedRow, column: GridColumn<ShapedRow>) => CellAppearance) | undefined {
+    const looks = highlight.length === 0 ? undefined : highlightAppearance(highlight);
+    if (trends.length === 0) return looks;
+    const drawn = trendSparklines(trends, grid, declaredInput(board, grid.data).shape, locale);
+    return (row, column) => {
+        const [look, sparkline] = [looks === undefined ? {} : looks(row, column), drawn(row, column)];
+        return sparkline === undefined ? look : { ...look, sparkline };
+    };
 }
 
 // A Figure View (ADR-0760, section 8): its text, drawn by the Board itself, as tall as it is. The figure takes the size

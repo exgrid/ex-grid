@@ -62,6 +62,7 @@ const bareLengths = new Map<string, string>([
     ['.ex-cell-button | box-shadow | 1px', 'a Cell Button\'s painted edge, an inset shadow that moves no box (ADR-0734)'],
     ['.ex-cell-button::after | inset | 2px', mark],
     ['.ex-cell-bar, .ex-cell-bar-axis | --ex-cell-bar-inset | 2px', 'a Cell Bar\'s painted inset in its cell, absolutely placed: it moves no box and takes no room from the text (ADR-0771)'],
+    ['.ex-cell-sparkline | --ex-cell-sparkline-inset | 4px', 'a Cell Sparkline\'s painted inset in its cell, which keeps a dot at its edge whole: absolutely placed, it moves no box, and the room its width takes is the core\'s own sum (ADR-0956)'],
     ['.ex-cell-mark | width | 0.5em', 'a Cell Mark\'s side, half its cell\'s text: absolutely placed, it moves no box and takes no room (ADR-0775)'],
     ['.ex-cell-mark | height | 0.5em', 'a Cell Mark\'s side, half its cell\'s text: absolutely placed, it moves no box and takes no room (ADR-0775)'],
     ['.ex-cell.ex-cell-mark-cell:is(.ex-state-modified, .ex-state-generated)::after | right | 0.5em', 'a state\'s painted mark beside a Cell Mark, by the mark\'s own width and a gap: absolutely placed, it moves no box and takes no room (ADR-0775)'],

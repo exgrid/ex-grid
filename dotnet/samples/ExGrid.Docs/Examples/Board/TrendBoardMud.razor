@@ -1,0 +1,22 @@
+@using ExBoard
+@using ExBoard.Components
+
+<MudTextField T="string" Label="draw_board call" Lines="12" Variant="Variant.Outlined" @bind-Value="_call" @bind-Value:after="Answer" />
+<MudAlert Severity="@(_answer.Accepted ? Severity.Info : Severity.Warning)" Dense="true" Class="my-2" Style="white-space: pre-wrap" role="status">@_answer.Text</MudAlert>
+@* The Wrapper's surface maps the views' colours onto the palette (ADR-0721). *@
+<MudExGridPaper Elevation="0">
+    @if (_answer is { Board: { } board, Bound: { } bound })
+    {
+        <ExBoard Board="board" Data="bound.Data" Width="840" Chrome="_chrome" />
+    }
+</MudExGridPaper>
+
+@code {
+    private static readonly MudGridChrome _chrome = new();
+
+    private string _call = TrendBoard.Call;
+    private BoardSpecAnswer _answer = TrendBoard.Answer(TrendBoard.Call);
+
+    // What the tool answers the model: the Board said in words and its key figures, or one sentence naming the path and the reason.
+    private void Answer() => _answer = TrendBoard.Answer(_call);
+}

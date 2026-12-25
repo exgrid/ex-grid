@@ -48,11 +48,12 @@ public abstract record BoardView
 /// <summary>A grid view (ADR-0342): its spec read against its input's declaration.</summary>
 public sealed record BoardGridView : BoardView
 {
-    internal BoardGridView(string id, string title, GridViewSpecReading grid, IReadOnlyList<GridHighlight> highlight)
+    internal BoardGridView(string id, string title, GridViewSpecReading grid, IReadOnlyList<GridHighlight> highlight, IReadOnlyList<GridTrend> trends)
         : base(id, title)
     {
         Grid = grid;
         Highlight = highlight;
+        Trends = trends;
     }
 
     /// <summary>The grid's spec.</summary>
@@ -60,6 +61,9 @@ public sealed record BoardGridView : BoardView
 
     /// <summary>What it highlights by value (ADR-0896), in the order written; empty where nothing is.</summary>
     public IReadOnlyList<GridHighlight> Highlight { get; }
+
+    /// <summary>The small lines and columns it draws beside its numbers (ADR-0958), in its columns' order; empty where none is.</summary>
+    public IReadOnlyList<GridTrend> Trends { get; }
 
     /// <inheritdoc />
     public override IReadOnlyList<string> Data => [Grid.Data];
@@ -669,8 +673,10 @@ public static partial class BoardSpec
 
     private static BoardGridView ReadGrid(string id, string title, JsonElement spec, string path, Func<string, DataShape?> shape)
     {
-        var grid = GridViewSpec.Read(GridHighlighting.Without(GridWhere.AsFilter(spec, shape, path)), shape, path);
-        return new BoardGridView(id, title, grid, GridHighlighting.Read(spec, grid, shape(grid.Data)!, path));
+        var grid = GridViewSpec.Read(GridTrends.Without(GridHighlighting.Without(GridWhere.AsFilter(spec, shape, path))), shape, path);
+        var input = shape(grid.Data)!;
+        var highlight = GridHighlighting.Read(spec, grid, input, path);
+        return new BoardGridView(id, title, grid, highlight, GridTrends.Read(spec, grid, highlight, input, path));
     }
 
     private static BoardPivotView ReadPivot(string id, string title, JsonElement spec, string path, Func<string, DataShape?> shape)

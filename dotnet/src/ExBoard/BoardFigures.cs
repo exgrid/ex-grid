@@ -104,7 +104,7 @@ public static partial class BoardSpec
         foreach (var compared in said.Compared)
             parts.Add($"{OneLine(compared.Label)} {compared.Text}{Over(compared.RowCount)}{(compared.Difference is { } difference ? $", difference {difference}" : "")}");
         if (view.Figure.Trend is { } trend && said.Trend is { } shown)
-            parts.Add($"trend along {FigureSpec.TrendAxis(trend)}: {TrendTold(shown)}");
+            parts.Add($"trend along {FigureSpec.TrendAxis(trend.By, trend.Every)}: {TrendTold(shown)}");
         return $": {string.Join("; ", parts)}.";
     }
 

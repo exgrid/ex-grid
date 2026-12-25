@@ -16,6 +16,7 @@ import { BoardEntry } from './pages/board-entry';
 import { BoardGroups } from './pages/board-groups';
 import { BoardSheet } from './pages/board-sheet';
 import { BoardClick } from './pages/board-click';
+import { BoardTrend } from './pages/board-trend';
 import { Cells } from './pages/cells';
 import { Chart } from './pages/chart';
 import { ChartAmounts } from './pages/chart-amounts';
@@ -148,6 +149,7 @@ const pages = { '': Home, virtual: Virtual, wide: Wide, fetch: Fetch, 'grid-live
     'board-asked': BoardAsked,
     'board-sheet': BoardSheet,
     'board-click': BoardClick,
+    'board-trend': BoardTrend,
     mantine: MantineDemo,
     'mantine-chart': MantineChartDemo,
     mui: MuiDemo,

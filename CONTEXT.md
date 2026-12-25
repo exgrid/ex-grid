@@ -1665,7 +1665,7 @@ _Avoid_: icon set (that is a Sheet's **Icon Set**, below), badge, glyph
 **Cell Sparkline**:
 A small chart the Consumer declares in one cell, behind its text or beside it: a line, columns, or wins and losses, of a
 row's own numbers, with the words a reader is told. The grid draws it and does not know what it is of; a
-function the Consumer calls makes it from numbers
+function the Consumer calls makes it from numbers. A Board asks for one beside a grid's number by a column's **trend** ([ADR-0958](./docs/adr/0958-a-boards-grid-draws-a-columns-trend-beside-its-number.md))
 ([ADR-0956](./docs/adr/0956-a-consumer-declares-a-small-chart-in-a-cell-and-the-grid-draws-it.md)).
 _Avoid_: mini chart, trend column, chart (that is ExChart's)
 

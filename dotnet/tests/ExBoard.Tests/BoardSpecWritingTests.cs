@@ -1,4 +1,5 @@
 using ExGrid;
+using ExGrid.Data;
 using ExPivot.Engine;
 
 namespace ExBoard.Tests;
@@ -32,7 +33,8 @@ public class BoardSpecWritingTests
     private static string Said(BoardView view) => view switch
     {
         BoardGridView grid => $"{view.Id}|{view.Title}|grid {grid.Grid.Data} {string.Join(",", grid.Grid.Columns)} {GridViewStateJson.Write(grid.Grid.ViewState)} "
-            + $"by {string.Join(",", grid.Grid.GroupBy)} open {grid.Grid.OpenLevels} total {grid.Grid.GrandTotalRow} highlighting {string.Join(";", GridHighlighting.Said(grid.Highlight, name => name, null))}",
+            + $"by {string.Join(",", grid.Grid.GroupBy)} open {grid.Grid.OpenLevels} total {grid.Grid.GrandTotalRow} highlighting {string.Join(";", GridHighlighting.Said(grid.Highlight, name => name, null))} "
+            + $"trends {string.Join(";", grid.Trends.Select(trend => trend is GridTrendOfColumns { Of: var of } ? $"{trend.Column} {trend.Drawing} of {string.Join(",", of)}" : $"{trend}"))}",
         BoardPivotView pivot => $"{view.Id}|{view.Title}|pivot {pivot.Input} {PivotLayoutJson.Write(pivot.Layout)}",
         BoardChartView chart => $"{view.Id}|{view.Title}|chart {chart.Spec}",
         BoardPivotChartView chart => $"{chart.Chart} of {string.Join(",", chart.Data)}",
@@ -53,6 +55,24 @@ public class BoardSpecWritingTests
              "layout": [{"views": ["blotter"]}]}
             """);
         Assert.Equal(3, Assert.IsType<BoardGridView>(board.Views[0]).Highlight.Count);
+        AssertWrittenWhole(board);
+    }
+
+    [Fact] // ADR-0958: a column's trend crosses as it was read, its period and its drawing written out
+    public void ADR0958_a_grid_is_written_with_its_columns_trends()
+    {
+        var board = BoardSpec.Read("""
+            {"version": 1, "inputs": {"trades": {"columns": [{"name": "desk", "type": "text"}, {"name": "day", "type": "date"}, {"name": "pnl", "type": "decimal"},
+                                                             {"name": "jan", "type": "decimal"}, {"name": "feb", "type": "decimal"}]}},
+             "views": [{"id": "desks", "grid": {"data": "trades", "groupBy": ["desk"], "columns": [
+                 {"column": "desk"},
+                 {"column": "pnl", "format": "0", "aggregation": "sum", "trend": {"by": "day", "every": "month", "as": "columns"}},
+                 {"column": "jan", "format": "0", "aggregation": "max", "trend": {"by": "day"}},
+                 {"column": "feb", "format": "0", "trend": {"of": ["jan", "feb"], "as": "winLoss"}}]}}],
+             "layout": [{"views": ["desks"]}]}
+            """);
+        Assert.Equal([new GridTrendAlong("pnl", GridTrendDrawing.Columns, "day", SnapshotKind.Date, TrendPeriod.Month), new GridTrendAlong("jan", GridTrendDrawing.Line, "day", SnapshotKind.Date, TrendPeriod.Day)],
+            Assert.IsType<BoardGridView>(board.Views[0]).Trends.OfType<GridTrendAlong>());
         AssertWrittenWhole(board);
     }
 
