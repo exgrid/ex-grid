@@ -3,7 +3,7 @@
 // paints and decides is the core's, tested there; here, that .NET's values arrive as the values it held, that a
 // row sent again unchanged is the same row (ADR-0003), that a row the browser let go is let go in .NET only once
 // .NET has not sent it again, and that what the grid tells its source and its Consumer reaches .NET in order.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GridPointedAt } from '@ex-grid/core';
 import { attach, latestOnly, loadScripts, type BlazorGrid, type WireAttach, type WireOptions } from '../src/blazor-grid';
 import { ScriptFunctionError, type LoadedScriptFunction, type WireScript } from '../src/script-functions';
@@ -167,6 +167,31 @@ describe('values', () => {
         expect(Reflect.get(nine as object, 'epochNanoseconds')).toBe(Reflect.get(utc as object, 'epochNanoseconds'));
         // The same instant at another offset shows another text, so it is another value to a format.
         expect(valueKey(nine)).not.toBe(valueKey(utc));
+    });
+
+    it('ADR-0207: a DateTimeOffset .NET sent, chosen in a filter\'s value list, reaches .NET as the value it sent', () => {
+        expect(operandOf(valueOf({ $: 'o', v: '638000000000000000', m: 540 }))).toEqual({ type: 'dateTimeOffset', ticks: 638_000_000_000_000_000n, offsetMinutes: 540 });
+        expect(operandOf(valueOf({ $: 'o', v: '638000000000000000', m: -210 }))).toEqual({ type: 'dateTimeOffset', ticks: 638_000_000_000_000_000n, offsetMinutes: -210 });
+    });
+});
+
+describe('dates', () => {
+    const tradeDate: WireColumn = { ...book, name: 'TradeDate', header: 'Trade date', type: 'date', dateType: 'dateOnly', editable: false };
+
+    afterEach(() => { vi.unstubAllGlobals(); });
+
+    it('ADR-0350 section 16: a grid whose filter offers dates is drawn in a browser without Temporal, as Safari before 27.3', () => {
+        vi.stubGlobal('Temporal', undefined);
+        const { root } = mount({
+            options: options({ columns: [book, tradeDate], hideColumnMenu: false }),
+            state: state(1, [{ i: 1, c: ['Rates', { $: 'd', v: '639275328000000000' }], t: [null, null] }]),
+        });
+        expect([...root.querySelectorAll('.ex-row .ex-cell')].map(cell => cell.textContent)).toEqual(['Rates', '2026-10-14']);
+    });
+
+    it('ADR-0350 section 16: the browser\'s Temporal is never read, so every browser answers alike', () => {
+        vi.stubGlobal('Temporal', new Proxy({}, { get: () => { throw new Error('The browser\'s Temporal was read.'); } }));
+        expect(() => mount({ options: options({ columns: [book, tradeDate], hideColumnMenu: false }), state: state(1, []) })).not.toThrow();
     });
 });
 
