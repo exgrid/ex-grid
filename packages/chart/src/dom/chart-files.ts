@@ -89,6 +89,8 @@ export function fileNotes(notes: readonly string[], d: { readonly width: number;
 /** What a saved SVG is drawn from. */
 export interface FileDrawing {
     readonly scene: ChartScene;
+    /** What is written under it: the drawing's Notes, after where in a chart that opens it was taken (ADR-0937). */
+    readonly notes: readonly string[];
     readonly width: number;
     readonly height: number;
     readonly fontSize: number;
@@ -109,7 +111,7 @@ const styleMarkup = (): string => `<![CDATA[${stylesheetText.replaceAll(']]>', '
 
 /** The SVG of the drawing as it stands with its Notes under it (ADR-0257), without the pointer's guide, tooltip or band. */
 export function svgFile(d: FileDrawing): SvgFile {
-    const notes = fileNotes(d.scene.notes, d, d.textWidth, [['class', 'ex-chart-file-note']]);
+    const notes = fileNotes(d.notes, d, d.textWidth, [['class', 'ex-chart-file-note']]);
     const height = d.height + notes.height;
     const content = `<style>${styleMarkup()}</style>`
         + element('title', [], escapeText(d.summary))

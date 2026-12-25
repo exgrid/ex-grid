@@ -23,6 +23,7 @@
     <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.PairsSpec)">A dumbbell chart</MudButton>
     <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.BulletSpec)">Each desk against its limit</MudButton>
     <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.RegionsSpec)">Countries in their regions</MudButton>
+    <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.DrillSpec)">Regions that open</MudButton>
     <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.TargetSpec)">A target and a floor</MudButton>
     <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.EventsSpec)">What happened that year</MudButton>
     <MudButton Variant="Variant.Outlined" OnClick="() => Load(LatticeTables.MorningSpec)">A morning's fills</MudButton>
@@ -40,10 +41,11 @@
             <ExSurface Definition="surface" Title="@read.Title" Width="560" Height="380" SliceWidth="360" />
         </MudExGridPaper>
     }
-    else if (_answer.Reading is { } reading)
+    else if (Shown is { } reading)
     {
         <MudExGridPaper Elevation="0" Outlined="true">
-            <ExChart Definition="reading.Definition" Title="@reading.Title" Width="560" Height="380" Chrome="MudChartChrome.Default" />
+            <ExChart Definition="reading.Definition" Title="@reading.Title" Width="560" Height="380" Chrome="MudChartChrome.Default"
+                         Opened="_opened" OnOpenedChanged="Open" />
         </MudExGridPaper>
     }
 </div>
@@ -52,6 +54,14 @@
     private string _spec = LatticeTables.LatticeSpec;
     private ChartSpecAnswer _answer = ChartSpec.Answer(LatticeTables.LatticeSpec, LatticeTables.Lookup, new ChartMetrics(560, 380));
 
+    private IReadOnlyList<string> _opened = [];
+
+    // The chart that stands where the user has gone into a bar, of a spec whose axis names a drill (ADR-0937).
+    private ChartSpecReading? Shown =>
+        _opened.Count == 0 ? _answer.Reading : ChartSpec.Read(_spec, LatticeTables.Lookup, _opened);
+
+    private void Open(IReadOnlyList<string> opened) => _opened = opened;
+
     private void Load(string spec)
     {
         _spec = spec;
@@ -59,5 +69,9 @@
     }
 
     // What the tool answers the AI: the refusal, or the chart said in words. A refused spec leaves no chart.
-    private void Draw() => _answer = ChartSpec.Answer(_spec, LatticeTables.Lookup, new ChartMetrics(560, 380));
+    private void Draw()
+    {
+        _opened = [];
+        _answer = ChartSpec.Answer(_spec, LatticeTables.Lookup, new ChartMetrics(560, 380));
+    }
 }

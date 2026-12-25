@@ -59,6 +59,8 @@ internal static class Round
             return $"{a} stands for each name of a labels axis, and this chart's positions are {(axis.Values == AxisValues.Dates ? "dates" : "numbers")}.";
         if (axis.Down)
             return $"{a} has no axis to run down.";
+        if (axis.Opens.Count > 0)
+            return $"{a}'s positions do not open: a slice is a series, and a circle is every slice of it.";
         if (series.FirstOrDefault(s => !s.Share) is { } value)
             return $"{a} is drawn of shares, and '{value.Name}' is none: name the stack it is a part of and draw it as its share.";
         if (series.FirstOrDefault(s => s.Stack != series[0].Stack || s.Panel != series[0].Panel) is { } other)

@@ -1070,7 +1070,7 @@ function run(given: Json | undefined, what: string): number[] {
 }
 
 function axis(given: Json | undefined): ChartAxisOptions {
-    const e = allow(given, 'an axis', ['values', 'title', 'scale', 'labels', 'groups', 'named', 'daysPerYear', 'packed', 'down', 'binWidth', 'formatCode']);
+    const e = allow(given, 'an axis', ['values', 'title', 'scale', 'labels', 'groups', 'named', 'daysPerYear', 'packed', 'down', 'binWidth', 'opens', 'formatCode']);
     return {
         values: oneOf(e['values'], ['dates', 'numbers', 'labels'], 'AxisValues'),
         ...optionalPart('title', optional(e, 'title', v => string(v, 'title'))),
@@ -1085,6 +1085,7 @@ function axis(given: Json | undefined): ChartAxisOptions {
         ...optionalPart('packed', optional(e, 'packed', v => boolean(v, 'packed'))),
         ...optionalPart('down', optional(e, 'down', v => boolean(v, 'down'))),
         ...optionalPart('binWidth', optional(e, 'binWidth', number)),
+        ...optionalPart('opens', optional(e, 'opens', v => list(v, 'opens').map(number))),
         ...optionalPart('formatCode', optional(e, 'formatCode', v => string(v, 'formatCode'))),
     };
 }
@@ -1790,8 +1791,8 @@ function has(v: Json, wanted: Json, near: number, where: string): boolean {
 // ---- The Chart Spec reader (ADR-0320; ADR-0370, section 3) ----
 
 // The reading carries what the tool answers the AI, said at the case's "metrics" or the tool's own 800 by 400, and the rows each of
-// the case's "points" was read from (ADR-0936).
-const specCaseKeys = ['name', 'spec', 'specText', 'tables', 'metrics', 'points', 'refused', 'expect'];
+// the case's "points" was read from (ADR-0936). A case reads the chart as it is once its "opened" was gone into (ADR-0937).
+const specCaseKeys = ['name', 'spec', 'specText', 'tables', 'opened', 'metrics', 'points', 'refused', 'expect'];
 
 /**
  * Reads a spec case's Chart Spec against its tables. A refused case is held to its refusal here, and
@@ -1810,6 +1811,8 @@ function specAnswer(file: ChartFile, given: JsonObject, name: string): Json | un
     const source = spec === undefined ? string(specText, 'specText') : JSON.stringify(spec);
     const tables = specTables(file, entry);
     const lookup = (handle: string): ChartData | undefined => tables.get(handle);
+    const gone = entry['opened'];
+    const opened = gone === undefined ? {} : { opened: list(gone, 'opened').map(into => string(into, 'a name opened')) };
     const refused = entry['refused'];
     if ((refused === undefined) === (entry['expect'] === undefined)) {
         throw new Error(`"${name}" is either refused or expects a reading.`);
@@ -1818,7 +1821,7 @@ function specAnswer(file: ChartFile, given: JsonObject, name: string): Json | un
         const r = allow(refused, 'refused', ['path', 'message', 'startsWith']);
         let thrown: unknown;
         try {
-            readChartSpec(source, lookup);
+            readChartSpec(source, lookup, opened);
         } catch (error) { // oxlint-disable-line ex-grid/no-catch -- the refusal the case expects is held to it below
             thrown = error;
         }
@@ -1839,7 +1842,7 @@ function specAnswer(file: ChartFile, given: JsonObject, name: string): Json | un
         holds(!told.accepted && told.text === thrown.message, `"${name}": the tool answers "${told.text}".`);
         return undefined;
     }
-    const reading = readChartSpec(source, lookup);
+    const reading = readChartSpec(source, lookup, opened);
     const told = answerChartSpec(source, lookup, specMetrics(entry));
     let definition: Json;
     try {
@@ -1853,6 +1856,7 @@ function specAnswer(file: ChartFile, given: JsonObject, name: string): Json | un
     const asked = entry['points'];
     return {
         title: reading.title, definition, surface: plain(reading.surface), remarks: plain(reading.remarks), answer: { accepted: told.accepted, text: told.text },
+        opened: plain(reading.opened), opensInto: plain(reading.opensInto),
         rows: asked === undefined ? null : list(asked, 'points').map(p => rowsAt(reading, p)),
     };
 }

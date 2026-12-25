@@ -332,6 +332,11 @@ export interface ChartAxisOptions {
      * bin, whose bar covers it from edge to edge, and is said as the bin, `0 – 5,000`. It takes Amounts, and Levels over them.
      */
     readonly binWidth?: number;
+    /**
+     * The positions that open into what is under them (ADR-0937), each a label's place in `labels`; none by default. A click on a point there hands the page
+     * the position's name in `onOpenedChanged`, and the page draws what is in it. Refused beside a heat map and circles, whose points name no one position.
+     */
+    readonly opens?: readonly number[];
     /** Writes a position, as the column the positions came from writes it (ADR-0250). */
     readonly format?: (position: number) => string;
     /**
@@ -364,6 +369,8 @@ export interface ChartAxis {
     readonly down: boolean;
     /** How wide the bins are that it is divided into, if it is (ADR-0903). */
     readonly binWidth?: number;
+    /** The positions that open into what is under them (ADR-0937). */
+    readonly opens: readonly number[];
     /** The Consumer's writer of a position, if any. */
     readonly format?: (position: number) => string;
     /** The format code that writes its positions, if any (ADR-0420). */

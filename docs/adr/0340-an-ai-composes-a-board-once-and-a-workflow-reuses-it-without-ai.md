@@ -137,7 +137,7 @@ here so they are not re-derived:
 
 - **A part is a view's, and only where it differs from the Board.** A grid's part is its View State
   (ADR-0207) and the columns the user hid; a pivot's is its layout; a chart's its hidden series, range
-  and axis (ADR-0272). A view the user has not changed, or has changed back, has none. The JSON is
+  and axis (ADR-0272), and since 2026-12-24 the bars gone into (ADR-0937). A view the user has not changed, or has changed back, has none. The JSON is
   `{"version": 1, "views": {"<id>": {"grid" | "pivot" | "chart": …}}}`, each part in its own reader's
   form, so the View State and the layout keep their versions.
 - **A grid's part names the columns hidden as well as those shown.** The View State leaves a hidden

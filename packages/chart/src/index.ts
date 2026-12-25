@@ -54,7 +54,7 @@ export { surfaceBandCount, surfaceMesh, surfaceSlicePath, surfaceSummary } from 
 export { chartDataOf } from './chart-data';
 export type { ChartData } from './chart-data';
 export { ChartSpecReading, ChartSpecRefusedError, chartSpecVersion, readChartSpec, readChartSpecThrough } from './spec';
-export type { ChartPointRows, ChartSourceReading, ChartSpecReadingOptions } from './spec';
+export type { ChartPointRows, ChartSourceReading, ChartSpecReadingOptions, ReadChartSpecOptions } from './spec';
 export { chartSourceOver, thinChartData } from './chart-source';
 export type { ChartSource, ChartSourceAnswer, ChartSourceQuery } from './chart-source';
 export { answerChartSpec } from './spec-answer';

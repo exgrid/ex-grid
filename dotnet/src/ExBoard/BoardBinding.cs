@@ -157,8 +157,8 @@ public sealed class BoundBoard
 
     /// <summary>
     /// The condition <paramref name="points"/>, selected in <paramref name="link"/>'s chart, narrows by (ADR-0936): the values in the
-    /// link's columns of every row they were read from, as <see cref="ChartSpecReading.RowsAt"/> says them. Null when none is
-    /// selected, which narrows nothing (ADR-0011); points with no row, as a 0 read where there is none, let no row through.
+    /// link's columns of every row they were read from, as <see cref="ChartSpecReading.RowsAt"/> says them. With none
+    /// selected it is what the user has gone into there (ADR-0937), and null at the chart's top, which narrows nothing (ADR-0011); points with no row, as a 0 read where there is none, let no row through.
     /// </summary>
     /// <exception cref="ArgumentException"><paramref name="link"/> is not one of the Board's, or starts at another view than a chart.</exception>
     public LinkCondition? ConditionOfPoints(BoardLink link, IReadOnlyList<SelectedPoint> points)
@@ -440,7 +440,7 @@ public sealed class BoundBoard
     /// <summary>
     /// Narrows by <paramref name="points"/>, the whole of what is selected in chart view <paramref name="from"/> now (ADR-0936): each
     /// link from it narrows by the condition the points make (<see cref="ConditionOfPoints"/>), and each view they reach is narrowed
-    /// once. None narrows nothing.
+    /// once. None narrows by what the user has gone into there (ADR-0937), and at the chart's top by nothing.
     /// </summary>
     /// <returns>Whether any view was narrowed again.</returns>
     /// <exception cref="ArgumentException">View <paramref name="from"/> is not a chart.</exception>
@@ -450,16 +450,33 @@ public sealed class BoundBoard
         ArgumentNullException.ThrowIfNull(points);
         if (this[from] is not BoundChartView chart)
             throw new ArgumentException($"View '{from}' is not a chart.", nameof(from));
-        var under = chart.Select(points);
-        var targets = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var link in Board.Links.Where(l => l.From == from))
-        {
-            if (Set(link, ConditionUnder(link, under)))
-                targets.UnionWith(link.To);
-        }
-        foreach (var target in targets)
-            NarrowView(target);
-        return targets.Count > 0;
+        return NarrowBy(from, chart.Select(points));
+    }
+
+    /// <summary>
+    /// Goes into <paramref name="opened"/> in chart view <paramref name="id"/> (ADR-0937): the names of the positions the user opened, outermost first, or none for
+    /// the chart's top. The chart is read again of what is there, over its whole range and with nothing selected, both of which were of the
+    /// positions left; and each link from it narrows by the rows under what was opened.
+    /// </summary>
+    /// <returns>Whether they were other names than the chart stood at.</returns>
+    /// <exception cref="ArgumentException">View <paramref name="id"/> is not a chart, or <paramref name="opened"/> is longer than its <c>axis.drill</c>.</exception>
+    public bool OpenChart(string id, IReadOnlyList<string> opened)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+        ArgumentNullException.ThrowIfNull(opened);
+        if (this[id] is not BoundChartView chart)
+            throw new ArgumentException($"View '{id}' is not a chart.", nameof(id));
+        if (!chart.Open(opened))
+            return false;
+        DrawChart(chart);
+        return true;
+    }
+
+    // Narrows each view the links from a chart reach by the rows under what is selected in it, once each; whether any was.
+    private bool NarrowBy(string from, IReadOnlyList<ChartPointRows> under)
+    {
+        var links = LinksFrom(from, BoardLinkBy.Selection);
+        return NarrowBy(links, [.. links.Select(link => ConditionUnder(link, under))]);
     }
 
     /// <summary>Whether output <paramref name="name"/> can be confirmed: its grid selects something; for one of what the user
@@ -668,25 +685,7 @@ public sealed class BoundBoard
                     _ = AskAsync(chart, default);
                 break;
             case BoundChartView chart:
-                LetGo(chart, id);
-                if (conditions.Length == 0)
-                {
-                    chart.Reading = chart.Whole;
-                    chart.Refusal = null;
-                    break;
-                }
-                var path = $"views[{Board.Views.ToList().FindIndex(v => v.Id == id)}].chart";
-                try
-                {
-                    // Each series looks as it does in the whole: a colour that changed hands would name another desk (ADR-0936).
-                    chart.Reading = ReadChart((BoardChartView)chart.View, _read, Board.Inputs.ToDictionary(i => i.Name, StringComparer.Ordinal), path,
-                        name => Narrowing.Positions(_read[name], conditions)).WithLooksOf(chart.Whole);
-                    chart.Refusal = null;
-                }
-                catch (BoardRefusedException refused)
-                {
-                    chart.Refusal = $"{refused.Path}: {refused.Message}";
-                }
+                DrawChart(chart);
                 break;
             case BoundFigureView { Served: true } figure:
                 // Asked again, handed the conditions; shown as asked until the answer comes (ADR-0760).
@@ -701,6 +700,35 @@ public sealed class BoundBoard
                 sheet.NarrowTo(conditions);
                 break;
         }
+    }
+
+    // Reads a chart again: what is under the names gone into (ADR-0937), of the rows its links let through. Its points are others, so what was
+    // selected of them is dropped, and what the chart narrows is now what is under those names (ADR-0936).
+    private void DrawChart(BoundChartView chart)
+    {
+        var id = chart.View.Id;
+        var conditions = NarrowingOf(id);
+        if (conditions.Count == 0 && chart.Opened.Count == 0)
+        {
+            chart.Reading = chart.Whole;
+            chart.Refusal = null;
+        }
+        else
+        {
+            var path = $"views[{Board.Views.ToList().FindIndex(v => v.Id == id)}].chart";
+            try
+            {
+                // Each series looks as it does in the whole: a colour that changed hands would name another desk (ADR-0936).
+                chart.Reading = ReadChart((BoardChartView)chart.View, _read, Board.Inputs.ToDictionary(i => i.Name, StringComparer.Ordinal), path,
+                    conditions.Count == 0 ? null : name => Narrowing.Positions(_read[name], conditions), chart.Opened).WithLooksOf(chart.Whole);
+                chart.Refusal = null;
+            }
+            catch (BoardRefusedException refused)
+            {
+                chart.Refusal = $"{refused.Path}: {refused.Message}";
+            }
+        }
+        NarrowBy(id, chart.Select([]));
     }
 
     private IReadOnlyList<LinkCondition> NarrowingOf(string id) => [.. _conditions.Where(c => c.Key.To.Contains(id)).Select(c => c.Value)];
@@ -1083,7 +1111,7 @@ public sealed class BoundBoard
                     $"Input '{unthinned}' is held on a server, and its source thins no chart's points (BoardSource.Thin)."),
                 // Read through Chart Sources, the server's thinning where the data lives, once bound (ADR-0344).
                 BoardChartView chart when chart.Data.Any(held.ContainsKey) => new BoundChartView(chart, null!) { Thinned = true },
-                BoardChartView chart => new BoundChartView(chart, ReadChart(chart, bound, inputs, $"{path}.chart", null)),
+                BoardChartView chart => new BoundChartView(chart, ReadChart(chart, bound, inputs, $"{path}.chart", null, [])),
                 BoardPivotChartView chart => new BoundPivotChartView(chart),
                 BoardFigureView figure => FigureOf(figure, $"{path}.figure", held, culture),
                 // A Linked Table is pushed whole (ADR-0049): there is no page of one a Formula could sum.
@@ -1135,6 +1163,9 @@ public sealed class BoundBoard
         // What each pivot's filters narrow, from the start (ADR-0884); over a server, asked for and still to come.
         foreach (var pivot in views.OfType<BoundPivotView>())
             made.Refilter(pivot.View.Id);
+        // What the user had gone into is read, and narrows by its links, once the Board that holds them is made (ADR-0937).
+        foreach (var chart in views.OfType<BoundChartView>().Where(c => c.Opened.Count > 0))
+            made.DrawChart(chart);
         return made;
     }
 
@@ -1218,7 +1249,7 @@ public sealed class BoundBoard
     }
 
     private static ChartSpecReading ReadChart(BoardChartView chart, IReadOnlyDictionary<string, Snapshot> bound, Dictionary<string, BoardInput> inputs, string path,
-        Func<string, List<int>>? narrowed)
+        Func<string, List<int>>? narrowed, IReadOnlyList<string> opened)
     {
         try
         {
@@ -1226,7 +1257,7 @@ public sealed class BoundBoard
             // not there for it, as it is not for a grid or a pivot (ADR-0341).
             return ChartSpec.Read(chart.Spec, name => bound.TryGetValue(name, out var snapshot) && inputs.TryGetValue(name, out var input)
                 ? new DeclaredChartData(new SnapshotChartData(snapshot), input, narrowed?.Invoke(name))
-                : null);
+                : null, opened);
         }
         catch (ChartSpecRefusedException e)
         {
@@ -1501,12 +1532,16 @@ public sealed class BoundChartView : BoundView
     /// <summary>The points the user selected, where a link starts at the chart (ADR-0936): a new list each time they change.</summary>
     public IReadOnlyList<SelectedPoint> Selected { get; private set; } = [];
 
+    /// <summary>The names of the positions the user went into, outermost first (ADR-0937): a new list each time they change, and none at the chart's top.</summary>
+    public IReadOnlyList<string> Opened { get; private set; } = [];
+
     // The rows each was read from, as they were when it was selected.
     private Dictionary<SelectedPoint, ChartPointRows> _under = [];
 
     // The rows each of the points was read from. One the user had selected before the chart was asked again, and whose answer now
     // leaves it out (ADR-0344), keeps the row it was selected on: what narrows is what was chosen, not what the last answer kept.
-    internal IReadOnlyList<ChartPointRows> RowsUnder(IReadOnlyList<SelectedPoint> points) => [.. points.Select(point =>
+    // With none selected they are the rows under what the user went into (ADR-0937), where the chart is drawn.
+    internal IReadOnlyList<ChartPointRows> RowsUnder(IReadOnlyList<SelectedPoint> points) => points.Count == 0 ? (Opened.Count == 0 || Refusal is not null ? [] : Reading.RowsOpened) : [.. points.Select(point =>
     {
         var read = Reading.RowsAt(point.SeriesId, point.Position, point.Row);
         return read.Rows.Count == 0 && _under.TryGetValue(point, out var held) ? held : read;
@@ -1521,8 +1556,21 @@ public sealed class BoundChartView : BoundView
         return under;
     }
 
+    // Takes the names as what the user went into, over the whole range; false where they are what they stood at.
+    internal bool Open(IReadOnlyList<string> opened)
+    {
+        if (opened.SequenceEqual(Opened))
+            return false;
+        var columns = Thinned ? 0 : Whole.OpensInto.Count;
+        if (opened.Count > columns)
+            throw new ArgumentException($"Chart '{View.Id}' opens into {columns} {(columns == 1 ? "column" : "columns")}, and {string.Join(" › ", opened)} is {opened.Count} deep.", nameof(opened));
+        Opened = Array.AsReadOnly([.. opened]);
+        Range = null;
+        return true;
+    }
+
     /// <summary>What the user changed, or null where nothing is.</summary>
-    public BoardChartChange? Change => HiddenSeries.Count == 0 && Range is null && Scale is null ? null : new BoardChartChange(HiddenSeries, Range, Scale);
+    public BoardChartChange? Change => new BoardChartChange(HiddenSeries, Range, Scale, Opened) is { IsNone: false } change ? change : null;
 
     /// <summary>A series hidden or shown from the legend (ADR-0271).</summary>
     public void ChangeVisibility(SeriesVisibility change)
@@ -1570,6 +1618,7 @@ public sealed class BoundChartView : BoundView
         HiddenSeries = new SortedSet<string>(change.HiddenSeries, StringComparer.Ordinal);
         Range = change.Range;
         Scale = change.Scale;
+        Opened = change.Opened;
     }
 
     /// <summary>Why the chart is not drawn, naming the path, when its spec cannot draw the rows its links

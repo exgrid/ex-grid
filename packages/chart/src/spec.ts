@@ -9,7 +9,7 @@ import {
     type JsonObject, type JsonValue, type SnapshotDecimal,
 } from '@ex-grid/data';
 import { linePatterns, markerShapes } from './appearance';
-import { exactSum } from './bars';
+import { ExactTotal, exactSum } from './bars';
 import { binsOf, mostBins, type BinRule, type Bins } from './bins';
 import type { ChartData } from './chart-data';
 import type { ChartSource, ChartSourceAnswer } from './chart-source';
@@ -58,6 +58,12 @@ export type ChartSpecReadingOptions =
         readonly remarks?: readonly string[];
         /** What answers {@link ChartSpecReading.rowsAt} (ADR-0936): the reader's own, over the tables it read. */
         readonly rowsAt?: (point: SelectedPoint) => ChartPointRows;
+        /** What was opened to come to it, as it was handed in (ADR-0937); none by default. */
+        readonly opened?: readonly string[];
+        /** The columns its positions still open into, in order; none by default. */
+        readonly opensInto?: readonly string[];
+        /** Every row under what was opened (ADR-0937); none by default. */
+        readonly rowsOpened?: readonly ChartPointRows[];
     }
     | {
         /** The surface's title, or empty when the spec gives none. */
@@ -73,6 +79,9 @@ export class ChartSpecReading {
     readonly #surface: SurfaceDefinition | undefined;
     readonly #remarks: readonly string[];
     readonly #rowsAt: ((point: SelectedPoint) => ChartPointRows) | undefined;
+    readonly #opened: readonly string[];
+    readonly #opensInto: readonly string[];
+    readonly #rowsOpened: readonly ChartPointRows[];
 
     /** A spec of series, or of a 3D surface, read. */
     constructor(options: ChartSpecReadingOptions) {
@@ -82,11 +91,17 @@ export class ChartSpecReading {
             this.#surface = options.surface;
             this.#remarks = Object.freeze([]);
             this.#rowsAt = undefined;
+            this.#opened = Object.freeze([]);
+            this.#opensInto = Object.freeze([]);
+            this.#rowsOpened = Object.freeze([]);
         } else {
             this.#definition = options.definition;
             this.#surface = undefined;
             this.#remarks = Object.freeze(options.remarks === undefined ? [] : [...options.remarks]);
             this.#rowsAt = options.rowsAt;
+            this.#opened = Object.freeze(options.opened === undefined ? [] : [...options.opened]);
+            this.#opensInto = Object.freeze(options.opensInto === undefined ? [] : [...options.opensInto]);
+            this.#rowsOpened = Object.freeze(options.rowsOpened === undefined ? [] : [...options.rowsOpened]);
         }
     }
 
@@ -121,8 +136,29 @@ export class ChartSpecReading {
     }
 
     /**
+     * The names of the positions opened to come to this chart, outermost first (ADR-0937), as {@link readChartSpec} was handed them: what the chart takes as
+     * its `opened`.
+     */
+    get opened(): readonly string[] {
+        return this.#opened;
+    }
+
+    /** The columns its positions still open into, in order (ADR-0937): those of the axis' `drill` below the one it stands by; none where they open no further. */
+    get opensInto(): readonly string[] {
+        return this.#opensInto;
+    }
+
+    /**
+     * Every row under {@link ChartSpecReading.opened} (ADR-0937), by the table it is in, those of the bars the axis' `order` leaves out among them: what a page
+     * beside the chart is narrowed to. None where nothing was opened.
+     */
+    get rowsOpened(): readonly ChartPointRows[] {
+        return this.#rowsOpened;
+    }
+
+    /**
      * The rows `point`, one the user selected in this chart, was read from (ADR-0936), and the table they are in: the row at
-     * its position, those its bin counts or its box is worked out from, or every row of the walk its last bar adds up.
+     * its position, those its bin counts, its box is worked out from or its axis' `drill` adds up, or every row of the walk its last bar adds up.
      * None for a 0 the spec reads where there is no row, and where the chart has no such point. A series the chart does
      * not have is refused with a `RangeError`; a spec of a 3D surface, and a reading made with no tables, with an `Error`.
      */
@@ -150,6 +186,9 @@ export class ChartSpecReading {
                 firstKeys: whole.definition.series.map(s => s.effectiveKeys),
             }),
             remarks: this.#remarks,
+            opened: this.#opened,
+            opensInto: this.#opensInto,
+            rowsOpened: this.#rowsOpened,
             ...(this.#rowsAt === undefined ? {} : { rowsAt: this.#rowsAt }),
         });
     }
@@ -175,7 +214,7 @@ const surfaceKeys = [
     'xFormat', 'yFormat', 'zFormat',
 ];
 const triangleKeys = ['data', 'a', 'b', 'c'];
-const axisKeys = ['values', 'title', 'scale', 'packed', 'down', 'format', 'groups', 'bins', 'order'];
+const axisKeys = ['values', 'title', 'scale', 'packed', 'down', 'format', 'groups', 'bins', 'order', 'drill'];
 const binKeys = ['width', 'count'];
 const orderKeys = ['by', 'first', 'most'];
 const seriesKeys = [
@@ -224,13 +263,22 @@ const referenceAxisChoices: ReadonlyMap<string, ReferenceAxis> = new Map([['left
 const toneChoices: ReadonlyMap<string, ReferenceTone> = new Map([['negative', 'negative'], ['positive', 'positive']]);
 const intervalStyleChoices: ReadonlyMap<string, IntervalStyle> = new Map([['whiskers', 'whiskers'], ['band', 'band']]);
 
+/** How a Chart Spec is read, beside its tables. */
+export interface ReadChartSpecOptions {
+    /**
+     * What the user has opened, outermost first (ADR-0937), as the chart's `onOpenedChanged` hands it: names of positions, one for each column of the axis'
+     * `drill` gone into; none by default. More of them than the spec has columns for is refused with a `RangeError`. One no row is under is a chart of nothing.
+     */
+    readonly opened?: readonly string[];
+}
+
 /**
  * Reads `text`, a Chart Spec, into a Chart Definition or a 3D surface, taking each Data Handle's table from
  * `tables`, which answers `undefined` for a handle it does not know: the counterpart of C#'s
  * `ChartSpec.Read`. A spec that cannot be drawn throws a {@link ChartSpecRefusedError}, whose message says
  * where and why.
  */
-export function readChartSpec(text: string, tables: (handle: string) => ChartData | undefined): ChartSpecReading {
+export function readChartSpec(text: string, tables: (handle: string) => ChartData | undefined, options: ReadChartSpecOptions = {}): ChartSpecReading {
     let root: JsonValue;
     try {
         root = readJsonText(text);
@@ -240,7 +288,8 @@ export function readChartSpec(text: string, tables: (handle: string) => ChartDat
         }
         throw error;
     }
-    return new Reader(tables).read(root);
+    const { opened = [] } = options;
+    return new Reader(tables, undefined, opened).read(root);
 }
 
 /** A Chart Spec read through Chart Sources (ADR-0344): its reading, and the version each Data Handle was read at. */
@@ -451,6 +500,14 @@ interface SeriesOrigin {
     readonly stack: string | undefined;
     // Which end of a Span each row is, or `null` for a row that is neither and so none of the series' (ADR-0908).
     readonly endOf: readonly ('from' | 'to' | null)[] | undefined;
+    // Where its bars add rows up (ADR-0937), the table those are in, and which of them each row of `table` is.
+    readonly summed: { readonly table: ChartData; readonly rows: readonly (readonly number[])[] } | undefined;
+}
+
+// The columns a labels axis' positions open into, in order, and the names opened so far (ADR-0937).
+interface Drill {
+    readonly columns: readonly string[];
+    readonly opened: readonly string[];
 }
 
 // The rows of a series that one of its points was read from: all of them, and those at each position and of each Row Key.
@@ -497,14 +554,19 @@ class Reader {
     // A label axis' categories, in the order the data first shows them (ADR-0251), and the columns of the groups they stand in (ADR-0755).
     #labels = new LabelPositions();
     #groupColumns: readonly string[] = [];
+    #drill: Drill | undefined;
+    // Every row under what was opened, once for each table and column across that a series reads.
+    readonly #rowsOpened = new Map<string, ChartPointRows>();
+    readonly #opened: readonly string[];
     // Whether the groups' rows were gathered, so that the axis runs in another order than they do.
     #gathered = false;
     // What the reading's remarks say, each once (ADR-0812).
     readonly #remarks = new Set<string>();
 
-    constructor(tables: (handle: string) => ChartData | undefined, answers?: readonly ChartSourceAnswer[]) {
+    constructor(tables: (handle: string) => ChartData | undefined, answers?: readonly ChartSourceAnswer[], opened: readonly string[] = []) {
         this.#tables = tables;
         this.#answers = answers;
+        this.#opened = opened;
     }
 
     read(root: JsonValue): ChartSpecReading {
@@ -529,6 +591,9 @@ class Reader {
             }
             // The notes are read before the surface, as C# reads its arguments.
             const notes = notesOf(root);
+            if (this.#opened.length > 0) {
+                throw notOpened(this.#opened, 0);
+            }
             return new ChartSpecReading({ title: title === undefined ? '' : title, surface: this.#surface(surfaceElement, 'surface', notes) });
         }
         const axisElement = objectMember(root, 'axis', '');
@@ -550,6 +615,7 @@ class Reader {
         this.#groupColumns = groupColumnsOf(axisElement, values);
         const rule = binsOfAxis(axisElement, values, scale, seriesArray);
         const order = orderOfAxis(axisElement, values, seriesArray);
+        this.#drill = drillOf(root, axisElement, values, seriesArray, this.#opened);
         this.#gather(seriesArray);
         const read = this.#ordered(this.#targeted(this.#filled(seriesArray.map((s, i) => this.#series(s, `series[${String(i)}]`, values, round, rule)))), order);
         const { bins, placed: counted } = this.#counted(this.#summed(placedSeries(read)), rule);
@@ -561,15 +627,18 @@ class Reader {
         const packed = optionalBool(axisElement, 'packed', 'axis');
         const down = optionalBool(axisElement, 'down', 'axis');
         const formatCode = optionalString(axisElement, 'format', 'axis');
+        const opensInto = this.#drill === undefined ? [] : this.#drill.columns.slice(this.#opened.length);
         const axis: ChartAxisOptions = {
             values,
-            title: axisTitle === undefined ? '' : axisTitle,
+            // Below the first level the axis is of the column gone into, and its own title names another (ADR-0937).
+            title: this.#drill !== undefined && this.#opened.length > 0 ? elementAt(this.#drill.columns, this.#opened.length - 1) : axisTitle === undefined ? '' : axisTitle,
             ...(scale === undefined ? {} : { scale }),
             labels: this.#labels.labels,
             ...(this.#groupColumns.length === 0 ? {} : { groups: this.#labels.groups }),
             packed: packed === undefined ? false : packed,
             down: down === undefined ? false : down,
             ...(bins === undefined ? {} : { binWidth: bins.width }),
+            ...(opensInto.length === 0 ? {} : { opens: this.#labels.labels.map((_, i) => i) }),
             ...(formatCode === undefined ? {} : { formatCode }),
         };
         // A format code is refused at its own path (ADR-0810).
@@ -612,6 +681,9 @@ class Reader {
             definition: defined('', () => new ChartDefinition({ axis, series, notes: [...notes, ...remarks], referenceLines, eventMarks, ...totals, ...shaped })),
             remarks,
             rowsAt: this.#rowsUnder(placed, bins, values),
+            opened: this.#opened,
+            opensInto,
+            rowsOpened: [...this.#rowsOpened.values()],
         });
     }
 
@@ -1270,7 +1342,7 @@ class Reader {
             if (of === undefined) {
                 throw new RangeError(`This chart has no series '${seriesId}'.`);
             }
-            const { handle, origin: { table, key } } = of.own;
+            const { handle, origin: { table, key, summed } } = of.own;
             let stood = sought.get(seriesId);
             if (stood === undefined) {
                 stood = { all: [], at: new Map(), keyed: new Map() };
@@ -1289,7 +1361,9 @@ class Reader {
             // The bar a walk adds after its last row is all of them added up (ADR-0751), and a point that has a Row Key is known by it (ADR-0935).
             const rows = of.sum !== undefined && this.#labels.find([of.sum]) === position ? stood.all
                 : rowKey === undefined || key === undefined ? stood.at.get(position) : stood.keyed.get(rowKey);
-            return Object.freeze({ data: handle, table, rows: Object.freeze(rows === undefined ? [] : [...rows]) });
+            const read = rows === undefined ? [] : rows;
+            return Object.freeze(summed === undefined ? { data: handle, table, rows: Object.freeze([...read]) }
+                : { data: handle, table: summed.table, rows: Object.freeze(read.flatMap(r => elementAt(summed.rows, r)).toSorted((a, b) => a - b)) });
         };
     }
 
@@ -1313,6 +1387,82 @@ class Reader {
             : this.#position(at, values, '', handle, row);
     }
 
+    // The rows of a series under what was opened, added up at each name of the column the axis stands by, and of its split (ADR-0937): a table of one row a bar, and
+    // which of the series' rows each is. A bar one of whose rows has no value has none, as a Stack a part of which is missing has no total.
+    #addedUp(s: JsonObject, path: string, name: string, handle: string, table: ChartData, x: string, { columns, opened }: Drill):
+        { readonly table: ChartData; readonly x: string; readonly summed: NonNullable<SeriesOrigin['summed']> } {
+        const y = requiredColumn(s, 'y', path, handle, table);
+        for (const [i, column] of columns.entries()) {
+            const at = `axis.drill[${String(i)}]`;
+            if (column === x || column === y) {
+                throw refuse(at, `${at} "${column}" is ${path}.${column === x ? 'x' : 'y'} itself: drill names the columns under x, the first one a click on a bar opens into first.`);
+            }
+            if (!table.columns.includes(column)) {
+                throw refuse(at, `${at}: "${handle}", which ${path} reads, has no column "${column}"; its columns are ${table.columns.join(', ')}. The rows of every series say what they are under.`);
+            }
+        }
+        const split = optionalColumn(s, 'split', path, handle, table);
+        const levels = [x, ...columns];
+        const level = elementAt(levels, opened.length);
+        const nameAt = (i: number, row: number): string => orBlank(rowName(cell(table, elementAt(levels, i), row, handle), i === 0 ? `${path}.x` : `axis.drill[${String(i - 1)}]`, handle, row,
+            'the names of what opens'));
+        const bars = new Map<string, { readonly name: string; readonly part: unknown; readonly rows: number[]; readonly total: ExactTotal; missing: boolean }>();
+        for (let r = 0; r < table.rowCount; r++) {
+            if (!opened.every((of, i) => nameAt(i, r) === of)) {
+                continue;
+            }
+            const bar = nameAt(opened.length, r);
+            const part = split === undefined ? null : cell(table, split, r, handle);
+            const key = JSON.stringify([bar, split === undefined ? '' : splitText(part, `${path}.split`, handle, r)]);
+            let own = bars.get(key);
+            if (own === undefined) {
+                own = { name: bar, part, rows: [], total: new ExactTotal(), missing: false };
+                bars.set(key, own);
+            }
+            own.rows.push(r);
+            const value = valueOf(cell(table, y, r, handle), `${path}.y`, handle, r);
+            if (value === null) {
+                own.missing = true;
+            } else {
+                own.total.add(value);
+            }
+        }
+        const all = [...bars.values()];
+        if (opened.length > 0) {
+            this.#rowsOpened.set(JSON.stringify([handle, x]), Object.freeze({ data: handle, table, rows: Object.freeze(all.flatMap(b => b.rows).toSorted((a, b) => a - b)) }));
+        }
+        const rows = all.reduce((n, b) => n + b.rows.length, 0);
+        const incomplete = all.filter(b => b.missing).length;
+        if (rows > all.length) {
+            this.#remarks.add(`${name}: ${grouped(rows)} rows are added up into ${grouped(all.length)} ${all.length === 1 ? 'bar' : 'bars'}.`);
+        }
+        if (incomplete > 0) {
+            this.#remarks.add(`${name}: ${grouped(incomplete)} of ${grouped(all.length)} bars ${incomplete === 1 ? 'has' : 'have'} no value, a row under ${incomplete === 1 ? 'it' : 'each'} having none in "${y}".`);
+        }
+        const sums = all.map(b => (b.missing ? null : b.total.value));
+        return {
+            x: level,
+            table: Object.freeze({
+                columns: table.columns,
+                rowCount: all.length,
+                value(column: string, row: number): unknown {
+                    const bar = elementAt(all, row);
+                    if (column === level) {
+                        return bar.name;
+                    }
+                    if (column === y) {
+                        return elementAt(sums, row);
+                    }
+                    if (column !== split) {
+                        throw new Error(`Internal: a bar that adds rows up was asked for "${column}", which it does not hold.`);
+                    }
+                    return bar.part;
+                },
+            }),
+            summed: { table, rows: all.map(b => b.rows) },
+        };
+    }
+
     #series(s: JsonValue, path: string, values: AxisValues, round: RoundShape | undefined, rule: BinRule | undefined): SeriesRead {
         if (!isJsonObject(s)) {
             throw refuse(path, `${path} is a JSON object.`);
@@ -1328,9 +1478,11 @@ class Reader {
         }
         const handle = requiredString(s, 'data', path, 'the Data Handle of the table its values are read from');
         const answer = this.#answers?.[this.#answered++];
-        const table = answer === undefined ? this.#table(handle, `${path}.data`) : answer.points;
+        const held = answer === undefined ? this.#table(handle, `${path}.data`) : answer.points;
         // A round chart may leave x out: its rows are the slices of one circle, named by their stack (ADR-0902).
-        const x = round === undefined ? requiredColumn(s, 'x', path, handle, table) : optionalColumn(s, 'x', path, handle, table);
+        const across = round === undefined ? requiredColumn(s, 'x', path, handle, held) : optionalColumn(s, 'x', path, handle, held);
+        const drilled = this.#drill === undefined || across === undefined ? undefined : this.#addedUp(s, path, name, handle, held, across, this.#drill);
+        const [table, x] = drilled === undefined ? [held, across] : [drilled.table, drilled.x];
         if (x !== undefined) {
             this.#checkGroups(table, x, path, handle);
         }
@@ -1605,7 +1757,7 @@ class Reader {
             ...(pointLabels === undefined ? {} : { pointLabels }),
         };
         return { ...this.#along(series, split, positions), line, marker, colourAs, sum, positions, expected, counted, spread, cumulative, noRow, against: targeted?.against, handle,
-            origin: { table, x, split: splitColumn, key, stack, endOf } };
+            origin: { table, x, split: splitColumn, key, stack, endOf, summed: drilled?.summed } };
     }
 
     // What each bar is read against (ADR-0909): a column of the series' own rows, one a row; or another table's or the spec's values, whose places are found later.
@@ -2262,6 +2414,78 @@ function groupColumnsOf(axis: JsonObject, values: AxisValues): readonly string[]
         columns.push(column);
     }
     return columns;
+}
+
+// What is said of single rows, or of the first level's positions, and not beside bars that add rows up and open (ADR-0937).
+const drillRefuses: readonly (readonly [key: string, why: string])[] = [
+    ['label', 'names one row, and a bar stands for every row under it'],
+    ['key', 'names one row, and a bar stands for every row under it'],
+    ['colour', 'is one value a row, and a bar stands for every row under it'],
+    ['size', 'is one value a row, and a bar stands for every row under it'],
+    ['forecast', 'marks single rows, and a bar stands for every row under it: name the column in split, and each of its values is a series'],
+    ['target', 'is what one position is read against, and a click opens others'],
+];
+const drillRefusesOfChart: readonly (readonly [key: string, why: string])[] = [
+    ['referenceLines', 'a line is read against the bars it was said for, and a click opens others'],
+    ['eventMarks', 'a mark stands at a position of its own, and a click opens others'],
+    ['round', 'a slice is a series, and only a position opens'],
+    ['heatMap', 'a cell stands in a row and a column, and nothing says which of them a click goes into'],
+];
+
+const notOpened = (opened: readonly string[], columns: number): RangeError =>
+    new RangeError(`"${opened.join('" and "')}" ${opened.length === 1 ? 'was' : 'were'} opened, and this Chart Spec's axis.drill has ${columns === 0 ? 'no columns' : columns === 1 ? 'one column' : `${String(columns)} columns`}.`);
+
+// The columns the axis' positions open into, and what has been opened (ADR-0937).
+function drillOf(root: JsonObject, axis: JsonObject, values: AxisValues, series: readonly JsonValue[], opened: readonly string[]): Drill | undefined {
+    const list = jsonMember(axis, 'drill');
+    const at = 'axis.drill';
+    if (list === undefined) {
+        if (opened.length > 0) {
+            throw notOpened(opened, 0);
+        }
+        return undefined;
+    }
+    if (values !== 'labels') {
+        throw refuse(at, `${at}: the axis places ${values}, and only a labels axis' names open into others: a period is gone into by narrowing the range.`);
+    }
+    if (!isJsonArray(list) || list.length === 0) {
+        throw refuse(at, `${at} is a list of columns, in the order they are gone into, such as ["desk", "trader"] under an x of regions.`);
+    }
+    const columns: string[] = [];
+    for (const [i, column] of list.entries()) {
+        const own = `${at}[${String(i)}]`;
+        if (typeof column !== 'string') {
+            throw refuse(own, `${own} is a column's name.`);
+        }
+        if (columns.includes(column)) {
+            throw refuse(own, `${own} "${column}" is named twice: a name is gone into once.`);
+        }
+        columns.push(column);
+    }
+    if (jsonMember(axis, 'groups') !== undefined) {
+        throw refuse('axis.groups', 'axis.groups is not said beside drill: a group is what its names would be opened from.');
+    }
+    for (const [key, why] of drillRefusesOfChart) {
+        if (jsonMember(root, key) !== undefined) {
+            throw refuse(key, `${key} is not said beside axis.drill: ${why}.`);
+        }
+    }
+    for (const [i, s] of series.entries()) {
+        const path = `series[${String(i)}]`;
+        const kind = isJsonObject(s) ? jsonMember(s, 'kind') : undefined;
+        if (typeof kind === 'string' && kinds.has(kind) && kind !== 'amount') {
+            throw refuse(`${path}.kind`, `${path}.kind "${kind}" does not add up, and beside axis.drill a bar is the sum of what is under it: only an amount is.`);
+        }
+        for (const [key, why] of drillRefuses) {
+            if (isJsonObject(s) && jsonMember(s, key) !== undefined) {
+                throw refuse(`${path}.${key}`, `${path}.${key} is not said beside axis.drill: it ${why}.`);
+            }
+        }
+    }
+    if (opened.length > columns.length) {
+        throw notOpened(opened, columns.length);
+    }
+    return { columns, opened };
 }
 
 // The names of the groups a row stands in, outermost first. A row that names none of the innermost ones stands in fewer; one that

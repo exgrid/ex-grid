@@ -60,6 +60,13 @@ public sealed record ChartAxis
     public double? BinWidth { get; init; }
 
     /// <summary>
+    /// The positions that open into what is under them (ADR-0937), each a label's place in <see cref="Labels"/>; none by default. A click on a point there hands
+    /// the page the position's name in <c>OnOpenedChanged</c>, and the page draws what is in it. Refused beside a heat map and circles, whose points name no
+    /// one position.
+    /// </summary>
+    public IReadOnlyList<int> Opens { get; init; } = [];
+
+    /// <summary>
     /// Writes a position, as the column the positions came from writes it (ADR-0250). Null writes a
     /// date as <c>yyyy-MM-dd</c>, a label as itself, a named position by its name and a number
     /// invariantly.
@@ -208,6 +215,17 @@ public sealed record ChartAxis
             throw new ChartRefusedException($"The axis places {(Values == AxisValues.Dates ? "dates" : "numbers")}, which stand in no groups: only a labels axis takes them.");
         if (Groups.Count != Labels.Count)
             throw new ChartRefusedException($"The axis has {Labels.Count} label{(Labels.Count == 1 ? "" : "s")} and groups for {Groups.Count}: each label needs the names of its own groups, an empty list where it stands in none.");
+    }
+
+    // Refuses positions said to open that a click could not name (ADR-0937).
+    internal void CheckOpens()
+    {
+        if (Opens.Count == 0) return;
+        if (Values != AxisValues.Labels)
+            throw new ChartRefusedException($"The axis places {(Values == AxisValues.Dates ? "dates" : "numbers")}, and only a label opens into what is under it: a period is gone into by narrowing the range.");
+        foreach (var at in Opens)
+            if (at < 0 || at >= Labels.Count)
+                throw new ChartRefusedException($"The axis has {Labels.Count} label{(Labels.Count == 1 ? "" : "s")} and says position {at} opens: each is a label's place among them, from 0.");
     }
 
     /// <summary>The scale, defaults applied.</summary>

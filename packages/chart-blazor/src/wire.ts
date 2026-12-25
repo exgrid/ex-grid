@@ -45,6 +45,8 @@ export interface WireAxis {
     readonly packed: boolean;
     /** Whether the positions run down the chart's left side (ADR-0753). */
     readonly down: boolean;
+    /** The positions that open into what is under them (ADR-0937); empty for none. */
+    readonly opens: readonly number[];
     /** How wide the bins are that it is divided into; null for none (ADR-0903). */
     readonly binWidth: number | null;
     /** The Excel format code its positions are written by, which the Script Core reads as C# does (ADR-0420). */
@@ -466,6 +468,7 @@ export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScri
             daysPerYear: wire.axis.daysPerYear,
             packed: wire.axis.packed,
             down: wire.axis.down,
+            opens: wire.axis.opens,
             ...(wire.axis.binWidth === null ? {} : { binWidth: wire.axis.binWidth }),
             ...(wire.axis.formatCode === null ? {} : { formatCode: wire.axis.formatCode }),
             ...(wire.axis.formatScript === null ? {} : { format: writerBy(calls, wire.axis.formatScript, 'the position') }),

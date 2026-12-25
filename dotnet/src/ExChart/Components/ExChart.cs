@@ -113,6 +113,18 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
     /// </summary>
     [Parameter] public EventCallback<ChartSelection> OnSelectionChanged { get; set; }
 
+    /// <summary>The names of the positions gone into, outermost first, taken back from <see cref="OnOpenedChanged"/> (ADR-0937); null or empty for none.
+    /// <see cref="Definition"/> beside it is of what is there.</summary>
+    [Parameter] public IReadOnlyList<string>? Opened { get; set; }
+
+    /// <summary>
+    /// Raised when the user goes into a position the definition says opens (<see cref="ChartAxis.Opens"/>), or back: the whole new list of names (ADR-0937).
+    /// A chart opens only where this is heard: a click, a second tap and Enter go in, Backspace and a name of the Trail back. Answer it with the definition of
+    /// what is there and the list itself, in one render. The range and the selection, which name positions of the axis that is left, are returned and let go of
+    /// first, each raised as it always is.
+    /// </summary>
+    [Parameter] public EventCallback<IReadOnlyList<string>> OnOpenedChanged { get; set; }
+
     /// <summary>The name a saved file takes, without its extension; the title's when null, else "chart" (ADR-0282).</summary>
     [Parameter] public string? FileName { get; set; }
 
@@ -451,6 +463,10 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
         else
             json.WriteNull("selected");
         json.WriteNumber("selectionHeard", _selectionHeard);
+        json.WriteStartArray("opened");
+        foreach (var name in Opened ?? [])
+            json.WriteStringValue(name);
+        json.WriteEndArray();
         WriteText(json, "fileName", FileName);
         json.WriteBoolean("sanitizeFormulas", SanitizeFormulas);
         if (Chrome?.ScriptSlots is { } slots and not ChartScriptSlots.None)
@@ -476,6 +492,8 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
             json.WriteStringValue("pointClick");
         if (OnSelectionChanged.HasDelegate)
             json.WriteStringValue("selectionChanged");
+        if (OnOpenedChanged.HasDelegate)
+            json.WriteStringValue("openedChanged");
         json.WriteEndArray();
         json.WriteEndObject();
     });
@@ -557,6 +575,11 @@ public sealed class ExChart : ComponentBase, IAsyncDisposable
                     if (_mount is { } mount)
                         await mount.SendAsync(State());
                 };
+            }
+            case "openedChanged":
+            {
+                IReadOnlyList<string> opened = payload.EnumerateArray().Select(Text).ToEquatableList();
+                return () => OnOpenedChanged.InvokeAsync(opened);
             }
             default:
                 throw new InvalidOperationException($"Internal: the Script Core raised an event of the kind '{kind}'.");

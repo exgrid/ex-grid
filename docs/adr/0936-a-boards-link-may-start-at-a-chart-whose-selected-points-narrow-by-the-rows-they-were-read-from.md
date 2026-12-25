@@ -23,6 +23,8 @@ A Board's grids and pivots narrow the views beside them by what is selected in t
 | of the line that says how much of the whole is reached | those at its own position, not those before it |
 | a 0 the spec reads where there is no row ([ADR-0905](0905-a-chart-spec-may-say-that-having-no-row-means-zero.md)) | none |
 
+*(2026-12-24: a chart whose bars open narrows by what was opened as well, [ADR-0937](0937-a-position-opens-into-what-is-under-it-and-the-trail-above-the-plot-is-the-way-back.md).)*
+
 A selection of points with no rows lets no row through, and the views it narrows are empty: that is what is there. A selection of nothing narrows nothing.
 
 **`on` may name any column every series' input declares**, not only the one along the axis: a histogram of prices narrows by the trade's id. A chart may read several tables, and a point of any of them may be selected, so each says every column compared, of one kind; a link where one does not is refused by its path. The tables of its Reference Lines,

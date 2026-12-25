@@ -260,6 +260,22 @@
         </p>
     </DocsSection>
 
+    <DocsSection Title="Bars that open">
+        <p>
+            A chart whose spec names a <code>drill</code> opens on a Board with nothing to wire: click a region's bar for its
+            desks, then a desk's for its traders, and use the names above the plot to go back
+            (<MudLink Href="exchart/tooltip#bars-that-open">bars that open</MudLink>). A link from it narrows by what was opened
+            as well as by what is selected, so the table below lists the traders of the region the chart is of. Ctrl or
+            Cmd and click a bar, or a box, narrows it further, and going back lets go of that.
+        </p>
+        <DocsExample Builtin="typeof(OpeningBoardBuiltin)" Mud="typeof(OpeningBoardMud)" Files="@(["Examples/Board/OpeningBoard.cs"])" />
+        <p>
+            What was opened is one of the user's changes: the <a href="exboard#what-the-user-changes--kept-as-a-board-diff">Board Diff</a>
+            carries it, and a Board sent again stands where they were, unless it gives the chart another axis or another <code>x</code>.
+            When another link narrows the chart it stays where it was opened, over the rows let through.
+        </p>
+    </DocsSection>
+
     <DocsSection Title="Slicers for the whole Board">
         <p>
             A link that says <code>"by": "filters"</code> narrows by what its pivot is filtered to, not by the cells
@@ -311,7 +327,7 @@
             and order, pin or hide a column, rearrange a pivot, hide a chart's series, narrow its range or switch its
             axis. Each change raises <code>OnDiff</code> with the whole <code>BoardDiff</code>: one part for each view
             that differs from what the Board writes, a grid's View State, the columns hidden from it and the groups opened
-            or closed in it, a pivot's layout, a chart's series, range and axis, a sheet's workbook. A selection, and the narrowing a link
+            or closed in it, a pivot's layout, a chart's series, range and axis and the bars gone into, a sheet's workbook. A selection, and the narrowing a link
             makes of it, is not a change to the Board and raises nothing. Sort the blotter above to see its JSON.
         </p>
         <p>

@@ -19,6 +19,7 @@ internal static class KeyboardByHand
     private const string Undo = "exgrid/editing#undo-and-redo";
     private const string Reading = "exchart/tooltip#reading-by-key-and-by-touch";
     private const string Selecting = "exchart/tooltip#selecting-points";
+    private const string Opening = "exchart/tooltip#bars-that-open";
 
     /// <summary>ExGrid's keys, which ExSheet's and ExPivot's grids answer too.</summary>
     public static IReadOnlyList<KeyRow> ExGrid { get; } =
@@ -212,6 +213,8 @@ internal static class KeyboardByHand
         new("Selecting points", "[Ctrl] + [Enter]", "Select the point the keys are on as well, or no longer; [Enter] alone selects it and no other.", Selecting, ["ADR-0935"]),
         new("Selecting points", "[Shift] + drag", "Select every point in a box; with [Ctrl] too, those as well.", Selecting, ["ADR-0935"]),
         new("Selecting points", "[Escape]", "Let every selected point go, once no tooltip stands.", Selecting, ["ADR-0935"]),
+        new("Bars that open", "[Enter] / [Space]", "Go into the position the keys are on, where it opens.", Opening, ["ADR-0937"]),
+        new("Bars that open", "[Backspace]", "Go back one level, to the bar that was gone into.", Opening, ["ADR-0937"]),
         new("The legend and the menu", "[Enter] / [Space] on a legend entry", "Hide its series, or show it again.", "exchart/panels#the-legend", ["ADR-0271"]),
         new("The legend and the menu", "[Shift] + [F10] or the menu key", "Open the chart's context menu, with the keyboard on the plots.",
             "exchart/tooltip#the-context-menu", ["ADR-0281"]),

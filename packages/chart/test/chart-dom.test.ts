@@ -2270,3 +2270,302 @@ describe('a chart whose points the user selects', () => {
         expect(() => createChart(root, { definition: one(), selected: [{ seriesId: 's' }] })).toThrow(TypeError);
     });
 });
+
+// The bars of what stands under `opened` (ADR-0937): two of three regions open, both desks of Americas, and no trader.
+function levelOf(opened: readonly string[], down = false): ChartDefinition {
+    const levels: ReadonlyMap<string, { readonly title: string; readonly bars: readonly (readonly [string, number | null])[]; readonly opens: readonly number[] }> = new Map([
+        ['', { title: 'Region', bars: [['Americas', 10], ['EMEA', null], ['Asia', 6]], opens: [0, 1] }],
+        ['Americas', { title: 'Desk', bars: [['Rates', 7], ['Credit', 3]], opens: [0, 1] }],
+        ['Americas/Rates', { title: 'Trader', bars: [['Ann', 5], ['Bob', 2]], opens: [] }],
+        ['EMEA', { title: 'Desk', bars: [['FX', 1]], opens: [] }],
+    ]);
+    const level = levels.get(opened.join('/'));
+    if (level === undefined) {
+        throw new Error(`Nothing stands under ${opened.join('/')}.`);
+    }
+    return new ChartDefinition({
+        axis: { values: 'labels', title: level.title, labels: level.bars.map(([name]) => name), opens: level.opens, down },
+        series: [{ id: 'pnl', name: 'P&L', kind: 'amount', points: level.bars.map(([, y], x) => ({ x, y })) }],
+    });
+}
+
+interface Opening {
+    readonly root: HTMLElement;
+    readonly raised: string[];
+    readonly hand: (change: Partial<ChartOptions>) => void;
+    readonly answer: () => void;
+}
+
+// A chart over them whose page answers at once, or when `answer` is called; `raised` is what it told, in order.
+function opening(options: Partial<ChartOptions> = {}, atOnce = true): Opening {
+    const raised: string[] = [];
+    let asked: readonly string[] = [];
+    let held: ChartOptions = {
+        title: 'P&L by region', ...options,
+        definition: levelOf([]),
+        onOpenedChanged: opened => {
+            raised.push(`opened ${opened.join('/')}`);
+            asked = opened;
+            if (atOnce) {
+                answer();
+            }
+        },
+        onRangeChanged: range => { raised.push(`range ${JSON.stringify(range)}`); },
+        onPointClick: ({ position }) => { raised.push(`click ${String(position)}`); },
+    };
+    const { root, chart } = mount(held);
+    const hand = (change: Partial<ChartOptions>): void => {
+        held = { ...held, ...change };
+        chart.update(held);
+    };
+    function answer(): void {
+        hand({ opened: asked, definition: levelOf(asked) });
+    }
+    return { root, raised, hand, answer };
+}
+
+const trailOf = (root: HTMLElement): string => [...root.querySelectorAll('.ex-chart-trail li')].map(li => (li.querySelector('button') === null ? li.textContent : `[${li.textContent}]`)).join(' ');
+const hintOf = (root: HTMLElement): string | null => {
+    const hint = root.querySelector('.ex-chart-tooltip-hint');
+    return hint === null ? null : hint.textContent;
+};
+
+// A click as a mouse makes it, the `count`th of its place.
+function mouse(root: HTMLElement, across: number, count = 1, keys: PointerEventInit = {}): void {
+    const told = { ...at(root, across), ...keys, pointerType: 'mouse' };
+    pointer('pointermove', told);
+    pointer('pointerdown', told);
+    hit(root).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, detail: count }));
+    pointer('pointerup', { ...at(root, across), ...keys, pointerType: 'mouse' });
+    if (count === 2) {
+        hit(root).dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }));
+    }
+}
+
+// Where a position's middle stands among `count` of them.
+const barAt = (index: number, count: number): number => (index + 0.5) / count;
+
+describe('a chart whose positions open', () => {
+    it('ADR-0937: a click goes into the position, the Trail says where the reader stands, and each of its names goes back there', () => {
+        const { root, raised } = opening();
+        expect(trailOf(root)).toBe('All');
+        mouse(root, barAt(0, 3));
+        expect(raised).toEqual(['click 0', 'opened Americas']);
+        expect(trailOf(root)).toBe('[All] Americas');
+        mouse(root, barAt(0, 2));
+        expect(trailOf(root)).toBe('[All] [Americas] Rates');
+        expect(q(root, '.ex-chart-trail [aria-current]').textContent).toBe('Rates');
+        mouse(root, barAt(1, 2));
+        expect(raised.at(-1), 'a trader has nothing under them').toBe('click 1');
+        click(q(root, '.ex-chart-trail [data-ex-depth="1"]'));
+        expect(trailOf(root)).toBe('[All] Americas');
+        click(q(root, '.ex-chart-trail [data-ex-depth="0"]'));
+        expect(trailOf(root)).toBe('All');
+        expect(raised.filter(r => r.startsWith('opened'))).toEqual(['opened Americas', 'opened Americas/Rates', 'opened Americas', 'opened ']);
+    });
+
+    it('ADR-0937: the Trail stands between the toolbar and the plots, and only where the chart opens or was opened', () => {
+        const { root, hand } = opening();
+        const trail = q(root, '.ex-chart-trail');
+        expect(trail.previousElementSibling).toBe(q(root, '.ex-chart-toolbar'));
+        expect(trail.nextElementSibling).toBe(q(root, '.ex-chart-stage'));
+        expect(trail.getAttribute('aria-label')).toBe('P&L by region: opened');
+        // Heard by nobody, a position opens nothing, and says nothing of it.
+        const { root: deaf } = mount({ definition: levelOf([]) });
+        expect(deaf.querySelector('.ex-chart-trail')).toBeNull();
+        mouse(deaf, barAt(0, 3));
+        expect(hintOf(deaf)).toBeNull();
+        // Shown below the top by a page that hears nothing, it says where and offers no way back.
+        const { root: shown } = mount({ definition: levelOf(['Americas']), opened: ['Americas'] });
+        expect(trailOf(shown)).toBe('All Americas');
+        hand({ definition: levelOf(['EMEA']) });
+        expect(root.querySelector('.ex-chart-trail')).toBeNull();
+    });
+
+    it('ADR-0937: the tooltip says what goes in for whoever reads there, and the pointer is a hand; over a position with nothing under it neither', () => {
+        const { root, hand } = opening();
+        pointer('pointermove', at(root, barAt(0, 3)));
+        expect(hintOf(root)).toBe('Click to open');
+        expect(hit(root).classList.contains('ex-chart-hit-opens')).toBe(true);
+        pointer('pointermove', at(root, barAt(2, 3)));
+        expect(hintOf(root)).toBeNull();
+        expect(hit(root).classList.contains('ex-chart-hit-opens')).toBe(false);
+        tap(root, at(root, barAt(0, 3)));
+        expect(hintOf(root)).toBe('Tap again to open');
+        reader(root).focus();
+        expect(hintOf(root)).toBe('Press Enter to open');
+        expect(saysOf(root)).toContain('Press Enter to open');
+        hand({ label: japaneseChartWords });
+        expect(hintOf(root)).toBe('Enter で内訳を表示');
+        expect(trailOf(root)).toBe('すべて');
+    });
+
+    it('ADR-0937: a tap reads, and a second on the same position goes in; the next level is read before it is gone into', () => {
+        const { root, raised } = opening();
+        tap(root, at(root, barAt(0, 3)));
+        expect(raised).toEqual(['click 0']);
+        tap(root, at(root, barAt(1, 3)));
+        expect(raised, 'another position is read first').toEqual(['click 0']);
+        tap(root, at(root, barAt(0, 3)));
+        tap(root, at(root, barAt(0, 3)));
+        expect(raised.at(-1)).toBe('opened Americas');
+        expect(root.querySelector('.ex-chart-tooltip'), 'what the tap read is gone').toBeNull();
+        tap(root, at(root, barAt(0, 2)));
+        expect(trailOf(root)).toBe('[All] Americas');
+        expect(hintOf(root)).toBe('Tap again to open');
+    });
+
+    it('ADR-0937: a position with no value opens too, by a click, a tap and a key, and raises no click on a point', () => {
+        for (const go of [
+            (root: HTMLElement) => { mouse(root, barAt(1, 3)); },
+            (root: HTMLElement) => { tap(root, at(root, barAt(1, 3))); tap(root, at(root, barAt(1, 3))); },
+            (root: HTMLElement) => { reader(root).focus(); strike(root, 'ArrowRight'); strike(root, 'Enter'); },
+        ]) {
+            const { root, raised } = opening();
+            go(root);
+            expect(raised).toEqual(['opened EMEA']);
+        }
+    });
+
+    it('ADR-0937: Enter goes in and stands on the first bar, Backspace goes back and stands on the bar it came from', () => {
+        const { root, raised } = opening();
+        reader(root).focus();
+        const key = strike(root, 'Backspace');
+        expect(key.defaultPrevented, 'at the top the key is the page\'s').toBe(false);
+        strike(root, 'Enter');
+        strike(root, 'ArrowRight');
+        expect(saysOf(root)).toContain('Credit');
+        strike(root, 'Enter', { repeat: true });
+        expect(raised.at(-1), 'a key held down goes in once').toBe('opened Americas');
+        strike(root, 'ArrowLeft');
+        strike(root, ' ');
+        expect(trailOf(root)).toBe('[All] [Americas] Rates');
+        expect(saysOf(root)).toMatch(/^1\/2 Ann/);
+        strike(root, 'ArrowRight');
+        expect(strike(root, 'Backspace').defaultPrevented).toBe(true);
+        expect(saysOf(root)).toMatch(/^1\/2 Rates/);
+        strike(root, 'ArrowRight');
+        strike(root, 'Backspace');
+        expect(trailOf(root)).toBe('All');
+        expect(saysOf(root)).toMatch(/^1\/3 Americas/);
+        expect(document.activeElement).toBe(reader(root));
+    });
+
+    it('ADR-0937: a name of the Trail gone back to by key hands the keyboard to the plots, on the bar it came back from; by a pointer it reads nothing', () => {
+        const { root, hand } = opening();
+        hand({ opened: ['Americas', 'Rates'], definition: levelOf(['Americas', 'Rates']) });
+        const name = q(root, '.ex-chart-trail [data-ex-depth="1"]', HTMLElement);
+        name.focus();
+        name.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+        expect(document.activeElement).toBe(reader(root));
+        expect(saysOf(root)).toMatch(/^1\/2 Rates/);
+        const all = q(root, '.ex-chart-trail [data-ex-depth="0"]', HTMLElement);
+        all.focus();
+        // Drawn again under it, a name that still stands keeps it.
+        hand({ title: 'P&L' });
+        expect(document.activeElement).toBe(q(root, '.ex-chart-trail [data-ex-depth="0"]'));
+        q(root, '.ex-chart-trail [data-ex-depth="0"]').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+        expect(trailOf(root)).toBe('All');
+        expect(root.querySelector('.ex-chart-tooltip')).toBeNull();
+    });
+
+    it('ADR-0937: two clicks of one double click go in once, whether the page answered between them or not (spine rule 6)', () => {
+        for (const atOnce of [true, false]) {
+            const { root, raised } = opening({}, atOnce);
+            mouse(root, barAt(0, 3));
+            mouse(root, 0.2, 2);
+            expect(raised).toEqual(['click 0', 'opened Americas']);
+            // The next click is one of its own.
+            mouse(root, barAt(0, atOnce ? 2 : 3));
+            expect(raised.at(-1)).toBe(atOnce ? 'opened Americas/Rates' : 'opened Americas');
+        }
+    });
+
+    it('ADR-0937: until the page answers, the chart draws what it was handed, and the Trail names that', () => {
+        const { root, answer } = opening({}, false);
+        mouse(root, barAt(0, 3));
+        expect(trailOf(root)).toBe('All');
+        answer();
+        expect(trailOf(root)).toBe('[All] Americas');
+    });
+
+    it('ADR-0937: going in returns the range to the whole and lets the selection go, each told first, and a hidden series stays hidden', () => {
+        const raisedSelections: string[] = [];
+        const { root, raised, hand } = opening({ range: { from: 0, to: 1 } });
+        hand({ hiddenSeries: ['x'], selected: [{ seriesId: 'pnl', position: 0 }], onSelectionChanged: selected => { raisedSelections.push(`${String(selected.length)} after ${raised.join(', ')}`); } });
+        mouse(root, barAt(0, 2));
+        expect(raised).toEqual(['click 0', 'range null', 'opened Americas']);
+        expect(raisedSelections).toEqual(['0 after click 0, range null']);
+        raised.splice(0);
+        reader(root).focus();
+        strike(root, 'Backspace');
+        expect(raised, 'nothing to return, nothing told').toEqual(['opened ']);
+    });
+
+    it('ADR-0937: on a selectable chart a click goes in where there is somewhere to go and selects where not; Ctrl, Shift and Select points select on either', () => {
+        const chosen: number[][] = [];
+        const { root, raised, hand } = opening();
+        hand({ onSelectionChanged: selected => { chosen.push(selected.map(p => p.position)); } });
+        mouse(root, barAt(2, 3));
+        mouse(root, barAt(0, 3), 1, { ctrlKey: true });
+        expect(chosen).toEqual([[2], [0, 2]]);
+        mouse(root, barAt(0, 3), 1, { shiftKey: true });
+        expect(chosen.at(-1)).toEqual([0]);
+        reader(root).focus();
+        strike(root, 'Enter', { ctrlKey: true });
+        expect(chosen.at(-1)).toEqual([]);
+        click(q(root, '.ex-chart-select'));
+        pointer('pointermove', at(root, barAt(0, 3)));
+        expect(hintOf(root), 'where a click selects, nothing says it opens').toBeNull();
+        mouse(root, barAt(0, 3));
+        expect(chosen.at(-1)).toEqual([0]);
+        expect(raised.filter(r => r.startsWith('opened'))).toEqual([]);
+        click(q(root, '.ex-chart-select'));
+        mouse(root, barAt(0, 3));
+        expect(raised.at(-1)).toBe('opened Americas');
+        expect(chosen.at(-1)).toEqual([]);
+    });
+
+    it('ADR-0937: a click whose hearer drew other data goes nowhere: what was clicked is no longer shown (spine rule 6)', () => {
+        const opened: (readonly string[])[] = [];
+        const { root, hand } = opening();
+        hand({ onOpenedChanged: names => { opened.push(names); }, onPointClick: () => { hand({ definition: levelOf(['EMEA']) }); } });
+        mouse(root, barAt(0, 3));
+        expect(opened).toEqual([]);
+    });
+
+    it('ADR-0937: what is read away from the Trail says where it was taken: the summary, the table, the plots\' name and a file\'s', async () => {
+        const { root, hand } = opening();
+        hand({ opened: ['Americas', 'Rates'], definition: levelOf(['Americas', 'Rates']) });
+        expect(q(root, '.ex-chart-svg > title').textContent).toMatch(/^P&L by region: Americas › Rates\. /);
+        expect(reader(root).getAttribute('aria-label')).toBe('P&L by region: Americas › Rates: values, read with the arrow keys');
+        click(q(root, '.ex-chart-table-toggle'));
+        expect(q(root, 'caption').textContent).toBe('P&L by region: Americas › Rates');
+        const blobs: Blob[] = [];
+        const names: string[] = [];
+        vi.spyOn(URL, 'createObjectURL').mockImplementation(blob => { if (blob instanceof Blob) { blobs.push(blob); } return 'blob:x'; });
+        vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function save(this: HTMLAnchorElement) { names.push(this.download); });
+        click(q(root, '.ex-chart-download-svg'));
+        await Promise.resolve();
+        vi.restoreAllMocks();
+        expect(names).toEqual(['P&L by region - Americas - Rates.svg']);
+        expect(await last(blobs).text()).toContain('>Opened: Americas › Rates</text>');
+    });
+
+    it('ADR-0930: a mouse pressed where it rested, after a key read elsewhere, names the point it is over', () => {
+        const { root, raised } = opening();
+        mouse(root, barAt(2, 3));
+        reader(root).focus();
+        strike(root, 'Home');
+        mouse(root, barAt(2, 3));
+        expect(raised).toEqual(['click 2', 'click 2']);
+    });
+
+    it('ADR-0937: untyped options are refused by name', () => {
+        const root = document.createElement('div');
+        // @ts-expect-error -- an untyped caller's hearer that is not a function
+        expect(() => createChart(root, { definition: levelOf([]), onOpenedChanged: 'no' })).toThrow(TypeError);
+        // @ts-expect-error -- a name that is no text
+        expect(() => createChart(root, { definition: levelOf([]), opened: [1] })).toThrow(TypeError);
+    });
+});

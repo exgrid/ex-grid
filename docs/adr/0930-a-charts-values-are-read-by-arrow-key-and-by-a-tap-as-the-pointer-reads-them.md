@@ -37,7 +37,7 @@ screen reader speaks each step with no live region, and one that has no arrow ke
 
 ### The finger
 
-- **A tap reads, and the reading stays** when the finger leaves, until the next tap: elsewhere on the chart it reads there, anywhere else it goes. It raises `onPointClick` as a click does.
+- **A tap reads, and the reading stays** when the finger leaves, until the next tap: elsewhere on the chart it reads there, anywhere else it goes. It raises `onPointClick` as a click does. *(2026-12-24: where its position opens, a second tap on it goes in, [ADR-0937](0937-a-position-opens-into-what-is-under-it-and-the-trail-above-the-plot-is-the-way-back.md).)*
 - **A drag along narrows the range**, as before ([ADR-0273](0273-the-user-narrows-the-range-by-dragging-across-the-plot.md)); **a drag up or down scrolls the page**, on every chart (`touch-action: pan-y pinch-zoom`). So where the positions run down, a finger narrows
   nothing: the range is typed under Chart Filters there. Between a way to narrow and a way out of the chart the reader needs the second more, and has another for the first.
 

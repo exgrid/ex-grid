@@ -573,7 +573,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
 
     private static ChartAxis Axis(JsonElement e)
     {
-        Allow(e, "an axis", "values", "title", "scale", "labels", "groups", "named", "daysPerYear", "packed", "down", "binWidth", "formatCode");
+        Allow(e, "an axis", "values", "title", "scale", "labels", "groups", "named", "daysPerYear", "packed", "down", "binWidth", "opens", "formatCode");
         var axis = new ChartAxis { Values = Enum<AxisValues>(e.GetProperty("values")) };
         if (e.TryGetProperty("title", out var title)) axis = axis with { Title = title.GetString()! };
         if (e.TryGetProperty("scale", out var scale)) axis = axis with { Scale = Enum<AxisScale>(scale) };
@@ -584,6 +584,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         if (e.TryGetProperty("packed", out var packed)) axis = axis with { Packed = packed.GetBoolean() };
         if (e.TryGetProperty("down", out var down)) axis = axis with { Down = down.GetBoolean() };
         if (e.TryGetProperty("binWidth", out var bin)) axis = axis with { BinWidth = Number(bin) };
+        if (e.TryGetProperty("opens", out var opens)) axis = axis with { Opens = [.. opens.EnumerateArray().Select(at => at.GetInt32())] };
         if (e.TryGetProperty("formatCode", out var code)) axis = axis with { FormatCode = code.GetString()! };
         return axis;
     }
@@ -1385,8 +1386,8 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
 
     // A spec case reads a Chart Spec against tables, and expects the reading or a refusal at a path. The reading
     // carries what the tool answers the AI, said at the case's "metrics" or the tool's own 800 by 400, and the rows each of
-    // the case's "points" was read from (ADR-0936).
-    private static readonly string[] SpecCaseKeys = ["name", "spec", "specText", "tables", "metrics", "points", "refused", "expect"];
+    // the case's "points" was read from (ADR-0936). A case reads the chart as it is once its "opened" was gone into (ADR-0937).
+    private static readonly string[] SpecCaseKeys = ["name", "spec", "specText", "tables", "opened", "metrics", "points", "refused", "expect"];
 
     private bool IsSpecCase => entry.TryGetProperty("spec", out _) || entry.TryGetProperty("specText", out _);
 
@@ -1400,12 +1401,13 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         var text = entry.TryGetProperty("spec", out var spec) ? spec.GetRawText() : entry.GetProperty("specText").GetString()!;
         var tables = SpecTables();
         IChartData? Lookup(string handle) => tables.TryGetValue(handle, out var table) ? table : null;
+        List<string> opened = entry.TryGetProperty("opened", out var gone) ? [.. gone.EnumerateArray().Select(name => name.GetString()!)] : [];
         if (entry.TryGetProperty("refused", out var refused) == entry.TryGetProperty("expect", out var checks))
             throw new InvalidOperationException($"\"{Name}\" is either refused or expects a reading.");
         if (entry.TryGetProperty("refused", out _))
         {
             Allow(refused, "refused", "path", "message", "startsWith");
-            var e = Assert.Throws<ChartSpecRefusedException>(() => ChartSpec.Read(text, Lookup));
+            var e = Assert.Throws<ChartSpecRefusedException>(() => ChartSpec.Read(text, Lookup, opened));
             var path = refused.GetProperty("path").GetString()!;
             Assert.True(e.Path == path, $"\"{Name}\": refused at \"{e.Path}\", not \"{path}\": {e.Message}");
             if (refused.TryGetProperty("message", out _) == refused.TryGetProperty("startsWith", out _))
@@ -1419,7 +1421,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             Assert.True(!refusal.Accepted && refusal.Reading is null && refusal.Text == e.Message, $"\"{Name}\": the tool answers \"{refusal.Text}\".");
             return;
         }
-        var reading = ChartSpec.Read(text, Lookup);
+        var reading = ChartSpec.Read(text, Lookup, opened);
         var told = ChartSpec.Answer(text, Lookup, SpecMetrics());
         JsonNode? definition;
         try
@@ -1434,6 +1436,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         {
             ["title"] = reading.Title, ["definition"] = definition, ["surface"] = Serialise(reading.Surface), ["remarks"] = Serialise(reading.Remarks),
             ["answer"] = new JsonObject { ["accepted"] = told.Accepted, ["text"] = told.Text },
+            ["opened"] = Serialise(reading.Opened), ["opensInto"] = Serialise(reading.OpensInto),
             ["rows"] = entry.TryGetProperty("points", out var points) ? new JsonArray([.. points.EnumerateArray().Select(p => RowsAt(reading, p))]) : null,
         };
         Assert.True(checks.GetArrayLength() > 0, $"\"{Name}\" checks nothing.");

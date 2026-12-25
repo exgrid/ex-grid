@@ -5,7 +5,7 @@ import type { SelectedPoint } from '@ex-grid/chart';
 import { BoardRefusedError, createSnapshot, ticksFromText, type Snapshot } from '@ex-grid/data';
 import { SnapshotPivotSource, textItemKey } from '@ex-grid/pivot-engine';
 import {
-    bindBoard, boardInput, LinkCondition, readBoard, type BoardReading, type BoundBoard, type BoundView, type SelectedRows,
+    bindBoard, boardInput, LinkCondition, readBoard, type BoardDiff, type BoardReading, type BoundBoard, type BoundView, type SelectedRows,
 } from '../src/index';
 
 const inputs = `"inputs": {
@@ -340,6 +340,106 @@ function curveOf(bound: BoundBoard) {
     if (view.kind !== 'chart') throw new Error('The curve is a chart.');
     return view;
 }
+
+// A bar a desk over the trades, split and coloured by month where `split` is given, that opens into its months.
+const drilled = (split = ''): string => `{"id": "curve", "chart": {"version": 1, "axis": {"values": "labels", "drill": ["month"]}, "series": [{"id": "pnl", "name": "P&L", "kind": "amount", "data": "trades", "x": "desk", "y": "pnl"${split}}]}}`;
+
+function opening(links: string, chartView = drilled(), diff?: BoardDiff): BoundBoard {
+    const reading = readBoard(`{"version": 1, ${inputs}, "views": [${blotter}, ${other}, ${limits}, ${chartView}],
+      "layout": [{"views": ["blotter", "other", "limits", "curve"]}], "links": [${links}]}`);
+    return bindBoard(reading, data(reading), diff === undefined ? {} : { diff });
+}
+
+const labelsOf = (bound: BoundBoard): readonly string[] => curveOf(bound).reading.definition.axis.labels;
+
+describe('a chart whose bars open (ADR-0937)', () => {
+    it('is read again of what is under the name, over its whole range and with nothing selected, and is told once', () => {
+        const bound = opening('');
+        curveOf(bound).changeRange({ from: 1, to: 2 });
+        let told = 0;
+        bound.subscribe(() => { told += 1; });
+        expect(labelsOf(bound)).toEqual(['Rates', 'Credit', 'FX']);
+
+        expect(bound.openChart('curve', ['Rates'])).toBe(true);
+        expect(labelsOf(bound)).toEqual(['Jan', 'Feb']);
+        expect(curveOf(bound).range).toBeUndefined();
+        expect(bound.diff.charts.get('curve')?.opened).toEqual(['Rates']);
+        expect(bound.openChart('curve', ['Rates'])).toBe(false);
+        expect(told).toBe(1);
+
+        expect(bound.openChart('curve', [])).toBe(true);
+        expect(labelsOf(bound)).toEqual(['Rates', 'Credit', 'FX']);
+        expect(bound.diff.isEmpty).toBe(true);
+    });
+
+    it('narrows by the rows under what was opened, further by what is selected there, and lets go as the user goes back', () => {
+        const bound = opening('{"from": "curve", "to": ["other"], "on": ["desk", "month"]}, {"from": "curve", "to": ["limits"], "on": ["desk"]}');
+        bound.openChart('curve', ['Rates']);
+        expect(desks(bound, 'other')).toEqual(['Rates', 'Rates']);
+        expect(desks(bound, 'limits')).toEqual(['rates']);
+
+        bound.selectPoints('curve', [{ seriesId: 'pnl', position: 1 }]);
+        expect(bound.conditionOf(link(bound.board))?.values).toEqual([['Rates', 'Feb']]);
+        expect(desks(bound, 'other')).toEqual(['Rates']);
+        // Let go of, it is what was opened again, and not every row.
+        bound.selectPoints('curve', []);
+        expect(desks(bound, 'other')).toEqual(['Rates', 'Rates']);
+        expect(bound.pointCondition(link(bound.board, 1), [])?.values).toEqual([['Rates']]);
+
+        bound.selectPoints('curve', [{ seriesId: 'pnl', position: 0 }]);
+        bound.openChart('curve', []);
+        expect(curveOf(bound).selected).toEqual([]);
+        expect(bound.conditionOf(link(bound.board))).toBeUndefined();
+        expect(desks(bound, 'other')).toHaveLength(5);
+    });
+
+    it('stands where the user had gone into as it is narrowed itself, and narrows by the rows left there', () => {
+        const bound = opening('{"from": "blotter", "to": ["curve"], "on": ["month"]}, {"from": "curve", "to": ["other"], "on": ["desk", "month"]}');
+        bound.openChart('curve', ['Rates']);
+
+        bound.select('blotter', rows(1));
+        expect(curveOf(bound).opened).toEqual(['Rates']);
+        expect(labelsOf(bound)).toEqual(['Feb']);
+        expect(bound.conditionOf(link(bound.board, 1))?.values).toEqual([['Rates', 'Feb']]);
+
+        // No row of FX is in February: the chart is of nothing, says where it stands, and lets no row through.
+        bound.openChart('curve', ['FX']);
+        expect(labelsOf(bound)).toEqual([]);
+        expect(desks(bound, 'other')).toEqual([]);
+        bound.select('blotter', none);
+        expect(labelsOf(bound)).toEqual(['Jan']);
+        expect(desks(bound, 'other')).toEqual(['FX']);
+    });
+
+    it('draws each series in the colour it has at the top', () => {
+        const bound = opening('', drilled(', "split": "month", "stack": "All"'));
+        const colours = () => curveOf(bound).reading.definition.firstKeys.map(k => k.colour);
+        const whole = curveOf(bound).reading.definition.series.map(s => s.effectiveKeys.colour);
+        bound.openChart('curve', ['FX']);
+        expect(curveOf(bound).reading.definition.series.map(s => s.name)).toEqual(['Jan']);
+        expect(colours()).toEqual(whole);
+    });
+
+    it('stands, and narrows, where a Diff of an earlier look had gone into', () => {
+        const first = opening('{"from": "curve", "to": ["other"], "on": ["desk"]}');
+        first.openChart('curve', ['Credit']);
+        curveOf(first).changeRange({ from: 0, to: 0 });
+        const { diff } = first;
+
+        const bound = opening('{"from": "curve", "to": ["other"], "on": ["desk"]}', drilled(), diff);
+        expect(labelsOf(bound)).toEqual(['Feb', 'Jan']);
+        expect(curveOf(bound).range).toEqual({ from: 0, to: 0 });
+        expect(desks(bound, 'other')).toEqual(['Credit', 'Credit']);
+        expect(bound.diff.toJson()).toBe(diff.toJson());
+    });
+
+    it('opens no further than its drill, and nothing but a chart opens', () => {
+        const bound = opening('');
+        expect(() => bound.openChart('curve', ['Rates', 'Jan'])).toThrow(RangeError);
+        expect(() => bound.openChart('blotter', [])).toThrow(RangeError);
+        expect(curveOf(bound).opened).toEqual([]);
+    });
+});
 
 describe('a link that starts at a chart (ADR-0936)', () => {
     it('narrows by the rows its selected points were read from, on a column that is not its axis\'', () => {

@@ -58,12 +58,27 @@ public sealed record ChartSpecReading
     /// </summary>
     public IReadOnlyList<string> Remarks { get; init; } = [];
 
+    /// <summary>
+    /// The names of the positions opened to come to this chart, outermost first (ADR-0937), as <see cref="ChartSpec.Read(string, Func{string, IChartData?}, IReadOnlyList{string})"/>
+    /// was handed them: what the chart takes as its <c>Opened</c>.
+    /// </summary>
+    public IReadOnlyList<string> Opened { get; init; } = [];
+
+    /// <summary>The columns its positions still open into, in order (ADR-0937): those of the axis' <c>drill</c> below the one it stands by; none where they open no further.</summary>
+    public IReadOnlyList<string> OpensInto { get; init; } = [];
+
+    /// <summary>
+    /// Every row under <see cref="Opened"/> (ADR-0937), by the table it is in, those of the bars the axis' <c>order</c> leaves out among them: what a page beside
+    /// the chart is narrowed to. None where nothing was opened.
+    /// </summary>
+    public IReadOnlyList<ChartPointRows> RowsOpened { get; init; } = [];
+
     // What answers RowsAt: the reader's own, over the tables it read.
     internal Func<string, double, object?, ChartPointRows>? Rows { get; init; }
 
     /// <summary>
-    /// The rows a point of this chart, one the user selected, was read from (ADR-0936), and the table they are in: the row at its position, those its bin counts
-    /// or its box is worked out from, or every row of the walk its last bar adds up. None for a 0 the spec reads where there is no row, and where the
+    /// The rows a point of this chart, one the user selected, was read from (ADR-0936), and the table they are in: the row at its position, those its bin counts,
+    /// its box is worked out from or its axis' <c>drill</c> adds up, or every row of the walk its last bar adds up. None for a 0 the spec reads where there is no row, and where the
     /// chart has no such point.
     /// </summary>
     /// <param name="seriesId">The series' identity, as the definition gives it.</param>
@@ -87,7 +102,7 @@ public sealed record ChartSpecReading
     public ChartSpecReading WithLooksOf(ChartSpecReading whole)
     {
         ArgumentNullException.ThrowIfNull(whole);
-        return new ChartSpecReading(Title, Definition with { FirstKeys = [.. whole.Definition.Series.Select(s => s.EffectiveKeys)] }) { Remarks = Remarks, Rows = Rows };
+        return new ChartSpecReading(Title, Definition with { FirstKeys = [.. whole.Definition.Series.Select(s => s.EffectiveKeys)] }) { Remarks = Remarks, Opened = Opened, OpensInto = OpensInto, RowsOpened = RowsOpened, Rows = Rows };
     }
 
     // Printed from what it holds: the generated one would read Definition, which throws for a surface.
@@ -134,7 +149,7 @@ public static class ChartSpec
         ["data", "x", "y", "z", "xTitle", "yTitle", "zTitle", "xScale", "yScale", "zScale", "centre", "method", "interpolated", "key", "triangles",
          "xFormat", "yFormat", "zFormat"];
     internal static readonly string[] TriangleKeys = ["data", "a", "b", "c"];
-    internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed", "down", "format", "groups", "bins", "order"];
+    internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed", "down", "format", "groups", "bins", "order", "drill"];
     internal static readonly string[] BinKeys = ["width", "count"];
     internal static readonly string[] OrderKeys = ["by", "first", "most"];
     internal static readonly string[] SeriesKeys =
@@ -188,7 +203,7 @@ public static class ChartSpec
         "Draws a chart of data a capability already made. Name each table by the Data Handle the capability returned, and its columns; "
         + "never copy its values into the spec. Every series says its kind: level (a quantity at an instant), rateOverInterval "
         + "(a rate constant over an interval), amountPerPeriod (a total over its interval), amount (a quantity that "
-        + "belongs whole to one position, such as a desk's P&L: a bar from zero, one row a position; on an axis with bins, how many rows each bin holds, a histogram; the largest few with the axis' order, and a Pareto chart with its cumulative as well), change (what a position "
+        + "belongs whole to one position, such as a desk's P&L: a bar from zero, one row a position, or the sum of the rows under it with the axis' drill; on an axis with bins, how many rows each bin holds, a histogram; the largest few with the axis' order, and a Pareto chart with its cumulative as well), change (what a position "
         + "adds to the ones before it, such as what a risk factor added to a book's value: a bar from where they had come to, "
         + "a waterfall, its totals marked in a column or added up by the chart), observation (one thing "
         + "measured on two quantities, never joined) or priceRange (open, high, low and close); a level or an observation may carry an interval "
@@ -239,6 +254,9 @@ public static class ChartSpec
         // A pair that has one of its two values is drawn, and the summary counts it; a range needs both (ADR-0908).
         var missing = reading.Definition.Series.Sum(s => s.Kind == SeriesKind.Span ? s.Points.Count - Spans.Of(s).Count : s.Points.Count(p => p.Y is null));
         parts.Add(missing == 0 ? "No point is missing." : $"{missing} {(missing == 1 ? "point is" : "points are")} missing, drawn as {(missing == 1 ? "a gap" : "gaps")}.");
+        // Where a click leads is no part of what is drawn, and is said to be checked all the same (ADR-0937).
+        if (reading.OpensInto.Count > 0)
+            parts.Add($"A click on a bar opens it into {string.Join(", then ", reading.OpensInto)}.");
         // The spec's own notes are the AI's words; what the reading found to say is not (ADR-0812).
         parts.AddRange(scene.Notes.Except(reading.Definition.Notes.Except(reading.Remarks)));
         return new ChartSpecAnswer(true, string.Join(" ", parts), reading);
@@ -249,10 +267,24 @@ public static class ChartSpec
     /// <paramref name="tables"/>, which returns null for a handle it does not know.
     /// </summary>
     /// <exception cref="ChartSpecRefusedException">The spec cannot be drawn; the message says where and why.</exception>
-    public static ChartSpecReading Read(string json, Func<string, IChartData?> tables)
+    public static ChartSpecReading Read(string json, Func<string, IChartData?> tables) => Read(json, tables, []);
+
+    /// <summary>
+    /// Reads <paramref name="json"/> as <see cref="Read(string, Func{string, IChartData?})"/> does, into the chart that stands under what the user has opened (ADR-0937).
+    /// </summary>
+    /// <param name="json">The Chart Spec.</param>
+    /// <param name="tables">Each Data Handle's table; null for one it does not know.</param>
+    /// <param name="opened">
+    /// What the user has opened, outermost first, as the chart's <c>OnOpenedChanged</c> hands it: names of positions, one for each column of the axis' <c>drill</c>
+    /// gone into. One no row is under is a chart of nothing.
+    /// </param>
+    /// <exception cref="ChartSpecRefusedException">The spec cannot be drawn; the message says where and why.</exception>
+    /// <exception cref="ArgumentException">More was opened than the spec has columns for.</exception>
+    public static ChartSpecReading Read(string json, Func<string, IChartData?> tables, IReadOnlyList<string> opened)
     {
         ArgumentNullException.ThrowIfNull(json);
         ArgumentNullException.ThrowIfNull(tables);
+        ArgumentNullException.ThrowIfNull(opened);
         JsonDocument document;
         try
         {
@@ -263,7 +295,7 @@ public static class ChartSpec
             throw new ChartSpecRefusedException("", $"The Chart Spec is not JSON: {e.Message}");
         }
         using (document)
-            return new Reader(tables).Read(document.RootElement);
+            return new Reader(tables, opened: [.. opened]).Read(document.RootElement);
     }
 
     /// <summary>
@@ -395,7 +427,8 @@ public static class ChartSpec
                 "format": { "type": "string", "description": "An Excel format code the positions are written by: a date code across dates, such as mmm yyyy or hh:mm, or a number code across numbers." },
                 "groups": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Columns that say which groups the labels stand in, outermost first, such as [\"Region\"] with x \"Country\": each group's positions stand together, its name said once under them; a change's rows keep their own order. Not x itself. Every series' table holds them, and a position is then named whole as \"Europe / Italy\"." },
                 "bins": { "type": "object", "additionalProperties": false, "maxProperties": 1, "description": "Divides an axis of numbers into bins of one width, for how values spread, a histogram: an amount then names x and no y, and is how many of its rows each bin holds. {} takes the width the values ask for, which the answer says.", "properties": { "width": { "type": "number", "exclusiveMinimum": 0 }, "count": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "About how many bins; their width is round." } } },
-                "order": { "type": "object", "additionalProperties": false, "description": "Stands the names of a labels axis in the order of a value, for the largest or the smallest few, and beside an amount's cumulative a Pareto chart: {} puts the largest first. Name it instead of sorting or cutting the rows yourself.", "properties": { "by": { "type": "string", "description": "The id of the series whose value it is; needed where there are several." }, "first": { "enum": ["largest", "smallest"] }, "most": { "type": "integer", "minimum": 1, "description": "How many names are kept, from the first; the answer says how many are left out and what they come to." } } }
+                "order": { "type": "object", "additionalProperties": false, "description": "Stands the names of a labels axis in the order of a value, for the largest or the smallest few, and beside an amount's cumulative a Pareto chart: {} puts the largest first. Name it instead of sorting or cutting the rows yourself.", "properties": { "by": { "type": "string", "description": "The id of the series whose value it is; needed where there are several." }, "first": { "enum": ["largest", "smallest"] }, "most": { "type": "integer", "minimum": 1, "description": "How many names are kept, from the first; the answer says how many are left out and what they come to." } } },
+                "drill": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Columns a click on a bar goes into, in turn, such as [\"desk\", \"trader\"] with x \"region\": the chart opens on x, a click on a region's bar shows its desks, and names above the plot lead back. Each bar is the sum of the rows under it, so hand in the rows and add nothing up yourself. For amounts alone: a rate or a VaR does not add up. Not beside groups, a target, referenceLines or eventMarks." }
               }
             },
             "series": {
@@ -670,8 +703,20 @@ public static class ChartSpec
         double[] Positions, string?[]? Expected, ChartValue?[]? Counted, Spread? Spread, string? Cumulative, bool NoRowIsZero, TargetElsewhere? Against, string Handle, SeriesOrigin Origin);
 
     // The table a series was read from, and the columns that say which of its points a row was read into: X is null where its rows are the slices of one circle, named
-    // by Stack (ADR-0902), and OfRows which end of a Span each row is, null for a row that is neither and so none of the series' (ADR-0908).
-    private sealed record SeriesOrigin(IChartData Table, string? X, string? Split, string? Key, string? Stack, bool?[]? OfRows);
+    // by Stack (ADR-0902), and OfRows which end of a Span each row is, null for a row that is neither and so none of the series' (ADR-0908). Where its bars add rows up
+    // (ADR-0937), Summed is the table those are in, and which of them each row of Table is.
+    private sealed record SeriesOrigin(IChartData Table, string? X, string? Split, string? Key, string? Stack, bool?[]? OfRows, (IChartData Table, List<List<int>> Rows)? Summed);
+
+    // A series' rows added up, a row a bar (ADR-0937): the name in the column the axis stands by, the sum, and a value of its split.
+    private sealed class BarsAddedUp(IReadOnlyList<string> columns, string level, string y, string? split, List<(string Name, object? Part, object? Sum)> bars) : IChartData
+    {
+        public IReadOnlyList<string> Columns => columns;
+
+        public int RowCount => bars.Count;
+
+        public object? Value(string column, int row) => column == level ? bars[row].Name : column == y ? bars[row].Sum : column == split ? bars[row].Part
+            : throw new InvalidOperationException($"Internal: a bar that adds rows up was asked for \"{column}\", which it does not hold.");
+    }
 
     // The rows of a series that one of its points was read from: all of them, and those at each position and of each Row Key.
     private sealed record RowsOfPoints(List<int> All, Dictionary<double, List<int>> At, Dictionary<object, List<int>> Keyed);
@@ -692,8 +737,15 @@ public static class ChartSpec
     private sealed record PlacedSeries(ChartSeries Series, string Path, string? Sum, IReadOnlyList<ChartValue?>? Counted, SeriesRead Own, string? Value);
 
     // A reader through Chart Sources is handed each series' answer, in the series' order (ReadAsync).
-    private sealed class Reader(Func<string, IChartData?> tables, IReadOnlyList<ChartSourceAnswer>? answers = null)
+    private sealed class Reader(Func<string, IChartData?> tables, IReadOnlyList<ChartSourceAnswer>? answers = null, List<string>? opened = null)
     {
+        // The names the user opened, outermost first, and the columns the positions open into, in order (ADR-0937): none where the axis has no drill.
+        private readonly List<string> _opened = opened ?? [];
+        private List<string> _drill = [];
+
+        // Every row under what was opened, once for each table and column across that a series reads, in the order first read.
+        private readonly OrderedDictionary<(string Handle, string X), ChartPointRows> _rowsOpened = [];
+
         private int _series;
 
         // A label axis' categories, in the order the data first shows them (ADR-0251), and the columns of the groups they stand in (ADR-0755).
@@ -722,6 +774,7 @@ public static class ChartSpec
                     if (root.TryGetProperty(other, out _))
                         throw Refuse(other, $"{other} belongs to a chart of series; a spec draws a surface or series, and its surface names its own x, y and z.");
                 var surface = Surface(surfaceElement, "surface", Notes(root));
+                if (_opened.Count > 0) throw NotOpened(0);
                 return new ChartSpecReading(title, surface);
             }
             var axisElement = Object(root, "axis", "");
@@ -751,6 +804,7 @@ public static class ChartSpec
             _groupColumns = GroupColumns(axisElement, values);
             var rule = BinsOfAxis(axisElement, values, scale, seriesArray);
             var order = OrderOfAxis(axisElement, values, seriesArray);
+            _drill = DrillOf(root, axisElement, values, seriesArray);
             Gather(seriesArray);
             var read = new List<SeriesRead>();
             foreach (var s in seriesArray.EnumerateArray())
@@ -764,13 +818,15 @@ public static class ChartSpec
             var axis = new ChartAxis
             {
                 Values = values,
-                Title = String(axisElement, "title", "axis") ?? "",
+                // Below the first level the axis is of the column gone into, and its own title names another (ADR-0937).
+                Title = String(axisElement, "title", "axis") is var axisTitle && _opened.Count > 0 ? _drill[_opened.Count - 1] : axisTitle ?? "",
                 Scale = scale,
                 Labels = _labels.Labels,
                 Groups = _groupColumns.Count == 0 ? [] : _labels.Groups,
                 Packed = Bool(axisElement, "packed", "axis") ?? false,
                 Down = Bool(axisElement, "down", "axis") ?? false,
                 BinWidth = bins?.Width,
+                Opens = _opened.Count < _drill.Count ? [.. _labels.Labels.Select((_, i) => i)] : [],
                 FormatCode = String(axisElement, "format", "axis"),
             };
             // A format code is refused at its own path (ADR-0810).
@@ -803,6 +859,9 @@ public static class ChartSpec
             return new ChartSpecReading(title, Defined("", () => new ChartDefinition(axis, series, notes) { ReferenceLines = lines, EventMarks = events, StackLabels = totals, Round = round, HeatMap = heatMap }))
             {
                 Remarks = _remarks,
+                Opened = _opened,
+                OpensInto = _drill[_opened.Count..],
+                RowsOpened = [.. _rowsOpened.Values],
                 Rows = RowsUnder(placed, bins, values),
             };
         }
@@ -829,7 +888,8 @@ public static class ChartSpec
                 // The bar a walk adds after its last row is all of them added up (ADR-0751), and a point that has a Row Key is known by it (ADR-0935).
                 var rows = of.Sum is { } sum && _labels.Find([sum]) == position ? stood.All
                     : rowKey is null || key is null ? stood.At.GetValueOrDefault(position) : stood.Keyed.GetValueOrDefault(rowKey);
-                return new ChartPointRows(of.Own.Handle, table, rows is null ? [] : [.. rows]);
+                return of.Own.Origin.Summed is { } summed ? new ChartPointRows(of.Own.Handle, summed.Table, [.. (rows ?? []).SelectMany(r => summed.Rows[r]).Order()])
+                    : new ChartPointRows(of.Own.Handle, table, rows is null ? [] : [.. rows]);
             };
 
             static void AddTo<K>(Dictionary<K, List<int>> rows, K key, int row) where K : notnull
@@ -842,7 +902,7 @@ public static class ChartSpec
         // Where along the axis a row of the series stands, or null for one none of its points was read from.
         private double? PlaceOf(PlacedSeries of, int row, Bins? bins, AxisValues values)
         {
-            var (handle, counted, (table, x, split, _, stack, ends)) = (of.Own.Handle, of.Own.Counted, of.Own.Origin);
+            var (handle, counted, (table, x, split, _, stack, ends, _)) = (of.Own.Handle, of.Own.Counted, of.Own.Origin);
             if (ends is not null && ends[row] is null) return null;
             if (of.Value is { } value && split is not null && SplitText(table.Value(split, row), "", handle, row) != value) return null;
             if (x is null) return stack is null ? null : _labels.Find([stack]);
@@ -2050,6 +2110,110 @@ public static class ChartSpec
             return columns;
         }
 
+        // What is said of single rows, or of the first level's positions, and not beside bars that add rows up and open (ADR-0937).
+        private static readonly (string Key, string Why)[] DrillRefuses =
+        [
+            ("label", "names one row, and a bar stands for every row under it"),
+            ("key", "names one row, and a bar stands for every row under it"),
+            ("colour", "is one value a row, and a bar stands for every row under it"),
+            ("size", "is one value a row, and a bar stands for every row under it"),
+            ("forecast", "marks single rows, and a bar stands for every row under it: name the column in split, and each of its values is a series"),
+            ("target", "is what one position is read against, and a click opens others"),
+        ];
+
+        private static readonly (string Key, string Why)[] DrillRefusesOfChart =
+        [
+            ("referenceLines", "a line is read against the bars it was said for, and a click opens others"),
+            ("eventMarks", "a mark stands at a position of its own, and a click opens others"),
+            ("round", "a slice is a series, and only a position opens"),
+            ("heatMap", "a cell stands in a row and a column, and nothing says which of them a click goes into"),
+        ];
+
+        private ArgumentException NotOpened(int columns) => new(
+            $"\"{string.Join("\" and \"", _opened)}\" {(_opened.Count == 1 ? "was" : "were")} opened, and this Chart Spec's axis.drill has {(columns == 0 ? "no columns" : columns == 1 ? "one column" : $"{columns} columns")}.", nameof(opened));
+
+        // The columns the axis' positions open into (ADR-0937).
+        private List<string> DrillOf(JsonElement root, JsonElement axis, AxisValues values, JsonElement series)
+        {
+            const string at = "axis.drill";
+            if (!axis.TryGetProperty("drill", out var list))
+                return _opened.Count == 0 ? [] : throw NotOpened(0);
+            if (values != AxisValues.Labels)
+                throw Refuse(at, $"{at}: the axis places {(values == AxisValues.Dates ? "dates" : "numbers")}, and only a labels axis' names open into others: a period is gone into by narrowing the range.");
+            if (list.ValueKind != JsonValueKind.Array || list.GetArrayLength() == 0)
+                throw Refuse(at, $"{at} is a list of columns, in the order they are gone into, such as [\"desk\", \"trader\"] under an x of regions.");
+            var columns = new List<string>();
+            foreach (var element in list.EnumerateArray())
+            {
+                var own = $"{at}[{columns.Count}]";
+                if (element.ValueKind != JsonValueKind.String) throw Refuse(own, $"{own} is a column's name.");
+                var column = element.GetString()!;
+                if (columns.Contains(column)) throw Refuse(own, $"{own} \"{column}\" is named twice: a name is gone into once.");
+                columns.Add(column);
+            }
+            if (axis.TryGetProperty("groups", out _))
+                throw Refuse("axis.groups", "axis.groups is not said beside drill: a group is what its names would be opened from.");
+            foreach (var (key, why) in DrillRefusesOfChart)
+                if (root.TryGetProperty(key, out _))
+                    throw Refuse(key, $"{key} is not said beside axis.drill: {why}.");
+            var i = 0;
+            foreach (var s in series.EnumerateArray())
+            {
+                var path = $"series[{i++}]";
+                if (s.ValueKind != JsonValueKind.Object) continue;
+                if (s.TryGetProperty("kind", out var said) && said.ValueKind == JsonValueKind.String && Kinds.TryGetValue(said.GetString()!, out var kind) && kind != SeriesKind.Amount)
+                    throw Refuse($"{path}.kind", $"{path}.kind \"{said.GetString()}\" does not add up, and beside axis.drill a bar is the sum of what is under it: only an amount is.");
+                foreach (var (key, why) in DrillRefuses)
+                    if (s.TryGetProperty(key, out _))
+                        throw Refuse($"{path}.{key}", $"{path}.{key} is not said beside axis.drill: it {why}.");
+            }
+            return _opened.Count <= columns.Count ? columns : throw NotOpened(columns.Count);
+        }
+
+        // The rows of a series under what was opened, added up at each name of the column the axis stands by, and of its split (ADR-0937): a table of one row a
+        // bar, and which of the series' rows each is. A bar one of whose rows has no value has none, as a Stack a part of which is missing has no total.
+        private (IChartData Table, string X, (IChartData Table, List<List<int>> Rows) Summed) AddedUp(JsonElement s, string path, string name, string handle, IChartData table, string x)
+        {
+            var y = Column(s, "y", path, handle, table, required: true)!;
+            for (var i = 0; i < _drill.Count; i++)
+            {
+                var at = $"axis.drill[{i}]";
+                if (_drill[i] == x || _drill[i] == y)
+                    throw Refuse(at, $"{at} \"{_drill[i]}\" is {path}.{(_drill[i] == x ? "x" : "y")} itself: drill names the columns under x, the first one a click on a bar opens into first.");
+                if (!table.Columns.Contains(_drill[i]))
+                    throw Refuse(at, $"{at}: \"{handle}\", which {path} reads, has no column \"{_drill[i]}\"; its columns are {string.Join(", ", table.Columns)}. The rows of every series say what they are under.");
+            }
+            var split = Column(s, "split", path, handle, table, required: false);
+            List<string> levels = [x, .. _drill];
+            string NameAt(int i, int row) => OrBlank(RowName(table.Value(levels[i], row), i == 0 ? $"{path}.x" : $"axis.drill[{i - 1}]", handle, row, "the names of what opens"));
+            var places = new Dictionary<(string Name, string Part), int>();
+            var bars = new List<(string Name, object? Part, List<int> Rows, ExactTotal Total, bool Missing)>();
+            for (var r = 0; r < table.RowCount; r++)
+            {
+                if (!_opened.Select((of, i) => NameAt(i, r) == of).All(under => under)) continue;
+                var bar = NameAt(_opened.Count, r);
+                var part = split is null ? null : table.Value(split, r);
+                var key = (bar, split is null ? "" : SplitText(part, $"{path}.split", handle, r));
+                if (!places.TryGetValue(key, out var at))
+                {
+                    places[key] = at = bars.Count;
+                    bars.Add((bar, part, [], new ExactTotal(), false));
+                }
+                bars[at].Rows.Add(r);
+                if (ValueOf(table.Value(y, r), $"{path}.y", handle, r) is { } value) bars[at].Total.Add(value);
+                else bars[at] = bars[at] with { Missing = true };
+            }
+            if (_opened.Count > 0)
+                _rowsOpened[(handle, x)] = new ChartPointRows(handle, table, [.. bars.SelectMany(b => b.Rows).Order()]);
+            var (rows, incomplete) = (bars.Sum(b => b.Rows.Count), bars.Count(b => b.Missing));
+            if (rows > bars.Count)
+                Remark($"{name}: {rows.ToString("N0", CultureInfo.InvariantCulture)} rows are added up into {bars.Count.ToString("N0", CultureInfo.InvariantCulture)} {(bars.Count == 1 ? "bar" : "bars")}.");
+            if (incomplete > 0)
+                Remark($"{name}: {incomplete.ToString("N0", CultureInfo.InvariantCulture)} of {bars.Count.ToString("N0", CultureInfo.InvariantCulture)} bars {(incomplete == 1 ? "has" : "have")} no value, a row under {(incomplete == 1 ? "it" : "each")} having none in \"{y}\".");
+            var level = levels[_opened.Count];
+            return (new BarsAddedUp(table.Columns, level, y, split, bars.ConvertAll(b => (b.Name, b.Part, b.Missing ? null : b.Total.Value.Value))), level, (table, bars.ConvertAll(b => b.Rows)));
+        }
+
         // The names of the groups a row stands in, outermost first. A row that names none of the innermost ones stands in fewer; one that
         // leaves out a group round another says so, as a split does.
         private IEnumerable<string> GroupNames(IChartData table, int row, string handle)
@@ -2100,6 +2264,9 @@ public static class ChartSpec
             var table = answer?.Points ?? tables(handle) ?? throw Refuse($"{path}.data", $"{path}.data \"{handle}\" is not known: name a Data Handle a capability returned.");
             // A round chart may leave x out: its rows are the slices of one circle, named by their stack (ADR-0902).
             var x = Column(s, "x", path, handle, table, required: !round);
+            (IChartData Table, List<List<int>> Rows)? summed = null;
+            if (_drill.Count > 0 && x is not null)
+                (table, x, summed) = AddedUp(s, path, name, handle, table, x);
             if (x is not null)
                 CheckGroups(table, x, path, handle);
             var rows = table.RowCount;
@@ -2304,7 +2471,7 @@ public static class ChartSpec
                 result = result with { Forecasts = ForecastParts(positions, Enumerable.Range(0, positions.Length), expected) };
             var (own, ofSplit) = Along(result, split, positions);
             return new SeriesRead(own, ofSplit, line, marker, colourAs, sum, positions, expected, counted, spread, cumulative, noRow, against, handle,
-                new SeriesOrigin(table, x, splitColumn, key, stack, twoEnds?.OfRows));
+                new SeriesOrigin(table, x, splitColumn, key, stack, twoEnds?.OfRows, summed));
         }
 
         // What each bar is read against (ADR-0909): a column of the series' own rows, one a row; or another table's or the spec's values, whose places are found later.

@@ -480,7 +480,7 @@ export function sayBoard(bound: BoundBoard): string {
     for (const link of reading.links) {
         text += link.by === 'filters'
             ? ` The filters of ${link.from} narrow ${and(link.to)} on ${and(link.on)}.`
-            : ` A selection in ${link.from} narrows ${and(link.to)} on ${and(link.on)}.`;
+            : ` A selection in ${link.from}${opensOf(bound.view(link.from)) ? ', or what is opened there,' : ''} narrows ${and(link.to)} on ${and(link.on)}.`;
     }
     for (const output of reading.outputs) {
         text += ` "${output.confirm}" hands on ${and(output.on)} of ${output.entered ? 'every row filled in' : `the rows selected in ${output.from}`}, as output ${output.name}.`;
@@ -568,6 +568,7 @@ function sayKept(bound: BoundBoard, view: BoundView): string | undefined {
             if (change.hiddenSeries.length > 0) parts.push(`hiding series ${and(change.hiddenSeries)}`);
             if (change.range !== undefined) parts.push('narrowed to a range');
             if (change.scale !== undefined) parts.push(`on a ${change.scale} axis`);
+            if (change.opened.length > 0) parts.push(`opened to ${change.opened.join(' › ')}`);
             return parts.length === 0 ? undefined : `${id} ${and(parts)}`;
         }
         // The user changes nothing in a figure (ADR-0760, section 9).
@@ -581,6 +582,9 @@ function sayKept(bound: BoundBoard, view: BoundView): string | undefined {
             return unreachable(view);
     }
 }
+
+// Whether a click goes into a view's bars, which narrows by its links as a selection does (ADR-0937).
+const opensOf = (view: BoundView): boolean => view.kind === 'chart' && !view.thinned && view.whole.opensInto.length > 0;
 
 // A column's header in a grid, or its own name where the grid narrows by one it does not show.
 function headerOf(spec: GridViewSpecReading, name: string): string {
@@ -642,7 +646,9 @@ function sayView(view: BoundView): string {
                 return `${named} is a chart that cannot be drawn: ${error.message}`;
             }
             // What reading its spec found to say is the AI's to act on: a value its forecast names that no row holds (ADR-0812).
-            return [`${named} is a chart.`, chartSummary(reading.definition, scene, reading.title), ...reading.remarks].join(' ');
+            const titled = [reading.title, reading.opened.join(' › ')].filter(text => text !== '').join(': ');
+            const opens = reading.opensInto.length === 0 ? [] : [`A click on a bar opens it into ${reading.opensInto.join(', then ')}.`];
+            return [`${named} is a chart.`, chartSummary(reading.definition, scene, titled), ...reading.remarks, ...opens].join(' ');
         }
         case 'pivotChart': {
             const { pivot, kind, stack, down, across } = view.view.chart;
@@ -871,7 +877,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
                     "type": "object",
                     "additionalProperties": false,
                     "required": ["version", "axis", "series"],
-                    "description": "A Chart Spec of an axis across and series on it; where it says Data Handle, name a Board input. Each series says its kind, which decides how its rows are read: level, a quantity at an instant, a point a row joined by a line, never for categories with no order, such as desks; amount, a quantity that belongs whole to one position, such as a desk's P&L or a cash flow on its date, a bar a row from zero, which is how categories are compared, each against its own limit or budget where target names one, or, on an axis with bins, how many of its rows each bin holds, a histogram; change, what a position adds to the ones before it, such as what each risk factor added to a book's value between two days, a bar a row from where the last one ended to where it takes the running value, a waterfall; observation, one thing measured on two quantities, a marker a row, never joined; priceRange, one period's open, high, low and close a row; distribution, how the values at each position are spread, such as each desk's daily P&L over a year, a box plot: its rows are the values themselves, one a row and many a position, never quartiles worked out before; span, the two values a position lies between, such as a day's low and high, a bar from the one to the other, or one quantity at two moments, such as each desk's exposure last year and this, two circles and the line between them; rateOverInterval, a rate constant over an interval, and amountPerPeriod, a total over an interval drawn as a step of its amount per year, whose rows bound their intervals: with step preceding (the default) a row's y holds from the previous row's x to its own, so the first row only opens the first interval and its y is null; with step following, from its own x to the next row's, so the last row's y is null. An amount has one row a position: rows of a longer table are added up before they are handed in, or drawn as a pivot. For the largest or the smallest few give the axis an order, and for a Pareto chart the amount a cumulative as well. A panel's amounts stand side by side, and those naming one stack on top of one another. Levels naming one stack are drawn as areas on top of one another, for what a total is made of over time, such as balances by desk: never rates or prices, which do not add up; one level alone in a stack is a filled area. Where one series of such a stack has no value the stack is not drawn, and the chart says at how many positions, so give every series a row at every position. A change's totals are the rows its total column marks, or the one bar it names in sum; where the rows between two totals come to another figure than the second, the chart says both.",
+                    "description": "A Chart Spec of an axis across and series on it; where it says Data Handle, name a Board input. Each series says its kind, which decides how its rows are read: level, a quantity at an instant, a point a row joined by a line, never for categories with no order, such as desks; amount, a quantity that belongs whole to one position, such as a desk's P&L or a cash flow on its date, a bar a row from zero, which is how categories are compared, each against its own limit or budget where target names one, or, on an axis with bins, how many of its rows each bin holds, a histogram; change, what a position adds to the ones before it, such as what each risk factor added to a book's value between two days, a bar a row from where the last one ended to where it takes the running value, a waterfall; observation, one thing measured on two quantities, a marker a row, never joined; priceRange, one period's open, high, low and close a row; distribution, how the values at each position are spread, such as each desk's daily P&L over a year, a box plot: its rows are the values themselves, one a row and many a position, never quartiles worked out before; span, the two values a position lies between, such as a day's low and high, a bar from the one to the other, or one quantity at two moments, such as each desk's exposure last year and this, two circles and the line between them; rateOverInterval, a rate constant over an interval, and amountPerPeriod, a total over an interval drawn as a step of its amount per year, whose rows bound their intervals: with step preceding (the default) a row's y holds from the previous row's x to its own, so the first row only opens the first interval and its y is null; with step following, from its own x to the next row's, so the last row's y is null. An amount has one row a position, or, where the axis' drill names the columns under it, any number, which each bar adds up and a click opens: rows of a longer table are otherwise added up before they are handed in, or drawn as a pivot. For the largest or the smallest few give the axis an order, and for a Pareto chart the amount a cumulative as well. A panel's amounts stand side by side, and those naming one stack on top of one another. Levels naming one stack are drawn as areas on top of one another, for what a total is made of over time, such as balances by desk: never rates or prices, which do not add up; one level alone in a stack is a filled area. Where one series of such a stack has no value the stack is not drawn, and the chart says at how many positions, so give every series a row at every position. A change's totals are the rows its total column marks, or the one bar it names in sum; where the rows between two totals come to another figure than the second, the chart says both.",
                     "properties": {
                       "version": { "const": 1, "description": "The version of the Chart Spec." },
                       "title": { "type": "string", "description": "The chart's title." },
@@ -996,7 +1002,7 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
         },
         "links": {
           "type": "array",
-          "description": "A selection of a grid's rows, a pivot's cells or a chart's points (each bar, slice, cell or dot the user clicks) narrows other views to the rows whose values in 'on' it selects. With \"by\": \"filters\", a pivot's own filters, its slicers and timelines among them, do instead, from the start and as the user changes them: put in 'on' the columns those filters are on.",
+          "description": "A selection of a grid's rows, a pivot's cells or a chart's points (each bar, slice, cell or dot the user clicks, and what was opened where its axis has a drill) narrows other views to the rows whose values in 'on' it selects. With \"by\": \"filters\", a pivot's own filters, its slicers and timelines among them, do instead, from the start and as the user changes them: put in 'on' the columns those filters are on.",
           "items": {
             "type": "object",
             "required": ["from", "to", "on"],
@@ -1225,6 +1231,12 @@ export const boardSpecTool: BoardSpecTool = Object.freeze({
               "description": "How many names are kept, from the first; the answer says how many are left out and what they come to."
             }
           }
+        },
+        "drill": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" },
+          "description": "Columns a click on a bar goes into, in turn, such as [\"desk\", \"trader\"] with x \"region\": the chart opens on x, a click on a region's bar shows its desks, and names above the plot lead back. Each bar is the sum of the rows under it, so hand in the rows and add nothing up yourself. For amounts alone: a rate or a VaR does not add up. Not beside groups, a target, referenceLines or eventMarks."
         }
       }
     },

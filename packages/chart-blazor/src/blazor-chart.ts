@@ -23,7 +23,7 @@ export interface DotNetHandle {
 }
 
 /** The events .NET listens to: each one the component has a handler for, and no other. */
-export type ChartHeard = 'seriesVisibilityChanged' | 'rangeChanged' | 'scaleChanged' | 'pointClick' | 'selectionChanged';
+export type ChartHeard = 'seriesVisibilityChanged' | 'rangeChanged' | 'scaleChanged' | 'pointClick' | 'selectionChanged' | 'openedChanged';
 
 /** A chart's parameters, as the Script Core's options are spelt. .NET sends what the Consumer set and the Razor
  * component's defaults, so a chart drawn by either is drawn alike. */
@@ -45,6 +45,8 @@ export interface WireChartOptions {
     readonly selected: WireSelection | null;
     /** The last selection .NET had heard of when it wrote these, by the number it was raised with; 0 for none. */
     readonly selectionHeard: number;
+    /** The names gone into, outermost first (ADR-0937); empty for none. */
+    readonly opened: readonly string[];
     readonly fileName: string | null;
     /** Whether a saved CSV is made safe for a spreadsheet (ADR-0591). */
     readonly sanitizeFormulas: boolean;
@@ -482,7 +484,7 @@ class Selections {
     }
 }
 
-type ChartHandlers = Required<Pick<ChartOptions, 'onSeriesVisibilityChanged' | 'onRangeChanged' | 'onScaleChanged' | 'onPointClick' | 'onSelectionChanged'>>;
+type ChartHandlers = Required<Pick<ChartOptions, 'onSeriesVisibilityChanged' | 'onRangeChanged' | 'onScaleChanged' | 'onPointClick' | 'onSelectionChanged' | 'onOpenedChanged'>>;
 
 function generationOf(wire: { readonly generation?: number }): number {
     if (wire.generation === undefined) throw new Error('Internal: .NET sent a definition without its generation.');
@@ -504,6 +506,8 @@ function chartHandlers(send: Send, generation: () => number, ranged: () => void,
             send('pointClick', { generation: generation(), seriesId: click.seriesId, position: click.position, row: click.row === undefined ? null : click.row });
         },
         onSelectionChanged: (selected: readonly SelectedPoint[]) => { selections.raise(selected); },
+        // Names, whole: they mean the same on data the Consumer has replaced since, so none is refused (ADR-0937).
+        onOpenedChanged: (opened: readonly string[]) => { send('openedChanged', opened); },
     });
 }
 
@@ -531,8 +535,10 @@ function chartOptions(wire: WireChartOptions, definition: ChartDefinition, handl
         ...(hears.has('rangeChanged') ? { onRangeChanged: handlers.onRangeChanged } : {}),
         ...(hears.has('scaleChanged') ? { onScaleChanged: handlers.onScaleChanged } : {}),
         selected,
+        opened: wire.opened,
         ...(hears.has('pointClick') ? { onPointClick: handlers.onPointClick } : {}),
         ...(hears.has('selectionChanged') ? { onSelectionChanged: handlers.onSelectionChanged } : {}),
+        ...(hears.has('openedChanged') ? { onOpenedChanged: handlers.onOpenedChanged } : {}),
     };
 }
 

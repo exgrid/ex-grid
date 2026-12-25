@@ -48,6 +48,8 @@ ExChart.Engine.ChartAxis.Down.get -> bool
 ExChart.Engine.ChartAxis.Down.init -> void
 ExChart.Engine.ChartAxis.Groups.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<string!>!>!
 ExChart.Engine.ChartAxis.Groups.init -> void
+ExChart.Engine.ChartAxis.Opens.get -> System.Collections.Generic.IReadOnlyList<int>!
+ExChart.Engine.ChartAxis.Opens.init -> void
 ExChart.Engine.ChartDefinition.FirstKeys.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.AppearanceKeys!>!
 ExChart.Engine.ChartDefinition.FirstKeys.init -> void
 ExChart.Engine.ChartDefinition.HeatMap.get -> ExChart.Engine.HeatMap?
@@ -111,7 +113,13 @@ ExChart.Engine.ChartSpan.To.get -> ExChart.Engine.ChartValue?
 ExChart.Engine.ChartSpan.To.init -> void
 ExChart.Engine.ChartSpan.X.get -> double
 ExChart.Engine.ChartSpan.X.init -> void
+ExChart.Engine.ChartSpecReading.Opened.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExChart.Engine.ChartSpecReading.Opened.init -> void
+ExChart.Engine.ChartSpecReading.OpensInto.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExChart.Engine.ChartSpecReading.OpensInto.init -> void
 ExChart.Engine.ChartSpecReading.RowsAt(string! seriesId, double position, object? row = null) -> ExChart.Engine.ChartPointRows!
+ExChart.Engine.ChartSpecReading.RowsOpened.get -> System.Collections.Generic.IReadOnlyList<ExChart.Engine.ChartPointRows!>!
+ExChart.Engine.ChartSpecReading.RowsOpened.init -> void
 ExChart.Engine.ChartSpecReading.WithLooksOf(ExChart.Engine.ChartSpecReading! whole) -> ExChart.Engine.ChartSpecReading!
 ExChart.Engine.Cumulative
 ExChart.Engine.Cumulative.Note.get -> string!
@@ -692,6 +700,7 @@ static ExChart.Engine.ChartSeries.Between(string! id, string! name, System.Colle
 static ExChart.Engine.ChartSeries.Boxes(string! id, string! name, ExChart.Engine.Distribution! distribution) -> ExChart.Engine.ChartSeries!
 static ExChart.Engine.ChartSpan.operator !=(ExChart.Engine.ChartSpan? left, ExChart.Engine.ChartSpan? right) -> bool
 static ExChart.Engine.ChartSpan.operator ==(ExChart.Engine.ChartSpan? left, ExChart.Engine.ChartSpan? right) -> bool
+static ExChart.Engine.ChartSpec.Read(string! json, System.Func<string!, ExChart.Engine.IChartData?>! tables, System.Collections.Generic.IReadOnlyList<string!>! opened) -> ExChart.Engine.ChartSpecReading!
 static ExChart.Engine.Cumulative.Of(System.Collections.Generic.IEnumerable<ExChart.Engine.ChartPoint>! points) -> ExChart.Engine.Cumulative!
 static ExChart.Engine.Distribution.Of(System.Collections.Generic.IEnumerable<ExChart.Engine.DistributionGroup!>! groups, ExChart.Engine.WhiskerRule whiskers = ExChart.Engine.WhiskerRule.Fences) -> ExChart.Engine.Distribution!
 static ExChart.Engine.Distribution.Of(System.Collections.Generic.IEnumerable<ExChart.Engine.DistributionGroup!>! groups, double lowerPercentile, double upperPercentile) -> ExChart.Engine.Distribution!

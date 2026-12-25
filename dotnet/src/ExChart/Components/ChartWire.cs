@@ -229,6 +229,9 @@ internal static class ChartWire
         w.WriteNumber("daysPerYear", axis.DaysPerYear);
         w.WriteBoolean("packed", axis.Packed);
         w.WriteBoolean("down", axis.Down);
+        w.WriteStartArray("opens");
+        foreach (var position in axis.Opens) w.WriteNumberValue(position);
+        w.WriteEndArray();
         if (axis.BinWidth is { } bin)
             w.WriteNumber("binWidth", bin);
         else

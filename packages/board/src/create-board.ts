@@ -961,6 +961,8 @@ export class BoardDrawing {
                 definition: view.reading.definition,
                 title: view.reading.title,
                 ...this.#chartOptions(bound, view, row, this.#share(row, cell, shares), changed),
+                opened: view.opened,
+                onOpenedChanged: opened => { if (this.#bound === bound) bound.openChart(id, opened); changed(); },
                 // The points selected narrow the views the chart's links reach (ADR-0936); where none starts at it, selecting would do nothing, and is not offered.
                 ...(linked ? {
                     selected: view.selected,

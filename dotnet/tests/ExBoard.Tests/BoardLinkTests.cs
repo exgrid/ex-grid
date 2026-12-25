@@ -444,6 +444,81 @@ public sealed class BoardLinkTests : BunitContext
 
     private static SelectedPoint On(int day) => new("pnl", new DateOnly(2026, 1, day).DayNumber);
 
+    // A bar a desk over the trades that opens into its months.
+    private const string Drilled = """{"id": "curve", "chart": {"version": 1, "axis": {"values": "labels", "drill": ["month"]}, "series": [{"id": "pnl", "name": "P&L", "kind": "amount", "data": "trades", "x": "desk", "y": "pnl"}]}}""";
+
+    private static BoundBoard Opening(string links, BoardDiff? diff = null)
+    {
+        var reading = BoardSpec.Read(Board(links, $"{Blotter}, {Other}, {Limits}, {Drilled}"));
+        return BoundBoard.Bind(reading, Data(reading), diff: diff);
+    }
+
+    private static IReadOnlyList<string> Labels(BoundBoard board) => ((BoundChartView)board["curve"]).Reading.Definition.Axis.Labels;
+
+    [Fact] // ADR-0937: a chart is read again of what is under the name gone into, over its whole range, and narrows by the rows there
+    public void ADR0937_a_chart_narrows_by_what_was_opened()
+    {
+        var board = Opening("""{"from": "curve", "to": ["other"], "on": ["desk", "month"]}""");
+        var curve = (BoundChartView)board["curve"];
+        curve.ChangeRange(new ChartRange(1, 2));
+
+        Assert.True(board.OpenChart("curve", ["Rates"]));
+        Assert.Equal(["Jan", "Feb"], Labels(board));
+        Assert.Null(curve.Range);
+        Assert.Equal(["Rates"], curve.Change!.Opened);
+        Assert.Equal(["Rates", "Rates"], Desks((BoundGridView)board["other"]));
+        Assert.False(board.OpenChart("curve", ["Rates"]));
+
+        board.SelectPoints("curve", [new SelectedPoint("pnl", 1)]);
+        Assert.Equal([["Rates", "Feb"]], board.ConditionOf(board.Board.Links[0])!.Values);
+        // Let go of, it is what was opened again, and not every row.
+        board.SelectPoints("curve", []);
+        Assert.Equal(["Rates", "Rates"], Desks((BoundGridView)board["other"]));
+
+        Assert.True(board.OpenChart("curve", []));
+        Assert.Equal(["Rates", "Credit", "FX"], Labels(board));
+        Assert.Null(curve.Change);
+        Assert.Equal(5, Desks((BoundGridView)board["other"]).Count());
+    }
+
+    [Fact] // ADR-0937: a chart narrowed itself stands where the user had gone into, and narrows by the rows left there
+    public void ADR0937_a_chart_narrowed_stands_where_it_was_opened()
+    {
+        var board = Opening("""{"from": "blotter", "to": ["curve"], "on": ["month"]}, {"from": "curve", "to": ["other"], "on": ["desk", "month"]}""");
+        board.OpenChart("curve", ["Rates"]);
+        board.Select("blotter", Rows(1));
+        Assert.Equal(["Feb"], Labels(board));
+        Assert.Equal([["Rates", "Feb"]], board.ConditionOf(board.Board.Links[1])!.Values);
+        // No row of FX is in February: the chart is of nothing, and lets no row through.
+        board.OpenChart("curve", ["FX"]);
+        Assert.Empty(Labels(board));
+        Assert.Empty(Desks((BoundGridView)board["other"]));
+    }
+
+    [Fact] // ADR-0937: a Diff of an earlier look stands the chart where the user had gone into, and it narrows from there
+    public void ADR0937_a_diff_stands_the_chart_where_it_was_opened()
+    {
+        const string link = """{"from": "curve", "to": ["other"], "on": ["desk"]}""";
+        var first = Opening(link);
+        first.OpenChart("curve", ["Credit"]);
+        ((BoundChartView)first["curve"]).ChangeRange(new ChartRange(0, 0));
+
+        var board = Opening(link, first.Diff);
+        Assert.Equal(["Feb", "Jan"], Labels(board));
+        Assert.Equal(new ChartRange(0, 0), ((BoundChartView)board["curve"]).Range);
+        Assert.Equal(["Credit", "Credit"], Desks((BoundGridView)board["other"]));
+        Assert.Equal(first.Diff.ToJson(), board.Diff.ToJson());
+    }
+
+    [Fact] // ADR-0937: a chart opens no further than its drill, and nothing but a chart opens
+    public void ADR0937_a_chart_opens_no_further_than_its_drill()
+    {
+        var board = Opening("");
+        Assert.Throws<ArgumentException>(() => board.OpenChart("curve", ["Rates", "Jan"]));
+        Assert.Throws<ArgumentException>(() => board.OpenChart("blotter", []));
+        Assert.Empty(((BoundChartView)board["curve"]).Opened);
+    }
+
     [Fact] // ADR-0936: a selected point narrows by the rows it was read from, on a column that is not its axis'
     public void Selected_points_narrow_by_the_rows_they_were_read_from()
     {
