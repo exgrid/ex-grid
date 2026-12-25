@@ -66,9 +66,21 @@ included, as Excel's selection of rows 4 to 7 over hidden 5 and 6 is 4:7.
 - **Copy** of a range that spans hidden rows or columns copies them (a row hidden by hand is copied by
   Excel; a row AutoFilter hides is not, which is AutoFilter's ADR).
 - **Paste and Fill** write the hidden cells inside the target, as Excel's do over rows hidden by hand.
+  *Note, 2026-12-24, found while checking SH-91 for the 0.7.0 candidate:* over a Selection the target is the
+  Sheet's range between its corners, as for every other write over it. The first build laid a paste over as many
+  Sheet rows as the grid showed, so one cell pasted over rows 2 to 5 with 3 and 4 hidden wrote rows 2 and 3 and left
+  the shown row 5 as it was. A block that does not repeat whole over that range is refused as any other shape that
+  does not fit (ADR-0014). A block pasted onto one cell runs from it through the hidden rows and columns, and the
+  Selection then covers the cells shown of what was pasted (`GridPasteIntent.standsIn`), not as many grid rows as the
+  block has. Microsoft says of a paste into hidden rows that "you might have to unhide the paste area to see all of
+  the copied cells" ([Copy visible cells only](https://support.microsoft.com/en-us/excel/copy-visible-cells-only)).
 - **Delete** clears the hidden cells inside the Selection.
 - **Find** steps over shown cells only, and Find All lists none the Sheet hides; the Selection Summary
   passes over hidden cells. Both are asked of Excel below.
+  *Note, 2026-12-24:* **Replace All writes no hidden cell either**, over the Sheet and over the Workbook: it writes the
+  cells Find All lists, and nothing changes where nobody can see it. The first build passed over them within the Sheet
+  and wrote them within the Workbook. Microsoft's pages do not say what Excel's Replace All does to a hidden row, so it
+  is asked of Excel with Find.
 - **The Name Box and Go To** to a hidden cell refuse and say so ("Row 5 is hidden: unhide it to go
   there"): Excel puts the active cell there unseen, and typing then changes a cell nobody can see, which
   the spine's first rule refuses. *(A difference from Excel, said on the Docs Site.)*
@@ -96,11 +108,19 @@ Format rows and Format columns allowances are not offered.
 Frozen Panes stay counted in Sheet rows (ADR-0730); the grid's Pinned Rows are the frozen rows that are
 shown. A Consumer's `pinnedRowCount` and `pinnedColumnCount` count grid rows and columns, as they do today.
 
+### 7. The grid's words name a row by the Sheet's number *(2026-12-24)*
+
+A line of the Find All list, a cell a Replace could not write and the Cell Editor's name say a row's number. The grid
+counted it from its own first row, so over hidden rows a list said "Row 5" of the Sheet's row 6. ExGrid gains
+`rowNumber`, a function of a row's position that answers the number its words name the row by, and ExSheet gives the
+Sheet's row number wherever rows are hidden or left out, whether or not the Row Headings are shown. Without it a row's
+number is its place in the order shown, as before; `aria-rowindex` stays that place.
+
 ## Questions to Excel (ADR-0208)
 
 Asked on the next Windows run, each built as written above until answered:
 
-- Find over hidden cells, by Values and by Formulas.
+- Find over hidden cells, by Values and by Formulas, and Replace All over rows hidden by hand and by a filter.
 - The Selection Summary (status bar) over hidden rows.
 - Ctrl+arrow from a cell beside a hidden run.
 

@@ -260,7 +260,8 @@ export interface SheetWorkbookReplacePlan {
  * What a Replace All over every Sheet of `sheets` writes (ADR-0332 §5), C#'s PlanReplace over the Workbook: every
  * cell of every column whose Entry matches `pattern`, with the match replaced, in the order of the Sheets and then
  * by rows. A replaced text that is a Formula the engine cannot read is refused with the reason `judge` gives: then
- * nothing may be written, and every such cell is named.
+ * nothing may be written, and every such cell is named. A cell its Sheet does not show is not reached, as a step and
+ * the list pass over it (ADR-0731 section 4): nothing is changed where nobody can see it.
  */
 export function planWorkbookReplace(
     sheets: readonly Sheet[], pattern: GridFindPattern, replacement: string, judge: (sheet: Sheet, address: CellAddress, text: string) => string | undefined,
@@ -269,8 +270,10 @@ export function planWorkbookReplace(
     const refused: (SheetWorkbookReplaceCell & { readonly reason: string })[] = [];
     if (pattern.text === '') return { writes, refused };
     for (const sheet of sheets) {
+        const places = SheetPlaces.of(sheet);
         // In row-major order, as the engine gives them.
         for (const address of sheet.entryAddresses) {
+            if (places.position(address) === undefined) continue;
             const text = replacedEntry(sheet.getEntryText(address), pattern, replacement);
             if (text === undefined) continue;
             const reason = judge(sheet, address, text);

@@ -3688,8 +3688,8 @@ export class Sheet {
 
     // ---- The fill (Sheet.Fill.cs) ----
 
-    /** What a Fill Intent writes, as Excel fills (ADR-0050, item 5), or why it is refused. `copyOnly`: Excel's fill keys. @internal */
-    planFill(source: CellRange, target: CellRange, direction: FillDirection, copyOnly = false): FillPlan {
+    /** What a Fill Intent writes, as Excel fills (ADR-0050, item 5), or why it is refused. `copyOnly`: Excel's fill keys. `leftOut`: the rows it passes over (ADR-0733 section 5). @internal */
+    planFill(source: CellRange, target: CellRange, direction: FillDirection, copyOnly = false, leftOut = HiddenPositions.none): FillPlan {
         const vertical = direction === 'down' || direction === 'up';
         const forward = direction === 'down' || direction === 'right';
         const states: AddressedState[] = [];
@@ -3731,6 +3731,7 @@ export class Sheet {
             }
         }
         for (const line of this.#linesToFill(source, fillTarget, vertical, wholeAxis)) {
+            if (!vertical && leftOut.has(source.first.row + line)) continue;
             const sourceAt = (i: number): CellAddress => vertical
                 ? new CellAddress(source.first.row + i, source.first.column + line)
                 : new CellAddress(source.first.row + line, source.first.column + i);
@@ -3740,6 +3741,7 @@ export class Sheet {
             if (refusal !== undefined) return { refusal, states: [], levels: undefined };
             for (let k = 0; k < count; k++) {
                 const x = forward ? length + k : -1 - k;
+                if (vertical && leftOut.has(source.first.row + x)) continue;
                 const at = vertical
                     ? new CellAddress(source.first.row + x, source.first.column + line)
                     : new CellAddress(source.first.row + line, source.first.column + x);
@@ -3747,7 +3749,7 @@ export class Sheet {
                 states.push({ address: at, state: defined(cells[i], 'a source cell').withEntry(rule(x, i, at)) });
             }
         }
-        return { refusal: undefined, states, levels: wholeAxis ? this.#levelsOf(source, vertical, forward, length, count) : undefined };
+        return { refusal: undefined, states, levels: wholeAxis ? this.#levelsOf(source, vertical, forward, length, count, leftOut) : undefined };
     }
 
     /** The cells a fill writes: `target` may be given as the extension alone, or as the whole extended range. @internal */
@@ -3760,12 +3762,13 @@ export class Sheet {
     }
 
     /** The level each column (row) of a fill from whole columns (whole rows) takes: the one recorded on the source column (row) it repeats. */
-    #levelsOf(source: CellRange, vertical: boolean, forward: boolean, length: number, count: number): FillLevels {
+    #levelsOf(source: CellRange, vertical: boolean, forward: boolean, length: number, count: number, leftOut: HiddenPositions): FillLevels {
         const along = vertical ? this.#rowFormats : this.#columnFormats;
         const first = vertical ? source.first.row : source.first.column;
         const levels: { index: number; level: AxisFormat }[] = [];
         for (let k = 0; k < count; k++) {
             const x = forward ? length + k : -1 - k;
+            if (vertical && leftOut.has(first + x)) continue;
             const i = ((x % length) + length) % length;
             levels.push({ index: first + x, level: along.get(first + i) ?? AxisFormat.empty });
         }

@@ -8,4 +8,6 @@ it on over the current region, each header cell then carries a button, and its p
 value list or by Text and Number Filters. The handle's `setAutoFilter`, `filterColumn`, `clearAutoFilter` and
 `reapplyAutoFilter` (`SetAutoFilterAsync` and the rest in Blazor) do the same from code. The Sheet Document records
 it, as its version 13, and `.xlsx` carries it both ways; a file with an AutoFilter now opens with it, its rows left
-out as the file hid them. A paste or a fill across rows left out is refused, where Excel writes into them.
+out as the file hid them. A paste into a filtered table writes the rows shown and none left out, a block's rows laid
+onto them one after another; Ctrl+D, Ctrl+R, Ctrl+Enter and Delete reach the same rows, and the Fill Handle dragged
+across rows left out is refused.

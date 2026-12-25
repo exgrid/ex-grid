@@ -1,6 +1,9 @@
 // A Sheet's hidden rows or hidden columns (C#'s HiddenPositions.cs; ADR-0731): positions held as runs, so a Sheet that
 // hides every row below its data holds two numbers, not a million.
 
+import { CellAddress } from './cell-address';
+import { CellRange } from './cell-range';
+
 /** A run of hidden positions, from `first` to `last`, both 0-based and both hidden (ADR-0731). */
 export interface HiddenRun {
     /** The run's first hidden position, 0-based. */
@@ -24,9 +27,20 @@ export class HiddenPositions {
     /** How many positions are hidden. */
     readonly count: number;
 
+    // How many positions the runs before each run hide, so a position is mapped by one search among the runs and not by a
+    // walk of them: a filter over a long Sheet leaves out tens of thousands of runs, and every cell read asks.
+    readonly #before: readonly number[];
+
     private constructor(runs: readonly HiddenRun[]) {
         this.runs = runs;
-        this.count = runs.reduce((sum, run) => sum + run.last - run.first + 1, 0);
+        const before: number[] = [];
+        let count = 0;
+        for (const run of runs) {
+            before.push(count);
+            count += run.last - run.first + 1;
+        }
+        this.#before = before;
+        this.count = count;
     }
 
     /**
@@ -46,19 +60,37 @@ export class HiddenPositions {
 
     /** Whether `position` is hidden. */
     has(position: number): boolean {
-        const run = this.#runAtOrBefore(position);
+        const run = this.runs[this.#runAtOrBefore(position)];
         return run !== undefined && position <= run.last;
     }
 
     /** Whether every position from `first` to `last` is hidden. */
     hasAll(first: number, last: number): boolean {
-        const run = this.#runAtOrBefore(first);
+        const run = this.runs[this.#runAtOrBefore(first)];
         return run !== undefined && last <= run.last;
     }
 
     /** Whether any position from `first` to `last` is hidden. */
     hasAny(first: number, last: number): boolean {
-        return this.runs.some(run => run.first <= last && run.last >= first);
+        // The last run that begins at or before `last` ends furthest among them.
+        const run = this.runs[this.#runAtOrBefore(last)];
+        return run !== undefined && run.last >= first;
+    }
+
+    /** Where these are rows, the runs of `range`'s rows they do not hide, in order; none where every one is hidden. @internal */
+    shownRowsOf(range: CellRange): CellRange[] {
+        const { first, last } = range;
+        const shown: CellRange[] = [];
+        const rows = (from: number, to: number): CellRange => new CellRange(new CellAddress(from, first.column), new CellAddress(to, last.column));
+        let from = first.row;
+        for (const run of this.runs) {
+            if (run.last < from) continue;
+            if (run.first > last.row) break;
+            if (run.first > from) shown.push(rows(from, run.first - 1));
+            from = run.last + 1;
+        }
+        if (from <= last.row) shown.push(rows(from, last.row));
+        return shown;
     }
 
     /** These with the positions `first` to `last` hidden too. @internal */
@@ -119,12 +151,11 @@ export class HiddenPositions {
 
     /** How many positions before `position` are hidden. */
     hiddenBefore(position: number): number {
-        let hidden = 0;
-        for (const run of this.runs) {
-            if (run.first >= position) break;
-            hidden += Math.min(run.last, position - 1) - run.first + 1;
-        }
-        return hidden;
+        const at = this.#runAtOrBefore(position - 1);
+        const run = this.runs[at];
+        const before = this.#before[at];
+        if (run === undefined || before === undefined) return 0;
+        return before + Math.min(run.last, position - 1) - run.first + 1;
     }
 
     /**
@@ -137,12 +168,13 @@ export class HiddenPositions {
 
     /** The position shown at `index` among the shown positions: `shownIndexOf`'s inverse over shown positions. */
     positionOfShown(index: number): number {
-        let position = index;
-        for (const run of this.runs) {
-            if (run.first > position) break;
-            position += run.last - run.first + 1;
-        }
-        return position;
+        // The last run that begins at or before the position: the shown positions before a run are its first less what the
+        // runs before it hide, which grows from run to run.
+        const at = this.#lastRunWhere((run, before) => run.first - before <= index);
+        const run = this.runs[at];
+        const before = this.#before[at];
+        if (run === undefined || before === undefined) return index;
+        return index + before + run.last - run.first + 1;
     }
 
     /** Whether these hide what `other` hides. */
@@ -154,16 +186,23 @@ export class HiddenPositions {
             });
     }
 
-    #runAtOrBefore(position: number): HiddenRun | undefined {
+    // The place of the last run that begins at or before `position`, or -1.
+    #runAtOrBefore(position: number): number {
+        return this.#lastRunWhere(run => run.first <= position);
+    }
+
+    // The place of the last run `holds` answers true for, or -1, where it does for every run before one it does for.
+    #lastRunWhere(holds: (run: HiddenRun, before: number) => boolean): number {
         let low = 0;
         let high = this.runs.length - 1;
-        let found: HiddenRun | undefined;
+        let found = -1;
         while (low <= high) {
             const middle = (low + high) >> 1;
             const run = this.runs[middle];
-            if (run === undefined) break;
-            if (run.first <= position) {
-                found = run;
+            const before = this.#before[middle];
+            if (run === undefined || before === undefined) break;
+            if (holds(run, before)) {
+                found = middle;
                 low = middle + 1;
             } else {
                 high = middle - 1;

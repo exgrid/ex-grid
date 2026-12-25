@@ -194,7 +194,7 @@ export type SheetWordId =
     | `validation.${SheetValidationWord}` | `validation.refused.${SheetValidationRefusal}`
     | `annotation.${SheetAnnotationWord}` | `annotation.refused.${SheetAnnotationRefusal}` | 'annotation.more' | 'annotation.noteTitle' | 'annotation.threadTitle'
     | `rule.refused.${SheetRuleRefusal}` | 'rule.formulaFrom' | 'rulesNeedSelection' | 'rulesWhileEditing'
-    | 'filterPasteRefused' | 'filterFillRefused' | `filterChoice.${SheetFilterChoice}` | 'filterChoiceUnavailable' | 'filterChoiceNothingToClear'
+    | 'filterFillRefused' | `filterChoice.${SheetFilterChoice}` | 'filterChoiceUnavailable' | 'filterChoiceNothingToClear'
     | 'structureKeyNeedsWholeRowsOrColumns.insert' | 'structureKeyNeedsWholeRowsOrColumns.delete'
     | 'toolbarName' | 'toolbarWhileEditing' | 'toolbar.row.home' | 'toolbar.withShortcut' | `toolbar.item.${SheetToolbarCommand}` | 'toolbar.more' | 'toolbar.automatic' | 'toolbar.noFill'
     | `toolbar.border.${SheetToolbarBorder}` | 'toolbar.moreNumberFormats' | `freeze.${SheetFreezeChoice}` | 'nothingToFreeze' | 'panesFixed' | 'sheetTabsName' | 'editSheetGone'
@@ -560,11 +560,6 @@ export class SheetWords {
     /** Filtering refused because `sheet` is protected (ADR-0733 section 6, ADR-0650). */
     filterProtected(sheet: string): string {
         return this.#say('filterProtected', sheet);
-    }
-
-    /** A paste refused over rows an AutoFilter leaves out (ADR-0733 section 5). */
-    get filterPasteRefused(): string {
-        return this.word('filterPasteRefused');
     }
 
     /** A choice of the Filter item's list (ADR-0733 section 4): `Reapply`. */

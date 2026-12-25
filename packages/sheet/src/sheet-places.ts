@@ -68,6 +68,9 @@ export class SheetPlaces {
     /** The Row Heading's label of the grid's `row`: the Sheet's row number, which skips where rows are hidden. */
     readonly rowLabel = (row: number): string => String(this.sheetRow(row) + 1);
 
+    /** The number the grid's words name its `row` by: the Sheet's row number, as its Row Heading shows it. */
+    readonly rowNumber = (row: number): number => this.sheetRow(row) + 1;
+
     /** Which edge of the grid's `row` hidden rows lie beside, which its Row Heading marks (ADR-0731 section 3). */
     readonly rowGap = (row: number): HeadingGap | undefined => {
         const at = this.sheetRow(row);
@@ -156,9 +159,8 @@ export class SheetPlaces {
 function rowsNotShown(sheet: Sheet): HiddenPositions {
     const filtered = sheet.filteredRows;
     if (filtered.isEmpty) return sheet.hiddenRows;
-    let rows = sheet.hiddenRows;
-    for (const run of filtered.runs) rows = rows.hide(run.first, run.last);
-    return rows;
+    // Merged in one pass: a filter over a long Sheet leaves out tens of thousands of runs.
+    return HiddenPositions.of([...sheet.hiddenRows.runs, ...filtered.runs]);
 }
 
 function gapOf(before: boolean, after: boolean): HeadingGap | undefined {

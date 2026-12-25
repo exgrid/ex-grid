@@ -75,6 +75,23 @@ function enterInNameBox(element: HTMLElement, typed: string): void {
     element.querySelector('form.ex-name-box-form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 }
 
+function findPanel(element: HTMLElement, selector: string): HTMLElement {
+    const found = element.querySelector<HTMLElement>(`.ex-popover-find ${selector}`);
+    if (found === null) throw new Error(`The find panel has no ${selector}.`);
+    return found;
+}
+
+function typeInFind(element: HTMLElement, selector: string, text: string): void {
+    const field = findPanel(element, selector);
+    if (!(field instanceof HTMLInputElement)) throw new Error(`${selector} is no field.`);
+    field.value = text;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+/** The Find All list as drawn, line by line. */
+const linesFound = (element: HTMLElement): string[] => Array.from(element.querySelectorAll('.ex-popover-find .ex-find-all-line'),
+    line => Array.from(line.children, part => part.textContent).join(' = '));
+
 describe('a tab\'s colour (ADR-0735 sections 3 and 5)', () => {
     it('SH-107: Tab Color offers No Color and the palette; a colour chosen fills the tab, is no step, and raises the document; No Color takes it away', async () => {
         const raised: WorkbookDocument[] = [];
@@ -148,6 +165,32 @@ describe('hiding a Sheet (ADR-0735 sections 3 and 4)', () => {
         sheet.hideSheet('Two');
         enterInNameBox(element, 'Two!B2');
         expect([sheet.workbook.shown.name, noticeOf(element)]).toEqual(['One', "Sheet 'Two' is hidden: unhide it to go there."]);
+    });
+
+    it('SH-107: Find and Replace over the Workbook pass over a hidden Sheet: no step stops on it, Find All lists none of it and Replace All writes none', async () => {
+        const workbook = new Workbook(Culture.of('en-US'), ['One', 'Two', 'Three']);
+        for (const name of ['One', 'Two', 'Three']) workbook.do(name, SheetEdit.enter(CellAddress.parse('B2'), 'rate'));
+        const { element, sheet } = await sheetOf({ document: workbook.toDocument() });
+        sheet.hideSheet('Two');
+        element.querySelector<HTMLElement>('.ex-scroller')?.focus();
+        key('h', { ctrlKey: true });
+        await vi.waitFor(() => { expect(element.querySelector('.ex-popover-find input.ex-find-replace-field')).not.toBeNull(); });
+        typeInFind(element, 'input.ex-find-field', 'rate');
+        findPanel(element, 'input.ex-sheet-find-within-workbook').click();
+        findPanel(element, 'button.ex-find-all-button').click();
+        await vi.waitFor(() => { expect(linesFound(element)).toEqual(['One!B2 = rate', 'Three!B2 = rate']); });
+        // From A1 of One: its own B2, then past the hidden Two to Three, then round to One again.
+        const next = findPanel(element, 'button.ex-find-next');
+        next.click();
+        expect(sheet.workbook.shown.name).toBe('One');
+        next.click();
+        await vi.waitFor(() => { expect(sheet.workbook.shown.name).toBe('Three'); });
+        next.click();
+        await vi.waitFor(() => { expect(sheet.workbook.shown.name).toBe('One'); });
+        typeInFind(element, 'input.ex-find-replace-field', 'price');
+        findPanel(element, 'button.ex-find-replace-all').click();
+        const entries = (): (string | undefined)[] => ['One', 'Two', 'Three'].map(name => sheet.workbook.find(name)?.getEntryText(CellAddress.parse('B2')));
+        await vi.waitFor(() => { expect(entries()).toEqual(['price', 'rate', 'price']); });
     });
 
     it('SH-107: an undo of a step on a hidden Sheet is done where it stands, the Sheet shown staying', async () => {
