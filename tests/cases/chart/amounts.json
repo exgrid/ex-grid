@@ -1938,6 +1938,73 @@
       ]
     },
     {
+      "name": "ADR-0750, CH-17: the tooltip over a name that is cut says it whole",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "North American rates",
+            "Emerging markets credit",
+            "FX options",
+            "Equity derivatives",
+            "Commodities",
+            "Structured products"
+          ]
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                10
+              ],
+              [
+                1,
+                11
+              ],
+              [
+                2,
+                12
+              ],
+              [
+                3,
+                13
+              ],
+              [
+                4,
+                14
+              ],
+              [
+                5,
+                15
+              ]
+            ]
+          }
+        ]
+      },
+      "reading": {
+        "metrics": {
+          "width": 900,
+          "height": 300
+        },
+        "view": {},
+        "at": {
+          "position": 0,
+          "panel": 0,
+          "pointerY": 100
+        }
+      },
+      "expect": [
+        {
+          "at": "position",
+          "is": "North American rates"
+        }
+      ]
+    },
+    {
       "name": "ADR-0750: where even upright names do not fit, the chart says how many are left out",
       "definition": {
         "axis": {
