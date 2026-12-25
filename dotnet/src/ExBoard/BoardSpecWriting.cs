@@ -93,7 +93,7 @@ public static partial class BoardSpec
         {
             case BoardGridView grid:
                 json.WritePropertyName("grid");
-                WriteGrid(json, grid.Grid);
+                WriteGrid(json, grid.Grid, grid.Highlight);
                 break;
             case BoardPivotView pivot:
                 json.WriteStartObject("pivot");
@@ -186,7 +186,12 @@ public static partial class BoardSpec
         var own = measure.Where.Where(c => !standing.Any(s => ReferenceEquals(s, c))).ToList();
         if (lifted.Count + own.Count == 0)
             return;
-        json.WriteStartObject("where");
+        WriteConditions(json, "where", lifted, own);
+    }
+
+    private static void WriteConditions(Utf8JsonWriter json, string member, IReadOnlyList<FigureCondition> lifted, IReadOnlyList<FigureCondition> own)
+    {
+        json.WriteStartObject(member);
         foreach (var condition in lifted)
             json.WriteNull(condition.Column);
         foreach (var condition in own)
@@ -258,7 +263,7 @@ public static partial class BoardSpec
 
     // A grid as a Board writes it: each column's header and format beside the width and pinning its View State holds,
     // and the View State's sorts and filter, as its own writer writes them.
-    private static void WriteGrid(Utf8JsonWriter json, GridViewSpecReading grid)
+    private static void WriteGrid(Utf8JsonWriter json, GridViewSpecReading grid, IReadOnlyList<GridHighlight> highlight)
     {
         var state = JsonNode.Parse(GridViewStateJson.Write(grid.ViewState)) as JsonObject
             ?? throw new InvalidOperationException("Internal: the View State's writer wrote no object.");
@@ -305,6 +310,34 @@ public static partial class BoardSpec
         // Written where a column has an aggregation, since the row is there then unless the Board leaves it out.
         if (grid.Columns.Any(column => column.Aggregation is not null))
             json.WriteBoolean("grandTotalRow", grid.GrandTotalRow);
+        if (highlight.Count > 0)
+        {
+            json.WriteStartArray("highlight");
+            foreach (var entry in highlight)
+                WriteHighlight(json, entry);
+            json.WriteEndArray();
+        }
+        json.WriteEndObject();
+    }
+
+    private static void WriteHighlight(Utf8JsonWriter json, GridHighlight entry)
+    {
+        json.WriteStartObject();
+        switch (entry)
+        {
+            case GridLookHighlight look:
+                WriteConditions(json, "when", [], look.When);
+                if (look.Columns is { } columns)
+                    WriteNames(json, "columns", columns);
+                json.WriteString("look", GridHighlighting.Written(look.Look));
+                break;
+            case GridPaintHighlight paint:
+                WriteNames(json, "columns", paint.Columns);
+                json.WriteString("paint", GridHighlighting.Written(paint.Paint));
+                break;
+            default:
+                throw new InvalidOperationException($"Internal: an entry of the type {entry.GetType().Name}.");
+        }
         json.WriteEndObject();
     }
 

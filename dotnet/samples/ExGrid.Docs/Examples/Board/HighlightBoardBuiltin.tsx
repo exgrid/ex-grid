@@ -1,0 +1,24 @@
+import { useMemo, useState, type ReactElement } from 'react';
+import { Temporal } from 'temporal-polyfill';
+import { ExBoard } from '@ex-grid/board-react';
+import { answer, highlightCall } from './HighlightBoard';
+
+export default function HighlightBoardBuiltin(): ReactElement {
+    const [call, setCall] = useState(highlightCall);
+    // What the tool answers the model: the Board said in words and its key figures, or one sentence naming the path and the reason.
+    const [answered, setAnswered] = useState(() => answer(highlightCall));
+    // The tables the answer bound, made once per answer: a new object each render would bind the Board afresh.
+    const data = useMemo(() => answered.accepted ? Object.fromEntries(answered.bound.data) : undefined, [answered]);
+    return (
+        <>
+            <textarea rows={12} style={{ width: '100%', fontFamily: 'monospace', fontSize: 12 }} value={call}
+                      onChange={event => { setCall(event.target.value); }} onBlur={() => { setAnswered(answer(call)); }} />
+            <p role="status" style={{ fontSize: 13, whiteSpace: 'pre-wrap' }}>{answered.text}</p>
+            <div>
+                {answered.accepted && data !== undefined
+                    ? <ExBoard board={answered.board} data={data} width={840} temporal={Temporal} />
+                    : null}
+            </div>
+        </>
+    );
+}

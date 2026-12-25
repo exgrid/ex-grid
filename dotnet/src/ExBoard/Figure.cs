@@ -241,7 +241,8 @@ internal static partial class Figure
     private static AggregateResult Counted(FigureMeasure measure, AggregateResult result) =>
         result.IsEmpty && measure.Aggregation is Aggregation.Count or Aggregation.CountNumbers ? AggregateResult.Of(0m) : result;
 
-    private static Func<object?, bool> KeeperOf(FigureCondition condition)
+    /// <summary>Whether a value meets <paramref name="condition"/>.</summary>
+    internal static Func<object?, bool> KeeperOf(FigureCondition condition)
     {
         if (condition is FigureList list)
         {

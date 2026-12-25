@@ -278,7 +278,7 @@
             series with what each series kind means (the Chart Spec's own definitions, word for word), a pivot's layout,
             its fields' sorts, Hidden Items, Label and Value Filters and its values' Aggregations, a figure with each of
             its parts, and a sheet's cells, formats and formulas. A model given <code>draw_board</code> alone has what it needs to write any of the five. It costs about
-            30,600 characters, some 7,600 tokens, on each turn that offers the tool, the same on every turn, which a provider's prompt cache holds.
+            31,600 characters, some 7,900 tokens, on each turn that offers the tool, the same on every turn, which a provider's prompt cache holds.
             <code>@@ex-grid/board</code>'s <code>boardSpecTool</code> is the same definition, word for word.
         </p>
         <p>
@@ -512,6 +512,33 @@
             a model held with the tools, from a vague request narrowed over four turns, and says on the page that it is a
             replay.
         </p>
+    </DocsSection>
+
+    <DocsSection Title="A grid that highlights by value">
+        <p>
+            <strong>"Mark the desks over their limit"</strong> is an entry of a grid's <code>highlight</code>: a
+            <code>look</code> on the rows its <code>when</code> holds on,
+            <code>{"when": {"pnl": {"to": -100000}}, "look": "bad"}</code>. <code>when</code> is written as a grid's
+            <code>where</code> is, by any column of the input, shown or not; two columns are compared through one the input
+            computes, here the headroom under a limit. The look falls on the whole row, or on the <code>columns</code> it lists.
+        </p>
+        <p>
+            A look says what the row is, <code>"bad"</code>, <code>"warning"</code> or <code>"good"</code>, in the colours of
+            Excel's three presets, and never a colour. A <code>paint</code> shows a column's numbers against one another:
+            <code>"bar"</code> lays a bar in each cell, <code>"highGood"</code> and <code>"lowGood"</code> colour the ground from
+            red over yellow to green or the other way, and <code>"strength"</code> from white to blue. It measures against every
+            row of the input, so a number keeps its colour while the user filters. Where several entries fall on a cell, the
+            first look decides, over a ground and beside a bar. A group's row and the grand total's take none.
+        </p>
+        <p>
+            The answer says each look with how many rows it falls on, so that an AI that wrote a limit the wrong way round reads
+            it. An input held on a server takes looks and no paint: a page does not hold the lowest and the highest number.
+        </p>
+        <DocsExample Title="Positions against their limits" Builtin="typeof(HighlightBoardBuiltin)" Mud="typeof(HighlightBoardMud)"
+                     Files="@(["Examples/Board/HighlightBoard.cs"])">
+            In the call, change the <code>"to"</code> of <code>headroom</code> to 200000 and leave the field: more positions are
+            marked, and the answer counts them. Filter <em>P&amp;L</em> from its column menu, and each number keeps its colour.
+        </DocsExample>
     </DocsSection>
 
     <DocsSection Title="A Chart Spec is a Board of one view">

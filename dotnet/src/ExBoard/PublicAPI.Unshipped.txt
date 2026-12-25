@@ -1,4 +1,5 @@
 #nullable enable
+abstract ExBoard.GridHighlight.<Clone>$() -> ExBoard.GridHighlight!
 ExBoard.BoardAi
 ExBoard.BoardAi.Ask.get -> System.Func<ExBoard.BoardAsk!, System.Threading.CancellationToken, System.Threading.Tasks.Task<string!>!>!
 ExBoard.BoardAi.Batch.get -> int
@@ -73,6 +74,7 @@ ExBoard.BoardGridGroups.BoardGridGroups(System.Collections.Generic.IReadOnlyList
 ExBoard.BoardGridGroups.By.get -> System.Collections.Generic.IReadOnlyList<string!>!
 ExBoard.BoardGridGroups.OpenLevels.get -> int
 ExBoard.BoardGridGroups.Toggled.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<object?>!>!
+ExBoard.BoardGridView.Highlight.get -> System.Collections.Generic.IReadOnlyList<ExBoard.GridHighlight!>!
 ExBoard.BoardOutput.Entered.get -> System.Collections.Generic.IReadOnlyList<string!>!
 ExBoard.BoardOutput.FromAi.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<string!>!>!
 ExBoard.BoardOutputDeclaration.Entered.get -> bool
@@ -261,6 +263,26 @@ ExBoard.FigureTrendShown.Points.get -> System.Collections.Generic.IReadOnlyList<
 ExBoard.FigureTrendShown.Points.init -> void
 ExBoard.FigureTrendShown.Scale.get -> string!
 ExBoard.FigureTrendShown.Scale.init -> void
+ExBoard.GridHighlight
+ExBoard.GridHighlight.GridHighlight(ExBoard.GridHighlight! original) -> void
+ExBoard.GridLook
+ExBoard.GridLook.Bad = 0 -> ExBoard.GridLook
+ExBoard.GridLook.Good = 2 -> ExBoard.GridLook
+ExBoard.GridLook.Warning = 1 -> ExBoard.GridLook
+ExBoard.GridLookHighlight
+ExBoard.GridLookHighlight.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>?
+ExBoard.GridLookHighlight.Equals(ExBoard.GridLookHighlight? other) -> bool
+ExBoard.GridLookHighlight.Look.get -> ExBoard.GridLook
+ExBoard.GridLookHighlight.When.get -> System.Collections.Generic.IReadOnlyList<ExBoard.FigureCondition!>!
+ExBoard.GridPaint
+ExBoard.GridPaint.Bar = 0 -> ExBoard.GridPaint
+ExBoard.GridPaint.HighGood = 1 -> ExBoard.GridPaint
+ExBoard.GridPaint.LowGood = 2 -> ExBoard.GridPaint
+ExBoard.GridPaint.Strength = 3 -> ExBoard.GridPaint
+ExBoard.GridPaintHighlight
+ExBoard.GridPaintHighlight.Columns.get -> System.Collections.Generic.IReadOnlyList<string!>!
+ExBoard.GridPaintHighlight.Equals(ExBoard.GridPaintHighlight? other) -> bool
+ExBoard.GridPaintHighlight.Paint.get -> ExBoard.GridPaint
 ExBoard.SheetReadingAnswer
 ExBoard.SheetReadingAnswer.<Clone>$() -> ExBoard.SheetReadingAnswer!
 ExBoard.SheetReadingAnswer.Accepted.get -> bool
@@ -340,12 +362,25 @@ override ExBoard.FigureTrendPoint.ToString() -> string!
 override ExBoard.FigureTrendShown.Equals(object? obj) -> bool
 override ExBoard.FigureTrendShown.GetHashCode() -> int
 override ExBoard.FigureTrendShown.ToString() -> string!
+override ExBoard.GridHighlight.Equals(object? obj) -> bool
+override ExBoard.GridHighlight.GetHashCode() -> int
+override ExBoard.GridHighlight.ToString() -> string!
+override ExBoard.GridLookHighlight.<Clone>$() -> ExBoard.GridLookHighlight!
+override ExBoard.GridLookHighlight.Equals(object? obj) -> bool
+override ExBoard.GridLookHighlight.GetHashCode() -> int
+override ExBoard.GridLookHighlight.ToString() -> string!
+override ExBoard.GridPaintHighlight.<Clone>$() -> ExBoard.GridPaintHighlight!
+override ExBoard.GridPaintHighlight.Equals(object? obj) -> bool
+override ExBoard.GridPaintHighlight.GetHashCode() -> int
+override ExBoard.GridPaintHighlight.ToString() -> string!
 override ExBoard.SheetReadingAnswer.Equals(object? obj) -> bool
 override ExBoard.SheetReadingAnswer.GetHashCode() -> int
 override ExBoard.SheetReadingAnswer.ToString() -> string!
 override sealed ExBoard.BoardFigureView.Equals(ExBoard.BoardView? other) -> bool
 override sealed ExBoard.BoardPivotChartView.Equals(ExBoard.BoardView? other) -> bool
 override sealed ExBoard.BoardSheetView.Equals(ExBoard.BoardView? other) -> bool
+override sealed ExBoard.GridLookHighlight.Equals(ExBoard.GridHighlight? other) -> bool
+override sealed ExBoard.GridPaintHighlight.Equals(ExBoard.GridHighlight? other) -> bool
 static ExBoard.BoardAsk.operator !=(ExBoard.BoardAsk? left, ExBoard.BoardAsk? right) -> bool
 static ExBoard.BoardAsk.operator ==(ExBoard.BoardAsk? left, ExBoard.BoardAsk? right) -> bool
 static ExBoard.BoardCellRevision.operator !=(ExBoard.BoardCellRevision? left, ExBoard.BoardCellRevision? right) -> bool
@@ -383,5 +418,14 @@ static ExBoard.FigureTrendPoint.operator !=(ExBoard.FigureTrendPoint? left, ExBo
 static ExBoard.FigureTrendPoint.operator ==(ExBoard.FigureTrendPoint? left, ExBoard.FigureTrendPoint? right) -> bool
 static ExBoard.FigureTrendShown.operator !=(ExBoard.FigureTrendShown? left, ExBoard.FigureTrendShown? right) -> bool
 static ExBoard.FigureTrendShown.operator ==(ExBoard.FigureTrendShown? left, ExBoard.FigureTrendShown? right) -> bool
+static ExBoard.GridHighlight.operator !=(ExBoard.GridHighlight? left, ExBoard.GridHighlight? right) -> bool
+static ExBoard.GridHighlight.operator ==(ExBoard.GridHighlight? left, ExBoard.GridHighlight? right) -> bool
+static ExBoard.GridLookHighlight.operator !=(ExBoard.GridLookHighlight? left, ExBoard.GridLookHighlight? right) -> bool
+static ExBoard.GridLookHighlight.operator ==(ExBoard.GridLookHighlight? left, ExBoard.GridLookHighlight? right) -> bool
+static ExBoard.GridPaintHighlight.operator !=(ExBoard.GridPaintHighlight? left, ExBoard.GridPaintHighlight? right) -> bool
+static ExBoard.GridPaintHighlight.operator ==(ExBoard.GridPaintHighlight? left, ExBoard.GridPaintHighlight? right) -> bool
 static ExBoard.SheetReadingAnswer.operator !=(ExBoard.SheetReadingAnswer? left, ExBoard.SheetReadingAnswer? right) -> bool
 static ExBoard.SheetReadingAnswer.operator ==(ExBoard.SheetReadingAnswer? left, ExBoard.SheetReadingAnswer? right) -> bool
+virtual ExBoard.GridHighlight.EqualityContract.get -> System.Type!
+virtual ExBoard.GridHighlight.Equals(ExBoard.GridHighlight? other) -> bool
+virtual ExBoard.GridHighlight.PrintMembers(System.Text.StringBuilder! builder) -> bool

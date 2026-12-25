@@ -23,6 +23,7 @@ import { SheetReview } from './sheet-review';
 import { sameWorkbook } from './sheet-workbook';
 import { emsOf, type FigureTrendPoint } from './figure';
 import { figureName, keptText } from './figure-spec';
+import { highlightAppearance } from './grid-highlight';
 import { defined, elementAt, messageOf, unreachable } from './must';
 import { shapedRowKind, type ShapedRow } from './shaped-grid';
 import { count, grouped } from './words';
@@ -526,12 +527,14 @@ export class BoardDrawing {
                 },
             }),
         };
+        const cellAppearance = view.view.highlight.length === 0 ? undefined : highlightAppearance(view.view.highlight);
         const entry = view.isEntered ? this.#entering(bound, view) : undefined;
         const options = (): GridOptions<ShapedRow> => ({
             columns: view.columns,
             source: view.source,
             pinnedColumnCount: view.pinnedColumnCount,
             ...gathered,
+            ...(cellAppearance === undefined ? {} : { cellAppearance }),
             viewportHeight: row.height,
             viewportWidth: 'stretch',
             locale: this.#locale(),

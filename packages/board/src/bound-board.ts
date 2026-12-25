@@ -26,6 +26,7 @@ import { enteredCells, entryText, fillable, notAChoice, readEntered, type Entere
 import { divided, figureOver, figureShown, trendMeasured, trendOf, trendOver, type FigureAnswer, type FigureAnswers, type FigureShown, type TrendMeasured } from './figure';
 import { askSource, measureServed, sameQuestion, trendServed, type AskServed, type ServedAnswer, type ServedQuestion } from './figure-served';
 import type { FigureMeasure, FigurePart, FigureTrend } from './figure-spec';
+import { checkUnpainted } from './grid-highlight';
 import { checkUngathered } from './grid-view-spec';
 import { LinkCondition, narrowedPositions, narrowedSnapshot, valueAt, type BoardValue } from './link-condition';
 import {
@@ -221,11 +222,13 @@ function make(board: BoardReading, data: BoundData, held: ReadonlyMap<string, Bo
             case 'grid': {
                 const source = held.get(view.grid.data);
                 if (source === undefined) return new BoundGridView(view, { snapshot: heldData(bound, view.grid.data), input: declaredInput(board, view.grid.data) }, locale, `views[${i}].grid`);
+                checkUnpainted(view.highlight, view.grid.data, `views[${i}].grid`);
                 // A figure over the pages scrolled to would be a total of what the user happened to have read (ADR-0801).
                 checkUngathered(view.grid, `views[${i}].grid`);
-                // A page is checked for the columns the grid's links and outputs read too, which it may not show.
+                // A page is checked for the columns the grid's links, outputs and looks read too, which it may not show.
                 const input = declaredInput(board, view.grid.data);
-                const read = new Set([...board.links, ...board.outputs].filter(l => l.from === view.id).flatMap(l => l.on));
+                const read = new Set([...[...board.links, ...board.outputs].filter(l => l.from === view.id).flatMap(l => l.on),
+                    ...view.highlight.flatMap(entry => ('look' in entry ? entry.when.map(condition => condition.column) : []))]);
                 const alsoRead = input.columns.filter(column => read.has(column.name));
                 return new BoundGridView(view, { source, alsoRead }, locale, `views[${i}].grid`);
             }

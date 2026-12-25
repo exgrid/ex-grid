@@ -974,6 +974,8 @@ public sealed class BoundBoard
     // Each fetch hands the source the grid's query and the narrowing the view holds when it is asked.
     private static BoundGridView FetchedGrid(BoardGridView view, BoardSource source, CultureInfo? culture, string path)
     {
+        // Before the grid is made, which asks its source for its first page.
+        GridHighlighting.CheckUnpainted(view.Highlight, view.Grid.Data, path);
         BoundGridView? made = null;
         FetchedShapedGrid grid;
         try

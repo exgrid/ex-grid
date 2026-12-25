@@ -554,7 +554,8 @@ public static partial class BoardSpec
                 // A tone is said, since a host whose theme sets no tone colour shows none (ADR-0721).
                 var tones = grid.Spec.Columns.Where(c => c.Tone is not null)
                     .Select(c => $"{c.Header} {Toned(c.Tone == ShapedTone.Sign ? DifferenceTone.Sign : DifferenceTone.Negative)}").ToList();
-                return $"{named} is a grid of {(grid.Grid is { } held ? Count(held.Snapshot.RowCount, "row") : "rows fetched")} over {grid.View.Data[0]}, showing {And(grid.Columns.Select(c => c.Header))}{(tones.Count == 0 ? "" : $"; {And(tones)}")}{OpenedOn(grid.Spec)}{Gathered(grid)}.";
+                var highlighted = string.Concat(GridHighlighting.Said(((BoardGridView)grid.View).Highlight, name => HeaderOf(grid.Spec, name), grid.Grid?.Snapshot).Select(said => $"; {said}"));
+                return $"{named} is a grid of {(grid.Grid is { } held ? Count(held.Snapshot.RowCount, "row") : "rows fetched")} over {grid.View.Data[0]}, showing {And(grid.Columns.Select(c => c.Header))}{(tones.Count == 0 ? "" : $"; {And(tones)}")}{highlighted}{OpenedOn(grid.Spec)}{Gathered(grid)}.";
             case BoundPivotView pivot:
                 var layout = pivot.Layout;
                 var parts = new List<string>();
@@ -850,6 +851,20 @@ public static partial class BoardSpec
                             }
                           },
                           "where": { "$ref": "#/$defs/figureWhere", "description": "The rows it opens with, as a figure's where; the user can lift it. Left out, every row." },
+                          "highlight": {
+                            "type": "array",
+                            "description": "What stands out by value: each entry a look on the rows its 'when' holds on, or a paint of whole number columns. The first look that holds on a cell decides.",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "look": { "enum": ["bad", "warning", "good"], "description": "What the row is, and never a colour." },
+                                "when": { "$ref": "#/$defs/figureWhere", "description": "The rows a look falls on, by any column of the input, every one holding; to compare two columns, compute one of their difference." },
+                                "paint": { "enum": ["bar", "highGood", "lowGood", "strength"], "description": "In place of a look: a bar as long as the number, or the cell's ground, red up to green, green up to red, or white up to blue; not over an input held on a server." },
+                                "columns": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "The columns shown that take it; a look without them takes the whole row, a paint needs them." }
+                              }
+                            }
+                          },
                           "filter": { "type": "object", "description": "In place of 'where', a saved view's filter as it was handed to you; never written by you." },
                           "groupBy": {
                             "type": "array",

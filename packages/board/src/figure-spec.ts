@@ -375,11 +375,13 @@ const nowhere: Where = Object.freeze({ kept: Object.freeze([]), lifted: Object.f
 
 // The conditions `where` writes, and the columns whose condition among `lifts` it lifts, written `null`; the figure's own
 // has none to lift, `lifts` undefined.
-function whereOf(spec: JsonObject, at: string, data: string, shape: DataShape, lifts: readonly FigureCondition[] | undefined, of: 'figure' | 'grid' = 'figure'): Where {
-    const where = jsonMember(spec, 'where');
+function whereOf(spec: JsonObject, at: string, data: string, shape: DataShape, lifts: readonly FigureCondition[] | undefined,
+    of: 'figure' | 'grid' | 'look' = 'figure'): Where {
+    const member = of === 'look' ? 'when' : 'where';
+    const where = jsonMember(spec, member);
     if (where === undefined) return nowhere;
-    const path = `${at}.where`;
-    if (!isJsonObject(where)) throw new BoardRefusedError(path, `A ${of}'s 'where' is an object of columns, each with the values or the range it keeps.`);
+    const path = `${at}.${member}`;
+    if (!isJsonObject(where)) throw new BoardRefusedError(path, `A ${of}'s '${member}' is an object of columns, each with the values or the range it keeps.`);
     const lifted: string[] = [];
     const kept = jsonMemberNames(where).flatMap((name): readonly FigureCondition[] => {
         const declared = shapeColumn(shape, name);
@@ -420,6 +422,11 @@ function whereOf(spec: JsonObject, at: string, data: string, shape: DataShape, l
 /** What a grid's `where` keeps (ADR-0807), read as a figure's is; empty where it writes none. */
 export function gridWhere(spec: JsonObject, at: string, data: string, shape: DataShape): readonly FigureCondition[] {
     return whereOf(spec, at, data, shape, undefined, 'grid').kept;
+}
+
+/** What a look's `when` holds on (ADR-0896), read as a grid's `where` is; empty where it writes none. */
+export function highlightWhere(spec: JsonObject, at: string, data: string, shape: DataShape): readonly FigureCondition[] {
+    return whereOf(spec, at, data, shape, undefined, 'look').kept;
 }
 
 function endOf(range: JsonObject, end: 'from' | 'to', column: string, kind: SnapshotKind, path: string): FigureBound | undefined {
