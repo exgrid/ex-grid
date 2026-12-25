@@ -117,6 +117,36 @@
         </p>
     </DocsSection>
 
+    <DocsSection Title="Navigator">
+        <p>
+            A narrowed chart says nothing of what lies beside it. With <code>Navigator = true</code> on its axis it keeps the whole, drawn small under the
+            plots, and a frame on it round what they show (ADR-0934). Below, three months of four years: the strip shows where the fall lies, and that
+            no other is as deep.
+        </p>
+        <DocsExample Builtin="typeof(NavigatorChart)" Mud="typeof(NavigatorChartMud)" Files="@(["Examples/Chart/IndexCloses.cs"])" CodeOpen="true" />
+        <p>
+            <strong>Drag the frame to move it</strong>, or a handle at either side to stretch it, or press beside it to bring it there. A double click returns
+            the whole, and from there a drag across the strip draws a new frame. The plots follow as it goes, and <code>OnRangeChanged</code> is raised once,
+            when it is let go. A finger does the same from side to side; up or down it scrolls the page.
+        </p>
+        <p>
+            <strong>By the keyboard each handle is a slider</strong>, one <kbd>Tab</kbd> after the other: <kbd>←</kbd> and <kbd>→</kbd> move that end by a
+            day, <kbd>PageUp</kbd> and <kbd>PageDown</kbd> by a tenth of the days, later and earlier, <kbd>Home</kbd> and <kbd>End</kbd> as far as it goes. A screen reader
+            hears <em>Start</em> or <em>End</em> and the date.
+        </p>
+        <p>
+            The strip draws the first panel as the plots do, its lines, areas, bars or candles in their colours, and leaves out what the
+            <a href="exchart/panels#the-legend">legend hid</a>. It works over dates, numbers and names. It is refused
+            where the positions run down the side and over circles, and a chart with nothing to narrow shows none. It stands under the chart's
+            <code>Height</code>, and a saved file leaves it out.
+        </p>
+        <p>
+            <strong>A page that hands the chart its range alone</strong>, asked of a server, gives the whole beside it: <code>Whole</code> of the definition,
+            thinned to what a strip needs. A chart read <a href="exchart/spec#following-the-data">through a Chart Source</a> asks for both itself. In TypeScript the axis says
+            <code>navigator: true</code> and the definition <code>whole</code>.
+        </p>
+    </DocsSection>
+
     <DocsSection Title="Charts read together">
         <p>
             "What was the volatility on the day the P&L fell" is asked of two charts at once. Make a <code>ChartSync</code> and

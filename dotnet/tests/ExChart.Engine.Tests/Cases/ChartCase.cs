@@ -335,7 +335,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
     {
         if (e.ValueKind == JsonValueKind.String)
             e = file.GetProperty("definitions").GetProperty(e.GetString()!);
-        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "eventMarks", "stackLabels", "round", "heatMap", "firstKeys");
+        Allow(e, "a definition", "axis", "series", "notes", "referenceLines", "eventMarks", "stackLabels", "round", "heatMap", "firstKeys", "whole");
         var definition = new ChartDefinition(Axis(e.GetProperty("axis")), e.GetProperty("series").EnumerateArray().Select(Series).ToList(),
             e.TryGetProperty("notes", out var notes) ? notes.EnumerateArray().Select(n => n.GetString()!).ToList() : null);
         if (e.TryGetProperty("referenceLines", out var lines))
@@ -344,6 +344,8 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
             definition = definition with { EventMarks = events.EnumerateArray().Select(Event).ToList() };
         if (e.TryGetProperty("firstKeys", out var first))
             definition = definition with { FirstKeys = first.EnumerateArray().Select(Keys).ToList() };
+        if (e.TryGetProperty("whole", out var whole))
+            definition = definition with { Whole = Definition(whole) };
         if (e.TryGetProperty("round", out var round))
             definition = definition with { Round = Enum<RoundShape>(round) };
         if (e.TryGetProperty("heatMap", out var heat))
@@ -580,7 +582,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
 
     private static ChartAxis Axis(JsonElement e)
     {
-        Allow(e, "an axis", "values", "title", "scale", "labels", "groups", "named", "daysPerYear", "packed", "down", "binWidth", "opens", "periods", "formatCode");
+        Allow(e, "an axis", "values", "title", "scale", "labels", "groups", "named", "daysPerYear", "packed", "down", "binWidth", "opens", "periods", "navigator", "formatCode");
         var axis = new ChartAxis { Values = Enum<AxisValues>(e.GetProperty("values")) };
         if (e.TryGetProperty("title", out var title)) axis = axis with { Title = title.GetString()! };
         if (e.TryGetProperty("scale", out var scale)) axis = axis with { Scale = Enum<AxisScale>(scale) };
@@ -591,6 +593,7 @@ internal sealed class ChartCase(JsonElement file, JsonElement entry)
         if (e.TryGetProperty("packed", out var packed)) axis = axis with { Packed = packed.GetBoolean() };
         if (e.TryGetProperty("down", out var down)) axis = axis with { Down = down.GetBoolean() };
         if (e.TryGetProperty("binWidth", out var bin)) axis = axis with { BinWidth = Number(bin) };
+        if (e.TryGetProperty("navigator", out var navigator)) axis = axis with { Navigator = navigator.GetBoolean() };
         if (e.TryGetProperty("periods", out var periods)) axis = axis with { Periods = [.. periods.EnumerateArray().Select(p => ChartPeriod.Parse(p.GetString()!))] };
         if (e.TryGetProperty("opens", out var opens)) axis = axis with { Opens = [.. opens.EnumerateArray().Select(at => at.GetInt32())] };
         if (e.TryGetProperty("formatCode", out var code)) axis = axis with { FormatCode = code.GetString()! };

@@ -1,6 +1,6 @@
 # A range may be a period counted back from the end of the data, and an axis of dates offers buttons for it
 
-*2026-12-24, the first half of item 17 of the list Akira asked for that day ("support in principle everything the competitors' charts do"): the period buttons over a chart, as Highcharts Stock, AG Charts and TradingView have them. The strip that shows the whole is the second half, and a decision of its own.*
+*2026-12-24, the first half of item 17 of the list Akira asked for that day ("support in principle everything the competitors' charts do"): the period buttons over a chart, as Highcharts Stock, AG Charts and TradingView have them. The strip that shows the whole is the second half, and a decision of its own: [ADR-0934](0934-a-navigator-under-the-plots-shows-the-whole-and-the-window-on-it.md).*
 
 "The last three months" could be shown: two dates typed under Chart Filters, a drag, or a range the page worked out. What was kept of it was two dates. A page that stored them and opened the next day showed three months that ended the day before, with nothing on it to say so.
 

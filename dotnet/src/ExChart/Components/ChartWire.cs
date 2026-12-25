@@ -57,7 +57,7 @@ internal static class ChartWire
                     + "a value it does not hold, and cannot call (ADR-0420). Give the stack's series a FormatCode or a FormatScript in its place.";
             }
         }
-        return null;
+        return definition.Whole is { } whole ? Refusal(whole) : null;
     }
 
     /// <summary>The definition as JSON, and the Row Keys its points carry.</summary>
@@ -67,30 +67,40 @@ internal static class ChartWire
         if (Refusal(definition) is { } refused)
             throw new NotSupportedException(refused);
         var rows = new RowKeys();
-        var json = Json(w =>
-        {
-            w.WriteStartObject();
-            WriteAxis(w, definition.Axis);
-            w.WriteStartArray("series");
-            foreach (var s in definition.Series)
-                WriteSeries(w, s, rows);
-            w.WriteEndArray();
-            WriteReferenceLines(w, definition.ReferenceLines);
-            WriteEventMarks(w, definition.EventMarks);
-            WriteLabels(w, "stackLabels", definition.StackLabels);
-            if (definition.Round is { } round)
-                w.WriteString("round", Camel(round));
-            else
-                w.WriteNull("round");
-            WriteHeatMap(w, definition.HeatMap);
-            w.WriteStartArray("firstKeys");
-            foreach (var keys in definition.FirstKeys)
-                WriteKeys(w, keys);
-            w.WriteEndArray();
-            WriteStrings(w, "notes", definition.Notes);
-            w.WriteEndObject();
-        });
+        var json = Json(w => WriteDefinition(w, definition, rows));
         return (json, rows);
+    }
+
+    private static void WriteDefinition(Utf8JsonWriter w, ChartDefinition definition, RowKeys rows)
+    {
+        w.WriteStartObject();
+        WriteAxis(w, definition.Axis);
+        w.WriteStartArray("series");
+        foreach (var s in definition.Series)
+            WriteSeries(w, s, rows);
+        w.WriteEndArray();
+        WriteReferenceLines(w, definition.ReferenceLines);
+        WriteEventMarks(w, definition.EventMarks);
+        WriteLabels(w, "stackLabels", definition.StackLabels);
+        if (definition.Round is { } round)
+            w.WriteString("round", Camel(round));
+        else
+            w.WriteNull("round");
+        WriteHeatMap(w, definition.HeatMap);
+        w.WriteStartArray("firstKeys");
+        foreach (var keys in definition.FirstKeys)
+            WriteKeys(w, keys);
+        w.WriteEndArray();
+        WriteStrings(w, "notes", definition.Notes);
+        // The chart of everything, of which this one holds a part (ADR-0934).
+        if (definition.Whole is { } whole)
+        {
+            w.WritePropertyName("whole");
+            WriteDefinition(w, whole, rows);
+        }
+        else
+            w.WriteNull("whole");
+        w.WriteEndObject();
     }
 
     /// <summary>The surface as JSON, and each axis' values as the browser holds them, in order.</summary>
@@ -235,6 +245,7 @@ internal static class ChartWire
         w.WriteStartArray("periods");
         foreach (var period in axis.Periods) w.WriteStringValue(period.ToString());
         w.WriteEndArray();
+        w.WriteBoolean("navigator", axis.Navigator);
         if (axis.BinWidth is { } bin)
             w.WriteNumber("binWidth", bin);
         else

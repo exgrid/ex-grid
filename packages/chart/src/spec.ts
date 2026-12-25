@@ -14,7 +14,7 @@ import { binsOf, mostBins, type BinRule, type Bins } from './bins';
 import type { ChartData } from './chart-data';
 import type { ChartSource, ChartSourceAnswer, ChartSourceQuery } from './chart-source';
 import { clockOf, dateOf, finerThanMillisecond, isoDate, momentText, positionOfTicks, readMoment } from './day-numbers';
-import { ChartDefinition, checkAxisCode, checkSeriesCode, checkedEventMark, checkedReferenceLine, clockOfSeries, meanLine, medianLine } from './definition';
+import { ChartDefinition, checkAxisCode, checkSeriesCode, checkedEventMark, checkedReferenceLine, clockOfSeries, meanLine, medianLine, navigatorRefusal } from './definition';
 import { distributionOf, listed, type DistributionRule } from './distributions';
 import { grouped, roundTrip } from './invariant-text';
 import type {
@@ -171,15 +171,15 @@ export class ChartSpecReading {
     }
 
     /**
-     * The period the chart opens at and the buttons over it (ADR-0939), said to whoever wrote the spec: the days the period comes to, and which buttons the
-     * data are too short for. None where the axis says neither. `isCut` where it was read over a part of the data, which cannot say either.
+     * The period the chart opens at, the buttons over it (ADR-0939) and the Navigator under it (ADR-0934), said to whoever wrote the spec: the days the period
+     * comes to, and which buttons the data are too short for. None where the axis says none of them. `isCut` where it was read over a part of the data, which cannot say either.
      */
     periodsInWords(isCut = false): readonly string[] {
         if (this.#definition === undefined) {
             return [];
         }
         const definition = this.#definition;
-        const { periods, clock } = definition.axis;
+        const { periods, clock, navigator } = definition.axis;
         const [shows, said] = [this.#shows, new Array<string>()];
         if (shows !== undefined) {
             const stretch = isCut ? undefined : periodIn(shows, definition);
@@ -192,6 +192,9 @@ export class ChartSpecReading {
             if (idle.length > 0) {
                 said.push(`The data are too short for ${idle.map(period => `"${period}"`).join(', ')}, which cannot be pressed.`);
             }
+        }
+        if (navigator) {
+            said.push('A navigator under it draws the whole and frames what is shown.');
         }
         return said;
     }
@@ -215,16 +218,18 @@ export class ChartSpecReading {
      * desk narrowed to alone keeps its colour, and does not take the first one's. A spec of a 3D surface throws an `Error`.
      */
     withLooksOf(whole: ChartSpecReading): ChartSpecReading {
-        const { axis, series, notes, referenceLines, eventMarks, stackLabels, round, heatMap } = this.definition;
+        return this.#withDefinition(this.definition.withFirstKeys(whole.definition.series.map(s => s.effectiveKeys)));
+    }
+
+    /** @internal This chart, read from its sources over a range, with `whole`, read from them over everything, as what it is a part of (ADR-0934). */
+    asPartOf(whole: ChartSpecReading): ChartSpecReading {
+        return this.#withDefinition(this.definition.withWhole(whole.definition));
+    }
+
+    #withDefinition(definition: ChartDefinition): ChartSpecReading {
         return new ChartSpecReading({
             title: this.#title,
-            definition: new ChartDefinition({
-                axis, series, notes, referenceLines, eventMarks,
-                ...(stackLabels === undefined ? {} : { stackLabels }),
-                ...(round === undefined ? {} : { round }),
-                ...(heatMap === undefined ? {} : { heatMap }),
-                firstKeys: whole.definition.series.map(s => s.effectiveKeys),
-            }),
+            definition,
             remarks: this.#remarks,
             opened: this.#opened,
             opensInto: this.#opensInto,
@@ -255,7 +260,7 @@ const surfaceKeys = [
     'xFormat', 'yFormat', 'zFormat',
 ];
 const triangleKeys = ['data', 'a', 'b', 'c'];
-const axisKeys = ['values', 'title', 'scale', 'packed', 'down', 'format', 'groups', 'bins', 'order', 'drill', 'periods', 'shows'];
+const axisKeys = ['values', 'title', 'scale', 'packed', 'down', 'format', 'groups', 'bins', 'order', 'drill', 'periods', 'shows', 'navigator'];
 const binKeys = ['width', 'count'];
 const orderKeys = ['by', 'first', 'most'];
 const seriesKeys = [
@@ -348,7 +353,8 @@ export interface ChartSourceReading {
  * a line from `x` and `y` — is refused by path before any source is asked, and so is a reading whose answers for one
  * Data Handle name different versions of its data: one chart is never drawn from two moments (spine rule 6).
  * `period` in place of the two ends reads the last stretch of the data (ADR-0939): the whole is asked for first, which says
- * where the data end, and then again from where the period begins, unless it leaves nothing out. The counterpart of C#'s `ChartSpec.ReadAsync`.
+ * where the data end, and then again from where the period begins, unless it leaves nothing out. A chart whose axis has a Navigator (ADR-0934) is read over
+ * everything beside its range, as its definition's `whole`. The counterpart of C#'s `ChartSpec.ReadAsync`.
  */
 export async function readChartSpecThrough(text: string, sources: (handle: string) => ChartSource | undefined, pixels: number,
     options: { readonly from?: number | null; readonly to?: number | null; readonly period?: ChartPeriod; readonly signal?: AbortSignal } = {}): Promise<ChartSourceReading> {
@@ -377,29 +383,48 @@ export async function readChartSpecThrough(text: string, sources: (handle: strin
         }
         return source;
     });
-    const read = (first: number | null, last: number | null): Promise<ChartSourceReading> =>
-        readBetween(root, series.map((asked, i) => ({ ...asked, source: elementAt(found, i), query: { ...asked, values, from: first, to: last, pixels } })), signal);
-    const whole = await read(from, to);
+    const read = (first: number | null, last: number | null, stop: AbortSignal): Promise<ChartSourceReading> =>
+        readBetween(root, series.map((asked, i) => ({ ...asked, source: elementAt(found, i), query: { ...asked, values, from: first, to: last, pixels } })), stop);
+    if (from !== null || to !== null) {
+        const readings = await together(signal, stop => [read(from, to, stop), ...(hasNavigator(root) ? [read(null, null, stop)] : [])]);
+        return partOf(elementAt(readings, 0), readings[1]);
+    }
+    const whole = await read(null, null, signal);
     const stretch = period === undefined || whole.reading.surface !== undefined ? undefined : periodIn(period, whole.reading.definition);
-    return stretch === undefined ? whole : read(stretch.from, null);
+    if (stretch === undefined) {
+        return whole;
+    }
+    return partOf(await read(stretch.from, null, signal), hasNavigator(root) ? whole : undefined);
 }
 
-// The spec read from what its sources answer to one question a series.
-async function readBetween(root: JsonValue, series: readonly { readonly data: string; readonly source: ChartSource; readonly query: ChartSourceQuery }[], signal: AbortSignal): Promise<ChartSourceReading> {
-    // The questions are called off together: when the caller stops waiting, and when one fails, since the reading
-    // then fails whole and no other answer is drawn.
+// Whether the chart draws everything there is beside its range (ADR-0934). One whose axis says it wrongly is refused by the reader.
+const hasNavigator = (root: JsonValue): boolean => {
+    const axis = isJsonObject(root) ? jsonMember(root, 'axis') : undefined;
+    return isJsonObject(axis) && jsonMember(axis, 'navigator') === true;
+};
+
+// The versions are those of what the plots show: no value is read on the Navigator, which may be a version apart until the next question.
+const partOf = ({ reading, versions }: ChartSourceReading, whole: ChartSourceReading | undefined): ChartSourceReading =>
+    Object.freeze({ reading: whole === undefined ? reading : reading.asPartOf(whole.reading), versions });
+
+// The answers to several questions, called off together: when the caller stops waiting, and when one fails, since what is read of them then fails whole.
+async function together<T>(signal: AbortSignal, ask: (stop: AbortSignal) => readonly Promise<T>[]): Promise<readonly T[]> {
     const asking = new AbortController();
     const stop = () => { asking.abort(signal.reason); };
     signal.addEventListener('abort', stop, { once: true });
-    let answers: ChartSourceAnswer[];
     try {
-        answers = await Promise.all(series.map(async ({ source, query }) => source.thin(query, asking.signal)));
+        return await Promise.all(ask(asking.signal));
     } catch (error) {
         asking.abort(error);
         throw error;
     } finally {
         signal.removeEventListener('abort', stop);
     }
+}
+
+// The spec read from what its sources answer to one question a series.
+async function readBetween(root: JsonValue, series: readonly { readonly data: string; readonly source: ChartSource; readonly query: ChartSourceQuery }[], signal: AbortSignal): Promise<ChartSourceReading> {
+    const answers = await together(signal, stop => series.map(async ({ source, query }) => source.thin(query, stop)));
     const versions = new Map<string, bigint>();
     series.forEach((asked, i) => {
         const answer = answers[i];
@@ -663,6 +688,7 @@ class Reader {
         const heatMap = heatElement === undefined ? undefined : heatMapOf(heatElement, root, axisElement, scale, seriesArray);
         this.#groupColumns = groupColumnsOf(axisElement, values);
         const { periods, shows } = periodsOfAxis(axisElement, values);
+        const navigator = optionalBool(axisElement, 'navigator', 'axis') === true;
         const rule = binsOfAxis(axisElement, values, scale, seriesArray);
         const order = orderOfAxis(axisElement, values, seriesArray);
         this.#drill = drillOf(root, axisElement, values, seriesArray, this.#opened);
@@ -676,6 +702,10 @@ class Reader {
         const axisTitle = optionalString(axisElement, 'title', 'axis');
         const packed = optionalBool(axisElement, 'packed', 'axis');
         const down = optionalBool(axisElement, 'down', 'axis');
+        const noNavigator = navigatorRefusal({ navigator, down: down === true }, round);
+        if (noNavigator !== undefined) {
+            throw refuse('axis.navigator', `axis.navigator: ${noNavigator}`);
+        }
         const formatCode = optionalString(axisElement, 'format', 'axis');
         const opensInto = this.#drill === undefined ? [] : this.#drill.columns.slice(this.#opened.length);
         const axis: ChartAxisOptions = {
@@ -691,6 +721,7 @@ class Reader {
             ...(opensInto.length === 0 ? {} : { opens: this.#labels.labels.map((_, i) => i) }),
             ...(formatCode === undefined ? {} : { formatCode }),
             periods,
+            navigator,
         };
         // A format code is refused at its own path (ADR-0810).
         defined('axis.format', () => { checkAxisCode(axis, clockOfSeries(placed.map(p => ({ points: [], ...p.series })))); });

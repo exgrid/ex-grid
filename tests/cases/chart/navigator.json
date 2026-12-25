@@ -1,0 +1,699 @@
+{
+  "about": "The Navigator (ADR-0934): the axis that asks for one, where it is refused, the whole a definition is a part of, and a Chart Spec that asks a Chart Source for both.",
+  "kind": "chart",
+  "tables": {
+    "nav": {
+      "day": [
+        {
+          "date": "2026-06-30"
+        },
+        {
+          "date": "2026-07-31"
+        },
+        {
+          "date": "2026-08-31"
+        },
+        {
+          "date": "2026-09-30"
+        },
+        {
+          "date": "2026-10-30"
+        },
+        {
+          "date": "2026-11-30"
+        },
+        {
+          "date": "2026-12-24"
+        }
+      ],
+      "value": [
+        100,
+        101,
+        103,
+        102,
+        104,
+        105,
+        107
+      ]
+    },
+    "desks": {
+      "desk": [
+        "Rates",
+        "Credit",
+        "FX"
+      ],
+      "pnl": [
+        1,
+        2,
+        3
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "ADR-0934: the Navigator asked for is the axis', and said to whoever wrote the spec",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "dates",
+          "navigator": true,
+          "periods": [
+            "1 month",
+            "all"
+          ]
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "nav",
+            "x": "day",
+            "y": "value"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.navigator",
+          "is": true
+        },
+        {
+          "at": "definition.whole",
+          "is": null
+        },
+        {
+          "at": "answer.text",
+          "has": "A navigator under it draws the whole and frames what is shown."
+        }
+      ]
+    },
+    {
+      "name": "ADR-0934: a chart that asks for none has none",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "nav",
+            "x": "day",
+            "y": "value"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.navigator",
+          "is": false
+        }
+      ]
+    },
+    {
+      "name": "ADR-0934: one that says it has none has none",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "dates",
+          "navigator": false
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "nav",
+            "x": "day",
+            "y": "value"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "at": "definition.axis.navigator",
+          "is": false
+        }
+      ]
+    },
+    {
+      "name": "ADR-0934: a Navigator is there or not",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "dates",
+          "navigator": "small"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "nav",
+            "x": "day",
+            "y": "value"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.navigator",
+        "message": "axis.navigator is true or false."
+      }
+    },
+    {
+      "name": "ADR-0934: positions that run down the side have no room under them that runs their way",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "down": true,
+          "navigator": true
+        },
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "data": "desks",
+            "x": "desk",
+            "y": "pnl"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.navigator",
+        "message": "axis.navigator: A Navigator lies under the plots, and these positions run down their side."
+      }
+    },
+    {
+      "name": "ADR-0934: circles have no axis to narrow",
+      "spec": {
+        "version": 1,
+        "title": "P&L",
+        "axis": {
+          "values": "labels",
+          "navigator": true
+        },
+        "round": "pie",
+        "series": [
+          {
+            "id": "p",
+            "name": "P&L",
+            "kind": "amount",
+            "data": "desks",
+            "split": "desk",
+            "stack": "s",
+            "share": true,
+            "y": "pnl"
+          }
+        ]
+      },
+      "refused": {
+        "path": "axis.navigator",
+        "message": "axis.navigator: A Navigator narrows an axis, and circles have none."
+      }
+    },
+    {
+      "name": "ADR-0934: a range read through a source is asked for, and beside it the whole",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "dates",
+          "navigator": true
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "nav",
+            "x": "day",
+            "y": "value"
+          }
+        ]
+      },
+      "sources": {
+        "pixels": 100,
+        "from": 739858,
+        "to": 739918,
+        "versions": {
+          "nav": [
+            4,
+            5
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "asked",
+          "count": true,
+          "is": 2
+        },
+        {
+          "at": "asked.0.from",
+          "is": 739858
+        },
+        {
+          "at": "asked.0.to",
+          "is": 739918
+        },
+        {
+          "at": "asked.1.from",
+          "is": null
+        },
+        {
+          "at": "asked.1.to",
+          "is": null
+        },
+        {
+          "at": "definition.series.0.points",
+          "map": "y",
+          "is": [
+            103,
+            102,
+            104
+          ]
+        },
+        {
+          "at": "definition.whole.series.0.points",
+          "map": "y",
+          "is": [
+            100,
+            101,
+            103,
+            102,
+            104,
+            105,
+            107
+          ]
+        },
+        {
+          "at": "versions",
+          "is": {
+            "nav": 4
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0934: a range read through a source with no Navigator over it is asked for alone",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "nav",
+            "x": "day",
+            "y": "value"
+          }
+        ]
+      },
+      "sources": {
+        "pixels": 100,
+        "from": 739858,
+        "versions": {
+          "nav": [
+            4
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "asked",
+          "count": true,
+          "is": 1
+        },
+        {
+          "at": "definition.whole",
+          "is": null
+        }
+      ]
+    },
+    {
+      "name": "ADR-0934: a period read through a source has the whole it was counted in",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "dates",
+          "navigator": true
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "nav",
+            "x": "day",
+            "y": "value"
+          }
+        ]
+      },
+      "sources": {
+        "pixels": 100,
+        "period": "3 months",
+        "versions": {
+          "nav": [
+            4,
+            5
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "asked",
+          "count": true,
+          "is": 2
+        },
+        {
+          "at": "definition.series.0.points",
+          "map": "y",
+          "is": [
+            102,
+            104,
+            105,
+            107
+          ]
+        },
+        {
+          "at": "definition.whole.series.0.points",
+          "count": true,
+          "is": 7
+        },
+        {
+          "at": "versions",
+          "is": {
+            "nav": 5
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0934: with nothing narrowed the whole is what is read, once",
+      "spec": {
+        "version": 1,
+        "title": "NAV",
+        "axis": {
+          "values": "dates",
+          "navigator": true
+        },
+        "series": [
+          {
+            "id": "n",
+            "name": "NAV",
+            "kind": "level",
+            "data": "nav",
+            "x": "day",
+            "y": "value"
+          }
+        ]
+      },
+      "sources": {
+        "pixels": 100,
+        "versions": {
+          "nav": [
+            4
+          ]
+        }
+      },
+      "expect": [
+        {
+          "at": "asked",
+          "count": true,
+          "is": 1
+        },
+        {
+          "at": "definition.series.0.points",
+          "count": true,
+          "is": 7
+        },
+        {
+          "at": "definition.whole",
+          "is": null
+        }
+      ]
+    },
+    {
+      "name": "ADR-0934: a definition whose positions run down its side takes no Navigator",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ],
+          "down": true,
+          "navigator": true
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "amount",
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "run down their side"
+      ]
+    },
+    {
+      "name": "ADR-0934: nor does one of circles",
+      "definition": {
+        "axis": {
+          "values": "labels",
+          "labels": [
+            "Rates",
+            "Credit",
+            "FX"
+          ],
+          "navigator": true
+        },
+        "round": "donut",
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "amount",
+            "stack": "s",
+            "share": true,
+            "points": [
+              [
+                0,
+                1
+              ],
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                3
+              ]
+            ]
+          }
+        ]
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "circles have none"
+      ]
+    },
+    {
+      "name": "ADR-0934: the whole places what its part does",
+      "definition": {
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                {
+                  "date": "2026-01-02"
+                },
+                1
+              ],
+              [
+                {
+                  "date": "2026-06-01"
+                },
+                2
+              ],
+              [
+                {
+                  "date": "2026-12-24"
+                },
+                3
+              ]
+            ]
+          }
+        ],
+        "whole": {
+          "axis": {
+            "values": "numbers"
+          },
+          "series": [
+            {
+              "id": "a",
+              "name": "A",
+              "kind": "level",
+              "points": [
+                [
+                  0,
+                  1
+                ],
+                [
+                  1,
+                  2
+                ]
+              ]
+            }
+          ]
+        }
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "places dates",
+        "numbers"
+      ]
+    },
+    {
+      "name": "ADR-0934: the whole is no part itself",
+      "definition": {
+        "axis": {
+          "values": "dates"
+        },
+        "series": [
+          {
+            "id": "a",
+            "name": "A",
+            "kind": "level",
+            "points": [
+              [
+                {
+                  "date": "2026-01-02"
+                },
+                1
+              ],
+              [
+                {
+                  "date": "2026-06-01"
+                },
+                2
+              ],
+              [
+                {
+                  "date": "2026-12-24"
+                },
+                3
+              ]
+            ]
+          }
+        ],
+        "whole": {
+          "axis": {
+            "values": "dates"
+          },
+          "series": [
+            {
+              "id": "a",
+              "name": "A",
+              "kind": "level",
+              "points": [
+                [
+                  {
+                    "date": "2026-01-02"
+                  },
+                  1
+                ],
+                [
+                  {
+                    "date": "2026-06-01"
+                  },
+                  2
+                ],
+                [
+                  {
+                    "date": "2026-12-24"
+                  },
+                  3
+                ]
+              ]
+            }
+          ],
+          "whole": {
+            "axis": {
+              "values": "dates"
+            },
+            "series": [
+              {
+                "id": "a",
+                "name": "A",
+                "kind": "level",
+                "points": [
+                  [
+                    {
+                      "date": "2026-01-02"
+                    },
+                    1
+                  ],
+                  [
+                    {
+                      "date": "2026-06-01"
+                    },
+                    2
+                  ],
+                  [
+                    {
+                      "date": "2026-12-24"
+                    },
+                    3
+                  ]
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "throws": "chartRefused",
+      "saying": [
+        "part of another itself"
+      ]
+    }
+  ]
+}

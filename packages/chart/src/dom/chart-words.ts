@@ -119,6 +119,12 @@ export const chartWordIds = Object.freeze({
     periodDates: 'exchart.periods.dates',
     /** Why one cannot be pressed: `The data do not reach back that far.` */
     periodTooLong: 'exchart.periods.too-long',
+    /** The name of the strip that draws the whole under the plots (ADR-0934): `Range shown`. */
+    navigator: 'exchart.navigator',
+    /** Its handle at the first position shown: `Start`. */
+    navigatorFrom: 'exchart.navigator.from',
+    /** Its handle at the last: `End`. */
+    navigatorTo: 'exchart.navigator.to',
     /** What a Change's hollow bar is, beside the legend (ADR-0751): `Increase`. */
     increase: 'exchart.legend.increase',
     /** Its half filled bar: `Decrease`. */
@@ -211,6 +217,9 @@ const english: Readonly<Record<string, string>> = {
     'exchart.periods.all': 'All',
     'exchart.periods.dates': '{0} to {1}',
     'exchart.periods.too-long': 'The data do not reach back that far.',
+    'exchart.navigator': 'Range shown',
+    'exchart.navigator.from': 'Start',
+    'exchart.navigator.to': 'End',
     'exchart.legend.increase': 'Increase',
     'exchart.legend.decrease': 'Decrease',
     'exchart.legend.total': 'Total',
@@ -288,6 +297,9 @@ const japanese: Readonly<Record<string, string>> = {
     'exchart.periods.all': 'すべて',
     'exchart.periods.dates': '{0} から {1}',
     'exchart.periods.too-long': 'データがそこまでさかのぼりません。',
+    'exchart.navigator': '表示している範囲',
+    'exchart.navigator.from': '開始',
+    'exchart.navigator.to': '終了',
     'exchart.legend.increase': '増加',
     'exchart.legend.decrease': '減少',
     'exchart.legend.total': '合計',

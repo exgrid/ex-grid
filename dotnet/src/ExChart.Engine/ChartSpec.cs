@@ -80,8 +80,8 @@ public sealed record ChartSpecReading
     public ChartPeriod? Shows { get; init; }
 
     /// <summary>
-    /// The period the chart opens at and the buttons over it (ADR-0939), said to whoever wrote the spec: the days the period comes to, and which buttons the data
-    /// are too short for. None where the axis says neither.
+    /// The period the chart opens at, the buttons over it (ADR-0939) and the Navigator under it (ADR-0934), said to whoever wrote the spec: the days the period
+    /// comes to, and which buttons the data are too short for. None where the axis says none of them.
     /// </summary>
     /// <param name="cut">Whether it was read over a part of the data, which cannot say either.</param>
     public IReadOnlyList<string> PeriodsInWords(bool cut = false)
@@ -99,6 +99,8 @@ public sealed record ChartSpecReading
             if (!cut && axis.Periods.Where(p => p != ChartPeriod.All && p.In(definition) is null).ToList() is { Count: > 0 } idle)
                 said.Add($"The data are too short for {Quoted(idle)}, which cannot be pressed.");
         }
+        if (axis.Navigator)
+            said.Add("A navigator under it draws the whole and frames what is shown.");
         return said;
 
         static string Quoted(IEnumerable<ChartPeriod> periods) => string.Join(", ", periods.Select(p => $"\"{p}\""));
@@ -133,8 +135,15 @@ public sealed record ChartSpecReading
     public ChartSpecReading WithLooksOf(ChartSpecReading whole)
     {
         ArgumentNullException.ThrowIfNull(whole);
-        return new ChartSpecReading(Title, Definition with { FirstKeys = [.. whole.Definition.Series.Select(s => s.EffectiveKeys)] }) { Remarks = Remarks, Opened = Opened, OpensInto = OpensInto, RowsOpened = RowsOpened, Shows = Shows, Rows = Rows };
+        IReadOnlyList<AppearanceKeys> first = [.. whole.Definition.Series.Select(s => s.EffectiveKeys)];
+        return With(Definition with { FirstKeys = first, Whole = Definition.Whole is { } all ? all with { FirstKeys = first } : null });
     }
+
+    // This chart, read from its sources over a range, with `whole`, read from them over everything, as what it is a part of (ADR-0934).
+    internal ChartSpecReading AsPartOf(ChartSpecReading whole) => With(Definition with { Whole = whole.Definition });
+
+    private ChartSpecReading With(ChartDefinition definition) =>
+        new(Title, definition) { Remarks = Remarks, Opened = Opened, OpensInto = OpensInto, RowsOpened = RowsOpened, Shows = Shows, Rows = Rows };
 
     // Printed from what it holds: the generated one would read Definition, which throws for a surface.
     private bool PrintMembers(System.Text.StringBuilder builder)
@@ -180,7 +189,7 @@ public static class ChartSpec
         ["data", "x", "y", "z", "xTitle", "yTitle", "zTitle", "xScale", "yScale", "zScale", "centre", "method", "interpolated", "key", "triangles",
          "xFormat", "yFormat", "zFormat"];
     internal static readonly string[] TriangleKeys = ["data", "a", "b", "c"];
-    internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed", "down", "format", "groups", "bins", "order", "drill", "periods", "shows"];
+    internal static readonly string[] AxisKeys = ["values", "title", "scale", "packed", "down", "format", "groups", "bins", "order", "drill", "periods", "shows", "navigator"];
     internal static readonly string[] BinKeys = ["width", "count"];
     internal static readonly string[] OrderKeys = ["by", "first", "most"];
     internal static readonly string[] SeriesKeys =
@@ -337,6 +346,7 @@ public static class ChartSpec
     /// </summary>
     /// <exception cref="ChartSpecRefusedException">The spec cannot be drawn from Chart Sources, or the
     /// answers for one Data Handle name different versions of its data; the message says where and why.</exception>
+    /// <remarks>A chart whose axis has a Navigator (ADR-0934) is read over everything beside its range, as its definition's <see cref="ChartDefinition.Whole"/>.</remarks>
     public static Task<ChartSourceReading> ReadAsync(string json, Func<string, IChartSource?> sources, int pixels,
         double? from = null, double? to = null, CancellationToken cancellationToken = default)
     {
@@ -383,8 +393,22 @@ public static class ChartSpec
             var found = new IChartSource[asked.Count];
             for (var i = 0; i < asked.Count; i++)
                 found[i] = sources(asked[i].Data) ?? throw new ChartSpecRefusedException($"series[{i}].data", $"series[{i}].data \"{asked[i].Data}\" is not known: name a Data Handle a capability returned.");
-            var whole = await Between(from, to).ConfigureAwait(false);
-            return period is null || whole.Reading.Surface is not null || period.In(whole.Reading.Definition) is not { } stretch ? whole : await Between(stretch.From, null).ConfigureAwait(false);
+            // A chart whose axis has a Navigator draws everything beside its range (ADR-0934); one that says it wrongly is refused by the reader.
+            var navigates = document.RootElement.TryGetProperty("axis", out var axis) && axis.ValueKind == JsonValueKind.Object
+                && axis.TryGetProperty("navigator", out var navigator) && navigator.ValueKind == JsonValueKind.True;
+            if (from is not null || to is not null)
+            {
+                if (!navigates) return await Between(from, to).ConfigureAwait(false);
+                var both = await Task.WhenAll(Between(from, to), Between(null, null)).ConfigureAwait(false);
+                return PartOf(both[0], both[1]);
+            }
+            var whole = await Between(null, null).ConfigureAwait(false);
+            if (period is null || whole.Reading.Surface is not null || period.In(whole.Reading.Definition) is not { } stretch) return whole;
+            var last = await Between(stretch.From, null).ConfigureAwait(false);
+            return navigates ? PartOf(last, whole) : last;
+
+            // The versions are those of what the plots show: no value is read on the Navigator, which may be a version apart until the next question.
+            static ChartSourceReading PartOf(ChartSourceReading part, ChartSourceReading whole) => new(part.Reading.AsPartOf(whole.Reading), part.Versions);
 
             // The spec read from what its sources answer to one question a series.
             async Task<ChartSourceReading> Between(double? first, double? last)
@@ -484,7 +508,8 @@ public static class ChartSpec
                 "order": { "type": "object", "additionalProperties": false, "description": "Stands the names of a labels axis in the order of a value, for the largest or the smallest few, and beside an amount's cumulative a Pareto chart: {} puts the largest first. Name it instead of sorting or cutting the rows yourself.", "properties": { "by": { "type": "string", "description": "The id of the series whose value it is; needed where there are several." }, "first": { "enum": ["largest", "smallest"] }, "most": { "type": "integer", "minimum": 1, "description": "How many names are kept, from the first; the answer says how many are left out and what they come to." } } },
                 "drill": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Columns a click on a bar goes into, in turn, such as [\"desk\", \"trader\"] with x \"region\": the chart opens on x, a click on a region's bar shows its desks, and names above the plot lead back. Each bar is the sum of the rows under it, so hand in the rows and add nothing up yourself. For amounts alone: a rate or a VaR does not add up. Not beside groups, a target, referenceLines or eventMarks." },
                 "periods": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Buttons over a chart of dates that show its last stretch, counted back from the end of the data: a number and minute, hour, day, week, month, quarter or year, or \"year to date\", or \"all\", such as [\"1 month\", \"3 months\", \"year to date\", \"all\"]. Hand in all the rows, and cut none yourself." },
-                "shows": { "type": "string", "description": "The period the chart opens at, written as in periods, such as \"3 months\"; the whole without it." }
+                "shows": { "type": "string", "description": "The period the chart opens at, written as in periods, such as \"3 months\"; the whole without it." },
+                "navigator": { "type": "boolean", "description": "Draws the whole small under the chart, with a frame round the part shown that the reader drags: for a long series. Hand in all the rows." }
               }
             },
             "series": {
@@ -859,6 +884,7 @@ public static class ChartSpec
             var heatMap = root.TryGetProperty("heatMap", out var heatElement) ? HeatMapOf(heatElement, root, axisElement, scale, seriesArray) : null;
             _groupColumns = GroupColumns(axisElement, values);
             var (periods, shows) = PeriodsOfAxis(axisElement, values);
+            var navigator = Bool(axisElement, "navigator", "axis") ?? false;
             var rule = BinsOfAxis(axisElement, values, scale, seriesArray);
             var order = OrderOfAxis(axisElement, values, seriesArray);
             _drill = DrillOf(root, axisElement, values, seriesArray);
@@ -872,6 +898,9 @@ public static class ChartSpec
             var whole = WithReached(counted, read);
             var placed = Kept(whole, order);
             var notes = Notes(root);
+            var down = Bool(axisElement, "down", "axis") ?? false;
+            if (ChartAxis.NavigatorRefusal(navigator, down, round) is { } noNavigator)
+                throw Refuse("axis.navigator", $"axis.navigator: {noNavigator}");
             var axis = new ChartAxis
             {
                 Values = values,
@@ -881,11 +910,12 @@ public static class ChartSpec
                 Labels = _labels.Labels,
                 Groups = _groupColumns.Count == 0 ? [] : _labels.Groups,
                 Packed = Bool(axisElement, "packed", "axis") ?? false,
-                Down = Bool(axisElement, "down", "axis") ?? false,
+                Down = down,
                 BinWidth = bins?.Width,
                 Opens = _opened.Count < _drill.Count ? [.. _labels.Labels.Select((_, i) => i)] : [],
                 FormatCode = String(axisElement, "format", "axis"),
                 Periods = periods,
+                Navigator = navigator,
             };
             // A format code is refused at its own path (ADR-0810).
             Defined("axis.format", () => ChartCodes.CheckAxis(axis, Moments.ClockOf(placed.Select(p => p.Series))));

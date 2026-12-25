@@ -53,7 +53,8 @@ export function axesMarkup(panel: PanelScene, xTicks: readonly HorizontalTick[],
 }
 
 // What stands under the plot: the labels of the axis across, and the groups or the days under them.
-function underMarkup(p: Box, xTicks: readonly HorizontalTick[], xGroups: readonly PlacedGroup[], lineHeight: number, angle: number): string {
+/** What is written under the plots: the ticks' labels and the groups the names stand in. */
+export function underMarkup(p: Box, xTicks: readonly HorizontalTick[], xGroups: readonly PlacedGroup[], lineHeight: number, angle: number): string {
     const bottom = p.y + p.height;
     let out = '';
     // A slanted name ends under its bar, half a line below the plot, and is centred on the line it is turned about.
@@ -796,6 +797,35 @@ export function drawingParts(scene: ChartScene, lineHeight: number): DrawingPart
         parts.push({ key: `size:${key.seriesId}`, markup: sizeKeyMarkup(key, lineHeight) });
     }
     return parts;
+}
+
+// The room a mark takes in a Navigator: a dot, whatever it stands for there.
+const dotsMarkup = ({ markers, colourDiverging }: SeriesPiece): string => {
+    const dots = new Map<number | undefined, string>();
+    for (const { x, y, band } of markers) {
+        // A line of no length with round ends, which stays round however the strip is flattened.
+        dots.set(band, `${dots.get(band) ?? ''}M${n(x)},${n(y)}h0`); // oxlint-disable-line ex-grid/no-stand-in-default -- the first dot of its band begins the path
+    }
+    return [...dots].map(([band, d]) => element('path', [['class', 'ex-chart-navigator-dots'], ['d', d],
+        ...(band === undefined ? [] : [['stroke', `var(--_ex-chart-${colourDiverging ? 'diverge' : 'heat'}-${String(band)})`] as const])])).join('');
+};
+
+/**
+ * What a Navigator draws of a chart laid out whole (ADR-0934), where it lies in the first panel: its areas, bars, boxes, candles, cells and lines, and a dot
+ * for each mark. What is read and not seen at a glance is left out.
+ */
+export function navigatorMarkup(scene: ChartScene, lineHeight: number): string {
+    if (scene.heatMap !== null) {
+        return cellsMarkup(scene.heatMap);
+    }
+    const { plot, series } = elementAt(scene.panels, 0);
+    const drawn = (piece: SeriesPiece): string => seriesMarkup({
+        ...piece, markers: [], extrapolated: [], boxes: piece.boxes.map(b => ({ ...b, meanY: null, beyondY: [] })),
+        spans: piece.spans.map(s => (s.paired ? { ...s, fromY: null, toY: null } : s)),
+    }, plot, lineHeight, scene.down) + (piece.markers.length === 0 ? '' : element('g', [['class', lookClasses(piece.look)]], dotsMarkup(piece)));
+    const [beside, lines] = [series.filter(standsBeside), series.filter(p => !standsBeside(p))];
+    return series.filter(p => p.areas.length > 0).map(p => areasMarkup(p, scene.down)).join('') + beside.map(p => joinsMarkup(p, scene.down) + drawn(p)).join('')
+        + [...lines.filter(p => p.stacked), ...lines.filter(p => !p.stacked)].map(drawn).join('');
 }
 
 /** A dot on the guide, where a series' value stands at the pointer's position. */

@@ -24,6 +24,8 @@ axis' own values (dates, numbers, categories).
   with Ctrl held, two fingers, the keys, and a drag along the names under the plots, once it is narrowed.
 - *(2026-12-24, [ADR-0939](./0939-a-range-may-be-a-period-counted-back-from-the-end-of-the-data-and-an-axis-of-dates-offers-buttons-for-it.md))* **Over dates
   a button narrows it to a period**, such as the last three months, where the definition lists any. A drag from there makes it two ends again.
+- *(2026-12-24, [ADR-0934](./0934-a-navigator-under-the-plots-shows-the-whole-and-the-window-on-it.md))* **A strip under the plots narrows it too**, where the
+  axis has a Navigator: it shows the whole with a frame round the range, which is moved, stretched and drawn there.
 
 ## Considered
 

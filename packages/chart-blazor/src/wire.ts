@@ -49,6 +49,8 @@ export interface WireAxis {
     readonly opens: readonly number[];
     /** The buttons that show a stretch at the end of the data (ADR-0939); empty for none. */
     readonly periods: readonly ChartPeriodChoice[];
+    /** Whether a Navigator stands under the plots (ADR-0934). */
+    readonly navigator: boolean;
     /** How wide the bins are that it is divided into; null for none (ADR-0903). */
     readonly binWidth: number | null;
     /** The Excel format code its positions are written by, which the Script Core reads as C# does (ADR-0420). */
@@ -177,6 +179,8 @@ export interface WireDefinition {
     readonly firstKeys: readonly NonNullable<WireSeries['keys']>[];
     readonly heatMap: { readonly centre: number | null; readonly title: string | null } | null;
     readonly notes: readonly string[];
+    /** The chart of everything there is, where this one holds a part of it (ADR-0934). */
+    readonly whole: WireDefinition | null;
 }
 
 /** One axis of a surface's grid. */
@@ -421,6 +425,7 @@ export function scriptsOf(wire: WireDefinition): WireScript[] {
     return distinct([
         wire.axis.formatScript,
         ...wire.series.flatMap(s => [s.formatScript, s.sampler?.madeFrom.kind === 'script' ? s.sampler.madeFrom : null]),
+        ...(wire.whole === null ? [] : scriptsOf(wire.whole)),
     ]);
 }
 
@@ -472,6 +477,7 @@ export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScri
             down: wire.axis.down,
             opens: wire.axis.opens,
             periods: wire.axis.periods,
+            navigator: wire.axis.navigator,
             ...(wire.axis.binWidth === null ? {} : { binWidth: wire.axis.binWidth }),
             ...(wire.axis.formatCode === null ? {} : { formatCode: wire.axis.formatCode }),
             ...(wire.axis.formatScript === null ? {} : { format: writerBy(calls, wire.axis.formatScript, 'the position') }),
@@ -484,6 +490,7 @@ export function readDefinition(wire: WireDefinition, calls: ScriptCalls = noScri
         ...(wire.heatMap === null ? {} : { heatMap: heatMap(wire.heatMap) }),
         firstKeys: wire.firstKeys.map(keys),
         notes: wire.notes,
+        ...(wire.whole === null ? {} : { whole: readDefinition(wire.whole, calls) }),
     });
 }
 

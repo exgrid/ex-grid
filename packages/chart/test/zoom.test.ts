@@ -204,3 +204,53 @@ describe('a chart as drawn (ADR-0933)', () => {
         expect(windowIn(axes, range, scene).up).toEqual({ from: left.min, to: left.max });
     });
 });
+
+describe('the ends of a window, one at a time (ADR-0934)', () => {
+    it('ADR-0934: an end goes where it is brought, no nearer to the other than two positions or one name, and no further than the data', () => {
+        const axis = along(line(upTo(101)));
+        const window = axis.windowOf(20, 40);
+        expect(axis.rangeOf(axis.stretched(window, 'to', 71.4))).toEqual({ from: 20, to: 71 });
+        expect(axis.rangeOf(axis.stretched(window, 'from', 90))).toEqual({ from: 39, to: 40 });
+        expect(axis.rangeOf(axis.stretched(window, 'to', -3))).toEqual({ from: 20, to: 21 });
+        expect(axis.rangeOf(axis.stretched(window, 'to', 400))).toEqual({ from: 20, to: 100 });
+        const desks = along(bars(names(20)));
+        expect(desks.rangeOf(desks.stretched(desks.windowOf(4, 8), 'from', 19))).toEqual({ from: 8, to: 8 });
+    });
+
+    it('ADR-0934: of positions unevenly apart an end takes the nearest, and keeps the other where it is', () => {
+        const axis = along(line([0, 1, 2, 30, 31, 60]));
+        expect(axis.rangeOf(axis.stretched(axis.windowOf(0, 31), 'from', 30.9))).toEqual({ from: 30, to: 31 });
+        expect(axis.rangeOf(axis.stretched(axis.windowOf(2, 60), 'to', 2.5))).toEqual({ from: 2, to: 30 });
+        expect(axis.shown({ from: 3, to: 58 })).toEqual({ from: 2, to: 60 });
+    });
+
+    it('ADR-0934: an end is stepped by positions, up to where it meets the other', () => {
+        const axis = along(line([0, 1, 2, 30, 31, 60]));
+        const window = axis.windowOf(1, 31);
+        expect(axis.rangeOf(axis.stepped(window, 'from', 1))).toEqual({ from: 2, to: 31 });
+        expect(axis.rangeOf(axis.stepped(window, 'from', 9))).toEqual({ from: 30, to: 31 });
+        expect(axis.rangeOf(axis.stepped(window, 'to', -9))).toEqual({ from: 1, to: 2 });
+        expect(axis.rangeOf(axis.stepped(window, 'to', 1))).toEqual({ from: 1, to: 60 });
+        expect(axis.steps).toBe(6);
+        const desks = along(bars(names(20)));
+        expect(desks.rangeOf(desks.stepped(desks.windowOf(4, 8), 'to', -9))).toEqual({ from: 4, to: 4 });
+        expect(desks.rangeOf(desks.stepped(desks.windowOf(4, 8), 'to', 2))).toEqual({ from: 4, to: 10 });
+    });
+
+    it('ADR-0934: where no positions are to be counted a step is a hundredth of the whole', () => {
+        const axis = along(scatter([[0, 1], [50, 2], [200, 3]]));
+        expect(axis.steps).toBe(100);
+        expect(axis.rangeOf(axis.stepped(axis.windowOf(20, 40), 'to', 3))).toEqual({ from: 20, to: 46 });
+        // Of a chart that holds a part, past what it holds.
+        const part = along(line([20, 30, 40]), {}, { from: 0, to: 100 });
+        expect(part.rangeOf(part.stepped(part.windowOf(20, 40), 'from', 1))).toEqual({ from: 30, to: 40 });
+        expect(part.rangeOf(part.stepped(part.windowOf(20, 40), 'to', 1))).toEqual({ from: 20, to: 41 });
+        expect(part.rangeOf(part.stepped(part.windowOf(20, 40), 'from', -5))).toEqual({ from: 15, to: 40 });
+    });
+
+    it('ADR-0934: says what its ends are where everything is shown too', () => {
+        expect(along(line([3, 4, 9])).valuesOf(along(line([3, 4, 9])).whole)).toEqual({ from: 3, to: 9 });
+        const desks = along(bars(names(5)));
+        expect([desks.valuesOf(desks.whole), desks.valuesOf(desks.windowOf(1, 2))]).toEqual([{ from: 0, to: 4 }, { from: 1, to: 2 }]);
+    });
+});

@@ -354,6 +354,11 @@ export interface ChartAxisOptions {
      * by default. Refused on an axis of anything but dates, and where one is listed twice.
      */
     readonly periods?: readonly ChartPeriodChoice[];
+    /**
+     * Whether a Navigator stands under the plots (ADR-0934): the whole drawn small, with a frame round what is shown that is dragged along it. `false` by
+     * default. Refused where the positions run down the side, and over circles.
+     */
+    readonly navigator?: boolean;
     /** Writes a position, as the column the positions came from writes it (ADR-0250). */
     readonly format?: (position: number) => string;
     /**
@@ -390,6 +395,8 @@ export interface ChartAxis {
     readonly opens: readonly number[];
     /** The buttons that show a stretch at the end of the data (ADR-0939). */
     readonly periods: readonly ChartPeriodChoice[];
+    /** Whether a Navigator stands under the plots (ADR-0934). */
+    readonly navigator: boolean;
     /** The Consumer's writer of a position, if any. */
     readonly format?: (position: number) => string;
     /** The format code that writes its positions, if any (ADR-0420). */

@@ -61,6 +61,8 @@ was built.
   fails says why in the chart's place.
   *(2026-12-24, [ADR-0939](0939-a-range-may-be-a-period-counted-back-from-the-end-of-the-data-and-an-axis-of-dates-offers-buttons-for-it.md).)* A range may be a period counted back
   from the end of the data, which only an answer about the whole tells: it is asked for whole first, then from where the period begins.
+  *(2026-12-24, [ADR-0934](0934-a-navigator-under-the-plots-shows-the-whole-and-the-window-on-it.md).)* A chart with a Navigator draws the whole beside its
+  range, so each question for a range is asked with one for the whole, thinned like any answer about the whole.
 - **`BoardSource.Thin` is how a host's source answers a chart**, handed a `BoardChartQuery`: the view,
   the Chart Source query and the narrowing. A Board with a chart over a server input whose
   source has no `Thin` is refused at binding, by path.

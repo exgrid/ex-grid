@@ -110,6 +110,7 @@ export interface ChartAxis {
     readonly groups: readonly (readonly string[])[];
     readonly labels: readonly string[];
     readonly named: readonly NamedPosition[];
+    readonly navigator: boolean;
     readonly opens: readonly number[];
     readonly packed: boolean;
     readonly periods: readonly ChartPeriodChoice[];
@@ -129,6 +130,7 @@ export interface ChartAxisOptions {
     readonly groups?: readonly (readonly string[])[];
     readonly labels?: readonly string[];
     readonly named?: readonly NamedPosition[];
+    readonly navigator?: boolean;
     readonly opens?: readonly number[];
     readonly packed?: boolean;
     readonly periods?: readonly ChartPeriodChoice[];
@@ -190,6 +192,11 @@ export class ChartDefinition {
     get round(): RoundShape | undefined;
     get series(): readonly ChartSeries[];
     get stackLabels(): Required<PointLabels> | undefined;
+    get whole(): ChartDefinition | undefined;
+    // @internal
+    withFirstKeys(firstKeys: readonly AppearanceKeys[]): ChartDefinition;
+    // @internal
+    withWhole(whole: ChartDefinition): ChartDefinition;
 }
 
 // @public
@@ -203,6 +210,7 @@ export interface ChartDefinitionOptions {
     readonly round?: RoundShape;
     readonly series: readonly ChartSeriesOptions[];
     readonly stackLabels?: PointLabels;
+    readonly whole?: ChartDefinition;
 }
 
 // @public
@@ -520,6 +528,8 @@ export type ChartSpecAnswer = {
 // @public
 export class ChartSpecReading {
     constructor(options: ChartSpecReadingOptions);
+    // @internal
+    asPartOf(whole: ChartSpecReading): ChartSpecReading;
     get definition(): ChartDefinition;
     get opened(): readonly string[];
     get opensInto(): readonly string[];
@@ -661,6 +671,9 @@ export const chartWordIds: Readonly<{
     periodAll: "exchart.periods.all";
     periodDates: "exchart.periods.dates";
     periodTooLong: "exchart.periods.too-long";
+    navigator: "exchart.navigator";
+    navigatorFrom: "exchart.navigator.from";
+    navigatorTo: "exchart.navigator.to";
     increase: "exchart.legend.increase";
     decrease: "exchart.legend.decrease";
     total: "exchart.legend.total";

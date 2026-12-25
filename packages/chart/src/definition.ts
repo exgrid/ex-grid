@@ -30,7 +30,7 @@ const kinds = new Set(['level', 'rateOverInterval', 'amountPerPeriod', 'observat
 
 /** The horizontal axis with its defaults applied. */
 export function chartAxis(options: ChartAxisOptions): ChartAxis {
-    const { values, title = '', labels = [], groups = [], named = [], daysPerYear = 365.25, packed = false, down = false, opens = [], periods = [] } = options;
+    const { values, title = '', labels = [], groups = [], named = [], daysPerYear = 365.25, packed = false, down = false, opens = [], periods = [], navigator = false } = options;
     const effectiveScale = options.scale === undefined ? (values === 'labels' ? 'categories' : 'proportional') : options.scale;
     return Object.freeze({
         values, title,
@@ -41,6 +41,7 @@ export function chartAxis(options: ChartAxisOptions): ChartAxis {
         daysPerYear, packed, down,
         opens: Object.freeze([...opens]),
         periods: Object.freeze([...periods]),
+        navigator,
         ...(options.binWidth === undefined ? {} : { binWidth: options.binWidth }),
         ...(options.format === undefined ? {} : { format: options.format }),
         ...(options.formatCode === undefined ? {} : { formatCode: options.formatCode }),
@@ -321,6 +322,11 @@ export interface ChartDefinitionOptions {
      * chart draws a part of, so that what is left of it looks as it did there. None by default.
      */
     readonly firstKeys?: readonly AppearanceKeys[];
+    /**
+     * The chart of everything there is, where this one holds a part of it, as one read through a Chart Source for a range does (ADR-0344): what its Navigator
+     * draws, and how far its axis reaches (ADR-0934). None by default: this chart holds all there is.
+     */
+    readonly whole?: ChartDefinition;
 }
 
 /**
@@ -338,6 +344,7 @@ export class ChartDefinition {
     readonly #round: RoundShape | undefined;
     readonly #heatMap: HeatMap | undefined;
     readonly #firstKeys: readonly AppearanceKeys[];
+    readonly #whole: ChartDefinition | undefined;
 
     /** A chart of the given series on the given axis; refused when it cannot be drawn as asked. */
     constructor(options: ChartDefinitionOptions) {
@@ -369,6 +376,11 @@ export class ChartDefinition {
         }
         this.#heatMap = heat === undefined ? undefined : Object.freeze({ ...heat });
         this.#firstKeys = Object.freeze(firstKeys.map(k => Object.freeze({ ...k })));
+        const navigatorProblem = navigatorRefusal(this.#axis, options.round) ?? wholeRefusal(this.#axis, options.whole);
+        if (navigatorProblem !== undefined) {
+            throw new ChartRefusedError(navigatorProblem);
+        }
+        this.#whole = options.whole;
     }
 
     /** The horizontal axis. */
@@ -414,6 +426,32 @@ export class ChartDefinition {
     /** The Appearance Keys that take their looks before those of its own series (ADR-0936). */
     get firstKeys(): readonly AppearanceKeys[] {
         return this.#firstKeys;
+    }
+
+    /** The chart of everything there is, of which this one holds a part (ADR-0934); `undefined` where it holds all. */
+    get whole(): ChartDefinition | undefined {
+        return this.#whole;
+    }
+
+    /** @internal This chart with `whole` as everything there is. */
+    withWhole(whole: ChartDefinition): ChartDefinition {
+        return new ChartDefinition({ ...this.#options, whole });
+    }
+
+    /** @internal This chart with looks taken by `firstKeys` before its own series', and the whole it is a part of with it. */
+    withFirstKeys(firstKeys: readonly AppearanceKeys[]): ChartDefinition {
+        return new ChartDefinition({ ...this.#options, firstKeys, ...(this.#whole === undefined ? {} : { whole: this.#whole.withFirstKeys(firstKeys) }) });
+    }
+
+    // What this chart was made of, as options.
+    get #options(): ChartDefinitionOptions {
+        return {
+            axis: this.#axis, series: this.#series, notes: this.#notes, referenceLines: this.#referenceLines, eventMarks: this.#eventMarks, firstKeys: this.#firstKeys,
+            ...(this.#stackLabels === undefined ? {} : { stackLabels: this.#stackLabels }),
+            ...(this.#round === undefined ? {} : { round: this.#round }),
+            ...(this.#heatMap === undefined ? {} : { heatMap: this.#heatMap }),
+            ...(this.#whole === undefined ? {} : { whole: this.#whole }),
+        };
     }
 }
 
@@ -522,6 +560,18 @@ function checkOpens(axis: ChartAxis): void {
     if (outside !== undefined) {
         throw new ChartRefusedError(`The axis has ${counted(axis.labels.length, 'label')} and says position ${String(outside)} opens: each is a label's place among them, from 0.`);
     }
+}
+
+/** Why the axis takes no Navigator (ADR-0934), or `undefined` where it does or asks for none. */
+export function navigatorRefusal({ navigator, down }: Pick<ChartAxis, 'navigator' | 'down'>, round: RoundShape | undefined): string | undefined {
+    return !navigator ? undefined : down ? 'A Navigator lies under the plots, and these positions run down their side.'
+        : round !== undefined ? 'A Navigator narrows an axis, and circles have none.' : undefined;
+}
+
+// Why `whole` is not everything there is of a chart on this axis (ADR-0934), or `undefined` where it is.
+function wholeRefusal({ values }: ChartAxis, whole: ChartDefinition | undefined): string | undefined {
+    return whole === undefined ? undefined : whole.axis.values !== values ? `The axis places ${values}, and that of the whole it is a part of ${whole.axis.values}.`
+        : whole.whole !== undefined ? 'The whole a chart is a part of is a part of another itself: hand in the one that holds everything.' : undefined;
 }
 
 // Refuses buttons for a stretch of time where there is none to count, and one no button could be told by (ADR-0939).

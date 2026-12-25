@@ -41,10 +41,13 @@ import { ChartSlot, checkedChartChrome, type ChartChrome, type ChartCommand, typ
 import { bandMarkup, boxRefusalMarkup, cellGuideMarkup, drawingParts, guideMarkup, sliceGuideMarkup, tooltipMarkup, type DrawingPart, type GuideDot, type TooltipPlace } from './chart-drawing';
 import { fileName, mediaType, paintPng, save, screenTheme, svgFile, type ChartFileFormat } from './chart-files';
 import {
-    fingersAt, goesOn, keyFactor, keyShare, movedAlong, pinched, pinchFrom, wheelRests, wheelTurn, zoomedAbout, type AlongDrag, type ChartZoom, type Pinch, type Pixel,
+    drawsFrom, fingersAt, framed, goesOn, keyFactor, keyShare, movedAlong, pinched, pinchFrom, steppedBy, wheelRests, wheelTurn, zoomedAbout,
+    type AlongDrag, type ChartZoom, type FrameDrag, type Pinch, type Pixel,
 } from './chart-gestures';
+import { ChartNavigator } from './chart-navigator';
 import { chartWord, chartWordIds, type ChartLabel } from './chart-words';
 import { ChartSync, groupOf, indexRead, isReadAlong, rangeHere, type SharedRange, type SharedReading, type SyncedChart, type SyncGroup } from './chart-sync';
+import { pixelOn, placeLayer, svgNodes, svgNs } from './layers';
 import { readEnd, writeEnd } from './range-text';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
 import { selectionMarkup } from './selection-drawing';
@@ -188,8 +191,6 @@ function uniqueId(): string {
     return `ex-chart-${Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')}`;
 }
 
-const svgNs = 'http://www.w3.org/2000/svg';
-
 interface Taken {
     readonly selected: readonly SelectedPoint[];
     readonly hidden: ReadonlySet<string>;
@@ -273,23 +274,23 @@ function isSelectedPoint(value: unknown): boolean {
     return typeof seriesId === 'string' && typeof position === 'number' && Number.isFinite(position);
 }
 
+// The first and the last position a definition holds, found once for each; the wrong way round where it holds none.
+const reaches = new WeakMap<ChartDefinition, Stretch>();
+function reachOf(definition: ChartDefinition): Stretch {
+    const known = reaches.get(definition);
+    if (known !== undefined) {
+        return known;
+    }
+    const reach = { from: Infinity, to: -Infinity, ...extentOf(definition) };
+    reaches.set(definition, reach);
+    return reach;
+}
+
+// Two lists of what was drawn from alike, one by one.
+const alikeIn = (a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((v, i) => alike(v, b[i]));
+
 // Two windows alike, but for what a sum of fractions leaves.
 const sameStretch = (a: Stretch, b: Stretch): boolean => Math.abs(a.from - b.from) + Math.abs(a.to - b.to) <= (b.to - b.from) * 1e-9;
-
-// A layer over the drawing, carrying the offsets an event's own are added to.
-function placeLayer(layer: HTMLElement, { x, y, width, height }: Box): void {
-    layer.setAttribute('data-ex-x', n(x));
-    layer.setAttribute('data-ex-y', n(y));
-    layer.style.cssText = `left:${n(x)}px;top:${n(y)}px;width:${n(width)}px;height:${n(height)}px`;
-}
-
-function pixelOn(layer: Element, event: MouseEvent): Pixel {
-    const [left, top] = [Number(layer.getAttribute('data-ex-x')), Number(layer.getAttribute('data-ex-y'))];
-    if (!Number.isFinite(left) || !Number.isFinite(top)) {
-        throw new Error('Internal: a layer over the drawing carries no offsets of its own.');
-    }
-    return { x: left + event.offsetX, y: top + event.offsetY };
-}
 
 const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => a.size === b.size && [...a].every(k => b.has(k));
 
@@ -389,8 +390,10 @@ export class ChartElement {
     #told: ChartRange | null = null;
     #zoomed: { readonly axes: ZoomAxes; readonly window: ZoomWindow; readonly range: ChartRange | null; readonly isWhole: boolean } | null = null;
     #zoomAxesFrom: { readonly from: readonly unknown[]; readonly axes: ZoomAxes | null } | null = null;
+    // The chart of everything there is, of which this one holds a part, as a Navigator draws it (ADR-0934), and what both were laid out from.
+    #wholeFrom: { readonly from: readonly unknown[]; readonly built: Built } | null = null;
+    #laidWhole: { readonly from: readonly unknown[]; readonly built: Built } | null = null;
     #seen: Stretch | null = null;
-    #reach: { readonly definition: ChartDefinition; readonly from: number; readonly to: number } | null = null;
     // The first and the last position it held with nothing narrowed, and where each button's period begins, kept while what they are counted from stands (ADR-0939).
     #seenHeld: Stretch | null = null;
     #periodsFrom: { readonly from: readonly unknown[]; readonly starts: ReadonlyMap<ChartPeriodChoice, number | null> } | null = null;
@@ -400,6 +403,9 @@ export class ChartElement {
     #pinch: Pinch | null = null;
     #isSpent = false;
     #alongDrag: AlongDrag | null = null;
+    // The strip under the plots, and a drag on it (ADR-0934).
+    #navigator: ChartNavigator | null = null;
+    #frameDrag: FrameDrag | null = null;
     // Where on the screen the pointer last moved to. A browser reports a move under a pointer at rest when the page changes beneath it.
     #movedTo = '';
 
@@ -553,6 +559,11 @@ export class ChartElement {
         this.#rebuild();
         this.#takeSync();
         this.#paint();
+        // The strip went from under the pointer that held it: what it came to is told.
+        if (this.#frameDrag !== null && this.#navigator === null) {
+            this.#frameDrag = null;
+            this.#settle();
+        }
         if (definition !== this.#options.definition) {
             this.#sync?.recount(this.#synced);
         }
@@ -774,9 +785,14 @@ export class ChartElement {
     }
 
     #inputs(): readonly unknown[] {
+        return [...this.#inputsOf(this.#options.definition), this.#range];
+    }
+
+    // What `definition` is laid out from, with nothing narrowed.
+    #inputsOf(definition: ChartDefinition): readonly unknown[] {
         const o = this.#options;
-        return [o.definition, this.#width, this.#height, this.#density, o.legend, o.axisStyle, o.independentScales, o.colourSlots,
-            this.#hidden, this.#range, this.#scale, o.yScale, o.title, o.description, this.#opened,
+        return [definition, this.#width, this.#height, this.#density, o.legend, o.axisStyle, o.independentScales, o.colourSlots,
+            this.#hidden, this.#scale, o.yScale, o.title, o.description, this.#opened,
             // The words, not the caller's function, which a render may make again: they take room in the drawing (ADR-0751).
             ...Object.values(this.#changeWords)];
     }
@@ -787,7 +803,7 @@ export class ChartElement {
 
     #rebuild(): void {
         const builtFrom = this.#inputs();
-        if (builtFrom.every((v, i) => alike(v, this.#builtFrom[i]))) {
+        if (alikeIn(builtFrom, this.#builtFrom)) {
             return;
         }
         const definitionChanged = this.#builtFrom[0] !== this.#options.definition;
@@ -824,7 +840,7 @@ export class ChartElement {
         }
     }
 
-    #layout(range: ChartRange | null = this.#range): Built {
+    #layout(range: ChartRange | null = this.#range, definition: ChartDefinition = this.#options.definition): Built {
         const o = this.#options;
         const density = this.#density;
         if (this.#text === undefined || this.#textDensity !== density) {
@@ -849,14 +865,14 @@ export class ChartElement {
             ...(range?.yTo === undefined ? {} : { yTo: range.yTo }),
             ...(o.yScale === undefined ? {} : { yScale: o.yScale }),
         };
-        const scene = buildScene(o.definition, metrics, {
+        const scene = buildScene(definition, metrics, {
             view,
             ...(o.axisStyle === undefined ? {} : { style: o.axisStyle }),
             ...(o.independentScales === undefined ? {} : { independentScales: o.independentScales }),
             ...(o.legend === undefined ? {} : { legend: o.legend }),
             changeWords: this.#changeWords,
         });
-        const summary = chartSummary(o.definition, scene, this.#titled(': '), o.description);
+        const summary = chartSummary(definition, scene, this.#titled(': '), o.description);
         return { metrics, lineHeight, fontSize: font, view, scene, summary };
     }
 
@@ -1606,7 +1622,7 @@ export class ChartElement {
     }
 
     #onMove(event: PointerEvent): void {
-        if (this.#onAlongMove(event) || this.#onFingerMove(event)) {
+        if (this.#onAlongMove(event) || this.#onFrameMove(event) || this.#onFingerMove(event)) {
             return;
         }
         const point = this.#locate(event);
@@ -1651,7 +1667,7 @@ export class ChartElement {
     }
 
     #onDown(event: PointerEvent): void {
-        if (event.button !== 0 || this.#onAlongDown(event)) {
+        if (event.button !== 0 || this.#onAlongDown(event) || this.#onFrameDown(event)) {
             return;
         }
         const at = this.#locate(event);
@@ -1712,7 +1728,7 @@ export class ChartElement {
     }
 
     #onUp(event: PointerEvent): void {
-        if (this.#onAlongGone(event) || this.#onFingerGone(event)) {
+        if (this.#onAlongGone(event) || this.#onFrameUp(event) || this.#onFingerGone(event)) {
             return;
         }
         const point = this.#locate(event);
@@ -1769,7 +1785,7 @@ export class ChartElement {
     // The browser took the gesture (a system gesture, a scroll): the press is dropped, never released, so
     // nothing is narrowed or clicked by a pointer that did not let go here.
     #onCancel(event: PointerEvent): void {
-        if (this.#onAlongGone(event) || this.#onFingerGone(event) || !this.#pressed) {
+        if (this.#onAlongGone(event) || this.#onFrameGone(event) || this.#onFingerGone(event) || !this.#pressed) {
             return;
         }
         this.#box = null;
@@ -1996,12 +2012,7 @@ export class ChartElement {
 
     // The first and the last position the definition holds; the wrong way round where it holds none.
     get #extent(): Stretch {
-        const { definition } = this.#options;
-        if (this.#reach === null || this.#reach.definition !== definition) {
-            const { from, to } = { from: Infinity, to: -Infinity, ...extentOf(definition) };
-            this.#reach = { definition, from, to };
-        }
-        return this.#reach;
+        return reachOf(this.#options.definition);
     }
 
     // Whether what it holds may be the range's positions alone, as what a Chart Source answers for it is (ADR-0344).
@@ -2012,14 +2023,14 @@ export class ChartElement {
 
     // The first and the last day or moment there is, `null` where nobody has said: a range open at an end holds the data's own.
     get #dates(): { readonly first: number | null; readonly last: number | null } {
-        const [{ axis }, { from, to }, range] = [this.#options.definition, this.#extent, this.#range];
+        const [{ axis, whole }, { from, to }, range] = [this.#options.definition, this.#extent, this.#range];
         if (axis.values !== 'dates' || from > to) {
             return { first: null, last: null };
         }
         if (range === null || !this.#isCut) {
             return { first: from, last: to };
         }
-        const seen = this.#seenHeld;
+        const seen = whole === undefined ? this.#seenHeld : reachOf(whole);
         return {
             first: range.from === undefined ? from : seen === null ? null : Math.min(seen.from, from),
             last: range.to === undefined ? to : seen === null ? null : Math.max(seen.to, to),
@@ -2128,18 +2139,49 @@ export class ChartElement {
         const seen = this.#seenHere;
         const from = [o.definition, this.#hidden, this.#scale, o.yScale, this.#width, this.#height, this.#density, o.independentScales, seen?.from, seen?.to];
         const kept = this.#zoomAxesFrom;
-        if (kept !== null && from.every((v, i) => alike(v, kept.from[i]))) {
+        if (kept !== null && alikeIn(from, kept.from)) {
             return kept.axes;
         }
-        const { view, scene: whole } = this.#range === null ? this.#built : this.#layout(null);
+        const { view, scene: whole } = this.#unnarrowed;
         const axes = zoomAxesOf(o.definition, view, whole, seen);
         this.#zoomAxesFrom = { from, axes };
         return axes;
     }
 
-    // How far the chart was seen to reach, where the definition holds the range's positions alone, as one read through a Chart Source for it does (ADR-0344).
+    // What the chart holds, laid out with nothing narrowed: kept while a window moves over it.
+    get #unnarrowed(): Built {
+        const from = this.#inputsOf(this.#options.definition);
+        if (this.#wholeFrom === null || !alikeIn(from, this.#wholeFrom.from)) {
+            this.#wholeFrom = { from, built: this.#range === null ? this.#built : this.#layout(null) };
+        }
+        return this.#wholeFrom.built;
+    }
+
+    // Everything there is, laid out the same: what the chart holds, or what its definition says it holds a part of (ADR-0934).
+    get #laidOutWhole(): Built {
+        const { whole } = this.#options.definition;
+        if (whole === undefined) {
+            return this.#unnarrowed;
+        }
+        const from = this.#inputsOf(whole);
+        if (this.#laidWhole === null || !alikeIn(from, this.#laidWhole.from)) {
+            this.#laidWhole = { from, built: this.#layout(null, whole) };
+        }
+        return this.#laidWhole.built;
+    }
+
+    // How far the chart reaches where the definition holds the range's positions alone, as one read through a Chart Source for it does (ADR-0344): as far as the
+    // whole it names, or as it was seen to.
     get #seenHere(): Stretch | null {
-        return this.#options.definition.axis.values !== 'labels' && this.#isCut ? this.#seen : null;
+        const { axis, whole } = this.#options.definition;
+        if (axis.values === 'labels' || !this.#isCut) {
+            return null;
+        }
+        if (whole === undefined) {
+            return this.#seen;
+        }
+        const { xFrom, xTo } = this.#laidOutWhole.scene;
+        return { from: xFrom, to: xTo };
     }
 
     // Remembers how far the chart reaches while nothing is narrowed.
@@ -2197,6 +2239,8 @@ export class ChartElement {
         this.#stopWheel?.();
         this.#pinch = null;
         this.#alongDrag = null;
+        this.#frameDrag = null;
+        this.#navigator?.release();
         this.#zoomed = null;
     }
 
@@ -2230,7 +2274,7 @@ export class ChartElement {
             return;
         }
         event.preventDefault();
-        if (this.#pressed || this.#pinch !== null || this.#alongDrag !== null) {
+        if (this.#pressed || this.#pinch !== null || this.#alongDrag !== null || this.#frameDrag !== null) {
             return;
         }
         const scene = this.#scene;
@@ -2382,6 +2426,118 @@ export class ChartElement {
         this.#paintAlong();
         this.#settle();
         return true;
+    }
+
+    // ---- The Navigator (ADR-0934) ----
+
+    // A press on the strip: on the frame or an end of it, which then moves; beside it, which brings it there; or, while everything is shown, one that draws it.
+    #onFrameDown(event: PointerEvent): boolean {
+        const part = this.#navigator === null ? null : this.#navigator.partAt(event);
+        if (part === null) {
+            return false;
+        }
+        this.#sync?.lead(this.#synced);
+        // The chart led before may have told its page, which answers as it likes.
+        const [navigator, axes] = [this.#navigator, this.#destroyed ? null : this.#zoomAxes];
+        if (navigator === null || axes === null || this.#frameDrag !== null || this.#pressed || this.#alongDrag !== null || this.#pinch !== null) {
+            return true;
+        }
+        const { along } = axes;
+        const pressed = navigator.placeAt(event);
+        const before = along.shown(this.#windowNow(axes).along);
+        const brings = part === 'beside' && !navigator.isWhole;
+        const shown = brings ? along.placed(pressed, 0.5, before.to - before.from) : before;
+        // A finger that goes on up or down scrolls the page, so what its press brings waits until it goes along the strip, or is lifted.
+        const waits = part === 'beside' && (!brings || event.pointerType === 'touch');
+        navigator.hold(event.pointerId, brings ? 'frame' : part);
+        this.#frameDrag = {
+            pointer: event.pointerId, axes, grip: brings ? 'frame' : part === 'beside' ? 'draw' : part, pressed, pressedX: event.clientX, shown, isBegun: !waits,
+        };
+        if (brings && !waits) {
+            this.#showFrame(axes, shown);
+        }
+        return true;
+    }
+
+    #onFrameMove(event: PointerEvent): boolean {
+        const drag = this.#frameDrag;
+        if (drag === null || drag.pointer !== event.pointerId) {
+            return false;
+        }
+        const [navigator, axes] = [this.#navigator, this.#zoomAxes];
+        if (navigator === null || axes === null || !goesOn(drag.axes, axes)) {
+            this.#onFrameGone(event);
+        } else if (drag.isBegun || Math.abs(event.clientX - drag.pressedX) >= drawsFrom) {
+            this.#frameDrag = { ...drag, isBegun: true };
+            this.#showFrame(axes, framed(drag, axes.along, navigator.placeAt(event)));
+        }
+        return true;
+    }
+
+    // A finger lifted where it was put down brings the frame there after all.
+    #onFrameUp(event: PointerEvent): boolean {
+        const drag = this.#frameDrag;
+        const axes = drag === null || drag.pointer !== event.pointerId || drag.isBegun || drag.grip === 'draw' ? null : this.#zoomAxes;
+        if (drag !== null && axes !== null && goesOn(drag.axes, axes)) {
+            this.#showFrame(axes, drag.shown);
+        }
+        return this.#onFrameGone(event);
+    }
+
+    #onFrameGone(event: PointerEvent): boolean {
+        if (this.#frameDrag === null || this.#frameDrag.pointer !== event.pointerId) {
+            return false;
+        }
+        this.#frameDrag = null;
+        this.#navigator?.release();
+        this.#settle();
+        return true;
+    }
+
+    #onFrameKey(event: KeyboardEvent, end: keyof Stretch): void {
+        if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) {
+            return;
+        }
+        const axes = this.#zoomAxes;
+        if (axes === null || steppedBy(event.key, axes.along, axes.along.whole, end) === null) {
+            return;
+        }
+        event.preventDefault();
+        this.#sync?.lead(this.#synced);
+        const now = this.#destroyed ? null : this.#zoomAxes;
+        const next = now === null ? null : steppedBy(event.key, now.along, this.#windowNow(now).along, end);
+        if (now !== null && next !== null) {
+            this.#showFrame(now, next);
+            this.#awaitRest();
+        }
+    }
+
+    // The strip narrows the positions alone: an axis up that nobody narrowed stays fitted to what is shown.
+    #showFrame(axes: ZoomAxes, along: Stretch): void {
+        const isNarrowedUp = this.#range?.yFrom !== undefined || this.#range?.yTo !== undefined;
+        this.#showWindow(axes, { along, up: axes.up === null || isNarrowedUp ? this.#windowNow(axes).up : axes.up.whole });
+    }
+
+    #paintNavigator(): void {
+        const { axis } = this.#options.definition;
+        const axes = axis.navigator ? this.#zoomAxes : null;
+        if (axes === null) {
+            this.#navigator?.element.remove();
+            this.#navigator = null;
+            return;
+        }
+        if (this.#navigator === null) {
+            this.#navigator = new ChartNavigator();
+            this.#stage.after(this.#navigator.element);
+        }
+        const { along } = axes;
+        const shown = along.shown(this.#windowNow(axes).along);
+        const { from, to } = along.valuesOf(shown);
+        this.#navigator.show({
+            scene: this.#laidOutWhole.scene, along, shown, said: { from: writeEnd(axis, from), to: writeEnd(axis, to) },
+            words: { strip: this.#word(chartWordIds.navigator), from: this.#word(chartWordIds.navigatorFrom), to: this.#word(chartWordIds.navigatorTo) },
+            writes: axis.values !== 'labels' && axis.named.length === 0, width: this.#width, lineHeight: this.#lineHeight,
+        });
     }
 
     // A key that zooms about the position read, or moves the chart along: at least one position on, where there is one, and told when the key is let go.
@@ -2616,7 +2772,8 @@ export class ChartElement {
     }
 
     #onDoubleClick(event: MouseEvent): void {
-        if (!this.#clickOpened && event.target instanceof Element && event.target.closest('.ex-chart-hit') !== null) {
+        const part = this.#navigator === null ? null : this.#navigator.partAt(event);
+        if (part === 'frame' || part === 'beside' || (!this.#clickOpened && event.target instanceof Element && event.target.closest('.ex-chart-hit') !== null)) {
             this.#resetRange();
         }
     }
@@ -2628,6 +2785,11 @@ export class ChartElement {
         }
         if (target === this.#reader) {
             this.#onReaderKey(event);
+            return;
+        }
+        const end = this.#navigator === null ? null : this.#navigator.partAt(event);
+        if (end === 'from' || end === 'to') {
+            this.#onFrameKey(event, end);
             return;
         }
         const entry = target.closest('.ex-chart-legend-entry');
@@ -2778,6 +2940,7 @@ export class ChartElement {
         }
         const wentBack = this.#paintTrail();
         this.#paintStage();
+        this.#paintNavigator();
         // The plots take the keyboard from a name it went back by, and never the page's body.
         if (wentBack && this.#trailByKeys && this.#keyboardDropped()) {
             this.#reader.focus({ preventScroll: true });
@@ -3465,7 +3628,7 @@ export class ChartElement {
             item.textContent = note;
             list.append(item);
         }
-        (this.#menuParts.at(-1) ?? this.#stage).after(list);
+        (this.#navigator?.element ?? this.#menuParts.at(-1) ?? this.#stage).after(list);
         this.#notes = list;
     }
 
@@ -3618,13 +3781,3 @@ function found<T>(value: T | null, what: string): T {
 // A field's text: an end not typed is an empty field.
 const fieldText = (text: string | null): string => (text === null ? '' : text);
 
-
-// SVG markup parsed in SVG's namespace, as the nodes it is.
-function svgNodes(markup: string): readonly ChildNode[] {
-    if (markup === '') {
-        return [];
-    }
-    const holder = document.createElementNS(svgNs, 'g');
-    holder.innerHTML = markup;
-    return [...holder.childNodes];
-}

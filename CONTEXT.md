@@ -298,6 +298,12 @@ range it moves on with the data, where two dates stay; over dates a chart may of
 ([ADR-0939](./docs/adr/0939-a-range-may-be-a-period-counted-back-from-the-end-of-the-data-and-an-axis-of-dates-offers-buttons-for-it.md)).
 _Avoid_: date preset, range selector, time window
 
+**Navigator**:
+The strip under a chart's plots that shows the whole of it drawn small, with a frame round the range the plots
+show. The frame is moved and stretched to change that range
+([ADR-0934](./docs/adr/0934-a-navigator-under-the-plots-shows-the-whole-and-the-window-on-it.md)).
+_Avoid_: mini chart, data zoom, brush, overview, scrollbar
+
 **Chart Spec**:
 A chart said in JSON, as an AI writes it: the Data Handles and columns it reads, each series' Series
 Kind, and its Notes, against a published schema with a version. It holds no data; a Reference Line's value
