@@ -333,9 +333,8 @@ rules.evaluate(trades, columns);   // after each apply, over the whole collectio
             </li>
             <li>
                 <strong><kbd>Ctrl</kbd>+<kbd>Z</kbd> and <kbd>Ctrl</kbd>+<kbd>Y</kbd></strong> (or
-                <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>) are forwarded as <code>OnUndo</code> and <code>OnRedo</code>. The history is yours, because only your application sees
-                every change, including those made outside the grid. Each gesture arrives as one intent, so keeping
-                one step per intent makes a paste of a thousand cells one <kbd>Ctrl</kbd>+<kbd>Z</kbd>. While the
+                <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>) ask the history you give the grid, or are forwarded as
+                <code>OnUndo</code> and <code>OnRedo</code>: see <a href="exgrid/editing#undo-and-redo">Undo and redo</a>. While the
                 editor is open, <kbd>Ctrl</kbd>+<kbd>Z</kbd> and <kbd>Ctrl</kbd>+<kbd>Y</kbd> undo and redo the typing
                 instead, and never reach your history. That is the edit's own history, which the grid keeps over the
                 editor and the Formula Bar alike: characters typed one after another are undone together, and a
@@ -346,7 +345,7 @@ rules.evaluate(trades, columns);   // after each apply, over the whole collectio
         </ul>
         <p>
             In ExGrid for React the same are <code>showFillHandle</code>, <code>onPaste</code>, <code>onFill</code>,
-            <code>onClear</code>, <code>onUndo</code> and <code>onRedo</code>, and a refused gesture reaches
+            <code>onClear</code>, <code>history</code>, <code>onUndo</code> and <code>onRedo</code>, and a refused gesture reaches
             <code>onRefused</code> as <code>{ kind: 'paste', reason }</code>. A column's <code>validate</code> answers
             <code>{ kind: 'accept' }</code>, or <code>'reject'</code> or <code>'flag'</code> with a message.
         </p>
@@ -354,7 +353,7 @@ rules.evaluate(trades, columns);   // after each apply, over the whole collectio
                      Files="@(["Examples/Grid/Position.cs"])">
             Type <code>200000</code> into a quantity to see a flag, or <code>abc</code> to see a rejection. Select a
             few cells and press <kbd>Ctrl</kbd>+<kbd>D</kbd>, drag the fill handle, press <kbd>Delete</kbd> on
-            traders, then undo each step. A paste that holds text a quantity or a price cannot hold is refused whole
+            traders, then undo each step with <kbd>Ctrl</kbd>+<kbd>Z</kbd> or the button. A paste that holds text a quantity or a price cannot hold is refused whole
             with <code>Refuse()</code>, and the Example names the text, rather than writing the cells around it.
         </DocsExample>
     </DocsSection>
@@ -393,6 +392,11 @@ rules.evaluate(trades, columns);   // after each apply, over the whole collectio
                 <strong>Whole columns name no rows</strong>: with some selected, both are refused, and the grid says why.
                 Group rows, subtotals and <code>trailingRows</code> are never deleted.
             </li>
+            <li>
+                <strong>Both can be undone.</strong> Give the source and the grid one
+                <a href="exgrid/editing#undo-and-redo">undo history</a>, as here, and there is less to ask the user before
+                deleting.
+            </li>
         </ul>
         <p>
             In ExGrid for React these are <code>onInsertRows</code> and <code>onDeleteRows</code>, whose handler may return
@@ -403,7 +407,7 @@ rules.evaluate(trades, columns);   // after each apply, over the whole collectio
                      Files="@(["Examples/Grid/Order.cs"])">
             Select a cell, press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>+</kbd> and type: the entry goes into the new order.
             Select three rows and press it again for three. <kbd>Ctrl</kbd>+<kbd>-</kbd> takes them out, and a right click
-            offers the same.
+            offers the same. <kbd>Ctrl</kbd>+<kbd>Z</kbd> brings deleted orders back where they stood.
         </DocsExample>
     </DocsSection>
 
@@ -428,7 +432,11 @@ rules.evaluate(trades, columns);   // after each apply, over the whole collectio
                 <code>CommitEditAsync()</code>, on the grid, takes in what still stands in the editor. Await it first when Save is pressed: it answers
                 false where your column's check keeps the editor open.
             </li>
-            <li><code>Discard()</code> puts every row back, the deleted ones where they stood.</li>
+            <li>
+                <code>Discard()</code> puts every row back, the deleted ones where they stood. With an
+                <a href="exgrid/editing#undo-and-redo">undo history</a> it is one step, so what was discarded by mistake comes
+                back, unsaved as it was.
+            </li>
             <li>
                 <code>CellState</code> marks the cells not saved yet with the corner of a modified cell: hand it to the grid's
                 <code>CellState</code>.
@@ -452,6 +460,104 @@ rules.evaluate(trades, columns);   // after each apply, over the whole collectio
             Change a few cells, add an order and delete one, then press <strong>Save</strong> and go on typing: the server takes a moment, and
             what you type meanwhile is not saved with the rest. <strong>Discard</strong> puts the orders back.
         </DocsExample>
+    </DocsSection>
+
+    <DocsSection Title="Undo and redo">
+        <p>
+            Give the grid a <strong>history</strong>, and <kbd>Ctrl</kbd>+<kbd>Z</kbd> and <kbd>Ctrl</kbd>+<kbd>Y</kbd> undo
+            and redo. <code>GridUndoStack</code> is one, ready made. Give the same object to the source, which records what
+            your handlers write in it, and to the grid, which asks it on the keys:
+        </p>
+        <pre class="docs-code"><code>// Blazor
+private readonly GridUndoStack _history = new();
+_source = GridSource.From(rows, row =&gt; row.Id);
+_source.History = _history;
+&lt;ExGrid Source="_source" History="_history" OnEdit="edit =&gt; _source.ReplaceRow(edit.Row, …)" … /&gt;
+
+// React
+const history = new GridUndoStack();
+const source = GridSource.from(rows, { rowKey: row =&gt; row.id, history });
+&lt;ExGrid source={source} history={history} onEdit={edit =&gt; { source.replaceRow(edit.row, …); }} … /&gt;</code></pre>
+        <ul>
+            <li>
+                <strong>One gesture is one step.</strong> An edit, a paste of five hundred rows, a fill, a
+                <kbd>Delete</kbd>, a Replace All, rows added or deleted, or an Action's press is undone by one
+                <kbd>Ctrl</kbd>+<kbd>Z</kbd>, however many rows your handler writes and however it writes them: the grid runs the handler inside the history's
+                <code>AsOneStep</code>. A new step empties what could be redone.
+            </li>
+            <li>
+                <strong>The grid shows what came back.</strong> The cells a step changed are selected, wherever a sort or a filter
+                has put them since, the first is brought into view, and the live region says how many there are, and whether some
+                are out of sight behind a filter, a closed group or a hidden column. It does the same for a step your own button
+                takes with <code>history.UndoAsync()</code>, and leaves the keyboard where it was. While an edit is open nothing
+                moves.
+            </li>
+            <li>
+                <strong>Deleted rows come back where they stood</strong>, beside the row they followed, and added rows go. Where the
+                source keeps the <a href="exgrid/editing#saving-changes-together">unsaved changes</a>, a deleted row comes back with
+                what the server has changed in it meanwhile, never an old price. A row you added that somebody has changed since is not taken out: the grid names the cell instead. In a tree, a row that
+                others now stand under stays too.
+            </li>
+            <li>
+                <strong>Live changes are not steps, and an undo does not take them back.</strong> A row that a feed has replaced
+                since keeps what the feed wrote, and only what the step wrote is taken back. If somebody else has since written in
+                the same cell, nothing of the step is written, the grid names the cell, and the next <kbd>Ctrl</kbd>+<kbd>Z</kbd>
+                reaches the step before. In React this works for rows that are plain objects; for rows of a class, and always in
+                Blazor, you say how a row is put back, with <code>RestoreRow</code> (<code>restoreRow</code>). Compute a figure
+                such as a value or a P&amp;L in the column rather than keeping it in the row: kept there, it moves with every
+                price and stands in the undo's way.
+            </li>
+            <li>
+                <strong>A step of your own</strong> goes into the same stack with <code>Record</code>: a row added by a dialog, an
+                edit a server holds. It is undone in its turn, between the edits made before and after it. Its undo may answer
+                later, and may be refused with a message, which the grid says; the user's inputs wait for the answer, and a
+                second <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes its turn after it.
+            </li>
+            <li>
+                <strong>Saving an undo.</strong> <code>OnEdit</code> is not raised for one. If you save each edit, save what a
+                step put back from the source's <code>RowsRestored</code> (<code>onRestored</code> in React), which carries each
+                row before and after. If you save <a href="exgrid/editing#saving-changes-together">changes together</a>, there is
+                nothing to do: an undo is one more unsaved change, and undoing the change itself leaves nothing to save.
+            </li>
+            <li>
+                <strong>A button of your own</strong> reads <code>CanUndo</code> and hears <code>Changed</code>; in React,
+                <code>useSyncExternalStore(history.subscribe, () =&gt; history.canUndo)</code>. The answer to
+                <code>UndoAsync()</code> says if the step was refused, which is then yours to show.
+            </li>
+        </ul>
+        <DocsExample Title="Undo under live prices" Builtin="typeof(UndoLive)" Mud="typeof(UndoLiveMud)"
+                     Files="@(["Examples/Grid/LiveOrderDesk.cs", "Examples/Grid/BlotterOrder.cs"])">
+            Type into a Quantity, press <strong>Add an order</strong>, then change a Trader. Scroll away and press
+            <kbd>Ctrl</kbd>+<kbd>Z</kbd> three times: each step goes back in its order, the grid brings its cell into view, and the
+            prices that moved meanwhile stay as they are. <kbd>Ctrl</kbd>+<kbd>Y</kbd> does them again.
+        </DocsExample>
+        <h3>When a store holds your data</h3>
+        <p>
+            An application on Redux, Zustand or Fluxor already has one owner for its rows, and often a history:
+            <code>redux-undo</code> and <code>zundo</code> add one. Do not add a second. <strong>Give the grid the store's
+            history</strong>, an object of <code>canUndo</code>, <code>canRedo</code>, <code>undo</code> and <code>redo</code>
+            (<code>IGridHistory</code> in Blazor), and give the source none. <kbd>Ctrl</kbd>+<kbd>Z</kbd> then dispatches the
+            store's undo, whether the last change came from the grid or from anywhere else on the page.
+        </p>
+        <p>
+            When the store changes, hand its rows to the source with <code>replaceAll</code> and say whose the change is:
+            <code>by: 'user'</code> for the user's own, which reaches the grid at once and is not marked as somebody else's
+            change, and <code>'undo'</code> or <code>'redo'</code> for a step, whose cells the grid then selects
+            (<code>GridChangeBy</code> in Blazor). Keep it in the store's state beside the rows. Left out, the change is taken for
+            live data. A store's undo puts back its whole state, so keep live prices out of the part of it that has the history.
+        </p>
+        <DocsExample Title="Undo through the application's store" Builtin="typeof(UndoStore)" Mud="typeof(UndoStoreMud)"
+                     Files="@(["Examples/Grid/OrderStoreGrid.cs", "Examples/Grid/OrderStore.cs", "Examples/Grid/BlotterOrder.cs"])">
+            The orders live in the store, and the grid only reports and shows. Type into a Trader, press
+            <strong>Halve every quantity</strong>, then press <kbd>Ctrl</kbd>+<kbd>Z</kbd> in the grid twice: the first takes back
+            the button's change, the second your typing.
+        </DocsExample>
+        <h3>Your own keys</h3>
+        <p>
+            <code>OnUndo</code> and <code>OnRedo</code> (<code>onUndo</code>, <code>onRedo</code>) are still there: the grid
+            forwards the keys, does nothing else, and leaves a key to the browser where you do not hear it. Give the grid a history
+            or these, not both: it is refused as the grid is mounted, since a key has one owner.
+        </p>
     </DocsSection>
 
     <DocsSection Title="A column that asks the row">
@@ -674,5 +780,9 @@ rules.evaluate(trades, columns);   // after each apply, over the whole collectio
         <ApiTable Type="typeof(ExGrid.Clipboard.GridClearIntent)" />
         <ApiTable Type="typeof(ExGrid.Cells.GridEditIntent<>)" />
         <ApiTable Type="typeof(ExGrid.Cells.GridOverwriteNotice)" />
+        <ApiTable Type="typeof(ExGrid.Undo.GridUndoStack)" />
+        <ApiTable Type="typeof(ExGrid.Undo.IGridHistory)" />
+        <ApiTable Type="typeof(ExGrid.Undo.GridStepOutcome)" />
+        <ApiTable Type="typeof(ExGrid.Undo.GridRestored<>)" />
     </DocsSection>
 </DocsPage>

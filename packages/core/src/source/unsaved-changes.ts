@@ -45,6 +45,8 @@ interface Entry<Row> {
     /** For a deleted row, the key of the row that stood before it. */
     readonly after: RowKey | undefined;
     readonly overtaken: boolean;
+    /** For a deleted row, the server's version when the user deleted it. */
+    readonly start?: Row | undefined;
 }
 
 /** What the source does for it. */
@@ -200,8 +202,17 @@ export class UnsavedChanges<Row> {
         // Taken out first, so the deletions stand in the order they were made. A row the server was never told of is kept as
         // neither: a save under way may be telling it.
         this.#entries.delete(key);
-        this.#entries.set(key, { base: entry === undefined ? row : entry.base, mine: undefined, after, overtaken: entry?.overtaken === true });
+        const base = entry === undefined ? row : entry.base;
+        this.#entries.set(key, { base, mine: undefined, after, overtaken: entry?.overtaken === true, start: base });
         this.#moved();
+    }
+
+    /** A row deleted in a step, as undoing the step brings it back: the server's newest version, where live data has changed
+     * the row since, with what was the user's own in it on top (ADR-0790 section 6). @internal */
+    broughtBack(key: RowKey, row: Row): Row {
+        const entry = this.#entries.get(key);
+        if (entry?.base === undefined || entry.mine !== undefined || entry.start === undefined || entry.start === entry.base) return row;
+        return sameRow(row, entry.start) ? entry.base : this.#merged(row, entry.start, entry.base);
     }
 
     /** What a Change Batch does to the rows here, where the user has changed some of those it names. @internal */

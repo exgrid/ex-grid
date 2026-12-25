@@ -1,0 +1,443 @@
+{
+  "about": "The bundled undo stack and what a source says a step put back (ADR-0790): one step for one gesture, a row named by its Row Key or its identity, a row a live change replaced put back by what the step wrote or the step refused, and the user's own writes handed over by a store. A row a step names is named by its Id. \"cells\" are the ranges restoredCells finds in the columns of the file, [top, left, rows, columns].",
+  "kind": "undo",
+  "columns": [{"name": "Id", "type": "text"}, {"name": "Book", "type": "text", "editable": true}, {"name": "Qty", "type": "number", "editable": true}, {"name": "Notional", "type": "number"}],
+  "cases": [
+    {
+      "name": "ADR-0790 section 5: a row replaced is a step; undone it stands as it did, redone as it was written",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "rowKey": "Id",
+      "steps": [
+        {"setColumns": true},
+        {"expect": {"canUndo": false, "canRedo": false}},
+        {"replaceRow": "B", "with": ["B", "Credit", 9, 90]},
+        {"expect": {"canUndo": true, "canRedo": false}},
+        {"undo": "done"},
+        {"expect": {"values": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]], "same": true, "canUndo": false, "canRedo": true, "version": 0, "heard": 1, "restored": {"direction": "undo", "cells": [[1, 2, 1, 1]], "hidden": false}}},
+        {"redo": "done"},
+        {"expect": {"values": [["A", "Rates", 3, 30], ["B", "Credit", 9, 90], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]], "canUndo": true, "canRedo": false, "restored": {"direction": "redo", "cells": [[1, 2, 1, 1]], "hidden": false}}}
+      ]
+    },
+    {
+      "name": "ADR-0790 section 5: without a Row Key a step names its rows by identity",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "steps": [
+        {"setColumns": true},
+        {"replaceRow": "B", "with": ["B", "Credit", 9, 90]},
+        {"replaceRow": "B", "with": ["B", "Credit", 8, 80]},
+        {"undo": "done"},
+        {"expect": {"values": [["A", "Rates", 3, 30], ["B", "Credit", 9, 90], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]]}},
+        {"undo": "done"},
+        {"expect": {"values": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]], "same": true}},
+        {"undo": "nothing"},
+        {"redo": "done"},
+        {"redo": "done"},
+        {"redo": "nothing"},
+        {"expect": {"values": [["A", "Rates", 3, 30], ["B", "Credit", 8, 80], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]], "version": 0}}
+      ]
+    },
+    {
+      "name": "ADR-0790 section 5: with nothing to undo or redo, nothing is written and nobody is told",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "rowKey": "Id",
+      "steps": [
+        {"setColumns": true},
+        {"undo": "nothing"},
+        {"redo": "nothing"},
+        {"expect": {"values": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]], "heard": 0, "restored": null}}
+      ]
+    },
+    {
+      "name": "ADR-0790 section 5: several rows replaced at once are one step, and one publication",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "rowKey": "Id",
+      "steps": [
+        {"setColumns": true},
+        {"replaceRows": [["A", "Rates", 7, 70], ["B", "Credit", 7, 70], ["D", "FX", 7, 70]]},
+        {"expect": {"heard": 1}},
+        {"undo": "done"},
+        {"expect": {"values": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]], "heard": 1, "canUndo": false, "restored": {"direction": "undo", "cells": [[0, 2, 2, 1], [3, 2, 1, 1]], "hidden": false}}}
+      ]
+    },
+    {
+      "name": "ADR-0790 section 5: several rows replaced at once are checked before any is taken in",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "rowKey": "Id",
+      "steps": [
+        {"setColumns": true},
+        {"replaceRows": [["A", "Rates", 7, 70], ["A", "Rates", 8, 80]], "throws": "argument", "saying": "twice"},
+        {"expect": {"values": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]], "heard": 0, "canUndo": false}}
+      ]
+    },
+    {
+      "name": "ADR-0790 section 5: writes made row by row in one step are undone in one publication",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "rowKey": "Id",
+      "steps": [
+        {"setColumns": true},
+        {"asOneStep": [{"replaceRow": "A", "with": ["A", "Rates", 7, 70]}, {"replaceRow": "B", "with": ["B", "Credit", 7, 70]}, {"replaceRow": "A", "with": ["A", "FX", 7, 70]}, {"undo": "nothing"}, {"expect": {"heard": 3, "canUndo": false}}]},
+        {"expect": {"heard": 0, "canUndo": true}},
+        {"undo": "done"},
+        {"expect": {"values": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]], "heard": 1, "canUndo": false, "restored": {"direction": "undo", "cells": [[0, 1, 1, 2], [1, 2, 1, 1]], "hidden": false}}},
+        {"redo": "done"},
+        {"expect": {"values": [["A", "FX", 7, 70], ["B", "Credit", 7, 70], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]], "heard": 1}}
+      ]
+    },
+    {
+      "name": "ADR-0790 section 5: a step inside another is part of it, and one that writes nothing is no step",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "rowKey": "Id",
+      "steps": [
+        {"setColumns": true},
+        {"replaceRow": "D", "with": ["D", "FX", 6, 60]},
+        {"undo": "done"},
+        {"asOneStep": []},
+        {"expect": {"canRedo": true, "canUndo": false}},
+        {"asOneStep": [{"replaceRow": "A", "with": ["A", "Rates", 7, 70]}, {"asOneStep": [{"replaceRow": "B", "with": ["B", "Credit", 7, 70]}]}]},
+        {"expect": {"canRedo": false, "canUndo": true}},
+        {"undo": "done"},
+        {"expect": {"values": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]], "canUndo": false}}
+      ]
+    },
+    {
+      "name": "ADR-0790 section 5: a new write empties what could be redone",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "rowKey": "Id",
+      "steps": [
+        {"setColumns": true},
+        {"replaceRow": "A", "with": ["A", "Rates", 7, 70]},
+        {"undo": "done"},
+        {"replaceRow": "B", "with": ["B", "Credit", 7, 70]},
+        {"expect": {"canRedo": false}},
+        {"redo": "nothing"}
+      ]
+    },
+    {
+      "name": "ADR-0790 section 5: past its limit the stack drops the oldest step",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "rowKey": "Id",
+      "limit": 2,
+      "steps": [
+        {"setColumns": true},
+        {"replaceRow": "A", "with": ["A", "Rates", 7, 70]},
+        {"replaceRow": "B", "with": ["B", "Credit", 7, 70]},
+        {"replaceRow": "C", "with": ["C", "Rates", 7, 70]},
+        {"undo": "done"},
+        {"undo": "done"},
+        {"undo": "nothing"},
+        {"expect": {"values": [["A", "Rates", 7, 70], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]]}}
+      ]
+    },
+    {
+      "name": "ADR-0790 section 5: cleared, there is nothing to undo or redo",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "rowKey": "Id",
+      "steps": [
+        {"setColumns": true},
+        {"replaceRow": "A", "with": ["A", "Rates", 7, 70]},
+        {"replaceRow": "B", "with": ["B", "Credit", 7, 70]},
+        {"undo": "done"},
+        {"clear": true},
+        {"expect": {"canUndo": false, "canRedo": false}},
+        {"undo": "nothing"},
+        {"redo": "nothing"}
+      ]
+    },
+    {
+      "name": "ADR-0790 section 5: a step of the Consumer's own is undone in its order among the writes",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "rowKey": "Id",
+      "steps": [
+        {"setColumns": true},
+        {"replaceRow": "A", "with": ["A", "Rates", 7, 70]},
+        {"record": "dialog"},
+        {"replaceRow": "B", "with": ["B", "Credit", 7, 70]},
+        {"undo": "done"},
+        {"undo": "done"},
+        {"expect": {"values": [["A", "Rates", 7, 70], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]], "log": ["undo dialog"]}},
+        {"undo": "done"},
+        {"redo": "done"},
+        {"redo": "done"},
+        {"expect": {"values": [["A", "Rates", 7, 70], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]], "log": ["undo dialog", "redo dialog"]}}
+      ]
+    },
+    {
+      "name": "ADR-0790 section 5: the parts of a step are undone last first and redone first first",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "rowKey": "Id",
+      "steps": [
+        {"setColumns": true},
+        {"asOneStep": [{"record": "one"}, {"replaceRow": "A", "with": ["A", "Rates", 7, 70]}, {"record": "two"}]},
+        {"undo": "done"},
+        {"redo": "done"},
+        {"expect": {"log": ["undo two", "undo one", "redo one", "redo two"]}}
+      ]
+    },
+    {
+      "name": "ADR-0790 section 5: a step whose part refuses has what it had taken back put back, and is dropped",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "rowKey": "Id",
+      "steps": [
+        {"setColumns": true},
+        {"record": "first"},
+        {"asOneStep": [{"record": "locked", "refuses": true}, {"replaceRow": "A", "with": ["A", "Rates", 7, 70]}]},
+        {"expect": {"canUndo": true}},
+        {"undo": {"refused": {"message": "locked is locked."}}},
+        {"expect": {"rowsKept": true, "values": [["A", "Rates", 7, 70], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]], "log": [], "canUndo": true, "canRedo": false, "told": []}},
+        {"undo": "done"},
+        {"expect": {"log": ["undo first"]}}
+      ]
+    },
+    {
+      "name": "ADR-0790 section 5: a part that throws leaves what the step had taken back, and the stack, as they were",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "rowKey": "Id",
+      "steps": [
+        {"setColumns": true},
+        {"asOneStep": [{"record": "broken", "fails": true}, {"replaceRow": "A", "with": ["A", "Rates", 7, 70]}]},
+        {"undo": "done", "throws": "invalidOperation", "saying": "broken"},
+        {"expect": {"values": [["A", "Rates", 7, 70], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]], "canUndo": true, "canRedo": false}}
+      ]
+    },
+    {
+      "name": "ADR-0790 section 5: live data is no step, whoever it is by",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "rowKey": "Id",
+      "steps": [
+        {"setColumns": true},
+        {"apply": {"changed": [["A", "Rates", 7, 70]]}},
+        {"replaceAll": [["A", "Rates", 8, 80], ["B", "Credit", 1, 10]]},
+        {"apply": {"changed": [["A", "Rates", 9, 90]]}, "by": "user"},
+        {"expect": {"canUndo": false}}
+      ]
+    },
+    {
+      "name": "ADR-0790 section 6: a step follows its rows through a Sort and rows added since, and says where they stand",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "rowKey": "Id",
+      "steps": [
+        {"setColumns": true},
+        {"replaceRow": "D", "with": ["D", "FX", 6, 60]},
+        {"setSorts": [{"column": "Qty", "direction": "descending"}]},
+        {"apply": {"added": [["E", "FX", 100, 1000]]}},
+        {"publishGathered": true},
+        {"expect": {"keys": ["E", "D", "A", "C", "B"]}},
+        {"undo": "done"},
+        {"expect": {"keys": ["E", "D", "A", "C", "B"], "restored": {"direction": "undo", "cells": [[1, 2, 1, 1]], "hidden": false}}}
+      ]
+    },
+    {
+      "name": "ADR-0790 section 6: an undo that moves its row moves the Row Sequence Version, and says where the row went",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "rowKey": "Id",
+      "steps": [
+        {"setColumns": true},
+        {"setSorts": [{"column": "Qty", "direction": "ascending"}]},
+        {"expect": {"keys": ["B", "C", "A", "D"], "version": 1}},
+        {"replaceRow": "B", "with": ["B", "Credit", 9, 90]},
+        {"expect": {"keys": ["C", "A", "D", "B"], "version": 2}},
+        {"undo": "done"},
+        {"expect": {"keys": ["B", "C", "A", "D"], "version": 3, "restored": {"direction": "undo", "cells": [[0, 2, 1, 1]], "hidden": false}}}
+      ]
+    },
+    {
+      "name": "ADR-0790 section 3: a row the Filter hides is put back, and said to be hidden",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "rowKey": "Id",
+      "steps": [
+        {"setColumns": true},
+        {"replaceRows": [["A", "Rates", 7, 70], ["B", "Credit", 7, 70]]},
+        {"setFilter": {"columns": {"Book": {"clauses": [{"operator": "equals", "value": "Credit"}]}}}},
+        {"expect": {"keys": ["B"], "heard": 2}},
+        {"undo": "done"},
+        {"expect": {"values": [["B", "Credit", 1, 10]], "heard": 1, "restored": {"direction": "undo", "cells": [[0, 2, 1, 1]], "hidden": true}}},
+        {"setFilter": null},
+        {"expect": {"values": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]]}}
+      ]
+    },
+    {
+      "name": "ADR-0790 section 3: where every row put back is hidden, the grid is still told",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "rowKey": "Id",
+      "steps": [
+        {"setColumns": true},
+        {"replaceRow": "A", "with": ["A", "Rates", 7, 70]},
+        {"setFilter": {"columns": {"Book": {"clauses": [{"operator": "equals", "value": "Credit"}]}}}},
+        {"expect": {"keys": ["B"]}},
+        {"undo": "done"},
+        {"expect": {"heard": 1, "version": 1, "restored": {"direction": "undo", "cells": [], "hidden": true}}}
+      ]
+    },
+    {
+      "name": "ADR-0790 section 3: a row in which no Editable column differs shows what else does",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "rowKey": "Id",
+      "steps": [
+        {"setColumns": true},
+        {"replaceRow": "C", "with": ["C", "Rates", 2, 21]},
+        {"undo": "done"},
+        {"expect": {"restored": {"direction": "undo", "cells": [[2, 3, 1, 1]], "hidden": false}}}
+      ]
+    },
+    {
+      "name": "ADR-0790 section 6: a row a live change replaced since is put back by what the step wrote",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "rowKey": "Id",
+      "restoreRow": true,
+      "steps": [
+        {"setColumns": true},
+        {"replaceRow": "B", "with": ["B", "FX", 1, 10]},
+        {"apply": {"changed": [["B", "FX", 4, 40]]}},
+        {"undo": "done"},
+        {"expect": {"values": [["A", "Rates", 3, 30], ["B", "Credit", 4, 40], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]], "restored": {"direction": "undo", "cells": [[1, 1, 1, 1]], "hidden": false}}},
+        {"apply": {"changed": [["B", "Credit", 5, 50]]}},
+        {"redo": "done"},
+        {"expect": {"values": [["A", "Rates", 3, 30], ["B", "FX", 5, 50], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]]}},
+        {"undo": "done"},
+        {"expect": {"values": [["A", "Rates", 3, 30], ["B", "Credit", 5, 50], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]]}}
+      ]
+    },
+    {
+      "name": "ADR-0790 section 6: a cell changed since refuses the whole step by name, writes nothing, and drops it",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "rowKey": "Id",
+      "restoreRow": true,
+      "steps": [
+        {"setColumns": true},
+        {"replaceRow": "D", "with": ["D", "Rates", 5, 50]},
+        {"replaceRows": [["A", "Rates", 7, 70], ["B", "Credit", 7, 70]]},
+        {"apply": {"changed": [["B", "Credit", 8, 80]]}},
+        {"publishGathered": true},
+        {"expect": {"canUndo": true}},
+        {"undo": {"refused": {"key": "B", "column": "Qty"}}},
+        {"expect": {"rowsKept": true, "values": [["A", "Rates", 7, 70], ["B", "Credit", 8, 80], ["C", "Rates", 2, 20], ["D", "Rates", 5, 50]], "canUndo": true, "canRedo": false, "restored": null}},
+        {"undo": "done"},
+        {"expect": {"values": [["A", "Rates", 7, 70], ["B", "Credit", 8, 80], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]], "canUndo": false}}
+      ]
+    },
+    {
+      "name": "ADR-0790 section 6: with nothing to put a row back by, a row changed since refuses the step",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "rowKey": "Id",
+      "steps": [
+        {"setColumns": true},
+        {"replaceRow": "B", "with": ["B", "FX", 1, 10]},
+        {"apply": {"changed": [["B", "FX", 4, 40]]}},
+        {"publishGathered": true},
+        {"expect": {"canUndo": true}},
+        {"undo": {"refused": {"key": "B"}}},
+        {"expect": {"rowsKept": true, "values": [["A", "Rates", 3, 30], ["B", "FX", 4, 40], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]], "canUndo": false}}
+      ]
+    },
+    {
+      "name": "ADR-0790 section 6: a row gone since refuses the step",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "rowKey": "Id",
+      "restoreRow": true,
+      "steps": [
+        {"setColumns": true},
+        {"replaceRow": "B", "with": ["B", "FX", 1, 10]},
+        {"apply": {"removedKeys": ["B"]}},
+        {"publishGathered": true},
+        {"expect": {"canUndo": true}},
+        {"undo": {"refused": {}}},
+        {"expect": {"rowsKept": true, "keys": ["A", "C", "D"], "canUndo": false}}
+      ]
+    },
+    {
+      "name": "ADR-0790 section 6: two writes to one row in a step, a live change between them, go back one after the other",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "rowKey": "Id",
+      "restoreRow": true,
+      "steps": [
+        {"setColumns": true},
+        {"asOneStep": [{"replaceRow": "B", "with": ["B", "FX", 1, 10]}, {"apply": {"changed": [["B", "FX", 1, 11]]}}, {"publishGathered": true}, {"replaceRow": "B", "with": ["B", "FX", 6, 11]}]},
+        {"undo": "done"},
+        {"expect": {"values": [["A", "Rates", 3, 30], ["B", "Credit", 1, 11], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]]}},
+        {"redo": "done"},
+        {"expect": {"values": [["A", "Rates", 3, 30], ["B", "FX", 6, 11], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]]}}
+      ]
+    },
+    {
+      "name": "ADR-0790 section 7: the source says each step undone or redone in it, once the stack has moved",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "rowKey": "Id",
+      "steps": [
+        {"setColumns": true},
+        {"replaceRow": "B", "with": ["B", "Credit", 9, 90]},
+        {"expect": {"told": []}},
+        {"undo": "done"},
+        {"redo": "done"},
+        {"expect": {"told": [["undo", "B", false, true], ["redo", "B", true, false]]}},
+        {"apply": {"changed": [["B", "Credit", 1, 10]]}, "by": "undo"},
+        {"expect": {"told": [["undo", "B", false, true], ["redo", "B", true, false]]}}
+      ]
+    },
+    {
+      "name": "ADR-0790 section 4: a list the user's own write made reaches the grid at once, with what was gathered, and marks nothing",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "rowKey": "Id",
+      "steps": [
+        {"setColumns": true},
+        {"cellChangedAt": true},
+        {"apply": {"changed": [["A", "Rates", 4, 40]]}},
+        {"advance": 100},
+        {"apply": {"changed": [["C", "Rates", 9, 90]]}},
+        {"expect": {"heard": 1}},
+        {"replaceAll": [["A", "Rates", 4, 40], ["B", "Credit", 7, 70], ["C", "Rates", 9, 90], ["D", "FX", 5, 50], ["E", "FX", 1, 10]], "by": "user", "keeping": ["A", "C", "D"]},
+        {"expect": {"heard": 1, "values": [["A", "Rates", 4, 40], ["B", "Credit", 7, 70], ["C", "Rates", 9, 90], ["D", "FX", 5, 50], ["E", "FX", 1, 10]], "restored": null, "changedAt": {"B": {"Qty": null}, "E": {"Qty": null}, "C": {"Qty": 100}}}}
+      ]
+    },
+    {
+      "name": "ADR-0790 section 4: a list an undo made says what it put back: rows changed, a row brought back, and one taken away",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "rowKey": "Id",
+      "steps": [
+        {"setColumns": true},
+        {"cellChangedAt": true},
+        {"advance": 1000},
+        {"replaceAll": [["A", "Rates", 3, 30], ["B", "Credit", 7, 70], ["C", "Rates", 2, 20], ["E", "FX", 1, 10]], "by": "undo", "keeping": ["A", "C"]},
+        {"expect": {"heard": 1, "keys": ["A", "B", "C", "E"], "changedAt": {"B": {"Qty": null}, "E": {"Qty": null}}, "restored": {"direction": "undo", "cells": [[1, 2, 1, 1], [3, 0, 1, 4]], "hidden": false}}},
+        {"replaceAll": [["A", "Rates", 3, 30], ["B", "Credit", 7, 70], ["C", "Rates", 2, 20]], "by": "redo", "keeping": ["A", "B", "C"]},
+        {"expect": {"heard": 1, "keys": ["A", "B", "C"], "restored": {"direction": "redo", "cells": [], "hidden": false, "wentFrom": 3}}}
+      ]
+    },
+    {
+      "name": "ADR-0790 section 3: what was put back stays in the state until the next step, whatever else moves",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "rowKey": "Id",
+      "steps": [
+        {"setColumns": true},
+        {"replaceRow": "B", "with": ["B", "Credit", 9, 90]},
+        {"undo": "done"},
+        {"expect": {"heard": 2}},
+        {"setSorts": [{"column": "Id", "direction": "descending"}]},
+        {"apply": {"changed": [["A", "Rates", 4, 40]]}},
+        {"publishGathered": true},
+        {"expect": {"restoredKept": true}}
+      ]
+    },
+    {
+      "name": "ADR-0790 section 4: a list that is the one held already is no step",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "rowKey": "Id",
+      "steps": [
+        {"setColumns": true},
+        {"replaceAll": [], "by": "undo", "keeping": ["A", "B", "C", "D"]},
+        {"expect": {"heard": 0, "restored": null}}
+      ]
+    },
+    {
+      "name": "ADR-0790 section 6: an undo keeps the row's Row Mark",
+      "rows": [["A", "Rates", 3, 30], ["B", "Credit", 1, 10], ["C", "Rates", 2, 20], ["D", "FX", 5, 50]],
+      "rowKey": "Id",
+      "steps": [
+        {"setColumns": true},
+        {"mark": "B"},
+        {"replaceRow": "B", "with": ["B", "Credit", 9, 90]},
+        {"undo": "done"},
+        {"expect": {"marked": ["B"]}}
+      ]
+    }
+  ]
+}

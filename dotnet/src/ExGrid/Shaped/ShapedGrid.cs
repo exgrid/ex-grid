@@ -69,7 +69,7 @@ public sealed class ShapedGrid
     public IReadOnlyList<ShapedRow> Rows { get; }
 
     /// <summary>The source, already under the spec's sort and filter. Each row is its own Row Key, so
-    /// <see cref="InMemoryGridSource{TRow}.ReplaceAll"/> with some of <see cref="Rows"/>, in their
+    /// <see cref="InMemoryGridSource{TRow}.ReplaceAll(System.Collections.Generic.IReadOnlyList{TRow})"/> with some of <see cref="Rows"/>, in their
     /// order, narrows it and keeps the sort and the filter the user has set.</summary>
     public InMemoryGridSource<ShapedRow> Source { get; }
 

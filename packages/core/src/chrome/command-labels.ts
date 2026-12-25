@@ -7,6 +7,7 @@ import { filterBuilderWords } from './filter-builder-words';
 import { errorCountWords } from './error-count-words';
 import { filterPanelWords } from './filter-panel-words';
 import { findPanelWords } from './find-panel-labels';
+import { historyWords } from './history-words';
 import { markWords } from './mark-words';
 import { errorStepWords, pendingCommitWords, refusalWords, rowCommandRefusalWords } from './refusal-words';
 import { emptyWords } from './empty-words';
@@ -94,6 +95,7 @@ const words: ReadonlyMap<string, string> = new Map([
     ...filterBuilderWords,
     ...columnPanelWords,
     ...columnEditorWords,
+    ...historyWords,
 ]);
 
 /**

@@ -2693,6 +2693,8 @@ class SheetView {
             case 'rows': return;
             // An AutoFilter's button refused (ADR-0734): the grid has said why through its live region.
             case 'cellButton': return;
+            // A Sheet's undo is its engine's (ADR-0048): the grid under it is given no history.
+            case 'history': return;
             default: unreachable(refusal);
         }
     };

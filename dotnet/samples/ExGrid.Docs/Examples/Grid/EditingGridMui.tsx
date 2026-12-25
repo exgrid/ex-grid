@@ -14,7 +14,7 @@ export default function EditingGridMui(): ReactElement {
             </Stack>
             <MuiExGrid source={desk.source} columns={desk.columns} pinnedColumnCount={1} showFillHandle cellState={desk.paint.cellState}
                 cellMessage={desk.paint.cellMessage} onEdit={desk.onEdit} onPaste={desk.onPaste} onFill={desk.onFill} onClear={desk.onClear}
-                onRefused={desk.onRefused} onUndo={desk.undo} onRedo={desk.redo} viewportHeight={300} viewportWidth="stretch" />
+                onRefused={desk.onRefused} history={desk.history} viewportHeight={300} viewportWidth="stretch" />
         </>
     );
 }

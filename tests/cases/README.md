@@ -40,7 +40,7 @@ One directory per area, one file per group of cases. Each file is an object:
 | Key | Meaning |
 |---|---|
 | `about` | What the file covers, and where its cases came from |
-| `kind` | Which runner reads it: `selection`, `scriptSelection`, `range`, `edgeBand`, `held`, `calls`, `clipboard`, `query`, `source`, `fetch`, `displayText`, `operand`, `find`, `replace`, `summary`, `aggregation`, `decimalArithmetic`, `arrowRead`, `arrowShape`, `arrowWrite`, `changeBatch`, `csvRead`, `csvSuggest`, `listSeparator`, `heldCultures`, `xlsxRead`, `xlsxWrite`, `xlsxReference`, `xlsxEscape`, `xlsxColor`, `sheetXlsx`, `sheetXlsxCall`, `pivotXlsx`, `pivotTableXlsx`, `pivotXlsxFormat`, `boardInput`, `computedColumn`, `rowFormula`, `gridComputedColumn`, `boardSpec`, `boardDiff`, `boardCall`, `dataDescription`, `boardTools`, `boardSheetReading`, `chart`, `wireValue`, `documentChanges`, `mcpCalls` and `mcpTools` (the MCP servers', below), ExPivot's (`pivot/`), `scriptCalls`, read as `calls` by the Script Core's runner alone (a behaviour new to the Script Core), `sheetKeys`, no runner's: the keys ExSheet takes, which `@ex-grid/sheet` and the Docs Site's Keyboard page are both held to (`sheet/sheet-keys.json`), and `keyboardReference`, no runner's either: the keys the Script Core's table takes and answers, which the Docs Site's Keyboard page is held to (`keys/keyboard-reference.json`) |
+| `kind` | Which runner reads it: `selection`, `scriptSelection`, `range`, `edgeBand`, `held`, `calls`, `clipboard`, `query`, `source`, `undo`, `fetch`, `displayText`, `operand`, `find`, `replace`, `summary`, `aggregation`, `decimalArithmetic`, `arrowRead`, `arrowShape`, `arrowWrite`, `changeBatch`, `csvRead`, `csvSuggest`, `listSeparator`, `heldCultures`, `xlsxRead`, `xlsxWrite`, `xlsxReference`, `xlsxEscape`, `xlsxColor`, `sheetXlsx`, `sheetXlsxCall`, `pivotXlsx`, `pivotTableXlsx`, `pivotXlsxFormat`, `boardInput`, `computedColumn`, `rowFormula`, `gridComputedColumn`, `boardSpec`, `boardDiff`, `boardCall`, `dataDescription`, `boardTools`, `boardSheetReading`, `chart`, `wireValue`, `documentChanges`, `mcpCalls` and `mcpTools` (the MCP servers', below), ExPivot's (`pivot/`), `scriptCalls`, read as `calls` by the Script Core's runner alone (a behaviour new to the Script Core), `sheetKeys`, no runner's: the keys ExSheet takes, which `@ex-grid/sheet` and the Docs Site's Keyboard page are both held to (`sheet/sheet-keys.json`), and `keyboardReference`, no runner's either: the keys the Script Core's table takes and answers, which the Docs Site's Keyboard page is held to (`keys/keyboard-reference.json`) |
 | `extent` | `[rows, columns]`, the grid every case of the file runs against unless it names its own |
 | `cases` | The cases. Each has a `name`, which starts with the ADR it holds to (CLAUDE.md, "Put the ADR number in the test name") |
 
@@ -242,6 +242,31 @@ A step that is refused says so with `throws` and `saying`, as a `query` case doe
 A column a `source` file declares may name a `format`, which both runners know by name: `whole` shows a
 number rounded to a whole one, as C#'s custom format `0` writes it (the cases hold no negative half, where
 JavaScript's `Math.round` and C# part).
+
+## `undo`
+
+The bundled undo stack over an in-memory source (ADR-0790), run by `packages/core/test/undo.test.ts` and
+`dotnet/tests/ExGrid.Tests/Cases/UndoCaseTests.cs`. A case gives its `rows` as values, the column whose value is each
+row's Row Key (`rowKey`, left out for rows named by identity), the stack's `limit`, `restoreRow: true` where the
+source is given one, and `trackUnsaved: true` where it tracks its Unsaved Changes, with `rebase: true` where the runner's function puts a row's two versions together, cell by cell. `undo.json` holds the edits, and
+`undo-rows.json` the rows added and deleted. The clock is a fake one only `advance` moves. A row is named by its `Id`, the first value, as it is
+held when the step begins.
+
+| Step | Does |
+|---|---|
+| `{"setColumns"}`, `{"setSorts"}`, `{"setFilter"}`, `{"advance"}`, `{"publishGathered"}`, `{"cellChangedAt"}` | As a `source` case's |
+| `{"replaceRow": id, "with": values}` | Replaces the row by a new object, the user's own write |
+| `{"replaceRows": [values]}` | Replaces several rows as one change |
+| `{"insertRows": [values], "after": id}` | Adds rows after a row, or `before` one, or at the end with neither (ADR-0858) |
+| `{"deleteRows": [ids]}` | Deletes those rows |
+| `{"saved": true}`, `{"discard": true}` | Tells the Unsaved Changes that everything was saved, or puts them back |
+| `{"asOneStep": [steps]}` | Takes those steps inside `asOneStep` |
+| `{"record": name}` | Records a step of the Consumer's own, which writes its `name` to the log as it is undone or redone; `"refuses": true` answers a refusal, `"fails": true` throws |
+| `{"undo": outcome}`, `{"redo": outcome}` | Takes a step, and holds its answer to `"done"`, `"nothing"` or `{"refused": {"key", "column", "message"}}`, naming the row and the column that stopped it and the message, each where there is one |
+| `{"clear": true}` | Empties the stack |
+| `{"apply": batch, "by": by}`, `{"replaceAll": [values], "by": by}` | Hands rows over as a feed does, or as a store does under `by`; `"keeping": [ids]` hands back the objects already held for those rows |
+| `{"mark": id}` | Marks the row |
+| `{"expect": {…}}` | Reads the source and the stack: `values` or `keys` of the Window, `same: true` (every row the very object the case began with), `rowsKept: true` (every row the very object it was at the last `expect`), `version`, `heard`, `canUndo`, `canRedo`, `log`, `told` (each `onRestored`), `marked`, `changedAt`, `unsaved` (the ids `added`, `changed` and `deleted`), and `restored`: its `direction`, the `cells` found in the file's columns, whether some are `hidden` and `wentFrom`, the position the first row stood at where the step only took rows out, `null` for a state that says none; `restoredKept: true` is the same object as at the last `expect` |
 
 ## `fetch`
 

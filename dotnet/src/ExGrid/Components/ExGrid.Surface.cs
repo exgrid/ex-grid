@@ -173,7 +173,7 @@ public sealed partial class ExGrid<TRow>
     /// words, the commands' (<see cref="GridCommandIds"/>), its fields' names (<see cref="GridLabelIds"/>), its
     /// refusals (<see cref="RefusalLabelIds"/>, <see cref="KeyRefusalLabelIds"/>), its summary
     /// (<see cref="SummaryLabelIds"/>), its find panel's (<see cref="FindPanelLabelIds"/>), its Column width form's
-    /// (<see cref="ColumnWidthLabelIds"/>), its Computed Column form's (<see cref="ComputedColumnLabelIds"/>), its Filter Builder's (<see cref="FilterBuilderLabelIds"/>), its Column Panel's (<see cref="ColumnPanelLabelIds"/>), its Column Editors' (<see cref="ColumnEditorLabelIds"/>) and its reload notice
+    /// (<see cref="ColumnWidthLabelIds"/>), its Computed Column form's (<see cref="ComputedColumnLabelIds"/>), its Filter Builder's (<see cref="FilterBuilderLabelIds"/>), its Column Panel's (<see cref="ColumnPanelLabelIds"/>), its Column Editors' (<see cref="ColumnEditorLabelIds"/>), what it says of an undo (<see cref="HistoryLabelIds"/>) and its reload notice
     /// (<see cref="ReloadNoticeLabelIds"/>), as the grid is made and whenever another function is set, and the browser
     /// words the grid from what it answered (ADR-0440 section 4). Pass a method or a function held in a field: a lambda
     /// that captures a local is another function on every render, and every id is asked again. The commands
@@ -190,6 +190,7 @@ public sealed partial class ExGrid<TRow>
             IdsOf(typeof(GridCommandIds)), IdsOf(typeof(GridLabelIds)), IdsOf(typeof(RefusalLabelIds)), IdsOf(typeof(KeyRefusalLabelIds)),
             IdsOf(typeof(SummaryLabelIds)), IdsOf(typeof(FindPanelLabelIds)), IdsOf(typeof(ReloadNoticeLabelIds)),
             IdsOf(typeof(ColumnWidthLabelIds)), IdsOf(typeof(ComputedColumnLabelIds)), IdsOf(typeof(FilterBuilderLabelIds)), IdsOf(typeof(ColumnPanelLabelIds)), IdsOf(typeof(ColumnEditorLabelIds)),
+            IdsOf(typeof(HistoryLabelIds)),
         }.SelectMany(ids => ids).Where(id => !id.StartsWith('{')).Distinct(),
     ];
 
@@ -441,7 +442,9 @@ public sealed partial class ExGrid<TRow>
                 return async () =>
                 {
                     var replace = OnReplace ?? throw new InvalidOperationException("Internal: the browser replaced through OnReplace, which the Consumer took away.");
-                    return ReplaceJson(await replace(request));
+                    GridReplaceResult? answer = null;
+                    await AsOneStepAsync(async () => answer = await replace(request));
+                    return ReplaceJson(answer ?? throw new InvalidOperationException("OnReplace answered null; it answers what it replaced or refused (ADR-0332)."));
                 };
             }
             case "declaredKey":

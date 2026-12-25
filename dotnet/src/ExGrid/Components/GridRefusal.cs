@@ -3,6 +3,7 @@ using ExGrid.Clipboard;
 using ExGrid.Finding;
 using ExGrid.Rows;
 using ExGrid.Selection;
+using ExGrid.Undo;
 
 namespace ExGrid.Components;
 
@@ -59,12 +60,28 @@ public abstract record GridRefusal<TRow>
     /// <param name="Reason">What moved since the positions were written.</param>
     public sealed record Placement(PlacementRefusalReason Reason) : GridRefusal<TRow>;
 
+    /// <summary>An undo or a redo the grid's <c>History</c> refused, and dropped (ADR-0790 section 6): what the step wrote
+    /// has been changed since.</summary>
+    /// <param name="Reason">Why the history did nothing.</param>
+    /// <param name="Direction">Which way the step would have gone.</param>
+    /// <param name="Row">The row that stopped it where the history named one the Window holds, else null.</param>
+    /// <param name="Column">The name of the column whose cell stopped it where the history named one, else null.</param>
+    /// <param name="Message">The history's own words, a server's answer say, where it gave some, else null.</param>
+    public sealed record History(HistoryRefusalReason Reason, GridStepDirection Direction, TRow? Row, string? Column, string? Message) : GridRefusal<TRow>;
+
     /// <summary>An action press that raised nothing (ADR-0020, ADR-0142).</summary>
     /// <param name="Reason">Why the press raised nothing.</param>
     /// <param name="Row">The row it was pressed on while the Window still holds it, else null.</param>
     /// <param name="Column">The Action Column's name.</param>
     /// <param name="ActionName">The action's name.</param>
     public sealed record Action(ActionRefusalReason Reason, TRow? Row, string Column, string ActionName) : GridRefusal<TRow>;
+}
+
+/// <summary>Why an undo or a redo asked of the grid's <c>History</c> did nothing (ADR-0790 section 6).</summary>
+public enum HistoryRefusalReason
+{
+    /// <summary>The history refused the step.</summary>
+    StepRefused,
 }
 
 /// <summary>Why a Selection the Consumer placed was not placed (ADR-0050 item 4).</summary>

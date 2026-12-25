@@ -49,7 +49,9 @@ ExBoard has no Wrapper of its own: it takes the other products' Chromes as they 
 - **Rectangular selection** and the keyboard as Excel has them: arrows, Ctrl+arrows, Shift to
   extend, Enter and Tab cycling, typing to enter a cell
 - **Copy and paste** as a spreadsheet user expects, with the shape rules written down; Delete,
-  Ctrl+D / Ctrl+R and Ctrl+Z, with your application keeping the history
+  Ctrl+D / Ctrl+R
+- **Undo and redo** (Ctrl+Z, Ctrl+Y) from the bundled `GridUndoStack`, or from the history your
+  state store already keeps
 - **Sorting and filtering**, with filter panels and a column menu; the bundled
   `GridSource.From` sorts and filters a list in memory, or your server does it
 - **Find (Ctrl+F)** over every row, not only the painted ones

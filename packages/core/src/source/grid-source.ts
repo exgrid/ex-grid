@@ -17,6 +17,7 @@ import type { GridSummaryRequest, GridSummaryResult } from '../summary/grid-summ
 import type { RowMarks } from '../rows/row-marks';
 import type { RowKey, RowKeyOf } from './row-key';
 import type { RowRange } from '../viewport/row-range';
+import type { GridRestored } from '../history/restored';
 
 /** What a Grid Source holds at one moment, frozen. A new object whenever any of it changes, and the same
  * one until then. */
@@ -51,6 +52,9 @@ export interface GridSourceState<Row> {
     /** The group rows that stand over the Window's rows, which the grid holds under its header while their groups scroll
      * by (ADR-0711). Left out by a source whose rows are not grouped, or that wants none held. */
     readonly groupSpans?: GroupSpans<Row>;
+    /** What the last undo or redo put back, which the grid selects, brings into view and says (ADR-0790). A new object
+     * for each step, kept in every state until the next; left out while there has been none. */
+    readonly restored?: GridRestored<Row>;
 }
 
 /** The group rows that stand over a source's rows (ADR-0711). */

@@ -60,6 +60,8 @@ public static class DemoPageList
             "One field above the header narrows the rows to those that hold every word typed, in any column shown (ADR-0852)."),
         new("column-editors", "Column editors", "Interaction",
             "Columns that say how their cells are written: a list to choose from, a list each row decides, a number with bounds and a step, and a checkbox (ADR-0850)."),
+        new("undo", "Undo", "Interaction",
+            "An undo stack over live lines: Ctrl+Z takes one edit back, selects its cell and brings it into view; a cell written in since is named and left, and a step a server holds is waited for (ADR-0790)."),
         new("group-toggle", "Header Groups that open and close", "Interaction",
             "A Header Group's toggle and Alt+Shift+Up/Down ask the page to show or hide its columns, and a closed group's Hidden Mark says what they hold (ADR-0400)."),
         new("filter-panel", "Filter panel", "Interaction",

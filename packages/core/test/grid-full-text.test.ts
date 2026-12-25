@@ -57,6 +57,26 @@ describe('The whole text of what is cut (ADR-0859)', () => {
         expect(shown(root)).toBeUndefined();
     });
 
+    it('ADR-0859, ADR-0220: a pointer at rest where nothing is cut, and one moving on from there, leave the grid settled', async () => {
+        const grid = await mounted();
+        const { root, told } = grid;
+        const settled = (): boolean => root.hasAttribute('data-ex-settled');
+        expect(settled()).toBe(true);
+        mouse(root, 'mousemove', 10, 5);
+        told.clock.advance(300);
+        expect(settled(), 'over a text that fits').toBe(true);
+        mouse(root, 'mousemove', 10, 30);
+        expect(settled(), 'moving on from it').toBe(true);
+        told.clock.advance(300);
+        expect(settled(), 'the whole text is still to be painted').toBe(false);
+        await painted();
+        expect([settled(), shown(root)]).toEqual([true, `${long} 1000`]);
+        mouse(root, 'mousemove', 10, 5);
+        expect(settled(), 'the whole text is still to be taken away').toBe(false);
+        await painted();
+        expect([settled(), shown(root)]).toEqual([true, undefined]);
+    });
+
     it('ADR-0859: it goes as the pointer moves onto another cell, leaves the grid or scrolls, and stands while it moves inside its own', async () => {
         const grid = await mounted();
         const { root } = grid;

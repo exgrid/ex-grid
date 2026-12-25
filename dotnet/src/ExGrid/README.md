@@ -5,7 +5,8 @@ An Excel-like grid for Blazor, built for reading money and risk numbers:
 - virtualised on both axes (a million rows and a hundred columns keep the same DOM)
 - pinned columns and Header Groups
 - rectangular selection, the keyboard, and copy and paste as a spreadsheet user expects them —
-  Delete, Ctrl+D / Ctrl+R and Ctrl+Z included, with your application keeping the history
+  Delete and Ctrl+D / Ctrl+R included
+- undo and redo from the bundled `GridUndoStack`, or from a history your application already keeps
 - Ctrl+F that searches every row, not only the painted ones
 - Excel's status-bar figures — Average, Count, Sum and the rest — over every selected cell, asked of whoever holds the data
 - filter panels, a column menu, a Context Menu and a find panel that a design system can replace

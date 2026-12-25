@@ -2,10 +2,11 @@
 @using ExGrid.Cells
 @using ExGrid.Columns
 @using ExGrid.Rows
+@using ExGrid.Undo
 
 <MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
     <ExGrid TRow="Order" Source="_source" Columns="Columns" PinnedColumnCount="1" Chrome="_chrome"
-            OnEdit="OnEdit" OnInsertRows="OnInsertRows" OnDeleteRows="OnDeleteRows"
+            History="_history" OnEdit="OnEdit" OnInsertRows="OnInsertRows" OnDeleteRows="OnDeleteRows"
             ViewportHeight="320" ViewportWidth="ViewportSize.Stretch" />
 </MudExGridPaper>
 
@@ -22,8 +23,11 @@
         new("Price", ColumnType.Number, o => o.Price, width: Fixed(110), editable: true, format: v => ((decimal)v).ToString("N2", Invariant)),
     ];
 
+    private readonly GridUndoStack _history = new();
     private readonly InMemoryGridSource<Order> _source = GridSource.From(Order.Sample(), order => order.Id);
     private int _next = 21;
+
+    protected override void OnInitialized() => _source.History = _history;
 
     // The key is made here, so the row can be told from every other before a server has seen it.
     private void OnInsertRows(GridInsertRowsIntent<Order> intent)

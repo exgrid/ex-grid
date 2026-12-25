@@ -172,10 +172,26 @@ public sealed class UnsavedChanges<TRow>
     internal void Deleted(object key, TRow row, object? after)
     {
         _entries[key] = _entries.TryGetValue(key, out var entry)
-            ? entry with { At = _next++, HasMine = false, Mine = default!, After = after }
-            : new Entry(_next++, true, row, false, default!, after, false);
+            ? entry with { At = _next++, HasMine = false, Mine = default!, After = after, Start = entry.Base }
+            : new Entry(_next++, true, row, false, default!, after, false) { Start = row };
         _current = null;
     }
+
+    /// <summary>How often live data has changed a row the user had deleted: what a step planned over one is judged by as it is
+    /// written.</summary>
+    internal long DeletedMoved { get; private set; }
+
+    /// <summary>What live data has made of a row since the user deleted it: the server's version then, and its newest; null
+    /// where there is nothing newer.</summary>
+    internal (TRow Start, TRow Newest)? NewerThanDeleted(object key)
+        => _entries.TryGetValue(key, out var entry) && entry is { HasBase: true, HasMine: false, Start: not null } && !ReferenceEquals(entry.Start, entry.Base)
+            ? (entry.Start, entry.Base)
+            : null;
+
+    /// <summary>A row deleted in a step, as undoing the step brings it back: the server's newest version with what was the
+    /// user's own in it on top (ADR-0790 section 6). It asks the Consumer's function, so not under the source's lock.</summary>
+    internal TRow BroughtBack(TRow row, (TRow Start, TRow Newest) newer)
+        => Same(row, newer.Start) ? newer.Newest : Merged(row, newer.Start, newer.Newest);
 
     /// <summary>What a Change Batch does to the rows here, where the user has changed some of those it names, and what to
     /// keep once it has been taken.</summary>
@@ -312,7 +328,11 @@ public sealed class UnsavedChanges<TRow>
         var key = _source.KeyOfRow(theirs);
         if (!entry.HasMine)
         {
-            commits.Add(() => _entries[key] = entry with { HasBase = true, Base = theirs, Overtaken = true });
+            commits.Add(() =>
+            {
+                _entries[key] = entry with { HasBase = true, Base = theirs, Overtaken = true };
+                DeletedMoved++;
+            });
             return (false, default!);
         }
         // A row the server had not been told of has no version the two were made from: the user's stands, against the server's.
@@ -425,7 +445,11 @@ public sealed class UnsavedChanges<TRow>
 
     /// <summary>A row's two versions: no base for a row the server has not been told of, none of the user's for one deleted,
     /// which remembers the key of the row that stood before it. <paramref name="At"/> says the order they came in.</summary>
-    private sealed record Entry(long At, bool HasBase, TRow Base, bool HasMine, TRow Mine, object? After, bool Overtaken);
+    private sealed record Entry(long At, bool HasBase, TRow Base, bool HasMine, TRow Mine, object? After, bool Overtaken)
+    {
+        /// <summary>For a deleted row, the server's version when the user deleted it.</summary>
+        public TRow Start { get; init; } = default!;
+    }
 
     private sealed record Painted(bool HasBase, TRow Base);
 }

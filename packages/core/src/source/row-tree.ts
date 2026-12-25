@@ -156,6 +156,15 @@ export class RowTreeArranger<Row> {
         this.#placedIn(rows);
     }
 
+    /** The first of `rows` that stands under a row not among them, or `undefined` for none. */
+    withoutParent(rows: readonly Row[]): Row | undefined {
+        const keys = new Set(rows.map(row => this.#keyOf(row)));
+        return rows.find(row => {
+            const parent = this.parentOf(row);
+            return parent !== undefined && !keys.has(parent);
+        });
+    }
+
     /** The Row Key of the row this one stands under, or `undefined` for an outermost row. */
     parentOf(row: Row): RowKey | undefined {
         const parent = this.#tree.parentKey(row);

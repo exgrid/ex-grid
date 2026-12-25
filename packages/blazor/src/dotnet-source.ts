@@ -7,7 +7,7 @@
 
 import {
     engineFilterOf, readGridQueryJson, RowMarkCounts, type DistinctValues, type GridFilter, type GridFindAllPage, type GridFindAllRequest, type GridFindRequest, type GridFindResult, type GridSource,
-    type GridSourceState, type GridSummaryRequest, type GridSummaryResult, type QueryColumn, type RowKey, type RowKeyOf, type RowRange, type SortSpec,
+    type GridSourceState, type GridStepDirection, type GridSummaryRequest, type GridSummaryResult, type QueryColumn, type RowKey, type RowKeyOf, type RowRange, type SelectionRange, type SortSpec,
 } from '@ex-grid/core';
 import { LostCall } from './input-numbers';
 import { filterText, sortsText } from './wire-query';
@@ -53,6 +53,9 @@ export interface WireState {
         readonly levels: number;
         readonly spans: readonly { readonly at: number; readonly through: number; readonly row?: WireRow }[];
     };
+    /** The cells the last undo or redo put back, where .NET's source says so (`IRestoringSource`, ADR-0790): sent once
+     * for each step, with the Window the cells stand in. */
+    readonly restored?: { readonly direction: GridStepDirection; readonly ranges: readonly SelectionRange[]; readonly hidden: boolean; readonly wentFrom?: number };
 }
 
 /** Row Marks' counts, as .NET's `RowMarkCounts` holds them. */
@@ -156,6 +159,12 @@ export class DotNetSource implements GridSource<BlazorRow> {
         // .NET sends columns before any state read by them, and with one when they change.
         if (state.cv !== this.#columns.version) throw new Error(`Internal: .NET sent rows read by columns ${state.cv}, and the grid has columns ${this.#columns.version}.`);
         const query = readGridQueryJson(state.query);
+        // A new object for each step .NET says, and the same one in every state until the next (ADR-0790).
+        const restored = state.restored === undefined ? this.#sent.restored : Object.freeze({
+            direction: state.restored.direction, rows: Object.freeze([]),
+            cells: Object.freeze({ ranges: Object.freeze(state.restored.ranges), hidden: state.restored.hidden }),
+            ...(state.restored.wentFrom === undefined ? {} : { wentFrom: state.restored.wentFrom }),
+        });
         const filter = engineFilterOf(query.filter, name => this.#columns.columns.find(column => column.name === name));
         // The browser's clock less .NET's, read as the message is taken in: change times .NET read cross onto this one.
         const clockOffset = state.now === undefined ? 0 : performance.timeOrigin + performance.now() - state.now;
@@ -195,6 +204,7 @@ export class DotNetSource implements GridSource<BlazorRow> {
             rowSequenceVersion: state.rowSequenceVersion,
             sorts: query.sorts,
             filter,
+            ...(restored === undefined ? {} : { restored }),
         });
         this.#publish();
     }

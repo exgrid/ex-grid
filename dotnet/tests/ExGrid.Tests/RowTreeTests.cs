@@ -1,6 +1,7 @@
 using ExGrid.Data;
 using ExGrid.Finding;
 using ExGrid.Rows;
+using ExGrid.Undo;
 using Microsoft.Extensions.Time.Testing;
 using Xunit;
 
@@ -327,5 +328,63 @@ public class RowTreeTests
         source.DeleteRows([RowOf(source, "C"), RowOf(source, "Y"), RowOf(source, "D")]);
         Assert.Equal("ANLIF", Ids(source));
         Assert.Equal(6, RowOf(source, "A").Amount);
+    }
+
+    private static (InMemoryGridSource<Account> Source, GridUndoStack History) Undoable(GridRowTree<Account>? tree = null)
+    {
+        var history = new GridUndoStack();
+        var source = SourceOf(tree);
+        source.History = history;
+        return (source, history);
+    }
+
+    [Fact] // ADR-0790 section 5: a branch taken out comes back whole, each row under its parent and where it stood
+    public async Task A_branch_taken_out_comes_back_whole()
+    {
+        var (source, history) = Undoable(Totalled());
+        source.DeleteRows([RowOf(source, "C"), RowOf(source, "D"), RowOf(source, "Y")]);
+        Assert.Equal(("ALIF", 5m), (Ids(source), RowOf(source, "A").Amount));
+        Assert.Equal(GridStepOutcome.Done, await history.UndoAsync());
+        Assert.Equal(("ACYDLIF", 45m), (Ids(source), RowOf(source, "A").Amount));
+        // The rows held come back, never the ones ParentRow made of them.
+        Assert.Null(source.Tree!.NodeOf(RowOf(source, "C"))!.Row.Amount);
+        Assert.Equal(GridStepOutcome.Done, await history.RedoAsync());
+        Assert.Equal("ALIF", Ids(source));
+    }
+
+    [Fact] // ADR-0790 section 6: a row that a live change has put another under since is not taken out from over it
+    public async Task A_row_with_a_live_row_under_it_is_not_taken_out()
+    {
+        var (source, history) = Undoable();
+        source.InsertRows([new("P", "I", "Pensions")]);
+        source.Apply(Added(new Account("Q", "P", "Of the state", 3)));
+        Assert.Equal(GridStepOutcome.Refused(RowOf(source, "Q")), await history.UndoAsync());
+        Assert.Equal("ACYDLIFPQ", Ids(source));
+        Assert.False(history.CanUndo);
+    }
+
+    [Fact] // ADR-0790 section 6: a row whose parent a live change has taken away since does not come back alone
+    public async Task A_row_whose_parent_has_gone_does_not_come_back()
+    {
+        var (source, history) = Undoable();
+        source.DeleteRows([RowOf(source, "F")]);
+        source.Apply(Removed("I"));
+        Assert.Equal(GridStepOutcome.Refused(), await history.UndoAsync());
+        Assert.Equal("ACYDL", Ids(source));
+    }
+
+    [Fact] // ADR-0790 section 6: an edit that moved a row under another is undone, and is refused once its parent has gone
+    public async Task An_edit_that_moved_a_row_is_undone()
+    {
+        var (source, history) = Undoable();
+        var loans = RowOf(source, "L");
+        source.ReplaceRow(loans, loans with { Under = "I" });
+        Assert.Equal("ACYDILF", Ids(source));
+        await history.UndoAsync();
+        Assert.Equal("ACYDLIF", Ids(source));
+        await history.RedoAsync();
+        source.Apply(Removed("A", "C", "Y", "D"));
+        Assert.Equal(GridStepOutcome.Refused(RowOf(source, "L")), await history.UndoAsync());
+        Assert.Equal("ILF", Ids(source));
     }
 }

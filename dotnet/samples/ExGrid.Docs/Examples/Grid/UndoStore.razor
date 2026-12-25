@@ -1,0 +1,22 @@
+@* The store owns the orders and their history. The grid reports what was typed, shows what the store holds, and asks the
+   store on Ctrl+Z, whether the last change came from the grid or from the button. *@
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; font-size: 14px">
+    <button type="button" disabled="@(!_orders.CanUndo)" @onclick="() => _store.Dispatch(new OrderAction.Undo())">Undo</button>
+    <button type="button" disabled="@(!_orders.CanRedo)" @onclick="() => _store.Dispatch(new OrderAction.Redo())">Redo</button>
+    <button type="button" @onclick="() => _store.Dispatch(new OrderAction.Halved())">Halve every quantity</button>
+    <span>Versions before this one: @_store.State.Past.Count()</span>
+</div>
+
+<ExGrid TRow="BlotterOrder" Source="_orders.Source" Columns="BlotterOrder.Columns" History="_orders"
+        OnEdit="_orders.OnEdit" OnPaste="_orders.OnPaste" ViewportHeight="300" ViewportWidth="ViewportSize.Stretch" />
+
+@code {
+    private readonly OrderStore _store = new();
+    private OrderStoreGrid _orders = default!;
+
+    protected override void OnInitialized()
+    {
+        _orders = new OrderStoreGrid(_store);
+        _store.Changed += StateHasChanged;
+    }
+}

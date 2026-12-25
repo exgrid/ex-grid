@@ -56,6 +56,22 @@ internal sealed class RowTreeArranger<TRow> : IRowArranger<TRow>
     /// ring.</summary>
     internal void Check(IReadOnlyList<TRow> rows) => PlacedIn(rows);
 
+    /// <summary>The first of the rows that stands under a row not among them, where one does.</summary>
+    internal bool TryWithoutParent(List<TRow> rows, [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out TRow alone)
+    {
+        var keys = rows.Select(_key).ToHashSet();
+        foreach (var row in rows)
+        {
+            if (ParentOf(row) is { } parent && !keys.Contains(parent))
+            {
+                alone = row;
+                return true;
+            }
+        }
+        alone = default;
+        return false;
+    }
+
     /// <summary>The Row Key of the row this one stands under, null for an outermost row.</summary>
     internal object? ParentOf(TRow row) => _tree.ParentKey(row);
 

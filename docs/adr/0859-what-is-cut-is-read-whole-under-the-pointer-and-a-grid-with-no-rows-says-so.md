@@ -19,6 +19,8 @@ Where the pointer rests 300 ms on a cell painted cut or as `####`, or on a colum
 - **Judged by the widths the grid decides by, never by a measurement.** The grid does not know whether the browser drew an ellipsis, and may not ask (ADR-0021). Its own estimate errs wide (ADR-0016), so a text that
   is cut is never missed, and one that only just fits may be shown again. `####` is the grid's own decision and is exact.
 - **It is read as it is painted.** The row, the format or the width may change under a pointer that rests: the text follows, and goes where nothing is cut any more.
+- **A pointer at rest where nothing is cut changes nothing**, so it asks for no paint and leaves the grid settled (ADR-0220). *(Corrected on 2026-12-25: every rest asked for a paint, which took the Settled Mark off and back 300 ms
+  after the pointer stopped, whatever was being typed then; `settled-mark.spec.mjs` counted it once in CI.)*
 - **It goes at once** as the pointer moves onto another cell, on a scroll, a page turn, a press, a drag, an edit or an open menu, and on Escape wherever the keyboard is (WCAG 1.4.13, as ADR-0583 has it for a chart's
   tooltip). The document is heard for that key only while a text stands, and the key does what it does besides.
 - **The Consumer's sentence comes first.** Where `cellMessage` has something to say about the cell, that is what stands there. While its answer is awaited nothing is drawn, so one box never turns into another.
