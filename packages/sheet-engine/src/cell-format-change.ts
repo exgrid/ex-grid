@@ -2,7 +2,7 @@
 // CellFormatChange.cs, the AxisFormat of Sheet.CellFormat.cs and the CellState of Sheet.State.cs; ADR-0047,
 // ADR-0071).
 import { CellAddress, columnCount, rowCount } from './cell-address';
-import { BorderLine, CellBorders, CellFill, CellFont, CellFormat, TextPlacement, maxIndent, type CellColour, type HorizontalAlignment, type VerticalAlignment } from './cell-format';
+import { BorderLine, CellBorders, CellFill, CellFont, CellFormat, steppedFontSize, TextPlacement, maxIndent, type CellColour, type NormalFont, type HorizontalAlignment, type VerticalAlignment } from './cell-format';
 import { CellRange } from './cell-range';
 import type { Entry } from './entry';
 import { NumberFormat } from './number-format';
@@ -10,6 +10,9 @@ import type { Value } from './value';
 
 /** What a cell shows where no level records anything: General, General alignment, the default Font, no Fill, no Borders, Locked (ADR-0650), and text on one line at the bottom, not indented (ADR-0873). */
 export const defaultCellFormat = new CellFormat(NumberFormat.general, 'general', CellFont.default, CellFill.none, CellBorders.none, true, TextPlacement.default);
+
+/** The most steps one change moves a Font's size by: past every size there is, from either end. */
+const mostFontSteps = 100;
 
 /** A part of a Cell Format: what `own` compares. */
 type Part = NumberFormat | CellFont | CellFill | CellBorders | BorderLine | TextPlacement;
@@ -89,11 +92,11 @@ export class AxisFormat {
     }
 
     /** This level with the parts given replaced; a part given as `undefined` records nothing. */
-    replacing(parts: { numberFormat?: NumberFormat | undefined; alignment?: HorizontalAlignment | undefined; fill?: CellFill | undefined; borders?: CellBorders | undefined; locked?: boolean | undefined }): AxisFormat {
+    replacing(parts: { numberFormat?: NumberFormat | undefined; alignment?: HorizontalAlignment | undefined; font?: CellFont | undefined; fill?: CellFill | undefined; borders?: CellBorders | undefined; locked?: boolean | undefined }): AxisFormat {
         return new AxisFormat(
             'numberFormat' in parts ? parts.numberFormat : this.numberFormat,
             'alignment' in parts ? parts.alignment : this.alignment,
-            this.font,
+            'font' in parts ? parts.font : this.font,
             'fill' in parts ? parts.fill : this.fill,
             'borders' in parts ? parts.borders : this.borders,
             'locked' in parts ? parts.locked : this.locked,
@@ -128,6 +131,15 @@ export interface CellFormatChangeParts {
     readonly underline?: boolean | undefined;
 /** Strikethrough set on, or off. */
     readonly strikethrough?: boolean | undefined;
+    /** The typeface to set, by its name (ADR-0875); the Normal Font's own name sets the Normal Font's. */
+    readonly fontName?: string | undefined;
+    /** The size to set, in points from 1 to 409 (ADR-0875); the Normal Font's own size sets the Normal Font's. */
+    readonly fontSize?: number | undefined;
+    /**
+     * Steps each cell's own size by this many along the sizes Excel lists (`listedFontSizes`), as Excel's Increase and Decrease Font Size do (ADR-0875):
+     * a whole number from -100 to 100. Never given with `fontSize`.
+     */
+    readonly fontSizeBy?: number | undefined;
     /** The Fill to set; `CellFill.none` takes it away. */
     readonly fill?: CellFill | undefined;
     /** The Borders to set, relative to each range the change is set on. */
@@ -169,6 +181,12 @@ export class CellFormatChange implements CellFormatChangeParts {
     readonly underline: boolean | undefined;
 /** {@inheritDoc CellFormatChangeParts.strikethrough} */
     readonly strikethrough: boolean | undefined;
+/** {@inheritDoc CellFormatChangeParts.fontName} */
+    readonly fontName: string | undefined;
+/** {@inheritDoc CellFormatChangeParts.fontSize} */
+    readonly fontSize: number | undefined;
+/** {@inheritDoc CellFormatChangeParts.fontSizeBy} */
+    readonly fontSizeBy: number | undefined;
 /** {@inheritDoc CellFormatChangeParts.fill} */
     readonly fill: CellFill | undefined;
 /** {@inheritDoc CellFormatChangeParts.borders} */
@@ -186,7 +204,8 @@ export class CellFormatChange implements CellFormatChangeParts {
 
     /**
      * Throws a RangeError for a vertical alignment that is not one, an indent that is not a whole number from 0 to 250, a step of one that is not a whole
-     * number from -250 to 250, and an indent given with a step.
+     * number from -250 to 250, a font's name or size a Font does not have, a step of its size that is not a whole number from -100 to 100, and an indent
+     * or a size given with a step of it.
      */
     constructor(parts: CellFormatChangeParts) {
         this.numberFormat = parts.numberFormat;
@@ -196,6 +215,15 @@ export class CellFormatChange implements CellFormatChangeParts {
         this.italic = parts.italic;
         this.underline = parts.underline;
         this.strikethrough = parts.strikethrough;
+        // Checked where they are named, as the Font they make would be (ADR-0875).
+        CellFont.default.with({ name: parts.fontName, size: parts.fontSize });
+        this.fontName = parts.fontName;
+        this.fontSize = parts.fontSize;
+        if (parts.fontSizeBy !== undefined) {
+            if (!Number.isInteger(parts.fontSizeBy) || Math.abs(parts.fontSizeBy) > mostFontSteps) throw new RangeError(`A Font's size is stepped by a whole number from -${String(mostFontSteps)} to ${String(mostFontSteps)}, not ${String(parts.fontSizeBy)}.`);
+            if (parts.fontSize !== undefined) throw new RangeError('A change sets a Font\'s size or steps it, never both.');
+        }
+        this.fontSizeBy = parts.fontSizeBy;
         this.fill = parts.fill;
         this.borders = parts.borders;
         this.locked = parts.locked;
@@ -219,7 +247,7 @@ export class CellFormatChange implements CellFormatChangeParts {
     #parts(): CellFormatChangeParts {
         return {
             numberFormat: this.numberFormat, alignment: this.alignment, fontColour: this.fontColour, bold: this.bold, italic: this.italic,
-            underline: this.underline, strikethrough: this.strikethrough, fill: this.fill, borders: this.borders, locked: this.locked,
+            underline: this.underline, strikethrough: this.strikethrough, fontName: this.fontName, fontSize: this.fontSize, fontSizeBy: this.fontSizeBy, fill: this.fill, borders: this.borders, locked: this.locked,
             verticalAlignment: this.verticalAlignment, wrap: this.wrap, indent: this.indent, indentBy: this.indentBy,
         };
     }
@@ -232,7 +260,8 @@ export class CellFormatChange implements CellFormatChangeParts {
 
     /** Whether the change sets any part of the Font. @internal */
     get setsFont(): boolean {
-        return this.fontColour !== undefined || this.bold !== undefined || this.italic !== undefined || this.underline !== undefined || this.strikethrough !== undefined;
+        return this.fontColour !== undefined || this.bold !== undefined || this.italic !== undefined || this.underline !== undefined || this.strikethrough !== undefined
+            || this.fontName !== undefined || this.fontSize !== undefined || this.fontSizeBy !== undefined;
     }
 
     /** Whether the change sets Left on a cell aligned neither left nor right, under which the indent it sets or steps up would move nothing. @internal */
@@ -267,12 +296,12 @@ export class CellFormatChange implements CellFormatChangeParts {
             || (this.setsPlacement && level.placement !== undefined);
     }
 
-    /** What a cell that showed `shown` shows once the change is set on it, at `place` in its range. @internal */
-    applyTo(shown: CellFormat, place: PlaceInRange): CellFormat {
+    /** What a cell that showed `shown` shows once the change is set on it, at `place` in its range, in a Workbook whose Normal Font is `normal`. @internal */
+    applyTo(shown: CellFormat, place: PlaceInRange, normal: NormalFont): CellFormat {
         return new CellFormat(
             this.numberFormat ?? shown.numberFormat,
             this.applyToAlignment(shown.alignment),
-            this.applyToFont(shown.font),
+            this.applyToFont(shown.font, normal),
             this.fill ?? shown.fill,
             this.borders === undefined ? shown.borders : this.borders.applyTo(shown.borders, place),
             this.locked ?? shown.locked,
@@ -291,15 +320,18 @@ export class CellFormatChange implements CellFormatChangeParts {
         return this.alignment ?? (this.turnsLeft && alignment !== 'right' ? 'left' : alignment);
     }
 
-    /** `font` with the emphases and the colour the change sets. @internal */
-    applyToFont(font: CellFont): CellFont {
+    /** `font` with the parts of it the change sets, in a Workbook whose Normal Font is `normal`, whose own name and size a Font does not record (ADR-0875). @internal */
+    applyToFont(font: CellFont, normal: NormalFont): CellFont {
+        const size = this.fontSizeBy === undefined ? this.fontSize ?? font.size : steppedFontSize(font.size ?? normal.size, this.fontSizeBy);
         return new CellFont({
             colour: this.fontColour ?? font.colour,
             bold: this.bold ?? font.bold,
             italic: this.italic ?? font.italic,
             underline: this.underline ?? font.underline,
             strikethrough: this.strikethrough ?? font.strikethrough,
-        });
+            name: this.fontName ?? font.name,
+            size,
+        }).under(normal);
     }
 }
 

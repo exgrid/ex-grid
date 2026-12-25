@@ -1,6 +1,6 @@
 import {
     CellAddress, Culture, Entry, namesInUnread, Sheet,
-    type DefinedName, type LinkedTable, type SheetDocument, type SheetTable, type UnreadFormula, type Value, type Workbook,
+    type DefinedName, type LinkedTable, type NormalFont, type SheetDocument, type SheetTable, type UnreadFormula, type Value, type Workbook,
 } from '@ex-grid/sheet-engine';
 import {
     createXlsxWriter, defaultMaxCells, defaultMaxUncompressedBytes, formatCell, isValidTableName, maxColumns, maxRows, rgbColor, XlsxError,
@@ -118,6 +118,7 @@ interface TableSnapshot {
  */
 interface Snapshot {
     readonly culture: Culture;
+    readonly normalFont: NormalFont;
     readonly shown: number;
     readonly sheets: readonly SheetSnapshot[];
     /** Each Sheet's name, by its name folded. */
@@ -145,7 +146,7 @@ function snapshotOf(workbook: Workbook): Snapshot {
     });
     // A table's rows are read-only, and replaced whole by a later snapshot: holding the reference holds them as they are.
     const tables = workbook.linkedTables.map(table => ({ table, columns: table.isWaiting ? undefined : workbook.linkedTableColumns(table.name) }));
-    return { culture: workbook.culture, shown: indexOf(workbook, workbook.shown), sheets, sheetNames: names, tables, names: document.names };
+    return { culture: workbook.culture, normalFont: workbook.normalFont, shown: indexOf(workbook, workbook.shown), sheets, sheetNames: names, tables, names: document.names };
 }
 
 function indexOf(workbook: Workbook, sheet: Sheet): number {
@@ -221,7 +222,7 @@ async function build(snapshot: Snapshot, maxCells: number, maxBytes: number, for
         }
     }
 
-    const styles = new StyleTable(snapshot.culture);
+    const styles = new StyleTable(snapshot.culture, snapshot.normalFont);
     const sheets: { readonly sheet: SheetSnapshot; readonly plan: SheetFormatPlan; readonly cells: readonly Recorded[]; readonly spills: ReadonlyMap<number, CellAddress> }[] = [];
     for (const { sheet, plan, cells: own } of planned) {
         plan.build(styles);

@@ -5,6 +5,7 @@
 
 import type { CellAlign, CellAppearance, CellState, CellTextMeasure, ColumnType, EditVerdict, FilledText, GridCellLayout, GridColumn } from '@ex-grid/core';
 import { CellAddress, Sheet, type CellRange, type HiddenPositions, type SheetAutoFilter } from '@ex-grid/sheet-engine';
+import type { SheetFonts } from './sheet-fonts';
 import { charactersIn, type SheetCellText, type SheetRow } from './sheet-row';
 import { elementAt } from './must';
 import type { SheetMarks } from './sheet-annotations';
@@ -66,7 +67,6 @@ export const sheetCellPaint = Object.freeze({
     paintedText: (row: SheetRow, column: GridColumn<SheetRow>, contentWidthPx: number, metrics: CellTextMeasure): string | FilledText | undefined =>
         row.paintedAt(indexOf(column), contentWidthPx, metrics),
     editorText: (row: SheetRow, column: GridColumn<SheetRow>): string | undefined => row.entryTextAt(indexOf(column)),
-    editorAppearance: (row: SheetRow, column: GridColumn<SheetRow>): CellAppearance => row.editorAppearanceAt(indexOf(column)),
     // A cell an array spills into holds no Entry: the bar shows its Anchor's Formula, dimmed (ADR-0125).
     formulaBarBorrowedText: (row: SheetRow, column: GridColumn<SheetRow>): string | undefined => row.spilledFormulaAt(indexOf(column)),
 });
@@ -86,9 +86,14 @@ export function unreadMessage(words: SheetWords): (row: SheetRow, column: GridCo
 }
 
 /** The appearance lookup for one reading of the Sheet's formatting: a new function, so every row is asked again,
- * when a change reaches cells the engine names no row of (ADR-0071). */
-export function appearanceLookup(reading: number, icons: SheetIcons, marks: SheetMarks): (row: SheetRow, column: GridColumn<SheetRow>) => CellAppearance {
-    return (row, column) => row.appearanceAt(indexOf(column), reading, icons, marks);
+ * when a change reaches cells the engine names no row of (ADR-0071) or `fonts` paint them otherwise (ADR-0875). */
+export function appearanceLookup(reading: number, icons: SheetIcons, marks: SheetMarks, fonts: SheetFonts): (row: SheetRow, column: GridColumn<SheetRow>) => CellAppearance {
+    return (row, column) => row.appearanceAt(indexOf(column), reading, icons, marks, fonts);
+}
+
+/** The look of the Cell Editor over a cell, under `fonts`. */
+export function editorAppearanceLookup(fonts: SheetFonts): (row: SheetRow, column: GridColumn<SheetRow>) => CellAppearance {
+    return (row, column) => row.editorAppearanceAt(indexOf(column), fonts);
 }
 
 /** The verdict on what is entered in a cell of a row (ADR-0034): `signal` aborts where the answer is awaited no longer (ADR-0380). */
@@ -237,9 +242,9 @@ export class SheetColumns {
     /**
      * The columns a number widens, as Excel's do (ADR-0047, second round; SH-20): for each cell of `cells` that
      * holds an Entry, in a column the user has not sized, the width its text takes at the width the engine fits it
-     * to on entry, where that is wider than the column. Answered in characters, widest per column, by column.
+     * to on entry, in the font `fonts` paint the cell in, where that is wider than the column. Answered in characters, widest per column, by column.
      */
-    widenedBy(sheet: Sheet, cells: readonly CellRange[]): readonly (readonly [number, number])[] {
+    widenedBy(sheet: Sheet, cells: readonly CellRange[], fonts: SheetFonts): readonly (readonly [number, number])[] {
         const needed = new Map<number, number>();
         for (const range of cells) {
             for (const address of sheet.entryAddressesIn(range)) {
@@ -248,7 +253,7 @@ export class SheetColumns {
                 const characters = sheet.getWidthOnEntry(address);
                 if (characters === undefined) continue;
                 const shown = sheet.getDisplay(address, characters);
-                const charged = sheet.getFont(address).bold ? this.#metrics.bold : this.#metrics;
+                const charged = fonts.measureOf(sheet.getFont(address), sheet.workbook.normalFont);
                 // The column the text takes: its width and the cell's padding on both sides.
                 const px = Math.ceil(charged.textWidthPx(shown.text) + 2 * charged.cellHorizontalPaddingPx);
                 const widest = needed.get(column);

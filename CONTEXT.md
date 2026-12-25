@@ -882,7 +882,8 @@ design-system-wide vocabulary; these are one component's)
 **Font Key / Measured Font**:
 A **Font Key** is a font as a grid given a `font` resolves it: a size and a family. A **Measured
 Font** is that font's glyph widths as the browser lays them out, measured once per Font Key and
-document and shared by every grid of that document that resolves to it; it gives the grid its
+document and shared by every grid of that document that resolves to it; a grid has one of its own, and one more for each
+font its cells name ([ADR-0875](./docs/adr/0875-a-cell-may-have-a-font-of-its-own-measured-as-the-grids-is-and-its-row-grows-to-hold-it.md)). The grid's own gives it its
 Cell Metrics, and is measured again only when the browser reports that a face of the family
 loaded ([ADR-0630](./docs/adr/0630-the-browser-measures-each-font-once-per-document-so-a-grid-takes-any-size-and-family.md)).
 With a `font`, the font family stops being a Visual Token whose setter owes the widths: the grid
@@ -2271,10 +2272,18 @@ to. One part of a **Cell Format**, Excel's bottom, unwrapped and unindented unle
 _Avoid_: layout, vertical Alignment (Alignment is horizontal here), word wrap
 
 **Font**:
-The colour and emphasis of a cell's text: its colour, bold, italic, underline and strikethrough.
-Not its size or typeface: one digit width decides what fits. An
-**Automatic** colour is the **Ink**, not a recorded colour ([ADR-0071](./docs/adr/0071-a-sheets-cell-format-is-document-data-painted-on-white-paper.md)).
-_Avoid_: text style, typeface
+The colour and emphasis of a cell's text, its typeface and its size: its colour, bold, italic, underline and strikethrough,
+a name and a size in points. A Font that names no typeface or no size has the **Normal Font**'s. An
+**Automatic** colour is the **Ink**, not a recorded colour ([ADR-0071](./docs/adr/0071-a-sheets-cell-format-is-document-data-painted-on-white-paper.md),
+[ADR-0875](./docs/adr/0875-a-cell-may-have-a-font-of-its-own-measured-as-the-grids-is-and-its-row-grows-to-hold-it.md)).
+_Avoid_: text style, typeface (one part of it)
+
+**Normal Font**:
+The typeface and the size a Workbook's text is in where a cell's Font names neither: Calibri 11 unless its document or its
+`.xlsx` says otherwise, where it is the font of the file's Normal style. **It is painted in the Sheet's own font**, and every other
+size in proportion to it, so a Sheet looks like the application it stands in
+([ADR-0875](./docs/adr/0875-a-cell-may-have-a-font-of-its-own-measured-as-the-grids-is-and-its-row-grows-to-hold-it.md)).
+_Avoid_: default font (which says neither whose nor painted in what), body font
 
 **Fill**:
 The one solid colour behind a cell's text. No patterns and no gradients ([ADR-0071](./docs/adr/0071-a-sheets-cell-format-is-document-data-painted-on-white-paper.md)).

@@ -64,6 +64,11 @@ public class WrappedRowsTests
             .HeightOf(new Note("short")));
     }
 
+    [Fact] // ADR-0875: .NET holds the widths of the grid's own font only, and says so rather than count by them
+    public void ADR0875_a_wrapped_cell_in_a_font_of_its_own_is_refused()
+        => Assert.Contains("ADR-0875", Assert.Throws<InvalidOperationException>(
+            () => Fit(100, appearance: (_, _) => new CellAppearance { Font = new GridFont(sizePx: 28) }).HeightOf(new Note("one line"))).Message, StringComparison.Ordinal);
+
     [Fact] // ADR-0872 / ADR-0870: the heights are the result's, move with their rows, and give way to a height of the row's own
     public void ADR0872_the_in_memory_source_fits_its_rows_and_a_rows_own_height_comes_first()
     {

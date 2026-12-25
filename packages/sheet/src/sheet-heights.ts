@@ -1,11 +1,12 @@
 // How tall the rows of the Sheet shown stand in the grid (ADR-0873): a height set by hand is the Sheet's, in points; every
-// other row is as tall as the wrapped text in it, counted here each time what it is counted from changes, and recorded
+// other row is as tall as the wrapped text in it and the largest font on it (ADR-0875), counted here each time what it is counted from changes, and recorded
 // nowhere.
 
 import { RowHeights, type GridRowFit, type RowHeightRun, type RowRange } from '@ex-grid/core';
 import { CellAddress, CellRange, maxRowHeight, type Sheet } from '@ex-grid/sheet-engine';
 import { defined, elementAt } from './must';
 import type { SheetPlaces } from './sheet-places';
+import type { SheetFonts } from './sheet-fonts';
 import { SheetRow } from './sheet-row';
 
 /** A point in CSS pixels, whatever the Density: 72 to the inch of 96, as Excel's is at 100% (ADR-0873). */
@@ -23,29 +24,26 @@ export function pointsOf(heightPx: number): number {
 
 /** The heights of one Sheet's rows as the grid is told them. */
 export class SheetHeights {
-    // The rows whose wrapped text is taller than the Sheet's row height, by the Sheet's row, and those rows in order.
+    // The rows whose text is taller than the Sheet's row height, by the Sheet's row, and those rows in order.
     readonly #automatic = new Map<number, number>();
     #rows: number[] = [];
 
-    /** Counts every row that holds wrapped text again; none is counted without a `fit`. */
-    fitAll(sheet: Sheet, fit: GridRowFit<SheetRow> | undefined): void {
+    /** Counts every row that holds a wrapped text or a font of its own again; none is counted without a `fit`. */
+    fitAll(sheet: Sheet, fit: GridRowFit<SheetRow> | undefined, fonts: SheetFonts): void {
         this.#automatic.clear();
-        if (fit !== undefined) {
-            for (const [row, columns] of wrappedColumns(sheet, undefined)) this.#take(row, fit.heightOf(new SheetRow(sheet, row), columns));
-        }
+        if (fit !== undefined) for (const [row, heightPx] of heightsAsked(sheet, fit, fonts, undefined)) this.#automatic.set(row, heightPx);
         this.#rows = [...this.#automatic.keys()].toSorted((a, b) => a - b);
     }
 
     /** Counts the rows `rows` again, and no other. Answers whether any stands at another height. */
-    fitRows(sheet: Sheet, fit: GridRowFit<SheetRow> | undefined, rows: ReadonlySet<number>): boolean {
+    fitRows(sheet: Sheet, fit: GridRowFit<SheetRow> | undefined, fonts: SheetFonts, rows: ReadonlySet<number>): boolean {
         if (fit === undefined || rows.size === 0) return false;
-        const wrapped = wrappedColumns(sheet, rows);
+        const asked = heightsAsked(sheet, fit, fonts, rows);
         let moved = false;
         let named = false;
         for (const row of rows) {
-            const columns = wrapped.get(row);
             const before = this.#automatic.get(row);
-            const now = columns === undefined ? undefined : fit.heightOf(new SheetRow(sheet, row), columns);
+            const now = asked.get(row);
             this.#take(row, now);
             moved ||= before !== now;
             named ||= (before === undefined) !== (now === undefined);
@@ -129,6 +127,20 @@ export function brokenTextsIn(sheet: Sheet, ranges: readonly CellRange[]): reado
         const constant = sheet.getEntry(address)?.constant;
         return constant?.kind === 'text' && /[\n\r]/u.test(constant.text) && !sheet.getTextPlacement(address).wrap;
     }).map(address => new CellRange(address));
+}
+
+// How tall each row asks to be, of `rows` or of every row, for those that ask for more than the Sheet's row height: for the
+// lines of its wrapped texts, each in its cell's own font, and for a line of the largest font on it.
+function heightsAsked(sheet: Sheet, fit: GridRowFit<SheetRow>, fonts: SheetFonts, rows: ReadonlySet<number> | undefined): Map<number, number> {
+    const asked = new Map<number, number>();
+    const take = (row: number, heightPx: number | undefined): void => {
+        const before = asked.get(row);
+        if (heightPx !== undefined && (before === undefined || heightPx > before)) asked.set(row, heightPx);
+    };
+    for (const [row, columns] of wrappedColumns(sheet, rows)) take(row, fit.heightOf(new SheetRow(sheet, row), columns));
+    const { normalFont } = sheet.workbook;
+    for (const [row, size] of sheet.largestFontSizes(rows)) take(row, fit.heightPxForFont(fonts.pxOf(size, normalFont)));
+    return asked;
 }
 
 // The columns of each row that hold wrapped text, by the Sheet's row: of `rows`, or of every row.

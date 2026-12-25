@@ -25,7 +25,8 @@ export interface GridRowFitTerms {
     readonly linePitchPx: number;
     /** How many lines a row of the grid's height holds. */
     readonly linesInRow: number;
-    /** The columns whose text wraps by their own word. A cell the grid's `cellLayout` wraps is known to `heightOf` alone. */
+    /** The columns whose text wraps by their own word. A cell the grid's `cellLayout` wraps, and one in a
+     * font of its own (ADR-0875), are known to `heightOf` alone. */
     readonly columns: readonly GridRowFitColumn[];
     /** What each character of the text is charged. */
     readonly text: GridTextGeometry;
@@ -41,6 +42,10 @@ export interface GridRowFit<Row> {
      * Given `columns`, only the cells of those are counted: a source that knows which of a row's cells wrap (ADR-0873)
      * names them, so that no other is asked. */
     readonly heightOf: (row: Row, columns?: Iterable<string>) => number | undefined;
+    /** The height a row asks for to hold one line of text in a font of `sizePx` CSS pixels, or `undefined` for a size the
+     * grid's row height holds (ADR-0875): what a source asks that knows the fonts of its rows without looking at their
+     * cells one by one. `heightOf` counts the fonts of the cells it is asked about. */
+    readonly heightPxForFont: (sizePx: number) => number | undefined;
     /** What it is counted from. */
     readonly terms: GridRowFitTerms;
 }

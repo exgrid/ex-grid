@@ -163,6 +163,11 @@ and Border to a Sheet's Cell Format.
   moves the heights with their rows, and its undo puts them back.
 - **An automatic height is recorded nowhere**, so no step holds one.
 
+## The Sheet Document records a Font's typeface and size, and the Workbook's Normal Font *(2026-12-24)*
+
+[ADR-0875](./0875-a-cell-may-have-a-font-of-its-own-measured-as-the-grids-is-and-its-row-grows-to-hold-it.md): **the Sheet Document is at version 21.** A Font writes `"name"` and `"size"` beside its colour and emphasis, each only where it is not the Normal Font's, and a Workbook in another Normal Font than Calibri 11 writes `"normalFont": {"name": "Arial", "size": 10}` once, a Sheet's own document
+included. An earlier version reads with neither and in Calibri 11, and one of an earlier version that says either is refused. Setting them is a step as any part of a Cell Format is; the Normal Font comes from the document or the file, and nothing in ExSheet sets it, so no step holds it.
+
 ## The Sheet Document records Frozen Panes, and freezing is no step *(2026-12-22)*
 
 [ADR-0730](./0730-a-sheets-frozen-panes-are-document-data-shown-as-its-pinned-rows-and-columns.md) adds a Sheet's Frozen Panes.

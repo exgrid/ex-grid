@@ -17,7 +17,7 @@ ExSheet.Engine.AnnotatedCell.Equals(ExSheet.Engine.AnnotatedCell? other) -> bool
 ExSheet.Engine.AnyValueRule
 ExSheet.Engine.AnyValueRule.AnyValueRule() -> void
 ExSheet.Engine.AnyValueRule.Equals(ExSheet.Engine.AnyValueRule? other) -> bool
-const ExSheet.Engine.SheetDocument.CurrentVersion = 20 -> int
+const ExSheet.Engine.SheetDocument.CurrentVersion = 21 -> int
 const ExSheet.Engine.SheetRowHeights.MaxHeight = 409.5 -> double
 const ExSheet.Engine.TextPlacement.MaxIndent = 250 -> int
 ExSheet.Engine.AutoFilterChoices
@@ -357,8 +357,18 @@ ExSheet.Engine.DefinedName.RefersTo.get -> string!
 ExSheet.Engine.DefinedName.RefersTo.init -> void
 ExSheet.Engine.DefinedName.Sheet.get -> string?
 ExSheet.Engine.DefinedName.Sheet.init -> void
+ExSheet.Engine.CellFont.Name.get -> string?
+ExSheet.Engine.CellFont.Name.init -> void
+ExSheet.Engine.CellFont.Size.get -> double?
+ExSheet.Engine.CellFont.Size.init -> void
 ExSheet.Engine.CellFormat.Placement.get -> ExSheet.Engine.TextPlacement
 ExSheet.Engine.CellFormat.Placement.init -> void
+ExSheet.Engine.CellFormatChange.FontName.get -> string?
+ExSheet.Engine.CellFormatChange.FontName.init -> void
+ExSheet.Engine.CellFormatChange.FontSize.get -> double?
+ExSheet.Engine.CellFormatChange.FontSize.init -> void
+ExSheet.Engine.CellFormatChange.FontSizeBy.get -> int?
+ExSheet.Engine.CellFormatChange.FontSizeBy.init -> void
 ExSheet.Engine.CellFormatChange.Indent.get -> int?
 ExSheet.Engine.CellFormatChange.Indent.init -> void
 ExSheet.Engine.CellFormatChange.IndentBy.get -> int?
@@ -489,6 +499,12 @@ ExSheet.Engine.NumberFormatFill.Equals(ExSheet.Engine.NumberFormatFill other) ->
 ExSheet.Engine.NumberFormatFill.NumberFormatFill() -> void
 ExSheet.Engine.NumberFormatFill.NumberFormatFill(int At, char Character) -> void
 ExSheet.Engine.HorizontalAlignment.CenterAcross = 4 -> ExSheet.Engine.HorizontalAlignment
+ExSheet.Engine.NormalFont
+ExSheet.Engine.NormalFont.<Clone>$() -> ExSheet.Engine.NormalFont!
+ExSheet.Engine.NormalFont.Equals(ExSheet.Engine.NormalFont? other) -> bool
+ExSheet.Engine.NormalFont.Name.get -> string!
+ExSheet.Engine.NormalFont.NormalFont(string! name, double size) -> void
+ExSheet.Engine.NormalFont.Size.get -> double
 ExSheet.Engine.Sheet.AutoFilter.get -> ExSheet.Engine.SheetAutoFilter?
 ExSheet.Engine.Sheet.BreaksValidation(ExSheet.Engine.CellAddress address) -> bool
 ExSheet.Engine.Sheet.ConditionalFormats.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.ConditionalFormat!>!
@@ -506,6 +522,7 @@ ExSheet.Engine.Sheet.HiddenColumns.get -> ExSheet.Engine.HiddenPositions!
 ExSheet.Engine.Sheet.HiddenRows.get -> ExSheet.Engine.HiddenPositions!
 ExSheet.Engine.Sheet.HintAt(string! text, int caret) -> ExSheet.Engine.ArgumentHint?
 ExSheet.Engine.Sheet.IsHidden.get -> bool
+ExSheet.Engine.Sheet.LargestFontSizes(System.Collections.Generic.IReadOnlySet<int>? rows = null) -> System.Collections.Generic.IReadOnlyDictionary<int, double>!
 ExSheet.Engine.Sheet.RowHeights.get -> ExSheet.Engine.SheetRowHeights!
 ExSheet.Engine.Sheet.TabColour.get -> string?
 ExSheet.Engine.Sheet.ValidationChoices(ExSheet.Engine.CellAddress address) -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.ValidationChoice!>?
@@ -543,6 +560,8 @@ ExSheet.Engine.SheetDocument.IsHidden.get -> bool
 ExSheet.Engine.SheetDocument.IsHidden.init -> void
 ExSheet.Engine.SheetDocument.Names.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.DefinedName!>!
 ExSheet.Engine.SheetDocument.Names.init -> void
+ExSheet.Engine.SheetDocument.NormalFont.get -> ExSheet.Engine.NormalFont!
+ExSheet.Engine.SheetDocument.NormalFont.init -> void
 ExSheet.Engine.SheetDocument.RowHeights.get -> ExSheet.Engine.SheetRowHeights!
 ExSheet.Engine.SheetDocument.RowHeights.init -> void
 ExSheet.Engine.SheetDocument.TabColour.get -> string?
@@ -704,6 +723,7 @@ ExSheet.Engine.Workbook.HideSheet(string! sheet) -> bool
 ExSheet.Engine.Workbook.JudgeEntry(string! sheet, ExSheet.Engine.CellAddress address, string! typed) -> ExSheet.Engine.DataValidation?
 ExSheet.Engine.Workbook.Names.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.DefinedName!>!
 ExSheet.Engine.Workbook.RangeOfName(string! name, string! sheet) -> (ExSheet.Engine.Sheet! Sheet, ExSheet.Engine.CellRange Range)?
+ExSheet.Engine.Workbook.NormalFont.get -> ExSheet.Engine.NormalFont!
 ExSheet.Engine.Workbook.ReapplyAutoFilter(string! sheet) -> ExSheet.Engine.WorkbookChange!
 ExSheet.Engine.Workbook.RecalculateFunctions(params System.Collections.Generic.IReadOnlyList<string!>! names) -> ExSheet.Engine.WorkbookChange!
 ExSheet.Engine.Workbook.SetAutoFilter(string! sheet, ExSheet.Engine.CellRange? range) -> ExSheet.Engine.WorkbookChange!
@@ -723,6 +743,8 @@ override ExSheet.Engine.AnyValueRule.GetHashCode() -> int
 override ExSheet.Engine.AnyValueRule.ToString() -> string!
 ExSheet.Engine.WorkbookDocument.Names.get -> System.Collections.Generic.IReadOnlyList<ExSheet.Engine.DefinedName!>!
 ExSheet.Engine.WorkbookDocument.Names.init -> void
+ExSheet.Engine.WorkbookDocument.NormalFont.get -> ExSheet.Engine.NormalFont!
+ExSheet.Engine.WorkbookDocument.NormalFont.init -> void
 override ExSheet.Engine.AutoFilterChoices.Equals(object? obj) -> bool
 override ExSheet.Engine.AutoFilterChoices.GetHashCode() -> int
 override ExSheet.Engine.AutoFilterChoices.ToString() -> string!
@@ -837,6 +859,9 @@ override ExSheet.Engine.ScalePlace.GetHashCode() -> int
 override ExSheet.Engine.ScalePlace.ToString() -> string!
 override ExSheet.Engine.SetIcon.GetHashCode() -> int
 override ExSheet.Engine.NumberFormatFill.GetHashCode() -> int
+override ExSheet.Engine.NormalFont.Equals(object? obj) -> bool
+override ExSheet.Engine.NormalFont.GetHashCode() -> int
+override ExSheet.Engine.NormalFont.ToString() -> string!
 override ExSheet.Engine.SheetAutoFilter.Equals(object? obj) -> bool
 override ExSheet.Engine.SheetAutoFilter.GetHashCode() -> int
 override ExSheet.Engine.ShownDataBar.Equals(object? obj) -> bool
@@ -963,6 +988,9 @@ static ExSheet.Engine.DefinedName.WhyNotAName(string! name) -> string?
 static ExSheet.Engine.DefinedName.WhyNotStoodFor(string! name, ExSheet.Engine.Entry! refersTo) -> string?
 static ExSheet.Engine.DefinedName.operator !=(ExSheet.Engine.DefinedName? left, ExSheet.Engine.DefinedName? right) -> bool
 static ExSheet.Engine.DefinedName.operator ==(ExSheet.Engine.DefinedName? left, ExSheet.Engine.DefinedName? right) -> bool
+static ExSheet.Engine.CellFont.IsName(string! name) -> bool
+static ExSheet.Engine.CellFont.IsSize(double size) -> bool
+static ExSheet.Engine.CellFont.ListedSizes.get -> System.Collections.Generic.IReadOnlyList<double>!
 static ExSheet.Engine.HiddenPositions.None.get -> ExSheet.Engine.HiddenPositions!
 static ExSheet.Engine.HiddenPositions.Of(System.Collections.Generic.IEnumerable<ExSheet.Engine.HiddenRun>! runs) -> ExSheet.Engine.HiddenPositions!
 static ExSheet.Engine.HiddenRun.operator !=(ExSheet.Engine.HiddenRun left, ExSheet.Engine.HiddenRun right) -> bool
@@ -991,6 +1019,9 @@ static ExSheet.Engine.SetIcon.operator !=(ExSheet.Engine.SetIcon left, ExSheet.E
 static ExSheet.Engine.SetIcon.operator ==(ExSheet.Engine.SetIcon left, ExSheet.Engine.SetIcon right) -> bool
 static ExSheet.Engine.NumberFormatFill.operator !=(ExSheet.Engine.NumberFormatFill left, ExSheet.Engine.NumberFormatFill right) -> bool
 static ExSheet.Engine.NumberFormatFill.operator ==(ExSheet.Engine.NumberFormatFill left, ExSheet.Engine.NumberFormatFill right) -> bool
+static ExSheet.Engine.NormalFont.Default.get -> ExSheet.Engine.NormalFont!
+static ExSheet.Engine.NormalFont.operator !=(ExSheet.Engine.NormalFont? left, ExSheet.Engine.NormalFont? right) -> bool
+static ExSheet.Engine.NormalFont.operator ==(ExSheet.Engine.NormalFont? left, ExSheet.Engine.NormalFont? right) -> bool
 static ExSheet.Engine.SheetAutoFilter.Of(ExSheet.Engine.CellRange range, System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<int, ExSheet.Engine.AutoFilterCriterion!>>? criteria = null) -> ExSheet.Engine.SheetAutoFilter!
 static ExSheet.Engine.SheetAutoFilter.OperandNumber(string! operand, System.Globalization.CultureInfo! culture) -> double?
 static ExSheet.Engine.SheetAutoFilter.OperandText(double number, System.Globalization.CultureInfo! culture) -> string!

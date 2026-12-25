@@ -78,7 +78,7 @@
             </li>
             <li>
                 <b>The Open Report</b> lists what was not carried — merged cells,
-                hyperlinks, a split window, font names and sizes and the rest — and the cells whose Formulas name a
+                hyperlinks, a split window and the rest — and the cells whose Formulas name a
                 function ExSheet does not support, which open as <code>#NAME?</code>, and the cells it marked. ExSheet shows no list of its own; the
                 Example below lists it. Saving again loses what it lists.
             </li>
@@ -94,6 +94,12 @@
                 <a href="exsheet/workbook#frozen-panes">row 1 and columns A and B frozen</a>, and is written frozen
                 again. A window split into panes that are not frozen opens unsplit, and one frozen while scrolled down
                 opens frozen from row 1, because ExSheet freezes the Sheet's first rows; the Open Report says each.
+            </li>
+            <li>
+                <b>Typefaces and sizes are carried</b>, and so is the workbook's own font, which opens as
+                <a href="exsheet/formatting#typefaces-and-sizes">the Workbook's Normal Font</a> and is written again: a file in 游ゴシック stays one. A font's
+                link to the theme is not, so changing the theme's fonts in Excel afterwards leaves the file's text as it is. A size outside 1 to 409 points
+                opens at the nearest of the two, and the Open Report says so.
             </li>
             <li>
                 <b>Row heights and wrapped text are carried</b>: a height someone set in the file opens as

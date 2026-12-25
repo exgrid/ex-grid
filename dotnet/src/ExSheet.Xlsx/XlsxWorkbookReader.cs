@@ -202,7 +202,7 @@ public static class XlsxWorkbookReader
                 notCarried.Insert(workbookEntries, new(NotCarriedKind.ThemeColours, null, null,
                     "Colours of the workbook name its theme: each is carried as the RGB value the file's theme gives it, and the link to the theme is not, so another theme will not recolour them."));
             }
-            var document = new WorkbookDocument(culture, reader.Sheets[shownIndex].Name, sheets) { Names = fileNames.Carried };
+            var document = new WorkbookDocument(culture, reader.Sheets[shownIndex].Name, sheets) { Names = fileNames.Carried, NormalFont = styles.NormalFont };
             return new XlsxOpenResult(document, new OpenReport(notCarried, unsupported, unreadCells));
         }
 
@@ -870,7 +870,7 @@ public static class XlsxWorkbookReader
             NotCarriedKind.RichText => string.Create(CultureInfo.InvariantCulture,
                 $"{richCells} cell(s) of '{sheet}', the first {detail}, hold rich text: the text is carried, the runs' own formatting is not."),
             NotCarriedKind.DefaultColumnWidth => $"'{sheet}' has a default column width of its own, which is not carried; its columns without a width of their own open at the default width.",
-            NotCarriedKind.FontNamesAndSizes => $"Cells of '{sheet}', the first at {detail}, use a typeface or a size other than the workbook's own, which is not carried; they open in the Sheet's font.",
+            NotCarriedKind.FontNamesAndSizes => $"Cells of '{sheet}', the first at {detail}, name a typeface or a size a Font cannot have: a size outside 1 to 409 points opens at the nearest of the two, and a name that is blank or longer than 31 characters in the Workbook's Normal Font.",
             NotCarriedKind.VerticalAlignment => $"Cells of '{sheet}', the first at {detail}, are justified or distributed over their row's height, which is not carried; they open wrapped, at the bottom.",
             NotCarriedKind.TextLayout => string.Create(CultureInfo.InvariantCulture,
                 $"Cells of '{sheet}', the first at {detail}, rotate or shrink their text, or indent it by more than {TextPlacement.MaxIndent} steps, which is not carried."),

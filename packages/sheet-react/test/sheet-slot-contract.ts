@@ -7,9 +7,10 @@
 // none of it.
 import { createElement, createRef } from 'react';
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { CellAddress, Culture, SheetEdit, Workbook } from '@ex-grid/sheet-engine';
 import type { ContractHost } from '../../react/test/contract-host';
+import { fontsLikeABrowser } from '../../sheet/test/fonts-like-a-browser';
 import { ExSheet, type ExSheetApi, type ExSheetChrome, type ExSheetProps } from '../src/ex-sheet';
 
 /** Lets the Sheet's pass, the grid's and the render they ask of React run. */
@@ -240,6 +241,48 @@ export function formatCellsSlotContract(name: string, chrome: ExSheetChrome, hos
             expect([alignment, placement.verticalAlignment, placement.indent, placement.wrap]).toEqual(['left', 'top', 2, true]);
             sheet.undo();
             expect(sheet.cellFormatAt(a1).placement.wrap).toBe(false);
+        });
+
+        it('ADR-0875: the Font tab sets a typeface and a size, typed or from the list under the box, as one step, and says why a size is none', async () => {
+            const browser = fontsLikeABrowser((text, sizePx) => Array.from(text).length * sizePx * 0.5);
+            onTestFinished(() => { browser.restore(); });
+            const { element, sheet } = await mounted(chrome, host);
+            await pressA1(element);
+            key('1', { ctrlKey: true });
+            await settled();
+            const frame = (): HTMLElement => {
+                const found = element.querySelector<HTMLElement>('.ex-popover-consumer');
+                if (found === null) throw new Error('Format Cells is not open.');
+                return found;
+            };
+            fireEvent.click(within(frame()).getByRole('tab', { name: 'Font' }));
+            await settled();
+            const box = (label: string): HTMLInputElement => within(frame()).getByRole<HTMLInputElement>('textbox', { name: label });
+            const list = (label: string): HTMLSelectElement => within(frame()).getByRole<HTMLSelectElement>('listbox', { name: label });
+            expect([box('Font').value, list('Fonts').value, box('Size').value, list('Sizes').value]).toEqual(['Normal (Calibri)', 'Normal (Calibri)', '11', '11']);
+            fireEvent.change(list('Sizes'), { target: { value: '24' } });
+            await settled();
+            expect(box('Size').value).toBe('24');
+            fireEvent.focus(box('Font'));
+            fireEvent.change(box('Font'), { target: { value: 'Futura' } });
+            fireEvent.blur(box('Font'));
+            await settled();
+            // A name the list does not have marks none of it.
+            expect([box('Font').value, list('Fonts').value]).toEqual(['Futura', '']);
+            fireEvent.focus(box('Size'));
+            fireEvent.change(box('Size'), { target: { value: '500' } });
+            await settled();
+            expect(frame().textContent).toContain("'500' is not a font size.");
+            fireEvent.click(within(frame()).getByRole('button', { name: 'OK' }));
+            await settled();
+            expect([element.querySelector('.ex-popover-consumer') === null, sheet.canUndo]).toEqual([false, false]);
+            fireEvent.change(box('Size'), { target: { value: '10.5' } });
+            await settled();
+            fireEvent.click(within(frame()).getByRole('button', { name: 'OK' }));
+            await settled();
+            expect([sheet.cellFormatAt(a1).font.name, sheet.cellFormatAt(a1).font.size]).toEqual(['Futura', 10.5]);
+            sheet.undo();
+            expect([sheet.cellFormatAt(a1).font.name, sheet.cellFormatAt(a1).font.size]).toEqual([undefined, undefined]);
         });
 
         it('ADR-0071: an OK the draft refuses leaves Format Cells open, saying why in the Sheet\'s words; Cancel sets nothing', async () => {

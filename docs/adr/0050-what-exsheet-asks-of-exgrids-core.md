@@ -733,6 +733,7 @@ Consumer that does not listen sees no change.
   *(The same day, [ADR-0874](./0874-text-runs-over-the-empty-cells-beside-it-in-a-sheet-and-is-centred-across-a-selection.md): and the last column its content is centred across, `centerTo`.)*
 - **`breaksLines`**: Alt+Enter in a cell edited on one line breaks it, because the Consumer wraps the cell when it hears the edit.
 - **`rowHeightUnit`**: what the Row height… form counts in, pixels or points.
+- **A cell's own font**, on the appearance of item 15 *([ADR-0875](./0875-a-cell-may-have-a-font-of-its-own-measured-as-the-grids-is-and-its-row-grows-to-hold-it.md), the same day)*: `CellAppearance.font`, a size, a family or both, by whose widths everything of the cell is judged. This one Blazor's ExGrid offers too.
 - **`nearestHeldCell(row, column, toward)`** *([ADR-0874](./0874-text-runs-over-the-empty-cells-beside-it-in-a-sheet-and-is-centred-across-a-selection.md), the same day)*: the nearest cell of a row that holds something, which is what stops a text running over the cells beside it. Declaring it is what lets a text run on.
 
 Each is a declaration a Consumer other than ExSheet may make, on `@ex-grid/core` and the React adapter. Blazor's ExGrid does not offer them yet: its cells' declarations are a column's (ADR-0350), and ExSheet's

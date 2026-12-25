@@ -585,7 +585,7 @@
         {
           "read": true,
           "expect": {
-            "documentJson": "{\"version\":20,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"number\":2},{\"at\":\"B1\",\"formula\":\"=[1]Rates!B2*A1\",\"unread\":{\"reason\":\"otherWorkbook\",\"values\":[[{\"number\":10}]]}},{\"at\":\"C1\",\"formula\":\"=[1]Rates!A1:B2\",\"unread\":{\"reason\":\"otherWorkbook\",\"entered\":\"dynamicArray\",\"values\":[[{\"number\":1},{\"text\":\"x\"}],[{\"boolean\":true},{\"error\":\"#N/A\"}]]}},{\"at\":\"F1\",\"number\":3,\"unreadFormat\":\"[Color10]0\"}]}"
+            "documentJson": "{\"version\":21,\"culture\":\"en-US\",\"name\":\"Sheet1\",\"cells\":[{\"at\":\"A1\",\"number\":2},{\"at\":\"B1\",\"formula\":\"=[1]Rates!B2*A1\",\"unread\":{\"reason\":\"otherWorkbook\",\"values\":[[{\"number\":10}]]}},{\"at\":\"C1\",\"formula\":\"=[1]Rates!A1:B2\",\"unread\":{\"reason\":\"otherWorkbook\",\"entered\":\"dynamicArray\",\"values\":[[{\"number\":1},{\"text\":\"x\"}],[{\"boolean\":true},{\"error\":\"#N/A\"}]]}},{\"at\":\"F1\",\"number\":3,\"unreadFormat\":\"[Color10]0\"}]}"
           }
         }
       ]

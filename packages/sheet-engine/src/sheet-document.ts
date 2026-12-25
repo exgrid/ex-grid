@@ -1,7 +1,7 @@
 // The serialisable form of a Sheet (C#'s SheetDocument.cs; CONTEXT.md, ADR-0048), read and written as the C#
 // engine reads and writes it, so a document written by either opens in the other.
 import { CellAddress } from './cell-address';
-import { CellBorders, CellColour, CellFill, CellFont, maxIndent, TextPlacement, type HorizontalAlignment } from './cell-format';
+import { CellBorders, CellColour, CellFill, CellFont, isFontSize, largestFontSize, leastFontSize, maxIndent, NormalFont, TextPlacement, whyNotAFontName, type HorizontalAlignment } from './cell-format';
 import { colourText, readColour, readSide, writeSide } from './cell-format-json';
 import { CellRange } from './cell-range';
 import type { ConditionalFormat } from './conditional-format';
@@ -73,6 +73,8 @@ export interface SheetDocumentLayout {
     readonly tables?: readonly SheetTable[];
     /** The heights set by hand on rows, in points (ADR-0873); none unless given. */
     readonly rowHeights?: SheetRowHeights;
+    /** The Normal Font of the Workbook the Sheet is of (ADR-0875); Calibri 11 unless given. */
+    readonly normalFont?: NormalFont;
 }
 
 /**
@@ -85,12 +87,12 @@ export interface SheetDocumentLayout {
  * opening one computes every Value again. The Consumer persists it; ExSheet never does.
  *
  * The document is a format with a version. A reader meeting a version it does not know refuses the document rather
- * than guess at it (ADR-0048); so does a reader meeting anything it does not understand. This engine writes version 20
- * and reads versions 1 to 20, each as the C# engine's remarks on SheetDocument describe.
+ * than guess at it (ADR-0048); so does a reader meeting anything it does not understand. This engine writes version 21
+ * and reads versions 1 to 21, each as the C# engine's remarks on SheetDocument describe.
  */
 export class SheetDocument {
     /** The version this engine writes. */
-    static readonly currentVersion = 20;
+    static readonly currentVersion = 21;
 
     /** The oldest version this engine reads. */
     static readonly oldestReadableVersion = 1;
@@ -166,6 +168,9 @@ export class SheetDocument {
     /** The heights set by hand on rows, in points (ADR-0873): none, and none for a document read from versions 1 to 19. */
     readonly rowHeights: SheetRowHeights;
 
+    /** The Normal Font of the Workbook the Sheet is of (ADR-0875): Calibri 11 for a document read from versions 1 to 20. */
+    readonly normalFont: NormalFont;
+
     /** @internal */
     constructor(
         culture: string,
@@ -199,6 +204,7 @@ export class SheetDocument {
         this.names = layout.names ?? []; // oxlint-disable-line ex-grid/no-stand-in-default -- none defined is none
         this.tables = layout.tables ?? []; // oxlint-disable-line ex-grid/no-stand-in-default -- none defined is none
         this.rowHeights = checkHeights(layout.rowHeights);
+        this.normalFont = layout.normalFont ?? NormalFont.default;
     }
 
     /**
@@ -235,6 +241,7 @@ export class SheetDocument {
         json.number('version', SheetDocument.currentVersion);
         json.string('culture', this.culture);
         json.string('name', this.name);
+        writeNormalFont(json, this.normalFont);
         SheetDocument.writeTables(json, this.linkedTables);
         SheetDocument.writeNames(json, this.names);
         this.writeBody(json);
@@ -491,7 +498,7 @@ export function sheetDocumentOf(sheet: Sheet, tables: readonly SheetDocumentTabl
         { ...parts, isProtected: sheet.isProtected, frozenRows: sheet.frozenRows, frozenColumns: sheet.frozenColumns,
           hiddenRows: sheet.hiddenRows, hiddenColumns: sheet.hiddenColumns, rowOutline: sheet.rowOutline, columnOutline: sheet.columnOutline,
           ...(sheet.autoFilter === undefined ? {} : { autoFilter: sheet.autoFilter, filteredRows: sheet.filteredRows }),
-          tabColour: sheet.tabColour, isHidden: sheet.isHidden, conditionalFormats: sheet.conditionalFormats, dataValidations: sheet.dataValidations, annotations: sheet.annotations, rowHeights: sheet.rowHeights, names, tables: sheet.tables });
+          tabColour: sheet.tabColour, isHidden: sheet.isHidden, conditionalFormats: sheet.conditionalFormats, dataValidations: sheet.dataValidations, annotations: sheet.annotations, rowHeights: sheet.rowHeights, normalFont: sheet.workbook.normalFont, names, tables: sheet.tables });
 }
 
 /** A cell as a Sheet Document records it, one object of its `"cells"`. */
@@ -557,7 +564,7 @@ function writeAxis(json: JsonWriter, name: string, runs: readonly SheetDocumentA
 
 /**
  * The parts of a Cell Format a cell, row or column records, each only where it records one: `"format"`, `"align"`,
- * `"font"` (only what differs from the default Font), `"fill"` (`"none"` or `"#RRGGBB"`), `"borders"` (each side
+ * `"font"` (only what differs from the default Font; its typeface's `"name"` and its `"size"`, version 21; ADR-0875), `"fill"` (`"none"` or `"#RRGGBB"`), `"borders"` (each side
  * that has a line, as `"style"` in Excel's file's name for it and `"color"`), `"locked"` (`true` or `false`,
  * version 10; ADR-0650) and `"placement"` (what differs from the default: `"vertical"`, `"wrap"` and `"indent"`, version 20;
  * ADR-0873). An Automatic colour is not written.
@@ -575,6 +582,8 @@ function writeCellFormat(
         if (font.italic) json.boolean('italic', true);
         if (font.underline) json.boolean('underline', true);
         if (font.strikethrough) json.boolean('strikethrough', true);
+        if (font.name !== undefined) json.string('name', font.name);
+        if (font.size !== undefined) json.number('size', font.size);
         json.endObject();
     }
     if (fill !== undefined) json.string('fill', fill.colour === undefined ? 'none' : colourText(fill.colour));
@@ -619,6 +628,7 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
     let annotations: readonly AnnotatedCell[] = [];
     let sheetTables: SheetTable[] = [];
     let rowHeights = SheetRowHeights.none;
+    let normalFont = NormalFont.default;
     for (const [key, value] of root.properties) {
         if (key === 'version' && workbookCulture === undefined) continue;
         if (key === 'culture' && workbookCulture === undefined) {
@@ -629,6 +639,8 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
             name = value.value;
             const why = Sheet.whyNotAName(name);
             if (why !== undefined) throw new SheetDocumentError(`'${name}' is not a Sheet's name: ${why}`);
+        } else if (key === 'normalFont' && number >= 21 && workbookCulture === undefined) {
+            normalFont = readNormalFont(value);
         } else if (key === 'linkedTables' && number >= 2 && workbookCulture === undefined) {
             tables = SheetDocument.readTables(value, number);
         } else if (key === 'names' && number >= 19 && workbookCulture === undefined) {
@@ -698,7 +710,7 @@ function read(root: JsonElement & { kind: 'object' }, number: number, workbookCu
         { columns, rows, columnWidths: widths, isProtected, frozenRows: frozen[0], frozenColumns: frozen[1],
           hiddenRows: hidden[0], hiddenColumns: hidden[1], rowOutline: outline[0], columnOutline: outline[1],
           ...(autoFilter === undefined ? {} : { autoFilter: autoFilter.filter, filteredRows: autoFilter.filtered }),
-          tabColour, isHidden, conditionalFormats, dataValidations, annotations, rowHeights, names, tables: sheetTables });
+          tabColour, isHidden, conditionalFormats, dataValidations, annotations, rowHeights, normalFont, names, tables: sheetTables });
     checkTables([document], names, tables, message => new SheetDocumentError(message));
     return document;
 }
@@ -1151,7 +1163,7 @@ function readAxis(
             } else if (key === 'align') {
                 alignment = readAlignment(value, version);
             } else if (key === 'font' && version >= 8) {
-                font = readFont(value);
+                font = readFont(value, version);
             } else if (key === 'fill' && version >= 8) {
                 fill = readFill(value);
             } else if (key === 'borders' && version >= 8) {
@@ -1323,7 +1335,43 @@ function readFormat(value: JsonElement): NumberFormat {
     return reading.format;
 }
 
-function readFont(value: JsonElement): CellFont {
+/** The Workbook's Normal Font, written only where it is not Calibri 11 (version 21; ADR-0875). @internal */
+export function writeNormalFont(json: JsonWriter, font: NormalFont): void {
+    if (font.equals(NormalFont.default)) return;
+    json.startObject('normalFont');
+    json.string('name', font.name);
+    json.number('size', font.size);
+    json.endObject();
+}
+
+/** A document's `"normalFont"`: a typeface's name and a size, both of them. @internal */
+export function readNormalFont(value: JsonElement): NormalFont {
+    if (value.kind !== 'object') throw new SheetDocumentError(`'${jsonText(value)}' is not a Workbook's Normal Font.`);
+    let name: string | undefined;
+    let size: number | undefined;
+    for (const [key, element] of value.properties) {
+        if (key === 'name') name = readFontName(element);
+        else if (key === 'size') size = readFontSize(element);
+        else throw new SheetDocumentError(`'${key}' is not part of a Normal Font: its typeface's name and its size.`);
+    }
+    if (name === undefined || size === undefined) throw new SheetDocumentError('A Normal Font records its typeface\'s name and its size.');
+    return new NormalFont(name, size);
+}
+
+function readFontName(element: JsonElement): string {
+    if (element.kind !== 'string') throw new SheetDocumentError(`'${jsonText(element)}' is not a typeface's name.`);
+    const why = whyNotAFontName(element.value);
+    if (why !== undefined) throw new SheetDocumentError(`'${element.value}' is not a typeface's name: ${why}`);
+    return element.value;
+}
+
+function readFontSize(element: JsonElement): number {
+    const size = jsonDouble(element);
+    if (size === undefined || !isFontSize(size)) throw new SheetDocumentError(`'${jsonText(element)}' is not a Font's size: a number of points from ${String(leastFontSize)} to ${String(largestFontSize)}.`);
+    return size;
+}
+
+function readFont(value: JsonElement, version: number): CellFont {
     if (value.kind !== 'object') throw new SheetDocumentError(`'${jsonText(value)}' is not a Font.`);
     let font = CellFont.default;
     for (const [key, element] of value.properties) {
@@ -1333,7 +1381,10 @@ function readFont(value: JsonElement): CellFont {
             case 'italic': font = font.with({ italic: readEmphasis(key, element) }); break;
             case 'underline': font = font.with({ underline: readEmphasis(key, element) }); break;
             case 'strikethrough': font = font.with({ strikethrough: readEmphasis(key, element) }); break;
-            default: throw new SheetDocumentError(`'${key}' is not part of a Font: its colour, bold, italic, a single underline and strikethrough.`);
+            default:
+                if (key === 'name' && version >= 21) font = font.with({ name: readFontName(element) });
+                else if (key === 'size' && version >= 21) font = font.with({ size: readFontSize(element) });
+                else throw new SheetDocumentError(`'${key}' is not part of a Font${version >= 21 ? ': its colour, bold, italic, a single underline, strikethrough, its typeface\'s name and its size' : ` of a version ${String(version)} Sheet Document`}.`);
         }
     }
     return font;
@@ -1512,7 +1563,7 @@ function readCell(element: JsonElement, version: number): SheetDocumentCell {
                 alignment = readAlignment(value, version);
                 break;
             default:
-                if (key === 'font' && version >= 8) font = readFont(value);
+                if (key === 'font' && version >= 8) font = readFont(value, version);
                 else if (key === 'fill' && version >= 8) fill = readFill(value);
                 else if (key === 'borders' && version >= 8) borders = readBorders(value);
                 else if (key === 'locked' && version >= 10) locked = readLocked(value);

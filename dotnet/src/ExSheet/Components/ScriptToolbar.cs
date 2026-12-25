@@ -14,6 +14,10 @@ internal sealed class ScriptToolbar
     /// <summary>The Script Core's name of each of ExSheet's own items.</summary>
     private static readonly IReadOnlyDictionary<Type, string> Commands = new Dictionary<Type, string>
     {
+        [typeof(FontNameItem)] = "fontName",
+        [typeof(FontSizeItem)] = "fontSize",
+        [typeof(IncreaseFontSizeItem)] = "increaseFontSize",
+        [typeof(DecreaseFontSizeItem)] = "decreaseFontSize",
         [typeof(BoldItem)] = "bold",
         [typeof(ItalicItem)] = "italic",
         [typeof(UnderlineItem)] = "underline",

@@ -5,6 +5,7 @@ import type { GridFindAllRequest, GridFindRequest } from '@ex-grid/core';
 import { CellAddress, Culture, SheetEdit, Workbook, type Sheet } from '@ex-grid/sheet-engine';
 import { planSheetReplace, planWorkbookReplace, positionsOf, sheetFindAll, sheetFindStep, sheetFindStepWorkbook, SheetWorkbookMatches } from '../src/sheet-find';
 import { SheetWords } from '../src/sheet-words';
+import { SheetFonts } from '../src/sheet-fonts';
 import { SheetSource } from '../src/sheet-source';
 
 const columns = ['A', 'B', 'C'];
@@ -137,7 +138,7 @@ describe('SheetSource.find (ADR-0055)', () => {
     it('ADR-0055: a step asked under the version before is answered from the Sheet shown then, which the grid still paints; an older one is given up, never "not found"', async () => {
         const first = sheetOf({ A1: 'here' });
         const second = sheetOf({ B2: 'there' });
-        const source = new SheetSource(first, () => SheetWords.english);
+        const source = new SheetSource(first, () => SheetWords.english, () => new SheetFonts({}));
         const signal = new AbortController().signal;
         source.show(second);
         await expect(source.find(request('here', { rowSequenceVersion: 0 }), signal)).resolves.toEqual({ found: true, row: 0, column: 'A' });
@@ -149,7 +150,7 @@ describe('SheetSource.find (ADR-0055)', () => {
     it('ADR-0470 §7: a Find All page is answered from the Sheet its version names, and given up under an older one', async () => {
         const first = sheetOf({ A1: 'here' });
         const second = sheetOf({ B2: 'here' });
-        const source = new SheetSource(first, () => SheetWords.english);
+        const source = new SheetSource(first, () => SheetWords.english, () => new SheetFonts({}));
         const signal = new AbortController().signal;
         source.show(second);
         await expect(source.findAll(listing('here', { rowSequenceVersion: 0 }), signal)).resolves.toMatchObject({ total: 1, matches: [{ row: 0, column: 'A' }], rowSequenceVersion: 0 });

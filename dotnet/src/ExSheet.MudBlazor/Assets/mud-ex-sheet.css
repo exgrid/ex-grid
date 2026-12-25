@@ -140,6 +140,10 @@ button.mud-ex-sheet-swatch { padding: 0; }
 .mud-ex-sheet-toolbar-item .mud-ex-sheet-toolbar-arrow { padding: 4px 0; min-width: 0; }
 .mud-ex-sheet-toolbar-arrow .mud-icon-root { font-size: 1.1rem; }
 .mud-ex-sheet-toolbar-item .mud-ex-sheet-toolbar-menu { min-width: 0; padding: 2px 6px; }
+/* The Font and its size (ADR-0875) keep one width whatever the Focus cell's are, so the items after them stand still. */
+[data-ex-item="fontName"] .mud-ex-sheet-toolbar-menu { width: 11em; }
+[data-ex-item="fontSize"] .mud-ex-sheet-toolbar-menu { width: 4.75em; }
+:is([data-ex-item="fontName"], [data-ex-item="fontSize"]) .mud-ex-sheet-toolbar-menu .mud-button-label { justify-content: space-between; white-space: nowrap; overflow: hidden; }
 /* A list's MudMenu draws no button: it stands, empty, at its item's foot, where the list opens. */
 .mud-ex-sheet-toolbar-list { width: 0; height: 0; }
 .mud-ex-sheet-toolbar-separator { margin: 6px 2px; }
@@ -230,6 +234,14 @@ button.mud-ex-sheet-swatch { padding: 0; }
 .mud-ex-sheet-script-input:focus,
 .mud-ex-sheet-script-select:focus { outline: 2px solid var(--mud-palette-primary); outline-offset: -1px; }
 .mud-ex-sheet-script-input[aria-invalid="true"] { border-color: var(--mud-palette-error); }
+/* The Font tab (ADR-0875): the font and its size are each a field over the list of what is offered, the font style between
+   them, as in Excel. */
+.mud-ex-sheet-script-listed { display: flex; flex-direction: column; min-width: 0; }
+.mud-ex-sheet-script-listed :is(.mud-ex-sheet-script-input, .mud-ex-sheet-script-select) { width: 100%; max-width: none; box-sizing: border-box; }
+.mud-ex-sheet-script-listed > .mud-ex-sheet-script-select { padding: 2px; }
+.mud-ex-sheet-script-fontName { flex: 1 1 14em; }
+.mud-ex-sheet-script-fontSize { flex: 0 0 6em; }
+.mud-ex-sheet-script-font-options { display: flex; flex-wrap: wrap; align-items: end; gap: 4px 20px; margin: 4px 0 8px; }
 .mud-ex-sheet-script-format-actions { display: flex; justify-content: flex-end; gap: 8px; }
 /* An edge's button as its aria-pressed says, which the script sets from the draft: filled while set, outlined in the
    primary while the cells' sides differ, and outlined otherwise. */

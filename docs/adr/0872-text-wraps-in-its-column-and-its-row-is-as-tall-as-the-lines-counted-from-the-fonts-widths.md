@@ -115,3 +115,4 @@ where the Script Core does, which the shared cases hold (`tests/cases/columns/wr
 - The Definition of Done gains VZ-66 to VZ-70.
 - A Wrapped Column's cells are edited on their lines ([ADR-0879](./0879-the-cell-editor-holds-the-lines-of-its-text-and-alt-enter-breaks-one.md)).
 - ExSheet's Wrap Text, whose cells wrap one by one, rests on this one and is decided with its row heights.
+- *(2026-12-24, [ADR-0875](./0875-a-cell-may-have-a-font-of-its-own-measured-as-the-grids-is-and-its-row-grows-to-hold-it.md): a line is 1.4 times the size of the cell's own font, a text breaks by that font's widths, and `GridRowFit` gains `heightPxForFont`, the height one line of a size needs.)*

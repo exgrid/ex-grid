@@ -7,7 +7,7 @@
 // Tables, the name, the format a Formula gives on entry, column widths, insertion and deletion, steps, the
 // clipboard and the fill.
 import { CellAddress, columnCount, rowCount } from './cell-address';
-import { BorderLine, CellBorders, CellFill, CellFont, CellFormat, horizontalAlignments, TextPlacement, type CellDisplay, type HorizontalAlignment, type RangeEdgeLines } from './cell-format';
+import { BorderLine, CellBorders, CellFill, CellFont, CellFormat, horizontalAlignments, TextPlacement, type CellDisplay, type HorizontalAlignment, type NormalFont, type RangeEdgeLines } from './cell-format';
 import { AxisFormat, CellFormatChange, CellState, defaultCellFormat, own, PlaceInRange, samePart } from './cell-format-change';
 import { CellRange } from './cell-range';
 import { ConditionalLook, readsBeyondItsRow, type ConditionalFormat } from './conditional-format';
@@ -840,7 +840,7 @@ export class Sheet {
             const held = new Cell(cell.address);
             held.numberFormat = cell.numberFormat?.openedIn(this.culture);
             held.alignment = cell.alignment;
-            held.font = cell.font;
+            held.font = cell.font?.under(this.workbook.normalFont);
             held.fill = cell.fill;
             held.borders = cell.borders;
             held.locked = cell.locked;
@@ -857,7 +857,9 @@ export class Sheet {
 
     #opened(level: AxisFormat): AxisFormat {
         if (level.numberFormat?.isUnread === true) this.workbook.hasHeldUnread = true;
-        return level.numberFormat === undefined ? level : level.replacing({ numberFormat: level.numberFormat.openedIn(this.culture) });
+        const parts = { ...(level.numberFormat === undefined ? {} : { numberFormat: level.numberFormat.openedIn(this.culture) }),
+            ...(level.font === undefined ? {} : { font: level.font.under(this.workbook.normalFont) }) };
+        return 'numberFormat' in parts || 'font' in parts ? level.replacing(parts) : level;
     }
 
     /** The Sheet as a Sheet Document declaring `tables` (ADR-0046, ADR-0047, ADR-0048, ADR-0049, ADR-0071). @internal */
@@ -1443,20 +1445,51 @@ export class Sheet {
      * `rows`, only those of the rows it holds.
      */
     *wrappedTexts(rows?: ReadonlySet<number>): Generator<{ readonly address: CellAddress; readonly text: string }> {
-        for (const address of this.#addressesIn(rows)) {
-            if (this.#cells.get(address.key)?.value?.kind !== 'text' || !this.getTextPlacement(address).wrap) continue;
+        for (const { address, value, placement } of this.#cellsOf(rows)) {
+            if (value?.kind !== 'text' || !(placement ?? this.getTextPlacement(address)).wrap) continue;
             const { text } = this.getDisplay(address);
             if (text !== '') yield { address, text };
         }
     }
 
+    /**
+     * The largest size of a Font on each row that has one larger than the Normal Font's, in points (ADR-0875): the row's own
+     * record, whether or not it holds anything, and each cell it holds. A size a whole column records counts on the rows that
+     * hold something in it. With `rows`, only the rows it holds.
+     */
+    largestFontSizes(rows?: ReadonlySet<number>): ReadonlyMap<number, number> {
+        const normal = this.workbook.normalFont.size;
+        const largest = new Map<number, number>();
+        const take = (row: number, size: number | undefined): void => {
+            if (size !== undefined && size > (largest.get(row) ?? normal)) largest.set(row, size);
+        };
+        for (const [row, level] of this.#rowFormats) if (rows?.has(row) !== false) take(row, level.font?.size);
+        // A cell without a Font of its own has its row's, counted above, or its column's.
+        const columnHasSize = [...this.#columnFormats.values()].some(({ font }) => font?.size !== undefined);
+        for (const { address, font } of this.#cellsOf(rows)) {
+            if (font !== undefined) take(address.row, font.size);
+            else if (columnHasSize) take(address.row, this.getFont(address).size);
+        }
+        return largest;
+    }
+
+    /** The typefaces the Sheet's columns, rows and cells name, each once (ADR-0875). @internal */
+    namedFonts(): ReadonlySet<string> {
+        const names = new Set<string>();
+        const take = (font: CellFont | undefined): void => { if (font?.name !== undefined) names.add(font.name); };
+        for (const level of this.#columnFormats.values()) take(level.font);
+        for (const level of this.#rowFormats.values()) take(level.font);
+        for (const cell of this.#cells.values()) take(cell.font);
+        return names;
+    }
+
     // The cells held, or those of `rows`: a few rows are read row by row, so an edit does not walk every cell the Sheet holds.
-    *#addressesIn(rows: ReadonlySet<number> | undefined): Generator<CellAddress> {
+    *#cellsOf(rows: ReadonlySet<number> | undefined): Generator<Cell> {
         if (rows !== undefined && rows.size * columnCount < this.#cells.size) {
-            for (const row of rows) yield* this.cellsIn(new Area(row, 0, row, columnCount - 1));
+            for (const row of rows) for (const { key } of this.cellsIn(new Area(row, 0, row, columnCount - 1))) yield defined(this.#cells.get(key), 'a cell held');
             return;
         }
-        for (const { address } of this.#cells.values()) if (rows?.has(address.row) !== false) yield address;
+        for (const cell of this.#cells.values()) if (rows?.has(cell.address.row) !== false) yield cell;
     }
 
     /** Locked as the whole row records it, or `undefined` when it records none (ADR-0650). */
@@ -1516,10 +1549,7 @@ export class Sheet {
         const after = address.column < columnCount - 1 ? this.getLook(new CellAddress(address.row, address.column + 1)).left : undefined;
         const { font, borders } = recorded;
         return new CellFormat(look.numberFormat ?? recorded.numberFormat, recorded.alignment,
-            new CellFont({
-                colour: look.fontColour ?? font.colour, bold: look.bold ?? font.bold, italic: look.italic ?? font.italic,
-                underline: look.underline ?? font.underline, strikethrough: look.strikethrough ?? font.strikethrough,
-            }),
+            font.with({ colour: look.fontColour, bold: look.bold, italic: look.italic, underline: look.underline, strikethrough: look.strikethrough }),
             look.fill ?? recorded.fill,
             new CellBorders({
                 top: above ?? look.top ?? borders.top, bottom: look.bottom ?? below ?? borders.bottom,
@@ -2246,12 +2276,13 @@ export class Sheet {
         for (const address of touched) if (!shownBefore.has(address.key)) shownBefore.set(address.key, this.#ownFormat(address));
         if (wholeColumns) {
             if (wholeRows) {
-                for (const row of this.#rowFormats.keys()) setAxis(this.#rowFormats, row, underWholeSheet(defined(this.#rowFormats.get(row), 'a row\'s level'), change));
+                for (const row of this.#rowFormats.keys()) setAxis(this.#rowFormats, row, underWholeSheet(defined(this.#rowFormats.get(row), 'a row\'s level'), change, this.workbook.normalFont));
             }
             for (let column = range.first.column; column <= range.last.column; column++) {
                 // Nothing lies under a column: a part at its default records nothing. The whole Sheet has no outer edge (the twelfth run, case 15).
                 const level = this.#columnFormats.get(column) ?? AxisFormat.empty;
-                const next = change.applyTo(level.over(defaultCellFormat), wholeRows ? PlaceInRange.inside : new PlaceInRange(false, false, column === range.first.column, column === range.last.column));
+                const next = change.applyTo(level.over(defaultCellFormat), wholeRows ? PlaceInRange.inside : new PlaceInRange(false, false, column === range.first.column, column === range.last.column),
+                    this.workbook.normalFont);
                 setAxis(this.#columnFormats, column, level.with(change, next, defaultCellFormat));
             }
         } else {
@@ -2263,7 +2294,7 @@ export class Sheet {
             const locks = change.locked !== undefined && columnLevels.some(f => f.locked !== undefined);
             for (let row = range.first.row; row <= range.last.row; row++) {
                 const level = this.#rowFormats.get(row) ?? AxisFormat.empty;
-                const next = change.applyTo(level.over(defaultCellFormat), new PlaceInRange(row === range.first.row, row === range.last.row, false, false));
+                const next = change.applyTo(level.over(defaultCellFormat), new PlaceInRange(row === range.first.row, row === range.last.row, false, false), this.workbook.normalFont);
                 const recorded = level.with(change, next, defaultCellFormat);
                 setAxis(this.#rowFormats, row, new AxisFormat(
                     formatted ? next.numberFormat : recorded.numberFormat,
@@ -2317,7 +2348,7 @@ export class Sheet {
             if (before.has(address.key)) continue;
             before.set(address.key, { address, state: this.#stateAt(address).recorded });
             const shown = shownBefore?.get(address.key) ?? this.#ownFormat(address);
-            const next = change.applyTo(shown, range === undefined ? PlaceInRange.alone : PlaceInRange.of(range, address));
+            const next = change.applyTo(shown, range === undefined ? PlaceInRange.alone : PlaceInRange.of(range, address), this.workbook.normalFont);
             let cell = this.#cells.get(address.key);
             const existing = cell !== undefined;
             cell ??= new Cell(address);
@@ -4384,11 +4415,11 @@ function combined(parts: readonly CellFormatOutcome[]): CellFormatOutcome {
 }
 
 /** A row's level when a change is set on the whole Sheet (the twelfth Windows run, case 15). */
-function underWholeSheet(level: AxisFormat, change: CellFormatChange): AxisFormat {
+function underWholeSheet(level: AxisFormat, change: CellFormatChange, normal: NormalFont): AxisFormat {
     return new AxisFormat(
         change.numberFormat === undefined ? level.numberFormat : undefined,
         change.alignment !== undefined || level.alignment === undefined ? undefined : change.applyToAlignment(level.alignment),
-        change.setsFont && level.font !== undefined ? change.applyToFont(level.font) : level.font,
+        change.setsFont && level.font !== undefined ? change.applyToFont(level.font, normal) : level.font,
         change.fill === undefined ? level.fill : undefined,
         change.setsBorders && level.borders !== undefined ? defined(change.borders, 'the Borders set').applyTo(level.borders, PlaceInRange.inside) : level.borders,
         change.locked === undefined ? level.locked : undefined,

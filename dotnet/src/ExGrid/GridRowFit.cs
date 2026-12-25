@@ -43,7 +43,13 @@ public sealed class GridRowFit<TRow>
         foreach (var (column, fit) in _columns)
         {
             var atMost = fit.MaxLines ?? int.MaxValue;
-            var counted = (_appearance?.Invoke(row, column).Bold == true ? Bold : _regular).Count(column.Info.TextOf(row), fit.RoomPx, atMost);
+            var appearance = _appearance?.Invoke(row, column) ?? CellAppearance.None;
+            if (appearance.Font is not null)
+            {
+                throw new InvalidOperationException($"A cell of the column \"{column.Name}\", which wraps, names a font of its own: "
+                    + "how tall its row stands is counted in .NET by the grid's font, and would be wrong (ADR-0875).");
+            }
+            var counted = (appearance.Bold ? Bold : _regular).Count(column.Info.TextOf(row), fit.RoomPx, atMost);
             lines = Math.Max(lines, Math.Min(atMost, counted));
         }
         return lines <= Terms.LinesInRow ? null : Terms.RowHeightPx + (lines - Terms.LinesInRow) * Terms.LinePitchPx;

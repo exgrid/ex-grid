@@ -9,6 +9,7 @@ import {
 } from '@ex-grid/core';
 import { Sheet, type SheetChange } from '@ex-grid/sheet-engine';
 import { sheetFindAll, sheetFindStep } from './sheet-find';
+import type { SheetFonts } from './sheet-fonts';
 import { pastWhatScrolls, SheetHeights } from './sheet-heights';
 import { SheetPlaces } from './sheet-places';
 import { SheetRow } from './sheet-row';
@@ -48,12 +49,16 @@ export class SheetSource implements GridSource<SheetRow> {
     // searching Within the Workbook gives (ADR-0332 §5).
     readonly #step: (sheet: Sheet, request: GridFindRequest, places: SheetPlaces) => Promise<GridFindResult>;
 
-    constructor(sheet: Sheet, words: () => SheetWords,
+    // What a Font is painted as, which says how tall a row it asks for (ADR-0875).
+    readonly #fonts: () => SheetFonts;
+
+    constructor(sheet: Sheet, words: () => SheetWords, fonts: () => SheetFonts,
         step: (sheet: Sheet, request: GridFindRequest, places: SheetPlaces) => Promise<GridFindResult> =
         (over, request, places) => Promise.resolve(sheetFindStep(over, request, places))) {
         this.#sheet = sheet;
         this.#places = SheetPlaces.of(sheet);
         this.#words = words;
+        this.#fonts = fonts;
         this.#step = step;
         this.#rulesWriteTexts = rulesWriteTexts(sheet);
         this.#readHeights();
@@ -88,12 +93,12 @@ export class SheetSource implements GridSource<SheetRow> {
         void Promise.resolve().then(() => { this.#publish(); });
     }
 
-    /** What the grid fits a row's wrapped text by (ADR-0872, ADR-0873): every row that holds some is counted again, now
+    /** What the grid fits a row's text by (ADR-0872, ADR-0873, ADR-0875): every row that holds a wrapped text or a font of its own is counted again, now
      * that a column's width, the font or the Sheet's formatting may have moved. */
     setRowFit(fit: GridRowFit<SheetRow> | undefined): void {
         if (fit === this.#fit) return;
         this.#fit = fit;
-        this.#heights.fitAll(this.#sheet, fit);
+        this.#heights.fitAll(this.#sheet, fit, this.#fonts());
         if (!this.#readHeights()) return;
         const { window, windowStart } = this.#state;
         this.#state = this.#stateOf(window, windowStart, this.#version);
@@ -196,7 +201,7 @@ export class SheetSource implements GridSource<SheetRow> {
         this.#places = SheetPlaces.of(sheet);
         this.#rulesWriteTexts = rulesWriteTexts(sheet);
         this.#version++;
-        this.#heights.fitAll(sheet, this.#fit);
+        this.#heights.fitAll(sheet, this.#fit, this.#fonts());
         this.#readHeights();
         const { window, windowStart } = this.#state;
         // A Sheet Size made smaller, or rows hidden, leave no row past the last in the Window (ADR-0460, ADR-0731).
@@ -211,7 +216,7 @@ export class SheetSource implements GridSource<SheetRow> {
      * change that reaches rows it does not name comes with a new `cellAppearance`, for which the grid hands a new fit. */
     changed(changes: readonly SheetChange[]): boolean {
         const { window, windowStart } = this.#state;
-        const fitted = this.#heights.fitRows(this.#sheet, this.#fit, new Set(changes.flatMap(change => change.rows)));
+        const fitted = this.#heights.fitRows(this.#sheet, this.#fit, this.#fonts(), new Set(changes.flatMap(change => change.rows)));
         const moved = (fitted || changes.some(change => change.resizesRows)) && this.#readHeights();
         let rows: SheetRow[] | undefined;
         let pinned = false;

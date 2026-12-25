@@ -1,0 +1,106 @@
+import { test, expect, settled } from './fixtures.mjs';
+import { sheet, openSheet, cell, pressCell, boxOf } from './sheet-helpers.mjs';
+
+// Cells in fonts of their own in a Sheet (ADR-0875), on /sheet, whose cells right of column F are empty. Which widths judge
+// a cell, what grows a row, the Toolbar Items and what a file holds are layer 1's and 2's (grid-cell-fonts.test.ts,
+// sheet-fonts.test.ts, the shared cases), over glyph widths made up for them; here, what only a browser shows: that the
+// widths and heights the core took are those of the font the browser paints, and that the boxes of Format Cells take a
+// name and a size under each Chrome.
+
+test.use({ viewport: { width: 1280, height: 1000 } });
+
+// A row of the page's Density: 28 px, its text 14 px for the 11 points of the Normal Font.
+const ROW = 28;
+const PX = 14 / 11;
+const PITCH = 1.4;
+
+/** The font a cell is painted in, and where its text stands in it: over its edges, and past its padding on each side.
+ * `narrower` is what a number falls short of its charge by, in the fonts the machine has: each character at the widest of
+ * its class, digits or separators, at a regular cell's heaviest weight. A sign of the class that the typeface lacks, as
+ * Liberation Mono lacks the rupee's, is painted from the fallback and counts at that width (ADR-0016, ADR-0630). */
+const painted = (grid, address) => cell(grid, address).evaluate((element) => {
+    const style = getComputedStyle(element);
+    const box = element.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const text = range.getBoundingClientRect();
+    const shown = element.textContent;
+    const signs = document.createElement('span');
+    signs.style.fontWeight = '600';
+    element.append(signs);
+    const widest = (glyphs) => Math.max(...Array.from(glyphs, (glyph) => {
+        signs.textContent = glyph.repeat(64);
+        return signs.getBoundingClientRect().width / 64;
+    }));
+    const [digit, separator] = [widest('0123456789$£¥₹₺₫E'), widest('.,()/:')];
+    const charged = Array.from(shown, (character) => (/\d/.test(character) ? digit : separator)).reduce((sum, px) => sum + px, 0);
+    signs.remove();
+    return {
+        narrower: charged - text.width,
+        size: parseFloat(style.fontSize), family: style.fontFamily, height: box.height, text: shown,
+        above: text.top - box.top, below: box.bottom - text.bottom,
+        spare: box.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - text.width,
+    };
+});
+
+/** Types `text` into `address` and comes back to it. */
+async function write(page, grid, address, text) {
+    await pressCell(grid, address);
+    await page.keyboard.type(text);
+    await page.keyboard.press('Enter');
+    await expect(cell(grid, address)).not.toHaveText('');
+    await pressCell(grid, address);
+}
+
+/** Sets the Focus cell's typeface and size in Format Cells: a string is typed, `{ listed }` picked from the box's list. */
+async function setFont(page, grid, { name, size }) {
+    await page.locator('#sheet-format-cells').click();
+    const frame = grid.locator('.ex-popover-consumer');
+    await expect(frame).toBeVisible();
+    await frame.getByRole('tab', { name: 'Font', exact: true }).click();
+    for (const [box, list, value] of [['Font', 'Fonts', name], ['Size', 'Sizes', size]]) {
+        if (value === undefined) continue;
+        if (typeof value === 'string') await frame.getByRole('textbox', { name: box, exact: true }).fill(value);
+        else await frame.getByRole('listbox', { name: list, exact: true }).selectOption(value.listed);
+        await expect(frame.getByRole('textbox', { name: box, exact: true })).toHaveValue(typeof value === 'string' ? value : value.listed);
+    }
+    await frame.getByRole('button', { name: 'OK', exact: true }).click();
+    await expect(frame).toHaveCount(0);
+    await settled(grid);
+}
+
+test('SH-224: a title of 28 points stands whole in a row that grew to it, the Row Heading as tall, and an undo gives the row its height back (ADR-0875) @behaviour', async ({ page }) => {
+    await openSheet(page);
+    const grid = sheet(page);
+    await write(page, grid, 'G3', 'Quarterly trades');
+    await setFont(page, grid, { size: '28' });
+    const title = await painted(grid, 'G3');
+    expect(title.size).toBeCloseTo(28 * PX, 1);
+    expect(title.height).toBeGreaterThanOrEqual(28 * PX * PITCH + 4);
+    expect(title.height).toBeLessThan(28 * PX * PITCH + 6);
+    expect(Math.min(title.above, title.below), 'past the row').toBeGreaterThanOrEqual(0);
+    const heading = grid.locator('.ex-row-heading').filter({ hasText: /^3$/ }).first();
+    expect((await boxOf(heading)).height).toBeCloseTo(title.height, 1);
+    // Text of the page's own font in the same row stands at its bottom, as Excel's does.
+    expect((await painted(grid, 'A3')).below).toBeLessThan(ROW / 2);
+    await page.keyboard.press('ControlOrMeta+Z');
+    await expect.poll(async () => (await boxOf(cell(grid, 'G3'))).height).toBeCloseTo(ROW, 1);
+});
+
+for (const [chrome, host] of [['builtin', '@behaviour'], ['mud', '@blazor']]) {
+    test(`SH-224/SH-225: a typeface picked from its list and a size typed in Format Cells paint a number in them, its column as wide as that font's own digits need and no wider, under the ${chrome} Chrome (ADR-0875, ADR-0016) ${host}`, async ({ page }) => {
+        await openSheet(page, chrome);
+        const grid = sheet(page);
+        await write(page, grid, 'G3', '12,345,678.25');
+        await setFont(page, grid, { name: { listed: 'Courier New' }, size: '19.5' });
+        const number = await painted(grid, 'G3');
+        expect(number.family).toMatch(/^"?Courier New"?,/);
+        expect(number.size).toBeCloseTo(19.5 * PX, 1);
+        // Whole, where digits charged by the page's own font would have left it `####` or cut.
+        expect(number.text).toBe('12,345,678.25');
+        expect(number.spare, 'the room left beside the digits').toBeGreaterThanOrEqual(-0.5);
+        // Within a character of its charge: a sign the typeface lacks may be read from another face while the page's own load.
+        expect(number.spare, 'past what its characters are charged').toBeLessThan(number.narrower + 19.5 * PX);
+        expect(Math.min(number.above, number.below), 'past the row').toBeGreaterThanOrEqual(-0.5);
+    });
+}

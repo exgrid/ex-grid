@@ -239,7 +239,7 @@ class Mapping {
                 description: 'Colours of the workbook name its theme: each is carried as the RGB value the file\'s theme gives it, and the link to the theme is not, so another theme will not recolour them.',
             });
         }
-        const document = WorkbookDocument.of(this.#culture, elementAt(reader.sheets, shownIndex).name, sheets, this.#names.carried);
+        const document = WorkbookDocument.of(this.#culture, elementAt(reader.sheets, shownIndex).name, sheets, this.#names.carried, this.#styles.normalFont);
         return { document, report: new OpenReport(this.#notCarried, this.#unsupported, this.#unread) };
     }
 
@@ -922,7 +922,7 @@ function describe(kind: NotCarriedKind, sheet: string, detail: string | undefine
         case 'defaultColumnWidth':
             return `'${sheet}' has a default column width of its own, which is not carried; its columns without a width of their own open at the default width.`;
         case 'fontNamesAndSizes':
-            return `Cells of '${sheet}', the first at ${at}, use a typeface or a size other than the workbook's own, which is not carried; they open in the Sheet's font.`;
+            return `Cells of '${sheet}', the first at ${at}, name a typeface or a size a Font cannot have: a size outside 1 to 409 points opens at the nearest of the two, and a name that is blank or longer than 31 characters in the Workbook's Normal Font.`;
         case 'verticalAlignment':
             return `Cells of '${sheet}', the first at ${at}, are justified or distributed over their row's height, which is not carried; they open wrapped, at the bottom.`;
         case 'textLayout':

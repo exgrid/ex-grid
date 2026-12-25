@@ -1,0 +1,34 @@
+@using ExSheet
+@using ExSheet.Components
+@using ExSheet.Engine
+@using ExSheet.MudBlazor
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3">
+    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="() => Step(1)">All of it larger</MudButton>
+    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="() => Step(-1)">All of it smaller</MudButton>
+</MudStack>
+
+@* The Font group's name and size are not in the default row, for its width: a row of its own holds them above it. *@
+<MudExGridPaper Class="docs-stretch-paper" Elevation="0" Outlined="true">
+    <ExSheet @ref="_sheet" Document="_document" DocumentChanged="Changed" ShowToolbar="true" Chrome="MudSheetChrome.Default"
+             ViewportHeight="520" ViewportWidth="ViewportSize.Stretch">
+        <ToolbarContent>
+            <ToolbarRow Label="Font" KeyTip="O">
+                <FontNameItem /><FontSizeItem /><IncreaseFontSizeItem /><DecreaseFontSizeItem />
+            </ToolbarRow>
+            <DefaultToolbarRow />
+        </ToolbarContent>
+    </ExSheet>
+</MudExGridPaper>
+
+@code {
+    private ExSheet? _sheet;
+
+    private SheetDocument _document = RatesReport.Document();
+
+    private void Changed(SheetDocument document) => _document = document;
+
+    // Each cell steps from its own size along Excel's list, so the title stays the largest.
+    private Task Step(int steps) =>
+        _sheet!.DoAsync(SheetEdit.SetCellFormat([CellRange.Parse("A1:E10")], new CellFormatChange { FontSizeBy = steps }));
+}

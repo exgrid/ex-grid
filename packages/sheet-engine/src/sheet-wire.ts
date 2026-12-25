@@ -30,7 +30,7 @@ type JsonObject = JsonElement & { kind: 'object' };
 
 const verticalAlignments: readonly VerticalAlignment[] = ['top', 'center', 'bottom'];
 const directions: readonly FillDirection[] = ['down', 'right', 'up', 'left'];
-const changeParts = new Set(['numberFormat', 'alignment', 'fontColour', 'bold', 'italic', 'underline', 'strikethrough', 'fill', 'borders', 'locked', 'verticalAlignment', 'wrap', 'indent', 'indentBy']);
+const changeParts = new Set(['numberFormat', 'alignment', 'fontColour', 'bold', 'italic', 'underline', 'strikethrough', 'fontName', 'fontSize', 'fontSizeBy', 'fill', 'borders', 'locked', 'verticalAlignment', 'wrap', 'indent', 'indentBy']);
 const edges = new Set(['top', 'bottom', 'left', 'right', 'insideHorizontal', 'insideVertical']);
 
 /**
@@ -288,6 +288,9 @@ function changeOf(element: JsonElement): CellFormatChange {
     const numberFormat = part('numberFormat');
     const alignment = part('alignment');
     const fontColour = part('fontColour');
+    const fontName = part('fontName');
+    const fontSize = part('fontSize');
+    const fontSizeBy = part('fontSizeBy');
     const fill = part('fill');
     const borders = part('borders');
     const vertical = part('verticalAlignment');
@@ -305,6 +308,9 @@ function changeOf(element: JsonElement): CellFormatChange {
         italic: emphasis('italic'),
         underline: emphasis('underline'),
         strikethrough: emphasis('strikethrough'),
+        fontName: fontName === undefined ? undefined : text(fontName, 'fontName'),
+        fontSize: fontSize === undefined ? undefined : number(fontSize, 'fontSize'),
+        fontSizeBy: fontSizeBy === undefined ? undefined : whole(fontSizeBy, 'fontSizeBy'),
         fill: fill === undefined ? undefined : fillOf(fill),
         borders: borders === undefined ? undefined : borderChangeOf(borders),
         locked: emphasis('locked'),
@@ -413,12 +419,16 @@ function numberFormatOf(element: JsonElement, name: string): NumberFormat {
 
 function fontOf(element: JsonElement): CellFont {
     const font = object(element, 'a Font');
+    const name = optional(font, 'name');
+    const size = optional(font, 'size');
     return new CellFont({
         colour: colourOf(member(font, 'colour')),
         bold: flag(member(font, 'bold'), 'bold'),
         italic: flag(member(font, 'italic'), 'italic'),
         underline: flag(member(font, 'underline'), 'underline'),
         strikethrough: flag(member(font, 'strikethrough'), 'strikethrough'),
+        name: name === undefined ? undefined : text(name, 'name'),
+        size: size === undefined ? undefined : number(size, 'size'),
     });
 }
 
@@ -548,8 +558,10 @@ function changeJson(change: SheetChange): unknown {
     };
 }
 
+/** A Font whole, its name and its size each only where it names one (ADR-0875). */
 function fontJson(font: CellFont): unknown {
-    return { colour: font.colour.toString(), bold: font.bold, italic: font.italic, underline: font.underline, strikethrough: font.strikethrough };
+    return { colour: font.colour.toString(), bold: font.bold, italic: font.italic, underline: font.underline, strikethrough: font.strikethrough,
+        ...(font.name === undefined ? {} : { name: font.name }), ...(font.size === undefined ? {} : { size: font.size }) };
 }
 
 function fillText(fill: CellFill): string {

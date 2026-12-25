@@ -3,7 +3,8 @@
 import type { Culture } from './culture';
 import { equalsIgnoreCase } from './dotnet';
 import { JsonWriter, jsonInt32, type JsonElement } from './json-element';
-import { checkNames, checkTables, parseDocument, property, SheetDocument, type SheetDocumentLayout } from './sheet-document';
+import { NormalFont } from './cell-format';
+import { checkNames, checkTables, parseDocument, property, readNormalFont, SheetDocument, writeNormalFont, type SheetDocumentLayout } from './sheet-document';
 import { SheetDocumentError, type SheetDocumentTable } from './sheet-document-parts';
 import type { DefinedName } from './workbook';
 
@@ -39,6 +40,8 @@ export class WorkbookDocument {
 
     /** The Workbook's Defined Names and its Sheets' own (ADR-0832), by name without regard to case. */
     readonly names: readonly DefinedName[];
+    /** The typeface and size of text whose Font names neither (ADR-0875): Calibri 11 where the document records none. */
+    readonly normalFont: NormalFont;
 
     /** @internal */
     constructor(
@@ -46,23 +49,26 @@ export class WorkbookDocument {
         shown: string,
         linkedTables: readonly SheetDocumentTable[],
         sheets: readonly SheetDocument[],
-        names: readonly DefinedName[] = [],
+        names: readonly DefinedName[],
+        normalFont: NormalFont,
     ) {
         this.names = names;
         this.culture = culture;
         this.shown = shown;
         this.linkedTables = linkedTables;
         this.sheets = sheets;
+        this.normalFont = normalFont;
     }
 
     /**
      * A Workbook Document built from its Sheets, as a reader of another format builds one (ADR-0330 §3): `sheets` in the
-     * order their tabs stand, the one named `shown` shown, under `culture`, declaring no Linked Table. Throws a
+     * order their tabs stand, the one named `shown` shown, under `culture`, declaring no Linked Table, its Normal Font
+     * `normalFont` whatever a Sheet Document among them records (ADR-0875). Throws a
      * RangeError when there is no Sheet, two share a name, a Sheet records another culture or declares a Linked Table,
      * or no Sheet is named `shown`, or the one named is hidden (ADR-0735), or `names`, its Defined Names, holds one twice,
      * one of a Sheet it does not hold, or one no Workbook can define (ADR-0832). Nothing is guessed.
      */
-    static of(culture: Culture, shown: string, sheets: Iterable<SheetDocument>, names: Iterable<DefinedName> = []): WorkbookDocument {
+    static of(culture: Culture, shown: string, sheets: Iterable<SheetDocument>, names: Iterable<DefinedName> = [], normalFont: NormalFont = NormalFont.default): WorkbookDocument {
         const list: SheetDocument[] = [];
         for (const sheet of sheets) {
             if (list.some(s => equalsIgnoreCase(s.name, sheet.name))) throw new RangeError(`Two Sheets are named '${sheet.name}'.`);
@@ -82,7 +88,7 @@ export class WorkbookDocument {
         const defined = [...names];
         checkTables(list, defined, [], message => new RangeError(message));
         checkNames(defined, list.map(s => s.name), [], message => new RangeError(message));
-        return new WorkbookDocument(culture.name, shownSheet.name, [], list, defined);
+        return new WorkbookDocument(culture.name, shownSheet.name, [], list, defined, normalFont);
     }
 
     /** The format version the document is written in: `currentVersion`, whatever it was read from. */
@@ -97,6 +103,7 @@ export class WorkbookDocument {
         json.number('workbookVersion', WorkbookDocument.currentVersion);
         json.string('culture', this.culture);
         json.string('shown', this.shown);
+        writeNormalFont(json, this.normalFont);
         SheetDocument.writeTables(json, this.linkedTables);
         SheetDocument.writeNames(json, this.names);
         json.startArray('sheets');
@@ -126,7 +133,7 @@ export class WorkbookDocument {
             // No Workbook version: a Sheet Document, read as one, or refused as one is.
             const sheet = SheetDocument.fromJson(text);
             return new WorkbookDocument(sheet.culture, sheet.name, sheet.linkedTables,
-                [new SheetDocument(sheet.culture, sheet.name, [], sheet.cells, layoutOf(sheet))], sheet.names);
+                [new SheetDocument(sheet.culture, sheet.name, [], sheet.cells, layoutOf(sheet))], sheet.names, sheet.normalFont);
         }
         const number = jsonInt32(version);
         if (number === undefined) throw new SheetDocumentError("The Workbook Document's version is not a number.");
@@ -139,6 +146,7 @@ export class WorkbookDocument {
         let shown: string | undefined;
         let tables: SheetDocumentTable[] = [];
         let names: DefinedName[] = [];
+        let normalFont = NormalFont.default;
         let sheetsElement: (JsonElement & { kind: 'array' }) | undefined;
         for (const [key, value] of root.properties) {
             switch (key) {
@@ -151,6 +159,9 @@ export class WorkbookDocument {
                 case 'shown':
                     if (value.kind !== 'string') throw new SheetDocumentError('The Sheet shown is not a string.');
                     shown = value.value;
+                    break;
+                case 'normalFont':
+                    normalFont = readNormalFont(value);
                     break;
                 case 'linkedTables':
                     tables = SheetDocument.readTables(value, SheetDocument.currentVersion);
@@ -183,7 +194,7 @@ export class WorkbookDocument {
         if (shownSheet.isHidden) throw new SheetDocumentError(`The Sheet shown, '${shownSheet.name}', is hidden; a Workbook shows a Sheet that is not.`);
         checkTables(sheets, names, tables, message => new SheetDocumentError(message));
         checkNames(names, sheets.map(s => s.name), tables, message => new SheetDocumentError(message));
-        return new WorkbookDocument(culture, shownSheet.name, tables, sheets, names);
+        return new WorkbookDocument(culture, shownSheet.name, tables, sheets, names, normalFont);
     }
 }
 

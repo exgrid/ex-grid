@@ -315,6 +315,20 @@
     font-size: 0.85em;
     max-width: 32em;
 }
+/* The Font tab (ADR-0875): Excel's Font, Font style and Size side by side, the first and the last a field over its list. */
+.ex-format-cells-font-name { flex: 1 1 14em; min-width: 0; }
+.ex-format-cells-font-size { flex: 0 0 5.5em; min-width: 0; }
+.ex-format-cells-font-name > input,
+.ex-format-cells-font-name > select,
+.ex-format-cells-font-size > input,
+.ex-format-cells-font-size > select { width: 100%; box-sizing: border-box; }
+.ex-format-cells-font-options {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
+    margin: 6px 0;
+}
 .ex-format-cells-types {
     max-height: 10em;
     overflow-y: auto;
@@ -970,6 +984,10 @@
 .ex-sheet-toolbar-menu > .ex-sheet-toolbar-icon:last-of-type { width: 10px; height: 10px; }
 .ex-sheet-toolbar-menu { min-width: 7em; justify-content: space-between; }
 .ex-sheet-toolbar-text { white-space: nowrap; }
+/* The Font and its size (ADR-0875) keep one width whatever the Focus cell's are, so the items after them stand still. */
+.ex-sheet-toolbar-menu[data-ex-item="fontName"] { width: 10em; }
+.ex-sheet-toolbar-menu[data-ex-item="fontSize"] { width: 3.75em; min-width: 0; }
+.ex-sheet-toolbar-menu[data-ex-item="fontName"] > .ex-sheet-toolbar-text { overflow: hidden; text-overflow: ellipsis; }
 /* A Consumer's own content on the Script Core's face lays out as the C# Chrome's, inside the button itself. */
 .ex-sheet-toolbar-content { display: contents; }
 .ex-sheet-toolbar-swatch {

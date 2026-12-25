@@ -111,6 +111,18 @@ public sealed record SheetFormatCellsLabels(
     /// <summary>What Locked does, said under it: nothing until the Sheet is protected.</summary>
     public string LockedHint { get; init; } = "";
 
+    /// <summary>The Font box (ADR-0875).</summary>
+    public string FontName { get; init; } = "Font";
+
+    /// <summary>The list of typefaces under it.</summary>
+    public string FontNames { get; init; } = "Fonts";
+
+    /// <summary>The Size box (ADR-0875).</summary>
+    public string FontSize { get; init; } = "Size";
+
+    /// <summary>The list of sizes under it.</summary>
+    public string FontSizes { get; init; } = "Sizes";
+
     /// <summary>The vertical alignment (ADR-0873).</summary>
     public string Vertical { get; init; } = "Vertical";
 
@@ -157,7 +169,23 @@ public sealed record SheetFormatCellsFont(
     bool Underline,
     bool Strikethrough,
     bool NormalFont,
-    SheetFormatCellsPalette Palette);
+    SheetFormatCellsPalette Palette)
+{
+    /// <summary>The typefaces listed (ADR-0875), the Workbook's Normal Font first. The Font box is a text field marked
+    /// <c>fontName</c>, drawn with no value, which takes any other name too; a native select so marked, its options these,
+    /// lists them beside it.</summary>
+    public IReadOnlyList<string> Names { get; init; } = [];
+
+    /// <summary>Why the name typed cannot be set; null while it can.</summary>
+    public string? NameRefusal { get; init; }
+
+    /// <summary>The sizes listed, in points (ADR-0875). The Size box is a text field marked <c>fontSize</c>, drawn with no
+    /// value, which takes any other size too; a native select so marked, its options these, lists them beside it.</summary>
+    public IReadOnlyList<string> Sizes { get; init; } = [];
+
+    /// <summary>Why the size typed cannot be set; null while it can.</summary>
+    public string? SizeRefusal { get; init; }
+}
 
 /// <summary>The Border tab (ADR-0071).</summary>
 /// <param name="LineStyles">The line styles in Excel's two columns, each from the top.</param>

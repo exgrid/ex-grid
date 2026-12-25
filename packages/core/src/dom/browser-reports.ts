@@ -8,7 +8,7 @@
 import type { CopyFlavours } from '../clipboard/clipboard-data';
 import type { VisualRect } from './menu-popover';
 import { isA } from './any-window';
-import { familyNames, fontKeyText, measuredGlyphs, measuredWeights, runLength, type FontKey, type FontReading, type WeightReading } from '../columns/measured-font';
+import { familyNames, fontReadName, measuredGlyphs, runLength, weightsOf, type CellWeight, type FontKey, type FontReading, type HeardFont, type WeightReading } from '../columns/measured-font';
 import type { GridClock } from '../source/grid-clock';
 import { systemClock } from '../source/grid-clock';
 import { itemAt } from '../must';
@@ -94,14 +94,16 @@ export interface BrowserReports {
      * clipboard changed, and the grid then outlines no copy. */
     observeClipboard(element: HTMLElement, tell: (change: object) => void): (() => void) | undefined;
     /** Reads `key`'s glyphs as `element`'s document lays them out (ADR-0630 section 2): the one measurement the grid
-     * makes, once per Font Key and document, never on the path to a paint and never of a cell. */
-    readFont(element: HTMLElement, key: FontKey): FontReading;
+     * makes, once per Font Key and document, never on the path to a paint and never of a cell. At every weight a grid paints,
+     * or at those of `weight` alone, for a font only cells of that weight name (ADR-0875). */
+    readFont(element: HTMLElement, key: FontKey, weight?: CellWeight): FontReading;
     /** Whether every face of `key` that `element`'s document declares has loaded, at each weight the grid paints:
-     * `false` while one is still to load, so a reading taken now is the fallback's (ADR-0630 section 4). */
-    fontSettled(element: HTMLElement, key: FontKey): boolean;
+     * `false` while one is still to load, so a reading taken now is the fallback's (ADR-0630 section 4); at those of `weight`
+     * alone where it is given. */
+    fontSettled(element: HTMLElement, key: FontKey, weight?: CellWeight): boolean;
     /** Hears `element`'s document's fonts load or fail to (ADR-0630 section 4), of whatever family; in Safari, which
-     * says neither, that `key`'s text is laid out at another width than before (its note of 2026-12-25). */
-    observeFontLoading(element: HTMLElement, key: FontKey, tell: (report: FontLoadReport) => void): () => void;
+     * says neither, that the text of one of `fonts` is laid out at another width than before (its note of 2026-12-25). */
+    observeFontLoading(element: HTMLElement, fonts: readonly HeardFont[], tell: (report: FontLoadReport) => void): () => void;
 }
 
 /**
@@ -141,14 +143,14 @@ const fontProbes = new WeakMap<Document, Map<string, FontProbe>>();
  * Tells that a face of `key` loaded where the browser never says so: Safari has `onloadingdone` and never fires it
  * (webkit.org/b/304091), and a grid left on the fallback's widths would cut a figure rather than show `####`. A hidden
  * line in the font is laid out as the font's own reading laid it out, and a ResizeObserver tells its width: another one
- * than the reading's is what a face arriving does to it. One line per Font Key and document, as the font is
- * measured, so every grid that hears it is told one cause; it goes with the last of them.
+ * than the reading's is what a face arriving does to it. One line per reading of a font and document, as the font is
+ * measured, at the weights it is read at, so every grid that hears it is told one cause; it goes with the last of them.
  */
-function probeFont(doc: Document, key: FontKey, tell: (report: FontLoadReport) => void): () => void {
+function probeFont(doc: Document, font: HeardFont, tell: (report: FontLoadReport) => void): () => void {
     const probes = fontProbes.get(doc) ?? new Map<string, FontProbe>();
     fontProbes.set(doc, probes);
-    const name = fontKeyText(key);
-    const probe = probes.get(name) ?? fontProbe(doc, key);
+    const name = fontReadName(font.key, font.weight);
+    const probe = probes.get(name) ?? fontProbe(doc, font);
     probes.set(name, probe);
     const { heard, remove } = probe;
     // One hearing, whoever asks: the same function asked twice is two hearings.
@@ -161,20 +163,20 @@ function probeFont(doc: Document, key: FontKey, tell: (report: FontLoadReport) =
     };
 }
 
-// What each Font Key's line was laid out at when the font was last read in a document: what a probe's first report is held to.
+// What each font's line was laid out at when it was last read in a document: what a probe's first report is held to.
 const linesRead = new WeakMap<Document, Map<string, number>>();
 
 /** The least a face moves the line by: under it are the browser's own roundings of the reading and of the report. */
 const lineMovedPx = 1 / 16;
 
-function fontProbe(doc: Document, key: FontKey): FontProbe {
-    const name = fontKeyText(key);
+function fontProbe(doc: Document, { key, weight }: HeardFont): FontProbe {
+    const name = fontReadName(key, weight);
     const line = doc.createElement('div');
     line.setAttribute('aria-hidden', 'true');
     line.setAttribute('data-ex-font-probe', '');
     line.style.cssText = `${hiddenFromThePage} display: flex; width: max-content;`;
-    line.append(...weightsRead.map(weight => {
-        const column = fontColumn(doc, key, weight);
+    line.append(...weightsOf(weight).map(each => {
+        const column = fontColumn(doc, key, each);
         column.append(fontBox(doc, lineOfGlyphs));
         return column;
     }));
@@ -202,7 +204,6 @@ function fontProbe(doc: Document, key: FontKey): FontProbe {
 // The text a font is read by is laid out hidden, out of view and out of every grid's layout, and nothing the page sets
 // reaches it: `all: initial`, then the cell's font properties.
 const hiddenFromThePage = 'all: initial; position: fixed; left: 0; top: 0; visibility: hidden; pointer-events: none; contain: layout style;';
-const weightsRead = [...measuredWeights.regular, measuredWeights.bold];
 const lineOfGlyphs = measuredGlyphs.join('');
 
 /** A column of boxes in `key`'s font at `weight`, each laid out at its own width. */
@@ -353,7 +354,7 @@ export const browserReports: BrowserReports = Object.freeze({
         clipboard.addEventListener('clipboardchange', heard);
         return () => { clipboard.removeEventListener('clipboardchange', heard); };
     },
-    readFont(element: HTMLElement, key: FontKey): FontReading {
+    readFont(element: HTMLElement, key: FontKey, weight?: CellWeight): FontReading {
         const doc = element.ownerDocument;
         // One hidden container, a block per weight, each glyph on a line of its own in an inline box: the glyph alone, then
         // ten of it, so nothing is shaped across glyphs (ADR-0630); and last all of them on one line, which is what a
@@ -364,47 +365,47 @@ export const browserReports: BrowserReports = Object.freeze({
         host.setAttribute('data-ex-font-reading', '');
         host.style.cssText = hiddenFromThePage;
         const texts = [...measuredGlyphs.flatMap(glyph => [glyph, glyph.repeat(runLength)]), lineOfGlyphs];
-        const columns = weightsRead.map(weight => {
-            const column = fontColumn(doc, key, weight);
+        const columns = weightsOf(weight).map(each => {
+            const column = fontColumn(doc, key, each);
             const boxes = texts.map(text => fontBox(doc, text));
             column.append(...boxes.flatMap(box => [box, '\n']));
             host.append(column);
-            return { weight, boxes };
+            return { weight: each, boxes };
         });
         doc.documentElement.append(host);
         try {
             // One layout, read in one pass.
             let line = 0;
             const reading: FontReading = Object.freeze({
-                weights: columns.map(({ weight, boxes }): WeightReading => {
+                weights: columns.map(({ weight: read, boxes }): WeightReading => {
                     const widths = boxes.map(box => box.getBoundingClientRect().width);
                     line += itemAt(widths, widths.length - 1);
                     const glyphs = widths.slice(0, -1);
                     return Object.freeze({
-                        weight,
+                        weight: read,
                         alone: Object.freeze(glyphs.filter((_, i) => i % 2 === 0)),
                         run: Object.freeze(glyphs.filter((_, i) => i % 2 === 1)),
                     });
                 }),
             });
             const lines = linesRead.get(doc) ?? new Map<string, number>();
-            linesRead.set(doc, lines.set(fontKeyText(key), line));
+            linesRead.set(doc, lines.set(fontReadName(key, weight), line));
             return reading;
         } finally {
             host.remove();
         }
     },
-    fontSettled(element: HTMLElement, key: FontKey): boolean {
+    fontSettled(element: HTMLElement, key: FontKey, weight?: CellWeight): boolean {
         const doc = element.ownerDocument;
         if (!('fonts' in doc)) throw new Error('This document has no FontFaceSet (document.fonts), so a grid given a font could not tell whether its faces loaded (ADR-0630).');
         const fonts = doc.fonts;
-        return [...measuredWeights.regular, measuredWeights.bold].every(weight => fonts.check(`${String(weight)} ${String(key.sizePx)}px ${key.family}`));
+        return weightsOf(weight).every(each => fonts.check(`${String(each)} ${String(key.sizePx)}px ${key.family}`));
     },
-    observeFontLoading(element: HTMLElement, key: FontKey, tell: (report: FontLoadReport) => void): () => void {
+    observeFontLoading(element: HTMLElement, fonts: readonly HeardFont[], tell: (report: FontLoadReport) => void): () => void {
         const doc = element.ownerDocument;
         // Every browser the grid supports has one; a document without it could never tell the grid a face loaded.
         if (!('fonts' in doc)) throw new Error('This document has no FontFaceSet (document.fonts), so a grid given a font could not hear its faces load (ADR-0630).');
-        const fonts = doc.fonts;
+        const faces = doc.fonts;
         // An event that names no faces is not one this hears: where the browser has no such event, the probe answers.
         const heard = (outcome: 'loaded' | 'failed') => (event: FontFaceSetLoadEvent | Event): void => {
             if (!('fontfaces' in event)) return;
@@ -416,14 +417,14 @@ export const browserReports: BrowserReports = Object.freeze({
         };
         const loaded = heard('loaded');
         const failed = heard('failed');
-        fonts.addEventListener('loadingdone', loaded);
-        fonts.addEventListener('loadingerror', failed);
+        faces.addEventListener('loadingdone', loaded);
+        faces.addEventListener('loadingerror', failed);
         const stopProbing = typeof Reflect.get(windowOf(element, 'no font loads there'), 'FontFaceSetLoadEvent') === 'function'
-            ? undefined : probeFont(doc, key, tell);
+            ? [] : fonts.map(font => probeFont(doc, font, tell));
         return () => {
-            fonts.removeEventListener('loadingdone', loaded);
-            fonts.removeEventListener('loadingerror', failed);
-            stopProbing?.();
+            faces.removeEventListener('loadingdone', loaded);
+            faces.removeEventListener('loadingerror', failed);
+            for (const stop of stopProbing) stop();
         };
     },
     nextFrame(element: HTMLElement, callback: () => void): () => void {

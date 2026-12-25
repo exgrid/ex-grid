@@ -199,13 +199,7 @@ export class CellFill {
 
 // @public
 export class CellFont {
-    constructor(parts?: {
-        colour?: CellColour;
-        bold?: boolean;
-        italic?: boolean;
-        underline?: boolean;
-        strikethrough?: boolean;
-    });
+    constructor(parts?: CellFontParts);
     readonly bold: boolean;
     readonly colour: CellColour;
     static readonly default: CellFont;
@@ -213,15 +207,24 @@ export class CellFont {
     readonly italic: boolean;
     // @internal
     get key(): string;
+    readonly name: string | undefined;
+    readonly size: number | undefined;
     readonly strikethrough: boolean;
+    // @internal
+    under(normal: NormalFont): CellFont;
     readonly underline: boolean;
-    with(parts: {
-        colour?: CellColour;
-        bold?: boolean;
-        italic?: boolean;
-        underline?: boolean;
-        strikethrough?: boolean;
-    }): CellFont;
+    with(parts: CellFontParts): CellFont;
+}
+
+// @public
+export interface CellFontParts {
+    readonly bold?: boolean | undefined;
+    readonly colour?: CellColour | undefined;
+    readonly italic?: boolean | undefined;
+    readonly name?: string | undefined;
+    readonly size?: number | undefined;
+    readonly strikethrough?: boolean | undefined;
+    readonly underline?: boolean | undefined;
 }
 
 // @public
@@ -244,17 +247,20 @@ export class CellFormatChange implements CellFormatChangeParts {
     constructor(parts: CellFormatChangeParts);
     readonly alignment: HorizontalAlignment | undefined;
     // @internal
-    applyTo(shown: CellFormat, place: PlaceInRange): CellFormat;
+    applyTo(shown: CellFormat, place: PlaceInRange, normal: NormalFont): CellFormat;
     // @internal
     applyToAlignment(alignment: HorizontalAlignment): HorizontalAlignment;
     // @internal
-    applyToFont(font: CellFont): CellFont;
+    applyToFont(font: CellFont, normal: NormalFont): CellFont;
     // @internal
     applyToPlacement(placement: TextPlacement): TextPlacement;
     readonly bold: boolean | undefined;
     readonly borders: BorderChange | undefined;
     readonly fill: CellFill | undefined;
     readonly fontColour: CellColour | undefined;
+    readonly fontName: string | undefined;
+    readonly fontSize: number | undefined;
+    readonly fontSizeBy: number | undefined;
     readonly indent: number | undefined;
     readonly indentBy: number | undefined;
     get isEmpty(): boolean;
@@ -290,6 +296,9 @@ export interface CellFormatChangeParts {
     readonly borders?: BorderChange | undefined;
     readonly fill?: CellFill | undefined;
     readonly fontColour?: CellColour | undefined;
+    readonly fontName?: string | undefined;
+    readonly fontSize?: number | undefined;
+    readonly fontSizeBy?: number | undefined;
     readonly indent?: number | undefined;
     readonly indentBy?: number | undefined;
     readonly italic?: boolean | undefined;
@@ -908,6 +917,12 @@ export type IconStep = {
 };
 
 // @public
+export function isFontName(name: string): boolean;
+
+// @public
+export function isFontSize(size: number): boolean;
+
+// @public
 export class LinkedTable {
     constructor(name: string, columns: readonly string[], isWaiting: boolean, rows: number, keyColumns?: readonly string[]);
     readonly columns: readonly string[];
@@ -926,6 +941,9 @@ export class LinkedTableColumn {
     get key(): string;
     readonly table: string;
 }
+
+// @public
+export function listedFontSizes(): readonly number[];
 
 // @public
 export function lookupFinds(key: Value, candidate: Value | undefined): boolean;
@@ -954,6 +972,15 @@ export function namesInUnread(text: string): {
     readonly tables: readonly string[];
     readonly readsOtherWorkbook: boolean;
 };
+
+// @public
+export class NormalFont {
+    constructor(name: string, size: number);
+    static readonly default: NormalFont;
+    equals(other: NormalFont): boolean;
+    readonly name: string;
+    readonly size: number;
+}
 
 // @public
 export class NumberFormat {
@@ -1302,6 +1329,7 @@ export class Sheet {
     // @internal
     isThisSheet(qualifier: string | undefined): boolean;
     static isValidName(name: string): boolean;
+    largestFontSizes(rows?: ReadonlySet<number>): ReadonlyMap<number, number>;
     // @internal
     get linkedTables(): LinkedTable[];
     // @internal
@@ -1317,6 +1345,8 @@ export class Sheet {
     // @internal
     get moment(): SheetMoment | undefined;
     get name(): string;
+    // @internal
+    namedFonts(): ReadonlySet<string>;
     // @internal
     static names(qualifier: string | undefined, name: string): boolean;
     // @internal
@@ -1599,7 +1629,7 @@ export class SheetDocument {
     readonly columnWidths: readonly SheetDocumentColumnWidth[];
     readonly conditionalFormats: readonly ConditionalFormat[];
     readonly culture: string;
-    static readonly currentVersion = 20;
+    static readonly currentVersion = 21;
     readonly dataValidations: readonly DataValidation[];
     readonly filteredRows: HiddenPositions;
     static fromJson(text: string): SheetDocument;
@@ -1612,6 +1642,7 @@ export class SheetDocument {
     readonly linkedTables: readonly SheetDocumentTable[];
     readonly name: string;
     readonly names: readonly DefinedName[];
+    readonly normalFont: NormalFont;
     static of(culture: Culture, name: string, cells: Iterable<SheetDocumentCell>, layout?: SheetDocumentLayout): SheetDocument;
     static readonly oldestReadableVersion = 1;
     // @internal
@@ -1707,6 +1738,7 @@ export interface SheetDocumentLayout {
     readonly isHidden?: boolean;
     readonly isProtected?: boolean;
     readonly names?: readonly DefinedName[];
+    readonly normalFont?: NormalFont;
     readonly rowHeights?: SheetRowHeights;
     readonly rowOutline?: OutlineLevels;
     readonly rows?: readonly SheetDocumentAxisFormat[];
@@ -2163,6 +2195,7 @@ export class Workbook {
         readonly done: T;
         readonly followed: TablesFollowed | undefined;
     };
+    get fontNames(): readonly string[];
     // @internal
     forgetChanges(): void;
     // @internal
@@ -2212,6 +2245,7 @@ export class Workbook {
     nextSheetName(): string;
     // @internal
     nextSheetNumber(): number;
+    get normalFont(): NormalFont;
     nowSource: (() => SheetMoment | undefined) | undefined;
     static open(document: WorkbookDocument | SheetDocument, size?: SheetSize): Workbook;
     // @internal
@@ -2315,13 +2349,14 @@ export class WorkbookChange {
 // @public
 export class WorkbookDocument {
     // @internal
-    constructor(culture: string, shown: string, linkedTables: readonly SheetDocumentTable[], sheets: readonly SheetDocument[], names?: readonly DefinedName[]);
+    constructor(culture: string, shown: string, linkedTables: readonly SheetDocumentTable[], sheets: readonly SheetDocument[], names: readonly DefinedName[], normalFont: NormalFont);
     readonly culture: string;
     static readonly currentVersion = 1;
     static fromJson(text: string): WorkbookDocument;
     readonly linkedTables: readonly SheetDocumentTable[];
     readonly names: readonly DefinedName[];
-    static of(culture: Culture, shown: string, sheets: Iterable<SheetDocument>, names?: Iterable<DefinedName>): WorkbookDocument;
+    readonly normalFont: NormalFont;
+    static of(culture: Culture, shown: string, sheets: Iterable<SheetDocument>, names?: Iterable<DefinedName>, normalFont?: NormalFont): WorkbookDocument;
     static readonly oldestReadableVersion = 1;
     readonly sheets: readonly SheetDocument[];
     readonly shown: string;
@@ -2357,6 +2392,6 @@ export function writeRepeatedKey(error: RepeatedKeyError): string;
 
 // Warnings were encountered during analysis:
 //
-// temp/types/workbook.d.ts:166:9 - (ae-forgotten-export) The symbol "TablesFollowed" needs to be exported by the entry point index.d.ts
+// temp/types/workbook.d.ts:174:9 - (ae-forgotten-export) The symbol "TablesFollowed" needs to be exported by the entry point index.d.ts
 
 ```

@@ -95,7 +95,7 @@ export type { FontKey, GridFont } from './columns/measured-font';
 export { GridPresentationDefaults, type GridPresentationDefaultsOptions } from './grid-presentation-defaults';
 export { densityText } from './density-text';
 export type { DensityText } from './density-text';
-export { gridCellMetrics, gridHeaderRequiredPx, gridTextGeometry, onGridFontLoaded } from './text-geometry';
+export { gridCellMetrics, gridCellTextMeasure, gridHeaderRequiredPx, gridPaintedFont, gridTextGeometry, onGridFontLoaded } from './text-geometry';
 export type { GridTextGeometry, GridTextOptions } from './text-geometry';
 export type { BeyondRow, DistinctValues, GridSourceState, GroupSpan, GroupSpans } from './source/grid-source';
 export { findMatches, findStep, type GridFindRequest, type GridFindResult } from './finding/find';

@@ -10,12 +10,16 @@
 
 import type { CellAppearance, CellBorder, EdgeBorderOf } from '../cells/cell-appearance';
 import { checkBar, checkIcon, checkMark, drawingKey, type CellBar, type CellIcon, type CellMark } from '../cells/cell-drawing';
+import { checkedGridFont } from '../columns/measured-font';
 import { itemAt } from '../must';
 import type { ColumnRange } from '../columns/column-geometry';
 import { AppearanceStyles, lineShare, noShare, reachesPast, type Share } from './appearance-styles';
 
 const none: CellAppearance = Object.freeze({});
 const noLine: CellBorder = Object.freeze({ style: 'none' });
+
+/** The parts of a cell's Font its text is judged by: its own font, and whether it is bold. */
+export type JudgedFont = Pick<CellAppearance, 'font' | 'bold'>;
 
 /** What a cell has drawn beside its text (ADR-0771, ADR-0775), and the text that is the same for two cells drawn alike. */
 export interface CellDrawing {
@@ -25,7 +29,7 @@ export interface CellDrawing {
     readonly key: string;
 }
 
-/** What one row paints of its cells' appearance: the appearance class of each painted cell, which are bold, and what each has
+/** What one row paints of its cells' appearance: the appearance class of each painted cell, the font of each, and what each has
  * drawn beside its text. */
 export class RowAppearance {
     readonly #pinned: number;
@@ -33,18 +37,18 @@ export class RowAppearance {
     readonly #firstTrailing: number;
     readonly #trailingSlot: number;
     readonly #classes: readonly (string | undefined)[];
-    readonly #bold: readonly boolean[];
+    readonly #fonts: readonly JudgedFont[];
     readonly #drawings: readonly (CellDrawing | undefined)[];
 
     constructor(pinned: number, scrollStart: number, trailing: { readonly first: number; readonly slot: number },
-        classes: readonly (string | undefined)[], bold: readonly boolean[],
+        classes: readonly (string | undefined)[], fonts: readonly JudgedFont[],
         drawings: readonly (CellDrawing | undefined)[]) {
         this.#pinned = pinned;
         this.#scrollStart = scrollStart;
         this.#firstTrailing = trailing.first;
         this.#trailingSlot = trailing.slot;
         this.#classes = classes;
-        this.#bold = bold;
+        this.#fonts = fonts;
         this.#drawings = drawings;
     }
 
@@ -54,10 +58,10 @@ export class RowAppearance {
         return slot < 0 ? undefined : this.#classes[slot];
     }
 
-    /** Whether the cell is bold, so judged by the bold widths (ADR-0016). */
-    isBold(column: number): boolean {
+    /** What the cell's text is judged by (ADR-0016, ADR-0875): undefined for the grid's own font. */
+    fontOf(column: number): JudgedFont | undefined {
         const slot = this.#slot(column);
-        return slot >= 0 && this.#bold[slot] === true;
+        return slot < 0 ? undefined : this.#fonts[slot];
     }
 
     /** The cell's bar, icon (ADR-0771) and mark (ADR-0775), or undefined for none of them. */
@@ -73,7 +77,7 @@ export class RowAppearance {
             || this.#trailingSlot !== other.#trailingSlot || this.#classes.length !== other.#classes.length) {
             return false;
         }
-        return this.#classes.every((name, i) => name === other.#classes[i] && this.#bold[i] === other.#bold[i] && this.#drawings[i]?.key === other.#drawings[i]?.key);
+        return this.#classes.every((name, i) => name === other.#classes[i] && sameFont(this.#fonts[i], other.#fonts[i]) && this.#drawings[i]?.key === other.#drawings[i]?.key);
     }
 
     // The painted cells in order: the Pinned Columns, then the scrollable ones on screen, then the trailing Pinned
@@ -188,7 +192,7 @@ export class RowAppearances<Row> {
         const trailingSlot = this.#pinned + (this.#scrollable === undefined ? 0 : this.#scrollable.count);
         const painted = trailingSlot + this.#columnCount - this.#firstTrailing;
         const classes: (string | undefined)[] = [];
-        const bold: boolean[] = [];
+        const fonts: JudgedFont[] = [];
         const drawings: (CellDrawing | undefined)[] = [];
         let any = false;
         for (let slot = 0; slot < painted; slot++) {
@@ -196,7 +200,7 @@ export class RowAppearances<Row> {
                 : slot < this.#pinned ? slot : scrollStart + slot - this.#pinned;
             if (c >= this.#columnCount) {
                 classes.push(undefined);
-                bold.push(false);
+                fonts.push(none);
                 drawings.push(undefined);
                 continue;
             }
@@ -221,13 +225,13 @@ export class RowAppearances<Row> {
             const rightCover = right.fill !== ownEdge ? right.fill : undefined;
             const name = this.styles.classFor(cell, top, share(rightLine), share(bottomLine), leftShare, rightCover, bottomCover);
             classes.push(name);
-            bold.push(cell.bold === true);
+            fonts.push(cell);
             const { bar, icon, mark } = cell;
             const key = drawingKey(bar, icon, mark);
             drawings.push(key === undefined ? undefined : Object.freeze({ bar, icon, mark, key }));
-            any ||= name !== undefined || cell.bold === true || key !== undefined;
+            any ||= name !== undefined || cell.bold === true || key !== undefined || cell.font !== undefined;
         }
-        return any ? new RowAppearance(this.#pinned, scrollStart, { first: this.#firstTrailing, slot: trailingSlot }, classes, bold, drawings) : undefined;
+        return any ? new RowAppearance(this.#pinned, scrollStart, { first: this.#firstTrailing, slot: trailingSlot }, classes, fonts, drawings) : undefined;
     }
 
     /** The line drawn on an edge: the one recorded, where one cell records it; the Consumer's answer where both
@@ -276,6 +280,9 @@ const colourOf = (line: CellBorder): number => line.colour ?? 0;
 
 const sameLine = (a: CellBorder, b: CellBorder): boolean => a.style === b.style && colourOf(a) === colourOf(b);
 
+const sameFont = (a: JudgedFont | undefined, b: JudgedFont | undefined): boolean =>
+    (a?.bold === true) === (b?.bold === true) && a?.font?.sizePx === b?.font?.sizePx && a?.font?.family === b?.font?.family;
+
 function sameKey(a: readonly unknown[], b: readonly unknown[]): boolean {
     return a.length === b.length && a.every((item, i) => item === b[i]);
 }
@@ -296,6 +303,7 @@ export function checkedAppearance(appearance: CellAppearance): CellAppearance {
     if (appearance.lowerRightFill !== undefined && appearance.fill === undefined) {
         throw new RangeError('A Split Fill names both halves: lowerRightFill is given only with fill (ADR-0490).');
     }
+    if (appearance.font !== undefined) checkedGridFont(appearance.font);
     for (const side of [appearance.top, appearance.right, appearance.bottom, appearance.left]) {
         if (side !== undefined) checkedBorder(side);
     }

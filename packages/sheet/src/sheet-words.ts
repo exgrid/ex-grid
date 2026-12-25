@@ -30,7 +30,9 @@ export type PointingRefusalWordCase = PointingRefusalReason | 'severalCellsTaken
 export type FormatCellsRefusal =
     | { readonly kind: 'noNumberFormatCode' }
     | { readonly kind: 'numberFormatNotRead'; readonly code: string; readonly reason: string }
-    | { readonly kind: 'notAColour'; readonly target: ColourTarget; readonly text: string };
+    | { readonly kind: 'notAColour'; readonly target: ColourTarget; readonly text: string }
+    | { readonly kind: 'notAFontName'; readonly text: string }
+    | { readonly kind: 'notAFontSize'; readonly text: string };
 
 /**
  * A label of Format Cells' own under the built-in Chrome (ADR-0071): its legends, fields and buttons, worded by
@@ -38,7 +40,7 @@ export type FormatCellsRefusal =
  */
 export type FormatCellsLabel =
     | 'tabs' | 'category' | 'generalHint' | 'textHint' | 'decimalPlaces' | 'thousandsSeparator' | 'negativeNumbers'
-    | 'type' | 'codes' | 'horizontal' | 'vertical' | 'indent' | 'wrap' | 'fontStyle' | 'underline' | 'underlineNone' | 'underlineSingle'
+    | 'type' | 'codes' | 'horizontal' | 'vertical' | 'indent' | 'wrap' | 'fontName' | 'fontNames' | 'fontSize' | 'fontSizes' | 'fontStyle' | 'underline' | 'underlineNone' | 'underlineSingle'
     | 'strikethrough' | 'normalFont' | 'colour' | 'lineStyle' | 'presets' | 'border' | 'preview' | 'backgroundColour'
     | 'automatic' | 'noColour' | 'moreColours' | 'locked' | 'lockedHint' | 'ok' | 'cancel';
 
@@ -53,9 +55,9 @@ export type SheetContextCommand = 'insertRows' | 'deleteRows' | 'insertColumns' 
     | 'unhideColumns' | 'sortAscending' | 'sortDescending' | 'customSort' | 'newComment' | 'newNote' | 'replyToComment' | 'deleteComment'
     | 'editNote' | 'deleteNote' | 'formatCells';
 
-/** A command of the Sheet Toolbar's default row (ADR-0100), in Excel's Home tab order. */
+/** One of ExSheet's own Toolbar Items (ADR-0100), in Excel's Home tab order: the default row's, and those a row of the Consumer's may hold. */
 export type SheetToolbarCommand =
-    | 'bold' | 'italic' | 'underline' | 'strikethrough' | 'fontColour' | 'fill' | 'borders' | 'alignTop' | 'alignMiddle' | 'alignBottom'
+    | 'fontName' | 'fontSize' | 'increaseFontSize' | 'decreaseFontSize' | 'bold' | 'italic' | 'underline' | 'strikethrough' | 'fontColour' | 'fill' | 'borders' | 'alignTop' | 'alignMiddle' | 'alignBottom'
     | 'alignLeft' | 'alignCenter' | 'alignRight' | 'decreaseIndent' | 'increaseIndent' | 'wrapText' | 'numberFormat' | 'percent' | 'comma' | 'formatCells' | 'freezePanes' | 'sort' | 'filter' | 'conditionalFormat'
     | 'dataValidation' | 'comments';
 
@@ -212,7 +214,7 @@ export type SheetWordId =
     | `formatCells.category.${NumberFormatCategory}`
     | `formatCells.disabled.${DisabledNumberFormatCategory}`
     | 'formatCells.noNumberFormatCode' | 'formatCells.numberFormatNotRead'
-    | 'formatCells.notAColour'
+    | 'formatCells.notAColour' | 'formatCells.notAFontName' | 'formatCells.notAFontSize' | 'normalFontName'
     | `formatCells.alignment.${HorizontalAlignment}`
     | `formatCells.vertical.${VerticalAlignment}`
     | `formatCells.fontStyle.${FontStyle}`
@@ -1069,6 +1071,11 @@ export class SheetWords {
         return this.word(`formatCells.vertical.${alignment}`);
     }
 
+    /** The Normal Font (ADR-0875), as the Font tab and the Sheet Toolbar list it with its typeface's name: `Normal (Calibri)`. A Sheet draws it in its own font. */
+    normalFontName(name: string): string {
+        return this.#say('normalFontName', name);
+    }
+
     /** A font style's name, as the Font tab lists it. */
     fontStyleName(style: FontStyle): string {
         return this.word(`formatCells.fontStyle.${style}`);
@@ -1118,6 +1125,10 @@ export class SheetWords {
                 return this.#say('formatCells.numberFormatNotRead', refusal.code, refusal.reason);
             case 'notAColour':
                 return this.#say('formatCells.notAColour', refusal.text.trim());
+            case 'notAFontName':
+                return this.#say('formatCells.notAFontName', refusal.text.trim());
+            case 'notAFontSize':
+                return this.#say('formatCells.notAFontSize', refusal.text.trim());
             default:
                 return unreachable(refusal);
         }

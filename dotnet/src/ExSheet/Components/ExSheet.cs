@@ -117,6 +117,14 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
     [Parameter] public EventCallback<SheetFunctionFailure> OnFunctionFailed { get; set; }
 
     /// <summary>
+    /// The typefaces Format Cells' Font tab and the Toolbar's <see cref="FontNameItem"/> list after the Workbook's Normal Font
+    /// (ADR-0875), in place of ExSheet's own list: the names the Workbook already uses and a few that come with Windows. A
+    /// browser does not say which typefaces a computer has, so an application that brings its own names them here. Any other
+    /// name can still be typed into Format Cells, and what a document names is kept. None unless set.
+    /// </summary>
+    [Parameter] public IReadOnlyList<string>? FontNames { get; set; }
+
+    /// <summary>
     /// How many rows and columns every Sheet holds (ADR-0460); null is Excel's 1,048,576 by 16,384. Every move stops at
     /// its edge, and a paste, a fill or an insertion that would put an Entry past it is refused by name, never cut; a
     /// spilled array that would pass it is <c>#SPILL!</c>. A document with an Entry past it is refused when it is
@@ -791,6 +799,13 @@ public sealed partial class ExSheet : ComponentBase, IAsyncDisposable
             ScriptMetricsJson.WritePresentationDefaults(json, "presentationDefaults", presentation);
         if (Font is { } font)
             ScriptMetricsJson.WriteFont(json, "font", font);
+        if (FontNames is { } fontNames)
+        {
+            json.WriteStartArray("fontNames");
+            foreach (var name in fontNames)
+                json.WriteStringValue(name);
+            json.WriteEndArray();
+        }
         WriteSize(json, "viewportWidth", ViewportWidth);
         WriteSize(json, "viewportHeight", ViewportHeight);
         if (Today is { } today)

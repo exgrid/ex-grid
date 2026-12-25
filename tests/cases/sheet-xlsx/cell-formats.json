@@ -3209,7 +3209,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4, ADR-0071: a typeface or a size other than the workbook's is not carried, and is listed: Arial 11",
+      "name": "ADR-0875 §6: a typeface and a size that are not the workbook's own cross, and nothing of them is listed: Arial 11",
       "steps": [
         {
           "open": {
@@ -3319,7 +3319,8 @@
                       "at": "B7",
                       "number": 1,
                       "font": {
-                        "bold": true
+                        "bold": true,
+                        "name": "Arial"
                       }
                     }
                   ]
@@ -3327,15 +3328,8 @@
               ]
             },
             "report": {
-              "isEmpty": false,
-              "notCarried": [
-                {
-                  "kind": "fontNamesAndSizes",
-                  "sheet": "Trades",
-                  "detail": "B7",
-                  "description": "Cells of 'Trades', the first at B7, use a typeface or a size other than the workbook's own, which is not carried; they open in the Sheet's font."
-                }
-              ],
+              "isEmpty": true,
+              "notCarried": [],
               "unsupportedFunctions": []
             }
           }
@@ -3343,7 +3337,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4, ADR-0071: a typeface or a size other than the workbook's is not carried, and is listed: Calibri 14",
+      "name": "ADR-0875 §6: a typeface and a size that are not the workbook's own cross, and nothing of them is listed: Calibri 14",
       "steps": [
         {
           "open": {
@@ -3453,7 +3447,8 @@
                       "at": "B7",
                       "number": 1,
                       "font": {
-                        "bold": true
+                        "bold": true,
+                        "size": 14
                       }
                     }
                   ]
@@ -3461,15 +3456,8 @@
               ]
             },
             "report": {
-              "isEmpty": false,
-              "notCarried": [
-                {
-                  "kind": "fontNamesAndSizes",
-                  "sheet": "Trades",
-                  "detail": "B7",
-                  "description": "Cells of 'Trades', the first at B7, use a typeface or a size other than the workbook's own, which is not carried; they open in the Sheet's font."
-                }
-              ],
+              "isEmpty": true,
+              "notCarried": [],
               "unsupportedFunctions": []
             }
           }
@@ -3477,7 +3465,7 @@
       ]
     },
     {
-      "name": "ADR-0330 §4, ADR-0071: a typeface or a size other than the workbook's is not carried, and is listed: the same, in another case",
+      "name": "ADR-0875 §6: a typeface and a size that are not the workbook's own cross, and nothing of them is listed: the same, in another case",
       "steps": [
         {
           "open": {
@@ -3588,6 +3576,1463 @@
                       "number": 1,
                       "font": {
                         "bold": true
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0875 §6: a typeface and a size that are not the workbook's own cross, and nothing of them is listed: half a point",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "B7",
+                    "type": "number",
+                    "value": "1",
+                    "style": 1
+                  }
+                ]
+              }
+            ],
+            "options": {
+              "styles": {
+                "numberFormats": {},
+                "fonts": [
+                  {
+                    "name": "Calibri",
+                    "size": 11,
+                    "color": {
+                      "kind": "theme",
+                      "value": 1
+                    }
+                  },
+                  {
+                    "name": "Meiryo UI",
+                    "size": 10.5,
+                    "color": {
+                      "kind": "theme",
+                      "value": 1
+                    }
+                  }
+                ],
+                "fills": [
+                  {
+                    "pattern": "none"
+                  },
+                  {
+                    "pattern": "gray125"
+                  },
+                  {
+                    "pattern": "none"
+                  }
+                ],
+                "borders": [
+                  {
+                    "left": {
+                      "style": "none"
+                    },
+                    "right": {
+                      "style": "none"
+                    },
+                    "top": {
+                      "style": "none"
+                    },
+                    "bottom": {
+                      "style": "none"
+                    },
+                    "diagonal": {
+                      "style": "none"
+                    }
+                  },
+                  {
+                    "left": {
+                      "style": "none"
+                    },
+                    "right": {
+                      "style": "none"
+                    },
+                    "top": {
+                      "style": "none"
+                    },
+                    "bottom": {
+                      "style": "none"
+                    },
+                    "diagonal": {
+                      "style": "none"
+                    }
+                  }
+                ],
+                "cellFormats": [
+                  {},
+                  {
+                    "font": 1,
+                    "fill": 2,
+                    "border": 1
+                  }
+                ]
+              }
+            }
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "B7",
+                      "number": 1,
+                      "font": {
+                        "name": "Meiryo UI",
+                        "size": 10.5
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0875 §6: the workbook's own font is the Workbook's Normal Font, and a cell in Calibri 11 then names both",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "B7",
+                    "type": "number",
+                    "value": "1",
+                    "style": 1
+                  }
+                ]
+              }
+            ],
+            "options": {
+              "styles": {
+                "numberFormats": {},
+                "fonts": [
+                  {
+                    "name": "游ゴシック",
+                    "size": 10,
+                    "color": {
+                      "kind": "theme",
+                      "value": 1
+                    }
+                  },
+                  {
+                    "name": "Calibri",
+                    "size": 11,
+                    "color": {
+                      "kind": "theme",
+                      "value": 1
+                    }
+                  }
+                ],
+                "fills": [
+                  {
+                    "pattern": "none"
+                  },
+                  {
+                    "pattern": "gray125"
+                  },
+                  {
+                    "pattern": "none"
+                  }
+                ],
+                "borders": [
+                  {
+                    "left": {
+                      "style": "none"
+                    },
+                    "right": {
+                      "style": "none"
+                    },
+                    "top": {
+                      "style": "none"
+                    },
+                    "bottom": {
+                      "style": "none"
+                    },
+                    "diagonal": {
+                      "style": "none"
+                    }
+                  },
+                  {
+                    "left": {
+                      "style": "none"
+                    },
+                    "right": {
+                      "style": "none"
+                    },
+                    "top": {
+                      "style": "none"
+                    },
+                    "bottom": {
+                      "style": "none"
+                    },
+                    "diagonal": {
+                      "style": "none"
+                    }
+                  }
+                ],
+                "cellFormats": [
+                  {},
+                  {
+                    "font": 1,
+                    "fill": 2,
+                    "border": 1
+                  }
+                ]
+              }
+            }
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "normalFont": {
+                "name": "游ゴシック",
+                "size": 10
+              },
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "B7",
+                      "number": 1,
+                      "font": {
+                        "name": "Calibri",
+                        "size": 11
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0875 §6: a font that names neither a typeface nor a size takes the workbook's",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "B7",
+                    "type": "number",
+                    "value": "1",
+                    "style": 1
+                  }
+                ]
+              }
+            ],
+            "options": {
+              "styles": {
+                "numberFormats": {},
+                "fonts": [
+                  {
+                    "name": "Arial",
+                    "size": 10,
+                    "color": {
+                      "kind": "theme",
+                      "value": 1
+                    }
+                  },
+                  {
+                    "bold": true,
+                    "color": {
+                      "kind": "theme",
+                      "value": 1
+                    }
+                  }
+                ],
+                "fills": [
+                  {
+                    "pattern": "none"
+                  },
+                  {
+                    "pattern": "gray125"
+                  },
+                  {
+                    "pattern": "none"
+                  }
+                ],
+                "borders": [
+                  {
+                    "left": {
+                      "style": "none"
+                    },
+                    "right": {
+                      "style": "none"
+                    },
+                    "top": {
+                      "style": "none"
+                    },
+                    "bottom": {
+                      "style": "none"
+                    },
+                    "diagonal": {
+                      "style": "none"
+                    }
+                  },
+                  {
+                    "left": {
+                      "style": "none"
+                    },
+                    "right": {
+                      "style": "none"
+                    },
+                    "top": {
+                      "style": "none"
+                    },
+                    "bottom": {
+                      "style": "none"
+                    },
+                    "diagonal": {
+                      "style": "none"
+                    }
+                  }
+                ],
+                "cellFormats": [
+                  {},
+                  {
+                    "font": 1,
+                    "fill": 2,
+                    "border": 1
+                  }
+                ]
+              }
+            }
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "normalFont": {
+                "name": "Arial",
+                "size": 10
+              },
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "B7",
+                      "number": 1,
+                      "font": {
+                        "bold": true
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0875 §6: a workbook's own font that names nothing is Calibri 11",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "B7",
+                    "type": "number",
+                    "value": "1",
+                    "style": 1
+                  }
+                ]
+              }
+            ],
+            "options": {
+              "styles": {
+                "numberFormats": {},
+                "fonts": [
+                  {
+                    "color": {
+                      "kind": "theme",
+                      "value": 1
+                    }
+                  },
+                  {
+                    "name": "calibri",
+                    "size": 12,
+                    "color": {
+                      "kind": "theme",
+                      "value": 1
+                    }
+                  }
+                ],
+                "fills": [
+                  {
+                    "pattern": "none"
+                  },
+                  {
+                    "pattern": "gray125"
+                  },
+                  {
+                    "pattern": "none"
+                  }
+                ],
+                "borders": [
+                  {
+                    "left": {
+                      "style": "none"
+                    },
+                    "right": {
+                      "style": "none"
+                    },
+                    "top": {
+                      "style": "none"
+                    },
+                    "bottom": {
+                      "style": "none"
+                    },
+                    "diagonal": {
+                      "style": "none"
+                    }
+                  },
+                  {
+                    "left": {
+                      "style": "none"
+                    },
+                    "right": {
+                      "style": "none"
+                    },
+                    "top": {
+                      "style": "none"
+                    },
+                    "bottom": {
+                      "style": "none"
+                    },
+                    "diagonal": {
+                      "style": "none"
+                    }
+                  }
+                ],
+                "cellFormats": [
+                  {},
+                  {
+                    "font": 1,
+                    "fill": 2,
+                    "border": 1
+                  }
+                ]
+              }
+            }
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "B7",
+                      "number": 1,
+                      "font": {
+                        "size": 12
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0875 §6: a size past 409 points opens at 409, and is listed",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "B7",
+                    "type": "number",
+                    "value": "1",
+                    "style": 1
+                  }
+                ]
+              }
+            ],
+            "options": {
+              "styles": {
+                "numberFormats": {},
+                "fonts": [
+                  {
+                    "name": "Calibri",
+                    "size": 11,
+                    "color": {
+                      "kind": "theme",
+                      "value": 1
+                    }
+                  },
+                  {
+                    "name": "Calibri",
+                    "size": 500,
+                    "color": {
+                      "kind": "theme",
+                      "value": 1
+                    }
+                  }
+                ],
+                "fills": [
+                  {
+                    "pattern": "none"
+                  },
+                  {
+                    "pattern": "gray125"
+                  },
+                  {
+                    "pattern": "none"
+                  }
+                ],
+                "borders": [
+                  {
+                    "left": {
+                      "style": "none"
+                    },
+                    "right": {
+                      "style": "none"
+                    },
+                    "top": {
+                      "style": "none"
+                    },
+                    "bottom": {
+                      "style": "none"
+                    },
+                    "diagonal": {
+                      "style": "none"
+                    }
+                  },
+                  {
+                    "left": {
+                      "style": "none"
+                    },
+                    "right": {
+                      "style": "none"
+                    },
+                    "top": {
+                      "style": "none"
+                    },
+                    "bottom": {
+                      "style": "none"
+                    },
+                    "diagonal": {
+                      "style": "none"
+                    }
+                  }
+                ],
+                "cellFormats": [
+                  {},
+                  {
+                    "font": 1,
+                    "fill": 2,
+                    "border": 1
+                  }
+                ]
+              }
+            }
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "B7",
+                      "number": 1,
+                      "font": {
+                        "size": 409
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "fontNamesAndSizes",
+                  "sheet": "Trades",
+                  "detail": "B7",
+                  "description": "Cells of 'Trades', the first at B7, name a typeface or a size a Font cannot have: a size outside 1 to 409 points opens at the nearest of the two, and a name that is blank or longer than 31 characters in the Workbook's Normal Font."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0875 §6: a size below 1 point opens at 1, and is listed",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "B7",
+                    "type": "number",
+                    "value": "1",
+                    "style": 1
+                  }
+                ]
+              }
+            ],
+            "options": {
+              "styles": {
+                "numberFormats": {},
+                "fonts": [
+                  {
+                    "name": "Calibri",
+                    "size": 11,
+                    "color": {
+                      "kind": "theme",
+                      "value": 1
+                    }
+                  },
+                  {
+                    "name": "Arial",
+                    "size": 0.5,
+                    "color": {
+                      "kind": "theme",
+                      "value": 1
+                    }
+                  }
+                ],
+                "fills": [
+                  {
+                    "pattern": "none"
+                  },
+                  {
+                    "pattern": "gray125"
+                  },
+                  {
+                    "pattern": "none"
+                  }
+                ],
+                "borders": [
+                  {
+                    "left": {
+                      "style": "none"
+                    },
+                    "right": {
+                      "style": "none"
+                    },
+                    "top": {
+                      "style": "none"
+                    },
+                    "bottom": {
+                      "style": "none"
+                    },
+                    "diagonal": {
+                      "style": "none"
+                    }
+                  },
+                  {
+                    "left": {
+                      "style": "none"
+                    },
+                    "right": {
+                      "style": "none"
+                    },
+                    "top": {
+                      "style": "none"
+                    },
+                    "bottom": {
+                      "style": "none"
+                    },
+                    "diagonal": {
+                      "style": "none"
+                    }
+                  }
+                ],
+                "cellFormats": [
+                  {},
+                  {
+                    "font": 1,
+                    "fill": 2,
+                    "border": 1
+                  }
+                ]
+              }
+            }
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "B7",
+                      "number": 1,
+                      "font": {
+                        "name": "Arial",
+                        "size": 1
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "fontNamesAndSizes",
+                  "sheet": "Trades",
+                  "detail": "B7",
+                  "description": "Cells of 'Trades', the first at B7, name a typeface or a size a Font cannot have: a size outside 1 to 409 points opens at the nearest of the two, and a name that is blank or longer than 31 characters in the Workbook's Normal Font."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0875 §6: a name longer than 31 characters opens in the Normal Font, and is listed; its size crosses",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "B7",
+                    "type": "number",
+                    "value": "1",
+                    "style": 1
+                  }
+                ]
+              }
+            ],
+            "options": {
+              "styles": {
+                "numberFormats": {},
+                "fonts": [
+                  {
+                    "name": "Calibri",
+                    "size": 11,
+                    "color": {
+                      "kind": "theme",
+                      "value": 1
+                    }
+                  },
+                  {
+                    "name": "A typeface whose name is thirty-two",
+                    "size": 14,
+                    "color": {
+                      "kind": "theme",
+                      "value": 1
+                    }
+                  }
+                ],
+                "fills": [
+                  {
+                    "pattern": "none"
+                  },
+                  {
+                    "pattern": "gray125"
+                  },
+                  {
+                    "pattern": "none"
+                  }
+                ],
+                "borders": [
+                  {
+                    "left": {
+                      "style": "none"
+                    },
+                    "right": {
+                      "style": "none"
+                    },
+                    "top": {
+                      "style": "none"
+                    },
+                    "bottom": {
+                      "style": "none"
+                    },
+                    "diagonal": {
+                      "style": "none"
+                    }
+                  },
+                  {
+                    "left": {
+                      "style": "none"
+                    },
+                    "right": {
+                      "style": "none"
+                    },
+                    "top": {
+                      "style": "none"
+                    },
+                    "bottom": {
+                      "style": "none"
+                    },
+                    "diagonal": {
+                      "style": "none"
+                    }
+                  }
+                ],
+                "cellFormats": [
+                  {},
+                  {
+                    "font": 1,
+                    "fill": 2,
+                    "border": 1
+                  }
+                ]
+              }
+            }
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "B7",
+                      "number": 1,
+                      "font": {
+                        "size": 14
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "fontNamesAndSizes",
+                  "sheet": "Trades",
+                  "detail": "B7",
+                  "description": "Cells of 'Trades', the first at B7, name a typeface or a size a Font cannot have: a size outside 1 to 409 points opens at the nearest of the two, and a name that is blank or longer than 31 characters in the Workbook's Normal Font."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0875 §6: a blank name opens in the Normal Font, and is listed",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "B7",
+                    "type": "number",
+                    "value": "1",
+                    "style": 1
+                  }
+                ]
+              }
+            ],
+            "options": {
+              "styles": {
+                "numberFormats": {},
+                "fonts": [
+                  {
+                    "name": "Calibri",
+                    "size": 11,
+                    "color": {
+                      "kind": "theme",
+                      "value": 1
+                    }
+                  },
+                  {
+                    "name": " ",
+                    "size": 11,
+                    "color": {
+                      "kind": "theme",
+                      "value": 1
+                    }
+                  }
+                ],
+                "fills": [
+                  {
+                    "pattern": "none"
+                  },
+                  {
+                    "pattern": "gray125"
+                  },
+                  {
+                    "pattern": "none"
+                  }
+                ],
+                "borders": [
+                  {
+                    "left": {
+                      "style": "none"
+                    },
+                    "right": {
+                      "style": "none"
+                    },
+                    "top": {
+                      "style": "none"
+                    },
+                    "bottom": {
+                      "style": "none"
+                    },
+                    "diagonal": {
+                      "style": "none"
+                    }
+                  },
+                  {
+                    "left": {
+                      "style": "none"
+                    },
+                    "right": {
+                      "style": "none"
+                    },
+                    "top": {
+                      "style": "none"
+                    },
+                    "bottom": {
+                      "style": "none"
+                    },
+                    "diagonal": {
+                      "style": "none"
+                    }
+                  }
+                ],
+                "cellFormats": [
+                  {},
+                  {
+                    "font": 1,
+                    "fill": 2,
+                    "border": 1
+                  }
+                ]
+              }
+            }
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "B7",
+                      "number": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "fontNamesAndSizes",
+                  "sheet": "Trades",
+                  "detail": "B7",
+                  "description": "Cells of 'Trades', the first at B7, name a typeface or a size a Font cannot have: a size outside 1 to 409 points opens at the nearest of the two, and a name that is blank or longer than 31 characters in the Workbook's Normal Font."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0875 §6: a workbook's own font no Font can have opens as the nearest there is, and its cells are listed",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "B7",
+                    "type": "number",
+                    "value": "1",
+                    "style": 1
+                  }
+                ]
+              }
+            ],
+            "options": {
+              "styles": {
+                "numberFormats": {},
+                "fonts": [
+                  {
+                    "name": "",
+                    "size": 0,
+                    "color": {
+                      "kind": "theme",
+                      "value": 1
+                    }
+                  },
+                  {
+                    "name": "",
+                    "size": 0,
+                    "color": {
+                      "kind": "theme",
+                      "value": 1
+                    }
+                  }
+                ],
+                "fills": [
+                  {
+                    "pattern": "none"
+                  },
+                  {
+                    "pattern": "gray125"
+                  },
+                  {
+                    "pattern": "none"
+                  }
+                ],
+                "borders": [
+                  {
+                    "left": {
+                      "style": "none"
+                    },
+                    "right": {
+                      "style": "none"
+                    },
+                    "top": {
+                      "style": "none"
+                    },
+                    "bottom": {
+                      "style": "none"
+                    },
+                    "diagonal": {
+                      "style": "none"
+                    }
+                  },
+                  {
+                    "left": {
+                      "style": "none"
+                    },
+                    "right": {
+                      "style": "none"
+                    },
+                    "top": {
+                      "style": "none"
+                    },
+                    "bottom": {
+                      "style": "none"
+                    },
+                    "diagonal": {
+                      "style": "none"
+                    }
+                  }
+                ],
+                "cellFormats": [
+                  {},
+                  {
+                    "font": 1,
+                    "fill": 2,
+                    "border": 1
+                  }
+                ]
+              }
+            }
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "normalFont": {
+                "name": "Calibri",
+                "size": 1
+              },
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "B7",
+                      "number": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": false,
+              "notCarried": [
+                {
+                  "kind": "fontNamesAndSizes",
+                  "sheet": "Trades",
+                  "detail": "B7",
+                  "description": "Cells of 'Trades', the first at B7, name a typeface or a size a Font cannot have: a size outside 1 to 409 points opens at the nearest of the two, and a name that is blank or longer than 31 characters in the Workbook's Normal Font."
+                }
+              ],
+              "unsupportedFunctions": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "ADR-0875 §6 (SH-226): a Workbook's Normal Font and its cells', rows' and columns' fonts are saved as Excel writes them, and come back",
+      "steps": [
+        {
+          "open": {
+            "pages": [
+              {
+                "name": "Trades",
+                "cells": [
+                  {
+                    "at": "A1",
+                    "type": "number",
+                    "value": "1",
+                    "style": 1
+                  }
+                ]
+              }
+            ],
+            "options": {
+              "styles": {
+                "numberFormats": {},
+                "fonts": [
+                  {
+                    "name": "游ゴシック",
+                    "size": 10,
+                    "color": {
+                      "kind": "theme",
+                      "value": 1
+                    }
+                  },
+                  {
+                    "name": "Georgia",
+                    "size": 10,
+                    "color": {
+                      "kind": "theme",
+                      "value": 1
+                    }
+                  }
+                ],
+                "fills": [
+                  {
+                    "pattern": "none"
+                  },
+                  {
+                    "pattern": "gray125"
+                  },
+                  {
+                    "pattern": "none"
+                  }
+                ],
+                "borders": [
+                  {
+                    "left": {
+                      "style": "none"
+                    },
+                    "right": {
+                      "style": "none"
+                    },
+                    "top": {
+                      "style": "none"
+                    },
+                    "bottom": {
+                      "style": "none"
+                    },
+                    "diagonal": {
+                      "style": "none"
+                    }
+                  },
+                  {
+                    "left": {
+                      "style": "none"
+                    },
+                    "right": {
+                      "style": "none"
+                    },
+                    "top": {
+                      "style": "none"
+                    },
+                    "bottom": {
+                      "style": "none"
+                    },
+                    "diagonal": {
+                      "style": "none"
+                    }
+                  }
+                ],
+                "cellFormats": [
+                  {},
+                  {
+                    "font": 1,
+                    "fill": 2,
+                    "border": 1
+                  }
+                ]
+              }
+            }
+          },
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "normalFont": {
+                "name": "游ゴシック",
+                "size": 10
+              },
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1,
+                      "font": {
+                        "name": "Georgia"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "report": {
+              "isEmpty": true,
+              "notCarried": [],
+              "unsupportedFunctions": []
+            }
+          }
+        },
+        {
+          "on": "Trades",
+          "do": {
+            "setCellFormat": {
+              "ranges": [
+                "B:B"
+              ],
+              "change": {
+                "fontName": "Arial"
+              }
+            }
+          }
+        },
+        {
+          "on": "Trades",
+          "do": {
+            "setCellFormat": {
+              "ranges": [
+                "2:2"
+              ],
+              "change": {
+                "fontSize": 20,
+                "bold": true
+              }
+            }
+          }
+        },
+        {
+          "on": "Trades",
+          "do": {
+            "setCellFormat": {
+              "ranges": [
+                "C5"
+              ],
+              "change": {
+                "fontName": "Calibri",
+                "fontSize": 11
+              }
+            }
+          }
+        },
+        {
+          "on": "Trades",
+          "do": {
+            "enter": {
+              "B2": "2",
+              "B3": "3",
+              "C3": "4"
+            }
+          }
+        },
+        {
+          "save": {},
+          "parts": [
+            "xl/worksheets/sheet1.xml",
+            "xl/styles.xml"
+          ],
+          "expect": {
+            "partNames": [
+              "xl/worksheets/sheet1.xml",
+              "xl/styles.xml",
+              "xl/workbook.xml",
+              "xl/_rels/workbook.xml.rels",
+              "_rels/.rels",
+              "[Content_Types].xml"
+            ],
+            "parts": [
+              [
+                "xl/worksheets/sheet1.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><worksheet xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\" /></sheetViews><sheetFormatPr defaultRowHeight=\"15\" /><cols><col min=\"2\" max=\"2\" width=\"9.140625\" style=\"2\" /></cols><sheetData><row r=\"1\"><c r=\"A1\" s=\"3\"><v>1</v></c></row><row r=\"2\" s=\"1\" customFormat=\"1\"><c r=\"B2\" s=\"4\"><v>2</v></c></row><row r=\"3\"><c r=\"B3\" s=\"2\"><v>3</v></c><c r=\"C3\"><v>4</v></c></row><row r=\"5\"><c r=\"C5\" s=\"5\" /></row></sheetData></worksheet>"
+              ],
+              [
+                "xl/styles.xml",
+                "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><fonts count=\"6\"><font><sz val=\"10\" /><name val=\"游ゴシック\" /></font><font><b /><sz val=\"20\" /><name val=\"游ゴシック\" /></font><font><sz val=\"10\" /><name val=\"Arial\" /></font><font><sz val=\"10\" /><name val=\"Georgia\" /></font><font><b /><sz val=\"20\" /><name val=\"Arial\" /></font><font><sz val=\"11\" /><name val=\"Calibri\" /></font></fonts><fills count=\"2\"><fill><patternFill patternType=\"none\" /></fill><fill><patternFill patternType=\"gray125\" /></fill></fills><borders count=\"1\"><border><left /><right /><top /><bottom /><diagonal /></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs><cellXfs count=\"6\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" /><xf numFmtId=\"0\" fontId=\"2\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" /><xf numFmtId=\"0\" fontId=\"3\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" /><xf numFmtId=\"0\" fontId=\"4\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" /><xf numFmtId=\"0\" fontId=\"5\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" /></cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles></styleSheet>"
+              ]
+            ]
+          }
+        },
+        {
+          "open": "saved",
+          "expect": {
+            "document": {
+              "workbookVersion": 1,
+              "culture": "en-US",
+              "shown": "Trades",
+              "normalFont": {
+                "name": "游ゴシック",
+                "size": 10
+              },
+              "sheets": [
+                {
+                  "name": "Trades",
+                  "columns": [
+                    {
+                      "at": "B:B",
+                      "font": {
+                        "name": "Arial"
+                      }
+                    }
+                  ],
+                  "rows": [
+                    {
+                      "at": "2:2",
+                      "font": {
+                        "bold": true,
+                        "size": 20
+                      }
+                    }
+                  ],
+                  "cells": [
+                    {
+                      "at": "A1",
+                      "number": 1,
+                      "font": {
+                        "name": "Georgia"
+                      }
+                    },
+                    {
+                      "at": "B2",
+                      "number": 2,
+                      "font": {
+                        "bold": true,
+                        "name": "Arial",
+                        "size": 20
+                      }
+                    },
+                    {
+                      "at": "B3",
+                      "number": 3
+                    },
+                    {
+                      "at": "C3",
+                      "number": 4
+                    },
+                    {
+                      "at": "C5",
+                      "font": {
+                        "name": "Calibri",
+                        "size": 11
                       }
                     }
                   ]
@@ -5457,6 +6902,9 @@
                     {
                       "at": "C3",
                       "number": 2,
+                      "font": {
+                        "name": "Arial"
+                      },
                       "fill": "#ED7D31"
                     }
                   ]
@@ -5467,6 +6915,9 @@
                     {
                       "at": "D4",
                       "number": 3,
+                      "font": {
+                        "name": "Arial"
+                      },
                       "fill": "#ED7D31"
                     }
                   ]
@@ -5487,18 +6938,6 @@
                   "sheet": null,
                   "detail": null,
                   "description": "Colours of the workbook name its theme: each is carried as the RGB value the file's theme gives it, and the link to the theme is not, so another theme will not recolour them."
-                },
-                {
-                  "kind": "fontNamesAndSizes",
-                  "sheet": "Trades",
-                  "detail": "C3",
-                  "description": "Cells of 'Trades', the first at C3, use a typeface or a size other than the workbook's own, which is not carried; they open in the Sheet's font."
-                },
-                {
-                  "kind": "fontNamesAndSizes",
-                  "sheet": "Desks",
-                  "detail": "D4",
-                  "description": "Cells of 'Desks', the first at D4, use a typeface or a size other than the workbook's own, which is not carried; they open in the Sheet's font."
                 }
               ],
               "unsupportedFunctions": []

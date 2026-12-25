@@ -10,11 +10,12 @@
 import type { CellAlign, CellAppearance, CellBar, CellBorder, CellState, CellTextMeasure, ColumnType, EditVerdict, FilledText, GridCellLayout } from '@ex-grid/core';
 import {
     CellAddress, Entry, FormulaSyntaxError, numberFormatColourRgb, Sheet, TextPlacement,
-    type BorderLine, type CellColour, type CellDisplay, type CellFormat, type HorizontalAlignment, type NumberFormatColour, type NumberFormatFill, type ShownDataBar, type UnreadMark, type Value,
+    type BorderLine, type CellColour, type CellDisplay, type CellFormat, type HorizontalAlignment, type NormalFont, type NumberFormatColour, type NumberFormatFill, type ShownDataBar, type UnreadMark, type Value,
 } from '@ex-grid/sheet-engine';
 import { unreachable } from './must';
 import type { SheetMarks } from './sheet-annotations';
 import type { SheetIcons } from './sheet-icons';
+import type { SheetFonts } from './sheet-fonts';
 
 /**
  * What a number shows when it cannot be shown in its format at any width: a run of `#` no column is wide enough
@@ -198,10 +199,10 @@ export class SheetRow {
 
     /**
      * The cell's Font, Fill and Borders as the core paints them (ADR-0050 item 15, ADR-0071), its Conditional Formats'
-     * looks over them (ADR-0770) and the Data Bar and the icon they show (ADR-0772), for one `reading` of the Sheet's formatting. Within a reading the answer is kept: a change the engine names retires the row, and
+     * looks over them (ADR-0770) and the Data Bar and the icon they show (ADR-0772), for one `reading` of the Sheet's formatting, `fonts` saying what a typeface and a size are painted as (ADR-0875). Within a reading the answer is kept: a change the engine names retires the row, and
      * a change that reaches rows the engine does not name starts a new reading. A cell with an Annotation wears its mark (ADR-0776).
      */
-    appearanceAt(column: number, reading: number, icons: SheetIcons, marks: SheetMarks): CellAppearance {
+    appearanceAt(column: number, reading: number, icons: SheetIcons, marks: SheetMarks, fonts: SheetFonts): CellAppearance {
         if (this.#appearancesRead !== reading) {
             this.#appearances = new Map();
             this.#appearancesRead = reading;
@@ -209,7 +210,7 @@ export class SheetRow {
         const cached = this.#appearances.get(column);
         if (cached !== undefined) return cached;
         const address = new CellAddress(this.#index, column);
-        const looks = appearanceOf(this.#sheet.getShownFormat(address), this.at(column)?.colour);
+        const looks = appearanceOf(this.#sheet.getShownFormat(address), this.at(column)?.colour, this.#sheet.workbook.normalFont, fonts);
         const drawing = this.#sheet.getShownDrawing(address);
         const annotation = this.#sheet.annotationAt(address);
         const appearance = drawing === undefined && annotation === undefined ? looks : Object.freeze({
@@ -224,8 +225,8 @@ export class SheetRow {
 
     /** The cell's Font and Fill as the Cell Editor takes them: the Font's own colour, never a Number Format's
      * (ticket 88), and the recorded ones, since what a rule shows is of the Value being replaced (ADR-0770). */
-    editorAppearanceAt(column: number): CellAppearance {
-        return appearanceOf(this.#sheet.getCellFormat(new CellAddress(this.#index, column)), undefined);
+    editorAppearanceAt(column: number, fonts: SheetFonts): CellAppearance {
+        return appearanceOf(this.#sheet.getCellFormat(new CellAddress(this.#index, column)), undefined, this.#sheet.workbook.normalFont, fonts);
     }
 
     #holds(column: number): boolean {
@@ -338,7 +339,8 @@ export class SheetRow {
  * section that shows its Value, where it names one, in place of the Font's colour (the eleventh Windows run, case 2).
  * Each side is the edge as shown from both cells, so the core is never left to draw one cell's record of it alone.
  */
-function appearanceOf({ font, fill: { colour: fill }, borders }: CellFormat, numberFormatColour: NumberFormatColour | undefined): CellAppearance {
+function appearanceOf({ font, fill: { colour: fill }, borders }: CellFormat, numberFormatColour: NumberFormatColour | undefined, normalFont: NormalFont, fonts: SheetFonts): CellAppearance {
+    const own = fonts.of(font, normalFont);
     const fontColour = numberFormatColour === undefined ? rgbOf(font.colour) : numberFormatColourRgb(numberFormatColour);
     const fillRgb = fill === undefined ? undefined : rgbOf(fill);
     return Object.freeze({
@@ -347,6 +349,7 @@ function appearanceOf({ font, fill: { colour: fill }, borders }: CellFormat, num
         ...(font.italic ? { italic: true } : {}),
         ...(font.underline ? { underline: true } : {}),
         ...(font.strikethrough ? { strikethrough: true } : {}),
+        ...(own === undefined ? {} : { font: own }),
         ...(fillRgb === undefined ? {} : { fill: fillRgb }),
         ...sideOf('top', borders.top),
         ...sideOf('right', borders.right),

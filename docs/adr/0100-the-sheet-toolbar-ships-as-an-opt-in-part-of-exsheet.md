@@ -480,6 +480,11 @@ as any two colliding KeyTips are.
 AT, AM, AB, 5, 6 and W. They are on the Home tab, and still **not in the default row**: with them it is 790 px wide under MudBlazor, and a Toolbar Row clips what it has no room for, so a Sheet narrower than that would
 lose Comma and Format Cells. A Consumer places them, in a second row or in a wide Sheet's first. Format Cells reaches all of it either way.
 
+### The Font group's name and size *(2026-12-24)*
+
+[ADR-0875](./0875-a-cell-may-have-a-font-of-its-own-measured-as-the-grids-is-and-its-row-grows-to-hold-it.md) adds four items of Excel's Font group: `fontName` and `fontSize`, menus whose face shows the Focus cell's, and `increaseFontSize` and `decreaseFontSize` (`FontNameItem` and the rest in Blazor), with Excel's KeyTips FF, FS, FG and FK. They are on the Home tab, and **not in the default row**, for the same
+width. Unlike Excel's two boxes, a name or a size that is not listed is typed in Format Cells and not on the toolbar's face: a Toolbar Item is a button, a toggle or a menu.
+
 ## Considered options
 
 - **A DemoHost sample only** (ADR-0071 as first written). Rejected. Its reasons are answered above.

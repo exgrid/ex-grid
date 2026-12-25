@@ -81,4 +81,10 @@ public enum ToolbarIcon
 
     /// <summary>Wrap Text.</summary>
     WrapText,
+
+    /// <summary>Increase Font Size.</summary>
+    IncreaseFontSize,
+
+    /// <summary>Decrease Font Size.</summary>
+    DecreaseFontSize,
 }

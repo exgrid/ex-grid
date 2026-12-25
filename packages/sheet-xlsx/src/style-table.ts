@@ -1,4 +1,4 @@
-import { TextPlacement, type BorderLine, type CellColour, type CellFormat, type Culture } from '@ex-grid/sheet-engine';
+import { TextPlacement, type BorderLine, type CellColour, type CellFormat, type Culture, type NormalFont } from '@ex-grid/sheet-engine';
 import {
     defaultAlignment, firstCustomNumberFormat, gray125Fill, noBorder, noBorderEdge, noFill, rgbColor, solidFill,
     type XlsxAlignment, type XlsxBorder, type XlsxBorderEdge, type XlsxCellFormat, type XlsxColor, type XlsxFill, type XlsxFont, type XlsxStyles,
@@ -9,13 +9,10 @@ import { fileLineStyle } from './style-reading';
 
 // The styles part a written workbook's Cell Formats need (ADR-0330 §4, §8, ADR-0071), as ExSheet.Xlsx's StyleTable builds
 // it, as the formats are met: each distinct Cell Format one cell format of the file, its index what a cell, a row or a column
-// names. Index 0 is the default Cell Format. Every font is the workbook's own, Calibri 11, with the Font's emphasis; a colour
-// is written as its RGB value, and Automatic as none, which Excel paints as its automatic colour. A Number Format is its
+// names. Index 0 is the default Cell Format. The first font is the Workbook's Normal Font, and every other one has its typeface
+// and size where the Font names none of its own (ADR-0875); a colour is written as its RGB value, and Automatic as none, which Excel paints as its automatic colour. A Number Format is its
 // built-in id where it is one, and a format of the file's own from 164 otherwise, the engine's built-in currency spelled in
 // the Workbook culture's currency.
-
-/** The workbook's font: the one a written workbook's widths are counted in. */
-const workbookFont: XlsxFont = Object.freeze({ name: 'Calibri', size: 11, bold: false, italic: false, underline: 'none', strike: false, color: null });
 
 export class StyleTable {
     readonly #formats = new Map<string, number>();
@@ -25,11 +22,13 @@ export class StyleTable {
     readonly #fills = new Map<string, readonly [XlsxFill, number]>();
     readonly #borders = new Map<string, readonly [XlsxBorder, number]>();
     readonly #culture: Culture;
+    readonly #normalFont: NormalFont;
 
-    /** A table for a Workbook of `culture`, holding the default Cell Format. */
-    constructor(culture: Culture) {
+    /** A table for a Workbook of `culture` in `normalFont`, holding the default Cell Format. */
+    constructor(culture: Culture, normalFont: NormalFont) {
         this.#culture = culture;
-        this.#font(workbookFont);
+        this.#normalFont = normalFont;
+        this.#font({ name: normalFont.name, size: normalFont.size, bold: false, italic: false, underline: 'none', strike: false, color: null });
         this.#fill(noFill);
         this.#fill(gray125Fill);
         this.#border(noBorder);
@@ -44,7 +43,8 @@ export class StyleTable {
         const numberFormat = id === undefined ? this.#code(writtenCode(format.numberFormat, this.#culture)) : id;
         const f = format.font;
         const font = this.#font({
-            ...workbookFont, bold: f.bold, italic: f.italic, underline: f.underline ? 'single' : 'none', strike: f.strikethrough, color: color(f.colour),
+            name: f.name === undefined ? this.#normalFont.name : f.name, size: f.size === undefined ? this.#normalFont.size : f.size,
+            bold: f.bold, italic: f.italic, underline: f.underline ? 'single' : 'none', strike: f.strikethrough, color: color(f.colour),
         });
         const fill = format.fill.colour === undefined ? 0 : this.#fill(solidFill(solidColor(format.fill.colour)));
         const b = format.borders;

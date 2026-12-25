@@ -335,7 +335,7 @@
             value someone changed, is the cell's <strong>appearance</strong>: <code>CellAppearance</code>, asked for
             by (row, column) through the delegate of the same name, as a <code>CellState</code> is. It holds a Font
             (<code>FontColour</code>, <code>Bold</code>, <code>Italic</code>, <code>Underline</code>,
-            <code>Strikethrough</code>), a <code>Fill</code> and a Border on each side, and each is painted as Excel
+            <code>Strikethrough</code>, and a <code>Font</code> of a size, a family or both), a <code>Fill</code> and a Border on each side, and each is painted as Excel
             paints it. Its colours are <code>RgbColour</code> values you record, not tokens, so they do not follow the
             colour scheme by themselves: answer with the scheme in force and hand over a new delegate when it changes.
             Keep the delegate in a field and keep it to a lookup. In ExGrid for React it is
@@ -344,7 +344,15 @@
         <p>
             A Fill covers the gridlines at the cell's edges. A Font gives way on a Stale or Error cell, whose state
             must not be the one that disappears. A bold cell is judged by the bold widths, so a bold number that fits
-            only at the regular widths becomes <code>####</code>. No field changes a cell's height or width.
+            only at the regular widths becomes <code>####</code>, and an Auto width or Size to fit makes room for it as bold.
+        </p>
+        <p>
+            <strong>A cell in a font of its own</strong> names it as the grid's own <code>Font</code> is named: a <code>GridFont</code> of a size in pixels, a CSS family, or
+            both, each the grid's where you leave it out. The browser measures it once per page, for the weights your cells use, and the cell is judged by
+            its widths. <strong>It does not make its row taller by itself.</strong> In ExGrid for React, a grid that says how its cells are laid out
+            (<code>cellLayout</code>) has its source fit each row to its fonts, as ExSheet does; elsewhere, and in Blazor, name the row's height from your source
+            (<a href="exgrid/appearance#rows-of-their-own-height">Rows of their own height</a>), or the text is cut at the row's edge. A cell of a column that wraps takes no
+            font of its own in Blazor, and one is refused by name.
         </p>
         <p>
             <strong>A Split Fill</strong> paints two colours, divided by the cell's diagonal from its top-right corner

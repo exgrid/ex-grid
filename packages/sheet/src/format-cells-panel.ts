@@ -15,7 +15,7 @@ import { paintOf } from './cell-colour';
 import type { FormatCellsDraft } from './format-cells-draft';
 import { formatCellsOffer, formatCellsWholeNumber, isDisabledCategory, type BorderEdge, type ColourTarget, type FormatCellsTab, type PaletteSwatch } from './format-cells-offer';
 import { unreachable } from './must';
-import type { SheetWords } from './sheet-words';
+import type { FormatCellsRefusal, SheetWords } from './sheet-words';
 
 /** What Format Cells calls back on (ADR-0071). */
 export interface FormatCellsPanelCallbacks {
@@ -250,13 +250,7 @@ export class FormatCellsPanel {
         }
         if (category === 'custom') {
             const code = this.#field('text', 'ex-format-cells-code', () => draft.typeCode, typed => { draft.setType(typed); });
-            const refusal = this.#el('span', 'ex-format-cells-refusal');
-            refusal.id = `${this.#id}-code-refusal`;
-            code.setAttribute('aria-describedby', refusal.id);
-            this.#syncs.push(() => {
-                const why = draft.numberFormatRefusal;
-                refusal.textContent = why === undefined ? '' : words.formatCellsRefusal(why);
-            });
+            const refusal = this.#refusalOf(code, 'code', () => draft.numberFormatRefusal);
             shown.push(this.#labelled(words.formatCellsLabel('type'), code), refusal);
         }
         if (draft.types.length > 0) {
@@ -350,12 +344,18 @@ export class FormatCellsPanel {
         // not let through.
         const normal = this.#checkbox('ex-format-cells-normal-font', () => draft.isNormalFont, checked => { if (checked) draft.setNormalFont(); });
         normal.addEventListener('click', event => { if (draft.isNormalFont) event.preventDefault(); });
-        const options = this.#el('div', 'ex-format-cells-options',
+        const name = this.#listedField('ex-format-cells-font-name', words.formatCellsLabel('fontName'), words.formatCellsLabel('fontNames'),
+            draft.fontNames(words), () => draft.fontNameText(words), typed => { draft.setFontNameText(typed, words); });
+        const size = this.#listedField('ex-format-cells-font-size', words.formatCellsLabel('fontSize'), words.formatCellsLabel('fontSizes'),
+            formatCellsOffer.fontSizes.map(String), () => draft.fontSizeText, typed => { draft.setFontSizeText(typed); });
+        const nameRefusal = this.#refusalOf(name.field, 'font-name', () => draft.fontNameRefusal);
+        const sizeRefusal = this.#refusalOf(size.field, 'font-size', () => draft.fontSizeRefusal);
+        const options = this.#el('div', 'ex-format-cells-font-options',
             this.#labelled(words.formatCellsLabel('underline'), underline),
             this.#choice(strikethrough, words.formatCellsLabel('strikethrough')),
             this.#choice(normal, words.formatCellsLabel('normalFont')));
         const colour = this.#fieldset('ex-format-cells-colour', words.formatCellsLabel('colour'), this.#palette('font', () => draft.colourOf('font')));
-        return this.#el('div', '', this.#el('div', 'ex-format-cells-columns', styles, options), colour);
+        return this.#el('div', '', this.#el('div', 'ex-format-cells-columns', name.element, styles, size.element), nameRefusal, sizeRefusal, options, colour);
     }
 
     // ---- Protection (ADR-0650 section 9) ----
@@ -600,6 +600,40 @@ export class FormatCellsPanel {
         });
         this.#syncs.push(() => { select.value = value(); });
         return select;
+    }
+
+    // A field with a list of its usual answers under it, as Excel's Font and Size boxes are (ADR-0875 section 5): one chosen
+    // is written into the field, which takes any other text too. The list marks the field's answer where it has it.
+    #listedField(className: string, legend: string, listName: string, offered: readonly string[], value: () => string, typed: (text: string) => void):
+    { readonly element: HTMLElement; readonly field: HTMLInputElement } {
+        const field = this.#field('text', '', value, typed);
+        field.setAttribute('aria-label', legend);
+        const list = this.#doc.createElement('select');
+        list.size = 5;
+        list.setAttribute('aria-label', listName);
+        list.append(...offered.map(one => this.#el('option', '', one)));
+        list.addEventListener('change', () => {
+            typed(list.value);
+            this.#changed();
+        });
+        this.#syncs.push(() => {
+            const now = value().trim().toLowerCase();
+            const at = offered.findIndex(one => one.toLowerCase() === now);
+            if (list.selectedIndex !== at) list.selectedIndex = at;
+        });
+        return { element: this.#fieldset(className, legend, field, list), field };
+    }
+
+    // Why a field's text cannot be set, said under it and tied to it while it holds.
+    #refusalOf(field: HTMLInputElement, id: string, why: () => FormatCellsRefusal | undefined): HTMLElement {
+        const said = this.#el('span', 'ex-format-cells-refusal');
+        said.id = `${this.#id}-${id}-refusal`;
+        field.setAttribute('aria-describedby', said.id);
+        this.#syncs.push(() => {
+            const refusal = why();
+            said.textContent = refusal === undefined ? '' : this.#words.formatCellsRefusal(refusal);
+        });
+        return said;
     }
 
     // A field typed into: each keystroke is handed to the draft, and the field shows the draft's text only while the

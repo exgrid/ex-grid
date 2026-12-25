@@ -31,6 +31,29 @@ public sealed partial class Sheet
         }
     }
 
+    /// <summary>
+    /// The largest size of a Font on each row that has one larger than the Normal Font's, in points (ADR-0875): the row's own
+    /// record, whether or not it holds anything, and each cell it holds. A size a whole column records counts on the rows that
+    /// hold something in it. With <paramref name="rows"/>, only the rows it holds.
+    /// </summary>
+    public IReadOnlyDictionary<int, double> LargestFontSizes(IReadOnlySet<int>? rows = null)
+    {
+        var largest = new Dictionary<int, double>();
+        foreach (var (row, level) in _rowFormats) Take(row, level.Font?.Size);
+        // A cell without a Font of its own has its row's, counted above, or its column's.
+        var columnHasSize = _columnFormats.Values.Any(level => level.Font?.Size is not null);
+        foreach (var cell in _cells.Values)
+        {
+            if (cell.Font is not null || columnHasSize) Take(cell.Address.Row, (cell.Font ?? GetFont(cell.Address)).Size);
+        }
+        return largest;
+
+        void Take(int row, double? size)
+        {
+            if (rows?.Contains(row) != false && size is { } points && points > (largest.TryGetValue(row, out var before) ? before : Workbook.NormalFont.Size)) largest[row] = points;
+        }
+    }
+
     /// <summary>Sets the height of every row <paramref name="rows"/> spans, in points; <see langword="null"/> makes them automatic again.</summary>
     internal SheetChange SetRowHeight(CellRange rows, double? height) => PutRowHeights(RowHeights.Set(rows.First.Row, rows.Last.Row, height));
 

@@ -53,7 +53,7 @@ Font, Fill and Border (`CONTEXT.md`). The code's word for the first two, "style"
     wrapped text. A Sheet cannot, so these would cut text.
   - Text of one size in a row of one height has nothing to align vertically.
   - *(2026-12-24: wrapped text and vertical alignment are in, with an indent, as the Cell Format's seventh part, the Text Placement, since a Sheet's rows
-    now have heights of their own: [ADR-0873](./0873-a-sheets-rows-have-their-own-height-and-a-cells-text-is-placed-in-it.md). Font size and typeface stay out until ADR-0875; rotation stays out.)*
+    now have heights of their own: [ADR-0873](./0873-a-sheets-rows-have-their-own-height-and-a-cells-text-is-placed-in-it.md). Font size and typeface are in the same day, as parts of the Font: [ADR-0875](./0875-a-cell-may-have-a-font-of-its-own-measured-as-the-grids-is-and-its-row-grows-to-hold-it.md). Rotation stays out.)*
   - A typeface changes the widths that the `####` decision rests on
     ([ADR-0016](./0016-column-width-and-overflow.md)).
 - **Diagonal borders.** They are rare, and they cross the cell where the Focus and the Selection are
@@ -409,7 +409,7 @@ Ticket 44 measured the candidates. Its comment holds the tables. The result file
 ## Not in it
 
 - **The Font and Border exclusions above**: font size, typeface, wrapped text, vertical alignment,
-  rotation, diagonal borders and rich text. *(2026-12-24: wrapped text and vertical alignment are ADR-0873's.)*
+  rotation, diagonal borders and rich text. *(2026-12-24: wrapped text and vertical alignment are ADR-0873's, font size and typeface ADR-0875's.)*
 - **Fills and colours**: pattern and gradient fills, and theme colours. Theme colours come with
   `.xlsx`.
 - **More Number Format codes**: `[ColorN]`, conditions, `*` padding and fractions. *(2026-12-24: all but
@@ -980,7 +980,7 @@ records those parts on each selected cell, as any part touched is recorded, so a
 Font no longer shows through there. Excel writes the Normal style's font on the cell, which comes to
 the same. It shows checked while every part the draft holds is the default, and unchecked once one is
 changed. ExSheet has no Normal style, and the box does not give it one: a typeface and a size stay out
-(above).
+(above). *(2026-12-24, [ADR-0875](./0875-a-cell-may-have-a-font-of-its-own-measured-as-the-grids-is-and-its-row-grows-to-hold-it.md): a Font has both, a Workbook has a **Normal Font**, and the box sets its name and size too.)*
 
 **Seen beside the readings.**
 - **The Row Headings' edge is `#ABABAB`**, Excel's, on a Sheet: the heading rule's grey at the alpha

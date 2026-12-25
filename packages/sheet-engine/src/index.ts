@@ -8,8 +8,8 @@
  */
 export { CellAddress, columnCount, rowCount } from './cell-address';
 export {
-    BorderLine, CellBorders, CellColour, CellFill, CellFont, CellFormat, maxIndent, TextPlacement,
-    type BorderLineStyle, type CellDisplay, type HorizontalAlignment, type RangeEdgeLines, type TextPlacementParts, type VerticalAlignment,
+    BorderLine, CellBorders, CellColour, CellFill, CellFont, CellFormat, isFontName, isFontSize, listedFontSizes, maxIndent, NormalFont, TextPlacement,
+    type BorderLineStyle, type CellDisplay, type CellFontParts, type HorizontalAlignment, type RangeEdgeLines, type TextPlacementParts, type VerticalAlignment,
 } from './cell-format';
 export { BorderChange, CellFormatChange, type BorderChangeParts, type CellFormatChangeParts } from './cell-format-change';
 export { CellRange } from './cell-range';

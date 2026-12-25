@@ -25,7 +25,10 @@
                 <b>Text Placement</b>: top, middle or bottom of the row, wrapped or on one line, and an indent of 0 to 250
                 steps (<a href="exsheet/formatting#row-heights-and-wrapped-text">Row heights and wrapped text</a>).
             </li>
-            <li><b>Font</b>: a colour, bold, italic, underline and strikethrough.</li>
+            <li>
+                <b>Font</b>: a typeface, a size in points, a colour, bold, italic, underline and strikethrough
+                (<a href="exsheet/formatting#typefaces-and-sizes">Typefaces and sizes</a>).
+            </li>
             <li><b>Fill</b>: one solid colour.</li>
             <li><b>Borders</b>: a line on each side, in any of Excel's thirteen styles and a colour.</li>
             <li>
@@ -99,6 +102,48 @@
             Refused by name, and never shown some other way: an indexed colour (<code>[Color10]</code>), and a locale
             whose names, calendar or digits the Sheet does not hold where the code needs them.
         </p>
+    </DocsSection>
+
+    <DocsSection Title="Typefaces and sizes">
+        <p>
+            <b>A cell's text may have a typeface and a size of its own, and its row grows to hold it</b>, as in Excel: a title at 24 points, headings at
+            14, small print at 9. Whether a number fits is judged by the width of its own digits, measured by the browser in that font,
+            so a large figure in a narrow column is <code>####</code> and never cut short.
+        </p>
+        <ul>
+            <li>
+                <b>Sizes are in points, against the Workbook's Normal Font</b>: Calibri 11, unless the document or its <code>.xlsx</code> says otherwise. Text in
+                the Normal Font is painted in the Sheet's own font, your page's, and every other size in proportion to it: 22 is twice as large
+                as the text around it. The typeface box says <b>Normal (Calibri)</b> for such text, because Calibri is not what is on the screen.
+            </li>
+            <li>
+                <b>Where to set them.</b> Format Cells' Font tab has a box for each over a list: pick, or type a name or a size that is not in the list, half
+                points included. <b>Normal font</b> takes both back. On the Sheet Toolbar, <code>FontNameItem</code>, <code>FontSizeItem</code>,
+                <code>IncreaseFontSizeItem</code> and <code>DecreaseFontSizeItem</code> (<code>'fontName'</code>, <code>'fontSize'</code>,
+                <code>'increaseFontSize'</code> and <code>'decreaseFontSize'</code> under React) are for a row of your own: the default row has no room for
+                them on a narrow Sheet. The last two step each selected cell from its own size along Excel's list.
+            </li>
+            <li>
+                <b>Which typefaces are offered</b> is yours to say, with <code>FontNames</code> (<code>fontNames</code> under React). Without it the list holds those the
+                Workbook uses and some that Excel's own files use. A page cannot ask which typefaces a computer has, so a name is kept
+                whatever the computer: where it has none of that name, the text is painted in the Sheet's font.
+            </li>
+            <li>
+                <b>Rows.</b> A row whose height you have not set is as tall as its largest text, an empty cell formatted by itself included. A size set on whole
+                columns grows only the rows that hold something in them, where Excel would grow all of them. A row you sized keeps its height, and
+                text too tall for it is cut.
+            </li>
+            <li>
+                <b>From code</b>, a <code>CellFormatChange</code> has <code>FontName</code>, <code>FontSize</code> and <code>FontSizeBy</code>, a number of
+                steps. An <code>.xlsx</code> carries both, and its Normal Font.
+            </li>
+        </ul>
+        <DocsExample Builtin="typeof(ReportFonts)" Mud="typeof(ReportFontsMud)" CodeOpen="true" Files="@(["Examples/Sheet/RatesReport.cs"])">
+            The title is Georgia at 24 points and the line under it 9, and no row's height is recorded. Press E8 and Increase Font Size a few times: its
+            row grows, and the total becomes <code>####</code> once its digits no longer fit the column, which was sized by hand; drag the column wider and
+            it is back. <b>All of it larger</b> steps every cell from its own size, so the title stays the largest. Ctrl+1 opens Format Cells, whose
+            Font tab has both boxes.
+        </DocsExample>
     </DocsSection>
 
     <DocsSection Title="Text over empty cells">
@@ -495,7 +540,8 @@
             <code>FreezePanesItem</code> (<code>'freezePanes'</code>), Excel's View tab's Freeze Panes, for a row of
             your own keyed W (<a href="exsheet/workbook#frozen-panes">Frozen Panes</a>). The Home tab's vertical alignments, indents and
             Wrap Text are items too, left out of the default row for its width
-            (<a href="exsheet/formatting#row-heights-and-wrapped-text">Row heights and wrapped text</a>).
+            (<a href="exsheet/formatting#row-heights-and-wrapped-text">Row heights and wrapped text</a>), and so are its Font, Font Size, and
+            Increase and Decrease Font Size (<a href="exsheet/formatting#typefaces-and-sizes">Typefaces and sizes</a>).
             <code>ConditionalFormatItem</code> (<code>'conditionalFormat'</code>) is on Excel's Home tab, KeyTip L,
             and the default row leaves it out too, because its rules are kept with the Sheet: you place it where you
             offer them (<a href="exsheet/formatting#conditional-formatting">Conditional formatting</a>).

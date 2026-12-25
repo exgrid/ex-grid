@@ -189,7 +189,8 @@
             measured again, and the columns with it; one that fails to load is told to <code>OnFontProblem</code>, and the
             cells keep the face the browser fell back to. A size whose line, 1.2 times the size, is taller than
             <code>RowHeight</code> is refused by name, and the Sheet keeps what it had. The document's own Cell Formats
-            (bold, italic, a colour) still apply; a font size or family set per cell is not carried yet.
+            still apply, and a cell's own size is painted
+            in proportion to this one (<a href="exsheet/formatting#typefaces-and-sizes">Typefaces and sizes</a>).
         </p>
         <DocsExample Title="A sheet at any size and family" Builtin="typeof(SizedFontSheet)" Mud="typeof(SizedFontSheetMud)"
                      Files="@(["Examples/Sheet/FontSheetBook.cs"])" />

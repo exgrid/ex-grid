@@ -7,16 +7,14 @@ namespace ExSheet.Xlsx;
 /// <summary>
 /// The styles part a written workbook's Cell Formats need (ADR-0330 §4, §8, ADR-0071), built as the formats are met: each
 /// distinct Cell Format one cell format of the file, its index what a cell, a row or a column names. Index 0 is the default
-/// Cell Format. Every font is the workbook's own, Calibri 11, with the Font's emphasis; a colour is written as its RGB value,
-/// and Automatic as none, which Excel paints as its automatic colour. A Number Format is its built-in id where it is one
+/// Cell Format. The first font is the Workbook's Normal Font, the one a written workbook's widths are counted in
+/// (<see cref="ColumnWidthUnit"/>), and every other one has its typeface and size where the Font names none of its own
+/// (ADR-0875); a colour is written as its RGB value, and Automatic as none, which Excel paints as its automatic colour. A Number Format is its built-in id where it is one
 /// (<see cref="XlsxNumberFormats.BuiltInId"/>), and a format of the file's own from 164 otherwise, the engine's built-in currency
 /// spelled in the Workbook culture's currency (<see cref="XlsxNumberFormats.WrittenCode"/>).
 /// </summary>
 internal sealed class StyleTable
 {
-    /// <summary>The workbook's font: the one a written workbook's widths are counted in (<see cref="ColumnWidthUnit"/>).</summary>
-    public static XlsxFont WorkbookFont { get; } = new("Calibri", 11);
-
     private readonly Dictionary<CellFormat, int> formats = [];
     private readonly List<XlsxCellFormat> cellFormats = [];
     private readonly Dictionary<string, int> codes = new(StringComparer.Ordinal);
@@ -25,12 +23,14 @@ internal sealed class StyleTable
     private readonly Dictionary<XlsxBorder, int> borders = [];
 
     private readonly CultureInfo culture;
+    private readonly NormalFont normalFont;
 
-    /// <summary>A table for a Workbook of <paramref name="culture"/>, holding the default Cell Format.</summary>
-    public StyleTable(CultureInfo culture)
+    /// <summary>A table for a Workbook of <paramref name="culture"/> in <paramref name="normalFont"/>, holding the default Cell Format.</summary>
+    public StyleTable(CultureInfo culture, NormalFont normalFont)
     {
         this.culture = culture;
-        Font(WorkbookFont);
+        this.normalFont = normalFont;
+        Font(new XlsxFont(normalFont.Name, normalFont.Size));
         Fill(XlsxFill.None);
         Fill(XlsxFill.Gray125);
         Border(XlsxBorder.None);
@@ -43,7 +43,7 @@ internal sealed class StyleTable
         if (formats.TryGetValue(format, out var index)) return index;
         var numberFormat = XlsxNumberFormats.BuiltInId(format.NumberFormat) ?? Code(XlsxNumberFormats.WrittenCode(format.NumberFormat, culture));
         var f = format.Font;
-        var font = Font(WorkbookFont with
+        var font = Font(new XlsxFont(f.Name ?? normalFont.Name, f.Size ?? normalFont.Size)
         {
             Bold = f.Bold,
             Italic = f.Italic,

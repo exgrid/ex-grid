@@ -26,13 +26,13 @@ is read and written by `ExGrid.Data.Xlsx`.
 - **An Excel Table opens as a Sheet Table**, and a Formula reads it in every form a file stores
   (`Sales[@Cost]`, `Sales[[#Totals],[Cost]]`). Its style is kept, not drawn. One that cannot be a
   Sheet Table is listed in the Open Report with why. It is saved as an Excel Table again.
-- **The Open Report** lists what was not carried — merged cells, hyperlinks, font sizes, defined names that stand for
+- **The Open Report** lists what was not carried — merged cells, hyperlinks, defined names that stand for
   what ExSheet does not read, and the rest — and
   the cells whose Formulas name a function ExSheet does not support, which open as `#NAME?`. The
   package shows nothing; the application decides how to tell the user.
 
 - **Cell Formats cross both ways** at cell, row and column level — Number Formats the engine reads,
-  alignment, wrapping and indent, the Font's colour and emphasis, solid fills and borders — with column
+  alignment, wrapping and indent, the Font's typeface, size, colour and emphasis, solid fills and borders — with column
   widths and the row heights set by hand in Excel's own units. A theme colour is carried as the RGB value the file's theme gives it.
 - **Conditional formatting crosses both ways**: the rules that colour a cell, the colour scales, the data
   bars and the icon sets, in Excel's order. A rule ExSheet has no place for — an average by standard

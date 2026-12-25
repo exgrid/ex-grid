@@ -199,6 +199,9 @@ public static class SheetWire
         if (change.Italic is { } italic) json.WriteBoolean("italic", italic);
         if (change.Underline is { } underline) json.WriteBoolean("underline", underline);
         if (change.Strikethrough is { } strikethrough) json.WriteBoolean("strikethrough", strikethrough);
+        if (change.FontName is { } fontName) json.WriteString("fontName", fontName);
+        if (change.FontSize is { } fontSize) json.WriteNumber("fontSize", fontSize);
+        if (change.FontSizeBy is { } sizeSteps) json.WriteNumber("fontSizeBy", sizeSteps);
         if (change.Fill is { } fill) json.WriteString("fill", FillText(fill));
         if (change.Borders is { } borders)
         {
@@ -247,6 +250,8 @@ public static class SheetWire
                     json.WriteBoolean("italic", font.Italic);
                     json.WriteBoolean("underline", font.Underline);
                     json.WriteBoolean("strikethrough", font.Strikethrough);
+                    if (font.Name is { } typeface) json.WriteString("name", typeface);
+                    if (font.Size is { } size) json.WriteNumber("size", size);
                     json.WriteEndObject();
                 }
                 if (state.Fill is { } fill) json.WriteString("fill", FillText(fill));
@@ -412,7 +417,11 @@ public static class SheetWire
                 Bool(Member(font, "bold")),
                 Bool(Member(font, "italic")),
                 Bool(Member(font, "underline")),
-                Bool(Member(font, "strikethrough"))),
+                Bool(Member(font, "strikethrough")))
+            {
+                Name = font.TryGetProperty("name", out var typeface) ? String(typeface) : null,
+                Size = font.TryGetProperty("size", out var size) ? Double(size) : null,
+            },
             String(Member(format, "fill")) is var fill && fill == "none" ? CellFill.None : CellFill.Solid(ColourOf(Member(format, "fill"))),
             new CellBorders(
                 LineOf(Member(borders, "top")),
@@ -503,6 +512,9 @@ public static class SheetWire
         JsonValueKind.False => false,
         _ => throw new FormatException($"{element.GetRawText()} is no Boolean."),
     };
+
+    private static double Double(JsonElement element) =>
+        element.ValueKind == JsonValueKind.Number && element.TryGetDouble(out var number) ? number : throw new FormatException($"{element.GetRawText()} is no number.");
 
     private static int Int(JsonElement element) =>
         element.ValueKind == JsonValueKind.Number && element.TryGetInt32(out var number) ? number : throw new FormatException($"{element.GetRawText()} is no whole number.");

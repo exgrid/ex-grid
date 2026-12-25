@@ -1,7 +1,7 @@
 // A cell's Cell Format and the parts it is made of (C#'s CellColour.cs, CellFormat.cs, CellBorders.cs and
 // CellDisplay.cs; CONTEXT.md; ADR-0047, ADR-0071). Each part is an immutable value with `equals`, and a `key` where
 // a Map or a Set must tell two equal parts apart from two different ones.
-import { hex } from './dotnet';
+import { equalsIgnoreCase, hex } from './dotnet';
 import type { NumberFormat, NumberFormatColour, NumberFormatFill } from './number-format';
 
 /**
@@ -136,9 +136,116 @@ export class TextPlacement {
     }
 }
 
+/** The smallest and the largest size a Font has, in points, as in Excel (ADR-0875). @internal */
+export const leastFontSize = 1;
+/** @internal */
+export const largestFontSize = 409;
+/** The longest name a Font has, as in Excel (ADR-0875). @internal */
+export const longestFontName = 31;
+
+/** Why `name` is not a typeface's name, or `undefined` where it is one (ADR-0875). @internal */
+export function whyNotAFontName(name: string): string | undefined {
+    if (/^[ \u3000]*$/u.test(name)) return 'it is blank.';
+    if (name.length > longestFontName) return `it is longer than ${String(longestFontName)} characters.`;
+    return /[\p{Cc}\p{Cs}]/u.test(name) ? 'it holds a character a name cannot.' : undefined;
+}
+
+/** Whether `name` can be a typeface's name (ADR-0875): one to 31 characters, not all of them spaces and none a control character. */
+export function isFontName(name: string): boolean {
+    return whyNotAFontName(name) === undefined;
+}
+
+/** Whether `size` is a size a Font has, in points: from 1 to 409, as in Excel (ADR-0875). */
+export function isFontSize(size: number): boolean {
+    return size >= leastFontSize && size <= largestFontSize;
+}
+
+function checkedFontName(name: string | undefined): string | undefined {
+    const why = name === undefined ? undefined : whyNotAFontName(name);
+    if (why !== undefined) throw new RangeError(`'${String(name)}' is not a typeface's name: ${why}`);
+    return name;
+}
+
+function checkedFontSize(size: number | undefined): number | undefined {
+    if (size !== undefined && !isFontSize(size)) throw new RangeError(`A Font's size is from ${String(leastFontSize)} to ${String(largestFontSize)} points, not ${String(size)}.`);
+    return size;
+}
+
 /**
- * A cell's Font (CONTEXT.md; ADR-0071): the colour and emphasis of its text. Not its size or typeface: one digit
- * width decides what fits.
+ * The typeface and the size of text whose Font names neither (CONTEXT.md, Normal Font; ADR-0875): a Workbook has one,
+ * Calibri 11 unless its document or its file says otherwise.
+ */
+export class NormalFont {
+    /** The typeface's name. */
+    readonly name: string;
+    /** The size, in points. */
+    readonly size: number;
+
+    /** Throws a RangeError for a name that is blank, longer than 31 characters or holds a control character, and for a size that is not from 1 to 409. */
+    constructor(name: string, size: number) {
+        checkedFontName(name);
+        checkedFontSize(size);
+        this.name = name;
+        this.size = size;
+    }
+
+    /** Excel's own: Calibri 11. */
+    static readonly default = new NormalFont('Calibri', 11);
+
+    /** Whether `other` is the same typeface in the same size. */
+    equals(other: NormalFont): boolean {
+        return equalsIgnoreCase(this.name, other.name) && this.size === other.size;
+    }
+}
+
+const fontSizes: readonly number[] = [8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72];
+
+/** The sizes Excel's Font Size box lists, in points, which Increase and Decrease Font Size step along (ADR-0875). */
+export function listedFontSizes(): readonly number[] {
+    return fontSizes;
+}
+
+/**
+ * `size` stepped `steps` times along the sizes Excel lists, up, or down where it is negative: to the next whole number
+ * below 8 and to the next ten above 72, never past 1 or 409 (ADR-0875). @internal
+ */
+export function steppedFontSize(size: number, steps: number): number {
+    let at = size;
+    for (let i = 0; i < Math.abs(steps); i++) at = steps > 0 ? nextFontSize(at) : previousFontSize(at);
+    return at;
+}
+
+function nextFontSize(size: number): number {
+    if (size < 8) return Math.floor(size) + 1;
+    return fontSizes.find(listed => listed > size) ?? Math.min(largestFontSize, (Math.floor(size / 10) + 1) * 10);
+}
+
+function previousFontSize(size: number): number {
+    if (size > 80) return (Math.ceil(size / 10) - 1) * 10;
+    return fontSizes.findLast(listed => listed < size) ?? Math.max(leastFontSize, Math.ceil(size) - 1);
+}
+
+/** The parts of a Font. */
+export interface CellFontParts {
+    /** The text's colour; Automatic is the Ink. */
+    readonly colour?: CellColour | undefined;
+    /** Bold. */
+    readonly bold?: boolean | undefined;
+    /** Italic. */
+    readonly italic?: boolean | undefined;
+    /** A single underline. */
+    readonly underline?: boolean | undefined;
+    /** Strikethrough. */
+    readonly strikethrough?: boolean | undefined;
+    /** The typeface's name, 1 to 31 characters (ADR-0875). */
+    readonly name?: string | undefined;
+    /** The size in points, from 1 to 409 (ADR-0875). */
+    readonly size?: number | undefined;
+}
+
+/**
+ * A cell's Font (CONTEXT.md; ADR-0071): the colour and emphasis of its text, and its typeface and size where they are not
+ * the Workbook's Normal Font's (ADR-0875).
  */
 export class CellFont {
     /** The text's colour; Automatic is the Ink. */
@@ -151,38 +258,58 @@ export class CellFont {
     readonly underline: boolean;
     /** Strikethrough. */
     readonly strikethrough: boolean;
+    /** The typeface's name; `undefined` for the Normal Font's (ADR-0875). */
+    readonly name: string | undefined;
+    /** The size in points; `undefined` for the Normal Font's (ADR-0875). */
+    readonly size: number | undefined;
 
-    constructor(parts: { colour?: CellColour; bold?: boolean; italic?: boolean; underline?: boolean; strikethrough?: boolean } = {}) {
+    /** Throws a RangeError for a name that is blank, longer than 31 characters or holds a control character, and for a size that is not from 1 to 409. */
+    constructor(parts: CellFontParts = {}) {
         this.colour = parts.colour ?? CellColour.automatic;
         this.bold = parts.bold === true;
         this.italic = parts.italic === true;
         this.underline = parts.underline === true;
         this.strikethrough = parts.strikethrough === true;
+        this.name = checkedFontName(parts.name);
+        this.size = checkedFontSize(parts.size);
     }
 
-    /** What a cell's text shows where no level records a Font: Automatic, with no emphasis. */
+    /** What a cell's text shows where no level records a Font: Automatic, with no emphasis, in the Normal Font. */
     static readonly default = new CellFont();
 
     /** This Font with the parts given replaced. */
-    with(parts: { colour?: CellColour; bold?: boolean; italic?: boolean; underline?: boolean; strikethrough?: boolean }): CellFont {
+    with(parts: CellFontParts): CellFont {
         return new CellFont({
             colour: parts.colour ?? this.colour,
             bold: parts.bold ?? this.bold,
             italic: parts.italic ?? this.italic,
             underline: parts.underline ?? this.underline,
             strikethrough: parts.strikethrough ?? this.strikethrough,
+            name: parts.name ?? this.name,
+            size: parts.size ?? this.size,
         });
+    }
+
+    /** This Font in a Workbook whose Normal Font is `normal`: it names neither that typeface nor that size (ADR-0875). @internal */
+    under(normal: NormalFont): CellFont {
+        const { name, size } = this;
+        const named = name !== undefined && !equalsIgnoreCase(name, normal.name);
+        const sized = size !== undefined && size !== normal.size;
+        if (named === (name !== undefined) && sized === (size !== undefined)) return this;
+        const { colour, bold, italic, underline, strikethrough } = this;
+        return new CellFont({ colour, bold, italic, underline, strikethrough, ...(named ? { name } : {}), ...(sized ? { size } : {}) });
     }
 
     /** A value equal ones share, to key a map by. @internal */
     get key(): string {
-        return `${String(this.colour.key)}${this.bold ? 'b' : ''}${this.italic ? 'i' : ''}${this.underline ? 'u' : ''}${this.strikethrough ? 's' : ''}`;
+        return `${String(this.colour.key)}${this.bold ? 'b' : ''}${this.italic ? 'i' : ''}${this.underline ? 'u' : ''}${this.strikethrough ? 's' : ''}`
+            + `${this.size === undefined ? '' : `@${String(this.size)}`}${this.name === undefined ? '' : `"${this.name}"`}`;
     }
 
     /** Whether `other` is the same Font. */
     equals(other: CellFont): boolean {
         return this.colour.equals(other.colour) && this.bold === other.bold && this.italic === other.italic
-            && this.underline === other.underline && this.strikethrough === other.strikethrough;
+            && this.underline === other.underline && this.strikethrough === other.strikethrough && this.name === other.name && this.size === other.size;
     }
 }
 

@@ -105,6 +105,24 @@ export const measuredGlyphs: readonly string[] = Object.freeze([...new Set([
 /** The weights a Measured Font reads: the regular ones a cell paints at (400 to 600; 500 lies between) and bold. */
 export const measuredWeights = Object.freeze({ regular: Object.freeze([400, 600] as const), bold: 700 } as const);
 
+/** The weight a cell's text is painted in, as a font of the cell's own is read for it (ADR-0875). */
+export type CellWeight = 'regular' | 'bold';
+
+/** A font read and heard: at every weight a grid paints, or at `weight` alone, for the cells that name it (ADR-0875). */
+export interface HeardFont {
+    readonly key: FontKey;
+    readonly weight?: CellWeight;
+}
+
+/** What a reading of `key` at `weight` is told by: two are of one name where they read the same widths. */
+export const fontReadName = (key: FontKey, weight: CellWeight | undefined): string => (weight === undefined ? fontKeyText(key) : `${weight} ${fontKeyText(key)}`);
+
+/** The weights read for a cell's weight. */
+export function weightsOf(weight: CellWeight | undefined): readonly number[] {
+    const { regular, bold } = measuredWeights;
+    return weight === undefined ? [...regular, bold] : weight === 'bold' ? [bold] : regular;
+}
+
 /** How many of a glyph stand in the run read beside it alone (ADR-0630 section 2). */
 export const runLength = 10;
 
@@ -231,6 +249,17 @@ export class MeasuredFont {
         const painted = new Map(measuredGlyphs.map((glyph, i): [number, [number, number]] => [codePointOf(glyph), [itemAt(normal, i), itemAt(bold, i)]]));
         return new MeasuredFont(Object.freeze({ sizePx: key.sizePx, family: key.family }), table, r, b, full, painted,
             JSON.stringify([fontKeyText(key), regular, bold, normal]));
+    }
+
+    /** The Measured Font of a font a cell names, from a reading of the weights of `weight` alone (ADR-0875): its cells are
+     * all of that weight, so both the widths and the bold widths of what it answers are that weight's. */
+    static ofWeight(key: FontKey, weight: CellWeight, reading: FontReading): MeasuredFont {
+        const { regular, bold } = measuredWeights;
+        const taken = (from: number, as: number): WeightReading[] => reading.weights.filter(read => read.weight === from).map(read => ({ ...read, weight: as }));
+        const widest = itemAt(regular, regular.length - 1);
+        return MeasuredFont.of(key, {
+            weights: weight === 'bold' ? [...regular, bold].flatMap(as => taken(bold, as)) : [...regular.flatMap(as => taken(as, as)), ...taken(widest, bold)],
+        });
     }
 
     /** The Cell Metrics this font gives a cell of `cellHorizontalPaddingPx` padding: the class widths, the

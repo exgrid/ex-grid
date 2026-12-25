@@ -3,7 +3,7 @@
 // each offer is called is a word (sheet-words.ts), resolved from its name as ADR-0370 section 10 has it, so a
 // Chrome in another language names the same offers.
 
-import type { BorderLineStyle, CellColour, HorizontalAlignment, VerticalAlignment } from '@ex-grid/sheet-engine';
+import { listedFontSizes, type BorderLineStyle, type CellColour, type HorizontalAlignment, type VerticalAlignment } from '@ex-grid/sheet-engine';
 import { colourFromRgb } from './cell-colour';
 
 /** Format Cells' tabs, in Excel's order: five of Excel's six, Protection left out (ADR-0071). */
@@ -143,6 +143,8 @@ export const formatCellsOffer = Object.freeze({
     verticalAlignments: Object.freeze<VerticalAlignment[]>(['top', 'center', 'bottom']),
     /** The Font tab's styles, as Excel lists them. */
     fontStyles: Object.freeze<FontStyle[]>(['regular', 'italic', 'bold', 'boldItalic']),
+    /** The Font tab's sizes, in points; any size from 1 to 409 can be typed (ADR-0875). */
+    fontSizes: listedFontSizes(),
     /**
      * The Border tab's line styles in Excel's two columns, each from the top: None, Hair, Dotted, Dash-dot-dot,
      * Dash-dot, Dashed and Thin; then Medium Dash-dot-dot, Slanted Dash-dot, Medium Dash-dot, Medium Dashed,

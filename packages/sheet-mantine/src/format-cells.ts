@@ -7,7 +7,7 @@
 // A field typed into shows what is typed while it holds the keyboard, and the draft's text once it is left, so a
 // choice never writes over typing (ADR-0240 section 1); one the draft did not take stays as typed, and OK refuses it.
 
-import { createElement, useContext, useState, type ReactElement, type ReactNode } from 'react';
+import { createElement, useContext, useLayoutEffect, useRef, useState, type ChangeEvent, type ReactElement, type ReactNode } from 'react';
 import { Button, Checkbox, Fieldset, NativeSelect, Radio, Tabs, Text, TextInput, type MantineSize } from '@mantine/core';
 import { MantineSizeContext } from '@ex-grid/mantine';
 import {
@@ -23,6 +23,8 @@ interface TabProps {
     readonly words: SheetWords;
     readonly size: MantineSize;
     readonly set: (choose: (draft: FormatCellsDraft) => void) => void;
+    /** Whether this tab is the one shown: every tab stays drawn. */
+    readonly isShown: boolean;
 }
 
 /** A colour as a swatch and a preview paint it: Automatic is the Ink of the text around it. */
@@ -178,31 +180,76 @@ function Palette({ draft, words, size, set, target, id }: TabProps & { readonly 
     }));
 }
 
+/** The answers a field usually takes, listed under it as Excel's Font and Size boxes list them (ADR-0875 section 5), the
+ * field's own marked. The browser's own list: Mantine's Autocomplete opens a popup of its own, over the grid's popover. */
+function OfferedList({ name, offered, text, isShown, choose }: {
+    readonly name: string;
+    readonly offered: readonly string[];
+    readonly text: string;
+    /** Whether the list's tab is the one shown. */
+    readonly isShown: boolean;
+    readonly choose: (one: string) => void;
+}): ReactElement {
+    const list = useRef<HTMLSelectElement>(null);
+    const typed = text.trim().toLowerCase();
+    const marked = offered.find(one => one.toLowerCase() === typed);
+    // A list scrolls to its mark as the mark is set, and one on a tab not shown has nowhere to scroll: set again as the tab is.
+    useLayoutEffect(() => {
+        if (isShown && marked !== undefined && list.current !== null) list.current.value = marked;
+    }, [isShown, marked]);
+    return createElement('select', {
+        ref: list, size: 5, 'aria-label': name, className: 'mantine-ex-sheet-format-cells-offered', value: marked === undefined ? '' : marked,
+        onChange: (event: ChangeEvent<HTMLSelectElement>) => { choose(event.currentTarget.value); },
+    },
+    // What is chosen while the field's text is none of the list's: React would mark the first otherwise.
+    ...(marked === undefined ? [createElement('option', { key: '', value: '', hidden: true })] : []),
+    ...offered.map(one => createElement('option', { key: one, value: one }, one)));
+}
+
+/** The Font tab's name and size: each a field over the list of what is offered, any other name or size typed (ADR-0875). */
+function fontField({ draft, words, size, set, isShown }: TabProps, part: 'fontName' | 'fontSize'): ReactElement {
+    const isName = part === 'fontName';
+    const why = isName ? draft.fontNameRefusal : draft.fontSizeRefusal;
+    const text = (): string => (isName ? draft.fontNameText(words) : draft.fontSizeText);
+    const typed = (value: string): void => { set(each => { if (isName) each.setFontNameText(value, words); else each.setFontSizeText(value); }); };
+    return createElement('div', { className: isName ? 'mantine-ex-sheet-format-cells-font-name' : 'mantine-ex-sheet-format-cells-font-size' },
+        createElement(DraftField, {
+            label: words.formatCellsLabel(part), size, className: 'mantine-ex-sheet-format-cells-font-field', value: text, typed,
+            error: why === undefined ? undefined : words.formatCellsRefusal(why),
+        }),
+        createElement(OfferedList, {
+            name: words.formatCellsLabel(isName ? 'fontNames' : 'fontSizes'), offered: isName ? draft.fontNames(words) : formatCellsOffer.fontSizes.map(String),
+            text: text(), isShown, choose: typed,
+        }));
+}
+
 function FontTab(props: TabProps & { readonly id: string }): ReactElement {
     const { draft, words, size, set, id } = props;
     return createElement('div', null,
         createElement('div', { className: 'mantine-ex-sheet-format-cells-columns' },
+            fontField(props, 'fontName'),
             createElement(Fieldset, { legend: words.formatCellsLabel('fontStyle'), variant: 'unstyled', className: 'mantine-ex-sheet-format-cells-list' },
                 ...formatCellsOffer.fontStyles.map(style => createElement(Radio, {
                     key: style, name: `${id}-font-style`, size, label: words.fontStyleName(style), checked: draft.fontStyle === style,
                     onChange: () => { set(each => { each.setFontStyle(style); }); },
                 }))),
-            createElement('div', { className: 'mantine-ex-sheet-format-cells-options' },
-                createElement(NativeSelect, {
-                    label: words.formatCellsLabel('underline'), size, className: 'mantine-ex-sheet-format-cells-dropdown', value: draft.underline ? 'single' : 'none',
-                    data: [{ value: 'none', label: words.formatCellsLabel('underlineNone') }, { value: 'single', label: words.formatCellsLabel('underlineSingle') }],
-                    onChange: event => { const single = event.currentTarget.value === 'single'; set(each => { each.setUnderline(single); }); },
-                }),
-                createElement(Checkbox, {
-                    size, label: words.formatCellsLabel('strikethrough'), checked: draft.strikethrough,
-                    onChange: event => { const { checked } = event.currentTarget; set(each => { each.setStrikethrough(checked); }); },
-                }),
-                // Excel's Normal font (ADR-0071, 2026-10-02): checking it sets every part of the Font to its default; it
-                // shows checked while they are, so unchecking it changes nothing.
-                createElement(Checkbox, {
-                    size, label: words.formatCellsLabel('normalFont'), checked: draft.isNormalFont,
-                    onChange: event => { if (event.currentTarget.checked) set(each => { each.setNormalFont(); }); },
-                }))),
+            fontField(props, 'fontSize')),
+        createElement('div', { className: 'mantine-ex-sheet-format-cells-font-options' },
+            createElement(NativeSelect, {
+                label: words.formatCellsLabel('underline'), size, className: 'mantine-ex-sheet-format-cells-dropdown', value: draft.underline ? 'single' : 'none',
+                data: [{ value: 'none', label: words.formatCellsLabel('underlineNone') }, { value: 'single', label: words.formatCellsLabel('underlineSingle') }],
+                onChange: event => { const single = event.currentTarget.value === 'single'; set(each => { each.setUnderline(single); }); },
+            }),
+            createElement(Checkbox, {
+                size, label: words.formatCellsLabel('strikethrough'), checked: draft.strikethrough,
+                onChange: event => { const { checked } = event.currentTarget; set(each => { each.setStrikethrough(checked); }); },
+            }),
+            // Excel's Normal font (ADR-0071, 2026-10-02): checking it sets every part of the Font to its default; it
+            // shows checked while they are, so unchecking it changes nothing.
+            createElement(Checkbox, {
+                size, label: words.formatCellsLabel('normalFont'), checked: draft.isNormalFont,
+                onChange: event => { if (event.currentTarget.checked) set(each => { each.setNormalFont(); }); },
+            })),
         createElement(Fieldset, { legend: words.formatCellsLabel('colour'), variant: 'unstyled' }, createElement(Palette, { ...props, target: 'font' })));
 }
 
@@ -326,7 +373,7 @@ export function MantineFormatCells({ context }: { readonly context: SheetFormatC
         // Every tab stays drawn, its fields as typed: a field left invalid is still refused by OK from another tab.
         ...formatCellsOffer.tabs.map(each => createElement(Tabs.Panel, {
             key: each, value: each, className: 'mantine-ex-sheet-format-cells-panel',
-            children: createElement('div', { 'data-ex-tab': each }, tabContents(each, { draft, words, size, set, id })),
+            children: createElement('div', { 'data-ex-tab': each }, tabContents(each, { draft, words, size, set, id, isShown: each === tab })),
         }))),
         refusal === undefined ? null : createElement(Text<'p'>, { role: 'alert', c: 'red', size, className: 'mantine-ex-sheet-format-cells-refusal' }, refusal),
         createElement('div', { className: 'mantine-ex-sheet-format-cells-actions' },

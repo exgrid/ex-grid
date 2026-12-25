@@ -5,10 +5,12 @@
 // measured as a grid in that document measures it, once per Font Key and document, in the ledger the grids there
 // share (ADR-0630, issue #638).
 
+import type { CellAppearance, CellTextMeasure } from './cells/cell-appearance';
 import type { CellTextMetrics } from './columns/cell-text-metrics';
-import { checkedGridFont, familyNames, fontKeyText, stylesheetFontFamily, type FontKey, type GridFont, type MeasuredFont } from './columns/measured-font';
+import { checkedGridFont, familyNames, fontKeyText, stylesheetFontFamily, type CellWeight, type FontKey, type GridFont, type MeasuredFont } from './columns/measured-font';
 import { isA } from './dom/any-window';
 import { browserReports } from './dom/browser-reports';
+import { ownFontKey } from './dom/cell-widths';
 import { FontLedger } from './dom/font-ledger';
 import { GridMetrics, type GridDensity, type GridHeaderDisplay } from './grid-metrics';
 import type { GridPresentationDefaults } from './grid-presentation-defaults';
@@ -54,22 +56,23 @@ export interface GridTextOptions {
 }
 
 /**
- * The font a grid given `font` paints and measures (ADR-0630 section 1): its size, or the preset's under `density`, and
+ * The font a grid given `font`, or none, paints and measures (ADR-0630 section 1): its size, or the preset's under `density`, and
  * its family, or the Wrapper's, or the stylesheet's.
  *
  * @internal
  */
-export function gridFontKey(font: GridFont, density: GridDensity, defaults: GridPresentationDefaults | undefined): FontKey {
+export function gridFontKey(font: GridFont | undefined, density: GridDensity, defaults: GridPresentationDefaults | undefined): FontKey {
     return Object.freeze({
-        sizePx: font.sizePx ?? GridMetrics.presetFontSizePx(density),
-        family: font.family ?? defaults?.fontFamily ?? stylesheetFontFamily,
+        sizePx: font?.sizePx ?? GridMetrics.presetFontSizePx(density),
+        family: font?.family ?? defaults?.fontFamily ?? stylesheetFontFamily,
     });
 }
 
-// The Measured Font of `key` in `doc`, from the ledger every grid of the document reads from (ADR-0630 section 2).
-function measuredIn(doc: Document, key: FontKey): MeasuredFont {
+// The Measured Font of `key` in `doc`, from the ledger every grid of the document reads from (ADR-0630 section 2), for one
+// weight alone where that is asked for (ADR-0875).
+function measuredIn(doc: Document, key: FontKey, weight?: CellWeight): MeasuredFont {
     const element = doc.documentElement;
-    return FontLedger.of(doc).measured(key, () => browserReports.readFont(element, key), () => browserReports.fontSettled(element, key));
+    return FontLedger.of(doc).measured(key, () => browserReports.readFont(element, key, weight), () => browserReports.fontSettled(element, key, weight), weight);
 }
 
 // Each grid's metrics and geometry, made once: resolving builds the glyph table. Metrics and defaults given are
@@ -78,10 +81,14 @@ const presets = new Map<GridDensity, GridMetrics>();
 const given = new WeakMap<object, Map<string, GridMetrics>>();
 const geometries = new WeakMap<GridMetrics, GridTextGeometry>();
 
+function densityOf({ density, presentationDefaults }: GridTextOptions): GridDensity {
+    // oxlint-disable-next-line ex-grid/no-stand-in-default -- ADR-0028: an untouched grid is compact, as createGrid's is
+    return density ?? presentationDefaults?.density ?? 'compact';
+}
+
 function metricsAt(options: GridTextOptions): GridMetrics {
     const { cellMetrics, presentationDefaults: defaults }: GridTextOptions = options;
-    // oxlint-disable-next-line ex-grid/no-stand-in-default -- ADR-0028: an untouched grid is compact, as createGrid's is
-    const density = options.density ?? defaults?.density ?? 'compact';
+    const density = densityOf(options);
     // Checked as an untyped caller may hand them, where they arrive (CONVENTIONS.md).
     const font = checkedGridFont(options.font);
     const { document: doc }: { readonly document?: unknown } = options;
@@ -129,11 +136,36 @@ function metricsAt(options: GridTextOptions): GridMetrics {
     return metrics;
 }
 
+/** The font a grid drawn with `options` paints a cell in that names none of its own (ADR-0630 section 1, ADR-0875): its size, or
+ * its Density's, and its family, or the Wrapper's, or the stylesheet's. Nothing is measured. */
+export function gridPaintedFont(options: GridTextOptions = {}): FontKey {
+    return gridFontKey(checkedGridFont(options.font), densityOf(options), options.presentationDefaults);
+}
+
 /** The Cell Metrics a grid drawn with `options` charges its text by, as `createGrid` resolves them (ADR-0028,
  * ADR-0030): what a Consumer that sizes or judges the grid's cells beside it, as a Sheet sizes its columns in
  * characters, measures with, so that it reads the grid's own rule. The same options give the same object. */
 export function gridCellMetrics(options: GridTextOptions = {}): CellTextMetrics {
     return metricsAt(options).cellMetrics;
+}
+
+/**
+ * What a grid drawn with `options` charges the text of a cell that looks like `appearance` by (ADR-0875): its own Cell
+ * Metrics, bold where the cell is, or for a cell that names a font of its own the widths of that font, read once per font,
+ * weight and {@link GridTextOptions.document}, in the reading the grids there share. A Consumer that sizes a column to a
+ * cell's text, as a Sheet widens one, measures with these.
+ */
+export function gridCellTextMeasure(options: GridTextOptions, appearance: Pick<CellAppearance, 'font' | 'bold'>): CellTextMeasure {
+    const metrics = gridCellMetrics(options);
+    const bold = appearance.bold === true;
+    // Checked as an untyped caller may hand them, where they arrive (CONVENTIONS.md).
+    const { document: doc } = options;
+    const own = ownFontKey(checkedGridFont(appearance.font), gridPaintedFont(options));
+    if (own === undefined) return bold ? metrics.bold : metrics;
+    if (doc === undefined) {
+        throw new TypeError(`A cell's font of ${fontKeyText(own)} is measured in the document the grid is drawn in: give its document too (ADR-0875).`);
+    }
+    return measuredIn(doc, own, bold ? 'bold' : 'regular').cellMetrics(metrics.cellHorizontalPaddingPx);
 }
 
 /** What `metrics` charge, as plain data. @internal */
@@ -190,11 +222,9 @@ export function onGridFontLoaded(element: HTMLElement, options: GridTextOptions,
     const font = checkedGridFont(options.font);
     if (font === undefined) throw new TypeError('onGridFontLoaded hears the faces of a font: options give none (ADR-0630).');
     if (typeof loaded !== 'function') throw new TypeError('loaded is a function, called when a face of the font loads (ADR-0630).');
-    // oxlint-disable-next-line ex-grid/no-stand-in-default -- ADR-0028: an untouched grid is compact, as createGrid's is
-    const density = options.density ?? options.presentationDefaults?.density ?? 'compact';
-    const key = gridFontKey(font, density, options.presentationDefaults);
+    const key = gridFontKey(font, densityOf(options), options.presentationDefaults);
     const names = familyNames(key.family);
-    return browserReports.observeFontLoading(element, key, report => {
+    return browserReports.observeFontLoading(element, [{ key }], report => {
         if (report.outcome !== 'loaded' || !report.families.some(family => names.includes(family))) return;
         // The font is read again for this report, once however many grids and helpers hear it, as a grid reads it
         // (ADR-0630 section 4): whichever hears it first reads, and the rest take that reading.

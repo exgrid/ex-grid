@@ -191,36 +191,43 @@ function shown(text: string, start: number, end: number): string {
  * @internal
  */
 export class WrapGeometry {
-    /** How far apart the lines stand: 1.4 of the text's size, a whole pixel, and never more than the row. */
+    /** How far apart the lines stand: 1.4 of the text's size, a whole pixel, and never more than the row, unless the text
+     * may be larger than a row holds. */
     readonly linePitchPx: number;
-    /** How many lines a row of the grid's height holds: at least one. */
+    /** How many lines a row of the grid's height holds: at least one, unless the text may be larger than a row holds. */
     readonly linesInRow: number;
     readonly #rowHeightPx: number;
+    // What a row holds beside its lines, above and below them together.
+    readonly #clearPx: number;
 
-    constructor(rowHeightPx: number, fontSizePx: number) {
+    /** @param larger Whether the text is in a font of its cell's own, larger than the grid's (ADR-0875): no line of it need
+     * fit a row of the grid's height, as one of the grid's own font does. */
+    constructor(rowHeightPx: number, fontSizePx: number, larger = false) {
         finitePositive(rowHeightPx, 'rowHeightPx', 'RowHeight is a finite, positive number of pixels (ADR-0013).');
         finitePositive(fontSizePx, 'fontSizePx', 'A font size is a finite, positive number of pixels (ADR-0630).');
         this.#rowHeightPx = rowHeightPx;
-        this.linePitchPx = Math.min(Math.max(1, roundHalfToEven(fontSizePx * 1.4)), rowHeightPx);
-        this.linesInRow = Math.max(1, Math.floor((rowHeightPx - leastEdgePx) / this.linePitchPx));
+        const pitchPx = Math.max(1, roundHalfToEven(fontSizePx * 1.4));
+        this.linePitchPx = larger ? pitchPx : Math.min(pitchPx, rowHeightPx);
+        this.linesInRow = Math.max(larger ? 0 : 1, Math.floor((rowHeightPx - leastEdgePx) / this.linePitchPx));
+        this.#clearPx = this.linesInRow === 0 ? leastEdgePx : rowHeightPx - (this.linesInRow * this.linePitchPx);
     }
 
     /** The height a row needs for `lines` lines: the grid's where they fit it. */
     heightPxFor(lines: number): number {
-        return this.#rowHeightPx + (Math.max(0, lines - this.linesInRow) * this.linePitchPx);
+        return Math.max(this.#rowHeightPx, (lines * this.linePitchPx) + this.#clearPx);
     }
 
     /** How many lines a row of `heightPx` shows: at least one, however low it is. */
     linesIn(heightPx: number): number {
         // A height is held in 64ths of a pixel (ADR-0870), so one computed here may come back that much lower.
-        return Math.max(1, this.linesInRow + Math.floor((heightPx - this.#rowHeightPx + (1 / 64)) / this.linePitchPx));
+        return Math.max(1, Math.floor((heightPx - this.#clearPx + (1 / 64)) / this.linePitchPx));
     }
 
     /** How far below the row's top the first of `lines` lines starts: they are centred in a row of the grid's height
      * while they fit one, and longer text starts where the most that fit one do. In a taller row, text placed at the
      * bottom keeps the same room clear below it, and text placed in the middle stands between the two (ADR-0873). */
     topPxFor(lines: number, heightPx = this.#rowHeightPx, vertical: 'top' | 'center' | 'bottom' = 'top'): number {
-        const clearPx = (this.#rowHeightPx - (Math.min(lines, this.linesInRow) * this.linePitchPx)) / 2;
+        const clearPx = this.linesInRow === 0 ? this.#clearPx / 2 : (this.#rowHeightPx - (Math.min(lines, this.linesInRow) * this.linePitchPx)) / 2;
         if (vertical === 'top') return clearPx;
         const beneathPx = Math.max(heightPx, this.#rowHeightPx) - (lines * this.linePitchPx);
         return vertical === 'bottom' ? beneathPx - clearPx : beneathPx / 2;

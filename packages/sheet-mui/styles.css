@@ -56,6 +56,19 @@
 .mui-ex-sheet .mui-ex-sheet-toolbar-menu .MuiButton-endIcon {
     margin-left: 2px;
 }
+/* The Font and its size (ADR-0875) keep one width whatever the Focus cell's are, so the items after them stand still. */
+.mui-ex-sheet [data-ex-item="fontName"] .mui-ex-sheet-toolbar-menu {
+    width: 11em;
+    justify-content: space-between;
+    white-space: nowrap;
+    overflow: hidden;
+}
+.mui-ex-sheet [data-ex-item="fontSize"] .mui-ex-sheet-toolbar-menu {
+    width: 4.75em;
+    justify-content: space-between;
+    white-space: nowrap;
+    overflow: hidden;
+}
 .mui-ex-sheet .mui-ex-sheet-toolbar-split {
     display: inline-flex;
     align-items: center;
@@ -196,6 +209,38 @@
     max-height: 12em;
     overflow-y: auto;
     flex-wrap: nowrap;
+}
+/* The Font tab (ADR-0875): the font and its size are each a field over the list of what is offered, the font style between
+   them, as in Excel. */
+.mui-ex-sheet .mui-ex-sheet-format-cells-font-name {
+    flex: 1 1 14em;
+    min-width: 0;
+}
+.mui-ex-sheet .mui-ex-sheet-format-cells-font-size {
+    flex: 0 0 5.5em;
+    min-width: 0;
+}
+.mui-ex-sheet .mui-ex-sheet-format-cells-font-field {
+    width: 100%;
+}
+.mui-ex-sheet .mui-ex-sheet-format-cells-offered {
+    box-sizing: border-box;
+    width: 100%;
+    margin-top: 4px;
+    padding: 2px;
+    border: 1px solid var(--mui-palette-divider);
+    border-radius: var(--mui-shape-borderRadius);
+    background: var(--mui-palette-background-paper);
+    color: var(--mui-palette-text-primary);
+    font: inherit;
+    font-size: 0.875em;
+}
+.mui-ex-sheet .mui-ex-sheet-format-cells-font-options {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
+    margin-block: 12px 8px;
 }
 .mui-ex-sheet .mui-ex-sheet-format-cells-dropdown,
 .mui-ex-sheet .mui-ex-sheet-format-cells-indent,

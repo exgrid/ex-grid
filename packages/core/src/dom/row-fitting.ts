@@ -6,11 +6,13 @@
 import type { CellTextMetrics } from '../columns/cell-text-metrics';
 import type { MeasuredFont } from '../columns/measured-font';
 import { hashesWhenOverflowing } from '../columns/overflow-rules';
-import { lineCount, paintedLines, type PaintedLines, WrapGeometry } from '../columns/wrapped-text';
+import { lineCount, paintedLines, type PaintedLines, type WrapGeometry } from '../columns/wrapped-text';
 import { textOf } from '../cells/display-text';
 import type { GridRowFit, GridRowFitTerms } from '../source/row-fit';
 import { textGeometryOf } from '../text-geometry';
+import { finitePositive } from '../viewport/checks';
 import type { CellPaint, GridVerticalAlign } from './cell-paint';
+import type { CellWidths } from './cell-widths';
 import type { GridColumn, ResolvedColumn } from './grid-column';
 
 /** Widths a line is broken by, and the font they were measured in, where one was. */
@@ -83,11 +85,10 @@ export class LineMetrics {
 /** What a grid's wrapped cells are laid out by. */
 export interface RowFittingTerms<Row> {
     readonly rowHeightPx: number;
-    readonly fontSizePx: number;
     /** The widths of the grid's cells, whose padding a column's text is laid out inside: known before any font is read. */
     readonly cellMetrics: CellTextMetrics;
-    /** The widths its text is broken by, with every glyph at its own width where the font was measured. */
-    readonly metrics: LineMetrics;
+    /** The widths each cell's text is broken by, in its own font where it has one (ADR-0875). */
+    readonly widths: CellWidths;
     /** The grid's columns: the same list while none of them moved. */
     readonly columns: readonly ResolvedColumn<Row>[];
     /** What a row's toggle takes of the column it stands in (ADR-0710), more the deeper its row stands (ADR-0860). */
@@ -121,8 +122,8 @@ interface WrappedColumn<Row> {
 /** A cell that wraps. One that shows nothing is one line of nothing, and asks for no width: a Sheet whose empty column wraps
  * reads no font. */
 type WrappedCell = { readonly vertical: GridVerticalAlign } & (
-    | { readonly text: ''; readonly metrics: undefined }
-    | { readonly text: string; readonly roomPx: number; readonly metrics: CellTextMetrics });
+    | { readonly text: ''; readonly metrics: undefined; readonly lines: WrapGeometry }
+    | { readonly text: string; readonly roomPx: number; readonly metrics: CellTextMetrics; readonly lines: WrapGeometry });
 
 const nothingShown: PaintedLines = Object.freeze({ lines: Object.freeze(['']), cut: false });
 
@@ -135,7 +136,7 @@ export class RowFitting<Row> implements GridRowFit<Row> {
     readonly terms: GridRowFitTerms;
     readonly #given: RowFittingTerms<Row>;
     readonly #geometry: WrapGeometry;
-    readonly #metrics: LineMetrics;
+    readonly #widths: CellWidths;
     // The columns whose own word is that they wrap, in the grid's order.
     readonly #wrapped: readonly WrappedColumn<Row>[];
     // Those and, where cells are laid out one by one, any other column once a cell of it is asked about.
@@ -149,8 +150,8 @@ export class RowFitting<Row> implements GridRowFit<Row> {
 
     private constructor(terms: RowFittingTerms<Row>, wrapped: readonly WrappedColumn<Row>[]) {
         this.#given = terms;
-        this.#geometry = new WrapGeometry(terms.rowHeightPx, terms.fontSizePx);
-        this.#metrics = terms.metrics;
+        this.#geometry = terms.widths.plain.lines;
+        this.#widths = terms.widths;
         this.#wrapped = wrapped;
         this.#byName = new Map(wrapped.map(each => [each.column.name, each]));
         this.#cellPaint = terms.cellPaint;
@@ -161,8 +162,8 @@ export class RowFitting<Row> implements GridRowFit<Row> {
             rowHeightPx: terms.rowHeightPx, linePitchPx: this.#geometry.linePitchPx, linesInRow: this.#geometry.linesInRow,
             columns: Object.freeze(wrapped.map(({ column, roomPx, maxLines }) =>
                 Object.freeze({ column: column.name, roomPx: roomPx - (terms.toggle?.column === column.name ? terms.toggle.levelPx : 0), ...(maxLines === undefined ? {} : { maxLines }) }))),
-            get text() { return textGeometryOf(terms.metrics.value); },
-            get boldText() { return textGeometryOf(terms.metrics.value.bold); },
+            get text() { return textGeometryOf(terms.widths.plain.lineMetrics); },
+            get boldText() { return textGeometryOf(terms.widths.of({ bold: true }).lineMetrics); },
         });
     }
 
@@ -180,10 +181,9 @@ export class RowFitting<Row> implements GridRowFit<Row> {
     private answersFor(terms: RowFittingTerms<Row>, wrapped: readonly WrappedColumn<Row>[]): boolean {
         const given = this.#given;
         const held = this.#wrapped;
-        return given.rowHeightPx === terms.rowHeightPx && this.#geometry.linePitchPx === new WrapGeometry(terms.rowHeightPx, terms.fontSizePx).linePitchPx
+        return given.rowHeightPx === terms.rowHeightPx && this.#widths === terms.widths
             && this.#cellPaint === terms.cellPaint && this.#buttonPx === terms.buttonPx && this.#iconPx === terms.iconPx
             && this.#toggle?.column === terms.toggle?.column && this.#toggle?.levelPx === terms.toggle?.levelPx && this.#toggle?.from === terms.toggle?.from
-            && this.#metrics.answersAs(terms.metrics)
             // Where any cell may wrap by its own word, any column's width counts. The lists are not walked: a Sheet's is
             // thousands long, and it asks at every update.
             && (terms.cellPaint.cellLayout === undefined || given.columns === terms.columns)
@@ -207,13 +207,26 @@ export class RowFitting<Row> implements GridRowFit<Row> {
     }
 
     readonly heightOf = (row: Row, columns?: Iterable<string>): number | undefined => {
-        let lines = 1;
+        const { rowHeightPx } = this.terms;
+        const { cellAppearance } = this.#cellPaint;
+        let heightPx = rowHeightPx;
         for (const wrapped of this.#asked(columns)) {
             const { maxLines = Number.POSITIVE_INFINITY } = wrapped;
             const cell = this.#cellOf(row, wrapped);
-            if (cell?.metrics !== undefined) lines = Math.max(lines, Math.min(maxLines, lineCount(cell.text, cell.roomPx, cell.metrics, maxLines)));
+            if (cell?.metrics !== undefined) {
+                heightPx = Math.max(heightPx, cell.lines.heightPxFor(Math.min(maxLines, lineCount(cell.text, cell.roomPx, cell.metrics, maxLines))));
+            } else if (cellAppearance !== undefined) {
+                // One line of a font of the cell's own, whatever stands on it (ADR-0875 section 4).
+                heightPx = Math.max(heightPx, this.#widths.of(cellAppearance(row, wrapped.column)).lines.heightPxFor(1));
+            }
         }
-        return lines <= this.#geometry.linesInRow ? undefined : this.#geometry.heightPxFor(lines);
+        return heightPx <= rowHeightPx ? undefined : heightPx;
+    };
+
+    readonly heightPxForFont = (sizePx: number): number | undefined => {
+        finitePositive(sizePx, 'sizePx', 'A font size is a finite, positive number of pixels (ADR-0875).');
+        const heightPx = this.#widths.linesOf(sizePx).heightPxFor(1);
+        return heightPx <= this.terms.rowHeightPx ? undefined : heightPx;
     };
 
     /** The width a cell that wraps needs to show its text on the lines the text itself breaks into, for Size to fit
@@ -227,20 +240,21 @@ export class RowFitting<Row> implements GridRowFit<Row> {
         return cell.text.split(/\r\n|\r|\n/u).reduce((widest, line) => Math.max(widest, metrics.estimatePx(line)), 0) + edgePx;
     }
 
-    /** The lines a cell that wraps paints in a row of `heightPx`, how far down they start, and how much of that is by the
-     * cell's own word (ADR-0873); `undefined` for a cell that does not wrap: a number among text is shown whole or as
-     * `####` (ADR-0016). */
-    linesOf(row: Row, column: string, heightPx: number): (PaintedLines & { readonly topPx: number; readonly shiftPx: number }) | undefined {
+    /** The lines a cell that wraps paints in a row of `heightPx`, how far apart they stand, how far down they start, and how
+     * much of that is by the cell's own word (ADR-0873); `undefined` for a cell that does not wrap: a number among text is
+     * shown whole or as `####` (ADR-0016). */
+    linesOf(row: Row, column: string, heightPx: number): (PaintedLines & { readonly pitchPx: number; readonly topPx: number; readonly shiftPx: number }) | undefined {
         // A row lower than the grid's is lower by its user's or its source's word, and shows one line as its other cells do.
         if (heightPx < this.terms.rowHeightPx) return undefined;
         const wrapped = this.#column(column);
         const cell = wrapped === undefined ? undefined : this.#cellOf(row, wrapped);
         if (cell === undefined) return undefined;
-        const painted = cell.metrics === undefined ? nothingShown : paintedLines(cell.text, cell.roomPx, cell.metrics, this.#geometry.linesIn(heightPx));
+        const { lines } = cell;
+        const painted = cell.metrics === undefined ? nothingShown : paintedLines(cell.text, cell.roomPx, cell.metrics, lines.linesIn(heightPx));
         // A text cut short is read from its first line, wherever a text with room stands (ADR-0873).
         const count = painted.lines.length;
-        const topPx = this.#geometry.topPxFor(count, heightPx, painted.cut ? 'top' : cell.vertical);
-        return { ...painted, topPx, shiftPx: topPx - this.#geometry.topPxFor(count) };
+        const topPx = lines.topPxFor(count, heightPx, painted.cut ? 'top' : cell.vertical);
+        return { ...painted, pitchPx: lines.linePitchPx, topPx, shiftPx: topPx - lines.topPxFor(count) };
     }
 
     /** Whether the row's cell of `column` wraps. */
@@ -279,10 +293,11 @@ export class RowFitting<Row> implements GridRowFit<Row> {
         if (cellType === undefined ? hashesWhenOverflowing(column.type) : hashesWhenOverflowing(cellType(row, column))) return undefined;
         const { vertical } = layout;
         const plain = textOf(column, row);
-        if (plain === '') return { text: '', metrics: undefined, vertical };
-        const { value } = this.#metrics;
         const appearance = cellAppearance?.(row, column);
-        const metrics = appearance?.bold === true ? value.bold : value;
+        const widths = appearance === undefined ? this.#widths.plain : this.#widths.of(appearance);
+        const { lines } = widths;
+        if (plain === '') return { text: '', metrics: undefined, vertical, lines };
+        const metrics = widths.lineMetrics;
         const button = cellButton?.(row, column);
         const togglePx = this.#toggle?.column === column.name ? this.#toggle.levelPx * (1 + this.#toggle.depthOf(row)) : 0;
         // A Cell Button beside its cell takes no room of it (ADR-0774).
@@ -290,7 +305,7 @@ export class RowFitting<Row> implements GridRowFit<Row> {
             - (appearance?.icon === undefined ? 0 : this.#iconPx) - this.#cellPaint.indentPxOf(row, column, layout);
         const text = paintedText?.(row, column, roomPx, metrics) ?? plain;
         // A text that fills its cell from edge to edge is one line (ADR-0830).
-        return typeof text === 'string' ? { text, roomPx, metrics, vertical } : undefined;
+        return typeof text === 'string' ? { text, roomPx, metrics, vertical, lines } : undefined;
     }
 }
 
@@ -302,9 +317,9 @@ function wrappedColumn<Row>(terms: RowFittingTerms<Row>, { column, spec, wrap }:
     };
 }
 
-/** How far below its place in a row of `rowHeightPx` the one line of a cell stands in a row of `heightPx` (ADR-0873):
- * nothing at the top, nor in a row no taller. */
-export function textShiftPx(vertical: GridVerticalAlign, heightPx: number, rowHeightPx: number): number {
-    const roomPx = Math.max(0, heightPx - rowHeightPx);
+/** How far below its place in a row of `linePx`, the least that holds it whole, the one line of a cell stands in a row of
+ * `heightPx` (ADR-0873): nothing at the top, nor in a row no taller. */
+export function textShiftPx(vertical: GridVerticalAlign, heightPx: number, linePx: number): number {
+    const roomPx = Math.max(0, heightPx - linePx);
     return vertical === 'top' ? 0 : vertical === 'bottom' ? roomPx : roomPx / 2;
 }

@@ -313,3 +313,8 @@ wide.
   about half the time. On a 4-core cloud container, the layout and its reading take 47 to 98 ms where the earlier
   glyphs in blocks took 41 to 75, and the first font of a page, which loads the fallbacks for Japanese and for emoji,
   146 to 173 ms instead of 87 to 132.
+
+## Note of 2026-12-24: a grid may paint in more than one Font Key
+
+[ADR-0875](./0875-a-cell-may-have-a-font-of-its-own-measured-as-the-grids-is-and-its-row-grows-to-hold-it.md) lets a cell name a font of its own (`CellAppearance.font`). Each is a Font Key, resolved as the grid's own is with the parts it does not name taken from the grid's, and measured by this ADR's rules: once per document, before the first paint or fit that needs it, in the ledger every grid shares.
+A cell's font is read **for the weight it is painted at alone**, where a grid's own is read at all three. Section 5's refusal of a font that does not fit its row stays the grid's own font's: a cell's that does not fit is cut in its row, because a user lowers a row past its text at will.

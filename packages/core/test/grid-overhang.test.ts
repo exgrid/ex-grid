@@ -99,6 +99,15 @@ describe('A text runs over the empty cells beside it (ADR-0874)', () => {
         expect([reach(root, 0), reach(root, 1)]).toEqual(['A-BC', 'A-B-C']);
     });
 
+    it('ADR-0874: an italic text found to end just short of a gridline is taken to stand on it, since its letters are a little wider than the upright ones measured', async () => {
+        const slanted = new Set(['x'.repeat(19), 'x'.repeat(18)]);
+        const rows = [{ A: 'x'.repeat(19) }, { A: 'x'.repeat(18) }, { A: 'y'.repeat(19) }];
+        const { root } = grid(rows, { cellAppearance: row => ({ italic: slanted.has(String(row['A'])) }) });
+        await painted();
+        // 190px of text end at 198, 180 at 188, and the gridline stands at 200.
+        expect([reach(root), reach(root, 1), reach(root, 2)]).toEqual(['A-B-C', 'A-B', 'A-B']);
+    });
+
     it('ADR-0874: a text with too little room has all there is, up to the cell that stops it, for the ellipsis to end', async () => {
         const { root } = grid([{ A: 'A title much too long for this', C: 'x' }]);
         await painted();

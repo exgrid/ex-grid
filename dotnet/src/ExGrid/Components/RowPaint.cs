@@ -88,6 +88,8 @@ internal sealed record RowPaint<TRow>(
             json.WriteBoolean("underline", true);
         if (appearance.Strikethrough)
             json.WriteBoolean("strikethrough", true);
+        if (appearance.Font is { } face)
+            ScriptMetricsJson.WriteFont(json, "font", face);
         if (appearance.Fill is { } fill)
             json.WriteNumber("fill", fill.Rgb);
         if (appearance.LowerRightFill is { } lowerRight)
