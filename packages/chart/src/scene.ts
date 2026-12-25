@@ -1576,7 +1576,9 @@ function verticalAxes(members: readonly ChartSeries[], drawingOf: (s: ChartSerie
         } else {
             // Zero at the same height on both sides (ADR-0251): each axis is stretched until its share
             // below zero is the larger of the two.
-            const share = Math.max(below(l.lo, l.hi), below(r.lo, r.hi));
+            const shares = [below(l.lo, l.hi), below(r.lo, r.hi)];
+            // One wholly below zero would leave no height to the other's values above it: zero stands in the middle then.
+            const share = greatest(shares) >= 1 && least(shares) < 1 ? 0.5 : greatest(shares);
             l = stretch(l, share);
             r = stretch(r, share);
         }
@@ -2377,7 +2379,9 @@ function mergedMarks(marks: readonly DrawnMarker[], dpr: number): DrawnMarker[] 
 // A line cut where it leaves [lo, hi], each piece ending on the edge it crosses. On a logarithmic axis the
 // segment is straight in the logarithm, so the crossing is found there.
 function clipLine(line: readonly DrawnPoint[], lo: number, hi: number, logarithmic: boolean): (readonly DrawnPoint[])[] {
-    const inside = (p: DrawnPoint): boolean => p.y >= lo && p.y <= hi;
+    // An axis ends at its last tick, which a value as computed may stand a rounding error past: 2.5 a fifth of a year is 12.500000000000002 a year.
+    const reach = Math.abs(hi - lo) * 1e-9;
+    const inside = (p: DrawnPoint): boolean => p.y >= lo - reach && p.y <= hi + reach;
     if (line.every(inside)) {
         return [line];
     }

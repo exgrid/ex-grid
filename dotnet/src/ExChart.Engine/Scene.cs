@@ -1229,7 +1229,9 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
             {
                 // Zero at the same height on both sides (ADR-0251): each axis is stretched until its
                 // share below zero is the larger of the two.
-                var share = Math.Max(Below(a.Lo, a.Hi), Below(b.Lo, b.Hi));
+                var (under, over) = (Math.Max(Below(a.Lo, a.Hi), Below(b.Lo, b.Hi)), Math.Min(Below(a.Lo, a.Hi), Below(b.Lo, b.Hi)));
+                // One wholly below zero would leave no height to the other's values above it: zero stands in the middle then.
+                var share = under >= 1 && over < 1 ? 0.5 : under;
                 l = Stretch(a, share);
                 r = Stretch(b, share);
             }
@@ -1827,18 +1829,21 @@ public sealed record ChartScene(EquatableList<PanelScene> Panels, EquatableList<
     // On a logarithmic axis the segment is straight in the logarithm, so the crossing is found there.
     private static IEnumerable<IReadOnlyList<DrawnPoint>> ClipLine(IReadOnlyList<DrawnPoint> line, double lo, double hi, bool logarithmic)
     {
-        if (line.All(p => p.Y >= lo && p.Y <= hi)) { yield return line; yield break; }
+        // An axis ends at its last tick, which a value as computed may stand a rounding error past: 2.5 a fifth of a year is 12.500000000000002 a year.
+        var reach = Math.Abs(hi - lo) * 1e-9;
+        bool Inside(DrawnPoint p) => p.Y >= lo - reach && p.Y <= hi + reach;
+        if (line.All(Inside)) { yield return line; yield break; }
         var piece = new List<DrawnPoint>();
         double T(double v) => logarithmic ? Math.Log(v) : v;
         DrawnPoint Cross(DrawnPoint a, DrawnPoint b, double edge) => new(a.X + (b.X - a.X) * (T(edge) - T(a.Y)) / (T(b.Y) - T(a.Y)), edge);
         for (var i = 0; i < line.Count; i++)
         {
             var p = line[i];
-            var inside = p.Y >= lo && p.Y <= hi;
+            var inside = Inside(p);
             if (i > 0)
             {
                 var q = line[i - 1];
-                var qInside = q.Y >= lo && q.Y <= hi;
+                var qInside = Inside(q);
                 if (qInside && !inside) piece.Add(Cross(q, p, p.Y > hi ? hi : lo));
                 else if (!qInside && inside) piece.Add(Cross(q, p, q.Y > hi ? hi : lo));
                 else if ((q.Y < lo && p.Y > hi) || (q.Y > hi && p.Y < lo))
