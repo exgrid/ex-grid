@@ -45,8 +45,10 @@ async function clipboardFlavour(items: readonly ClipboardItem[], type: string): 
 export interface BrowserReports {
     /** Hears the scroller's gutter and content box: once when it is first laid out, then on each change. */
     observeViewport(scroller: HTMLElement, tell: (report: ViewportReport) => void): () => void;
-    /** Hears the height the probe's tallest element is laid out at: the Layout Ceiling. */
-    observeCeiling(probe: HTMLElement, tell: (ceilingPx: number) => void): () => void;
+    /** Hears the height the probe's tallest element is laid out at, the Layout Ceiling. `hear` is called inside the
+     * browser's observation, so before any scroll event that ceiling causes, and must paint nothing; `tell` from a
+     * task of its own after it, where the grid may paint. */
+    observeCeiling(probe: HTMLElement, hear: (ceilingPx: number) => void, tell: () => void): () => void;
     /** Hears the Device Pixel's size in `element`'s window, which need not be the script's (a window the page
      * opened has a scale of its own): at once, then whenever that window's scale or zoom moves it. The window is
      * the one `element` is in as this is called, which is as the grid is created: a grid moved into another
@@ -260,9 +262,9 @@ export const browserReports: BrowserReports = Object.freeze({
         observer.observe(scroller, { box: 'content-box' });
         return () => { observer.disconnect(); };
     },
-    observeCeiling(probe: HTMLElement, tell: (ceilingPx: number) => void): () => void {
+    observeCeiling(probe: HTMLElement, hear: (ceilingPx: number) => void, tell: () => void): () => void {
         let ceiling = -1;
-        const told = toldAfterTheObservation(() => { tell(ceiling); });
+        const told = toldAfterTheObservation(tell);
         const observer = new ResizeObserver(entries => {
             const size = entries.at(-1)?.borderBoxSize[0];
             // A probe laid out at nothing is not laid out at all: taken out of the document, as a host's own
@@ -271,6 +273,7 @@ export const browserReports: BrowserReports = Object.freeze({
             // a single row, and the grid would refuse its own Viewport (ADR-0053).
             if (size === undefined || size.blockSize === 0 || size.blockSize === ceiling) return;
             ceiling = size.blockSize;
+            hear(ceiling);
             told();
         });
         observer.observe(probe);

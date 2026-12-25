@@ -28,15 +28,17 @@ export class Told implements BrowserReports {
     readonly clock = new FakeClock();
     #viewport: ((report: ViewportReport) => void) | undefined;
     #ceiling: ((px: number) => void) | undefined;
+    #ceilingTold: (() => void) | undefined;
 
     observeViewport(_scroller: HTMLElement, tell: (report: ViewportReport) => void): () => void {
         this.#viewport = tell;
         return () => { this.#viewport = undefined; };
     }
 
-    observeCeiling(_probe: HTMLElement, tell: (px: number) => void): () => void {
-        this.#ceiling = tell;
-        return () => { this.#ceiling = undefined; };
+    observeCeiling(_probe: HTMLElement, hear: (px: number) => void, tell: () => void): () => void {
+        this.#ceiling = hear;
+        this.#ceilingTold = tell;
+        return () => { this.#ceiling = this.#ceilingTold = undefined; };
     }
 
     /** The Device Pixel ratio told once, at attach. */
@@ -54,7 +56,17 @@ export class Told implements BrowserReports {
     }
 
     ceiling(px = 33_554_428): void {
+        this.hearCeiling(px);
+        this.tellCeiling();
+    }
+
+    /** The ceiling heard inside the browser's observation, before the task of `tellCeiling` lets the grid paint. */
+    hearCeiling(px: number): void {
         defined(this.#ceiling, 'the ceiling\'s listener')(px);
+    }
+
+    tellCeiling(): void {
+        defined(this.#ceilingTold, 'the ceiling\'s listener')();
     }
 
     #frames: (() => void)[] = [];

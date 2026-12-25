@@ -212,3 +212,24 @@ line in it blurred: a Sheet's thin borders became two half-dark rows.
     23.5 ms on `/sheet` at 100%, and 24.4 against 24.6 ms at 150%. These were headless runs with a
     scratch frame-interval script, alternated, so only the comparison counts.
   - A test moves the Sheet 0.33 px across and down, and reads the lines at 100% and 150%.
+
+## The rows in view stay in view *(2026-12-25)*
+
+"A change of the ceiling keeps the first visible row" was settled on 2026-09-28, and the TypeScript core (ADR-0350) did
+not do it. Over 1,000,000 rows of 28 px, a zoom from 100% to 150% cut the offset of row 900,000 to
+the furthest one laid out and showed row 999,979 at the top; back at 100% it showed row 798,893. Nothing on screen said so.
+
+- **The top edge is kept.** When a ceiling is told, the row at the top edge and how far into it the edge stood are kept,
+  and the pass works the offset out again over the new geometry, as it does under other row heights (ADR-0870).
+- **It is heard inside the browser's observation** and painted from the task after it (CON-4). The browser cuts an
+  offset short in the same layout and says so by a scroll event in the next frame; where something on the page read a
+  layout first, as a listener of `resize` does, in the same frame and before the ceiling is heard. Both orders end at the
+  same rows: a scroll to the new ceiling's very end, from an offset it cannot hold, is the browser's cut. The grid's own
+  offsets stop a margin of 256 px short of it.
+- **A scroll the grid has not heard yet still wins**, as settled on 2026-09-28: the browser's offset is compared with the
+  grid's. An offset the new ceiling cannot hold is the browser's own cut. Two offsets within 2 px are one, because this
+  far down a browser keeps an offset in single precision, in pixels of the zoom that changed.
+- **The first ceiling told still anchors nobody else's scroll. A place the grid went to by itself before it, it goes to
+  again**: a selection placed as the grid is mounted was worked out over the true height, and at 150% the browser put it
+  at the end of the result. Where the browser put the grid's own offset is read once as it is written, so that its scroll
+  event is not taken for the user's.
