@@ -85,7 +85,7 @@ class Drawn {
 
 function attachJson(overrides: Partial<WireAttach> = {}): string {
     const init: WireAttach = {
-        options: { width: 1200, locale: 'en-GB', sanitizeFormulas: false, hears: ['output', 'diff'] },
+        options: { width: 1200, locale: 'en-GB', sanitizeFormulas: false, reviewChanges: false, hears: ['output', 'diff'] },
         circuit: false,
         board: boardJson,
         data: { trades: 1 },
@@ -114,7 +114,7 @@ function rowsOf(snapshot: Snapshot | undefined): unknown[] {
 describe('Blazor ExBoard seen from the browser (ADR-0370 section 1, ADR-0065)', () => {
     it('reads each Snapshot from its Arrow stream and binds the input that names its number', async () => {
         const drawn = new Drawn();
-        await attach(document.createElement('div'), new FakeDotNet(), attachJson({ options: { width: 900, locale: 'en-GB', sanitizeFormulas: false, hears: [] } }), [stream(first)], drawn.draw);
+        await attach(document.createElement('div'), new FakeDotNet(), attachJson({ options: { width: 900, locale: 'en-GB', sanitizeFormulas: false, reviewChanges: false, hears: [] } }), [stream(first)], drawn.draw);
 
         expect(drawn.options).toHaveLength(1);
         expect(drawn.last.board.views.map(view => view.id)).toEqual(['blotter']);
@@ -128,7 +128,7 @@ describe('Blazor ExBoard seen from the browser (ADR-0370 section 1, ADR-0065)', 
     // ADR-0803: the script that draws sheets, loaded only for a Board or a Diff that holds one, and before either is read.
     const planJson = `{"version": 1, "inputs": {}, "views": [{"id": "plan", "sheet": {"sheets": [{"name": "Plan", "cells": {"A1": "Growth", "B1": 0.05}}]}}], "layout": [{"views": ["plan"]}]}`;
     const empty = { data: {}, sent: [] } as const;
-    const wire = { width: 1200, locale: 'en-GB', sanitizeFormulas: false, hears: [] } as const;
+    const wire = { width: 1200, locale: 'en-GB', sanitizeFormulas: false, reviewChanges: false, hears: [] } as const;
 
     it('ADR-0803: asks for no script for sheets while the Board and its Diff hold none', async () => {
         const drawn = new Drawn();
@@ -194,17 +194,17 @@ describe('Blazor ExBoard seen from the browser (ADR-0370 section 1, ADR-0065)', 
         const board = await attach(document.createElement('div'), dotnet, attachJson(), [stream(first)], drawn.draw);
 
         // Only the options moved: the data is the Snapshot already held, not read again.
-        await board.update(updateJson({ options: { width: 1200, locale: 'de-DE', sanitizeFormulas: false, hears: [] }, sent: [] }), []);
+        await board.update(updateJson({ options: { width: 1200, locale: 'de-DE', sanitizeFormulas: false, reviewChanges: false, hears: [] }, sent: [] }), []);
         expect(drawn.last.data['trades']?.version).toBe(1n);
         expect(drawn.last.locale).toBe('de-DE');
         expect(dotnet.of('Release')).toEqual([]);
 
-        await board.update(updateJson({ options: { width: 1200, locale: 'de-DE', sanitizeFormulas: false, hears: [] }, data: { trades: 2 }, sent: [2] }), [stream(second)]);
+        await board.update(updateJson({ options: { width: 1200, locale: 'de-DE', sanitizeFormulas: false, reviewChanges: false, hears: [] }, data: { trades: 2 }, sent: [2] }), [stream(second)]);
         expect(drawn.last.data['trades']?.version).toBe(2n);
         expect(dotnet.of('Release')).toEqual([[[1]]]);
 
         // Snapshot 1 is gone: naming it again is the bridge's own defect, said, never a Board drawn on nothing.
-        await expect(board.update(updateJson({ options: { width: 1200, locale: 'de-DE', sanitizeFormulas: false, hears: [] }, data: { trades: 1 }, sent: [] }), []))
+        await expect(board.update(updateJson({ options: { width: 1200, locale: 'de-DE', sanitizeFormulas: false, reviewChanges: false, hears: [] }, data: { trades: 1 }, sent: [] }), []))
             .rejects.toThrow("input 'trades' names Snapshot 1, which .NET never sent or the browser let go");
     });
 
@@ -214,8 +214,8 @@ describe('Blazor ExBoard seen from the browser (ADR-0370 section 1, ADR-0065)', 
         const slow = gate();
         const third = trades(3, [['FX', '1']]);
 
-        const earlier = board.update(updateJson({ options: { width: 1200, locale: 'en-GB', sanitizeFormulas: false, hears: [] }, data: { trades: 2 }, sent: [2] }), [stream(second, slow.promise)]);
-        const later = board.update(updateJson({ options: { width: 1200, locale: 'en-GB', sanitizeFormulas: false, hears: [] }, data: { trades: 3 }, sent: [3] }), [stream(third)]);
+        const earlier = board.update(updateJson({ options: { width: 1200, locale: 'en-GB', sanitizeFormulas: false, reviewChanges: false, hears: [] }, data: { trades: 2 }, sent: [2] }), [stream(second, slow.promise)]);
+        const later = board.update(updateJson({ options: { width: 1200, locale: 'en-GB', sanitizeFormulas: false, reviewChanges: false, hears: [] }, data: { trades: 3 }, sent: [3] }), [stream(third)]);
         await Promise.resolve();
         expect(drawn.options).toHaveLength(1);
 
@@ -228,9 +228,9 @@ describe('Blazor ExBoard seen from the browser (ADR-0370 section 1, ADR-0065)', 
         const drawn = new Drawn();
         const board = await attach(document.createElement('div'), new FakeDotNet(), attachJson(), [stream(first)], drawn.draw);
 
-        await expect(board.update(updateJson({ options: { width: 1200, locale: 'en-GB', sanitizeFormulas: false, hears: [] }, data: { trades: 9 }, sent: [] }), []))
+        await expect(board.update(updateJson({ options: { width: 1200, locale: 'en-GB', sanitizeFormulas: false, reviewChanges: false, hears: [] }, data: { trades: 9 }, sent: [] }), []))
             .rejects.toThrow("input 'trades' names Snapshot 9");
-        await board.update(updateJson({ options: { width: 1200, locale: 'en-GB', sanitizeFormulas: false, hears: [] }, data: { trades: 2 }, sent: [2] }), [stream(second)]);
+        await board.update(updateJson({ options: { width: 1200, locale: 'en-GB', sanitizeFormulas: false, reviewChanges: false, hears: [] }, data: { trades: 2 }, sent: [2] }), [stream(second)]);
 
         expect(drawn.last.data['trades']?.version).toBe(2n);
     });
@@ -257,7 +257,7 @@ describe('Blazor ExBoard seen from the browser (ADR-0370 section 1, ADR-0065)', 
         const drawn = new Drawn();
         const dotnet = new FakeDotNet();
         const element = document.createElement('div');
-        const board = await attach(element, dotnet, attachJson({ options: { width: 1200, locale: 'en-GB', sanitizeFormulas: false, hears: ['diff'] } }), [stream(first)], drawn.draw);
+        const board = await attach(element, dotnet, attachJson({ options: { width: 1200, locale: 'en-GB', sanitizeFormulas: false, reviewChanges: false, hears: ['diff'] } }), [stream(first)], drawn.draw);
         const held = drawn.last.data['trades'];
         if (held === undefined) throw new Error('No data.');
 

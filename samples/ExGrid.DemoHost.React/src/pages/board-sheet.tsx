@@ -36,7 +36,7 @@ const data = Object.freeze({
 
 /** A Board whose sheet an AI wrote (ADR-0800): Excel's Formulas over the Board's input, which the user works in. What the
  * user changes is written as its Board Diff, and "Draw again" binds the Board afresh with it laid over. "The AI changes the
- * sheet" lays its next Board over what the user typed, in the sheet where it stands (ADR-0804). */
+ * sheet" lays its next Board over what the user typed, in the sheet where it stands (ADR-0804), and marks each cell it changes for the user to keep or put back (ADR-0890). */
 export function BoardSheet(): ReactElement {
     // `?fit=1` stands the Board in an element as wide as what it holds, as a Wrapper's surface is.
     const [fit] = useState(() => new URLSearchParams(window.location.search).get('fit') === '1');
@@ -48,7 +48,7 @@ export function BoardSheet(): ReactElement {
             <DemoNav route="board-sheet" />
             <h1>A sheet on a Board</h1>
             <div style={fit ? { width: 'fit-content' } : {}}>
-                <ExBoard key={laid.times} board={drawn} data={data} width={1100} diff={laid.diff} onDiff={diff => { setRaised(diff.toJson()); }} />
+                <ExBoard key={laid.times} board={drawn} data={data} width={1100} reviewChanges diff={laid.diff} onDiff={diff => { setRaised(diff.toJson()); }} />
             </div>
             <button type="button" id="again" onClick={() => { setLaid({ diff: raised === '' ? undefined : BoardDiff.read(raised), times: laid.times + 1 }); }}>
                 Draw again with these changes

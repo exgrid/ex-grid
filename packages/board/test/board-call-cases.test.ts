@@ -18,6 +18,8 @@ interface CallCase {
     readonly diff?: string;
     readonly accepted: boolean;
     readonly text: string;
+    /** The cells the call changes, as the host is told (ADR-0890). */
+    readonly revisions?: readonly unknown[];
 }
 
 const files = fs.readdirSync(root).filter(file => file.endsWith('.json')).toSorted();
@@ -32,6 +34,7 @@ for (const file of files) {
                 const options = drawn === undefined || entry.diff === undefined ? {} : { drawn, diff: BoardDiff.read(entry.diff) };
                 const answer = answerBoardSpec(entry.call, () => undefined, options);
                 expect({ accepted: answer.accepted, text: answer.text }).toEqual({ accepted: entry.accepted, text: entry.text });
+                if (entry.revisions !== undefined) expect(answer.revisions).toEqual(entry.revisions);
             });
         }
     });

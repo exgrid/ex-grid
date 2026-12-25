@@ -42,6 +42,8 @@ export interface WireOptions {
     readonly locale: string;
     /** Whether a chart's saved CSV is made safe for a spreadsheet (ADR-0591). */
     readonly sanitizeFormulas: boolean;
+    /** Whether the user goes through what an AI changed of a sheet (ADR-0890). */
+    readonly reviewChanges: boolean;
     readonly hears: readonly HeardKind[];
 }
 
@@ -308,6 +310,7 @@ function boardOptions(
         locale: wire.locale,
         width: wire.width,
         sanitizeFormulas: wire.sanitizeFormulas,
+        reviewChanges: wire.reviewChanges,
         ...(chrome === undefined ? {} : { chrome }),
         ...(temporal === undefined ? {} : { temporal: temporal as TemporalLike }), // oxlint-disable-line typescript/no-unsafe-type-assertion -- the core checks it is a Temporal namespace as it takes it
         onOutput,

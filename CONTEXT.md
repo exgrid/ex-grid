@@ -243,6 +243,12 @@ layout, a chart's range, a sheet's cells, the Entered Columns' values), raised a
 ([ADR-0340](./docs/adr/0340-an-ai-composes-a-board-once-and-a-workflow-reuses-it-without-ai.md)).
 _Avoid_: board state, user settings
 
+**Cell Revision**:
+A cell of a sheet on a Board that a call sent again changes, with what it held and what it holds. The answer lists them
+for the application, and the user may go through them, keeping each or putting it back
+([ADR-0890](./docs/adr/0890-what-an-ai-changes-of-a-sheet-is-told-marked-and-kept-or-put-back.md)).
+_Avoid_: proposal, suggestion (it is drawn and counted already), audit entry
+
 **Chart Source**:
 What a chart reads a column through, from one position to another at a number of pixels, answered
 already thinned, on whichever side holds the data

@@ -95,6 +95,16 @@ export interface BoardCell {
 }
 
 // @public
+export interface BoardCellRevision {
+    readonly after: string;
+    readonly at: string;
+    readonly before: string;
+    readonly restyled: boolean;
+    readonly sheet: string;
+    readonly view: string;
+}
+
+// @public
 export interface BoardCellsQuery {
     readonly cells: readonly PivotCellItems[];
     readonly layout: PivotLayout;
@@ -282,6 +292,7 @@ export interface BoardOptions {
     readonly locale?: string;
     readonly onDiff?: (diff: BoardDiff) => void;
     readonly onOutput?: (output: BoardOutput) => void;
+    readonly reviewChanges?: boolean;
     readonly sanitizeFormulas?: boolean;
     readonly sources?: Readonly<Record<string, BoardSource>> | undefined;
     readonly temporal?: TemporalLike;
@@ -402,11 +413,13 @@ export type BoardSpecAnswer = {
     readonly text: string;
     readonly board: BoardReading;
     readonly bound: BoundBoard;
+    readonly revisions: readonly BoardCellRevision[];
 } | {
     readonly accepted: false;
     readonly text: string;
     readonly board: undefined;
     readonly bound: undefined;
+    readonly revisions: undefined;
 };
 
 // @public

@@ -4,7 +4,7 @@
 <textarea rows="12" style="width: 100%; font-family: monospace; font-size: 12px" @bind="_call"></textarea>
 <button type="button" @onclick="Send">Send the call</button>
 <p role="status" style="font-size: 13px; white-space: pre-wrap">@_said</p>
-<ExBoard Board="_bound.Board" Data="_bound.Data" Diff="_diff" OnDiff="_onDiff" Width="900" />
+<ExBoard Board="_bound.Board" Data="_bound.Data" Diff="_diff" OnDiff="_onDiff" ReviewChanges="true" Width="900" />
 <p>
     <input aria-label="Cells" @bind="_cells" />
     <button type="button" @onclick="Read">Read the cells</button>

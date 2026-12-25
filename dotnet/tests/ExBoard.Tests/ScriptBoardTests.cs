@@ -668,4 +668,17 @@ public sealed class ScriptBoardTests : BunitContext
         var update = Parsed(_view.Invocations["update"][^1].Arguments[0]).GetProperty("options");
         Assert.True(update.GetProperty("sanitizeFormulas").GetBoolean());
     }
+
+    [Fact] // ADR-0890: the Board tells its Script Core whether the user goes through what an AI changed, off unless set
+    public void ADR0890_the_Board_hands_ReviewChanges_to_its_sheets_off_unless_set()
+    {
+        var data = new Dictionary<string, Snapshot> { ["trades"] = Trades("""[{"desk": "Rates", "day": "2026-10-19"}]""") };
+        var cut = Draw(data);
+        var options = Parsed(Assert.Single(_module.Invocations["attach"]).Arguments[2]).GetProperty("options");
+        Assert.False(options.GetProperty("reviewChanges").GetBoolean());
+
+        cut.Render(ps => ps.Add(p => p.ReviewChanges, true));
+        var update = Parsed(_view.Invocations["update"][^1].Arguments[0]).GetProperty("options");
+        Assert.True(update.GetProperty("reviewChanges").GetBoolean());
+    }
 }

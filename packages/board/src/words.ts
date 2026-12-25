@@ -38,3 +38,12 @@ export function label(text: string): string {
     const line = oneLine(text);
     return (line.length > labelLength ? `${line.slice(0, labelLength)}...` : line).replaceAll('|', '\\|');
 }
+
+/** How many cells of a sheet an answer names, whatever it says of them. */
+const cellsTold = 40;
+
+/** The first cells said, and how many more there are: only those are worked out. */
+export function told<T>(items: readonly T[], say: (item: T) => string): string {
+    const more = items.length - cellsTold;
+    return `${items.slice(0, cellsTold).map(item => say(item)).join('; ')}${more > 0 ? `; and ${grouped(more)} more` : ''}`;
+}

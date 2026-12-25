@@ -74,7 +74,7 @@ export type ExSheetProps = Omit<SheetOptions, 'chrome' | 'toolbar'> & {
  * Chrome arrives later than its slot (ADR-0410 section 5), as ExGrid's ref leaves it out, and what a Board asks of
  * a sheet an AI wrote (ADR-0800, ADR-0804). Asked of a Sheet not mounted, it throws.
  */
-export type ExSheetApi = Omit<SheetHandle, 'update' | 'destroy' | 'holdSettled' | 'fitColumns' | 'revise' | 'cellsMoved'>;
+export type ExSheetApi = Omit<SheetHandle, 'update' | 'destroy' | 'holdSettled' | 'fitColumns' | 'revise' | 'cellsMoved' | 'markCells' | 'showCell'>;
 
 /**
  * An Excel-like sheet with formulas. The element it renders is the Sheet's, which `@ex-grid/sheet` owns; every

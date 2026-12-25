@@ -171,6 +171,11 @@ export class SheetRow {
         return unshowable;
     }
 
+    /** The cell's address on the Sheet, as `C3`. */
+    addressAt(column: number): string {
+        return new CellAddress(this.#index, column).toString();
+    }
+
     /**
      * The cell's Font, Fill and Borders as the core paints them (ADR-0050 item 15, ADR-0071), its Conditional Formats'
      * looks over them (ADR-0770) and the Data Bar and the icon they show (ADR-0772), for one `reading` of the Sheet's formatting. Within a reading the answer is kept: a change the engine names retires the row, and

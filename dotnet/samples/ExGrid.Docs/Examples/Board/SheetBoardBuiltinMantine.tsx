@@ -45,7 +45,7 @@ export default function SheetBoardMantine(): ReactElement {
             <Button my="xs" onClick={send}>Send the call</Button>
             <Alert role="status" color={said.accepted ? 'blue' : 'yellow'} my="xs" styles={{ message: { whiteSpace: 'pre-wrap' } }}>{said.text}</Alert>
             <Paper className="mantine-ex-grid mantine-ex-pivot mantine-ex-sheet">
-                <ExBoard board={drawn.board} data={data} diff={diff} onDiff={setChanged} width={900} temporal={Temporal} chrome={chrome} />
+                <ExBoard board={drawn.board} data={data} diff={diff} onDiff={setChanged} reviewChanges width={900} temporal={Temporal} chrome={chrome} />
             </Paper>
             <Group my="xs">
                 <TextInput aria-label="Cells" value={cells} onChange={event => { setCells(event.currentTarget.value); }} />

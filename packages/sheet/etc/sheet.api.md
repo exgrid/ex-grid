@@ -337,6 +337,13 @@ export type SheetAnnotationRefusal = 'empty' | 'changed' | 'none' | 'noneSelecte
 export type SheetAnnotationWord = 'mark.note' | 'mark.thread' | 'mark.resolved' | 'menu.delete' | 'menu.previous' | 'menu.next' | 'label.note' | 'label.comment' | 'label.reply' | 'label.comments' | 'author' | 'resolved' | 'post' | 'resolve' | 'reopen' | 'deleteThread' | 'edit' | 'save' | 'close';
 
 // @public
+export interface SheetCellMark {
+    readonly at: string;
+    readonly message: string;
+    readonly sheet: string;
+}
+
+// @public
 export interface SheetChrome extends GridChrome<unknown> {
     readonly formatCells?: SheetFormatCellsSlot;
     readonly sheetTab?: SheetTabSlot;
@@ -437,6 +444,7 @@ export interface SheetHandle {
     holdSettled(): () => void;
     inOrder(handling: (turn: SheetTurn) => void | PromiseLike<void>): Promise<void>;
     readonly isEditing: boolean;
+    markCells(marks: readonly SheetCellMark[]): void;
     open(read: (signal: AbortSignal) => PromiseLike<WorkbookDocument>): Promise<boolean>;
     openFormatCells(): boolean;
     protectSheet(sheet?: string): boolean;
@@ -452,6 +460,7 @@ export interface SheetHandle {
     setCellFormatFrom(reading: FocusFormatReading, change: CellFormatChange): boolean;
     setCellFormatFromFocus(changeOf: (focus: CellFormat) => CellFormatChange): boolean;
     setTabColour(colour: string | undefined, sheet?: string): boolean;
+    showCell(sheet: string, at: string): boolean;
     tell(sentence: string): void;
     undo(): boolean;
     unhideColumns(start: number, count: number, sheet?: string): boolean;

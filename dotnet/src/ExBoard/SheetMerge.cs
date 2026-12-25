@@ -33,6 +33,8 @@ internal static class SheetMerge
 {
     // The members that say what a cell holds; a cell has one of them, or none.
     private static readonly string[] ContentKeys = ["formula", "number", "text", "boolean", "error"];
+    // The members that say how what a cell holds looks, and so say nothing of an empty one.
+    private static readonly string[] UnseenKeys = ["format", "align", "font"];
     private static readonly string[] AxisKeys = ["columns", "rows", "columnWidths"];
     private static readonly JsonObject NoParts = [];
 
@@ -98,6 +100,24 @@ internal static class SheetMerge
             sheet["cells"] = InOrder(kept.Concat(reverted));
         }
         return WorkbookDocument.FromJson(mine.ToJsonString());
+    }
+
+    /// <summary>The cells of <paramref name="now"/> that look otherwise than in <paramref name="was"/>, whatever they hold. One
+    /// empty in both looks otherwise by its fill or its borders alone: the format or the font of nothing is not seen.</summary>
+    public static IEnumerable<(string Sheet, string At)> Restyled(WorkbookDocument was, WorkbookDocument now)
+    {
+        var before = SheetsOf(Parsed(was));
+        foreach (var sheet in SheetsOf(Parsed(now)))
+        {
+            var (had, has) = (new Cells(Find(before, sheet) ?? NoParts), new Cells(sheet));
+            foreach (var at in had.Addresses.Union(has.Addresses, StringComparer.Ordinal))
+            {
+                var (old, own) = (had[at], has[at]);
+                string[] except = ["at", .. ContentKeys, .. Same(ContentOf(old), NoParts) && Same(ContentOf(own), NoParts) ? UnseenKeys : []];
+                if (!Same(Others(NoParts, old, NoParts, except), Others(NoParts, own, NoParts, except)))
+                    yield return (NameOf(sheet), at);
+            }
+        }
     }
 
     private static JsonObject MergedSheet(JsonObject was, JsonObject mine, JsonObject now, List<SheetConflict> conflicts)

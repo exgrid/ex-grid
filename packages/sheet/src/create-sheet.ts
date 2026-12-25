@@ -416,6 +416,16 @@ export interface SheetTurn {
     save(write: (workbook: Workbook) => void | PromiseLike<void>): Promise<void>;
 }
 
+/** A cell a Board marks on its sheet (ADR-0890). */
+export interface SheetCellMark {
+    /** The Sheet's name. */
+    readonly sheet: string;
+    /** The cell's address, as `C3`. */
+    readonly at: string;
+    /** What is said of it. */
+    readonly message: string;
+}
+
 /** A Sheet drawn into an element, handed back by {@link createSheet}. */
 export interface SheetHandle {
     /** The Workbook the Sheet edits. Change it only through the Sheet, or what is shown falls behind it. */
@@ -664,6 +674,17 @@ export interface SheetHandle {
      * address names other cells than it did: rows or columns inserted or deleted, a sort, a Sheet renamed. */
     readonly cellsMoved: boolean;
     /**
+     * For ExBoard's sheets (ADR-0890): marks cells as modified (CONTEXT.md, Cell State), each saying `message` once the Focus or the
+     * pointer has settled on it, in place of those marked before; no mark is of the Workbook, or a step to undo. A Sheet is told by its
+     * name, and a mark on one the Workbook does not hold is not shown.
+     */
+    markCells(marks: readonly SheetCellMark[]): void;
+    /**
+     * For ExBoard's sheets (ADR-0890): shows the Sheet named `sheet` and puts the Selection on its cell `at`, such as `C3`, scrolled
+     * into view, as the Name Box does. Answers whether it did: not while an edit is open, and not on a Sheet or a cell that is hidden or not there.
+     */
+    showCell(sheet: string, at: string): boolean;
+    /**
      * Replaces the Workbook with the Workbook Document `read` answers, taken at this call's place in the Input Order
      * (ADR-0330 §10), as `ExSheet.OpenAsync` does: the inputs made before it are taken against the Workbook they were
      * made on, and those made after it wait until the document arrives and are then taken against the new one, or
@@ -813,6 +834,8 @@ export function createSheet(element: HTMLElement, options: SheetOptions = {}): S
         fitColumns: () => { view.fitColumns(); },
         revise: (document: WorkbookDocument) => view.revise(document),
         get cellsMoved() { return view.cellsMoved; },
+        markCells: (marks: readonly SheetCellMark[]) => { view.markCells(marks); },
+        showCell: (sheet: string, at: string) => view.showCell(sheet, at),
         open: (read: (signal: AbortSignal) => PromiseLike<WorkbookDocument>) => view.open(read),
         save: (write: (workbook: Workbook) => void | PromiseLike<void>) => view.save(write),
         focus: () => { view.focus(); },
@@ -871,7 +894,9 @@ class SheetView {
     // The icons of the Sheet's Icon Sets, named in its words (ADR-0772).
     #icons: SheetIcons;
     // The marks of its cells with a Note or a Comment Thread, told in its words (ADR-0776).
-    #marks: SheetMarks;
+    #annotationMarks: SheetMarks;
+    // The cells a Board marks (ADR-0890), and none, which asks no cell.
+    #marks: Required<Pick<GridOptions<SheetRow>, 'cellState' | 'cellMessage'>> | undefined;
     #grid: GridHandle<SheetRow> | undefined;
     // Whether the notice stands through the move that completes the gesture that told it (a commit's Enter).
     #noticeOutlivesMove = false;
@@ -992,7 +1017,7 @@ class SheetView {
         this.#columns = new SheetColumns(this.#columnMetrics, this.#judge);
         this.#columns.read(this.#workbook.shown);
         this.#icons = new SheetIcons(this.#words);
-        this.#marks = new SheetMarks(this.#words);
+        this.#annotationMarks = new SheetMarks(this.#words);
         this.#appearance = this.#appearanceFor(this.#reading);
         // Everything a refusal could come from is asked before the element is touched, so a refused Sheet leaves it as
         // it was.
@@ -1109,7 +1134,7 @@ class SheetView {
         if (wordsMoved) {
             this.#words = new SheetWords({ japanese: next.japanese, label: next.label });
             this.#icons = new SheetIcons(this.#words);
-            this.#marks = new SheetMarks(this.#words);
+            this.#annotationMarks = new SheetMarks(this.#words);
             // A cell's icon and its mark are told in the Sheet's words, so every painted row is read again where one may stand.
             const { conditionalFormats, annotations } = this.#source.sheet;
             if (annotations.length > 0 || conditionalFormats.some(({ condition }) => condition.kind === 'iconSet')) this.#appearance = this.#appearanceFor(++this.#reading);
@@ -1847,6 +1872,26 @@ class SheetView {
         }
     }
 
+    markCells(marks: readonly SheetCellMark[]): void {
+        this.#alive();
+        // The key is the Sheet as a Workbook tells it apart, and the cell; read by the row the grid paints.
+        const messages = new Map(marks.map(({ sheet, at, message }) => [`${at}!${sheet.toUpperCase()}`, message]));
+        const of = (row: SheetRow, column: GridColumn<SheetRow>): string | undefined => messages.get(`${row.addressAt(indexOf(column))}!${this.#source.sheet.name.toUpperCase()}`);
+        this.#marks = messages.size === 0 ? undefined : { cellState: (row, column) => (of(row, column) === undefined ? 'normal' : 'modified'), cellMessage: of };
+        this.#grid?.update(this.#gridOptions());
+    }
+
+    showCell(name: string, at: string): boolean {
+        this.#alive();
+        const sheet = this.#workbook.find(name);
+        if (this.#editing || sheet === undefined || sheet.isHidden) return false;
+        if (sheet !== this.#source.sheet) {
+            this.#showSheet(sheet);
+            this.#raiseDocument();
+        }
+        return this.#select(new CellRange(CellAddress.parse(at)));
+    }
+
     get cellsMoved(): boolean {
         return this.#history.cellsMoved;
     }
@@ -2123,6 +2168,7 @@ class SheetView {
             ...(viewportHeight === undefined ? {} : { viewportHeight }),
             ...sheetCellPaint,
             cellAppearance: this.#appearance,
+            ...this.#marks,
             headerClickSelects: true,
             // The Sheet's Frozen Panes, or the Consumer's counts (ADR-0730 section 3).
             ...this.#pinnedCounts(),
@@ -4976,7 +5022,7 @@ class SheetView {
     // How the cells look in one reading of the formatting. A rule is judged as its cell is painted, so what a Custom
     // Function of its Formula threw is told from here (ADR-0770 section 3, ADR-0843).
     #appearanceFor(reading: number): ReturnType<typeof appearanceLookup> {
-        const lookup = appearanceLookup(reading, this.#icons, this.#marks);
+        const lookup = appearanceLookup(reading, this.#icons, this.#annotationMarks);
         return (row, column) => {
             const appearance = lookup(row, column);
             this.#tellFunctionFailures();

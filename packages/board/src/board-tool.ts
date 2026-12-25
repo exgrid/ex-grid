@@ -11,7 +11,7 @@ import {
     type SnapshotDecimal,
 } from '@ex-grid/data';
 import { aggregationTitle } from '@ex-grid/pivot-engine';
-import { CellAddress, CellRange } from '@ex-grid/sheet-engine';
+import { CellAddress, CellRange, Culture } from '@ex-grid/sheet-engine';
 import { BoardDiff, BoardSheetChange, sameSorts } from './board-diff';
 import { sayFigures } from './board-figures';
 import { bindBoard, type BindBoardOptions, type BoundBoard, type BoundGridView, type BoundView } from './bound-board';
@@ -25,8 +25,9 @@ import { specColumn, type GridViewSpecReading } from './grid-view-spec';
 import { plainHeader } from './entered-text';
 import { defined, elementAt, unreachable } from './must';
 import { revertCells, type SheetConflict } from './sheet-merge';
+import { revisedCells, sayRevisions, type BoardCellRevision } from './sheet-revision';
 import { sayConflicts, saySheet, saySheetChange } from './sheet-said';
-import { sameWorkbook, sheetOver } from './sheet-workbook';
+import { sameWorkbook, sheetOver, writtenBy } from './sheet-workbook';
 import { and, count, grouped, oneLine } from './words';
 
 /** The tool an AI calls with a Board, as a host hands it to a model: the counterpart of C#'s `BoardSpecTool`. */
@@ -50,6 +51,9 @@ export type BoardSpecAnswer =
         readonly board: BoardReading;
         /** The Board bound to the tables its Data Handles name: what the host draws now. */
         readonly bound: BoundBoard;
+        /** The cells of the sheets drawn before that the Board changes, of what the user had before them (ADR-0890), in their
+         * order: for a host that keeps a record of what an AI did, or asks before it draws. Empty without `drawn`. */
+        readonly revisions: readonly BoardCellRevision[];
     }
     | {
         /** The Board cannot be drawn. */
@@ -60,6 +64,8 @@ export type BoardSpecAnswer =
         readonly board: undefined;
         /** Nothing bound. */
         readonly bound: undefined;
+        /** Nothing changed. */
+        readonly revisions: undefined;
     };
 
 /** How an accepted call is answered. */
@@ -160,11 +166,29 @@ export function answerBoardSpec(
             throw new BoardRefusedError(error.path === '' ? 'board' : `board.${error.path}`, error.message, { cause: error });
         }
         const reverted = resetting.length === 0 ? '' : ` The user's changes to ${and(resetting)} are dropped, as the call asks.`;
-        return { accepted: true, text: `${sayCall(sayBoard(bound), data, byValue)}${reverted}${figures ? `\n${sayFigures(bound)}` : ''}`, board, bound };
+        const revisions = drawn === undefined ? [] : revisionsOf(bound, drawn, diff, locale);
+        const revised = bound.views.flatMap(view => {
+            const cells = revisions.filter(cell => cell.view === view.view.id);
+            return view.kind !== 'sheet' || cells.length === 0 ? [] : [` ${sayRevisions(view.view.id, cells, view.document.sheets.length > 1)}`];
+        }).join('');
+        return { accepted: true, text: `${sayCall(sayBoard(bound), data, byValue)}${reverted}${revised}${figures ? `\n${sayFigures(bound)}` : ''}`, board, bound, revisions };
     } catch (error) { // oxlint-disable-line ex-grid/no-catch -- ADR-0340: a refused Board is the tool's answer, said to the AI; anything else is rethrown
         if (!(error instanceof BoardRefusedError)) throw error;
-        return { accepted: false, text: error.path === '' ? error.message : `${error.path}: ${error.message}`, board: undefined, bound: undefined };
+        return { accepted: false, text: error.path === '' ? error.message : `${error.path}: ${error.message}`, board: undefined, bound: undefined, revisions: undefined };
     }
+}
+
+// What the Board changes of each sheet the Board before had, which the user had as `diff` says.
+function revisionsOf(bound: BoundBoard, drawn: BoardReading, diff: BoardDiff | undefined, locale = 'invariant'): readonly BoardCellRevision[] {
+    return bound.views.flatMap(view => {
+        if (view.kind !== 'sheet') return [];
+        const { id } = view.view;
+        const was = drawn.views.find(one => one.id === id);
+        if (was?.kind !== 'sheet') return [];
+        const user = diff?.sheets.get(id)?.workbook;
+        const inputs = new Map(drawn.inputs.map(input => [input.name, input]));
+        return revisedCells(id, user === undefined ? writtenBy(was.sheet, inputs, Culture.of(locale)) : user, view.document);
+    });
 }
 
 // The Diff without what the user changed in the cells a call resets (ADR-0804), each set of them that held a change named

@@ -12,9 +12,6 @@ namespace ExBoard;
 /// </summary>
 internal static class SheetSaid
 {
-    // How many cells of a sheet an answer names, whatever it says of them.
-    private const int CellsTold = 40;
-
     /// <summary>A sheet said in words: its Sheets, each with the cells in use and its Formulas, then the Formulas that
     /// answer an error, each with the cell where it began, the values of its inputs no sheet number holds, and what looks
     /// wrong in it (ADR-0805).</summary>
@@ -66,7 +63,7 @@ internal static class SheetSaid
             return FormulasOf(sheet).Select(address =>
                 $"{NameOf(workbook, new CellPlace(sheet, address))} {Shown(new CellPlace(sheet, address))}{(spills.TryGetValue(address, out var over) ? $" (spills over {over})" : "")}");
         }).ToList();
-        return figures.Count == 0 ? ": no Formula." : $": {Told(figures)}.";
+        return figures.Count == 0 ? ": no Formula." : $": {Told(figures, figure => figure)}.";
     }
 
     /// <summary>What the user has changed on a sheet, as the AI that drew it is told: each cell that now holds something
@@ -79,11 +76,11 @@ internal static class SheetSaid
         if (cells.Count == 0 && deleted.Count == 0)
             return "no cell, but its formats, widths or rows and columns";
         var several = change.Workbook.Sheets.Count > 1;
-        return Told([.. deleted.Select(name => $"the Sheet '{name}' is deleted"), .. cells.Select(cell =>
+        return Told<string>([.. deleted.Select(name => $"the Sheet '{name}' is deleted"), .. cells.Select(cell =>
         {
             var name = several ? FormulaEntry.ReferenceText(new CellRange(cell.Address), cell.Sheet) : cell.Address.ToString();
             return cell.Json == "null" ? $"{name} is now empty" : $"{name} is now {cell.Json}";
-        })]);
+        })], text => text);
     }
 
     /// <summary>Why cells the user changed do not stand in the sheet a Board writes now (ADR-0804).</summary>
@@ -96,27 +93,18 @@ internal static class SheetSaid
         var several = mine.Sheets.Count > 1 || sent.Sheets.Count > 1;
         string Cell(string sheet, string at) =>
             $"{(several ? FormulaEntry.ReferenceText(new CellRange(CellAddress.Parse(at)), sheet) : at)}, which the user set to {Held(mine, sheet, at)}";
-        return Told([.. conflicts.Select(conflict => conflict switch
+        return Told<string>([.. conflicts.Select(conflict => conflict switch
         {
             SheetConflict.Removed(var sheet) => $"the Sheet '{sheet}', which the user changed and the Board leaves out",
             SheetConflict.Deleted(var sheet) => $"the Sheet '{sheet}', which the user deleted and the Board changes",
             SheetConflict.Both(var sheet, var at) => $"{Cell(sheet, at)} and the Board to {Held(sent, sheet, at)}",
             SheetConflict.Label(var sheet, var at, var place, var was, var now) => $"{Cell(sheet, at)} {place} {was} and the Board puts {place} {now}",
             _ => throw new InvalidOperationException($"Internal: {conflict.GetType().Name} is no kind of conflict."),
-        })]);
+        })], text => text);
     }
 
     private static string Held(Workbook workbook, string sheet, string at) =>
         workbook.Find(sheet) is { } found && SheetViewWorkbook.CellJson(found, CellAddress.Parse(at)) is var json && json != "null" ? json : "empty";
-
-    private static string Told(IReadOnlyList<string> items) => Told(items, item => item);
-
-    // The first cells said, and how many more there are: only those are worked out.
-    private static string Told<T>(IReadOnlyList<T> items, Func<T, string> say)
-    {
-        var more = items.Count - CellsTold;
-        return string.Join("; ", items.Take(CellsTold).Select(say)) + (more > 0 ? string.Create(CultureInfo.InvariantCulture, $"; and {more:N0} more") : "");
-    }
 
     // The cells from the first to the last that hold or show anything.
     private static CellRange? UsedRange(Sheet sheet)

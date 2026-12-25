@@ -66,6 +66,38 @@ test('ADR-0804: a Board sent again through .NET changes a sheet in place, keeps 
     await changedInPlace(page);
 });
 
+/** What a call changed is marked where it stands; one cell is put back, the rest are kept, and Ctrl+Z takes the putting back alone. */
+async function goneThrough(page) {
+    await page.goto('/board-sheet');
+    await expect(cell(page, 8, 2)).toHaveText('1,451,699');
+    const strip = page.getByRole('group', { name: 'What was changed in the sheet' });
+    const marked = sheet(page).locator('.ex-viewport .ex-state-modified');
+    await expect(strip).toBeHidden();
+    await page.locator('#change').click();
+    await expect(strip).toContainText('C3: 300000 → 350000');
+    await expect(marked).toHaveCount(3);
+
+    await strip.getByRole('button', { name: 'Put back', exact: true }).click();
+    await expect(cell(page, 3, 3)).toHaveText('300,000');
+    await expect(marked).toHaveCount(2);
+    await strip.getByRole('button', { name: 'Keep all', exact: true }).click();
+    await expect(strip).toBeHidden();
+    await expect(marked).toHaveCount(0);
+
+    // The button that held the keyboard is gone with the strip, and the sheet has it: no press before the key.
+    await page.keyboard.press('Control+z');
+    await expect(cell(page, 3, 3)).toHaveText('350,000');
+    await expect(cell(page, 9, 1)).toHaveText('Next year, a month');
+}
+
+test('ADR-0890: what a Board sent again changed is marked, put back or kept, and the keyboard returns to the sheet @behaviour', async ({ page }) => {
+    await goneThrough(page);
+});
+
+test('ADR-0890: ReviewChanges marks what a Board sent again through .NET changed, to be put back or kept @blazor', async ({ page }) => {
+    await goneThrough(page);
+});
+
 test('ADR-0800: a link narrows the rows a sheet\'s Formulas read, and what was typed stays @behaviour', async ({ page }) => {
     await page.goto('/board-sheet');
     await typesGrowth(page);

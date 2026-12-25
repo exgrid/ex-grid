@@ -33,7 +33,7 @@ import { ToolbarChoiceRow } from '@ex-grid/sheet';
 export function ExSheet(props: ExSheetProps): ReactElement;
 
 // @public
-export type ExSheetApi = Omit<SheetHandle, 'update' | 'destroy' | 'holdSettled' | 'fitColumns' | 'revise' | 'cellsMoved'>;
+export type ExSheetApi = Omit<SheetHandle, 'update' | 'destroy' | 'holdSettled' | 'fitColumns' | 'revise' | 'cellsMoved' | 'markCells' | 'showCell'>;
 
 // @public
 export interface ExSheetChrome extends ExGridChrome<unknown> {

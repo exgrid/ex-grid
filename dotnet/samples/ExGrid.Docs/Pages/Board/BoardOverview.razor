@@ -127,6 +127,18 @@
             another growth rate, change FX's <code>0.12</code> or a formula in the call, and send it.
         </p>
         <p>
+            With <code>ReviewChanges</code> (<code>reviewChanges</code> in TypeScript), as below, each cell a call changed is marked in its
+            corner and says what it held, and a strip under the sheet goes through them: Keep, Put back, or all at once. The new
+            values are counted already, so the formulas show what the change comes to. A cell put back is one step of undo and the
+            user's word in the next call. Inserting, deleting or sorting cells ends the review, since the addresses then name other cells.
+        </p>
+        <p>
+            The application is told the same without it: <code>Revisions</code> on the answer (<code>revisions</code>) lists each cell
+            a call changes, with what it held and what it holds, before anything is drawn. Record it, or show it and draw the
+            Board only once it is approved. The answer's text names the cells to the model too, so it notices one it did not
+            mean to change.
+        </p>
+        <p>
             Asked why a cell shows what it shows, the model reads it with a tool of its own, <code>read_sheet</code>
             (<code>BoardSpec.ReadSheetTool</code>, <code>readSheetTool</code> in TypeScript), whose input names the cells:
             <code>{"{"}"cells": "plan!E3"{"}"}</code>, a range, or <code>"plan"</code> for the whole sheet. One cell is answered with

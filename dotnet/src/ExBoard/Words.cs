@@ -66,6 +66,16 @@ internal static partial class Words
         return json.Append('"').ToString();
     }
 
+    // How many cells of a sheet an answer names, whatever it says of them.
+    private const int CellsTold = 40;
+
+    /// <summary>The first cells said, and how many more there are: only those are worked out.</summary>
+    public static string Told<T>(IReadOnlyList<T> items, Func<T, string> say)
+    {
+        var more = items.Count - CellsTold;
+        return string.Join("; ", items.Take(CellsTold).Select(say)) + (more > 0 ? string.Create(CultureInfo.InvariantCulture, $"; and {more:N0} more") : "");
+    }
+
     [GeneratedRegex("[\\p{Cc}\\u2028\\u2029]+", RegexOptions.CultureInvariant)]
     private static partial Regex Breaks();
 }
