@@ -173,6 +173,41 @@ wheel the user turns stands until they type.
 Rejected: **leaving it to the browser with a wider padding**, which brings the caret alone whatever is declared
 (the section above).
 
+### Typing on a cell scrolled far away waits for its row *(2026-12-25)*
+
+The section above brings back a cell the wheel left partly covered. One it left far behind was lost instead. A grid
+holds one Window of rows, a Sheet's about a screen above and below what is shown, and no edit opens on a row that is
+not in it (ADR-0012, ADR-0035). So a character typed after the wheel had gone 480 px, some 17 rows, opened nothing,
+moved nothing and said nothing (measured on `/sheet`, Chrome). F2, Backspace, Space and an IME went the same way, and so did what was typed on a row still being read, straight after Ctrl+↓ on a
+server's rows. Excel goes back to the active cell and starts the edit there, however far away it is.
+
+- **What is typed on a cell whose row is not in hand brings the cell into view and waits for the row.** A character,
+  F2, Backspace, a composition's text, and Space where it writes: where the column is Editable, the grid reveals the
+  cell as the section above says, which asks the source for its row, and the input takes its turn once the row is
+  there. ED-8 stands: no editor appears until then.
+- **It waits in the Input Order** (ADR-0240), as what is typed after an undo waits for the row the undo went to
+  (ADR-0790 section 8). Every input made meanwhile is held behind it, so a number and Enter typed at machine speed land
+  whole, in the cell they were typed on, however long the source takes. An Escape made meanwhile is held too, and
+  closes the edit it finds.
+- **The view stays at the cell until the row is there.** A wheel still turning then would take the range away
+  again, and the input would have nothing left to wait for.
+- **An IME can start there.** The Keyboard Field takes text over such a cell (ADR-0080's note of this date), since
+  a composition is on its way to the cell before anything can be asked of its row.
+- **What cannot be taken is said.** A Selection dropped meanwhile discards the typing, and the Consumer is told, as of
+  every edit thrown away (ADR-0142). A row that does not come, or a Focus that is on another cell by the time it does,
+  takes none of the typing: the live region says once that nothing was typed and to type it again
+  (`typing-not-taken`), and typing it again asks the source again. A row that answers no to being Editable opens nothing
+  once it is there, and the Consumer is told as it is where the row was there from the start (ADR-0650 section 7).
+- **Where no typing can open an edit, nothing changes and nothing moves**: a column that is not Editable, and a
+  display-only grid. Nor does Space reach for an action or a control in a cell nobody can see. Delete and Ctrl+D are not
+  typing, and clear or fill without scrolling, as before.
+
+Rejected: **raising the Edit Intent without the row.** An intent carries the row it is of, and the row is what says
+whether the cell takes an edit. **Holding more rows around the Focus**, so that its row is always in the Window: the
+Window is the source's to hand over, and a second stretch of rows held far away would be asked for on every scroll, for
+a key that is mostly never typed. **Taking the first character alone** and dropping what follows until the row is there,
+which is quietly wrong: `77` would become `7`.
+
 ## The browser never anchors the page in the grid *(2026-12-25)*
 
 A browser that anchors scrolling keeps a node still while the content above it changes, by moving the page. Safari
@@ -208,5 +243,8 @@ after. The page follows the Focus as decided above, and nothing else in the grid
   page's follow.
 - *(2026-12-12)* ADR-0012's "always visible" bullet carries a note pointing at the section of that date, the Definition of Done gains KB-45c, and the Docs Site's paragraph on a scroll the browser makes
   by itself says that typing brings the cell in whole.
+- *(2026-12-25)* ADR-0012's bullet on the Window, ADR-0035's on Backspace and ADR-0080's on the read-only field carry
+  notes pointing at the section on a cell scrolled far away, the Definition of Done gains KB-45d and ED-8 names what
+  waits, and the Docs Site's paragraph on typing says it.
 - The Docs Site's keyboard pages say the page follows, and what a page with a fixed bar sets. The
   Template Example and the DemoHost's `NoteInput` move to `HandKeyboardToAsync`.

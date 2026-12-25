@@ -1,7 +1,7 @@
-import { test, expect, circuitQuiet, setRoundTrip, settled as gridSettled, SHEET_COMPRESSED } from './fixtures.mjs';
+import { test, expect, circuitQuiet, scrollRowToTop, setRoundTrip, settled as gridSettled, SHEET_COMPRESSED } from './fixtures.mjs';
 import { expectKeyboardOn, activeDescendant, expectTabStopTaken } from './keyboard.mjs';
 import { journalPress, pressFirstCell } from './press-journal.mjs';
-import { openSheet, sheet, pressCell, editor } from './sheet-helpers.mjs';
+import { openSheet, sheet, pressCell, editor, cell, expectFocusAt } from './sheet-helpers.mjs';
 
 // The page follows what a move reveals, and a scripted focus asks whether the keyboard is still here
 // (ADR-0204, KB-45; SRV-5's popover and Template cases).
@@ -381,4 +381,106 @@ test('KB-45c: a key typed after the wheel left the cell under the header and the
     await expect(field).toHaveValue('78');
     await gridSettled(grid);
     expect(await clearOfCovers(grid), 'the editor brought back just right of column A and just below the band').toEqual({ left: 0, top: 0 });
+});
+
+// A wheel far enough takes the Focus's row out of the rows the grid holds, and no edit can open on a row it does not
+// hold (ADR-0035). Until 2026-12-25 what was typed there was lost and nothing said so. The grid brings the cell back,
+// and what is typed waits for its row (ADR-0204's section of 2026-12-25).
+
+/** Turns the wheel over a Sheet until none of the rows it holds is near `address`, which nothing paints any more. */
+async function wheelFarAway(page, grid, address) {
+    const box = await grid.locator('.ex-scroller').boundingBox();
+    await page.mouse.move(box.x + (box.width / 2), box.y + (box.height / 2));
+    await page.mouse.wheel(0, 40_000);
+    await expect(cell(grid, address)).toHaveCount(0);
+    await expect(grid.locator('.ex-row').first()).toBeVisible();
+    await gridSettled(grid);
+}
+
+test('KB-45d: what is typed after the wheel took the cell far away goes into it, whole, and the cell is brought back (ADR-0204, ADR-0035) @behaviour', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 1000 });
+    await openSheet(page);
+    const grid = sheet(page);
+    await pressCell(grid, 'E6');
+    await gridSettled(grid);
+
+    // A character, and the one typed right after it.
+    await wheelFarAway(page, grid, 'E6');
+    await page.keyboard.type('77');
+    const field = editor(grid);
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue('77');
+    await gridSettled(grid);
+    // To the row and not to the pixel: a Sheet Firefox compresses stops between two (ADR-0053).
+    const { top } = await clearOfCovers(grid);
+    expect(top, 'the editor stands clear of the band').toBeGreaterThanOrEqual(0);
+    expect(top, 'and just below it').toBeLessThan(28);
+    await page.keyboard.press('Enter');
+    await expect(cell(grid, 'E6')).toHaveText('77');
+    await expectFocusAt(grid, 'E7');
+
+    // F2 opens it on what the cell holds.
+    await page.keyboard.press('ArrowUp');
+    await wheelFarAway(page, grid, 'E6');
+    await page.keyboard.press('F2');
+    await page.keyboard.type('8');
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue('778');
+    await page.keyboard.press('Escape');
+    await expect(field).toHaveCount(0);
+});
+
+test('KB-45d: an IME\'s text composed after the wheel took the cell far away goes into it, and the cell is brought back (ADR-0204, ADR-0080, ED-30) @behaviour', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 1000 });
+    await openSheet(page);
+    const grid = sheet(page);
+    await pressCell(grid, 'E6');
+    await wheelFarAway(page, grid, 'E6');
+    const client = await page.context().newCDPSession(page);
+    try {
+        await client.send('Input.imeSetComposition', { text: 'か', selectionStart: 1, selectionEnd: 1 });
+        await client.send('Input.imeSetComposition', { text: 'かな', selectionStart: 2, selectionEnd: 2 });
+        const keyField = grid.locator('input.ex-key-field');
+        await expect(keyField).toHaveValue('かな');
+        await expect(cell(grid, 'E6')).toBeVisible();
+        await gridSettled(grid);
+        expect(await clearOfCovers(grid), 'the composition stands below the band').toMatchObject({ top: 0 });
+        await client.send('Input.insertText', { text: 'かな' });
+        await expect(editor(grid)).toHaveValue('かな');
+        await expect(editor(grid)).toBeFocused();
+    } finally {
+        await client.detach();
+    }
+    await page.keyboard.press('Escape');
+    await expect(editor(grid)).toHaveCount(0);
+});
+
+/** Types a number and Enter into the third line's Quantity from 15,000 rows away, each row a fetch of the server's. */
+async function typeFromFarAwayOverAServer(page) {
+    await page.goto('/undo-server');
+    const grid = page.locator('.ex-grid');
+    const quantity = grid.locator("[id$='r2c1']");
+    await expect(quantity).toHaveText('30');
+    await quantity.click({ force: true });
+    await gridSettled(grid);
+    await scrollRowToTop(grid, 15_000);
+    // Until the server's rows are here the grid still holds the ones it left, the third line among them.
+    await expect(grid.locator("[id$='r15000c1']")).toHaveText('150010');
+    await gridSettled(grid);
+
+    await page.keyboard.type('45');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#written')).toHaveText('Written: line 3 from 30 to 45');
+    await expect(grid.locator("[id$='r3c1']")).toHaveText('45');
+    await expect(grid.locator('.ex-viewport input.ex-editor')).toHaveCount(0);
+    await gridSettled(grid);
+}
+
+test('KB-45d: a number and Enter typed far from the cell wait for the row a server sends, and are written into it (ADR-0204, ADR-0240) @behaviour', async ({ page }) => {
+    await typeFromFarAwayOverAServer(page);
+});
+
+test('KB-45d: .NET\'s source: a number and Enter typed far from the cell wait for the row a server sends, and are written into it, behind a round trip (ADR-0204, ADR-0240) @blazor', async ({ page }) => {
+    await setRoundTrip(150);
+    await typeFromFarAwayOverAServer(page);
 });
