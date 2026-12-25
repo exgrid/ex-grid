@@ -14,14 +14,19 @@ public static class ServerBoard
          "inputs": {"trades": {"columns": [{"name": "id", "type": "text"}, {"name": "desk", "type": "text"},
                                            {"name": "day", "type": "date"}, {"name": "seq", "type": "integer"}, {"name": "pnl", "type": "decimal"}]}},
          "views": [
+           {"id": "q2", "title": "Second quarter", "figure": {"data": "trades", "column": "pnl", "format": "#,##0", "tone": "sign",
+             "where": {"day": {"from": "2026-04-01", "to": "2026-06-30"}},
+             "compare": {"label": "First quarter", "where": {"day": {"from": "2026-01-01", "to": "2026-03-31"}}, "tone": "sign"}}},
+           {"id": "year", "title": "This year", "figure": {"data": "trades", "column": "pnl", "format": "#,##0", "tone": "sign",
+             "trend": {"by": "day", "every": "month"}}},
            {"id": "blotter", "title": "Trades", "grid": {"data": "trades", "columns": [{"column": "id", "header": "Trade"},
              {"column": "desk", "header": "Desk"}, {"column": "pnl", "header": "P&L", "format": "#,##0;(#,##0)"}]}},
            {"id": "byDesk", "title": "By desk", "pivot": {"data": "trades", "layout": {"version": 1,
              "rows": [{"field": "desk"}], "values": [{"field": "pnl", "aggregation": "sum", "numberFormat": "#,##0"}]}}},
            {"id": "curve", "title": "P&L by trade", "chart": {"version": 1, "axis": {"values": "numbers"},
              "series": [{"id": "pnl", "name": "P&L", "kind": "level", "data": "trades", "x": "seq", "y": "pnl", "fromZero": false}]}}],
-         "layout": [{"views": ["blotter", "byDesk"], "widths": [2, 1], "height": 280}, {"views": ["curve"], "height": 240}],
-         "links": [{"from": "blotter", "to": ["byDesk"], "on": ["desk"]}, {"from": "byDesk", "to": ["curve"], "on": ["desk"]}]}
+         "layout": [{"views": ["q2", "year"]}, {"views": ["blotter", "byDesk"], "widths": [2, 1], "height": 280}, {"views": ["curve"], "height": 240}],
+         "links": [{"from": "blotter", "to": ["byDesk"], "on": ["desk"]}, {"from": "byDesk", "to": ["q2", "year", "curve"], "on": ["desk"]}]}
         """;
 
     public static readonly BoardReading Board = BoardSpec.Read(Json);
@@ -48,6 +53,7 @@ public static class ServerBoard
             return ValueTask.FromResult(new ShapedPage(Copy(through, rows.Skip(start).Take(count).Select(r => r.Position)), start, rows.Count));
         })
         {
+            // Read by the pivot and by both figures: the second quarter and each month are merged from its answer (ADR-0762).
             Pivot = narrowing => PivotSource.From(Copy(Through(narrowing))),
             // A chart's points are thinned where the trades are, as ChartSource.Thin thins (ADR-0344):
             // each pixel's first, last, lowest and highest row; only those cross to the chart.

@@ -74,7 +74,7 @@
             <code>-compared</code>, <code>-difference</code>, <code>-trend</code>, <code>-scale</code> and <code>-where</code>. A row
             of figures is a row of the layout and is as tall as they are. Over <a href="exboard#a-board-over-a-server">an
             input held on a server</a> the figure is asked of the source's <code>Pivot</code>, so a source that answers a
-            pivot answers a figure; a range in <code>where</code> and a <code>trend</code> are refused there by path.
+            pivot answers a figure, its ranges and its line with it.
         </p>
     </DocsSection>
 
@@ -302,6 +302,19 @@
             <code>Under</code> under such a link, is refused at binding. Select FX in the pivot below and the chart is
             FX's; select the Grand Total and it is every desk's again.
         </p>
+        <p>
+            A <a href="exboard#one-large-figure">figure</a> over such an input needs no code beyond the pivot's. A quarter in
+            its <code>where</code> and a line by month are asked of the source's <code>Pivot</code> by the day, one record
+            count and one set of parts a day, and the Board merges the days that lie in the quarter, or in each month. An
+            average is read from the merged counts and sums, so it is the one the rows themselves give. A figure, the one
+            it is compared with and its line are one question where they read the same days. A column of more than
+            200,000 values, such as a time to the second, is too many to ask so, and the figure says that in its place. A
+            server that executes a range itself has <code>PivotWithin</code> beside <code>Pivot</code>: it is handed each
+            <code>BoardRange</code> with the link conditions, for its <code>WHERE</code>, and answers for the rows in it. An
+            end is <code>To</code>, included, or <code>Before</code>, not: a date written without a time ends before the
+            next midnight. A line along a text column is refused at binding, since a server's answer has no order of the
+            data's own.
+        </p>
         <DocsExample Builtin="typeof(ServerBoardBuiltin)" Mud="typeof(ServerBoardMud)" Files="@(["Examples/Board/ServerBoard.cs"])" />
     </DocsSection>
 
@@ -325,7 +338,7 @@
             own. Its <code>shape</code> answers the input's shape, which is checked before anything is drawn, while the
             Board says it is asking. Its <code>fetch</code> answers a grid's query with a <code>ShapedPage</code>. Its
             <code>pivot(narrowing)</code> makes the pivot's source, a <code>FetchingPivotSource</code> answering Leaf
-            Aggregates from your server, or any other <code>PivotSource</code>. Its <code>thin</code> answers a chart's
+            Aggregates from your server, or any other <code>PivotSource</code>, which a figure is read from too. Its <code>thin</code> answers a chart's
             points, as <code>thinChartData</code> thins, at <code>boardChartPixels</code> (2,048). Its <code>under</code>
             answers the values under a pivot's cells, as <code>valuesUnder</code> reads them. Every question carries the
             link conditions narrowing the view, and the behaviour is the C# Board's, held by the same tests: a
@@ -339,6 +352,8 @@
             shape: () => api.shape('trades'),                                   // checked before anything is drawn
             fetch: (query, signal) => api.page('trades', query, signal),          // { rows: Snapshot, start, totalCount }
             pivot: narrowing => new FetchingPivotSource(fields, features, api.pivotFetchers('trades', narrowing)),
+            // Only where your server executes a range itself: a figure's quarter, for its WHERE.
+            pivotWithin: (narrowing, ranges) => new FetchingPivotSource(fields, features, api.pivotFetchers('trades', narrowing, ranges)),
             thin: (query, signal) => api.thin('trades', query, signal),           // as thinChartData thins
             under: (query, signal) => api.under('trades', query, signal),         // as valuesUnder reads
         },
@@ -445,6 +460,7 @@ const output = bound.confirm('chosen');                         // the values ch
         <ApiTable Type="typeof(global::ExBoard.LinkCondition)" />
         <ApiTable Type="typeof(global::ExBoard.BoardSource)" />
         <ApiTable Type="typeof(global::ExBoard.BoardQuery)" />
+        <ApiTable Type="typeof(global::ExBoard.BoardRange)" />
         <ApiTable Type="typeof(global::ExBoard.BoardOutput)" />
         <ApiTable Type="typeof(global::ExBoard.BoardDiff)" />
         <ApiTable Type="typeof(global::ExBoard.Components.ExBoard)" />

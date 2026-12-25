@@ -189,7 +189,7 @@ public sealed class ScriptBoardTests : BunitContext
         var first = SourceOf();
         var second = SourceOf(thin: (_, _) => throw new InvalidOperationException("Not asked here."));
         var cut = DrawHeld(new Dictionary<string, BoardSource> { ["trades"] = first });
-        Assert.Equal("""{"trades":{"number":1,"thin":false,"under":false,"pivot":null}}""", SourcesSent(Assert.Single(_module.Invocations["attach"]).Arguments[2]));
+        Assert.Equal("""{"trades":{"number":1,"thin":false,"under":false,"pivot":null,"within":false}}""", SourcesSent(Assert.Single(_module.Invocations["attach"]).Arguments[2]));
 
         cut.Render(ps => ps.Add(p => p.Sources, new Dictionary<string, BoardSource> { ["trades"] = first }));
         cut.Render(ps => ps.Add(p => p.Sources, new Dictionary<string, BoardSource> { ["trades"] = second }));
@@ -197,7 +197,7 @@ public sealed class ScriptBoardTests : BunitContext
         // Dropped by the message before, it is numbered anew, so a number the browser let go is never named again.
         cut.Render(ps => ps.Add(p => p.Sources, new Dictionary<string, BoardSource> { ["trades"] = first }));
 
-        Assert.Equal(["""{"trades":{"number":1,"thin":false,"under":false,"pivot":null}}""", """{"trades":{"number":2,"thin":true,"under":false,"pivot":null}}""", """{"trades":{"number":3,"thin":false,"under":false,"pivot":null}}"""],
+        Assert.Equal(["""{"trades":{"number":1,"thin":false,"under":false,"pivot":null,"within":false}}""", """{"trades":{"number":2,"thin":true,"under":false,"pivot":null,"within":false}}""", """{"trades":{"number":3,"thin":false,"under":false,"pivot":null,"within":false}}"""],
             _view.Invocations["update"].Select(update => SourcesSent(update.Arguments[0])));
         // A number the browser let go is never asked again: one asked is the bridge's defect, said.
         await Assert.ThrowsAsync<InvalidOperationException>(() => Bridge().Value.Shape(1, 1));
@@ -279,7 +279,7 @@ public sealed class ScriptBoardTests : BunitContext
         // The same source under a Board that declares 'count' as a decimal.
         var redeclared = BoardSpec.Read(BoardSpec.Write(Held).Replace("""{"name":"count","type":"integer"}""", """{"name":"count","type":"decimal"}""", StringComparison.Ordinal));
         cut.Render(ps => ps.Add(p => p.Board, redeclared));
-        Assert.Equal("""{"trades":{"number":2,"thin":false,"under":false,"pivot":null}}""", SourcesSent(Assert.Single(_view.Invocations["update"]).Arguments[0]));
+        Assert.Equal("""{"trades":{"number":2,"thin":false,"under":false,"pivot":null,"within":false}}""", SourcesSent(Assert.Single(_view.Invocations["update"]).Arguments[0]));
 
         var question = """{"view":"blotter","grid":""" + JsonSerializer.Serialize("""{"version":1,"range":{"start":0,"count":50},"sorts":[]}""")
             + ""","narrowing":[{"on":["count"],"values":[[3]]}]}""";
@@ -500,8 +500,8 @@ public sealed class ScriptBoardTests : BunitContext
         var sent = Parsed(SourcesSent(Assert.Single(_module.Invocations["attach"]).Arguments[2])).GetProperty("trades").GetProperty("pivot");
         Assert.Equal(["desk", "pnl"], sent.GetProperty("fields").EnumerateArray().Select(field => field.GetProperty("name").GetString()));
 
-        await cut.InvokeAsync(() => Bridge().Value.MakePivot(1, 1, "[]"));
-        await cut.InvokeAsync(() => Bridge().Value.MakePivot(1, 2, """[{"on":["desk"],"values":[["FX"]]}]"""));
+        await cut.InvokeAsync(() => Bridge().Value.MakePivot(1, 1, "[]", "[]"));
+        await cut.InvokeAsync(() => Bridge().Value.MakePivot(1, 2, """[{"on":["desk"],"values":[["FX"]]}]""", "[]"));
         // The one over every row, made to declare the fields, is the first pivot's; the other is made for its narrowing.
         Assert.Equal([0, 1], made.Select(narrowing => narrowing.Count));
 
@@ -512,6 +512,39 @@ public sealed class ScriptBoardTests : BunitContext
         // A pivot the browser let go is asked nothing more.
         await cut.InvokeAsync(() => Bridge().Value.ReleasePivot(2));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Bridge().Value.PivotItems(2, 3, Items(2)));
+    }
+
+    [Fact] // ADR-0762: the ranges a figure keeps cross to a source that executes them, each end read as its column is declared
+    public async Task ADR0762_the_ranges_a_figure_keeps_reach_a_source_that_executes_them()
+    {
+        var board = BoardSpec.Read("""
+            {"version": 1, "inputs": {"trades": {"columns": [{"name": "day", "type": "date"}, {"name": "pnl", "type": "decimal"}]}},
+             "views": [{"id": "total", "figure": {"data": "trades", "column": "pnl", "format": "0.0", "where": {"day": {"from": "2026-10-01", "to": "2026-12-31"}}}}],
+             "layout": [{"views": ["total"]}]}
+            """);
+        var rows = board.Input("trades")!.FromJson("""[{"day": "2026-10-01", "pnl": 1}]""");
+        IReadOnlyList<BoardRange>? handed = null;
+        var source = new BoardSource(_ => ValueTask.FromResult(board.Input("trades")!.Shape), (_, _) => throw new InvalidOperationException("Not asked here."))
+        {
+            Pivot = _ => PivotSource.From(rows),
+            PivotWithin = (_, ranges) =>
+            {
+                handed = ranges;
+                return PivotSource.From(rows);
+            },
+        };
+        var cut = Render<ScriptBoard>(ps =>
+        {
+            ps.Add(p => p.Board, board);
+            ps.Add(p => p.Data, new Dictionary<string, Snapshot>());
+            ps.Add(p => p.Sources, new Dictionary<string, BoardSource> { ["trades"] = source });
+        });
+        Assert.True(Parsed(SourcesSent(Assert.Single(_module.Invocations["attach"]).Arguments[2])).GetProperty("trades").GetProperty("within").GetBoolean());
+
+        await cut.InvokeAsync(() => Bridge().Value.MakePivot(1, 1, "[]", """[{"column":"day","from":"2026-10-01","before":"2027-01-01"},{"column":"pnl","to":12345678901234567890.25}]"""));
+
+        Assert.Equal([("day", new DateTime(2026, 10, 1), null, new DateTime(2027, 1, 1)), ("pnl", null, 12345678901234567890.25m, null)],
+            handed!.Select(range => (range.Column, range.From, range.To, range.Before)));
     }
 
     [Theory] // ADR-0760 section 10: a source is declared with the Pivot Source it makes for the Board that shows a figure of it, wherever in the figure it is named
@@ -558,7 +591,7 @@ public sealed class ScriptBoardTests : BunitContext
             ps.Add(p => p.Sources, new Dictionary<string, BoardSource> { ["trades"] = source });
         });
 
-        await cut.InvokeAsync(() => Bridge().Value.MakePivot(1, 1, """[{"on":["desk"],"values":[["FX"]]}]"""));
+        await cut.InvokeAsync(() => Bridge().Value.MakePivot(1, 1, """[{"on":["desk"],"values":[["FX"]]}]""", "[]"));
 
         var failed = await Renderer.UnhandledException.WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken);
         Assert.StartsWith("The source of input 'trades' made a Pivot Source over a narrowing whose fields", failed.Message, StringComparison.Ordinal);

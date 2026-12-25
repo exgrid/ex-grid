@@ -18,8 +18,9 @@ import { valuesUnder, type BoardSource, type PivotCellItems } from './board-sour
 import {
     declaredInput, type BoardChartView, type BoardFigureView, type BoardGridView, type BoardLink, type BoardPivotView, type BoardReading,
 } from './board-spec';
-import { divided, figureOver, figureShown, listsOf, measureThrough, trendOver, type FigureAnswer, type FigureAnswers, type FigureShown } from './figure';
-import type { FigureMeasure, FigurePart } from './figure-spec';
+import { divided, figureOver, figureShown, trendMeasured, trendOf, trendOver, type FigureAnswer, type FigureAnswers, type FigureShown, type TrendMeasured } from './figure';
+import { askSource, measureServed, sameQuestion, trendServed, type AskServed, type ServedAnswer, type ServedQuestion } from './figure-served';
+import type { FigureMeasure, FigurePart, FigureTrend } from './figure-spec';
 import { LinkCondition, narrowedPositions, narrowedSnapshot, valueAt, type BoardValue } from './link-condition';
 import { checkShapedPage, checkSortsShown, engineFilterAt, fetchedColumns, resized, shapedColumns, shapedRows, type ShapedRow } from './shaped-grid';
 import { declaredChartData } from './snapshot-values';
@@ -195,7 +196,8 @@ function make(board: BoardReading, bound: ReadonlyMap<string, Snapshot>, held: R
                 const { figure } = view;
                 const at = `views[${i}].figure`;
                 const compares = figure.compare.map((one, c) => [one, figure.compare.length === 1 ? `${at}.compare` : `${at}.compare[${c}]`] as const);
-                const parts: readonly (readonly [FigureMeasure, string])[] = [[figure, at] as const, ...compares]
+                const { trend } = figure;
+                const parts: readonly (readonly [FigureMeasure, string])[] = [[figure, at] as const, ...compares, ...(trend === undefined ? [] : [[trend, `${at}.trend`] as const])]
                     .flatMap(([part, path]) => [[part, path] as const, ...(part.per === undefined ? [] : [[part.per, `${path}.per`] as const])]);
                 for (const [part, path] of parts) {
                     const source = held.get(part.data);
@@ -203,16 +205,13 @@ function make(board: BoardReading, bound: ReadonlyMap<string, Snapshot>, held: R
                     if (source.pivot === undefined) {
                         throw new BoardRefusedError(path, `Input '${part.data}' is held on a server, and its source makes no pivot source (BoardSource.pivot), which a figure is asked of.`);
                     }
-                    const range = part.where.find(condition => !('values' in condition));
-                    if (range !== undefined) {
-                        throw new BoardRefusedError(`${path}.where.${range.column}`, `Input '${part.data}' is held on a server, whose source is handed the values a figure keeps, `
-                            + `and no range: keep '${range.column}' by a list of values, or a column that names the range.`);
-                    }
                 }
-                const { trend } = figure;
+                // A source answers a text's values in no order a line could follow: the data's own is the rows', which it
+                // holds, and a line in another would show a rise or a fall that never was (ADR-0762, section 4).
                 const remote = trend === undefined ? undefined : [trend.data, ...(trend.per === undefined ? [] : [trend.per.data])].find(name => held.has(name));
-                if (remote !== undefined) {
-                    throw new BoardRefusedError(`${at}.trend`, `Input '${remote}' is held on a server, which holds the rows a trend is computed over: draw its history as a chart.`);
+                if (trend?.kind === 'text' && remote !== undefined) {
+                    throw new BoardRefusedError(`${at}.trend.by`, `Input '${remote}' is held on a server, which answers the values of text column '${trend.by}' in no order of its own: `
+                        + 'draw the line along a date or a number, or the values as a chart.');
                 }
                 return new BoundFigureView(view, parts.some(([part]) => held.has(part.data)), locale);
             }
@@ -598,6 +597,23 @@ export class BoundBoard {
         });
     }
 
+    // Asks a figure's sources its questions, one that is asked twice once: a figure, the one it is compared with and its
+    // line often read the same leaves, and then tell one version of the data (ADR-0762, section 5).
+    #asker(narrowing: readonly LinkCondition[], signal: AbortSignal): AskServed {
+        const asked: { readonly question: ServedQuestion; readonly answer: Promise<ServedAnswer> }[] = [];
+        return question => {
+            const met = asked.find(one => sameQuestion(one.question, question));
+            if (met !== undefined) return met.answer;
+            const source = this.#source(question.data);
+            const over = [...narrowing, ...question.lists];
+            const pivot = question.ranges.length === 0 ? source.pivot?.(over) : source.pivotWithin?.(over, question.ranges);
+            if (pivot === undefined) throw new Error(`Internal: a figure is asked of input '${question.data}', whose source makes no pivot source.`);
+            const answer = askSource(pivot, question, signal);
+            asked.push({ question, answer });
+            return answer;
+        };
+    }
+
     /** @internal Asks a figure over a server input again, under the narrowing it has now, and shows the newest answer
      * alone (spine rule 6). Until it comes the figure is shown as asked, never as the number of other rows; a source that
      * fails says so in its place. */
@@ -607,22 +623,35 @@ export class BoundBoard {
         const { asked, signal } = view.ask(given === undefined ? this.#disposed.signal : AbortSignal.any([this.#disposed.signal, given]));
         const narrowing = this.#narrowingOf(id);
         const { figure } = view.view;
+        const ask = this.#asker(narrowing, signal);
         const measured = async (measure: FigureMeasure): Promise<FigureAnswer> => {
             const source = this.sources.get(measure.data);
-            if (source === undefined) return figureOver(name => heldData(this.data, name), { ...measure, per: undefined }, narrowing);
-            const pivot = source.pivot?.bind(source);
-            if (pivot === undefined) throw new Error(`Internal: figure '${id}' is over a source that makes no pivot source.`);
-            return measureThrough(pivot([...narrowing, ...listsOf(measure)]), measure, signal);
+            return source === undefined ? figureOver(name => heldData(this.data, name), { ...measure, per: undefined }, narrowing)
+                : measureServed(ask, measure, source.pivotWithin !== undefined);
         };
         const over = async (part: FigurePart): Promise<FigureAnswer> => {
             const [above, below] = await Promise.all([measured(part), part.per === undefined ? undefined : measured(part.per)]);
             return below === undefined ? above : divided(above, below);
         };
+        const along = async (measure: FigureMeasure, trend: FigureTrend): Promise<TrendMeasured> => {
+            const source = this.sources.get(measure.data);
+            return source === undefined ? trendMeasured(heldData(this.data, measure.data), measure, trend, narrowing)
+                : trendServed(ask, measure, trend, source.pivotWithin !== undefined);
+        };
+        const history = async (trend: FigureTrend): Promise<FigureAnswers['trend']> => {
+            try {
+                const [above, below] = await Promise.all([along(trend, trend), trend.per === undefined ? undefined : along(trend.per, trend)]);
+                return { points: trendOf(trend, above, below) };
+            } catch (error) { // oxlint-disable-line ex-grid/no-catch -- a line its source does not answer says why in its place, under a figure that was answered (spine rule 1)
+                return { failure: `The source did not answer the line: ${messageOf(error)}` };
+            }
+        };
         let failure: string | undefined;
         let answers: FigureAnswers | undefined;
         try {
+            const line = figure.trend === undefined ? undefined : history(figure.trend);
             const [first, ...compared] = await Promise.all([over(figure), ...figure.compare.map(over)]);
-            answers = { figure: first, compared, trend: undefined };
+            answers = { figure: first, compared, trend: await line };
         } catch (error) { // oxlint-disable-line ex-grid/no-catch -- a figure its source does not answer says why in its place (spine rule 1)
             failure = `The source did not answer the figure: ${messageOf(error)}`;
         }

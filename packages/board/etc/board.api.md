@@ -278,6 +278,22 @@ export interface BoardQuery {
 }
 
 // @public
+export class BoardRange {
+    constructor(column: string, ends: BoardRangeEnds);
+    readonly before: BoardRangeEnd | undefined;
+    readonly column: string;
+    readonly from: BoardRangeEnd | undefined;
+    keeps(value: BoardValue): boolean;
+    readonly to: BoardRangeEnd | undefined;
+}
+
+// @public
+export type BoardRangeEnd = SnapshotDecimal | number | bigint;
+
+// @public
+export type BoardRangeEnds = Partial<Pick<BoardRange, 'from' | 'to' | 'before'>>;
+
+// @public
 export interface BoardReading {
     readonly inputs: readonly BoardInput[];
     readonly layout: readonly BoardRow[];
@@ -297,6 +313,7 @@ export interface BoardRow {
 export interface BoardSource extends ShapedSource {
     fetch(query: BoardQuery, signal: AbortSignal): Promise<ShapedPage>;
     pivot?(narrowing: readonly LinkCondition[]): PivotSource;
+    pivotWithin?(narrowing: readonly LinkCondition[], ranges: readonly BoardRange[]): PivotSource;
     shape(signal?: AbortSignal): Promise<DataShape>;
     thin?(query: BoardChartQuery, signal: AbortSignal): Promise<ChartSourceAnswer>;
     under?(query: BoardCellsQuery, signal: AbortSignal): Promise<LinkCondition>;
@@ -553,14 +570,14 @@ export function fetchedColumns(spec: GridViewSpecReading, locale?: string): read
 // @public
 export interface FigureBound {
     readonly day: boolean;
-    readonly value: Exclude<BoardValue, string | boolean | null>;
+    readonly value: BoardRangeEnd;
 }
 
 // @public
 export interface FigureCompared {
     readonly difference: string | undefined;
     readonly label: string;
-    readonly rowCount: number | undefined;
+    readonly rowCount: number;
     readonly text: string;
     readonly tone: 'positive' | 'negative' | undefined;
 }
@@ -576,12 +593,7 @@ export type FigureCondition = {
     readonly column: string;
     readonly kind: SnapshotKind;
     readonly values: readonly BoardValue[];
-} | {
-    readonly column: string;
-    readonly kind: SnapshotKind;
-    readonly from: FigureBound | undefined;
-    readonly to: FigureBound | undefined;
-};
+} | FigureRange;
 
 // @public
 export interface FigureMeasure {
@@ -594,6 +606,14 @@ export interface FigureMeasure {
 // @public
 export interface FigurePart extends FigureMeasure {
     readonly per: FigureMeasure | undefined;
+}
+
+// @public
+export interface FigureRange {
+    readonly column: string;
+    readonly from: FigureBound | undefined;
+    readonly kind: SnapshotKind;
+    readonly to: FigureBound | undefined;
 }
 
 // @public
@@ -613,7 +633,7 @@ export interface FigureSpecReading extends FigurePart {
 // @public
 export interface FigureText {
     readonly isNumber: boolean;
-    readonly rowCount: number | undefined;
+    readonly rowCount: number;
     readonly text: string;
     readonly tone: 'positive' | 'negative' | undefined;
 }

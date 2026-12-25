@@ -5,7 +5,7 @@
 // declares its columns, that an abort tells .NET which question no longer waits, and that a source keeps its object
 // while .NET names it by the same number and is let go, .NET told, once no message names it.
 import { describe, expect, it } from 'vitest';
-import { BoardOutput, LinkCondition, type BoardHandle, type BoardOptions, type BoardSource } from '@ex-grid/board';
+import { BoardOutput, BoardRange, LinkCondition, type BoardHandle, type BoardOptions, type BoardSource } from '@ex-grid/board';
 import { createSnapshot, decimalFromText, decimalText, ticksFromText, writeArrowSnapshot } from '@ex-grid/data';
 import { PivotJson, RecordPivotSource, dateItemKey, pivotQuery, pivotRecordField, readPivotLayoutJson, textItemKey } from '@ex-grid/pivot-engine';
 import { attach, type DotNetHandle, type PivotCollector, type WireAttach, type WireUpdate } from '../src/blazor-board';
@@ -81,7 +81,7 @@ describe('a source held where the data lives, asked through .NET (ADR-0343, ADR-
         const drawn = new Drawn();
         const dotnet = new FakeDotNet();
         dotnet.answers.set('Shape', () => '{"columns":[{"name":"desk","type":"text"},{"name":"pnl","type":"decimal"}]}');
-        await attach(document.createElement('div'), dotnet, attachJson({ trades: { number: 3, thin: false, under: false, pivot: null } }), [], drawn.draw);
+        await attach(document.createElement('div'), dotnet, attachJson({ trades: { number: 3, thin: false, under: false, pivot: null, within: false } }), [], drawn.draw);
 
         const shape = await drawn.source('trades').shape();
         expect(shape.columns).toEqual([{ name: 'desk', kind: 'text' }, { name: 'pnl', kind: 'decimal' }]);
@@ -98,7 +98,7 @@ describe('a source held where the data lives, asked through .NET (ADR-0343, ADR-
             totalCount: 9,
             rows: writeArrowSnapshot(rows),
         }));
-        await attach(document.createElement('div'), dotnet, attachJson({ trades: { number: 3, thin: false, under: false, pivot: null } }), [], drawn.draw);
+        await attach(document.createElement('div'), dotnet, attachJson({ trades: { number: 3, thin: false, under: false, pivot: null, within: false } }), [], drawn.draw);
 
         const narrowing = [new LinkCondition(['day', 'pnl', 'count'], [[ticksFromText('2026-10-16'), decimalFromText('12345678901234567890.25'), 9007199254740993n]])];
         const page = await drawn.source('trades').fetch({ view: 'blotter', grid: anyQuery, narrowing }, new AbortController().signal);
@@ -116,7 +116,7 @@ describe('a source held where the data lives, asked through .NET (ADR-0343, ADR-
         const dotnet = new FakeDotNet();
         let answer: ((value: unknown) => void) | undefined;
         dotnet.answers.set('Fetch', () => new Promise(resolve => { answer = resolve; }));
-        await attach(document.createElement('div'), dotnet, attachJson({ trades: { number: 3, thin: false, under: false, pivot: null } }), [], drawn.draw);
+        await attach(document.createElement('div'), dotnet, attachJson({ trades: { number: 3, thin: false, under: false, pivot: null, within: false } }), [], drawn.draw);
 
         const abort = new AbortController();
         const fetched = drawn.source('trades').fetch({ view: 'blotter', grid: anyQuery, narrowing: [] }, abort.signal);
@@ -132,7 +132,7 @@ describe('a source held where the data lives, asked through .NET (ADR-0343, ADR-
         const drawn = new Drawn();
         const dotnet = new FakeDotNet();
         dotnet.answers.set('Thin', () => JSON.stringify({ version: '12', points: '[{"count":3,"pnl":12345678901234567890.25},{"count":4,"pnl":null}]', thinned: [[3, 4, 1.5, 2, 6]] }));
-        await attach(document.createElement('div'), dotnet, attachJson({ trades: { number: 3, thin: true, under: false, pivot: null } }), [], drawn.draw);
+        await attach(document.createElement('div'), dotnet, attachJson({ trades: { number: 3, thin: true, under: false, pivot: null, within: false } }), [], drawn.draw);
 
         const source = drawn.source('trades');
         if (source.thin === undefined) throw new Error('No thin.');
@@ -150,14 +150,14 @@ describe('a source held where the data lives, asked through .NET (ADR-0343, ADR-
     it('keeps a source\'s object while .NET names it by the same number, and lets go of one no message names, telling .NET', async () => {
         const drawn = new Drawn();
         const dotnet = new FakeDotNet();
-        const board = await attach(document.createElement('div'), dotnet, attachJson({ trades: { number: 3, thin: false, under: false, pivot: null } }), [], drawn.draw);
+        const board = await attach(document.createElement('div'), dotnet, attachJson({ trades: { number: 3, thin: false, under: false, pivot: null, within: false } }), [], drawn.draw);
         const first = drawn.source('trades');
 
-        await board.update(updateJson({ options: { width: 1200, locale: 'en-GB', sanitizeFormulas: false, hears: [] }, sent: [], sources: { trades: { number: 3, thin: false, under: false, pivot: null } } }), []);
+        await board.update(updateJson({ options: { width: 1200, locale: 'en-GB', sanitizeFormulas: false, hears: [] }, sent: [], sources: { trades: { number: 3, thin: false, under: false, pivot: null, within: false } } }), []);
         expect(drawn.source('trades')).toBe(first);
         expect(dotnet.of('ReleaseSources')).toEqual([]);
 
-        await board.update(updateJson({ options: { width: 1200, locale: 'en-GB', sanitizeFormulas: false, hears: [] }, sent: [], sources: { trades: { number: 4, thin: false, under: false, pivot: null } } }), []);
+        await board.update(updateJson({ options: { width: 1200, locale: 'en-GB', sanitizeFormulas: false, hears: [] }, sent: [], sources: { trades: { number: 4, thin: false, under: false, pivot: null, within: false } } }), []);
         expect(drawn.source('trades')).not.toBe(first);
         expect(dotnet.of('ReleaseSources')).toEqual([[[3]]]);
     });
@@ -167,7 +167,7 @@ describe('a source held where the data lives, asked through .NET (ADR-0343, ADR-
         const dotnet = new FakeDotNet();
         let answer: ((value: unknown) => void) | undefined;
         dotnet.answers.set('Held', () => new Promise(resolve => { answer = resolve; }));
-        const board = await attach(document.createElement('div'), dotnet, attachJson({ trades: { number: 3, thin: false, under: false, pivot: null } }, [], true), [], drawn.draw);
+        const board = await attach(document.createElement('div'), dotnet, attachJson({ trades: { number: 3, thin: false, under: false, pivot: null, within: false } }, [], true), [], drawn.draw);
 
         const desks = Array.from({ length: 3000 }, (_, i) => [`Desk ${i}`]);
         const abort = new AbortController();
@@ -191,7 +191,7 @@ describe('a source held where the data lives, asked through .NET (ADR-0343, ADR-
     it('hands .NET an output taken from rows the source held with the source\'s number, for .NET to read as the input declares them', async () => {
         const drawn = new Drawn();
         const dotnet = new FakeDotNet();
-        await attach(document.createElement('div'), dotnet, attachJson({ trades: { number: 3, thin: false, under: false, pivot: null } }, ['output']), [], drawn.draw);
+        await attach(document.createElement('div'), dotnet, attachJson({ trades: { number: 3, thin: false, under: false, pivot: null, within: false } }, ['output']), [], drawn.draw);
         const page = createSnapshot({ version: 7, columns: [{ name: 'desk', kind: 'text', values: ['FX'] }] });
 
         drawn.options.at(-1)?.onOutput?.(new BoardOutput('chosen', 'trades', page, new LinkCondition(['desk'], [['FX']]), ['text']));
@@ -224,13 +224,13 @@ describe('a source held where the data lives, asked through .NET (ADR-0343, ADR-
             answersLevels: false,
             excludesPaths: inner.features.excludesPaths,
         };
-        const board = await attach(document.createElement('div'), dotnet, attachJson({ trades: { number: 3, thin: false, under: false, pivot } }), [], drawn.draw, collector);
+        const board = await attach(document.createElement('div'), dotnet, attachJson({ trades: { number: 3, thin: false, under: false, pivot, within: true } }), [], drawn.draw, collector);
         const trades = drawn.source('trades');
         if (trades.pivot === undefined) throw new Error('No pivot over the source.');
 
         const whole = trades.pivot([]);
         const fx = trades.pivot([new LinkCondition(['desk'], [['FX']])]);
-        expect(dotnet.of('MakePivot')).toEqual([[3, 1, '[]'], [3, 2, '[{"on":["desk"],"values":[["FX"]]}]']]);
+        expect(dotnet.of('MakePivot')).toEqual([[3, 1, '[]', '[]'], [3, 2, '[{"on":["desk"],"values":[["FX"]]}]', '[]']]);
         expect(whole.fields.map(field => field.name)).toEqual(['desk', 'pnl']);
 
         const answer = await fx.aggregate(pivotQuery({ rows: [{ field: 'desk' }], values: [{ field: 'pnl', parts: ['sum'] }] }));
@@ -248,13 +248,21 @@ describe('a source held where the data lives, asked through .NET (ADR-0343, ADR-
 
         collect?.(1);
         expect(dotnet.of('ReleasePivot')).toEqual([[1]]);
+
+        // A range the C# source executes crosses with each end written as the input declares its column (ADR-0762).
+        if (trades.pivotWithin === undefined) throw new Error('No pivot within ranges over the source.');
+        trades.pivotWithin([], [
+            new BoardRange('day', { from: ticksFromText('2026-10-01'), before: ticksFromText('2027-01-01') }),
+            new BoardRange('pnl', { to: decimalFromText('12345678901234567890.25') }),
+        ]);
+        expect(dotnet.of('MakePivot').at(-1)).toEqual([3, 3, '[]', '[{"column":"day","from":"2026-10-01","before":"2027-01-01"},{"column":"pnl","to":12345678901234567890.25}]']);
     });
 
     it('asks the values under a pivot\'s cells with each path and value exact, and reads the answer as the input declares its columns', async () => {
         const drawn = new Drawn();
         const dotnet = new FakeDotNet();
         dotnet.answers.set('Under', () => '[{"desk":"FX","pnl":12345678901234567890.25},{"desk":"Rates","pnl":null}]');
-        await attach(document.createElement('div'), dotnet, attachJson({ trades: { number: 3, thin: false, under: true, pivot: null } }), [], drawn.draw);
+        await attach(document.createElement('div'), dotnet, attachJson({ trades: { number: 3, thin: false, under: true, pivot: null, within: false } }), [], drawn.draw);
         const trades = drawn.source('trades');
         if (trades.under === undefined) throw new Error('No values under cells.');
 

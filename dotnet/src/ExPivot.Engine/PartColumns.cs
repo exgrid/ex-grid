@@ -346,20 +346,23 @@ internal sealed class PartColumns
         return (Parts & needed) == needed;
     }
 
+    /// <summary>An Aggregation's answer at a cell, by the table in ADR-0060, as a report shows it.</summary>
+    public AggregateValue Read(int cell, PivotAggregation aggregation) => AggregateValue.From(ResultAt(cell, aggregation));
+
     /// <summary>An Aggregation's answer at a cell, by the table in ADR-0060.</summary>
-    public AggregateValue Read(int cell, PivotAggregation aggregation)
+    public AggregateResult ResultAt(int cell, PivotAggregation aggregation)
     {
         var counts = Counts[cell];
         var reads = aggregation is not (PivotAggregation.Count or PivotAggregation.CountNumbers);
         if (counts.Values != 0 && reads && !Answers(aggregation))
             throw new InvalidOperationException($"{aggregation} reads a part this field was not aggregated with ({Parts}); ask again with its parts (ADR-0066).");
-        return AggregateValue.From(AggregateArithmetic.Read(
+        return AggregateArithmetic.Read(
             aggregation.ToAggregation(),
             counts,
             Sums is null ? null : Sums[cell],
             Extremes is null ? null : Extremes[cell],
             Products is null ? null : Products[cell],
-            Variances is null ? null : Variances[cell]));
+            Variances is null ? null : Variances[cell]);
     }
 }
 

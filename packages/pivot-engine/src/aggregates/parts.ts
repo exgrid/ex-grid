@@ -278,18 +278,23 @@ export class PartColumns {
         return (this.parts & needed) === needed;
     }
 
-    /** An Aggregation's answer at a cell, by the table in ADR-0060. */
+    /** An Aggregation's answer at a cell, by the table in ADR-0060, as a report shows it. */
     read(cell: number, aggregation: PivotAggregation): AggregateValue {
+        return valueOf(this.result(cell, aggregation));
+    }
+
+    /** An Aggregation's answer at a cell, by the table in ADR-0060. */
+    result(cell: number, aggregation: PivotAggregation): AggregateResult {
         const counts = elementAt(this.counts, cell);
         const reads = aggregation !== 'count' && aggregation !== 'countNumbers';
         if (counts.values !== 0 && reads && !this.answers(aggregation)) {
             throw new Error(`${aggregation} reads a part this field was not aggregated with (${partsText(this.parts)}); ask again with its parts (ADR-0066).`);
         }
-        return valueOf(readAggregate(aggregation, counts,
+        return readAggregate(aggregation, counts,
             this.sums === undefined ? undefined : elementAt(this.sums, cell),
             this.extremes === undefined ? undefined : elementAt(this.extremes, cell),
             this.products === undefined ? undefined : elementAt(this.products, cell),
-            this.variances === undefined ? undefined : elementAt(this.variances, cell)));
+            this.variances === undefined ? undefined : elementAt(this.variances, cell));
     }
 }
 

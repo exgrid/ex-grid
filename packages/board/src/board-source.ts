@@ -7,6 +7,7 @@ import type { ChartSourceAnswer, ChartSourceQuery } from '@ex-grid/chart';
 import type { GridQuery } from '@ex-grid/core';
 import type { DataShape, ShapedSource, Snapshot } from '@ex-grid/data';
 import { pivotItemKeyAt, pivotItemKeyId, type PivotFieldItem, type PivotLayout, type PivotSource } from '@ex-grid/pivot-engine';
+import type { BoardRange } from './board-range';
 import { LinkCondition, narrowedPositions, valueAt, type BoardValue } from './link-condition';
 
 /** The cells selected in a pivot, as its selection reads them: each cell's row and column Items, outermost
@@ -95,6 +96,13 @@ export interface BoardSource extends ShapedSource {
      * again each time the view's narrowing changes.
      */
     pivot?(narrowing: readonly LinkCondition[]): PivotSource;
+    /**
+     * Makes a source over the input's rows `narrowing` and every one of `ranges` lets through, for a host whose server
+     * executes a range itself, as SQL's `WHERE` does (ADR-0762). A source that has it is handed the ranges a Figure View
+     * keeps; one without is asked the column's values, its own Leaf Aggregates by it, and those in the range are kept here,
+     * which a column of more than 200,000 values, such as a time to the second, is refused.
+     */
+    pivotWithin?(narrowing: readonly LinkCondition[], ranges: readonly BoardRange[]): PivotSource;
     /** Answers a chart view's series with the points it draws, thinned where the data lives (ADR-0344), as
      * `thinChartData` thins, under the narrowing the Board's links put on the view. */
     thin?(query: BoardChartQuery, signal: AbortSignal): Promise<ChartSourceAnswer>;

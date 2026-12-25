@@ -7,7 +7,9 @@
 // ExPivot's adapter reads one (DotNetPivotSource): the engine here builds the report and its totals from the Leaf
 // Aggregates it answers (ADR-0370 section 3).
 
-import { LinkCondition, type BoardCellsQuery, type BoardChartQuery, type BoardQuery, type BoardSource, type BoardValue, type ShapedPage } from '@ex-grid/board';
+import {
+    LinkCondition, type BoardCellsQuery, type BoardChartQuery, type BoardQuery, type BoardRange, type BoardSource, type BoardValue, type ShapedPage,
+} from '@ex-grid/board';
 import type { ChartData, ChartSourceAnswer } from '@ex-grid/chart';
 import { plainDateTimeOf, writeGridQueryJson } from '@ex-grid/core';
 import { PivotJson, pivotDetailsQuery, writePivotLayoutJson, type PivotSource } from '@ex-grid/pivot-engine';
@@ -30,6 +32,8 @@ export interface WireSource {
     /** The fields and what they answer of every Pivot Source the C# source makes (`BoardSource.Pivot`), when a pivot
      * or a Figure View of the Board reads it, and `null` otherwise. */
     readonly pivot: Omit<WirePivotSource, 'generation'> | null;
+    /** Whether the C# source makes a Pivot Source over ranges, executed where its data lives (`BoardSource.PivotWithin`). */
+    readonly within: boolean;
 }
 
 /** What a source's pivots need of the bridge: a number for each Pivot Source made, .NET to ask what each was made
@@ -76,21 +80,23 @@ export function dotNetBoardSource(dotnet: DotNetCaller, cancel: (call: number) =
         fetch: async (query, signal) => pageOf(await ask('Fetch', fetchJson(query, declared), signal), declared.name),
         ...(wire.thin ? { thin: async (query: BoardChartQuery, signal: AbortSignal) => answerOf(await ask('Thin', thinJson(query, declared), signal), query, declared) } : {}),
         ...(wire.under ? { under: async (query: BoardCellsQuery, signal: AbortSignal) => conditionOf(await ask('Under', underJson(query, declared), signal), query, declared) } : {}),
-        ...(wire.pivot === null ? {} : { pivot: pivotOver(dotnet, number, wire.pivot, declared, pivots) }),
+        ...(wire.pivot === null ? {} : pivotsOver(dotnet, number, wire.pivot, wire.within, declared, pivots)),
     };
     return Object.freeze(source);
 }
 
-// Each Pivot Source made over the rows a narrowing lets through: .NET is told what it was made over first, and makes the
+// Each Pivot Source made over the rows a narrowing, and ranges, let through: .NET is told what it was made over first, and makes the
 // C# source's own under the same number, before any question names it, as the bridge's calls arrive in order.
-function pivotOver(dotnet: DotNetCaller, number: number, wire: Omit<WirePivotSource, 'generation'>, input: BoardInput, pivots: PivotMaking): (narrowing: readonly LinkCondition[]) => PivotSource {
-    return narrowing => {
+function pivotsOver(dotnet: DotNetCaller, number: number, wire: Omit<WirePivotSource, 'generation'>, within: boolean, input: BoardInput,
+    pivots: PivotMaking): Pick<BoardSource, 'pivot' | 'pivotWithin'> {
+    const over = (narrowing: readonly LinkCondition[], ranges: readonly BoardRange[]): PivotSource => {
         const generation = pivots.next();
-        void dotnet.invokeMethodAsync('MakePivot', number, generation, narrowingOf(narrowing, input));
+        void dotnet.invokeMethodAsync('MakePivot', number, generation, narrowingOf(narrowing, input), rangesOf(ranges, input));
         const made = new DotNetPivotSource(pivots.calls, { ...wire, generation });
         pivots.made(made);
         return made;
     };
+    return { pivot: narrowing => over(narrowing, []), ...(within ? { pivotWithin: over } : {}) };
 }
 
 function fetchJson(query: BoardQuery, input: BoardInput): string {
@@ -114,6 +120,16 @@ function narrowingOf(narrowing: readonly LinkCondition[], input: BoardInput): st
     return `[${conditions.join(',')}]`;
 }
 
+// Each range as its column and the ends it has, every one written as the input declares the column.
+function rangesOf(ranges: readonly BoardRange[], input: BoardInput): string {
+    const each = ranges.map(({ column, from, to, before }) => {
+        const kind = declaredKind(input, column);
+        const ends = Object.entries({ from, to, before }).flatMap(([end, value]) => value === undefined ? [] : [`,"${end}":${written(value, kind)}`]);
+        return `{"column":${JSON.stringify(column)}${ends.join('')}}`;
+    });
+    return `[${each.join(',')}]`;
+}
+
 // The cells' paths each as a Details query names them, the one form both engines read a path in, and the layout as
 // PivotLayoutJson.
 function underJson(query: BoardCellsQuery, input: BoardInput): string {
@@ -132,7 +148,7 @@ function conditionOf(answer: unknown, query: BoardCellsQuery, input: BoardInput)
 
 function declaredKind(input: BoardInput, name: string): SnapshotKind {
     const column = input.columns.find(c => c.name === name);
-    if (column === undefined) throw new Error(`Internal: a link narrows input '${input.name}' on column '${name}', which it does not declare.`);
+    if (column === undefined) throw new Error(`Internal: input '${input.name}' is narrowed on column '${name}', which it does not declare.`);
     return column.kind;
 }
 

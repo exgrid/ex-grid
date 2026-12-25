@@ -1,3 +1,5 @@
+using ExGrid.Data;
+
 namespace ExPivot.Engine;
 
 /// <summary>
@@ -130,6 +132,34 @@ public sealed class PivotAnswer
         if (_rests is null || _rests[cell] < 0)
             return null;
         return new PivotAnswerRest(_rests[cell] / 2, _rests[cell] % 2 == 0 ? PivotRestSide.Before : PivotRestSide.After);
+    }
+
+    /// <summary>
+    /// The leaves given merged into one set of records, as a total of a report merges the leaves beneath it (ADR-0066): the
+    /// sum of their sums and their variances merged, never a total of totals, so what is read of it is what the records
+    /// themselves would give (ADR-0762). A leaf given twice is counted twice.
+    /// </summary>
+    /// <param name="query">The question this answers.</param>
+    /// <param name="leaves">The leaves, each by its index.</param>
+    /// <exception cref="InvalidOperationException">This answers another question, or holds Level Aggregates, whose cells
+    /// overlap.</exception>
+    public PivotLeafTotal Merged(PivotQuery query, IEnumerable<int> leaves)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        ArgumentNullException.ThrowIfNull(leaves);
+        if ((IsLevels ? "it holds Level Aggregates, whose cells overlap" : Mismatch(query)) is { } mismatch)
+            throw new InvalidOperationException($"The answer does not answer the question: {mismatch} (ADR-0066).");
+        var into = _values.Select(values => new PartColumns(values.Parts, 1)).ToArray();
+        var records = 0L;
+        foreach (var leaf in leaves)
+        {
+            records += RecordsAt(leaf);
+            for (var v = 0; v < into.Length; v++)
+                into[v].Merge(0, _values[v].Columns, leaf);
+        }
+        foreach (var columns in into)
+            columns.Canonicalize(1);
+        return new PivotLeafTotal(records, into);
     }
 
     /// <summary>
@@ -298,6 +328,28 @@ public sealed class PivotAnswerRest
 
     /// <summary>The side whose siblings beyond the margin it merges.</summary>
     public PivotRestSide Side { get; }
+}
+
+/// <summary>Some leaves of an answer merged into one set of records (<see cref="PivotAnswer.Merged"/>).</summary>
+public sealed class PivotLeafTotal
+{
+    private readonly PartColumns[] _values;
+
+    internal PivotLeafTotal(long recordCount, PartColumns[] values)
+    {
+        RecordCount = recordCount;
+        _values = values;
+    }
+
+    /// <summary>How many records the leaves hold, whatever their values.</summary>
+    public long RecordCount { get; }
+
+    /// <summary>An Aggregation of a field in Values over the leaves' records.</summary>
+    /// <param name="value">The field, by its place in the question.</param>
+    /// <param name="aggregation">The Aggregation; one that reads a part the question did not ask for throws.</param>
+    public AggregateResult Read(int value, PivotAggregation aggregation) => (uint)value < (uint)_values.Length
+        ? _values[value].ResultAt(0, aggregation)
+        : throw new ArgumentOutOfRangeException(nameof(value), value, $"The question has {_values.Length} fields in Values.");
 }
 
 /// <summary>One row or column field of an answer (ADR-0066): its Items and each leaf's Item.</summary>

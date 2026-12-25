@@ -84,6 +84,13 @@
             answers them over a Snapshot or your records, or write the answer yourself over SQL, one <code>GROUP BY</code>
             at the leaves (below).
         </p>
+        <p>
+            Code of your own that needs one figure out of an answer, a quarter out of days, asks the source by the day and
+            hands the leaves it wants to <code>PivotAnswer.Merged</code> (<code>merged</code> in TypeScript). It answers how
+            many records they hold and any Aggregation over them, as a report's totals are made: exact where the parts are,
+            an average from the counts and the sum, never a total of totals. A <a href="exboard#one-large-figure">Board's
+            figure</a> over a server is read this way.
+        </p>
         <ul>
             <li>Culture, formats, display words and Order Keys are the page's: the report is laid out where it is drawn, so a server neither computes the report nor orders it.</li>
             <li>
@@ -418,6 +425,7 @@ if (shown.refusal === undefined) {
         <ApiTable Type="typeof(global::ExPivot.Engine.PivotSource)" />
         <ApiTable Type="typeof(global::ExPivot.Engine.SnapshotPivotSource)" />
         <ApiTable Type="typeof(global::ExPivot.Engine.FetchingPivotSource)" />
+        <ApiTable Type="typeof(global::ExPivot.Engine.PivotLeafTotal)" />
         <ApiTable Type="typeof(global::ExPivot.PivotCaps)" />
     </DocsSection>
 </DocsPage>

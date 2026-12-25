@@ -4,9 +4,9 @@
 import { describe, expect, it } from 'vitest';
 import { thinChartData } from '@ex-grid/chart';
 import { createSnapshot, decimalFromText, ticksFromText, type Snapshot } from '@ex-grid/data';
-import { SnapshotPivotSource, type PivotSource } from '@ex-grid/pivot-engine';
+import { PivotAnswer, PivotAnswerBuilder, pivotItemKey, PivotRefusals, SnapshotPivotSource, type PivotSource } from '@ex-grid/pivot-engine';
 import {
-    answerBoardSpec, bindBoard, bindBoardThrough, narrowedPositions, narrowedSnapshot, readBoard, sayBoard, sayFigures, type BoardReading, type BoardSource,
+    answerBoardSpec, bindBoard, bindBoardThrough, BoardRange, narrowedPositions, narrowedSnapshot, readBoard, sayBoard, sayFigures, type BoardReading, type BoardSource,
     type BoundBoard, type BoundFigureView, type LinkCondition,
 } from '../src/index';
 import { declaredChartData } from '../src/snapshot-values';
@@ -111,6 +111,12 @@ function asked(source: PivotSource, aggregate: PivotSource['aggregate']): PivotS
     return { fields: source.fields, features: source.features, items: source.items.bind(source), details: source.details.bind(source), aggregate };
 }
 
+/** `source`, refusing every question by a column's values as one of too many. */
+function tooMany(source: PivotSource): PivotSource {
+    return asked(source, (query, signal) => query.rows.length === 0 ? source.aggregate(query, signal)
+        : Promise.resolve(PivotAnswer.refused(PivotRefusals.tooManyLeaves(query.maxLeaves))));
+}
+
 function kept(narrowing: readonly LinkCondition[]): Snapshot {
     return narrowedSnapshot(trades, narrowedPositions(trades, narrowing));
 }
@@ -120,7 +126,18 @@ class Server {
     readonly narrowings: (readonly LinkCondition[])[] = [];
     through: (source: PivotSource) => PivotSource = source => source;
 
-    source(pivots = true): BoardSource {
+    readonly ranges: (readonly BoardRange[])[] = [];
+    readonly questions: string[][] = [];
+
+    source(pivots = true, within = false): BoardSource {
+        const over = (narrowing: readonly LinkCondition[], held: Snapshot): PivotSource => {
+            this.narrowings.push(narrowing);
+            const source = this.through(new SnapshotPivotSource(held));
+            return asked(source, (query, signal) => {
+                this.questions.push(query.rows.map(field => field.field));
+                return source.aggregate(query, signal);
+            });
+        };
         return {
             shape: () => Promise.resolve({ columns: trades.columns.map(({ name, kind }) => ({ name, kind })) }),
             fetch: query => {
@@ -134,9 +151,14 @@ class Server {
                 return Promise.resolve(thinChartData(declaredChartData(trades, input, narrowedPositions(trades, query.narrowing)), query.chart, trades.version));
             },
             ...(pivots ? {
-                pivot: narrowing => {
-                    this.narrowings.push(narrowing);
-                    return this.through(new SnapshotPivotSource(kept(narrowing)));
+                pivot: narrowing => over(narrowing, kept(narrowing)),
+            } : {}),
+            ...(within ? {
+                pivotWithin: (narrowing, ranges) => {
+                    this.ranges.push(ranges);
+                    const held = kept(narrowing);
+                    const lying = Array.from({ length: held.rowCount }, (_, row) => row).filter(row => ranges.every(range => range.keeps(held.column(range.column).valueAt(row))));
+                    return over(narrowing, narrowedSnapshot(held, lying));
                 },
             } : {}),
         };
@@ -151,11 +173,11 @@ describe('a Figure View over a source held on a server (ADR-0760, section 10)', 
         const bound = await bindBoardThrough(board([total(compared)]), {}, { trades: server.source() });
 
         expect(figure(bound).shown).toMatchObject({ text: '300.3', compared: [{ text: '300.0', difference: '+0.3 (+0.1%)' }] });
-        expect(figure(bound).shown?.rowCount).toBeUndefined();
+        expect(figure(bound).shown?.rowCount).toBe(3);
         expect(server.narrowings.map(narrowing => narrowing.map(condition => [condition.on, condition.values]))).toEqual([
             [[['desk'], [['Rates'], ['FX']]]], [[['desk'], [['Rates'], ['FX']]]],
         ]);
-        expect(sayFigures(bound)).toContain('- total: 300.3; Budget 300.0, difference +0.3 (+0.1%).');
+        expect(sayFigures(bound)).toContain('- total: 300.3, over 3 rows; Budget 300.0, over 3 rows, difference +0.3 (+0.1%).');
         bound.dispose();
     });
 
@@ -194,23 +216,93 @@ describe('a Figure View over a source held on a server (ADR-0760, section 10)', 
         bound.dispose();
     });
 
-    it('refuses by path a range, which no source is handed, and a source that makes no pivot source', async () => {
-        const range = board([total(', "where": {"day": {"from": "2026-10-01"}}')]);
+    // What a figure says over a server is what it says over the rows themselves (ADR-0762): each of these is asked both ways,
+    // of a source that is asked by the column's values and of one that executes the range.
+    it.each([
+        ['a range of days', ', "where": {"day": {"from": "2026-10-01", "to": "2026-12-31"}}'],
+        ['a range to a time', ', "where": {"day": {"to": "2026-12-31T17:59:59"}}'],
+        ['a range of the column itself', ', "where": {"pnl": {"from": 0.1, "to": 0.2}}'],
+        ['two ranges and a list', ', "where": {"desk": ["Rates", "Credit"], "day": {"from": "2026-10-01"}, "lot": {"to": 3}}'],
+        ['a range no row lies in', ', "where": {"day": {"from": "2030-01-01"}}, "trend": {"by": "day", "every": "day"}'],
+        ['an average of a range', ', "aggregation": "average", "where": {"lot": {"from": 2}}'],
+        ['a sample\'s deviation of a range', ', "aggregation": "stdDev", "where": {"lot": {"from": 2}}'],
+        ['a count of a range no row lies in', ', "aggregation": "count", "where": {"lot": {"from": 9}}'],
+        ['a ratio, a comparison and its difference', ', "where": {"day": {"from": "2026-10-01"}}, "per": {"column": "budget"}, "compare": {"label": "Q3", "where": {"day": {"to": "2026-09-30"}}}'],
+        ['a line by month', ', "trend": {"by": "day"}'],
+        ['a line by quarter over a range', ', "where": {"lot": {"to": 3}}, "trend": {"by": "day", "every": "quarter"}'],
+        ['a line of a ratio along a number', ', "per": {"column": "budget"}, "trend": {"by": "lot"}'],
+        ['a line along a decimal', ', "trend": {"by": "pnl"}'],
+    ])('says over a server what it says over the rows: %s', async (_, more) => {
+        const spec = board([total(more)]);
+        const held = figure(bindBoard(spec, { trades }));
 
-        await expect(bindBoardThrough(range, {}, { trades: new Server().source() })).rejects.toMatchObject({
-            path: 'views[0].figure.where.day',
-            message: 'Input \'trades\' is held on a server, whose source is handed the values a figure keeps, and no range: keep \'day\' by a list of values, or a column that names the range.',
+        for (const within of [false, true]) {
+            const bound = await bindBoardThrough(spec, {}, { trades: new Server().source(true, within) });
+            expect(figure(bound).failure).toBeUndefined();
+            expect(figure(bound).shown).toEqual(held.shown);
+            expect(figure(bound).said).toEqual(held.said);
+            bound.dispose();
+        }
+    });
+
+    it('asks a figure, the one it is compared with and its line one question where they read the same leaves (ADR-0762, section 5)', async () => {
+        const server = new Server();
+        const quarters = ', "where": {"day": {"from": "2026-10-01", "to": "2026-12-31"}}, "compare": {"label": "Q3", "where": {"day": {"from": "2026-07-01", "to": "2026-09-30"}}}, "trend": {"by": "day"}';
+        const bound = await bindBoardThrough(board([total(quarters)]), {}, { trades: server.source() });
+
+        expect(figure(bound).shown).toMatchObject({ text: '300.2', rowCount: 2, compared: [{ label: 'Q3', text: '0.1', rowCount: 1 }] });
+        expect(server.questions).toEqual([['day']]);
+        bound.dispose();
+    });
+
+    it('hands a source that executes ranges each range, a day written alone up to the next one\'s midnight, and asks it by no column', async () => {
+        const server = new Server();
+        const bound = await bindBoardThrough(board([total(', "where": {"desk": ["Rates"], "day": {"from": "2026-10-01", "to": "2026-12-31"}, "lot": {"to": 3}}')]), {}, { trades: server.source(true, true) });
+
+        expect(figure(bound).shown).toMatchObject({ text: '300.0', rowCount: 1 });
+        expect(server.ranges).toEqual([[
+            new BoardRange('day', { from: ticksFromText('2026-10-01'), before: ticksFromText('2027-01-01') }), new BoardRange('lot', { to: 3n }),
+        ]]);
+        expect(server.questions).toEqual([[]]);
+        expect(server.narrowings.map(narrowing => narrowing.map(condition => condition.on))).toEqual([[['desk']]]);
+        bound.dispose();
+    });
+
+    it('says which column has too many values to read a range from, and draws the figure a line cannot stand under', async () => {
+        const words = 'Column \'day\' has more than 200,000 values in the rows asked for, too many to read a range or a line from: use a column with fewer, such as the day of a time.';
+        const [ranged, lined] = [new Server(), new Server()];
+        [ranged.through, lined.through] = [tooMany, tooMany];
+
+        const range = await bindBoardThrough(board([total(', "where": {"day": {"from": "2026-10-01"}}')]), {}, { trades: ranged.source() });
+        expect(figure(range).failure).toBe(`The source did not answer the figure: ${words}`);
+        const line = await bindBoardThrough(board([total(', "trend": {"by": "day"}')]), {}, { trades: lined.source() });
+        expect(figure(line).shown).toMatchObject({ text: '-99.7', trend: { points: [], scale: `The source did not answer the line: ${words}` } });
+        expect(sayFigures(line)).toContain(`trend along day by day: The source did not answer the line: ${words}`);
+        range.dispose();
+        line.dispose();
+    });
+
+    it('refuses an answer whose Items are not the column\'s values, such as the months of a date', async () => {
+        const server = new Server();
+        server.through = source => asked(source, async query => {
+            const builder = new PivotAnswerBuilder(query, '1');
+            builder.addLeaf([pivotItemKey('number', '10')], 1);
+            return Promise.resolve(builder.build());
         });
+        const bound = await bindBoardThrough(board([total(', "aggregation": "count", "where": {"day": {"from": "2026-10-01"}}')]), {}, { trades: server.source() });
+
+        expect(figure(bound).failure).toBe('The source did not answer the figure: The source answers field \'day\' with number Items, and the Board declares column \'day\' date.');
+        bound.dispose();
+    });
+
+    it('refuses by path a source that makes no pivot source, and a line along a text, whose order no source answers', async () => {
         await expect(bindBoardThrough(board([total()]), {}, { trades: new Server().source(false) })).rejects.toMatchObject({
             path: 'views[0].figure',
             message: 'Input \'trades\' is held on a server, and its source makes no pivot source (BoardSource.pivot), which a figure is asked of.',
         });
-    });
-
-    it('refuses a trend by path, which is computed over the rows the server holds', async () => {
-        await expect(bindBoardThrough(board([total(', "trend": {"by": "day"}')]), {}, { trades: new Server().source() })).rejects.toMatchObject({
-            path: 'views[0].figure.trend',
-            message: 'Input \'trades\' is held on a server, which holds the rows a trend is computed over: draw its history as a chart.',
+        await expect(bindBoardThrough(board([total(', "trend": {"by": "desk"}')]), {}, { trades: new Server().source() })).rejects.toMatchObject({
+            path: 'views[0].figure.trend.by',
+            message: 'Input \'trades\' is held on a server, which answers the values of text column \'desk\' in no order of its own: draw the line along a date or a number, or the values as a chart.',
         });
     });
 

@@ -11,7 +11,7 @@ internal static partial class Words
     public const int LabelLength = 40;
 
     /// <summary>A count and its noun: <c>1 row</c>, <c>1,234 rows</c>.</summary>
-    public static string Count(int count, string noun) => string.Create(CultureInfo.InvariantCulture, $"{count:N0} {noun}{(count == 1 ? "" : "s")}");
+    public static string Count(long count, string noun) => string.Create(CultureInfo.InvariantCulture, $"{count:N0} {noun}{(count == 1 ? "" : "s")}");
 
     /// <summary>A list in a sentence: <c>a, b and c</c>.</summary>
     public static string And(IEnumerable<string> items)

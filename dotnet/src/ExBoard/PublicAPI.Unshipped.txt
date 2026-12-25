@@ -4,6 +4,15 @@ ExBoard.BoardDiff.Without(System.Collections.Generic.IEnumerable<string!>! ids) 
 ExBoard.BoardFigureView
 ExBoard.BoardFigureView.Equals(ExBoard.BoardFigureView? other) -> bool
 ExBoard.BoardFigureView.Figure.get -> ExBoard.FigureSpecReading!
+ExBoard.BoardRange
+ExBoard.BoardRange.Before.get -> object?
+ExBoard.BoardRange.BoardRange(string! column, object? from = null, object? to = null, object? before = null) -> void
+ExBoard.BoardRange.Column.get -> string!
+ExBoard.BoardRange.From.get -> object?
+ExBoard.BoardRange.Keeps(object? value) -> bool
+ExBoard.BoardRange.To.get -> object?
+ExBoard.BoardSource.PivotWithin.get -> System.Func<System.Collections.Generic.IReadOnlyList<ExBoard.LinkCondition!>!, System.Collections.Generic.IReadOnlyList<ExBoard.BoardRange!>!, ExPivot.Engine.PivotSource!>?
+ExBoard.BoardSource.PivotWithin.init -> void
 ExBoard.BoundFigureView
 ExBoard.BoundFigureView.Answered -> System.Action?
 ExBoard.BoundFigureView.Failure.get -> string?
@@ -44,15 +53,15 @@ ExBoard.FigureBound.FigureBound(object! Value, bool Day) -> void
 ExBoard.FigureBound.Value.get -> object!
 ExBoard.FigureBound.Value.init -> void
 ExBoard.FigureCompared
+ExBoard.FigureCompared.Deconstruct(out string! Label, out string! Text, out long RowCount, out string? Difference, out ExGrid.Cells.CellTone Tone) -> void
 ExBoard.FigureCompared.<Clone>$() -> ExBoard.FigureCompared!
-ExBoard.FigureCompared.Deconstruct(out string! Label, out string! Text, out int? RowCount, out string? Difference, out ExGrid.Cells.CellTone Tone) -> void
 ExBoard.FigureCompared.Difference.get -> string?
 ExBoard.FigureCompared.Difference.init -> void
+ExBoard.FigureCompared.FigureCompared(string! Label, string! Text, long RowCount, string? Difference, ExGrid.Cells.CellTone Tone) -> void
 ExBoard.FigureCompared.Equals(ExBoard.FigureCompared? other) -> bool
-ExBoard.FigureCompared.FigureCompared(string! Label, string! Text, int? RowCount, string? Difference, ExGrid.Cells.CellTone Tone) -> void
 ExBoard.FigureCompared.Label.get -> string!
 ExBoard.FigureCompared.Label.init -> void
-ExBoard.FigureCompared.RowCount.get -> int?
+ExBoard.FigureCompared.RowCount.get -> long
 ExBoard.FigureCompared.RowCount.init -> void
 ExBoard.FigureCompared.Text.get -> string!
 ExBoard.FigureCompared.Text.init -> void
@@ -80,12 +89,12 @@ ExBoard.FigureShown
 ExBoard.FigureShown.<Clone>$() -> ExBoard.FigureShown!
 ExBoard.FigureShown.Compared.get -> System.Collections.Generic.IReadOnlyList<ExBoard.FigureCompared!>!
 ExBoard.FigureShown.Compared.init -> void
-ExBoard.FigureShown.Deconstruct(out string! Text, out bool IsNumber, out ExGrid.Cells.CellTone Tone, out int? RowCount, out System.Collections.Generic.IReadOnlyList<ExBoard.FigureCompared!>! Compared, out ExBoard.FigureTrendShown? Trend) -> void
+ExBoard.FigureShown.Deconstruct(out string! Text, out bool IsNumber, out ExGrid.Cells.CellTone Tone, out long RowCount, out System.Collections.Generic.IReadOnlyList<ExBoard.FigureCompared!>! Compared, out ExBoard.FigureTrendShown? Trend) -> void
+ExBoard.FigureShown.FigureShown(string! Text, bool IsNumber, ExGrid.Cells.CellTone Tone, long RowCount, System.Collections.Generic.IReadOnlyList<ExBoard.FigureCompared!>! Compared, ExBoard.FigureTrendShown? Trend) -> void
 ExBoard.FigureShown.Equals(ExBoard.FigureShown? other) -> bool
-ExBoard.FigureShown.FigureShown(string! Text, bool IsNumber, ExGrid.Cells.CellTone Tone, int? RowCount, System.Collections.Generic.IReadOnlyList<ExBoard.FigureCompared!>! Compared, ExBoard.FigureTrendShown? Trend) -> void
 ExBoard.FigureShown.IsNumber.get -> bool
 ExBoard.FigureShown.IsNumber.init -> void
-ExBoard.FigureShown.RowCount.get -> int?
+ExBoard.FigureShown.RowCount.get -> long
 ExBoard.FigureShown.RowCount.init -> void
 ExBoard.FigureShown.Text.get -> string!
 ExBoard.FigureShown.Text.init -> void
