@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { CellAddress, CellFormatChange, CellRange, ConditionalFormat, ConditionalLook, Culture, DataValidation, Entry, type CellFormat, RepeatedKeyError, SheetEdit, SheetRefusedError, Value, Workbook } from '@ex-grid/sheet-engine';
-import { createGrid, GridPresentationDefaults, type GridHandle } from '@ex-grid/core';
+import { createGrid, gridCellMetrics, GridPresentationDefaults, type GridHandle } from '@ex-grid/core';
 import { createSheet, type SheetChrome, type SheetHandle, type SheetOptions, type SheetsChange, type SheetSizeOptions } from '../src/create-sheet';
 import type { SheetToolbarContent, SheetToolbarItemSlotContext } from '../src/sheet-toolbar-slot';
 import type { SheetFormatCellsSlotContext, SheetTabSlotContext } from '../src/sheet-chrome-slots';
@@ -240,6 +240,26 @@ describe('fitColumns (ADR-0800)', () => {
         expect(recordedWidth(sheet, 0)?.width).toBe(12);
         expect(recordedWidth(sheet, 1)).toBeUndefined();
         expect(recordedWidth(sheet, 2)?.width).toBe(60);
+    });
+
+    it('judges a cell by its own font, and widens nothing for a Merged Cell or for text that wraps (ADR-0875, ADR-0877, ADR-0873)', () => {
+        const long = 'The rate the desk is charged for its funding';
+        const workbook = new Workbook(Culture.of('en-US'));
+        for (const [address, text] of [['A1', '1234567'], ['B1', '1234567'], ['C1', long], ['E1', long]] as const) {
+            workbook.do('Sheet1', SheetEdit.enter(CellAddress.parse(address), text));
+        }
+        const format = (range: string, change: CellFormatChange) => { workbook.do('Sheet1', SheetEdit.setCellFormat([CellRange.parse(range)], change)); };
+        format('B1', new CellFormatChange({ fontSize: 22 }));
+        format('E1', new CellFormatChange({ wrap: true }));
+        workbook.do('Sheet1', SheetEdit.mergeCells([CellRange.parse('C1:D1')]));
+        const { sheet } = sheetOf({ document: workbook.toDocument() });
+
+        sheet.fitColumns();
+
+        expect(recordedWidth(sheet, 0)).toBeUndefined();
+        // Seven digits at half the em of 22 points, 28px, in digits of the Sheet's own font.
+        expect(recordedWidth(sheet, 1)?.width).toBeCloseTo((7 * 14) / gridCellMetrics({}).digitWidthPx, 1);
+        for (const column of [2, 3, 4]) expect(recordedWidth(sheet, column)).toBeUndefined();
     });
 });
 

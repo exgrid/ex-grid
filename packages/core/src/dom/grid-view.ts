@@ -106,7 +106,7 @@ import { EvenRows, rowOffsetsOf, type RowHeights, type RowPlacement } from '../v
 import { ViewportGeometry } from '../viewport/viewport-geometry';
 import type { BrowserReports, FontLoadReport, ViewportReport } from './browser-reports';
 import { FontLedger } from './font-ledger';
-import { checkedGridFont, familyNames, fontKeyText, fontReadName, type CellWeight, type FontKey, type FontReading, type GridFont, type HeardFont, type MeasuredFont } from '../columns/measured-font';
+import { checkedGridFont, familyNames, fontKeyText, fontReadName, measuredTextStyle, type CellWeight, type FontKey, type FontReading, type GridFont, type HeardFont, type MeasuredFont } from '../columns/measured-font';
 import { gridFontKey } from '../text-geometry';
 import { ClipboardLedger, type LedgerWrite } from './clipboard-ledger';
 import { GridDeleteRowsIntent, GridInsertRowsIntent, insertionBeside, placeOfAdded, rowsRefusal, rowsTouched, type RowsAdded, type RowsRefusalReason } from '../rows/row-intents';
@@ -194,11 +194,6 @@ import { OwnStyleSheet, styledElement, writeStyle } from './own-styles';
 import { ReferenceHighlights, ReferenceTextLayer, type ColouredStretch, type PointedSpan } from './reference-text';
 import type { GridEditorReference, ReferenceColouring, ReferenceKeyColour } from '../cells/reference-colouring';
 import { isImeKey } from './ime-key';
-
-// What a Measured Font was read under (ADR-0630 section 2), written on the root of a grid given a font so its cells paint
-// under the same: browser-reports.ts's readFont sets these on what it lays out.
-const measuredTextStyle = 'letter-spacing: normal; word-spacing: normal; font-stretch: normal; font-feature-settings: normal; '
-    + 'font-variation-settings: normal; font-kerning: normal; text-transform: none; text-autospace: no-autospace';
 
 /** A Viewport axis: a number of pixels the Consumer declares, or `'stretch'`, the parent's (ADR-0028). */
 export type ViewportSize = number | 'stretch';

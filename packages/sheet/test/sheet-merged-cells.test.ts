@@ -417,6 +417,25 @@ describe('Working over a Merged Cell (ADR-0877 section 6)', () => {
         await vi.waitFor(() => { expect(sheet.workbook.shown.getEntryText(at('B2'))).toBe('42'); });
     });
 
+    it('SH-252: a number typed into one widens no column, as it does in a cell of its own (ADR-0877 section 6)', async () => {
+        const { element, sheet } = await sheetOf({ document: merged({}, 'B2:D3') });
+        const widths = (): (number | undefined)[] => [1, 5].map(column => sheet.workbook.shown.getColumnWidth(column)?.width);
+        for (const address of ['F2', 'B2']) {
+            press(element, address);
+            key('F2');
+            const editor = await vi.waitFor(() => {
+                const found = element.querySelector<HTMLTextAreaElement>('.ex-editor');
+                if (found === null) throw new Error('No editor is open.');
+                return found;
+            });
+            editor.value = '12,345,678,901,234.5';
+            editor.dispatchEvent(new Event('input', { bubbles: true }));
+            key('Enter');
+            await vi.waitFor(() => { expect(sheet.workbook.shown.getEntryText(at(address))).toBe('12345678901234.5'); });
+        }
+        expect(widths()).toEqual([undefined, expect.any(Number)]);
+    });
+
     it('SH-252: a name typed into the Name Box with one selected stands for its first cell, shows while it is selected, and goes to the whole (ADR-0832)', async () => {
         const { element, sheet, selected } = await sheetOf({ document: merged({}, 'B2:D3') });
         const typed = (name: string): void => {

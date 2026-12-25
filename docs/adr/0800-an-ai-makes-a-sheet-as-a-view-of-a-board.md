@@ -71,7 +71,8 @@ a constant nobody can check, and a table it copies into cells costs tokens by th
   first look at `####`, or at a label cut at its column's edge (ADR-0046), tells the user nothing. No column is made
   narrower than it stands, nor wider than 60 characters. A sheet's title is its view's: one in `A1` widens the first
   column, and the tool's definition says so. The width is ExSheet's automatic one, so it is not the user's, and a
-  width the user sets stands.
+  width the user sets stands. *(2026-12-25)* What the user made of the sheet since is judged as it is drawn: a number
+  by its cell's own font (ADR-0875), and text that wraps (ADR-0873) and a Merged Cell (ADR-0877) widen no column.
 - **A sheet holds its view open no wider than its share.** A Sheet stretches to its view, and its columns run to Excel's
   last. In an element as wide as what it holds, as a Wrapper's surface is, it was given the width of all 16,384 columns and
   painted them, and the page stopped (found on the Docs Site, 2026-12-24). Its view is sized by the Board alone, and asks for its
