@@ -300,6 +300,8 @@
    "not chosen" and nothing else does. */
 .ex-chart-svg:not(.ex-chart-has-selection) .ex-chart-paler:not(.ex-chart-by-colour) { opacity: 0.2; }
 .ex-chart-selected-dots { fill: currentColor; stroke: var(--_ex-chart-background); stroke-width: 3; stroke-linejoin: round; paint-order: stroke; }
+/* What the last update brought or changed (ADR-0938): wide and pale in the series' own colour, so that what it lies on is read through it. */
+.ex-chart-updated-mark { fill: none; stroke: currentColor; stroke-linejoin: round; stroke-linecap: round; opacity: 0.35; }
 
 /* What happened (ADR-0815): a dot and a name in the strip above the plots, a hairline down to the axis or to a point, and a ring
    around the point. The line is faint, since a year of events draws many. */
@@ -525,6 +527,8 @@
     .ex-chart-swatch { forced-color-adjust: none; }
     /* A band of the range being chosen is the system's highlight, seen through. */
     .ex-chart-band { fill-opacity: 0.35; }
+    /* A pale mark is lost on a black ground. */
+    .ex-chart-updated-mark { opacity: 0.7; }
     /* A legend entry the user hid stays legible: struck through, not only faded. */
     .ex-chart-hidden .ex-chart-legend-name { text-decoration: line-through; }
     /* A pressed toolbar button and the menu's chosen item keep their mark: their grounds are

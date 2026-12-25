@@ -258,8 +258,7 @@ function steps(series: ChartSeries, axis: ChartAxis): SeriesDrawing {
         if (y === null) {
             continue;
         }
-        const hasInterval = preceding ? i > 0 : i < p.length - 1;
-        if (!hasInterval) {
+        if (!hasInterval(series, i)) {
             // A rate at the edge holds at its own instant only; an amount there is refused when the
             // definition is made.
             markers.push(marker(elementAt(p, i).x, toNumber(y), true));
@@ -271,7 +270,7 @@ function steps(series: ChartSeries, axis: ChartAxis): SeriesDrawing {
         const [own, other] = preceding ? [b, a] : [a, b];
         markers.push(marker(own, h, true));
         const neighbour = preceding ? i - 1 : i + 1;
-        const continuous = elementAt(p, neighbour).y !== null && neighbourHeight(series, axis, neighbour, preceding) === h;
+        const continuous = elementAt(p, neighbour).y !== null && heightOfPoint(series, axis, neighbour) === h;
         if (!continuous) {
             markers.push(marker(other, h, false));
         }
@@ -279,12 +278,14 @@ function steps(series: ChartSeries, axis: ChartAxis): SeriesDrawing {
     return seriesDrawing(lines, markers);
 }
 
-// The height the neighbour's own level takes at the shared end; at an edge with no interval the value
-// itself, which an amount never has there.
-function neighbourHeight(series: ChartSeries, axis: ChartAxis, i: number, preceding: boolean): number {
-    const hasInterval = preceding ? i > 0 : i < series.points.length - 1;
-    return hasInterval ? stepHeight(series, axis, i) : toNumber(valueAt(series.points, i));
+/** The height the point `i` is drawn at: its value, or an amount's per year over the interval it stands for. */
+export function heightOfPoint(series: ChartSeries, axis: ChartAxis, i: number): number {
+    return hasInterval(series, i) ? stepHeight(series, axis, i) : toNumber(valueAt(series.points, i));
 }
+
+/** Whether a step's point `i` has an interval to stand for, which one at the data's edge does not. */
+export const hasInterval = (series: ChartSeries, i: number): boolean => (series.kind === 'rateOverInterval' || series.kind === 'amountPerPeriod')
+    && (series.step === 'preceding' ? i > 0 : i < series.points.length - 1);
 
 // An Observation's points, each a marker of its own and none joined (ADR-0290); a point missing its value
 // is no marker. Its interval's bounds are one a row (ADR-0304).

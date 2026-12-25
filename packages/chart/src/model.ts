@@ -537,6 +537,26 @@ export interface ChartSeriesOptions {
     readonly formatCode?: string;
 }
 
+/**
+ * What came for a chart since it was made (ADR-0938): points and rows by the identity of their series, and where what is held now begins. A point at a
+ * position its series has a value at stands in its place, and any other is added to it, as though each had come alone, in the order they are given. An
+ * Observation's are all added, its points sharing positions.
+ */
+export interface ChartUpdate {
+    /** The points that came, by series. */
+    readonly points?: Readonly<Record<string, readonly ChartPoint[]>>;
+    /** The rows that came of a Price Range, by series: the period under way sent again as it moves, and the next as it opens. */
+    readonly bars?: Readonly<Record<string, readonly PriceBar[]>>;
+    /** The first position held from now on: every point and row before it is let go of, in every series. Absent, nothing is. */
+    readonly from?: number;
+    /** The lines its values are read against from now on, in place of those it had, such as one at the last price; absent, they stand. */
+    readonly referenceLines?: readonly ReferenceLine[];
+    /** What happened along the axis, in place of what it had; absent, that stands. */
+    readonly eventMarks?: readonly EventMark[];
+    /** The Consumer's Notes, in place of those it had; absent, they stand. */
+    readonly notes?: readonly string[];
+}
+
 /** One series, its defaults applied. */
 export interface ChartSeries {
     /** Its identity. */

@@ -361,7 +361,8 @@
         <p>
             A Snapshot never changes in place; its next version is a new one. A chart drawn from a spec follows its
             handle by being read again against the Snapshot the host now holds, and <code>SnapshotChartData.Version</code>
-            names the one it was read from (ADR-0322). 
+            names the one it was read from (ADR-0322). The definition it is read into is another chart each time, so nothing is marked as
+            <a href="exchart/tooltip#a-stream-of-values">a stream's values</a> are.
         </p>
         <p>
             A table too large to send is read through a Chart Source (<code>IChartSource</code>), which thins it where

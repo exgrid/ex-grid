@@ -9,7 +9,7 @@ import { ChartDefinition, chartAxis, chartSeries, meanLine, medianLine } from '.
 import { grouped, roundTrip, threeSignificant, twoPlaces, upToPlaces } from '../src/invariant-text';
 import type { ChartMetrics, ChartView } from '../src/metrics';
 import type {
-    AppearanceKeys, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartValue, Distribution, IntervalBound, PixelSummary, PointDetail, PriceBar,
+    AppearanceKeys, ChartAxisOptions, ChartEdge, ChartPoint, ChartSeriesOptions, ChartUpdate, ChartValue, Distribution, IntervalBound, PixelSummary, PointDetail, PriceBar,
     AxisScale, EventMark, ForecastPart, HeatMap, PointLabels, ReferenceLine, Segment, SeriesInterval, SeriesKind, SeriesSampler,
 } from '../src/model';
 import { chartCsvLong, chartCsvWide, chartTable } from '../src/csv';
@@ -536,9 +536,9 @@ export class ChartCase {
     }
 
     #definition(given: Json | undefined): ChartDefinition {
-        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'firstKeys', 'whole']);
+        const d = allow(this.#named(given), 'a definition', ['axis', 'series', 'notes', 'referenceLines', 'eventMarks', 'stackLabels', 'round', 'heatMap', 'firstKeys', 'whole', 'updates']);
         const series = list(d['series'], 'series').map(s => this.#series(s));
-        return new ChartDefinition({
+        const definition = new ChartDefinition({
             axis: axis(d['axis']),
             series,
             ...optionalPart('referenceLines', optional(d, 'referenceLines', v => list(v, 'referenceLines').map(l => referenceLineOf(l, series)))),
@@ -550,6 +550,8 @@ export class ChartCase {
             ...optionalPart('whole', optional(d, 'whole', v => this.#definition(v))),
             ...optionalPart('notes', optional(d, 'notes', v => list(v, 'notes').map(n => string(n, 'a note')))),
         });
+        // What came afterwards, one update after another (ADR-0938).
+        return (d['updates'] === undefined ? [] : list(d['updates'], 'updates')).reduce<ChartDefinition>((held, u) => held.updated(updateOf(u, series)), definition);
     }
 
     // ---- A surface (ADR-0274, ADR-0311) ----
@@ -1199,6 +1201,24 @@ function rowKey(given: Json | undefined): string | number {
 function edge(given: Json): ChartEdge {
     const pair = list(given, 'an edge');
     return { from: rowKey(pair[0]), to: rowKey(pair[1]) };
+}
+
+function updateOf(given: Json, series: readonly ChartSeriesOptions[]): ChartUpdate {
+    const u = allow(given, 'an update', ['points', 'bars', 'from', 'referenceLines', 'eventMarks', 'notes']);
+    const bySeries = <T>(v: Json, read: (own: Json) => T): Record<string, T> => {
+        if (!isObject(v)) {
+            throw new Error(`An update's lists are by series, not ${text(v)}.`);
+        }
+        return Object.fromEntries(Object.entries(v).map(([id, own]) => [id, read(own)]));
+    };
+    return {
+        ...optionalPart('points', optional(u, 'points', v => bySeries(v, points))),
+        ...optionalPart('bars', optional(u, 'bars', v => bySeries(v, bars))),
+        ...optionalPart('from', optional(u, 'from', position)),
+        ...optionalPart('referenceLines', optional(u, 'referenceLines', v => list(v, 'referenceLines').map(l => referenceLineOf(l, series)))),
+        ...optionalPart('eventMarks', optional(u, 'eventMarks', v => list(v, 'eventMarks').map(eventMarkOf))),
+        ...optionalPart('notes', optional(u, 'notes', v => list(v, 'notes').map(n => string(n, 'a note')))),
+    };
 }
 
 function points(given: Json): ChartPoint[] {

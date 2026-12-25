@@ -14,7 +14,8 @@ import { chartRazorChrome, chartRazorSlots } from './razor-slots';
 import { ScriptFunctionError, ScriptModules, type ScriptCalls, type WireScript } from './scripts';
 import { SyncHeld } from './syncs';
 import {
-    readDefinition, readSelection, readSurface, scriptsOf, surfaceScriptsOf, writeSelection, type WireDefinition, type WireSelection, type WireSurface,
+    HeldTexts, readDefinition, readSelection, readSurface, readUpdates, scriptsOf, surfaceScriptsOf, writeSelection, type WireDefinition, type WireSelection, type WireSurface,
+    type WireUpdates,
 } from './wire';
 
 /** What the browser calls in .NET: `Heard` with each event the chart raised, and the Razor Chrome's slots
@@ -57,6 +58,8 @@ export interface WireChartOptions {
     /** Whether a series stands out while the user follows it (ADR-0931), and the one the page has stand out while the user follows none. */
     readonly followsSeries: boolean;
     readonly followedSeries: string | null;
+    /** Whether what an update brought is marked (ADR-0938). */
+    readonly marksUpdates: boolean;
     readonly fileName: string | null;
     /** Whether a saved CSV is made safe for a spreadsheet (ADR-0591). */
     readonly sanitizeFormulas: boolean;
@@ -73,7 +76,9 @@ export interface WireChart {
     readonly options: WireChartOptions;
     /** The definition, sent with the attach and again only when the Consumer hands another. */
     readonly definition?: WireDefinition;
-    /** Which of the Consumer's definitions it is, counted by .NET; with `definition`. A click carries it back, so .NET
+    /** What came for the definition sent last, in place of a whole one (ADR-0938); with `updateBy`. */
+    readonly updates?: WireUpdates;
+    /** Which of the Consumer's definitions it is, counted by .NET; with `definition` or `updates`. A click carries it back, so .NET
      * reads its Row Key against the definition it was taken on, and refuses one taken on another. */
     readonly generation?: number;
 }
@@ -82,6 +87,11 @@ export interface WireChart {
 export interface BlazorChart {
     /** Takes a {@link WireChart}, once every update before it is taken. */
     update(json: string): Promise<void>;
+    /**
+     * Takes a {@link WireChart} of updates, once every update before it is taken. False, and nothing drawn, where there is no definition to update, a script of
+     * the Consumer's having been refused in the chart's place: .NET then sends it whole.
+     */
+    updateBy(json: string): Promise<boolean>;
     /** Saves the chart as a file, as the user sees it (`ChartHandle.download`); false while the chart is refused. */
     download(format: ChartFileFormat): Promise<boolean>;
     /** .NET rendered the contents of the Razor slot `id` for the data numbered `version` in `contents` (ADR-0410). */
@@ -128,14 +138,23 @@ export async function attachChart(root: HTMLElement, dotnet: DotNetHandle, json:
     // The definition drawn, or none while the chart is refused in its place. It and its generation move only once the
     // chart has drawn it: until then a click is on the definition still drawn (spine rule 6).
     let definition: ChartDefinition | undefined;
+    let texts = new HeldTexts();
     const take = async (next: WireChart): Promise<void> => {
         const size = next.options;
         let drawing = definition;
         let drawn = generation;
-        if (next.definition !== undefined) {
-            const wire = next.definition;
+        const { definition: wire, updates } = next;
+        if (wire !== undefined || (updates !== undefined && definition !== undefined)) {
+            const before = definition;
             drawn = generationOf(next);
-            drawing = await place.read(() => scriptsOf(wire), calls => readDefinition(wire, calls), size);
+            if (wire !== undefined) {
+                const read = new HeldTexts();
+                texts = read;
+                drawing = await place.read(() => scriptsOf(wire), calls => readDefinition(wire, calls, read), size);
+            } else if (before !== undefined && updates !== undefined) {
+                // Its functions are loaded: an update brings values and no writer.
+                drawing = await place.read(() => [], () => readUpdates(before, updates, texts), size);
+            }
             if (drawing === undefined) {
                 definition = undefined;
                 return;
@@ -163,6 +182,13 @@ export async function attachChart(root: HTMLElement, dotnet: DotNetHandle, json:
     await take(init);
     return Object.freeze({
         update: (text: string) => place.queue(() => take(parsed<WireChart>(text))),
+        updateBy: (text: string) => {
+            let isTaken = false;
+            return place.queue(() => {
+                isTaken = definition !== undefined;
+                return take(parsed<WireChart>(text));
+            }).then(() => isTaken);
+        },
         download: (format: ChartFileFormat) => {
             const checked = fileFormat(format);
             return place.drawing === undefined ? Promise.resolve(false) : place.drawing.download(checked);
@@ -590,6 +616,7 @@ function chartOptions(
         ...(sync === undefined ? {} : { sync }),
         followsSeries: wire.followsSeries,
         followedSeries: wire.followedSeries,
+        marksUpdates: wire.marksUpdates,
         ...(hears.has('pointClick') ? { onPointClick: handlers.onPointClick } : {}),
         ...(hears.has('selectionChanged') ? { onSelectionChanged: handlers.onSelectionChanged } : {}),
         ...(hears.has('openedChanged') ? { onOpenedChanged: handlers.onOpenedChanged } : {}),

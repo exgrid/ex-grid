@@ -18,7 +18,7 @@ internal enum Mounted
 }
 
 /// <summary>What a component hands its drawing: its options as JSON, and its definition with the generation that names it.</summary>
-internal readonly record struct DrawingState(string Options, string Definition, int Generation);
+internal readonly record struct DrawingState(string Options, Drawn Definition, int Generation);
 
 /// <summary>
 /// The browser's half of a component, as <see cref="ExChart"/> and <see cref="ExSurface"/> both hold it (ADR-0370
@@ -47,9 +47,8 @@ internal sealed class ScriptMount(
     private IJSObjectReference? _handle;
     private DotNetObjectReference<ScriptBridge>? _bridge;
     private bool _attaching;
-    // What the browser holds: the options as last sent, and the generation of the definition.
-    private string? _sentOptions;
-    private int _sentGeneration;
+    // What the browser holds: the state as last sent.
+    private DrawingState? _sent;
 
     /// <summary>The calls the browser makes into .NET, in the order it made them, a call too large for a message of its
     /// own among them (ADR-0005).</summary>
@@ -107,7 +106,7 @@ internal sealed class ScriptMount(
     /// </summary>
     public async Task<bool> StartAsync(ResourceAssetCollection assets, ElementReference root, string function, Func<DrawingState> state)
     {
-        var mounted = await AttachAsync(assets, root, function, () => Compose(state(), withDefinition: true));
+        var mounted = await AttachAsync(assets, root, function, () => Compose(state(), "definition", d => d.Whole));
         if (mounted == Mounted.Attached)
         {
             // A slot the chart mounted as it attached may have been drawn already, before there was a chart to hand it to.
@@ -124,12 +123,23 @@ internal sealed class ScriptMount(
     {
         if (_handle is not { } handle || Disposed)
             return;
-        var moved = state.Generation != _sentGeneration;
-        if (state.Options == _sentOptions && !moved)
+        var moved = !ReferenceEquals(state.Definition, _sent?.Definition);
+        if (state.Options == _sent?.Options && !moved)
             return;
+        // What came since alone, where the browser has what it came to (ADR-0938).
+        var since = moved && _sent is { } held ? state.Definition.Since(held.Definition) : null;
         try
         {
-            await handle.InvokeVoidAsync("update", Compose(state, moved));
+            if (since is null)
+            {
+                await handle.InvokeVoidAsync("update", Compose(state, "definition", d => moved ? d.Whole : null));
+                return;
+            }
+            var isTaken = await handle.InvokeAsync<bool>("updateBy", Compose(state, "updates", _ => since));
+            // None was there to update, a script of the Consumer's having been refused in the chart's place: it is drawn again whole, as another definition would
+            // be, unless a later update has been sent, whose own answer says the same.
+            if (!isTaken && !Disposed && _sent is { } last && ReferenceEquals(last.Definition, state.Definition))
+                await handle.InvokeVoidAsync("update", Compose(last, "definition", d => d.Whole));
         }
         // The circuit is gone, and the drawing with it (ADR-0451).
         catch (Exception ex) when (ClosingCircuit.Ended(ex, Disposed))
@@ -137,9 +147,10 @@ internal sealed class ScriptMount(
         }
     }
 
-    private string Compose(DrawingState state, bool withDefinition)
+    // The options, and under `name` what of the definition crosses, null for nothing.
+    private string Compose(DrawingState state, string name, Func<Drawn, string?> written)
     {
-        _sentOptions = state.Options;
+        _sent = state;
         return ChartWire.Json(json =>
         {
             json.WriteStartObject();
@@ -147,12 +158,11 @@ internal sealed class ScriptMount(
             json.WriteBoolean("circuit", !OperatingSystem.IsBrowser());
             json.WritePropertyName("options");
             json.WriteRawValue(state.Options);
-            if (withDefinition)
+            if (written(state.Definition) is { } definition)
             {
-                json.WritePropertyName("definition");
-                json.WriteRawValue(state.Definition);
+                json.WritePropertyName(name);
+                json.WriteRawValue(definition);
                 json.WriteNumber("generation", state.Generation);
-                _sentGeneration = state.Generation;
             }
             json.WriteEndObject();
         });

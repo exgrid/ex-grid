@@ -59,3 +59,6 @@ no end a browser tells**, so it is taken as over once it has rested for 200 ms, 
 - A strip under the chart that shows where the window stands is item 17.
 - A finger does not move a chart whose positions run down, by one finger along its names: there it scrolls the page (ADR-0930). Two do.
 - Safari on a Mac reports a trackpad's pinch in events of its own, which are not heard: there it is Cmd and the wheel.
+
+*Note of 2026-12-25, [ADR-0938](./0938-a-chart-takes-what-came-since-and-marks-it-until-the-next.md):* a gesture goes on over an axis that has grown at its end or let go of its first positions, names
+and bins among them, and an end it left open follows the data.

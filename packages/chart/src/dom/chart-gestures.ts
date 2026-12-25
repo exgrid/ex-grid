@@ -156,7 +156,7 @@ export function steppedBy(key: string, along: ZoomAxis, shown: Stretch, end: key
     }
 }
 
-/** Whether a gesture begun on `one` goes on on `other`: the names and the columns counted are the same, and the axis up is there in both or in neither. */
+/** Whether a gesture begun on `one` goes on on `other`: a place on each axis of the one is that place on the other's. */
 export function goesOn(one: ZoomAxes, other: ZoomAxes): boolean {
-    return one === other || (one.along.isLike(other.along) && (one.up === null) === (other.up === null));
+    return one === other || (one.along.isLike(other.along) && (one.up === null || other.up === null ? one.up === other.up : one.up.isLike(other.up)));
 }

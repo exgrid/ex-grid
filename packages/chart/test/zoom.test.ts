@@ -4,7 +4,7 @@ import { datePosition } from '../src/date-position';
 import { ChartDefinition, type ChartDefinitionOptions } from '../src/definition';
 import type { ChartMetrics, ChartView } from '../src/metrics';
 import { buildScene } from '../src/scene';
-import { rangeIn, runOf, sharesAt, windowIn, zoomAxesOf, type Stretch, type ZoomAxes, type ZoomAxis } from '../src/zoom';
+import { rangeIn, runOf, sharesAt, windowIn, windowOn, zoomAxesOf, type Stretch, type ZoomAxes, type ZoomAxis } from '../src/zoom';
 
 const metrics: ChartMetrics = { width: 800, height: 400, devicePixelRatio: 2, lineHeight: 18, padding: 8, panelGap: 14, textWidth: s => s.length * 7 };
 // A value that may be null, which is there.
@@ -252,5 +252,39 @@ describe('the ends of a window, one at a time (ADR-0934)', () => {
         expect(along(line([3, 4, 9])).valuesOf(along(line([3, 4, 9])).whole)).toEqual({ from: 3, to: 9 });
         const desks = along(bars(names(5)));
         expect([desks.valuesOf(desks.whole), desks.valuesOf(desks.windowOf(1, 2))]).toEqual([{ from: 0, to: 4 }, { from: 1, to: 2 }]);
+    });
+});
+
+const cells = (xs: readonly number[]): ChartDefinitionOptions => ({ ...line(xs), heatMap: {} });
+const bins = (xs: readonly number[]): ChartDefinitionOptions =>
+    ({ axis: { values: 'numbers', binWidth: 1 }, series: [{ id: 's', name: 'S', kind: 'amount', points: xs.map(x => ({ x, y: 1 })) }] });
+
+describe('an axis that goes on (ADR-0938)', () => {
+    it('ADR-0938: a window on names, bins and columns stands while more come after them, or the first go', () => {
+        for (const of of [cells, bins]) {
+            const axis = along(of([1.5, 2.5, 3.5, 4.5]));
+            expect([along(of([1.5, 2.5, 3.5, 4.5, 5.5])), along(of([2.5, 3.5, 4.5])), along(of([1.5, 2.5, 3.5]))].map(other => axis.isLike(other))).toEqual([true, true, false]);
+        }
+        const three = along(bars(names(3)));
+        expect([along(bars(names(4))), along(bars(names(2))), along(line([0, 1, 2]))].map(other => three.isLike(other))).toEqual([true, false, false]);
+        // A column whose neighbours come nearer is another width.
+        expect(along(cells([1, 2, 3])).isLike(along(cells([1, 2, 3, 3.5])))).toBe(false);
+    });
+
+    it('ADR-0933: a window on an axis of numbers is none on one of their logarithms', () => {
+        const logarithmic: ChartDefinitionOptions['axis'] = { values: 'numbers', scale: 'logarithmic' };
+        const [even, log] = [along(line([1, 10, 100])), along(line([1, 10, 100], logarithmic))];
+        expect([even.isLike(log), log.isLike(even), log.isLike(along(line([1, 10, 100, 1000], logarithmic)))]).toEqual([false, false, true]);
+    });
+
+    it('ADR-0938: an end the range leaves to the data follows it, and one that stands stays', () => {
+        const [before, now] = [axesOf(line(upTo(101))), axesOf(line(upTo(111)))].map(a => there(a, 'the axes'));
+        const [came, axes] = [there(before, 'the axes before'), there(now, 'the axes now')];
+        const window = { along: { from: 0.4, to: 99.7 }, up: null };
+        const on = (range: { from?: number; to?: number } | null): Stretch => {
+            const { from, to } = windowOn(axes, { axes: came, window }, range).along;
+            return { from: Number(from.toFixed(9)), to: Number(to.toFixed(9)) };
+        };
+        expect([on(null), on({ from: 0 }), on({ from: 0, to: 100 })]).toEqual([{ from: 0.4, to: 109.7 }, { from: 0.4, to: 109.7 }, { from: 0.4, to: 99.7 }]);
     });
 });

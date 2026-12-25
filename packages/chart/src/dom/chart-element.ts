@@ -16,6 +16,7 @@
 import { densityText, type DensityText, type GridDensity } from '@ex-grid/core';
 import { standsBeside } from '../bars';
 import { edgesOf } from '../bin-edges';
+import { carriedIndex, carriedPlace } from '../carried';
 import { crosshairReadings, type CrosshairPlace } from '../crosshair';
 import { ChartDefinition } from '../definition';
 import { resolveMetrics, type Box, type ChartMetrics, type ChartView } from '../metrics';
@@ -24,7 +25,7 @@ import { defined, elementAt } from '../must';
 import { roundHalfToEven, roundToDigits } from '../numbers';
 import { chartCsvWide, chartTable, type ChartTable } from '../csv';
 import { eventMarkAt, type EventStrip } from '../event-marks';
-import { linesAt, linesTaken, readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfMark, readingOfSlice, type ChartReading } from '../reading';
+import { join, linesAt, linesTaken, readingAt, readingOfCell, readingOfEdge, readingOfEvents, readingOfMark, readingOfSlice, type ChartReading } from '../reading';
 import { cellAt, type PlacedHeatMap } from '../heat-map';
 import { extentOf, isBeforePeriod, isPeriod, periodsAreWritten, periodStart, readPeriod } from '../periods';
 import { firstPlace, heightAt, namePlace, placeAt, placeNamed, placesBeside, readingText, stepFrom, stripPanel, type NamedPlace, type ReadPlace, type ReadStep } from '../places';
@@ -37,8 +38,9 @@ import { buildScene, isInArea, legendKeyOf, legendMembers, positionAt, standingI
 import { seriesUnder } from '../series-under';
 import { chartSummary } from '../summary';
 import type { AxisStyle } from '../ticks';
-import { labelName } from '../values';
-import { zoomAxesOf, rangeIn, runOf, sharesAt, windowIn, type Stretch, type ZoomAxes, type ZoomShares, type ZoomWindow } from '../zoom';
+import { labelName, writeValue } from '../values';
+import { noneUpdated, updatedPoints, type UpdatedPoints } from '../updates';
+import { zoomAxesOf, rangeIn, runOf, sharesAt, windowIn, windowOn, type Stretch, type ZoomAxes, type ZoomShares, type ZoomWindow } from '../zoom';
 import { ChartSlot, checkedChartChrome, type ChartChrome, type ChartCommand, type ChartFiltersSlotContext, type ChartMenuSlotContext, type ChartToolbarSlotContext } from './chart-chrome';
 import { bandMarkup, boxRefusalMarkup, cellGuideMarkup, crosshairMarkup, drawingParts, guideMarkup, sliceGuideMarkup, tooltipMarkup, type DrawingPart, type GuideDot, type TooltipPlace } from './chart-drawing';
 import { fileName, mediaType, paintPng, save, screenTheme, svgFile, type ChartFileFormat } from './chart-files';
@@ -53,6 +55,7 @@ import { pixelOn, placeLayer, svgNodes, svgNs } from './layers';
 import { readEnd, writeEnd } from './range-text';
 import { stylesheetName, stylesheetStamp } from './shipped-stylesheet';
 import { selectionMarkup } from './selection-drawing';
+import { updateMarkup } from './update-drawing';
 import { n } from './svg-markup';
 import { drawTable, setText, tableBlock, type TableContent } from './table-block';
 
@@ -165,6 +168,11 @@ export interface ChartOptions {
     readonly followedSeries?: string | null;
     /** Hears which series the user follows, by the key of its legend entry as `onSeriesVisibilityChanged` says it, and `null` when it is let go (ADR-0931). */
     readonly onFollowedSeriesChanged?: (series: string | null) => void;
+    /**
+     * Whether a chart handed a definition its last one was `updated` to marks what came with it (ADR-0938): so unless `false`. The mark stands until the
+     * definition changes again, and the tooltip says what a changed value was.
+     */
+    readonly marksUpdates?: boolean;
     /** The name a saved file takes, without its extension; the title's when absent, else `chart` (ADR-0282). */
     readonly fileName?: string;
     /** Whether a saved CSV puts a single quote before a field a spreadsheet would read as a formula, as
@@ -192,6 +200,15 @@ const trailBetween = ' › ';
 // The lattice, in CSS pixels, a drag across a scatter is followed on (ADR-0290).
 const dragCell = 4;
 
+// The value of a series' point as it is written, or `null` for a gap.
+const writtenAt = (s: ChartSeries, i: number): string | null => {
+    const { y } = elementAt(s.points, i);
+    return y === null ? null : writeValue(s, y);
+};
+
+// Whether a pointer has gone no further than a slip of the hand; one that went nowhere has not.
+const isNear = (from: Pixel, to: Pixel | null): boolean => to === null || (Math.abs(to.x - from.x) <= dragCell && Math.abs(to.y - from.y) <= dragCell);
+
 // Where each key takes the reading (ADR-0930).
 const readerSteps: ReadonlyMap<string, ReadStep> = new Map([
     ['ArrowLeft', 'left'], ['ArrowRight', 'right'], ['ArrowUp', 'up'], ['ArrowDown', 'down'],
@@ -215,14 +232,19 @@ interface Taken {
     readonly scale: AxisScale | undefined;
 }
 
+// A press held: the drawing it was made against, what it was on there, and where the pointer was put down.
 interface Press {
     readonly version: number;
     readonly index: number;
+    readonly down: Pointer;
+    /**
+     * Once an update has drawn the chart anew under it (ADR-0938): whether it was then a click yet, the pointer standing where it was put down, and the series
+     * that click was on. Absent on the drawing it was made against.
+     */
+    readonly carried?: { readonly isStill: boolean; readonly click: string | undefined };
 }
 
-interface ScatterPress {
-    readonly version: number;
-    readonly index: number;
+interface ScatterPress extends Press {
     readonly x: number;
     readonly y: number;
     readonly panel: number;
@@ -385,6 +407,10 @@ export class ChartElement {
     #press: Press | null = null;
     #pressAt: ScatterPress | null = null;
     #dragAt: { readonly x: number; readonly y: number } | null = null;
+    // Where the pointer that holds the press was last, and what the last update brought or changed (ADR-0938), with what is drawn of it.
+    #pressedTo: Pointer | null = null;
+    #updated: UpdatedPoints = noneUpdated;
+    #updatedDrawn: { readonly built: Built; readonly points: UpdatedPoints; readonly parts: ReadonlyMap<string, DrawingPart> } | null = null;
     #lastCell = '';
     // The selection's gestures (ADR-0935): the box being drawn, whether the press adds to what is chosen, and whether Select points is on.
     #box: BoxPress | null = null;
@@ -582,14 +608,20 @@ export class ChartElement {
     update(options: ChartOptions): void {
         this.#alive();
         const { definition, opened: left = [] } = this.#options;
-        this.#options = ChartElement.#checked(options);
+        const next = ChartElement.#checked(options);
+        const updates = next.definition === definition ? undefined : next.definition.updatesSince(definition);
+        const press = updates === undefined ? null : this.#gripped();
+        if (next.definition !== definition) {
+            this.#updated = updates === undefined ? noneUpdated : updatedPoints(definition.series, next.definition.series, updates);
+        }
+        this.#options = next;
         const handed = this.#take(this.#options);
         this.#standAfter(left);
         // Names move as their values do, and a selection goes with its names (ADR-0935); one handed with the definition is in its terms already.
         const carried = handed ? this.#selected : carriedPoints(definition.axis, this.#options.definition.axis, this.#selected);
         const moved = carried !== this.#selected;
         this.#selected = carried;
-        this.#rebuild();
+        this.#rebuild(press);
         this.#takeSync();
         this.#paint();
         // The strip went from under the pointer that held it: what it came to is told.
@@ -692,11 +724,12 @@ export class ChartElement {
     static #checked(options: ChartOptions): ChartOptions {
         // An untyped caller's options are checked here, at the boundary (CONVENTIONS.md).
         const { definition, width, height, onSeriesVisibilityChanged, onRangeChanged, onScaleChanged, onPointClick, onSelectionChanged, onOpenedChanged, selected, opened, label, chrome, sync, zoom, range,
-            followsSeries, followedSeries, onFollowedSeriesChanged }: {
+            followsSeries, followedSeries, onFollowedSeriesChanged, marksUpdates }: {
             readonly definition?: unknown; readonly width?: unknown; readonly height?: unknown; readonly onSeriesVisibilityChanged?: unknown;
             readonly onRangeChanged?: unknown; readonly onScaleChanged?: unknown; readonly onPointClick?: unknown; readonly onSelectionChanged?: unknown;
             readonly onOpenedChanged?: unknown; readonly selected?: unknown; readonly opened?: unknown; readonly label?: unknown; readonly chrome?: unknown; readonly sync?: unknown;
             readonly zoom?: unknown; readonly range?: unknown; readonly followsSeries?: unknown; readonly followedSeries?: unknown; readonly onFollowedSeriesChanged?: unknown;
+            readonly marksUpdates?: unknown;
         } = options;
         checkedChartChrome(chrome);
         if (!(definition instanceof ChartDefinition)) {
@@ -722,6 +755,9 @@ export class ChartElement {
         }
         if (followsSeries !== undefined && typeof followsSeries !== 'boolean') {
             throw new TypeError('An ExChart\'s followsSeries is true or false (ADR-0931).');
+        }
+        if (marksUpdates !== undefined && typeof marksUpdates !== 'boolean') {
+            throw new TypeError('An ExChart\'s marksUpdates is true or false (ADR-0938).');
         }
         if (followedSeries !== undefined && followedSeries !== null && typeof followedSeries !== 'string') {
             throw new TypeError('An ExChart\'s followedSeries is a series\' identity, or null for none (ADR-0931).');
@@ -843,7 +879,8 @@ export class ChartElement {
         return { rise: this.#word(chartWordIds.increase), fall: this.#word(chartWordIds.decrease), total: this.#word(chartWordIds.total) };
     }
 
-    #rebuild(): void {
+    // `press` puts the press an update carries on the new drawing (ADR-0938); without it, one held is of a drawing that is gone.
+    #rebuild(press: (() => void) | null = null): void {
         const builtFrom = this.#inputs();
         if (alikeIn(builtFrom, this.#builtFrom)) {
             return;
@@ -860,6 +897,7 @@ export class ChartElement {
             || !alike(previous.edgeMarks, scene.edgeMarks) || !alike(previous.circles, scene.circles) || !alike(previous.heatMap, scene.heatMap) || !alike(previous.eventStrip, scene.eventStrip) || !alike(previous.panels.map(p => p.plot), scene.panels.map(p => p.plot))) {
             this.#version += 1;
             this.#clearPointer();
+            press?.();
         }
         // What a key or a tap holds is found again in the data's terms: at its position, or at the nearest (ADR-0930, ADR-0272).
         const place = this.#held === null ? undefined : placeNamed(this.#options.definition, scene, this.#held.name);
@@ -876,6 +914,9 @@ export class ChartElement {
         this.#setHeldBy('pointer');
         if (this.#pointerIndex !== null) {
             this.#read(this.#pointerIndex, this.#pointerPanel, this.#readingY);
+        } else if (press !== null && this.#pressed && this.#pressedTo !== null) {
+            // The range or the box drawn so far reaches to where the pointer is.
+            this.#report(this.#pressedTo);
         } else if (this.#over !== null && !this.#pressed) {
             // A pointer at rest is read against the drawing now shown, as the Razor component's script re-reported it.
             this.#report(this.#over);
@@ -944,7 +985,7 @@ export class ChartElement {
         this.#pointerIndex = index;
         this.#pointerPanel = mark === null ? panel : mark.panel;
         this.#readingY = mark === null ? y : mark.y;
-        const reading = this.#readingOf(index, panel, y);
+        const reading = this.#withWas(this.#readingOf(index, panel, y), index, panel);
         this.#reading = reading;
         // A bar's end is on the bar, not on the guide through the middle of its group (ADR-0750).
         this.#dots = mark !== null ? reading.lines.map(l => ({ y: mark.y, look: l.look, id: l.id }))
@@ -968,6 +1009,83 @@ export class ChartElement {
             return index < scene.marks.length ? readingOfMark(definition, scene, index) : readingOfEdge(definition, scene, index - scene.marks.length);
         }
         return readingAt(definition, scene, this.#metrics, elementAt(scene.positions, index)[0], panel, y, this.#currentNow());
+    }
+
+    // ---- What the last update brought (ADR-0938) ----
+
+    // What is marked: nothing where the page wants none.
+    get #marked(): UpdatedPoints {
+        return this.#options.marksUpdates === false ? noneUpdated : this.#updated;
+    }
+
+    // A reading with what each value the last update changed was before it. A candle and an Observation's points say none: the one has four, and the others only came.
+    #withWas(reading: ChartReading, index: number, panel: number): ChartReading {
+        const { definition } = this.#options;
+        const marked = this.#marked;
+        const scene = this.#scene;
+        if (marked.size === 0 || panel === stripPanel || scene.scatter) {
+            return reading;
+        }
+        const position = namePlace(definition, scene, { panel, index, series: null }).x;
+        const lines = reading.lines.map(line => {
+            const s = definition.series.find(own => own.id === line.id);
+            const points = s === undefined || s.kind === 'priceRange' ? undefined : marked.get(s.id);
+            const at = s === undefined || points === undefined ? undefined : [...points.keys()].find(i => elementAt(s.points, i).x === position);
+            const was = at === undefined ? undefined : points?.get(at);
+            // Where many positions stand in one place, the value read may be of another of them.
+            const isRead = s !== undefined && at !== undefined && line.value !== null && line.value === writtenAt(s, at);
+            return s === undefined || was === undefined || !isRead ? line
+                : { ...line, note: join(line.note, was === null ? this.#word(chartWordIds.wasMissing) : this.#word(chartWordIds.was, writeValue(s, was))) };
+        });
+        return { ...reading, lines };
+    }
+
+    // The marks over each panel's own, by the panel's name.
+    #updatedParts(): ReadonlyMap<string, DrawingPart> {
+        const points = this.#marked;
+        const kept = this.#updatedDrawn;
+        if (kept !== null && kept.built === this.#built && kept.points === points) {
+            return kept.parts;
+        }
+        const { devicePixelRatio } = resolveMetrics(this.#metrics);
+        const parts = new Map(points.size === 0 ? [] : this.#scene.panels.map((p, i) => [p.name, {
+            key: `updated:${p.name}`, markup: updateMarkup(this.#options.definition, this.#scene, i, points, this.#lineHeight, devicePixelRatio),
+        }] as const));
+        this.#updatedDrawn = { built: this.#built, points, parts };
+        return parts;
+    }
+
+    // What the press held is on, before an update draws the chart anew: called once it has, it puts the press on the new drawing, or lets go of one whose
+    // place is gone. `null` where nothing is pressed, or was against a drawing gone already.
+    #gripped(): (() => void) | null {
+        const [press, pressAt, box, to] = [this.#press, this.#pressAt, this.#box, this.#pressedTo];
+        const held = box ?? pressAt ?? press;
+        if (held === null || held.version !== this.#version || to === null) {
+            return null;
+        }
+        const from = { definition: this.#options.definition, scene: this.#scene };
+        const isStill = held.carried !== undefined ? this.#isStill(held, to) : box !== null ? box.at === null : pressAt !== null ? isNear(pressAt, this.#dragAt)
+            : this.#pointerIndex === null || this.#pointerIndex === held.index;
+        const { scene } = from;
+        const position = isStill && press !== null && scene.round === null && scene.heatMap === null ? scene.positions[press.index]?.[0] : undefined;
+        const click = held.carried !== undefined ? held.carried.click
+            : position === undefined || this.#reading === null || this.#pointerIndex !== held.index ? undefined : this.#clicked(this.#reading, position, this.#laid(to));
+        return () => {
+            const now = { definition: this.#options.definition, scene: this.#scene };
+            const isHere = now.scene.scatter === scene.scatter && held.down.panel < now.scene.panels.length;
+            const index = isHere ? carriedIndex(from, now, held.down, held.index) : null;
+            const next = index === null ? null : { version: this.#version, index, down: held.down, carried: { isStill, click } };
+            const [atPress, atBox] = [pressAt, box].map(p => (p === null || next === null ? null : carriedPlace(from, now, { x: p.x, y: p.y, panel: p.panel }, dragCell)));
+            this.#press = press === null ? null : next;
+            this.#pressAt = next === null || atPress === null || atPress === undefined ? null : { ...next, ...atPress };
+            this.#box = box === null || next === null || atBox === null || atBox === undefined ? null : { ...next, ...atBox, at: box.at };
+            this.#dragAt = this.#pressAt === null ? null : this.#dragAt;
+        };
+    }
+
+    // Whether a press an update carried is a click yet: the data moved, and the pointer did not.
+    #isStill(press: Press, point: Pointer): boolean {
+        return press.carried !== undefined && press.carried.isStill && isNear({ x: press.down.x, y: press.down.y }, point);
     }
 
     // Whether a press is held that has not been let go.
@@ -1730,10 +1848,13 @@ export class ChartElement {
     // A move onto another position or mark reads it; a move within one reads nothing again, unless there are more series there than the tooltip lists: the
     // pointer's height says which it does (ADR-0270).
     #report(point: Pointer): void {
+        if (this.#pressed) {
+            this.#pressedTo = point;
+        }
         const box = this.#box;
         if (box !== null) {
             const [x, y] = [this.#snap(point.x), this.#snap(point.y)];
-            if (box.at !== null || Math.abs(x - box.x) > dragCell || Math.abs(y - box.y) > dragCell) {
+            if (box.at !== null || (box.carried === undefined ? Math.abs(x - box.x) > dragCell || Math.abs(y - box.y) > dragCell : !this.#isStill(box, point))) {
                 this.#box = { ...box, at: { x, y } };
                 this.#clearPointer();
             }
@@ -1834,6 +1955,7 @@ export class ChartElement {
             event.target.setPointerCapture(event.pointerId);
         }
         this.#lastCell = `${String(Math.floor(at.x / dragCell))},${String(Math.floor(at.y / dragCell))}`;
+        this.#pressedTo = at;
         const index = this.#indexAt(at);
         const scene = this.#scene;
         this.#adds = this.#selecting || event.ctrlKey || event.metaKey;
@@ -1841,21 +1963,21 @@ export class ChartElement {
         this.#onlyReads = read !== undefined && (read === null || read !== this.#openingAt(at.panel, index));
         // With Shift held, or while Select points is on, a drag draws a box and narrows nothing (ADR-0935). There is none over circles.
         if (this.#selectable && scene.round === null && (this.#selecting || event.shiftKey) && at.panel >= 0 && at.panel < scene.panels.length) {
-            this.#box = { version: this.#version, index, x: this.#snap(at.x), y: this.#snap(at.y), panel: at.panel, at: null };
+            this.#box = { version: this.#version, index, down: at, x: this.#snap(at.x), y: this.#snap(at.y), panel: at.panel, at: null };
             return;
         }
         if (scene.scatter) {
             if (at.panel < 0 || at.panel >= scene.panels.length) {
                 return;
             }
-            this.#pressAt = { version: this.#version, index, x: this.#snap(at.x), y: this.#snap(at.y), panel: at.panel };
+            this.#pressAt = { version: this.#version, index, down: at, x: this.#snap(at.x), y: this.#snap(at.y), panel: at.panel };
             this.#dragAt = null;
             return;
         }
         if (index < 0 || (scene.round === null && scene.heatMap === null && index >= scene.positions.length)) {
             return;
         }
-        this.#press = { version: this.#version, index };
+        this.#press = { version: this.#version, index, down: at };
     }
 
     // The later clicks of a double click whose first went in are taken against bars nobody has seen, or against those gone from: they do nothing (ADR-0937).
@@ -1892,7 +2014,9 @@ export class ChartElement {
             // No box was drawn, so it is the click it would have been, where it was pressed.
             [this.#press, this.#pressAt] = this.#scene.scatter ? [null, box] : [box, null];
         }
-        const index = box !== null ? box.index : point === null ? -1 : this.#indexAt(point);
+        // What a press still a click was on may have gone from under it as the chart was updated (ADR-0938): the click is on that, wherever it is now.
+        const held = this.#pressAt ?? this.#press;
+        const index = box !== null ? box.index : point === null ? -1 : held !== null && this.#isStill(held, point) ? held.index : this.#indexAt(point);
         if (lifted && point !== null && this.#isTap(point, index)) {
             const { x, y, panel } = point;
             this.#hold(placeAt(this.#options.definition, this.#scene, panel, index, this.#laid({ x, y, panel }).y), 'tap');
@@ -1912,7 +2036,7 @@ export class ChartElement {
         if (this.#scene.scatter || this.#pressAt !== null) {
             // A line chart's press that a scatter replaced while it was held ends here too.
             this.#press = null;
-            this.#releaseScatter(index, point === null ? -1 : this.#snap(point.x), point === null ? -1 : this.#snap(point.y));
+            this.#releaseScatter(index, point);
         } else {
             this.#pressAt = null;
             this.#release(index, point === null ? null : this.#laid(point));
@@ -1923,8 +2047,13 @@ export class ChartElement {
     #isTap(point: Pointer, index: number): boolean {
         const [press, pressAt] = [this.#press, this.#pressAt];
         return index >= 0 && (pressAt !== null
-            ? pressAt.version === this.#version && Math.abs(this.#snap(point.x) - pressAt.x) <= dragCell && Math.abs(this.#snap(point.y) - pressAt.y) <= dragCell
+            ? pressAt.version === this.#version && this.#isClickAt(pressAt, { x: this.#snap(point.x), y: this.#snap(point.y) }, point)
             : press === null ? point.panel === stripPanel : press.version === this.#version && press.index === index);
+    }
+
+    // Within one cell of the lattice it was pressed on, a press on a scatter is a click; a slip of a pixel across a cell's edge still is.
+    #isClickAt(press: ScatterPress, snapped: Pixel, point: Pointer | null): boolean {
+        return press.carried === undefined ? isNear(press, snapped) : point !== null && this.#isStill(press, point);
     }
 
     // The browser took the gesture (a system gesture, a scroll): the press is dropped, never released, so
@@ -1974,7 +2103,8 @@ export class ChartElement {
             // none, names no point, and nothing is raised (spine rule 6).
             const reading = this.#pointerIndex === index ? this.#reading : null;
             const position = elementAt(scene.positions, index)[0];
-            const line = reading === null || point === null ? undefined : this.#clicked(reading, position, point);
+            const line = press.carried !== undefined ? (press.carried.isStill ? press.carried.click : undefined)
+                : reading === null || point === null ? undefined : this.#clicked(reading, position, point);
             if (line !== undefined) {
                 this.#clickSeries(line, position, this.#pointerPanel);
             } else if (!this.#into(position)) {
@@ -2086,7 +2216,8 @@ export class ChartElement {
 
     // A scatter's release (ADR-0290): on the mark it was pressed on, a click on that point; elsewhere, the
     // rectangle from the press narrows both axes. Against another drawing, nothing (spine rule 6).
-    #releaseScatter(index: number, x: number, y: number): void {
+    #releaseScatter(index: number, point: Pointer | null): void {
+        const [x, y] = point === null ? [-1, -1] : [this.#snap(point.x), this.#snap(point.y)];
         const press = this.#pressAt;
         this.#pressAt = null;
         this.#dragAt = null;
@@ -2098,11 +2229,11 @@ export class ChartElement {
             this.#paintPointer();
             return;
         }
-        // Within one cell of the lattice it was pressed on, a click; a slip of a pixel across a cell's edge is
-        // still a click.
-        if (Math.abs(x - press.x) <= dragCell && Math.abs(y - press.y) <= dragCell) {
+        const isClick = this.#isClickAt(press, { x, y }, point);
+        // What was pressed may have come to where the pointer went, as the chart was updated: there is nothing between the two.
+        if (isClick || isNear(press, { x, y })) {
             this.#paintPointer();
-            if (index === press.index) {
+            if (isClick && index === press.index) {
                 this.#clickMark(index);
             }
             return;
@@ -2342,7 +2473,7 @@ export class ChartElement {
     // The window shown, which a gesture goes on from: how far the last one came, where its range is still the one shown.
     #windowNow(axes: ZoomAxes): ZoomWindow {
         const kept = this.#zoomed;
-        return kept !== null && sameRange(kept.range, this.#range) && goesOn(kept.axes, axes) ? kept.window : windowIn(axes, this.#range, this.#scene);
+        return kept !== null && sameRange(kept.range, this.#range) && goesOn(kept.axes, axes) ? windowOn(axes, kept, this.#range) : windowIn(axes, this.#range, this.#scene);
     }
 
     // Shows `window`, here and on the others, and tells nobody's page yet. False where the range is the one shown already.
@@ -3359,16 +3490,17 @@ export class ChartElement {
         this.#current = this.#currentNow();
         // Over each panel's marks and under what is written on them, its chosen points (ADR-0935). The others are paler while any is chosen.
         const chosen = new Map(this.#chosenParts());
+        const updated = new Map(this.#updatedParts());
         svg.classList.toggle('ex-chart-has-selection', this.#chosen.size > 0);
         const over = drawn.parts.flatMap(part => {
             const [kind = '', ...names] = part.key.split(':');
             const name = names.join(':');
-            const own = aboveMarks.has(kind) ? chosen.get(name) : undefined;
-            if (own === undefined) {
-                return [part];
+            const own = aboveMarks.has(kind) ? [chosen.get(name), updated.get(name)].filter(p => p !== undefined) : [];
+            if (own.length > 0) {
+                chosen.delete(name);
+                updated.delete(name);
             }
-            chosen.delete(name);
-            return [own, part];
+            return [...own, part];
         });
         const parts = [...over, this.#bandPart(), this.#guidePart()].map(part => {
             const old = kept.get(part.key);
@@ -3647,7 +3779,7 @@ export class ChartElement {
             return { key: 'band', markup: bandMarkup(span, top, bottom, false) };
         }
         const p = this.#press;
-        const i = this.#pointerIndex;
+        const i = p !== null && this.#pressedTo !== null && this.#isStill(p, this.#pressedTo) ? p.index : this.#pointerIndex;
         const { heatMap } = scene;
         if (heatMap !== null) {
             const { columns } = heatMap;

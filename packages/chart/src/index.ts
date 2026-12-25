@@ -15,7 +15,7 @@
  */
 export type {
     AppearanceKeys, AxisClock, AxisScale, AxisSide, AxisValues, CandlePeriod, ChartAxis, ChartAxisOptions, ChartEdge, ChartPeriod, ChartPeriodChoice, ChartPeriodUnit, ChartPoint, ChartSeries,
-    ChartSeriesOptions, ChartSpan, ChartValue, Distribution, DistributionBox, EventMark, ForecastPart, HeatMap, IntervalBound, IntervalStyle, LabelAt, LabelText, MarkerShape, NamedPosition, PixelSummary,
+    ChartSeriesOptions, ChartSpan, ChartUpdate, ChartValue, Distribution, DistributionBox, EventMark, ForecastPart, HeatMap, IntervalBound, IntervalStyle, LabelAt, LabelText, MarkerShape, NamedPosition, PixelSummary,
     PointColour, PointDetail, PointLabels, PointSize, PriceBar, ReferenceAxis, ReferenceLine, ReferenceTone, RoundShape, Segment, SeriesInterval, SeriesKind, SeriesLook, SeriesSampler, SeriesTarget, SpanEnds, StepSide, TargetValue, WalkPart,
 } from './model';
 export type { BarRole } from './bars';

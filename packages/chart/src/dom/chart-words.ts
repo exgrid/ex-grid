@@ -77,6 +77,10 @@ export const chartWordIds = Object.freeze({
     clearSelection: 'exchart.clear-selection',
     /** Said after the value of a point that is chosen: `selected`. */
     selected: 'exchart.selected',
+    /** Read after the value of a point an update changed (ADR-0938), `{0}` what stood there: `was 12.3`. */
+    was: 'exchart.updated.was',
+    /** The same where there was a gap: `was missing`. */
+    wasMissing: 'exchart.updated.was-missing',
     /** Why a box chooses nothing where the Chart Source sent some of the points alone (ADR-0344). */
     boxThinned: 'exchart.select.thinned',
     /** The name of the tab stop the arrow keys read the chart from (ADR-0930), `{0}` the chart's: `{0}: values, read with the arrow keys`. */
@@ -195,6 +199,8 @@ const english: Readonly<Record<string, string>> = {
     'exchart.select': 'Select points',
     'exchart.select.stop': 'Stop selecting points',
     'exchart.clear-selection': 'Clear selection',
+    'exchart.updated.was': 'was {0}',
+    'exchart.updated.was-missing': 'was missing',
     'exchart.selected': 'selected',
     'exchart.select.thinned': 'Only some of the points in this range were sent, so a box would miss the others. Narrow the range first, or click a point.',
     'exchart.read': '{0}: values, read with the arrow keys',
@@ -275,6 +281,8 @@ const japanese: Readonly<Record<string, string>> = {
     'exchart.select': '点を選ぶ',
     'exchart.select.stop': '点を選ぶのをやめる',
     'exchart.clear-selection': '選択を解除',
+    'exchart.updated.was': '前は {0}',
+    'exchart.updated.was-missing': '前は値なし',
     'exchart.selected': '選択中',
     'exchart.select.thinned': 'この範囲の点は一部だけが送られているため、囲むと残りが漏れます。先に範囲を狭めるか、点をクリックしてください。',
     'exchart.read': '{0}: 矢印キーで値を読む',

@@ -514,6 +514,15 @@ export function positionAt(scene: ChartScene, x: number): number {
     return scene.logarithmicX ? scene.xFrom * (scene.xTo / scene.xFrom) ** share : scene.xFrom + share * (scene.xTo - scene.xFrom);
 }
 
+/** Where `position` stands, in pixels, along the axis {@link positionAt} reads. */
+export function pixelAt(scene: ChartScene, position: number): number {
+    const { plot } = elementAt(scene.panels, 0);
+    const [start, length] = scene.down ? [plot.y, plot.height] : [plot.x, plot.width];
+    const { xFrom, xTo } = scene;
+    const share = xTo === xFrom ? 0.5 : scene.logarithmicX ? Math.log(position / xFrom) / Math.log(xTo / xFrom) : (position - xFrom) / (xTo - xFrom);
+    return start + scene.xInset + (scene.rises ? 1 - share : share) * (length - 2 * scene.xInset);
+}
+
 // A volume panel's height against a price panel's.
 const volumeShare = 0.35;
 
@@ -2051,8 +2060,8 @@ const clearOfFrame = 4;
 const labelReach = (s: ChartSeries, lineHeight: number): number =>
     (s.sizeBy !== undefined ? maxRadius(lineHeight) : s.kind === 'priceRange' ? 0 : lineHeight / 5);
 
-// Whether the axis shows a height; one narrowed by a rectangle does not show every one (ADR-0290).
-function onAxis(axis: VerticalAxis, height: number): boolean {
+/** Whether the axis shows a height; one narrowed by a rectangle does not show every one (ADR-0290). */
+export function onAxis(axis: VerticalAxis, height: number): boolean {
     const reach = Math.abs(axis.max - axis.min) * 1e-9;
     return height >= axis.min - reach && height <= axis.max + reach;
 }

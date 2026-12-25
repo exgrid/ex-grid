@@ -159,7 +159,8 @@ function vertical(axis: VerticalAxis, x: number, anchor: string, p: Box, lineHei
 
 const path = (cls: string, d: string): string => (d === '' ? '' : element('path', [['class', cls], ['d', d]]));
 
-const rect = (x0: number, y0: number, x1: number, y1: number): string =>
+/** A rectangle's outline between two corners. */
+export const rect = (x0: number, y0: number, x1: number, y1: number): string =>
     `M${n(x0)},${n(Math.min(y0, y1))}H${n(x1)}V${n(Math.max(y0, y1))}H${n(x0)}Z`;
 
 const vLine = (x: number, y0: number, y1: number): string => `M${n(x)},${n(y0)}V${n(y1)}`;
@@ -691,8 +692,8 @@ export function sizeKeyMarkup(key: SizeKey, lineHeight: number): string {
     return element('g', [['class', 'ex-chart-key ex-chart-size-key'], ['data-series', key.seriesId]], out);
 }
 
-// A slice's outline, clockwise from its start: around the hole of a donut, or from the centre; a whole circle is two halves, an arc's ends being apart.
-function sliceOutline(circle: PlacedCircle, { from, to }: Pick<PlacedSlice, 'from' | 'to'>): string {
+/** A slice's outline, clockwise from its start: around the hole of a donut, or from the centre; a whole circle is two halves, an arc's ends being apart. */
+export function sliceOutline(circle: PlacedCircle, { from, to }: Pick<PlacedSlice, 'from' | 'to'>): string {
     const { x, y, radius, hole } = circle;
     const at = (r: number, turn: number): string => onCircle({ x, y }, r, turn).map(n).join(',');
     const arc = (r: number, start: number, end: number): string => {

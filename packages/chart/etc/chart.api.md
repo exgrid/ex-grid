@@ -194,6 +194,9 @@ export class ChartDefinition {
     get round(): RoundShape | undefined;
     get series(): readonly ChartSeries[];
     get stackLabels(): Required<PointLabels> | undefined;
+    updated(update: ChartUpdate): ChartDefinition;
+    // @internal
+    updatesSince(before: ChartDefinition): readonly ChartUpdate[] | undefined;
     get whole(): ChartDefinition | undefined;
     // @internal
     withFirstKeys(firstKeys: readonly AppearanceKeys[]): ChartDefinition;
@@ -304,6 +307,7 @@ export interface ChartOptions {
     readonly independentScales?: ReadonlySet<string> | readonly string[];
     readonly label?: ChartLabel;
     readonly legend?: LegendPlacement;
+    readonly marksUpdates?: boolean;
     readonly onFollowedSeriesChanged?: (series: string | null) => void;
     readonly onOpenedChanged?: (opened: readonly string[]) => void;
     readonly onPointClick?: (click: ChartPointClick) => void;
@@ -603,6 +607,16 @@ export interface ChartToolbarSlotContext {
 }
 
 // @public
+export interface ChartUpdate {
+    readonly bars?: Readonly<Record<string, readonly PriceBar[]>>;
+    readonly eventMarks?: readonly EventMark[];
+    readonly from?: number;
+    readonly notes?: readonly string[];
+    readonly points?: Readonly<Record<string, readonly ChartPoint[]>>;
+    readonly referenceLines?: readonly ReferenceLine[];
+}
+
+// @public
 export type ChartValue = number | bigint;
 
 // @public
@@ -655,6 +669,8 @@ export const chartWordIds: Readonly<{
     stopSelecting: "exchart.select.stop";
     clearSelection: "exchart.clear-selection";
     selected: "exchart.selected";
+    was: "exchart.updated.was";
+    wasMissing: "exchart.updated.was-missing";
     boxThinned: "exchart.select.thinned";
     read: "exchart.read";
     nothingToRead: "exchart.read.nothing";

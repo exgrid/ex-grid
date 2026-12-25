@@ -27,7 +27,7 @@ internal static class ChartWire
 {
     // Why the chart in the browser cannot be handed the definition's Formats, or null when it can: a Format the chart
     // would ask of a value the definition does not hold, which a .NET function cannot answer there (ADR-0420).
-    private static string? Refusal(ChartDefinition definition)
+    internal static string? Refusal(ChartDefinition definition)
     {
         if (definition.Axis.Format is not null)
         {
@@ -66,18 +66,92 @@ internal static class ChartWire
     {
         if (Refusal(definition) is { } refused)
             throw new NotSupportedException(refused);
-        var rows = new RowKeys();
-        var json = Json(w => WriteDefinition(w, definition, rows));
-        return (json, rows);
+        var held = ChartHeld.Of(definition);
+        return (Definition(definition, held), held.Rows);
     }
 
-    private static void WriteDefinition(Utf8JsonWriter w, ChartDefinition definition, RowKeys rows)
+    /// <summary>The definition as JSON, its values written by the texts <paramref name="held"/> found of them.</summary>
+    internal static string Definition(ChartDefinition definition, ChartHeld held) => Json(w => WriteDefinition(w, definition, held));
+
+    /// <summary>
+    /// What came for a chart since the browser had it (ADR-0938), as JSON: each update in turn, with the texts of the values it brought to the series
+    /// of <paramref name="written"/>, whose values the browser writes by them, and, with <paramref name="kept"/>, the texts of what is still held in place of
+    /// all it was sent.
+    /// </summary>
+    internal static string Updates(ChartDefinition definition, IReadOnlyList<ChartUpdate> updates, IReadOnlySet<string> written, ChartHeld? kept) => Json(w =>
+    {
+        var series = definition.Series.ToDictionary(s => s.Id, StringComparer.Ordinal);
+        w.WriteStartObject();
+        w.WriteStartArray("each");
+        foreach (var update in updates)
+        {
+            w.WriteStartObject();
+            w.WriteStartArray("points");
+            foreach (var (id, points) in update.Points)
+            {
+                w.WriteStartObject();
+                w.WriteString("id", id);
+                WritePoints(w, points);
+                WriteTexts(w, "texts", !written.Contains(id) ? null
+                    : Held(series[id], points).Select(v => (v.ToDouble(), series[id].Write(v))).Distinct().ToList());
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            w.WriteStartArray("bars");
+            foreach (var (id, bars) in update.Bars)
+            {
+                w.WriteStartObject();
+                w.WriteString("id", id);
+                WriteBars(w, bars);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            w.WritePropertyName("from");
+            if (update.From is { } from)
+                WriteNumber(w, from);
+            else
+                w.WriteNullValue();
+            if (update.ReferenceLines is { } lines)
+                WriteReferenceLines(w, lines);
+            else
+                w.WriteNull("referenceLines");
+            if (update.EventMarks is { } marks)
+                WriteEventMarks(w, marks);
+            else
+                w.WriteNull("eventMarks");
+            if (update.Notes is { } notes)
+                WriteStrings(w, "notes", notes);
+            else
+                w.WriteNull("notes");
+            w.WriteEndObject();
+        }
+        w.WriteEndArray();
+        if (kept is null)
+        {
+            w.WriteNull("texts");
+        }
+        else
+        {
+            w.WriteStartArray("texts");
+            foreach (var id in written)
+            {
+                w.WriteStartObject();
+                w.WriteString("id", id);
+                WriteTexts(w, "texts", kept.TextsOf(id));
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+        }
+        w.WriteEndObject();
+    });
+
+    private static void WriteDefinition(Utf8JsonWriter w, ChartDefinition definition, ChartHeld held)
     {
         w.WriteStartObject();
         WriteAxis(w, definition.Axis);
         w.WriteStartArray("series");
         foreach (var s in definition.Series)
-            WriteSeries(w, s, rows);
+            WriteSeries(w, s, held);
         w.WriteEndArray();
         WriteReferenceLines(w, definition.ReferenceLines);
         WriteEventMarks(w, definition.EventMarks);
@@ -96,7 +170,7 @@ internal static class ChartWire
         if (definition.Whole is { } whole)
         {
             w.WritePropertyName("whole");
-            WriteDefinition(w, whole, rows);
+            WriteDefinition(w, whole, held.Whole ?? throw new InvalidOperationException("Internal: what the whole of a chart holds was not read."));
         }
         else
             w.WriteNull("whole");
@@ -197,7 +271,7 @@ internal static class ChartWire
             }
             // A code is written by the Script Core's own reader, so it needs no texts (ADR-0420).
             var zTexts = definition.ZFormatCode is not null || definition.ZFormatScript is not null ? null
-                : Texts(HeldZ(definition), definition.WriteZ, () => $"the surface's values ({Name(definition.ZTitle, "z")})");
+                : DifferingTexts(HeldZ(definition), definition.WriteZ, () => $"the surface's values ({Name(definition.ZTitle, "z")})");
             WriteTexts(w, "zTexts", zTexts);
             WriteOptional(w, "zFormatCode", definition.ZFormatCode);
             WriteScript(w, "zFormatScript", definition.ZFormatScript);
@@ -345,7 +419,7 @@ internal static class ChartWire
         w.WriteEndArray();
     }
 
-    private static void WriteSeries(Utf8JsonWriter w, ChartSeries s, RowKeys rows)
+    private static void WriteSeries(Utf8JsonWriter w, ChartSeries s, ChartHeld held)
     {
         w.WriteStartObject();
         w.WriteString("id", s.Id);
@@ -400,54 +474,7 @@ internal static class ChartWire
         // Spans, as C# does.
         var bars = s.Kind == SeriesKind.PriceRange;
         var made = bars || s.Distribution is not null || s.Spans is not null;
-        w.WriteStartArray("x");
-        if (!made)
-            foreach (var p in s.Points)
-                WriteNumber(w, p.X);
-        w.WriteEndArray();
-        w.WriteStartArray("y");
-        if (!made)
-            foreach (var p in s.Points)
-                WriteValue(w, p.Y);
-        w.WriteEndArray();
-        if (!made && s.Points.Any(p => p.Name is not null))
-        {
-            w.WriteStartArray("names");
-            foreach (var p in s.Points)
-                WriteOptionalValue(w, p.Name);
-            w.WriteEndArray();
-        }
-        else
-        {
-            w.WriteNull("names");
-        }
-        if (!made && s.Points.Any(p => p.Row is not null))
-        {
-            w.WriteStartArray("rows");
-            foreach (var p in s.Points)
-            {
-                if (p.Row is { } row)
-                    rows.Write(w, row, s.Name);
-                else
-                    w.WriteNullValue();
-            }
-            w.WriteEndArray();
-        }
-        else
-        {
-            w.WriteNull("rows");
-        }
-        if (s.Points.Any(p => p.Part != WalkPart.Change))
-        {
-            w.WriteStartArray("parts");
-            foreach (var p in s.Points)
-                w.WriteStringValue(Camel(p.Part));
-            w.WriteEndArray();
-        }
-        else
-        {
-            w.WriteNull("parts");
-        }
+        WritePoints(w, made ? [] : s.Points);
 
         if (s.ColourBy is { } colour)
         {
@@ -491,26 +518,14 @@ internal static class ChartWire
         foreach (var e in s.Edges)
         {
             w.WriteStartArray();
-            rows.Write(w, e.From, s.Name);
-            rows.Write(w, e.To, s.Name);
+            RowKeys.WriteWire(w, e.From);
+            RowKeys.WriteWire(w, e.To);
             w.WriteEndArray();
         }
         w.WriteEndArray();
         if (bars)
         {
-            w.WriteStartArray("bars");
-            foreach (var b in s.Bars)
-            {
-                w.WriteStartArray();
-                WriteNumber(w, b.X);
-                WriteValue(w, b.Open);
-                WriteValue(w, b.High);
-                WriteValue(w, b.Low);
-                WriteValue(w, b.Close);
-                WriteValue(w, b.Volume);
-                w.WriteEndArray();
-            }
-            w.WriteEndArray();
+            WriteBars(w, s.Bars);
         }
         else
         {
@@ -537,11 +552,76 @@ internal static class ChartWire
             w.WriteEndArray();
         }
         w.WriteEndArray();
-        // A Price Range's change and a merged candle's volume are values the chart computes, which a text of a held value
-        // equal to them would write: its values are written as the Script Core writes numbers, or by its code
-        // (ADR-0370 section 1). A code is written by the Script Core's own reader, so it needs no texts either (ADR-0420).
-        WriteTexts(w, "texts", bars || s.FormatCode is not null || s.FormatScript is not null ? null : Texts(Held(s), s.Write, () => $"'{s.Name}'"));
+        WriteTexts(w, "texts", held.TextsOf(s.Id));
         w.WriteEndObject();
+    }
+
+    // Points as columns: `x` and `y` one entry a point, and the others where any point has one.
+    private static void WritePoints(Utf8JsonWriter w, IReadOnlyList<ChartPoint> points)
+    {
+        w.WriteStartArray("x");
+        foreach (var p in points)
+            WriteNumber(w, p.X);
+        w.WriteEndArray();
+        w.WriteStartArray("y");
+        foreach (var p in points)
+            WriteValue(w, p.Y);
+        w.WriteEndArray();
+        if (points.Any(p => p.Name is not null))
+        {
+            w.WriteStartArray("names");
+            foreach (var p in points)
+                WriteOptionalValue(w, p.Name);
+            w.WriteEndArray();
+        }
+        else
+        {
+            w.WriteNull("names");
+        }
+        if (points.Any(p => p.Row is not null))
+        {
+            w.WriteStartArray("rows");
+            foreach (var p in points)
+            {
+                if (p.Row is { } row)
+                    RowKeys.WriteWire(w, row);
+                else
+                    w.WriteNullValue();
+            }
+            w.WriteEndArray();
+        }
+        else
+        {
+            w.WriteNull("rows");
+        }
+        if (points.Any(p => p.Part != WalkPart.Change))
+        {
+            w.WriteStartArray("parts");
+            foreach (var p in points)
+                w.WriteStringValue(Camel(p.Part));
+            w.WriteEndArray();
+        }
+        else
+        {
+            w.WriteNull("parts");
+        }
+    }
+
+    private static void WriteBars(Utf8JsonWriter w, IReadOnlyList<PriceBar> bars)
+    {
+        w.WriteStartArray("bars");
+        foreach (var b in bars)
+        {
+            w.WriteStartArray();
+            WriteNumber(w, b.X);
+            WriteValue(w, b.Open);
+            WriteValue(w, b.High);
+            WriteValue(w, b.Low);
+            WriteValue(w, b.Close);
+            WriteValue(w, b.Volume);
+            w.WriteEndArray();
+        }
+        w.WriteEndArray();
     }
 
     // A series sampled from one of the family's own curves crosses as what the curve was made from, and the Script Core
@@ -630,10 +710,10 @@ internal static class ChartWire
 
     // Every value a series other than a Price Range holds that the chart writes through the series: its points', its bounds',
     // its boxes', its Spans' with how far it is between them, and what it is read against with how far it is from it.
-    private static IEnumerable<ChartValue> Held(ChartSeries s)
+    internal static IEnumerable<ChartValue> Held(ChartSeries s)
     {
-        foreach (var p in s.Points)
-            if (p.Y is { } y) yield return y;
+        foreach (var v in Held(s, s.Points))
+            yield return v;
         if (s.Interval is { } interval)
             foreach (var b in interval.Bounds)
                 foreach (var v in new[] { b.Lower, b.Upper })
@@ -645,9 +725,16 @@ internal static class ChartWire
         foreach (var b in s.Spans ?? [])
             foreach (var v in new[] { b.From, b.To, b.Difference })
                 if (v is { } said) yield return said;
+    }
+
+    /// <summary>Those of <paramref name="points"/> of the series: their own values, and what they are read against with how far they are from it.</summary>
+    internal static IEnumerable<ChartValue> Held(ChartSeries s, IReadOnlyList<ChartPoint> points)
+    {
+        foreach (var p in points)
+            if (p.Y is { } y) yield return y;
         if (s.Target is not { } target) yield break;
         var against = target.Values.ToDictionary(t => t.X, t => t.Value);
-        foreach (var p in s.Points)
+        foreach (var p in points)
             foreach (var v in new[] { against.GetValueOrDefault(p.X), new ChartSpan(p.X, against.GetValueOrDefault(p.X), p.Y).Difference })
                 if (v is { } read) yield return read;
     }
@@ -764,32 +851,31 @@ internal static class ChartWire
     /// number, which is <c>R</c>'s; null where none differs. Two values that cross as one number but are written
     /// differently, a decimal 3.3 and 3.30, are refused: the browser could not tell which to write.
     /// </summary>
-    private static List<(double Value, string Text)>? Texts(IEnumerable<ChartValue> values, Func<ChartValue, string> write, Func<string> what)
+    private static List<(double Value, string Text)>? DifferingTexts(IEnumerable<ChartValue> values, Func<ChartValue, string> write, Func<string> what) =>
+        Texts(values, write, what).Where(t => !IsOwn(t)).Select(t => (t.Key, t.Value)).ToList() is { Count: > 0 } texts ? texts : null;
+
+    /// <summary>Whether the Script Core writes the value with this text itself.</summary>
+    internal static bool IsOwn(KeyValuePair<double, string> written) => written.Value == Own(written.Key);
+
+    /// <summary>The text each value is written with, by the number the browser holds it as.</summary>
+    /// <exception cref="NotSupportedException">One number would have two texts.</exception>
+    internal static Dictionary<double, string> Texts(IEnumerable<ChartValue> values, Func<ChartValue, string> write, Func<string> what)
     {
-        Dictionary<double, string>? texts = null;
-        var seen = new Dictionary<double, string>();
+        var texts = new Dictionary<double, string>();
         foreach (var value in values)
         {
-            var number = value.ToDouble();
-            var text = write(value);
-            if (seen.TryGetValue(number, out var before))
+            var (number, text) = (value.ToDouble(), write(value));
+            if (!texts.TryAdd(number, text) && texts[number] != text)
             {
-                if (before != text)
-                {
-                    throw new NotSupportedException(
-                        $"{what()} writes the value {Own(number)} both as \"{before}\" and as \"{text}\": the chart in the browser holds both as one number "
-                        + "and could not say which to write (ADR-0370 section 1).");
-                }
-                continue;
+                throw new NotSupportedException(
+                    $"{what()} writes the value {Own(number)} both as \"{texts[number]}\" and as \"{text}\": the chart in the browser holds both as one number "
+                    + "and could not say which to write (ADR-0370 section 1).");
             }
-            seen[number] = text;
-            if (text != Own(number))
-                (texts ??= [])[number] = text;
         }
-        return texts?.Select(t => (t.Key, t.Value)).ToList();
+        return texts;
     }
 
-    private static void WriteTexts(Utf8JsonWriter w, string name, List<(double Value, string Text)>? texts)
+    private static void WriteTexts(Utf8JsonWriter w, string name, IReadOnlyList<(double Value, string Text)>? texts)
     {
         if (texts is null)
         {
@@ -1025,7 +1111,11 @@ internal static class ChartWire
     }
 
     /// <summary>The points the browser raised as selected, their Row Keys the ones the definition's points were handed in with.</summary>
-    internal static IEnumerable<SelectedPoint> SelectedPoints(JsonElement json, RowKeys keys)
+    /// <param name="json">What the browser wrote.</param>
+    /// <param name="keys">The Row Keys of the definition it was drawn from.</param>
+    /// <param name="reaches">Where the chart was updated since, whether a series may still hold a point at a position: those let go of are left out (ADR-0938).
+    /// Null where it was drawn from the definition as it is.</param>
+    internal static IEnumerable<SelectedPoint> SelectedPoints(JsonElement json, RowKeys keys, Func<string, double, bool>? reaches)
     {
         foreach (var series in json.EnumerateArray())
         {
@@ -1034,8 +1124,14 @@ internal static class ChartWire
             var i = 0;
             foreach (var position in series.GetProperty("positions").EnumerateArray())
             {
-                yield return new SelectedPoint(id, position.GetDouble(), rows is { } row ? keys.Read(row[i]) : null);
+                var at = position.GetDouble();
+                object? key = null;
+                var isHeld = rows is not { } row || keys.TryRead(row[i], out key);
                 i++;
+                if (!isHeld && reaches is null)
+                    throw new InvalidOperationException($"Internal: the chart handed back the Row Key {rows!.Value[i - 1].GetRawText()}, which no point of its definition carries.");
+                if (isHeld && (reaches is null || reaches(id, at)))
+                    yield return new SelectedPoint(id, at, key);
             }
         }
     }
@@ -1115,6 +1211,110 @@ internal static class ChartWire
 }
 
 /// <summary>
+/// What a chart holds that the browser holds as less than it is: the Row Key behind each value a click hands back, and the text .NET writes each value with,
+/// which is refused where one number would have two (ADR-0370 section 1).
+/// </summary>
+internal sealed class ChartHeld
+{
+    // Each series' values with their texts, where the browser writes any by them, and those of the others too: a value that came may be the first.
+    private readonly Dictionary<string, Dictionary<double, string>> _texts = new(StringComparer.Ordinal);
+
+    private ChartHeld(RowKeys rows, IReadOnlySet<string>? written) => (Rows, Written) = (rows, written ?? new HashSet<string>(StringComparer.Ordinal));
+
+    /// <summary>The Row Keys the points carry.</summary>
+    public RowKeys Rows { get; }
+
+    /// <summary>The series whose values the browser writes by the texts it is sent.</summary>
+    public IReadOnlySet<string> Written { get; }
+
+    /// <summary>What the <see cref="ChartDefinition.Whole"/> of the chart holds; null where it has none.</summary>
+    public ChartHeld? Whole { get; private init; }
+
+    /// <summary>What <paramref name="definition"/> holds.</summary>
+    /// <exception cref="NotSupportedException">The browser would hold two of its values, or two of its Row Keys, as one.</exception>
+    public static ChartHeld Of(ChartDefinition definition) => Of(definition, new RowKeys());
+
+    /// <summary>What <paramref name="definition"/> holds where the browser writes the series of <paramref name="written"/> by texts and no other: null where another needs it.</summary>
+    public static ChartHeld? Of(ChartDefinition definition, IReadOnlySet<string> written)
+    {
+        var held = new ChartHeld(new RowKeys(), written);
+        held.Read(definition);
+        return held._texts.All(s => written.Contains(s.Key) || s.Value.All(ChartWire.IsOwn)) ? held : null;
+    }
+
+    private static ChartHeld Of(ChartDefinition definition, RowKeys rows)
+    {
+        var read = new ChartHeld(rows, null);
+        read.Read(definition);
+        // A series of decimals is written by its texts from the start, though none differs yet: the next that comes may keep a zero at its end. Not an Amount per
+        // period, whose amount a year the browser computes, and would then write as a value.
+        var written = definition.Series.Where(s => read._texts.TryGetValue(s.Id, out var texts)
+            && (s.Format is not null || !texts.All(ChartWire.IsOwn) || (s.Kind != SeriesKind.AmountPerPeriod && s.Points.Any(p => p.Y is { IsDecimal: true }))));
+        var held = new ChartHeld(rows, written.Select(s => s.Id).ToHashSet(StringComparer.Ordinal)) { Whole = definition.Whole is { } whole ? Of(whole, rows) : null };
+        foreach (var (id, texts) in read._texts)
+            held._texts[id] = texts;
+        return held;
+    }
+
+    private void Read(ChartDefinition definition)
+    {
+        foreach (var s in definition.Series)
+        {
+            foreach (var p in s.Points)
+                if (p.Row is { } row)
+                    Rows.Take(row, s.Name);
+            foreach (var e in s.Edges)
+            {
+                Rows.Take(e.From, s.Name);
+                Rows.Take(e.To, s.Name);
+            }
+            if (HasTexts(s))
+                _texts[s.Id] = ChartWire.Texts(ChartWire.Held(s), s.Write, () => $"'{s.Name}'");
+        }
+    }
+
+    // A Price Range's change and a merged candle's volume are values the chart computes, which a text of a held value
+    // equal to them would write: its values are written as the Script Core writes numbers, or by its code
+    // (ADR-0370 section 1). A code is written by the Script Core's own reader, so it needs no texts either (ADR-0420).
+    private static bool HasTexts(ChartSeries s) => s.Kind != SeriesKind.PriceRange && s.FormatCode is null && s.FormatScript is null;
+
+    /// <summary>The texts the browser writes a series' values by, those it would write otherwise alone; null for a series it writes itself.</summary>
+    public IReadOnlyList<(double Value, string Text)>? TextsOf(string series) =>
+        Written.Contains(series) ? _texts[series].Where(t => !ChartWire.IsOwn(t)).Select(t => (t.Key, t.Value)).ToList() : null;
+
+    /// <summary>
+    /// Adds what <paramref name="updates"/> brought to <paramref name="definition"/>. False where a value or a Row Key would be held as one with another, which
+    /// may have been let go of since, where the browser has to be sent texts it was not told of, and where most of what is held has been let go of.
+    /// </summary>
+    public bool Takes(ChartDefinition definition, IReadOnlyList<ChartUpdate> updates)
+    {
+        var series = definition.Series.ToDictionary(s => s.Id, StringComparer.Ordinal);
+        foreach (var (id, points) in updates.SelectMany(u => u.Points))
+        {
+            var s = series[id];
+            foreach (var p in points)
+                if (p.Row is { } row && !Rows.TryTake(row))
+                    return false;
+            if (!HasTexts(s))
+                continue;
+            var texts = _texts[id];
+            foreach (var value in ChartWire.Held(s, points))
+            {
+                var (number, text) = (value.ToDouble(), s.Write(value));
+                if (!texts.TryAdd(number, text) && texts[number] != text)
+                    return false;
+                if (!Written.Contains(id) && !ChartWire.IsOwn(new(number, text)))
+                    return false;
+            }
+            // A value, what it is read against and how far it is from it.
+            if (texts.Count > 2 * 3 * s.Points.Count + 1024)
+                return false;
+        }
+        return Rows.Count <= 2 * definition.Series.Sum(s => s.Points.Count + 2 * s.Edges.Count) + 1024;
+    }
+}
+
+/// <summary>
 /// The Row Keys a definition's points carry, by the JSON value each crosses as: text for text, a number for a number,
 /// a Boolean for a Boolean, and any other key as the text it is written as in a sentence, invariantly, as the tooltip
 /// names a node by it. A click hands the value back, and the key is found by it. Two keys that would cross as one value
@@ -1124,21 +1324,32 @@ internal sealed class RowKeys
 {
     private readonly Dictionary<(char Kind, object Value), object> _keys = [];
 
-    /// <summary>Writes <paramref name="key"/> as the value it crosses as.</summary>
-    public void Write(Utf8JsonWriter w, object key, string series)
+    /// <summary>How many are held.</summary>
+    public int Count => _keys.Count;
+
+    /// <summary>Holds the Row Key of a point of the series named <paramref name="series"/>.</summary>
+    /// <exception cref="NotSupportedException">The browser would hold it as one with another held already.</exception>
+    public void Take(object key, string series)
+    {
+        if (!TryTake(key))
+        {
+            throw new NotSupportedException(
+                $"'{series}' has the Row Keys {Describe(_keys[WireOf(key)])} and {Describe(key)}, which the chart in the browser holds as one value; a click on either "
+                + "could not say which it was (ADR-0370 section 1). Give the rows keys that are text or numbers, or a key whose ToString writes each apart.");
+        }
+    }
+
+    /// <summary>Holds a Row Key; false, and nothing held, where the browser would hold it as one with another.</summary>
+    public bool TryTake(object key)
     {
         var wire = WireOf(key);
         if (_keys.TryGetValue(wire, out var before) && !Equals(before, key))
-        {
-            throw new NotSupportedException(
-                $"'{series}' has the Row Keys {Describe(before)} and {Describe(key)}, which the chart in the browser holds as one value; a click on either "
-                + "could not say which it was (ADR-0370 section 1). Give the rows keys that are text or numbers, or a key whose ToString writes each apart.");
-        }
+            return false;
         _keys[wire] = key;
-        WriteWire(w, wire);
+        return true;
     }
 
-    /// <summary>Writes <paramref name="key"/> as the value it crosses as, whether or not a point of the definition carries it.</summary>
+    /// <summary>Writes <paramref name="key"/> as the value it crosses as.</summary>
     public static void WriteWire(Utf8JsonWriter w, object key) => WriteWire(w, WireOf(key));
 
     private static void WriteWire(Utf8JsonWriter w, (char Kind, object Value) wire)
@@ -1152,9 +1363,8 @@ internal sealed class RowKeys
         }
     }
 
-    /// <summary>The key a click handed back, or null for none.</summary>
-    /// <exception cref="InvalidOperationException">The browser handed back a value no point of the definition carries.</exception>
-    public object? Read(JsonElement json)
+    /// <summary>The key a click handed back, null for none; false where it is held no longer.</summary>
+    public bool TryRead(JsonElement json, out object? key)
     {
         (char, object) wire = json.ValueKind switch
         {
@@ -1165,11 +1375,8 @@ internal sealed class RowKeys
             JsonValueKind.False => ('b', false),
             _ => throw new InvalidOperationException($"Internal: the chart handed back a Row Key of the kind {json.ValueKind}."),
         };
-        if (wire == default)
-            return null;
-        return _keys.TryGetValue(wire, out var key)
-            ? key
-            : throw new InvalidOperationException($"Internal: the chart handed back the Row Key {json.GetRawText()}, which no point of its definition carries.");
+        key = null;
+        return wire == default || _keys.TryGetValue(wire, out key);
     }
 
     private static (char Kind, object Value) WireOf(object key) => key switch

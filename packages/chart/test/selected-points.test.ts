@@ -85,6 +85,16 @@ describe('a box', () => {
         expect(held.size).toBe(Math.max(...held) - Math.min(...held) + 1);
     });
 
+    it('ADR-0935, ADR-0253: holds an amount per period where it is drawn, at its amount a year', () => {
+        const definition = new ChartDefinition({ axis: { values: 'dates', daysPerYear: 365 }, series: [{ id: 's', name: 'S', kind: 'amountPerPeriod', points: [0, 73, 146, 219].map(x => ({ x, y: x === 0 ? null : x === 146 ? 4 : 2 })) }] });
+        const scene = buildScene(definition, metrics);
+        // Four in a fifth of a year is twenty a year, two is ten: a box over the upper half of the plot holds the first alone, and none by its amount.
+        const at = heightIn(scene);
+        const whole = box(definition);
+        expect(of(pointsInBox(definition, scene, 0, { ...whole, foot: at(15) }))).toEqual({ s: [2] });
+        expect(of(pointsInBox(definition, scene, 0, whole))).toEqual({ s: [1, 2, 3] });
+    });
+
     it('ADR-0935: takes a bar it touches, and a line only where its corner stands inside', () => {
         const definition = numbers(
             { id: 'bars', name: 'Bars', kind: 'amount', points: ys([10, 10, 10, 10]) },

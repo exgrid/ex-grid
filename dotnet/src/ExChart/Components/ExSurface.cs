@@ -65,7 +65,7 @@ public sealed class ExSurface : ComponentBase, IAsyncDisposable
     private ScriptMount? _mount;
     private ElementReference _root;
     private SurfaceDefinition? _definition;
-    private string? _definitionJson;
+    private DrawnSurface? _drawn;
     private SurfaceValues _values = new([], []);
     private int _generation;
     private bool _renderOwed = true;
@@ -83,7 +83,7 @@ public sealed class ExSurface : ComponentBase, IAsyncDisposable
             // Checked before anything moves: a surface this adapter cannot carry leaves the drawing on the one it had.
             var (json, values) = ChartWire.Surface(Definition);
             _definition = Definition;
-            _definitionJson = json;
+            _drawn = new DrawnSurface(json);
             _values = values;
             _generation += 1;
         }
@@ -134,7 +134,7 @@ public sealed class ExSurface : ComponentBase, IAsyncDisposable
         _mount is { } mount ? mount.AskAsync("download", false, ChartWire.Camel(format)) : Task.FromResult(false);
 
     // The options as they stand, and the definition the component holds.
-    private DrawingState State() => new(OptionsJson(), _definitionJson ?? throw new InvalidOperationException("Internal: the surface has no definition."), _generation);
+    private DrawingState State() => new(OptionsJson(), _drawn ?? throw new InvalidOperationException("Internal: the surface has no definition."), _generation);
 
     private string OptionsJson() => ChartWire.Json(json =>
     {
