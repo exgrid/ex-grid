@@ -79,6 +79,14 @@ against a budget, the three desks with the biggest total P&L with months across,
 - **With this definition**, its call was accepted as written: the months as levels with a note that a chart draws no
   bars, the pivot tabular with the top three desks, and the P&L column toned `negative`.
 
+*(2026-12-24)* Tried again with groups and computed columns in the definition, the same model captioned a pivot's value `Budget`,
+over an input with a column `budget`. Excel has no such report and the engine throws for it (ADR-0060), so `draw_board` threw
+too, and the model was told nothing it could act on. **What a pivot layout's reader leaves to the engine is now refused as the
+Board is read, by its path**: a value's caption that is a column's name, another value's or empty; a field that stands in two
+places; a sort or a Value Filter by a value the pivot does not have; a Label or Value Filter on a field of `filters`. The
+definition says that a caption is never a column's name, and that `top` and `bottom` need their `basis`, which it had called
+optional.
+
 ## Consequences
 
 - A host that hands `draw_board` to its AI changes nothing: the definition it reads is longer.

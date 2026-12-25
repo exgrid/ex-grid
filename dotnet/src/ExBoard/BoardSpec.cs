@@ -559,6 +559,7 @@ public static partial class BoardSpec
             if (!declared.TryGetColumn(field, out _))
                 throw new BoardRefusedException($"{path}.layout", $"The pivot places field '{field}', which input '{data}' does not declare.");
         }
+        CheckLayout(layout, declared, $"{path}.layout");
         // Written by whoever wrote the Board: a user who drops a ratio on Values sees `Sum of margin`, said for what it
         // is (ADR-0802).
         foreach (var value in layout.Values.Where(v => v.Aggregation == PivotAggregation.Sum))
@@ -570,6 +571,47 @@ public static partial class BoardSpec
             }
         }
         return new BoardPivotView(id, title, data, layout);
+    }
+
+    // What a Pivot Layout's own reader leaves to the engine, which throws for it once it computes (ADR-0060, ADR-0061,
+    // ADR-0641): here each is refused by its path, for the model that wrote it to correct.
+    private static void CheckLayout(PivotLayout layout, DataShape input, string path)
+    {
+        var held = layout.Values.Count == 0 ? "no values" : Words.Count(layout.Values.Count, "value");
+        var placed = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (area, fields) in new[] { ("filters", layout.Filters), ("rows", layout.Rows), ("columns", layout.Columns) })
+        {
+            for (var i = 0; i < fields.Count; i++)
+            {
+                var (placement, field, at) = (fields[i], fields[i].Field, $"{path}.{area}[{i}]");
+                if (placed.TryGetValue(field, out var other))
+                    throw new BoardRefusedException(at, $"The pivot places '{field}' in {(other == area ? $"{area} twice" : $"both {other} and {area}")}; a field stands in one place.");
+                placed.Add(field, area);
+                if (placement.Sort.ByValue is { } byValue && byValue >= layout.Values.Count)
+                    throw new BoardRefusedException($"{at}.sort.byValue", $"Field '{field}' is sorted by value {byValue}, counted from 0, and the pivot has {held}.");
+                if (area == "filters" && (placement.LabelFilter is not null || placement.ValueFilter is not null))
+                {
+                    throw new BoardRefusedException($"{at}.{(placement.LabelFilter is null ? "valueFilter" : "labelFilter")}",
+                        $"Field '{field}' stands in filters, which narrow by hiddenItems; a row or a column field carries a label or a value filter.");
+                }
+                if (placement.ValueFilter is { } filter && filter.Value >= layout.Values.Count)
+                    throw new BoardRefusedException($"{at}.valueFilter.value", $"Field '{field}' is filtered by value {filter.Value}, counted from 0, and the pivot has {held}.");
+            }
+        }
+        var columns = input.Columns.Select(column => column.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var captions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < layout.Values.Count; i++)
+        {
+            if (layout.Values[i] is not { Caption: { } caption, Field: var field })
+                continue;
+            var at = $"{path}.values[{i}].caption";
+            if (caption.Length == 0)
+                throw new BoardRefusedException(at, $"The value of '{field}' has an empty caption; leave it out for Excel's own, such as Sum of {field}.");
+            if (columns.Contains(caption))
+                throw new BoardRefusedException(at, $"The value of '{field}' is captioned '{caption}', which is a column's name; caption it otherwise, such as Total {caption}.");
+            if (!captions.Add(caption))
+                throw new BoardRefusedException(at, $"Two values are captioned '{caption}'.");
+        }
     }
 
     private const string SurfaceRefusal =

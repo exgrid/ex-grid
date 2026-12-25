@@ -1117,7 +1117,7 @@ public static partial class BoardSpec
                     },
                     "operand": { "type": "number", "description": "The figure compared with; for top and bottom, how many." },
                     "operand2": { "type": "number", "description": "The second operand of between and notBetween alone." },
-                    "basis": { "enum": ["items", "percent", "sum"], "description": "What top and bottom count; by default items." }
+                    "basis": { "enum": ["items", "percent", "sum"], "description": "What top and bottom count, which they need." }
                   }
                 }
               }
@@ -1139,7 +1139,7 @@ public static partial class BoardSpec
                   "enum": ["sum", "count", "average", "max", "min", "product", "countNumbers", "stdDev", "stdDevp", "var", "varp"],
                   "description": "By default sum."
                 },
-                "caption": { "type": "string", "description": "Its header; by default Excel's, such as Sum of pnl." },
+                "caption": { "type": "string", "description": "Its header, never a column's name; by default Excel's, such as Sum of pnl." },
                 "showValuesAs": { "enum": ["noCalculation", "percentOfGrandTotal", "percentOfColumnTotal", "percentOfRowTotal"] },
                 "numberFormat": { "type": "string", "description": "An Excel format code." }
               }

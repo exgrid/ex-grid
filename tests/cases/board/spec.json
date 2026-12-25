@@ -1521,6 +1521,86 @@
         "path": "views[0].grid.columns[1].aggregation",
         "message": "Column 'margin' adds a column to a ratio, so its ratio of sums has no one meaning."
       }
+    },
+    {
+      "name": "ADR-0723: a pivot value captioned as a column is named, in any case, is refused, with a caption to take",
+      "read": "{\"version\":1,\"inputs\":{\"t\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"p\",\"pivot\":{\"data\":\"t\",\"layout\":{\"version\":1,\"rows\":[{\"field\":\"desk\"}],\"values\":[{\"field\":\"pnl\",\"caption\":\"Budget\",\"numberFormat\":\"0\"}]}}}],\"layout\":[{\"views\":[\"p\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout.values[0].caption",
+        "message": "The value of 'pnl' is captioned 'Budget', which is a column's name; caption it otherwise, such as Total Budget."
+      }
+    },
+    {
+      "name": "ADR-0723: two pivot values of one caption are refused",
+      "read": "{\"version\":1,\"inputs\":{\"t\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"p\",\"pivot\":{\"data\":\"t\",\"layout\":{\"version\":1,\"rows\":[{\"field\":\"desk\"}],\"values\":[{\"field\":\"pnl\",\"caption\":\"P&L\",\"numberFormat\":\"0\"},{\"field\":\"budget\",\"caption\":\"p&l\",\"numberFormat\":\"0\"}]}}}],\"layout\":[{\"views\":[\"p\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout.values[1].caption",
+        "message": "Two values are captioned 'p&l'."
+      }
+    },
+    {
+      "name": "ADR-0723: an empty pivot caption is refused",
+      "read": "{\"version\":1,\"inputs\":{\"t\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"p\",\"pivot\":{\"data\":\"t\",\"layout\":{\"version\":1,\"rows\":[{\"field\":\"desk\"}],\"values\":[{\"field\":\"pnl\",\"caption\":\"\",\"numberFormat\":\"0\"}]}}}],\"layout\":[{\"views\":[\"p\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout.values[0].caption",
+        "message": "The value of 'pnl' has an empty caption; leave it out for Excel's own, such as Sum of pnl."
+      }
+    },
+    {
+      "name": "ADR-0723: a pivot field in two areas is refused at the second",
+      "read": "{\"version\":1,\"inputs\":{\"t\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"p\",\"pivot\":{\"data\":\"t\",\"layout\":{\"version\":1,\"rows\":[{\"field\":\"desk\"}],\"values\":[{\"field\":\"pnl\",\"numberFormat\":\"0\"}],\"columns\":[{\"field\":\"desk\"}]}}}],\"layout\":[{\"views\":[\"p\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout.columns[0]",
+        "message": "The pivot places 'desk' in both rows and columns; a field stands in one place."
+      }
+    },
+    {
+      "name": "ADR-0723: a pivot field twice in one area is refused",
+      "read": "{\"version\":1,\"inputs\":{\"t\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"p\",\"pivot\":{\"data\":\"t\",\"layout\":{\"version\":1,\"rows\":[{\"field\":\"desk\"},{\"field\":\"desk\"}],\"values\":[{\"field\":\"pnl\",\"numberFormat\":\"0\"}]}}}],\"layout\":[{\"views\":[\"p\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout.rows[1]",
+        "message": "The pivot places 'desk' in rows twice; a field stands in one place."
+      }
+    },
+    {
+      "name": "ADR-0723: a pivot sorted by a value it does not have is refused",
+      "read": "{\"version\":1,\"inputs\":{\"t\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"p\",\"pivot\":{\"data\":\"t\",\"layout\":{\"version\":1,\"rows\":[{\"field\":\"desk\",\"sort\":{\"direction\":\"descending\",\"byValue\":1}}],\"values\":[{\"field\":\"pnl\",\"numberFormat\":\"0\"}]}}}],\"layout\":[{\"views\":[\"p\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout.rows[0].sort.byValue",
+        "message": "Field 'desk' is sorted by value 1, counted from 0, and the pivot has 1 value."
+      }
+    },
+    {
+      "name": "ADR-0723: a pivot sorted by a value, with none, is refused",
+      "read": "{\"version\":1,\"inputs\":{\"t\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"p\",\"pivot\":{\"data\":\"t\",\"layout\":{\"version\":1,\"rows\":[{\"field\":\"desk\",\"sort\":{\"direction\":\"descending\",\"byValue\":0}}],\"values\":[]}}}],\"layout\":[{\"views\":[\"p\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout.rows[0].sort.byValue",
+        "message": "Field 'desk' is sorted by value 0, counted from 0, and the pivot has no values."
+      }
+    },
+    {
+      "name": "ADR-0723: a pivot filtered by a value it does not have is refused",
+      "read": "{\"version\":1,\"inputs\":{\"t\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"p\",\"pivot\":{\"data\":\"t\",\"layout\":{\"version\":2,\"rows\":[{\"field\":\"desk\",\"valueFilter\":{\"value\":2,\"comparison\":\"greaterThan\",\"operand\":1}}],\"values\":[{\"field\":\"pnl\",\"numberFormat\":\"0\"}]}}}],\"layout\":[{\"views\":[\"p\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout.rows[0].valueFilter.value",
+        "message": "Field 'desk' is filtered by value 2, counted from 0, and the pivot has 1 value."
+      }
+    },
+    {
+      "name": "ADR-0723: a pivot filter field with a label filter is refused",
+      "read": "{\"version\":1,\"inputs\":{\"t\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"p\",\"pivot\":{\"data\":\"t\",\"layout\":{\"version\":2,\"rows\":[],\"values\":[{\"field\":\"pnl\",\"numberFormat\":\"0\"}],\"filters\":[{\"field\":\"desk\",\"labelFilter\":{\"comparison\":\"equals\",\"value\":\"FX\"}}]}}}],\"layout\":[{\"views\":[\"p\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout.filters[0].labelFilter",
+        "message": "Field 'desk' stands in filters, which narrow by hiddenItems; a row or a column field carries a label or a value filter."
+      }
+    },
+    {
+      "name": "ADR-0723: a pivot filter field with a value filter is refused",
+      "read": "{\"version\":1,\"inputs\":{\"t\":{\"columns\":[{\"name\":\"desk\",\"type\":\"text\"},{\"name\":\"pnl\",\"type\":\"decimal\"},{\"name\":\"budget\",\"type\":\"decimal\"}]}},\"views\":[{\"id\":\"p\",\"pivot\":{\"data\":\"t\",\"layout\":{\"version\":2,\"rows\":[],\"values\":[{\"field\":\"pnl\",\"numberFormat\":\"0\"}],\"filters\":[{\"field\":\"desk\",\"valueFilter\":{\"value\":0,\"comparison\":\"greaterThan\",\"operand\":1}}]}}}],\"layout\":[{\"views\":[\"p\"]}]}",
+      "refused": {
+        "path": "views[0].pivot.layout.filters[0].valueFilter",
+        "message": "Field 'desk' stands in filters, which narrow by hiddenItems; a row or a column field carries a label or a value filter."
+      }
     }
   ]
 }

@@ -6,14 +6,14 @@ import {
     BoardInput, BoardRefusedError, JsonNumber, JsonTextError, isJsonArray, isJsonObject, jsonMember, jsonMemberNames, jsonRawText,
     readJsonText, shapeColumn, type DataShape, type JsonObject, type JsonValue,
 } from '@ex-grid/data';
-import { PivotFormatError, PivotVersionError, readPivotLayoutJson, type PivotLayout } from '@ex-grid/pivot-engine';
+import { pivotFoldedText, PivotFormatError, PivotVersionError, readPivotLayoutJson, type PivotLayout } from '@ex-grid/pivot-engine';
 import { readChartView } from './chart-view';
 import { figureInputs, readFigureSpec, type FigureSpecReading } from './figure-spec';
 import { readGridViewSpec, type GridViewSpecReading } from './grid-view-spec';
 import { members, optionalText } from './json-members';
 import { elementAt } from './must';
 import { readSheetViewSpec, type SheetViewSpecReading } from './sheet-view-spec';
-import { quoted } from './words';
+import { count, quoted } from './words';
 
 /** A grid view (ADR-0342): its spec read against its input's declaration. */
 export interface BoardGridView {
@@ -455,6 +455,7 @@ function readPivot(id: string, title: string, spec: JsonValue, path: string, sha
             throw new BoardRefusedError(`${path}.layout`, `The pivot places field '${field}', which input '${data}' does not declare.`);
         }
     }
+    checkLayout(layout, input, `${path}.layout`);
     // Written by whoever wrote the Board: a user who drops a ratio on Values sees `Sum of margin`, said for what it is (ADR-0802).
     for (const { field, aggregation } of layout.values) {
         const computed = shapeColumn(input, field)?.computed;
@@ -464,6 +465,41 @@ function readPivot(id: string, title: string, spec: JsonValue, path: string, sha
         }
     }
     return Object.freeze({ kind: 'pivot', id, title, input: data, layout, data: Object.freeze([data]) });
+}
+
+// What a Pivot Layout's own reader leaves to the engine, which throws for it once it computes (ADR-0060, ADR-0061, ADR-0641):
+// here each is refused by its path, for the model that wrote it to correct.
+function checkLayout(layout: PivotLayout, input: DataShape, path: string): void {
+    const held = layout.values.length === 0 ? 'no values' : count(layout.values.length, 'value');
+    const placed = new Map<string, string>();
+    for (const area of ['filters', 'rows', 'columns'] as const) {
+        layout[area].forEach(({ field, sort, labelFilter, valueFilter }, i) => {
+            const at = `${path}.${area}[${String(i)}]`;
+            const other = placed.get(field);
+            if (other !== undefined) throw new BoardRefusedError(at, `The pivot places '${field}' in ${other === area ? `${area} twice` : `both ${other} and ${area}`}; a field stands in one place.`);
+            placed.set(field, area);
+            if (sort.byValue !== undefined && sort.byValue >= layout.values.length) {
+                throw new BoardRefusedError(`${at}.sort.byValue`, `Field '${field}' is sorted by value ${String(sort.byValue)}, counted from 0, and the pivot has ${held}.`);
+            }
+            if (area === 'filters' && (labelFilter !== undefined || valueFilter !== undefined)) {
+                throw new BoardRefusedError(`${at}.${labelFilter === undefined ? 'valueFilter' : 'labelFilter'}`, `Field '${field}' stands in filters, which narrow by hiddenItems; a row or a column field carries a label or a value filter.`);
+            }
+            if (valueFilter !== undefined && valueFilter.value >= layout.values.length) {
+                throw new BoardRefusedError(`${at}.valueFilter.value`, `Field '${field}' is filtered by value ${String(valueFilter.value)}, counted from 0, and the pivot has ${held}.`);
+            }
+        });
+    }
+    const columns = new Set(input.columns.map(({ name }) => pivotFoldedText(name)));
+    const captions = new Set<string>();
+    layout.values.forEach(({ field, caption }, i) => {
+        if (caption === undefined) return;
+        const at = `${path}.values[${String(i)}].caption`;
+        const folded = pivotFoldedText(caption);
+        if (caption === '') throw new BoardRefusedError(at, `The value of '${field}' has an empty caption; leave it out for Excel's own, such as Sum of ${field}.`);
+        if (columns.has(folded)) throw new BoardRefusedError(at, `The value of '${field}' is captioned '${caption}', which is a column's name; caption it otherwise, such as Total ${caption}.`);
+        if (captions.has(folded)) throw new BoardRefusedError(at, `Two values are captioned '${caption}'.`);
+        captions.add(folded);
+    });
 }
 
 function readLayout(root: JsonObject, views: readonly BoardView[]): readonly BoardRow[] {
