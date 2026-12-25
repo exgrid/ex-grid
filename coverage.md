@@ -17,19 +17,19 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 | Package | Product | Line | Branch | Lines |
 |---|---|---|---|---|
-| `packages/core` | ExGrid | 95.4% | 87.4% | 21120 |
+| `packages/core` | ExGrid | 95.4% | 87.4% | 21180 |
 | `packages/react` | ExGrid | 87.5% | 83.6% | 201 |
 | `packages/mantine` | ExGrid | 77.3% | 69.3% | 106 |
 | `packages/mui` | ExGrid | 80% | 71.4% | 115 |
 | `packages/blazor` | ExGrid | 84.9% | 68.6% | 1600 |
-| `packages/sheet` | ExSheet | 91.9% | 78.9% | 7252 |
+| `packages/sheet` | ExSheet | 91.9% | 79.1% | 7253 |
 | `packages/sheet-engine` | ExSheet | 97.5% | 88% | 15765 |
 | `packages/sheet-xlsx` | ExSheet | 95.8% | 89% | 1911 |
 | `packages/sheet-react` | ExSheet | 89% | 84.7% | 229 |
 | `packages/sheet-mantine` | ExSheet | 80.8% | 75.4% | 172 |
 | `packages/sheet-mui` | ExSheet | 83.6% | 73.8% | 184 |
 | `packages/sheet-blazor` | ExSheet | 81.4% | 59.5% | 729 |
-| `packages/pivot` | ExPivot | 92.3% | 82.3% | 5182 |
+| `packages/pivot` | ExPivot | 92.3% | 82.4% | 5183 |
 | `packages/pivot-engine` | ExPivot | 95.3% | 87.5% | 8866 |
 | `packages/pivot-xlsx` | ExPivot | 92.3% | 85.2% | 520 |
 | `packages/pivot-chart` | ExPivot | 98.4% | 95% | 193 |
@@ -55,14 +55,14 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 
 |||
 |:---|:---|
-| Generated on: | 12/25/2026 - 08:38:14 |
+| Generated on: | 12/25/2026 - 08:58:39 |
 | Parser: | MultiReport (46x Cobertura) |
 | Assemblies: | 16 |
 | Classes: | 1718 |
 | Files: | 687 |
-| **Line coverage:** | 88.7% (96361 of 108564) |
-| Covered lines: | 96361 |
-| Uncovered lines: | 12203 |
+| **Line coverage:** | 88.7% (96362 of 108564) |
+| Covered lines: | 96362 |
+| Uncovered lines: | 12202 |
 | Coverable lines: | 108564 |
 | Total lines: | 159869 |
 | **Branch coverage:** | 84% (64453 of 76719) |
@@ -1344,7 +1344,7 @@ the eighteen NuGet packages' assemblies (.NET). Each is counted against every te
 |ExPivot.Engine.PivotLevels|75.8%|80%|
 |ExPivot.Engine.PivotLevelWindow|95%|92.3%|
 |ExPivot.Engine.PivotLevelWindow.ParentKey|88.8%|50%|
-|ExPivot.Engine.PivotNoDataItems|90.1%|81.2%|
+|ExPivot.Engine.PivotNoDataItems|91.3%|82.8%|
 |ExPivot.Engine.PivotNumber|91.3%|78.5%|
 |ExPivot.Engine.PivotNumberFormat|90%|94.4%|
 |ExPivot.Engine.PivotOptions|100%||
