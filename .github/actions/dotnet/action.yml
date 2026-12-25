@@ -12,6 +12,9 @@ description: >-
 # answered 409 for every SDK and runtime, and every job of every workflow failed before its first
 # step. An exact version never goes through aka.ms, so the version is read from the CDN's own
 # latest.version, which is the file the script falls back to.
+#
+# A download cut off half way (curl's 18) is no failure that `--retry` tries again, here or inside the script, and one
+# turned a run red in the week of 2026-12-18: here every failure is tried again, and the script is run up to three times.
 inputs:
   runtimes:
     description: >-
@@ -46,11 +49,15 @@ runs:
         set -euo pipefail
         feed=https://builds.dotnet.microsoft.com/dotnet
         channel=$(jq -r '.sdk.version | split(".")[0:2] | join(".")' global.json)
-        version=$(curl -fsSL --retry 3 "$feed/Sdk/$channel/latest.version" | tail -n 1 | tr -d '\r')
+        version=$(curl -fsSL --retry 3 --retry-all-errors "$feed/Sdk/$channel/latest.version" | tail -n 1 | tr -d '\r')
         [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::warning::$feed/Sdk/$channel/latest.version names no version: '$version'"; exit 1; }
         script="$RUNNER_TEMP/dotnet-install.sh"
-        curl -fsSL --retry 3 -o "$script" "$feed/scripts/v1/dotnet-install.sh"
-        bash "$script" --version "$version" --install-dir "$HOME/.dotnet"
+        curl -fsSL --retry 3 --retry-all-errors -o "$script" "$feed/scripts/v1/dotnet-install.sh"
+        for try in 1 2 3; do
+          bash "$script" --version "$version" --install-dir "$HOME/.dotnet" && break
+          (( try < 3 )) || exit 1
+          sleep 5
+        done
         echo "DOTNET_ROOT=$HOME/.dotnet" >> "$GITHUB_ENV"
         echo "$HOME/.dotnet" >> "$GITHUB_PATH"
         echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -98,13 +105,17 @@ runs:
         [[ -n "$INSTALLED" ]] || exit 0
         feed=https://builds.dotnet.microsoft.com/dotnet
         script="$RUNNER_TEMP/dotnet-install-runtimes.sh"
-        curl -fsSL --retry 3 -o "$script" "$feed/scripts/v1/dotnet-install.sh"
+        curl -fsSL --retry 3 --retry-all-errors -o "$script" "$feed/scripts/v1/dotnet-install.sh"
         for channel in $RUNTIMES; do
           for runtime in dotnet aspnetcore; do
             if [[ "$runtime" == dotnet ]]; then path=Runtime; else path=aspnetcore/Runtime; fi
-            version=$(curl -fsSL --retry 3 "$feed/$path/$channel/latest.version" | tail -n 1 | tr -d '\r')
+            version=$(curl -fsSL --retry 3 --retry-all-errors "$feed/$path/$channel/latest.version" | tail -n 1 | tr -d '\r')
             [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$feed/$path/$channel/latest.version names no version: '$version'"; exit 1; }
-            bash "$script" --runtime "$runtime" --version "$version" --install-dir "$HOME/.dotnet"
+            for try in 1 2 3; do
+              bash "$script" --runtime "$runtime" --version "$version" --install-dir "$HOME/.dotnet" && break
+              (( try < 3 )) || exit 1
+              sleep 5
+            done
           done
         done
         "$HOME/.dotnet/dotnet" --list-runtimes

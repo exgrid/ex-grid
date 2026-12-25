@@ -14,6 +14,9 @@ import { sheet, cell, pressCell, editor, bar, clickBarEnd, boxOf, typeSteadily, 
 // Tall enough that the Sheet, Formula Bar to horizontal scrollbar, is inside the window.
 test.use({ viewport: { width: 1280, height: 1000 } });
 
+// One of the longest files: its tests are dealt out one at a time (ADR-0920).
+test.describe.configure({ mode: 'parallel' });
+
 test.beforeEach(async ({ page }) => {
     await page.goto('/sheet');
     await expect(page.locator('#demo-interactive')).toBeAttached({ timeout: 30_000 });

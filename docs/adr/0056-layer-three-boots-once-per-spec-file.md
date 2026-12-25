@@ -141,8 +141,8 @@ first, and `popovers.spec.mjs` pins it under both Chromes.
   [ADR-0920](./0920-layer-three-runs-in-lanes-and-a-tree-judged-green-is-not-judged-again.md). What was shared, the
   display, the proxy, the host and its log, is now given to each worker alone, a **lane**. That the boot leaves no
   core free was a prediction, and wrong: one worker keeps 0.7 to 0.9 of a runner's four cores busy, and four lanes
-  do 3.3 to 3.7 times the work. A spec file still boots once, in one lane, but for the two whose tests are dealt out
-  one by one.)*
+  do 3.3 to 3.7 times the work. A spec file still boots once, in one lane, but for the longest, whose tests are dealt
+  out one by one.)*
 
 ## Consequences
 

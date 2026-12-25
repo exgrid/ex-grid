@@ -21,6 +21,9 @@ import { gridElement } from './keyboard.mjs';
 // Tall and wide enough for the report, the pane beside it and the details grid under them.
 test.use({ viewport: { width: 1400, height: 1100 } });
 
+// One of the longest files: its tests are dealt out one at a time (ADR-0920).
+test.describe.configure({ mode: 'parallel' });
+
 const pivot = (page) => page.locator('.ex-pivot');
 // The report's own grid: a details tab's grid stands beside it in the same box, and a dialog's
 // outside it.

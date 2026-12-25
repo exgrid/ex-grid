@@ -22,6 +22,9 @@ import { gridElement } from './keyboard.mjs';
 
 test.use({ viewport: { width: 1280, height: 1000 } });
 
+// One of the longest files: its tests are dealt out one at a time (ADR-0920).
+test.describe.configure({ mode: 'parallel' });
+
 /** This grid's own Keyboard Field, never one of a grid nested in its cells. */
 const keyField = (grid) => grid.locator(':scope > .ex-scroller > .ex-spacer > .ex-viewport > .ex-key-field-layer > input.ex-key-field');
 

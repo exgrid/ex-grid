@@ -25,6 +25,9 @@ docs/agent-runs/
 .nuget-packages/
 .publish/
 
+# The half of the solution a CI job takes (tools/scripts/solution-half.mjs)
+/dotnet/half.slnf
+
 # The npm workspace at the repository's root (ADR-0350, ADR-0370 section 9): every member's dependencies, and what
 # a build writes. A package's report of its public surface, etc/<name>.api.md, is kept; dist/ is built when the
 # package is published.

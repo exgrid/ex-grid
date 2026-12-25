@@ -162,7 +162,7 @@ jobs:
       - name: The trial's SDK
         run: |
           script="$RUNNER_TEMP/dotnet-install.sh"
-          curl -fsSL --retry 3 -o "$script" "$DOTNET_FEED/scripts/v1/dotnet-install.sh"
+          curl -fsSL --retry 3 --retry-all-errors -o "$script" "$DOTNET_FEED/scripts/v1/dotnet-install.sh"
           bash "$script" --version "$SDK" --install-dir "$HOME/.dotnet"
           echo "DOTNET_ROOT=$HOME/.dotnet" >> "$GITHUB_ENV"
           echo "$HOME/.dotnet" >> "$GITHUB_PATH"
@@ -242,7 +242,7 @@ jobs:
       - name: The trial's SDK
         run: |
           script="$RUNNER_TEMP/dotnet-install.sh"
-          curl -fsSL --retry 3 -o "$script" "$DOTNET_FEED/scripts/v1/dotnet-install.sh"
+          curl -fsSL --retry 3 --retry-all-errors -o "$script" "$DOTNET_FEED/scripts/v1/dotnet-install.sh"
           bash "$script" --version "$SDK" --install-dir "$HOME/.dotnet"
           echo "DOTNET_ROOT=$HOME/.dotnet" >> "$GITHUB_ENV"
           echo "$HOME/.dotnet" >> "$GITHUB_PATH"
