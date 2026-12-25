@@ -1,4 +1,4 @@
-import { test, expect, settled } from './fixtures.mjs';
+import { test, expect, settled, twoFrames } from './fixtures.mjs';
 
 // The columns pinned at the Viewport's right edge (ADR-0857), against /search?edges: Id held at the left, Notional at the
 // right, Book and Trader passing between them in a box too narrow for the four, with room between the
@@ -38,6 +38,8 @@ async function heldAtTheRight(page) {
     expect(far, 'the page is wide enough to scroll').toBeGreaterThan(60);
     for (const left of [0, Math.floor(far / 2), far]) {
         await viewport(page).evaluate((element, to) => { element.scrollLeft = to; }, left);
+        // The browser tells the grid of a scroll in its next frame, and until then the grid is settled where it was.
+        await twoFrames(page);
         await settled(grid(page));
         for (const at of await boxes(page, [header(4), filtered('Notional'), body(1, 4)])) {
             near(at.x, stood.x, `at scroll ${left}`);
@@ -47,6 +49,7 @@ async function heldAtTheRight(page) {
 
     // A press at the block, half way along, is the column drawn there, and the Focus is painted on it.
     await viewport(page).evaluate((element, to) => { element.scrollLeft = to; }, Math.floor(far / 2));
+    await twoFrames(page);
     await settled(grid(page));
     const [pressed] = await boxes(page, [body(3, 4)]);
     await page.mouse.click(pressed.x + 10, pressed.y + (pressed.height / 2));
@@ -87,6 +90,7 @@ test('@behaviour VZ-54 / ADR-0857: the column menu pins from a column to the rig
     await menu('Notional', 'Unpin all columns');
     // Released, it is the last of what scrolls, past the right edge.
     await viewport(page).evaluate((element) => { element.scrollLeft = element.scrollWidth; });
+    await twoFrames(page);
     await settled(grid(page));
     await expect(headed(page, 'Notional')).not.toHaveClass(/ex-pinned/);
     await menu('Notional', 'Pin from this column to the right');

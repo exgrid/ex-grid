@@ -1,4 +1,4 @@
-import { test, expect, settled } from './fixtures.mjs';
+import { test, expect, settled, twoFrames } from './fixtures.mjs';
 
 // The Search Box (ADR-0852), driven with a real keyboard against /search. What layers 1 and 2 cannot see is here: that
 // typing at machine speed reaches the rows whole however late a circuit answers, that Tab comes to the box before the
@@ -78,6 +78,8 @@ test('@behaviour FL-26 / ADR-0853: the row stands between the header and the row
     await page.goto('/search');
     await expect(rows(page).first()).toBeVisible();
     await page.locator('.ex-grid .ex-scroller').first().evaluate((scroller) => { scroller.scrollTop = 5000; });
+    // The browser tells the grid of a scroll in its next frame, and until then the grid is settled where it was.
+    await twoFrames(page);
     await settled(grid(page));
     const [header, row] = [await page.locator('.ex-header').boundingBox(), await page.locator('.ex-filter-row').boundingBox()];
     expect(Math.abs(row.y - (header.y + header.height)), 'the row starts where the header ends').toBeLessThan(1);
